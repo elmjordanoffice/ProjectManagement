@@ -6,7 +6,7 @@ import { parseDay } from '../../lib/dates';
 import type { BudgetActs, BudgetCost, BudgetSeen } from './contract';
 import { Said, useSums } from './sums';
 import { typedMinor, typedOf } from './typed';
-import { useSaving } from './useSaving';
+import { useSaving } from '../../lib/useSaving';
 import { whyNot } from './why';
 
 interface CostPanelProps {

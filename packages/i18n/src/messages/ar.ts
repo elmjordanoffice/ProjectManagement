@@ -23,6 +23,7 @@ import { portfolioAr } from './portfolioAr';
 import { benefitsAr } from './benefitsAr';
 import { budgetPageAr } from './budgetPageAr';
 import { exportPanelAr } from './exportPanelAr';
+import { scopePageAr } from './scopePageAr';
 import { closureAr } from './closureAr';
 import { todayAllAr } from './todayAllAr';
 import { conversationAr } from './conversationAr';
@@ -3747,6 +3748,7 @@ export const ar: Messages = {
   money: moneyAr,
   budgetPage: budgetPageAr,
   exportPanel: exportPanelAr,
+  scopePage: scopePageAr,
   reporting: reportingAr,
   reportFiles: reportFilesAr,
   customReports: customReportsAr,

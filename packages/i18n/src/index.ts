@@ -43,5 +43,7 @@ export * from './budgetPageWords';
 export * from './chainWords';
 export * from './frameWords';
 export * from './planWords';
+export * from './clausePlace';
+export * from './scopePageWords';
 export * from './conversationWords';
 export * from './conversationRecordWords';

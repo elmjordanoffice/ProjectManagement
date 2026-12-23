@@ -1,0 +1,71 @@
+import { useState, type ReactNode } from 'react';
+import { scopePageWords } from '@almodeer/i18n';
+import { useLook } from '../../kit';
+import { ExportPanel } from '../ExportPanel';
+import { useSaid, type Back } from '../useSaid';
+import { CheckForm } from './CheckForm';
+import type { ScopeActs, ScopeSeen } from './contract';
+import { DeliverablePanel, RecordPanel } from './DeliverablePanel';
+import { DraftsPanel } from './DraftsPanel';
+import { ExcusePanel } from './ExcusePanel';
+import { LinkPanel } from './LinkPanel';
+
+/** What opens beside the deliverables, one at a time. */
+export type ScopeOpen = { is: 'one' | 'link' | 'fine'; id: string } | { is: 'add'; id: string | null } | { is: 'check'; id: string; check: string } | { is: 'excuse' | 'drafts' | 'export' } | null;
+
+export function usePanels(seen: ScopeSeen, acts: ScopeActs, opens: ScopeOpen = null): { open: (what: ScopeOpen) => void; said: ReactNode; tell: (words: string, back?: Back) => void; panels: ReactNode } {
+  const { locale } = useLook();
+  const [now, open] = useState<ScopeOpen>(opens);
+  const { tell, said } = useSaid('scope-said');
+  const w = scopePageWords(locale);
+  const close = () => open(null);
+  const done = (words: string, back?: Back) => {
+    close();
+    tell(words, back);
+  };
+  const one = now && 'id' in now ? (seen.deliverables.find(({ id }) => id === now.id) ?? null) : null;
+  const panel = () => {
+    switch (now?.is) {
+      case 'one':
+        return one ? (
+          <DeliverablePanel
+            key={one.id}
+            seen={seen}
+            one={one}
+            onClose={close}
+            onAdd={() => open({ is: 'add', id: one.id })}
+            onCheck={(check) => open({ is: 'check', id: one.id, check: check.id })}
+            onLink={() => open({ is: 'link', id: one.id })}
+            onWork={(id) => {
+              close();
+              acts.openWork(id);
+            }}
+            onFine={() => open({ is: 'fine', id: one.id })}
+            onAgain={async (kind) => {
+              await acts.unexcuse(kind, one);
+              done(kind === 'criteria' ? w.excuse.backDone : w.excuse.openBackDone);
+            }}
+          />
+        ) : null;
+      case 'check': {
+        const check = one?.steps.checks.find(({ id }) => id === now.check);
+        return check ? <RecordPanel key={check.id} check={check} today={seen.today} acts={acts} onClose={close} onDone={() => done(w.one.saved)} /> : null;
+      }
+      case 'add':
+        return <CheckForm key={now.id} seen={seen} on={one} acts={acts} onClose={close} onDone={done} />;
+      case 'link':
+        return one ? <LinkPanel key={one.id} seen={seen} one={one} acts={acts} onClose={close} onDone={done} /> : null;
+      case 'fine':
+        return one ? <ExcusePanel key={one.id} kind="openChecks" of={[one]} acts={acts} onClose={close} onDone={done} /> : null;
+      case 'excuse':
+        return <ExcusePanel kind="criteria" of={seen.deliverables.filter(({ steps, excused }) => !steps.done.criteria && !excused)} acts={acts} onClose={close} onDone={done} />;
+      case 'drafts':
+        return seen.drafts.length ? <DraftsPanel drafts={seen.drafts} acts={acts} onClose={close} onDone={done} /> : null;
+      case 'export':
+        return <ExportPanel open onClose={close} title={w.board.label} link={acts.exportLink} />;
+      default:
+        return null;
+    }
+  };
+  return { open, said, tell, panels: panel() };
+}

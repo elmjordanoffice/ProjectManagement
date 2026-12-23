@@ -5,7 +5,7 @@ import { Act, Acts, Field, Go, Heading, NotSaved, Panel, PickField, Row, Rows, S
 import type { BudgetActs, BudgetLine, BudgetSeen } from './contract';
 import { Amount, Said, useSums } from './sums';
 import { typedMinor, typedOf } from './typed';
-import { useSaving } from './useSaving';
+import { useSaving } from '../../lib/useSaving';
 import { whyNot } from './why';
 
 interface LinePanelProps {

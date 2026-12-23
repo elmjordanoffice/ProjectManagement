@@ -75,6 +75,7 @@ const DAY_LONG: Noun = ['يومًا واحدًا', 'يومين', 'أيام', 'ي
 /** After «بانتظار». */
 const LATE_TASK_OF: Noun = ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'];
 const COMMITMENT: Noun = ['التزام واحد', 'التزامان', 'التزامات', 'التزامًا', 'التزام'];
+const CHECK: Noun = ['فحص واحد', 'فحصان', 'فحوص', 'فحصًا', 'فحص'];
 const DELIVERABLE: Noun = ['مُخرَج واحد', 'مُخرَجان', 'مُخرَجات', 'مُخرَجًا', 'مُخرَج'];
 const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا', 'أمر'];
 const ITEM: Noun = ['بند واحد', 'بندان', 'بنود', 'بندًا', 'بند'];
@@ -348,6 +349,8 @@ export const headlines = {
     ),
     /** Every deliverable can be accepted, none has been. */
     clear: fixed(['Every deliverable has', 'acceptance criteria'], ['لكل مُخرَج', 'معايير قبول']),
+    /** The same where some need none. */
+    enough: fixed(['No deliverable lacks', 'acceptance criteria'], ['لا مُخرَج', 'تنقصه معايير قبول']),
     /** Read from the contract, not yet approved. */
     found: form<{ n: number }>(
       ({ n }) => [atStart(n, 'deliverable', 'deliverables'), 'in the contract'],
@@ -355,6 +358,22 @@ export const headlines = {
     ),
     /** No deliverables. */
     none: fixed(['No deliverables yet'], ['لا مُخرَجات بعد']),
+    /** What someone who doesn't manage the project reads: its checks alone. */
+    checks: form<{ n: number; passed: number }>(
+      ({ n, passed }) => {
+        if (n === 0) return ['No check yet'];
+        if (n === 1) return ['One check', passed ? 'passed' : 'not passed yet'];
+        if (passed === 0) return [`None of ${formatNumber('en', n)} checks`, 'has passed yet'];
+        return [passed === n ? `All ${formatNumber('en', n)} checks` : `${passed === 1 ? 'One' : formatNumber('en', passed)} of ${formatNumber('en', n)} checks`, passed === 1 ? 'has passed' : 'have passed'];
+      },
+      ({ n, passed }) => {
+        if (n === 0) return ['لا فحوص بعد'];
+        if (n === 1) return ['فحص واحد', passed ? 'اجتيز' : 'لم يُجتَز بعد'];
+        if (passed === 0) return ['لم يُجتَز بعد', `أي من ${n === 2 ? 'الفحصين' : counted(n, CHECK)}`];
+        if (passed === n) return n === 2 ? ['اجتيز الفحصان'] : ['اجتيزت كل الفحوص', `وعددها ${formatNumber('ar', n)}`];
+        return [`${pick(passed, ['اجتيز', 'اجتيز', 'اجتيزت', 'اجتيز'])} ${counted(passed, CHECK)}`, `من أصل ${formatNumber('ar', n)}`];
+      },
+    ),
   },
   /** Scope and quality: the changes. */
   changes: {
