@@ -95,7 +95,9 @@ function contractWords(t: Theme, date: string, clause?: string | null): string {
   return clause ? interpolate(v.contractClause, { date: when, clause: noBreak(interpolate(t.m.plans.labels.clause, { ref: clause })) }) : interpolate(v.contract, { date: when });
 }
 
-function diamondLook(t: Theme, state: MilestoneState, late: boolean): { fill: string; stroke?: string } {
+/** Solid is done, or the next one; an outline is still open, as one delivered and waiting for its party is. */
+function diamondLook(t: Theme, state: MilestoneState, late: boolean, delivered: boolean): { fill: string; stroke?: string } {
+  if (delivered && state !== 'done') return { fill: t.c.card, stroke: t.c.ink };
   if (late && state !== 'done') return { fill: t.c.red };
   if (state === 'upcoming') return { fill: t.c.card, stroke: t.c.inkMuted };
   return { fill: t.c.ink };
@@ -132,7 +134,10 @@ function Across({
   const labelWidth = useLabelWidth();
   const date = (iso: string) => formatDate(t.locale, iso, 'short');
   const contractText = contractDate ? contractWords(t, contractDate, contractClause) : '';
-  const dateText = (m: Pick<Drawn, 'date' | 'done' | 'late'>) => (m.late && !m.done ? interpolate(t.m.visuals.withWord, { text: date(m.date), word: t.m.visuals.late }) : date(m.date));
+  const dateText = (m: Pick<Drawn, 'date' | 'done' | 'late' | 'delivered'>) => {
+    const word = m.done ? null : m.delivered ? t.m.plan.rowState.delivered : m.late ? t.m.visuals.late : null;
+    return word ? interpolate(t.m.visuals.withWord, { text: date(m.date), word }) : date(m.date);
+  };
   const rooms = new Map(milestones.map((m) => [m.id, milestoneLabelRoom(labelWidth(m.name, 'caption'), labelWidth(dateText(m), 'caption'))]));
   const layout = layoutMilestoneTrack({
     milestones: milestones.map((m) => ({
@@ -180,7 +185,7 @@ function Across({
             ) : null}
             {layout.today ? <TodayLine values={todayValues} y1={layout.today.label ? topLabelY(layout.today.label.row) + cap : 0} y2={markY + HALF} /> : null}
             {layout.marks.map((m) => {
-              const look = diamondLook(t, m.state, m.late);
+              const look = diamondLook(t, m.state, m.late, !!byId.get(m.id)!.delivered);
               return <Polygon key={m.id} points={diamond(m.x, markY, HALF)} fill={look.fill} stroke={look.stroke} strokeWidth={look.stroke ? STROKE.reference : 0} />;
             })}
           </Svg>
@@ -209,7 +214,7 @@ function Across({
                   {source.name}
                 </Text>
                 <Text variant="caption" tone={late ? 'danger' : 'muted'} tabular numberOfLines={1}>
-                  {dateText({ date: m.date, done: m.state === 'done', late })}
+                  {dateText({ date: m.date, done: m.state === 'done', late, delivered: source.delivered })}
                 </Text>
               </View>
             );
@@ -287,7 +292,7 @@ function Down({
     const first = i === 0;
     const last = i === list.rows.length - 1;
     const mid = spine / 2;
-    const look = r.kind === 'milestone' ? diamondLook(t, r.state, r.late) : null;
+    const look = r.kind === 'milestone' ? diamondLook(t, r.state, r.late, !!byId.get(r.id)!.delivered) : null;
     // The spine runs the row's full height, which a name on two lines makes taller; the mark sits in its middle.
     return (
       <View aria-hidden style={{ width: spine, alignSelf: 'stretch', justifyContent: 'center' }}>
@@ -318,7 +323,7 @@ function Down({
     const v = t.m.visuals.milestones;
     const due = source.due && source.due !== source.date ? source.due : null;
     const when =
-      dates === 'expected'
+      dates === 'expected' || (source.delivered && !source.done)
         ? milestoneRow({ m: t.m, locale: t.locale }, source)
         : source.done && source.key
           ? // The key date's milestone, once done, is drawn on the day it was done, and says so (E144).
