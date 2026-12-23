@@ -378,7 +378,11 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   const empty = await open(browser, 'layla', '/report/health', { project: EMPTY_PROJECT.project });
   await expect(empty.getByRole('heading', { level: 1 })).toHaveText(/^Too\s+little\s+recorded\s+to\s+judge\s+yet$/);
   await expect(empty.getByTestId('health-finish')).toContainText('Add the Schedule to see when the project will finish.');
-  await expect(empty.getByTestId('health-finish').locator('svg')).toHaveCount(0);
+  await expect(empty.getByTestId('health-finish')).not.toContainText(/lands\s+on|late/);
+  // The one thing drawn beside it counts the finished projects there are against the three that a comparison needs.
+  const drawing = empty.getByTestId('health-finish').locator('svg');
+  await expect(drawing).toHaveCount(1);
+  await expect(empty.getByTestId('health-early').getByRole('img', { name: /^\d of 3$/ })).toBeVisible();
   await expect(empty.getByRole('button', { name: /^Risk .+ Too little recorded$/ })).toBeVisible();
   const omarEmpty = await open(browser, 'omar', `/sponsor?project=${EMPTY_PROJECT.project}`, { phone: true });
   await expect(omarEmpty.getByTestId('status-sentence')).toHaveText('On track. The project has no Schedule yet, so no finish can be forecast.');

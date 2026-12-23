@@ -177,7 +177,7 @@ export function seenOf(records: Partial<RingRecords> = {}, { agile = null, ...mo
     ...more,
   };
 }
-export const empty = (): HealthSeen => seenOf(EMPTY, { forecast: { ...PACE, ...EMPTY.forecast }, outside: null, load: null });
+export const empty = (): HealthSeen => seenOf(EMPTY, { forecast: { ...PACE, ...EMPTY.forecast }, load: null });
 
 /* ---------------------------------------------------------------- work in sprints */
 
