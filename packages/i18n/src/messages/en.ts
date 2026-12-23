@@ -1597,7 +1597,11 @@ export const en = {
       anchor: 'Needs something to count from',
       date: 'What it counts from has no date yet',
     },
-    marked: { done: 'Done', not_needed: 'Not needed' },
+    marked: { not_needed: 'Not needed' },
+    /** The date of a row already done or not needed: the day it was due, never the day it was done. */
+    dueWas: 'Due {date}',
+    /** On a rule's date that a task of the plan carries under another name. */
+    inPlanAs: 'In the Schedule: {name}',
     actionsFor: 'Actions for {label}',
     markDone: 'Mark done',
     markNotNeeded: 'Mark not needed',

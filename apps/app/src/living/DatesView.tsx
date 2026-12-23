@@ -55,7 +55,7 @@ import { PaymentEventSheet } from './PaymentEventSheet';
 import { IssueNotice } from './IssueNotice';
 import { EditRuleSheet, FactRuleSheet } from './RuleSheet';
 import { markTarget } from './rules';
-import { calendarLine, fullDay, monthWords, readsAs, reminderWords, rowTitle, rowWhen, sourceWords } from './words';
+import { calendarLine, fullDay, markWords, monthWords, readsAs, reminderWords, rowTitle, rowWhen, sourceWords } from './words';
 
 type Open =
   | { kind: 'fact'; factId: string; label: string; ruleId?: string; version?: number; issueIds?: readonly string[] }
@@ -244,6 +244,8 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
   const target = markTarget(row);
   const read = row.group === 'needs_a_date' && row.fact ? data.reads[row.fact.id] : undefined;
   const when = rowWhen(t.locale, t.m, row, tasks, read ? readsAs(t.locale, t.m, read, data.today) : null);
+  // A rule's row that stands for a task of the plan under another name says which; a rule counted from a task already names it.
+  const planName = row.planTask && row.planTask.name !== title && row.rule?.anchor?.kind !== 'task_start' && row.rule?.anchor?.kind !== 'task_finish' ? row.planTask.name : null;
   const needsRule = row.group === 'needs_a_date' && !rule && row.fact;
 
   const close = (then: () => void) => () => {
@@ -274,7 +276,7 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
             <Text variant="body" weight="600" autoDirection style={{ flexShrink: 1 }}>
               {title}
             </Text>
-            {o?.mark ? <Status tone="ink" label={t.m.dates.marked[o.mark.status]} /> : null}
+            {o?.mark ? <Status tone="ink" label={markWords(t.locale, t.m, o.mark)} /> : null}
             {row.linkState === 'changed' ? <Status tone="amber" label={t.m.dates.checkAgain} /> : null}
             {row.issueIds.length > 0 ? <Status tone="amber" label={t.m.dates.openIssue} /> : null}
           </View>
@@ -284,6 +286,11 @@ function DateRow({ row, data, issueNotice, onOpen }: { row: CalendarRowView; dat
           {when.rule ? (
             <Text variant="caption" tone="muted">
               {when.rule}
+            </Text>
+          ) : null}
+          {planName ? (
+            <Text variant="caption" tone="muted">
+              {interpolate(t.m.dates.inPlanAs, { name: planName })}
             </Text>
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>

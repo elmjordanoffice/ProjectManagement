@@ -362,11 +362,12 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
       owedBy: owingSide(t, snapshot),
       sourceLabel: t.deadline && t.deadlineSource ? { kind: 'written', source: t.deadlineSource } : { kind: 'plan', taskName: t.name },
       done: t.status === 'done',
+      doneOn: t.doneOn,
       remindDays: DEFAULT_REMIND_DAYS,
     }));
   const payments = (
-    await tx.execute<{ id: string; title: string; due_on: string; outcome: string | null; clause: string | null }>(
-      sql`select o.id, o.title, o.due_on::text, o.outcome,
+    await tx.execute<{ id: string; title: string; due_on: string; outcome: string | null; outcome_on: string | null; clause: string | null }>(
+      sql`select o.id, o.title, o.due_on::text, o.outcome, o.outcome_on::text,
                  (select p.clause_ref from citation c join passage p on p.id = c.passage_id
                   where c.id::text = o.content->'due'->'citationIds'->>0) as clause
           from outgoing o
@@ -383,6 +384,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
       owedBy: 'client',
       sourceLabel: { kind: 'clause', clause: p.clause },
       done: p.outcome === 'paid',
+      doneOn: p.outcome === 'paid' ? p.outcome_on : null,
       remindDays: DEFAULT_REMIND_DAYS,
     });
   }

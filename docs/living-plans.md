@@ -179,7 +179,7 @@ Rows come from four places:
 - review windows from recorded deliveries;
 - payment due dates from payment requests marked sent.
 
-Each row can be marked **Done** or **Not needed**, with an optional note. **Undo** removes the mark. Plan milestones are marked done in the plan, and payments are marked paid on their payment request.
+Each row can be marked **Done** or **Not needed**, with an optional note. **Undo** removes the mark. A row that is done says the day it was done when one is recorded, and gives its own date as "Due 30 September 2026", so the due date never reads as the day it was done. A confirmed rule's date that a task of the plan carries too, on the same clause and day, is one row; a second task on that clause and day keeps its own. Plan milestones are marked done in the plan, and payments are marked paid on their payment request.
 
 ### 4.2 Rules
 
