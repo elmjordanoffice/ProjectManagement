@@ -179,8 +179,8 @@ describe('the report blocks of work in sprints (section 17.5)', () => {
     expect(monthly.keys).toEqual(expect.arrayContaining(['releases', 'velocity']));
     const releases = monthly.page.laid[0]!.blocks.find((b) => b.key === 'releases')!;
     expect(releases.lines.map((l) => l.text)).toEqual([
-      'Release 1: 60 of 96 points done. Planned for 8 April 2027. Its milestone is due on 29 April 2027. Likely done by 22 April 2027.',
-      'Release 2: 0 of 60 points done. Planned for 3 June 2027. Its milestone is due on 1 July 2027. Likely done by 3 June 2027.',
+      'Release 1: 60 of 96 points done. Planned for 8 April 2027. Its milestone is due on 29 April 2027. Likely done by 22 April 2027 at the pace so far.',
+      'Release 2: 0 of 60 points done. Planned for 3 June 2027. Its milestone is due on 1 July 2027. Likely done by 3 June 2027 at the pace so far.',
     ]);
     expect(monthly.page.laid[0]!.blocks.find((b) => b.key === 'velocity')!.lines[0]!.text).toBe('The last three sprints finished 13, 18 and 17 points: 16 on average.');
   });
