@@ -304,6 +304,50 @@ export const headlines = {
       ({ n }) => [`${atStart(n, 'day', 'days')} left to act`],
       ({ n }) => [n === 1 ? 'بقي يوم للتصرف' : `${stays(n, DAY)} للتصرف`],
     ),
+    /** That date is today. */
+    today: fixed(['The last day to act'], ['آخر يوم للتصرف']),
+    /** An entry whose own date is a review of it. */
+    reviewLeft: form<{ n: number }>(
+      ({ n }) => [`Review it in ${inLine(n, 'day', 'days')}`],
+      ({ n }) => [`المراجعة بعد ${counted(n, DAY_OF)}`],
+    ),
+    reviewToday: fixed(['Review it today'], ['موعد المراجعة اليوم']),
+    reviewOver: form<{ n: number }>(
+      ({ n }) => ['Its review is', `${inLine(n, 'day', 'days')} overdue`],
+      ({ n }) => ['تأخرت المراجعة', counted(n, DAY_LONG)],
+    ),
+    /** An assumption, by the day it is to be checked. */
+    checkLeft: form<{ n: number }>(
+      ({ n }) => [`${atStart(n, 'day', 'days')} left`, 'to check it'],
+      ({ n }) => [n === 1 ? 'بقي يوم للتحقق' : `${stays(n, DAY)} للتحقق`],
+    ),
+    checkToday: fixed(['Check it today'], ['موعد التحقق اليوم']),
+    checkOver: form<{ n: number }>(
+      ({ n }) => ['The check is', `${inLine(n, 'day', 'days')} overdue`],
+      ({ n }) => ['تأخر التحقق', counted(n, DAY_LONG)],
+    ),
+    /** The work that rests on an assumption is done. */
+    held: fixed(['Did it hold?'], ['هل صحّ الافتراض؟']),
+    /** What others give us, by the day we need it. */
+    needLeft: form<{ n: number }>(
+      ({ n }) => [`Needed in ${inLine(n, 'day', 'days')}`],
+      ({ n }) => [`مطلوبة بعد ${counted(n, DAY_OF)}`],
+    ),
+    needToday: fixed(['Needed today'], ['مطلوبة اليوم']),
+    needOver: form<{ n: number }>(
+      ({ n }) => [`Needed ${inLine(n, 'day', 'days')} ago`],
+      ({ n }) => [`مطلوبة منذ ${counted(n, DAY_OF)}`],
+    ),
+    /** What we give others, by the day they need it. */
+    giveLeft: form<{ n: number }>(
+      ({ n }) => [`${atStart(n, 'day', 'days')} left`, 'to hand it over'],
+      ({ n }) => [n === 1 ? 'بقي يوم للتسليم' : `${stays(n, DAY)} للتسليم`],
+    ),
+    giveToday: fixed(['Hand it over today'], ['موعد التسليم اليوم']),
+    giveOver: form<{ n: number }>(
+      ({ n }) => ['Handing it over is', `${inLine(n, 'day', 'days')} overdue`],
+      ({ n }) => ['تأخر التسليم', counted(n, DAY_LONG)],
+    ),
     /** Entries need attention and none has a date. */
     many: form<{ n: number }>(
       ({ n }) => [atStart(n, 'entry needs', 'entries need'), 'attention'],

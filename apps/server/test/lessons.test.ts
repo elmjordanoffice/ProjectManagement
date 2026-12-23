@@ -205,7 +205,9 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
   });
 
   it('names, under a new risk’s title, the lessons it matches, for the managers alone', async () => {
-    expect((await api('layla').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' })).map((l) => l.lessonId)).toEqual([k.lessons.L1]);
+    const [earlier, ...more] = await api('layla').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' });
+    expect(more).toEqual([]);
+    expect(earlier).toEqual({ lessonId: k.lessons.L1, title: 'Hosting approval took seven weeks, not ten working days.', projectName: 'Qamar lab results app', costOrSaving: expect.objectContaining({ kind: 'cost', amountMinor: 6_400_000, currency: 'SAR' }) });
     expect(await api('layla').lessons.forRisk.query({ projectId: DEMO.project, title: 'The booking screen needs another round.' })).toEqual([]);
     expect(await api('yousef').lessons.forRisk.query({ projectId: DEMO.project, title: 'The hosting approval may come late.' })).toEqual([]);
   });
