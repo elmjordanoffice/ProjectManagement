@@ -743,9 +743,10 @@ function contractShots(): Shot[] {
     shot('deputy-log', '/today', async (p, ar) => {
       await todayTitle(p, ar);
       await p.keyboard.press('Control+j');
-      const log = p.getByRole('region', { name: ar ? 'ما فعله النائب' : 'What Deputy did' });
-      await expect(log.getByRole('listitem').first()).toBeVisible();
-      await scrollToTop(p, log);
+      const fold = p.getByRole('button', { name: ar ? 'ما أنجزه النائب' : 'What Deputy did' });
+      await fold.click();
+      await expect(p.locator('[role="complementary"], [role="dialog"]').getByRole('list', { name: ar ? 'اليوم' : 'Today' }).getByRole('listitem').first()).toBeVisible();
+      await scrollToTop(p, fold);
     }),
     shot('overview-coming-up', '/today', async (p, ar) => {
       await todayMore(p, ar);
@@ -886,7 +887,7 @@ const SHOTS: Shot[] = [
       await p.keyboard.press('Control+j');
       // The panel opens on Deputy's work for the person (a side panel when wide, a sheet on a phone).
       const panel = p.locator('[role="complementary"], [role="dialog"]');
-      await expect(panel.getByRole('heading', { name: ar ? 'ما ينتظرك من النائب' : 'Waiting for you from Deputy' })).toBeVisible();
+      await expect(panel.getByRole('list', { name: ar ? 'ما أعدّه النائب لك' : 'Drafted for you' })).toBeVisible();
     },
   },
   {

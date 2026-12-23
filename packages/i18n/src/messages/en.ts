@@ -51,7 +51,7 @@ export const en = {
       run: 'Run',
       report: 'Report',
     },
-    /** A space's sub-pages: the sub-page row, and the button that opens or closes them in the sidebar. */
+    /** A space's pages: their list on its home, and in the sidebar while the space is open. */
     pagesIn: 'Pages in {space}',
     /** The phone's back button, named by the screen it returns to (its visible label). */
     back: 'Back to {page}',
@@ -63,7 +63,6 @@ export const en = {
       commitments: 'What each side owes, and who waits on whom.',
       contract: 'The dates the contract sets, and what it says about the client and the fee.',
     },
-    deputy: 'Deputy',
     search: 'Search',
     skipToContent: 'Skip to content',
     mainNavigation: 'Main navigation',
@@ -73,8 +72,6 @@ export const en = {
       today: plural({ one: '1 thing needs you today', other: '{count} things need you today' }),
       atRisk: plural({ one: '1 of yours late or at risk', other: '{count} of yours late or at risk' }),
       invitations: plural({ one: '1 invitation waiting to be accepted', other: '{count} invitations waiting to be accepted' }),
-      /** Read out with a space when one of its sub-pages has a badge. */
-      inSpace: 'something here needs your action',
     },
   },
   orgRoles: {
@@ -752,45 +749,29 @@ export const en = {
     /** For a client or vendor representative, for whom Deputy does nothing yet. */
     guestIntro: 'Deputy is the project team’s assistant. It helps the project manager read the contract and prepare the plans.',
     guestNotYet: 'It does nothing on your behalf on this project, and it never writes to you.',
-    /** The panel lists what Deputy has ready or is working on for this person (UX-16). */
-    waitingTitle: 'Waiting for you from Deputy',
-    nothing: 'Nothing from Deputy right now.',
-    howItWorks: 'How Deputy works',
-    moreElsewhere: plural({ one: 'Show 1 more waiting elsewhere', other: 'Show {count} more waiting elsewhere' }),
-    onlyHere: 'Show only what is on this page',
-    states: { ready: 'Ready', working: 'Working' },
-    badge: plural({ one: '1 thing waiting from Deputy', other: '{count} things waiting from Deputy' }),
     reviewTitle: 'Second opinion on {plan}',
     reviewWhy: plural({
       one: '1 point in the second opinion is still open, and {plan} can’t be approved until it has an answer.',
       other: '{count} points in the second opinion are still open, and {plan} can’t be approved until each has an answer.',
     }),
     reviewWorkingWhy: 'Deputy is reviewing {plan}. Its points appear in the plan when it finishes.',
-    answerPoints: 'Review them',
-    openPlan: 'Open the plan',
     topicTitle: 'Meeting with {who}',
     topicWhy: 'Deputy chose the one difficult topic for your meeting on {date}, with a way to open it. Read it before you meet.',
     topicWorkingWhy: 'Deputy is choosing the one difficult topic for your meeting on {date}.',
-    openBrief: 'Open the brief',
     emailTitle: 'First email to the client',
     emailWhy: 'Deputy drafted it from the approved charter. Almodeer sends nothing: send it yourself, then mark it as sent.',
     emailWorkingWhy: 'Deputy is drafting it from the approved charter.',
-    openDrafts: 'Open the kickoff drafts',
     progressTitle: 'Progress on {task}',
     progressWhy: 'Deputy drafted an update from your latest comments. It counts only once you confirm it.',
     progressWorkingWhy: 'Deputy is drafting an update from your latest comments.',
-    openTask: 'Open the task',
     /** The registers' drafts and proposed changes, each register opening where they are confirmed (docs/spaces-and-registers.md section 15). */
     registerDraftsWhy: plural({
       one: '1 draft waits for you to confirm, correct or set aside. It counts nowhere until it is confirmed.',
       other: '{count} drafts wait for you to confirm, correct or set aside. None counts until it is confirmed.',
     }),
-    openRegister: 'Open the register',
     registerProposalsWhy: 'A proposed change edits a confirmed entry. Apply it or set it aside; the entry stays as it is until you do.',
-    reviewChanges: 'Review the changes',
     registersTitle: 'The registers',
     registersWorkingWhy: 'Deputy is drafting from what has arrived since its last run. Its drafts wait here when it finishes.',
-    openDraftsList: 'Open the drafts',
   },
   about: {
     title: 'About Almodeer',
@@ -1448,7 +1429,6 @@ export const en = {
       sent: 'Documents that leave the project',
     },
     showMore: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
-    showMoreIn: 'Show more in {group}',
     draft: 'Draft',
     entryKinds: { risk: 'Risk', assumption: 'Assumption', issue: 'Issue', dependency: 'Dependency', lesson: 'Lesson', benefit: 'Benefit' },
     decided: 'Decided',
@@ -1993,8 +1973,6 @@ export const en = {
   },
   /** Deputy panel → What Deputy did (docs/living-plans.md 12.1). Never a prompt, a quote or a score. */
   deputyLog: {
-    title: 'What Deputy did',
-    intro: 'Every job Deputy ran on this project that you may see. No prompt text and no scores are kept or shown.',
     tasks: {
       read_documents: 'Read the documents',
       draft_plan: 'Drafted a plan',
@@ -2018,8 +1996,6 @@ export const en = {
     outcomes: { approved: 'Approved', rejected: 'Rejected', superseded: 'Replaced by a later answer' },
     waiting: 'Not reviewed yet',
     handWritten: 'Hand-written test answer',
-    open: 'Open',
-    openFor: 'Open: {task}, {date}',
     none: 'Deputy hasn’t done anything you can see on this project yet.',
     more: 'Show older',
     loadFailed: 'The log didn’t load.',
@@ -2759,19 +2735,17 @@ export const en = {
    */
   find: {
     palette: {
-      recent: 'Recent',
       tasks: 'Tasks',
       commitments: 'Commitments',
       briefs: 'Meeting briefs',
       risks: 'Risks',
       parties: 'Parties',
-      row: 'Row {row}',
       milestone: 'Milestone',
       phase: 'Phase',
       done: 'Done',
       pastMeeting: 'Past meeting',
+      row: 'Row {row}',
       watchedBy: 'Watched by {name}',
-      draftRegister: 'In the draft register',
       onTheirPage: 'On your Commitments page',
       partyDetail: 'What they owe, what is owed to them, their people',
       today: 'Go to today in the plan',
@@ -2779,7 +2753,7 @@ export const en = {
     },
     shortcuts: {
       title: 'Keyboard shortcuts',
-      intro: 'Search, Deputy and these shortcuts work anywhere. The others work while you are not typing in a field.',
+      intro: 'The first of these work anywhere. The others work while you are not typing in a field.',
       everywhere: 'Everywhere',
       plan: 'Schedule',
       lists: 'Lists',

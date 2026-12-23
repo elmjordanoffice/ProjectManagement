@@ -7,17 +7,16 @@
  */
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { formatNumber, interpolate, type Locale } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
+import { useTabBarTop } from '../kit';
 import { openFileLink } from '../lib/files';
 import { enteredDay } from '../lib/dates';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
-import { TAB_BAR_HEIGHT } from '../shell/TabBar';
 import { useSession } from '../state/session';
 import { SignedCopy } from '../archive/SignedCopy';
 import { useTheme } from '../theme/ThemeProvider';
@@ -320,7 +319,7 @@ function ManagerDocument({ page, language, onLanguage }: { page: ManagerPage; la
   const refresh = useRefreshLiving();
   const toast = useToast();
   const phone = t.layout === 'phone';
-  const insets = useSafeAreaInsets();
+  const tabBar = useTabBarTop();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [menu, setMenu] = useState(false);
   const anchor = useRef<PressRef | null>(null);
@@ -455,7 +454,7 @@ function ManagerDocument({ page, language, onLanguage }: { page: ManagerPage; la
           style={[
             { flexDirection: 'row', gap: space[2], alignItems: 'center', marginTop: space[4], padding: space[3], borderRadius: radius.l, backgroundColor: t.c.card, borderWidth: 1, borderColor: t.c.cardEdge },
             // It stays above the floating tab bar, which sits over the bottom of a phone's screen.
-            web({ position: 'sticky', bottom: insets.bottom + TAB_BAR_HEIGHT + space[4] }),
+            web({ position: 'sticky', bottom: tabBar + space[2] }),
           ]}
         >
           {primary ? (

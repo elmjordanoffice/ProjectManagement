@@ -1,7 +1,7 @@
 import { ar, en } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc } from './helpers';
 import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
 
 /**
@@ -64,8 +64,9 @@ test('F1: Layla creates Wadi Ghaim refill app in three steps, from the Mixed tem
   test.setTimeout(120_000);
   const page = await open(browser, 'layla', '/today');
   await expect(page.getByTestId('next-step')).toBeVisible();
-  // The "+" beside PROJECTS in the sidebar.
-  await page.getByRole('button', { name: 'New project', exact: true }).click();
+  // From the project's menu, at the head of the sidebar.
+  await projectButton(page, 'Qamar patient portal').click();
+  await page.getByRole('menuitem', { name: 'New project' }).click();
   const sheet = page.getByRole('dialog', { name: 'New project' });
   await expect(sheet.getByText('Step 1 of 3', { exact: true })).toBeVisible();
 
@@ -147,9 +148,9 @@ test('F1: Today asks how the work will run, with Deputy’s Mixed in two sentenc
   await page.context().close();
 });
 
-test('F1 on a 390-wide phone: the sheet rises from the project switcher to the screen’s height, its main action at its foot', async ({ browser }) => {
+test('F1 on a 390-wide phone: the sheet rises from the project’s menu to the screen’s height, its main action at its foot', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today', { phone: true });
-  await page.getByRole('button', { name: /, Organisations and projects$|, Projects$/ }).first().click();
+  await projectButton(page, 'Qamar patient portal').click();
   await page.getByRole('menuitem', { name: 'New project' }).click();
   const sheet = page.getByRole('dialog', { name: 'New project' });
   await expect(sheet.getByText('Step 1 of 3', { exact: true })).toBeVisible();
@@ -204,7 +205,7 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
   await expect(yousef.getByRole('button', { name: 'New project' })).toHaveCount(0);
   await yousef.keyboard.press('Control+k');
   await yousef.getByRole('combobox').fill('New project');
-  await expect(yousef.getByRole('option', { name: /New project/ })).toHaveCount(0);
+  await expect(yousef.getByRole('option', { name: /^New project/ })).toHaveCount(0);
   await yousef.keyboard.press('Escape');
   const refused = await yousef.request.post('/trpc/newProject.create', {
     headers: { 'x-almodeer-org': DEMO.org },
@@ -246,20 +247,20 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
   await maha.context().close();
 });
 
-test('F4: Faris reaches the Organisation area from the account menu; Noura is offered Projects alone; Layla is offered none of it', async ({ browser }) => {
+test('F4: Faris reaches the Organisation area from the project’s menu; Noura is offered Projects alone; Layla is offered none of it', async ({ browser }) => {
   const faris = await open(browser, 'faris', '/today');
   await expect(faris.getByTestId('next-step')).toBeVisible();
-  await faris.getByRole('button', { name: /^Faris Nasser/ }).click();
-  await faris.getByRole('menuitem', { name: 'Organisation' }).click();
+  await projectButton(faris, 'Qamar patient portal').click();
+  await faris.getByRole('menuitem', { name: 'Sarab Systems' }).click();
   await expect(faris).toHaveURL(/\/organisation\/members$/);
   await expect(heading(faris, 'Organisation')).toBeVisible();
   await expect(faris.getByTestId('organisation-sentence')).toHaveText('8 members, 3 guests.');
-  // Outside any project, the area is the current place: no project's Today, Plan or Report, no Deputy, and no project named above the page.
+  // Outside any project, the area is the current place: no project's Today, Plan or Report, no Deputy, and the organisation named at the head.
   const main = faris.getByRole('navigation', { name: 'Main navigation' });
-  await expect(main.getByRole('link', { name: 'Organisation' })).toHaveAttribute('aria-current', 'true');
+  await expect(main.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
   for (const space of ['Today', 'Plan', 'Report']) await expect(main.getByRole('link', { name: space, exact: true })).toHaveCount(0);
-  await expect(main.getByRole('button', { name: 'Deputy' })).toHaveCount(0);
-  await expect(faris.getByRole('button', { name: /^Qamar patient portal, / })).toHaveCount(0);
+  await expect(faris.getByRole('button', { name: /^Deputy/ })).toHaveCount(0);
+  await expect(faris.getByRole('button', { name: /^Sarab Systems, \d+ projects$/ })).toBeVisible();
   const pages = faris.getByRole('navigation', { name: 'Organisation' });
   await expect(pages.getByRole('link')).toHaveText(['Members', 'Projects', 'Templates', 'Settings']);
   await pages.getByRole('link', { name: 'Projects' }).click();
@@ -278,17 +279,16 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   await expect(faris.getByRole('heading', { name: 'Organisation logo' })).toBeVisible();
   await faris.context().close();
 
-  // On a phone, Maha, an admin with no project role, reads the area with no tab bar, which would hold its one tab (Phase 5's
-  // screen review), and no project's space or Deputy beside it.
+  // On a phone, Maha, an admin with no project role, has the area's two tabs, and no project's space or Deputy beside them.
   const maha = await open(browser, 'maha', '/organisation/members', { phone: true });
   await expect(heading(maha, 'Members')).toBeVisible();
-  await expect(maha.getByRole('navigation', { name: 'Main navigation' })).toHaveCount(0);
-  await expect(maha.getByRole('button', { name: 'Deputy' })).toHaveCount(0);
+  await expect(maha.getByRole('navigation', { name: 'Main navigation' }).getByRole('link')).toHaveText(['Projects', 'Organisation']);
+  await expect(maha.getByRole('button', { name: /^Deputy/ })).toHaveCount(0);
   await maha.context().close();
 
   const noura = await open(browser, 'noura', '/today');
-  await noura.getByRole('button', { name: /^Noura Al-Faisal/ }).click();
-  await noura.getByRole('menuitem', { name: 'Organisation' }).click();
+  await projectButton(noura, 'Qamar patient portal').click();
+  await noura.getByRole('menuitem', { name: 'Sarab Systems' }).click();
   await expect(noura).toHaveURL(/\/organisation\/projects$/);
   await expect(noura.getByRole('navigation', { name: 'Organisation' })).toHaveCount(0);
   await expect(noura.getByRole('list', { name: 'Finish against the contract date' }).getByRole('listitem').first()).toContainText('Qamar patient portal');
@@ -296,9 +296,9 @@ test('F4: Faris reaches the Organisation area from the account menu; Noura is of
   await noura.context().close();
 
   const layla = await open(browser, 'layla', '/today');
-  await layla.getByRole('button', { name: /^Layla Haddad/ }).click();
-  await expect(layla.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  await expect(layla.getByRole('menuitem', { name: 'Organisation' })).toHaveCount(0);
+  await projectButton(layla, 'Qamar patient portal').click();
+  await expect(layla.getByRole('menuitem', { name: 'Settings of this project' })).toBeVisible();
+  await expect(layla.getByRole('menuitem', { name: 'Sarab Systems' })).toHaveCount(0);
   await layla.context().close();
 });
 
@@ -377,14 +377,14 @@ test('F13 on the Qamar patient portal: no role is offered Backlog, Sprint or a s
     await expect(mainNav(page).getByRole('link', { name: /^(Backlog|Sprint)$/ })).toHaveCount(0);
     await page.keyboard.press('Control+k');
     await page.getByRole('combobox').fill('Backlog');
-    await expect(page.getByRole('option', { name: /Backlog/ })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: /^Backlog/ })).toHaveCount(0);
     await page.context().close();
   }
   const layla = await open(browser, 'layla', '/plan', { project: wadi });
   await expect(layla.getByRole('main').getByRole('link', { name: /^Backlog/ })).toBeVisible();
   await layla.keyboard.press('Control+k');
   await layla.getByRole('combobox').fill('Backlog');
-  await expect(layla.getByRole('option', { name: /Backlog/ })).toBeVisible();
+  await expect(layla.getByRole('option', { name: /^Backlog/ })).toBeVisible();
   await layla.context().close();
 });
 

@@ -37,3 +37,4 @@ export * from './troubleWords';
 export * from './finishWords';
 export * from './slipWords';
 export * from './chainWords';
+export * from './frameWords';

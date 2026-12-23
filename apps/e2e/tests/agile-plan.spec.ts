@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, heading, presetLook, signInAs, trpc, USERS } from './helpers';
+import { DEMO, expectAccessible, heading, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
 import { confirmMilestones, onProject, WADI_CONTRACT_PATH } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { makeSprintsProject, readContractInto } from './agilePlanShots';
@@ -63,7 +63,8 @@ test.afterAll(async ({ browser }) => {
 
 /** Opens the New project sheet, chooses Mixed and adds the Wadi Ghaim contract, then goes on to the details. */
 async function toDetails(page: Page, ar: boolean) {
-  await page.getByRole('button', { name: ar ? 'مشروع جديد' : 'New project', exact: true }).click();
+  await projectButton(page, 'Wadi Ghaim refill app').click();
+  await page.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
   const sheet = page.getByRole('dialog', { name: ar ? 'مشروع جديد' : 'New project' });
   await sheet.getByRole('radio', { name: ar ? /^مختلط/ : /^Mixed\./ }).click();
   const chooser = page.waitForEvent('filechooser');

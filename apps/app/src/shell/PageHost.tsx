@@ -1,0 +1,145 @@
+/**
+ * Every page as it stands in the frame. A page of the new look says its name (`useInFrame`) and lays itself out: it gets the
+ * whole width. Any other keeps the column it was made for, which starts where the sidebar or the rail leaves off.
+ */
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { ScrollView, View, type ViewStyle } from 'react-native';
+import { usePathname } from 'expo-router';
+import { space } from '@almodeer/tokens';
+import { ArchivedBanner } from '../archive/ArchivedBanner';
+import { Ground, useLook, usePageInFrame, useTabBarTop } from '../kit';
+import { inKnowledge } from '../knowledge/place';
+import { useSession } from '../state/session';
+import { BarActionsContext, PageSkeleton, PageTitleContext, isWeb, useDocumentTitle, web, type BarAction } from '../ui';
+import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK } from './nav';
+import { inOrganisation, spaceHomeOf } from './navOrder';
+import { PageActions } from './PageActions';
+
+/** The one column every list and working page sits in on a wide screen (UX-61). */
+const PAGE_WIDTH = 1320;
+/** From this width Deputy's panel stands beside a page of the old look, which makes room for it; narrower, it stands over the page's end. */
+const ROOM_FOR_PANEL = 1280;
+const PANEL_ROOM = 456;
+
+/** A page made for reading is narrower: a plan with its second opinion beside it, a meeting brief, and a contract. */
+function readingWidth(pathname: string): number {
+  if (pathname.startsWith(`${PAGE_HREF.plans}/`)) return 1240;
+  if (pathname.startsWith(`${PAGE_HREF.today}/brief/`)) return 960;
+  if (pathname.startsWith(`${PAGE_HREF.documents}/`) && pathname !== `${PAGE_HREF.documents}/review`) return 1080;
+  return PAGE_WIDTH;
+}
+
+/** The window's title: the page's own name, or what the navigation calls the place, and the project it belongs to. */
+function useTitle(name: string | null): void {
+  const { m } = useLook();
+  const { project } = useSession();
+  const pathname = usePathname();
+  const section = sectionFor(pathname);
+  const home = spaceHomeOf(pathname);
+  const organisation = inOrganisation(pathname);
+  // The person's own settings, the organisation's pages, Knowledge and a new project belong to no open project.
+  const outside = pathname === '/settings' || organisation || inKnowledge(pathname) || pathname === '/projects/new';
+  const place = section
+    ? PAGES[section].label(m)
+    : home
+      ? SPACE_LOOK[home].label(m)
+      : pathname === '/settings'
+        ? m.settings.title
+        : pathname === '/settings/project'
+          ? m.projectSettings.title
+          : organisation
+            ? m.projects.organisation.title
+            : inKnowledge(pathname)
+              ? m.knowledge.title
+              : pathname === '/projects/new'
+                ? m.projects.newProject.title
+                : undefined;
+  // A section's own page is titled as the navigation names it; a page inside one by its heading, once it has one.
+  const inside = section !== null && pathname !== PAGES[section].href;
+  useDocumentTitle(inside ? (name ?? place) : place, outside ? undefined : project?.name, m.common.appName);
+}
+
+/** A page that is opened starts at its top, and takes the keyboard where what was pressed is gone with the page before it. */
+function useFreshPage(scroller: RefObject<ComponentRef<typeof ScrollView> | null>): void {
+  const pathname = usePathname();
+  const was = useRef(pathname);
+  useEffect(() => {
+    if (was.current === pathname) return;
+    was.current = pathname;
+    scroller.current?.scrollTo({ y: 0, animated: false });
+    if (!isWeb) return;
+    const later = requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.getElementById('main')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(later);
+  }, [pathname, scroller]);
+}
+
+export function PageHost({ scroller, beside, children }: {
+  /** Whatever scrolls the page, shared with the frame. */
+  scroller: RefObject<ComponentRef<typeof ScrollView> | null>;
+  /** Deputy's panel stands open on a desktop. */
+  beside: boolean;
+  children: ReactNode;
+}) {
+  const { appearance, columns, layout, window } = useLook();
+  const tabBar = useTabBarTop();
+  const { projectsLoading } = useSession();
+  const pathname = usePathname();
+  const told = usePageInFrame();
+  const host = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [name, setName] = useState<string | null>(null);
+  // The buttons a page hands over on a phone, by the part of the page that put them there.
+  const [actions, setActions] = useState<Record<string, BarAction[]>>({});
+  const put = useCallback(
+    (owner: string, given: BarAction[] | null) =>
+      setActions((all) => {
+        if (!given && !(owner in all)) return all;
+        const { [owner]: _, ...rest } = all;
+        return given ? { ...all, [owner]: given } : rest;
+      }),
+    [],
+  );
+  useTitle(told?.name ?? name);
+  useFreshPage(scroller);
+  // A page of the new look scrolls itself; the rest are scrolled here.
+  useEffect(() => {
+    if (!told && !scroller.current) scroller.current = host.current;
+  }, [told, scroller]);
+
+  const phone = layout === 'phone';
+  // The plan fills the window and scrolls inside its own grid and timeline.
+  const fills = !phone && pathname === PAGE_HREF.schedule;
+  const whole: ViewStyle = { flex: 1, minHeight: 0 };
+  const room: ViewStyle = {
+    paddingStart: phone ? space[4] : columns.start,
+    paddingEnd: phone ? space[4] : beside && !fills && window.width >= ROOM_FOR_PANEL ? PANEL_ROOM : layout === 'tablet' ? space[6] : space[8],
+    paddingTop: phone ? space[2] : space[8],
+    // The last row of a phone's page scrolls clear of its tab bar.
+    paddingBottom: phone ? tabBar + space[8] : fills ? space[3] : space[16],
+  };
+  return (
+    <Ground of={told || appearance === 'dark' ? 'paper' : 'quiet'} style={whole}>
+      {phone && !told ? <PageActions actions={Object.values(actions).flat()} /> : null}
+      <ScrollView
+        ref={host}
+        style={told || fills ? web({ overflow: 'hidden' }) : null}
+        contentContainerStyle={told ? whole : fills ? [whole, room] : room}
+      >
+        <View style={told || fills ? whole : { width: '100%', maxWidth: PAGE_WIDTH }}>
+          <View style={told ? { paddingStart: columns.start, paddingEnd: columns.end } : null}>
+            <ArchivedBanner />
+          </View>
+          <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
+            <PageTitleContext.Provider value={setName}>
+              <BarActionsContext.Provider value={phone ? put : null}>
+                {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
+                {projectsLoading ? <PageSkeleton rows={3} /> : children}
+              </BarActionsContext.Provider>
+            </PageTitleContext.Provider>
+          </View>
+        </View>
+      </ScrollView>
+    </Ground>
+  );
+}

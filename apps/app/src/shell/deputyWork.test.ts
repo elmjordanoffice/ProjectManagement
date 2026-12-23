@@ -26,7 +26,7 @@ describe('what the Deputy panel lists', () => {
       ['review-risks', 'working'],
     ]);
     expect(items[0]!.why).toBe('6 points in the second opinion are still open, and the scope statement can’t be approved until each has an answer.');
-    expect(items[0]!.action.target).toEqual({ href: '/plan/plans/scope?focus=second-opinion' });
+    expect(items[0]!.target).toEqual({ href: '/plan/plans/scope?focus=second-opinion' });
   });
 
   it('shows plans only to those who manage them', () => {
@@ -36,7 +36,7 @@ describe('what the Deputy panel lists', () => {
   it('includes the next meeting whose topic Deputy chose or is choosing, and never one chosen by rule', () => {
     expect(deputyItems(en, 'en', { briefs: [brief({ topic: null })], taskName })).toEqual([]);
     const [ready] = deputyItems(en, 'en', { briefs: [brief({ id: 'old', past: true }), brief({})], taskName });
-    expect(ready).toMatchObject({ key: 'brief-b1', state: 'ready', title: 'Meeting with Qamar Health Cluster', action: { target: { href: '/today/brief/b1' } } });
+    expect(ready).toMatchObject({ key: 'brief-b1', state: 'ready', title: 'Meeting with Qamar Health Cluster', target: { href: '/today/brief/b1' } });
     expect(deputyItems(en, 'en', { briefs: [brief({ topic: 'working' })], taskName })[0]!.state).toBe('working');
   });
 
@@ -50,7 +50,7 @@ describe('what the Deputy panel lists', () => {
     const drafts = [{ taskId: 't1', state: 'ready' }, { taskId: 'unknown', state: 'ready' }] as unknown as Draft[];
     const items = deputyItems(en, 'en', { drafts, taskName });
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ title: 'Progress on Write the solution design document', action: { target: { task: 't1' } }, scope: { task: 't1' } });
+    expect(items[0]).toMatchObject({ title: 'Progress on Write the solution design document', target: { task: 't1' }, scope: { task: 't1' } });
   });
 
   it('counts only what waits for the person', () => {
@@ -60,7 +60,7 @@ describe('what the Deputy panel lists', () => {
 
   it('is worded in Arabic', () => {
     const items = deputyItems(ar, 'ar', { plans: plans(true, plan('scope', { status: 'succeeded', open: 2 })), kickoff: kickoff(null, null), taskName });
-    for (const item of items) expect(`${item.title} ${item.why} ${item.action.label}`).not.toMatch(/[A-Za-z]/);
+    for (const item of items) expect(`${item.title} ${item.why}`).not.toMatch(/[A-Za-z]/);
   });
 });
 
@@ -97,10 +97,10 @@ describe('the registers in the Deputy panel', () => {
 
   it('lists each register with drafts, opening it, then the proposed changes, opening Plan’s home at the list of them', () => {
     const items = deputyItems(en, 'en', { registers: { drafts: { ...none, issue: 1, dependency: 2 }, proposals: 2, running: false }, taskName });
-    expect(items.map((i) => [i.key, i.state, i.title, i.why, i.action.label, i.action.target])).toEqual([
-      ['register-issue', 'ready', 'Issues', '1 draft waits for you to confirm, correct or set aside. It counts nowhere until it is confirmed.', 'Open the register', { href: '/plan/risks?view=raid&filter=issues' }],
-      ['register-dependency', 'ready', 'Dependencies', '2 drafts wait for you to confirm, correct or set aside. None counts until it is confirmed.', 'Open the register', { href: '/plan/risks?view=raid&filter=dependencies' }],
-      ['register-proposals', 'ready', '2 proposed changes', 'A proposed change edits a confirmed entry. Apply it or set it aside; the entry stays as it is until you do.', 'Review the changes', { href: '/plan?focus=drafts-to-confirm' }],
+    expect(items.map((i) => [i.key, i.state, i.title, i.why, i.target])).toEqual([
+      ['register-issue', 'ready', 'Issues', '1 draft waits for you to confirm, correct or set aside. It counts nowhere until it is confirmed.', { href: '/plan/risks?view=raid&filter=issues' }],
+      ['register-dependency', 'ready', 'Dependencies', '2 drafts wait for you to confirm, correct or set aside. None counts until it is confirmed.', { href: '/plan/risks?view=raid&filter=dependencies' }],
+      ['register-proposals', 'ready', '2 proposed changes', 'A proposed change edits a confirmed entry. Apply it or set it aside; the entry stays as it is until you do.', { href: '/plan?focus=drafts-to-confirm' }],
     ]);
     // Each waits for the person, so the Deputy button counts it.
     expect(waitingCount(items)).toBe(3);

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { USERS } from './helpers';
+import { projectButton, USERS } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { rewriteAnswer } from './shot-states';
 import { ensureWadiGhaim } from './wadi-ghaim';
@@ -140,7 +140,7 @@ export function todayAllShots(): TodayAllShot[] {
       prepare: demo,
       ready: async (p, ar) => {
         await allReady(p);
-        await p.getByRole('button', { name: ar ? /^كل مشاريعي, / : /^All my projects, / }).click();
+        await projectButton(p, ar ? 'كل مشاريعي' : 'All my projects').click();
         await expect(p.getByRole('menuitemradio').first()).toBeVisible();
       },
     },

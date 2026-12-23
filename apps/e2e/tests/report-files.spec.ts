@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { isolate } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
-import { DEMO, USERS, expectAccessible, presetLook, setLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { ANNEX, TEMPLATE, approveOnPage, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
@@ -33,7 +33,6 @@ const LOOKS = [
 
 const WORDS = {
   en: {
-    account: /^Maha Qasim/,
     menu: 'Organisation',
     templatesPage: 'Templates',
     reportsView: 'Reports',
@@ -45,7 +44,6 @@ const WORDS = {
     markSent: 'Mark as sent',
   },
   ar: {
-    account: /Maha Qasim/,
     menu: 'المؤسسة',
     templatesPage: 'القوالب',
     reportsView: 'التقارير',
@@ -77,17 +75,17 @@ test.beforeAll(async ({ browser }) => {
 });
 
 /**
- * Opens the Organisation area from the account menu, where step 3f moved step 3c's Organisation
- * settings (docs/delivery-and-agile.md section 4.7): report templates under Templates → Reports, the
+ * Opens the Organisation area from the menu at the head of the sidebar, where step 3c's Organisation
+ * settings stand (docs/delivery-and-agile.md section 4.7): report templates under Templates → Reports, the
  * logo under Settings. Returns the page's main region.
  */
 async function openOrganisation(page: Page, locale: 'en' | 'ar', where: 'templates' | 'logo') {
   const w = WORDS[locale];
-  // The landing page has drawn what it shows before the account menu opens over it: Today, or for a leader with no
-  // project role the portfolio, where they land since Phase 5c (E125).
-  await expect(page.getByTestId('next-step').or(page.getByTestId('organisation-sentence')).first()).toBeVisible();
-  await page.getByRole('button', { name: w.account }).click();
-  await page.getByRole('menuitem', { name: w.menu }).click();
+  // The landing page has drawn what it shows before the menu opens over it: for a leader with no project role the
+  // portfolio, where they land since Phase 5c (E125), with the organisation at the head of the sidebar.
+  await expect(page.getByTestId('organisation-sentence')).toBeVisible();
+  await projectButton(page, 'Sarab Systems').click();
+  await page.getByRole('menuitem', { name: 'Sarab Systems' }).click();
   const area = page.getByRole('main');
   await expect(area.getByRole('heading', { level: 1, name: w.menu })).toBeVisible();
   const pages = area.getByRole('navigation', { name: w.menu });
@@ -203,9 +201,9 @@ test('C4: the report templates and the logo read in both languages and appearanc
 test('the report templates and the logo are offered to the organisation’s owners and admins alone', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email);
-  await page.getByRole('button', { name: /^Layla Haddad/ }).click();
-  await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Organisation' })).toHaveCount(0);
+  await projectButton(page, 'Qamar patient portal').click();
+  await expect(page.getByRole('menuitem', { name: 'Settings of this project' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Sarab Systems' })).toHaveCount(0);
   const res = await page.request.get(`/trpc/organisation.settings?input=${encodeURIComponent(JSON.stringify({}))}`, { headers: { 'x-almodeer-org': DEMO.org } });
   expect(res.status()).toBe(403);
 });

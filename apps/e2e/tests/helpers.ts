@@ -96,20 +96,32 @@ export function mainNav(page: Page) {
   return page.getByRole('navigation', { name: 'Main navigation' });
 }
 
-/** Opens one of the four spaces from the main navigation: its home where it has one (Plan, and Run for those who read the work bar), otherwise its one page. */
-export async function openSpace(page: Page, space: 'Today' | 'Plan' | 'Run' | 'Report'): Promise<void> {
-  await mainNav(page).getByRole('link', { name: space, exact: true }).click();
+/** Today in the main navigation, named with what needs the person: "Today, 2 things need you", or "Today" alone. */
+export function todayLink(nav: Locator): Locator {
+  return nav.getByRole('link', { name: /^Today(, \d+ things? needs? you)?$/ });
 }
 
-/**
- * Opens a page from the sidebar as a person does: the list of its space's pages, opened with the
- * space's chevron where it is closed, then the page.
- */
-export async function openFromSidebar(page: Page, space: string, name: string): Promise<void> {
+/** Opens one of the four spaces from the main navigation: its home where it has one (Plan, and Run for those who read the work bar), otherwise its one page. */
+export async function openSpace(page: Page, space: 'Today' | 'Plan' | 'Run' | 'Report'): Promise<void> {
   const nav = mainNav(page);
-  const pages = nav.getByRole('button', { name: `Pages in ${space}` });
-  if ((await pages.getAttribute('aria-expanded')) !== 'true') await pages.click();
-  await nav.getByRole('link', { name, exact: true }).click();
+  await (space === 'Today' ? todayLink(nav) : nav.getByRole('link', { name: space, exact: true })).click();
+}
+
+/** Opens a page from the sidebar as a person does: its space, whose pages the sidebar lists once it is open, then the page. */
+export async function openFromSidebar(page: Page, space: 'Plan' | 'Run' | 'Report', name: string): Promise<void> {
+  const pages = mainNav(page).getByRole('list', { name: `Pages in ${space}` });
+  if (!(await pages.isVisible())) await openSpace(page, space);
+  await pages.getByRole('link', { name, exact: true }).click();
+}
+
+/** The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds their projects. */
+export function projectButton(page: Page, name: string): Locator {
+  return page.getByRole('button', { name: new RegExp(`^${name}`) }).and(page.locator('[aria-haspopup="menu"]'));
+}
+
+/** The field of the app's search, which Ctrl K opens: it finds records and pages, and asks Deputy. */
+export function searchField(page: Page): Locator {
+  return page.getByRole('combobox', { name: 'Search, or ask a question' });
 }
 
 export const DEMO = {

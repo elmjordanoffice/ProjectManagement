@@ -1,0 +1,198 @@
+import { useMemo, useState } from 'react';
+import { TextInput, View } from 'react-native';
+import Svg from 'react-native-svg';
+import { PROJECT_LINE, projectLine, projectsCalendar, type ProjectsCalendar } from '@almodeer/charts';
+import { BAR_GROWS, corners } from '@almodeer/tokens';
+import { formatNumber, frameWords } from '@almodeer/i18n';
+import { Stone } from '../../drawings/marks';
+import { Shapes } from '../../drawings/Shapes';
+import { Icon } from '../../ui/Icon';
+import { CheckIcon, ClockCounterClockwiseIcon, MagnifyingGlassIcon } from '../../ui/icons';
+import { domProps, isWeb, web } from '../../ui/web';
+import { edge } from '../edge';
+import type { Press } from '../hand';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import { datesOf } from './around';
+import type { ProjectChoice, ProjectMenuProps } from './contract';
+import { VERY_LARGE } from './fold';
+import { heardAs } from './Heard';
+import { closing, Menu, MenuGroup, MenuRow, MenuRule } from './Menu';
+
+const WIDE = 392;
+/** Inside the menu on each side, and inside its rows. */
+const INSIDE = 24;
+/** Past this many projects a person looks for a name, so there is a field for it. */
+const FIND_FROM = 8;
+
+/**
+ * The person's projects, each with its state in words and its line on one calendar, so that they can be read against each
+ * other. Under them: those that are finished, every project, a new one, and this project's settings.
+ */
+export function ProjectMenu({ open, projects, onProject, organisations, onOrganisation, ways, onClose }: ProjectMenuProps) {
+  const { c, locale, window, scale, letters, rtl } = useLook();
+  const w = frameWords(locale);
+  const [find, setFind] = useState('');
+  const [past, setPast] = useState(false);
+  const running = projects.filter((p) => !p.finished);
+  const finished = projects.filter((p) => p.finished);
+  const wide = WIDE * Math.min(scale, BAR_GROWS);
+  const width = Math.min(wide, window.width - 16) - INSIDE * 2;
+  const calendar = useMemo(() => {
+    const dates = projects.filter((p) => !p.finished).flatMap((p) => (p.goLive ? [p.goLive] : []));
+    return dates.length ? projectsCalendar(dates, width) : null;
+  }, [projects, width]);
+  const today = running.find((p) => p.goLive)?.goLive?.today;
+  const sought = find.trim().toLocaleLowerCase(locale);
+  const shown = sought ? running.filter((p) => p.name.toLocaleLowerCase(locale).includes(sought)) : running;
+  const choose = (id: string) => closing({ onPress: () => onProject(id) }, onClose);
+  const rest = [
+    [ways.together, ways.all, ways.start],
+    [ways.settings, ways.organisation, ways.knowledge],
+  ].map((group) => group.filter((way) => way !== null));
+  return (
+    <Menu of="projects" label={w.menu.projects} width={wide} onClose={onClose}>
+      {running.length >= FIND_FROM ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, marginBottom: 6, paddingHorizontal: 12, borderRadius: corners.field, ...edge(c.control) }}>
+          <Icon icon={MagnifyingGlassIcon} color={c.mute} />
+          <TextInput
+            value={find}
+            onChangeText={setFind}
+            aria-label={w.menu.find}
+            placeholder={w.menu.find}
+            placeholderTextColor={c.mute}
+            autoCorrect={false}
+            onKeyPress={(e) => {
+              if (e.nativeEvent.key !== 'ArrowDown') return;
+              const field = e.target as unknown as HTMLElement;
+              if (isWeb) field.closest('[role="menu"]')?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
+            }}
+            onSubmitEditing={() => (sought && shown[0] ? choose(shown[0].id).onPress?.() : undefined)}
+            style={[letters('body'), { flex: 1, minWidth: 0, minHeight: 44, padding: 0, color: c.ink, textAlign: rtl ? 'right' : 'left' }, web({ outlineStyle: 'none' })]}
+          />
+        </View>
+      ) : null}
+      {calendar && today && !sought ? <CalendarHead at={calendar.at(today)} words={w.today} scale={scale} /> : null}
+      {shown.map((project) => (
+        <ProjectRow key={project.id} project={project} open={project.id === open} calendar={calendar} width={width} to={choose(project.id)} />
+      ))}
+      {sought && !shown.length ? (
+        <View role="status" style={{ paddingVertical: 11, paddingHorizontal: 12 }}>
+          <Words tone="mute">{w.menu.noneFound}</Words>
+        </View>
+      ) : null}
+      {finished.length ? (
+        <>
+          <Target
+            to={{ onPress: () => setPast(!past) }}
+            ring="inside"
+            role="menuitem"
+            aria-expanded={past}
+            style={({ hovered }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
+          >
+            <Icon icon={ClockCounterClockwiseIcon} color={c.ink} />
+            <View style={{ flex: 1 }}>
+              <Words tight weight="500">
+                {w.menu.finished}
+              </Words>
+            </View>
+            <Words as="small" weight="400" tone="mute">
+              {formatNumber(locale, finished.length)}
+            </Words>
+          </Target>
+          {past ? finished.map((project) => <ProjectRow key={project.id} project={project} open={project.id === open} calendar={null} width={width} to={choose(project.id)} />) : null}
+        </>
+      ) : null}
+      {organisations.length ? (
+        <>
+          <MenuRule />
+          <MenuGroup words={w.menu.organisations}>
+            {organisations.map((o) => (
+              <MenuRow key={o.id} words={o.name} record to={closing({ onPress: () => onOrganisation(o.id) }, onClose)} />
+            ))}
+          </MenuGroup>
+        </>
+      ) : null}
+      {rest.map((group, i) =>
+        group.length ? (
+          <View key={i}>
+            {i > 0 || projects.length ? <MenuRule /> : null}
+            {group.map((way) => (
+              <MenuRow key={way.words} words={way.words} said={way.said} icon={way.icon} record={way === ways.organisation} to={closing(way, onClose)} chosen={way === ways.together ? ways.together?.chosen : undefined} />
+            ))}
+          </View>
+        ) : null,
+      )}
+    </Menu>
+  );
+}
+
+/** "Today" over the lines, where every one of them has it. */
+function CalendarHead({ at, words, scale }: { at: number; words: string; scale: number }) {
+  const wide = 80 * scale;
+  return (
+    <View aria-hidden style={{ paddingTop: 4, paddingHorizontal: 12, minHeight: 24 }}>
+      <View style={{ width: wide, marginStart: Math.max(0, at - wide / 2), alignItems: at < wide / 2 ? 'flex-start' : 'center' }}>
+        <Words as="small" weight="600" tone="today">
+          {words}
+        </Words>
+      </View>
+    </View>
+  );
+}
+
+function ProjectRow({ project, open, calendar, width, to }: { project: ProjectChoice; open: boolean; calendar: ProjectsCalendar | null; width: number; to: Press }) {
+  const { c, locale, rtl, scale } = useLook();
+  const { name, state, goLive } = project;
+  const dates = goLive ? datesOf(locale, goLive) : [];
+  const line = goLive && calendar ? projectLine(width, goLive, calendar) : null;
+  const standing = state ? (
+    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+      <Stone state={state.stone} />
+      <Words as="small" piece>
+        {state.words}
+      </Words>
+    </View>
+  ) : null;
+  const heard = heardAs([name, ...(state ? [state.words] : []), ...dates.map((d) => d.words)].join(locale === 'ar' ? '، ' : ', '));
+  return (
+    <Target
+      to={to}
+      ring="inside"
+      role="menuitem"
+      aria-label={heard.label}
+      aria-checked={open}
+      {...domProps({ role: 'menuitemradio' })}
+      style={({ hovered }) => ({ gap: 6, paddingTop: 9, paddingBottom: 11, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered || open ? c.hover : undefined })}
+    >
+      {heard.words}
+      <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Words record tight weight="600">
+            {name}
+          </Words>
+        </View>
+        {scale < VERY_LARGE ? standing : null}
+        {open ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.ink} /> : null}
+      </View>
+      {scale < VERY_LARGE ? null : standing}
+      {line ? (
+        <View aria-hidden style={{ height: PROJECT_LINE.height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+          <Svg width={width} height={PROJECT_LINE.height} viewBox={`0 0 ${width} ${PROJECT_LINE.height}`} style={{ overflow: 'visible' }}>
+            <Shapes of={line.shapes} />
+          </Svg>
+        </View>
+      ) : null}
+      {dates.length ? (
+        <View aria-hidden style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
+          {dates.map((d) => (
+            <Words key={d.basis} as="small" weight={d.late ? '500' : '400'} tone={d.late ? 'lateInk' : 'mute'}>
+              {d.words}
+            </Words>
+          ))}
+        </View>
+      ) : null}
+    </Target>
+  );
+}

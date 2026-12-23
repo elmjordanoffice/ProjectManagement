@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, heading, openFromSidebar, setLanguage, settleDocuments, showMore, signInAs, trpc, waitingForDecision } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, heading, openFromSidebar, searchField, setLanguage, settleDocuments, showMore, signInAs, trpc, waitingForDecision } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -208,15 +208,14 @@ test('the project manager drafts the plan set, answers each second opinion and a
 
   // Deputy's button counts what waits from Deputy, and its panel lists the same points with a way to them (UX-16).
   const toggle = page.getByRole('button', { name: /^Deputy/ });
-  await expect(toggle).toHaveAccessibleDescription(/^\d+ things? waiting from Deputy$/);
+  await expect(toggle).toHaveAccessibleName(/^Deputy, \d+ things? waiting for you$/);
   await toggle.click();
   const panel = page.getByRole('complementary', { name: 'Deputy' });
-  const work = panel.getByRole('list', { name: 'Waiting for you from Deputy' });
-  const item = work.getByRole('listitem').filter({ hasText: 'Second opinion on the charter' });
+  // What is on the open page comes first, and what waits elsewhere after it.
+  const item = panel.getByRole('list', { name: 'Drafted for you' }).getByRole('listitem').first();
+  await expect(item).toContainText('Second opinion on the charter');
   await expect(item).toContainText('3 points in the second opinion are still open, and the charter can’t be approved until each has an answer.');
-  // On the charter's own page the panel shows the charter's item; anything else waits a tap away.
-  await expect(work.getByRole('listitem')).toHaveCount(1);
-  await expect(panel.getByRole('button', { name: 'How Deputy works' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel.getByRole('button', { name: 'How Deputy works' })).toBeVisible();
   await page.getByRole('button', { name: 'Close Deputy' }).click();
 
   await page.getByRole('button', { name: /^Accept: Success is not tied to patients/ }).click();
@@ -261,9 +260,9 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(page.getByTestId('plans-sentence')).toHaveText('7 of 7 plans approved.');
   await expect(page.getByText(/^Approved on .* by Layla Haddad$/)).toHaveCount(7);
 
-  // The risk register is found by typing in the command palette (UX-51).
+  // The risk register is found by typing in search (UX-51).
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Command palette' }).fill('risk');
+  await searchField(page).fill('risk');
   await page.getByRole('option', { name: /^Risk register/ }).click();
   await expect(heading(page, 'Risk register')).toBeVisible();
 

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isolate } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, heading, openFromSidebar, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, waitingForDecision, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, waitingForDecision, zipEntry } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -126,7 +126,7 @@ test('R5: the budget, a finance import left out where it matches no line, and it
 
   // Omar, the sponsor, is offered no Budget; Omar, Yousef and Salma are refused the lines and costs.
   await switchTo(page, 'omar', '/today');
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Pages in Plan' }).click();
+  await openSpace(page, 'Plan');
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Schedule', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Budget', exact: true })).toHaveCount(0);
   for (const who of ['omar', 'yousef', 'salma'] as const) {

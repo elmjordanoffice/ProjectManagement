@@ -165,7 +165,6 @@ export const projectsEn = {
   /** The Organisation area (section 4.7; UX-42). */
   organisation: {
     title: 'Organisation',
-    menu: 'Organisation',
     pages: { members: 'Members', projects: 'Projects', templates: 'Templates', settings: 'Settings' },
     pageLines: {
       members: 'Who is in the organisation, and their roles.',

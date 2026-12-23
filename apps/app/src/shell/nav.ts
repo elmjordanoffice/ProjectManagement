@@ -7,7 +7,6 @@ import { useDocuments } from '../screens/hooks';
 import { useDecisionLog } from '../money/data';
 import { useReportsReach } from '../reports/data';
 import { useProject } from '../screens/hooks';
-import { ORGANISATION_HOME } from '../organisation/pages';
 import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import type { IconComponent } from '../ui/Icon';
@@ -38,16 +37,15 @@ import {
   UsersThreeIcon,
   WalletIcon,
 } from '../ui/icons';
-import type { NavBadge } from './badges';
-import { ALL_TODAY, PAGE_HREF, rowlessPlace, sectionFor, spaceHomeOf, spaceOf, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
+import { ALL_TODAY, inOrganisation, PAGE_HREF, spacesFor, type NavFacts, type Section, type Space } from './navOrder';
 
-export { ALL_TODAY, isLanding, landingFor, LANDING, namesProjectOpen, PAGE_HREF, PLAN_ROLES, sectionFor, todayHref, type Section, type Space, type TodayScope } from './navOrder';
+export { landingFor, LANDING, PAGE_HREF, sectionFor } from './navOrder';
 
 export interface PageItem {
   key: Section;
   href: string;
   label: (m: Messages) => string;
-  /** On a phone, the page's row on its space's home and in the command palette; the sidebar and the sub-page row name pages by text alone. */
+  /** On a phone, the page's row on its space's home and in search; the sidebar names pages by text alone. */
   icon: IconComponent;
   /** The page's line under its name on its space's home; Today is no space's sub-page, so it has none. */
   line?: (m: Messages, locale: Locale, facts: { approves: boolean }) => string;
@@ -178,8 +176,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
  * project's pages from it.
  */
 export function useInOrganisation(): boolean {
-  const pathname = usePathname();
-  return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
+  return inOrganisation(usePathname());
 }
 
 /**
@@ -197,28 +194,19 @@ export function useAllProjectsShown(): boolean {
 
 /**
  * Whether Knowledge is open (docs/knowledge-and-archive.md section 3.4; decision E78). It is the
- * organisation's, outside any project, as the Organisation area is: while it is open the navigation
- * marks Knowledge as the current place and leaves out the project's spaces and Deputy.
+ * organisation's, outside any project: the frame marks it, and keeps the open project's spaces beside it.
  */
 export function useInKnowledge(): boolean {
   return inKnowledge(usePathname());
 }
 
 /**
- * Where the person is: the open path, the page it belongs to and that page's space, the space whose
- * home is open, or the space of a page with no row of its own (the rehearsal room is Plan's).
+ * Whether the open page belongs to no project: the Organisation area, Knowledge, All my projects or the
+ * person's own settings. The project last opened stays chosen there, but search looks in all of them.
  */
-export function useCurrentPlace(): { pathname: string; section: Section | null; space: Space | null } {
-  const pathname = usePathname();
-  const section = sectionFor(pathname);
-  return { pathname, section, space: section ? spaceOf(section) : (spaceHomeOf(pathname) ?? rowlessPlace(pathname)?.space ?? null) };
-}
-
-/**
- * What a space shows for what waits in it: Today carries its page's count; Plan, Run and Report
- * carry a dot while one of their sub-pages has a count, which those sub-pages show themselves.
- */
-export function spaceSignal(space: SpaceItem, badges: Partial<Record<Section, NavBadge>>): { badge?: NavBadge; dot: boolean } {
-  if (space.pages.length === 0) return { badge: badges.today, dot: false };
-  return { dot: space.pages.some((p) => !!badges[p.key]) };
+export function useOutsideProjects(): boolean {
+  const organisation = useInOrganisation();
+  const knowledge = useInKnowledge();
+  const all = useAllProjectsShown();
+  return usePathname() === '/settings' || organisation || knowledge || all;
 }

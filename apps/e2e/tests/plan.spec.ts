@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Page, type Route } from '@pl
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, mainNav, openSpace, presetLook, setLanguage, showMore, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, showMore, signInAs, trpc } from './helpers';
 
 /**
  * The project plan and the tasks: the project manager edits the schedule and the tasks after a
@@ -564,14 +564,13 @@ test('Undo never reaches back into a project left by switching organisation', as
   await expect(ux.getByText('18d')).toBeVisible();
   try {
     // To the personal organisation and back, without reloading the page.
-    const orgMenu = (name: RegExp) => page.getByRole('button', { name }).and(page.locator('[aria-haspopup="menu"]'));
-    await orgMenu(/Sarab Systems/).click();
-    await page.getByRole('menuitemradio', { name: 'Personal' }).click();
+    await projectButton(page, 'Qamar patient portal').click();
+    await page.getByRole('menuitem', { name: 'Personal' }).click();
     // Its owner, with no project there, lands on Organisation → Projects (docs/delivery-and-agile.md section 4.7), the
     // portfolio since Phase 5c, which says "No project yet" (docs/closure-and-portfolio.md section 3.5).
     await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
-    await orgMenu(/Personal/).click();
-    await page.getByRole('menuitemradio', { name: 'Sarab Systems' }).click();
+    await projectButton(page, 'Personal').click();
+    await page.getByRole('menuitem', { name: 'Sarab Systems' }).click();
     // Plan opens on its home, and the Schedule is one click from it.
     await openSpace(page, 'Plan');
     await expect(heading(page, 'Plan')).toBeVisible();
@@ -845,7 +844,7 @@ test('a client representative is not shown the plan, and is pointed to Today', a
   await signInAs(page, USERS.salma.email);
   await expect(heading(page, 'Today')).toBeVisible();
   // Their Plan lists the Team and the documents shared with them, never the Schedule.
-  await mainNav(page).getByRole('button', { name: 'Pages in Plan' }).click();
+  await openSpace(page, 'Plan');
   await expect(mainNav(page).getByRole('link', { name: 'Team and roles', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Schedule' })).toHaveCount(0);
   await page.goto('/plan/schedule');

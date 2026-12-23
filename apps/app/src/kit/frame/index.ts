@@ -1,2 +1,13 @@
 /** The frame round every page: the sidebar, the rail, a phone's two bars, their menus, Deputy's panel and search. */
 export type * from './contract';
+export { AccountMenu } from './AccountMenu';
+export { DeputyDid } from './DeputyDid';
+export { DeputyPanel } from './DeputyPanel';
+export type { KeptFold } from './fold';
+export { Frame } from './Frame';
+export { FrameTop, useInFrame, usePageInFrame, useScroller } from './FrameTop';
+export { opening, type Standing } from './opened';
+export { ProjectMenu } from './ProjectMenu';
+export { SearchAnswer } from './SearchAnswer';
+export { SearchPanel } from './SearchPanel';
+export { useTabBarTop } from './TabBar';

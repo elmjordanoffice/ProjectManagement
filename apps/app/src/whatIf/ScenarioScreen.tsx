@@ -26,7 +26,6 @@ import { clauseLabel, interpolate, pluralise } from '@almodeer/i18n';
 import { APPLIES_TO_SCHEDULE, WHAT_IF_CHANGE_KINDS, WHAT_IF_LIMITS, workOutPlanAsIs, workOutScenario, type WhatIfApplied, type WhatIfBase, type WhatIfChange, type WhatIfResult } from '@almodeer/domain';
 import { radius, space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
-import { NAV_BAR_HEIGHT } from '../shell/NavBar';
 import { useTRPCClient } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
 import { usePlanActions } from '../plan/actions';
@@ -147,9 +146,9 @@ function Refused({ text }: { text: string }) {
 function Pinned({ children }: { children: React.ReactNode }) {
   const t = useTheme();
   return (
-    // Held under the phone's navigation bar, which the page scrolls beneath; only the card itself is opaque, so the
+    // Held at the top while the page scrolls beneath; only the card itself is opaque, so the
     // strip shows no edge of its own against the canvas.
-    <View style={[{ top: NAV_BAR_HEIGHT, zIndex: 2, paddingTop: space[2], paddingBottom: space[3] }, web({ position: 'sticky' })]}>
+    <View style={[{ top: 0, zIndex: 2, paddingTop: space[2], paddingBottom: space[3] }, web({ position: 'sticky' })]}>
       <View style={{ backgroundColor: t.c.card, borderRadius: radius.l, borderWidth: 1, borderColor: t.c.cardEdge, padding: space[4], gap: space[2] }}>{children}</View>
     </View>
   );

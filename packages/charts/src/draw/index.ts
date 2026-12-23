@@ -4,3 +4,4 @@ export * from './marks';
 export * from './slip';
 export * from './post';
 export * from './work';
+export * from './projects';

@@ -38,10 +38,10 @@ test.beforeAll(async ({ browser }) => {
 
 test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest first with one dropped, and every answer', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan');
-  await page.getByRole('link', { name: /^Rehearsal room/ }).click();
+  await page.getByRole('main').getByRole('link', { name: /^Rehearsal room/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Rehearsal room' })).toBeVisible();
-  // Plan is the current place: the room has no row of its own in Plan's list, so Plan carries the mark.
-  await expect(mainNav(page).getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
+  // The room is the current place, among Plan's pages in the sidebar.
+  await expect(mainNav(page).getByRole('link', { name: 'Rehearsal room', exact: true })).toHaveAttribute('aria-current', 'page');
   // QPP is under way, so the room asks about the rest of the project.
   await expect(page.getByText('How could the rest of the project fail, and what would we change?')).toBeVisible();
   await expectAccessible(page);

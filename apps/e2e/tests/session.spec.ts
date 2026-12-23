@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, openFromSidebar, presetLook, showMore, signInAs, trpc, waitingForDecision } from './helpers';
+import { DEMO, USERS, heading, openFromSidebar, presetLook, projectButton, searchField, showMore, signInAs, trpc, waitingForDecision } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
@@ -48,8 +48,6 @@ function keptCopy(page: Page): Promise<string> {
   );
 }
 
-const orgMenu = (page: Page, name: RegExp) => page.getByRole('button', { name, exact: false }).and(page.locator('[aria-haspopup="menu"]'));
-
 test('someone who joins a company from their personal organisation lands in it, and switches between the two', async ({ page, browser }) => {
   const email = 'noor.hamdan@example.test';
   await signInAs(page, email, '/');
@@ -67,21 +65,20 @@ test('someone who joins a company from their personal organisation lands in it, 
   await page.getByRole('button', { name: 'Accept invitation' }).click();
   // A team member lands on Today in the project they just joined, not on an empty organisation.
   await expect(heading(page, 'Today')).toBeVisible();
-  await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
-  await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
 
-  // The sidebar switches to the personal organisation straight away, without reloading the page.
-  await orgMenu(page, /Sarab Systems/).click();
-  await page.getByRole('menuitemradio', { name: 'Personal' }).click();
-  await expect(orgMenu(page, /Personal/)).toBeVisible();
+  // The project's menu switches to the personal organisation straight away, without reloading the page.
+  await projectButton(page, 'Qamar patient portal').click();
+  await page.getByRole('menuitem', { name: 'Personal' }).click();
+  await expect(projectButton(page, 'Personal')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
   await expect(page.getByText('Qamar patient portal')).toHaveCount(0);
 
-  // And back again, from the command palette.
+  // And back again, from search.
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Command palette' }).fill('Sarab');
+  await searchField(page).fill('Sarab');
   await page.getByRole('option', { name: 'Sarab Systems' }).click();
-  await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
   await expect(heading(page, 'Today')).toBeVisible();
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
 
@@ -93,24 +90,25 @@ test('someone who joins a company from their personal organisation lands in it, 
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('on a phone, the project’s line over Today switches organisation, by pointer or keyboard', async ({ page, browser }) => {
+test('on a phone, the project’s name in the bar switches organisation, by pointer or keyboard', async ({ page, browser }) => {
   const email = 'idris.salem@example.test';
   await personInTwoOrganisations(browser, email);
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs(page, email, '/');
   await expect(heading(page, 'Today')).toBeVisible();
 
-  const switcher = page.getByRole('button', { name: 'Qamar patient portal, Organisation' });
-  // Opened from the keyboard, the menu puts focus on the organisation open now.
+  const switcher = projectButton(page, 'Qamar patient portal');
+  // Opened from the keyboard, the menu puts focus on the project open now.
   await switcher.focus();
   await page.keyboard.press('Enter');
-  const menu = page.getByRole('menu', { name: 'Organisation' });
-  const company = menu.getByRole('menuitemradio', { name: 'Sarab Systems' });
-  const personal = menu.getByRole('menuitemradio', { name: 'Personal' });
-  await expect(company).toHaveAttribute('aria-checked', 'true');
-  await expect(company).toBeFocused();
-  // The arrow keys, Home and End move between the menu's items: the organisations, then "New project" and Knowledge, which a
-  // phone offers here as it has no sidebar (docs/delivery-and-agile.md section 4.1; docs/knowledge-and-archive.md section 3.4).
+  const menu = page.getByRole('menu', { name: 'Projects' });
+  const project = menu.getByRole('menuitemradio', { name: /^Qamar patient portal/ });
+  const personal = menu.getByRole('menuitem', { name: 'Personal' });
+  await expect(project).toHaveAttribute('aria-checked', 'true');
+  await expect(project).toBeFocused();
+  // The arrow keys, Home and End move between the menu's items: the projects, the person's other organisations, then "New
+  // project" and Knowledge, which a phone offers here as it has no sidebar (docs/delivery-and-agile.md section 4.1;
+  // docs/knowledge-and-archive.md section 3.4).
   const newProject = menu.getByRole('menuitem', { name: 'New project' });
   const knowledge = menu.getByRole('menuitem', { name: 'Knowledge' });
   await page.keyboard.press('ArrowDown');
@@ -120,14 +118,14 @@ test('on a phone, the project’s line over Today switches organisation, by poin
   await page.keyboard.press('ArrowDown');
   await expect(knowledge).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(company).toBeFocused();
+  await expect(project).toBeFocused();
   await page.keyboard.press('End');
   await expect(knowledge).toBeFocused();
   // Typing a letter moves to the item that starts with it; with Alt, Ctrl or Cmd it is a shortcut.
-  await page.keyboard.press('s');
-  await expect(company).toBeFocused();
+  await page.keyboard.press('q');
+  await expect(project).toBeFocused();
   await page.keyboard.press('Alt+p');
-  await expect(company).toBeFocused();
+  await expect(project).toBeFocused();
 
   // Switched while offline, with no project list kept for the other organisation, the page says
   // it is loading, and lands once the connection is back.
@@ -137,11 +135,11 @@ test('on a phone, the project’s line over Today switches organisation, by poin
   await expect(page.getByRole('main').getByRole('progressbar', { name: 'Loading' })).toBeVisible();
   await page.context().setOffline(false);
   await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
-  // Focus goes to the organisation open now, though it is not the first in the list.
-  await page.getByRole('button', { name: 'Personal, Organisation' }).focus();
+  // With no project there, focus goes to the first thing the menu holds: the way back.
+  await projectButton(page, 'Personal').focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menuitemradio', { name: 'Personal' })).toBeFocused();
-  await page.getByRole('menuitemradio', { name: 'Sarab Systems' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Sarab Systems' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(heading(page, 'Today')).toBeVisible();
   await expect(switcher).toBeVisible();
 });
@@ -155,8 +153,8 @@ test('two tabs of one browser stay in different organisations without undoing ea
   const other = await page.context().newPage();
   await other.goto('/');
   await expect(heading(other, 'Today')).toBeVisible();
-  await orgMenu(other, /Sarab Systems/).click();
-  await other.getByRole('menuitemradio', { name: 'Personal' }).click();
+  await projectButton(other, 'Qamar patient portal').click();
+  await other.getByRole('menuitem', { name: 'Personal' }).click();
   await expect(other.getByRole('heading', { name: 'No project yet' })).toBeVisible();
 
   // The first tab stays in the company. Changing its appearance asks the server for nothing else:
@@ -165,13 +163,15 @@ test('two tabs of one browser stay in different organisations without undoing ea
   page.on('request', (r) => {
     if (r.url().includes('/trpc/')) asked.push(new URL(r.url()).pathname.slice('/trpc/'.length));
   });
+  await page.getByRole('button', { name: /^Tala Mansour/ }).click();
   const saved = page.waitForResponse((r) => r.url().includes('me.updatePreferences'));
-  await page.getByRole('switch', { name: 'Dark appearance' }).click();
+  await page.getByRole('menuitemradio', { name: 'Dark' }).click();
   await saved;
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(1500);
   expect(asked).toEqual(['me.updatePreferences']);
   await expect(heading(page, 'Today')).toBeVisible();
-  await expect(orgMenu(page, /Sarab Systems/)).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
 
   // The first tab then writes the offline copy, with the company's projects in it. The second tab,
   // reloaded in the personal organisation, never shows them, even for a moment.
@@ -187,7 +187,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
   });
   await other.reload();
   await expect(other.getByRole('heading', { name: 'No project yet' })).toBeVisible();
-  await expect(orgMenu(other, /Personal/)).toBeVisible();
+  await expect(projectButton(other, 'Personal')).toBeVisible();
   expect(await other.evaluate(() => (window as unknown as { sawCompany: boolean }).sawCompany)).toBe(false);
 });
 
@@ -252,7 +252,7 @@ test('a Google or Microsoft sign-in that is cancelled or fails comes back to the
   await expect(page.getByRole('alert')).toHaveText('لهذا البريد الإلكتروني حساب هنا أُنشئ بطريقة دخول أخرى. سجّل الدخول بالطريقة التي استخدمتها من قبل.');
 });
 
-test('the account menu is a menu of choices only; the language and appearance controls are in Settings', async ({ page, browser }) => {
+test('the account menu holds the appearance and the language, Settings and signing out; Settings holds them too', async ({ page, browser }) => {
   const email = 'panel.check@example.test';
   const id = (await invite(browser, email)).split('/').pop();
   await signInAs(page, email, null);
@@ -263,20 +263,18 @@ test('the account menu is a menu of choices only; the language and appearance co
   const account = page.getByRole('button', { name: /^Panel Check/ });
   await expect(account).toHaveAttribute('aria-haspopup', 'menu');
   await account.click();
-  // The labelled layer the menu opens in; it takes the dialog role once it has faded in.
-  const panel = page.getByRole('dialog', { name: 'Account and settings' });
-  await expect(panel).toBeVisible();
-  const menu = panel.getByRole('menu', { name: 'Account and settings' });
-  await expect(menu.getByRole('menuitem', { name: 'Settings' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Keyboard shortcuts' })).toBeVisible();
-  await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+  const menu = page.getByRole('menu', { name: 'Account and settings' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('group', { name: 'Appearance' }).getByRole('menuitemradio')).toHaveText(['As the device', 'Light', 'Dark']);
+  await expect(menu.getByRole('group', { name: 'Language' }).getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true');
+  await expect(menu.getByRole('menuitem')).toHaveText(['Settings', 'Sign out']);
   // A menu holds menu items only: no radio groups, as a screen reader expects.
-  await expect(panel.getByRole('radiogroup')).toHaveCount(0);
-  const result = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  await expect(menu.getByRole('radiogroup')).toHaveCount(0);
+  const result = await new AxeBuilder({ page }).include('[role="menu"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(result.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
   // A tap outside the menu closes it, and focus goes back to the control that opened it.
   await page.mouse.click(720, 450);
-  await expect(panel).toHaveCount(0);
+  await expect(menu).toHaveCount(0);
   await expect(account).toBeFocused();
 
   await account.click();

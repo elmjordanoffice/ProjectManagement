@@ -1,9 +1,9 @@
 /**
  * What the app keeps for one person on this device, so it is there when they come back: the last
- * filter on each list, the views they saved, the command palette's recent items and which spaces
- * the sidebar lists open. Each is kept under the person, and under the project where it belongs to
- * one, so nothing crosses from one account or project to another, and all of it is forgotten when
- * they sign out. Nothing here is sent anywhere.
+ * filter on each list, the views they saved, and what they opened lately from search. Each is kept
+ * under the person, and under the project where it belongs to one, so nothing crosses from one
+ * account or project to another, and all of it is forgotten when they sign out. Nothing here is sent
+ * anywhere.
  */
 import { local } from './local';
 
