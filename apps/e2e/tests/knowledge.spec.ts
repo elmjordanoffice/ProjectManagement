@@ -129,7 +129,7 @@ test('H14: Layla’s Today counts the lessons offered and opens them, L1 with wh
   await page.goto('/today');
   await expectPage(page, 'Today');
   await expect(lessons).toHaveCount(offered > 2 ? 1 : 0);
-  if (offered > 2) expect(parseInt((await lessons.textContent())!, 10)).toBe(offered - 2);
+  if (offered > 2) await expect(lessons).toHaveText(new RegExp(`^${offered - 2}\\D`));
   await page.goto('/plan/decisions?view=from-others');
 
   // The risk names the lesson it came from, and L1's own page stays closed to Layla, who is not on QLR.
