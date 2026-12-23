@@ -17,7 +17,7 @@ import { DotsThreeIcon } from '../ui/icons';
 import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { canUpdateProgress } from '../plan/TaskSheet';
-import { phaseOf } from './TaskRow';
+import { phaseOf } from './phase';
 import type { Grouping } from './filters';
 import type { CardEstimate } from './estimates';
 import { TaskCard } from './TaskCard';

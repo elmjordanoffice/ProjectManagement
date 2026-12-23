@@ -25,7 +25,6 @@ import type { PlanSnapshot } from '../plan/data';
 import { PersonButton } from '../people/PersonSheet';
 import { day, days } from '../plan/format';
 import { dayNumber, isoOf } from '../plan/scale';
-import { alpha } from '../plan/Timeline';
 import { loadLevel, weeksToFit, WEEKS_MIN, type LoadLevel } from './load';
 import { TaskRow } from './TaskRow';
 import { overloadText, weekLoad } from '../visuals/names';
@@ -440,4 +439,12 @@ function Legend({ look, label }: { look: { fill: string; edge: string | null }; 
       </Text>
     </View>
   );
+}
+
+/** A colour of the theme, let through. */
+function alpha(hex: string, a: number): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  return `${hex}${Math.round(a * 255)
+    .toString(16)
+    .padStart(2, '0')}`;
 }

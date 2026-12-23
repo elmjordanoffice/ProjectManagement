@@ -16,17 +16,17 @@
  * from indenting, outdenting and moving, they are saved against the rows as the plan on screen
  * shows them.
  */
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { useToast } from '../ui';
 import { calendarOf, recordedProgress, refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
 import { readPredecessors } from './format';
 import { outdentKeepsRows, sequenceLinks, shiftedStarts, tasksIn, topMost } from './selection';
 import type { ImportPlan } from './transferFiles';
+import { useSaid } from './said';
 import { UndoHistory, type Ref, type UndoStep } from './undo';
 import { OwnChanges, OwnLists } from './versions';
 
@@ -140,6 +140,7 @@ export interface PlanActions {
 }
 
 const Ctx = createContext<PlanActions | null>(null);
+const HistoryCtx = createContext<UndoHistory | null>(null);
 
 const KNOWN = new Set([
   'changedElsewhere', 'wouldLoop', 'summaryLink', 'summaryRollsUp', 'cannotIndent', 'cannotOutdent',
@@ -173,7 +174,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
-  const toast = useToast();
+  const toast = useSaid();
   const { org, project } = useSession();
   const projectId = project?.id ?? '';
   // One history per project in one organisation: switching either starts a new one.
@@ -835,7 +836,18 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
     };
   }, [attempt, client, history, own, people, predecessors, projectId, refresh, scope, latest, shownAt, t, toast]);
 
-  return <Ctx.Provider value={actions}>{children}</Ctx.Provider>;
+  return (
+    <HistoryCtx.Provider value={history}>
+      <Ctx.Provider value={actions}>{children}</Ctx.Provider>
+    </HistoryCtx.Provider>
+  );
+}
+
+/** Whether there is a change to undo, and one to make again. */
+export function useCanUndo(): { undo: boolean; redo: boolean } {
+  const history = useContext(HistoryCtx);
+  if (!history) throw new Error('useCanUndo needs PlanActionsProvider');
+  return { undo: useSyncExternalStore(history.subscribe, history.canUndo, history.canUndo), redo: useSyncExternalStore(history.subscribe, history.canRedo, history.canRedo) };
 }
 
 export function usePlanActions(): PlanActions {

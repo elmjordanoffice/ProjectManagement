@@ -181,3 +181,22 @@ describe('the plan’s undo history', () => {
     expect(history.takeRedo(A)).toBeUndefined();
   });
 });
+
+describe('the buttons that undo and redo', () => {
+  it('hear of every change to what they can do', async () => {
+    const history = new UndoHistory();
+    const seen: [boolean, boolean][] = [];
+    const stop = history.subscribe(() => seen.push([history.canUndo(), history.canRedo()]));
+    history.enter(A);
+    history.push(A, change('t', 1, 2));
+    expect(seen.at(-1)).toEqual([true, false]);
+    await undo(history);
+    expect(seen.at(-1)).toEqual([false, true]);
+    await redo(history);
+    expect(seen.at(-1)).toEqual([true, false]);
+    stop();
+    const heard = seen.length;
+    history.push(A, change('u', 1, 2));
+    expect(seen).toHaveLength(heard);
+  });
+});

@@ -1,0 +1,364 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { View } from 'react-native';
+import { scheduleWords } from '@almodeer/i18n';
+import { useInFrame } from '../kit/frame/FrameTop';
+import { useLook } from '../kit/look';
+import { Act, Either, Filter, Go, Loading, NotLoaded, NotShared, Second, Tool } from '../kit/parts';
+import { Words } from '../kit/Words';
+import { Workbench } from '../kit/Workbench';
+import { useCanUndo } from '../plan/actions';
+import { CalendarSheet } from '../plan/CalendarSheet';
+import { ContractMilestonesOffer } from '../plan/ContractMilestones';
+import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../plan/data';
+import { PasteSheet } from '../plan/PasteSheet';
+import { QuickAddSheet } from '../plan/QuickAdd';
+import { useHeard } from '../plan/said';
+import { rowAfter } from '../plan/selection';
+import { AddSprintsSheet } from '../plan/SprintLane';
+import { PlanExportSheet, PlanImportSheet } from '../plan/Transfer';
+import { ArrowUUpLeftIcon, ArrowUUpRightIcon, PlusIcon } from '../ui/icons';
+import { isWeb } from '../ui/web';
+import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, SaidBar } from './Bars';
+import { EmptySchedule } from './EmptySchedule';
+import { FilterMenu, filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
+import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
+import { useSession } from '../state/session';
+import { ByDate, ByPhase } from './Phone';
+import { StartPanel } from './StartPanel';
+import type { Place } from './Surface';
+import { Table, type TableHandle } from './Table';
+import { Timeline, type TimelineHandle } from './Timeline';
+import { sentenceOf, useSchedule, type SchedulePage } from './useSchedule';
+import { useScheduleKeys } from './useScheduleKeys';
+
+const WHAT_IF = '/plan/what-if';
+
+/** The Schedule: every task on its days, as planned or from today, and everything that is done to them. */
+export function ScheduleScreen() {
+  const { locale, m, layout } = useLook();
+  const sees = useSeesPlan();
+  const plan = usePlan();
+  const { me } = useSession();
+  const { viewers } = usePlanLive();
+  const w = useMemo(() => scheduleWords(locale, plan.data?.today ?? ''), [locale, plan.data?.today]);
+  useInFrame({ name: w.name });
+  if (plan.data && sees) return <Desk snapshot={plan.data} viewers={viewers.filter((v) => v.userId !== me.user.id).map((v) => v.name)} />;
+  return (
+    <Workbench name={w.name} flow>
+      {!sees ? (
+        <NotShared back={{ words: m.nav.spaces.today, href: '/today' }} />
+      ) : plan.isError ? (
+        <NotLoaded error={plan.error} onRetry={() => void plan.refetch()} />
+      ) : (
+        <Loading blocks={layout === 'phone' ? [{ kind: 'button' }, { kind: 'rows', count: 7 }] : [{ kind: 'button' }, { kind: 'drawing', height: 44 }, { kind: 'rows', count: 8 }]} />
+      )}
+    </Workbench>
+  );
+}
+
+function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[] }) {
+  const page = useSchedule(snapshot);
+  const { w, phone, reading, chosen, canEdit, rows } = page;
+  const { layout } = useLook();
+  const desktop = layout === 'desktop';
+  const [said, hush] = useHeard(!page.taskOpen);
+  const area = useRef<ComponentRef<typeof View>>(null);
+  const timeline = useRef<TimelineHandle>(null);
+  const table = useRef<TableHandle>(null);
+  const show = useCallback((id: string) => (timeline.current ?? table.current)?.show(id), []);
+  useScheduleKeys(page, area, show);
+  const { atToday } = page;
+  useEffect(() => {
+    if (atToday) timeline.current?.toToday();
+  }, [atToday]);
+  // On a phone the answer is read at the top of the list; its action says it again once that has gone.
+  const [gone, setGone] = useState(false);
+  const answer = useRef<ComponentRef<typeof View>>(null);
+  const answering = phone && reading === 'today';
+  useEffect(() => {
+    const node = answer.current as unknown as Element | null;
+    if (!isWeb || !answering || !node) return;
+    const seen = new IntersectionObserver(([entry]) => setGone(!entry!.isIntersecting));
+    seen.observe(node);
+    return () => seen.disconnect();
+  }, [answering]);
+
+  const empty = snapshot.tasks.length === 0;
+  const waits = reading === 'today' || chosen.size > 0;
+  const AddButton = waits ? Second : Go;
+  const whatIf = canEdit ? WHAT_IF : null;
+  const letGo = () => {
+    page.setReturnTo(page.current);
+    page.chooseNone();
+  };
+  const bar =
+    chosen.size && canEdit ? (
+      <PickBar snapshot={snapshot} chosen={chosen} w={w} outline onAssign={() => page.setOpen('assign')} onShift={() => page.setOpen('shift')} onDelete={() => page.setOpen('remove')} onClear={letGo} />
+    ) : page.moved ? (
+      <MovedBar
+        moved={page.moved.count}
+        undo={() => {
+          page.moved!.undo();
+          page.forgetMoved();
+        }}
+        w={w}
+      />
+    ) : reading === 'today' ? (
+      !phone ? (
+        <MoveBar landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
+      ) : page.move?.count ? (
+        <HeldBar landing={page.landing} move={page.move} w={w} gone={gone} />
+      ) : null
+    ) : null;
+
+  return (
+    <Workbench
+      name={w.name}
+      count={empty ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
+      views={empty ? undefined : phone ? <Filter label={w.views} kinds={[{ id: 'date', words: w.byDate }, { id: 'phase', words: w.byPhase }]} chosen={page.phoneView} onChoose={page.setPhoneView} /> : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
+      end={
+        <>
+          {desktop && canEdit ? <UndoTools page={page} /> : null}
+          {empty && !canEdit ? null : (
+            <View>
+              <MoreMenu page={page} />
+            </View>
+          )}
+          {!canEdit ? null : phone ? <Tool icon={PlusIcon} label={w.add} onPress={() => void page.add()} /> : (
+            <View style={{ marginStart: 10 }}>
+              <AddButton onPress={() => void page.add()}>{w.add}</AddButton>
+            </View>
+          )}
+        </>
+      }
+      row={
+        empty ? undefined : (
+          <>
+            {phone ? <Readings page={page} /> : <Filter small label={w.show} kinds={filtersOf(page, false)} chosen={page.filter} onChoose={page.setFilter} />}
+            <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, phone || desktop ? { marginStart: 'auto' } : { width: '100%', justifyContent: 'space-between' }]}>
+              {phone ? (
+                <FilterMenu page={page} />
+              ) : (
+                <>
+                  <Readings page={page} />
+                  {page.view === 'timeline' ? <ZoomMenu page={page} onToday={() => timeline.current?.toToday()} /> : null}
+                  {page.view === 'timeline' && desktop ? <LayersMenu page={page} /> : null}
+                </>
+              )}
+            </View>
+          </>
+        )
+      }
+      foot={
+        said || bar ? (
+          <View style={{ gap: 8 }}>
+            {said ? <SaidBar said={said} w={w} onGone={hush} /> : null}
+            {bar}
+          </View>
+        ) : undefined
+      }
+    >
+      {empty ? (
+        <EmptySchedule today={snapshot.today} contract={page.contract?.on ?? null} canEdit={canEdit} w={w} onImport={() => page.setOpen('import')} />
+      ) : (
+        <>
+          <Aside page={page} viewers={viewers} />
+          <View ref={area} style={phone ? null : { flex: 1, minHeight: 0 }}>
+            {answering ? (
+              <View ref={answer}>
+                <PhoneAnswer landing={page.landing} move={page.move} w={w} whatIf={whatIf} />
+              </View>
+            ) : null}
+            {rows.length ? <Rows page={page} timeline={timeline} table={table} /> : <NoneShown page={page} />}
+          </View>
+        </>
+      )}
+      <Panels page={page} />
+    </Workbench>
+  );
+}
+
+function UndoTools({ page: { w, actions } }: { page: SchedulePage }) {
+  const can = useCanUndo();
+  return (
+    <>
+      <Tool icon={ArrowUUpLeftIcon} directional label={w.undo} keys="Control+Z Meta+Z" off={!can.undo} onPress={() => void actions.undo()} />
+      <Tool icon={ArrowUUpRightIcon} directional label={w.redo} keys="Control+Shift+Z Meta+Shift+Z" off={!can.redo} onPress={() => void actions.redo()} />
+    </>
+  );
+}
+
+function Readings({ page: { w, reading, setReading } }: { page: SchedulePage }) {
+  return (
+    <Either
+      label={w.reading.label}
+      ways={[
+        { id: 'plan', words: w.reading.plan },
+        { id: 'today', words: w.reading.today },
+      ]}
+      chosen={reading}
+      onChoose={setReading}
+    />
+  );
+}
+
+/** What the Schedule doesn't hold yet, one short line each, and who else has it open. */
+function Aside({ page, viewers }: { page: SchedulePage; viewers: string[] }) {
+  const { w, snapshot, canEdit, filter } = page;
+  const out = snapshot.agile?.notInSprint ?? 0;
+  const first = filter === 'conflicts' ? [...page.conflicts][0] : undefined;
+  return (
+    <>
+      {canEdit ? <ContractMilestonesOffer w={w} /> : null}
+      {out ? (
+        <View testID="schedule-not-in-sprint" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+          <Words as="note">{w.count(w.sprints.out, out)}</Words>
+          <Act small href="/plan/backlog">
+            {w.sprints.backlog}
+          </Act>
+        </View>
+      ) : null}
+      {first ? <Broken page={page} id={first[0]} /> : null}
+      {viewers.length ? (
+        <Words as="note" tone="mute">
+          {w.fill(w.alsoOpen, { names: w.names(viewers) })}
+        </Words>
+      ) : null}
+    </>
+  );
+}
+
+/** Why a row can't be kept as it is written, and the one way out of it. */
+function Broken({ page, id }: { page: SchedulePage; id: string }) {
+  const { w, snapshot, conflicts, canEdit, actions } = page;
+  const task = snapshot.tasks.find((x) => x.id === id);
+  const { why, linkId } = conflicts.get(id)!;
+  if (!task) return null;
+  const link = snapshot.links.find((x) => x.id === linkId);
+  const fix = () => void (link ? actions.removeLink(link) : actions.updateTask(task, { constraint: { type: 'ASAP', date: null } }));
+  return (
+    <View role="status" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+      <Words as="note">
+        <Words weight="600">{task.name}</Words> {w.conflict[why]}
+      </Words>
+      {canEdit ? (
+        <Act small onPress={fix}>
+          {w.conflict.fix}
+        </Act>
+      ) : null}
+    </View>
+  );
+}
+
+function NoneShown({ page: { w, setFilter } }: { page: SchedulePage }) {
+  return (
+    <View style={{ paddingVertical: 24, gap: 10 }}>
+      <Words tone="mute">{w.noneShown}</Words>
+      <View style={{ flexDirection: 'row' }}>
+        <Act onPress={() => setFilter('all')}>{w.showAll}</Act>
+      </View>
+    </View>
+  );
+}
+
+function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.RefObject<TimelineHandle | null>; table: React.RefObject<TableHandle | null> }) {
+  const { w, snapshot, rows, every, reading, contract, lane } = page;
+  const place = useRef<Place | null>(null);
+  const tablePlace = useRef<Place | null>(null);
+  const said = sentenceOf(page);
+  if (page.phone) {
+    const list = { rows, today: snapshot.today, reading, w, onOpen: page.openTask, picks: page.several ? page.chosen : null, onChoose: page.choose };
+    return page.phoneView === 'date' ? <ByDate {...list} /> : <ByPhase {...list} every={every} contract={contract} lane={lane} onFold={page.fold} />;
+  }
+  if (page.view === 'table') {
+    return (
+      <Table
+        ref={table}
+        rows={rows}
+        plan={snapshot}
+        today={snapshot.today}
+        reading={reading}
+        chosen={page.chosen}
+        changed={page.changed}
+        current={page.current}
+        detailOf={page.detailOf}
+        w={w}
+        editing={page.editing}
+        onEdit={page.edit}
+        onSave={(at, text) => void page.save(at, text)}
+        onOpen={page.openTask}
+        onFold={page.fold}
+        onChoose={page.choose}
+        onCurrent={page.stand}
+        place={tablePlace}
+      />
+    );
+  }
+  return (
+    <Timeline
+      ref={timeline}
+      rows={rows}
+      every={every}
+      links={snapshot.links}
+      today={snapshot.today}
+      contract={contract}
+      reading={reading}
+      zoom={page.zoom}
+      layers={page.layers}
+      chosen={page.chosen}
+      changed={page.changed}
+      several={page.several}
+      current={page.current}
+      canEdit={page.canEdit}
+      lane={lane}
+      sentence={said}
+      sayings={page.sayings}
+      saidOf={page.saidOf}
+      w={w}
+      pulling={page.pulling}
+      onPull={page.setPull}
+      onDrop={(pull) => void page.drop(pull)}
+      onOpen={page.openTask}
+      onFold={page.fold}
+      onChoose={page.choose}
+      onCurrent={page.stand}
+      onHold={page.hold}
+      place={place}
+    />
+  );
+}
+
+/** Whatever is open over the Schedule. */
+function Panels({ page }: { page: SchedulePage }) {
+  const { open, close, snapshot, chosen, w, canEdit, paste, starting, layers, zoom } = page;
+  const { agile } = snapshot;
+  const some = { snapshot, chosen, w, onClose: close };
+  return (
+    <>
+      {open === 'assign' ? <AssignPanel {...some} /> : null}
+      {open === 'shift' ? <ShiftPanel {...some} /> : null}
+      {open === 'remove' ? (
+        <RemovePanel
+          {...some}
+          onDone={() => {
+            close();
+            page.setReturnTo(rowAfter(page.rows.map((row) => row.task), chosen));
+            page.chooseNone();
+          }}
+        />
+      ) : null}
+      {open === 'keys' ? <KeysPanel canEdit={canEdit} w={w} onClose={close} /> : null}
+      {open === 'export' ? <PlanExportSheet open snapshot={snapshot} zoom={zoom === 'fit' ? 'months' : zoom} critical={layers.path} baseline={layers.baseline} onClose={close} /> : null}
+      {canEdit ? (
+        <>
+          <CalendarSheet open={open === 'days'} snapshot={snapshot} onClose={close} />
+          <PlanImportSheet open={open === 'import'} onClose={close} />
+          <QuickAddSheet open={open === 'quickAdd'} snapshot={snapshot} onClose={close} onAdded={page.stand} />
+          {paste ? <PasteSheet snapshot={snapshot} text={paste.text} afterTaskId={paste.afterTaskId} onClose={() => page.setPaste(null)} /> : null}
+          {starting ? <StartPanel key={starting.task.id} row={starting} snapshot={snapshot} w={w} onClose={page.stopStarting} /> : null}
+        </>
+      ) : null}
+      {open === 'sprints' && agile ? <AddSprintsSheet weeks={agile.sprintWeeks} lastEndsOn={page.lane?.sprints.map((s) => s.endsOn).sort().at(-1) ?? null} today={snapshot.today} weekStart={snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1} onClose={close} /> : null}
+    </>
+  );
+}

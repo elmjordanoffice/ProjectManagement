@@ -1,0 +1,311 @@
+import { useEffect, useRef, useState } from 'react';
+import { View, type ViewStyle } from 'react-native';
+import type { ScheduleWords } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
+import { useLook } from '../kit/look';
+import { Act, Done, FootBar, Go, Menu, Tool, useTell } from '../kit/parts';
+import { Warning } from '../kit/parts/Warning';
+import { Target } from '../kit/Target';
+import { Words } from '../kit/Words';
+import { usePlanActions } from '../plan/actions';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
+import type { PlanSaid } from '../plan/said';
+import { canIndent, canMove, canOutdent, sequenceLinks, tasksIn, topMost } from '../plan/selection';
+import { Icon, type IconComponent } from '../ui/Icon';
+import { ArrowDownIcon, ArrowUpIcon, CalendarDotsIcon, CheckCircleIcon, LinkSimpleIcon, TextIndentIcon, TextOutdentIcon, TrashIcon, UserPlusIcon, XIcon } from '../ui/icons';
+import { domProps } from '../ui/web';
+import { outlineKeys } from './keys';
+
+/** Where the project's own milestone lands if everything unfinished starts today, and what the plan would lose by it. */
+export interface Landing {
+  /** If the rest goes to plan. */
+  on: string;
+  late: boolean;
+  /** The plan's own day for it, while that is another. */
+  planned: string | null;
+  missed: number;
+}
+
+/** What the move would do. Only those who can make it are asked. */
+export interface Move {
+  count: number;
+  kept: number;
+  /** Sprints whose days have passed are closed first. */
+  closeFirst: string[];
+  waiting: boolean;
+  go: () => void;
+}
+
+const LAND = 'schedule-move';
+/** How long a line about what was done stays; twice that while it holds the way back. */
+const STAYS = 6000;
+
+function Lands({ landing, w }: { landing: Landing; w: ScheduleWords }) {
+  return (
+    <Words weight="600">
+      {w.foot.lands}
+      <Words tone={landing.late ? 'lateInk' : 'ink'} weight="600" piece>
+        {w.long(landing.on)}
+      </Words>{' '}
+      <Words weight="600" piece>
+        {w.foot.basis}
+      </Words>
+    </Words>
+  );
+}
+
+/** What the plan says until it is moved, and what would be missed. */
+function under(landing: Landing | null, move: Move | null, w: ScheduleWords, short: boolean): string {
+  const said = [
+    !short && landing?.planned ? w.fill(w.foot.until, { date: w.long(landing.planned) }) : null,
+    landing?.missed ? w.count(w.foot.wouldMiss, landing.missed) : null,
+    ...(move?.closeFirst ?? []).map((name) => w.named(w.foot.closeFirst, name)),
+    move?.kept ? w.count(w.foot.kept, move.kept) : null,
+    move && move.count === 0 ? w.foot.nothingToMove : null,
+  ];
+  return said.filter(Boolean).join(' ');
+}
+
+/** The dates from today, and the one action that makes them the plan's. */
+export function MoveBar({ landing, move, w, whatIf }: { landing: Landing | null; move: Move | null; w: ScheduleWords; whatIf: string | null }) {
+  const { layout } = useLook();
+  const note = under(landing, move, w, layout === 'tablet');
+  return (
+    <FootBar
+      acts={
+        move ? (
+          <>
+            {whatIf ? <Act href={whatIf}>{w.foot.whatIf}</Act> : null}
+            {move.count ? (
+              <Go onPress={move.go} waiting={move.waiting} landing={LAND}>
+                {w.count(w.foot.move, move.count)}
+              </Go>
+            ) : null}
+          </>
+        ) : undefined
+      }
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {landing ? <Lands landing={landing} w={w} /> : null}
+        {note ? (
+          <Words as="note" tone="mute">
+            {note}
+          </Words>
+        ) : null}
+      </View>
+    </FootBar>
+  );
+}
+
+/** On a phone the answer stands at the top of the list, and only its action is held at the foot. */
+export function PhoneAnswer({ landing, move, w, whatIf }: { landing: Landing | null; move: Move | null; w: ScheduleWords; whatIf: string | null }) {
+  const note = under(landing, move, w, false);
+  return (
+    <View style={{ marginTop: 12, marginBottom: 4 }}>
+      {landing ? <Lands landing={landing} w={w} /> : null}
+      {note ? (
+        <View style={{ marginTop: 3 }}>
+          <Words as="note" tone="mute">
+            {note}
+          </Words>
+        </View>
+      ) : null}
+      {whatIf && move ? (
+        <Act small href={whatIf}>
+          {w.foot.whatIf}
+        </Act>
+      ) : null}
+    </View>
+  );
+}
+
+/** The held action: alone while the answer over the list is in sight, and beside its short form once that has gone. */
+export function HeldBar({ landing, move, w, gone }: { landing: Landing | null; move: Move; w: ScheduleWords; gone: boolean }) {
+  const { c, float, scale } = useLook();
+  const said = gone && landing;
+  const big = scale >= 1.4;
+  return (
+    <View style={{ flexDirection: said && big ? 'column' : 'row', alignItems: said && big ? 'stretch' : 'center', gap: 14, padding: 8, borderRadius: corners.card, backgroundColor: c.raised, boxShadow: `0 0 0 1px ${c.hair}, ${float}` }}>
+      {said ? (
+        <View style={{ flex: big ? undefined : 1, paddingStart: 10 }}>
+          <Words weight="600" tone={landing.late ? 'lateInk' : 'ink'} piece>
+            {w.fill(w.foot.short, { date: w.day(landing.on) })}
+          </Words>
+          <Words as="small" tone="mute">
+            {w.foot.basis}
+          </Words>
+        </View>
+      ) : null}
+      <View style={said && !big ? null : { flex: big && said ? undefined : 1 }}>
+        <Go onPress={move.go} waiting={move.waiting} wide={!said || big} landing={LAND}>
+          {w.count(w.foot.move, move.count)}
+        </Go>
+      </View>
+    </View>
+  );
+}
+
+/** What the move did, in its place, with the way back. */
+export function MovedBar({ moved, undo, w }: { moved: number; undo: () => void; w: ScheduleWords }) {
+  const { layout } = useLook();
+  return (
+    <FootBar>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Done words={w.count(w.foot.moved, moved)} undo={undo} landing={LAND} />
+        {layout === 'phone' ? null : (
+          <Words as="note" tone="mute">
+            {w.foot.stays}
+          </Words>
+        )}
+      </View>
+    </FootBar>
+  );
+}
+
+/** What was just done, or why it couldn't be, over the foot, with the way back. It is read out as it comes. */
+export function SaidBar({ said, w, onGone }: { said: PlanSaid; w: ScheduleWords; onGone: () => void }) {
+  const tell = useTell();
+  const gone = useRef(onGone);
+  useEffect(() => {
+    gone.current = onGone;
+  });
+  useEffect(() => {
+    if (said.tone === 'success') tell(said.words);
+    const wait = setTimeout(() => gone.current(), said.undo || said.tone === 'error' ? STAYS * 2 : STAYS);
+    return () => clearTimeout(wait);
+  }, [said, tell]);
+  return (
+    <FootBar acts={<Tool icon={XIcon} label={w.letGo} onPress={onGone} />}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {said.tone === 'success' ? (
+          <Done words={said.words} undo={said.undo} />
+        ) : (
+          <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+            <Warning beside="body" size={18} />
+            <Words weight="600" style={{ flexShrink: 1 }}>
+              {said.words}
+            </Words>
+          </View>
+        )}
+      </View>
+    </FootBar>
+  );
+}
+
+const Rule = () => {
+  const { c } = useLook();
+  return <View aria-hidden style={{ width: 1, height: 28, marginHorizontal: 6, backgroundColor: c.hair }} />;
+};
+
+/** A tool of the bar with its word beside it. */
+function Pick({ icon, words, onPress, off, opens }: { icon: IconComponent; words: string; onPress: () => void; off?: boolean; opens?: { menu: true; open: boolean } }) {
+  const { c } = useLook();
+  return (
+    <Target
+      to={{ onPress: off ? () => undefined : onPress }}
+      off={!!off}
+      aria-expanded={opens?.open}
+      {...domProps({ 'aria-haspopup': opens ? 'menu' : 'dialog' })}
+      style={({ hovered }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderRadius: corners.field, backgroundColor: hovered && !off ? c.hover : undefined })}
+    >
+      <Icon icon={icon} size={20} color={off ? c.planned : c.ink} />
+      <Words as="note" weight="600" tone={off ? 'mute' : 'ink'} piece>
+        {words}
+      </Words>
+    </Target>
+  );
+}
+
+const STATUSES: PlanTask['status'][] = ['not_started', 'in_progress', 'done'];
+
+/**
+ * What can be done to several tasks at once, over the foot of what they were chosen in. Each is one change that one undo
+ * takes back. `outline` holds the tools that move rows in the plan, where the rows stand in the plan's own order.
+ */
+export function PickBar({ snapshot, chosen, w, outline, onAssign, onShift, onDelete, onClear }: { snapshot: PlanSnapshot; chosen: ReadonlySet<string>; w: ScheduleWords; outline: boolean; onAssign: () => void; onShift: () => void; onDelete: () => void; onClear: () => void }) {
+  const actions = usePlanActions();
+  const { layout, rtl, scale } = useLook();
+  const [busy, setBusy] = useState(false);
+  const going = useRef(false);
+  const tasks = tasksIn(snapshot.tasks, chosen);
+  const tops = topMost(snapshot.tasks, chosen);
+  const chain = sequenceLinks(snapshot.tasks, chosen, snapshot.links).length > 0;
+  const none = tasks.length === 0;
+  const keys = outlineKeys(rtl);
+  const small = layout !== 'desktop' || scale >= 1.25;
+  // One press is one change: a second while the first is on its way would move the rows twice.
+  const once = (run: () => Promise<unknown>) => () => {
+    if (going.current) return;
+    going.current = true;
+    setBusy(true);
+    void run().finally(() => {
+      going.current = false;
+      setBusy(false);
+    });
+  };
+  const item = (icon: IconComponent, words: string, onPress: () => void, off: boolean, opens?: { menu: true; open: boolean }) =>
+    small ? <Tool icon={icon} label={words} onPress={onPress} off={off} {...(opens ? { opens } : {})} /> : <Pick icon={icon} words={words} onPress={onPress} off={off} {...(opens ? { opens } : {})} />;
+  const b = w.bulk;
+  const count = (
+    <Words as="note" weight="600" piece>
+      {w.count(w.chosen, chosen.size)}
+    </Words>
+  );
+  const change = (
+    <>
+      {item(UserPlusIcon, b.assign, onAssign, none)}
+      {item(CalendarDotsIcon, b.shift, onShift, none)}
+      <Menu
+        label={b.status}
+        button={({ opens, onPress }) => item(CheckCircleIcon, b.status, onPress, none, opens)}
+        groups={[STATUSES.map((status) => ({ words: w.statuses[status], onPress: once(() => actions.setStatusMany(chosen, status)) }))]}
+      />
+      {item(LinkSimpleIcon, b.link, once(() => actions.linkInSequence(chosen)), !chain || busy)}
+    </>
+  );
+  const place = outline ? (
+    <>
+      <Tool icon={TextOutdentIcon} directional label={b.outdent} keys={`Alt+Shift+${keys.outdent}`} off={busy || !canOutdent(tops)} onPress={once(() => actions.outdent(tops))} />
+      <Tool icon={TextIndentIcon} directional label={b.indent} keys={`Alt+Shift+${keys.indent}`} off={busy || !canIndent(snapshot.tasks, tops)} onPress={once(() => actions.indent(tops))} />
+      <Tool icon={ArrowUpIcon} label={b.up} keys="Alt+Shift+ArrowUp" off={busy || !canMove(snapshot.tasks, tops, 'up')} onPress={once(() => actions.move(tops, 'up'))} />
+      <Tool icon={ArrowDownIcon} label={b.down} keys="Alt+Shift+ArrowDown" off={busy || !canMove(snapshot.tasks, tops, 'down')} onPress={once(() => actions.move(tops, 'down'))} />
+    </>
+  ) : null;
+  const remove = <Tool icon={TrashIcon} label={b.delete} keys="Delete" onPress={onDelete} />;
+  const letGo = <Tool icon={XIcon} label={b.none} keys="Escape" onPress={onClear} />;
+  const end: ViewStyle = { marginStart: 'auto', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' };
+  if (layout === 'phone') {
+    return (
+      <FootBar tight>
+        <View role="toolbar" aria-label={b.label} style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
+            {count}
+            <View style={end}>
+              {place}
+              {letGo}
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginStart: -12 }}>
+            {change}
+            <View style={end}>{remove}</View>
+          </View>
+        </View>
+      </FootBar>
+    );
+  }
+  return (
+    <FootBar tight>
+      {count}
+      <Rule />
+      <View role="toolbar" aria-label={b.label} style={{ flex: 1, flexDirection: 'row', flexWrap: small ? 'wrap' : 'nowrap', alignItems: 'center' }}>
+        {change}
+        <View style={end}>
+          {place}
+          {place ? <Rule /> : null}
+          {remove}
+          {letGo}
+        </View>
+      </View>
+    </FootBar>
+  );
+}

@@ -42,12 +42,6 @@ export function todayState(task: Stated, today: string): TodayState | null {
   return task.start <= today && task.finish >= today ? 'underway' : null;
 }
 
-/** The wash a row for today takes: the today line's blue for work under way or starting today, amber for work that should have started or is due. */
-export function todayWash(state: TodayState | null, c: { todayWash: string; notStartedWash: string }): string | null {
-  if (state === null) return null;
-  return state === 'underway' || state === 'startsToday' ? c.todayWash : c.notStartedWash;
-}
-
 /** The word a row says for its state. A late piece that also waits says both: it counts among the late, and its owner cannot start it. */
 export function stateWord(m: Messages, task: Stated, today: string): string {
   const state = rowState(task, today);

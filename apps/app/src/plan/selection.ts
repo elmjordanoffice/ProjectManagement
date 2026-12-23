@@ -52,6 +52,14 @@ export function tasksIn<T extends Row>(tasks: readonly T[], selected: ReadonlySe
   return tasks.filter((t) => !t.summary && (selected.has(t.id) || ancestorChosen(t, byId, selected))).sort((a, b) => a.row - b.row);
 }
 
+/** Of the rows in the order shown, the one that takes the keyboard once the chosen ones are gone: the next that stays, or the last. */
+export function rowAfter<T extends Row>(shown: readonly T[], selected: ReadonlySet<string>): string | null {
+  const byId = new Map(shown.map((t) => [t.id, t]));
+  const goes = (t: T) => selected.has(t.id) || ancestorChosen(t, byId, selected);
+  const last = shown.findLastIndex(goes);
+  return (shown.slice(last + 1).find((t) => !goes(t)) ?? shown.findLast((t) => !goes(t)))?.id ?? null;
+}
+
 const siblingsOf = <T extends Row>(tasks: readonly T[], task: T) => tasks.filter((t) => t.parentId === task.parentId).sort((a, b) => a.row - b.row);
 
 /**
@@ -107,4 +115,14 @@ export function sequenceLinks<T extends Row>(
 /** New starts for shifting tasks by working days, later for positive days and earlier for negative ones, on the project's calendar. */
 export function shiftedStarts<T extends Row>(tasks: readonly T[], days: number, calendar: Calendar): { taskId: string; version: number; start: string }[] {
   return tasks.map((t) => ({ taskId: t.id, version: t.version, start: calendar.addWorkdays(t.mode === 'manual' ? (t.manualStart ?? t.start) : t.start, days) }));
+}
+
+/** How a click chooses rows: this row alone, the rows from the selected one to it (Shift), or this one added or taken out (Ctrl or Cmd). */
+export type PickHow = 'only' | 'range' | 'toggle';
+
+export function pickHow(event: unknown): PickHow {
+  const e = event as { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean } | undefined;
+  if (e?.shiftKey) return 'range';
+  if (e?.metaKey || e?.ctrlKey) return 'toggle';
+  return 'only';
 }

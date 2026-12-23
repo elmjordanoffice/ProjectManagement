@@ -3,17 +3,16 @@
  * is chosen, in the Project plan and in All tasks. Each change is one change that one undo puts
  * back. The bar is only for those who change the plan; the server refuses anyone else.
  */
-import { useRef, useState } from 'react';
+import { forwardRef, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, ConfirmDialog, Material, MenuItem, MenuSection, Popover, RadioGroup, Segmented, Sheet, Text, TextField, type PressRef } from '../ui';
+import { Button, ConfirmDialog, Icon, Material, MenuItem, MenuSection, Popover, Press, RadioGroup, Segmented, Sheet, Text, TextField, Tooltip, type IconComponent, type PressRef } from '../ui';
 import { ArrowsLeftRightIcon, CheckCircleIcon, FlowArrowIcon, TrashIcon, UserPlusIcon, XIcon } from '../ui/icons';
 import { usePlanActions } from './actions';
 import type { PlanSnapshot, PlanTask } from './data';
 import { sequenceLinks, tasksIn, topMost } from './selection';
-import { ToolButton } from './Toolbar';
 
 const STATUSES: PlanTask['status'][] = ['not_started', 'in_progress', 'done'];
 
@@ -207,3 +206,59 @@ function ShiftSheet({ count, onClose, onShift }: { count: number; onClose: () =>
     </Sheet>
   );
 }
+
+const ToolButton = forwardRef<
+  PressRef,
+  {
+    icon: IconComponent;
+    label: string;
+    showLabel?: boolean;
+    onPress: () => void;
+    active?: boolean;
+    disabled?: boolean;
+    primary?: boolean;
+    shortcut?: string;
+    directional?: boolean;
+    haspopup?: 'menu' | 'dialog';
+  }
+>(function ToolButton({ icon, label, showLabel, onPress, active, disabled, primary, shortcut, directional, haspopup }, ref) {
+  const t = useTheme();
+  const ink = primary ? t.c.onButton : active ? t.c.onButton : t.c.ink;
+  return (
+    <Press
+      ref={ref}
+      role="button"
+      aria-label={label}
+      aria-pressed={active === undefined ? undefined : active}
+      aria-haspopup={haspopup}
+      aria-keyshortcuts={shortcut}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ hovered, pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        height: t.touch ? 44 : 32,
+        minWidth: t.touch ? 44 : 32,
+        justifyContent: 'center',
+        paddingHorizontal: showLabel ? space[3] : 0,
+        borderRadius: radius.pill,
+        opacity: disabled ? 0.4 : 1,
+        backgroundColor: primary || active ? t.c.button : pressed ? t.c.fill : hovered ? t.c.glassHover : 'transparent',
+      })}
+    >
+      {({ hovered, focusVisible }) => (
+        <>
+          <Icon icon={icon} size={18} color={ink} directional={directional} />
+          {showLabel ? (
+            <Text variant="footnote" weight="600" style={{ color: ink }} numberOfLines={1}>
+              {label}
+            </Text>
+          ) : null}
+          {/* An icon alone says its name on hover and focus; a labelled button says only its shortcut's keys there (UX-34). */}
+          {!showLabel || shortcut ? <Tooltip label={label} shortcut={shortcut} show={hovered || focusVisible} /> : null}
+        </>
+      )}
+    </Press>
+  );
+});

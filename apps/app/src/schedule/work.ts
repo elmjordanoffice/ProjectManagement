@@ -1,0 +1,331 @@
+/**
+ * The Schedule's rows from the plan's snapshot: what each piece of work is to the drawing, how many a filter leaves,
+ * and what a row says of itself. Apart from React, so that it can be tested. How a row stands is `rowState`'s to say.
+ */
+import { calendarDaysBetween } from '@almodeer/domain';
+import type { GanttReading, GanttWork } from '@almodeer/charts';
+import type { SayPart, ScheduleWords } from '@almodeer/i18n';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { dayNumber } from '../plan/scale';
+import { rowState } from '../plan/todayState';
+import { keptBy, type PlanFilter } from '../plan/visibleRows';
+
+/**
+ * Its days if everything unfinished starts today: from today for work under way, from the day it can start for work that
+ * waits, and to the day it is expected if the rest goes to plan. Null where that is where the plan has it, and once done.
+ */
+export function daysFromToday(task: Pick<PlanTask, 'status' | 'milestone' | 'start' | 'finish' | 'expected' | 'left' | 'canStartOn' | 'percentComplete' | 'summary'>, today: string): readonly [string, string] | null {
+  if (task.status === 'done' || task.summary || task.expected === null) return null;
+  if (task.milestone) return task.expected === task.finish ? null : [task.expected, task.expected];
+  const start = task.percentComplete > 0 ? (task.expected === task.finish ? task.start : today) : (task.canStartOn ?? task.left?.start ?? task.start);
+  return start === task.start && task.expected === task.finish ? null : [start < task.expected ? start : task.expected, task.expected];
+}
+
+/** The day a piece of work ended, as far as the project holds it. */
+export const endedOn = (task: Pick<PlanTask, 'status' | 'doneOn' | 'actualFinishOn'>): string | null => (task.status === 'done' ? (task.doneOn ?? task.actualFinishOn) : null);
+
+/** A day a row owes to its baseline alone, where the plan now has it later. */
+export const ownDue = (task: Pick<PlanTask, 'status' | 'summary' | 'due' | 'dueSource' | 'finish'>): string | null =>
+  task.status !== 'done' && !task.summary && task.dueSource === 'baseline' && task.due !== null && task.due < task.finish ? task.due : null;
+
+/** The day or days a row must be done by: the contract's, both of them while it holds two, or its own. */
+export const owes = (task: Pick<PlanTask, 'status' | 'summary' | 'due' | 'dueSource' | 'finish' | 'deadlines'>): string[] => {
+  if (task.status === 'done') return [];
+  if (task.deadlines.length) return task.deadlines.map((d) => d.date);
+  const own = ownDue(task);
+  return own ? [own] : [];
+};
+
+export interface PhaseCount {
+  done: number;
+  all: number;
+}
+
+export interface ScheduleRow {
+  task: PlanTask;
+  work: GanttWork;
+  /** Its days if everything unfinished starts today, where they differ. */
+  now: readonly [string, string] | null;
+  /** A phase's pieces and how many are done; null on a piece of work. */
+  phase: PhaseCount | null;
+  /** It holds rows that can be folded away. */
+  holds: boolean;
+  folded: boolean;
+  /** The pieces it still waits for, by name. */
+  waits: string[];
+  owners: string[];
+  /** Whose side each of them stands on, in the same order: the reader's own face is in ink. */
+  sides: ('you' | 'us' | 'client' | 'vendor')[];
+}
+
+const n = dayNumber;
+
+function workOf(task: PlanTask, today: string, now: readonly [string, string] | null, under: readonly PlanTask[]): GanttWork {
+  const kind = task.summary ? 'phase' : task.milestone ? 'milestone' : 'task';
+  const done = task.status === 'done';
+  const own = ownDue(task);
+  const moved = task.baseline && (task.baseline.start !== task.start || task.baseline.finish !== task.finish) ? task.baseline : null;
+  const of = (days: (string | null)[]) => days.filter((d): d is string => d !== null).sort();
+  if (task.summary && under.length) {
+    const span = (from: (x: PlanTask) => string, to: (x: PlanTask) => string): [number, number] => [n(of(under.map(from))[0]!), n(of(under.map(to)).at(-1)!)];
+    const began = of(under.map((x) => x.actualStartOn))[0] ?? null;
+    const next = under.map((x) => [x, daysFromToday(x, today)] as const);
+    return {
+      kind,
+      from: n(task.start),
+      to: n(task.finish),
+      began: done && began ? n(began) : null,
+      ended: done && endedOn(task) ? n(endedOn(task)!) : null,
+      done,
+      share: task.percentComplete,
+      now: next.some(([, days]) => days)
+        ? span((x) => x.actualStartOn ?? next.find(([y]) => y === x)![1]?.[0] ?? x.start, (x) => endedOn(x) ?? next.find(([y]) => y === x)![1]?.[1] ?? x.finish)
+        : null,
+      dues: [],
+      own: null,
+      late: task.late,
+      critical: false,
+      baseline: null,
+    };
+  }
+  return {
+    kind,
+    from: n(task.start),
+    to: n(task.finish),
+    began: task.actualStartOn ? n(task.actualStartOn) : null,
+    ended: endedOn(task) ? n(endedOn(task)!) : null,
+    done,
+    share: task.percentComplete,
+    now: now ? [n(now[0]), n(now[1])] : null,
+    dues: task.deadlines.map((d) => n(d.date)),
+    own: own ? n(own) : null,
+    late: task.late,
+    critical: task.critical,
+    baseline: moved ? [n(moved.start), n(moved.finish)] : null,
+  };
+}
+
+/** Every row of the plan as the drawing needs it, by its id. */
+export function rowsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'people' | 'today' | 'myPersonId'>): Map<string, Omit<ScheduleRow, 'folded'>> {
+  const people = new Map(snapshot.people.map((p) => [p.id, p]));
+  const byId = new Map(snapshot.tasks.map((x) => [x.id, x]));
+  const pieces = new Map<string, PlanTask[]>();
+  for (const x of snapshot.tasks) {
+    if (x.summary) continue;
+    for (let p = x.parentId; p; p = byId.get(p)?.parentId ?? null) pieces.set(p, [...(pieces.get(p) ?? []), x]);
+  }
+  return new Map(
+    snapshot.tasks.map((task) => {
+      const under = pieces.get(task.id) ?? [];
+      const now = daysFromToday(task, snapshot.today);
+      const owners = task.assignees.flatMap((a) => people.get(a.personId) ?? []);
+      return [
+        task.id,
+        {
+          task,
+          now,
+          work: workOf(task, snapshot.today, now, under),
+          phase: task.summary ? { done: under.filter((x) => x.status === 'done').length, all: under.length } : null,
+          holds: task.summary && under.length > 0,
+          waits: task.waitingOn.map((id) => byId.get(id)?.name).filter((name): name is string => !!name),
+          owners: owners.map((x) => x.name),
+          sides: owners.map((x) => (x.id === snapshot.myPersonId ? 'you' : x.partyKind === 'client' || x.partyKind === 'vendor' ? x.partyKind : 'us')),
+        },
+      ];
+    }),
+  );
+}
+
+/** Rows the plan can't keep as they are written, each with why (`Issue`). */
+export type Conflict = 'link' | 'cycle' | 'summaryLink' | 'summaryRule';
+export interface ConflictOf {
+  why: Conflict;
+  /** The link to take off where that is the way out of it. */
+  linkId: string | null;
+}
+
+export function conflictsOf(snapshot: Pick<PlanSnapshot, 'issues' | 'links'>): Map<string, ConflictOf> {
+  const out = new Map<string, ConflictOf>();
+  const after = (linkId: string) => snapshot.links.find((l) => l.id === linkId)?.successorId;
+  const put = (taskId: string | undefined, why: Conflict, linkId: string | null) => {
+    if (taskId && !out.has(taskId)) out.set(taskId, { why, linkId });
+  };
+  for (const issue of snapshot.issues) {
+    if (issue.code === 'link_conflict') put(issue.taskId, 'link', null);
+    else if (issue.code === 'cycle') put(issue.linkIds[0] ? after(issue.linkIds[0]) : issue.taskIds[0], 'cycle', issue.linkIds[0] ?? null);
+    else if (issue.code === 'summary_link') put(after(issue.linkId), 'summaryLink', issue.linkId);
+    else if (issue.code === 'summary_constraint') put(issue.taskId, 'summaryRule', null);
+  }
+  return out;
+}
+
+/** How many rows each filter leaves: the number beside its word. */
+export function countsOf(snapshot: Pick<PlanSnapshot, 'tasks' | 'myPersonId'>, conflicts: ReadonlySet<string>): Record<PlanFilter, number> {
+  const all: PlanFilter[] = ['all', 'mine', 'late', 'behind', 'critical', 'dates', 'conflicts'];
+  const open = (filter: PlanFilter, x: PlanTask) => keptBy(filter, x, snapshot.myPersonId, conflicts);
+  return Object.fromEntries(all.map((filter) => [filter, snapshot.tasks.filter((x) => open(filter, x)).length])) as Record<PlanFilter, number>;
+}
+
+/** Whether everything the plan has fallen behind on has simply not started, which is a plainer thing to say than "behind". */
+export const onlyToStart = (snapshot: Pick<PlanSnapshot, 'tasks' | 'today'>): boolean =>
+  snapshot.tasks.filter((x) => !x.summary && x.behind).every((x) => rowState(x, snapshot.today) === 'shouldHaveStarted' || (x.percentComplete === 0 && x.start < snapshot.today));
+
+/** One of the things a row can say at its marks' end. `state` tells how it stands, so it is never left out for want of room. */
+export interface Saying {
+  parts: SayPart[];
+  state: boolean;
+}
+
+const DOT: SayPart = { words: ' · ', tone: 'mute' };
+
+const join = (...groups: (SayPart[] | null)[]): SayPart[] =>
+  groups
+    .filter((g): g is SayPart[] => !!g?.length)
+    .flatMap((g, i) => (i ? [DOT, ...g] : g));
+
+/** Past the contract's date, or both it holds, if everything unfinished starts today. */
+export function pastFromToday(row: Pick<ScheduleRow, 'task' | 'now'>, w: ScheduleWords): string | null {
+  const [first, second] = row.task.deadlines;
+  if (!row.now || !first || row.now[1] <= first.date) return null;
+  const by = (date: string) => calendarDaysBetween(date, row.now![1]);
+  return w.past(by(first.date), second ? by(second.date) : undefined, row.task.milestone);
+}
+
+/** How late it is, and what keeps it when that is work before it. */
+export function lateParts(row: Pick<ScheduleRow, 'task' | 'waits'>, today: string, w: ScheduleWords): SayPart[] {
+  const [first, second] = row.task.deadlines;
+  const by = calendarDaysBetween(row.task.due!, today);
+  const words = first && second && second.date < today ? w.past(by, calendarDaysBetween(second.date, today), row.task.milestone) : w.late(by);
+  return [{ words, tone: 'lateInk', weight: '600' }, ...(row.waits.length ? [{ words: `${w.comma}${w.because(row.waits)}`, tone: 'mute' as const }] : [])];
+}
+
+/** What a row says at its marks' end, from the whole of it down to the least: how it stands, how much is done, and who has it. */
+export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string, w: ScheduleWords, { names, detail }: { names: boolean; detail?: string | null }): Saying[] {
+  const { task } = row;
+  if (task.summary) return [];
+  const ink = (words: string, weight: SayPart['weight'] = '500'): SayPart => ({ words, tone: 'ink', weight });
+  const quiet = (words: string): SayPart => ({ words, tone: 'mute' });
+  const due = owes(task);
+  const andDue = due.length ? `${w.comma}${w.fill(w.due, { date: w.dueDays(due) })}` : '';
+  const next = reading === 'today' ? row.now : null;
+  let state: SayPart[] | null = null;
+  let brief: SayPart[] | null = null;
+  const past = next ? pastFromToday(row, w) : null;
+  const how = rowState(task, today);
+  if (task.status === 'done') state = null;
+  else if (next && past) state = [ink(w.day(next[1]), '600'), quiet(w.comma), { words: past, tone: 'lateInk', weight: '600' }];
+  else if (next && due.length) {
+    state = [ink(w.day(next[1]), '600'), ink(andDue)];
+    brief = [ink(w.day(next[1]))];
+  } else if (reading === 'plan' && task.late) {
+    state = lateParts(row, today, w);
+    brief = [state[0]!];
+  } else if (reading === 'plan' && how === 'waiting' && row.waits.length && task.start <= today) {
+    state = [ink(`${w.because(row.waits, true)}${andDue}`)];
+    brief = [ink(`${w.state.waiting}${andDue}`)];
+  } else if (reading === 'plan' && how === 'shouldHaveStarted') {
+    state = [ink(`${w.fill(w.shouldHave, { date: w.day(task.start) })}${andDue}`)];
+    brief = [ink(`${w.notStarted}${andDue}`)];
+  } else if (reading === 'plan' && how === 'pastPlannedDay') {
+    state = [ink(`${w.fill(w.pastPlanned, { date: w.day(task.finish) })}${andDue}`)];
+  } else if (reading === 'plan' && (how === 'startsToday' || how === 'dueToday')) state = [ink(w[how])];
+  else if (reading === 'plan' && how === 'behind') state = [ink(`${w.behind}${andDue}`)];
+  else if (due.length) {
+    state = [ink(`${w.day(task.finish)}${andDue}`)];
+    brief = [ink(w.fill(w.dueStart, { date: w.dueDays(due) }))];
+  }
+  const share = task.status !== 'done' && task.percentComplete > 0 && reading === 'plan' && (task.late || how === 'behind') ? [quiet(w.share(task.percentComplete))] : null;
+  const more = detail ? [quiet(detail)] : null;
+  const own = (short: boolean) => (names && row.owners.length ? [quiet(w.names(row.owners, short))] : null);
+  const all: { parts: SayPart[]; state: boolean }[] = [
+    { parts: join(state, share, more, own(false)), state: !!state },
+    { parts: join(state, share, own(true)), state: !!state },
+    { parts: join(state, own(true)), state: !!state },
+    { parts: join(state, share), state: !!state },
+    { parts: state ?? [], state: true },
+    { parts: join(brief, own(true)), state: !!brief },
+    { parts: brief ?? [], state: true },
+  ];
+  const seen = new Set<string>();
+  return all.filter(({ parts }) => {
+    const text = parts.map((p) => p.words).join('');
+    if (!text || seen.has(text)) return false;
+    seen.add(text);
+    return true;
+  });
+}
+
+/** A phone's list by date: what is late first, then what should have started, what waits though its day has come, or what is under way, then the rest under the month it comes in. */
+export interface DateSection {
+  id: 'late' | 'toStart' | 'waiting' | 'progress' | 'done' | string;
+  /** The first day of the month it is, for a month. */
+  month: string | null;
+  rows: { row: ScheduleRow; on: string; what: 'due' | 'planned' | 'starts' | 'ends' }[];
+}
+
+export function byDate(rows: readonly ScheduleRow[], reading: GanttReading, today: string): DateSection[] {
+  const pieces = rows.filter((row) => !row.phase);
+  const daysNow = (row: ScheduleRow) => daysOf(row, reading);
+  const open = pieces.filter(({ task }) => task.status !== 'done');
+  const taken = new Set<ScheduleRow>();
+  const take = (which: (row: ScheduleRow) => boolean) => {
+    const got = open.filter((row) => !taken.has(row) && which(row));
+    for (const row of got) taken.add(row);
+    return got;
+  };
+  const plan = reading === 'plan';
+  const late = take(({ task }) => plan && task.late && task.due !== null).sort((a, b) => a.task.due!.localeCompare(b.task.due!));
+  const toStart = take(({ task }) => plan && rowState(task, today) === 'shouldHaveStarted').sort((a, b) => a.task.start.localeCompare(b.task.start));
+  const waiting = take((row) => plan && row.waits.length > 0 && row.task.start <= today).sort((a, b) => a.task.start.localeCompare(b.task.start));
+  const progress = take(({ task }) => !plan && task.percentComplete > 0 && !task.milestone);
+  const next = (row: ScheduleRow) => (row.task.milestone ? daysNow(row)[1] : reading === 'today' && row.now ? row.now[0] : row.task.start);
+  const rest = open.filter((row) => !taken.has(row)).sort((a, b) => next(a).localeCompare(next(b)) || a.task.row - b.task.row);
+  const months = [...new Set(rest.map((row) => next(row).slice(0, 7)))];
+  const done = pieces.filter(({ task }) => task.status === 'done').sort((a, b) => daysNow(a)[1].localeCompare(daysNow(b)[1]));
+  const sections: DateSection[] = [
+    { id: 'late', month: null, rows: late.map((row) => ({ row, on: row.task.due!, what: 'due' })) },
+    { id: 'toStart', month: null, rows: toStart.map((row) => ({ row, on: row.task.start, what: 'planned' })) },
+    { id: 'waiting', month: null, rows: waiting.map((row) => ({ row, on: row.task.start, what: 'planned' })) },
+    { id: 'progress', month: null, rows: progress.map((row) => ({ row, on: daysNow(row)[1], what: 'ends' })) },
+    ...months.map((m): DateSection => ({ id: m, month: `${m}-01`, rows: rest.filter((row) => next(row).startsWith(m)).map((row) => ({ row, on: next(row), what: 'starts' })) })),
+    { id: 'done', month: null, rows: done.map((row) => ({ row, on: daysNow(row)[1], what: 'ends' })) },
+  ];
+  return sections.filter((section) => section.rows.length);
+}
+
+/** How a row stands, in one form for every table: its stone, the words, and under them what it waits for. */
+export interface Standing {
+  stone: 'done' | 'late' | 'risk' | 'open';
+  words: string;
+  tone: SayPart['tone'];
+  why: string;
+}
+
+export function standingOf(row: Pick<ScheduleRow, 'task' | 'waits'>, today: string, w: ScheduleWords): Standing {
+  const { task } = row;
+  const how = rowState(task, today);
+  const why = row.waits.length ? w.because(row.waits) : '';
+  const own = ownDue(task);
+  const after = own ? w.count(w.state.after, calendarDaysBetween(own, task.finish)) : '';
+  if (how === 'done') return { stone: 'done', words: w.state.done, tone: 'mute', why: '' };
+  if (task.late) {
+    const [late] = lateParts({ task, waits: [] }, today, w);
+    return { stone: 'late', words: late!.words, tone: 'lateInk', why };
+  }
+  const risk = (words: string): Standing => ({ stone: 'risk', words, tone: 'ink', why: after || why });
+  if (how === 'shouldHaveStarted') return risk(w.fill(w.shouldHave, { date: w.day(task.start) }));
+  if (how === 'pastPlannedDay') return risk(w.fill(w.pastPlanned, { date: w.day(task.finish) }));
+  if (how === 'behind') return risk(w.behind);
+  if (how === 'startsToday' || how === 'dueToday') return { stone: 'open', words: w[how], tone: 'ink', why };
+  if (task.percentComplete > 0 || task.status === 'in_progress') return { stone: 'open', words: w.state.progress, tone: 'mute', why: after };
+  if (row.waits.length && task.start <= today) return { stone: 'open', words: w.because(row.waits, true), tone: 'ink', why: after };
+  if (task.waiting || row.waits.length) return { stone: 'open', words: w.state.waiting, tone: 'mute', why: '' };
+  return task.ready ? { stone: 'open', words: w.state.can, tone: 'ink', why: '' } : { stone: 'open', words: w.state.planned, tone: 'mute', why: '' };
+}
+
+/** A row's days in the reading that is on: what happened where it has, else the plan's days or those from today. */
+export function daysOf(row: Pick<ScheduleRow, 'task' | 'now' | 'work'>, reading: GanttReading): readonly [start: string, finish: string] {
+  const { task, now } = row;
+  const next = reading === 'today' ? now : null;
+  return [task.actualStartOn ?? next?.[0] ?? task.start, endedOn(task) ?? next?.[1] ?? task.finish];
+}

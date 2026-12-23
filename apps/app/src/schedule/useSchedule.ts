@@ -1,0 +1,440 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import type { GanttReading } from '@almodeer/charts';
+import { interpolate, scheduleWords, type SayPart } from '@almodeer/i18n';
+import { useTell } from '../kit/parts';
+import { useLook } from '../kit/look';
+import { local } from '../lib/local';
+import { useTRPC } from '../lib/trpc';
+import { incomingLinks, usePlanActions, type PredecessorsEdit } from '../plan/actions';
+import { previewSchedule, useCalendar, usePlan, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { visibleRows, type PlanFilter } from '../plan/visibleRows';
+import { useSaid } from '../plan/said';
+import { rangeOf, tasksIn, toggled } from '../plan/selection';
+import { laneSprints } from '../plan/sprintRows';
+import { useTaskSheet } from '../plan/TaskSheet';
+import { usePlanFilter } from '../plan/usePlanFilter';
+import { useSession } from '../state/session';
+import { sprintLabel } from '../sprints/words';
+import { shortcutText } from '../ui/keys';
+import type { Landing, Move } from './Bars';
+import { changeOfCell, savedOver } from './cells';
+import type { Zoom } from './layout';
+import { changeOf, type Pull } from './pull';
+import type { Lane } from './SprintLane';
+import { sprintDetail } from './sprintDetail';
+import type { CellAt } from './Table';
+import { useChanged } from './useChanged';
+import { conflictsOf, countsOf, daysOf, onlyToStart, rowsOf, sayingsOf, standingOf, type Saying, type ScheduleRow } from './work';
+
+export type View = 'timeline' | 'table';
+export type PhoneView = 'date' | 'phase';
+export type Opened = 'assign' | 'shift' | 'remove' | 'keys' | 'days' | 'export' | 'import' | 'quickAdd' | 'sprints';
+export interface Layers {
+  path: boolean;
+  links: boolean;
+  names: boolean;
+  baseline: boolean;
+}
+
+const NONE: ReadonlySet<string> = new Set();
+const ZOOMS: readonly Zoom[] = ['fit', 'months', 'weeks'];
+
+/** One of a few, kept on this device. */
+function useKept<T extends string>(key: string, all: readonly T[], first: T): [T, (value: T) => void] {
+  const [value, setValue] = useState<T>(() => all.find((x) => x === local.get(key)) ?? first);
+  return [
+    value,
+    useCallback(
+      (next) => {
+        setValue(next);
+        local.set(key, next);
+      },
+      [key],
+    ),
+  ];
+}
+
+/** The day the contract sets for the project, or the two it holds while they aren't settled. */
+export function contractOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'tasks' | 'contractFinish'>): { on: string; or: string | null } | null {
+  const dates = snapshot.tasks.find((x) => x.id === snapshot.keyDate?.taskId)?.deadlines ?? [];
+  const on = dates[0]?.date ?? snapshot.keyDate?.deadline ?? snapshot.contractFinish;
+  return on ? { on, or: dates[1]?.date ?? null } : null;
+}
+
+/** Where the project lands if the rest goes to plan. Null once it has, and while nothing says. */
+export function landingOf(snapshot: Pick<PlanSnapshot, 'keyDate' | 'planEnd' | 'counts' | 'contractFinish'>): Landing | null {
+  const { keyDate: key, planEnd: end, counts } = snapshot;
+  if (key?.doneOn) return null;
+  const on = key ? key.expected : end.expected;
+  if (!on) return null;
+  const contract = key?.deadline ?? snapshot.contractFinish;
+  const planned = key?.planned ?? end.finish;
+  return { on, late: !!contract && on > contract, planned: planned === on ? null : planned, missed: counts.datesExpectedMissed };
+}
+
+export type SchedulePage = ReturnType<typeof useSchedule>;
+
+/** All that the Schedule holds and does, for whichever way it is drawn. */
+export function useSchedule(snapshot: PlanSnapshot) {
+  const { locale, m, layout } = useLook();
+  const { today, canEdit } = snapshot;
+  const w = useMemo(() => scheduleWords(locale, today), [locale, today]);
+  const tell = useTell();
+  const actions = usePlanActions();
+  const say = useSaid();
+  const sheet = useTaskSheet();
+  const calendar = useCalendar(snapshot)!;
+  const router = useRouter();
+  const phone = layout === 'phone';
+
+  const [view, setView] = useKept<View>('scheduleView', ['timeline', 'table'], 'timeline');
+  const [phoneView, setPhoneView] = useKept<PhoneView>('schedulePhone', ['date', 'phase'], 'date');
+  const [zoom, setZoom] = useKept<Zoom>('scheduleZoom', ZOOMS, 'fit');
+  const [layers, setLayers] = useState<Layers>({ path: false, links: false, names: true, baseline: false });
+  const [reading, setReadingTo] = useState<GanttReading>('plan');
+  const [filter, setFilterTo] = usePlanFilter();
+  const [open, setOpen] = useState<Opened | null>(null);
+  const [starting, setStarting] = useState<string | null>(null);
+  const [paste, setPaste] = useState<{ text: string; afterTaskId: string | null } | null>(null);
+
+  /* ---- the rows ---- */
+
+  const conflicts = useMemo(() => conflictsOf(snapshot), [snapshot]);
+  const broken = useMemo<ReadonlySet<string>>(() => new Set(conflicts.keys()), [conflicts]);
+  const counts = useMemo(() => countsOf(snapshot, broken), [snapshot, broken]);
+  const all = useMemo(() => rowsOf(snapshot), [snapshot]);
+  // A phase that is finished opens folded: nothing in it waits for anyone.
+  const finished = useMemo<ReadonlySet<string>>(() => new Set([...all.values()].filter((row) => row.holds && row.phase!.done === row.phase!.all && row.task.parentId === null).map((row) => row.task.id)), [all]);
+  const [turned, setTurned] = useState<ReadonlySet<string>>(NONE);
+  const folded = useMemo<ReadonlySet<string>>(() => new Set([...all.keys()].filter((id) => finished.has(id) !== turned.has(id))), [all, finished, turned]);
+  const every = useMemo<ScheduleRow[]>(() => snapshot.tasks.map((x) => ({ ...all.get(x.id)!, folded: filter === 'all' && folded.has(x.id) })), [snapshot.tasks, all, folded, filter]);
+  const rows = useMemo<ScheduleRow[]>(() => {
+    const shown = new Set(visibleRows(snapshot.tasks, folded, filter, snapshot.myPersonId, broken).map((x) => x.id));
+    return every.filter((row) => shown.has(row.task.id));
+  }, [snapshot.tasks, snapshot.myPersonId, folded, filter, broken, every]);
+  const byDate = phone && phoneView === 'date';
+  // A phone's list by date has nothing to fold, so they keep every row that the filter does.
+  const kept = useMemo<ScheduleRow[]>(() => {
+    const shown = new Set(visibleRows(snapshot.tasks, NONE, filter, snapshot.myPersonId, broken).map((x) => x.id));
+    return every.filter((row) => shown.has(row.task.id));
+  }, [snapshot.tasks, snapshot.myPersonId, filter, broken, every]);
+  const order = useMemo(() => (byDate ? kept : rows).map((row) => row.task.id), [byDate, kept, rows]);
+  const fold = useCallback((id: string) => setTurned((was) => toggled(new Set(was), id)), []);
+
+  /* ---- what is chosen, and the row the keyboard is on ---- */
+
+  const [current, setCurrent] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(NONE);
+  const [several, setSeveral] = useState(false);
+  const anchor = useRef<string | null>(null);
+  // A row that is folded away, filtered out or deleted elsewhere is no longer chosen.
+  const chosen = useMemo<ReadonlySet<string>>(() => {
+    const shown = new Set(order);
+    const live = [...picked].filter((id) => shown.has(id));
+    return live.length ? new Set(live) : NONE;
+  }, [picked, order]);
+  const orderNow = useRef({ order, chosen, current });
+  useEffect(() => {
+    orderNow.current = { order, chosen, current };
+  });
+  const choose = useCallback(
+    (id: string, how: 'toggle' | 'range') => {
+      if (!canEdit) return;
+      const now = orderNow.current;
+      if (how === 'range') setPicked(new Set(rangeOf(now.order, anchor.current ?? now.current ?? id, id)));
+      else {
+        setPicked(toggled(new Set(now.chosen), id));
+        anchor.current = id;
+      }
+      setCurrent(id);
+    },
+    [canEdit],
+  );
+  const extendTo = useCallback((id: string) => {
+    const now = orderNow.current;
+    anchor.current ??= now.current ?? id;
+    setPicked(new Set(rangeOf(now.order, anchor.current, id)));
+    setCurrent(id);
+  }, []);
+  const chooseAll = useCallback(() => setPicked(new Set(orderNow.current.order)), []);
+  const chooseNone = useCallback(() => {
+    setPicked(NONE);
+    setSeveral(false);
+    anchor.current = null;
+  }, []);
+  const stand = useCallback((id: string) => {
+    if (orderNow.current.chosen.size === 0) anchor.current = null;
+    setCurrent(id);
+  }, []);
+  const hold = useCallback(
+    (id: string) => {
+      if (canEdit) setStarting(id);
+    },
+    [canEdit],
+  );
+
+  /* ---- how it is read ---- */
+
+  const landing = useMemo(() => landingOf(snapshot), [snapshot]);
+  const setReading = useCallback(
+    (next: GanttReading) => {
+      setReadingTo(next);
+      setMoved(null);
+      tell(next === 'plan' ? w.readingTold.plan : [w.readingTold.today, landing ? `${w.foot.lands}${w.long(landing.on)} ${w.foot.basis}.` : null].filter(Boolean).join(' '));
+    },
+    [tell, w, landing],
+  );
+  const setFilter = useCallback(
+    (next: PlanFilter) => {
+      setFilterTo(next);
+      tell(w.count(w.shown, counts[next]));
+    },
+    [setFilterTo, tell, w, counts],
+  );
+  const toggleLayer = useCallback((which: keyof Layers) => setLayers((was) => ({ ...was, [which]: !was[which] })), []);
+  const names = layers.names && layout === 'desktop';
+  const detailOf = useMemo(() => (snapshot.agile ? (row: ScheduleRow) => sprintDetail(locale, m, snapshot, row.task) : null), [snapshot, locale, m]);
+  const sayings = useCallback((row: ScheduleRow) => sayingsOf(row, reading, today, w, { names, detail: detailOf?.(row) ?? null }), [reading, today, w, names, detailOf]);
+  const saidOf = useCallback(
+    (row: ScheduleRow) => {
+      const { task, phase } = row;
+      const [from, to] = daysOf(row, reading);
+      const stands = phase ? w.phase(phase.done, phase.all) : standingOf(row, today, w);
+      const why = conflicts.get(task.id);
+      return [
+        task.milestone ? w.milestone : null,
+        w.between(from, to),
+        typeof stands === 'string' ? stands : [stands.words, stands.why].filter(Boolean).join(w.comma),
+        why ? w.conflict[why.why] : null,
+        detailOf?.(row) ?? null,
+        row.owners.length ? w.names(row.owners) : null,
+        task.commentCount ? w.count(w.comments, task.commentCount) : null,
+      ]
+        .filter(Boolean)
+        .join('. ');
+    },
+    [reading, today, w, conflicts, detailOf],
+  );
+
+  /* ---- dragging ---- */
+
+  const [pull, setPull] = useState<Pull | null>(null);
+  const pulling = useMemo<{ pull: Pull; says: Saying[] } | null>(() => {
+    if (!pull) return null;
+    if (pull.kind === 'link') {
+      const from = snapshot.tasks.find((x) => x.id === pull.id);
+      return { pull, says: from && pull.to ? [{ parts: [{ words: w.named(w.dragged.from, from.name), tone: 'ink', weight: '600' }], state: true }] : [] };
+    }
+    const next = previewSchedule(snapshot, calendar, changeOf(snapshot, calendar, pull));
+    const at = next?.tasks.find((x) => x.id === pull.id);
+    const was = snapshot.tasks.find((x) => x.id === pull.id)!;
+    const days: SayPart = { words: w.between(at?.start ?? was.start, at?.finish ?? was.finish), tone: 'ink', weight: '600' };
+    const key = snapshot.keyDate;
+    const live = key && next ? (next.tasks.find((x) => x.id === key.taskId)?.finish ?? null) : null;
+    const ends: SayPart[] = live && key && live !== key.planned ? [{ words: ` · ${w.fill(w.goLive, { date: w.day(live) })}`, tone: live > key.deadline ? 'lateInk' : 'mute' }] : [];
+    return { pull, says: [{ parts: [days, ...ends], state: true }, { parts: [days], state: true }] };
+  }, [pull, snapshot, calendar, w]);
+
+  const drop = useCallback(
+    async (done: Pull) => {
+      setPull(null);
+      const nameOf = (id: string) => snapshot.tasks.find((x) => x.id === id);
+      if (done.kind === 'link') {
+        const to = done.to ? nameOf(done.to) : undefined;
+        if (!to || to.id === done.id) return;
+        if (to.summary) return say.error(m.plan.errors.summaryLink);
+        await actions.addLink({ predecessorId: done.id, successorId: to.id });
+        return;
+      }
+      const change = changeOf(snapshot, calendar, done);
+      const task = nameOf(done.id);
+      if (!change || !task) return;
+      const saved = await actions.updateTask(task, change.start ? { start: change.start } : { duration: change.duration! });
+      if (!saved) return;
+      const words = change.start ? interpolate(m.plan.moved, { name: task.name, date: w.day(change.start) }) : w.named(w.lengthened, task.name);
+      say.success(words, { label: m.plan.undo, run: saved.undo });
+    },
+    [snapshot, calendar, actions, say, m, w],
+  );
+
+  /* ---- a cell of the table ---- */
+
+  const [editing, setEditing] = useState<CellAt | null>(null);
+  // The row, the links into it and the rows' numbers as they were when the cell was opened, so that what someone else
+  // changed meanwhile isn't written over.
+  const { dataUpdatedAt } = usePlan();
+  const began = useRef<{ task: PlanTask; edit: PredecessorsEdit } | null>(null);
+  const edit = useCallback(
+    (at: CellAt | null) => {
+      const task = at ? snapshot.tasks.find((x) => x.id === at.id) : undefined;
+      if (task) began.current = { task, edit: { links: incomingLinks(snapshot.links, task.id), rows: new Map(snapshot.tasks.map((x) => [x.row, x.id])), shownAt: dataUpdatedAt } };
+      setEditing(task ? at : null);
+    },
+    [snapshot, dataUpdatedAt],
+  );
+  const save = useCallback(
+    async (at: CellAt, text: string) => {
+      const from = began.current;
+      const now = snapshot.tasks.find((x) => x.id === at.id);
+      const was = from && now ? savedOver(from.task, now, at.cell, text, locale) : null;
+      if (!from || !now || !was) return;
+      const change = changeOfCell(was, now, at.cell, text, calendar);
+      const task = { ...now, version: was.version };
+      if (!change) return;
+      if ('bad' in change) return say.error(m.plan.errors[change.bad]);
+      if ('percent' in change) return void (await actions.setProgress(task, { percent: change.percent }));
+      if ('patch' in change) return void (await actions.updateTask(task, change.patch));
+      const result = await actions.setPredecessors(task, change.after, from.edit);
+      if (!result.ok && result.message) say.error(result.message);
+    },
+    [snapshot, calendar, actions, say, m, locale],
+  );
+
+  /* ---- moving what is unfinished to start from today ---- */
+
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const [moved, setMoved] = useState<{ count: number; undo: () => void } | null>(null);
+  const [going, setGoing] = useState(false);
+  const preview = useQuery(trpc.plan.moveUnfinishedPreview.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && canEdit && reading === 'today' }));
+  const makeMove = async () => {
+    if (!preview.data) return;
+    setGoing(true);
+    const done = await actions.moveUnfinished(preview.data.updates);
+    setGoing(false);
+    if (!done) return;
+    setReadingTo('plan');
+    setMoved({ count: done.moved, undo: done.saved.undo });
+    tell(w.count(w.foot.moved, done.moved));
+  };
+  const move: Move | null =
+    canEdit && preview.data
+      ? { count: preview.data.moved.length, kept: preview.data.kept.length, closeFirst: preview.data.closeFirst.map((s) => sprintLabel(locale, s)), waiting: going, go: () => void makeMove() }
+      : null;
+
+  /* ---- adding ---- */
+
+  // The row the keyboard goes to once whatever is open has closed: the one just added, or the one after those deleted.
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const add = useCallback(
+    async (milestone = false) => {
+      if (phone && !milestone) return setOpen('quickAdd');
+      // A project under way gets its new work from today, rather than on its first day and late at once.
+      const born = snapshot.projectStart < snapshot.today ? { start: snapshot.today } : {};
+      const id = await actions.addTask({ name: milestone ? m.plan.newMilestone : m.plan.newTask, afterTaskId: orderNow.current.current, milestone, ...born });
+      if (!id) return;
+      setCurrent(id);
+      setReturnTo(id);
+      sheet.open(id);
+    },
+    [phone, actions, m, sheet, snapshot.projectStart, snapshot.today],
+  );
+
+  // "Go to today" and "Add a task" from search arrive in the address, also while the Schedule is open.
+  const params = useLocalSearchParams<{ at?: string; add?: string }>();
+  const [atToday, setAtToday] = useState(0);
+  useEffect(() => {
+    if (params.at !== 'today') return;
+    setAtToday((n) => n + 1);
+    router.setParams({ at: undefined });
+  }, [params.at, router]);
+  useEffect(() => {
+    if (params.add !== 'task') return;
+    router.setParams({ add: undefined });
+    if (canEdit) void add();
+  }, [params.add, canEdit, router, add]);
+
+  const lane = useMemo<Lane | null>(() => {
+    const sprints = laneSprints(snapshot);
+    const { agile } = snapshot;
+    const adds = agile?.approach === 'agile' && agile.runsSprints;
+    return sprints.length || adds ? { sprints, onAdd: adds ? () => setOpen('sprints') : null } : null;
+  }, [snapshot]);
+
+  const contract = useMemo(() => contractOf(snapshot), [snapshot]);
+  const acting = useMemo<ReadonlySet<string>>(() => (chosen.size ? chosen : current ? new Set([current]) : NONE), [chosen, current]);
+
+  return {
+    snapshot,
+    w,
+    canEdit,
+    phone,
+    view,
+    setView,
+    phoneView,
+    setPhoneView,
+    zoom,
+    setZoom,
+    layers,
+    toggleLayer,
+    showBaseline: () => setLayers((was) => ({ ...was, baseline: true })),
+    reading,
+    setReading,
+    filter,
+    setFilter,
+    counts,
+    toStartOnly: useMemo(() => onlyToStart(snapshot), [snapshot]),
+    conflicts,
+    rows: byDate ? kept : rows,
+    every,
+    fold,
+    contract,
+    lane,
+    sayings,
+    saidOf,
+    detailOf,
+    chosen,
+    changed: useChanged(snapshot),
+    several,
+    chooseSeveral: () => setSeveral(true),
+    choose,
+    extendTo,
+    chooseAll,
+    chooseNone,
+    current,
+    stand,
+    acting,
+    holds: tasksIn(snapshot.tasks, chosen).length > 0,
+    hold,
+    starting: starting ? (every.find((row) => row.task.id === starting) ?? null) : null,
+    stopStarting: () => setStarting(null),
+    pulling,
+    setPull,
+    drop,
+    editing,
+    edit,
+    save,
+    landing: reading === 'today' ? landing : null,
+    lands: landing,
+    move,
+    moved,
+    forgetMoved: () => setMoved(null),
+    add,
+    atToday,
+    open,
+    setOpen,
+    close: () => setOpen(null),
+    paste,
+    setPaste,
+    /** Rows copied in a spreadsheet, asked of the browser itself: it may ask the person first. */
+    pasteNow: () => {
+      const read = typeof navigator === 'undefined' ? undefined : navigator.clipboard?.readText?.();
+      if (!read) return setOpen('import');
+      read.then((text) => (text.trim() ? setPaste({ text, afterTaskId: current }) : say.error(w.fill(w.nothingCopied, { keys: shortcutText('Control+V Meta+V') })))).catch(() => say.error(w.fill(w.nothingCopied, { keys: shortcutText('Control+V Meta+V') })));
+    },
+    openTask: sheet.open,
+    taskOpen: sheet.openId !== null,
+    returnTo,
+    setReturnTo,
+    actions,
+  };
+}
+
+/** What the drawing shows, for someone who can't see it. */
+export function sentenceOf(page: Pick<SchedulePage, 'w' | 'reading' | 'snapshot' | 'lands'>): string {
+  const { w, reading, snapshot, lands } = page;
+  const head = reading === 'today' ? w.drawing.today : w.fill(w.drawing.plan, { from: w.long(snapshot.projectStart), to: w.long(snapshot.projectFinish) });
+  return `${head}${lands ? w.fill(w.drawing.lands, { date: w.long(lands.on) }) : ''}.`;
+}
