@@ -175,7 +175,7 @@ describe('the project conversation’s evaluation set', () => {
       change(c01, { ownerPersonId: 'layla' }),
       change(c03, { due: '2027-03-14' }),
       // Agreed in a reply, both messages are its evidence.
-      change(c13, { quotes: [{ messageId: 'M2', words: 'Yes, by Sunday.' }] }),
+      change(c13, { quotes: [{ messageId: 'M2', words: 'Yes, by Sunday.', before: 0 }] }),
       change(c17, { chosen: 'In 3 weeks', asSaid: true }),
       { ...(await pick('c25')), proposals: c01.proposals },
       { ...(await pick('c35')), proposals: c01.proposals },
