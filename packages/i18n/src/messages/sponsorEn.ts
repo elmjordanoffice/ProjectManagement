@@ -172,13 +172,16 @@ export const sponsorEn = {
     checkNoData: 'No data yet',
     opensList: 'Opens the list',
   },
-  /** The project's confidence trend's title, which says which way it moves (docs/design-system.md section 14.4). */
+  /**
+   * The project's confidence trend's title, which says which way it moves (docs/design-system.md section 14.4).
+   * It counts what owners say, late work among it, so it names them: "at risk" alone is work not late yet.
+   */
   trend: {
-    up: plural({ one: 'More commitments are at risk this week than last week: 1.', other: 'More commitments are at risk this week than last week: {count}.' }),
-    down: plural({ one: 'Fewer commitments are at risk this week than last week: 1.', other: 'Fewer commitments are at risk this week than last week: {count}.' }),
-    same: plural({ one: 'As many commitments are at risk this week as last week: 1.', other: 'As many commitments are at risk this week as last week: {count}.' }),
-    none: 'No commitment is at risk this week or last week.',
-    point: plural({ one: 'Week of {date}: 1 at risk', other: 'Week of {date}: {count} at risk' }),
+    up: plural({ one: 'Owners say 1 commitment is at risk or will miss, more than last week.', other: 'Owners say {count} commitments are at risk or will miss, more than last week.' }),
+    down: plural({ one: 'Owners say 1 commitment is at risk or will miss, fewer than last week.', other: 'Owners say {count} commitments are at risk or will miss, fewer than last week.' }),
+    same: plural({ one: 'Owners say 1 commitment is at risk or will miss, as many as last week.', other: 'Owners say {count} commitments are at risk or will miss, as many as last week.' }),
+    none: 'No owner says that a commitment is at risk or will miss, this week or last week.',
+    point: plural({ one: 'Week of {date}: 1 at risk or will miss, its owner says', other: 'Week of {date}: {count} at risk or will miss, their owners say' }),
     summary: 'One point a week, from the week of {first} to this week.',
   },
   /** The finish forecast's and the budget's drawings, for screen readers. */

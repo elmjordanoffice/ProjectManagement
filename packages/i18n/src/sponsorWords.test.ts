@@ -168,10 +168,12 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(commentReaders('en', { kind: 'report', team: false, sponsor: false })).toBe('Only the project manager and the co-manager can read this.');
   });
 
-  it('the trend’s title says which way the line moves', () => {
-    expect(trendTitle('en', [{ count: 0 }, { count: 0 }, { count: 1 }, { count: 1 }])).toBe('As many commitments are at risk this week as last week: 1.');
-    expect(trendTitle('en', [{ count: 0 }, { count: 2 }])).toBe('More commitments are at risk this week than last week: 2.');
-    expect(trendTitle('ar', [{ count: 3 }, { count: 1 }])).toBe('الالتزامات التي في خطر هذا الأسبوع أقل منها في الأسبوع الماضي: التزام واحد.');
-    expect(trendTitle('en', [{ count: 0 }, { count: 0 }])).toBe('No commitment is at risk this week or last week.');
+  it('the trend’s title says which way the line moves, and that it counts what owners say', () => {
+    // Late work whose owner says "at risk" is in this count and not in the page's own "at risk", so the title names whose word it is.
+    expect(trendTitle('en', [{ count: 0 }, { count: 0 }, { count: 1 }, { count: 1 }])).toBe('Owners say 1 commitment is at risk or will miss, as many as last week.');
+    expect(trendTitle('en', [{ count: 0 }, { count: 4 }])).toBe('Owners say 4 commitments are at risk or will miss, more than last week.');
+    expect(trendTitle('ar', [{ count: 3 }, { count: 1 }])).toBe('التزام واحد يقول المسؤولون عنه إنه في خطر أو سيتأخر، أقل من الأسبوع الماضي.');
+    expect(trendTitle('ar', [{ count: 1 }, { count: 4 }])).toBe('4 التزامات يقول المسؤولون عنها إنها في خطر أو ستتأخر، أكثر من الأسبوع الماضي.');
+    expect(trendTitle('en', [{ count: 0 }, { count: 0 }])).toBe('No owner says that a commitment is at risk or will miss, this week or last week.');
   });
 });

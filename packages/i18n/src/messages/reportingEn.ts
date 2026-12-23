@@ -278,7 +278,7 @@ export const reportingEn = {
   },
   /** The project's confidence trend on Run → Commitments, for the managers only (section 5.5). */
   trend: {
-    title: 'Commitments at risk, week by week',
+    title: 'Commitments their owners say are at risk or will miss, week by week',
     tooFew: 'Not enough check-ins yet to show a trend: {checkins} over {weeks}.',
     checkins: plural({ one: '1 check-in', other: '{count} check-ins' }),
     weeks: plural({ one: '1 week', other: '{count} weeks' }),

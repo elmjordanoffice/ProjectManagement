@@ -486,7 +486,7 @@ export const reportingAr: typeof reportingEn = {
     },
   },
   trend: {
-    title: 'الالتزامات التي في خطر، أسبوعًا بأسبوع',
+    title: 'الالتزامات التي يقول المسؤولون عنها إنها في خطر أو ستتأخر، أسبوعًا بأسبوع',
     tooFew: 'لا تكفي التقديرات بعد لإظهار اتجاه: {checkins} على مدى {weeks}.',
     checkins: plural({
       one: 'تقدير واحد',

@@ -368,7 +368,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   const ux = (await tasksOf(layla)).get(UX)!;
   await trpc(layla.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: ux.id, personId: DANA, confidence: 'at_risk' }, 'mutation');
   await layla.reload();
-  await expect(layla.getByTestId('project-trend-title')).toHaveText('As many commitments are at risk this week as last week: 1.');
+  await expect(layla.getByTestId('project-trend-title')).toHaveText('Owners say 1 commitment is at risk or will miss, as many as last week.');
   await expect(layla.getByTestId('project-trend-few')).toHaveCount(0);
 
   // Yousef and Omar get no project trend, no Health, and no ring on Report's home.
