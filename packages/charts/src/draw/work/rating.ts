@@ -21,9 +21,10 @@ const GRADES = [1, 2, 3, 4, 5] as const;
 
 /**
  * The rating square (docs/ui/house-style.md 6.3): a dot is a place it could stand, the stone where it stands, and a
- * stepped line goes round what needs attention, by the project's own rule (`needs`). No score and no filled area.
+ * stepped line goes round what needs attention, by the project's own rule (`needs`). No score and no filled area. What nobody
+ * has rated yet has no stone.
  */
-export function layRating(value: RatingPlace, needs: (place: RatingPlace) => boolean): RatingLaid {
+export function layRating(value: RatingPlace | null, needs: (place: RatingPlace) => boolean): RatingLaid {
   const C = RATING_PLACE;
   const side = C * 5;
   const x = (impact: number) => (impact - 0.5) * C;
@@ -46,7 +47,7 @@ export function layRating(value: RatingPlace, needs: (place: RatingPlace) => boo
 
   const places = GRADES.flatMap((likelihood) => GRADES.map((impact) => ({ likelihood, impact })));
   for (const p of places) {
-    if (p.likelihood === value.likelihood && p.impact === value.impact) shapes.push(stone(needs(p) ? 'risk' : 'open', x(p.impact), y(p.likelihood) + 9, 1.35));
+    if (value && p.likelihood === value.likelihood && p.impact === value.impact) shapes.push(stone(needs(p) ? 'risk' : 'open', x(p.impact), y(p.likelihood) + 9, 1.35));
     else shapes.push({ d: `M${round(x(p.impact))} ${round(y(p.likelihood))}h.01`, line: 'planned', width: 4.5, round: true });
   }
   return { side, shapes, places: places.map((p) => ({ ...p, s: (p.impact - 1) * C, y: (5 - p.likelihood) * C })) };

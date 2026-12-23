@@ -140,3 +140,30 @@ export function openFirst(asked: string | undefined, groups: readonly { entries:
   if (asked) return asked;
   return beside ? (groups[0]?.entries[0]?.entry.id ?? null) : null;
 }
+
+/** What a person can say of an entry that is open: a risk that is still likely keeps its status, and its review moves on. */
+export const ANSWERS = {
+  risk: ['still', 'happened', 'closed'],
+  issue: ['resolved'],
+  assumption: ['confirmed', 'proved_wrong'],
+  dependency: ['met', 'dropped'],
+} as const satisfies Record<RaidKind, readonly string[]>;
+export type AnswerSaid = (typeof ANSWERS)[RaidKind][number];
+
+/** The day "still likely" moves a review to: the next report's, else the one it has while that is still to come. Null: it has to be asked for. */
+export const reviewAfter = (e: Pick<Entry, 'reviewOn'>, nextReport: string | null, today: string): string | null => nextReport ?? (e.reviewOn && e.reviewOn > today ? e.reviewOn : null);
+
+/** The field that holds the date an entry bites on, and the date itself. */
+export const DATE_FIELD = { risk: null, issue: null, assumption: 'confirmBy', dependency: 'neededBy' } as const satisfies Record<RaidKind, string | null>;
+/** An entry's own date, whatever it is tied to. */
+export function ownDate(e: Entry): string | null {
+  const field = DATE_FIELD[e.kind as RaidKind];
+  const held = field ? fieldsOf(e)[field] : e.reviewOn;
+  return typeof held === 'string' ? held : null;
+}
+
+/** A written field of an entry, where something is written in it. */
+export function told(e: Entry, field: string): string | null {
+  const held = fieldsOf(e)[field];
+  return typeof held === 'string' && held.trim() ? held : null;
+}

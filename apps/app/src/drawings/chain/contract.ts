@@ -254,3 +254,14 @@ export interface RatingSquareProps {
   /** Left out, the rating can be read and not changed. */
   onChange?: (value: Rating) => void;
 }
+
+/** What has been said of a rating so far. */
+export type RatingSoFar = { [K in keyof Rating]: Grade | null };
+
+/** `RatingPick`: the same square where nothing is rated yet, with two lists that say the words. */
+export interface RatingPickProps {
+  value: RatingSoFar;
+  onChange: (value: RatingSoFar) => void;
+  /** Why both are needed, once one is missing. */
+  error?: string | null;
+}

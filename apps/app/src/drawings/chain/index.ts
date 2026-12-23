@@ -7,5 +7,5 @@ export { Countdown, HowFar, TwoWaits } from './Spans';
 export { DayRuler } from './DayRuler';
 export { Lates } from './Lates';
 export { Months } from './Months';
-export { RatingSquare } from './RatingSquare';
+export { RatingPick, RatingSquare } from './RatingSquare';
 export { WaitsRuns, WaitsWeb, type WaitsWebProps, type WebPiece } from './WaitsWeb';

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { emptyFields, type RegisterKind } from '@almodeer/domain';
+import { emptyFields, ENTRY_STATUSES_3B, type RegisterKind } from '@almodeer/domain';
 import type { OpenQuestion } from '../../matters/questions';
 import type { Entry, Link } from '../data';
-import { aheadOf, dateOf, groupsOf, lacksWho, openCounts, openFirst, showFrom, stoneOf, tasksOf, tiedEntries, type Log } from './view';
+import { aheadOf, ANSWERS, dateOf, groupsOf, lacksWho, openCounts, openFirst, ownDate, reviewAfter, showFrom, stoneOf, tasksOf, tiedEntries, told, type Log } from './view';
 
 const TODAY = '2027-03-10';
 const yousef = { id: 'yousef', name: 'Yousef Karim', onProject: true };
@@ -85,5 +85,15 @@ describe('one entry', () => {
   it('opens the one asked for, or beside the list what bites first', () => {
     const groups = groupsOf('all', { ...log, drafts: [] });
     expect([openFirst('R2', groups, true), openFirst(undefined, groups, true), openFirst(undefined, groups, false), openFirst(undefined, [], true)]).toEqual(['R2', 'A1', null, null]);
+  });
+
+  it('moves a risk that is still likely to the next report, keeps a review still to come, and asks where there is neither', () => {
+    expect([reviewAfter({ reviewOn: null }, '2027-03-24', TODAY), reviewAfter({ reviewOn: '2027-03-15' }, null, TODAY), reviewAfter({ reviewOn: '2027-03-01' }, null, TODAY), reviewAfter({ reviewOn: null }, null, TODAY)]).toEqual(['2027-03-24', '2027-03-15', null, null]);
+  });
+
+  it('keeps its own date in the field its kind has, and says only what is written', () => {
+    expect([ownDate({ ...hosting, reviewOn: '2027-03-12' }), ownDate({ ...approval, fields: { ...approval.fields, neededBy: '2027-03-15' } as Entry['fields'] }), ownDate(sponsor)]).toEqual(['2027-03-12', '2027-03-15', null]);
+    expect([told(hosting, 'response'), told({ ...hosting, fields: { ...hosting.fields, response: ' ' } as Entry['fields'] }, 'response'), told(hosting, 'cause')]).toEqual(['A response.', null, null]);
+    expect(Object.entries(ANSWERS).every(([kind, all]) => (all as readonly string[]).every((s) => s === 'still' || (ENTRY_STATUSES_3B[kind as RegisterKind] as readonly string[]).includes(s)))).toBe(true);
   });
 });
