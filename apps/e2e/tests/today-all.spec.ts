@@ -36,6 +36,8 @@ async function open(browser: Browser, who: keyof typeof USERS, path: string, opt
 /** All my projects has said what needs the person once every project's matters have come. Its rows are given back. */
 async function allReady(page: Page, locale: 'en' | 'ar' = 'en'): Promise<Locator> {
   await expect(page).toHaveURL(/\/today\/all$/);
+  // The page is headed by how many things need the person, once each of their projects has answered.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
   await expectPage(page, locale === 'ar' ? 'كل مشاريعي' : 'All my projects');
   await expect(projectsPart(page, locale).getByRole('button').first()).toBeVisible({ timeout: 30_000 });
   return rowsOf(page, locale);

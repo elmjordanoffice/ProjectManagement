@@ -24,6 +24,8 @@ async function open(browser: Browser, who: keyof typeof USERS, path: string): Pr
 
 async function allReady(page: Page) {
   await expect(page).toHaveURL(/\/today\/all$/);
+  // The page is headed by how many things need the person, once each of their projects has answered.
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
   await expectPage(page, 'All my projects');
   await expect(page.getByRole('main').getByRole('region', { name: /^Your \w+ projects$/ }).getByRole('button').first()).toBeVisible({ timeout: 30_000 });
 }
