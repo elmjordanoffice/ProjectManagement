@@ -50,7 +50,7 @@ export interface TableProps {
   today: string;
   reading: GanttReading;
   chosen: ReadonlySet<string>;
-  /** Rows that have just changed, here or elsewhere. */
+  /** Rows that have just changed, here or elsewhere, and the one the page was opened at. */
   changed: ReadonlySet<string>;
   current: string | null;
   /** What a row says of its sprint, its kind and its size, on a project that runs sprints. */

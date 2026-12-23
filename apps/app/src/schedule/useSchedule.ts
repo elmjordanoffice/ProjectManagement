@@ -347,6 +347,10 @@ export function useSchedule(snapshot: PlanSnapshot) {
   }, [params.add, canEdit, router, add]);
 
   const [atRow, setAtRow] = useState<string | null>(null);
+  /** It keeps a ground of its own until another row is gone to, as a row that has just changed has. */
+  const [named, setNamed] = useState<string | null>(null);
+  const justChanged = useChanged(snapshot);
+  const changed = useMemo<ReadonlySet<string>>(() => (named && current === named ? new Set([...justChanged, named]) : justChanged), [justChanged, named, current]);
   useEffect(() => {
     const id = params.row;
     if (!id) return;
@@ -363,6 +367,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
     setCurrent(id);
     setReturnTo(id);
     setAtRow(id);
+    setNamed(id);
   }, [params.row, router, snapshot.tasks, order, finished, setFilterTo]);
 
   const lane = useMemo<Lane | null>(() => {
@@ -405,7 +410,7 @@ export function useSchedule(snapshot: PlanSnapshot) {
     saidOf,
     detailOf,
     chosen,
-    changed: useChanged(snapshot),
+    changed,
     several,
     chooseSeveral: () => setSeveral(true),
     choose,

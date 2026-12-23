@@ -38,7 +38,7 @@ export interface TimelineProps {
   zoom: Zoom;
   layers: { path: boolean; links: boolean; names: boolean; baseline: boolean };
   chosen: ReadonlySet<string>;
-  /** Rows that have just changed, here or elsewhere. */
+  /** Rows that have just changed, here or elsewhere, and the one the page was opened at. */
   changed: ReadonlySet<string>;
   /** Rows are being chosen by touch, so that their rings stay in sight. */
   several: boolean;
