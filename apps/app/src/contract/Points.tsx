@@ -206,7 +206,7 @@ export function AnswerWays({ point, of, readOnly, small = false, beside }: {
 }
 
 /** One point: its question, and beside it the ways to answer it. */
-export function Point({ point, of, shares, clauses, readOnly, last }: { point: Answered['points'][number]; of: Answered; shares: readonly ContractShare[]; clauses: FactClauses; readOnly: boolean; last: boolean }) {
+export function Point({ point, of, shares, clauses, readOnly, last, level = 2 }: { point: Answered['points'][number]; of: Answered; shares: readonly ContractShare[]; clauses: FactClauses; readOnly: boolean; last: boolean; /** Its question's place among the page's headings. */ level?: 2 | 3 }) {
   const { c } = useLook();
   const { wide } = usePage();
   const { asked, settled } = point;
@@ -219,11 +219,11 @@ export function Point({ point, of, shares, clauses, readOnly, last }: { point: A
     >
       <View style={wide ? { flex: 41, minWidth: 0 } : null}>
         {asked.says.record ? (
-          <Words as="name" heading={2} landing tone={settled ? 'mute' : 'ink'} record="whole">
+          <Words as="name" heading={level} landing tone={settled ? 'mute' : 'ink'} record="whole">
             {asked.says.title}
           </Words>
         ) : (
-          <Words as="name" heading={2} landing tone={settled ? 'mute' : 'ink'}>
+          <Words as="name" heading={level} landing tone={settled ? 'mute' : 'ink'}>
             {asked.says.title}
           </Words>
         )}

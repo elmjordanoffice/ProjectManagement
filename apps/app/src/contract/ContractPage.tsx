@@ -48,7 +48,12 @@ export default function ContractPage() {
   if (!manages) return <Brief name={name} top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
   if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
   if (!data) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }, { kind: 'button' }]} />} />;
-  if (data.stage !== 'read') return <NotReadYet name={name} stage={data.stage} data={data} />;
+  if (data.stage !== 'read')
+    return (
+      <ClauseSources>
+        <NotReadYet name={name} stage={data.stage} data={data} clauses={clauses} />
+      </ClauseSources>
+    );
   return (
     <ClauseSources>
       <ReadContract name={name} data={data} clauses={clauses} checked={pluralise(locale, w.checked, (data.state.counts?.confirmed ?? 0) + (data.state.counts?.corrected ?? 0))} />
@@ -56,8 +61,16 @@ export default function ContractPage() {
   );
 }
 
-/** Before the facts are checked nothing rests on the contract, so the page says what comes first. */
-function NotReadYet({ name, stage, data }: { name: string; stage: Exclude<ContractStage, 'read'>; data: ContractData }) {
+/** What the contract leaves open, as questions. */
+function useAsked({ dates, questions, view }: ContractData): AskedQuestion[] {
+  const { locale } = useLook();
+  const rows = rowsOf(dates);
+  const nameOf = (taskId: string) => rows.find((r) => r.occurrence?.subject?.id === taskId)?.label ?? null;
+  return questions.questions.map((q) => askQuestion(locale, dates.today, q, { missing: view.missing, nameOf }));
+}
+
+/** Before the facts are checked nothing rests on the contract, so the page says what comes first. Its open points can be settled meanwhile. */
+function NotReadYet({ name, stage, data, clauses }: { name: string; stage: Exclude<ContractStage, 'read'>; data: ContractData; clauses: FactClauses }) {
   const { m, locale } = useLook();
   const w = contractPageWords(locale);
   const trpc = useTRPC();
@@ -71,6 +84,9 @@ function NotReadYet({ name, stage, data }: { name: string; stage: Exclude<Contra
   const says: Headline | null = stage === 'none' ? headlines.contract.contract(reader) : stage === 'facts' ? headlines.contract.facts(reader, { n }) : null;
   const said = { none: null, facts: w.waitFacts, reading: w.reading, failed: w.readFailed, unread: w.notRead }[stage];
   const canRead = data.state.ai.available;
+  const answered = useAnswering(useAsked(data));
+  const open = answered.points.filter((p) => !p.settled || p.settled.open).length;
+  const points = stage === 'facts' && answered.points.length > 0;
   return (
     <Brief
       name={name}
@@ -101,7 +117,18 @@ function NotReadYet({ name, stage, data }: { name: string; stage: Exclude<Contra
           {start.error ? <NotSaved error={start.error} /> : null}
         </View>
       }
-    />
+    >
+      {points ? (
+        <Band ground="quiet">
+          <Heading>{(open ? headlines.contract.settle(reader, { n: open }) : headlines.contract.answered(reader)).lines.join(' ')}</Heading>
+          <View style={{ marginTop: 12 }}>
+            {answered.points.map((point, i) => (
+              <Point key={point.asked.key} point={point} of={answered} shares={data.view.shares} clauses={clauses} readOnly={readOnly} last={i === answered.points.length - 1} level={3} />
+            ))}
+          </View>
+        </Band>
+      ) : null}
+    </Brief>
   );
 }
 
@@ -204,12 +231,11 @@ function ReadContract({ name, data, clauses, checked }: { name: string; data: Co
   const readOnly = !!project?.archivedOn;
   const [open, setOpen] = useState<Open | null>(null);
   const shut = () => setOpen(null);
-  const { dates, view, questions, setup, proposal, state, contractId } = data;
+  const { dates, view, setup, proposal, state, contractId } = data;
   const { today } = dates;
   const at = { locale, today };
   const rows = rowsOf(dates);
-  const nameOf = (taskId: string) => rows.find((r) => r.occurrence?.subject?.id === taskId)?.label ?? null;
-  const asked = questions.questions.map((q) => askQuestion(locale, today, q, { missing: view.missing, nameOf }));
+  const asked = useAsked(data);
   const answered = useAnswering(asked);
   const undated = useUndated(view.undated);
   const terms = termsOf(dates, view, w.dates);
