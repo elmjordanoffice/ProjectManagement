@@ -853,7 +853,7 @@ const SHOTS: Shot[] = [
   },
   // A space's home (the redesign): Plan opens with the milestone track, Run with the work bar.
   { name: 'space-plan', signedIn: true, path: '/plan', ready: (p, ar) => h1(p, 'Plan', 'الخطة', ar) },
-  { name: 'space-run', signedIn: true, path: '/run', ready: (p, ar) => h1(p, 'Run', 'التنفيذ', ar) },
+  { name: 'space-run', signedIn: true, path: '/run', ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? /تجاوزت مواعيدها$/ : /past their dates$/ })).toBeVisible() },
   { name: 'team', signedIn: true, path: '/plan/team', ready: (p, ar) => h1(p, 'Team and roles', 'الفريق والأدوار', ar) },
   { name: 'documents', signedIn: true, path: '/plan/documents', ready: (p, ar) => h1(p, 'Documents', 'المستندات', ar) },
   {

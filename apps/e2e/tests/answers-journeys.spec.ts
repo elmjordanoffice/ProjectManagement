@@ -17,7 +17,7 @@ async function said(l: Locator): Promise<string> {
 }
 
 /** The title of a home's visual: the space's sentence. */
-const answer = (page: Page, card: 'track-card' | 'work-card') => page.getByTestId(card).getByRole('heading', { level: 2 });
+const answer = (page: Page, card: 'track-card') => page.getByTestId(card).getByRole('heading', { level: 2 });
 
 async function openAs(page: Page, who: keyof typeof USERS, locale: 'en' | 'ar', path: string) {
   await page.context().clearCookies();
@@ -28,7 +28,7 @@ async function openAs(page: Page, who: keyof typeof USERS, locale: 'en' | 'ar', 
 
 const PLAN = '7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027.';
 const GO_LIVE = 'If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it.';
-const RUN = 'Of the 12 commitments planned to have started by now, 5 are late and 3 at risk.';
+const RUN = '5 commitments are past their dates';
 
 test('Plan’s home says its sentence once, as the title of its timeline, for each role that reads the Schedule', async ({ page }) => {
   for (const who of ['layla', 'hana', 'yousef', 'omar'] as const) {
@@ -69,17 +69,21 @@ test('Plan’s home gives those who read no Schedule the sentence they may read'
   await expect(page.getByTestId('space-sentence')).toHaveText('The project’s contract date is 31 August 2027, and 11 people from 3 parties are on its team.');
 });
 
-test('Run’s home says its sentence once, as the title of its work bar, and nobody is said to wait on Layla for a milestone that is itself held up', async ({ page }) => {
+test('Run’s home says once how many commitments are past their dates, first those that are late by themselves and then those that wait for them', async ({ page }) => {
   // The sponsor's count is from the dated reasons only, and matches the managers' on the demo.
   for (const who of ['layla', 'hana', 'omar'] as const) {
     await openAs(page, who, 'en', '/run');
-    await expect(heading(page, 'Run'), who).toBeVisible();
-    await expect(answer(page, 'work-card'), who).toHaveText(RUN);
-    await expect(page.getByText(RUN, { exact: true }), who).toHaveCount(1);
+    await expect(heading(page, RUN), who).toBeVisible();
+    await expect(page.getByRole('heading', { name: RUN }), who).toHaveCount(1);
+    const main = page.getByRole('main');
+    // Solution design accepted is Layla's, and nobody is said to wait on her for it: it is held up itself.
+    await expect(main.getByText('Three more are late behind them', { exact: true }), who).toBeVisible();
+    await expect(main.getByText('4 done', { exact: true }), who).toBeVisible();
+    await expect(main.getByText('3 at risk, can’t start on their dates', { exact: true }), who).toBeVisible();
+    await expect(main.getByText('12 were planned to start by now: 4 done, 5 past their dates, 3 held up', { exact: true }), who).toBeVisible();
   }
   await openAs(page, 'layla', 'ar', '/run');
-  await expect(heading(page, 'التنفيذ')).toBeVisible();
-  await expect.poll(() => said(answer(page, 'work-card'))).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر.');
+  await expect(heading(page, '5 التزامات تجاوزت مواعيدها')).toBeVisible();
   await setLanguage(page.request, 'en');
 });
 

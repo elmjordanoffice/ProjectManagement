@@ -41,10 +41,10 @@ async function settled(target: Locator) {
 }
 
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
-const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
+const SCREENS: { path: string; title: { en: string | RegExp; ar: string | RegExp } }[] = [
   // Each space's home, with its sentence as the title of its visual (docs/spaces-and-registers.md section 3.2).
   { path: '/plan', title: { en: 'Plan', ar: 'الخطة' } },
-  { path: '/run', title: { en: 'Run', ar: 'التنفيذ' } },
+  { path: '/run', title: { en: /past their dates$/, ar: /تجاوزت مواعيدها$/ } },
   { path: '/plan/schedule', title: { en: 'Schedule', ar: 'الجدول الزمني' } },
   { path: '/run/tasks?view=mine', title: { en: 'Tasks', ar: 'المهام' } },
   { path: '/run/tasks?view=list', title: { en: 'Tasks', ar: 'المهام' } },

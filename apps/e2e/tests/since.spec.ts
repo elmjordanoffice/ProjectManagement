@@ -259,7 +259,7 @@ test.describe('C12, since you last looked', () => {
       await expectAccessible(page);
     });
 
-    test(`Run’s work bar says under its title what became overdue since the last look there, and opens it (${locale}, ${appearance})`, async ({ page }) => {
+    test(`Run’s home says at its head what became late since the last look there, and opens it (${locale}, ${appearance})`, async ({ page }) => {
       const m = MESSAGES[locale];
       await presetLook(page, locale, appearance);
       // Layla last opened Run 27 days ago, on the project's 11 February 2027: what fell due since is now overdue. That holds
@@ -267,16 +267,15 @@ test.describe('C12, since you last looked', () => {
       // Solution design accepted, due on 7 March, with the client's acceptance.
       await lastLookedAgo(USERS.layla.email, '27 days', 'run');
       await signInAs(page, USERS.layla.email, '/run');
-      const moved = page.getByTestId('work-card').getByTestId('moved-run');
-      await expect(moved).toHaveText(new RegExp(`^${m.since.moved.run.other!.split('{date}')[0]}${locale === 'ar' ? '11 فبراير 2027' : '11 February 2027'}`));
+      const moved = page.getByRole('main').getByRole('button', { name: locale === 'ar' ? /^تأخّر.* منذ 11 فبراير$/ : /more late since 11 Feb$/ });
+      await expect(moved).toBeVisible();
       await expectAccessible(page);
       await moved.click();
       const sheet = page.getByRole('dialog', { name: m.since.title });
       await expect(sheet.getByRole('list', { name: m.since.title })).toBeVisible();
       await expectAccessible(page);
       await sheet.getByRole('button', { name: m.since.markAll }).click();
-      await expect(sheet.getByTestId('since-empty')).toHaveText(m.since.nothingNew);
-      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
       await expect(moved).toBeHidden();
     });
   }

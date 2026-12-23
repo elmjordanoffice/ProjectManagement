@@ -1,12 +1,9 @@
 /**
- * A space's home, on every screen size (docs/spaces-and-registers.md sections 3.1 and 3.2;
- * docs/redesign.md sections 3 and 4): the space's title, its one answer, then its pages as an inset
- * grouped list, each with its icon, its line and anything there that needs the person, and a chevron
- * to open it. Where the space's visual is the answer, the visual's title is the space's sentence, so
- * the sentence is said once: Plan's timeline is titled with the commitments owed to the client and
- * the key date, and Run's work bar with how many commitments are late and at risk and who waits on the
- * person. A role that reads neither the Schedule nor the commitments gets the one sentence it may read,
- * and the pages.
+ * Plan's home, on every screen size (docs/spaces-and-registers.md section 3.1; docs/redesign.md
+ * sections 3 and 4): the space's title, its one answer, then its pages as an inset grouped list, each
+ * with its icon, its line and anything there that needs the person, and a chevron to open it. The
+ * timeline's title is the space's sentence, so it is said once: the commitments owed to the client and
+ * the key date. A role that doesn't read the Schedule gets the one sentence it may read, and the pages.
  */
 import { View } from 'react-native';
 import { Redirect, type Href } from 'expo-router';
@@ -14,7 +11,7 @@ import { interpolate } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { usePartyCommitments } from '../commitments/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
-import { LoadingCard, TrackCard, WorkCard } from '../overview/TodayVisuals';
+import { LoadingCard, TrackCard } from '../overview/TodayVisuals';
 import { usePlan, useSeesPlan } from '../plan/data';
 import { useFinish } from '../plan/finish';
 import { PlanThings } from '../registers/PlanThings';
@@ -83,23 +80,17 @@ function PlanAnswer() {
 
 function Home({ item }: { item: SpaceItem }) {
   const t = useTheme();
-  const { projectRole, project } = useSession();
+  const { projectRole } = useSession();
   const badges = usePageBadges();
-  // Opening Plan or Run keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
+  // Opening Plan keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   const label = item.label(t.m);
   return (
     <View>
       <PageHeader title={label} />
       <View style={{ gap: space[4], marginBottom: space[6] }}>
-        {item.key === 'plan' ? (
-          <>
-            <PlanAnswer />
-            <PlanThings />
-          </>
-        ) : item.key === 'run' ? (
-          <WorkCard answer since={project ? <MovedLine projectId={project.id} space="run" /> : undefined} />
-        ) : null}
+        <PlanAnswer />
+        <PlanThings />
       </View>
       <Group label={interpolate(t.m.nav.pagesIn, { space: label })} inset={ICON_INSET}>
         {item.pages.map((page) => {
@@ -117,14 +108,14 @@ function Home({ item }: { item: SpaceItem }) {
           );
         })}
         {/* The rehearsal room is a row of Plan's home, for the managers (docs/foresight.md section 3.1). */}
-        {item.key === 'plan' ? <RehearsalRow /> : null}
+        <RehearsalRow />
       </Group>
     </View>
   );
 }
 
-/** /plan and /run. A space the person does not have opens Today; one without a home of its own opens its one page. */
-export function SpaceHome({ space: key }: { space: 'plan' | 'run' }) {
+/** /plan. A space the person does not have opens Today; one without a home of its own opens its one page. */
+export function SpaceHome({ space: key }: { space: 'plan' }) {
   const { spaces } = useNav();
   const item = spaces.find((s) => s.key === key);
   if (!item) return <Redirect href={LANDING as Href} />;

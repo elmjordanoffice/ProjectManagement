@@ -85,17 +85,6 @@ export function workSentence(m: Messages, locale: Locale, w: WorkState): string 
 }
 
 /**
- * Run's sentence (docs/spaces-and-registers.md section 3.2): the work bar's title, then how many people
- * wait on the reader's own late or at-risk commitments. With nobody waiting the second clause is left out,
- * so the sponsor, who owns nothing, and anyone else nobody waits on read the first part alone.
- */
-export function runSentence(m: Messages, locale: Locale, w: WorkState, waiting: number): string {
-  const work = workSentence(m, locale, w);
-  if (waiting === 0) return work;
-  return pluralise(locale, m.spaceHomes.runWaiting, waiting, { sentence: work.replace(/[.。]$/, '') });
-}
-
-/**
  * The Schedule's milestones as the team's track draws them, the same as the sponsor's (`milestoneDates`,
  * docs/architecture.md section 3.19): a done one on the day it was done, an open one on the day it is
  * expected with what that rests on, its due date, and the second date while the contract gives two.

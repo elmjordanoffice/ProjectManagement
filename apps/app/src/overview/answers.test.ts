@@ -13,7 +13,6 @@ import {
   guestPlanSentence,
   keyDateFact,
   ownedPlanSentence,
-  runSentence,
   comingItems,
   nextTitle,
   noneThisWeek,
@@ -117,20 +116,7 @@ describe('the work bar’s title', () => {
 
   it('calls nothing stuck or moving: those words are not the bar’s', () => {
     const say = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(say) : []);
-    for (const m of [en, ar]) for (const text of say([m.todayScreen.work, m.visuals.workBar, m.spaceHomes.runWaiting, m.find.filters.parts])) expect(text).not.toMatch(/stuck|moving|تعثّ?ر|يتقدّم/i);
-  });
-});
-
-describe('Run’s sentence', () => {
-  it('goes on to the people waiting on the reader, as docs/spaces-and-registers.md section 3.2 says it', () => {
-    expect(runSentence(en, 'en', work(5, 3, 4, 0, 16), 3)).toBe('Of the 12 commitments planned to have started by now, 5 are late and 3 at risk, and 3 people are waiting on you.');
-    expect(runSentence(ar, 'ar', work(5, 3, 4, 0, 16), 3)).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر، وينتظرك 3 أشخاص.');
-    expect(runSentence(en, 'en', work(1, 0, 11), 1)).toBe('Of the 12 commitments planned to have started by now, 1 is late, and 1 person is waiting on you.');
-    expect(runSentence(ar, 'ar', work(5, 3, 4), 2)).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر، وينتظرك شخصان.');
-  });
-
-  it('leaves the second clause out when nobody waits on the reader, as for Hana and the sponsor', () => {
-    expect(runSentence(en, 'en', work(5, 3, 4), 0)).toBe('Of the 12 commitments planned to have started by now, 5 are late and 3 at risk.');
+    for (const m of [en, ar]) for (const text of say([m.todayScreen.work, m.visuals.workBar, m.find.filters.parts])) expect(text).not.toMatch(/stuck|moving|تعثّ?ر|يتقدّم/i);
   });
 });
 

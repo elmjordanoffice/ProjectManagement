@@ -28,7 +28,7 @@ import { Button, Card, Icon, Skeleton, Text } from '../ui';
 import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
 import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
 import { milestoneTrackEmpty, peopleTitle } from '../visuals/names';
-import { clauseOf, comingItems, daysFrom, nextTitle, noneThisWeek, passedLine, runSentence, workSentence, trackMilestones, trackTitle, upcoming, workState, type WorkState } from './answers';
+import { clauseOf, comingItems, daysFrom, nextTitle, noneThisWeek, passedLine, workSentence, trackMilestones, trackTitle, upcoming, workState, type WorkState } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
 export function VisualCard({
@@ -121,19 +121,18 @@ export function partList(...parts: WorkPartKind[]): Href {
 
 /**
  * The work bar, titled with how many of the commitments planned to have started are late and at risk: its answer on
- * Today. On Run's home (`answer`) its title is Run's sentence, which goes on to the people waiting on
- * the reader's own, so the space's answer is said once.
+ * Today.
  */
-export function WorkCard({ grow, answer, since }: { grow?: boolean; answer?: boolean; since?: ReactNode }) {
+export function WorkCard({ grow }: { grow?: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const work = useWork();
   if (work === 'loading') return <LoadingCard grow={grow} />;
   if (!work) return null;
   const { state } = work;
-  const title = answer ? runSentence(t.m, t.locale, state, work.waiting.length) : workSentence(t.m, t.locale, state);
+  const title = workSentence(t.m, t.locale, state);
   return (
-    <VisualCard title={title} testID="work-card" grow={grow} moved={since}>
+    <VisualCard title={title} testID="work-card" grow={grow}>
       {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(partList(kind))} /> : null}
     </VisualCard>
   );

@@ -529,7 +529,7 @@ test('every old address opens its page’s new home and keeps its parameters', a
     [`/team/${client.id}`, `/plan/team/${client.id}`, client.name],
     ['/stages', '/report/stages', 'Stages'],
     ['/space/plan', '/plan', 'Plan'],
-    ['/space/run', '/run', 'Run'],
+    ['/space/run', '/run', /past their dates$/],
   ];
   // Every address the page passes through: a page may tidy its address once it has used a parameter
   // (Team opens the invitation sheet and drops `invite`), so the new home is looked for among them.

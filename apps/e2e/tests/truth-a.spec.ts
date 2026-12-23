@@ -128,7 +128,8 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   const sentence = 'Of the 12 commitments planned to have started by now, 5 are late and 3 at risk';
   await expect(page.getByTestId('work-card')).toContainText(sentence);
   await page.goto('/run');
-  await expect(page.getByTestId('work-card')).toContainText(sentence);
+  await expect(page.getByRole('heading', { name: '5 commitments are past their dates' })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('3 at risk, can’t start on their dates');
   await page.goto('/run/commitments');
   await expect(page.getByRole('main')).toContainText('24 open: 5 late, 3 at risk');
   await page.goto('/run/tasks?view=list');
