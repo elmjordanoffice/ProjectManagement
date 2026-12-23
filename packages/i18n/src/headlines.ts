@@ -385,6 +385,16 @@ export const headlines = {
     unspent: costed((_, locale) =>
       locale === 'ar' ? { words: 'الميزانية', against: { words: 'لم يُصرف منها شيء بعد', late: false } } : { words: 'The budget', against: { words: 'Nothing is spent yet', late: false } },
     ),
+    /** The final cost at the cost so far is the budget itself. */
+    even: costed((_, locale) =>
+      locale === 'ar' ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: 'بقدر الميزانية', late: false } } : { words: 'Final cost at the cost so far', against: { words: 'on the budget', late: false } },
+    ),
+    /** Costs, and too little work done to say where they lead: `sum` is what is spent. */
+    early: costed((_, locale) =>
+      locale === 'ar'
+        ? { words: 'ما أُنفق حتى الآن', against: { words: 'من المبكر توقّع التكلفة النهائية', late: false } }
+        : { words: 'Spent so far', against: { words: 'Too early to forecast the final cost', late: false } },
+    ),
     /** No budget. */
     none: fixed(['No budget yet'], ['لا ميزانية بعد']),
   },

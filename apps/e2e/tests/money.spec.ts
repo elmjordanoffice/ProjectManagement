@@ -33,8 +33,9 @@ const FINANCE = path.resolve(here, '../fixtures/finance-costs.xlsx');
  * 312,000.00, and Start-up's SAR 120,000.00. On the seed as it stands, with the document at 60%, the work
  * is worth SAR 374,400.00 (docs/spaces-and-registers.md section 18.1).
  */
-const BUDGET_SENTENCE = 'SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 432,000.00 by the budget.';
-const IMPORTED_SENTENCE = 'SAR 470,500.00 spent of SAR 3,600,000.00, for work worth SAR 432,000.00 by the budget.';
+const BUDGET = { cost: 'SAR 3.57 million', against: 'SAR 25,500 inside the budget', extra: 'No line has cost more than its work is worth', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,574,500 if the rest is on budget.' };
+/** With SAR 64,000 of tools on Build and integrate, whose work hasn't started, each riyal of work has cost more than it is worth. */
+const IMPORTED = { cost: 'SAR 3.92 million', against: 'SAR 320,833 over the budget', extra: `The extra so far is all in ${isolate('Build and integrate')}`, drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,638,500 if the rest is on budget. SAR 3,920,833 at the cost so far.' };
 /** The demo's three client requests, as the Deputy fixtures read them (fixtures/demo-decisions.ts). */
 const TRAINING = 'Please train 60 of our staff as trainers before go-live.';
 const PHARMACY = 'Connect the portal to our pharmacy stock system so patients can see if a medicine is available.';
@@ -75,54 +76,73 @@ async function switchTo(page: Page, who: keyof typeof USERS, to: string | null) 
   if (to !== null) await page.goto(to);
 }
 
-const sentence = (page: Page) => page.getByTestId('budget-sentence');
+/** What the Budget page says: where the cost ends, how that stands to the budget, where the extra is, and the same drawn. */
+async function expectBudget(page: Page, { cost, against, extra, drawn }: typeof BUDGET) {
+  await expect(heading(page, cost)).toBeVisible();
+  await expect(page.getByText(against, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: extra, exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: drawn, exact: true })).toBeVisible();
+}
 
 test('R5: the budget, a finance import left out where it matches no line, and its undo as one change', async ({ page }) => {
   await switchTo(page, 'layla', '/plan/budget');
-  await expect(heading(page, 'Budget')).toBeVisible();
-  await expect(sentence(page)).toHaveText(BUDGET_SENTENCE);
-  await expect(page.getByText('No line has spent more than its budget so far.')).toBeVisible();
-  // The visual states its answer: the bars carry the sentence as their name.
-  await expect(page.getByRole('group', { name: `Budget against work done ${BUDGET_SENTENCE}`, exact: true })).toBeVisible();
+  await expectBudget(page, BUDGET);
+  // Every line stands once with its amounts, and all of them together.
+  const lines = page.getByRole('table', { name: 'Seven lines' });
+  await expect(lines.getByRole('row', { name: /^Design/ })).toHaveText(/480,000.*288,000.*192,000/);
+  await expect(lines.getByRole('row', { name: /^All lines/ })).toHaveText(/3,600,000.*406,500.*3,193,500/);
 
   await switchTo(page, 'hana', '/today');
   await openFromSidebar(page, 'Plan', 'Budget');
-  await expect(sentence(page)).toHaveText(BUDGET_SENTENCE);
+  await expectBudget(page, BUDGET);
   await page.getByRole('button', { name: 'Import costs', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Import costs from finance' });
   const chooser = page.waitForEvent('filechooser');
   await sheet.getByRole('button', { name: 'Choose a file', exact: true }).click();
   await (await chooser).setFiles(FINANCE);
   // The columns are matched from the headings; the Travel row matches no line, and nothing imports until it is decided.
-  await expect(sheet.getByTestId('import-counts')).toHaveText('Reads 2 rows and keeps 1.');
-  await expect(sheet.getByText('Line: Build and integrate')).toBeVisible();
-  await expect(sheet.getByText('“Travel” matches no line')).toBeVisible();
+  await expect(sheet.getByText('Reads 2 rows and keeps 1.')).toBeVisible();
+  await expect(sheet.getByRole('listitem').filter({ hasText: 'Developer tools and licences' }).getByText(isolate('Build and integrate'))).toBeVisible();
+  await expect(sheet.getByText(`“${isolate('Travel')}” matches no line`)).toBeVisible();
   await expect(sheet.getByText('1 row matches no line. Give it a line or leave it out.')).toBeVisible();
   const importOne = sheet.getByRole('button', { name: 'Import 1 cost', exact: true });
   await expect(importOne).toBeDisabled();
-  await sheet.getByRole('radiogroup', { name: 'Line for this row' }).getByRole('radio', { name: 'Leave it out', exact: true }).click();
+  await sheet.getByRole('button', { name: /Line for this row$/ }).click();
+  await page.getByRole('menuitemradio', { name: 'Leave it out', exact: true }).click();
   await expect(importOne).toBeEnabled();
   await importOne.click();
-  await expect(page.getByText('Imported 1 cost.')).toBeVisible();
   await expect(sheet).toBeHidden();
-  await expect(sentence(page)).toHaveText(IMPORTED_SENTENCE);
+  await expect(page.getByText('Imported 1 cost', { exact: true })).toBeVisible();
+  await expectBudget(page, IMPORTED);
 
-  // The ledger shows the imported cost under its line, by line and never by person, and the import as one row to undo.
-  await page.getByRole('radiogroup', { name: 'Budget' }).getByRole('radio', { name: 'Costs', exact: true }).click();
-  await expect(page.getByText('Costs are by line, never by person.').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Developer tools and licences/ })).toHaveCount(0);
-  await expect(page.getByText('Developer tools and licences')).toBeVisible();
+  // The imported cost stands in its month and opens from its name: its line and the file it came from, and nobody's name on the money.
   await expect(page.getByText('Site visit to Qamar')).toHaveCount(0);
-  const imported = page.getByRole('button', { name: new RegExp(`^${isolate('finance-costs.xlsx')}: kept 1 of 2 rows, SAR 64,000\\.00`) });
-  await expect(imported).toBeVisible();
-  await imported.click();
-  const undo = page.getByRole('dialog', { name: `Undo the import of ${isolate('finance-costs.xlsx')}` });
-  await expect(undo.getByText('Its 1 costs are removed as one change. The file can be imported again.')).toBeVisible();
-  await undo.getByRole('button', { name: 'Undo the import', exact: true }).click();
-  await expect(page.getByText('The import was undone.')).toBeVisible();
-  await expect(page.getByText('Developer tools and licences')).toHaveCount(0);
-  await page.getByRole('radiogroup', { name: 'Budget' }).getByRole('radio', { name: 'Lines', exact: true }).click();
-  await expect(sentence(page)).toHaveText(BUDGET_SENTENCE);
+  const cost = page.getByRole('button', { name: /^Developer tools and licences/ });
+  await cost.click();
+  const opened = page.getByRole('dialog', { name: 'Developer tools and licences' });
+  await expect(opened.getByText('SAR 64,000', { exact: true })).toBeVisible();
+  await expect(opened.getByRole('button', { name: isolate('Build and integrate') })).toBeVisible();
+  await expect(opened.getByText(`Imported from ${isolate('finance-costs.xlsx')}.`)).toBeVisible();
+  await expect(opened.getByRole('button', { name: 'Remove the cost' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(opened).toBeHidden();
+  await expect(cost).toBeFocused();
+
+  // The import is kept as one change, and undone as one.
+  await page.getByRole('button', { name: 'Import costs', exact: true }).click();
+  await expect(sheet.getByText('1 of 2 rows kept, SAR 64,000')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Undo this import: finance-costs.xlsx', exact: true }).click();
+  await expect(sheet.getByText('Its 1 costs are removed as one change. The file can be imported again.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Undo the import', exact: true }).click();
+  await expect(sheet.getByText('Imported before')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(cost).toHaveCount(0);
+  await expectBudget(page, BUDGET);
+
+  // Omar opens a link to it: he is told it isn't shared with him, and no figure of it stands there.
+  await switchTo(page, 'omar', '/plan/budget');
+  await expect(heading(page, /^The budget isn’t\s*shared with you$/)).toBeVisible();
+  await expect(page.getByRole('main').getByText(/SAR/)).toHaveCount(0);
 
   // Omar, the sponsor, is offered no Budget; Omar, Yousef and Salma are refused the lines and costs.
   await switchTo(page, 'omar', '/today');

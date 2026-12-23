@@ -82,7 +82,7 @@ test.beforeAll(async ({ browser }) => {
 test.describe('accessibility of the new screens', () => {
   test.use({ reducedMotion: 'reduce' });
   /** Each new screen, and what shows once its figures have arrived. */
-  const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string; ready: string; phone?: boolean }[] = [
+  const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string | RegExp; ready: string; phone?: boolean }[] = [
     { who: 'layla', path: '/report', title: (m) => m.nav.spaces.report, ready: 'rings-title' },
     { who: 'layla', path: '/report/health', title: (m) => m.sponsor.report.pages.health, ready: 'ring-reasons' },
     { who: 'layla', path: '/report/sponsor', title: (m) => m.sponsor.report.pages.sponsorView, ready: 'sponsor-needs' },
@@ -91,7 +91,7 @@ test.describe('accessibility of the new screens', () => {
     { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
     { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
     { who: 'layla', path: '/run/commitments', title: (m) => m.commitments.title, ready: 'project-trend' },
-    { who: 'layla', path: '/plan/budget', title: (m) => m.money.budget.title, ready: 'budget-forecast' },
+    { who: 'layla', path: '/plan/budget', title: () => /^(SAR 3\.91 million|3\.91 مليون ريال)$/, ready: 'budget-forecast' },
   ];
   for (const locale of ['en', 'ar'] as const) {
     for (const appearance of ['light', 'dark'] as const) {

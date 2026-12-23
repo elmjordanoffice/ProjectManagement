@@ -5,7 +5,7 @@ import { validateQuery } from '../../domain/src/reportCatalogue';
 import { foreseeStatus, projectStatus, STATUS_HOLDS, STATUS_RULE, type StatusEvidence } from '../../domain/src/status';
 import { planId, seedEvidence, seedProject } from '../../domain/src/test/seedProject';
 import { ISOLATE_END, ISOLATE_START } from './format';
-import { ar, budgetDriverText, en } from './index';
+import { ar, en } from './index';
 import {
   atAGlanceLine,
   betterLine,
@@ -201,16 +201,6 @@ describe('the seeded patient portal on 10 March 2027', () => {
     // Money spent past the budget is said even when it is too early to forecast.
     expect(budgetWords('en', { ...spent, case: 'too_early', atRateMinor: null, overMinor: null }, SAR, 'sponsor').overBy).toBe('Over budget by SAR 10,000.00');
     expect(budgetWords('en', { ...f, overMinor: null }, SAR, 'manager').overBy).toBeNull();
-  });
-
-  it('names the line whose spending runs furthest ahead of its work, and says no line is over only when none is', () => {
-    const line = (name: string, plannedMinor: number, spentMinor: number, earnedMinor: number) => ({ name, plannedMinor: String(plannedMinor), spentMinor: String(spentMinor), earnedMinor: String(earnedMinor) });
-    const lines = [line('Start-up', 12_000_000, 11_850_000, 12_000_000), line('Design', 48_000_000, 28_800_000, 25_440_000)];
-    const riyals = { currency: 'SAR', digits: 2 };
-    expect(budgetDriverText('en', lines, riyals)).toBe('No line has spent more than its budget so far. Design has spent SAR 33,600.00 more than its work is worth.');
-    expect(plain(budgetDriverText('ar', lines, riyals)!)).toBe('لم يتجاوز الإنفاق على أي بند ميزانيته حتى الآن. أكبر فرق في بند «Design»: زاد المُنفَق عليه على قيمة عمله بمبلغ 33,600.00 ريال.');
-    expect(budgetDriverText('en', [line('Design', 20_000_000, 28_800_000, 25_440_000)], riyals)).toBe('Design has spent SAR 33,600.00 more than its work is worth.');
-    expect(budgetDriverText('en', [lines[0]!], riyals)).toBeNull();
   });
 
   it('warns the managers on 17 March 2027 of Off track on Wednesday 24 March (section 10)', async () => {

@@ -517,12 +517,15 @@ test('an entry’s sheet, the full table and the export sheet pass the accessibi
   });
 });
 
-test('On an Arabic page a row of details keeps an English name and an Arabic date apart, each part whole and in its order', async ({ page }) => {
+test('On an Arabic page an English name and an Arabic date each stand whole, on lines of their own', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'ar');
   await page.goto('/plan/budget?view=costs');
-  // Each part is isolated, so the 28 of «28 فبراير 2027» never joins the English line name before it.
-  const line = [isolate('Design'), isolate(formatDate('ar', '2027-02-28')), isolate('من إدخال Hana Aziz')].join(' · ');
-  await expect(page.getByText(line, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Design costs for February/ }).click();
+  const cost = page.getByRole('dialog', { name: 'Design costs for February' });
+  // The 28 of «28 فبراير 2027» never joins an English name before it, and the name of who typed the cost keeps its order.
+  await expect(cost.getByText(formatDate('ar', '2027-02-28', 'long'), { exact: true })).toBeVisible();
+  await expect(cost.getByRole('button', { name: isolate('Design') })).toBeVisible();
+  await expect(cost.getByText(`من إدخال ${isolate('Hana Aziz')}`, { exact: true })).toBeVisible();
   await setLanguage(page.request, 'en');
 });

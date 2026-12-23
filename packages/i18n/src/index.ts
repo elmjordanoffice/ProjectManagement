@@ -15,7 +15,7 @@ export function messages(locale: Locale) {
   return locale === 'ar' ? ar : en;
 }
 export { openCountsText, openIssuesText, reviewDoneText } from './readinessWords';
-export { budgetAmount, budgetDriverText, budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey, type DecisionReader } from './moneyWords';
+export { budgetAmount, budgetSentence, codeOptionText, decisionQuestion, changeSentence, decisionSentence, type ChangeStatusKey, type DecisionReader } from './moneyWords';
 export * from './reportingWords';
 export * from './sinceWords';
 export * from './sponsorWords';
@@ -39,6 +39,7 @@ export * from './names';
 export * from './troubleWords';
 export * from './finishWords';
 export * from './slipWords';
+export * from './budgetPageWords';
 export * from './chainWords';
 export * from './frameWords';
 export * from './planWords';

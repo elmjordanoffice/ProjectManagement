@@ -23,6 +23,8 @@ import { whatIfEn } from './whatIfEn';
 import { notHeardEn, privateReviewEn } from './foresightBEn';
 import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
+import { budgetPageEn } from './budgetPageEn';
+import { exportPanelEn } from './exportPanelEn';
 import { closureEn } from './closureEn';
 import { todayAllEn } from './todayAllEn';
 import { plansEn } from './plansEn';
@@ -3040,6 +3042,8 @@ export const en = {
     },
   },
   money: moneyEn,
+  budgetPage: budgetPageEn,
+  exportPanel: exportPanelEn,
   reporting: reportingEn,
   reportFiles: reportFilesEn,
   customReports: customReportsEn,

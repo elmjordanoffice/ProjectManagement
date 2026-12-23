@@ -37,6 +37,7 @@ export * from './forecast';
 export * from './finish';
 export * from './replay';
 export * from './budgetForecast';
+export * from './costMonths';
 export * from './confidenceTrend';
 export * from './status';
 export * from './rings';

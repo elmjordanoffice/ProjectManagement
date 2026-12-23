@@ -1,0 +1,117 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
+/**
+ * The Budget page's own words (docs/ui/pages/roles.md section 12). What its sheets ask for keeps the words of
+ * `money.budget`. The words that say how a cost is worked out are the drawing's and the sums' alike.
+ */
+export const budgetPageEn = {
+  /** At the end of the first line. */
+  costsTo: 'Costs up to {date}',
+  noCosts: 'No costs yet',
+  begin: 'Add a line for each phase, role or supplier the money goes to. Then the page says what the work would cost in the end.',
+  tooEarly: 'A forecast waits until the work done is worth {percent} of the budget. It is worth {done} now.',
+  waitsForCosts: 'A forecast waits for the first costs, and until the work done is worth {percent} of the budget.',
+  drawing: {
+    said: 'The budget, {budget}, cut by its lines.',
+    saidPlan: '{amount} if the rest is on budget.',
+    saidPace: '{amount} at the cost so far.',
+    budget: 'The budget',
+    plan: 'if the rest is on budget',
+    over: 'Over',
+    pace: 'at the cost so far',
+    rest: plural({ one: '1 more line', other: '{count} more lines' }),
+  },
+  /** The unit of a column of amounts, by its currency's code; any other says its code. */
+  unit: { SAR: 'in riyals' },
+  unitOther: 'in {currency}',
+  lines: {
+    title: plural({ one: 'one line', other: '{word} lines' }),
+    line: 'Line',
+    all: 'All lines',
+    budget: 'Budget',
+    spent: 'Spent',
+    left: 'Left',
+    over: '{amount} over',
+    spentLeft: '{spent} spent, {left} left',
+    spentOver: '{spent} spent, {over} over its budget',
+    notStarted: 'Nothing spent yet',
+    more: plural({ one: '1 more line', other: '{count} more lines' }),
+    count: plural({ one: '1 line', other: '{count} lines' }),
+    export: 'Export',
+  },
+  extra: {
+    one: 'The extra so far is all in {line}',
+    some: plural({ other: 'The extra so far is in {word} lines' }),
+    none: 'No line has cost more than its work is worth',
+    done: 'done',
+    percent: '{percent} done',
+    unstarted: 'not started',
+    more: '{amount} more than the work is worth',
+    less: '{amount} less than the work is worth',
+    underBudget: '{amount} less than its budget',
+    even: 'As much as the work is worth',
+    worth: 'Cost {spent}, for work worth {worth}',
+    /** What a screen reader hears for the two bars of a line. */
+    said: '{line}: cost {spent}, for work worth {worth}.',
+  },
+  sums: {
+    title: 'How this is worked out',
+    pace: 'At the cost so far',
+    plan: 'If the rest is on budget',
+    same: 'The work done has cost no more than it is worth, so the rest is counted at its budget.',
+    rests: 'Work done is worth its share of its line’s budget. It is counted to today, and costs only to {date}. Both rest on the first {percent} of the work.',
+    restsOne: 'Work done is worth its share of its line’s budget. It is counted to today, and costs only to {date}. This rests on the first {percent} of the work.',
+    restsNone: 'Work done is worth its share of its line’s budget, counted to today.',
+  },
+  costs: {
+    title: 'Costs, month by month',
+    notEntered: 'not entered yet',
+    span: '{from} to {to}',
+    import: 'Import',
+    importSaid: 'Import the costs of {month}',
+    show: plural({ one: 'Show 1 cost', other: 'Show {count} costs' }),
+    more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
+    earlier: 'Earlier months',
+    hide: 'Hide',
+    of: 'Costs of {month}',
+    none: 'Costs come from finance’s spreadsheet, or one by one.',
+  },
+  line: {
+    change: 'Change',
+    left: 'Left',
+    over: 'Over its budget',
+    worth: 'Work done is worth',
+    costs: 'Its costs',
+    remove: 'Remove {line}?',
+    removeWhy: 'It has no costs. The other lines stay as they are.',
+    keep: 'Keep it',
+    name: 'Give the line a name',
+    amount: 'Give its budget as a number',
+  },
+  cost: {
+    missing: 'Give its line, its day, what it was for and an amount',
+    pick: 'Choose a line',
+    credit: 'Money that came back is a negative amount.',
+    from: 'It came from finance’s file, so it is changed there. Undo the import to take it out.',
+  },
+  done: {
+    lineAdded: 'Added {line}',
+    lineSaved: 'Saved {line}',
+    lineRemoved: 'Removed {line}',
+    costAdded: 'Added a cost of {amount}',
+    costSaved: 'Saved the cost',
+    costRemoved: 'Removed a cost of {amount}',
+    undone: 'Undone',
+  },
+  import: {
+    past: 'Imported before',
+    undo: 'Undo this import',
+    kept: '{kept} of {read} rows kept, {total}',
+    another: 'Choose another file',
+    more: plural({ one: 'Show 1 more row', other: 'Show {count} more rows' }),
+    nothing: 'No row to import',
+    needsLines: 'Each cost is kept on a line of the budget. Add the lines first, then import.',
+  },
+};

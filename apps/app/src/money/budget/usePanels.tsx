@@ -1,0 +1,56 @@
+import { useState, type ReactNode } from 'react';
+import { budgetPageWords } from '@almodeer/i18n';
+import { useLanding, useLook, type Did } from '../../kit';
+import { ExportPanel } from '../../registers/ExportPanel';
+import type { BudgetActs, BudgetOpen, BudgetSeen } from './contract';
+import { CostForm, CostPanel } from './CostPanels';
+import { ImportPanel } from './ImportPanel';
+import { LineForm, LinePanel } from './LinePanels';
+
+/** Where the page says what was just done, with its way back. */
+export const DONE = 'budget-done';
+
+/** What opens beside the budget, one at a time, and what the last of them did. */
+export function usePanels(seen: BudgetSeen, acts: BudgetActs, opens: BudgetOpen): { open: (what: BudgetOpen) => void; did: Did | null; panels: ReactNode } {
+  const { locale, m } = useLook();
+  const land = useLanding();
+  const [now, open] = useState<BudgetOpen>(opens);
+  const [did, setDid] = useState<Did | null>(null);
+  const { lines, costs } = seen.page;
+  const close = () => open(null);
+  const undone = (undo: () => void) => () => {
+    undo();
+    setDid({ words: budgetPageWords(locale).done.undone });
+  };
+  const done = ({ words, undo }: Did) => {
+    close();
+    setDid({ words, undo: undo && undone(undo) });
+    land(DONE);
+  };
+  const given = { seen, acts, onClose: close };
+  const line = now && 'id' in now ? lines.find(({ id }) => id === now.id) : undefined;
+  const cost = now && 'id' in now ? costs.find(({ id }) => id === now.id) : undefined;
+  const panel = () => {
+    switch (now?.is) {
+      case 'line':
+        return line ? <LinePanel key={line.id} {...given} line={line} onChange={() => open({ is: 'changeLine', id: line.id })} onAddCost={() => open({ is: 'newCost', line: line.id })} onCost={(id) => open({ is: 'cost', id })} /> : null;
+      case 'changeLine':
+        return line ? <LineForm key={line.id} {...given} line={line} onDone={(words) => done({ words })} /> : null;
+      case 'newLine':
+        return <LineForm {...given} line={null} onDone={(words) => done({ words })} />;
+      case 'cost':
+        return cost ? <CostPanel key={cost.id} {...given} cost={cost} onChange={() => open({ is: 'changeCost', id: cost.id })} onLine={(id) => open({ is: 'line', id })} onDone={done} /> : null;
+      case 'changeCost':
+        return cost ? <CostForm key={cost.id} {...given} cost={cost} onLine={null} onDone={done} /> : null;
+      case 'newCost':
+        return <CostForm {...given} cost={null} onLine={now.line ?? null} onDone={done} />;
+      case 'import':
+        return <ImportPanel {...given} first={now.file} onAddLine={() => open({ is: 'newLine' })} onDone={done} />;
+      case 'export':
+        return <ExportPanel open onClose={close} title={m.money.budget.exportTitle} link={acts.exportLink} />;
+      default:
+        return null;
+    }
+  };
+  return { open, did, panels: panel() };
+}
