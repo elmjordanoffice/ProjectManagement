@@ -306,6 +306,23 @@ $$;
 revoke all on function app.key_date_done(uuid) from public;
 grant execute on function app.key_date_done(uuid) to almodeer_app;
 
+-- The asks for word that reach the caller (migration 0104), as before but for one line: nobody is asked for word of
+-- what they have delivered while it waits for its party.
+create or replace function app.my_word_requests(p_project uuid)
+returns table (answer_id uuid, line_key text, task_id uuid, asked_by text, asked_on date)
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select n.id, n.line_key, split_part(n.line_key, ':', 2)::uuid, u.name, n.answered_on
+  from public.not_heard_answer n
+  join public.person me on me.project_id = n.project_id and me.user_id = app.user_id() and me.id = any (n.asked_person_ids)
+  join public.app_user u on u.id = n.answered_by
+  where n.project_id = p_project and n.org_id = app.org_id() and app.can_see_project(p_project)
+    and n.answer = 'asked' and n.line_key like 'commitment:%' and n.quiet_until >= app.project_day(p_project)
+    and app.milestone_waiting_since(split_part(n.line_key, ':', 2)::uuid) is null
+    and not exists (select 1 from public.commitment_checkin c
+                    where c.task_id = split_part(n.line_key, ':', 2)::uuid and c.person_id = me.id and c.created_at >= n.answered_at)
+  order by n.answered_at
+$$;
+
 -- What the status rule reads (migrations 0038 and 0045), as before but for one line: a milestone accepted, or delivered
 -- and waiting for its party, is no longer an unfinished commitment that its owner said is at risk.
 create or replace function app.status_evidence_base(p uuid, p_day date) returns table (evidence jsonb, fingerprint text)

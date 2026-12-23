@@ -211,4 +211,21 @@ describe('what follows from it', () => {
       await answer(q, DEFECTS);
       expect((await counts()).at(-1)?.count).toBe(before + 1);
     }));
+
+  it('asks its owner for no word of it while it waits, and asks again once it is sent back', () =>
+    asOwner(async (q) => {
+      await q('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4) on conflict do nothing', [DEMO.org, P, MILESTONE, DEMO.people.yousef]);
+      await q('select app.ask_for_word($1, $2, $3::uuid[], null, null, null, null)', [P, `commitment:${MILESTONE}`, [DEMO.people.yousef]]);
+      const asked = async () => {
+        await actAs(q, U.yousef.id);
+        const rows = await q('select task_id from app.my_word_requests($1)', [P]);
+        await actAs(q, U.layla.id);
+        return rows.map((r) => r.task_id);
+      };
+      expect(await asked()).toEqual([MILESTONE]);
+      await deliver(q, '2027-03-08');
+      expect(await asked()).toEqual([]);
+      await answer(q, DEFECTS);
+      expect(await asked()).toEqual([MILESTONE]);
+    }));
 });
