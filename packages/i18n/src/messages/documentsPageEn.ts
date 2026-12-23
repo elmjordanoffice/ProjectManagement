@@ -93,10 +93,11 @@ export const documentsPageEn = {
   /** Where a file's words can't be read here. The rest of a reading's states are the paper's own (`contractPaperWords`). */
   reading: { failed: 'It couldn’t be opened', notShared: 'Not shared with you' },
   found: {
-    /** Contract files alone are searched by their sentences. */
-    says: plural({ one: '1 contract file says “{word}”, {places}', other: '{count} contract files say “{word}”, {places}' }),
+    /** Files are read as well as named: the contract's, and any other whose words can be read. */
+    contractSays: plural({ one: '1 contract file says “{word}”, {places}', other: '{count} contract files say “{word}”, {places}' }),
+    says: plural({ one: '1 file says “{word}”, {places}', other: '{count} files say “{word}”, {places}' }),
     places: plural({ one: 'in 1 place', other: 'in {count} places' }),
-    named: plural({ one: '1 file is named “{word}”', other: '{count} files are named “{word}”' }),
+    named: plural({ one: '1 file has “{word}” in its name or description', other: '{count} files have “{word}” in their names or descriptions' }),
     records: plural({ one: '1 paper we wrote says “{word}”', other: '{count} papers we wrote say “{word}”' }),
     none: 'No file here says “{word}”.',
     looking: 'Looking…',

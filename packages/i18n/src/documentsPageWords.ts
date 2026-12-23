@@ -54,10 +54,10 @@ export function missingLine(locale: Locale, files: readonly string[]): string {
   return pluralise(locale, documentsPageWords(locale).line.missing, files.length, { file: names[0] ?? '', files: names.join(locale === 'ar' ? '، ' : ', ') });
 }
 
-/** What the contract's files say: "2 contract files say “hosting”, in 3 places". */
-export function saysLine(locale: Locale, word: string, files: number, places: number): string {
+/** What files say: "2 contract files say “hosting”, in 3 places", and "files" where one of them isn't the contract's. */
+export function saysLine(locale: Locale, word: string, files: number, places: number, contract: boolean): string {
   const w = documentsPageWords(locale).found;
-  return pluralise(locale, w.says, files, { word: isolate(word), places: pluralise(locale, w.places, places) });
+  return pluralise(locale, contract ? w.contractSays : w.says, files, { word: isolate(word), places: pluralise(locale, w.places, places) });
 }
 
 /** How our plans stand: "7 drafts, none approved yet". */

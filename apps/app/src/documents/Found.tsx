@@ -1,6 +1,7 @@
 /**
- * What the project's files hold of the words that were typed. The contract's files are read, so they answer with the
- * sentence and its clause; a paper we wrote with the line it stands in; any other file by its name and what is said of it.
+ * What the project's files hold of the words that were typed. A file whose words can be read answers with the sentence,
+ * and the contract's with its clause; a paper we wrote with the line it stands in; any other file by its name and what is
+ * said of it.
  */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -63,16 +64,14 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
   return (
     <View aria-live="polite" aria-busy={search.isFetching} style={{ marginTop: 28, gap: 32 }}>
       {part(
-        saysLine(locale, term, new Set(said.map((h) => h.file.id)).size, places),
+        saysLine(locale, term, new Set(said.map((h) => h.file.id)).size, places, said.every((h) => h.file.item.type === 'source')),
         said.map((h, i) =>
           row(
             h.id,
             i,
             <FiledRow high={96} cover={cover(h.file)} name={h.file.name} record notes={[]} to={{ href: clauseHref({ documentId: h.documentId, passageId: h.id, quote: '' }) }}>
               <Sentence text={h.text} term={term} />
-              <Words as="note" tone="mute">
-                {clausePlace(locale, h.clauseRef, h.documentTitle) ?? h.documentTitle}
-              </Words>
+              <Place of={h} />
             </FiledRow>,
           ),
         ),
@@ -102,6 +101,17 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
       </Acts>
     </View>
   );
+}
+
+/** Its clause, or the annex it is in. Any other file is named above its sentence already. */
+function Place({ of }: { of: { clauseRef: string | null; documentTitle: string } }) {
+  const { locale } = useLook();
+  const place = clausePlace(locale, of.clauseRef, of.documentTitle);
+  return place ? (
+    <Words as="note" tone="mute">
+      {place}
+    </Words>
+  ) : null;
 }
 
 /** A sentence in its own language, with the word that was looked for marked in it. */

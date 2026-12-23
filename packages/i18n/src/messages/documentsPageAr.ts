@@ -88,7 +88,8 @@ export const documentsPageAr: typeof documentsPageEn = {
   on: { received: 'مستلَم في {date}', draft: 'مسودة {date}', approved: 'معتمد في {date}', sent: 'مرسَل في {date}', signed: 'موقَّع في {date}', replaced: 'مستبدَل في {date}', cancelled: 'ملغى في {date}' },
   reading: { failed: 'تعذّر فتحه', notShared: 'غير مشارَك معك' },
   found: {
-    says: plural({ one: 'كلمة {word} في ملف واحد من ملفات العقد، {places}', two: 'كلمة {word} في ملفين من ملفات العقد، {places}', few: 'كلمة {word} في {count} من ملفات العقد، {places}', many: 'كلمة {word} في {count} من ملفات العقد، {places}', other: 'كلمة {word} في {count} من ملفات العقد، {places}' }),
+    contractSays: plural({ one: 'كلمة {word} في ملف واحد من ملفات العقد، {places}', two: 'كلمة {word} في ملفين من ملفات العقد، {places}', few: 'كلمة {word} في {count} من ملفات العقد، {places}', many: 'كلمة {word} في {count} من ملفات العقد، {places}', other: 'كلمة {word} في {count} من ملفات العقد، {places}' }),
+    says: plural({ one: 'كلمة {word} في ملف واحد، {places}', two: 'كلمة {word} في ملفين، {places}', few: 'كلمة {word} في {count} ملفات، {places}', many: 'كلمة {word} في {count} ملفًا، {places}', other: 'كلمة {word} في {count} ملف، {places}' }),
     places: plural({ one: 'في موضع واحد', two: 'في موضعين', few: 'في {count} مواضع', many: 'في {count} موضعًا', other: 'في {count} موضع' }),
     named: plural({ one: 'ملف واحد في اسمه أو وصفه {word}', two: 'ملفان في اسمهما أو وصفهما {word}', few: '{count} ملفات في اسمها أو وصفها {word}', many: '{count} ملفًا في اسمها أو وصفها {word}', other: '{count} ملف في اسمها أو وصفها {word}' }),
     records: plural({ one: 'كلمة {word} في مستند واحد كتبناه', two: 'كلمة {word} في مستندين كتبناهما', few: 'كلمة {word} في {count} مستندات كتبناها', many: 'كلمة {word} في {count} مستندًا كتبناها', other: 'كلمة {word} في {count} مستند كتبناها' }),

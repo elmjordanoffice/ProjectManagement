@@ -1,7 +1,7 @@
 /** The same files as rows, for a person who knows the name and wants the date. What nobody has sent keeps its row, first. */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { documentsPageWords, fileOn, isolate, pluralise } from '@almodeer/i18n';
+import { documentsPageWords, fileOn, isolate, pluralise, slipDay } from '@almodeer/i18n';
 import { Act, Acts, HEARD, Heading, Target, useLook, Words, type Press } from '../kit';
 import { Cover, FiledRow, NoCover } from '../kit/sheet';
 import { Icon } from '../ui/Icon';
@@ -77,7 +77,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
             <TableRow key={g.key} cover={<NoCover width={28} />} name={g.words} what={w.what.annex} state={w.page.missing} strong date="" to={g.onPress ? { onPress: g.onPress } : null} said={g.said} />
           ))}
           {shown.map((f) => (
-            <TableRow key={f.id} cover={<Cover {...of.cover(f)} photo={f.photo} width={28} />} name={f.name} record={f.record} about={f.about} what={f.what} state={stateOf(f)} date={fileOn(at, f.state, f.on, true)} to={open(f)} />
+            <TableRow key={f.id} cover={<Cover {...of.cover(f)} photo={f.photo} width={28} />} name={f.name} record={f.record} about={f.about} what={f.what} state={stateOf(f)} date={slipDay(at, f.on, true)} to={open(f)} />
           ))}
         </View>
       )}

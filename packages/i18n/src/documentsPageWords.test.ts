@@ -37,8 +37,10 @@ it('names what the contract names', () => {
 });
 
 it('counts files and places apart', () => {
-  expect(plain(saysLine('en', 'hosting', 2, 3))).toBe('2 contract files say “hosting”, in 3 places');
-  expect(plain(saysLine('ar', 'hosting', 2, 3))).toBe('كلمة hosting في ملفين من ملفات العقد، في 3 مواضع');
+  expect(plain(saysLine('en', 'hosting', 2, 3, true))).toBe('2 contract files say “hosting”, in 3 places');
+  expect(plain(saysLine('en', 'released', 1, 1, false))).toBe('1 file says “released”, in 1 place');
+  expect(plain(saysLine('ar', 'hosting', 2, 3, true))).toBe('كلمة hosting في ملفين من ملفات العقد، في 3 مواضع');
+  expect(plain(saysLine('ar', 'released', 1, 1, false))).toBe('كلمة released في ملف واحد، في موضع واحد');
 });
 
 it('says how our plans stand', () => {
