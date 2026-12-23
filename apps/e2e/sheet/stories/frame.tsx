@@ -278,7 +278,7 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
           {...deputy?.(say)}
         />
       )}
-      search={<SearchPanel groups={[]} onAsk={() => undefined} {...given} onClose={close} words={words} onWords={setWords} where={{ id: where, onChange: setWhere }} />}
+      search={<SearchPanel groups={[]} onAsk={() => undefined} {...given} onClose={close} words={words} onWords={setWords} where={{ ...given.where, id: where, onChange: setWhere }} />}
     >
       {behind ?? <Behind is={{ name: say('Today', 'اليوم'), ...is }} />}
     </Frame>
@@ -502,6 +502,12 @@ export default {
     facts: manager(),
     open: 'search',
     search: (say) => ({ words: 'telehealth', groups: [], status: { words: say('Nothing here mentions “telehealth”', 'لا نتائج عن «telehealth»'), ways: [{ ...open, words: say('Search all my projects', 'البحث في كل مشاريعي') }] } }),
+  }),
+  /** On a page about no project, the project that is open is named. */
+  'search-outside': whole({
+    facts: manager(),
+    open: 'search',
+    search: (say) => ({ words: 'hosting', groups: hosting(say), where: { id: 'everywhere', project: 'Qamar patient portal', onChange: open.onPress } }),
   }),
   /** Every project was searched, so it says what that search leaves out; and a search that couldn't be made, beside the pages it could still find. */
   'search-nothing-anywhere': whole({
