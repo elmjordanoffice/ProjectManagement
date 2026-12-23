@@ -135,6 +135,29 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'space: a menu where many can be on stays open for the next, with the keyboard on the one pressed',
+    story: 'p3-register/log',
+    width: 1440,
+    run: async (page, lang) => {
+      const button = page.getByRole('button', { name: pick(lang, 'Columns', 'الأعمدة'), exact: true });
+      await button.focus();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(200);
+      const off = page.locator('[role=menuitemcheckbox][aria-checked=false]');
+      const first = (await off.first().textContent()) ?? '';
+      const was = await off.count();
+      await off.first().focus();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(200);
+      const on = await focused(page);
+      if (on.role !== 'menuitemcheckbox' || on.name !== first) return `the keyboard is on ${on.tag} "${on.name}"`;
+      if ((await off.count()) !== was - 1) return 'it isn’t on';
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      return (await button.evaluate((el) => el === document.activeElement)) ? null : 'Escape didn’t give the keyboard back to its button';
+    },
+  },
+  {
     name: 'many projects: the field to find one stands beside the menu, not in it, and Down goes on into it',
     story: 'frame/projects-many',
     width: 1440,

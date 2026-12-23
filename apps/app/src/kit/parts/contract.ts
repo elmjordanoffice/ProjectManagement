@@ -288,6 +288,8 @@ export interface MenuProps {
   label: string;
   /** Groups with a line between them. */
   groups: readonly (readonly (Way & { on?: boolean; quiet?: boolean })[])[];
+  /** Any number of them can be on together, so it stays open while they are chosen. */
+  many?: boolean;
 }
 
 /* ---------------------------------------------------------------- lists and tables */

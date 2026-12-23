@@ -1,4 +1,4 @@
-import { ar, commitmentPageWords, en, formatDate, frameWords, interpolate, isolate } from '@almodeer/i18n';
+import { ar, commitmentPageWords, en, formatDate, frameWords, interpolate, isolate, riskPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,11 +61,6 @@ const SCREENS: { path: string; title: { en: string | RegExp; ar: string | RegExp
   { path: '/plan/team?view=responsibilities', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
   { path: '/plan/scope', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
   { path: '/plan/scope?view=benefits', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
-  { path: '/plan/risks', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
-  { path: '/plan/risks?view=raid', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
-  { path: '/plan/risks?view=raid&filter=issues', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
-  { path: '/plan/risks?view=raid&filter=assumptions', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
-  { path: '/plan/risks?view=raid&filter=dependencies', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
   { path: '/plan/stakeholders', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders?view=communication', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/decisions?view=lessons', title: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
@@ -174,6 +169,16 @@ for (const locale of ['en', 'ar'] as const) {
         test(s.path, async ({ page }) => {
           await signInAs(page, USERS.layla.email, s.path);
           await expect(heading(page, s.title[locale])).toBeVisible();
+          await check(page);
+        });
+      }
+
+      // The list of risks, issues and what is relied on has an entry open beside it, whose words are the page's first
+      // heading, so the page's name is the second. The full table and the map are pages of their own.
+      for (const [path, level] of [['/plan/risks', 2], ['/plan/risks?show=risks', 2], ['/plan/risks?view=raid&filter=issues', 2], ['/plan/risks?view=raid&filter=dependencies', 2], ['/plan/risks/table', 1], ['/plan/risks/table?as=map', 1]] as const) {
+        test(path, async ({ page }) => {
+          await signInAs(page, USERS.layla.email, path);
+          await expect(page.getByRole('heading', { level, name: MESSAGES[locale].registerPages.pages.risks, exact: true })).toBeVisible();
           await check(page);
         });
       }
@@ -876,11 +881,11 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('an open issue of the issue log, with "Decide this issue" on its sheet, and the decision it opens', async ({ page }) => {
+      test('an open issue of the issue log, with "Decide this issue" on its page, and the decision it opens', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
         const issue = await openIssueEntry(page.request);
         await page.goto(`/plan/risks?view=raid&filter=issues&entry=${issue.id}`);
-        const decide = page.getByRole('dialog').getByRole('button', { name: m.money.decisions.decideIssue, exact: true });
+        const decide = page.getByRole('main').getByRole('button', { name: riskPageWords(locale, '2027-03-10').decide, exact: true });
         await expect(decide).toBeVisible();
         await check(page);
         await decide.click();
@@ -986,8 +991,8 @@ for (const locale of ['en', 'ar'] as const) {
             .not.toBe('waiting');
         }
         await page.goto('/plan/rehearsal');
-        await expect(heading(page, m.rehearsal.title)).toBeVisible();
-        await expect(page.getByTestId('rehearsal-sentence')).toBeVisible();
+        await expect(page.getByRole('main').getByText(m.rehearsal.title, { exact: true })).toBeVisible();
+        await expect(heading(page, locale === 'en' ? /still fail$/ : /تعثّر/)).toBeVisible();
         await check(page);
       });
 

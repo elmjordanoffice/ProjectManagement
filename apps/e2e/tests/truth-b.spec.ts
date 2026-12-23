@@ -206,22 +206,25 @@ test('a page or a save that failed says why, where the person is looking', async
   await expect(page.getByText(/did not save/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 
-  // The server refuses the entry: the message shows inside the sheet, over its buttons.
+  // The server refuses the entry: the message shows inside the panel, over its button, and what was written stays.
   await page.goto('/plan/risks');
-  await page.getByRole('button', { name: 'Add a risk', exact: true }).click();
-  const form = page.getByRole('dialog', { name: 'Add a risk' });
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(form.getByText('Write a title.')).toBeVisible();
-  await form.getByRole('textbox', { name: 'Title' }).fill('The rollout has no owner.');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'A new risk' });
+  const add = form.getByRole('button', { name: 'Add the risk', exact: true });
+  await add.click();
+  await expect(form.getByText('Say it in a few words first')).toBeVisible();
+  const title = form.getByRole('textbox', { name: 'What could go wrong?' });
+  await title.fill('The rollout has no owner.');
   await page.route('**/trpc/registers.create*', (route) =>
     route.fulfill({ status: 500, json: { error: { json: { message: 'The database did not answer', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'registers.create' } } } } }),
   );
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await add.click();
   await expect(form.getByRole('alert')).toBeVisible();
+  await expect(title).toHaveValue('The rollout has no owner.');
   await page.unroute('**/trpc/registers.create*');
   // Offline, a save fails at once and says that nothing was saved.
   await page.context().setOffline(true);
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await add.click();
   await expect(form.getByText('You’re offline. Nothing was saved.').first()).toBeVisible();
   await page.context().setOffline(false);
   await page.context().close();

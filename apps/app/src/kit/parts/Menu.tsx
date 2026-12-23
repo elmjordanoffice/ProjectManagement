@@ -1,29 +1,33 @@
 import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { Press } from '../hand';
-import { closing, MenuRow, MenuRule } from '../MenuRow';
+import { closing, ManyOn, MenuRow, MenuRule } from '../MenuRow';
 import type { TargetNode } from '../Target';
 import type { MenuProps } from './contract';
 import { Floating } from './Floating';
 import { firstStop, menuKey } from './keys';
 
+const stay = () => undefined;
+
 /**
  * Small ways out of a button, in groups with a line between them. The arrows, Home, End and a first letter move in it;
- * Escape, Tab and a press elsewhere close it and give the keyboard back to its button.
+ * Escape, Tab and a press elsewhere close it and give the keyboard back to its button. So does a press on one of them,
+ * unless `many` can be on together: then it stays for the next.
  */
-export function Menu({ button, label, groups }: MenuProps) {
+export function Menu({ button, label, groups, many = false }: MenuProps) {
   const [open, setOpen] = useState(false);
   const from = useRef<TargetNode>(null);
-  const close = useCallback(() => setOpen(false), []);
+  const shut = useCallback(() => setOpen(false), []);
+  const close = many ? stay : shut;
   return (
-    <>
+    <ManyOn.Provider value={many}>
       <View ref={from} style={{ alignSelf: 'flex-start' }}>
         {button({ opens: { menu: true, open }, onPress: () => setOpen(!open) })}
       </View>
       {open ? (
         <Floating
           anchor={from}
-          onClose={close}
+          onClose={shut}
           role="menu"
           label={label}
           width={{ min: 248, max: 360 }}
@@ -43,6 +47,6 @@ export function Menu({ button, label, groups }: MenuProps) {
             ))}
         </Floating>
       ) : null}
-    </>
+    </ManyOn.Provider>
   );
 }

@@ -131,9 +131,9 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const filters = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: phone ? 0 : 4 }}>
       {finding || find || phone ? null : <Tool icon={MagnifyingGlassIcon} label={w.log.find} onPress={() => setFinding(true)} />}
-      <Menu label={w.log.filter} groups={[FILTERS.map((id) => ({ words: w.log.by[id], on: on.has(id), onPress: () => turn(id) }))]} button={(way) => <Drop {...way} icon={FunnelIcon}>{w.log.filter}</Drop>} />
+      <Menu many label={w.log.filter} groups={[FILTERS.map((id) => ({ words: w.log.by[id], on: on.has(id), onPress: () => turn(id) }))]} button={(way) => <Drop {...way} icon={FunnelIcon}>{w.log.filter}</Drop>} />
       {phone ? null : (
-        <Menu label={w.log.columnsHelp} groups={[COLUMNS.map((id) => ({ words: w.log.col[id], on: columns.includes(id), onPress: () => turnColumn(id) }))]} button={(way) => <Drop {...way} icon={SlidersHorizontalIcon}>{w.log.columns}</Drop>} />
+        <Menu many label={w.log.columnsHelp} groups={[COLUMNS.map((id) => ({ words: w.log.col[id], on: columns.includes(id), onPress: () => turnColumn(id) }))]} button={(way) => <Drop {...way} icon={SlidersHorizontalIcon}>{w.log.columns}</Drop>} />
       )}
     </View>
   );

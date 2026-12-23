@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { Icon, type IconComponent } from '../ui/Icon';
@@ -7,6 +8,9 @@ import type { Press } from './hand';
 import { useLook } from './look';
 import { Target } from './Target';
 import { Words } from './Words';
+
+/** Whether any number of a menu's rows can be on together, and not one of them alone. */
+export const ManyOn = createContext(false);
 
 /** A line between the parts of a menu. */
 export function MenuRule() {
@@ -33,13 +37,14 @@ export function MenuRow({ to, words, icon, directional, end, chosen, record, sai
   quiet?: boolean;
 }) {
   const { c } = useLook();
+  const many = useContext(ManyOn);
   return (
     <Target
       to={to}
       ring="inside"
       aria-label={said}
       // The apps have no word for one of several in a menu; their `aria-checked` says it.
-      role={(chosen === undefined || !isWeb ? 'menuitem' : 'menuitemradio') as 'menuitem'}
+      role={(chosen === undefined || !isWeb ? 'menuitem' : many ? 'menuitemcheckbox' : 'menuitemradio') as 'menuitem'}
       aria-checked={chosen}
       tabIndex={-1}
       {...domProps({ lang: language })}
