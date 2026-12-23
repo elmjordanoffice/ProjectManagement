@@ -12,7 +12,7 @@ export interface ChainLinkInput {
   from: string;
   /** The item that waits. */
   to: string;
-  /** This link makes `to` late: drawn red, with "Late" on `to`. */
+  /** This link makes `to` late: drawn red. */
   late?: boolean;
 }
 
@@ -24,8 +24,6 @@ export interface PlacedChainNode {
   y: number;
   width: number;
   height: number;
-  /** A late link arrives here. */
-  late: boolean;
   /** On the longest chain. */
   longest: boolean;
 }
@@ -133,7 +131,6 @@ export function layoutChain({
   if (unique.length === 0) return { width, height: 0, nodes: [], links: [] };
   const { level, kept } = chainLevels(unique, links);
   const longest = longestChain(unique, kept, level);
-  const lateTo = new Set(kept.filter((l) => l.late).map((l) => l.to));
   const box = new Map<string, { x: number; y: number; width: number; height: number }>();
   const ordered = unique.map((id, i) => ({ id, i, level: level.get(id)! })).sort((a, b) => a.level - b.level || a.i - b.i);
   let height = 0;
@@ -215,7 +212,6 @@ export function layoutChain({
       y: round(b.y),
       width: round(b.width),
       height: b.height,
-      late: lateTo.has(id),
       longest: longest.nodes.has(id),
     };
   });

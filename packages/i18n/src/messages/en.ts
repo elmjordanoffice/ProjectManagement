@@ -3036,6 +3036,7 @@ export const en = {
       item: '{name}, {owner}, {date}',
       itemNoDate: '{name}, {owner}',
       itemLate: '{name}, {owner}, {date}: late',
+      itemWaiting: '{name}, {owner}, {date}: waiting',
     },
     lifecycle: {
       title: 'Stage {index} of {total}, with {next} next.',

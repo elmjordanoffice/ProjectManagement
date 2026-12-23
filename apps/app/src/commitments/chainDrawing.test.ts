@@ -3,7 +3,7 @@ import type { MergedChain } from '@almodeer/domain';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import { chainDrawing, chainSentence, type ChainSource } from './chainDrawing';
 
-const c = (taskId: string, facts: Partial<ChainSource> = {}): ChainSource => ({ taskId, kept: false, overdue: false, reasons: [], ...facts });
+const c = (taskId: string, facts: Partial<ChainSource> = {}): ChainSource => ({ taskId, kept: false, overdue: false, heldUp: false, reasons: [], owners: [], ...facts });
 
 describe('a chain of commitments as the avatar chain draws it', () => {
   it('joins each root through its own steps to the shared path, the roots first', () => {
@@ -27,7 +27,19 @@ describe('a chain of commitments as the avatar chain draws it', () => {
       { from: 'next', to: 'after', late: false },
     ]);
     // Work the plan lands late is not late until its day passes.
-    expect([...drawn.late]).toEqual(['root']);
+    expect([...drawn.told]).toEqual([['root', 'late']]);
+  });
+
+  it('tells the reader’s own work that earlier work holds up as waiting, and everyone else’s as late', () => {
+    const chain: MergedChain = { roots: [{ taskId: 'sdd', via: [] }], steps: ['m2', 'next'], more: 0, downstream: 2 };
+    const index = new Map([
+      ['sdd', c('sdd', { overdue: true, reasons: ['overdue'], owners: [{ personId: 'yousef' }] })],
+      ['m2', c('m2', { overdue: true, heldUp: true, reasons: ['overdue', 'held_up'], owners: [{ personId: 'layla' }] })],
+      ['next', c('next', { heldUp: true, reasons: ['held_up'], owners: [{ personId: 'layla' }] })],
+    ]);
+    expect([...chainDrawing(chain, index, 'layla').told]).toEqual([['sdd', 'late'], ['m2', 'waiting'], ['next', 'waiting']]);
+    expect([...chainDrawing(chain, index, 'yousef').told]).toEqual([['sdd', 'late'], ['m2', 'late']]);
+    expect([...chainDrawing(chain, index).told]).toEqual([['sdd', 'late'], ['m2', 'late']]);
   });
 
   it('leaves out what the reader cannot see and never draws a link twice', () => {
@@ -40,7 +52,7 @@ describe('a chain of commitments as the avatar chain draws it', () => {
   it('counts kept work as on time, however late it was, and an owner’s doubt as no late date', () => {
     const chain: MergedChain = { roots: [{ taskId: 'k', via: [] }], steps: ['r'], more: 0, downstream: 1 };
     const drawn = chainDrawing(chain, new Map([['k', c('k', { kept: true, overdue: true, reasons: ['overdue'] })], ['r', c('r', { reasons: ['at_risk'] })]]));
-    expect([...drawn.late]).toEqual([]);
+    expect([...drawn.told]).toEqual([]);
     expect(drawn.links).toEqual([{ from: 'k', to: 'r', late: false }]);
   });
 });

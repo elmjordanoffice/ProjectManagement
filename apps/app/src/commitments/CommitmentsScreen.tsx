@@ -425,7 +425,7 @@ function ChainCard({ chain, data, first }: { chain: MergedChain; data: Commitmen
   const sheet = useTaskSheet();
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const people = new Map(data.people.map((p) => [p.id, p]));
-  const drawing = chainDrawing(chain, index);
+  const drawing = chainDrawing(chain, index, data.myPersonId);
   const nameOf = (id: string) => index.get(id)?.name ?? '';
   const sentence = chainSentence(t.locale, t.m, chain, nameOf);
   const items = drawing.ids.map((id) => {
@@ -435,7 +435,7 @@ function ChainCard({ chain, data, first }: { chain: MergedChain; data: Commitmen
       name: c.name,
       owner: { name: names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')) },
       date: dueDayText(t.locale, c.due, c.otherDue, 'short'),
-      late: drawing.late.has(id),
+      told: drawing.told.get(id),
     };
   });
   return (

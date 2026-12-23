@@ -691,7 +691,7 @@ Each entry gives the question it answers (additions, section 7), how it is drawn
 
 **Chains** (Plan: what depends on what? Run: who is waiting on whom?)
 - Items as 10-radius boxes with name, owner and date, joined by connectors in the reading direction. The longest chain to the finish is ink at 1.5; the rest is `ink-muted` at 1. Chains that meet are drawn once, with their starting points on top (UX review item UX-56).
-- A link that makes a date late is red, with the word "Late" on the item it delays.
+- A link that makes a date late is red. The word "Late" stands on an item past its own date, never on one only expected to finish after it. The reader's own item that earlier work holds up says "Waiting" «ينتظر» instead, as on every list.
 - Phone: vertical, items full width, connectors on the start side. Tablet: across, 160-wide items, wrapping to a new row with the connector turning down. Desktop: across the page, 180-wide items.
 
 **Work bar** (Run: how is the work going?)

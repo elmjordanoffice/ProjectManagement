@@ -172,10 +172,11 @@ export function peopleTitle(w: Words, waiting: number, talk: number): string {
   return talk === 0 ? wait : interpolate(s.peopleBoth, { waiting: wait, talk: pluralise(w.locale, s.peopleTalk, talk) });
 }
 
-export function chainItemName(w: Words, item: { name: string; owner: string; date?: string | null; late?: boolean }): string {
+export function chainItemName(w: Words, item: { name: string; owner: string; date?: string | null; told?: 'late' | 'waiting' }): string {
   const v = w.m.visuals.chain;
   if (!item.date) return interpolate(v.itemNoDate, { name: item.name, owner: item.owner });
-  return interpolate(item.late ? v.itemLate : v.item, { name: item.name, owner: item.owner, date: item.date });
+  const template = item.told === 'late' ? v.itemLate : item.told === 'waiting' ? v.itemWaiting : v.item;
+  return interpolate(template, { name: item.name, owner: item.owner, date: item.date });
 }
 
 /** "Stage 2 of 4, with Delivering next." `current` counts from 0. */

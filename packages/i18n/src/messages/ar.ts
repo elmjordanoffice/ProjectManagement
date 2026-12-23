@@ -3746,6 +3746,7 @@ export const ar: Messages = {
       item: '«{name}»، {owner}، {date}',
       itemNoDate: '«{name}»، {owner}',
       itemLate: '«{name}»، {owner}، {date}: فات موعده',
+      itemWaiting: '«{name}»، {owner}، {date}: ينتظر',
     },
     lifecycle: {
       title: 'المرحلة {index} من {total}، وتليها مرحلة {next}.',

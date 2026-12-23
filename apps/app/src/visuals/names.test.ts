@@ -161,8 +161,9 @@ describe('people', () => {
 });
 
 describe('chains, stages, risks, documents and time', () => {
-  it('names a chain item with its owner and date, and says when it is late', () => {
-    expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun', date: '10 Mar', late: true })).toBe('Data migration, Rami Aoun, 10 Mar: late');
+  it('names a chain item with its owner and date, and says when it is late, or waiting for its own reader', () => {
+    expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun', date: '10 Mar', told: 'late' })).toBe('Data migration, Rami Aoun, 10 Mar: late');
+    expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun', date: '10 Mar', told: 'waiting' })).toBe('Data migration, Rami Aoun, 10 Mar: waiting');
     expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun' })).toBe('Data migration, Rami Aoun');
   });
 
