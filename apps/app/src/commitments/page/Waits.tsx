@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Face, WaitsRuns, WaitsWeb, type WebPiece } from '../../drawings';
 import { Act, Target, useLook, useTell, Words } from '../../kit';
+import { heardAs } from '../../kit/Heard';
 import { pressedIn } from '../../kit/parts/Buttons';
 import { AskForDate, type Asks, type SayFor } from './asks';
 import { Say } from './Say';
@@ -31,19 +32,22 @@ export function Cast({ w, pieces, who, onWho }: Pick<WaitsProps, 'w' | 'pieces' 
         {pieces.cast.map((id) => {
           const p = pieces.people.get(id)!;
           const on = id === who;
+          // Their first name is seen, and the whole of it heard.
+          const name = heardAs(p.name);
           return (
             <Target
               key={id}
               to={{ onPress: () => (onWho(id), tell(p.name)) }}
               ring="inside"
-              aria-label={p.name}
+              aria-label={name.label}
               {...pressedIn(on)}
               style={({ hovered }) => ({ width: 68 * scale, alignItems: 'center', gap: 5, paddingTop: 8, paddingBottom: 7, borderRadius: 14, backgroundColor: hovered && !on ? c.hover : undefined })}
             >
               <View style={{ borderRadius: 99, boxShadow: on ? `0 0 0 2.5px ${c.paper}, 0 0 0 4.5px ${c.ink}` : undefined }}>
                 <Face initials={p.initials} side={p.side} size="small" />
               </View>
-              <Words as="small" weight={on ? '600' : '500'} tone={on ? 'ink' : 'mute'} align="center" record={1} balance={false}>
+              {name.words}
+              <Words as="small" weight={on ? '600' : '500'} tone={on ? 'ink' : 'mute'} align="center" record={1} balance={false} hidden={name.hidden}>
                 {p.name.trim().split(/\s+/)[0]!}
               </Words>
             </Target>

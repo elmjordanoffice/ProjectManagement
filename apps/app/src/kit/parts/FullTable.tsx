@@ -181,8 +181,15 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
       <Line start={MARK} colour={c.hair} />
     </View>
   );
-  const last = under ? <View style={[{ paddingStart: MARK, paddingTop: 14, width: wide }, web({ position: 'sticky', insetInlineStart: 0 })]}>{under}</View> : null;
-  const count = heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length;
+  // What stands under the rows is a row too, of one cell as wide as the window: a table holds nothing else.
+  const last = under ? (
+    <View role="row">
+      <View role="cell" {...domProps({ 'aria-colspan': columns.length })} style={[{ paddingStart: MARK, paddingTop: 14, width: wide }, web({ position: 'sticky', insetInlineStart: 0 })]}>
+        {under}
+      </View>
+    </View>
+  ) : null;
+  const count = (heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length) + (under ? 1 : 0);
   const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1 }) };
   return (
     <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>

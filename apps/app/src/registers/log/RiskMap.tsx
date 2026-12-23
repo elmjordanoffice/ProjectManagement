@@ -5,6 +5,7 @@ import { interpolate, type RiskPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Stone } from '../../drawings';
 import { Facts, Heading, Row, Rows, Target, useLook, usePage, Words } from '../../kit';
+import { heardAs } from '../../kit/Heard';
 import type { Entry } from '../data';
 import type { EntrySays } from './columns';
 import type { Placed } from './table';
@@ -127,22 +128,26 @@ function Grid({ placed, named, says, w, onOpen, words }: GridProps) {
 
 /** One risk in its place: its name where there is room for it, and its number where there isn't. */
 function InPlace({ e, named, w, says, onOpen }: { e: Entry; named: boolean } & Pick<MapProps, 'w' | 'says' | 'onOpen'>) {
-  const { c } = useLook();
+  const { c, locale } = useLook();
+  const said = interpolate(w.map.heard, { name: e.title, state: says.text.state(e) });
+  // What is seen is part of what is heard, so a person who speaks to their computer can say it.
+  const heard = heardAs(named || !e.label ? said : `${e.label}${locale === 'ar' ? '، ' : ', '}${said}`);
   return (
     <Target
       to={{ onPress: () => onOpen(e.id) }}
-      aria-label={interpolate(w.map.heard, { name: e.title, state: says.text.state(e) })}
+      aria-label={heard.label}
       style={({ hovered }) => ({ minWidth: 44, minHeight: 44, flexDirection: named ? 'row' : 'column', alignItems: named ? 'flex-start' : 'center', justifyContent: named ? 'flex-start' : 'center', gap: named ? 8 : 1, paddingHorizontal: named ? 8 : 0, paddingVertical: named ? 8 : 4, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
     >
-      <View style={{ height: 18, justifyContent: 'center' }}>
+      {heard.words}
+      <View aria-hidden style={{ height: 18, justifyContent: 'center' }}>
         <Stone state={stoneOf(e)} />
       </View>
       {named ? (
-        <Words as="note" weight="500" record="whole" style={{ flex: 1 }}>
+        <Words as="note" weight="500" record="whole" hidden style={{ flex: 1 }}>
           {e.title}
         </Words>
       ) : (
-        <Words as="small" weight="600" piece>
+        <Words as="small" weight="600" piece hidden>
           {e.label ?? ''}
         </Words>
       )}

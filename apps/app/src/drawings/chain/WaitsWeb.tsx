@@ -3,6 +3,7 @@ import { View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import Svg from 'react-native-svg';
 import { layoutWeb, webLines } from '@almodeer/charts';
 import { corners, marks } from '@almodeer/tokens';
+import { heardAs } from '../../kit/Heard';
 import type { Person } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { Target } from '../../kit/Target';
@@ -152,11 +153,15 @@ function Beside({ piece, side, stacked, place, onHeight, light, words, onPerson 
       <View onLayout={(e) => onHeight(e.nativeEvent.layout.height)} style={{ flexDirection: before ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, paddingEnd: before ? 8 : 0, paddingStart: before ? 0 : 8 }}>
         <View style={{ flexDirection: stacked ? 'column' : 'row' }}>
           {piece.answer ? <Answer /> : people.length === 0 ? <Face size="small" side="none" /> : null}
-          {people.map((p) => (
-            <Target key={p.id} to={{ onPress: () => onPerson(p.id) }} aria-label={words.person(p.name)} ring="inside" {...light} style={{ minWidth: stacked ? 44 : 36, minHeight: stacked ? 36 : 44, borderRadius: corners.full, alignItems: 'center', justifyContent: 'center' }}>
-              <Face initials={p.initials} side={p.side} size="small" {...(p.photo ? { photo: p.photo } : null)} />
-            </Target>
-          ))}
+          {people.map((p) => {
+            const name = heardAs(words.person(p.name));
+            return (
+              <Target key={p.id} to={{ onPress: () => onPerson(p.id) }} aria-label={name.label} ring="inside" {...light} style={{ minWidth: stacked ? 44 : 36, minHeight: stacked ? 36 : 44, borderRadius: corners.full, alignItems: 'center', justifyContent: 'center' }}>
+                {name.words}
+                <Face initials={p.initials} side={p.side} size="small" {...(p.photo ? { photo: p.photo } : null)} />
+              </Target>
+            );
+          })}
         </View>
         <Target to={{ onPress: piece.open }} {...light} style={{ flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', paddingVertical: 4 }}>
           {({ hovered }) => (

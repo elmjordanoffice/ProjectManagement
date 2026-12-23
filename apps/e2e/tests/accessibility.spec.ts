@@ -1,4 +1,4 @@
-import { ar, commitmentPageWords, en, formatDate, frameWords, interpolate, isolate, riskPageWords } from '@almodeer/i18n';
+import { ar, commitmentPageWords, en, formatDate, frameWords, interpolate, isolate, riskPageWords, runWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -683,7 +683,9 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(list).toHaveCount(0);
         for (const home of ['plan', 'run'] as const) {
           await page.goto(`/${home}`);
-          await expect(heading(page, m.nav.spaces[home])).toBeVisible();
+          // Run's first heading is what it says first, under its name.
+          if (home === 'run') await expect(page.getByRole('main').getByRole('list', { name: runWords(locale, '2027-03-10').pages.replace('{space}', m.nav.spaces.run), exact: true })).toBeVisible();
+          else await expect(heading(page, m.nav.spaces[home])).toBeVisible();
           await check(page);
         }
         await page.goto('/run/commitments?view=list');
