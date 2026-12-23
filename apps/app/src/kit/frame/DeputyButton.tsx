@@ -21,15 +21,15 @@ export const DEPUTY_KEYS = 'Meta+J Control+J';
 /** How wide the brand's edge is. */
 const EDGE = 1.5;
 
-/** The brand's own edge, which Deputy's row alone has: the glow behind, and the ground laid over all but its rim. */
+/** The brand's own edge, which Deputy's row alone has: the glow behind, from yellow at the line's start to red at its end, and the ground laid over all but its rim. */
 function Edge() {
-  const { c } = useLook();
+  const { c, rtl } = useLook();
   const id = useId();
   return (
     <View aria-hidden pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
       <Svg width="100%" height="100%">
         <Defs>
-          <LinearGradient id={id} x1="0" y1="0.5" x2="1" y2="0.5">
+          <LinearGradient id={id} x1={rtl ? 1 : 0} y1="0.5" x2={rtl ? 0 : 1} y2="0.5">
             {glow.map((colour, i) => (
               <Stop key={colour} offset={i / (glow.length - 1)} stopColor={colour} />
             ))}

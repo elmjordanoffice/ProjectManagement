@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef } from 'react';
+import { useEffect, useId, useRef, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -17,6 +17,7 @@ import { Round } from './Choosing';
 import { FOLD, useFold } from './Fold';
 import { land, putOn, usePlace } from './landing';
 import { Under } from './Rows';
+import { useTell } from './tell';
 
 /** The list's width beside its entry, and where the page has less room. Under the least, each is a page. */
 const LIST = { wide: 348, narrow: 232 };
@@ -36,19 +37,25 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
   const scroller = useScroller();
   const kept = useKeptClear();
 
-  // Where each is a page, opening one takes the list away and going back takes the entry: the keyboard goes with it.
+  const tell = useTell();
+  const beside = useId();
+  // Where each is a page, opening one takes the list away and going back takes the entry: the keyboard goes with it. Beside
+  // the list the keyboard stays where it was pressed, and what opened there is told.
+  const opened = groups.flatMap((group) => group.entries).find((entry) => entry.id === open)?.name;
   useEffect(() => {
     const before = was.current;
     was.current = open;
-    if (!alone || before === open) return;
-    if (open === null) {
+    if (before === open) return;
+    if (!alone) {
+      if (opened) tell(opened);
+    } else if (open === null) {
       if (before !== null) land(keyOf(before));
     } else if (isWeb) {
       const within = entry.current as unknown as HTMLElement | null;
       const heading = within?.querySelector<HTMLElement>('[role="heading"], h1, h2, h3');
       if (heading) putOn(heading);
     }
-  }, [open, alone]);
+  }, [open, alone, opened, tell]);
 
   const listed = (
     <>
@@ -56,7 +63,7 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
       {groups
         .filter((group) => group.entries.length)
         .map((group) => (
-          <Group key={group.id} title={group.title} entries={group.entries} open={alone ? null : open} longer={narrow} onOpen={onOpen} />
+          <Group key={group.id} title={group.title} entries={group.entries} open={alone ? null : open} beside={beside} longer={narrow} onOpen={onOpen} />
         ))}
       {below}
     </>
@@ -89,6 +96,7 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
         <ScrollView
           // Another entry starts at its top.
           key={open}
+          {...domProps({ id: beside })}
           ref={alone ? scroller : undefined}
           style={[{ flex: 1, backgroundColor: c.paper }, kept]}
           contentContainerStyle={{ paddingTop: phone ? 8 : 32, paddingStart: alone ? columns.start : narrow ? 28 : 56, paddingEnd: columns.end, paddingBottom: foot, maxWidth: alone ? undefined : 1240 }}
@@ -118,7 +126,7 @@ function OpenEntry({ inside, children }: Pick<OpenListProps, 'children'> & { ins
   );
 }
 
-function Group({ title, entries, open, longer, onOpen }: { title: string; entries: readonly Entry[]; open: string | null; longer: boolean; onOpen: OpenListProps['onOpen'] }) {
+function Group({ title, entries, open, beside, longer, onOpen }: { title: string; entries: readonly Entry[]; open: string | null; beside: string; longer: boolean; onOpen: OpenListProps['onOpen'] }) {
   const { locale } = useLook();
   // An entry that is open is never folded away.
   const { shown, more } = useFold(entries, entries.findIndex((entry) => entry.id === open) >= FOLD, keyOf);
@@ -131,7 +139,7 @@ function Group({ title, entries, open, longer, onOpen }: { title: string; entrie
       <View role="list" style={{ marginHorizontal: -12 }}>
         {shown.map((entry) => (
           <View key={entry.id} role="listitem">
-            <EntryRow entry={entry} on={entry.id === open} longer={longer} onOpen={onOpen} />
+            <EntryRow entry={entry} on={entry.id === open} beside={beside} longer={longer} onOpen={onOpen} />
           </View>
         ))}
       </View>
@@ -140,14 +148,14 @@ function Group({ title, entries, open, longer, onOpen }: { title: string; entrie
   );
 }
 
-function EntryRow({ entry, on, longer, onOpen }: { entry: Entry; on: boolean; longer: boolean; onOpen: OpenListProps['onOpen'] }) {
+function EntryRow({ entry, on, beside, longer, onOpen }: { entry: Entry; on: boolean; /** The part of the page it opens in, by its id. */ beside: string; longer: boolean; onOpen: OpenListProps['onOpen'] }) {
   const { c, lift, scale } = useLook();
   const node = usePlace<TargetNode>(keyOf(entry.id));
   return (
     <Target
       ref={node}
       to={{ onPress: () => onOpen(entry.id) }}
-      {...domProps({ 'aria-current': on ? 'true' : undefined })}
+      {...domProps({ 'aria-current': on ? 'true' : undefined, 'aria-controls': on ? beside : undefined })}
       style={({ hovered }) => [
         { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 12, borderRadius: corners.choice },
         on ? { backgroundColor: c.paper, boxShadow: lift } : hovered ? { backgroundColor: c.hover } : null,

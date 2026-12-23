@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
-import { GLASS_KINDS, glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass, litAction } from './glass';
+import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass, litAction, type GlassKind } from './glass';
 import { roles, rolesFor, type Role } from './roles';
+
+const GLASS_KINDS: GlassKind[] = ['side', 'tabs', 'top', 'panel'];
 
 /** What may pass beneath a pane: the page's grounds, a face or a dark picture, the action, a client's face. */
 const beneath = (appearance: Appearance) => {
@@ -113,6 +115,12 @@ describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) =>
     const edges = glassEdges('side', appearance);
     expect(edges.split(/, (?![^(]*\))/).every((one) => one.startsWith('inset '))).toBe(true);
     expect(glassEdges('panel', appearance)).toContain(edges);
+  });
+
+  it('gives the rail a line and a shadow, because the page it stands beside is as white as it is', () => {
+    const edges = glassEdges('side', appearance, true);
+    expect(edges.startsWith('0px 0px 0px 0.5px')).toBe(true);
+    expect(edges.endsWith(recipe.float)).toBe(true);
   });
 
   it('leaves the title below a phone’s bar as it is: the shadow there greys no word of it', () => {

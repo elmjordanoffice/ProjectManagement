@@ -20,6 +20,7 @@ import { Glass } from './Glass';
 import { Heard, heardAs } from '../Heard';
 import { Keys } from './Keys';
 import { useOpener } from './openers';
+import { useSamePlace } from './samePlace';
 
 export const SEARCH_KEYS = 'Meta+K Control+K';
 export const FOLD_KEYS = 'Meta+Backslash Control+Backslash';
@@ -40,8 +41,9 @@ function Here({ start }: { start: number }) {
 export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
   const { m } = useLook();
   const { spaces, others, here } = facts;
+  const bar = useSamePlace();
   return (
-    <Glass role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
+    <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
       <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 10 }}>
         <Head facts={facts} opened={opened} onOpen={onOpen} />
         <Tools opened={opened} onOpen={onOpen} onFold={onFold} />

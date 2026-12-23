@@ -11,6 +11,7 @@
     "picture": "node sheet/picture.ts",
     "contrast": "node sheet/contrast.ts",
     "words": "node sheet/words.ts",
+    "keys": "node sheet/keys.ts",
     "typecheck": "tsc -p tsconfig.json && tsc -p sheet/tsconfig.json"
   },
   "devDependencies": {

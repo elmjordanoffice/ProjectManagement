@@ -26,7 +26,8 @@ export function startingWith(letter: string, words: readonly string[], at: numbe
   return null;
 }
 
-const MENU_ITEMS = '[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"]';
+/** The rows of a menu. */
+export const MENU_ITEMS = '[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"]';
 const CONTROLS = 'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])';
 
 /**

@@ -35,8 +35,8 @@ export interface HeadingProps {
   id?: string;
 }
 
-/** `useTell`: the one live line. It says what changed once the page has settled. */
-export type Tell = (words: string) => void;
+/** `useTell`: the one live line. It says what changed once the page has settled, in the reader's language unless the words are in another. */
+export type Tell = (words: string, language?: Locale) => void;
 
 /** `useLanding`: where the keyboard goes after a press takes its own control away. `Land` is given the key of what took its place. */
 export type Land = (key: string) => void;
@@ -64,8 +64,8 @@ export type ActProps = Press & {
   children: string;
   /** 14 where it is tight. */
   small?: boolean;
-  /** Whether the block it opens on the page is open, and that block's id. */
-  opens?: { id: string; open: boolean };
+  /** Whether what it opens is open: a block of the page, by its id, or a `menu`. */
+  opens?: { id: string; open: boolean } | { menu: true; open: boolean };
   /** One of several, and whether it is the one that holds. */
   on?: boolean;
   /** What a screen reader hears when the words alone don't say where it goes. */
@@ -220,8 +220,8 @@ export interface StepperProps {
 
 /** `Menu`: small ways out of a button. It opens beside it, and gives the keyboard back. */
 export interface MenuProps {
-  /** The button it opens from, given whether it is open. */
-  button: (at: { open: boolean; onPress: () => void }) => ReactNode;
+  /** The button it opens from: `(way) => <Act {...way}>More</Act>`. */
+  button: (way: { opens: { menu: true; open: boolean }; onPress: () => void }) => ReactNode;
   label: string;
   /** Groups with a line between them. */
   groups: readonly (readonly (Way & { on?: boolean; quiet?: boolean })[])[];

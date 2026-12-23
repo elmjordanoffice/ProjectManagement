@@ -45,7 +45,7 @@ export function Pane({ kind, radius, stands, round, style, inner, children, ...r
         style={{
           ...layer,
           background: plain ? c.glassPlain : `${glassSheen(appearance)}, ${liquidGlass[appearance].panes[kind].tint}`,
-          boxShadow: !edged ? undefined : plain ? `0 0 0 1px ${c.hair}, ${float}` : glassEdges(kind, appearance),
+          boxShadow: !edged ? undefined : plain ? `0 0 0 1px ${c.hair}, ${float}` : glassEdges(kind, appearance, stands === 'beside'),
           WebkitBackdropFilter: behind,
           backdropFilter: behind,
         }}
