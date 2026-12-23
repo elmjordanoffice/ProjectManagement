@@ -591,3 +591,27 @@ describe('when overdue work will land', () => {
     expect([planAfter.start, planAfter.finish, planAfter.duration]).toEqual([planBefore.start, planBefore.finish, planBefore.duration]);
   });
 });
+
+describe('an answer taken back', () => {
+  it('is as if it had not been given: the day, the share of the work and the question it answered are as they were', async () => {
+    const doc = task('Write the solution design');
+    const yousef = person('Yousef');
+    await api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [doc] });
+    const read = async () => {
+      const row = (await api('layla').commitments.list.query({ projectId: P })).commitments.find((c) => c.taskId === doc)!;
+      const asks = await api('yousef').notHeard.mine.query({ projectId: P });
+      return { owners: row.owners, percent: row.percentComplete, expectedOn: row.expectedOn, asked: asks.some((a) => a.taskId === doc) };
+    };
+    const before = await read();
+    expect(before.asked).toBe(true);
+    const { checkinId } = await api('yousef').commitments.expectLanding.mutate({ projectId: P, taskId: doc, personId: yousef, expectedOn: '2027-03-17', percent: 90 });
+    expect(await read()).toMatchObject({ percent: 90, expectedOn: '2027-03-17', asked: false });
+    // Only its author takes it back, not even the project manager.
+    for (const who of ['layla', 'omar'] as const) {
+      await expect(api(who).commitments.takeBack.mutate({ projectId: P, checkinId })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN' || code(e) === 'NOT_FOUND');
+    }
+    await api('yousef').commitments.takeBack.mutate({ projectId: P, checkinId });
+    expect(await read()).toEqual(before);
+    await expect(api('yousef').commitments.takeBack.mutate({ projectId: P, checkinId })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+  });
+});
