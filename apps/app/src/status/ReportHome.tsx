@@ -1,7 +1,7 @@
 /**
  * Report's home (docs/reports-and-sponsor.md section 4): "What do I tell people, and what do they
  * see?" One sentence, one visual, at most three things, then its pages, each with its own line. Its
- * eyebrow names the current stage, "Report · Stage 1 of 4 · Starting up", and opens Stages, where the
+ * eyebrow names the current stage, "Report · Management stage 1 of 4 · Starting up", and opens Stages, where the
  * lifecycle track lives.
  *
  * - The managers read what the sponsor sees and what waits in the reports, over the seven health
@@ -21,7 +21,7 @@
 import { View } from 'react-native';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
-import { formatNumber, interpolate, partyReportsSentence, reportEyebrow, reportsLine, reportStatusSentence, ringsShowMore, sponsorStatusSentence } from '@almodeer/i18n';
+import { interpolate, managementStage, partyReportsSentence, reportEyebrow, reportsLine, reportStatusSentence, ringsShowMore, sponsorStatusSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useReadiness } from '../plans/data';
 import { useProject } from '../screens/hooks';
@@ -146,7 +146,7 @@ function usePageLines(): Partial<Record<PageItem['key'], string>> {
   const lists = readiness.data?.visible ? readiness.data.lists : null;
   if (stage && lists) {
     const { ready, total } = readyOf(lists.find((l) => l.stage === stage)?.items ?? []);
-    lines.stages = interpolate(t.m.stagesPage.reportSentence, { stage: t.m.stages[stage], ready: formatNumber(t.locale, ready), total: formatNumber(t.locale, total) });
+    lines.stages = managementStage(t.locale, stage, { ready, total });
   }
   return lines;
 }

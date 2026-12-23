@@ -62,8 +62,8 @@ test('PF1: Noura lands on the portfolio, reads its sentence and each finish agai
 
   // Filters by stage, status, client and how the work runs; none by person.
   const filters = page.getByRole('group', { name: 'Filter the projects' });
-  await expect(filters.getByRole('button')).toHaveText(['Stage', 'Status', 'Client', 'How the work runs']);
-  await filters.getByRole('button', { name: 'Stage' }).click();
+  await expect(filters.getByRole('button')).toHaveText(['Management stage', 'Status', 'Client', 'How the work runs']);
+  await filters.getByRole('button', { name: 'Management stage' }).click();
   await page.getByRole('menuitemradio', { name: 'Closing' }).click();
   await expect(page).toHaveURL(/stage=closing/);
   await expect(rows(page)).toHaveCount(1);
@@ -107,7 +107,7 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   await page.getByTestId('portfolio-more').click();
   await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 406,500.00');
   await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 3,908,653.85');
-  await expect(page.getByTestId('portfolio-stage')).toContainText('Starting up: 1 of 5 readiness items are ready.');
+  await expect(page.getByTestId('portfolio-stage')).toContainText('Management stage: Starting up. 1 of 5 readiness items are ready.');
   await expect(page.getByTestId('portfolio-ask')).toContainText('Project manager: Layla Haddad');
   // Phase 5's join: no closure block in Starting up with no pack sent; on the seed alone no benefit is confirmed.
   await expect(page.getByTestId('portfolio-closure')).toHaveCount(0);

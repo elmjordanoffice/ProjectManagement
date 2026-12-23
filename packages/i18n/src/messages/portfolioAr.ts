@@ -114,7 +114,7 @@ export const portfolioAr: typeof portfolioEn = {
   },
   filters: {
     label: 'تصفية المشاريع',
-    stage: 'المرحلة',
+    stage: 'مرحلة الإدارة',
     status: 'الحالة',
     client: 'العميل',
     approach: 'طريقة العمل',
@@ -218,8 +218,6 @@ export const portfolioAr: typeof portfolioEn = {
     },
     stage: {
       title: 'المرحلة والجاهزية',
-      line: '{stage}: {ready} من {total} من بنود الجاهزية جاهزة.',
-      noItems: '{stage}.',
     },
     closure: {
       title: 'الإغلاق',
@@ -276,7 +274,7 @@ export const portfolioAr: typeof portfolioEn = {
       project: 'المشروع',
       code: 'الرمز',
       client: 'العميل',
-      stage: 'المرحلة',
+      stage: 'مرحلة الإدارة',
       approach: 'طريقة العمل',
       status: 'الحالة',
       since: 'الحالة منذ',

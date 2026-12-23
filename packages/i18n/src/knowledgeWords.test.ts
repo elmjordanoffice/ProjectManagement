@@ -48,14 +48,14 @@ describe('Knowledge → Lessons (section 3.2)', () => {
   it('says “most” only of more than half of the lessons, names the stages that tie, and says nothing with none', () => {
     const at = (initiating: number, planning: number, executing: number, closing: number) => ({ initiating, planning, executing, closing });
     // Four of seven are most of them; three of seven are only more than any other stage has.
-    expect(both((l) => stageBarsTitle(l, at(1, 1, 4, 1)))).toEqual(['Most were recorded while Delivering.', 'سُجّل أكثرها في مرحلة التنفيذ.']);
-    expect(both((l) => stageBarsTitle(l, at(1, 2, 3, 1)))).toEqual(['More while Delivering than in any other stage.', 'سُجّل في مرحلة التنفيذ أكثر مما سُجّل في أي مرحلة أخرى.']);
+    expect(both((l) => stageBarsTitle(l, at(1, 1, 4, 1)))).toEqual(['Most were recorded in the management stage Delivering.', 'سُجّل أكثرها في مرحلة الإدارة «⁨التنفيذ⁩».']);
+    expect(both((l) => stageBarsTitle(l, at(1, 2, 3, 1)))).toEqual(['More in the management stage Delivering than in any other.', 'سُجّل في مرحلة الإدارة «⁨التنفيذ⁩» أكثر مما سُجّل في أي مرحلة أخرى.']);
     // Half is not most, and neither is a majority of those with a stage when others have none.
-    expect(stageBarsTitle('en', at(0, 1, 3, 2))).toBe('More while Delivering than in any other stage.');
-    expect(stageBarsTitle('en', at(1, 1, 4, 1), 10)).toBe('More while Delivering than in any other stage.');
+    expect(stageBarsTitle('en', at(0, 1, 3, 2))).toBe('More in the management stage Delivering than in any other.');
+    expect(stageBarsTitle('en', at(1, 1, 4, 1), 10)).toBe('More in the management stage Delivering than in any other.');
     expect(both((l) => stageBarsTitle(l, at(0, 3, 3, 1)))).toEqual([
-      'More while Planning and Delivering than in any other stage, the same number in each.',
-      'أكثر المراحل دروسًا: التخطيط والتنفيذ، بالتساوي.',
+      'More in the management stages Planning and Delivering than in any other, the same number in each.',
+      'أكثر مراحل الإدارة دروسًا: التخطيط والتنفيذ، بالتساوي.',
     ]);
     expect(both((l) => stageBarsTitle(l, at(2, 2, 2, 2)))).toEqual(['The same number in every stage.', 'توزّعت على المراحل كلها بالتساوي.']);
     expect(both((l) => String(stageBarsTitle(l, at(0, 0, 0, 0))))).toEqual(['null', 'null']);
@@ -63,9 +63,9 @@ describe('Knowledge → Lessons (section 3.2)', () => {
 
   it('titles the four bars by the stage with the most', () => {
     const counts = { initiating: 0, planning: 0, executing: 3, closing: 0 };
-    expect(both((l) => stageBarsTitle(l, counts))).toEqual(['Most were recorded while Delivering.', 'سُجّل أكثرها في مرحلة التنفيذ.']);
-    expect(stageBarsText('en', counts)).toBe('Lessons by the stage they were recorded in: Starting up: 0; Planning: 0; Delivering: 3; Closing: 0.');
-    expect(recordedLine('en', '2026-11-23', 'executing')).toBe('Recorded on 23 November 2026, while Delivering');
+    expect(both((l) => stageBarsTitle(l, counts))).toEqual(['Most were recorded in the management stage Delivering.', 'سُجّل أكثرها في مرحلة الإدارة «⁨التنفيذ⁩».']);
+    expect(stageBarsText('en', counts)).toBe('Lessons by the management stage they were recorded in: Starting up: 0; Planning: 0; Delivering: 3; Closing: 0.');
+    expect(recordedLine('en', '2026-11-23', 'executing')).toBe('Recorded on 23 November 2026, in the management stage Delivering');
   });
 
   it('writes a cost or saving with its amount and how it was worked out', () => {

@@ -61,7 +61,7 @@ export function stageBarsText(locale: Locale, counts: Readonly<Record<KnowledgeS
   return interpolate(w.text, { parts: KNOWLEDGE_STAGES.map((s) => stageBarLabel(locale, s, counts[s])).join(w.partsJoin) });
 }
 
-/** "Recorded on 23 November 2026, while Delivering". */
+/** "Recorded on 23 November 2026, in the management stage Delivering": the stage a manager had set that day (E167). */
 export function recordedLine(locale: Locale, on: string, stage: KnowledgeStage | null): string {
   const w = words(locale).lessons;
   return stage ? interpolate(w.recorded, { date: longDate(locale, on), stage: stages(locale)[stage] }) : longDate(locale, on);

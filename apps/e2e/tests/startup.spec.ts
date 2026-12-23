@@ -446,7 +446,7 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   await page.getByRole('button', { name: /^Starting up: Now/ }).click();
   await page.getByRole('button', { name: 'Move to Planning' }).click();
   await page.getByRole('dialog', { name: 'Move the project to Planning' }).getByRole('button', { name: 'Move to Planning' }).click();
-  await expect(page.getByText('The project is now in Planning.')).toBeVisible();
+  await expect(page.getByText('The management stage is now Planning.')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Planning: Now/ })).toBeVisible();
 });
 

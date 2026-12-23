@@ -153,7 +153,7 @@ export const sponsorAr: typeof sponsorEn = {
     },
   },
   report: {
-    eyebrow: 'التقارير · المرحلة {k} من 4 · {stage}',
+    eyebrow: 'التقارير · مرحلة الإدارة {k} من 4 · {stage}',
     sponsorSees: 'حالة المشروع كما تظهر لـ{sponsor}: «{status}»، منذ {date}.',
     projectIs: 'حالة المشروع «{status}» منذ {date}.',
     waiting: plural({

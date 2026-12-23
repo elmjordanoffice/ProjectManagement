@@ -133,7 +133,7 @@ describe('Knowledge → Lessons, the organisation’s copy (sections 3.2 and 13.
     // Each bar counts the lessons confirmed while the project stood at that stage, as QLR's own record says it did.
     const stage = (await owner.query("select confirmed_stage from register_entry where id = $1", [k.lessons.L1])).rows[0].confirmed_stage as keyof typeof page.stages;
     expect(page.stages).toEqual({ initiating: 0, planning: 0, executing: 0, closing: 0, [stage]: 3 });
-    expect(stageBarsTitle('en', page.stages)).toBe(`Most were recorded while ${{ initiating: 'Starting up', planning: 'Planning', executing: 'Delivering', closing: 'Closing' }[stage]}.`);
+    expect(stageBarsTitle('en', page.stages)).toBe(`Most were recorded in the management stage ${{ initiating: 'Starting up', planning: 'Planning', executing: 'Delivering', closing: 'Closing' }[stage]}.`);
     expect(page.lessons.map((l) => l.title).sort()).toEqual([
       'Arabic test scripts came late.',
       'Hosting approval took seven weeks, not ten working days.',

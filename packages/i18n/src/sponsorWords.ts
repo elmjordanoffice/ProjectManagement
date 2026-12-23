@@ -18,7 +18,7 @@ const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'lon
 // Report's home
 // ---------------------------------------------------------------------------------------------
 
-/** Report's eyebrow, which names the current stage and links to Stages: "Report · Stage 1 of 4 · Starting up". */
+/** Report's eyebrow, which names the current stage and links to Stages: "Report · Management stage 1 of 4 · Starting up". */
 export function reportEyebrow(locale: Locale, stageNumber: number, stageName: string): string {
   return interpolate(words(locale).report.eyebrow, { k: String(stageNumber), stage: stageName });
 }

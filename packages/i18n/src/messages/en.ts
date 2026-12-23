@@ -228,7 +228,6 @@ export const en = {
     stripKeyDone: '{name} due {due}, done {done}',
     stripKeyDoneNoDay: '{name} due {due}, done',
     stripContract: 'Contract date {date}',
-    stripStage: 'Stage: {stage}',
     stripLate: plural({ one: '1 late task', other: '{count} late tasks' }),
     stripNoLate: 'No late tasks',
     /** The same for a team member, whose page is otherwise about their own work. */

@@ -184,6 +184,15 @@ describe('the page of scenarios', () => {
   });
 });
 
+describe('the stage a manager set', () => {
+  it.each([
+    ['English', en, /(?:project is (?:now )?in|while) (?:\{stage\}|Starting up|Planning|Delivering|Closing)/],
+    ['Arabic', ar, /المشروع (?:الآن )?في مرحلة|وهو في مرحلة/],
+  ] as const)('is never said in %s as where the project is, a fact about the work (E167)', (_, messages, rejects) => {
+    expect(leaves(messages).filter(([, value]) => rejects.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+});
+
 describe('the Arabic glossary', () => {
   const strings = leaves(ar);
 

@@ -94,8 +94,8 @@ describe('the sponsor’s home and Report’s words', () => {
     // The party's name is one unit, never broken across lines.
     expect(plain(partyReportsSentence('ar', { party: 'Qamar Health Cluster', sent: 0 }))).toBe('لم يُرسَل أي تقرير إلى Qamar\u00a0Health\u00a0Cluster بعد.');
     expect(partyReportsSentence('en', { party: 'Qamar Health Cluster', sent: 1 })).toBe('1 report has been sent to Qamar\u00a0Health\u00a0Cluster.');
-    expect(reportEyebrow('en', 1, 'Starting up')).toBe('Report · Stage 1 of 4 · Starting up');
-    expect(reportEyebrow('ar', 1, 'الانطلاق')).toBe('التقارير · المرحلة 1 من 4 · الانطلاق');
+    expect(reportEyebrow('en', 1, 'Starting up')).toBe('Report · Management stage 1 of 4 · Starting up');
+    expect(reportEyebrow('ar', 1, 'الانطلاق')).toBe('التقارير · مرحلة الإدارة 1 من 4 · الانطلاق');
   });
 
   it('labels each date the forecast’s drawing marks with what it rests on, and never calls a forecast the plan’s own date', () => {

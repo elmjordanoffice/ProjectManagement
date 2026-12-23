@@ -19,6 +19,7 @@ export { budgetAmount, budgetDriverText, budgetSentence, codeOptionText, decisio
 export * from './reportingWords';
 export * from './sinceWords';
 export * from './sponsorWords';
+export * from './stageWords';
 export * from './agileWords';
 export * from './jiraWords';
 export * from './flowWords';

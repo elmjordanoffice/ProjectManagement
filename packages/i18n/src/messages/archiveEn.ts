@@ -263,7 +263,7 @@ export const archiveEn = {
     stopped: 'Every live link is stopped.',
     linksNote: 'Archiving does not stop them, because a client may be reading the closure report through one.',
     managersOnly: 'The archive check is for the project’s managers.',
-    notClosing: 'The archive check runs once the project is in Closing.',
+    notClosing: 'The archive check runs once the management stage is Closing.',
   },
 
   archiving: {
@@ -299,7 +299,7 @@ export const archiveEn = {
     manager: 'The project manager',
     managerHint: 'Chosen from the people on our side of the project. You are not added to it.',
     confirm: 'Restore',
-    restored: 'Restored. The project is in Closing and can be changed again.',
+    restored: 'Restored. The management stage is Closing, and the project can be changed again.',
   },
 
   history: {

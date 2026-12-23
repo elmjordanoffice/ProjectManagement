@@ -21,6 +21,7 @@ import {
   decisionsLine,
   formatNumber,
   interpolate,
+  managementStage,
   moneyText,
   portfolioBenefitsLine,
   projectSentence,
@@ -200,9 +201,7 @@ function Body({ data }: { data: PortfolioProject }) {
   const stage = counts ? (
     <Block title={p.stage.title} testID="portfolio-stage">
       <Text variant="body">
-        {counts.readyTotal > 0
-          ? interpolate(p.stage.line, { stage: t.m.stages[row.stage], ready: formatNumber(t.locale, counts.readyNow), total: formatNumber(t.locale, counts.readyTotal) })
-          : interpolate(p.stage.noItems, { stage: t.m.stages[row.stage] })}
+        {managementStage(t.locale, row.stage, { ready: counts.readyNow, total: counts.readyTotal })}
       </Text>
     </Block>
   ) : null;

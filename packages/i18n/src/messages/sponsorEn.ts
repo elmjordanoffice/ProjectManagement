@@ -140,7 +140,7 @@ export const sponsorEn = {
   },
   /** Report's home (section 4). */
   report: {
-    eyebrow: 'Report · Stage {k} of 4 · {stage}',
+    eyebrow: 'Report · Management stage {k} of 4 · {stage}',
     sponsorSees: '{sponsor} sees {status}, since {date}.',
     projectIs: 'The project is {status}, since {date}.',
     waiting: plural({ one: '1 report waits for your approval.', other: '{count} reports wait for your approval.' }),
