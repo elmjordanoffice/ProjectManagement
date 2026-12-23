@@ -525,7 +525,7 @@ test('On an Arabic page an English name and an Arabic date each stand whole, on 
   const cost = page.getByRole('dialog', { name: 'Design costs for February' });
   // The 28 of «28 فبراير 2027» never joins an English name before it, and the name of who typed the cost keeps its order.
   await expect(cost.getByText(formatDate('ar', '2027-02-28', 'long'), { exact: true })).toBeVisible();
-  await expect(cost.getByRole('button', { name: isolate('Design') })).toBeVisible();
-  await expect(cost.getByText(`من إدخال ${isolate('Hana Aziz')}`, { exact: true })).toBeVisible();
+  await expect(cost.getByRole('button', { name: 'Design', exact: true })).toBeVisible();
+  await expect(cost.getByText('من إدخال Hana Aziz', { exact: true })).toBeVisible();
   await setLanguage(page.request, 'en');
 });

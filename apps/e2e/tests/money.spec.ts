@@ -35,7 +35,7 @@ const FINANCE = path.resolve(here, '../fixtures/finance-costs.xlsx');
  */
 const BUDGET = { cost: 'SAR 3.57 million', against: 'SAR 25,500 inside the budget', extra: 'No line has cost more than its work is worth', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,574,500 if the rest is on budget.' };
 /** With SAR 64,000 of tools on Build and integrate, whose work hasn't started, each riyal of work has cost more than it is worth. */
-const IMPORTED = { cost: 'SAR 3.92 million', against: 'SAR 320,833 over the budget', extra: `The extra so far is all in ${isolate('Build and integrate')}`, drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,638,500 if the rest is on budget. SAR 3,920,833 at the cost so far.' };
+const IMPORTED = { cost: 'SAR 3.92 million', against: 'SAR 320,833 over the budget', extra: 'The extra so far is all in Build and integrate', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,638,500 if the rest is on budget. SAR 3,920,833 at the cost so far.' };
 /** The demo's three client requests, as the Deputy fixtures read them (fixtures/demo-decisions.ts). */
 const TRAINING = 'Please train 60 of our staff as trainers before go-live.';
 const PHARMACY = 'Connect the portal to our pharmacy stock system so patients can see if a medicine is available.';
@@ -102,8 +102,8 @@ test('R5: the budget, a finance import left out where it matches no line, and it
   await (await chooser).setFiles(FINANCE);
   // The columns are matched from the headings; the Travel row matches no line, and nothing imports until it is decided.
   await expect(sheet.getByText('Reads 2 rows and keeps 1.')).toBeVisible();
-  await expect(sheet.getByRole('listitem').filter({ hasText: 'Developer tools and licences' }).getByText(isolate('Build and integrate'))).toBeVisible();
-  await expect(sheet.getByText(`“${isolate('Travel')}” matches no line`)).toBeVisible();
+  await expect(sheet.getByRole('listitem').filter({ hasText: 'Developer tools and licences' }).getByText('Build and integrate', { exact: true })).toBeVisible();
+  await expect(sheet.getByText(/“Travel” matches no line/)).toBeVisible();
   await expect(sheet.getByText('1 row matches no line. Give it a line or leave it out.')).toBeVisible();
   const importOne = sheet.getByRole('button', { name: 'Import 1 cost', exact: true });
   await expect(importOne).toBeDisabled();
@@ -121,8 +121,8 @@ test('R5: the budget, a finance import left out where it matches no line, and it
   await cost.click();
   const opened = page.getByRole('dialog', { name: 'Developer tools and licences' });
   await expect(opened.getByText('SAR 64,000', { exact: true })).toBeVisible();
-  await expect(opened.getByRole('button', { name: isolate('Build and integrate') })).toBeVisible();
-  await expect(opened.getByText(`Imported from ${isolate('finance-costs.xlsx')}.`)).toBeVisible();
+  await expect(opened.getByRole('button', { name: 'Build and integrate', exact: true })).toBeVisible();
+  await expect(opened.getByText(/^Imported from finance-costs\.xlsx\./)).toBeVisible();
   await expect(opened.getByRole('button', { name: 'Remove the cost' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(opened).toBeHidden();
