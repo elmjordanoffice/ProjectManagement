@@ -31,7 +31,7 @@ import { ListView } from './ListView';
 import { LoadView, WeeksRow } from './LoadView';
 import { MineView } from './MineView';
 import { useLoad } from './useLoad';
-import { useTurnBack } from './useTurnBack';
+import { usePageKeys } from './usePageKeys';
 import { useTasks, type TasksPage } from './useTasks';
 
 /** A face's place in the row of them, and what the words and the filter beside them take. */
@@ -83,7 +83,7 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
   const load = useLoad(snapshot, view === 'workload');
   const [said, hush] = useHeard(!page.taskOpen);
   const kept = !!useProject().data?.keptSprints;
-  useTurnBack(page);
+  usePageKeys(page);
   useDraftsReady(snapshot.projectId, view === 'mine' && snapshot.myPersonId !== null);
   const empty = !snapshot.tasks.some((task) => !task.summary);
   // While an answer is asked for, that is the page's one action.

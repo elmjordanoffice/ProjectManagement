@@ -395,13 +395,16 @@ function AddRow({ page: { w, add, setAdding, land }, id, name, from }: { page: T
     setAdding(null);
     land(`phase:${id}`);
   };
-  const leave = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+  // Heard before the field, which would let the keyboard go with Enter and keep Escape to itself.
+  const keys = (e: { key: string; target: EventTarget; nativeEvent: { isComposing: boolean }; preventDefault: () => void; stopPropagation: () => void }) => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'Enter' && !e.nativeEvent.isComposing && (e.target as HTMLElement).tagName === 'INPUT') put();
+    else return;
+    e.preventDefault();
     e.stopPropagation();
-    close();
   };
   return (
-    <View style={{ paddingStart: phone ? 0 : from, paddingVertical: 10, maxWidth: 560, gap: 4 }} {...(isWeb ? ({ onKeyDown: leave } as object) : null)}>
+    <View style={{ paddingStart: phone ? 0 : from, paddingVertical: 10, maxWidth: 560, gap: 4 }} {...(isWeb ? ({ onKeyDownCapture: keys } as object) : null)}>
       <Field label={w.named(w.list.adding, name)} value={words} onChange={setWords} onSubmit={put} help={w.list.next} focused />
       <Acts>
         <Act small={!phone} onPress={put}>
