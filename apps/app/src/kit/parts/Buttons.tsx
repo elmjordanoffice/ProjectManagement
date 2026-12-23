@@ -55,7 +55,7 @@ export function Second(props: SecondProps) {
   return <Button {...props} look="line" />;
 }
 
-function Button({ look, children, wide = false, waiting = false, notYet, said, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+function Button({ look, children, wide = false, small = false, on, waiting = false, notYet, said, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { c, layout } = useLook();
   const beside = useContext(Beside);
   const why = useId();
@@ -68,14 +68,15 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
       off={!!notYet}
       gives={!waiting}
       aria-label={said}
+      {...(on === undefined ? null : pressedIn(on))}
       aria-busy={waiting || undefined}
       accessibilityHint={notYet ?? undefined}
       {...domProps({ 'aria-describedby': notYet ? why : undefined })}
       style={({ hovered }) => [
         {
-          minHeight: layout === 'phone' ? 50 : 44,
-          paddingVertical: 9,
-          paddingHorizontal: 20,
+          minHeight: small ? (layout === 'desktop' ? 36 : 44) : layout === 'phone' ? 50 : 44,
+          paddingVertical: small ? 6 : 9,
+          paddingHorizontal: small ? 14 : 20,
           borderRadius: corners.full,
           flexDirection: 'row',
           alignItems: 'center',
@@ -85,11 +86,11 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
           maxWidth: '100%',
           zIndex: 2,
         },
-        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction.held : litAction.ground, boxShadow: litAction.edges } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
+        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction.held : litAction.ground, boxShadow: litAction.edges } : on ? { backgroundColor: c.ink } : look === 'line' ? edge(hovered ? c.ink : c.control) : { backgroundColor: c.fill },
       ]}
     >
       {waiting ? <Working colour={look === 'go' ? c.onAccent : c.ink} /> : null}
-      <Words weight="600" tight align="center" tone={look === 'go' ? 'onAccent' : look === 'line' ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
+      <Words as={small ? 'note' : 'body'} weight="600" tight={!small} align="center" tone={look === 'go' ? 'onAccent' : on ? 'paper' : look === 'line' ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
         {children}
       </Words>
     </Target>

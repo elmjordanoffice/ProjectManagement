@@ -1,14 +1,20 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
-import type { StyleName } from '@almodeer/tokens';
-import { web } from '../ui/web';
+import { interpolate, type Locale } from '@almodeer/i18n';
+import { corners, type StyleName } from '@almodeer/tokens';
+import { Icon } from '../ui/Icon';
+import { CaretLeftIcon } from '../ui/icons';
+import { domProps, web } from '../ui/web';
 import { PageArea, usePageWidth } from './Brief';
 import { useScroller } from './frame/FrameTop';
 import { PIECE, TOP_BAR, TopBar } from './frame/TopBar';
-import { useKeptClear } from './frame/room';
+import { PageInFrameContext, useKeptClear } from './frame/room';
 import { Ground } from './Ground';
-import { useLook } from './look';
-import { settleNotes, type NotePlace } from './notes';
+import type { Way } from './hand';
+import { Speaks, useLook } from './look';
+import { APART, settleNotes, type NotePlace } from './notes';
+import { BackTo } from './parts/BackTo';
+import { Target } from './Target';
 import { Words } from './Words';
 
 /** The sheet, its margins inside, the notes' column, and the outline before it. */
@@ -18,6 +24,10 @@ const NOTES = 300;
 const OUTLINE = 156;
 /** Under this width of its content the page has no column of notes. */
 const WITH_NOTES = 1000;
+/** Under this width of the sheet its outline gives up its room, and the page shows it as a list that opens. */
+const LEAST = 600;
+/** The line at the head of the page, and what is left of it once the page has scrolled. */
+const HEAD = { height: 76, under: 20 } as const;
 /** A card's room above and below its words. */
 const CARD = { above: 15, below: 14 };
 
@@ -28,48 +38,79 @@ export interface PaperProps {
   state?: string;
   /** The same as steps, where a desktop has the room for them. They take the place of `state`. */
   steps?: ReactNode;
-  back?: ReactNode;
+  back?: Way;
   /** What is rarely needed, then the one action. On a phone only the first of these belongs here. */
   end?: ReactNode;
   /** The document's parts, 156 wide, where a desktop has the room. */
   outline?: ReactNode;
-  /** Over the sheet and under it, without being part of it: a way to its parts, or what may be added. */
-  above?: ReactNode;
+  /** The document's own language, which its sheet is set in. What stands beside it speaks the reader's. */
+  language?: Locale;
+  /** What the sheet itself is called, for someone who can't see it, where the page has another name. */
+  label?: string;
+  /** Over the sheet and under it, without being part of it: a way to its parts, or what may be added. `outlined` says that the outline has its own room. */
+  above?: ReactNode | ((outlined: boolean) => ReactNode);
   below?: ReactNode;
   /** On a phone, what takes the tab bar's place: the one action, and Deputy. */
   foot?: ReactNode;
-  /** The parts of the sheet (`Part`). */
+  /** The foot stands alone for now, as a field to find words in does, and Deputy waits. */
+  footAlone?: boolean;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  onScroll?: () => void;
+  /** The parts of the sheet (`Part`), or its clauses. */
   children: ReactNode;
 }
 
-interface SheetPlace {
+/** The stretch of the column that an open card stands over, from the sheet's top. */
+interface Covered {
+  key: string;
+  y: number;
+  height: number;
+}
+
+export interface SheetPlace {
   /** The width of the words. */
   words: number;
   inside: number;
   /** Between the sheet and its notes; nothing where the page has no column of them. */
   gap: number | null;
+  /** The reader's language, which the notes are in. */
+  reader: Locale;
   put: (note: NotePlace) => void;
   drop: (key: string) => void;
   moved: Record<string, number>;
+  covered: Covered | null;
+  cover: (by: Covered | string) => void;
 }
 
 const SheetContext = createContext<SheetPlace | null>(null);
+
+/** What stands in a sheet needs to know of it. */
+export function useSheet(): SheetPlace {
+  const sheet = useContext(SheetContext);
+  if (!sheet) throw new Error('A part of a sheet outside Paper');
+  return sheet;
+}
 
 /**
  * A page where a document is the thing. The sheet its reader gets lies on a quiet ground, starting where a brief's
  * large thing starts; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
  */
-export function Paper({ name, state, steps, back, end, outline, above, below, foot, children }: PaperProps) {
-  const { c, columns, dir, layout, lift } = useLook();
+export function Paper({ name, state, steps, back, end, outline, language, label, above, below, foot, footAlone = false, scrollRef, onScroll, children }: PaperProps) {
+  const { c, columns, dir, layout, lift, locale, scale } = useLook();
+  // With larger letters the page's one line takes two, and nothing in it is cut.
+  const large = scale > 1.4;
   const { page, measure } = usePageWidth();
-  const scroller = useScroller();
+  const scroller = useScroller(scrollRef);
+  const frame = useContext(PageInFrameContext);
+  const dock = footAlone ? null : frame.dock;
   const kept = useKeptClear();
   const [bar, setBar] = useState(TOP_BAR);
   const [notes, setNotes] = useState<Record<string, NotePlace>>({});
+  const [covered, setCovered] = useState<Covered | null>(null);
   const phone = layout === 'phone';
   const inside = INSIDE[layout];
   const beside = !phone && page.width >= WITH_NOTES;
-  const outlined = !!outline && layout === 'desktop';
+  const outlined = !!outline && layout === 'desktop' && !large && page.width - (OUTLINE + 32) - (beside ? NOTES + 32 : 0) >= LEAST;
   const gap = outlined ? 32 : 44;
   const taken = (outlined ? OUTLINE + gap : 0) + (beside ? NOTES + gap : 0);
   const sheet = layout === 'desktop' ? Math.min(SHEET, page.width - taken) : page.width + (phone ? columns.start + columns.end : 0);
@@ -81,19 +122,29 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
     });
   }, []);
   const drop = useCallback((key: string) => setNotes(({ [key]: _gone, ...rest }) => rest), []);
-  const place = useMemo<SheetPlace>(
-    () => ({ words: sheet - inside * 2, inside, gap: beside ? gap : null, put, drop, moved: settleNotes(Object.values(notes)) }),
-    [sheet, inside, beside, gap, put, drop, notes],
+  const cover = useCallback(
+    (by: Covered | string) =>
+      setCovered((was) => {
+        if (typeof by === 'string') return was?.key === by ? null : was;
+        return was && was.key === by.key && was.y === by.y && was.height === by.height ? was : by;
+      }),
+    [],
   );
+  const place = useMemo<SheetPlace>(
+    () => ({ words: sheet - inside * 2, inside, gap: beside ? gap : null, reader: locale, put, drop, moved: settleNotes(Object.values(notes)), covered, cover }),
+    [sheet, inside, beside, gap, locale, put, drop, notes, covered, cover],
+  );
+  const speaks = language ?? locale;
+  const over = typeof above === 'function' ? above(outlined) : above;
 
   const line = phone ? (
-    <TopBar back={back} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} />
+    <TopBar back={back ? <PhoneBack {...back} /> : null} head={<PaperHead name={name} state={state} />} end={end} height={bar} onHeight={setBar} />
   ) : (
-    <Ground of="quiet" style={web({ position: 'sticky', top: -20, zIndex: 12 })}>
+    <Ground of="quiet" style={web({ position: 'sticky', top: -HEAD.under, zIndex: 12 })}>
       <View style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
-        <View style={{ width: '100%', maxWidth: sheet + taken, alignSelf: 'center', minHeight: 76, paddingTop: 32, flexDirection: 'row', alignItems: 'center', columnGap: layout === 'desktop' ? 20 : 12 }}>
-          {back}
-          <Words as="name" heading={1} landing>
+        <View style={{ width: '100%', maxWidth: sheet + taken, alignSelf: 'center', minHeight: HEAD.height, paddingTop: 32, flexDirection: 'row', alignItems: 'center', columnGap: layout === 'desktop' ? 20 : 12, ...(large ? { flexWrap: 'wrap', rowGap: 4, paddingBottom: 8 } : null) }}>
+          {back ? <BackTo {...back} /> : null}
+          <Words as="name" heading={1} landing record="longer" style={{ flexShrink: 1 }}>
             {name}
           </Words>
           {layout === 'desktop' && steps ? (
@@ -103,7 +154,7 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
               {state}
             </Words>
           ) : null}
-          {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', columnGap: 20 }}>{end}</View> : null}
+          {end ? <View style={{ marginStart: 'auto', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', columnGap: 20, ...(large ? { flexWrap: 'wrap', rowGap: 8 } : null) }}>{end}</View> : null}
         </View>
       </View>
     </Ground>
@@ -112,22 +163,30 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
     <PageArea page={page}>
       <Ground of="quiet" style={{ flex: 1, direction: dir }}>
         {phone ? line : null}
-        <ScrollView ref={scroller} stickyHeaderIndices={phone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: phone ? bar : 0, paddingBottom: phone ? (foot ? 120 : 40) : 96 }}>
+        <ScrollView ref={scroller} onScroll={onScroll} scrollEventThrottle={60} stickyHeaderIndices={phone || Platform.OS === 'web' ? undefined : [0]} style={[{ flex: 1 }, kept, phone ? web({ scrollPaddingTop: bar + 16 }) : null]} contentContainerStyle={{ paddingTop: phone ? bar : 0, paddingBottom: phone ? (foot || dock ? 120 : 40) : 96 }}>
           {phone ? null : line}
           <View style={phone ? null : { marginTop: 20, paddingStart: columns.start, paddingEnd: columns.end }}>
             <View onLayout={phone ? undefined : measure}>
               <View style={{ alignSelf: 'center', flexDirection: 'row', columnGap: gap }}>
-                {outlined ? <View style={{ width: OUTLINE }}>{outline}</View> : null}
-                <View style={{ width: sheet }}>
-                  {above ? <View style={phone ? { paddingTop: 4, paddingBottom: 16, paddingHorizontal: inside } : { marginBottom: 20 }}>{above}</View> : null}
+                {outlined ? (
+                  <View style={[{ width: OUTLINE, alignSelf: 'flex-start' }, web({ position: 'sticky', top: HEAD.height, maxHeight: `calc(100vh - ${HEAD.height + 24}px)`, overflowY: 'auto', scrollbarWidth: 'none' })]}>{outline}</View>
+                ) : null}
+                {/* Its notes stand over the column's own room, so whatever is under them takes no press. */}
+                <View style={{ width: sheet, zIndex: 1 }}>
+                  {over ? <View style={phone ? { paddingTop: 4, paddingBottom: 16, paddingHorizontal: inside } : { marginBottom: 20 }}>{over}</View> : null}
                   <Ground
                     of="raised"
+                    role="article"
+                    aria-label={label ?? name}
+                    {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
                     style={[
-                      { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64, paddingHorizontal: inside },
-                      phone ? { borderTopWidth: above ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : { borderRadius: 4, boxShadow: lift },
+                      { direction: speaks === 'ar' ? 'rtl' : 'ltr', paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64, paddingHorizontal: inside },
+                      phone ? { borderTopWidth: over ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : { borderRadius: 4, boxShadow: lift },
                     ]}
                   >
-                    <SheetContext.Provider value={place}>{children}</SheetContext.Provider>
+                    <SheetContext.Provider value={place}>
+                      <Speaks language={speaks}>{children}</Speaks>
+                    </SheetContext.Provider>
                   </Ground>
                   {below ? <View style={{ paddingTop: 20, paddingHorizontal: phone ? inside : 0 }}>{below}</View> : null}
                 </View>
@@ -136,18 +195,31 @@ export function Paper({ name, state, steps, back, end, outline, above, below, fo
             </View>
           </View>
         </ScrollView>
-        {phone && foot ? <View style={{ position: 'absolute', bottom: 18, start: 16, end: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>{foot}</View> : null}
+        {phone && (foot || dock) ? (
+          <View pointerEvents="box-none" style={{ position: 'absolute', bottom: 18, start: 16, end: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 }}>
+            {foot ? <View style={{ flex: 1, minWidth: 0 }}>{foot}</View> : null}
+            {dock}
+          </View>
+        ) : null}
       </Ground>
     </PageArea>
   );
 }
 
+function PhoneBack({ words, ...to }: Way) {
+  const { c, m } = useLook();
+  return (
+    <Target to={to} aria-label={interpolate(m.nav.back, { page: words })} style={{ width: 44, height: 44, marginStart: -8, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon icon={CaretLeftIcon} weight="bold" directional color={c.ink} />
+    </Target>
+  );
+}
+
 /** A paper on a phone is a page of its own, so its name and its state stand where the project's do on another. */
 function PaperHead({ name, state }: Pick<PaperProps, 'name' | 'state'>) {
-  const { letters } = useLook();
   return (
     <View style={{ minHeight: PIECE, justifyContent: 'center', paddingVertical: 4, paddingHorizontal: 18 }}>
-      <Words weight="600" heading={1} landing balance={false} style={{ lineHeight: letters('body').fontSize * 1.3125 }}>
+      <Words tight weight="600" heading={1} landing balance={false} record>
         {name}
       </Words>
       {state ? (
@@ -165,72 +237,112 @@ export interface PartNote {
   asks?: boolean;
   /** What it is level with: the part's first line, in this style, or a line whose middle is this far down the part. */
   at?: StyleName | number;
+  /** One of many that stand as close as the clauses do: its line back to its words shows only while it is `lit`. */
+  line?: { lit: boolean };
+  /** What opened from it: a card on its own line, over the column. It moves no neighbour, and those it would cut through step back. */
+  over?: ReactNode;
 }
 
 /** A part of the sheet, 40 under the one before. Its note stands beside it, or under it as a strip where the page has no column. */
 export function Part({ note, first = false, children }: { note?: PartNote; first?: boolean; children: ReactNode }) {
-  const sheet = useContext(SheetContext);
-  if (!sheet) throw new Error('Part outside Paper');
+  const sheet = useSheet();
   const { layout } = useLook();
   const [top, setTop] = useState<number | null>(null);
   return (
     <View onLayout={(e) => setTop(e.nativeEvent.layout.y)} style={{ marginTop: first ? 0 : layout === 'phone' ? 32 : 40 }}>
       {children}
-      {note ? sheet.gap === null ? <Strip>{note.words}</Strip> : top === null ? null : <Beside sheet={sheet} note={note} part={top} /> : null}
+      {note ? sheet.gap === null ? <Strip>{note.words}</Strip> : top === null ? null : <Beside note={note} part={top} /> : null}
     </View>
   );
 }
 
-function Strip({ children }: { children: ReactNode }) {
+/** What is said about words, under them, where the page has no column for it: across the sheet, in the reader's own language. */
+export function Strip({ children }: { children: ReactNode }) {
   const { c, layout } = useLook();
-  const { inside } = useContext(SheetContext)!;
+  const { inside, reader } = useSheet();
+  const dir = reader === 'ar' ? 'rtl' : 'ltr';
   return (
-    <Ground of="quiet" style={{ marginTop: 18, marginHorizontal: -inside, paddingHorizontal: inside, paddingVertical: layout === 'tablet' ? 8 : 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.hair }}>
-      {children}
-    </Ground>
+    <Speaks language={reader}>
+      <Ground
+        of="quiet"
+        role="note"
+        {...domProps({ lang: reader, dir })}
+        style={{ direction: dir, marginTop: 18, marginHorizontal: -inside, paddingHorizontal: inside, paddingVertical: layout === 'tablet' ? 8 : 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.hair }}
+      >
+        {children}
+      </Ground>
+    </Speaks>
   );
 }
 
 /** A note in the column, joined to its words by a line. Where it had to go lower, the line bends back to them. */
-function Beside({ sheet, note, part }: { sheet: SheetPlace; note: PartNote; part: number }) {
-  const { c, lift, letters } = useLook();
+export function Beside({ note, part }: { note: PartNote; part: number }) {
+  const { c, lift, float, letters } = useLook();
+  const sheet = useSheet();
   const key = useId();
   const [height, setHeight] = useState(0);
-  const { put, drop, moved } = sheet;
+  const [tall, setTall] = useState(0);
+  const { put, drop, moved, covered, cover, reader } = sheet;
   const gap = sheet.gap ?? 0;
   const at = note.at ?? 'name';
   // The middle of the note's first line stands level with the middle of the line it is about.
-  const first = letters('note').lineHeight / 2 + (note.asks ? CARD.above : 0);
+  const first = letters('note', { script: reader }).lineHeight / 2 + (note.asks ? CARD.above : 0);
   const start = (typeof at === 'number' ? at : letters(at).lineHeight / 2) - first;
   const y = part + start;
+  const apart = note.line ? APART.lines : undefined;
   useEffect(() => {
-    if (height > 0) put({ key, y, height: height + (note.asks ? CARD.above + CARD.below : 0) });
-  }, [put, key, y, height, note.asks]);
+    if (height > 0) put({ key, y, height: height + (note.asks ? CARD.above + CARD.below : 0), apart });
+  }, [put, key, y, height, note.asks, apart]);
   useEffect(() => () => drop(key), [drop, key]);
   const off = moved[key] ?? 0;
+  const open = !!note.over;
+  const top = y + off - CARD.above;
+  useEffect(() => {
+    if (open && tall > 0) cover({ key, y: top, height: tall });
+    else cover(key);
+  }, [cover, key, open, top, tall]);
+  useEffect(() => () => cover(key), [cover, key]);
+  const under = !!covered && covered.key !== key && y + off + height > covered.y && y + off < covered.y + covered.height;
   // The line ends at a card's edge, or 10 before plain words.
-  const clear = note.asks ? 0 : 10;
+  const clear = note.asks || open ? 0 : 10;
+  const bent = off > (note.line ? 3 : 0);
+  const joined = !note.line || note.line.lit || open;
   const line = { position: 'absolute', backgroundColor: c.control } as const;
-  const from = -gap + 8;
-  const words = <View onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>{note.words}</View>;
+  const from = -gap + (note.line ? 2 : 8);
+  const dir = reader === 'ar' ? 'rtl' : 'ltr';
   return (
-    <View style={{ position: 'absolute', top: start + off, start: sheet.words + sheet.inside + gap, width: NOTES }}>
-      {off === 0 ? (
-        <View style={[line, { top: first - 0.75, start: from, width: gap - 8 - clear, height: 1.5 }]} />
-      ) : (
-        <>
-          <View style={[line, { top: first - 0.75 - off, start: from, width: gap - 24, height: 1.5 }]} />
-          <View style={[line, { top: first - 0.75 - off, start: from + gap - 25.5, width: 1.5, height: off + 1.5 }]} />
-          <View style={[line, { top: first - 0.75, start: from + gap - 24, width: 16 - clear, height: 1.5 }]} />
-        </>
-      )}
-      {note.asks ? (
-        <Ground of="raised" style={{ paddingTop: CARD.above, paddingHorizontal: 16, paddingBottom: CARD.below, borderRadius: 16, boxShadow: lift }}>
-          {words}
-        </Ground>
-      ) : (
-        words
-      )}
-    </View>
+    <Speaks language={reader}>
+      <View pointerEvents="box-none" {...domProps({ lang: reader, dir })} style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, direction: dir }}>
+        <View role="note" style={[{ position: 'absolute', top: start + off, start: sheet.words + sheet.inside + gap, width: NOTES }, under ? { opacity: 0, pointerEvents: 'none' } : null, under ? web({ visibility: 'hidden' }) : null]}>
+          {!joined ? null : !bent ? (
+            <View style={[line, { top: first - 0.75, start: from, width: -from - clear, height: 1.5 }]} />
+          ) : (
+            <>
+              <View style={[line, { top: first - 0.75 - off, start: from, width: -from - 16, height: 1.5 }]} />
+              <View style={[line, { top: first - 0.75 - off, start: -17.5, width: 1.5, height: off + 1.5 }]} />
+              <View style={[line, { top: first - 0.75, start: -16, width: 16 - clear, height: 1.5 }]} />
+            </>
+          )}
+          {note.asks ? (
+            <Ground of="raised" style={{ paddingTop: CARD.above, paddingHorizontal: 16, paddingBottom: CARD.below, borderRadius: corners.choice, boxShadow: lift }}>
+              <View onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>{note.words}</View>
+            </Ground>
+          ) : (
+            <Ground of="quiet" onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))} style={open ? [{ opacity: 0 }, web({ visibility: 'hidden' })] : null}>
+              {note.words}
+            </Ground>
+          )}
+          {note.over ? (
+            <Ground
+              of="raised"
+              onLayout={(e) => setTall(Math.ceil(e.nativeEvent.layout.height))}
+              style={{ position: 'absolute', top: -CARD.above, start: 0, width: NOTES, paddingTop: CARD.above, paddingHorizontal: 16, paddingBottom: CARD.below, borderRadius: corners.choice, boxShadow: `0 0 0 1px ${c.hair}, ${float}` }}
+            >
+              {note.over}
+            </Ground>
+          ) : null}
+        </View>
+      </View>
+    </Speaks>
   );
 }

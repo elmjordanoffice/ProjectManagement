@@ -111,19 +111,26 @@ function Stands({ asked, share, clauses }: { asked: AskedQuestion; share: Contra
   );
 }
 
-/** One point: its question, and beside it the ways to answer it. */
-export function Point({ point, of, shares, clauses, readOnly, last }: { point: Answered['points'][number]; of: Answered; shares: readonly ContractShare[]; clauses: FactClauses; readOnly: boolean; last: boolean }) {
-  const { c, locale } = useLook();
-  const { wide } = usePage();
+/** The ways to answer one point: what its clauses give, or its file, or the person's own words. Once it is answered, what was said. */
+export function AnswerWays({ point, of, readOnly, small = false, beside }: {
+  point: Answered['points'][number];
+  of: Answered;
+  readOnly: boolean;
+  /** Beside a paper, where the clauses are in sight already: the answers alone, on small buttons. */
+  small?: boolean;
+  /** What stands on the answers' own line, after them. */
+  beside?: ReactNode;
+}) {
+  const { locale } = useLook();
   const w = questionWords(locale);
   const { asked, settled } = point;
   const [picked, setPicked] = useState<QuestionAnswer | null>(null);
   const [writing, setWriting] = useState(false);
   const saving = of.saving === asked.key;
   const failed = of.failed?.key === asked.key ? of.failed.error : null;
-  const share = asked.of.dated ? shares.find((s) => s.taskId === asked.of.dated!.taskId) : undefined;
   const place = `point:${asked.key}`;
   const record = (given: Parameters<Answered['answer']>[1]) => of.answer(asked, given);
+  const choose = (id: string) => setPicked(picked?.id === id ? null : (asked.answers.find((a) => a.id === id) ?? null));
 
   let ways: ReactNode;
   if (settled) {
@@ -142,19 +149,30 @@ export function Point({ point, of, shares, clauses, readOnly, last }: { point: A
   } else if (asked.answers.length) {
     ways = (
       <View style={{ gap: 10 }}>
-        <Answers
-          label={asked.says.title}
-          answers={asked.answers.map((a) => ({ id: a.id, words: a.words, ...(a.clause ? { does: a.clause } : {}) }))}
-          chosen={picked?.id ?? null}
-          onAnswer={(id) => setPicked(picked?.id === id ? null : (asked.answers.find((a) => a.id === id) ?? null))}
-        />
+        {small ? (
+          <View role="group" aria-label={asked.says.title} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8 }}>
+            {asked.answers.map((a) => (
+              <Second key={a.id} small on={picked?.id === a.id} onPress={() => choose(a.id)}>
+                {a.words}
+              </Second>
+            ))}
+            {beside}
+          </View>
+        ) : (
+          <Answers
+            label={asked.says.title}
+            answers={asked.answers.map((a) => ({ id: a.id, words: a.words, ...(a.clause ? { does: a.clause } : {}) }))}
+            chosen={picked?.id ?? null}
+            onAnswer={choose}
+          />
+        )}
         {picked ? (
           <View style={{ gap: 8 }}>
             <Words as="note" tone="mute">
               {picked.does}
             </Words>
             <Acts>
-              <Second waiting={saving} landing={place} onPress={() => record({ words: picked.records, on: picked.on, open: picked.open, fromClient: false })}>
+              <Second small={small} waiting={saving} landing={place} onPress={() => record({ words: picked.records, on: picked.on, open: picked.open, fromClient: false })}>
                 {w.record}
               </Second>
             </Acts>
@@ -166,18 +184,33 @@ export function Point({ point, of, shares, clauses, readOnly, last }: { point: A
     ways = (
       <Acts>
         {asked.by === 'file' ? (
-          <Second href={`${PAGE_HREF.documents}?${new URLSearchParams({ add: asked.words.file ?? '1' })}`} said={`${w.addFile}: ${asked.says.short}`}>
+          <Second small={small} href={`${PAGE_HREF.documents}?${new URLSearchParams({ add: asked.words.file ?? '1' })}`} said={`${w.addFile}: ${asked.says.short}`}>
             {w.addFile}
           </Second>
         ) : (
-          <Second onPress={() => setWriting(true)} landing={place} said={`${w.write}: ${asked.says.title}`}>
+          <Second small={small} onPress={() => setWriting(true)} landing={place} said={`${w.write}: ${asked.says.title}`}>
             {w.write}
           </Second>
         )}
+        {beside}
       </Acts>
     );
   }
+  return (
+    <>
+      {ways}
+      {failed ? <NotSaved error={failed} why={errorCode(failed) === 'changedElsewhere' ? contractPageWords(locale).answeredElsewhere : undefined} /> : null}
+      {writing ? <WriteAnswer asked={asked} saving={saving} failed={failed} onClose={() => setWriting(false)} onRecord={(words, fromClient) => record({ words, fromClient })} /> : null}
+    </>
+  );
+}
 
+/** One point: its question, and beside it the ways to answer it. */
+export function Point({ point, of, shares, clauses, readOnly, last }: { point: Answered['points'][number]; of: Answered; shares: readonly ContractShare[]; clauses: FactClauses; readOnly: boolean; last: boolean }) {
+  const { c } = useLook();
+  const { wide } = usePage();
+  const { asked, settled } = point;
+  const share = asked.of.dated ? shares.find((s) => s.taskId === asked.of.dated!.taskId) : undefined;
   return (
     <View
       role="group"
@@ -197,24 +230,14 @@ export function Point({ point, of, shares, clauses, readOnly, last }: { point: A
         {settled && !settled.open ? null : <Stands asked={asked} share={share} clauses={clauses} />}
       </View>
       <View style={wide ? { flex: 56, minWidth: 0 } : null}>
-        {ways}
-        {failed ? <NotSaved error={failed} why={errorCode(failed) === 'changedElsewhere' ? contractPageWords(locale).answeredElsewhere : undefined} /> : null}
+        <AnswerWays point={point} of={of} readOnly={readOnly} />
       </View>
-      {writing ? (
-        <WriteAnswer
-          asked={asked}
-          saving={saving}
-          failed={failed}
-          onClose={() => setWriting(false)}
-          onRecord={(words, fromClient) => record({ words, fromClient })}
-        />
-      ) : null}
     </View>
   );
 }
 
 /** An answer in the person's own words, or the client's. */
-function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { asked: AskedQuestion; saving: boolean; failed: unknown; onClose: () => void; onRecord: (words: string, fromClient: boolean) => void }) {
+export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { asked: AskedQuestion; saving: boolean; failed: unknown; onClose: () => void; onRecord: (words: string, fromClient: boolean) => void }) {
   const { locale } = useLook();
   const w = questionWords(locale);
   const [words, setWords] = useState('');

@@ -1,6 +1,7 @@
 /** The parts of a page: the large thing, things to press, lists, matters, the panel, and what shows when a part can't. */
 export type * from './contract';
 export { Act, Acts, Done, Go, Second } from './Buttons';
+export { BackTo } from './BackTo';
 export { Answers, Choices, Filter, Stepper, Tries } from './Choosing';
 export { DayField } from './DayField';
 export { Field, Reason } from './Fields';
@@ -19,3 +20,4 @@ export { CountRow, DatedRow, Facts, Lines, Locked, RestsOn, Row, Rows, StonesKey
 export { Quote, SourceCard, SourceLink, Sources } from './Source';
 export { ChangedMeanwhile, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';
 export { useTell } from './tell';
+export { Drop, Either, FootBar, Tool } from './Tools';

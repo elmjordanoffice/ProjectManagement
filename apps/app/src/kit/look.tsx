@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import type { Locale, Messages } from '@almodeer/i18n';
+import { messages, type Locale, type Messages } from '@almodeer/i18n';
 import { columns, focusWidth, frameOf, growthOf, heights, rolesFor, styleOf, type Frame, type GlassKind, type LayoutClass, type Roles, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { lookFamily } from '../theme/fonts';
 import { useTheme } from '../theme/ThemeProvider';
@@ -56,6 +56,16 @@ export interface Look {
 
 const LookContext = createContext<Look | null>(null);
 
+const lettersOf =
+  (locale: Locale, layout: LayoutClass, scale: number): Look['letters'] =>
+  (name, { weight, script = locale, grows = Infinity } = {}) => {
+    const s = styleOf(name, script, layout);
+    const k = Platform.OS === 'web' ? Math.min(growthOf(name, scale), grows) : 1;
+    // In an Arabic line an English name isn't tracked either, so the two sit alike.
+    const tracking = locale === 'ar' ? 0 : s.tracking;
+    return { fontFamily: lookFamily(script, weight ?? s.weight), fontSize: s.size * k, lineHeight: s.line * k, letterSpacing: s.size * k * tracking };
+  };
+
 /** A browser too old to blur what is behind an element. */
 const NO_BLUR = Platform.OS === 'web' && typeof CSS !== 'undefined' && !CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)');
 
@@ -89,13 +99,7 @@ export function LookProvider({ railed = false, children }: { railed?: boolean; c
       firm: moreContrast,
       keyboard,
       focusRing: focusWidth(moreContrast),
-      letters: (name, { weight, script = locale, grows = Infinity } = {}) => {
-        const s = styleOf(name, script, layout);
-        const k = Platform.OS === 'web' ? Math.min(growthOf(name, scale), grows) : 1;
-        // In an Arabic line an English name isn't tracked either, so the two sit alike.
-        const tracking = locale === 'ar' ? 0 : s.tracking;
-        return { fontFamily: lookFamily(script, weight ?? s.weight), fontSize: s.size * k, lineHeight: s.line * k, letterSpacing: s.size * k * tracking };
-      },
+      letters: lettersOf(locale, layout, scale),
     };
   }, [locale, dir, isRTL, m, appearance, layout, width, height, touch, keyboard, moreContrast, reduceMotion, reduceTransparency, scale, railed]);
   return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
@@ -106,6 +110,16 @@ export function OnGlass({ kind, children }: { kind: GlassKind; children: ReactNo
   const look = useLook();
   const inside = useMemo<Look>(() => ({ ...look, c: rolesFor(look.appearance, look.firm, kind) }), [look, kind]);
   return <LookContext.Provider value={inside}>{children}</LookContext.Provider>;
+}
+
+/** What a document says, inside a page in another language: its letters, its direction and its own words for things. */
+export function Speaks({ language, children }: { language: Locale; children: ReactNode }) {
+  const look = useLook();
+  const own = useMemo<Look>(
+    () => (language === look.locale ? look : { ...look, locale: language, dir: language === 'ar' ? 'rtl' : 'ltr', rtl: language === 'ar', m: messages(language), letters: lettersOf(language, look.layout, look.scale) }),
+    [look, language],
+  );
+  return <LookContext.Provider value={own}>{children}</LookContext.Provider>;
 }
 
 export function useLook(): Look {

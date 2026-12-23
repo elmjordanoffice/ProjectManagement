@@ -47,3 +47,5 @@ export * from './conversationRecordWords';
 export * from './clausePlace';
 export * from './contractPageWords';
 export * from './questionWords';
+export * from './paperWords';
+export * from './contractPaperWords';

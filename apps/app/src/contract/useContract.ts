@@ -3,7 +3,7 @@
  * contract's reading is, the questions it leaves, its dates with the fee they release, what payment requests rest on, and
  * the promises nobody has dated. No date is worked out here, and none is counted.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { TermsDate, TermsShare } from '../drawings';
@@ -98,6 +98,16 @@ export function useContract() {
   const proposal = useQuery(trpc.contract.propose.queryOptions({ projectId }, { enabled: on.enabled && !!setup.data && !setup.data.setup }));
   const items = useQuery(trpc.reading.items.queryOptions({ projectId }, on));
 
+  // Once Deputy has read it, everything that rests on the reading is asked again.
+  const refresh = useRefreshContract();
+  const status = state.data?.run?.status ?? null;
+  const before = useRef(status);
+  useEffect(() => {
+    const was = before.current;
+    before.current = status;
+    if ((was === 'queued' || was === 'running') && status !== 'queued' && status !== 'running') void refresh();
+  });
+
   const clauses = useMemo<FactClauses>(() => {
     const cited = new Map((items.data ?? []).map((i) => [i.id, i.citations.map(citedAt)]));
     return (factId, clause) => {
@@ -136,6 +146,8 @@ export interface SettledPoint {
   on: string | null;
   /** What takes it back, where something does: an answer to a question joined the sources and stays. */
   finding: { id: string; version: number } | null;
+  /** The words it was asked of, the issue's own first. */
+  citations: Findings[number]['citations'];
 }
 
 type Questions = AppRouterOutputs['reading']['questions'];
@@ -148,8 +160,8 @@ export function settledPoints(questions: Questions, findings: Findings): Settled
   const under = (q: { answer: string }) => closed.find((f) => f.note === q.answer.slice(0, 2000));
   const taken = new Set(answered.map((q) => under(q)?.id));
   return [
-    ...answered.map((q) => ({ id: q.id, name: under(q)?.title ?? q.text, answer: q.answer, on: q.answeredOn, finding: null })),
-    ...closed.filter((f) => !taken.has(f.id)).map((f) => ({ id: f.id, name: f.title, answer: f.note ?? '', on: null, finding: { id: f.id, version: f.version } })),
+    ...answered.map((q) => ({ id: q.id, name: under(q)?.title ?? q.text, answer: q.answer, on: q.answeredOn, finding: null, citations: [...(under(q)?.citations ?? []), ...q.citations] })),
+    ...closed.filter((f) => !taken.has(f.id)).map((f) => ({ id: f.id, name: f.title, answer: f.note ?? '', on: null, finding: { id: f.id, version: f.version }, citations: f.citations })),
   ];
 }
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { Locale } from '@almodeer/i18n';
+import type { IconComponent } from '../../ui/Icon';
 import type { Day, Did, Due, Person, Press, Source, Way } from '../hand';
 
 /** The parts of a page, as a page hands them over (docs/ui/house-style.md 7 to 10 and 12). */
@@ -48,6 +49,10 @@ export type SecondProps = Press & {
   children: string;
   /** The page's width: in a card and at the foot of a phone's first screen. */
   wide?: boolean;
+  /** Where it stands among small words, as on a card beside a paper: 14, and 36 high to a pointer. */
+  small?: boolean;
+  /** One of several answers, and whether it is the one that was chosen. */
+  on?: boolean;
   waiting?: boolean;
   /** What a screen reader hears when the words alone don't say what it does. */
   said?: string;
@@ -129,6 +134,7 @@ export interface MessageButtonProps {
   step: MessageStep;
   as: 'go' | 'second' | 'act';
   wide?: boolean;
+  small?: boolean;
   onDraft: () => void;
   onRead: () => void;
   onUndo: () => void;
@@ -182,9 +188,53 @@ export interface TriesProps {
 /** `Filter`: views of one list. A kind that holds nothing isn't offered. */
 export interface FilterProps<Id extends string = string> {
   label: string;
-  kinds: readonly { id: Id; words: string; count?: number }[];
+  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean }[];
   chosen: Id;
   onChoose: (id: Id) => void;
+  /** In a workbench's own line of filters, a size down. */
+  small?: boolean;
+}
+
+/** `Tool`: a tool that is one shape. Its name is heard, and shows under a pointer. */
+export interface ToolProps {
+  icon: IconComponent;
+  label: string;
+  onPress: () => void;
+  /** It points along the line, so it turns over in Arabic. */
+  directional?: boolean;
+  /** There is nothing it could do now. */
+  off?: boolean;
+  /** It stays in. */
+  on?: boolean;
+  /** Its keys, as `aria-keyshortcuts` has them: "Control+Z". */
+  keys?: string;
+  opens?: { menu: true; open: boolean };
+}
+
+/** `Drop`: words that open a menu under themselves, for `Menu`'s button. */
+export interface DropProps {
+  children: string;
+  icon?: IconComponent;
+  /** What a screen reader hears before the words: what is chosen here. */
+  label?: string;
+  opens: { menu: true; open: boolean };
+  onPress: () => void;
+}
+
+/** `Either`: two readings of one drawing, in one frame. */
+export interface EitherProps<Id extends string = string> {
+  label: string;
+  ways: readonly { id: Id; words: string }[];
+  chosen: Id;
+  onChoose: (id: Id) => void;
+}
+
+/** `FootBar`: what waits for a decision at a workbench's foot: its words at the reading side, its one action at the far one. */
+export interface FootBarProps {
+  children: ReactNode;
+  acts?: ReactNode;
+  /** A row of tools rather than a sentence: closer together. */
+  tight?: boolean;
 }
 
 /** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */
@@ -242,8 +292,22 @@ export interface MenuProps {
   button: (way: { opens: { menu: true; open: boolean }; onPress: () => void }) => ReactNode;
   label: string;
   /** Groups with a line between them. */
-  groups: readonly (readonly (Way & { on?: boolean; quiet?: boolean })[])[];
+  groups: readonly (readonly MenuWay[])[];
 }
+
+/** One way of a menu. */
+export type MenuWay = Way & {
+  on?: boolean;
+  quiet?: boolean;
+  /** A second line, quieter: what it holds now. */
+  note?: string;
+  /** At its end: how many there are. */
+  end?: string;
+  /** Its icon points along the line, so it turns over in Arabic. */
+  directional?: boolean;
+  /** Nothing it could do now. */
+  off?: boolean;
+};
 
 /* ---------------------------------------------------------------- lists and tables */
 
@@ -479,7 +543,7 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
 
 /** `Loading`: after 300 ms, blocks the size of what is coming. */
 export interface LoadingProps {
-  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | { kind: 'drawing'; height: number })[];
+  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number })[];
 }
 /** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {
