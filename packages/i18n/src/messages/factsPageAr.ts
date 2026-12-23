@@ -7,6 +7,8 @@ const plural = (p: Plural): Plural => p;
 export const factsPageAr: typeof factsPageEn = {
   name: 'المعلومات',
   checked: 'رُوجعت آخر معلومة في {date}.',
+  open: plural({ one: 'بقيت في العقد مسألة واحدة بانتظار الحسم.', two: 'بقيت في العقد مسألتان بانتظار الحسم.', few: 'بقيت في العقد {count} مسائل بانتظار الحسم.', many: 'بقيت في العقد {count} مسألة بانتظار الحسم.', other: 'بقيت في العقد {count} مسألة بانتظار الحسم.' }),
+  settle: plural({ one: 'حسم المسألة', two: 'حسم المسألتين', few: 'حسم {count} مسائل', many: 'حسم {count} مسألة', other: 'حسم {count} مسألة' }),
   none: 'لم يجد النائب في هذه الملفات موعدًا ولا مبلغًا ولا التزامًا.',
   reading: 'يعيد النائب قراءة الملفات الآن.',
   kinds: {

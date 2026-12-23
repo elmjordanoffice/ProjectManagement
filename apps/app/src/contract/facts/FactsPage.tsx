@@ -2,7 +2,7 @@
  * Plan → Documents → Facts (docs/ui/pages/paper.md section 6, "Moved or merged"): everything Deputy read in the project's
  * files, to be checked by what it is, each fact beside the file's own words. Facts of a kind are confirmed together; one
  * whose date or number isn't in its quote is looked at by itself. The managers' own page. What is still to settle stands
- * on Contract, and each fact beside its clause in the contract itself.
+ * on Contract, where this page leads once every fact is checked, and each fact beside its clause in the contract itself.
  */
 import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -124,6 +124,8 @@ function Checking({ name, data, facts }: { name: string; data: ContractData; fac
   const waits = kinds.reduce((n, k) => n + k.open.length, 0);
   const first = kinds.find((k) => k.open.length);
   const last = waits ? null : lastChecked(facts);
+  // Checking the facts settles none of the points the contract itself leaves open.
+  const points = waits ? 0 : data.questions.questions.length;
   const [now, setNow] = useState<Record<string, string>>({});
   const [panel, setPanel] = useState<{ is: 'change' | 'leave'; id: string } | null>(null);
   const [shown, setShown] = useState<ReadonlySet<Kind>>(new Set());
@@ -180,7 +182,7 @@ function Checking({ name, data, facts }: { name: string; data: ContractData; fac
         <>
           <LargeThing says={waits ? headlines.contract.facts(at, { n: waits }) : headlines.contract.checked(at)} />
           <View aria-live="polite" style={{ marginTop: 8, maxWidth: 640 }}>
-            {busy ? <Words tone="mute">{`${w.reading} ${w.again.keeps}`}</Words> : waits ? <Words tone="mute">{contractPageWords(locale).waitFacts}</Words> : last ? <Words tone="mute">{interpolate(w.checked, { date: slipDay(at, last) })}</Words> : null}
+            {busy ? <Words tone="mute">{`${w.reading} ${w.again.keeps}`}</Words> : waits ? <Words tone="mute">{contractPageWords(locale).waitFacts}</Words> : last || points ? <Words tone="mute">{[last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ')}</Words> : null}
           </View>
           <View style={{ marginTop: layout === 'phone' ? 18 : 28 }}>
             <KindBoard
@@ -195,6 +197,12 @@ function Checking({ name, data, facts }: { name: string; data: ContractData; fac
             <View style={{ marginTop: layout === 'phone' ? 18 : 24 }}>
               <Go wide={layout === 'phone'} onPress={() => go(first.kind)}>
                 {w.start[first.kind]}
+              </Go>
+            </View>
+          ) : points && !readOnly ? (
+            <View style={{ marginTop: layout === 'phone' ? 18 : 24 }}>
+              <Go wide={layout === 'phone'} href={PAGE_HREF.contract}>
+                {pluralise(locale, w.settle, points)}
               </Go>
             </View>
           ) : null}

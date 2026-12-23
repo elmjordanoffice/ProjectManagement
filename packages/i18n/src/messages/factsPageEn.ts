@@ -6,6 +6,9 @@ const plural = (p: Plural): Plural => p;
 export const factsPageEn = {
   name: 'Facts',
   checked: 'The last one was checked on {date}.',
+  /** Once every fact is checked: what the contract itself still leaves open, and the way to it. */
+  open: plural({ one: 'The contract still leaves 1 point to settle.', other: 'The contract still leaves {count} points to settle.' }),
+  settle: plural({ one: 'Settle the point', other: 'Settle {count} points' }),
   none: 'Deputy found no date, sum or promise in these files.',
   reading: 'Deputy is reading the files again.',
   /** What a fact is, as its group is named. */
