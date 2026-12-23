@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Appearance } from './color';
 import { contrastRatio, over, parseColor } from './contrast';
 import { rolesFor, type Role } from './roles';
-import { figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, rolesOnTile, spaceOf, tileColours, tileColumns, tileSpace, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
+import { actionArrow, figureOf, leadLight, leadLights, LIGHT_FROM, pageLight, pageLights, placeColours, rolesOnTile, spaceOf, tileColours, tileColumns, tileSpace, tileStyleOf, tileWidth, toneGround, type FigureSize, type TileSize, type TileTone } from './tiles';
 
 const WORDS = 4.5;
 const LARGE = 3;
@@ -43,6 +43,7 @@ describe.each(READERS)('the colours of tiles, %s, more contrast %s', (appearance
       for (const role of ['late', 'riskEdge', 'planned', 'control', 'focus'] as const) at(role, c[role], c.paper, MARK);
       at('onFaceUs', c.onFaceUs, c.faceUs, WORDS);
       for (const face of [c.faceClient, c.faceVendor]) at('onFace', c.onFace, face, WORDS);
+      at('onLate', tile.onLate, c.late, WORDS);
       for (const words of ['clientInk', 'timeInk', 'agreedInk'] as const) at(words, tile[words], c.paper, WORDS);
     });
 
@@ -208,9 +209,40 @@ describe('the letters of a page of tiles', () => {
   });
 });
 
+describe('letters twice the usual size', () => {
+  it('keep their order: the page’s line, a group’s heading, a tile’s name', () => {
+    const at200 = (name: 'lead' | 'title' | 'name', layout: 'desktop' | 'phone') => {
+      const { size, grows = 2 } = tileStyleOf(name, 'en', layout);
+      return size * Math.min(2, grows);
+    };
+    for (const layout of ['desktop', 'phone'] as const) {
+      expect(at200('lead', layout)).toBeGreaterThan(at200('title', layout));
+      expect(at200('title', layout)).toBeGreaterThan(at200('name', layout));
+      expect(at200('name', layout)).toBe(34);
+    }
+  });
+});
+
+describe('the place a person is in', () => {
+  it.each(READERS)('has its words and its icon read on its pill, in %s, more contrast %s', (appearance, firm) => {
+    for (const on of ['side', 'tabs'] as const) {
+      const { ground, words } = placeColours(appearance, on, firm);
+      at(on, words, ground, firm ? 7 : WORDS);
+    }
+  });
+});
+
+describe('the orange action’s arrow', () => {
+  it('is seen on its round, and the round on the orange', () => {
+    const round = over(actionArrow.ground, '#FF5F1A');
+    at('arrow', actionArrow.mark, round, MARK);
+    at('round', round, '#FF5F1A', MARK);
+  });
+});
+
 describe('figures', () => {
   it('are light only where they are large, and never light in dark', () => {
-    for (const size of ['lead', 'tile', 'sum', 'day'] as FigureSize[])
+    for (const size of ['lead', 'tile', 'sum', 'day', 'round'] as FigureSize[])
       for (const layout of ['desktop', 'phone'] as const) {
         const [light, dark] = [figureOf(size, 'light', layout), figureOf(size, 'dark', layout)];
         if (light.size < LIGHT_FROM) expect(Number(light.weight), size).toBeGreaterThanOrEqual(400);

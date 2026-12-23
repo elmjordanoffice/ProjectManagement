@@ -30,10 +30,10 @@ function evened(colour: string, { saturate: s, contrast, brightness }: { saturat
 describe.each<Appearance>(['light', 'dark'])('liquid glass, %s', (appearance) => {
   const recipe = liquidGlass[appearance];
 
-  it('has the tint of its kind: a panel is thicker than a bar, and a phone’s top bar stands between them', () => {
+  it('has the tint of its kind: a phone’s two bars pass over the tiles themselves and are nearly whole', () => {
     const tints = GLASS_KINDS.map((kind) => parseColor(recipe.panes[kind].tint)[3]);
     expect(Object.fromEntries(GLASS_KINDS.map((kind, i) => [kind, tints[i]]))).toEqual(
-      appearance === 'light' ? { side: 0.48, tabs: 0.46, top: 0.6, panel: 0.7 } : { side: 0.52, tabs: 0.5, top: 0.62, panel: 0.66 },
+      appearance === 'light' ? { side: 0.7, tabs: 0.86, top: 0.86, panel: 0.7 } : { side: 0.94, tabs: 0.9, top: 0.9, panel: 0.66 },
     );
   });
 

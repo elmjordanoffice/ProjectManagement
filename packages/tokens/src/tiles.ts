@@ -1,4 +1,5 @@
 import type { Appearance } from './color';
+import type { Frame } from './page';
 import type { LayoutClass } from './shape';
 import { rolesFor, type Roles } from './roles';
 import { typeStyles, type StyleMetrics, type StyleName } from './styles';
@@ -40,6 +41,8 @@ export interface TileColours {
   clientInk: string;
   timeInk: string;
   agreedInk: string;
+  /** Words on the crimson of a late date's pin. */
+  onLate: string;
   /** A stack's cards, from the furthest back to the front one, and an answer on it. */
   stack: { far: string; near: string; front: string; answer: string; answerHover: string };
   /** The line round every tile once more contrast is asked for; null while the ground alone sets them apart. */
@@ -63,6 +66,7 @@ const palettes: Record<Appearance, Palette> = {
     clientInk: '#4A2FB0',
     timeInk: '#0B5CB8',
     agreedInk: '#0B6B43',
+    onLate: '#FFFFFF',
     stack: { far: '#DCD3FB', near: '#CFC3F8', front: '#FFFFFF', answer: '#EFECFA', answerHover: '#E2DCF7' },
     tile: { plain: '#FFFFFF', lead: '#101014', client: '#E6DFFC', time: '#DCEBFD', risk: '#FFEBB3', agreed: '#CDF1DD', late: '#FFE1E7' },
     card: { plain: '#F3F3F6', lead: '#101014', client: '#E6DFFC', time: '#DCEBFD', risk: '#FFEBB3', agreed: '#CDF1DD', late: '#FFE1E7' },
@@ -77,6 +81,7 @@ const palettes: Record<Appearance, Palette> = {
     clientInk: '#B9ABEE',
     timeInk: '#8DBBEC',
     agreedInk: '#86CFA9',
+    onLate: '#1D060B',
     stack: { far: '#1F1F23', near: '#26262B', front: '#2E2E34', answer: '#3C3C44', answerHover: '#45454E' },
     tile: { plain: '#19191C', lead: '#232327', client: '#19191C', time: '#19191C', risk: '#19191C', agreed: '#19191C', late: '#19191C' },
     card: { plain: '#232327', lead: '#232327', client: '#232327', time: '#232327', risk: '#232327', agreed: '#232327', late: '#232327' },
@@ -85,12 +90,12 @@ const palettes: Record<Appearance, Palette> = {
 
 /** On the lead tile, which is near-black in light too. */
 const onLead: Record<Appearance, Partial<TileColours>> = {
-  light: { soft: 'rgba(255,255,255,0.1)', softHover: 'rgba(255,255,255,0.18)', track: '#3A3A44', done: '#D9D9DE', fade: '#8E8E98', clientInk: '#C6B8FA', timeInk: '#9CC7FF', agreedInk: '#8FDDB4' },
+  light: { soft: 'rgba(255,255,255,0.1)', softHover: 'rgba(255,255,255,0.18)', track: '#3A3A44', done: '#D9D9DE', fade: '#8E8E98', clientInk: '#C6B8FA', timeInk: '#9CC7FF', agreedInk: '#8FDDB4', onLate: '#1D060B' },
   dark: { soft: '#34343A', softHover: '#3C3C44', track: '#3C3C44' },
 };
 
 export function tileColours(appearance: Appearance, tone: TileTone = 'plain', moreContrast = false): TileColours {
-  const { tile, card, ...all } = palettes[appearance];
+  const { tile: _tile, card: _card, ...all } = palettes[appearance];
   const lead = tone === 'lead';
   const own = { ...all, ...(lead ? onLead[appearance] : null) };
   // On a ground of its own colour a quiet button is a lighter patch of white, not a grey one.
@@ -180,11 +185,11 @@ export function leadLight(appearance: Appearance, rtl: boolean): string | undefi
     .join(', ');
 }
 
-/** In the corners of the window behind the tiles, in points from the corner each belongs to. */
+/** In the corners of the window behind the tiles, in points from the corner each belongs to, the uppermost first. */
 export const pageLights = [
-  { from: 'start', at: 'head', x: 160, y: 20, rx: 320, ry: 260, colour: [207, 224, 255], strength: 0.9 },
-  { from: 'start', at: 'foot', x: 60, y: 20, rx: 260, ry: 260, colour: [255, 211, 189], strength: 0.75 },
   { from: 'end', at: 'head', x: 150, y: 10, rx: 310, ry: 230, colour: [229, 218, 255], strength: 0.75 },
+  { from: 'start', at: 'foot', x: 60, y: 20, rx: 260, ry: 260, colour: [255, 211, 189], strength: 0.75 },
+  { from: 'start', at: 'head', x: 160, y: 20, rx: 320, ry: 260, colour: [207, 224, 255], strength: 0.9 },
 ] as const;
 
 /** How softly each goes out: past its own edge by this much on either side. */
@@ -228,6 +233,33 @@ export const tileSpace: Record<'wide' | 'phone', TileSpace> = {
 };
 
 export const spaceOf = (layout: LayoutClass): TileSpace => tileSpace[layout === 'phone' ? 'phone' : 'wide'];
+
+/** Where the tiles start and end, from the window's edges: past the bars by one step more than they stand apart. */
+export const tilePlace: Record<Frame, { start: number; end: number }> = {
+  desktop: { start: 276, end: 28 },
+  railed: { start: 124, end: 28 },
+  tablet: { start: 116, end: 20 },
+  phone: { start: 12, end: 12 },
+};
+
+/** A tile hardly stands off its ground; a stack's front card stands off the ones behind it. In dark a lighter grey does both. */
+export const tileLift: Record<Appearance, { tile: string | undefined; front: string | undefined }> = {
+  light: { tile: '0px 1px 2px 0px rgba(23,23,40,0.04)', front: '0px 16px 36px -22px rgba(60,30,140,0.4)' },
+  dark: { tile: undefined, front: undefined },
+};
+
+/**
+ * The place a person is in, in the sidebar, on the rail and in the tab bar: a dark pill with its words turned light. In dark
+ * it is a grey a step above the bar it stands on. With more contrast asked for it is the ink itself in both.
+ */
+export function placeColours(appearance: Appearance, on: 'side' | 'tabs', moreContrast = false): { ground: string; words: string } {
+  const c = rolesFor(appearance, moreContrast);
+  if (appearance === 'light' || moreContrast) return { ground: c.ink, words: c.paper };
+  return { ground: on === 'side' ? '#303036' : '#45454C', words: '#FFFFFF' };
+}
+
+/** The round at the end of the orange action, the one mark on it beside its words. */
+export const actionArrow = { ground: 'rgba(27,13,5,0.92)', mark: '#FFFFFF' } as const;
 
 /** The widest a page of tiles gets. Past it the tiles would stand so far apart that their order is lost. */
 export const TILES_MOST = 1120;
@@ -288,15 +320,18 @@ const tileStyles: Record<StyleName, Record<'en' | 'ar', Record<'wide' | 'phone',
   small: { en: { wide: [13, 18, 0], phone: [13, 18, 0] }, ar: { wide: [13, 21, 0], phone: [13, 21, 0] } },
 };
 
+/** The most the two largest grow with the reader's text size. They start smaller here, so they grow further, and stay larger than a tile's name. */
+const TILE_GROWS: Partial<Record<StyleName, number>> = { lead: 1.5, title: 1.75 };
+
 export function tileStyleOf(name: StyleName, script: 'en' | 'ar', layout: LayoutClass): StyleMetrics {
   const [size, line, tracking] = tileStyles[name][script][layout === 'phone' ? 'phone' : 'wide'];
-  return { size, line, tracking, weight: typeStyles[name].weight, grows: typeStyles[name].grows };
+  return { size, line, tracking, weight: typeStyles[name].weight, grows: TILE_GROWS[name] ?? typeStyles[name].grows };
 }
 
 /* ---------------------------------------------------------------- figures */
 
-/** The figures of a tile: the lead tile's own, a tile's one number, and a sum of money. `day` is a card's date. */
-export type FigureSize = 'lead' | 'tile' | 'sum' | 'day';
+/** The figures of a tile: the lead tile's own, a tile's one number, and a sum of money. `day` is a card's date, `round` the one at a page's head. */
+export type FigureSize = 'lead' | 'tile' | 'sum' | 'day' | 'round';
 
 /** Nothing lighter than 400 is drawn under this. */
 export const LIGHT_FROM = 40;
@@ -309,6 +344,7 @@ const FIGURES: Record<FigureSize, { wide: number; phone: number; short: number; 
   tile: { wide: 60, phone: 60, short: 60, tracking: -0.05 },
   sum: { wide: 44, phone: 44, short: 44, tracking: -0.05 },
   day: { wide: 26, phone: 26, short: 26, tracking: -0.04 },
+  round: { wide: 26, phone: 22, short: 22, tracking: -0.03 },
 };
 
 /** In a window this low the lead figure gives up some of its height, so that the page's first action stays above the tab bar. */
@@ -320,5 +356,5 @@ export type FigureWeight = '300' | '400' | '500';
 export function figureOf(size: FigureSize, appearance: Appearance, layout: LayoutClass, windowHeight = Infinity): { size: number; tracking: number; weight: FigureWeight } {
   const { wide, phone, short, tracking } = FIGURES[size];
   const own = layout !== 'phone' ? wide : windowHeight <= SHORT_WINDOW ? short : phone;
-  return { size: own, tracking, weight: own < LIGHT_FROM ? '500' : appearance === 'dark' ? '400' : '300' };
+  return { size: own, tracking, weight: size === 'round' ? '400' : own < LIGHT_FROM ? '500' : appearance === 'dark' ? '400' : '300' };
 }
