@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import type { RiskPageWords } from '@almodeer/i18n';
+import { joinList, type RiskPageWords } from '@almodeer/i18n';
 import { Act, Acts, Field, Second, useLook, useTell, Words } from '../../kit';
 import type { Entry, Proposal } from '../data';
 import { entryChangeLines } from '../words';
-import { ByDeputy, Failed, Part } from './Part';
+import { ByDeputy, Failed, InWordsOf, Part } from './Part';
 import type { EntryChanges, LogPage } from './useLog';
 
 /** What Deputy or a rule proposes to change on this entry. A change is never made before a person makes it here. */
@@ -31,6 +31,8 @@ function One({ page, e, p, w, changes }: { page: LogPage; e: Entry; p: Proposal;
   const names = new Map(page.parties.flatMap((x) => [[x.id, x.name] as const, ...x.people.map((one) => [one.id, one.name] as const)]));
   const lines = aside ? [] : entryChangeLines({ m, locale }, e, p.changes ?? {}, names);
   const failed = apply.variables?.id === p.id ? apply.error : leave.variables?.id === p.id ? leave.error : null;
+  /** Each of several changes has the same two answers, so what is heard says which one it answers. */
+  const said = (answer: string) => (lines.length ? `${answer}: ${joinList(locale, lines.map((l) => l.label))}` : undefined);
   const stale = p.outOfDate || (apply.data?.outcome === 'stale' && apply.variables?.id === p.id);
   const make = () => {
     if (!apply.isPending) apply.mutate({ id: p.id, reason: aside ? why.trim() || null : null }, { onSuccess: ({ outcome }) => outcome === 'applied' && tell(aside ? w.asideDone : w.change.applied) });
@@ -45,6 +47,7 @@ function One({ page, e, p, w, changes }: { page: LogPage; e: Entry; p: Proposal;
           </Words>
         </View>
       ) : null}
+      <InWordsOf who={p.origin} byHand={page.byHand} drafts={false} />
       {lines.map((l) => (
         <View key={l.key} style={{ marginTop: 12 }}>
           <Words as="note" tone="mute">
@@ -72,11 +75,11 @@ function One({ page, e, p, w, changes }: { page: LogPage; e: Entry; p: Proposal;
       <View style={{ marginTop: 14 }}>
         <Acts>
           {stale ? null : (
-            <Second onPress={make} waiting={apply.isPending}>
+            <Second onPress={make} waiting={apply.isPending} said={said(aside ? w.change.aside : w.change.apply)}>
               {aside ? w.change.aside : w.change.apply}
             </Second>
           )}
-          <Act onPress={() => !leave.isPending && leave.mutate({ id: p.id }, { onSuccess: () => tell(w.change.left) })}>{w.change.not}</Act>
+          <Act said={said(w.change.not)} onPress={() => !leave.isPending && leave.mutate({ id: p.id }, { onSuccess: () => tell(w.change.left) })}>{w.change.not}</Act>
         </Acts>
       </View>
       <Failed error={failed} w={w} />

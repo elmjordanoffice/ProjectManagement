@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import type { RiskPageWords } from '@almodeer/i18n';
-import { Heading, NotSaved, useLook, Words } from '../../kit';
+import { Facts, Heading, HEARD, NotSaved, useLook, Words } from '../../kit';
 import { DeputyStone } from '../../ui';
 import { httpStatus } from '../../lib/trpc';
 
@@ -46,3 +46,16 @@ export const ByDeputy = ({ size = 14 }: { size?: number }) => (
     <DeputyStone size={size} />
   </View>
 );
+
+/** Whose words an entry or a change is in. Deputy's mark says it to the eye, so it is only heard, unless they were written by hand. */
+export function InWordsOf({ who, byHand, drafts }: { who: 'deputy' | 'code' | 'plan'; byHand: boolean; /** A draft of an entry, or a change to one. */ drafts: boolean }) {
+  const { m } = useLook();
+  const { drafts: d, proposals: p } = m.registerPages;
+  const deputy = who === 'deputy';
+  const words = deputy ? (drafts ? d.byDeputy : p.fromDeputy) : drafts ? d.byCode : who === 'plan' ? p.fromPlan : p.fromCode;
+  return (
+    <View style={[{ marginTop: 4 }, deputy && !byHand ? HEARD : null]}>
+      <Facts of={deputy && byHand ? [words, m.drafting.handWritten] : [words]} />
+    </View>
+  );
+}

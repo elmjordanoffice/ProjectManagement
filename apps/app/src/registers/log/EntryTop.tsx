@@ -15,7 +15,7 @@ import { DotsThreeIcon } from '../../ui/icons';
 import { comesLater, type ComesLater } from '../../whatIf/comesLater';
 import type { Entry } from '../data';
 import { againSaid, LateAgain } from './LateAgain';
-import { ByDeputy, Failed } from './Part';
+import { ByDeputy, Failed, InWordsOf } from './Part';
 import type { EntryChanges, LogPage } from './useLog';
 import { aheadOf, lacksWho, questionsOf, tasksOf, weWait, type EntryDate } from './view';
 import { sideOf } from './who';
@@ -51,7 +51,7 @@ export function useComesLater({ page, e, date }: Top): { of: ComesLater | null; 
 }
 
 /** What stands over an open entry: what it is, how long is left to its date, what waiting does, and the one thing to do about it. */
-export function EntryTop({ page, e, date, w, changes, onGive, onAside, menu }: Top & { changes: EntryChanges; onGive: () => void; onAside: () => void; menu: Parameters<typeof Menu>[0]['groups'] }) {
+export function EntryTop({ page, e, date, w, changes, onGive, onAside, onConfirm, menu }: Top & { changes: EntryChanges; onGive: () => void; onAside: () => void; onConfirm: () => void; menu: Parameters<typeof Menu>[0]['groups'] }) {
   const { locale, layout } = useLook();
   const phone = layout === 'phone';
   const kind = e.kind as RaidKind;
@@ -88,7 +88,7 @@ export function EntryTop({ page, e, date, w, changes, onGive, onAside, menu }: T
       )}
       <Told date={date} e={e} w={w} task={task} proof={date.by ? questionsOf(date.by, page.log)[0] : undefined} today={page.log.today} again={phone ? null : again} large={!!ahead} />
       <Drawn page={page} e={e} date={date} w={w} wait={wait} near={!!ahead} />
-      {draft ? <Confirming e={e} w={w} edits={page.edits} changes={changes} onAside={onAside} /> : <Doing page={page} e={e} date={date} w={w} onGive={onGive} />}
+      {draft ? <Confirming e={e} w={w} page={page} changes={changes} onAside={onAside} onConfirm={onConfirm} /> : <Doing page={page} e={e} date={date} w={w} onGive={onGive} />}
       {phone && again ? <Words style={{ marginTop: 14 }}>{again}</Words> : null}
     </>
   );
@@ -147,14 +147,14 @@ function Drawn({ page, e, date, w, wait, near }: Top & { wait: ReturnType<typeof
 }
 
 /** A draft waits for a person: nothing counts before that. */
-function Confirming({ e, w, edits, changes, onAside }: { e: Entry; w: RiskPageWords; edits: boolean; changes: EntryChanges; onAside: () => void }) {
+function Confirming({ e, w, page, changes, onAside, onConfirm }: { e: Entry; w: RiskPageWords; page: LogPage; changes: EntryChanges; onAside: () => void; onConfirm: () => void }) {
   const { layout } = useLook();
   const wide = layout === 'phone';
   const failed = changes.confirm.variables?.of.id === e.id ? changes.confirm.error : null;
   return (
     <View style={{ marginTop: wide ? 16 : 20 }}>
       {e.why ? (
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline', marginBottom: wide ? 16 : 20 }}>
+        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'baseline' }}>
           {e.origin === 'deputy' ? <ByDeputy /> : null}
           <Words as="note" tone="mute" style={{ flexShrink: 1, maxWidth: 600 }}>
             {`${w.record.why}: `}
@@ -162,13 +162,16 @@ function Confirming({ e, w, edits, changes, onAside }: { e: Entry; w: RiskPageWo
           </Words>
         </View>
       ) : null}
-      {edits ? (
-        <Acts>
-          <Go wide={wide} waiting={changes.confirm.isPending} onPress={() => changes.confirm.mutate({ of: e })} landing={`confirm:${e.id}`}>
-            {w.confirm}
-          </Go>
-          <Act onPress={onAside}>{w.notThis}</Act>
-        </Acts>
+      <InWordsOf who={e.origin === 'deputy' ? 'deputy' : 'code'} byHand={page.byHand} drafts />
+      {page.edits ? (
+        <View style={{ marginTop: wide ? 16 : 20 }}>
+          <Acts>
+            <Go wide={wide} waiting={changes.confirm.isPending} onPress={onConfirm} landing={`confirm:${e.id}`}>
+              {w.confirm}
+            </Go>
+            <Act onPress={onAside}>{w.notThis}</Act>
+          </Acts>
+        </View>
       ) : null}
       <Failed error={failed} w={w} />
     </View>

@@ -28,6 +28,8 @@ export interface LogPage {
   /** Deputy is drafting the first entries now. */
   drafting: boolean;
   started: boolean;
+  /** Deputy's words here were written by hand: in the demo and the tests, where they say so wherever they stand. */
+  byHand: boolean;
 }
 
 export function useLog(reads: boolean): { page: LogPage | null; failed: { error: unknown; retry: () => void } | null } {
@@ -65,6 +67,7 @@ export function useLog(reads: boolean): { page: LogPage | null; failed: { error:
       parties: people.data?.parties ?? [],
       drafting: !!deputy?.deputy.running,
       started: !!deputy?.started,
+      byHand: !!deputy?.deputy.handWritten,
     };
   }, [data, waits, drafting.data, links.data, questions.data, manages, project?.archivedOn, proposals.data, gaps.data, clauses.data, plan.data, people.data]);
   return { page, failed: entries.isError && !data ? { error: entries.error, retry: () => void entries.refetch() } : null };

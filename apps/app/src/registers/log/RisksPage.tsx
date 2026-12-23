@@ -195,6 +195,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             onUndoAdd={() => changes.aside.mutate({ of: entry, reason: null }, { onSuccess: () => (setAdded(null), tell(w.asideDone), openAt(null)) })}
             onBeside={(what) => (what === 'correct' ? setAsked({ entry }) : setBeside(what))}
             onOpen={(id) => router.setParams({ show: 'all', view: undefined, filter: undefined, entry: id })}
+            onStay={() => openAt(entry.id)}
             onTask={page.plan ? sheet.open : null}
           />
         ) : params.entry ? (

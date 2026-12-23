@@ -323,7 +323,7 @@ function Drafted({ e, page, w, changes, onAside }: { e: Entry; page: LogPage; w:
         </Words>
         {page.edits ? (
           <Acts>
-            <Act small waiting={confirm.isPending && mine} said={`${w.confirm}: ${e.title}`} onPress={() => !confirm.isPending && confirm.mutate({ of: e }, { onSuccess: () => tell(w.confirmed) })}>
+            <Act small waiting={confirm.isPending && mine} said={`${w.confirm}: ${e.title}`} onPress={() => !confirm.isPending && confirm.mutate({ of: e }, { onSuccess: () => tell(m.registerPages.drafts.confirmed) })}>
               {w.confirm}
             </Act>
             <Act small said={`${w.notThis}: ${e.title}`} onPress={onAside}>

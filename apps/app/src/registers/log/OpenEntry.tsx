@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import type { RiskPageWords } from '@almodeer/i18n';
+import { interpolate, type RiskPageWords } from '@almodeer/i18n';
 import { ClauseSources } from '../../contract/clauses';
 import { Act, Acts, Done, useLook } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
@@ -37,7 +37,7 @@ function useDecide(e: Entry) {
 }
 
 /** One entry, open on its page: what comes next, what is done about it, where it stands, and what it is tied to. */
-export function OpenEntry({ page, e, w, changes, justAdded, onUndoAdd, onBeside, onOpen, onTask }: {
+export function OpenEntry({ page, e, w, changes, justAdded, onUndoAdd, onBeside, onOpen, onStay, onTask }: {
   page: LogPage;
   e: Entry;
   w: RiskPageWords;
@@ -47,10 +47,13 @@ export function OpenEntry({ page, e, w, changes, justAdded, onUndoAdd, onBeside,
   onUndoAdd: () => void;
   onBeside: (what: Beside) => void;
   onOpen: (id: string) => void;
+  /** Keeps this entry open while a press moves it to another place in the list. */
+  onStay: () => void;
   onTask: ((id: string) => void) | null;
 }) {
   const { layout } = useLook();
   const [said, setSaid] = useState<SaidNow | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const detail = useEntry(e.id);
   const decide = useDecide(e);
   const gaps = useGaps();
@@ -66,6 +69,11 @@ export function OpenEntry({ page, e, w, changes, justAdded, onUndoAdd, onBeside,
   ];
   const asks = askedOf({ page, e, date });
   const of = { page, e, w };
+  const confirm = () => {
+    if (changes.confirm.isPending) return;
+    onStay();
+    changes.confirm.mutate({ of: e }, { onSuccess: () => setConfirmed(true) });
+  };
   const changing = { ...of, changes };
   return (
     <ClauseSources>
@@ -74,7 +82,13 @@ export function OpenEntry({ page, e, w, changes, justAdded, onUndoAdd, onBeside,
           <Done words={justAdded} undo={onUndoAdd} landing={`added:${e.id}`} />
         </View>
       ) : null}
-      <EntryTop {...changing} date={date} onGive={() => onBeside('give')} onAside={() => onBeside('aside')} menu={layout === 'phone' || !acts.length ? [] : [acts]} />
+      {/* Its number comes with the entry itself, once it is one. */}
+      {confirmed && !draft ? (
+        <View style={{ marginBottom: 12 }}>
+          <Done words={interpolate(w.confirmed, { label: e.label ?? '' })} landing={`confirm:${e.id}`} />
+        </View>
+      ) : null}
+      <EntryTop {...changing} date={date} onGive={() => onBeside('give')} onAside={() => onBeside('aside')} onConfirm={confirm} menu={layout === 'phone' || !acts.length ? [] : [acts]} />
       <Proposed {...changing} />
       <Does {...of} onGive={asks.waited || asks.question ? () => onBeside('give') : null} />
       {draft ? null : <Stands {...changing} said={said} onSaid={setSaid} />}
