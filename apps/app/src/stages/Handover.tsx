@@ -48,7 +48,7 @@ export function Handover({ packs, acts }: { packs: Exclude<StagesSeen['packs'], 
           return (
             <View key={party.id} style={{ paddingVertical: alone ? 0 : 8 }}>
               {latest ? (
-                <Words as="note" weight="500" record>
+                <Words as="note" weight="500" balance>
                   {packTitle(locale, { number: latest.number, party: latest.party })}
                 </Words>
               ) : null}

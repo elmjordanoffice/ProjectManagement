@@ -1,4 +1,5 @@
 import { Text } from 'react-native';
+import { keepTogether } from '@almodeer/i18n';
 import { useLook } from '../../kit';
 import { domProps } from '../../ui/web';
 import { sentenceAt, type ClauseAt } from '../clauseAt';
@@ -10,7 +11,7 @@ export function Contracted({ at }: { at: ClauseAt }) {
   const [opening, closing] = at.language === 'ar' ? ['«', '»'] : ['“', '”'];
   return (
     <Text {...domProps({ lang: at.language, dir: own })} style={[letters('body', { script: at.language }), { color: c.ink, textAlign: rtl ? 'right' : 'left', writingDirection: own }]}>
-      {`${opening}${sentenceAt(at).replace(/\b(Annex|clause|Clause) (?=[A-Z\d])/g, '$1\u00a0')}${closing}`}
+      {`${opening}${keepTogether(sentenceAt(at)).replace(/\bclause (?=\d)/g, 'clause\u00a0')}${closing}`}
     </Text>
   );
 }

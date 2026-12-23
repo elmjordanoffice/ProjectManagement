@@ -23,7 +23,7 @@ export function Owner({ seen: { benefit, owner }, at, ways, children }: { seen: 
           </>
         )}
         {benefit.restsOn.length ? (
-          <Words as="note" tone="mute" record="whole">
+          <Words as="note" tone="mute" balance>
             {interpolate(w.rests, { deliverables: joinList(at.locale, benefit.restsOn.map((name) => isolateName(at.locale, name))) })}
           </Words>
         ) : null}
