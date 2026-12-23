@@ -82,16 +82,19 @@ function Delivery({ matter, lead }: { matter: AnswerMatter; lead: boolean }) {
       </Words>
       {did ? null : reviewDue !== null && left !== null ? (
         <View style={{ marginTop: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 8 }}>
-          <Facts
-            of={[
-              <Words key="by" as="note" tone="ink" weight="600">
-                {say.answerBy(reviewDue)}
-              </Words>,
-              <Words key="left" as="note" tone={left < 0 ? 'lateInk' : 'mute'} weight={left < 0 ? '600' : undefined}>
-                {say.left(left)}
-              </Words>,
-            ]}
-          />
+          {/* In large letters the two facts take a line each beside their marks, never past the edge. */}
+          <View style={{ flexShrink: 1, minWidth: 0 }}>
+            <Facts
+              of={[
+                <Words key="by" as="note" tone="ink" weight="600">
+                  {say.answerBy(reviewDue)}
+                </Words>,
+                <Words key="left" as="note" tone={left < 0 ? 'lateInk' : 'mute'} weight={left < 0 ? '600' : undefined}>
+                  {say.left(left)}
+                </Words>,
+              ]}
+            />
+          </View>
           {left !== 0 && Math.abs(left) <= MOST ? <Tick days={Math.abs(left)} kind={left > 0 ? 'plan' : 'past'} tone={left > 0 ? 'ink' : 'late'} /> : null}
         </View>
       ) : null}

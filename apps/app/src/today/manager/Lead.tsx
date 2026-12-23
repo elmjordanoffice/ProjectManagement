@@ -134,7 +134,7 @@ function ToDate({ lead }: { lead: Lead }) {
   }
   const next = nextInContract(work.data.commitments, today);
   return next ? (
-    <Countdown today={today} until={next.due} calendar={calendar} notes={[...(next.finish < next.due && next.finish >= today ? [{ on: next.finish, words: say.inSchedule(next.name) }] : []), { on: next.due, words: next.finish < next.due ? say.clear.contract : say.fill(say.clear.named, { name: say.person(next.name) }) }]} />
+    <Countdown today={today} until={next.due} calendar={calendar} notes={[...(next.finish < next.due && next.finish >= today ? [{ on: next.finish, words: say.inSchedule(next.name) }] : []), { on: next.due, words: next.finish < next.due ? say.clear.contract : say.dateOf(next.name) }]} />
   ) : null;
 }
 

@@ -10,7 +10,7 @@ import { formatPercent, interpolate, isolate, pluralise, type Locale, type Plura
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { names, personName } from './names';
+import { isolateName, names, personName } from './names';
 import { piecesText } from './troubleWords';
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
@@ -73,7 +73,7 @@ export function mineDayWords(locale: Locale, today: string) {
     /** "15 more" and "start after it, and 2 wait on this task alone". */
     after: (n: number, alone: number) => ({ count: plural(w.behind.more, n), rest: [plural(w.behind.follows, n), alone > 0 ? plural(w.behind.alone, alone) : null].filter(Boolean).join(locale === 'ar' ? '، ' : ', ') }),
     allOf: (n: number) => plural(w.all, n),
-    owedTo: (party: string, client: boolean) => (client && locale === 'ar' ? w.row.owedClient : interpolate(w.row.owed, { party: personName(locale, party) })),
+    owedTo: (party: string, client: boolean) => (client && locale === 'ar' ? w.row.owedClient : interpolate(w.row.owed, { party: isolateName(locale, party) })),
     ends: (on: string) => interpolate(w.row.ends, { date: date(on) }),
     with: (people: readonly string[]) => interpolate(w.row.with, { names: names(locale, people) }),
     forYours: (name: string) => interpolate(w.row.forYours, { name: pieces([name]) }),

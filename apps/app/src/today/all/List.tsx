@@ -40,7 +40,8 @@ const GAP = 20;
 function Laid({ row: { matter, project, at, first }, name, record = false, notes, children, acts, under }: { row: RowOf; name: string; record?: boolean; notes?: ReactNode; children?: ReactNode; acts: ReactNode; /** What a press failed with. */ under?: ReactNode }) {
   const { c, layout, scale } = useLook();
   const phone = layout === 'phone';
-  const stacked = phone || scale >= 1.6;
+  // In large letters a tablet has no room for three columns: the name would be cut to make room for what can be done.
+  const stacked = phone || scale >= (layout === 'tablet' ? 1.25 : 1.6);
   const day = (
     <Words as={phone ? 'note' : 'body'} weight="600" tight style={stacked ? undefined : { width: DAYS * scale }}>
       {at.all.day(matter)}

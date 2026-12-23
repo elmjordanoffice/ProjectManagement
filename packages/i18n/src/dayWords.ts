@@ -9,7 +9,7 @@ import { formatDate, interpolate, intlTag, pluralise, type Locale } from './form
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { joinList, names, personName } from './names';
+import { isolateName, joinList, names, personName } from './names';
 
 const NB = '\u00a0';
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
@@ -37,7 +37,7 @@ export function dayWords(locale: Locale, today: string) {
   const date = (on: string) => formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'long').replaceAll(' ', NB);
   const whose = (list: readonly string[]) => names(locale, list);
   /** A company as a sentence names it. An Arabic one says «العميل» where the name is in Latin letters. */
-  const party = (name: string | null, client: boolean) => (name !== null && (inOwnLetters(locale, name) || !client) ? personName(locale, name) : w.client);
+  const party = (name: string | null, client: boolean) => (name !== null && (inOwnLetters(locale, name) || !client) ? isolateName(locale, name) : w.client);
   const plural = (forms: Parameters<typeof pluralise>[1], n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
   return {
     ...w,
@@ -72,7 +72,7 @@ export function dayWords(locale: Locale, today: string) {
     needed: (days: number) => (days === 0 ? w.questions.neededToday : days > 0 ? plural(w.questions.neededIn, days) : plural(w.questions.neededAgo, -days)),
     /** The days left to a date, or gone since it: the length, and the rest of the line. */
     left: (days: number, on: string) => ({ long: plural(w.questions.days, Math.abs(days)), words: interpolate(days < 0 ? w.questions.sinceNeeded : w.questions.untilNeeded, { date: date(on) }) }),
-    waitsForIt: (things: readonly string[]) => interpolate(w.questions.stopsAll, { things: joinList(locale, things.map((t) => personName(locale, t.replace(/\.$/, '')))) }),
+    waitsForIt: (things: readonly string[]) => interpolate(w.questions.stopsAll, { things: joinList(locale, things.map((t) => isolateName(locale, t.replace(/\.$/, '')))) }),
     answerOf: (who: string, client: boolean) => interpolate(w.questions.field, { party: party(who, client) }),
     allRecorded: (n: number) => plural(w.questions.allRecorded, n),
     moveTasks: (n: number) => plural(w.replan.move, n),
@@ -87,7 +87,9 @@ export function dayWords(locale: Locale, today: string) {
     /** Undated work, after its own number. */
     laterOf: (kind: keyof typeof w.later, n: number, plan?: string) => plural(w.later[kind], n, plan ? { plan } : undefined),
     status: (name: string) => interpolate(w.coming.status, { status: name }),
-    inSchedule: (name: string) => interpolate(w.clear.schedule, { name: personName(locale, name) }),
+    /** The next date by the name of what falls on it, which may be longer than its line. */
+    dateOf: (name: string) => interpolate(w.clear.named, { name: isolateName(locale, name) }),
+    inSchedule: (name: string) => interpolate(w.clear.schedule, { name: isolateName(locale, name) }),
     plannedFromDay: (on: string) => interpolate(w.plannedFrom, { date: date(on) }),
   };
 }

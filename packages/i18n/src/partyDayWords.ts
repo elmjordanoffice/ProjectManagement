@@ -19,7 +19,7 @@ export function partyDayWords(locale: Locale, today: string) {
   const { workLate } = chainWords(locale, today);
   const calls = (name: string | null) => (name !== null && (locale === 'en' || ARABIC_LETTER.test(name)) ? personName(locale, firstName(name)) : null);
   /** The other side, by its own name. */
-  const party = (name: string) => personName(locale, name);
+  const party = (name: string) => isolateName(locale, name);
   /** So many commitments: a word up to nine. Arabic counts them by name. */
   const owed = (n: number) => (locale === 'en' ? secondCount(locale, n) : n === 1 ? 'التزام واحد' : n === 2 ? 'التزامان' : n <= 10 ? `${ARABIC.masculine[n]} التزامات` : `${formatNumber(locale, n)} التزامًا`);
   const spelt = (n: number) => (locale === 'en' ? { count: secondCount(locale, n) } : undefined);
