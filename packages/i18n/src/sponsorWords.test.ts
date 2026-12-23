@@ -132,6 +132,21 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(milestonesTitle('en', [])).toBe('The Schedule has no milestones yet. Milestones show here once the project manager adds them.');
   });
 
+  it('says a milestone delivered and waiting for its party as that, never as late or likely to come (E168)', () => {
+    const waits = { ...DEMO_MILESTONES[1]!, late: false, restToPlan: null, delivered: { on: '2027-03-05', daysAfter: 0, to: 'client' as const } };
+    expect(milestonesTitle('en', [DEMO_MILESTONES[0]!, waits, DEMO_MILESTONES[2]!])).toBe('Integration complete is expected on 30 May 2027 if the rest goes to plan, after its due date, 30 April 2027.');
+    expect(milestonesTitle('en', [DEMO_MILESTONES[0]!, waits])).toBe('Solution design accepted. Delivered on 5 March 2027, waiting for the client.');
+    expect(plain(milestonesTitle('ar', [waits]))).toBe('«Solution design accepted»: سُلِّم في 5 مارس 2027، وهو بانتظار العميل.');
+    // The key date's own milestone: the status, the observer's sentence and the sponsor's list all say it.
+    const forecast = { ...DEMO_FORECAST, delivered: { on: '2027-09-05', daysAfter: 5, to: 'client' as const } };
+    expect(sponsorStatusSentence('en', 'on_track', forecast)).toBe('On track. Delivered on 5 September 2027, 5 days after its date, waiting for the client.');
+    expect(reportStatusSentence('en', { status: 'on_track', since: '2027-09-05', sponsor: null, forecast })).toBe(
+      'The project is On track, since 5 September 2027. Delivered on 5 September 2027, 5 days after its date, waiting for the client.',
+    );
+    const finish = { key: { name: 'Go-live' }, contract: { date: '2027-08-31', source: null }, finished: null, restToPlan: { on: '2027-09-26', days: 26 }, atPace: null, oneDate: false, noDate: null };
+    expect(sponsorFinishLine('en', { ...finish, delivered: forecast.delivered })).toBe('Delivered on 5 September 2027, 5 days after its date, waiting for the client · contract 31 August 2027');
+  });
+
   it('block 2 gives both dates of a milestone the contract gives two for, until they are settled', () => {
     expect(milestonesTitle('en', [RELEASE])).toBe('Release for user acceptance testing is expected on 11 July 2027 if the rest goes to plan. It is due 15 June or 22 June 2027; the contract gives two dates.');
     expect(plain(milestonesTitle('ar', [RELEASE]))).toBe('يُتوقَّع إنجاز «Release for user acceptance testing» في 11 يوليو 2027 إذا سار باقي العمل وفق الخطة. الاستحقاق 15 يونيو أو 22 يونيو 2027؛ وفي العقد موعدان.');

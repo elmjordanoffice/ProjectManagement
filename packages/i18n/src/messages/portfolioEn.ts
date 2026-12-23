@@ -27,14 +27,17 @@ export const portfolioEn = {
     both: '{off} and {risk}',
     likelyAfter: plural({ one: '1 likely to finish after its contract date', other: '{count} likely to finish after their contract dates' }),
     finishedAfter: plural({ one: '1 finished after its contract date', other: '{count} finished after their contract dates' }),
-    /** The same, said straight after `likelyAfter`. */
+    /** Its key date's milestone delivered, waiting for its party: neither likely nor finished. */
+    deliveredAfter: plural({ one: '1 delivered after its contract date', other: '{count} delivered after their contract dates' }),
+    /** The same, said straight after one that named the contract date. */
+    deliveredAfterIt: plural({ one: '1 delivered after it', other: '{count} delivered after theirs' }),
     finishedAfterIt: plural({ one: '1 finished after it', other: '{count} finished after theirs' }),
     filtered: plural({ one: 'Showing 1 of {total} projects.', other: 'Showing {count} of {total} projects.' }),
   },
   /** The visual, finish against the contract date. */
   finish: {
     name: 'Finish against the contract date',
-    /** Its title: the sentence's own `likelyAfter` and `finishedAfter`, then what is not known. */
+    /** Its title: the sentence's own counts after the contract date, then what is not known. */
     title: '{parts}.',
     /** Said only when every project drawn has a finish to compare with its contract date. */
     allBy: 'Every project is likely to finish by its contract date.',
@@ -42,6 +45,7 @@ export const portfolioEn = {
     allEitherBy: 'Every project finished, or is likely to finish, by its contract date.',
     /** With some not known, only those with a forecast, and those finished, are spoken for. */
     likelyBy: plural({ one: 'The one with a forecast is likely to finish by its contract date', other: 'None of the {count} with a forecast is likely to finish late' }),
+    deliveredBy: plural({ one: '1 delivered by its contract date', other: '{count} delivered by their contract dates' }),
     finishedBy: plural({ one: '1 finished by its contract date', other: '{count} finished by their contract dates' }),
     unknownEarly: plural({ one: '1 is too early to forecast', other: '{count} are too early to forecast' }),
     unknownContract: plural({ one: '1 has no contract date', other: '{count} have no contract date' }),
