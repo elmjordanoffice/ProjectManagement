@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { Sides, type SidesPiece } from '../../drawings';
 import { Act, Acts, Heading, ListPanel, Row, Rows, useLook, Words } from '../../kit';
-import { slipDue } from '@almodeer/i18n';
+import { deliveredToYouText, deliveryWords, slipDue } from '@almodeer/i18n';
 import { useDayPage } from '../day';
 import { openOf } from './party';
 import { usePartySides, usePartyWords } from './usePartyDay';
@@ -28,7 +28,14 @@ export function Owed() {
     done: p.kept,
     stands: p.kept ? { words: say.owed.is, tone: 'mute' } : p.overdue ? { words: say.late(calendarDaysBetween(p.due, today)), tone: 'late' } : p.needs ? { words: say.waits(p.needs), tone: 'risk' } : null,
   })).sort(byDue);
-  const theirs = youAreOwed.map((p): SidesPiece => ({ id: p.taskId, mine: false, name: p.name, due: { on: p.due, or: p.otherDue ?? undefined }, done: p.kept, stands: p.kept ? { words: say.owed.is, tone: 'mute' } : null })).sort(byDue);
+  // A delivery is said only once its answer was asked for here; the server sends nothing of one before that.
+  const handed = (p: (typeof youAreOwed)[number]) => (p.delivered?.on ? deliveryWords(locale, today, { on: p.delivered.on, daysAfter: null }).on : null);
+  const theirs = youAreOwed.map((p): SidesPiece => {
+    const said = p.kept ? say.owed.is : handed(p);
+    return { id: p.taskId, mine: false, name: p.name, due: { on: p.due, or: p.otherDue ?? undefined }, done: p.kept, stands: said ? { words: said, tone: 'mute' } : null };
+  }).sort(byDue);
+  /** The whole of it for the list: by when to answer, too. */
+  const whole = new Map(youAreOwed.flatMap((p) => (p.delivered && !p.kept ? [[p.taskId, deliveredToYouText(locale, p.delivered, today, 'medium')] as const] : [])));
   const left = (ofMine: boolean) => undated.filter((p) => p.mine === ofMine && !p.kept).length;
   const heading = say.owes(openOf(youOwe).length + left(true), openOf(youAreOwed).length + left(false), us);
   const from = reads.project.data?.startsOn ?? [...mine, ...theirs].sort(byDue)[0]?.due.on ?? today;
@@ -36,7 +43,7 @@ export function Owed() {
     ...pieces.map(({ id, name, due, done, stands }) => ({
       id,
       name,
-      note: stands && !done ? stands.words : undefined,
+      note: whole.get(id) ?? (stands && !done ? stands.words : undefined),
       end: (
         <Words as="note" piece>
           {slipDue({ locale, today }, due, true)}

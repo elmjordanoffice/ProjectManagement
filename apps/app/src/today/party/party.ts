@@ -33,6 +33,9 @@ export const openOf = <T extends { kept: boolean; due: string; name: string }>(a
 /** The next of a piece's dates: its second once the first has passed. */
 export const dayOf = (piece: { due: string; otherDue: string | null }, today: string): string => (piece.due < today && piece.otherDue !== null && piece.otherDue >= today ? piece.otherDue : piece.due);
 
+/** What can still be done or waited for. A piece that was delivered is open until it is accepted, and has no day left to come. */
+const toCome = <T extends { kept: boolean; due: string; name: string; delivered?: unknown }>(all: readonly T[]): T[] => openOf(all).filter((p) => !p.delivered);
+
 /** The large thing of the page: the first of these that is true. */
 export type PartyLead =
   /** Deliveries wait for their answer. */
@@ -53,13 +56,13 @@ export function partyLead({ youOwe, undated }: Sides, today: string, matters: re
   const answers = matters.filter((m) => m.kind === 'answer');
   const waiting = answers.filter((m) => !settled(m.key)).length;
   if (waiting) return { kind: 'answer', n: waiting };
-  const open = openOf(youOwe);
+  const open = toCome(youOwe);
   const late = open.filter((p) => p.overdue);
   if (late.length) return { kind: 'past', late };
   const aside = matters.find(isAside);
   if (aside) return { kind: 'aside', key: aside.key };
   const mine = undated.filter((p) => p.mine);
-  if (!open.length) return { kind: youOwe.length + mine.length && mine.every((p) => p.kept) ? 'done' : 'clear' };
+  if (!open.length) return { kind: youOwe.length + mine.length && !openOf(youOwe).length && mine.every((p) => p.kept) ? 'done' : 'clear' };
   // A day that has gone by without being late waits for somebody else, and only what waits for our side is said to.
   const next = open.find((p) => p.needs > 0 || dayOf(p, today) >= today);
   if (!next) return { kind: 'clear' };
@@ -77,11 +80,11 @@ export const ownPiece = (p: Owe): OwnPiece => ({ ...p, milestone: false });
 
 /** The way from what they need first to what comes after their part, and how many dates are left after these. */
 export function pathOf({ youOwe, youAreOwed }: Sides, next: Owe): { then: Owed | null; more: number } {
-  const owed = openOf(youAreOwed);
+  const owed = toCome(youAreOwed);
   // What waits for their side waits for this piece while nothing else of theirs comes before it.
-  const then = owed.find((p) => p.needsYou && p.due >= next.due && !openOf(youOwe).some((mine) => mine !== next && mine.due <= p.due)) ?? null;
+  const then = owed.find((p) => p.needsYou && p.due >= next.due && !toCome(youOwe).some((mine) => mine !== next && mine.due <= p.due)) ?? null;
   const after = then?.due ?? next.due;
-  return { then, more: [...owed, ...openOf(youOwe)].filter((p) => p !== then && p !== next && p.due >= after).length };
+  return { then, more: [...owed, ...toCome(youOwe)].filter((p) => p !== then && p !== next && p.due >= after).length };
 }
 
 /** How far the last day of a review is: under nought once it has passed. */

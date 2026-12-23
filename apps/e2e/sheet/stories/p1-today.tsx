@@ -104,6 +104,13 @@ const asides: Matter[] = [
   ...only('look_back'),
 ];
 
+/** The design was delivered today, three days after its date, and the client hasn't accepted it yet; the next date of the contract came in early and waits too. */
+const handedIn = (name: string, delivered: NonNullable<Commitment['delivered']>) => (c: Commitment): Commitment => (c.name === name ? { ...c, delivered, overdue: false, heldUp: false, waitsToStart: false, lateBy: 0 } : c);
+const delivered = page({
+  ...living({ ...matters, comingUp: [coming('Integration complete', '2027-03-18'), ...matters.comingUp] }),
+  'commitments.list': { ...work, commitments: work.commitments.map(handedIn('Solution design accepted', { on: '2027-03-10', daysAfter: 3, to: 'client' })).map(handedIn('Integration complete', { on: '2027-03-09', daysAfter: 0, to: 'client' })) },
+});
+
 /** More of everything than the demo has: five late pieces, long names, and eight days ahead. */
 const many = (() => {
   const chain = matters.matters.find((m) => m.kind === 'chain')!;
@@ -124,6 +131,7 @@ export default {
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   asides: page(living({ ...matters, matters: asides })),
   contract: page({ ...on('2027-01-11', {}), 'projects.documents': [] }),
+  delivered,
   many,
   loading: page({ 'matters.list': undefined }),
   failed: page({ 'matters.list': new Refused('INTERNAL_SERVER_ERROR') }),

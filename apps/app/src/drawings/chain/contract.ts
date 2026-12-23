@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
-import type { WorkCalendar } from '@almodeer/domain';
+import type { Delivered, WorkCalendar } from '@almodeer/domain';
 import type { Day, Due, Landing, Person, Press, Span } from '../../kit/hand';
 import type { ListPanelProps } from '../../kit/parts/contract';
 
@@ -40,6 +40,8 @@ export interface Step {
   contract?: boolean;
   /** The share of the fee it releases, 0 to 1. */
   releases?: number | null;
+  /** It was delivered and waits to be accepted: that is said in place of its date, and it is never late. */
+  delivered?: Delivered | null;
 }
 
 /** `Chain`: who has it, what is late and what stands behind it. In one row, in two or standing, by its own width. */
@@ -273,6 +275,8 @@ export interface ContractDay {
   /** It is done; `metOn` is the day, where one is recorded. */
   met: boolean;
   metOn: Day | null;
+  /** It was delivered and waits to be accepted: its mark stands on that day, an outline still. */
+  delivered?: Delivered | null;
   /** One short line where the date needs a word. */
   note?: string | null;
 }
@@ -301,6 +305,8 @@ export interface ProjectEnd {
   lands: Landing | null;
   met: boolean;
   metOn: Day | null;
+  /** Its last milestone was delivered and waits to be accepted: nothing is forecast any more, and it isn't live. */
+  delivered?: Delivered | null;
   open: Press;
   /** It couldn't be loaded: asking again is all it offers. */
   lost?: { onAgain: () => void } | null;

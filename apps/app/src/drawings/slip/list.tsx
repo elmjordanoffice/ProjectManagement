@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { landedLateness, slipBasis, slipDated, slipDay, slipDue, slipRoom, slipText, slipWords, interpolate } from '@almodeer/i18n';
+import { deliveryWords, landedLateness, slipBasis, slipDated, slipDay, slipDue, slipRoom, slipText, slipWords, interpolate } from '@almodeer/i18n';
 import { dayNumber } from '@almodeer/charts';
 import type { ListPanelProps } from '../../kit/parts/contract';
 import { Lines } from '../../kit/parts/Rows';
@@ -7,6 +7,22 @@ import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
 import type { Milestone, SlipListProps } from './contract';
 import { landingOf, useSlip } from './facts';
+
+/** The day it was delivered and how long after its date that was, neither of them late. */
+function DeliveredEnd({ on, after }: { on: string; after: string | null }) {
+  return (
+    <View style={{ alignItems: 'flex-end' }}>
+      <Words as="note" weight="600" align="end" piece>
+        {on}
+      </Words>
+      {after ? (
+        <Words as="note" weight="400" align="end" tone="mute">
+          {after}
+        </Words>
+      ) : null}
+    </View>
+  );
+}
 
 type Item = ListPanelProps['groups'][number]['items'][number];
 
@@ -47,6 +63,10 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
     const { plan, pace } = landingOf(lands, one);
     const on = pace ?? plan;
     if (one.metOn) return { id, name, note: due(one), end: end(one, one.metOn, false), state: 'done' };
+    if (one.delivered) {
+      const said = deliveryWords(locale, at.today, one.delivered);
+      return { id, name, note: <Lines of={[due(one), said.waits]} />, end: <DeliveredEnd on={said.on} after={said.after} /> };
+    }
     if (!on) return { id, name, note: null, end: <Words as="note" weight="600" align="end" piece>{slipDue(at, one.due, true)}</Words> };
     return { id, name, note: <Lines of={[due(one), pace && plan ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null]} />, end: end(one, on, paced && !pace) };
   };

@@ -9,8 +9,9 @@ type OwnMatter = Extract<Matter, { kind: 'own' | 'asked' }>;
 
 const soonest = (a: Commitment, b: Commitment) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name);
 export const isMine = (work: Work, c: Commitment): boolean => c.owners.some((o) => o.personId === work.myPersonId);
-/** The reader's open work, the soonest due first. */
+/** The reader's open work, the soonest due first. What they delivered is still open, and nothing of it is theirs to do: `stillMine` leaves it out. */
 export const ownOpen = (work: Work): Commitment[] => work.commitments.filter((c) => !c.kept && isMine(work, c)).sort(soonest);
+export const stillMine = (work: Work): Commitment[] => ownOpen(work).filter((c) => !c.delivered);
 /** The next of a piece's dates: its second once the first has passed. */
 export const dateOf = (work: Work, c: Commitment): string => (c.due < work.today && c.otherDue && c.otherDue >= work.today ? c.otherDue : c.due);
 /** A piece of the reader's own, as far as a question about it goes: the plan's, or one a client or vendor owes. */
@@ -35,7 +36,8 @@ export type MineLead =
   | { kind: 'first'; next: Commitment }
   /** The next piece is due this week. */
   | { kind: 'next'; next: Commitment }
-  | { kind: 'clear'; next: Commitment };
+  /** `next` is null where all that is open was delivered and waits to be accepted. */
+  | { kind: 'clear'; next: Commitment | null };
 
 /** How near a date has to be to lead the page. */
 const SOON = 7;
@@ -59,8 +61,8 @@ export function mineLead(work: Work, matters: readonly Matter[]): MineLead {
   const mine = work.commitments.filter((c) => isMine(work, c));
   if (!mine.length) return { kind: 'none' };
   // Work that waits for others has no date of its own to lead with while something else can move.
-  const [next] = ownOpen(work).filter((c) => !c.overdue);
-  if (!next) return ownOpen(work).length ? { kind: 'clear', next: ownOpen(work)[0]! } : { kind: 'done' };
+  const [next] = stillMine(work).filter((c) => !c.overdue);
+  if (!next) return ownOpen(work).length ? { kind: 'clear', next: stillMine(work)[0] ?? null } : { kind: 'done' };
   if (calendarDaysBetween(work.today, dateOf(work, next)) <= SOON && !next.waitsToStart) return { kind: 'next', next };
   return mine.some((c) => c.kept || c.overdue) ? { kind: 'clear', next } : { kind: 'first', next };
 }
@@ -104,7 +106,7 @@ export function startsAfter(work: Work, taskId: string): { name: string; others:
   const byId = new Map(work.commitments.map((x) => [x.taskId, x]));
   const chain = work.chains.find((x) => x.steps[0] === taskId)?.steps[1];
   const next = byId.get(chain ?? byId.get(taskId)?.waitedOnBy[0] ?? '');
-  if (!next || next.kept) return null;
+  if (!next || next.kept || next.delivered) return null;
   return { name: next.name, others: othersBefore(work, next.taskId, [taskId]) };
 }
 
@@ -142,9 +144,10 @@ export function sharesFrom(percent: number): number[] {
 /** How sure they are that it lands on its day. Will miss is an answer too: the manager plans with it. */
 export const LEVELS: readonly Confidence[] = ['sure', 'likely', 'at_risk', 'will_miss'];
 
-/** How far ahead a date stands in "Next for you" even when there are nearer ones left out. */
+/** As many as "Next for you" has room for: what is theirs to do, then what they delivered and waits to be accepted. */
 export const NEXT_SHOWN = 3;
-export const shownNext = (work: Work, but: readonly Commitment[]): Commitment[] => ownOpen(work).filter((c) => !but.some((b) => b.taskId === c.taskId)).slice(0, NEXT_SHOWN);
+export const shownNext = (work: Work, but: readonly Commitment[]): Commitment[] =>
+  [...stillMine(work), ...ownOpen(work).filter((c) => c.delivered)].filter((c) => !but.some((b) => b.taskId === c.taskId)).slice(0, NEXT_SHOWN);
 
 /** The first days a phone offers are the next seven. */
 export const inFirstRow = (today: string, day: string | null): boolean => day === null || day < addCalendarDays(today, 7);

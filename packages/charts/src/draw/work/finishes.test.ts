@@ -4,12 +4,13 @@ import { crossed, outside, overlapping, setWords, settle, type Said } from '../t
 import { layFinishes, type FinishesRow } from './finishes';
 
 const d = dayNumber;
-const row = (id: string, start: string | null, due: string | null, more: { lands?: string; met?: string; lost?: boolean } = {}): FinishesRow => ({
+const row = (id: string, start: string | null, due: string | null, more: { lands?: string; met?: string; delivered?: string; lost?: boolean } = {}): FinishesRow => ({
   id,
   start: start ? d(start) : null,
   due: due ? d(due) : null,
   lands: more.lands ? d(more.lands) : null,
   met: more.met ? d(more.met) : null,
+  ...(more.delivered ? { delivered: d(more.delivered) } : {}),
   ...(more.lost ? { lost: true } : {}),
 });
 const QAMAR = row('qpp', '2027-01-10', '2027-08-31', { lands: '2027-12-08' });
@@ -51,6 +52,12 @@ describe('several projects on one calendar', () => {
     expect(red([WADI])).toBe(0);
     expect(red([LAB])).toBe(1);
     expect(red([row('intime', '2026-03-01', '2026-09-30', { met: '2026-09-28' })])).toBe(0);
+  });
+
+  it('stops at the day the last milestone was delivered while that waits, and is neither red nor solid there', () => {
+    const { over } = lay(1064, 1, [row('waits', '2026-03-01', '2026-09-30', { lands: '2027-05-01', delivered: '2026-10-28' })]).laid;
+    expect(over.filter((s) => s.line === 'late' || s.fill === 'late')).toEqual([]);
+    expect(over.filter((s) => s.fill === 'ground')).toHaveLength(2);
   });
 
   it('names the quarters evenly, with the year where one begins', () => {

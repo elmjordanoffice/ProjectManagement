@@ -6,7 +6,8 @@ import { monthAxis, sizeIn, todayMark, type WorkPlace, type WorkRoom } from './r
 /**
  * What the contract promised and where each date lands: a row a date, its words over its own line, and one calendar for
  * all of them, so the length of every slip can be compared. The contract's diamond is whole, or two while it gives two
- * dates; the days between it and the landing are red and dashed; a date that was met stands solid on its day.
+ * dates; the days between it and the landing are red and dashed; a date that was met stands solid on its day. One that was
+ * delivered and waits stands on its day as an outline, with ink from the date promised: how late it was is over.
  */
 export interface SlipsRow {
   id: string;
@@ -15,6 +16,8 @@ export interface SlipsRow {
   /** Where it lands; null where the reader reads no forecast, or there is none. */
   lands: number | null;
   met: number | null;
+  /** The day it was delivered, while it waits to be accepted. Then it lands nowhere. */
+  delivered?: number | null;
 }
 
 export interface SlipsData {
@@ -44,8 +47,8 @@ export function laySlips(room: WorkRoom, { today, rows: all, monthName }: SlipsD
   const kept = new Set(all.length <= most.phoneRows + 1 ? all : [...all.filter((r) => r.met === null), ...all.filter((r) => r.met !== null)].slice(0, most.phoneRows));
   const rows = all.filter((r) => kept.has(r));
   if (!rows.length) return { height: 0, under: [], over: [], places: [], left: 0 };
-  const first = Math.min(today, ...rows.map((r) => Math.min(r.due, r.met ?? r.due))) - BEFORE;
-  const last = Math.max(today, ...rows.map((r) => Math.max(r.due, r.or ?? r.due, r.met ?? r.lands ?? r.due))) + AFTER;
+  const first = Math.min(today, ...rows.map((r) => Math.min(r.due, r.met ?? r.delivered ?? r.due))) - BEFORE;
+  const last = Math.max(today, ...rows.map((r) => Math.max(r.due, r.or ?? r.due, r.met ?? r.delivered ?? r.lands ?? r.due))) + AFTER;
   const days = dayScale(first, last, 4, width - 10);
   const now = days.at(today);
   const under: Shape[] = [];
@@ -65,6 +68,11 @@ export function laySlips(room: WorkRoom, { today, rows: all, monthName }: SlipsD
     if (row.met !== null) {
       const met = days.at(row.met);
       over.push(...promised.filter((x) => !touching(x, met, r)).flatMap((x) => diamond('promised', x, y, { r })), ...diamond('met', met, y, { r: MARK }));
+    } else if (row.delivered != null) {
+      const on = days.at(row.delivered);
+      const from = second !== null && row.delivered > row.or! ? second : due;
+      if (on - from > 2 * r) over.push({ d: across(from + r, on - r, y), line: 'ink', width: 3 });
+      over.push(...promised.filter((x) => !touching(x, on, r)).flatMap((x) => diamond('promised', x, y, { r })), ...diamond('promised', on, y, { r: MARK }));
     } else {
       if (row.lands !== null) {
         const lands = days.at(row.lands);

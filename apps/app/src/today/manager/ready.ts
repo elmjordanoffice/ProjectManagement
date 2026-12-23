@@ -8,9 +8,9 @@ export function factsByKind(items: readonly { kind: ContractItemKind; reviewStat
   return [...counts].map(([kind, count]) => ({ kind, count }));
 }
 
-/** The next date the contract sets that isn't met. */
+/** The next date the contract sets that nothing has met. One delivered and waiting to be accepted has nothing left to land. */
 export const nextInContract = (commitments: readonly Commitment[], today: string): Commitment | null =>
-  commitments.filter((c) => c.milestone && !c.kept && c.dueSource === 'deadline' && c.due >= today).sort((a, b) => a.due.localeCompare(b.due))[0] ?? null;
+  commitments.filter((c) => c.milestone && !c.kept && !c.delivered && c.dueSource === 'deadline' && c.due >= today).sort((a, b) => a.due.localeCompare(b.due))[0] ?? null;
 
 /** As many as the day's own column has room for. */
 const FEW = 4;

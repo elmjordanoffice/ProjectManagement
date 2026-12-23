@@ -62,6 +62,8 @@ export default {
   client: day(salma, living(salma, [])),
   delivery: day(later(salma), living(later(salma), [answer('d1', 'Solution design document')], DELIVERED)),
   deliveries: day(later(salma), living(later(salma), [answer('d1', 'Solution design document', { round: 2, reviewDue: '2027-03-18', deliveredOn: '2027-03-04' }), answer('d2', 'UX design and clickable prototype for the patient and the clinic’s own staff', { reviewDue: null })], DELIVERED)),
+  /** Asked for an answer that is due in two weeks: the line of what each owes says the day it was delivered. */
+  delivered: day(salma, living(salma, [answer('d1', 'Solution design accepted', { deliveredOn: '2027-03-10', reviewDue: '2027-03-24' })], { youAreOwed: both.youAreOwed.map((p) => (p.name === 'Solution design accepted' ? { ...p, needsYou: false, delivered: { on: '2027-03-10', daysAfter: 3, answerBy: '2027-03-24' } } : p)) })),
   late: day(salma, living(salma, [OWN], { youOwe: [LATE, data] })),
   vendor: day(rami, living(rami, [])),
   next: day(salma, living(salma, [], { youOwe: [{ ...review, kept: true, doneOn: '2027-03-02', waitsToStart: false, needs: 0 }, data] })),

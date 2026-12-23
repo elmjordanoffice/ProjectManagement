@@ -57,8 +57,13 @@ const unstarted = as(() => ({ kept: false, overdue: false, heldUp: false, doneOn
 const cleared = as((c) => (c.due < '2027-04-18' ? { kept: true, overdue: false, heldUp: false, doneOn: c.due } : { overdue: false, heldUp: false, waitsToStart: c.name !== 'Integrate with the hospital information system', lateBy: 0 }), '2027-04-01');
 const LONG = 'Write the solution design document for the portal, its messaging, its bookings and its link to the hospital information system, with both annexes';
 
+/** A milestone delivered and waiting to be accepted: the one their work waits for, and one of their own beside it. */
+const handed = (names: readonly string[]) => as((c) => (names.includes(c.name) ? { delivered: { on: '2027-03-10', daysAfter: c.due < '2027-03-10' ? 3 : 0, to: 'client' as const }, overdue: false, heldUp: false, waitsToStart: false, lateBy: 0 } : {}));
+
 export default {
   late: page(living()),
+  delivered: day([own], handed(['Solution design accepted'])),
+  own: day([], as((c) => (c.name === DOC || c.due < '2027-03-01' || (mine(c) && !c.milestone && c.name !== HANDBOOK) ? { kept: true, overdue: false, doneOn: '2027-02-14' } : mine(c) && c.milestone ? { delivered: { on: '2027-03-10', daysAfter: 0, to: 'client' as const }, overdue: false, heldUp: false, waitsToStart: false, lateBy: 0 } : { overdue: false, heldUp: false }))),
   asked: page(living({ ...matters, matters: [{ ...own, askedBy: 'Layla Haddad', askedOn: matters.today }] })),
   /** Late, and asked about something else that isn't. */
   two: day([own, ownOf(HANDBOOK, '2027-03-05'), asked('Integration complete', '2027-03-08')], as(lateToo(HANDBOOK, '2027-03-05', 30))),

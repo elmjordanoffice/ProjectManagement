@@ -92,6 +92,7 @@ const news = (n: number): Since =>
   }) as unknown as Since;
 
 const NOTE: Home['status']['note'] = { id: 'n', body: 'The design is with Qamar. We expect their answer this week, and the integration can go on beside it.', byName: 'Layla Haddad', on: '2027-03-09', under: 'at_risk', changedSince: false } as unknown as Home['status']['note'];
+const DELIVERED = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
 const alone = projects.filter((p) => p.id === ID);
 const manages = projects.map((p) => (p.id === ID ? { ...p, myRole: 'manager' as const } : p));
 const live = { ...home.status.forecast!, case: 'finished', done: { on: '2027-08-25', days: -6 }, chances: null, releaseChances: null } as unknown as Home['status']['forecast'];
@@ -106,6 +107,10 @@ export default {
   clear: day([]),
   off: day([], { ...status({ status: 'off_track', shown: 'off_track', since: '2027-03-24' }), today: '2027-03-25' }),
   track: day([], { ...status({ status: 'on_track', shown: 'on_track', since: '2026-12-31', reasons: [] }), milestones: milestones((m) => (m.done ? {} : { restToPlan: m.due, atPace: null, late: false, after: false })) }),
+  /** The design was delivered three days after its date and waits for the client. */
+  delivered: day(matters.matters, { ...status({ status: 'on_track', shown: 'on_track', since: '2027-03-10', reasons: [] }), milestones: milestones((m) => (m.name === 'Solution design accepted' ? { delivered: DELIVERED, restToPlan: null, atPace: null, late: false, after: false } : {})) }),
+  /** So was go-live, by its date. */
+  golive: day([], { ...status({ status: 'on_track', shown: 'on_track', since: '2027-07-30', reasons: [], forecast: { ...home.status.forecast!, delivered: { on: '2027-08-20', daysAfter: 0, to: 'client' } } }), today: '2027-08-25', milestones: milestones((m) => (m.key ? { delivered: { on: '2027-08-20', daysAfter: 0, to: 'client' }, restToPlan: null, atPace: null, late: false, after: false } : { done: true, doneOn: m.due ?? m.doneOn, restToPlan: null, atPace: null, late: false, after: false })) }, { 'matters.list': listOf(() => ({ ...matters, today: '2027-08-25', matters: [] })) }),
   live: day([], { ...status({ status: 'on_track', shown: 'finished', since: '2027-08-25', reasons: [], forecast: live }), milestones: milestones((m) => ({ done: true, doneOn: m.due ?? m.doneOn, restToPlan: null, atPace: null, late: false, after: false })) }),
   began: day([], { ...status({ status: 'on_track', shown: 'on_track', since: '2027-01-10', reasons: [], forecast: null }), milestones: [], budget: null }, { 'projects.list': alone, 'registers.entries': { ...(said['registers.entries'] as object), entries: [] } }),
   /** The rest of the page couldn't be read, and the decisions still can be made. */

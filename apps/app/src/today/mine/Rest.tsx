@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { waitsForText } from '@almodeer/i18n';
+import { deliveryWords, waitsForText } from '@almodeer/i18n';
 import type { Commitment } from '../../commitments/data';
 import { Act, DatedRow, Done, Facts, Heading, Lines, Rows, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -41,7 +41,8 @@ export function NextForYou({ but }: { /** What the page already asks about. */ b
         {rows.map((c) => {
           // Work that can't start yet is told as waiting, whatever its date (docs/decisions.md, E164).
           const late = c.overdue && !c.heldUp;
-          const slips = !c.overdue && c.finish > (c.otherDue ?? c.due);
+          const delivered = c.delivered ? deliveryWords(locale, today, c.delivered, c.owedToPartyId ? parties.get(c.owedToPartyId)?.name : null).line : null;
+          const slips = !c.overdue && !delivered && c.finish > (c.otherDue ?? c.due);
           const owed = c.owedToPartyId ? parties.get(c.owedToPartyId) : undefined;
           const others = c.owners.flatMap((o) => (o.personId !== work.myPersonId ? (people.get(o.personId) ?? []) : []));
           const waits = c.heldUp || c.overdue ? waitsForText(locale, c.waitsOn.flatMap((id) => names.get(id) ?? [])) : null;
@@ -72,8 +73,10 @@ export function NextForYou({ but }: { /** What the page already asks about. */ b
                       </Words>
                     ) : slips ? (
                       say.ends(c.finish)
-                    ) : null,
-                    owed ? say.owedTo(owed.name, owed.kind === 'client') : null,
+                    ) : (
+                      delivered
+                    ),
+                    owed && !delivered ? say.owedTo(owed.name, owed.kind === 'client') : null,
                     others.length ? say.with(others) : null,
                     waits,
                     c.otherDue ? say.row.both : null,
@@ -96,8 +99,9 @@ const WAITS_SHOWN = 3;
 /** What someone else has to finish before the reader's work can start, and which of theirs waits for it. */
 export function WaitsFor({ work }: { work: Work }) {
   const { go, openTask, today } = useDayPage();
-  const { layout } = useLook();
+  const { layout, locale } = useLook();
   const say = useMineWords();
+  const parties = new Map(work.parties.map((p) => [p.id, p.name]));
   const all = waitedFor(work);
   if (!all.length) return null;
   return (
@@ -113,21 +117,26 @@ export function WaitsFor({ work }: { work: Work }) {
             note={
               <Lines
                 of={[
-                  <Facts
-                    key="who"
-                    of={[
-                      daysLate > 0 ? (
-                        <Words key="late" as="note" weight="600" tone="lateInk">
-                          {say.late(daysLate, piece.milestone)}
-                        </Words>
-                      ) : null,
-                      ...owners.map((name) => (
-                        <Words key={name} as="note" tone="mute" record>
-                          {name}
-                        </Words>
-                      )),
-                    ]}
-                  />,
+                  // Delivered, it waits for whoever accepts it and not for the one who made it.
+                  piece.delivered ? (
+                    deliveryWords(locale, today, piece.delivered, piece.owedToPartyId ? parties.get(piece.owedToPartyId) : null).line
+                  ) : (
+                    <Facts
+                      key="who"
+                      of={[
+                        daysLate > 0 ? (
+                          <Words key="late" as="note" weight="600" tone="lateInk">
+                            {say.late(daysLate, piece.milestone)}
+                          </Words>
+                        ) : null,
+                        ...owners.map((name) => (
+                          <Words key={name} as="note" tone="mute" record>
+                            {name}
+                          </Words>
+                        )),
+                      ]}
+                    />
+                  ),
                   say.forYours(mine.name),
                 ]}
               />

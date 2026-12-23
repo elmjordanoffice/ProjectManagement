@@ -1,8 +1,9 @@
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { headlines } from '@almodeer/i18n';
+import { deliveredOf } from '@almodeer/domain';
+import { deliveryWords, headlines, slipWords } from '@almodeer/i18n';
 import { Countdown } from '../../drawings';
-import { Act, Band, Brief, LargeThing, NotLoaded, useInFrame, useLook } from '../../kit';
+import { Act, Band, Brief, LargeThing, NotLoaded, useInFrame, useLook, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { HowWeKnow } from '../../status/HowWeKnow';
@@ -88,10 +89,17 @@ function GoLive({ reads }: { reads: Followed }) {
   const { finishesOn, keyDate } = reads.project.data!;
   const at = { locale, today };
   const live = keyDate?.done ? (keyDate.doneOn ?? finishesOn) : null;
+  const waits = !live && keyDate?.deliveredOn ? deliveredOf({ status: 'not_started', deliveredOn: keyDate.deliveredOn, deliveredTo: keyDate.deliveredTo, dates: finishesOn ? [finishesOn] : [] }) : null;
+  const delivery = waits && deliveryWords(locale, today, waits);
   return (
     <>
-      <LargeThing says={live ? headlines.project.live(at, { on: live }) : finishesOn ? headlines.project.goLive(at, { on: finishesOn }) : headlines.project.undated(at)} />
-      {finishesOn && !live && finishesOn > today ? (
+      <LargeThing says={live ? headlines.project.live(at, { on: live }) : waits ? headlines.project.delivered(at, { on: waits.on }) : finishesOn ? headlines.project.goLive(at, { on: finishesOn }) : headlines.project.undated(at)} />
+      {delivery ? (
+        <Words as="note" tone="mute" style={{ marginTop: 12 }}>
+          {[delivery.after, delivery.waits].filter((bit) => bit !== null).join(slipWords(locale).comma)}
+        </Words>
+      ) : null}
+      {finishesOn && !live && !waits && finishesOn > today ? (
         <View style={{ marginTop: layout === 'phone' ? 28 : 32 }}>
           <Countdown today={today} until={finishesOn} calendar={ANY_DAY} notes={[{ on: finishesOn, words: say.clear.contract }]} />
         </View>

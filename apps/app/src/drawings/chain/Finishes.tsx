@@ -37,13 +37,14 @@ export function Finishes({ today, label, projects, onList }: FinishesProps) {
     id: p.id,
     start: numbered(p.start),
     due: numbered(p.due?.on),
-    lands: p.met ? null : numbered(p.lands?.pace ?? p.lands?.plan),
+    lands: p.met || p.delivered ? null : numbered(p.lands?.pace ?? p.lands?.plan),
+    delivered: p.met ? null : numbered(p.delivered?.on),
     met: p.met ? numbered(p.metOn ?? p.due?.on ?? today) : null,
     ...(p.lost ? { lost: true } : {}),
   }));
   const whole = (p: ProjectEnd) => {
     const { day, under } = say.projectEnds(p);
-    return say.named(p.name, [p.status?.words ?? '', [day.words, ...under.map((u) => u.words)].join(' '), p.due && !p.met && (p.lands?.pace || p.lands?.plan) ? say.due(p.due).said : '', p.note ?? '']);
+    return say.named(p.name, [p.status?.words ?? '', [day.words, ...under.map((u) => u.words)].join(' '), p.due && !p.met && (p.delivered || p.lands?.pace || p.lands?.plan) ? say.due(p.due).said : '', p.note ?? '']);
   };
 
   return (

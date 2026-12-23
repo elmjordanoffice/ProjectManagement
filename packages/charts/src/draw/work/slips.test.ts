@@ -4,7 +4,7 @@ import { crossed, outside, overlapping, setWords, settle, type Said } from '../t
 import { laySlips, type SlipsRow } from './slips';
 
 const d = dayNumber;
-const row = (id: string, due: string, lands: string | null, more: { or?: string; met?: string } = {}): SlipsRow => ({ id, due: d(due), or: more.or ? d(more.or) : null, lands: lands ? d(lands) : null, met: more.met ? d(more.met) : null });
+const row = (id: string, due: string, lands: string | null, more: { or?: string; met?: string; delivered?: string } = {}): SlipsRow => ({ id, due: d(due), or: more.or ? d(more.or) : null, lands: lands ? d(lands) : null, met: more.met ? d(more.met) : null, ...(more.delivered ? { delivered: d(more.delivered) } : {}) });
 const ROWS = [
   row('design', '2027-03-07', '2027-04-04'),
   row('integration', '2027-04-30', '2027-05-30'),
@@ -35,6 +35,15 @@ describe('several dates of the contract', () => {
     const { laid } = lay(611, 1, [row('a', '2027-02-01', null, { met: '2027-02-10' })]);
     expect(laid.over.some((s) => s.line === 'late')).toBe(false);
     expect(laid.over.some((s) => s.fill === 'ink')).toBe(true);
+  });
+
+  it('stands a delivery that waits on its day as an outline, with no red and nothing solid', () => {
+    const { laid } = lay(611, 1, [row('a', '2027-02-01', '2027-04-10', { delivered: '2027-03-01' })]);
+    expect(laid.over.some((s) => s.line === 'late')).toBe(false);
+    expect(laid.over.filter((s) => s.fill === 'ink')).toEqual([]);
+    expect(laid.over.filter((s) => s.fill === 'ground')).toHaveLength(2);
+    // By its date, there is nothing to draw between the two.
+    expect(lay(611, 1, [row('a', '2027-04-01', null, { delivered: '2027-03-01' })]).laid.over.some((s) => s.width === 3)).toBe(false);
   });
 
   it('leaves what was met for the list before anything open', () => {

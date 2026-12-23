@@ -46,6 +46,25 @@ describe('what someone on the team opens on', () => {
   });
 });
 
+describe('a milestone of theirs that was delivered and waits', () => {
+  const delivered = { on: '2027-03-09', daysAfter: 0, to: 'client' as const };
+  it('is still open, asks nothing of them and stands after what is theirs to do', () => {
+    const one = withOwn((c) => (c.name === DOC ? { overdue: false, delivered, due: '2027-03-12' } : { overdue: false }));
+    const lead = mineLead(one, []);
+    expect('next' in lead && lead.next?.name).not.toBe(DOC);
+    expect(ownOpen(one).map((c) => c.name)).toContain(DOC);
+    expect(shownNext({ ...one, commitments: one.commitments.slice(0) }, []).findIndex((c) => c.name === DOC)).toBe(-1);
+    const few = { ...one, commitments: one.commitments.filter((c) => c.name === DOC || c === ownOpen(one).find((x) => x.name !== DOC)) };
+    expect(shownNext(few, []).at(-1)?.name).toBe(DOC);
+  });
+
+  it('leads with nothing due when nothing else is open', () => {
+    const only = withOwn(() => ({ overdue: false, delivered }));
+    expect(mineLead(only, [])).toEqual({ kind: 'clear', next: null });
+    expect(askedAbout(mineLead(only, []))).toEqual([]);
+  });
+});
+
 describe('what stands behind their work', () => {
   it('is the steps to the contract’s date, what starts after them, and what waits on their piece alone', () => {
     const lead = mineLead(work, matters);

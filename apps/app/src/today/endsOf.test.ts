@@ -14,6 +14,13 @@ describe('a project of the reader’s, on the calendar of their projects', () =>
     const live = read({ status: 'finished', finish: { ...read({}).finish!, finished: { on: '2026-10-28', days: 28, accepted: true } }, live: { done: true, on: '2026-10-28' } } as unknown as Partial<Read>);
     expect(projectEnd('en', '2027-03-10', project, live, { open })).toMatchObject({ lands: null, met: true, metOn: '2026-10-28', status: { words: 'Went live' } });
   });
+  it('says a delivery that waits, with no forecast and nothing called live, to whoever may know of it', () => {
+    const waits = { on: '2027-08-03', daysAfter: 5, to: 'client' as const };
+    const held = read({ finish: { ...read({}).finish!, delivered: waits } } as Partial<Read>);
+    expect(projectEnd('en', '2027-08-10', project, held, { open })).toMatchObject({ lands: null, met: false, metOn: null, delivered: waits });
+    const told = read({ status: null, since: null, finish: null, live: { done: false, on: null, deliveredOn: '2027-08-03', deliveredTo: 'client' } } as Partial<Read>);
+    expect(projectEnd('en', '2027-08-10', project, told, { open })).toMatchObject({ lands: null, met: false, delivered: waits });
+  });
   it('gives someone who reads no forecast the contract’s date alone', () => {
     expect(projectEnd('en', '2027-03-10', project, read({ status: null, since: null, finish: null } as Partial<Read>), { open })).toMatchObject({ status: null, due: { on: '2027-07-29' }, lands: null });
     expect(projectEnd('en', '2027-03-10', project, undefined, { open })).toMatchObject({ status: null, due: null, lands: null, met: false });

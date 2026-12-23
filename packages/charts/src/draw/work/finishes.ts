@@ -8,7 +8,8 @@ import { sizeIn, todayMark, type WorkPlace, type WorkRoom } from './room';
 /**
  * Several projects on one calendar, so the one that ends after its contract is seen without reading. Solid has happened,
  * the contract's date is a diamond with its day under it, and the way to a landing past it is red and dashed. A project
- * that went live after its date keeps the red of the days it took. One that couldn't be read has its words and nothing
+ * that went live after its date keeps the red of the days it took; one that was delivered and waits stops at that day, in
+ * ink, with an outline. One that couldn't be read has its words and nothing
  * drawn: an old line would say something nobody knows today.
  */
 export interface FinishesRow {
@@ -21,6 +22,8 @@ export interface FinishesRow {
   lands: number | null;
   /** The day it went live. */
   met: number | null;
+  /** The day its last milestone was delivered, while that waits to be accepted. Then it is heading nowhere. */
+  delivered?: number | null;
   /** It couldn't be read. */
   lost?: boolean;
 }
@@ -57,7 +60,7 @@ export function layFinishes(room: WorkRoom, { today, rows: all, quarterName }: F
   const cap = form === 0 ? most.phoneRows : most.rows;
   const rows = all.length <= cap + 1 ? all : all.slice(0, cap);
   const known = rows.filter((r) => !r.lost);
-  const endOf = (r: FinishesRow) => Math.max(r.start ?? today, r.due ?? today, r.met ?? r.lands ?? r.due ?? today);
+  const endOf = (r: FinishesRow) => Math.max(r.start ?? today, r.due ?? today, r.met ?? r.delivered ?? r.lands ?? r.due ?? today);
   const first = known.length ? Math.min(today, ...known.map((r) => Math.min(r.start ?? today, r.due ?? today, r.met ?? today))) : today - 1;
   const last = known.length ? Math.max(today, ...known.map(endOf)) + 12 : today + 1;
   const nameW = form === 0 ? 0 : (form === 2 ? 250 : 200) * k;
@@ -113,6 +116,13 @@ export function layFinishes(room: WorkRoom, { today, rows: all, quarterName }: F
       if (late) lines.push(spanBar(due, met, middle, { height: BAR, tone: 'late' }));
       if (due !== null && !touching(due, met, 4)) lines.push(...diamond('promised', due, middle, { r: MARK }));
       lines.push(...diamond('met', met, middle, { r: MARK }));
+      continue;
+    }
+    if (row.delivered != null) {
+      const on = days.at(row.delivered);
+      if (start !== null) lines.push(spanBar(start, on, middle, { height: BAR }));
+      if (due !== null && !touching(due, on, 4)) lines.push(...diamond('promised', due, middle, { r: MARK }));
+      lines.push(...diamond('promised', on, middle, { r: MARK }));
       continue;
     }
     const lands = row.lands === null ? null : days.at(row.lands);

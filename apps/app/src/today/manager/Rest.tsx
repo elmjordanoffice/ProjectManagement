@@ -19,7 +19,7 @@ export function ComingUp() {
   const { locale, m } = useLook();
   const { day, me, say, today, go } = useDayPage();
   const inPlan = new Map(day.work.data?.commitments.map((c) => [c.taskId, c]));
-  const rows = (day.list!.comingUp ?? []).map((row) => comingRow(row, { locale, m, say, me, planned: 'taskId' in row ? inPlan.get(row.taskId) : undefined }));
+  const rows = (day.list!.comingUp ?? []).map((row) => comingRow(row, { locale, m, say, me, today, planned: 'taskId' in row ? inPlan.get(row.taskId) : undefined }));
   if (!rows.length) return null;
   const two = rows.some((row) => row.when.or);
   return (

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
-import { headlines, isolate, noteMeta, updatedLine, type Locale, type SponsorDayWords } from '@almodeer/i18n';
+import { deliveryWords, headlines, isolate, landsWords, noteMeta, updatedLine, type Locale, type SponsorDayWords } from '@almodeer/i18n';
 import { Post, Stone } from '../../drawings';
 import { Act, Acts, useLook, Words, type Headline } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -9,7 +9,7 @@ import { whyLines } from '../../status/words';
 import { useSession } from '../../state/session';
 import { useDayPage, spoken } from '../day';
 import { useSponsorWords } from './Asks';
-import { lanesOf, statusSaid, type Stood } from './sponsor';
+import { goLiveDelivered, lanesOf, statusSaid, type Stood } from './sponsor';
 
 /** How the project stands, in the words of the page's large thing. */
 export function useStanding(home: Stood): Headline {
@@ -45,6 +45,13 @@ function reasonsOf(locale: Locale, status: SponsorHome['status'], say: SponsorDa
   );
 }
 
+/** Go-live delivered and waiting to be accepted, said by its own name: it has no forecast then. */
+function deliveryOf(locale: Locale, home: Stood): { key: string; text: string; source?: null }[] {
+  const waits = goLiveDelivered(home);
+  const name = home.milestones.find((m) => m.key)?.name ?? home.status.forecast?.key?.name;
+  return waits && name ? [{ key: 'delivered', text: landsWords(locale, home.today).named(name, [deliveryWords(locale, home.today, waits).line]) }] : [];
+}
+
 /** How many of the reasons stand on the page. All of them are behind "How we know". */
 const REASONS = 2;
 
@@ -56,7 +63,7 @@ export function Standing({ home, leads, preview = false }: { home: Stood; leads:
   const start = useStart();
   const phone = layout === 'phone';
   const { updated, timeZone } = home.status;
-  const why = reasonsOf(locale, home.status, say).slice(0, REASONS);
+  const why = [...deliveryOf(locale, home), ...reasonsOf(locale, home.status, say).slice(0, REASONS)];
   const lanes = lanesOf(home, start);
   const reasons = why.map((line) => (
     <Words key={line.key} as={leads ? 'body' : 'note'} weight={leads ? '500' : undefined} tone={leads ? 'ink' : 'mute'}>
@@ -102,7 +109,7 @@ export function Standing({ home, leads, preview = false }: { home: Stood; leads:
 }
 
 /** Whether there is more to say of how it stands than the page's large thing. */
-export const standsAlone = (home: Stood, start: string | null): boolean => !home.status.reasons.length && !home.status.note && !lanesOf(home, start).length;
+export const standsAlone = (home: Stood, start: string | null): boolean => !home.status.reasons.length && !home.status.note && !goLiveDelivered(home) && !lanesOf(home, start).length;
 
 /** Behind the status: how it was reached, and the last report that was sent. */
 export function WaysIn({ preview = false, small }: { preview?: boolean; small: boolean }) {

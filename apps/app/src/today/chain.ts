@@ -83,7 +83,7 @@ export function pathOfWork({ tasks, next }: Pick<Extract<Matter, { kind: 'chain'
     })),
     then: then.map((c) => {
       const [who] = ownersOf(c);
-      return { id: c.taskId, name: c.name, who: who ? faceOf(who, from.me) : null, days: c.milestone ? null : from.length(c.taskId), due: c.due, contract: c.dueSource === 'deadline' };
+      return { id: c.taskId, name: c.name, who: who ? faceOf(who, from.me) : null, days: c.milestone ? null : from.length(c.taskId), due: c.due, contract: c.dueSource === 'deadline', ...(c.delivered ? { delivered: c.delivered } : {}) };
     }),
     waiting: rest.filter((c) => !only.has(c.taskId)).length,
     waits: rest

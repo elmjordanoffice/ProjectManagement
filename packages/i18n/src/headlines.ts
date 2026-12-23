@@ -821,6 +821,11 @@ export const headlines = {
       ({ on: day }, on) => ['Live since', on(day)],
       ({ on: day }, on) => ['بدأ التشغيل', `في ${on(day)}`],
     ),
+    /** Its last milestone was delivered and waits to be accepted. */
+    delivered: form<{ on: string }>(
+      ({ on: day }, on) => ['Go-live delivered', `on ${on(day)}`],
+      ({ on: day }, on) => ['سُلِّم التشغيل', `في ${on(day)}`],
+    ),
     /** It was closed and put in the archive. */
     archived: form<{ on: string }>(
       ({ on: day }, on) => ['Archived', `on ${on(day)}`],

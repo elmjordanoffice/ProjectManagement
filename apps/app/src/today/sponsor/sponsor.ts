@@ -46,7 +46,7 @@ export function lanesOf({ status, milestones, budget, today }: Stood, start: str
   const lands = key ? { plan: key.restToPlan, pace: key.atPace } : { plan: forecast?.earliest ?? null, pace: forecast?.likely ?? null };
   const money = budget && budget.forecast.case !== 'no_lines' && budget.forecast.costsTo ? { ...budget.money, ...budget.forecast, costsTo: budget.forecast.costsTo } : null;
   return [
-    ...(start && promised && status.shown !== 'finished' ? [{ kind: 'time' as const, start, today, due: promised, lands }] : []),
+    ...(start && promised && status.shown !== 'finished' && !goLiveDelivered({ status, milestones }) ? [{ kind: 'time' as const, start, today, due: promised, lands }] : []),
     ...(money
       ? [
           {
@@ -63,12 +63,15 @@ export function lanesOf({ status, milestones, budget, today }: Stood, start: str
   ];
 }
 
+/** Go-live's own delivery, while it waits to be accepted: what is said of it then stands in place of its lane and its forecast. */
+export const goLiveDelivered = ({ status, milestones }: Pick<Stood, 'status' | 'milestones'>) => status.forecast?.delivered ?? milestones.find((m) => m.key)?.delivered ?? null;
+
 /** Each date of the contract but go-live, soonest first, with where it lands. One that rests on the pace alone says so, since the others rest on the plan. */
 export function otherDates(milestones: SponsorHome['milestones'], paceWords: string): ContractDay[] {
   return milestones
     .filter((m) => !m.key && m.due)
     .sort((a, b) => a.due!.localeCompare(b.due!) || a.name.localeCompare(b.name))
-    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, note: !m.done && !m.restToPlan && m.atPace ? paceWords : null }));
+    .map((m) => ({ id: m.id, name: m.name, due: due(m), lands: m.restToPlan ?? m.atPace, met: m.done, metOn: m.doneOn, delivered: m.delivered ?? null, note: !m.done && !m.delivered && !m.restToPlan && m.atPace ? paceWords : null }));
 }
 
 /** Every milestone as the list of dates takes them: what was met without a date in the contract stands by the day it was met, and go-live is the last. */
@@ -76,7 +79,7 @@ export function everyDate(milestones: SponsorHome['milestones']): { milestones: 
   const dated = milestones.filter((m) => m.due ?? m.doneOn).sort((a, b) => Number(a.key) - Number(b.key) || (a.due ?? a.doneOn)!.localeCompare((b.due ?? b.doneOn)!));
   if (!dated.length) return null;
   return {
-    milestones: dated.map((m) => ({ id: m.id, name: m.name, due: { ...due(m), on: (m.due ?? m.doneOn)! }, metOn: m.done ? (m.doneOn ?? m.due) : null })),
+    milestones: dated.map((m) => ({ id: m.id, name: m.name, due: { ...due(m), on: (m.due ?? m.doneOn)! }, metOn: m.done ? (m.doneOn ?? m.due) : null, delivered: m.delivered ?? null })),
     lands: Object.fromEntries(dated.map((m) => [m.id, { plan: m.restToPlan, pace: m.atPace }])),
   };
 }

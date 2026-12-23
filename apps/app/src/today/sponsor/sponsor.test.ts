@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
 import type { SponsorHome } from '../../status/data';
-import { everyDate, lanesOf, otherDates, sponsorLead, statusSaid, stoodOf, valueDue, waitingFirst } from './sponsor';
+import { everyDate, goLiveDelivered, lanesOf, otherDates, sponsorLead, statusSaid, stoodOf, valueDue, waitingFirst } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -69,12 +69,27 @@ describe('the promises', () => {
   });
 });
 
+describe('go-live delivered and waiting to be accepted', () => {
+  const delivered = { on: '2027-08-20', daysAfter: 0, to: 'client' as const };
+  const home = { status: status(), milestones: all.map((m) => (m.key ? { ...m, restToPlan: null, atPace: null, delivered } : m)), budget: null, today: '2027-08-25' };
+  it('is a fact in words, with no lane that would still be running to it', () => {
+    expect(goLiveDelivered(home)).toEqual(delivered);
+    expect(lanesOf(home, '2027-01-10')).toEqual([]);
+    expect(goLiveDelivered({ status: status(), milestones: all })).toBeNull();
+  });
+});
+
 describe('the contract’s other dates', () => {
   it('leave go-live out, stand soonest first and say which rest on the pace', () => {
     expect(otherDates(all, 'at the pace so far')).toEqual([
-      { id: 'design', name: 'design', due: { on: '2027-03-07' }, lands: '2027-04-04', met: false, metOn: null, note: null },
-      { id: 'release', name: 'release', due: { on: '2027-06-15', or: '2027-06-22' }, lands: '2027-07-30', met: false, metOn: null, note: 'at the pace so far' },
+      { id: 'design', name: 'design', due: { on: '2027-03-07' }, lands: '2027-04-04', met: false, metOn: null, delivered: null, note: null },
+      { id: 'release', name: 'release', due: { on: '2027-06-15', or: '2027-06-22' }, lands: '2027-07-30', met: false, metOn: null, delivered: null, note: 'at the pace so far' },
     ]);
+  });
+  it('keep one that waits on the day it was delivered, with nothing said to land', () => {
+    const delivered = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
+    expect(otherDates([{ ...design, restToPlan: null, atPace: null, delivered }], 'at the pace so far')).toMatchObject([{ lands: null, met: false, delivered, note: null }]);
+    expect(everyDate([{ ...design, restToPlan: null, atPace: null, delivered }])!.milestones).toMatchObject([{ metOn: null, delivered }]);
   });
   it('are all in the list, with what was met on no date of the contract, and go-live last', () => {
     const list = everyDate(all)!;

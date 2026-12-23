@@ -177,17 +177,19 @@ describe('what comes next on a quiet day', () => {
 
   it('counts down to the next date the contract sets', () => {
     expect(nextInContract([work('later', { milestone: true, dueSource: 'deadline', due: '2027-06-15' }), work('next', { milestone: true, dueSource: 'deadline', due: '2027-04-30' }), work('ours', { milestone: true, due: '2027-03-12' })], TODAY)?.taskId).toBe('next');
+    expect(nextInContract([work('delivered', { milestone: true, dueSource: 'deadline', due: '2027-03-20', delivered: { on: TODAY, daysAfter: 0, to: 'client' } })], TODAY)).toBeNull();
   });
 });
 
 describe('dated and undated rows', () => {
-  const at = (locale: Locale) => ({ locale, m: locale === 'ar' ? ar : en, say: dayWords(locale, TODAY), me: 'Layla Haddad' });
+  const at = (locale: Locale) => ({ locale, m: locale === 'ar' ? ar : en, say: dayWords(locale, TODAY), me: 'Layla Haddad', today: TODAY });
   const task = { kind: 'commitment', on: '2027-04-30', other: null, taskId: 't', name: 'Integration complete', milestone: true, confidence: null, waits: false, owners: [{ name: 'Yousef Karim', side: 'internal' }] } as ComingUp;
 
   it('say of a contract date where the Schedule has it, and of work whether its owner has checked in', () => {
     const plain = (note: string | null) => note?.replaceAll('\u00a0', ' ');
     expect(plain(comingRow(task, { ...at('en'), planned: { dueSource: 'deadline', due: '2027-04-30', finish: '2027-04-25' } }).note)).toBe('In the contract. The Schedule has it on 25 April.');
     expect(comingRow({ ...task, other: '2027-05-07' } as ComingUp, { ...at('en'), planned: { dueSource: 'deadline', due: '2027-04-30', finish: '2027-04-25' } })).toMatchObject({ note: 'The contract holds both dates.', when: { on: '2027-04-30', or: '2027-05-07' } });
+    expect(plain(comingRow(task, { ...at('en'), planned: { dueSource: 'deadline', due: '2027-04-30', finish: '2027-04-25', delivered: { on: '2027-03-09', daysAfter: 0, to: 'client' } } }).note)).toBe('Delivered 9 Mar, waiting for the client');
     expect(comingRow({ ...task, milestone: false } as ComingUp, at('en'))).toMatchObject({ note: 'no check-in yet', who: [{ initials: 'YK' }] });
   });
 

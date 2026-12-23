@@ -19,8 +19,8 @@ export function Slips({ today, label, dates, onList }: SlipsProps) {
   const axis = useAxisWords(today);
   const roomOf = useWorkRoom();
   const byId = new Map(dates.map((d) => [d.id, d]));
-  const between = (d: ContractDay) => (d.lands && !d.met ? say.fromTo(d.due, d.lands) : null);
-  const rows = dates.map((d) => ({ id: d.id, due: dayNumber(d.due.on), or: numbered(d.due.or), lands: d.met ? null : numbered(d.lands), met: d.met ? dayNumber(d.metOn ?? d.due.on) : null }));
+  const between = (d: ContractDay) => (d.delivered ? null : d.lands && !d.met ? say.fromTo(d.due, d.lands) : null);
+  const rows = dates.map((d) => ({ id: d.id, due: dayNumber(d.due.on), or: numbered(d.due.or), lands: d.met || d.delivered ? null : numbered(d.lands), delivered: d.met ? null : numbered(d.delivered?.on), met: d.met ? dayNumber(d.metOn ?? d.due.on) : null }));
 
   return (
     <Drawing

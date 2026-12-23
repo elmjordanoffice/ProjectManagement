@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { deliveryWords } from './deliveryWords';
+import { deliveredText } from './finishWords';
 import { landsWords } from './landsWords';
 
 const TODAY = '2027-03-10';
@@ -25,6 +27,28 @@ describe('how one date of the contract stands', () => {
     expect(stands(en, '2027-01-24', null, { met: true, metOn: '2027-01-21' })).toEqual(['Met 21 Jan', false]);
     expect(stands(en, '2027-01-24', null, { met: true, metOn: '2027-01-26' })[1]).toBe(true);
     expect(stands(en, '2027-04-30', null)).toEqual(['30 Apr', false]);
+  });
+});
+
+describe('a date that was delivered and waits', () => {
+  const delivered = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
+  it('says its day and what it waits for, and is never late', () => {
+    const { words, late } = en.dateStands({ due: { on: '2027-03-07' }, lands: null, met: false, metOn: null, delivered });
+    expect([plain(words), late]).toEqual(['Delivered 10 Mar, 3 days after its date, waiting for the client', undefined]);
+    expect(ends(en, { due: { on: '2027-03-07' }, lands: null, met: false, metOn: null, delivered })).toEqual(['Delivered 10 Mar', '3 days after its date', 'waiting for the client']);
+    expect(ends(ar, { due: { on: '2027-03-07' }, lands: null, met: false, metOn: null, delivered: { ...delivered, daysAfter: 0 } })).toEqual(['سُلِّم في 10 مارس', 'بانتظار العميل']);
+  });
+
+  it('says what the sentence for it says, whoever it waits for', () => {
+    for (const locale of ['en', 'ar'] as const)
+      for (const to of ['client', 'party', null, undefined] as const)
+        for (const daysAfter of [null, 0, 1, 2, 3, 11, 100]) {
+          const d = { on: '2027-03-10', daysAfter, ...(to === undefined ? {} : { to }) };
+          const [whole, said] = [plain(deliveredText(locale, d, { party: 'Bayan' })), deliveryWords(locale, TODAY, d, 'Bayan')];
+          expect(whole).toContain(plain(said.waits));
+          if (said.after) expect(whole).toContain(plain(said.after));
+          expect(said.after === null).toBe(!daysAfter);
+        }
   });
 });
 

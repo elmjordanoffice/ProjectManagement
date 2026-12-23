@@ -2,6 +2,8 @@
  * What the drawings of several dates and of several projects say (docs/ui/house-style.md section 6): where each date of
  * the contract lands, and where each project is heading. A landing never stands without what it rests on.
  */
+import { deliveryWords } from './deliveryWords';
+import type { DeliveredForWords } from './finishWords';
 import { formatDate, interpolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName } from './names';
 import { slipBasis, slipDay, slipDue, slipLateness, slipWords, type SlipBasis, type SlipBit, type SlipDue } from './slipWords';
@@ -52,8 +54,12 @@ export function landsWords(locale: Locale, today: string) {
   const day = (on: string, short = false) => slipDay(at, on, short);
 
   return {
-    /** How a date stands: "28 days late when it lands", "19 or 26 days late", "Met 21 Jan", or the contract's own date where nothing says when it lands. */
-    dateStands({ due, lands, metOn, met }: { due: SlipDue; lands: string | null; metOn: string | null; met: boolean }): SlipBit {
+    /**
+     * How a date stands: "28 days late when it lands", "19 or 26 days late", "Met 21 Jan", or the contract's own date where
+     * nothing says when it lands. One that was delivered and waits says both, and is never late.
+     */
+    dateStands({ due, lands, metOn, met, delivered }: { due: SlipDue; lands: string | null; metOn: string | null; met: boolean; delivered?: DeliveredForWords | null }): SlipBit {
+      if (delivered) return { words: deliveryWords(locale, today, delivered).line };
       if (metOn) return { words: `${interpolate(w.met, { date: day(metOn, true) })}${metOn > due.on ? `${slipWords(locale).comma}${late(metOn, due)}` : ''}`, late: metOn > due.on };
       if (met) return { words: w.metOnly };
       if (!lands) return { words: slipDue(at, due, true) };
@@ -72,10 +78,14 @@ export function landsWords(locale: Locale, today: string) {
     notLoaded: w.notLoaded,
     again: w.again,
     /** What a project's line says at its end: the day, and under it how that stands to the contract and what it rests on. */
-    projectEnds({ due, lands, met, metOn }: { due: SlipDue | null; lands: { plan: string | null; pace: string | null } | null; met: boolean; metOn: string | null }): { day: SlipBit; under: SlipBit[] } {
+    projectEnds({ due, lands, met, metOn, delivered }: { due: SlipDue | null; lands: { plan: string | null; pace: string | null } | null; met: boolean; metOn: string | null; delivered?: DeliveredForWords | null }): { day: SlipBit; under: SlipBit[] } {
       if (met) {
         const isLate = !!metOn && !!due && metOn > due.on;
         return { day: { words: metOn ? interpolate(w.live, { date: day(metOn, true) }) : w.wentLive }, under: metOn && due ? [isLate ? { words: late(metOn, due), strong: true, late: true } : { words: w.inTime }] : [] };
+      }
+      if (delivered) {
+        const said = deliveryWords(locale, today, delivered);
+        return { day: { words: said.on }, under: [...(said.after ? [{ words: said.after }] : []), { words: said.waits }] };
       }
       const on = lands?.pace ?? lands?.plan ?? null;
       if (!on) return { day: { words: due ? interpolate(w.contract, { date: slipDue(at, due) }) : '' }, under: lands ? [{ words: slipWords(locale).tooEarly }] : [] };

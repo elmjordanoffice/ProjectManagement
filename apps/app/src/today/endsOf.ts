@@ -1,3 +1,4 @@
+import { deliveredOf } from '@almodeer/domain';
 import { landsWords, projectStatusWord, type Locale } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import type { ProjectEnd } from '../drawings/chain/contract';
@@ -18,6 +19,8 @@ export interface HeldProject {
 export function projectEnd(locale: Locale, today: string, { id, name, startsOn }: HeldProject, read: AppRouterOutputs['status']['finishes'][number] | undefined, more: { open: Press; note?: string | null }): ProjectEnd {
   const met = read?.live?.done ?? false;
   const finish = read?.finish;
+  // A reader without the forecast is told it of the project alone, by the same day (E168).
+  const delivered = met ? null : (finish?.delivered ?? (read?.live?.deliveredOn ? deliveredOf({ status: 'not_started', deliveredOn: read.live.deliveredOn, deliveredTo: read.live.deliveredTo, dates: read.contract ? [read.contract] : [] }) : null));
   return {
     id,
     name,
@@ -25,7 +28,8 @@ export function projectEnd(locale: Locale, today: string, { id, name, startsOn }
     note: more.note ?? null,
     start: startsOn,
     due: read?.contract ? { on: read.contract } : null,
-    lands: finish && !finish.finished ? { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } : null,
+    delivered,
+    lands: finish && !finish.finished && !delivered ? { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } : null,
     met,
     metOn: read?.live?.on ?? null,
     open: more.open,

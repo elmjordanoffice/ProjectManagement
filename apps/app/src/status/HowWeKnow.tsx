@@ -110,11 +110,13 @@ function Why({ view }: { view: StatusView }) {
 /** Where each date comes from: the pace, the plan, the releases, and how the rest went when it went like the weeks so far. */
 function Dates({ forecast }: { forecast: ForecastView }) {
   const { locale, m } = useLook();
-  const method = forecastMethod(locale, forecast, forecast.calendar);
-  const { agile, chances } = forecast;
+  const { agile } = forecast;
+  // Its last milestone delivered, nothing of when it finishes is worked out any more: the sentence says that day.
+  const method = forecast.delivered ? null : forecastMethod(locale, forecast, forecast.calendar);
+  const chances = forecast.delivered ? null : forecast.chances;
   const releases = !agile ? [] : agile.method === 'flow' ? flowReleaseForecastLines(locale, agile.releases.filter((r): r is typeof r & FlowReleaseForWords => 'flow' in r)) : releaseForecastLines(locale, agile.releases);
   const line = chances ? chancesLine(locale, chances) : null;
-  const each = (forecast.releaseChances ?? []).flatMap((rc) => {
+  const each = (forecast.delivered ? [] : (forecast.releaseChances ?? [])).flatMap((rc) => {
     const release = agile?.releases.find((r) => r.releaseId === rc.releaseId);
     return (release && releaseChancesLine(locale, rc, releaseNameOf(locale, { name: release.name, number: release.number }))) ?? [];
   });

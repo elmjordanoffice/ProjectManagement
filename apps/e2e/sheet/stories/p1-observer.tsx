@@ -38,6 +38,7 @@ export default {
   track: day(dalia, status({ status: 'on_track', shown: 'on_track', since: '2026-12-31', reasons: [], forecast: HOLDS })),
   began: day(dalia, status({ status: 'on_track', shown: 'on_track', since: '2027-01-10', reasons: [], forecast: { ...forecast!, case: 'no_schedule', earliest: null, likely: null, latest: null, against: null } })),
   live: day(karim, project(karim, { keyDate: { done: true, doneOn: '2027-03-05' } })),
+  delivered: day(karim, project(karim, { finishesOn: '2027-03-05', keyDate: { done: false, doneOn: null, deliveredOn: '2027-03-08' } })),
   undated: day(karim, { ...project(karim, { startsOn: null, finishesOn: null }), 'projects.list': karim['projects.list'].map((p) => ({ ...p, startsOn: null, finishesOn: null })), 'projects.documents': [] }),
   archived: day(dalia, archived(dalia, [])),
   value: day(maha, archived(maha, [VALUE])),

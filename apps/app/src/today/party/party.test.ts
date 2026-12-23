@@ -57,6 +57,16 @@ describe('the way from what they need to what follows', () => {
   });
 });
 
+describe('a delivery that waits', () => {
+  it('is neither asked of them again nor counted among the days to come', () => {
+    const handed = owe('Hosting ready', '2027-03-12', { delivered: { on: null, daysAfter: null, answerBy: null } });
+    expect(lead(sides([handed]))).toEqual({ kind: 'clear' });
+    expect(lead(sides([handed, DATA]))).toMatchObject({ next: DATA });
+    const accepted = owed('Solution design accepted', '2027-03-20', { needsYou: true, delivered: { on: TODAY, daysAfter: 0, answerBy: '2027-03-24' } });
+    expect(pathOf(sides([REVIEW], [accepted, owed('Release', '2027-06-15')]), REVIEW)).toEqual({ then: null, more: 1 });
+  });
+});
+
 it('keeps a piece whose day it isn’t told apart, so no date is made up for it', () => {
   const { due: _, ...rest } = DATA;
   const between = { youOwe: [REVIEW, { ...rest, due: null }], youAreOwed: [ACCEPTED] } as Pick<Between, 'youOwe' | 'youAreOwed'>;

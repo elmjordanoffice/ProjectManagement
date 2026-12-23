@@ -39,6 +39,7 @@ export * from './keptWords';
 export * from './names';
 export * from './troubleWords';
 export * from './finishWords';
+export * from './deliveryWords';
 export * from './slipWords';
 export * from './landsWords';
 export * from './chainWords';
