@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { EXPORT_FORMATS, signLink } from '../exports/links';
-import { layoutOutgoing, outgoingText } from '../living/export';
+import { headOf, layoutOutgoing, outgoingText } from '../living/export';
 import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
 import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose } from '../living/payments';
@@ -39,9 +39,14 @@ async function isProjectManager(tx: Tx, projectId: string): Promise<boolean> {
   return (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok ?? false;
 }
 
-/** Each fact the document rests on, with whether it still says what it said. */
+/** Each fact the document rests on, with whether it still says what it said, and which part of the document rests on it. */
 function sourceStates(row: OutgoingRow, facts: readonly LiveFact[]) {
-  return outgoingFactLinks(row.content, linkFrom(row, 'deemed')).map((link) => ({ fact: link, state: resolveFactLink(link, facts).state }));
+  const { basis, due } = row.content;
+  return outgoingFactLinks(row.content, linkFrom(row, 'deemed')).map((link) => ({
+    fact: link,
+    state: resolveFactLink(link, facts).state,
+    under: link.id === basis.instalment.id ? ('basis' as const) : link.id === due.term.id ? ('due' as const) : ('milestone' as const),
+  }));
 }
 
 async function requireSourcesHold(tx: Tx, row: OutgoingRow): Promise<void> {
@@ -217,16 +222,16 @@ export const outgoingRouter = router({
         const shared = (await readShared(tx, input.projectId, input.id))[0];
         if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         const language = input.language ?? shared.language;
+        const source = await sharedSource(tx, input.projectId, shared);
         let doc;
         if (shared.kind === 'change_request') {
           // A change request shared with the reader: each quote as its clause number, and who sent the full text.
-          const source = await sharedSource(tx, input.projectId, shared);
           doc = layoutChangeRequest(
             { ...source, outcome: shared.outcome, outcomeOn: shared.outcome_on, content: ChangeRequestContent.parse(shared.content) },
             language,
           );
         } else {
-          doc = layoutOutgoing(await sharedSource(tx, input.projectId, shared), language);
+          doc = layoutOutgoing(source, language);
         }
         return {
           view: 'shared' as const,
@@ -234,11 +239,16 @@ export const outgoingRouter = router({
           status: 'sent' as OutgoingStatus,
           title: shared.title,
           language: shared.language,
+          head: headOf(source, doc),
           doc,
           sources: [],
           actions: null,
           version: null,
+          today: await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY),
           sentOn: shared.sent_on as string | null,
+          /** What came of it, as the list of what was sent says it. */
+          outcome: shared.outcome,
+          outcomeOn: shared.outcome_on,
         };
       }
       const row = await mustRead(tx, input.id);
@@ -246,23 +256,29 @@ export const outgoingRouter = router({
       const facts = await currentFacts(tx, row.project_id);
       const now = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
       const source = await sourceFor(tx, row, now);
+      const doc = layoutOutgoing(source, input.language ?? row.language);
       return {
         view: 'manager' as const,
         id: row.id,
         status: row.status,
         title: row.title,
         language: row.language,
-        doc: layoutOutgoing(source, input.language ?? row.language),
+        head: headOf(source, doc),
+        doc,
         sources: sourceStates(row, facts),
         method: row.content.basis.method,
         // A percentage and an amount that disagree: both figures, and the project manager's choice if they made one.
         methodChoice: row.status === 'draft' ? await methodChoiceFor(tx, row, facts) : null,
         note: row.content.note,
+        /** The payment period, for a page that says what the due date waits for. */
+        due: { days: row.content.due.days, unit: row.content.due.unit },
         actions: actionsFor(row, await isProjectManager(tx, row.project_id)),
         version: row.version,
         today: now,
         approvedOn: row.status === 'approved' || row.status === 'sent' ? approvalDay(row, now) : null,
         sentOn: row.sent_on,
+        /** The roles that were given it to read here, besides the managers and the client. */
+        readers: row.shared_with_roles as (typeof SHARE_ROLES)[number][],
         // What followed the sending, so the page shows its whole status from one answer.
         sequence: row.sequence,
         invoiceReceivedOn: row.invoice_received_on,

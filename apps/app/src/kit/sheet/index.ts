@@ -9,3 +9,5 @@ export { useSpots, type Spots } from './spots';
 export { Cover, coverHeight, fit, NoCover, type CoverLine, type CoverOf, type CoverProps } from './Cover';
 export { Filed, FiledRow, type FiledProps } from './Filed';
 export { Chosen, DropPlace, type DropPlaceProps } from './DropPlace';
+export { LaidPart, Letterhead, SheetFoot, SheetLead, type LaidBlock } from './Laid';
+export { PaperSteps, type PaperStep } from './PaperSteps';

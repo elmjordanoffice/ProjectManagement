@@ -26,6 +26,7 @@ import { todayAllAr } from './todayAllAr';
 import { conversationAr } from './conversationAr';
 import { conversationRecordsAr } from './conversationRecordsAr';
 import { contractPageAr } from './contractPageAr';
+import { exportPanelAr } from './exportPanelAr';
 import { questionAr } from './questionAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
@@ -1889,6 +1890,24 @@ export const ar: Messages = {
   },
   outgoingDoc: {
     paymentRequest: 'طلب دفعة رقم {number}',
+    ask: {
+      sum: { excluded: 'مبلغ {amount}، غير شامل ضريبة القيمة المضافة،', included: 'مبلغ {amount}، شاملًا ضريبة القيمة المضافة،', not_stated: 'مبلغ {amount}' },
+      within: {
+        one: 'يُرجى سداد {sum} خلال يوم واحد من تسلّم الفاتورة الصحيحة.',
+        two: 'يُرجى سداد {sum} خلال يومين من تسلّم الفاتورة الصحيحة.',
+        few: 'يُرجى سداد {sum} خلال {count} أيام من تسلّم الفاتورة الصحيحة.',
+        many: 'يُرجى سداد {sum} خلال {count} يومًا من تسلّم الفاتورة الصحيحة.',
+        other: 'يُرجى سداد {sum} خلال {count} يوم من تسلّم الفاتورة الصحيحة.',
+      },
+      withinWorking: {
+        one: 'يُرجى سداد {sum} خلال يوم عمل واحد من تسلّم الفاتورة الصحيحة.',
+        two: 'يُرجى سداد {sum} خلال يومي عمل من تسلّم الفاتورة الصحيحة.',
+        few: 'يُرجى سداد {sum} خلال {count} أيام عمل من تسلّم الفاتورة الصحيحة.',
+        many: 'يُرجى سداد {sum} خلال {count} يوم عمل من تسلّم الفاتورة الصحيحة.',
+        other: 'يُرجى سداد {sum} خلال {count} يوم عمل من تسلّم الفاتورة الصحيحة.',
+      },
+      by: 'يُرجى سداد {sum} في موعد أقصاه {date}.',
+    },
     project: 'المشروع',
     from: 'من',
     to: 'إلى',
@@ -3776,6 +3795,7 @@ export const ar: Messages = {
   ...shellAr,
   conversation: conversationAr,
   conversationRecords: conversationRecordsAr,
+  exportPanel: exportPanelAr,
   contractPage: contractPageAr,
   openQuestion: questionAr,
 };

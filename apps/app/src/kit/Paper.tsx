@@ -50,6 +50,8 @@ export interface PaperProps {
   /** Over the sheet and under it, without being part of it: a way to its parts, or what may be added. `outlined` says that the outline has its own room. */
   above?: ReactNode | ((outlined: boolean) => ReactNode);
   below?: ReactNode;
+  /** What takes the whole column of notes once nothing on the sheet can change: giving it to someone, and who has it. With no column it stands over the sheet. */
+  aside?: ReactNode;
   /** On a phone, what takes the tab bar's place: the one action, and Deputy. */
   foot?: ReactNode;
   /** The foot stands alone for now, as a field to find words in does, and Deputy waits. */
@@ -95,7 +97,7 @@ export function useSheet(): SheetPlace {
  * A page where a document is the thing. The sheet its reader gets lies on a quiet ground, starting where a brief's
  * large thing starts; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
  */
-export function Paper({ name, state, steps, back, end, outline, language, label, above, below, foot, footAlone = false, scrollRef, onScroll, children }: PaperProps) {
+export function Paper({ name, state, steps, back, end, outline, language, label, above, below, aside, foot, footAlone = false, scrollRef, onScroll, children }: PaperProps) {
   const { c, columns, dir, layout, lift, locale, scale } = useLook();
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
@@ -174,6 +176,7 @@ export function Paper({ name, state, steps, back, end, outline, language, label,
                 {/* Its notes stand over the column's own room, so whatever is under them takes no press. */}
                 <View style={{ width: sheet, zIndex: 1 }}>
                   {over ? <View style={phone ? { paddingTop: 4, paddingBottom: 16, paddingHorizontal: inside } : { marginBottom: 20 }}>{over}</View> : null}
+                  {aside && !beside ? <View style={phone ? { paddingTop: 12, paddingBottom: 28, paddingHorizontal: inside } : { marginBottom: 28 }}>{aside}</View> : null}
                   <Ground
                     of="raised"
                     role="article"
@@ -181,7 +184,7 @@ export function Paper({ name, state, steps, back, end, outline, language, label,
                     {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
                     style={[
                       { direction: speaks === 'ar' ? 'rtl' : 'ltr', paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64, paddingHorizontal: inside },
-                      phone ? { borderTopWidth: over ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : { borderRadius: 4, boxShadow: lift },
+                      phone ? { borderTopWidth: over || aside ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : { borderRadius: 4, boxShadow: lift },
                     ]}
                   >
                     <SheetContext.Provider value={place}>
@@ -190,7 +193,7 @@ export function Paper({ name, state, steps, back, end, outline, language, label,
                   </Ground>
                   {below ? <View style={{ paddingTop: 20, paddingHorizontal: phone ? inside : 0 }}>{below}</View> : null}
                 </View>
-                {beside ? <View style={{ width: NOTES }} /> : null}
+                {beside ? <View style={{ width: NOTES, paddingTop: aside ? 4 : 0 }}>{aside}</View> : null}
               </View>
             </View>
           </View>

@@ -32,6 +32,7 @@ import { troubleEn } from './troubleEn';
 import { conversationEn } from './conversationEn';
 import { conversationRecordsEn } from './conversationRecordsEn';
 import { contractPageEn } from './contractPageEn';
+import { exportPanelEn } from './exportPanelEn';
 import { questionEn } from './questionEn';
 
 const plural = (p: Plural): Plural => p;
@@ -1471,6 +1472,13 @@ export const en = {
   /** A payment request as exported or copied (docs/living-plans.md 6.2): composed by code, worded here. */
   outgoingDoc: {
     paymentRequest: 'Payment request {number}',
+    /** The line that a payment request opens with: how much, and by when. */
+    ask: {
+      sum: { excluded: '{amount}, excluding VAT,', included: '{amount}, including VAT,', not_stated: '{amount}' },
+      within: plural({ one: 'Please pay {sum} within 1 day of receiving the valid invoice.', other: 'Please pay {sum} within {count} days of receiving the valid invoice.' }),
+      withinWorking: plural({ one: 'Please pay {sum} within 1 working day of receiving the valid invoice.', other: 'Please pay {sum} within {count} working days of receiving the valid invoice.' }),
+      by: 'Please pay {sum} by {date}.',
+    },
     project: 'Project',
     from: 'From',
     to: 'To',
@@ -3073,6 +3081,7 @@ export const en = {
   ...shellEn,
   conversation: conversationEn,
   conversationRecords: conversationRecordsEn,
+  exportPanel: exportPanelEn,
   contractPage: contractPageEn,
   openQuestion: questionEn,
 };

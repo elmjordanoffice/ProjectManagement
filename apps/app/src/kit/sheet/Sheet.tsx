@@ -26,9 +26,9 @@ function WithHits({ of, hits }: { of: string; hits: readonly Hit[] }) {
 }
 
 /** The document's own title. */
-export function SheetTitle({ children, hits = [] }: { children: string; hits?: readonly Hit[] | undefined }) {
+export function SheetTitle({ children, hits = [], quiet = false }: { children: string; hits?: readonly Hit[] | undefined; /** The line that the document opens with is its largest thing, not its name. */ quiet?: boolean }) {
   return (
-    <Words as="title" heading={2} landing>
+    <Words as={quiet ? 'name' : 'title'} heading={2} landing>
       {hits.length ? <WithHits of={children} hits={hits} /> : children}
     </Words>
   );

@@ -1,0 +1,118 @@
+/**
+ * Exporting a register (docs/spaces-and-registers.md section 14): Excel, Word or PDF, in English or Arabic, from a link
+ * the server signs for five minutes after checking who may read it. Where some entries are internal, the project manager
+ * may leave them out, and the file says so.
+ */
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import type { Locale } from '@almodeer/i18n';
+import { Answers, Go, NotSaved, Panel, useLook, Words } from '../kit';
+import { openFileLink } from '../lib/files';
+
+export type ExportFormat = 'xlsx' | 'docx' | 'pdf';
+
+export interface ExportAsked {
+  format: ExportFormat;
+  language: Locale;
+  /** Only the entries that are safe to share outside. */
+  externalOnly: boolean;
+}
+
+export interface ExportPanelProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  /** Leaving the internal entries out is offered. */
+  external?: boolean;
+  /** The kinds of file it comes as; all three where nothing is said. */
+  formats?: readonly ExportFormat[];
+  /** The language it is offered in first, where that isn't the reader's: the one the page shows it in. */
+  language?: Locale;
+  link: (asked: ExportAsked) => Promise<{ url: string }>;
+}
+
+export function ExportPanel({ open, onClose, title, external = false, formats = ['xlsx', 'docx', 'pdf'], language: first, link }: ExportPanelProps) {
+  const { locale, m } = useLook();
+  const e = { ...m.registerPages.exports, ...m.exportPanel };
+  const [format, setFormat] = useState<ExportFormat>(formats[0]!);
+  const [language, setLanguage] = useState<Locale>(first ?? locale);
+  const [which, setWhich] = useState<'all' | 'outside'>('all');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
+  const download = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await openFileLink((await link({ format, language, externalOnly: external && which === 'outside' })).url);
+      onClose();
+    } catch (error) {
+      setFailed(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel
+      open={open}
+      onClose={onClose}
+      title={title}
+      foot={
+        <>
+          {failed ? <NotSaved error={failed} why={e.failed} /> : null}
+          <Go wide waiting={busy} onPress={() => void download()}>
+            {busy ? e.preparing : e.download}
+          </Go>
+        </>
+      }
+    >
+      <View style={{ gap: 22 }}>
+        <Asked name={e.format}>
+          <Answers
+            label={e.format}
+            answers={formats.map((id) => ({ id, words: { xlsx: e.excel, docx: e.word, pdf: e.pdf }[id] }))}
+            chosen={format}
+            onAnswer={setFormat}
+          />
+        </Asked>
+        <Asked name={e.language}>
+          <Answers
+            label={e.language}
+            answers={[
+              { id: 'en', words: e.english },
+              { id: 'ar', words: e.arabic },
+            ]}
+            chosen={language}
+            onAnswer={setLanguage}
+          />
+        </Asked>
+        {external ? (
+          <Asked name={e.which}>
+            <Answers
+              label={e.which}
+              answers={[
+                { id: 'all', words: e.everything },
+                { id: 'outside', words: e.externalOnly },
+              ]}
+              chosen={which}
+              onAnswer={setWhich}
+            />
+            <Words as="small" tone="mute" style={{ marginTop: 8 }}>
+              {e.externalHint}
+            </Words>
+          </Asked>
+        ) : null}
+      </View>
+    </Panel>
+  );
+}
+
+function Asked({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <View>
+      <Words as="note" weight="600" style={{ marginBottom: 8 }}>
+        {name}
+      </Words>
+      {children}
+    </View>
+  );
+}
