@@ -498,7 +498,8 @@ describe('exporting commitments', () => {
     expect([release.due, release.otherDue]).toEqual(['2027-06-15', '2027-06-22']);
     expect((await rowsOf('salma')).find((r) => r[0] === release.name)![3]).toBe('Due 15 June or 22 June 2027; the contract gives two dates');
     const review = (await rowsOf('salma')).find((r) => r[0] === 'Client review of the design')!;
-    expect(review.slice(6, 7).concat(review.slice(11, 12))).toEqual(['Waiting', 'Waits for UX design and clickable prototype and Write the solution design document']);
+    // Who waits on it is the project team, and not which of our people (E165).
+    expect(review.slice(6, 7).concat(review.slice(11, 13))).toEqual(['Waiting', 'Waits for UX design and clickable prototype and Write the solution design document', 'The project team']);
     // What we owe them is past its date even while it waits: the design milestone waits for their review, which waits for our designs.
     expect((await rowsOf('salma')).find((r) => r[0] === 'Solution design accepted')![6]).toBe('Late');
     const team = await api('layla').commitments.list.query({ projectId: P });

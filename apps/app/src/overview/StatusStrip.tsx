@@ -10,7 +10,7 @@
 import { StyleSheet, View } from 'react-native';
 import type { Href } from 'expo-router';
 import type { Stage } from '@almodeer/domain';
-import { formatNumber, interpolate, pluralise } from '@almodeer/i18n';
+import { formatNumber, managementStage, pluralise } from '@almodeer/i18n';
 import { corner, radius, space } from '@almodeer/tokens';
 import { usePlan, useSeesPlan } from '../plan/data';
 import { useFinish } from '../plan/finish';
@@ -109,7 +109,7 @@ export function StatusStrip({ projectId, finishesOn, stage }: { projectId: strin
   const facts: { testID: string; label: string; tone?: Tone; href?: Href }[] = [];
   const key = keyDateFact(t.m, t.locale, finish, finishesOn);
   if (key) facts.push({ testID: 'status-key-date', ...key, href: finish?.key && opens('schedule') ? '/plan/schedule' : undefined });
-  facts.push({ testID: 'status-stage', label: interpolate(o.stripStage, { stage: t.m.stages[stage] }), href: opens('stages') ? '/report/stages' : undefined });
+  facts.push({ testID: 'status-stage', label: managementStage(t.locale, stage), href: opens('stages') ? '/report/stages' : undefined });
   if (sees && late !== undefined) {
     const [some, none] = role === 'team' ? [o.stripLateProject, o.stripNoLateProject] : [o.stripLate, o.stripNoLate];
     facts.push(late > 0 ? { testID: 'status-late', label: pluralise(t.locale, some, late), tone: 'red', href: '/plan/schedule?filter=late' } : { testID: 'status-late', label: none, tone: 'green' });

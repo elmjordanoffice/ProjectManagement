@@ -214,11 +214,11 @@ describe('the date line of a row', () => {
   });
 
   it('says that the date of a done row is the day it was due, beside the day it was done', () => {
-    const goLive = { on: '2026-09-30', candidates: null, nonWorking: false, mark: { status: 'done', note: null, on: '2026-11-03' } } as never;
+    const goLive = { on: '2026-09-30', candidates: null, nonWorking: false, mark: { status: 'done', note: null, on: '2026-10-28' } } as never;
     expect(rowWhen('en', en, { group: 'earlier', needs: null, rule: null, occurrence: goLive })).toEqual({ when: 'Due Wednesday, 30 September 2026', rule: null });
     expect(rowWhen('ar', ar, { group: 'earlier', needs: null, rule: null, occurrence: goLive }).when).toBe('الاستحقاق الأربعاء، 30 سبتمبر 2026');
-    expect(markWords('en', en, { status: 'done', note: null, on: '2026-11-03' })).toBe('Done 3 November 2026');
-    expect(markWords('ar', ar, { status: 'done', note: null, on: '2026-11-03' })).toBe('أُنجز في 3 نوفمبر 2026');
+    expect(markWords('en', en, { status: 'done', note: null, on: '2026-10-28' })).toBe('Done 28 October 2026');
+    expect(markWords('ar', ar, { status: 'done', note: null, on: '2026-10-28' })).toBe('أُنجز في 28 أكتوبر 2026');
     expect(markWords('en', en, { status: 'done', note: null, on: null })).toBe('Done');
     expect(markWords('en', en, { status: 'not_needed', note: null, on: null })).toBe('Not needed');
   });

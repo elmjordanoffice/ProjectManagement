@@ -71,7 +71,7 @@ export const portfolioEn = {
   },
   filters: {
     label: 'Filter the projects',
-    stage: 'Stage',
+    stage: 'Management stage',
     status: 'Status',
     client: 'Client',
     approach: 'How the work runs',
@@ -163,8 +163,6 @@ export const portfolioEn = {
     },
     stage: {
       title: 'Stage and readiness',
-      line: '{stage}: {ready} of {total} readiness items are ready.',
-      noItems: '{stage}.',
     },
     /** Closure (Phase 5's join): closure work, Closing's readiness items, and the closure packs sent, as counts. */
     closure: {
@@ -220,7 +218,7 @@ export const portfolioEn = {
       project: 'Project',
       code: 'Code',
       client: 'Client',
-      stage: 'Stage',
+      stage: 'Management stage',
       approach: 'How the work runs',
       status: 'Status',
       since: 'Status since',

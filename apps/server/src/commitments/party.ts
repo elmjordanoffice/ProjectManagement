@@ -20,7 +20,10 @@ export interface PartyRow extends PartyWait {
   status: 'not_started' | 'in_progress' | 'done';
   relation: 'owes' | 'owed' | 'waits_on';
   owners: { personId: string; name: string; partyName: string; confidence: Confidence | null; checkedOn: string | null }[];
+  /** The people of their own side who wait on it. */
   waiting: { personId: string; name: string }[];
+  /** Someone outside their side waits on it: told as the project team, never who (E165). */
+  teamWaits: boolean;
   version: number;
   kept: boolean;
   /** The day it was done, once it is; null while it is open and when no day is recorded. */
@@ -44,8 +47,9 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
       relation: PartyRow['relation'];
       owners: PartyRow['owners'];
       waiting: PartyRow['waiting'];
+      team_waits: boolean;
       version: number;
-    }>(sql`select task_id, name, due::text, percent, status, relation, owners, waiting, version from app.my_party_commitments(${projectId})`)
+    }>(sql`select task_id, name, due::text, percent, status, relation, owners, waiting, team_waits, version from app.my_party_commitments(${projectId})`)
   ).rows;
   const links = (
     await tx.execute<{ predecessor_id: string; successor_id: string; holds: boolean; late_behind: boolean }>(
@@ -60,11 +64,11 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
   );
   const byId = new Map(rows.map((r) => [r.task_id, { name: r.name, due: r.due, kept: r.status === 'done' }]));
   return {
-    rows: rows.map(({ task_id, ...r }) => {
+    rows: rows.map(({ task_id, team_waits, ...r }) => {
       const wait = partyWaitOf(task_id, byId, links, today);
       const kept = r.status === 'done';
       const overdue = !kept && r.due !== null && r.due < today && !(r.relation === 'owes' && wait.waitsToStart);
-      return { ...r, taskId: task_id, agreed: r.due !== null && !contract.has(task_id), otherDue: contract.get(task_id) ?? null, ...wait, kept, doneOn: doneOn.get(task_id) ?? null, overdue };
+      return { ...r, taskId: task_id, teamWaits: team_waits, agreed: r.due !== null && !contract.has(task_id), otherDue: contract.get(task_id) ?? null, ...wait, kept, doneOn: doneOn.get(task_id) ?? null, overdue };
     }),
     links: links.map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId })),
   };

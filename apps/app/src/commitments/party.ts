@@ -4,8 +4,8 @@
  * their page wait on one another. Only commitments already on their page are ever named.
  */
 import type { Confidence } from '@almodeer/domain';
-import { contractDateText, dueDayText, interpolate, piecesText, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import { day, names } from '../plan/format';
+import { contractDateText, dueDayText, interpolate, piecesText, pluralise, waitsOnItText, type Locale, type Messages } from '@almodeer/i18n';
+import { day } from '../plan/format';
 
 /** The parts of a party commitment these rules read. */
 export interface PartyRow {
@@ -27,6 +27,10 @@ export interface PartyRow {
   heldUpBy: { taskId: string; name: string; daysLate: number }[];
   /** Late work that is not on their page stands before it: said as the project team, never which or how much. */
   forProjectTeam: boolean;
+  /** The people of their own side who wait on it. */
+  waiting: { name: string }[];
+  /** Someone outside their side waits on it: said as the project team, never who (E165). */
+  teamWaits: boolean;
   relation: 'owes' | 'owed' | 'waits_on';
   owners: { personId: string; name: string; confidence: Confidence | null }[];
 }
@@ -95,12 +99,18 @@ export function waitingSentence(m: Messages, locale: Locale, c: PartyRow, rows: 
   return ours ? waits : `${waits} ${o.guestNothingYet}`;
 }
 
+/** Who waits on a row, as a sentence: "The project team waits on it.", with their own people by name and never ours (E165). Null when nobody waits. */
+export function waitsOnItSentence(locale: Locale, c: Pick<PartyRow, 'waiting' | 'teamWaits'>): string | null {
+  const text = waitsOnItText(locale, c.waiting.map((w) => w.name), c.teamWaits);
+  return text ? `${text}.` : null;
+}
+
 /**
- * The guest's Next step, in words: "Client review of the design is 10 days past its date. Layla
- * Haddad waits on it." Days are calendar days, as a client counts them; who waits is named only
- * when someone does. Work of theirs that is held up says what it waits for instead.
+ * The guest's Next step, in words: "Client review of the design is 10 days past its date. The project
+ * team waits on it." Days are calendar days, as a client counts them; who waits is said only when
+ * someone does. Work of theirs that is held up says what it waits for instead.
  */
-export function urgentSentence(m: Messages, locale: Locale, c: PartyRow & { waiting: { name: string }[] }, today: string, rows: readonly PartyRow[] = []): string {
+export function urgentSentence(m: Messages, locale: Locale, c: PartyRow, today: string, rows: readonly PartyRow[] = []): string {
   if (heldUp(c, today)) return waitingSentence(m, locale, c, rows);
   const when =
     c.overdue && c.due
@@ -108,8 +118,7 @@ export function urgentSentence(m: Messages, locale: Locale, c: PartyRow & { wait
       : c.due
         ? interpolate(c.agreed ? m.overview.guestAgreed : m.overview.guestDue, { name: c.name, date: dueDayText(locale, c.due, c.otherDue, 'medium') })
         : interpolate(m.overview.guestNoDate, { name: c.name });
-  if (c.waiting.length === 0) return when;
-  return `${when} ${pluralise(locale, m.overview.guestWaits, c.waiting.length, { names: names(locale, c.waiting.map((w) => w.name)) })}`;
+  return [when, waitsOnItSentence(locale, c)].filter(Boolean).join(' ');
 }
 
 export interface LinkedRow {

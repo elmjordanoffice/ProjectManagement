@@ -167,14 +167,6 @@ export const ar: Messages = {
     guestDue: '«{name}»: الاستحقاق {date}.',
     guestAgreed: '«{name}»: {date}، بحسب المتفق عليه أولًا.',
     guestNoDate: '«{name}» هو التالي في قائمة جانبكم.',
-    guestWaits: {
-      zero: 'بانتظاره: {names}.',
-      one: 'بانتظاره: {names}.',
-      two: 'بانتظاره: {names}.',
-      few: 'بانتظاره: {names}.',
-      many: 'بانتظاره: {names}.',
-      other: 'بانتظاره: {names}.',
-    },
     guestWaitsForOne: '«{name}» ينتظر عملًا واحدًا من فريق المشروع: {pieces}.',
     guestWaitsForTwo: '«{name}» ينتظر عملين من فريق المشروع: {pieces}.',
     guestWaitsForMany: {
@@ -303,7 +295,6 @@ export const ar: Messages = {
     stripKeyDone: '«{name}»: الاستحقاق {due}، والإنجاز {done}',
     stripKeyDoneNoDay: '«{name}»: الاستحقاق {due}، وقد أُنجز',
     stripContract: 'موعد العقد {date}',
-    stripStage: 'المرحلة: {stage}',
     stripLate: { zero: 'لا مهام فات موعدها', one: 'مهمة واحدة فات موعدها', two: 'مهمتان فات موعدهما', few: '{count} مهام فات موعدها', many: '{count} مهمة فات موعدها', other: '{count} مهمة فات موعدها' },
     stripNoLate: 'لا مهام فات موعدها',
     stripLateProject: { zero: 'لا مهام فات موعدها في المشروع', one: 'مهمة واحدة في المشروع فات موعدها', two: 'مهمتان في المشروع فات موعدهما', few: '{count} مهام في المشروع فات موعدها', many: '{count} مهمة في المشروع فات موعدها', other: '{count} مهمة في المشروع فات موعدها' },

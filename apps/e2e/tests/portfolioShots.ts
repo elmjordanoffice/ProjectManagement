@@ -145,7 +145,7 @@ export function portfolioShots(): PortfolioShot[] {
           await p.getByRole('button', { name: ar ? 'تصفية المشاريع' : 'Filter the projects' }).click();
           await expect(p.getByRole('dialog', { name: ar ? 'تصفية المشاريع' : 'Filter the projects' })).toBeVisible();
         } else {
-          await p.getByRole('group', { name: ar ? 'تصفية المشاريع' : 'Filter the projects' }).getByRole('button', { name: ar ? 'المرحلة' : 'Stage' }).click();
+          await p.getByRole('group', { name: ar ? 'تصفية المشاريع' : 'Filter the projects' }).getByRole('button', { name: ar ? 'مرحلة الإدارة' : 'Management stage' }).click();
           await expect(p.getByRole('menuitemradio').first()).toBeVisible();
         }
       },

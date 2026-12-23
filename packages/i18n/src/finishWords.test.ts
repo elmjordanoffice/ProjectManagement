@@ -13,7 +13,7 @@ const DEMO: FinishForWords = {
   oneDate: false,
   noDate: null,
 };
-const LAB: FinishForWords = { ...DEMO, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null };
+const LAB: FinishForWords = { ...DEMO, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-10-28', days: 28 }, restToPlan: null, atPace: null };
 
 describe('when a project finishes, in one set of words', () => {
   it('says each date with what it rests on, in calendar days from the contract date', () => {
@@ -37,9 +37,14 @@ describe('when a project finishes, in one set of words', () => {
   });
 
   it('says the actual day of a finished project, and nothing expected', () => {
-    expect(finishSentence('en', LAB)).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(finishLine('en', LAB)).toBe('Finished on 3 November 2026, 34 days after its contract date');
-    expect(plain(finishLine('ar', LAB))).toBe('انتهى في 3 نوفمبر 2026، بعد موعد العقد بـ34 يومًا');
+    expect(finishSentence('en', LAB)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(finishLine('en', LAB)).toBe('Finished on 28 October 2026, 28 days after its contract date');
+    expect(plain(finishLine('ar', LAB))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد بـ28 يومًا');
+    // In full, the client's acceptance is said beside it, on its own later day; on one line, the day it was done alone.
+    const accepted: FinishForWords = { ...LAB, finished: { on: '2026-10-28', days: 28, accepted: '2026-11-03' } };
+    expect(finishSentence('en', accepted)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026. Accepted on 3 November 2026.');
+    expect(plain(finishSentence('ar', accepted))).toBe('انتهى في 28 أكتوبر 2026، بعد موعد العقد 30 سبتمبر 2026 بـ28 يومًا. وقُبل في 3 نوفمبر 2026.');
+    expect(finishLine('en', accepted)).toBe(finishLine('en', LAB));
     expect(finishLine('en', { ...LAB, finished: { on: '2026-09-29', days: -1 } })).toBe('Finished on 29 September 2026, 1 day before its contract date');
     expect(finishLine('en', { ...LAB, finished: { on: '2026-09-30', days: 0 } })).toBe('Finished on 30 September 2026, its contract date');
     expect(finishLine('en', { ...LAB, contract: null, finished: { on: '2026-09-30', days: null } })).toBe('Finished on 30 September 2026');

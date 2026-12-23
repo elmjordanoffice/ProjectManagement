@@ -4,7 +4,7 @@ import type { whatIfEn } from './whatIfEn';
 const plural = (p: Plural): Plural => p;
 
 /**
- * آلة الزمن «ماذا لو…» (docs/foresight.md section 6), in Arabic, with exactly the shape of
+ * صفحة السيناريوهات «ماذا لو…» (docs/foresight.md section 6), in Arabic, with exactly the shape of
  * `whatIfEn.ts`. Counts take the plural forms of section 16.1 («3 سيناريوهات» but «12 سيناريو»).
  * Buttons are verbal nouns («تطبيق»، «تراجع»، «حفظ»). No line guesses anyone's gender: a line about a
  * person puts the name after a noun or uses the passive, and lines addressed to the reader use a noun.
@@ -100,7 +100,7 @@ export const whatIfAr: typeof whatIfEn = {
     question: 'ماذا يحدث لو…؟',
     removeFromList: 'إزالة من القائمة',
     removeTitle: 'إزالة «{name}»؟',
-    removeApplied: 'يبقى ما طبّقه في الجدول الزمني وفي سجل المشروع، ولا يعود التراجع عنه متاحًا من آلة الزمن.',
+    removeApplied: 'يبقى ما طبّقه في الجدول الزمني وفي سجل المشروع، ولا يعود التراجع عنه متاحًا من «ماذا لو…».',
     removeDraft: 'لم يُطبَّق على الخطة، فلا يتغيّر فيها شيء.',
     appliedBanner: 'طُبّق على الجدول الزمني في {date} · {name}.',
     appliedChanges: 'ما طُبّق',
@@ -282,7 +282,7 @@ export const whatIfAr: typeof whatIfEn = {
     scope: 'نقل العمل إلى ما بعد التشغيل تغيير في النطاق، فلا يُطبَّق على الجدول الزمني أبدًا. وصياغة طلب تغيير وفق {clause} لا تُرسل شيئًا قبل اعتماده.',
     draftChange: 'صياغة طلب تغيير',
     drafted: 'صيغ طلب التغيير. لم يُرسل شيء.',
-    changeText: '{name}: {changes}. حُسب في آلة الزمن في {date}: {result}',
+    changeText: '{name}: {changes}. حُسب في «ماذا لو…» بتاريخ {date}: {result}',
     cost: 'لا تُطبَّق التكلفة المكتوبة على الميزانية من هنا: نموذج الميزانية هو الذي يحفظها.',
     addToBudget: 'إضافة إلى الميزانية',
     register: 'يُسجَّل الموعد الجديد لاعتمادية أو افتراض في سجله، تغييرًا مقترحًا.',
@@ -344,7 +344,7 @@ export const whatIfAr: typeof whatIfEn = {
     list: 'تعذّر تحميل السيناريوهات.',
     scenario: 'تعذّر تحميل هذا السيناريو.',
     compare: 'تعذّرت مقارنة الخيارات.',
-    notAllowed: 'آلة الزمن لمدير المشروع ومساعده فقط.',
+    notAllowed: 'صفحة «ماذا لو…» لمدير المشروع ومساعده فقط.',
     tooMany: 'يُحفظ 10 سيناريوهات غير مطبَّقة على الأكثر، ويلزم حذف واحد أولًا.',
     compareThree: 'تجوز مقارنة ثلاثة سيناريوهات في المرة الواحدة على الأكثر.',
     changedElsewhere: 'تغيّر هذا السيناريو منذ فتحه، فأُعيد تحميله.',

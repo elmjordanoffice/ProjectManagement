@@ -157,8 +157,10 @@ export interface TodayCommitment {
   heldUpBy: TodayCause[];
   /** For a guest: something else before it is late, which their page words as "the project team". */
   forProjectTeam: boolean;
-  /** How many people wait on it. Never who. */
+  /** How many people wait on it, for a guest those of their own side alone. Never who. */
   waiting: number;
+  /** For a guest: someone outside their own side waits on it, which their page words as "the project team" (E165). */
+  teamWaits: boolean;
   /** How many unfinished commitments wait on it, further on too, as `byRisk` weighs it. */
   downstream: number;
   /** Its row on the plan, `byRisk`'s last tie-break. */

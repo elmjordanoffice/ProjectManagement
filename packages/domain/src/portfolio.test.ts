@@ -194,12 +194,12 @@ describe('the list, worst first, and the finish against the contract date', () =
   it('reads a done project by the day it was done, and an unfinished one by its likely finish', () => {
     expect(finishSide({ contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toBe('after');
     expect(finishSide({ contract: '2027-07-29', likely: '2027-07-15', doneOn: null })).toBe('before');
-    expect(finishSide({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' })).toBe('after');
+    expect(finishSide({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' })).toBe('after');
     // Once done, the done day stands, whatever the likely date says, and its days from the contract date are counted (E144).
-    expect(portfolioFinish({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' })).toEqual({ at: '2026-11-03', done: true, side: 'after', doneDays: 34 });
+    expect(portfolioFinish({ contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' })).toEqual({ at: '2026-10-28', done: true, side: 'after', doneDays: 28 });
     expect(portfolioFinish({ contract: '2027-08-31', likely: '2027-12-08', doneOn: null })).toEqual({ at: '2027-12-08', done: false, side: 'after', doneDays: null });
-    expect(portfolioStatus({ status: 'on_track', contract: '2026-09-30', likely: '2026-11-03', doneOn: '2026-11-03' })).toBe('finished');
-    expect(portfolioStatus({ status: 'at_risk', contract: '2026-09-30', likely: '2026-11-03', doneOn: '2026-11-03' })).toBe('at_risk');
+    expect(portfolioStatus({ status: 'on_track', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' })).toBe('finished');
+    expect(portfolioStatus({ status: 'at_risk', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' })).toBe('at_risk');
     expect(portfolioStatus({ status: 'on_track', contract: '2027-07-29', likely: '2027-07-15', doneOn: null })).toBe('on_track');
     expect(finishSide({ contract: '2027-07-29', likely: null, doneOn: null })).toBeNull();
     expect(finishSide({ contract: null, likely: '2027-07-15', doneOn: null })).toBeNull();
@@ -208,7 +208,7 @@ describe('the list, worst first, and the finish against the contract date', () =
 
   it('counts likely after and finished after apart, never as one number, and those nobody can compare yet', () => {
     const portal = { status: 'at_risk' as const, contract: '2027-08-31', likely: '2027-12-08', doneOn: null };
-    const lab = { status: 'on_track' as const, contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-11-03' };
+    const lab = { status: 'on_track' as const, contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' };
     const early = { status: 'on_track' as const, contract: '2027-07-29', likely: null, doneOn: null };
     expect(portfolioCounts([portal, { ...early, likely: '2027-07-15' }, lab])).toEqual({
       n: 3, off: 0, risk: 1, noStatus: 0, likelyAfter: 1, finishedAfter: 1, likelyBy: 1, finishedBy: 0, unknown: 0, tooEarly: 0, noContract: 0, noManager: 0,

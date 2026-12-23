@@ -126,7 +126,7 @@ export const reportingEn = {
       onPlain: 'Likely to finish on {likely}, the contract date.',
       after: 'Likely to finish on {likely}, {days} after the contract date, {contract}.',
     },
-    /** Once the key date's milestone is done: its actual finish against the contract date, never a planned date. */
+    /** Once the key date's milestone is done: the day it was done against the contract date, never a planned date. */
     finished: {
       title: {
         after: 'Finished on {done}, after its contract date.',

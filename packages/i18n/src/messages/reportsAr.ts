@@ -275,7 +275,7 @@ export const reportsAr: typeof reportsEn = {
     need: '{asks}: {name} مطلوب بحلول {date}.',
     needWas: '{asks}: {name} كان مطلوبًا بحلول {date}.',
     needPlain: '{asks}: {name}',
-    changed: { milestone_done: '{name}: أُنجز في {on}.', decided: '{name}: اتُّخذ القرار في {on}.', document_sent: '{name}: أُرسل في {on}.' },
+    changed: { milestone_done: '{name}: أُنجز في {on}.', milestone_accepted: '{name}: قُبل في {on}.', decided: '{name}: اتُّخذ القرار في {on}.', document_sent: '{name}: أُرسل في {on}.' },
     changedSince: 'منذ {date}:',
     customTable: '{name}، من {from} إلى {to}:',
     customTableUndated: '{name}:',

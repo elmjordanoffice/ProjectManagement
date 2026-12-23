@@ -1,5 +1,5 @@
 /**
- * A scenario's chances through the routes (docs/foresight.md sections 6.3 and 14.4): the time machine
+ * A scenario's chances through the routes (docs/foresight.md sections 6.3 and 14.4): What if
  * replays each scenario's Schedule at the pace of each of the project's own four-week stretches, beside
  * the plan as it is. On the seed, 10 March 2027, the Qamar patient portal has five stretches, too few,
  * so every scenario says it is too early; with QPP's fixture progress played to Sunday 28 March 2027 it

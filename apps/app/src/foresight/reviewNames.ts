@@ -14,7 +14,7 @@ export const milestoneName = (locale: Locale, milestone: Pick<ReviewFacts['miles
 
 /**
  * The milestone named inside an Arabic sentence, the review's and Today's card: kept on one line where it fits,
- * so «Project kick-off» never breaks at its hyphen into «Project kick-» and «off», as the time machine keeps
+ * so «Project kick-off» never breaks at its hyphen into «Project kick-» and «off», as What if keeps
  * «Go-live» (`wholeName`). In English, and for Deputy, the name as it is.
  */
 export const milestoneInSentence = (locale: Locale, milestone: Pick<ReviewFacts['milestone'], 'name' | 'on'>): string => {

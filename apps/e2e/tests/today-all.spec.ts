@@ -188,7 +188,8 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
   await expect(projectRows(hana)).toHaveCount(3);
   await expect(projectRows(hana).nth(0)).toContainText('Qamar patient portal');
   await expect(projectRows(hana).nth(1)).toContainText('Qamar lab results app');
-  await expect(projectRows(hana).nth(1)).toContainText('Done 3 Nov 2026 · contract 30 Sep 2026');
+  // The day it was delivered, not 3 November when Qamar accepted it (E164).
+  await expect(projectRows(hana).nth(1)).toContainText('Finished on 28 October 2026, 28 days after its contract date');
   await expect(projectRows(hana).nth(2)).toContainText('Wadi Ghaim refill app');
   await hana.context().close();
 

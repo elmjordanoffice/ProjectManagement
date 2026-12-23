@@ -485,7 +485,7 @@ describe('the states of a date as the weeks pass', () => {
 
   it('gives a done milestone the day it was done beside the day it was due, and none when no day is recorded', () => {
     const goLive = (over: Partial<ExtraDate>) => calendarView([], [], context({ extra: [extra({ on: '2026-09-30', label: 'Go-live', done: true, ...over })] })).groups.earlier[0]!.occurrence;
-    expect(goLive({ doneOn: '2026-11-03' })).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: '2026-11-03' } });
+    expect(goLive({ doneOn: '2026-10-28' })).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: '2026-10-28' } });
     expect(goLive({})).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: null } });
   });
 

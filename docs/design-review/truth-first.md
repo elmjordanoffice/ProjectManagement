@@ -10,7 +10,7 @@ Eight audits found pages that gave different answers to one question, and senten
 | --- | --- |
 | Go-live on 22 August, 26 September or 8 December 2027, depending on the page | Every date says what it rests on: 31 August is the contract's, 26 September is "if the rest goes to plan", 8 December is "at the pace so far". 22 August stands only where unfinished work is moved |
 | What if: Wadi Ghaim finishes on 20 April 2027, while every other page said 15 July | The same date as every other page, with sprints laid out as the Schedule lays them |
-| "161 days past the contract date", growing each day, on a project that had finished | "Finished on 3 November 2026, 34 days after its contract date", for every reader. No forecast and no scenario |
+| "161 days past the contract date", growing each day, on a project that had finished | "Finished on 28 October 2026, 28 days after its contract date", for every reader: the day it was delivered. That the client accepted it on 3 November is said beside it and not counted. No forecast and no scenario |
 | "Go-live · Done · 30 September 2026": the day it was due | The day it was done, and beside it the day it was due |
 | "Due 15 June" for the testing release, for which the contract also gives 22 June | Both days, with their clauses, until the project manager keeps one. The earlier one counts |
 | Lateness in working days on some pages and in calendar days on others | Calendar days everywhere. "Working days" is said only of work |
@@ -23,7 +23,7 @@ Eight audits found pages that gave different answers to one question, and senten
 | A person whose work waits for someone else's late work was told they were late, and counted for it | "1 waits for earlier work", with every piece it waits for and its owners. It counts in no ring or badge of theirs. The map of who holds others up and the list of what changed since the last look now say it waits too |
 | "Overdue" to the client and in search, "Late" to the team, for one fact | "Late" to everyone. "Overdue" is kept for a payment, for news that has not come by the day it was needed, and for a risk past its review date |
 | To the client, our late milestone "waits on your review" | Our milestone has passed its date, said first |
-| "Kept", for work done 34 days late | "Done 3 November 2026" |
+| "Kept", for work done 28 days late | "Done 28 October 2026" |
 | "Late tasks: 27" in a custom report, most of them only expected to finish late | "Late tasks" is the Schedule's count. The wider one is "Tasks finished late or expected to" |
 | A milestone the client had accepted: done in one paragraph of a report and late in the next | Done, from the day it was accepted |
 | "Sami Odeh has 10 days of work in the week of 7 March" | The same, and "10 days of it wait for earlier work." |

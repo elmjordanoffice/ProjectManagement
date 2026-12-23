@@ -365,8 +365,9 @@ test('a client sees how their commitments and ours wait on one another, with bot
   // What is owed to them names the review as theirs, and says that it waits for us first, so our milestone is not put down to them.
   const owed = page.getByRole('list', { name: 'What is owed to your side' }).getByRole('listitem').filter({ hasText: 'Solution design accepted' });
   await expect(owed.getByText(`Waits on your ${REVIEW} (it waits for the project team first)`, { exact: true })).toBeVisible();
-  // Who waits on it stays named, as before.
-  await expect(review.getByText(/^Waiting on it: /)).toBeVisible();
+  // Our people wait on it, and she reads that the project team does, never who (E165).
+  await expect(review.getByText('The project team waits on it.', { exact: true })).toBeVisible();
+  await expect(review.getByText(/Waiting on it|Sami Odeh|Tariq Habib/)).toHaveCount(0);
 });
 
 test('a vendor’s page shows all three groups, and says so when one is empty', async ({ page }) => {

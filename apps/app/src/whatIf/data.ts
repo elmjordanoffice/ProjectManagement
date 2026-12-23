@@ -1,5 +1,5 @@
 /**
- * The time machine's reads (docs/foresight.md section 6), the managers' only: the list, a scenario
+ * What if's reads (docs/foresight.md section 6), the managers' only: the list, a scenario
  * with the plan the app works it out on, the server's result for a control at rest, and comparing.
  */
 import { useEffect, useState } from 'react';

@@ -262,7 +262,7 @@ export const reportsEn = {
     need: '{asks}: {name} Needed by {date}.',
     needWas: '{asks}: {name} Was needed by {date}.',
     needPlain: '{asks}: {name}',
-    changed: { milestone_done: '{name}: done on {on}.', decided: '{name}: decided on {on}.', document_sent: '{name}: sent on {on}.' },
+    changed: { milestone_done: '{name}: done on {on}.', milestone_accepted: '{name}: accepted on {on}.', decided: '{name}: decided on {on}.', document_sent: '{name}: sent on {on}.' },
     changedSince: 'Since {date}:',
     customTable: '{name}, from {from} to {to}:',
     customTableUndated: '{name}:',

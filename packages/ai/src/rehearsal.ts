@@ -12,8 +12,12 @@
  * - every number and date in its words, figures written as words included, appears in the signs and options it cites;
  * - no person's name appears that its signs do not hold, and no word rates or blames a person;
  * - no word of chance or likelihood, in either language: Almodeer has no ground for one (E98);
- * - a matched time machine change is one of section 6.2 and points at a record a sign it cites holds.
+ * - a matched What if change is one of section 6.2 and points at a record a sign it cites holds.
  * The order is code's (packages/domain `orderWays`); Deputy's own is ignored.
+ *
+ * What Deputy reads calls the page of scenarios the time machine, the name its recorded evaluation was run
+ * on. A person reads its one name, "What if…", in code's words (`optionWords` for a reader) and in Deputy's
+ * (`wayText`; decision E166).
  */
 import { z } from 'zod';
 import { numbersOutsideDates } from '@almodeer/documents';
@@ -50,7 +54,7 @@ export interface RehearsalSignInput {
   words: string;
 }
 
-/** A fixed thing to change as Deputy reads it: its number, the sign it belongs to, its words, and the time machine change it matches. */
+/** A fixed thing to change as Deputy reads it: its number, the sign it belongs to, its words, and the What if change it matches. */
 export interface RehearsalOptionInput {
   ref: string;
   signRef: string;
@@ -112,7 +116,7 @@ export interface CheckedChange {
   text: string;
   moves: string;
   refs: string[];
-  /** The time machine change it matches, pointing at its sign's record; null with none. */
+  /** The What if change it matches, pointing at its sign's record; null with none. */
   tryChange: TryChange | null;
 }
 

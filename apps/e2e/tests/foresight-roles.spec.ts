@@ -5,7 +5,7 @@ import { DEMO, presetLook, signInAs, trpc, trpcRefusal, USERS } from './helpers'
 
 /**
  * Journey F5, who may use foresight (docs/foresight.md sections 1.1 item 13, 3.3 and 10), on the Qamar
- * patient portal on Wednesday 10 March 2027. The time machine is the project manager's and the
+ * patient portal on Wednesday 10 March 2027. What if is the project manager's and the
  * co-manager's: Yousef Karim (team), Omar Saleh (sponsor), Salma Rahman (Qamar Health Cluster's
  * representative) and Rami Aoun (Bayan Hosting's) are offered no "What if…" anywhere, are sent back
  * from its address, and every scenario route called directly as each of them is refused. The organisation's
@@ -58,7 +58,7 @@ const ROUTES = (id: string): [string, unknown, 'query' | 'mutation'][] => [
 ];
 
 for (const who of ['yousef', 'omar', 'salma', 'rami'] as const) {
-  test(`F5: ${USERS[who].name} is offered no time machine, and every scenario route is refused`, async ({ browser }) => {
+  test(`F5: ${USERS[who].name} is offered no What if, and every scenario route is refused`, async ({ browser }) => {
     const page = await open(browser, who, '/plan');
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: /What if…/ })).toHaveCount(0);

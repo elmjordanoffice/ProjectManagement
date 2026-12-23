@@ -14,6 +14,8 @@ const row = (over: Partial<PartyRow> & Pick<PartyRow, 'taskId' | 'name'>): Party
   waitsToStart: false,
   heldUpBy: [],
   forProjectTeam: false,
+  waiting: [],
+  teamWaits: false,
   relation: 'owes',
   owners: [{ personId: ME, name: 'Salma Rahman', confidence: null }],
   ...over,
@@ -74,7 +76,7 @@ describe('a guest’s work that waits for ours', () => {
   it('is the Next step only when nothing of theirs can start, and then asks for nothing', () => {
     expect(mostUrgent(page, ME)?.taskId).toBe('data');
     expect(mostUrgent([waitingReview, m2], ME)?.taskId).toBe('review');
-    expect(urgentSentence(en, 'en', { ...waitingReview, waiting: [{ name: 'Layla Haddad' }] }, TODAY, page)).toBe(waitingSentence(en, 'en', waitingReview, page));
+    expect(urgentSentence(en, 'en', { ...waitingReview, teamWaits: true }, TODAY, page)).toBe(waitingSentence(en, 'en', waitingReview, page));
   });
 
   it('puts no mark on their page, whatever they last said', () => {
@@ -82,9 +84,9 @@ describe('a guest’s work that waits for ours', () => {
   });
 
   it('is asked for again, with its date, once the pieces before it are done', () => {
-    const free = { ...review, waiting: [{ name: 'Layla Haddad' }] };
+    const free = { ...review, teamWaits: true };
     expect(mostUrgent([free, data], ME)?.taskId).toBe('review');
-    expect(urgentSentence(en, 'en', free, TODAY)).toBe('Client review of the design is 10 days past its date. Layla Haddad waits on it.');
+    expect(urgentSentence(en, 'en', free, TODAY)).toBe('Client review of the design is 10 days past its date. The project team waits on it.');
   });
 
   it('is not held up while it only waits for its turn', () => {
@@ -110,32 +112,34 @@ describe('the most urgent thing a guest’s side owes', () => {
 
 describe('the Next step’s sentence', () => {
   it('says how many days past its date it is and who waits on it', () => {
-    const c = { ...review, waiting: [{ name: 'Layla Haddad' }] };
-    expect(urgentSentence(en, 'en', c, '2027-03-10')).toBe('Client review of the design is 10 days past its date. Layla Haddad waits on it.');
-    expect(urgentSentence(en, 'en', { ...c, waiting: [{ name: 'Layla Haddad' }, { name: 'Sami Odeh' }] }, '2027-03-10')).toBe(
-      'Client review of the design is 10 days past its date. Layla Haddad and Sami Odeh wait on it.',
+    // Ours are the project team, never named (E165); their own people are.
+    const c = { ...review, teamWaits: true };
+    expect(urgentSentence(en, 'en', c, '2027-03-10')).toBe('Client review of the design is 10 days past its date. The project team waits on it.');
+    expect(urgentSentence(en, 'en', { ...c, waiting: [{ name: 'Khalid Mansour' }] }, '2027-03-10')).toBe(
+      'Client review of the design is 10 days past its date. Khalid Mansour and the project team wait on it.',
     );
+    expect(urgentSentence(ar, 'ar', c, '2027-03-10')).toBe('فات موعد «\u2068Client review of the design\u2069» منذ 10 أيام. ينتظره فريق المشروع.');
     // An English name inside an Arabic sentence is isolated so its words keep their order.
-    expect(urgentSentence(ar, 'ar', c, '2027-03-10')).toBe(
-      'فات موعد «\u2068Client review of the design\u2069» منذ 10 أيام. بانتظاره: \u2068Layla\u00A0Haddad\u2069.',
+    expect(urgentSentence(ar, 'ar', { ...review, waiting: [{ name: 'Khalid Mansour' }] }, '2027-03-10')).toBe(
+      'فات موعد «\u2068Client review of the design\u2069» منذ 10 أيام. بانتظاره: \u2068Khalid\u00A0Mansour\u2069.',
     );
   });
 
   it('gives the date when it is not yet due, and names nobody when nobody waits', () => {
-    expect(urgentSentence(en, 'en', { ...data, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is due 1 Jun 2027.');
+    expect(urgentSentence(en, 'en', data, '2027-03-10')).toBe('Anonymised test data from the client is due 1 Jun 2027.');
     // The date first agreed in our plan is never called due, since the contract sets none, nor planned: the plan may no longer hold it.
-    expect(urgentSentence(en, 'en', { ...data, agreed: true, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client was first agreed for 1 Jun 2027.');
+    expect(urgentSentence(en, 'en', { ...data, agreed: true }, '2027-03-10')).toBe('Anonymised test data from the client was first agreed for 1 Jun 2027.');
     expect(partyDate(en, 'en', { due: '2027-05-23', agreed: true, otherDue: null })).toBe('23 May, as first agreed');
     expect(partyDate(ar, 'ar', { due: '2027-05-23', agreed: true, otherDue: null })).toBe('23 مايو، بحسب المتفق عليه أولًا');
     expect(partyDate(en, 'en', { due: '2027-03-07', agreed: false, otherDue: null })).toBe('Due 7 Mar');
-    expect(urgentSentence(en, 'en', { ...data, due: null, waiting: [] }, '2027-03-10')).toBe('Anonymised test data from the client is next on your side’s list.');
+    expect(urgentSentence(en, 'en', { ...data, due: null }, '2027-03-10')).toBe('Anonymised test data from the client is next on your side’s list.');
   });
 
   it('gives both of the contract’s dates while neither is settled, on the row, in the next step and in a link', () => {
     const release = row({ taskId: 'm4', name: 'Release for user acceptance testing', due: '2027-06-15', otherDue: '2027-06-22' });
     expect(partyDate(en, 'en', { due: '2027-06-15', agreed: false, otherDue: '2027-06-22' })).toBe('Due 15\u00A0Jun or 22\u00A0Jun; the contract gives two dates');
     expect(partyDate(ar, 'ar', { due: '2027-06-15', agreed: false, otherDue: '2027-06-22' })).toBe('الاستحقاق 15\u00A0يونيو أو 22\u00A0يونيو؛ وفي العقد موعدان');
-    expect(urgentSentence(en, 'en', { ...release, waiting: [] }, '2027-03-10')).toBe('Release for user acceptance testing is due 15\u00A0Jun or 22 Jun 2027.');
+    expect(urgentSentence(en, 'en', release, '2027-03-10')).toBe('Release for user acceptance testing is due 15\u00A0Jun or 22 Jun 2027.');
     const by = linksBetween([data, release], [{ predecessorId: 'data', successorId: 'm4' }]);
     expect(by.get('data')!.holdsUp[0]).toMatchObject({ due: '2027-06-15', otherDue: '2027-06-22' });
   });

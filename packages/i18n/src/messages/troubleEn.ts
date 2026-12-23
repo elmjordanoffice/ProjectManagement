@@ -47,6 +47,10 @@ export const troubleEn = {
   heldUpByManyLate: plural({ other: 'Held up by {count} late pieces: {pieces}' }),
   heldUpByTwo: 'Held up by two pieces: {pieces}',
   heldUpByMany: plural({ other: 'Held up by {count} pieces: {pieces}' }),
-  /** For a client or vendor: earlier work that is not on their own page. Never which, whose or how much. */
+  /** For a client or vendor: earlier work that is not on their own page, and everyone who waits on theirs outside their own side. Never which, whose, who or how much. */
   projectTeam: 'the project team',
+  projectTeamAlone: 'The project team',
+  /** Who waits on a client's or vendor's own work, as they read it (E165). */
+  teamWaitsOnIt: 'The project team waits on it',
+  waitOnIt: plural({ one: '{who} waits on it', other: '{who} wait on it' }),
 };

@@ -318,7 +318,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   test.setTimeout(180_000);
   const layla = await open(browser, 'layla', '/report', { project: DEMO.project });
   await expect(layla.getByTestId('report-sentence')).toContainText('Omar Saleh sees At risk, since 8 March 2027.');
-  await expect(layla.getByTestId('report-eyebrow')).toHaveText(/^Report · Stage 1 of 4 · Starting up$/i);
+  await expect(layla.getByTestId('report-eyebrow')).toHaveText(/^Report · Management stage 1 of 4 · Starting up$/i);
   await expect(layla.getByTestId('rings-title')).toBeVisible();
   await layla.getByTestId('report-eyebrow').click();
   await expect(layla).toHaveURL(/\/report\/stages$/);

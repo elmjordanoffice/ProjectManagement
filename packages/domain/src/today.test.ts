@@ -223,6 +223,7 @@ const commitment = (taskId: string, over: Partial<TodayCommitment> = {}): TodayC
   heldUpBy: [],
   forProjectTeam: false,
   waiting: 0,
+  teamWaits: false,
   downstream: 0,
   row: 1,
   checkedToday: false,

@@ -350,8 +350,8 @@ export function finishChances(
 }
 
 /**
- * The chances of another Schedule from the same stretches (docs/foresight.md section 6.3): the time
- * machine's scenario, replayed at the pace of each of the project's own stretches, with `replayAt` giving
+ * The chances of another Schedule from the same stretches (docs/foresight.md section 6.3): a What if
+ * scenario, replayed at the pace of each of the project's own stretches, with `replayAt` giving
  * the key date's finish on the scenario's Schedule at a pace. The past does not change with a scenario,
  * so the stretches, their paces, k and the contract date are the project's; only the date each gives
  * moves, never before the scenario's earliest. Too early stays too early, and no chances stay none.

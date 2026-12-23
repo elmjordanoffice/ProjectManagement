@@ -51,7 +51,7 @@ test('PF1: Noura lands on the portfolio, reads its sentence and each finish agai
   // Spaces may be kept unbroken inside a date, so any space matches.
   const named = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}$`);
   await expect(rows(page).nth(0)).toHaveAccessibleName(named('Qamar patient portal At risk Likely 8 Dec 2027 at the pace so far · contract 31 Aug 2027 · After its contract date'));
-  await expect(rows(page).nth(1)).toHaveAccessibleName(named('Qamar lab results app Finished Finished 3 Nov 2026 · contract 30 Sep 2026 · After its contract date'));
+  await expect(rows(page).nth(1)).toHaveAccessibleName(named('Qamar lab results app Finished Finished 28 Oct 2026 · contract 30 Sep 2026 · After its contract date'));
   await expect(rows(page).nth(2)).toHaveAccessibleName(named('Wadi Ghaim refill app On track Likely 15 Jul 2027 at the pace so far · contract 29 Jul 2027'));
   // The desktop's columns beside each row: open commitments late by their dates, risks needing attention, open decisions.
   await expect(page.getByRole('group', { name: 'Late by their dates: 5' })).toHaveCount(1);
@@ -62,8 +62,8 @@ test('PF1: Noura lands on the portfolio, reads its sentence and each finish agai
 
   // Filters by stage, status, client and how the work runs; none by person.
   const filters = page.getByRole('group', { name: 'Filter the projects' });
-  await expect(filters.getByRole('button')).toHaveText(['Stage', 'Status', 'Client', 'How the work runs']);
-  await filters.getByRole('button', { name: 'Stage' }).click();
+  await expect(filters.getByRole('button')).toHaveText(['Management stage', 'Status', 'Client', 'How the work runs']);
+  await filters.getByRole('button', { name: 'Management stage' }).click();
   await page.getByRole('menuitemradio', { name: 'Closing' }).click();
   await expect(page).toHaveURL(/stage=closing/);
   await expect(rows(page)).toHaveCount(1);
@@ -107,7 +107,7 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   await page.getByTestId('portfolio-more').click();
   await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 406,500.00');
   await expect(page.getByTestId('portfolio-budget')).toContainText('SAR 3,908,653.85');
-  await expect(page.getByTestId('portfolio-stage')).toContainText('Starting up: 1 of 5 readiness items are ready.');
+  await expect(page.getByTestId('portfolio-stage')).toContainText('Management stage: Starting up. 1 of 5 readiness items are ready.');
   await expect(page.getByTestId('portfolio-ask')).toContainText('Project manager: Layla Haddad');
   // Phase 5's join: no closure block in Starting up with no pack sent; on the seed alone no benefit is confirmed.
   await expect(page.getByTestId('portfolio-closure')).toHaveCount(0);
@@ -125,8 +125,8 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   await rows(page).nth(1).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Qamar lab results app' })).toBeVisible();
   await expect(page.getByTestId('portfolio-project-sentence')).toHaveText(
-    // A finished project reads its done day against its contract date, never "On track" (E144).
-    'Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
+    // A finished project reads the day it was delivered against its contract date, never "On track" (E144, E164).
+    'Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.',
     { timeout: 30_000 },
   );
   const closure = page.getByTestId('portfolio-closure');

@@ -1,6 +1,6 @@
 /**
  * A new scenario started with one change already set, from its address (docs/foresight.md section
- * 7.4: the rehearsal room's "Try it in the time machine" opens a scenario with the matching change,
+ * 7.4: the rehearsal room's "Try it in What if…" opens a scenario with the matching change,
  * `tryHref` in packages/domain/src/rehearsal.ts): `/plan/what-if/new?name=…&change=<kind>&task=…&entry=…&on=…`,
  * with `base=pace` for "At the pace so far" and `rehearsal=<way or sign>` for the answer the scenario
  * is kept on once saved. The kinds are the rehearsal room's: `duration`, `start`, `dependency`,

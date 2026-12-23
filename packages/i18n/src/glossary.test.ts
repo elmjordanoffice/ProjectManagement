@@ -170,6 +170,29 @@ describe('the English glossary', () => {
   });
 });
 
+/** The page of scenarios has one name, "What if…" «ماذا لو…» (E166). Only the words Deputy's recorded evaluation reads keep the other. */
+const isRecordedOption = (key: string) => key.startsWith('rehearsal.recordedOptions.');
+
+describe('the page of scenarios', () => {
+  it.each([
+    ['English', en, /time machine/i],
+    ['Arabic', ar, /آلة (?:ال)?زمن/],
+  ] as const)('has one name in %s', (_, messages, rejects) => {
+    const named = leaves(messages).filter(([, value]) => rejects.test(value));
+    expect(named.filter(([key]) => !isRecordedOption(key)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+    expect(named).toHaveLength(4);
+  });
+});
+
+describe('the stage a manager set', () => {
+  it.each([
+    ['English', en, /(?:project is (?:now )?in|while) (?:\{stage\}|Starting up|Planning|Delivering|Closing)/],
+    ['Arabic', ar, /المشروع (?:الآن )?في مرحلة|وهو في مرحلة/],
+  ] as const)('is never said in %s as where the project is, a fact about the work (E167)', (_, messages, rejects) => {
+    expect(leaves(messages).filter(([, value]) => rejects.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+});
+
 describe('the Arabic glossary', () => {
   const strings = leaves(ar);
 

@@ -111,12 +111,12 @@ for (const locale of ['en', 'ar'] as const) {
     await expect(move).toContainText(EXPECTED[locale]);
     await expectAccessible(page);
 
-    // A finished project has one date, the day it was done.
+    // A finished project has one date, the day it was delivered; the client's acceptance on 3 November is not counted as lateness (E164).
     const finished = await open(browser, 'hana', '/today', { locale, project: QLR });
     await expect(finished.getByTestId('track-card')).toBeVisible();
     await showMore(finished, { more: m.todayScreen.showMore, less: m.todayScreen.showLess });
     const all = (await linesOf(finished.getByRole('main'))).join('\n');
-    expect(all).toMatch(locale === 'en' ? /3 November 2026, 34 days after/ : /3 نوفمبر 2026/);
+    expect(all).toMatch(locale === 'en' ? /28 October 2026, 28 days after/ : /28 أكتوبر 2026/);
     expect(all).not.toMatch(locale === 'en' ? /161|30 Apr/ : /161|30 أبريل/);
   });
 }

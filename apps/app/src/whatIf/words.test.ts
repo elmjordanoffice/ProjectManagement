@@ -59,10 +59,10 @@ describe('the list’s answer', () => {
   });
 
   it('says of a finished project when it finished, and with no date to give, why', () => {
-    const done = finish({ key: { taskId: 'k', name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null });
-    expect(strip(listSentence(en.whatIf, 'en', 0, done))).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(strip(listSentence(en.whatIf, 'en', 2, done))).toBe('2 scenarios kept. Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
-    expect(strip(listSentence(ar.whatIf, 'ar', 0, done))).toContain('انتهى في 3 نوفمبر 2026، بعد موعد العقد');
+    const done = finish({ key: { taskId: 'k', name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-10-28', days: 28 }, restToPlan: null, atPace: null });
+    expect(strip(listSentence(en.whatIf, 'en', 0, done))).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(strip(listSentence(en.whatIf, 'en', 2, done))).toBe('2 scenarios kept. Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
+    expect(strip(listSentence(ar.whatIf, 'ar', 0, done))).toContain('انتهى في 28 أكتوبر 2026، بعد موعد العقد');
     expect(listSentence(en.whatIf, 'en', 0, finish({ restToPlan: null, atPace: null, noDate: 'no_schedule' }))).toBe(`No scenario kept yet. ${noDateText('en', 'no_schedule')}`);
   });
 });

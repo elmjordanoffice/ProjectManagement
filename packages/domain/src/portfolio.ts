@@ -208,8 +208,8 @@ export function worstFirst(a: { status: ProjectStatus | null; contract: string |
 
 /**
  * A project's finish as the portfolio draws it: its contract date, and its likely finish or, once its key date's
- * milestone is done, the day it was done. `doneOn` is the status rule's own finish for a finished project (E144,
- * `finishedOf` in forecast.ts): its actual finish, else its recorded acceptance or delivery, never a planned date.
+ * milestone is done, the day it was done. `doneOn` is the status rule's own finish for a finished project (E144 and
+ * E164, `finishedOf` in forecast.ts): the day it was delivered, else its actual finish, never a planned date.
  */
 export interface PortfolioFinish {
   contract: string | null;
@@ -220,7 +220,7 @@ export interface PortfolioFinish {
 /**
  * The finish the portfolio reads, by the status rule (E144): the done day once the key date's milestone is done,
  * whatever the likely date says, else the likely finish; where it falls against the contract date; and, once done,
- * the calendar days from the contract date, as every screen words it ("34 days after its contract date").
+ * the calendar days from the contract date, as every screen words it ("28 days after its contract date").
  */
 export function portfolioFinish(f: PortfolioFinish): { at: string | null; done: boolean; side: 'before' | 'on' | 'after' | null; doneDays: number | null } {
   const done = f.doneOn !== null;

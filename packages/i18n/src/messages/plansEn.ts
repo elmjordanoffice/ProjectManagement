@@ -39,7 +39,7 @@ export const plansEn = {
   },
   stagesPage: {
     title: 'Stages',
-    intro: 'Where the project stands, and what a strong project manager has ready at each stage.',
+    intro: 'The management stage, and what a strong project manager has ready at each one.',
     /** A stage's readiness beside it on the lifecycle track. */
     readyCount: '{ready} of {total} ready',
     now: 'Now',
@@ -50,9 +50,9 @@ export const plansEn = {
     band: 'Runs alongside Planning and Delivering.',
     readyTitle: 'What a strong project manager has ready',
     readyNote: 'Almodeer checks the items it can see in the project; the project manager confirms the rest.',
-    /** Report's sentence, until step 3c the Stages page's own (docs/spaces-and-registers.md section 3.2). */
-    reportSentence: 'The project is in {stage}: {ready} of {total} readiness items are ready.',
-    reportSentenceStage: 'The project is in {stage}.',
+    /** The stage a manager set, wherever it is stated: never as a fact about the work (E167). `managementStage` words it. */
+    stated: 'Management stage: {stage}',
+    statedWithReadiness: 'Management stage: {stage}. {ready} of {total} readiness items are ready.',
     statuses: { ready: 'Ready', missing: 'Not yet', not_applicable: 'Doesn’t apply' },
     auto: 'Checked by Almodeer',
     manual: 'Confirmed by the project manager',
@@ -70,7 +70,7 @@ export const plansEn = {
     moveTitle: 'Move the project to {stage}',
     moveBody: 'The stage changes for everyone on the project.',
     moveMissing: plural({ one: '1 item for {stage} isn’t ready yet.', other: '{count} items for {stage} aren’t ready yet.' }),
-    moved: 'The project is now in {stage}.',
+    moved: 'The management stage is now {stage}.',
     /** The current stage, once fully ready, offers the move on in its own header (UX-25). */
     stageReady: '{stage} is ready.',
     stageReadyOther: '{stage} is ready. The project manager moves the project on.',

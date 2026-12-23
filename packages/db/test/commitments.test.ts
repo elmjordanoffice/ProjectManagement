@@ -169,17 +169,19 @@ describe('who sees check-ins and drafts', () => {
 describe('what a client or vendor representative sees of the plan', () => {
   it('the client sees what its people owe, what is owed to it, and what its people wait on, with our side’s confidence held back', async () => {
     await app.as(U.salma.id, DEMO.org, async (q) => {
-      const rows = (await q('select task_id, name, due::text, relation, owners, waiting from app.my_party_commitments($1)', [DEMO.project])) as {
+      const rows = (await q('select task_id, name, due::text, relation, owners, waiting, team_waits from app.my_party_commitments($1)', [DEMO.project])) as {
         task_id: string;
         relation: string;
         due: string | null;
         owners: { personId: string; confidence: string | null }[];
         waiting: { name: string }[];
+        team_waits: boolean;
       }[];
       const by = (key: string) => rows.find((r) => r.task_id === planId(key));
       expect(by('review')).toMatchObject({ relation: 'owes' });
       expect(by('review')!.owners).toEqual([expect.objectContaining({ personId: P.salma, confidence: 'sure' })]);
-      expect(by('review')!.waiting.map((w) => w.name)).toEqual(['Layla Haddad']);
+      // Layla waits on it. She is ours, so Salma is told that the project team waits, and not who (E165).
+      expect(by('review')).toMatchObject({ waiting: [], team_waits: true });
       expect(by('data')).toMatchObject({ relation: 'owes' });
       expect(by('m2')).toMatchObject({ relation: 'owed', due: '2027-03-07' });
       expect(by('sdd')).toMatchObject({ relation: 'waits_on' });
@@ -189,6 +191,36 @@ describe('what a client or vendor representative sees of the plan', () => {
       expect(by('booking')).toBeUndefined();
       expect(by('hosting')).toBeUndefined();
     });
+  });
+
+  it('names who waits on a piece only where they are the reader’s own people, for a client and for a vendor (E165)', async () => {
+    const page = async (q: Query) =>
+      new Map(((await q('select task_id, waiting, team_waits from app.my_party_commitments($1)', [DEMO.project])) as { task_id: string; waiting: { personId: string; name: string }[]; team_waits: boolean }[]).map((r) => [r.task_id, r]));
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    // Salma's colleague works on the acceptance testing beside Lina, of ours, and Rami, of the hosting vendor.
+    const nadia = (await owner.query("insert into person (id, org_id, project_id, party_id, name) values (app.uuidv7(), $1, $2, $3, 'Nadia Haddadin') returning id", [DEMO.org, DEMO.project, DEMO.partyClient])).rows[0]!.id as string;
+    try {
+      for (const person of [nadia, P.rami]) {
+        await owner.query('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [DEMO.org, DEMO.project, planId('uat'), person]);
+      }
+      await app.as(U.salma.id, DEMO.org, async (q) => {
+        expect((await page(q)).get(planId('data'))).toMatchObject({ waiting: [{ personId: nadia, name: 'Nadia Haddadin' }], team_waits: true });
+        await actAs(q, U.rami.id);
+        const vendor = await page(q);
+        expect([...vendor.values()].flatMap((r) => r.waiting).filter((w) => w.personId !== P.rami)).toEqual([]);
+        expect(vendor.get(planId('hosting'))).toMatchObject({ waiting: [], team_waits: true });
+        // With her colleague alone on it, nobody of ours waits.
+        await actAs(q, U.layla.id);
+        await q('delete from task_assignment where task_id = $1 and person_id <> $2', [planId('uat'), nadia]);
+        await actAs(q, U.salma.id);
+        expect((await page(q)).get(planId('data'))).toMatchObject({ waiting: [{ personId: nadia, name: 'Nadia Haddadin' }], team_waits: false });
+      });
+    } finally {
+      await owner.query('delete from task_assignment where task_id = $1 and person_id = any($2)', [planId('uat'), [nadia, P.rami]]);
+      await owner.query('delete from person where id = $1', [nadia]);
+      await owner.end();
+    }
   });
 
   it('says which dates on a guest’s page are the contract’s, for the pieces of that page and nobody else', async () => {
@@ -261,8 +293,8 @@ describe('what a client or vendor representative waits on, and what links it', (
       const m2 = (await q('select version from plan_task where id = $1', [planId('m2')]))[0]!;
       await q("select app.update_task_progress($1, $2, 'done', null)", [planId('m2'), m2.version]);
       await actAs(q, U.salma.id);
-      const review = (await q('select waiting from app.my_party_commitments($1) where task_id = $2', [DEMO.project, planId('review')]))[0]!;
-      expect(review.waiting).toEqual([]);
+      const review = (await q('select waiting, team_waits from app.my_party_commitments($1) where task_id = $2', [DEMO.project, planId('review')]))[0]!;
+      expect(review).toEqual({ waiting: [], team_waits: false });
     });
   });
 
@@ -358,7 +390,7 @@ describe('what a client or vendor representative waits on, and what links it', (
     });
   });
 
-  it('counts a milestone the party accepted as done, on the day they accepted it, before anyone marks it done; team members read that it is accepted and nobody else does', async () => {
+  it('counts a milestone the party accepted as done, on the day it was delivered, before anyone marks it done; team members read that it is accepted and nobody else does', async () => {
     const page = (q: Query) => q('select task_id, percent, status from app.my_party_commitments($1) where task_id = $2', [DEMO.project, planId('m2')]);
     const done = (q: Query) => q('select task_id, done_on::text from app.my_party_done_days($1) where task_id = $2', [DEMO.project, planId('m2')]);
     const accepted = (q: Query) => q('select task_id from app.accepted_milestones($1)', [DEMO.project]);
@@ -378,12 +410,12 @@ describe('what a client or vendor representative waits on, and what links it', (
       expect((await q('select status, percent_complete from plan_task where id = $1', [planId('m2')]))[0]).toEqual({ status: 'not_started', percent_complete: 0 });
       for (const reader of [U.layla.id, U.hana.id, U.yousef.id, U.omar.id]) {
         await actAs(q, reader);
-        expect((await q('select app.milestone_done_on($1)::text as on', [planId('m2')]))[0]).toEqual({ on: '2027-03-09' });
+        expect((await q('select app.milestone_done_on($1)::text as on', [planId('m2')]))[0]).toEqual({ on: '2027-03-08' });
         expect(await accepted(q)).toEqual([{ task_id: planId('m2') }]);
       }
       await actAs(q, U.salma.id);
       expect(await page(q)).toEqual([{ task_id: planId('m2'), percent: 100, status: 'done' }]);
-      expect(await done(q)).toEqual([{ task_id: planId('m2'), done_on: '2027-03-09' }]);
+      expect(await done(q)).toEqual([{ task_id: planId('m2'), done_on: '2027-03-08' }]);
       expect(await accepted(q)).toEqual([]);
       // The vendor's page does not hold the milestone, and the leaders read no plan.
       for (const other of [U.rami.id, U.faris.id, U.noura.id]) {

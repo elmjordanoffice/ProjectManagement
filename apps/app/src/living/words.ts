@@ -181,7 +181,7 @@ export function rowWhen(
   return { when: dated ?? m.dates.words.missing, rule: null };
 }
 
-/** What a marked row says of itself: "Done 3 November 2026", "Done" with no day recorded, or "Not needed". */
+/** What a marked row says of itself: "Done 28 October 2026", "Done" with no day recorded, or "Not needed". */
 export function markWords(locale: Locale, m: Messages, mark: NonNullable<Occurrence['mark']>): string {
   return mark.status === 'done' ? doneText(locale, mark.on) : m.dates.marked[mark.status];
 }

@@ -18,7 +18,7 @@ const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'lon
 // Report's home
 // ---------------------------------------------------------------------------------------------
 
-/** Report's eyebrow, which names the current stage and links to Stages: "Report · Stage 1 of 4 · Starting up". */
+/** Report's eyebrow, which names the current stage and links to Stages: "Report · Management stage 1 of 4 · Starting up". */
 export function reportEyebrow(locale: Locale, stageNumber: number, stageName: string): string {
   return interpolate(words(locale).report.eyebrow, { k: String(stageNumber), stage: stageName });
 }
@@ -65,7 +65,7 @@ export function partyReportsSentence(locale: Locale, input: { party: string; sen
 export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord, forecast: ForecastForWords | null): string {
   const word = projectStatusWord(locale, status);
   if (!forecast) return `${word}.`;
-  // "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.", never "Finished. Finished on…".
+  // "Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.", never "Finished. Finished on…".
   if (status === 'finished') return forecastSentence(locale, forecast, 'other');
   return interpolate(words(locale).home.statusSentence, { status: word, forecast: forecastSentence(locale, forecast, 'other') });
 }

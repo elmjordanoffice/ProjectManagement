@@ -20,7 +20,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   // The status strip says how the project stands, each fact opening its page (UX-12).
   const status = page.getByRole('list', { name: 'Project status' });
   await expect(status.getByTestId('status-key-date')).toHaveText('Go-live due 31 Aug 2027: 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far');
-  await expect(status.getByTestId('status-stage')).toHaveText('Stage: Starting up');
+  await expect(status.getByTestId('status-stage')).toHaveText('Management stage: Starting up');
   await expect(status.getByTestId('status-late')).toHaveText(/^\d+ late tasks$/);
   // The commitments late and at risk in the work bar's words and numbers (one word for one thing), opening exactly the commitments counted.
   const troubleFact = status.getByTestId('status-commitments');

@@ -66,11 +66,12 @@ export function momentKey(moment: LessonMoment, id: string, on?: string): string
 
 /**
  * A milestone owed to a party missed its contract date when the date has passed and it was not
- * accepted by then: never accepted, or accepted after the date.
+ * delivered by then: never delivered, or delivered after the date. How long the client then took to accept
+ * it is their own time, never our lateness (E164).
  */
-export function missedContractDate(m: { dueOn: string | null; acceptedOn: string | null }, today: string): boolean {
+export function missedContractDate(m: { dueOn: string | null; deliveredOn: string | null }, today: string): boolean {
   if (m.dueOn === null || m.dueOn >= today) return false;
-  return m.acceptedOn === null || m.acceptedOn > m.dueOn;
+  return m.deliveredOn === null || m.deliveredOn > m.dueOn;
 }
 
 // ---------------------------------------------------------------------------------------------

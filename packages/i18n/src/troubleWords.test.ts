@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
-import { heldUpText, lateByText, placeLabel, troubleLabel, troubleReason, waitsForText, type CauseForWords } from './troubleWords';
+import { heldUpText, lateByText, placeLabel, troubleLabel, troubleReason, waitsForText, waitsOnItText, whoWaitsText, type CauseForWords } from './troubleWords';
 
 const plain = (s: string | null) => s?.replaceAll(FSI, '').replaceAll(PDI, '').replaceAll('\u00A0', ' ') ?? null;
 const UX: CauseForWords = { name: 'UX design and clickable prototype', owners: ['Dana Yassin'], daysLate: 28 };
@@ -58,6 +58,24 @@ describe('who holds up whom', () => {
     expect(plain(waitsForText('ar', [SDD.name], true))).toBe('ينتظر «Write the solution design document» وفريق المشروع');
     expect(waitsForText('ar', [], true)).toBe('ينتظر فريق المشروع');
     expect(waitsForText('en', [])).toBeNull();
+  });
+
+  it('tells a client who waits on their work: their own people by name, and ours as the project team (E165)', () => {
+    expect(waitsOnItText('en', [], true)).toBe('The project team waits on it');
+    expect(waitsOnItText('ar', [], true)).toBe('ينتظره فريق المشروع');
+    expect(waitsOnItText('en', ['Nadia Haddadin'], false)).toBe('Nadia Haddadin waits on it');
+    expect(waitsOnItText('en', ['Nadia Haddadin', 'Omar Saleh'], false)).toBe('Nadia Haddadin and Omar Saleh wait on it');
+    expect(waitsOnItText('en', ['Nadia Haddadin'], true)).toBe('Nadia Haddadin and the project team wait on it');
+    expect(plain(waitsOnItText('ar', ['نادية حدادين'], false))).toBe('بانتظاره: نادية حدادين');
+    expect(plain(waitsOnItText('ar', ['نادية حدادين'], true))).toBe('بانتظاره: نادية حدادين وفريق المشروع');
+    expect(waitsOnItText('en', [], false)).toBeNull();
+  });
+
+  it('lists the same for a cell of their spreadsheet', () => {
+    expect(whoWaitsText('en', [], true)).toBe('The project team');
+    expect(whoWaitsText('ar', [], true)).toBe('فريق المشروع');
+    expect(whoWaitsText('en', ['Nadia Haddadin'], true)).toBe('Nadia Haddadin and the project team');
+    expect(whoWaitsText('en', [], false)).toBe('');
   });
 });
 

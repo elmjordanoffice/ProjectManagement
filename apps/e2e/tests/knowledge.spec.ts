@@ -80,7 +80,7 @@ test('H13: Lina reads the organisation’s lessons, their four bars and L1 with 
   const page = await open(browser, 'lina', '/');
   await page.getByRole('link', { name: 'Knowledge' }).click();
   await expect(page.getByTestId('knowledge-sentence')).toHaveText('3 lessons shared from 1 project; none added in the last 30 days.');
-  await expect(page.getByRole('img', { name: /Most were recorded while|Recorded across the stages/ }).or(page.getByRole('group', { name: /Most were recorded while|Recorded across the stages/ }))).toBeVisible();
+  await expect(page.getByRole('img', { name: /Most were recorded in the management stage|Recorded across the stages/ }).or(page.getByRole('group', { name: /Most were recorded in the management stage|Recorded across the stages/ }))).toBeVisible();
   await expect(page.getByRole('button', { name: /^We priced the results screen too low/ })).toHaveCount(0);
   await expectAccessible(page);
   await page.getByRole('button', { name: new RegExp(`^${L1}`) }).click();

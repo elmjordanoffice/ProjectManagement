@@ -1,5 +1,5 @@
 /**
- * The time machine on the Qamar patient portal through the routes (docs/foresight.md sections 1, 6
+ * What if on the Qamar patient portal through the routes (docs/foresight.md sections 1, 6
  * and 14.4; gate items 8 to 13): the demo contract read with the hand-written answers and "About the
  * contract" confirmed, and the dependency on the client's written approval of the hosting company
  * confirmed in the dependency log, linked to Production environment ready. Every figure of the four

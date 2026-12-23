@@ -1,5 +1,5 @@
 /**
- * The time machine, "What if…" (docs/foresight.md section 6; decisions E95 to E97): the project's
+ * What if… (docs/foresight.md section 6; decisions E95 to E97): the project's
  * managers only, the project manager and co-manager. Every procedure checks first, so the refusal
  * reads clearly, and row-level security and the definer functions of migration 0102 refuse anyone
  * else anyway. A scenario is worked out on a copy of the plan in memory and changes nothing until a
@@ -219,7 +219,7 @@ export const whatIfRouter = router({
   /**
    * Keeps a scenario as worked out now: new without an id, or changed at the version read. At most 10 not
    * applied are kept: the database counts them under the project's lock and refuses an eleventh
-   * ('tooMany'). A new one opened by the rehearsal room's "Try it in the time machine" names the way or
+   * ('tooMany'). A new one opened by the rehearsal room's "Try it in What if…" names the way or
    * sign it was tried from, and is kept on that answer (docs/foresight.md section 7.4).
    */
   save: orgProcedure

@@ -19,7 +19,7 @@ const plan = {
 /** The address the rehearsal room opens, read as the page reads its query. */
 const read = (href: string): PresetParams => Object.fromEntries(new URL(href, 'http://localhost').searchParams);
 
-describe('a new scenario started from its address (the rehearsal room’s "Try it in the time machine")', () => {
+describe('a new scenario started from its address (the rehearsal room’s "Try it in What if…")', () => {
   it('sets the one change each kind names, with the name filled in', () => {
     expect(presetFrom({ name: 'Review takes longer', change: 'duration', task: ID(3) }, plan)).toEqual({ name: 'Review takes longer', changes: [{ kind: 'duration', taskId: ID(3), days: 10 }], base: 'plan', rehearsal: null });
     expect(presetFrom({ change: 'dependency', entry: ID(20), on: '2027-05-03' }, plan).changes).toEqual([{ kind: 'dependency', entryId: ID(20), on: '2027-05-03' }]);
@@ -44,7 +44,7 @@ describe('a new scenario started from its address (the rehearsal room’s "Try i
     expect(presetFrom({ name: ['First', 'Second'] }, plan).name).toBe('First');
   });
 
-  it('reads the address the rehearsal room’s "Try it in the time machine" builds, with the way it was tried from', () => {
+  it('reads the address the rehearsal room’s "Try it in What if…" builds, with the way it was tried from', () => {
     const href = tryHref('Hosting approval takes weeks, not days', { kind: 'dependency', entryId: ID(20), taskId: ID(4), on: '2027-03-15' }, ID(30));
     expect(presetFrom(read(href), plan)).toEqual({ name: 'Hosting approval takes weeks, not days', changes: [{ kind: 'dependency', entryId: ID(20), on: '2027-03-15' }], base: 'plan', rehearsal: ID(30) });
     // The hosting way rests on the lesson "seven weeks": the approval arrives seven weeks after it is needed, so the scenario moves something.

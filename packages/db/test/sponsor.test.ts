@@ -376,7 +376,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
       ['select * from app.my_party_commitments($1)', [WG.project]],
       ...wgTasks.map((id) => ['select * from app.task_history($1)', [id]] as [string, unknown[]]),
     ],
-    // Phase 4a: the time machine's check of a scenario's changes, and the plan's fingerprint and versions, which name no one.
+    // Phase 4a: What if's check of a scenario's changes, and the plan's fingerprint and versions, which name no one.
     scenario_changes_ok: one("select app.scenario_changes_ok('[]') as r"),
     plan_fingerprint: one('select app.plan_fingerprint($1) as r', [project]),
     scenario_basis: one('select app.scenario_basis($1) as r', [project]),

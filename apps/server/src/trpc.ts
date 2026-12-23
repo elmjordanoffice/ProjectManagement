@@ -151,7 +151,7 @@ const NAMED_REFUSALS = new Set<string>([
   'alreadyRequested',
   'noRequest',
   'notDue',
-  // The time machine (migration 0102): an eleventh scenario not applied, counted under the project's lock.
+  // What if (migration 0102): an eleventh scenario not applied, counted under the project's lock.
   'tooMany',
   // The closure pack (migration 0108).
   'packLive', 'notOwed', 'notReturned', 'itemChanged', 'itemsChanged', 'alreadyAnswered', 'reasonNeeded', 'badRecipients', 'deputyOff', 'dateInPast',

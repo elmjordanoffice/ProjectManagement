@@ -198,7 +198,9 @@ export const commitmentsRouter = router({
    * The links are only those between these rows (app.my_party_links), so a guest learns how their
    * own commitments wait on one another and nothing more of the plan. A commitment that cannot start
    * yet is never late to them: it names the rows of their own page it waits for (`heldUpBy`), and says
-   * only that the project team holds it up for anything else (`forProjectTeam`). The party's name lets
+   * only that the project team holds it up for anything else (`forProjectTeam`). Who waits on a row is
+   * named only where they are of the reader's own side; for anyone else it says that the project team
+   * waits (`teamWaits`; E165). The party's name lets
    * the page say plainly when one of the three groups is empty.
    */
   party: orgProcedure.input(projectInput).query(({ ctx, input }) =>
@@ -227,6 +229,7 @@ export const commitmentsRouter = router({
           relation: r.relation,
           owners: said(r),
           waiting: r.waiting,
+          teamWaits: r.teamWaits,
         })),
       };
     }),

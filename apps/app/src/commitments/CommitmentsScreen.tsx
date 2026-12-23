@@ -31,7 +31,7 @@ import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { owedTo } from './owed';
-import { heldUp, linkItem, linksBetween, partyDate, waitingSentence, waitsOnBesides, type LinkedRow, type RowLinks } from './party';
+import { heldUp, linkItem, linksBetween, partyDate, waitingSentence, waitsOnBesides, waitsOnItSentence, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
 import { canCheckIn, commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
 import {
@@ -794,6 +794,7 @@ function PartyRow({
   const owners = names(t.locale, c.owners.map((o) => o.name));
   // Their own side's work that earlier work holds up is told as waiting, with nothing asked of them.
   const waits = c.relation === 'owes' && heldUp(c, today);
+  const whoWaits = waitsOnItSentence(t.locale, c);
   return (
     <View style={{ gap: space[2], paddingVertical: space[2], paddingHorizontal: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
@@ -815,9 +816,9 @@ function PartyRow({
         </Text>
       ) : null}
       {links ? <LinkLines waitsOn={waitsOnBesides(c, links, today)} holdsUp={links.holdsUp} /> : null}
-      {c.waiting.length > 0 ? (
+      {whoWaits ? (
         <Text variant="footnote" tone="muted" autoDirection>
-          {interpolate(t.m.commitments.waitingOn, { names: names(t.locale, c.waiting.map((w) => w.name)) })}
+          {whoWaits}
         </Text>
       ) : null}
       {mine && !c.kept && !waits ? (

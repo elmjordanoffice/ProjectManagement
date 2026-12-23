@@ -36,6 +36,8 @@ export const finishEn = {
     },
   },
   finished: 'Finished on {date}{distance}',
+  /** After it, where the finish is told in full: the client's acceptance, a later day of its own. */
+  accepted: 'Accepted on {date}.',
   done: 'Done {date}',
   doneNoDate: 'Done',
   noDate: {

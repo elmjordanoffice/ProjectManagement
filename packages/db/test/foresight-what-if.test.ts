@@ -1,5 +1,5 @@
 /**
- * The time machine (migration 0102; docs/foresight.md sections 6, 10 and 12; docs/architecture.md
+ * What if (migration 0102; docs/foresight.md sections 6, 10 and 12; docs/architecture.md
  * section 3.16): every role against `scenario` and `penalty_anchor` and their functions, the plan's
  * fingerprint unchanged by a scenario (gate item 8), applying as one change with undo, and both
  * refused whole when a task they touch changed since, naming who changed it (gate item 11). At most 10
@@ -71,7 +71,7 @@ const EDITS = JSON.stringify({ tasks: [{ taskId: BOOKING, duration: 35 }], links
 const MANAGERS = [U.layla, U.hana] as const;
 const OTHERS = [U.yousef, U.omar, U.salma, U.rami, OBSERVER, U.faris, U.maha, U.noura, U.lina] as const;
 
-describe('who may use the time machine (gate item 13; section 10)', () => {
+describe('who may use What if (gate item 13; section 10)', () => {
   it.each(MANAGERS.map((u) => [u.name, u.id]))('%s, a manager, saves, reads and removes a scenario and names the penalty’s milestone', async (_name, id) => {
     await app.as(id, DEMO.org, async (q) => {
       const [made] = await save(q, 'Hosting approved seven weeks late');

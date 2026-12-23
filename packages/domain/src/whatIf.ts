@@ -1,5 +1,5 @@
 /**
- * The time machine, "What if…" (docs/foresight.md section 6; decisions E95 to E97, E107). A scenario
+ * What if… (docs/foresight.md section 6; decisions E95 to E97, E107). A scenario
  * is a named set of changes from a fixed list, worked out on a copy of the plan in memory: the
  * Schedule, the project calendar, the contract's dates and money, the registers' dates and the
  * commitments. Nothing here writes anywhere. The same function runs in the app while a control moves
@@ -89,7 +89,7 @@ export type WhatIfBase = (typeof WHAT_IF_BASES)[number];
 /** The changes that write to the Schedule and the project calendar when applied; the rest go through their own routes (E96). */
 export const APPLIES_TO_SCHEDULE: ReadonlySet<WhatIfChangeKind> = new Set(['duration', 'start', 'dependency', 'assumption', 'duty', 'overlap', 'daysOff', 'weekdays']);
 
-/** Everything the time machine reads of a project, as the managers read it. Names are the records' own. */
+/** Everything What if reads of a project, as the managers read it. Names are the records' own. */
 export interface WhatIfPlan {
   today: string;
   schedule: ScheduleEvidence;
@@ -102,7 +102,7 @@ export interface WhatIfPlan {
   /**
    * The finish forecast's chances on the plan as it is (section 5), from the progress history: the
    * stretches a scenario is replayed at. Null on work in sprints or continuous flow, whose releases'
-   * chances the time machine does not replay.
+   * chances What if does not replay.
    */
   chances: FinishChances | null;
   /** Each leaf task's people and the party it is owed to, for the commitments. */
@@ -591,7 +591,7 @@ export function workOutPlanAsIs(plan: WhatIfPlan): WhatIfBaseline {
  * A scenario's result. `asIs` may be passed when the caller has already worked out the plan as it is;
  * the app does, so a drag works out one Schedule, not two. The chances replay the scenario's Schedule
  * once for each of the project's stretch paces: `chances: false` leaves them out (null) where they are
- * not shown, as the time machine's list does and the app while a control moves.
+ * not shown, as What if's list does and the app while a control moves.
  */
 export function workOutScenario(
   plan: WhatIfPlan,

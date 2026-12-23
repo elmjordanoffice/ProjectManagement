@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { space } from '@almodeer/tokens';
-import { formatNumber, interpolate } from '@almodeer/i18n';
+import { formatNumber, interpolate, managementStage } from '@almodeer/i18n';
 import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
 import { useProject } from '../../../src/screens/hooks';
 import { useSession } from '../../../src/state/session';
@@ -68,7 +68,7 @@ export default function PathScreen() {
       <View style={{ gap: space[5] }}>
         {/* Report's sentence above the track, with the current stage's readiness for those who see it (section 3.2). */}
         <Text variant="title2" level={2} testID="report-sentence">
-          {now ? interpolate(t.m.stagesPage.reportSentence, { stage: t.m.stages[current], ready: n(now.ready), total: n(now.total) }) : interpolate(t.m.stagesPage.reportSentenceStage, { stage: t.m.stages[current] })}
+          {managementStage(t.locale, current, now)}
         </Text>
         <Reveal order={0}>
           <Card padding={wide ? space[6] : space[5]}>

@@ -90,7 +90,7 @@ export function finishTitle(locale: Locale, c: FinishCounts): string {
 
 /** A row's finish as the visual and the phone's card say it, with the forms' parts kept apart for a renderer that colours the late one. */
 export interface FinishRowWords {
-  /** "Likely 8 Dec 2027", "Finished 3 Nov 2026", or "Too early to forecast." */
+  /** "Likely 8 Dec 2027", "Finished 28 Oct 2026", or "Too early to forecast." */
   finish: string;
   /** "contract 31 Aug 2027", or "No contract date". */
   contract: string;
@@ -113,7 +113,7 @@ export function finishRowWords(locale: Locale, r: { contract: string | null; lik
 /**
  * A project's page opens with its status and its finish against its contract date: "At risk since 8
  * March 2027. Likely to finish on 8 December 2027, after its contract date, 31 August 2027." A finished
- * project says its finish as every screen does, "Finished on 3 November 2026, 34 days after its contract
+ * project says its finish as every screen does, "Finished on 28 October 2026, 28 days after its contract
  * date, 30 September 2026.", after its status only when a reason still counts. `status` is the status as
  * shown (packages/domain `shownStatus`); `doneDays` the calendar days from the contract date to `doneOn`.
  */

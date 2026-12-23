@@ -33,7 +33,7 @@ const way = (over: Partial<Way> = {}): Way => ({
 const check = (...ways: Way[]) => checkRehearsal({ ways }, input);
 
 describe('rehearse_failures’ checks (section 13.1)', () => {
-  it('keeps a way that rests on its signs, with the time machine change pointing at the sign’s record', () => {
+  it('keeps a way that rests on its signs, with the What if change pointing at the sign’s record', () => {
     const out = check(way());
     expect([out.kept, out.dropped]).toEqual([1, 0]);
     expect(out.ways[0]!.changes[1]!.tryChange).toEqual({ kind: 'dependency', entryId: 'd1', taskId: 't1', on: '2027-03-15' });
@@ -67,7 +67,7 @@ describe('rehearse_failures’ checks (section 13.1)', () => {
     expect(check(way({ signs: ['S4'], how: 'Yousef Karim is the weakest member and it is his fault.', changes: [change({ refs: ['S4'] }), change({ refs: ['S4'], text: 'Plan cover' })] })).drops).toEqual(['person']);
   });
 
-  it('drops a way citing what does not exist, citing no sign, too long, with the wrong number of changes, or a time machine change it cannot point', () => {
+  it('drops a way citing what does not exist, citing no sign, too long, with the wrong number of changes, or a What if change it cannot point', () => {
     expect(check(way({ signs: ['S9'] })).drops).toEqual(['unknown_ref']);
     expect(check(way({ signs: [] })).drops).toEqual(['no_sign']);
     expect(check(way({ title: 'Hosting approval takes weeks and weeks and weeks and weeks, not days at all.' })).drops).toEqual(['too_long']);

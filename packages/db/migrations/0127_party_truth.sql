@@ -9,13 +9,19 @@
 --   its acceptance is recorded, accepted or counted as accepted, before anyone marks it done in the plan
 --   (docs/reports-and-sponsor.md section 9.2; packages/domain `isMet`): a client's page called a milestone
 --   late that the client had accepted.
--- - `app.milestone_done_day(task)` gives such a milestone the day it was accepted.
+-- - `app.milestone_done_day(task)`: the day a milestone was done is the day it was delivered, where a delivery is
+--   recorded and stands, and so how late it was (E164, 23 December 2026). It gave the day the plan was marked
+--   done, or the day the client accepted, so the client's own time to answer was counted as our lateness.
+--   When a benefit is measured from stays what it was, `app.benefit_measured_from(task)`.
 -- - `app.accepted_milestones(project)` names them for whoever reads the plan: a team member reads the plan
 --   and not its acceptances, and would read a milestone as late that a manager reads as accepted.
 -- - `app.my_party_done_days(project)`: the day each finished piece of a representative's own page was done.
 --   Their page said only that it was kept, and the date it had been due.
 -- - `app.key_date_done(project)`: whether the milestone on the contract's finish date is done, and the day,
 --   for those who read no forecast and so counted the days past the contract date of a finished project.
+-- - `app.my_party_commitments(project)` names who waits on a piece only where they are of the reader's own
+--   party, and says of anyone else that the project team waits (`team_waits`; E165, 23 December 2026). It
+--   gave a client the name of every one of our people whose work waited on theirs.
 -- - The status's evidence (migration 0038) no longer counts an owner's "at risk" on a milestone already accepted.
 
 -- A milestone owed to a party outside the team whose acceptance is recorded. Internal: it does not ask who reads.
@@ -51,9 +57,11 @@ $$;
 
 revoke all on function app.milestone_met(uuid), app.work_pieces(uuid) from public;
 
--- What a representative's page lists (migration 0011), read from the rule above.
-create or replace function app.my_party_commitments(p_project uuid)
-returns table (task_id uuid, name text, due date, percent smallint, status task_status, relation text, owners jsonb, waiting jsonb, version integer)
+-- What a representative's page lists (migration 0011), read from the rule above. Dropped first: it gives one
+-- column more, whether anyone outside the reader's party waits on the piece.
+drop function app.my_party_commitments(uuid);
+create function app.my_party_commitments(p_project uuid)
+returns table (task_id uuid, name text, due date, percent smallint, status task_status, relation text, owners jsonb, waiting jsonb, team_waits boolean, version integer)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   with me as (
     select app.guest_party(p_project) as party where app.can_see_project(p_project)
@@ -82,6 +90,16 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
     select id, 'owes' as relation from owes
     union all select id, 'owed' from owed
     union all select id, 'waits_on' from waits
+  ),
+  -- Who waits on each: whoever is assigned to the unfinished work after it, other than its own owners.
+  waiter as (
+    select distinct k.predecessor_id as id, pe.id as person_id, pe.name, pe.party_id = (select party from me) as own
+    from chosen c
+    join public.task_link k on k.predecessor_id = c.id and k.type in ('FS', 'SS')
+    join public.plan_task s on s.id = k.successor_id and s.status <> 'done'
+    join public.task_assignment a on a.task_id = k.successor_id
+    join public.person pe on pe.id = a.person_id
+    where pe.id not in (select a2.person_id from public.task_assignment a2 where a2.task_id = c.id)
   )
   select l.id, l.name, l.due, l.percent, l.status, c.relation,
     (select coalesce(jsonb_agg(jsonb_build_object(
@@ -95,17 +113,14 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
          select x.confidence, x.checked_on from public.commitment_checkin x
          where x.task_id = l.id and x.person_id = pe.id order by x.checked_on desc, x.created_at desc limit 1) ci on true
        where a.task_id = l.id),
-    (select coalesce(jsonb_agg(distinct jsonb_build_object('personId', pe.id, 'name', pe.name)), '[]'::jsonb)
-       from public.task_link k
-       join public.plan_task s on s.id = k.successor_id
-       join public.task_assignment a on a.task_id = k.successor_id
-       join public.person pe on pe.id = a.person_id
-       where k.predecessor_id = l.id and k.type in ('FS', 'SS') and s.status <> 'done'
-         and pe.id not in (select a2.person_id from public.task_assignment a2 where a2.task_id = l.id)),
+    (select coalesce(jsonb_agg(jsonb_build_object('personId', w.person_id, 'name', w.name) order by w.name), '[]'::jsonb) from waiter w where w.id = l.id and w.own),
+    exists (select 1 from waiter w where w.id = l.id and not w.own),
     l.version
   from chosen c join leaf l on l.id = c.id
   order by 3 nulls last, l.name
 $$;
+revoke all on function app.my_party_commitments(uuid) from public;
+grant execute on function app.my_party_commitments(uuid) to almodeer_app;
 
 -- How the pieces of a representative's page wait on one another (migration 0118), by the same rule.
 create or replace function app.my_party_links(p_project uuid)
@@ -155,15 +170,48 @@ language sql stable security definer set search_path = pg_catalog, public, pg_te
   order by m.task_id
 $$;
 
--- The day a milestone was done (migration 0111), which one accepted and not yet marked done now has too: the day
--- its acceptance was recorded, or it counted as accepted.
+-- The day the delivery of a milestone that stands was made: as its party's acceptance records it, unless they sent
+-- it back and it has not been delivered again; for one owed to nobody, the day of the release that delivers it.
+-- Null when none is recorded. Internal, as above.
+create function app.milestone_delivered_day(p_task uuid) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case when a.id is null then r.delivered_on when a.status <> 'defects' then a.delivered_on end
+  from public.plan_task t
+  left join public.acceptance a on a.task_id = t.id
+  left join public.release r on r.milestone_id = t.id
+  where t.id = p_task
+$$;
+revoke all on function app.milestone_delivered_day(uuid) from public;
+
+-- The day something was done, once it is (migration 0111, with E164): the day it was delivered, else its actual
+-- finish. The day it was accepted would come last, and is never reached: an acceptance is not recorded without
+-- the day of the delivery it answers. Null while it is not done, and when no day is recorded.
 create or replace function app.milestone_done_day(p_task uuid) returns date
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select coalesce(app.milestone_delivered_day(t.id), t.actual_finish_on)
+  from public.plan_task t where t.id = p_task and (t.status = 'done' or app.milestone_met(t.id))
+$$;
+
+-- The day a benefit measured from a milestone starts (migration 0111's order, which E164 leaves alone): the day the
+-- plan recorded the milestone as done, else the day it was accepted, else delivered. Internal, as above.
+create function app.benefit_measured_from(p_task uuid) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select coalesce(t.actual_finish_on,
-    case when t.status = 'done' or app.milestone_met(t.id) then (
-      select coalesce(case when a.status in ('accepted', 'deemed') then coalesce(a.accepted_on, a.deemed_on) end, a.delivered_on)
-      from public.acceptance a where a.task_id = t.id) end)
+    case when t.status = 'done' or app.milestone_met(t.id) then (select coalesce(a.accepted_on, a.delivered_on) from public.acceptance a where a.task_id = t.id) end)
   from public.plan_task t where t.id = p_task
+$$;
+revoke all on function app.benefit_measured_from(uuid) from public;
+
+create or replace function app.benefit_start_day(p_project uuid, p_fields jsonb) returns date
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select case
+    when p_fields->'measureFrom' ? 'date' then
+      case when (p_fields->'measureFrom'->>'date')::date <= app.project_day(p_project) then (p_fields->'measureFrom'->>'date')::date end
+    else (select d.on_day from public.plan_task t
+          cross join lateral (select app.benefit_measured_from(t.id) as on_day) d
+          where t.project_id = p_project and d.on_day <= app.project_day(p_project)
+            and t.id = coalesce((p_fields->'measureFrom'->>'milestone')::uuid, app.benefit_key_milestone(p_project)))
+  end
 $$;
 
 -- The accepted milestones, for whoever reads the plan: nothing of the acceptance but that it is recorded.
@@ -176,8 +224,8 @@ $$;
 revoke all on function app.accepted_milestones(uuid) from public;
 grant execute on function app.accepted_milestones(uuid) to almodeer_app;
 
--- The day each finished piece of a representative's own page was done: its actual finish, else what the rule
--- above gives a milestone, else null, for "done" with no day. No piece that is not on the page, and none open.
+-- The day each finished piece of a representative's own page was done, by the rule above; null for "done" with no
+-- day. No piece that is not on the page, and none open.
 create function app.my_party_done_days(p_project uuid) returns table (task_id uuid, done_on date)
 language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
   select m.task_id, app.milestone_done_day(m.task_id)
