@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
+import { drawn, expectAccessible, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { moveDay } from './wadi-ghaim';
@@ -91,8 +91,9 @@ test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; S
   expect((await download).suggestedFilename()).toMatch(/Go-live day\.jpg$/);
   await expectAccessible(salma);
   await salma.goto('/plan/documents');
-  await expect(salma.getByRole('list', { name: 'Files' }).getByRole('link').first()).toBeVisible();
-  await expect(salma.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^Go-live day/ })).toHaveCount(0);
+  await expect(salma.getByRole('heading', { level: 1, name: /^\d+ files you can open$/ })).toBeVisible();
+  await expect(salma.getByRole('listitem').getByRole('link').first()).toBeVisible();
+  await expect(salma.getByRole('listitem').getByRole('link', { name: new RegExp(`^${drawn('Go-live day')}`) })).toHaveCount(0);
   // Omar, the sponsor ticked, reads it; Yousef sees nothing of it.
   const omar = await open(browser, 'omar', `/report/stages/closure/${PACK}`);
   await expect(omar.getByTestId('pack-sentence')).toBeVisible();
