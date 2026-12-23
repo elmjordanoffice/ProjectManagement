@@ -945,7 +945,7 @@ test('the plan says when Go-live lands and what that rests on, keeps its contrac
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
   // When it lands if the rest goes to plan, and at the pace so far, each with what it rests on.
-  await expect(sentence(page)).toHaveText('The Schedule as planned, from 10 January to 26 September. Go-live lands on 26 September if the rest goes to plan.');
+  await expect(sentence(page)).toHaveText(/^The Schedule as planned, from 10\sJanuary to 26\sSeptember\. Go-\u2060?live lands on 26\sSeptember if the rest goes to plan\.$/);
   await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName(/31\sAug in the contract, 8\sDec at the pace so far$/);
   // Its line has the plan's own date and the contract's.
   await expect(line(page, 'Go-live')).toHaveAccessibleName(/^Go-live\. Milestone\. 22 Aug\. Due 31 Aug\. /);
@@ -1042,13 +1042,13 @@ test('the project manager reads the plan with unfinished work from today, moves 
   await expect(heading(page, 'Schedule')).toBeVisible();
   // When Go-live is expected already counts the unfinished work from today, so the move does not change it; what moves are the plan's own dates.
   const said = sentence(page);
-  const EXPECTED = 'Go-live lands on 26 September if the rest goes to plan.';
-  await expect(said).toContainText(EXPECTED);
+  const EXPECTED = 'Go-\\u2060?live lands on 26\\sSeptember if the rest goes to plan\\.';
+  await expect(said).toContainText(new RegExp(EXPECTED));
   const plannedFor = async () => (await taskNamed(page.request, 'Go-live')).finish;
   expect(await plannedFor()).toBe('2027-08-22');
 
   await page.getByRole('button', { name: 'From today', exact: true }).click();
-  await expect(said).toHaveText(`The Schedule with everything unfinished starting today. ${EXPECTED}`);
+  await expect(said).toHaveText(new RegExp(`^The Schedule with everything unfinished starting today\\. ${EXPECTED}$`));
   // The new forecast beside the plan's own date, the contract dates then missed, and every task with its new days.
   const foot = page.getByRole('region', { name: 'Schedule' });
   await expect(foot).toContainText('22 August in the Schedule until the work is moved. 5 contract dates would be missed.');
@@ -1059,13 +1059,13 @@ test('the project manager reads the plan with unfinished work from today, moves 
 
   await foot.getByRole('button', { name: /^Move \d+ tasks$/ }).click();
   await expect.poll(plannedFor).toBe('2027-09-26');
-  await expect(said).toContainText(EXPECTED);
+  await expect(said).toContainText(new RegExp(EXPECTED));
   await expect(foot.getByRole('button', { name: /^Move \d+ tasks$/ })).toHaveCount(0);
 
   // One Undo puts every moved task back.
   await undoOf(page).click();
   await expect.poll(plannedFor).toBe('2027-08-22');
-  await expect(said).toContainText(EXPECTED);
+  await expect(said).toContainText(new RegExp(EXPECTED));
 });
 
 test('the Overview asks the project manager once a week to move unfinished work, and “Not this week” puts it off', async ({ page }) => {

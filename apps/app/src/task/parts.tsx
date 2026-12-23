@@ -87,7 +87,7 @@ export function Fact({ name, value, tone, first = false, said, open = false, onP
   const inside = (hovered: boolean) => (
     <>
       {heard.words}
-      <Words as="note" tone="mute" aria-hidden={heard.hidden} style={large ? null : { flexShrink: 0, maxWidth: '55%' }}>
+      <Words as="note" tone="mute" hidden={heard.hidden} style={large ? null : { flexShrink: 0, maxWidth: '55%' }}>
         {name}
       </Words>
       <View aria-hidden={heard.hidden} style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, large ? null : { flex: 1, justifyContent: 'flex-end' }]}>

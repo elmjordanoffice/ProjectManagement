@@ -107,7 +107,7 @@ function On({ owner: o, first, peak, onShare }: { owner: Owner; first: boolean; 
               {heard.words}
               <FaceOf name={o.name} side={o.side} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Words aria-hidden={heard.hidden} weight="500" record tight style={hovered ? { textDecorationLine: 'underline' } : undefined}>
+                <Words hidden={heard.hidden} weight="500" record tight style={hovered ? { textDecorationLine: 'underline' } : undefined}>
                   {o.name}
                 </Words>
                 <About person={person} />
@@ -152,7 +152,7 @@ function Other({ person, first, peak, onGive }: { person: PlanPerson; first: boo
         {heard.words}
         <FaceOf name={person.name} side={sideOf(person, snapshot.myPersonId)} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Words aria-hidden={heard.hidden} weight="500" record tight>
+          <Words hidden={heard.hidden} weight="500" record tight>
             {person.name}
           </Words>
           <About person={person} />
