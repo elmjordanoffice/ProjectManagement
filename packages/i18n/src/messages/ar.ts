@@ -25,6 +25,7 @@ import { closureAr } from './closureAr';
 import { todayAllAr } from './todayAllAr';
 import { conversationAr } from './conversationAr';
 import { conversationRecordsAr } from './conversationRecordsAr';
+import { feelAr } from './feelAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 import { plansAr } from './plansAr';
@@ -3775,4 +3776,5 @@ export const ar: Messages = {
   ...shellAr,
   conversation: conversationAr,
   conversationRecords: conversationRecordsAr,
+  feel: feelAr,
 };

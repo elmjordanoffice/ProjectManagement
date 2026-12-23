@@ -31,6 +31,7 @@ import { shellEn } from './shellEn';
 import { troubleEn } from './troubleEn';
 import { conversationEn } from './conversationEn';
 import { conversationRecordsEn } from './conversationRecordsEn';
+import { feelEn } from './feelEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -3072,6 +3073,7 @@ export const en = {
   ...shellEn,
   conversation: conversationEn,
   conversationRecords: conversationRecordsEn,
+  feel: feelEn,
 };
 
 export type Messages = typeof en;

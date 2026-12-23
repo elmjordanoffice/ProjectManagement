@@ -1,20 +1,47 @@
 import { useEffect, useState } from 'react';
 import { Redirect, Slot, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { cacheOwner, clearLocalData, keepFor, useOnline } from '../../src/lib/query';
+import { signOutOwed } from '../../src/lib/auth';
+import { clearLocalData, keepFor, onLeft, useOnline } from '../../src/lib/query';
 import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
 import { PendingOnly } from '../../src/screens/Invitation';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
 import { SessionProvider } from '../../src/state/session';
-import { ErrorState } from '../../src/ui';
+import { useTheme } from '../../src/theme/ThemeProvider';
+import { ErrorState, Text, isWeb } from '../../src/ui';
 
-/** The session has ended: forget what this device kept for the person, then go to sign-in. */
-function SignedOut() {
+/**
+ * Nobody is signed in here any more: to sign-in. A browser loads the app anew for it, so that nothing they had open or half
+ * written is left in this tab's memory. Without a connection it can't: the words stand in place of their pages until it can.
+ */
+function Left() {
+  const router = useRouter();
+  const online = useOnline();
+  const { m } = useTheme();
+  useEffect(() => {
+    if (!online) return;
+    if (isWeb) window.location.replace('/sign-in');
+    else router.replace('/sign-in');
+  }, [online, router]);
+  if (online) return <Launch />;
+  return (
+    <Centered>
+      <Text variant="body" role="status">
+        {m.feel.signOutOwed}
+      </Text>
+    </Centered>
+  );
+}
+
+/** The server knows of no session. A tab that held nobody's pages goes to sign-in as it is; one that did hears `onLeft`. */
+function NotSignedIn() {
   const router = useRouter();
   useEffect(() => {
     setRequestOrg(null);
-    void clearLocalData().then(() => router.replace('/sign-in'));
+    void clearLocalData().then((held) => {
+      if (!held) router.replace('/sign-in');
+    });
   }, [router]);
   return <Launch />;
 }
@@ -28,17 +55,23 @@ export default function SignedInLayout() {
   // or being offline, when the kept copy is all there is. A failed request leaves the restored
   // answer in place, so a failure confirms nothing.
   const [openedAt] = useState(Date.now);
-  const me = useQuery(trpc.me.get.queryOptions(undefined, { refetchOnMount: 'always' }));
+  // Signed out on this device and the server hasn't heard of it: sign-in finishes that before anybody's pages are asked for.
+  const [owed] = useState(signOutOwed);
+  const me = useQuery(trpc.me.get.queryOptions(undefined, { refetchOnMount: 'always', enabled: !owed }));
   const userId = me.data?.user.id;
   const confirmed = me.dataUpdatedAt >= openedAt || !online;
-  const [owner, setOwner] = useState(cacheOwner);
+  // The device keeps their pages only from here on, and this tab shows them only then.
+  const [holder, setHolder] = useState<string | null>(null);
   useEffect(() => {
-    if (!userId || !confirmed || owner === userId) return;
-    void keepFor(userId).then(() => setOwner(userId));
-  }, [userId, confirmed, owner]);
+    if (!userId || !confirmed || holder === userId) return;
+    void keepFor(userId).then(() => setHolder(userId));
+  }, [userId, confirmed, holder]);
+  const [left, setLeft] = useState(false);
+  useEffect(() => onLeft(() => setLeft(true)), []);
 
+  if (owed || left) return <Left />;
   if (me.isPending) return <Launch />;
-  if (me.error && httpStatus(me.error) === 401) return <SignedOut />;
+  if (me.error && httpStatus(me.error) === 401) return <NotSignedIn />;
   if (me.error && (!confirmed || !me.data)) {
     return (
       <Centered>
@@ -48,7 +81,7 @@ export default function SignedInLayout() {
   }
   if (!confirmed) return <Launch />;
   if (!me.data) return <Redirect href="/sign-in" />;
-  if (owner !== me.data.user.id) return <Launch />;
+  if (holder !== me.data.user.id) return <Launch />;
   if (me.data.organisations.length === 0) {
     return (
       <Centered>
