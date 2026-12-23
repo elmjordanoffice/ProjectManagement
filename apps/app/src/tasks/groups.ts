@@ -9,15 +9,17 @@ export const DUE_ORDER: DueGroup[] = ['late', 'pastPlannedDay', 'today', 'thisWe
 /** How many finished tasks "Done recently" keeps. */
 export const RECENT_DONE = 8;
 
-type Groupable = Pick<PlanTask, 'id' | 'finish' | 'start' | 'status' | 'late' | 'waiting' | 'ready' | 'row'>;
+type Groupable = Pick<PlanTask, 'id' | 'finish' | 'start' | 'status' | 'late' | 'waiting' | 'ready' | 'row'> & Partial<Pick<PlanTask, 'delivered'>>;
 
 /**
  * Which group a task sits in on its owner's own list. Late is past its due date (`isLate` in
  * packages/domain/src/trouble.ts); work past only the day the plan had for it says so. Work whose day has
  * passed but that cannot start yet is under Waiting: its owner is told that it waits, never that it is late.
+ * So is a milestone delivered and waiting for its party (E168).
  */
 export function dueGroup(task: Groupable, today: string, weekStart: number): DueGroup {
   if (task.status === 'done') return 'done';
+  if (task.delivered) return 'waiting';
   const finish = dayNumber(task.finish);
   const now = dayNumber(today);
   if (task.waiting && (task.late || finish < now)) return 'waiting';

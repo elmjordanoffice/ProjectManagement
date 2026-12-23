@@ -131,6 +131,8 @@ export interface Filterable {
   status: Status;
   /** The date it is due: the agreed date, or else the plan's. */
   due: string;
+  /** Delivered and waiting for its party (E168): no longer due, whatever day it was. */
+  delivered?: boolean;
   late: boolean;
   critical: boolean;
   waiting: boolean;
@@ -161,7 +163,7 @@ export function keeps(item: Filterable, f: Filters, today: string, weekStart: nu
   if (f.party && !item.parties.includes(f.party)) return false;
   if (f.phase && item.phase !== f.phase) return false;
   if (f.status && item.status !== f.status) return false;
-  if (f.due && !inWindow(f.due, item.due, item.status === 'done', today, weekStart)) return false;
+  if (f.due && !inWindow(f.due, item.due, item.status === 'done' || !!item.delivered, today, weekStart)) return false;
   if (f.work.length > 0 && !(item.work && item.work !== 'later' && f.work.includes(item.work))) return false;
   return f.switches.every((s) => item[s]);
 }
@@ -190,6 +192,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, at
         phase: phaseOf(x.id),
         status: x.status,
         due: x.due ?? x.finish,
+        delivered: !!x.delivered,
         late: x.late,
         critical: x.critical && x.status !== 'done',
         waiting: x.waiting,
@@ -206,6 +209,7 @@ export function filterFacts(snapshot: Pick<PlanSnapshot, 'tasks' | 'people'>, at
         phase: phaseOf(c.taskId),
         status: x?.status ?? (c.kept ? 'done' : 'not_started'),
         due: c.due,
+        delivered: !!c.delivered,
         late: c.overdue,
         critical: !!x?.critical && !c.kept,
         waiting: c.waitsToStart,

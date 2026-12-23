@@ -14,6 +14,7 @@
  * after its due date"; across, where a label is only a name and a day, one line under the drawing says
  * what the days rest on. Dates are never broken across lines.
  */
+import type { Delivered } from '@almodeer/domain';
 import { Fragment, useId } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, type SharedValue } from 'react-native-reanimated';
@@ -59,6 +60,8 @@ export interface TrackMilestone {
   restToPlan?: string | null;
   atPace?: string | null;
   done: boolean;
+  /** Delivered and waiting for its party (E168): neither done nor late, and nothing is said of when it is expected. */
+  delivered?: Delivered | null;
   /** Past its date or its deadline. */
   late?: boolean;
   /** Expected after its due date. */
@@ -228,7 +231,7 @@ function Across({
             const source = byId.get(m.id)!;
             return {
               key: m.id,
-              label: milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: daySaid(t, source, dates), state: m.state, late: m.late }, dates),
+              label: milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: daySaid(t, source, dates), state: m.state, late: m.late, delivered: source.delivered }, dates),
               x: m.x - HALF,
               y: markY - HALF,
               width: HALF * 2,
@@ -347,7 +350,7 @@ function Down({
         </View>
       </View>
     );
-    const label = milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: daySaid(t, source, dates), state: r.state, late: r.late }, dates);
+    const label = milestoneName({ m: t.m, locale: t.locale }, { name: source.name, date: daySaid(t, source, dates), state: r.state, late: r.late, delivered: source.delivered }, dates);
     return onMilestonePress ? (
       // Named by its words on screen, as people see them (WCAG 2.5.3), with its state read after them.
       <Press key={r.id} {...roving(order.get(r.id)!)} role="button" {...domProps({ 'aria-describedby': `${describedBy}-${r.id}` })} onPress={() => onMilestonePress(r.id)} ring="inner">
@@ -405,7 +408,7 @@ export function MilestoneTrack({
     );
   }
   const drawn = milestones.filter((m): m is Drawn => m.date !== null);
-  const open = drawn.filter((m) => !m.done).sort((a, b) => dayNumber(a.date) - dayNumber(b.date))[0];
+  const open = drawn.filter((m) => !m.done && !m.delivered).sort((a, b) => dayNumber(a.date) - dayNumber(b.date))[0];
   const summary = milestoneSummary(w, milestones.filter((m) => m.done).length, milestones.length, open ? { name: open.name, date: daySaid(t, open, dates) } : null, dates);
   return (
     <Frame name={`${title} ${summary}`} group={!!onMilestonePress}>
@@ -427,7 +430,7 @@ export function MilestoneTrack({
             />
             {dates === 'expected' && open ? (
               <Text variant="footnote" tone="muted" style={{ paddingTop: space[2] }}>
-                {milestonesDrawnText(t.locale, drawn.some((m) => !m.done && !m.restToPlan))}
+                {milestonesDrawnText(t.locale, drawn.some((m) => !m.done && !m.delivered && !m.restToPlan))}
               </Text>
             ) : null}
           </>

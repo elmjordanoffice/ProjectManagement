@@ -19,7 +19,7 @@ import { useTaskSheet } from '../plan/TaskSheet';
 import { DetailLine } from '../commitments/DetailLine';
 import { ChooseBox, DoneTick, ReadyChip, type RowChoice } from './TaskRow';
 
-const STATUS_RANK: Record<RowState, number> = { late: 0, pastPlannedDay: 1, shouldHaveStarted: 2, behind: 3, dueToday: 4, startsToday: 5, on_track: 6, waiting: 7, not_started: 8, done: 9 };
+const STATUS_RANK: Record<RowState, number> = { late: 0, pastPlannedDay: 1, shouldHaveStarted: 2, behind: 3, dueToday: 4, startsToday: 5, on_track: 6, waiting: 7, not_started: 8, delivered: 9, done: 10 };
 
 /** Where the task stands: ready to start, or the one state every page gives it (`rowState`). Late work that waits says both. */
 function TaskStatus({ task, today }: { task: PlanTask; today: string }) {

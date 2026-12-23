@@ -118,6 +118,8 @@ describe('what the filter keeps', () => {
     expect(inWindow('thisWeek', '2027-03-09', false, today, week)).toBe(false);
     expect(inWindow('twoWeeks', '2027-03-23', false, today, week)).toBe(true);
     expect(inWindow('twoWeeks', '2027-03-24', false, today, week)).toBe(false);
+    // A milestone delivered and waiting for its party is neither overdue nor still due.
+    for (const due of ['2027-03-07', '2027-03-12']) expect((['overdue', 'thisWeek', 'twoWeeks'] as const).some((w) => keeps(item({ due, delivered: true }), with_({ due: w }), today, week)), due).toBe(false);
     expect(keeps(item({ due: '2027-03-20' }), with_({ due: 'thisWeek' }), today, week)).toBe(false);
     expect(keeps(item({ due: '2027-03-20' }), with_({ due: 'twoWeeks' }), today, week)).toBe(true);
   });
