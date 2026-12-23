@@ -4,7 +4,7 @@
  * composed from what the server computed. Names, clauses and words in another language keep their
  * own direction inside an Arabic sentence; counts take the plural forms Arabic grammar sets.
  */
-import { contractDateText, expectedText, finishBasis, finishedText, type FinishForWords } from './finishWords';
+import { contractDateText, deliveredText, expectedText, finishBasis, finishedText, type DeliveredForWords, type FinishForWords } from './finishWords';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -73,12 +73,13 @@ export function sponsorStatusSentence(locale: Locale, status: ProjectStatusWord,
 /**
  * A project's finish on the sponsor's list, on one line: "Likely 8 December 2027, at the pace so far · contract
  * 31 August 2027". With no pace measured, the date if the rest goes to plan, which is not called likely; with no
- * date at all, that it is too early to say; and once finished, the day it finished alone.
+ * date at all, that it is too early to say; while its key date's milestone is delivered and waits, that; and
+ * once finished, the day it finished alone.
  */
 export function sponsorFinishLine(locale: Locale, f: FinishForWords): string {
   const w = words(locale).home.projects;
   if (f.finished) return finishedText(locale, f.finished.on, f.finished.days, f.contract?.date);
-  const when = f.atPace ? interpolate(w.likely, { date: longDate(locale, f.atPace.on) }) : f.restToPlan ? interpolate(w.restToPlan, { date: longDate(locale, f.restToPlan.on) }) : w.tooEarly;
+  const when = f.delivered ? deliveredText(locale, f.delivered) : f.atPace ? interpolate(w.likely, { date: longDate(locale, f.atPace.on) }) : f.restToPlan ? interpolate(w.restToPlan, { date: longDate(locale, f.restToPlan.on) }) : w.tooEarly;
   return f.contract ? `${when} · ${interpolate(w.contract, { date: longDate(locale, f.contract.date) })}` : when;
 }
 
@@ -104,20 +105,23 @@ export interface MilestoneForWords {
   atPace: string | null;
   late: boolean;
   after: boolean;
+  /** Delivered, and waiting for its party: neither late nor expected. */
+  delivered?: DeliveredForWords;
 }
 
 /**
  * Block 2's title, about the open milestone that matters most: the earliest past its due date;
  * failing that, the earliest expected after its due date; failing that, the next. When it is expected is
- * always said with what that rests on, and a milestone the contract gives two dates for with both. With
- * none open, or none at all, the block's line stands as its title.
+ * always said with what that rests on, and a milestone the contract gives two dates for with both. One
+ * delivered and waiting for its party is said only when no other is open. With none open, or none at all, the block's line stands as its title.
  */
 export function milestonesTitle(locale: Locale, milestones: readonly MilestoneForWords[]): string {
   const m = words(locale).home.milestones;
   if (milestones.length === 0) return m.none;
-  const open = milestones.filter((x) => !x.done);
-  if (open.length === 0) return m.allDone;
   const byDue = (a: MilestoneForWords, b: MilestoneForWords) => (a.due ?? '').localeCompare(b.due ?? '');
+  const waits = milestones.filter((x) => !x.done && x.delivered).sort(byDue)[0];
+  const open = milestones.filter((x) => !x.done && !x.delivered);
+  if (open.length === 0) return waits ? interpolate(m.delivered, { milestone: own(locale, waits.name), delivered: deliveredText(locale, waits.delivered!) }) : m.allDone;
   const day = (x: MilestoneForWords) => x.restToPlan ?? x.atPace ?? x.due ?? '9999-12-31';
   const late = open.filter((x) => x.late).sort(byDue)[0];
   const after = open.filter((x) => x.after).sort(byDue)[0];

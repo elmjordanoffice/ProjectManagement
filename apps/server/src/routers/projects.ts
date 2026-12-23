@@ -1,7 +1,7 @@
 import { sql } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { approachOf, DELIVERY_APPROACHES, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
+import { approachOf, DELIVERY_APPROACHES, type DeliveredTo, type DeliveryApproach, type DeputyAuthority, type DocumentKind, type PartyKind, type ProjectRole, type Stage } from '@almodeer/domain';
 import type { RefusalReason } from '@almodeer/documents';
 
 export type DocumentStatus = 'uploaded' | 'parsing' | 'parsed' | 'refused' | 'failed' | 'stored';
@@ -9,6 +9,7 @@ import { orgProcedure, router } from '../trpc';
 import { signFileLink } from '../files';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
+import { keyDeliveredJson } from '../status/doneDays';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -60,10 +61,10 @@ export const projectsRouter = router({
           finishes_on: string | null; currency: string; time_zone: string; my_role: ProjectRole | null; runs: boolean; manages: boolean; client_name: string | null;
           documents: number; people: number; deputy_authority: DeputyAuthority; version: number; is_pm: boolean;
           chosen_at: Date | null; phase_in_sprints: boolean; team_lead: boolean; product_owner: boolean; shared: boolean; cadence: 'sprints' | 'flow' | null;
-          kept_sprints: boolean; archived_on: string | null; archived_by: string | null; key_date: { done: boolean; doneOn: string | null } | null;
+          kept_sprints: boolean; archived_on: string | null; archived_by: string | null; key_date: { done: boolean; doneOn: string | null; deliveredOn?: string; deliveredTo?: DeliveredTo } | null;
         }>(sql`select p.id, p.name, p.code, p.phase, p.approach, p.starts_on::text, p.finishes_on::text, p.currency, p.time_zone,
                       p.archived_on::text as archived_on, (select u.name from app_user u where u.id = p.archived_by) as archived_by,
-                      (select jsonb_build_object('done', k.done, 'doneOn', k.done_on) from app.key_date_done(p.id) k) as key_date,
+                      (select jsonb_build_object('done', k.done, 'doneOn', k.done_on) || ${keyDeliveredJson} from app.key_date_done(p.id) k) as key_date,
                       p.deputy_authority, p.version, p.approach_chosen_at as chosen_at, app.work_cadence(p.id) as cadence,
                       app.sees_plan(p.id) and exists (select 1 from sprint x where x.project_id = p.id) and app.work_cadence(p.id) is distinct from 'sprints' as kept_sprints,
                       exists (select 1 from plan_task t where t.project_id = p.id and t.parent_id is null and t.in_sprints) as phase_in_sprints,
@@ -87,7 +88,8 @@ export const projectsRouter = router({
         // What Deputy may do on this project (Project settings shows it; only 'suggest' is in use).
         deputyAuthority: r.deputy_authority,
         // Whether the milestone on the contract date is done, and the day, for a reader who gets no forecast (a client,
-        // a vendor or the organisation's leaders): null when it is not theirs to read, which is not "not done".
+        // a vendor or the organisation's leaders), and while it is delivered and waits for its party, that day and whom it
+        // waits for: null when it is not theirs to read, which is not "not done".
         keyDate: r.key_date,
         // The project row's version, which a change to its details is made against.
         version: r.version,

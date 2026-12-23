@@ -16,7 +16,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
 import { loadDue } from '../living/load';
 import { clockIn } from '../plan/clock';
-import { doneDays } from './doneDays';
+import { deliveredMilestones, doneDays } from './doneDays';
 
 /** A dated rule of the contract (a duty, a report or a meeting), with its marks, as the evidence holds it. */
 export interface EvidenceDuty {
@@ -167,6 +167,8 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
   const names = new Map(plan.map((r) => [r.id, r.name]));
   // The day each done task was done. It moves no reason: the forecast reads it once the key date's milestone is done.
   const finished = await doneDays(tx, projectId);
+  // The day each milestone that waits for its party was delivered: its date is neither missed nor going to be (E168).
+  const delivered = await deliveredMilestones(tx, projectId);
   const outside = new Set(raw.parties.filter((p) => !OUR_SIDE.has(p.kind)).map((p) => p.id));
   const acceptedOn = new Map(raw.acceptances.filter((a) => isAccepted(a.status)).map((a) => [a.taskId, a.acceptedOn]));
   const accepted = new Set(acceptedOn.keys());
@@ -205,6 +207,7 @@ export async function readStatusEvidence(tx: Tx, projectId: string, day: string,
         owedToParty: t.owedToParty,
         ...(finished.has(t.id) ? { finishedOn: finished.get(t.id) ?? null } : {}),
         ...(finished.has(t.id) && acceptedOn.has(t.id) ? { acceptedOn: acceptedOn.get(t.id)! } : {}),
+        ...delivered.get(t.id),
       })),
     links: raw.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: l.lag, lagUnit: l.lagUnit })),
     baseline: raw.baseline ? { savedOn: projectDayOf(clockIn(raw.project.timeZone, pinned), raw.baseline.savedAt), tasks: raw.baseline.tasks } : null,

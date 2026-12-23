@@ -34,6 +34,9 @@ export function addCalendarDays(date: string, n: number): string {
   return iso(Date.UTC(y, m - 1, d) + n * DAY_MS);
 }
 
+/** Calendar days from a to b, negative when b is before a: how late something is, and how far a finish falls from its contract date. */
+export const calendarDaysBetween = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
+
 /**
  * The same day number `months` months later (or earlier), clamped to the last day of the target
  * month: 31 January plus one month is 28 February, or 29 in a leap year. A repeating rule always

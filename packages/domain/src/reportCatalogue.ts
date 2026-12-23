@@ -12,7 +12,7 @@
  */
 import { z } from 'zod';
 import { isIsoDate } from './contract';
-import { calendarDaysBetween } from './forecast';
+import { calendarDaysBetween } from './workCalendar';
 import type { DueSource } from './trouble';
 import { addCalendarDays, addMonthsClamped, weekdayOf, type Weekday } from './workCalendar';
 
@@ -103,7 +103,7 @@ const PARTY = ['party', 'party_kind'] as const;
 /** The catalogue, version 3: what each measure counts by, and what it may be grouped and filtered by. */
 export const MEASURE_INFO: Readonly<Record<Measure, MeasureInfo>> = {
   tasks: { date: 'schedule_finish', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
-  /** Late, as every page counts it (`isLate`): past the due date and not done. */
+  /** Late, as every page counts it (`isLate`): past the due date, not done and not delivered. */
   tasks_overdue: { date: 'due', unit: 'count', readers: 'schedule', needsBaseline: false, accepts: [...PARTY, 'phase', 'state'] },
   /** Wider than late, and named so: finished after the due date, or expected to (`finishingLate`). The key is the one saved reports and recorded answers hold. */
   tasks_late: { date: 'due', unit: 'count', readers: 'schedule', needsBaseline: true, accepts: [...PARTY, 'phase', 'state'] },
@@ -318,17 +318,18 @@ export function periodNamedIn(period: Period, request: string): boolean {
  * Tasks that finished after their due date or are expected to, by the one rule for due (trouble.ts): the
  * contract's deadline, else the finish in the saved baseline. It is wider than late, which is past due and not
  * done, so what counts it never says "late" alone. A done task's finish is the day it was done, never its planned
- * day, and an unfinished task's its finish with unfinished work moved after today (section 6.1). Each with
+ * day, a milestone delivered and waiting for its party finished on the day it was delivered, and an unfinished
+ * task's its finish with unfinished work moved after today (section 6.1). Each with
  * the calendar days from its due date to that finish, the number its status and Health give. Summaries are
  * left out, a task neither the contract nor the baseline dates has nothing to be late against, and one
  * done on no recorded day cannot be measured.
  */
 export function finishingLate(
-  tasks: readonly { id: string; summary: boolean; status: 'not_started' | 'in_progress' | 'done'; doneOn: string | null; due: string | null; dueSource: DueSource | null }[],
+  tasks: readonly { id: string; summary: boolean; status: 'not_started' | 'in_progress' | 'done'; doneOn: string | null; deliveredOn?: string | null; due: string | null; dueSource: DueSource | null }[],
   moved: ReadonlyMap<string, string>,
 ): { taskId: string; due: string; finish: string; daysLate: number }[] {
   return tasks.flatMap((t) => {
-    const finish = t.status === 'done' ? t.doneOn : moved.get(t.id);
+    const finish = t.status === 'done' ? t.doneOn : (t.deliveredOn ?? moved.get(t.id));
     if (t.summary || !t.due || t.dueSource === 'plan' || !finish || finish <= t.due) return [];
     return [{ taskId: t.id, due: t.due, finish, daysLate: calendarDaysBetween(t.due, finish) }];
   });

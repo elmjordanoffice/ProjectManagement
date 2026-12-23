@@ -24,6 +24,10 @@ describe('due groups', () => {
     expect(dueGroup(task('f', '2027-03-21'), today, 0)).toBe('later');
   });
 
+  it('puts a milestone delivered and waiting for its party under Waiting, never late or past its day', () => {
+    expect(dueGroup({ ...task('m2', '2027-02-28'), delivered: { on: '2027-03-05', daysAfter: 0 } }, today, 0)).toBe('waiting');
+  });
+
   it('calls a task late by its due date, and one past only its planned day says so', () => {
     expect(dueGroup(task('a', '2027-03-20', { late: true }), today, 0)).toBe('late');
     expect(dueGroup(task('b', '2027-03-09'), today, 0)).toBe('pastPlannedDay');

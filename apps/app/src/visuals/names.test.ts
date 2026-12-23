@@ -84,6 +84,13 @@ describe('milestone names', () => {
     expect(milestoneSummary(EN, 1, 8, { name: 'Design', date: milestoneExpected(EN, { ...goLive, atPace: null }, 'medium')! }, 'expected')).toBe('1 of 8 milestones done. Next: Design, expected on 26 Sep 2027 if the rest goes to plan.');
   });
 
+  it('say when a milestone waiting for its party was delivered, never when it is expected or that it is late', () => {
+    const flat = (s: string) => plain(s).replaceAll('\u00A0', ' ');
+    const delivered = { on: '2027-03-10', daysAfter: 3, to: 'client' as const };
+    expect(flat(milestoneRow(EN, { done: false, date: '2027-03-10', due: '2027-03-07', delivered }))).toBe('Delivered on 10 Mar, 3 days after its date, waiting for the client');
+    expect(flat(milestoneName(EN, { name: 'Design', date: '10 Mar 2027', state: 'now', late: false, delivered }, 'expected'))).toBe('Design · Delivered on 10 Mar 2027, 3 days after its date, waiting for the client');
+  });
+
   it('isolates an English name in an Arabic sentence', () => {
     expect(milestoneName(AR, { name: 'Go-live', date: 'x', state: 'upcoming', late: false })).toContain(`«${FSI}Go-live${PDI}»`);
   });

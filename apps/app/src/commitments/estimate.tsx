@@ -5,6 +5,7 @@
  * will land, the old estimate answers nothing and is shown greyed as out of date; once they have
  * said, the row shows "Expected 18 Mar".
  */
+import type { Delivered } from '@almodeer/domain';
 import { inProgressSince, type Locale, type Messages } from '@almodeer/i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { Status } from '../ui';
@@ -33,9 +34,9 @@ export { landsText, reasonText, troubleFlag, type Reasoned } from './estimateWor
 export function commitmentDates(
   locale: Locale,
   m: Messages,
-  c: { due: string; dueSource: 'deadline' | 'baseline' | 'plan'; otherDue: string | null; finish: string; overdue: boolean; kept: boolean; key: boolean; inProgressSince?: string | null },
+  c: { due: string; dueSource: 'deadline' | 'baseline' | 'plan'; otherDue: string | null; finish: string; overdue: boolean; kept: boolean; key: boolean; delivered?: Delivered | null; inProgressSince?: string | null },
   today: string,
 ): DetailPart[] {
   if (c.inProgressSince && !c.kept) return [inProgressSince(locale, c.inProgressSince)];
-  return dueParts(locale, m.commitments, { due: c.dueSource === 'plan' ? null : c.due, other: c.otherDue, planned: c.finish, today, overdue: c.overdue, done: c.kept, key: c.key });
+  return dueParts(locale, m.commitments, { due: c.dueSource === 'plan' ? null : c.due, other: c.otherDue, planned: c.finish, today, overdue: c.overdue, done: c.kept, delivered: c.delivered, key: c.key });
 }

@@ -142,7 +142,7 @@ describe('the decision log', () => {
     const task = '33333333-3333-4333-8333-333333333333';
     const kept = { facts: [], dueDates: [], tasks: [{ id: task, start: '2027-02-24', finish: '2027-02-28', deadline: null }] };
     const late = { taskId: 'design', name: 'Write the solution design document', owners: ['y'], daysLate: 24 };
-    const now = (over: Partial<{ finish: string; deadline: string | null; done: boolean; heldUpBy: (typeof late)[] }>, today = TODAY) =>
+    const now = (over: Partial<{ finish: string; deadline: string | null; done: boolean; delivered: boolean; heldUpBy: (typeof late)[] }>, today = TODAY) =>
       changesSince(kept, {
         facts: [],
         dueDates: new Map(),
@@ -153,6 +153,7 @@ describe('the decision log', () => {
     expect(now({})).toEqual([{ kind: 'passed', taskId: task, field: 'finish', on: '2027-02-28', heldUpBy: [] }]);
     expect(now({ heldUpBy: [late] })).toEqual([{ kind: 'passed', taskId: task, field: 'finish', on: '2027-02-28', heldUpBy: [late] }]);
     expect(now({ done: true })).toEqual([]);
+    expect(now({ delivered: true })).toEqual([]);
     expect(now({}, '2027-02-28')).toEqual([]);
     // Late work that was already late on the day of the decision is no change, until the date it holds up passes; work that became late since is.
     expect(now({ heldUpBy: [late] }, '2027-02-26')).toEqual([]);

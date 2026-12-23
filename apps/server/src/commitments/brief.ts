@@ -19,6 +19,7 @@ import {
   type BriefObligation,
   type BriefSection,
   type Commitment,
+  type Delivered,
   type MeetingWith,
   type HeldUpBy,
   type RiskReason,
@@ -200,6 +201,8 @@ export type BriefViewItem =
       key: boolean;
       kept: boolean;
       doneOn: string | null;
+      /** Delivered, and waiting for its party (E168): neither late nor asked of its owner. */
+      delivered?: Delivered | null;
       overdue: boolean;
       reasons: RiskReason[];
       /** It cannot start until earlier work is done. */
@@ -243,6 +246,7 @@ export function briefView(composed: ComposedBrief, deputyAvailable: boolean) {
         key: c.key,
         kept: c.kept,
         doneOn: c.doneOn,
+        delivered: c.delivered,
         overdue: c.overdue,
         reasons: c.reasons,
         heldUp: c.heldUp,

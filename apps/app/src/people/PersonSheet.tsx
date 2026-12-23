@@ -327,7 +327,7 @@ function PersonSheet({ personId, onClose }: { personId: string; onClose: () => v
                             detail={<DetailLine parts={commitmentDates(t.locale, t.m, c, commitments.data!.today)} />}
                             trailing={
                               // Their own last check-in on it, dated, or that they have not given one.
-                              <EstimateStatus c={{ kept: false, doneOn: null, confidence: own.confidence, confidenceOn: own.checkedOn, expectedOn: own.expectedOn, stale: own.stale, canCheckIn: person.hasAccount }} />
+                              <EstimateStatus c={{ kept: false, doneOn: null, delivered: c.delivered, confidence: own.confidence, confidenceOn: own.checkedOn, expectedOn: own.expectedOn, stale: own.stale, canCheckIn: person.hasAccount }} />
                             }
                             onPress={() => openTask(c.taskId)}
                           />

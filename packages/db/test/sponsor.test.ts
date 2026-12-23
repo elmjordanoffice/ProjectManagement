@@ -238,6 +238,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     // A milestone the client accepted counts as done for whoever reads the plan: that it is accepted, and nothing else (migration 0127).
     accepted_milestones: one('select * from app.accepted_milestones($1)', [project]),
     can_see_project: one('select app.can_see_project($1) as r', [project]),
+    // A milestone delivered and waiting for its party, with the day it was delivered, and nothing else of the acceptance (E168).
+    delivered_milestones: one('select * from app.delivered_milestones($1)', [project]),
     document_access: each('select app.document_access($1) as r', docs),
     guest_party: one('select app.guest_party($1) as r', [project]),
     holds_ra: one('select app.holds_ra($1, $2) as r', [project, 'deliverable:solution design document']),
@@ -252,6 +254,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_party_acceptances: one('select * from app.my_party_acceptances($1)', [project]),
     my_party_commitments: one('select * from app.my_party_commitments($1)', [project]),
     my_party_deadlines: one('select * from app.my_party_deadlines($1)', [project]),
+    my_party_delivered: one('select * from app.my_party_delivered($1)', [project]),
     my_party_done_days: one('select * from app.my_party_done_days($1)', [project]),
     my_party_links: one('select * from app.my_party_links($1)', [project]),
     // The client's terms, nobody else's; and a task deleted in the last day, by its name, as the plan names it.

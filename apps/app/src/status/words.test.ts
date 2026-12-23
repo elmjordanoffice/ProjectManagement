@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReasonView, SponsorMilestone, StatusView, Warning } from './data';
-import { buildingLines, forWords, milestoneRows, statusTone, topRisks, warningKey, warningText, whyLines, wordsReader } from './words';
+import { buildingLines, forWords, milestoneRows, rowFinish, statusTone, topRisks, warningKey, warningText, whyLines, wordsReader } from './words';
 
 const MONEY = { currency: 'SAR', digits: 2 };
 const base = { since: '2027-03-08', counting: true, countsFrom: null, count: 1 };
@@ -63,6 +63,12 @@ describe('the sponsor’s blocks', () => {
     ]);
     expect(rows.done.map((x) => x.name)).toEqual(['Project kick-off']);
     expect(rows.next.map((x) => x.name)).toEqual(['Solution design accepted', 'Integration complete']);
+  });
+
+  it('count how late a project’s finish was to the day it was delivered while it waits, and never call it finished', () => {
+    const row = { status: 'on_track' as const, contract: '2027-08-31', doneOn: null, deliveredOn: '2027-09-05' };
+    expect(rowFinish(row)).toEqual({ shown: 'on_track', doneDays: null, deliveredDays: 5 });
+    expect(rowFinish({ ...row, doneOn: '2027-09-05' })).toEqual({ shown: 'finished', doneDays: 5, deliveredDays: null });
   });
 
   it('take the three open risks that matter most: needing attention, then the folded cell, then likelihood, impact and register order', () => {

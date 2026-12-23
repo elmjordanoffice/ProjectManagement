@@ -117,7 +117,7 @@ export async function acceptanceFacts(tx: Tx, projectId: string, language: Local
 export function milestonesOf(snapshot: PlanSnapshot): BriefMilestone[] {
   return snapshot.tasks
     .filter((t) => t.milestone)
-    .map((t) => ({ name: t.name, deadline: t.deadline, source: t.deadlineSource, other: t.altDeadline, planned: t.finish, done: t.status === 'done' }));
+    .map((t) => ({ name: t.name, deadline: t.deadline, source: t.deadlineSource, other: t.altDeadline, planned: t.finish, done: t.status === 'done', deliveredOn: t.delivered?.on ?? null }));
 }
 
 /** The Project plan's milestones as it schedules them now. */

@@ -478,8 +478,12 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // The review is still open, so there is nothing to count as accepted.
   await expect(panel.getByRole('button', { name: 'Record it' })).toHaveCount(0);
 
-  // The review window joins the contract's calendar, with its reminder.
+  // Delivered, it is late no longer: it waits for the client, and how late it was is counted to that day (E168).
+  await expect(panel).toContainText('Delivered on 10 March 2027, 3 days after its date, waiting for the client');
+
+  // The review window joins the contract's calendar, with its reminder; the milestone's own date is not among those gone by and unmarked.
   await page.goto('/plan/contract?view=dates');
+  await expect(region(page, 'Earlier').getByRole('listitem').filter({ hasText: 'waiting for the client' })).toContainText(M2);
   const review = region(page, 'When it happens').getByRole('listitem').filter({ hasText: `Review of ${M2}` });
   await expect(review).toContainText('Wednesday, 24 March 2027');
   await expect(review).toContainText('Reminder from Wednesday, 17 March 2027');
@@ -543,8 +547,12 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     await expect(defects).toBeHidden();
   });
 
+  // Until it is answered, the client's own page says when it was delivered and by when to answer, and calls it late nowhere.
+  await switchTo(page, 'salma', '/run/commitments');
+  await expect(page.getByTestId('party-delivered')).toHaveText('Delivered on 10 March 2027, 3 days after its date. Your answer is due by 24 March.');
+
   // The client representative accepts it, with today's date and their name.
-  await switchTo(page, 'salma', '/today');
+  await page.goto('/today');
   const waiting = page.getByRole('region', { name: 'Waiting for your answer' });
   const item = waiting.getByRole('listitem').filter({ hasText: M2 });
   await expect(item).toContainText('Delivered on Wednesday, 10 March 2027');
