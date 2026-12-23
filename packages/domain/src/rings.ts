@@ -86,11 +86,13 @@ export interface RingItem {
   other?: { date: string; source: string | null } | null;
   /** For a contract date: when it is expected if the rest goes to plan, unfinished work moved to after today. */
   expected?: string | null;
+  /** For critical-path work and what is owed to the client: past its due date (`isLate`), and so counted late and never at risk. */
+  late?: true;
   /** For critical-path work at risk: each owner whose latest answer is at risk or will miss, with that answer and its day. */
   owners?: { name: string; confidence: Confidence; on: string }[];
   /** For a decision addressed to the sponsor: who it waits for and since when it was asked. */
   waitingFor?: { name: string; since: string } | null;
-  /** For a commitment owed to the client: why it is at risk. */
+  /** For a commitment owed to the client: why it is late or at risk. */
   reasons?: RiskReason[];
   /** For a responsibility row: no one accountable, or two. */
   gap?: 'none' | 'two';
@@ -156,8 +158,8 @@ export interface RingRecords {
   contractDates: readonly ContractDate[];
   /** The critical path of the Schedule with unfinished work moved after today, as task ids. */
   criticalPath: readonly string[];
-  /** Commitments: each owner's latest answer, and whether the task is done. */
-  commitments: readonly { taskId: string; name: string; done: boolean; owners: { name: string; confidence: Confidence | null; on: string | null }[] }[];
+  /** Commitments: each owner's latest answer, whether the task is done, whether it is late (`isLate`), and when it is due, with the contract's second date while neither is settled. */
+  commitments: readonly { taskId: string; name: string; done: boolean; late: boolean; due: string; otherDue: string | null; owners: { name: string; confidence: Confidence | null; on: string | null }[] }[];
   forecast: FinishForecast;
   /** Confirmed dependencies; null when none is confirmed. */
   dependencies: readonly { id: string; title: string; open: boolean; neededBy: string | null }[] | null;
@@ -171,8 +173,8 @@ export interface RingRecords {
   payments: readonly { id: string; label: string; amountMinor: bigint; dueOn: string; paid: boolean }[];
   /** Report rules: how many are confirmed, and the reports due and not sent. */
   reports: { rules: number; late: readonly { id: string; name: string; due: string }[] };
-  /** Commitments owed to the client, whether each is at risk and why. */
-  owedToClient: readonly { taskId: string; name: string; reasons: readonly RiskReason[] }[];
+  /** Commitments owed to the client: whether each is late, and why it is late or at risk. */
+  owedToClient: readonly { taskId: string; name: string; late: boolean; reasons: readonly RiskReason[] }[];
   /** Communication items confirmed, and the parties none of them reaches. */
   communication: { items: number; unreached: readonly { id: string; name: string }[] };
   /**
@@ -201,6 +203,12 @@ const LOW: readonly Confidence[] = ['at_risk', 'will_miss'];
 function check(key: RingCheckKey, items: RingItem[] | null, when: 'attention' | 'late'): RingCheck {
   if (items === null) return { key, state: 'no_data', count: 0, items: [] };
   return { key, state: items.length > 0 ? when : 'fine', count: items.length, items };
+}
+
+/** The same for work that is late or at risk: red when any is late, else amber. The late work comes first, and its reason counts the two apart (`checkReason`). */
+function troubleCheck(key: RingCheckKey, items: RingItem[] | null): RingCheck {
+  const sorted = items && [...items.filter((i) => i.late).sort(byDate), ...items.filter((i) => !i.late)];
+  return check(key, sorted, sorted?.some((i) => i.late) ? 'late' : 'attention');
 }
 
 function countCheck(key: RingCheckKey, count: number | null, when: 'attention' | 'late'): RingCheck {
@@ -241,15 +249,17 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   const critical = new Set(r.criticalPath);
   const onPath = r.commitments.filter((c) => critical.has(c.taskId) && !c.done);
   const lowest = (owners: (typeof onPath)[number]['owners']) => owners.reduce<Confidence | null>((low, o) => lowerConfidence(low, o.confidence), null);
-  const atRisk = onPath
-    .filter((c) => {
-      const low = lowest(c.owners);
-      return low !== null && LOW.includes(low);
-    })
+  const says = (c: (typeof onPath)[number]) => {
+    const low = lowest(c.owners);
+    return low !== null && LOW.includes(low);
+  };
+  const inTrouble = onPath
+    .filter((c) => c.late || says(c))
     .map((c): RingItem => ({
       kind: 'task',
       id: c.taskId,
       name: c.name,
+      ...(c.late ? { late: true as const, date: c.due, other: c.otherDue ? { date: c.otherDue, source: null } : null } : {}),
       owners: c.owners.filter((o) => o.confidence !== null && LOW.includes(o.confidence) && o.on !== null).map((o) => ({ name: o.name, confidence: o.confidence!, on: o.on! })),
     }));
   const anyCheckin = onPath.some((c) => c.owners.some((o) => o.confidence !== null));
@@ -262,7 +272,7 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
   return [
     check('dates_missed', dated ? missed : null, 'late'),
     check('dates_expected_missed', dated ? expected : null, 'attention'),
-    check('critical_at_risk', anyCheckin ? atRisk : null, 'attention'),
+    troubleCheck('critical_at_risk', anyCheckin || inTrouble.length > 0 ? inTrouble : null),
     check('finish_after_contract', measured ? after : null, 'late'),
     check('dependencies_late', r.dependencies && r.dependencies.length > 0 ? lateDependencies : null, 'late'),
     check('duties_late', lateDuties, 'late'),
@@ -286,11 +296,11 @@ export function financeChecks(r: RingRecords): RingCheck[] {
 
 export function stakeholderChecks(r: RingRecords): RingCheck[] {
   const late = r.reports.late.map((x): RingItem => ({ kind: 'report', id: x.id, name: x.name, date: x.due })).sort(byDate);
-  const owed = r.owedToClient.filter((c) => c.reasons.length > 0).map((c): RingItem => ({ kind: 'task', id: c.taskId, name: c.name, reasons: [...c.reasons] }));
+  const owed = r.owedToClient.filter((c) => c.reasons.length > 0).map((c): RingItem => ({ kind: 'task', id: c.taskId, name: c.name, ...(c.late ? { late: true as const } : {}), reasons: [...c.reasons] }));
   const unreached = r.communication.unreached.map((p): RingItem => ({ kind: 'party', id: p.id, name: p.name }));
   return [
     check('reports_late', r.reports.rules === 0 ? null : late, 'late'),
-    check('owed_to_client_at_risk', r.owedToClient.length === 0 ? null : owed, 'attention'),
+    troubleCheck('owed_to_client_at_risk', r.owedToClient.length === 0 ? null : owed),
     check('parties_unreached', r.communication.items === 0 ? null : unreached, 'attention'),
     countCheck('engagement_gaps', r.engagement.set === 0 ? null : r.engagement.gaps, 'attention'),
     check('parties_quiet', r.partiesQuiet ? r.partiesQuiet.map((p): RingItem => ({ kind: 'party', id: p.id, name: p.name, date: p.since })) : null, 'attention'),

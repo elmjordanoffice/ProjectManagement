@@ -182,7 +182,7 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Scope | Client requests past their assessment date | – | Any | Never: none recorded is fine | Change log (3b) |
 | Schedule | Dates the contract sets that have passed, with their work not done (or, for a milestone owed to a party, neither done nor accepted) | – | Any | No task carries a contract deadline | Schedule deadlines and their sources; acceptances (3a) |
 | Schedule | Dates the contract sets that the Schedule expects to miss | Any | – | As above | The Schedule with unfinished work moved after today (section 6.1) |
-| Schedule | Work on the critical path whose owner says it is at risk or will miss | Any | – | No check-in on critical-path work | Check-ins; the critical path of the moved Schedule |
+| Schedule | Work on the critical path that is late, or whose owner says it is at risk or will miss; the two are counted apart, and late work is never counted at risk (`packages/domain/src/trouble.ts`) | At risk | Late | No check-in on critical-path work, and none of it late | Due dates; check-ins; the critical path of the moved Schedule |
 | Schedule | The likely finish against the contract date | – | After it | The forecast has too little data (section 6.3) | Section 6 |
 | Schedule | Dependencies past their needed-by date | – | Any | No dependency confirmed | Dependency log (3b) |
 | Schedule | Our contract duties past their date and not marked done | – | Any | No contract rule confirmed | Contract dates (3a); those under "Earlier" are left out |
@@ -191,7 +191,7 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Finance | Acceptances whose payment request is not sent | Any | – | Never: nothing accepted is fine | Payment requests (3a) |
 | Finance | Client payments past their due date | – | Any | Never | Payment requests (3a) |
 | Stakeholders | Reports due and not sent | – | Any | No report rule confirmed | Report rules (section 12.9) |
-| Stakeholders | Commitments owed to the client that are at risk, for any reason | Any | – | Nothing owed to the client | Commitments (`docs/commitments.md` section 4) |
+| Stakeholders | Commitments owed to the client that are late, or at risk for any reason, counted apart | At risk | Late | Nothing owed to the client | Commitments (`docs/commitments.md` section 4) |
 | Stakeholders | Parties no message in the communication plan reaches | Any | – | No communication item confirmed | Communication plan (3b) |
 | Stakeholders | People to manage closely who are less engaged than wanted | Any | – | Engagement not set for anyone to manage closely | Stakeholder register (3b), counts only |
 | Resources | People over capacity this week or next | – | Any | No one assigned | Workload (UX-52, UX-63) |
@@ -222,7 +222,7 @@ On 10 March 2027, before the journeys confirm anything:
 The **schedule** ring reads "4 need attention · 2 without data":
 - red: 1 contract date already missed, Solution design accepted, due 7 March 2027 (Annex B, M2);
 - amber: 5 contract dates expected to be missed. With unfinished work moved after today, Integration complete lands on 30 May 2027 (due 30 April 2027, Annex B, M3); Production environment ready on 30 May 2027 (due 13 May 2027, Annex B, B.5); Release for user acceptance testing on 11 July 2027 (due 15 June 2027, Clause 4.3, or 22 June 2027, Annex B, M4, while the contract gives both); User acceptance testing complete on 29 August 2027 (due 3 August 2027, Annex B, M5); and Go-live on 26 September 2027 (due 31 August 2027, Clause 4.4). Each says "if the rest goes to plan";
-- amber: 1 piece of critical-path work at risk, UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027;
+- red: 4 pieces of critical-path work late, each with its due date: UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027, Write the solution design document, Client review of the design and Solution design accepted;
 - red: the likely finish, 8 December 2027, is after the contract date;
 - without data: dependencies, because none is confirmed yet, and our contract duties, because the seed confirms no contract rule.
 

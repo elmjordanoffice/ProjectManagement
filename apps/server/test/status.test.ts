@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, createPool, DEMO, withContext } from '@almodeer/db';
 import { strFromU8, unzipSync } from 'fflate';
 import { evidenceText, FrozenReportContent, projectStatus, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/domain';
-import { ar, en, updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
+import { ar, checkReason, en, updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, OBSERVER } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -268,7 +268,7 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect(states('schedule')).toEqual({
       dates_missed: 'late',
       dates_expected_missed: 'attention',
-      critical_at_risk: 'attention',
+      critical_at_risk: 'late',
       finish_after_contract: 'late',
       dependencies_late: 'no_data',
       duties_late: 'no_data',
@@ -285,7 +285,10 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect(states('finance')).toMatchObject({ forecast_over: 'late', lines_over: 'fine' });
     // Qamar Health Cluster has been silent since 17 February 2027, but the review it owes waits for our two late designs, so it has not gone quiet (docs/foresight.md section 8.2).
     expect(by.stakeholders!.attention).toBe(1);
-    expect(states('stakeholders')).toMatchObject({ owed_to_client_at_risk: 'attention', parties_quiet: 'fine' });
+    expect(states('stakeholders')).toMatchObject({ owed_to_client_at_risk: 'late', parties_quiet: 'fine' });
+    // All of them are among the five late everywhere else, so none is told as at risk.
+    const reasons = (['schedule', 'stakeholders'] as const).flatMap((d) => by[d]!.checks.filter((c) => /at_risk$/.test(c.key)).map((c) => checkReason('en', c, { currency: 'SAR', digits: 2 })!.heading));
+    expect(reasons).toEqual(['4 pieces of critical-path work late', '1 commitment owed to the client late']);
     expect(by.stakeholders!.noData).toBe(3);
     expect(states('resources')).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
     // Sami and Tariq on the planned days, and Yousef, whose late design document still needs four days on top of the integration work.

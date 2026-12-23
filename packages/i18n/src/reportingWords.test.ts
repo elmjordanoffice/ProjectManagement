@@ -334,7 +334,21 @@ describe('the rings’ words (section 5)', () => {
       '1 contract date expected to be missed: Release for user acceptance testing is expected on 11 July 2027 if the rest goes to plan, due 15 June 2027 (Clause 4.3).',
     );
     const critical = { key: 'critical_at_risk' as const, state: 'attention' as const, count: 1, items: [{ name: 'UX design and clickable prototype', owners: [{ name: 'Dana Yassin', confidence: 'at_risk' as const, on: '2027-03-04' }] }] };
-    expect(checkReason('en', critical, SAR)!.line).toBe('1 piece of critical-path work at risk: UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027.');
+    expect(checkReason('en', critical, SAR)!.line).toBe('1 piece of critical-path work whose owner says it is at risk: UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027.');
+    // Past its date it is late, and never counted at risk (trouble.ts), here as on every page.
+    const past = { ...critical, state: 'late' as const, items: [{ ...critical.items[0]!, late: true as const, date: '2027-02-28' }] };
+    expect(checkReason('en', past, SAR)!.line).toBe('1 piece of critical-path work late: UX design and clickable prototype, due 28 February 2027, which Dana Yassin said was at risk on 4 March 2027.');
+    expect(plain(checkReason('ar', past, SAR)!.line)).toBe('أعمال على المسار الحرج فات موعدها: عمل واحد. «UX design and clickable prototype»، الاستحقاق 28 فبراير 2027، وتقدير Dana Yassin في 4 مارس 2027: «في خطر».');
+    expect(checkReason('en', { ...past, count: 3, items: [{ name: 'Write the design', late: true, date: '2027-02-14' }, ...critical.items, ...critical.items] }, SAR)!).toMatchObject({
+      heading: '1 piece of critical-path work late, and 2 whose owners say they are at risk',
+      items: ['Write the design, due 14 February 2027', expect.any(String), expect.any(String)],
+    });
+    const owed = { key: 'owed_to_client_at_risk' as const, state: 'late' as const, count: 1, items: [{ name: 'Solution design accepted', late: true as const, reasons: ['overdue'] }] };
+    expect(checkReason('en', owed, SAR)!.heading).toBe('1 commitment owed to the client late');
+    const risk = { name: 'Integration complete', reasons: ['lands_late'] };
+    expect(checkReason('en', { ...owed, count: 2, items: [...owed.items, risk] }, SAR)!.heading).toBe('1 commitment owed to the client late, and 1 at risk');
+    expect(checkReason('en', { ...owed, state: 'attention', items: [risk] }, SAR)!.heading).toBe('1 commitment owed to the client at risk');
+    expect(checkReason('ar', { ...owed, count: 3, items: [...owed.items, risk, risk] }, SAR)!.heading).toBe('التزامات مستحقة للعميل فات موعدها: التزام واحد، وفي خطر: التزامان');
     expect(checkReason('en', { key: 'finish_after_contract', state: 'late', count: 1, items: [{ name: 'Go-live', date: '2027-08-31', expected: '2027-12-08' }] }, SAR)!.line).toBe(
       'The likely finish at the pace so far, 8 December 2027, is after the contract date, 31 August 2027.',
     );

@@ -543,6 +543,7 @@ export interface RingCheckForWords {
     source?: string | null;
     other?: { date: string; source: string | null } | null;
     expected?: string | null;
+    late?: true;
     owners?: readonly { name: string; confidence: 'sure' | 'likely' | 'at_risk' | 'will_miss'; on: string }[];
     waitingFor?: { name: string; since: string } | null;
     reasons?: readonly string[];
@@ -564,10 +565,19 @@ type StepCheckKey = keyof typeof en.reporting.rings.checks;
 type ListedCheck = Exclude<StepCheckKey, 'finish_after_contract' | 'forecast_over' | 'engagement_gaps' | 'over_capacity'>;
 const isAgileCheck = (check: RingCheckForWords): check is RingCheckForWords & { key: AgileCheckForWords['key'] } => check.key in en.agile.rings.checks;
 
-/** One item of a check, in the words of its reason. */
-/** A contract date of a check, with both dates while the contract gives two: "due 7 March 2027 (Annex B, M2)". */
+/** A due date of a check, with both dates while the contract gives two: "due 7 March 2027 (Annex B, M2)". */
 const contractDueText = (locale: Locale, i: CheckItem) => contractDateText(locale, { due: i.date!, source: i.source ?? null, other: i.other ?? null }, { sources: true });
 
+/** How many pieces are late and how many at risk, counted apart as on every page: "1 commitment owed to the client late, and 2 at risk". */
+function lateAndAtRisk(locale: Locale, w: { heading: Plural; late: Plural; lateAndAtRisk: Plural }, items: RingCheckForWords['items']): string {
+  const late = items.filter((i) => i.late).length;
+  const atRisk = items.length - late;
+  if (late === 0) return pluralise(locale, w.heading, atRisk);
+  const first = pluralise(locale, w.late, late);
+  return atRisk === 0 ? first : pluralise(locale, w.lateAndAtRisk, atRisk, { late: first });
+}
+
+/** One item of a check, in the words of its reason. */
 function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { currency: string; digits: number }): string {
   const c = words(locale).rings.checks;
   // A name typed as a sentence loses its full stop inside the line; the record keeps it as typed.
@@ -586,10 +596,12 @@ function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { curr
       return interpolate(c.dates_expected_missed.item, { name, expected: expectedText(locale, { restToPlan: i.expected!, atPace: null })!, due: contractDueText(locale, i) });
     case 'critical_at_risk': {
       const owners = i.owners ?? [];
+      const due = i.late ? contractDueText(locale, i) : '';
+      if (owners.length === 0) return interpolate(c.critical_at_risk.past, { name, due });
       const worst = owners.some((o) => o.confidence === 'will_miss') ? 'will_miss' : 'at_risk';
       const saying = owners.filter((o) => o.confidence === worst);
       const on = saying.map((o) => o.on).sort().at(-1)!;
-      return interpolate(c.critical_at_risk[worst], { name, owners: nameList(locale, saying.map((o) => o.name)), date: longDate(locale, on) });
+      return interpolate(c.critical_at_risk[i.late ? (`past_${worst}` as const) : worst], { name, due, owners: nameList(locale, saying.map((o) => o.name)), date: longDate(locale, on) });
     }
     case 'dependencies_late':
       return interpolate(c.dependencies_late.item, { name, date });
@@ -665,7 +677,9 @@ export function checkReason(locale: Locale, check: RingCheckForWords, money: { c
   const heading =
     key === 'dates_missed' || key === 'dates_expected_missed'
       ? missedCountText(locale, key === 'dates_missed' ? 'missed' : 'expected', check.count)
-      : pluralise(locale, (c[key] as { heading: Plural }).heading, check.count);
+      : key === 'critical_at_risk' || key === 'owed_to_client_at_risk'
+        ? lateAndAtRisk(locale, c[key], check.items)
+        : pluralise(locale, (c[key] as { heading: Plural }).heading, check.count);
   const items = check.items.map((i) => checkItem(locale, key, i, money));
   return { heading, items, line: interpolate(w.line, { heading, items: items.join(w.itemJoin) }) };
 }

@@ -219,9 +219,15 @@ export const reportingEn = {
       dates_missed: { item: '{name}, {due}' },
       dates_expected_missed: { item: '{name} is expected on {expected}, {due}' },
       critical_at_risk: {
-        heading: plural({ one: '1 piece of critical-path work at risk', other: '{count} pieces of critical-path work at risk' }),
+        /** Late and at risk are counted apart, as on every page: past its date, and not late but its owner says it may be. */
+        heading: plural({ one: '1 piece of critical-path work whose owner says it is at risk', other: '{count} pieces of critical-path work whose owners say they are at risk' }),
+        late: plural({ one: '1 piece of critical-path work late', other: '{count} pieces of critical-path work late' }),
+        lateAndAtRisk: plural({ one: '{late}, and 1 whose owner says it is at risk', other: '{late}, and {count} whose owners say they are at risk' }),
+        past: '{name}, {due}',
         at_risk: '{name}, which {owners} said was at risk on {date}',
         will_miss: '{name}, which {owners} said will miss its date, on {date}',
+        past_at_risk: '{name}, {due}, which {owners} said was at risk on {date}',
+        past_will_miss: '{name}, {due}, which {owners} said will miss its date, on {date}',
       },
       finish_after_contract: { likely: 'The likely finish at the pace so far, {likely}, is after the contract date, {contract}.', tooSlow: 'At the pace so far no likely finish can be given: the work would take more than five times as long as planned.' },
       dependencies_late: { heading: plural({ one: '1 dependency past its needed-by date', other: '{count} dependencies past their needed-by date' }), item: '{name}, needed by {date}' },
@@ -231,7 +237,12 @@ export const reportingEn = {
       acceptances_unbilled: { heading: plural({ one: '1 acceptance with no payment request sent', other: '{count} acceptances with no payment request sent' }), item: '{name}, accepted on {date}' },
       payments_overdue: { heading: plural({ one: '1 client payment past its due date', other: '{count} client payments past their due date' }), item: '{name}, {amount}, due {date}' },
       reports_late: { heading: plural({ one: '1 report due and not sent', other: '{count} reports due and not sent' }), item: '{name}, due {date}' },
-      owed_to_client_at_risk: { heading: plural({ one: '1 commitment owed to the client at risk', other: '{count} commitments owed to the client at risk' }), item: '{name}: {why}' },
+      owed_to_client_at_risk: {
+        heading: plural({ one: '1 commitment owed to the client at risk', other: '{count} commitments owed to the client at risk' }),
+        late: plural({ one: '1 commitment owed to the client late', other: '{count} commitments owed to the client late' }),
+        lateAndAtRisk: plural({ one: '{late}, and 1 at risk', other: '{late}, and {count} at risk' }),
+        item: '{name}: {why}',
+      },
       parties_unreached: { heading: plural({ one: '1 party that no message in the communication plan reaches', other: '{count} parties that no message in the communication plan reaches' }), item: '{name}' },
       parties_quiet: {
         heading: plural({ one: '1 party gone quiet while it owes work soon', other: '{count} parties gone quiet while they owe work soon' }),
