@@ -5,6 +5,8 @@ export { Wait } from './Wait';
 export { MovingWork, useMovingWorkList } from './MovingWork';
 export { Countdown, HowFar, TwoWaits } from './Spans';
 export { Given, Term } from './Given';
+export { Slips } from './Slips';
+export { Finishes } from './Finishes';
 export { Steps } from './Steps';
 export { DayRuler } from './DayRuler';
 export { RatingSquare } from './RatingSquare';

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
+import type { StoneState } from '@almodeer/charts';
 import type { WorkCalendar } from '@almodeer/domain';
-import type { Day, Due, Person, Press, Span } from '../../kit/hand';
+import type { Day, Due, Landing, Person, Press, Span } from '../../kit/hand';
 import type { ListPanelProps } from '../../kit/parts/contract';
 
 /** The drawings of people and work, as a page hands them over (docs/ui/house-style.md 6.3). */
@@ -235,6 +236,57 @@ export interface StepsProps {
   steps: readonly { id: string; who: Person; name: string; note: ReactNode; /** Its share of the width beside the others. */ wide?: number }[];
   /** `count` are drawn, a stone each. */
   after?: { count: number; words: string; rest: string } | null;
+}
+
+/** One of the contract's dates, and the day it lands. */
+export interface ContractDay {
+  id: string;
+  name: string;
+  due: Due;
+  /** Null where the reader reads no forecast, or there is none. */
+  lands: Day | null;
+  /** It is done; `metOn` is the day, where one is recorded. */
+  met: boolean;
+  metOn: Day | null;
+  /** One short line where the date needs a word. */
+  note?: string | null;
+}
+
+/** `Slips`: several of the contract's dates, a row each, on one calendar. */
+export interface SlipsProps {
+  today: Day;
+  /** What a screen reader hears for the picture before its rows. */
+  label: string;
+  dates: readonly ContractDay[];
+  /** Opens the list, from the line that says how many dates the drawing left out. */
+  onList: () => void;
+}
+
+/** One project on a calendar shared with others. */
+export interface ProjectEnd {
+  id: string;
+  name: string;
+  /** How it stands, as a stone and its word; null where the reader isn't told, or there is no status yet. */
+  status: { stone: Extract<StoneState, 'done' | 'risk' | 'late'>; words: string } | null;
+  /** A line under its name. */
+  note?: string | null;
+  start: Day | null;
+  due: Due | null;
+  /** Null where the reader reads no forecast. */
+  lands: Landing | null;
+  met: boolean;
+  metOn: Day | null;
+  open: Press;
+  /** It couldn't be loaded: asking again is all it offers. */
+  lost?: { onAgain: () => void } | null;
+}
+
+/** `Finishes`: several projects on one calendar, each with the contract's date and where it is heading. */
+export interface FinishesProps {
+  today: Day;
+  label: string;
+  projects: readonly ProjectEnd[];
+  onList: () => void;
 }
 
 /** 1 to 5: rare to almost certain, negligible to severe. */

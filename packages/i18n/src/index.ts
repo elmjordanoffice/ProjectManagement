@@ -40,6 +40,7 @@ export * from './names';
 export * from './troubleWords';
 export * from './finishWords';
 export * from './slipWords';
+export * from './landsWords';
 export * from './chainWords';
 export * from './dayWords';
 export * from './mineDayWords';

@@ -2,10 +2,12 @@
 export type { WorkPlace, WorkRoom } from './room';
 export * from './cascade';
 export * from './chain';
+export * from './finishes';
 export * from './given';
 export * from './moves';
 export * from './rating';
 export * from './ruler';
+export * from './slips';
 export * from './spans';
 export * from './travel';
 export * from './wait';
