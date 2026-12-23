@@ -51,7 +51,7 @@ test('PF1: Noura lands on the portfolio, reads its sentence and each finish agai
   // Spaces may be kept unbroken inside a date, so any space matches.
   const named = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}$`);
   await expect(rows(page).nth(0)).toHaveAccessibleName(named('Qamar patient portal At risk Likely 8 Dec 2027 at the pace so far · contract 31 Aug 2027 · After its contract date'));
-  await expect(rows(page).nth(1)).toHaveAccessibleName(named('Qamar lab results app Finished Finished 3 Nov 2026 · contract 30 Sep 2026 · After its contract date'));
+  await expect(rows(page).nth(1)).toHaveAccessibleName(named('Qamar lab results app Finished Finished 28 Oct 2026 · contract 30 Sep 2026 · After its contract date'));
   await expect(rows(page).nth(2)).toHaveAccessibleName(named('Wadi Ghaim refill app On track Likely 15 Jul 2027 at the pace so far · contract 29 Jul 2027'));
   // The desktop's columns beside each row: open commitments late by their dates, risks needing attention, open decisions.
   await expect(page.getByRole('group', { name: 'Late by their dates: 5' })).toHaveCount(1);
@@ -125,8 +125,8 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   await rows(page).nth(1).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Qamar lab results app' })).toBeVisible();
   await expect(page.getByTestId('portfolio-project-sentence')).toHaveText(
-    // A finished project reads its done day against its contract date, never "On track" (E144).
-    'Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
+    // A finished project reads the day it was delivered against its contract date, never "On track" (E144, E164).
+    'Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.',
     { timeout: 30_000 },
   );
   const closure = page.getByTestId('portfolio-closure');
