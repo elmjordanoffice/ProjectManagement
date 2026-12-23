@@ -1,14 +1,21 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLanding, useLook } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { sinceOpen, type SinceLineView } from '../since/lines';
 import { PAGE_HREF } from '../shell/navOrder';
 import { useSession } from '../state/session';
+import { isWeb } from '../ui/web';
 import type { DayPage } from './day';
+
+/** Where a question stands on the page it is answered on, for what names it elsewhere on the page. */
+export const askPlace = (decisionId: string) => `ask-${decisionId}`;
 
 /** What changed since the reader last cleared this page's list, and the two ways a line leaves it: it is opened, or all of them are marked as seen. */
 export function useSince({ away, go, open, openTask, projectId, shut, space }: Pick<DayPage, 'away' | 'go' | 'open' | 'openTask' | 'projectId' | 'shut' | 'space'>) {
   const { projectRole, setProject } = useSession();
+  const { still } = useLook();
+  const land = useLanding();
   const trpc = useTRPC();
   const qc = useQueryClient();
   const input = { projectId, space };
@@ -22,6 +29,14 @@ export function useSince({ away, go, open, openTask, projectId, shut, space }: P
   const newest = list.data?.newest ?? null;
   const follow = (line: SinceLineView) => {
     openLine.mutate({ ...input, lineId: line.id, newest: newest ?? line.at });
+    // A question the reader is asked stands on this page: the list closes, and the page goes to it.
+    const asked = isWeb && 'decision' in line.opens ? document.getElementById(askPlace(line.opens.decision)) : null;
+    if (asked) {
+      shut();
+      land(asked.id);
+      setTimeout(() => asked.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }), 0);
+      return;
+    }
     const to = sinceOpen(line.opens, projectRole);
     // The sponsor reads the status and the money on this page: what is behind them is its own panel.
     if ('href' in to && to.href === PAGE_HREF.sponsorHome) return away ? setProject(projectId) : open('know');

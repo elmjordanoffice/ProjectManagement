@@ -41,6 +41,8 @@ export const sponsorEn = {
       line: '{owner}; {review}.',
       lineNoResponse: '{owner}; {review}. {response}.',
     },
+    /** Said by the screenshot matrix's picture of an answer. */
+    asks: { buttons: { approve: 'Approve' }, sheetTitle: { approve: 'Approve' } },
     /** A sponsor of several projects: the short list, worst first. */
     projects: {
       likely: 'Likely {date}, at the pace so far',

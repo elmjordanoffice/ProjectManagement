@@ -36,11 +36,13 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
   const w = slipWords(locale);
   const { lands, change } = plans[shown]!;
   const [plans_, paced] = [open.some((one) => landingOf(lands, one).plan), open.some((one) => landingOf(lands, one).pace)];
+  /** What the list's first line says they all rest on: the pace, unless some of them have no date at that pace. A row that rests on the other says so. */
+  const rests = paced && !open.some((one) => landingOf(lands, one).plan && !landingOf(lands, one).pace) ? 'pace' : 'plan';
   const due = (one: Milestone) => interpolate(w.dueRow, { date: slipDue(at, one.due, true) });
   const goes = landingOf(lands, goLive).plan;
 
   /** Where it lands, how late that is, and what it rests on where that isn't what the list's first line says. */
-  const end = (one: Milestone, on: string, basis: boolean) => {
+  const end = (one: Milestone, on: string, basis: 'plan' | 'pace' | null) => {
     const late = on > one.due.on;
     return (
       <View style={{ alignItems: 'flex-end' }}>
@@ -50,9 +52,9 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
         <Words as="note" weight="400" align="end" tone={late ? 'lateInk' : 'mute'} piece>
           {landedLateness(locale, on, one.due)}
         </Words>
-        {basis ? (
+        {basis && basis !== rests ? (
           <Words as="note" weight="400" align="end" tone="mute">
-            {slipBasis(locale, ['plan'], true)}
+            {slipBasis(locale, [basis], true)}
           </Words>
         ) : null}
       </View>
@@ -62,13 +64,13 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
     const { id, name } = one;
     const { plan, pace } = landingOf(lands, one);
     const on = pace ?? plan;
-    if (one.metOn) return { id, name, note: due(one), end: end(one, one.metOn, false), state: 'done' };
+    if (one.metOn) return { id, name, note: due(one), end: end(one, one.metOn, null), state: 'done' };
     if (one.delivered) {
       const said = deliveryWords(locale, at.today, one.delivered);
       return { id, name, note: <Lines of={[due(one), said.waits]} />, end: <DeliveredEnd on={said.on} after={said.after} /> };
     }
     if (!on) return { id, name, note: null, end: <Words as="note" weight="600" align="end" piece>{slipDue(at, one.due, true)}</Words> };
-    return { id, name, note: <Lines of={[due(one), pace && plan ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null]} />, end: end(one, on, paced && !pace) };
+    return { id, name, note: <Lines of={[due(one), pace && plan ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null]} />, end: end(one, on, pace ? 'pace' : 'plan') };
   };
   const roomy = (one: Milestone): Item => {
     const { plan } = landingOf(lands, one);
@@ -81,7 +83,7 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
     return !!plan && !!goes && plan < goes;
   };
   const [free, tight] = [apart.filter(hasRoom), apart.filter((one) => !hasRoom(one))];
-  const note = paced ? (change ? w.list.paceChange : w.list.pace) : plans_ ? (change ? w.list.planChange : w.list.plan) : w.list.contract;
+  const note = paced && rests === 'pace' ? (change ? w.list.paceChange : w.list.pace) : plans_ ? (change ? w.list.planChange : w.list.plan) : w.list.contract;
   return {
     title: w.list.title,
     note,

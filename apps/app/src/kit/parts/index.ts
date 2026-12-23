@@ -6,7 +6,7 @@ export { Answers, Choices, Filter, Stepper, Tries } from './Choosing';
 export { DayChoice } from './DayChoice';
 export { Field, Reason } from './Fields';
 export { FullTable } from './FullTable';
-export { useLanding } from './landing';
+export { useLanding, usePlace } from './landing';
 export { Heading, LargeThing } from './LargeThing';
 export { Deck, Strip } from './Matters';
 export { Menu } from './Menu';

@@ -24,7 +24,6 @@ export const sinceAr: typeof sinceEn = {
   }),
   showEarlier: 'عرض التغييرات الأقدم',
   loadFailed: 'تعذّر تحميل ما تغيّر.',
-  preview: 'منذ آخر زيارة لك، بحسب زياراتك أنت. لا تظهر هنا قائمة {name}.',
   detail: '{who} · {when}',
   overdueSince: 'فات موعده منذ {date}',
   lines: {

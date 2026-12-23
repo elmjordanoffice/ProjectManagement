@@ -11,7 +11,7 @@ import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFr
 import { inKnowledge } from '../knowledge/place';
 import { useSession } from '../state/session';
 import { BarActionsContext, PageSkeleton, PageTitleContext, isWeb, useDocumentTitle, web, type BarAction } from '../ui';
-import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK } from './nav';
+import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
 import { inOrganisation, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
 
@@ -37,8 +37,9 @@ function useTitle(name: string | null): void {
   const section = sectionFor(pathname);
   const home = spaceHomeOf(pathname);
   const organisation = inOrganisation(pathname);
-  // The person's own settings, the organisation's pages, Knowledge and a new project belong to no open project.
-  const outside = pathname === '/settings' || organisation || inKnowledge(pathname) || pathname === '/projects/new';
+  const all = useAllProjectsShown();
+  // All of the person's projects, their own settings, the organisation's pages, Knowledge and a new project belong to no open project.
+  const outside = all || pathname === '/settings' || organisation || inKnowledge(pathname) || pathname === '/projects/new';
   const place = section
     ? PAGES[section].label(m)
     : home
@@ -56,7 +57,7 @@ function useTitle(name: string | null): void {
                 : undefined;
   // A section's own page is titled as the navigation names it; a page inside one by its heading, once it has one.
   const inside = section !== null && pathname !== PAGES[section].href;
-  useDocumentTitle(inside ? (name ?? place) : place, outside ? undefined : project?.name, m.common.appName);
+  useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : place, outside ? undefined : project?.name, m.common.appName);
 }
 
 /** A page that is opened starts at its top, and takes the keyboard where what was pressed is gone with the page before it. */

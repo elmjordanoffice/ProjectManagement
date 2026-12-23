@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { sponsorDayWords } from '@almodeer/i18n';
-import { Act, Acts, Answers, Choices, Done, Field, Go, NotSaved, Panel, useLook, usePage, Words } from '../../kit';
+import { Act, Acts, Answers, Choices, Done, Field, Go, NotSaved, Panel, useLook, usePage, usePlace, Words } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { Talk } from '../../status/Talk';
 import { useDayPage } from '../day';
+import { askPlace } from '../useSince';
 import type { DecideMatter } from './sponsor';
 
 /** A server keeps a reason of one line. */
@@ -70,6 +71,7 @@ function Ask({ matter, managerName, titled }: { matter: DecideMatter; managerNam
   const say = useSponsorWords();
   const { ask } = matter;
   const phone = layout === 'phone';
+  const place = usePlace<ComponentRef<typeof View>>(askPlace(ask.id));
   const [chosen, setChosen] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const { busy, error } = visit.of(matter.key);
@@ -86,7 +88,7 @@ function Ask({ matter, managerName, titled }: { matter: DecideMatter; managerNam
   };
   const oneLine = errorCode(error) === 'oneLineReason';
   return (
-    <View role="region" aria-label={ask.question}>
+    <View ref={place} nativeID={askPlace(ask.id)} role="region" aria-label={ask.question}>
       {ask.decideBy || ask.remindedOn ? (
         <Words as="note" tone="mute" style={{ marginBottom: 10 }}>
           {ask.decideBy ? (

@@ -19,15 +19,17 @@ export interface HeldProject {
 export function projectEnd(locale: Locale, today: string, { id, name, startsOn }: HeldProject, read: AppRouterOutputs['status']['finishes'][number] | undefined, more: { open: Press; note?: string | null }): ProjectEnd {
   const met = read?.live?.done ?? false;
   const finish = read?.finish;
-  // A reader without the forecast is told it of the project alone, by the same day (E168).
-  const delivered = met ? null : (finish?.delivered ?? (read?.live?.deliveredOn ? deliveredOf({ status: 'not_started', deliveredOn: read.live.deliveredOn, deliveredTo: read.live.deliveredTo, dates: read.contract ? [read.contract] : [] }) : null));
+  // Whoever isn't given how the project stands isn't told either that it went live, or was delivered, after the contract's date.
+  const contract = met && !read?.status ? null : (read?.contract ?? null);
+  // A reader without the forecast is told of a delivery of the project alone (E168).
+  const delivered = met ? null : (finish?.delivered ?? (read?.live?.deliveredOn ? deliveredOf({ status: 'not_started', deliveredOn: read.live.deliveredOn, deliveredTo: read.live.deliveredTo, dates: [] }) : null));
   return {
     id,
     name,
     status: read?.status ? { stone: stateStone(read.status), words: met ? landsWords(locale, today).wentLive : projectStatusWord(locale, read.status) } : null,
     note: more.note ?? null,
     start: startsOn,
-    due: read?.contract ? { on: read.contract } : null,
+    due: contract ? { on: contract } : null,
     delivered,
     lands: finish && !finish.finished && !delivered ? { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } : null,
     met,

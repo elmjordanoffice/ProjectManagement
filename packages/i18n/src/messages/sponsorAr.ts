@@ -39,6 +39,8 @@ export const sponsorAr: typeof sponsorEn = {
       line: '{owner}؛ {review}.',
       lineNoResponse: '{owner}؛ {review}. {response}.',
     },
+    /** Said by the screenshot matrix's picture of an answer. */
+    asks: { buttons: { approve: 'موافقة' }, sheetTitle: { approve: 'موافقة' } },
     projects: {
       likely: 'المتوقَّع {date} بالوتيرة الحالية',
       restToPlan: 'إذا سار باقي العمل وفق الخطة: {date}',
