@@ -1,9 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import Svg from 'react-native-svg';
-import { PROJECT_LINE, projectLine, projectsCalendar } from '@almodeer/charts';
-import { dateBasis, frameWords, interpolate, isolate, keptDroppedText, messages } from '@almodeer/i18n';
-import { Shapes } from '@/drawings';
+import { frameWords, interpolate, isolate, keptDroppedText, messages } from '@almodeer/i18n';
 import {
   AccountMenu,
   Band,
@@ -22,7 +19,6 @@ import {
   type Draft,
   type FoundGroup,
   type FrameFacts,
-  type GoLiveDrawings,
   type InFrame,
   type KeptFold,
   type Opened,
@@ -32,7 +28,7 @@ import {
   type SearchPanelProps,
   type Standing,
 } from '@/kit';
-import type { GoLiveProps } from '@/drawings/slip/contract';
+import type { GoLiveProps } from '@/drawings';
 import {
   BookOpenTextIcon,
   BuildingsIcon,
@@ -67,46 +63,6 @@ const LONG_AR = 'منصة المواعيد والإحالات الوطنية ل�
 const LAYLA: Person = { name: 'Layla Haddad', initials: 'LH', side: 'you' };
 const YOUSEF: Person = { name: 'Yousef Karim', initials: 'YK', side: 'us' };
 const RAMI: Person = { name: 'Rami Aoun', initials: 'RA', side: 'vendor' };
-
-/** Stands in for go-live's own drawings, which another track draws. */
-function Line(dates: GoLiveProps) {
-  const { locale, rtl } = useLook();
-  const line = projectLine(196, dates, projectsCalendar([dates], 196));
-  const heading = dates.metOn ? null : (dates.lands.pace ?? dates.lands.plan);
-  const late = !!heading && heading > dates.due.on;
-  return (
-    <View style={{ gap: 4 }}>
-      <View aria-hidden style={{ height: PROJECT_LINE.height, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
-        <Svg width={196} height={PROJECT_LINE.height} style={{ overflow: 'visible' }}>
-          <Shapes of={line.shapes} />
-        </Svg>
-      </View>
-      <Words as="small" weight="400" tone="mute">
-        {dates.metOn ? dateBasis(locale, 'live', dates.metOn) : dateBasis(locale, 'contract', dates.due.on, dates.due.or)}
-      </Words>
-      {heading ? (
-        <Words as="small" weight={late ? '500' : '400'} tone={late ? 'lateInk' : 'mute'}>
-          {dateBasis(locale, dates.lands.pace ? 'pace' : 'plan', heading)}
-        </Words>
-      ) : null}
-    </View>
-  );
-}
-
-function Said(dates: GoLiveProps) {
-  const { locale } = useLook();
-  const say = useSay();
-  const on = dates.lands.pace ?? dates.lands.plan ?? dates.due.on;
-  const basis = dates.lands.pace ? 'pace' : dates.lands.plan ? 'plan' : 'contract';
-  return (
-    <Words as="small" weight="500" tone="mute">
-      {`${say('Go-live', 'التشغيل')} `}
-      <Words tone={on > dates.due.on ? 'lateInk' : 'mute'}>{dateBasis(locale, basis, on)}</Words>
-    </Words>
-  );
-}
-
-const drawings: GoLiveDrawings = { Line, Words: Said };
 
 const link = (id: string, words: string): PageLink => ({ id, words, href: `/plan/${id}` });
 
@@ -271,7 +227,6 @@ function Whole({ facts, open = null, kept: first, is, projects, deputy, search, 
   return (
     <Frame
       facts={facts(say)}
-      goLive={drawings}
       kept={kept}
       onKept={setKept}
       opened={standing.over ?? (standing.deputy ? 'deputy' : null)}

@@ -2,7 +2,10 @@ import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactN
 import { View } from 'react-native';
 import { slipByDay, slipChanged, slipDated, slipText, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
 import { corners, formOf } from '@almodeer/tokens';
+import { edge } from '../../kit/edge';
 import { useLook } from '../../kit/look';
+import { choiceRing, ChoiceRing } from '../../kit/parts/Choosing';
+import { moveTo } from '../../kit/parts/keys';
 import { Target, type TargetNode } from '../../kit/Target';
 import { Words } from '../../kit/Words';
 import { isWeb } from '../../ui/web';
@@ -84,8 +87,7 @@ export function Changes(props: ChangesProps) {
   const form = Math.min(formOf('compare', width, scale), fits ? 2 : 1);
   // One stop for the keyboard. The arrows go round, and choose as they go; those that point across follow the page.
   const keys = (e: KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[e.key];
-    const next = e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : step ? (at + step + options.length) % options.length : null;
+    const next = moveTo(e.key, at, options.length, rtl);
     if (next === null) return;
     e.preventDefault();
     nodes.current[next]?.focus();
@@ -199,17 +201,10 @@ function Columns({ options, bases, at, radio }: FormProps) {
         <Target
           key={option.id ?? ''}
           {...radio(i)}
-          style={({ hovered }) => ({
-            flex: 1,
-            flexBasis: 0,
-            minWidth: 0,
-            paddingVertical: 14,
-            paddingStart: 16,
-            paddingEnd: 10,
-            borderRadius: corners.choice,
-            backgroundColor: hovered ? c.hover : undefined,
-            boxShadow: i === at ? `inset 0px 0px 0px 2px ${c.ink}` : undefined,
-          })}
+          style={({ hovered }) => [
+            { flex: 1, flexBasis: 0, minWidth: 0, paddingVertical: 14, paddingStart: 16, paddingEnd: 10, borderRadius: corners.choice, backgroundColor: hovered ? c.hover : undefined },
+            i === at ? edge(c.ink, 2) : null,
+          ]}
         >
           {cell('name', i, <Name option={option} as="note" />)}
           {option.stays
@@ -224,16 +219,12 @@ function Columns({ options, bases, at, radio }: FormProps) {
   );
 }
 
-const RING = 20;
-
 /** One under the other, with a ring to choose by. Its days stand at the end of the line, or under the name. */
 function Rows({ options, bases, at, radio, ends, under }: FormProps) {
   const { c, locale, scale } = useLook();
   const words = slipWords(locale);
   const w = words.changes;
-  const [ring, gap, dates] = [RING * Math.min(scale, 1.3), ends ? 14 : 12, DATES * scale];
-  /** The ring is level with the first line of the name, at any size of text. */
-  const level = (22 * scale - ring) / 2;
+  const [ring, gap, dates] = [choiceRing(scale), ends ? 14 : 12, DATES * scale];
   const both = dates * bases.length + gap * (bases.length - 1);
   return (
     <>
@@ -253,7 +244,7 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
           <Target {...radio(i)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap, minHeight: 52, paddingVertical: 12 }}>
             {({ hovered }) => (
               <>
-                <View style={{ width: ring, height: ring, marginTop: level, borderRadius: ring / 2, borderWidth: i === at ? ring * 0.3 : 1.5, borderColor: i === at ? c.ink : c.control }} />
+                <ChoiceRing on={i === at} />
                 <View style={{ flex: 1, minWidth: 0, paddingEnd: ends ? 20 : 0 }}>
                   <Name option={option} as="body" hovered={hovered} />
                   {ends ? null : option.stays ? (

@@ -8,31 +8,16 @@ export interface ProjectDates {
   start: string;
   /** The contract's date; two while nobody has settled which holds. */
   due: { on: string; or?: string | null };
-  lands: { plan: string | null; pace: string | null };
+  /** Null where the reader reads no forecast. */
+  lands: { plan: string | null; pace: string | null } | null;
   /** The day it went live. */
   metOn?: string | null;
 }
 
-/** A forecast with what it rests on. */
-export interface ProjectHeading {
-  on: string;
-  basis: 'plan' | 'pace';
-  late: boolean;
-}
-
-/** The date a contract holds a project to: the later of two that nobody has settled. */
-const last = ({ due }: ProjectDates) => (due.or && due.or > due.on ? due.or : due.on);
-
-/**
- * The one date a small line says a project is heading to. The pace so far is said once it is past the contract; until
- * then the plan is, so a project in time isn't measured by its slow start. Nothing where nothing can be forecast yet.
- */
-export function headingOf(dates: ProjectDates): ProjectHeading | null {
-  const { plan, pace } = dates.lands;
-  if (dates.metOn) return null;
-  const say = (on: string, basis: ProjectHeading['basis']) => ({ on, basis, late: on > last(dates) });
-  if (pace && (!plan || pace > last(dates))) return say(pace, 'pace');
-  return plan ? say(plan, 'plan') : null;
+/** Where a project's line lands: at the pace so far, as its words say (`goLiveDays`). Nothing where nothing can be forecast yet. */
+export function headingOf({ due, lands, metOn }: ProjectDates): { on: string; late: boolean } | null {
+  const on = metOn ? null : lands?.pace;
+  return on ? { on, late: on > due.on } : null;
 }
 
 export interface ProjectsCalendar {
@@ -45,7 +30,7 @@ const END = 8;
 
 /** One calendar for every project in a list, so that their lines can be compared and Today stands in one place. */
 export function projectsCalendar(projects: readonly ProjectDates[], width: number): ProjectsCalendar {
-  const days = projects.flatMap((p) => [p.start, p.today, p.metOn ?? headingOf(p)?.on ?? p.today, last(p)]).map(dayNumber);
+  const days = projects.flatMap((p) => [p.start, p.today, p.metOn ?? headingOf(p)?.on ?? p.today, p.due.on, p.due.or ?? p.due.on]).map(dayNumber);
   const from = Math.min(...days);
   const scale = dayScale(from, Math.max(from + 1, ...days), 1, width - END);
   return { width, at: (date) => scale.at(dayNumber(date)) };
@@ -66,7 +51,7 @@ export function projectLine(width: number, dates: ProjectDates, calendar: Projec
   const going = headingOf(dates);
   const today = calendar.at(dates.today);
   const start = calendar.at(dates.start);
-  const due = calendar.at(last(dates));
+  const due = calendar.at(dates.due.on);
   const now: Shape = { d: down(today, 1, height - 1), line: 'today', width: 2.5, round: true };
   const promised = [dates.due.on, ...(dates.due.or ? [dates.due.or] : [])].flatMap((on) => diamond('promised', calendar.at(on), y, { r: mark }));
   if (dates.metOn) {

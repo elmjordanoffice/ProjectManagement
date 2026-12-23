@@ -6,6 +6,7 @@ import { CHAIN_REACH, dayNumber, heldBy, layChain, type ChainData, type ChainLai
 import { detailLine, personName } from '@almodeer/i18n';
 import { movement } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
+import { Act } from '../../kit/parts/Buttons';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
 import { web } from '../../ui/web';
@@ -13,7 +14,7 @@ import { Drawing, type Label } from '../Drawing';
 import { Face } from '../marks';
 import { Shapes } from '../Shapes';
 import type { ChainListProps, ChainProps, DrawnList, LateWork, Step } from './contract';
-import { DateEnd, placed, Small, useAxisWords, useChainWords, useNames, useWorkRoom } from './shared';
+import { DateEnd, placed, useAxisWords, useChainWords, useNames, useWorkRoom } from './shared';
 
 const daysSince = (day: string, today: string) => dayNumber(today) - dayNumber(day);
 
@@ -119,7 +120,11 @@ export function Chain(props: ChainProps) {
             </Words>
           );
         case 'more':
-          return <Small words={say.moreLate(late.length - laid.rows.length, standing)} onPress={onList} />;
+          return (
+            <Act small onPress={onList}>
+              {say.moreLate(late.length - laid.rows.length, standing)}
+            </Act>
+          );
         case 'waiting': {
           const all = say.waiting(waiting, freed);
           const others = places.flatMap((r, i) => (r.alone > 0 ? [{ i, n: r.alone }] : []));

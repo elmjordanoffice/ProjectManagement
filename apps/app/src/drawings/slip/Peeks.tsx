@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { isoOfDay, type SlipPeek } from '@almodeer/charts';
 import { slipDated, slipText, slipWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { useLook } from '../../kit/look';
+import { Glass } from '../../kit/frame/Glass';
 import { Target } from '../../kit/Target';
 import { isWeb } from '../../ui/web';
 import type { SlipHand } from './facts';
@@ -40,7 +40,6 @@ export function Peeks({ of, hand, width }: { of: readonly SlipPeek[]; hand: Slip
 
 /** A word over a mark. It keeps inside the drawing, and Escape puts it away. */
 function Tip({ at, width, of, onPut }: { at: number; width: number; of: ReturnType<typeof slipDated>; onPut: () => void }) {
-  const { c, float } = useLook();
   const [own, setOwn] = useState<number | null>(null);
   useEffect(() => {
     if (!isWeb) return;
@@ -55,9 +54,9 @@ function Tip({ at, width, of, onPut }: { at: number; width: number; of: ReturnTy
   const start = Math.max(0, Math.min(at - (own ?? 0) / 2, width - (own ?? 0)));
   return (
     <View aria-hidden style={{ position: 'absolute', bottom: REACH / 2 + OVER, start: start - at + REACH / 2, width: Math.min(width, 420), alignItems: 'flex-start', opacity: own === null ? 0 : 1 }}>
-      <View onLayout={(e) => setOwn(e.nativeEvent.layout.width)} style={{ paddingVertical: 6, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: c.raised, boxShadow: `0px 0px 0px 1px ${c.glassEdge}, ${float}` }}>
+      <Glass kind="panel" radius={corners.field} onLayout={(e) => setOwn(e.nativeEvent.layout.width)} inner={{ paddingVertical: 6, paddingHorizontal: 12 }}>
         <Bits of={of} />
-      </View>
+      </Glass>
     </View>
   );
 }

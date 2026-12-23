@@ -2,10 +2,8 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { Line, Rect } from 'react-native-svg';
 import { Drawing, Face, Stone, Stones, Tick } from '@/drawings';
-import { Band, Brief, Glass, useLook, Words, type GlassProps } from '@/kit';
+import { Acts, Band, Brief, Glass, Go, Panel, Second, useLook, Words, type GlassProps } from '@/kit';
 import { AskField } from '@/kit/frame/AskField';
-import { PanelSurface } from '@/kit/frame/PanelSurface';
-import { Button } from '@/ui/Button';
 import { Shelf, useSay, type Stories } from '../story';
 import { manager, whole } from './frame';
 
@@ -72,7 +70,7 @@ function Fact({ name, note, end, mark, tone = 'mute' }: { name: string; note: st
 function TaskPanel() {
   const say = useSay();
   return (
-    <PanelSurface title={say('Write the solution design document', 'كتابة وثيقة تصميم الحل')} mark={<Stone state="late" />} close={say('Close', 'إغلاق')} onClose={none} foot={<AskField label={say('Write a comment', 'اكتب تعليقًا')} ask={say('Send', 'إرسال')} onAsk={none} />}>
+    <Panel open title={say('Write the solution design document', 'كتابة وثيقة تصميم الحل')} mark={<Stone state="late" />} onClose={none} foot={<AskField label={say('Write a comment', 'اكتب تعليقًا')} ask={say('Send', 'إرسال')} onAsk={none} />}>
       <View style={{ gap: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Face initials="YK" side="us" />
@@ -84,7 +82,7 @@ function TaskPanel() {
           </Words>
         </View>
         <TaskLine />
-        <Button label={say('Ask for a date', 'طلب موعد')} variant="primary" size="large" />
+        <Go onPress={none}>{say('Ask for a date', 'طلب موعد')}</Go>
         <View>
           <Words as="note" weight="600" heading={3}>
             {say('19 commitments wait on it and the prototype', '19 التزامًا تنتظرها وتنتظر النموذج')}
@@ -95,7 +93,7 @@ function TaskPanel() {
           <Fact name="Solution design accepted" note="Layla Haddad" end={say('yours', 'عليك')} tone="accentInk" mark={<Tick days={5} />} />
         </View>
       </View>
-    </PanelSurface>
+    </Panel>
   );
 }
 
@@ -129,7 +127,7 @@ function LongPage() {
             <Stones of={Array.from({ length: 18 }, (_, i) => (i < 3 ? 'late' : 'open'))} />
           </View>
           <View style={{ marginTop: 16 }}>
-            <Button label={say('Ask both for a date', 'سؤالهما عن موعد')} variant="primary" size="large" />
+            <Go onPress={none}>{say('Ask both for a date', 'سؤالهما عن موعد')}</Go>
           </View>
         </Band>
       ))}
@@ -143,13 +141,16 @@ function Buttons() {
   const words = say('Ask both for a date', 'سؤالهما عن موعد');
   return (
     <Shelf name={say('The one main action', 'الإجراء الرئيسي')}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
-        <Button label={words} variant="primary" size="large" />
-        <Button label={words} variant="primary" />
-        <Button label={words} variant="primary" size="large" loading />
-        <Button label={words} variant="primary" size="large" disabled />
-        <Button label={words} />
-      </View>
+      <Acts>
+        <Go onPress={none}>{words}</Go>
+        <Go onPress={none} waiting>
+          {words}
+        </Go>
+        <Go onPress={none} notYet={say('Choose who to ask first.', 'اختر أولًا من تسأل.')}>
+          {words}
+        </Go>
+        <Second onPress={none}>{words}</Second>
+      </Acts>
     </Shelf>
   );
 }

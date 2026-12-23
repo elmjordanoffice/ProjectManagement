@@ -56,7 +56,6 @@ export interface Roles {
   onFace: string;
   /** Whatever floats, where less transparency or more contrast is asked for, or nothing can be blurred. */
   glassPlain: string;
-  glassEdge: string;
   /** What lies under a pointer. */
   hover: string;
   /** The place you are in: a lit patch of the bar, the menu or the list it stands in. */
@@ -97,7 +96,6 @@ export const roles: Record<Appearance, Roles> = {
     faceVendor: '#0F766E',
     onFace: '#FFFFFF',
     glassPlain: '#F8F8FA',
-    glassEdge: 'rgba(29,29,31,0.09)',
     hover: 'rgba(29,29,31,0.055)',
     here: 'rgba(29,29,31,0.085)',
     field: '#FFFFFF',
@@ -130,7 +128,6 @@ export const roles: Record<Appearance, Roles> = {
     faceVendor: '#0F7D74',
     onFace: '#FFFFFF',
     glassPlain: '#1D1D20',
-    glassEdge: 'rgba(255,255,255,0.11)',
     hover: 'rgba(255,255,255,0.075)',
     here: 'rgba(255,255,255,0.14)',
     field: '#0B0B0D',

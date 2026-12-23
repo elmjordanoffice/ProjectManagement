@@ -4,8 +4,8 @@ import {
   Changes, GoLiveLine, GoLiveWords, Post, RoomLine, ShortSlip, SlipLine, useSlipList,
   type Change as Tries, type GoLiveProps, type Landings, type Lane, type Milestone, type SlipProps,
 } from '@/drawings';
-import { Ground, Words, type ListPanelProps } from '@/kit';
-import { Shelf, useSay, type Stories } from '../story';
+import { Words } from '@/kit';
+import { Listed, Shelf, useSay, type Stories } from '../story';
 
 /** The Qamar patient portal as the demo project has it, on 10 March 2027. The names are its records, so they stay as they were written. */
 const TODAY = '2027-03-10';
@@ -199,43 +199,19 @@ function Posts() {
 /** The bars set out from what was seen a month ago. */
 const Seen = () => <Post lanes={LANES} before={[time('2027-02-10', { plan: '2027-09-05', pace: '2027-10-10' }), money({ plan: '360000000', pace: '366000000' }), work('18000000')]} />;
 
-/** The list's own panel is another track's, so its rows stand here plainly. */
-function List({ title, note, groups }: Pick<ListPanelProps, 'title' | 'note' | 'groups'>) {
-  return (
-    <Ground of="raised" style={{ width: 420, maxWidth: '100%', padding: 20, gap: 14 }}>
-      <Words as="name" heading={2}>{title}</Words>
-      <Words as="note" tone="mute">{note}</Words>
-      {groups.map((group) => (
-        <View key={group.id} style={{ gap: 12, marginTop: 8 }}>
-          {group.title ? <Words as="note" weight="600">{group.title}</Words> : null}
-          {group.items.map((item) => (
-            <View key={item.id} style={{ flexDirection: 'row', gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Words weight="500" record>{item.name}</Words>
-                {item.note}
-              </View>
-              {item.end}
-            </View>
-          ))}
-        </View>
-      ))}
-    </Ground>
-  );
-}
 function Lists() {
   const say = useSay();
   const { early } = useChanges();
-  const shelves = [
-    [say('As it is', 'كما هي'), useSlipList(portal)],
-    [say('With a change', 'مع تغيير'), useSlipList({ ...portal, tried: early })],
-    [say('No pace yet', 'لا وتيرة بعد'), useSlipList({ ...portal, lands: Object.fromEntries(Object.entries(AS_IT_IS).map(([id, { plan }]) => [id, { plan, pace: null }])) })],
-    [say('The first day', 'اليوم الأول'), useSlipList(FIRST)],
-  ] as const;
-  return shelves.map(([name, list]) => (
-    <Shelf key={name} name={name}>
-      <List {...list} />
-    </Shelf>
-  ));
+  return (
+    <Listed
+      lists={[
+        [say('As it is', 'كما هي'), useSlipList(portal)],
+        [say('With a change', 'مع تغيير'), useSlipList({ ...portal, tried: early })],
+        [say('No pace yet', 'لا وتيرة بعد'), useSlipList({ ...portal, lands: Object.fromEntries(Object.entries(AS_IT_IS).map(([id, { plan }]) => [id, { plan, pace: null }])) })],
+        [say('The first day', 'اليوم الأول'), useSlipList(FIRST)],
+      ]}
+    />
+  );
 }
 
 const stories: Stories = {

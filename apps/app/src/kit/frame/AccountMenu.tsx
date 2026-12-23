@@ -3,9 +3,10 @@ import { frameWords } from '@almodeer/i18n';
 import { BAR_GROWS } from '@almodeer/tokens';
 import { SignOutIcon } from '../../ui/icons';
 import { useLook } from '../look';
+import { closing, MenuRow, MenuRule } from '../MenuRow';
 import { Words } from '../Words';
 import type { AccountMenuProps } from './contract';
-import { closing, Menu, MenuGroup, MenuRow, MenuRule } from './Menu';
+import { Menu, MenuGroup } from './Menu';
 
 const WIDTH = 264;
 

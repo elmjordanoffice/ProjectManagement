@@ -95,10 +95,9 @@ export function Figure({ of }: { of: number }) {
 }
 
 /** A red tick a day from a date in the contract to where it lands. */
-export function HowFar({ rows }: HowFarProps) {
+export function HowFar({ today, rows }: HowFarProps) {
   const { scale } = useLook();
-  // The year is said of a date that isn't in the first one's.
-  const say = useChainWords(rows[0]?.due ?? '');
+  const say = useChainWords(today);
   const roomOf = useWorkRoom();
   const byId = new Map(rows.map((r) => [r.id, r]));
   const past = (r: (typeof rows)[number], on: string) => say.stands(dayNumber(on) - dayNumber(r.due));

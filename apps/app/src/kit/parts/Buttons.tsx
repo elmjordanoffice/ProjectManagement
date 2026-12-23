@@ -6,7 +6,7 @@ import { partsWords } from '@almodeer/i18n';
 import { corners, litAction } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
-import { domProps, web } from '../../ui/web';
+import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
 import type { Press, Way } from '../hand';
 import { useLook } from '../look';
@@ -35,6 +35,9 @@ const hold = (by: 1 | -1) => {
 
 const nothing = () => undefined;
 
+/** A button that stays in, said on the web and in the apps alike. */
+export const pressedIn = (on: boolean) => (isWeb ? { 'aria-pressed': on } : { 'aria-selected': on }) as object;
+
 /** The one action: orange, and never more than one of it on the screen. */
 export function Go({ notYet, ...rest }: GoProps) {
   const inPanel = useContext(InPanel);
@@ -53,7 +56,7 @@ export function Second(props: SecondProps) {
   return <Button {...props} look="line" />;
 }
 
-function Button({ look, children, wide = false, waiting = false, notYet, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+function Button({ look, children, wide = false, waiting = false, notYet, said, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { c, layout } = useLook();
   const beside = useContext(Beside);
   const why = useId();
@@ -65,6 +68,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, landing
       to={waiting ? { onPress: nothing } : (to as Press)}
       off={!!notYet}
       gives={!waiting}
+      aria-label={said}
       aria-busy={waiting || undefined}
       accessibilityHint={notYet ?? undefined}
       {...domProps({ 'aria-describedby': notYet ? why : undefined })}
@@ -118,7 +122,7 @@ function Spinner({ colour }: { colour: string }) {
 }
 
 /** A plain action: ink words with a line under them. */
-export function Act({ children, small = false, opens, said, landing, leaves, waiting = false, ...to }: ActProps & {
+export function Act({ children, small = false, opens, on, said, landing, leaves, waiting = false, ...to }: ActProps & {
   /** It only hands its place on: "Undo". */
   leaves?: boolean;
   /** The first press is still being answered. */
@@ -135,6 +139,7 @@ export function Act({ children, small = false, opens, said, landing, leaves, wai
       aria-busy={waiting || undefined}
       aria-expanded={opens?.open}
       {...domProps({ 'aria-controls': opens?.open ? opens.id : undefined })}
+      {...(on === undefined ? null : pressedIn(on))}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (

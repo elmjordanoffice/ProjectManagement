@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { useSharedValue, withDelay, withTiming, Easing, ReduceMotion } from 'react-native-reanimated';
 import { isoOfDay, type WorkPlace, type WorkRoom } from '@almodeer/charts';
 import { chainWords, formatDate, names, type ChainWords, type Locale } from '@almodeer/i18n';
 import { growthOf, movement, styleOf } from '@almodeer/tokens';
 import type { Day, Person } from '../../kit/hand';
 import { useLook } from '../../kit/look';
-import { Target } from '../../kit/Target';
-import { HEARD, Words } from '../../kit/Words';
-import { domProps, isWeb, web } from '../../ui/web';
+import { useTell } from '../../kit/parts/tell';
+import { Words } from '../../kit/Words';
 import type { Label, Room } from '../Drawing';
 
 /** What the drawings of people and work share in the app: their words, their room, and the ways a change is shown and heard. */
@@ -84,47 +83,25 @@ export function DateEnd({ on, lines }: { on: string | null; lines: readonly { wo
   );
 }
 
-/** A small way on: the line that opens the list, and what stands under the ruler. */
-export function Small({ words, said, onPress }: { words: string; said?: string; onPress: () => void }) {
-  const { c, rtl } = useLook();
-  return (
-    <Target to={{ onPress }} aria-label={said} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-      {({ hovered }) => (
-        <Words as="note" weight="600" style={[{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
-          {words}
-        </Words>
-      )}
-    </Target>
-  );
-}
-
 /**
  * Says what changed in a picture to someone who can't see it change, once it has settled. It says nothing when the
  * picture first comes: that is read with the page.
  */
-export function Told({ words }: { words: string }) {
+export function useToldChange(words: string): void {
   const { still } = useLook();
-  const [first] = useState(words);
-  const [told, setTold] = useState('');
+  const tell = useTell();
+  const said = useRef(words);
   useEffect(() => {
-    if (told === '' && words === first) return;
-    const wait = setTimeout(
+    if (words === said.current) return;
+    const settled = setTimeout(
       () => {
-        setTold(words);
-        if (!isWeb) AccessibilityInfo.announceForAccessibility(words);
+        said.current = words;
+        tell(words);
       },
       still ? 0 : movement.bend,
     );
-    return () => clearTimeout(wait);
-  }, [words, first, told, still]);
-  if (!isWeb) return null;
-  return (
-    <View {...domProps({ role: 'status', 'aria-live': 'polite' })} pointerEvents="none" style={web({ position: 'absolute' })}>
-      <Words as="note" style={HEARD}>
-        {told}
-      </Words>
-    </View>
-  );
+    return () => clearTimeout(settled);
+  }, [words, still, tell]);
 }
 
 const CURVE = Easing.bezier(...movement.curve);

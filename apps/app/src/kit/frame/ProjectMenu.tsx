@@ -3,22 +3,23 @@ import { TextInput, View } from 'react-native';
 import Svg from 'react-native-svg';
 import { PROJECT_LINE, projectLine, projectsCalendar, type ProjectsCalendar } from '@almodeer/charts';
 import { BAR_GROWS, corners } from '@almodeer/tokens';
-import { formatNumber, frameWords } from '@almodeer/i18n';
+import { formatNumber, frameWords, goLiveDays, slipText } from '@almodeer/i18n';
 import { Stone } from '../../drawings/marks';
 import { Shapes } from '../../drawings/Shapes';
+import { GoLiveDay } from '../../drawings/slip/GoLive';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon, ClockCounterClockwiseIcon, MagnifyingGlassIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
 import type { Press } from '../hand';
 import { useLook } from '../look';
+import { closing, MenuRow, MenuRule } from '../MenuRow';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import { datesOf } from './around';
 import type { ProjectChoice, ProjectMenuProps } from './contract';
 import { VERY_LARGE } from './fold';
 import { heardAs } from './Heard';
-import { closing, Menu, MenuGroup, MenuRow, MenuRule } from './Menu';
+import { Menu, MenuGroup } from './Menu';
 
 const WIDE = 392;
 /** Inside the menu on each side, and inside its rows. */
@@ -145,7 +146,9 @@ function CalendarHead({ at, words, scale }: { at: number; words: string; scale: 
 function ProjectRow({ project, open, calendar, width, to }: { project: ProjectChoice; open: boolean; calendar: ProjectsCalendar | null; width: number; to: Press }) {
   const { c, locale, rtl, scale } = useLook();
   const { name, state, goLive } = project;
-  const dates = goLive ? datesOf(locale, goLive) : [];
+  const days = goLive ? goLiveDays({ locale, today: goLive.today }, goLive.due, goLive.lands, goLive.metOn) : [];
+  // In the order their marks stand on the line.
+  const inOrder = goLive?.lands?.pace && goLive.lands.pace < goLive.due.on ? [...days].reverse() : days;
   const line = goLive && calendar ? projectLine(width, goLive, calendar) : null;
   const standing = state ? (
     <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -155,7 +158,7 @@ function ProjectRow({ project, open, calendar, width, to }: { project: ProjectCh
       </Words>
     </View>
   ) : null;
-  const heard = heardAs([name, ...(state ? [state.words] : []), ...dates.map((d) => d.words)].join(locale === 'ar' ? '، ' : ', '));
+  const heard = heardAs([name, ...(state ? [state.words] : []), ...days.map(slipText)].join(locale === 'ar' ? '، ' : ', '));
   return (
     <Target
       to={to}
@@ -184,12 +187,10 @@ function ProjectRow({ project, open, calendar, width, to }: { project: ProjectCh
           </Svg>
         </View>
       ) : null}
-      {dates.length ? (
+      {days.length ? (
         <View aria-hidden style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
-          {dates.map((d) => (
-            <Words key={d.basis} as="small" weight={d.late ? '500' : '400'} tone={d.late ? 'lateInk' : 'mute'}>
-              {d.words}
-            </Words>
+          {inOrder.map((day) => (
+            <GoLiveDay key={slipText(day)} of={day} />
           ))}
         </View>
       ) : null}

@@ -64,7 +64,7 @@ export function Frame(props: FrameProps) {
   );
 }
 
-function Inside({ facts, goLive = null, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: PageInFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
+function Inside({ facts, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: PageInFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
   const insets = useSafeAreaInsets();
   const { layout, window, scale, dir } = useLook();
   const phone = layout === 'phone';
@@ -72,7 +72,7 @@ function Inside({ facts, goLive = null, opened, beside, onOpen, projects, accoun
   const openers = useOpeners();
   const panel = opened === 'deputy' || beside;
   const moved = useKeyboardBack(opened, openers);
-  const line = useHeadLine(facts, goLive, page);
+  const line = useHeadLine(facts, page);
   const apart = phone && barForm({ width: window.width, scale }) === 'name';
   // A line over everything keeps clear of the window's top itself; without one, a phone's page starts there and passes under the bar.
   const inset = phone && !notice ? insets.top : 0;
@@ -94,11 +94,11 @@ function Inside({ facts, goLive = null, opened, beside, onOpen, projects, accoun
           <View style={{ flex: 1, minHeight: 0 }}>
             <PageInFrameContext.Provider value={inFrame}>
               {phone ? (
-                bare ? null : <PageBar {...bars} goLive={goLive} page={page} height={bar} onHeight={setBar} />
+                bare ? null : <PageBar {...bars} page={page} height={bar} onHeight={setBar} />
               ) : (
                 <>
                   <SideLight />
-                  {folded ? <Rail {...bars} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} goLive={goLive} onFold={onFold} />}
+                  {folded ? <Rail {...bars} onUnfold={layout === 'desktop' ? onFold : undefined} /> : <Sidebar {...bars} onFold={onFold} />}
                 </>
               )}
               <View role="main" nativeID="main" {...domProps({ id: 'main', tabIndex: -1 })} style={[{ flex: 1, minWidth: 0, minHeight: 0, paddingTop: cleared ? 0 : covered }, web({ outlineStyle: 'none' })]}>

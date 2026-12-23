@@ -7,11 +7,11 @@ import { Icon, type IconComponent } from '../../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon } from '../../ui/icons';
 import type { Press } from '../hand';
 import { useLook } from '../look';
+import { Opened } from '../parts/Panel';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { AskField } from './AskField';
 import type { DeputyPanelProps, Draft } from './contract';
-import { PanelSurface } from './PanelSurface';
 
 /** How many drafts stand before the rest are asked for. */
 const MOST = 10;
@@ -25,18 +25,19 @@ export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, child
   const working = drafts.filter((d) => !d.open);
   const shown = all ? ready : ready.slice(0, MOST);
   return (
-    <PanelSurface
+    <Opened
+      inFrame
       title={m.deputy.title}
       mark={<DeputyStone size={22} />}
-      close={m.deputy.close}
+      shut={m.deputy.close}
       onClose={onClose}
       foot={
-        <View style={{ gap: 8 }}>
+        <>
           {onAsk ? <AskField label={w.field} ask={w.ask} onAsk={onAsk} /> : null}
           <Words as="small" weight="500" tone="mute">
             {w.foot}
           </Words>
-        </View>
+        </>
       }
     >
       {children ?? (
@@ -77,7 +78,7 @@ export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, child
           ) : null}
         </>
       )}
-    </PanelSurface>
+    </Opened>
   );
 }
 

@@ -1,19 +1,18 @@
-import { useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, PanResponder, TextInput, View } from 'react-native';
+import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, PanResponder, View } from 'react-native';
 import { dayNumber, dayOnRuler, isoOfDay, layRuler, rulerCentre, rulerPitch, withinRuler } from '@almodeer/charts';
-import { textDirection } from '@almodeer/i18n';
-import { corners } from '@almodeer/tokens';
-import { edge } from '../../kit/edge';
 import { useLook } from '../../kit/look';
+import { Act, Acts } from '../../kit/parts/Buttons';
+import { Round } from '../../kit/parts/Choosing';
+import { Field } from '../../kit/parts/Fields';
+import { useTell } from '../../kit/parts/tell';
 import { Words } from '../../kit/Words';
-import { Icon } from '../../ui/Icon';
-import { CaretLeftIcon, CaretRightIcon, WarningCircleIcon } from '../../ui/icons';
-import { domProps, isWeb, web } from '../../ui/web';
+import { CaretLeftIcon, CaretRightIcon } from '../../ui/icons';
+import { isWeb, web } from '../../ui/web';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import type { DayRulerProps } from './contract';
-import { Ring } from './Ring';
-import { monthOf, placed, Small, Told, useAxisWords, useChainWords, useWorkRoom } from './shared';
+import { monthOf, placed, useAxisWords, useChainWords, useWorkRoom } from './shared';
 import { Figure } from './Spans';
 import { typedDay } from './typed';
 
@@ -35,7 +34,7 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
   const [pulled, setPulled] = useState<number | null>(null);
   const [on, setOn] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [told, setTold] = useState('');
+  const tell = useTell();
   const slider = useRef<ComponentRef<typeof View>>(null);
 
   const bounds = { today: dayNumber(today), last: dayNumber(last) };
@@ -48,7 +47,7 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
     if (held !== given) onChange(isoOfDay(held));
     return held;
   };
-  const step = (by: number) => () => setTold(said(give((given ?? bounds.today) + by)));
+  const step = (by: number) => () => tell(said(give((given ?? bounds.today) + by)));
 
   // The hand's own movement is watched by one responder, made once. What it needs of the day in hand it reads from here.
   const now = useRef({ width, scale, rtl, bounds, given, give });
@@ -111,8 +110,8 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
             </Words>
           )}
         </View>
-        <Ring icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.today + 1} onPress={step(-1)} directional />
-        <Ring icon={CaretRightIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} directional />
+        <Round icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.today + 1} onPress={step(-1)} ringed directional />
+        <Round icon={CaretRightIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed directional />
       </View>
       <View
         ref={slider}
@@ -179,32 +178,35 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
           }}
         />
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, marginTop: 4 }}>
-          {given !== null && onClear ? (
-            <Small
-              words={say.ruler.clear}
-              onPress={() => {
-                onClear();
-                land();
-              }}
-            />
-          ) : null}
-          <Small words={say.ruler.type} onPress={() => setTyping(true)} />
+        <View style={{ marginTop: 4 }}>
+          <Acts>
+            {given !== null && onClear ? (
+              <Act
+                small
+                onPress={() => {
+                  onClear();
+                  land();
+                }}
+              >
+                {say.ruler.clear}
+              </Act>
+            ) : null}
+            <Act small onPress={() => setTyping(true)}>
+              {say.ruler.type}
+            </Act>
+          </Acts>
         </View>
       )}
-      <Told words={told} />
     </View>
   );
 }
 
 /** The same date, typed. What was typed stays where it can't be read, with what would be. */
 function Typed({ label, today, last, onGive }: { label: string; today: string; last: string; onGive: (day: string) => void }) {
-  const { c, dir, rtl, scale, focusRing, letters } = useLook();
+  const { scale } = useLook();
   const say = useChainWords(today);
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState<string | null>(null);
-  const [on, setOn] = useState(false);
-  const under = useId();
   const first = isoOfDay(dayNumber(today) + 1);
   const save = () => {
     const day = typedDay(text, today);
@@ -213,38 +215,27 @@ function Typed({ label, today, last, onGive }: { label: string; today: string; l
     else onGive(day);
   };
   return (
-    <View style={{ marginTop: 10 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 24, rowGap: 4 }}>
-        <View style={[{ flexGrow: 1, flexBasis: 180 * scale, maxWidth: 280 * scale, minHeight: 48, borderRadius: corners.field, backgroundColor: c.paper }, wrong && !on ? edge(c.late, 2) : on ? edge(c.focus, focusRing) : edge(c.control)]}>
-          <TextInput
-            value={text}
-            onChangeText={(next) => {
-              setText(next);
-              setWrong(null);
-            }}
-            onSubmitEditing={save}
-            blurOnSubmit={false}
-            autoFocus
-            autoCorrect={false}
-            onFocus={() => setOn(true)}
-            onBlur={() => setOn(false)}
-            selectionColor={c.focus}
-            aria-label={label}
-            accessibilityHint={wrong ?? undefined}
-            {...domProps({ 'aria-describedby': wrong ? under : undefined, 'aria-invalid': wrong ? true : undefined })}
-            style={[letters('body'), { minHeight: 48, paddingHorizontal: 14, color: c.ink, textAlign: rtl ? 'right' : 'left', writingDirection: text === '' ? dir : textDirection(text, dir) }, web({ outlineStyle: 'none' })]}
-          />
-        </View>
-        <Small words={say.ruler.give} onPress={save} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 4, marginTop: 10 }}>
+      <View style={{ flexGrow: 1, flexBasis: 180 * scale, maxWidth: 280 * scale }}>
+        <Field
+          label={label}
+          unlabelled
+          focused
+          value={text}
+          error={wrong}
+          onChange={(next) => {
+            setText(next);
+            setWrong(null);
+          }}
+          onSubmit={save}
+        />
       </View>
-      {wrong ? (
-        <View role="alert" id={under} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6 }}>
-          <Icon icon={WarningCircleIcon} weight="fill" size={16 * Math.min(scale, 1.6)} color={c.lateInk} />
-          <Words as="small" tone="lateInk" style={{ flexShrink: 1 }}>
-            {wrong}
-          </Words>
-        </View>
-      ) : null}
+      {/* Level with the field, whatever is said under it. */}
+      <View style={{ minHeight: 48, justifyContent: 'center' }}>
+        <Act small onPress={save}>
+          {say.ruler.give}
+        </Act>
+      </View>
     </View>
   );
 }

@@ -1,10 +1,9 @@
 /**
  * The words of the frame round every page (docs/ui/house-style.md section 11; pages/sheets-states.md sections 7 to 9):
- * the counts of the bars as a screen reader hears them, a project's dates with what each rests on, and the words of the
- * project menu, the account menu, Deputy's panel and search. What the app already says elsewhere stays in the messages.
+ * the counts of the bars as a screen reader hears them, and the words of the project menu, the account menu, Deputy's
+ * panel and search. What the app already says elsewhere stays in the messages, and go-live's days are in `slipWords`.
  */
-import { formatDate, pluralise, type Locale, type Plural } from './format';
-import { keepTogether } from './lines';
+import { pluralise, type Locale, type Plural } from './format';
 
 const plural = (forms: Plural): Plural => forms;
 
@@ -17,8 +16,6 @@ const en = {
   /** On a phone, whose Plan, Run and Report the tabs open while all of a person's projects are shown. */
   isOpen: '{projects} · {name} is open',
   openProject: 'The open project:',
-  basis: { contract: '{date} in the contract', pace: '{date} at the pace so far', plan: '{date} if the rest goes to plan', live: 'Live since {date}' },
-  or: '{first} or {second}',
   menu: {
     projects: 'Projects',
     find: 'Find a project',
@@ -119,8 +116,6 @@ const ar: FrameWords = {
   projects: plural({ one: 'مشروع واحد', two: 'مشروعان', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
   isOpen: '{projects}، والمفتوح {name}',
   openProject: 'المشروع المفتوح:',
-  basis: { contract: '{date} في العقد', pace: '{date} بالوتيرة الحالية', plan: '{date} إن سار الباقي حسب الخطة', live: 'التشغيل منذ {date}' },
-  or: '{first} أو {second}',
   menu: {
     projects: 'المشاريع',
     find: 'البحث عن مشروع',
@@ -206,16 +201,6 @@ export function spokenCount(locale: Locale, of: 'today' | 'deputy', count: numbe
   const w = frameWords(locale);
   if (count === 0) return of === 'today' ? w.today : w.deputyName;
   return pluralise(locale, of === 'today' ? w.needs : w.waits, count);
-}
-
-/** A project's date with what it rests on: "8 Dec at the pace so far". A contract that gives two dates has both. */
-export function dateBasis(locale: Locale, basis: keyof FrameWords['basis'], on: string, or: string | null = null): string {
-  const w = frameWords(locale);
-  const short = (date: string) => formatDate(locale, date, 'short');
-  // "15 or 22 Jun": the month is said once where the two share it.
-  const first = or && or.slice(0, 7) === on.slice(0, 7) ? String(Number(on.slice(8, 10))) : short(on);
-  const date = or ? w.or.replace('{first}', first).replace('{second}', short(or)) : short(on);
-  return keepTogether(w.basis[basis].replace('{date}', date));
 }
 
 /** What a question starts with. A word alone is never one: "What" may be the start of a name. */

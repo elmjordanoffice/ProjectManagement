@@ -6,8 +6,10 @@ import { corners } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { XIcon } from '../../ui/icons';
 import { web } from '../../ui/web';
+import { VERY_LARGE } from '../frame/fold';
 import { Glass } from '../frame/Glass';
 import { Grown } from '../frame/Grown';
+import { MovedContext } from '../frame/openers';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words, type TextNode } from '../Words';
@@ -22,7 +24,7 @@ import { Row, Rows } from './Rows';
 import { useTell } from './tell';
 import { usePull, type Pull } from './usePull';
 
-const WIDTH = 420;
+const WIDTH = { desktop: 420, tablet: 460 } as const;
 /** Between the panel and the window's edges, off a phone. */
 const IN = 12;
 const PAD = 20;
@@ -45,13 +47,26 @@ export function Panel({ open, ...rest }: PanelProps) {
   return open ? <Opened {...rest} /> : null;
 }
 
-function Opened({ onClose, title, mark, foot, fills = false, children }: Omit<PanelProps, 'open'>) {
+/**
+ * The panel while it is open. `inFrame` is Deputy's, which may stand open from one page to the next: on a desktop it has
+ * its own place in the frame beside the page, and one left open the last time takes the keyboard from nobody.
+ */
+export function Opened({ onClose, title, mark, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
+  inFrame?: boolean;
+  /** What its close button says where "Close" isn't enough. */
+  shut?: string;
+}) {
   const { c, dir, rtl, layout, locale, window, scale } = useLook();
   const insets = useContext(SafeAreaInsetsContext);
   const heading = useRef<TextNode>(null);
   const phone = layout === 'phone';
   // Beside a page on a wide window, which stays bright and in use; over everything on a smaller one.
   const over = layout !== 'desktop';
+  const here = inFrame && !over;
+  const moved = useContext(MovedContext);
+  // Very large letters would leave a held foot most of the panel, so there it follows what is over it.
+  const held = foot && scale < VERY_LARGE ? foot : null;
+  const last = foot && !held ? foot : null;
   const share = fills ? FILLED : READ;
   const pull = usePull(share, onClose);
 
@@ -64,29 +79,32 @@ function Opened({ onClose, title, mark, foot, fills = false, children }: Omit<Pa
     current?.();
     current = own;
     // It opens on what it is, not in its first field.
-    if (heading.current) putOn(heading.current);
+    if (heading.current && (!here || moved.current)) putOn(heading.current);
     return () => {
       if (current === own) current = null;
     };
-  }, []);
+  }, [here, moved]);
 
   const under = PAD + (phone ? (insets?.bottom ?? 0) : 0);
+  // The frame keeps clear of the screen's own edges by itself.
+  const edges = here ? { top: IN, bottom: IN } : { top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0) };
+  const width = WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5);
   return (
-    <Layer modal={over} onClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, web({ position: 'fixed' })]}>
+    <Layer modal={over} here={here} onClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' })]}>
         {over ? <Pressable aria-hidden tabIndex={-1} accessible={false} onPress={onClose} style={[{ position: 'absolute', inset: 0, backgroundColor: c.scrim }, web({ cursor: 'default' })]} /> : null}
         {/* From Deputy's button, at the foot of the page's reading side. */}
         <Grown
           how={phone ? 'foot' : 'button'}
           from={phone ? '50% 100%' : rtl ? '100% 100%' : '0% 100%'}
-          style={phone ? { marginTop: 'auto', maxHeight: '100%' } : { position: 'absolute', top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0), end: IN, width: Math.min(WIDTH * Math.min(scale, 1.5), window.width - IN * 2) }}
+          style={phone ? { marginTop: 'auto', maxHeight: '100%' } : { position: 'absolute', ...edges, end: IN, width: Math.min(width, window.width - IN * 2) }}
         >
           <Pulled.View style={phone ? [{ flexShrink: 1 }, pull.style] : { flex: 1 }}>
             <Glass
               kind="panel"
               radius={phone ? corners.sheet : corners.card}
               stands={phone ? 'foot' : undefined}
-              role="dialog"
+              role={here ? 'complementary' : 'dialog'}
               aria-modal={over || undefined}
               aria-label={title}
               style={{ flex: 1 }}
@@ -100,16 +118,17 @@ function Opened({ onClose, title, mark, foot, fills = false, children }: Omit<Pa
                     {title}
                   </Words>
                   <View style={{ margin: -6 }}>
-                    <Round icon={XIcon} label={partsWords(locale).close} onPress={onClose} size={18} />
+                    <Round icon={XIcon} label={shut ?? partsWords(locale).close} onPress={onClose} size={18} />
                   </View>
                 </View>
                 {/* With no foot under them its words run on to the panel's own edge. */}
-                <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, foot ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null]}>
-                  <ScrollView keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain' })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: foot ? FADE : under }}>
+                <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null]}>
+                  <ScrollView keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain' })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
                     {children}
+                    {last ? <View style={{ gap: 8, marginTop: 26 }}>{last}</View> : null}
                   </ScrollView>
                 </View>
-                {foot ? <View style={{ gap: 8, paddingHorizontal: PAD, paddingBottom: under, marginTop: -14 }}>{foot}</View> : null}
+                {held ? <View style={{ gap: 8, paddingHorizontal: PAD, paddingBottom: under, marginTop: -14 }}>{held}</View> : null}
               </InPanel.Provider>
             </Glass>
           </Pulled.View>

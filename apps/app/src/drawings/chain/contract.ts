@@ -176,6 +176,7 @@ export interface CountdownProps {
 
 /** `HowFar`: a red tick a day from a date in the contract to where it lands. */
 export interface HowFarProps {
+  today: Day;
   /** One for each date the contract holds, or one with two landings where something tried moves it. */
   rows: readonly {
     id: string;

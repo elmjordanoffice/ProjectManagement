@@ -4,12 +4,11 @@ import { Icon } from '../../ui/Icon';
 import { CaretRightIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
 import { domProps, isWeb, web } from '../../ui/web';
-import { edge } from '../edge';
-import type { Way } from '../hand';
+import type { Press, Way } from '../hand';
 import { useLook } from '../look';
+import { Act, Acts, Second } from '../parts/Buttons';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import { Act } from './Act';
 import type { SearchAnswerProps } from './contract';
 import { heardAs } from './Heard';
 
@@ -43,7 +42,7 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
               <Words tone="mute">{none.why}</Words>
             </View>
           ) : null}
-          {none.way ? <Outlined way={none.way} /> : null}
+          {none.way ? <View style={{ marginTop: 14 }}><Asks way={none.way} /></View> : null}
         </>
       ) : null}
       {sentences.length ? (
@@ -67,21 +66,31 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
         </View>
       ) : null}
       {onJudge || onRemove ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, marginTop: 12 }}>
-          {onJudge ? (
-            <>
-              <Act to={{ onPress: () => onJudge('helped') }} words={w.helped} chosen={judged === 'helped'} />
-              <Act to={{ onPress: () => onJudge('wrong') }} words={w.wrong} chosen={judged === 'wrong'} />
-            </>
-          ) : null}
-          {onRemove ? <Act to={{ onPress: onRemove }} words={w.remove} /> : null}
-          {judged || unsaved ? (
-            <View role="status" style={{ minHeight: 44, justifyContent: 'center' }}>
-              <Words as="note" tone="mute">
-                {unsaved ? w.unsaved : w.noted}
-              </Words>
-            </View>
-          ) : null}
+        <View style={{ marginTop: 12 }}>
+          <Acts>
+            {onJudge ? (
+              <>
+                <Act small on={judged === 'helped'} onPress={() => onJudge('helped')}>
+                  {w.helped}
+                </Act>
+                <Act small on={judged === 'wrong'} onPress={() => onJudge('wrong')}>
+                  {w.wrong}
+                </Act>
+              </>
+            ) : null}
+            {onRemove ? (
+              <Act small onPress={onRemove}>
+                {w.remove}
+              </Act>
+            ) : null}
+            {judged || unsaved ? (
+              <View role="status" style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Words as="note" tone="mute">
+                  {unsaved ? w.unsaved : w.noted}
+                </Words>
+              </View>
+            ) : null}
+          </Acts>
         </View>
       ) : null}
       {notice ? (
@@ -138,11 +147,10 @@ function Source({ n, quote, where, open }: SearchAnswerProps['sources'][number] 
 }
 
 /** What can be asked in the place of what was refused. */
-function Outlined({ way }: { way: Way }) {
-  const { c } = useLook();
+function Asks({ way: { words, said, ...to } }: { way: Way }) {
   return (
-    <Target to={way} gives aria-label={way.said} style={[{ alignSelf: 'flex-start', minHeight: 44, marginTop: 14, paddingHorizontal: 20, justifyContent: 'center', borderRadius: 22 }, edge(c.control)]}>
-      <Words weight="600">{way.words}</Words>
-    </Target>
+    <Second said={said} {...(to as Press)}>
+      {words}
+    </Second>
   );
 }

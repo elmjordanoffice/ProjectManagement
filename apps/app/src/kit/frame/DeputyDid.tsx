@@ -2,9 +2,9 @@ import { View } from 'react-native';
 import { Icon } from '../../ui/Icon';
 import { CaretRightIcon } from '../../ui/icons';
 import { useLook } from '../look';
+import { WayOut } from '../parts/Buttons';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import { Act } from './Act';
 import type { Deed, DeputyDidProps } from './contract';
 
 /** What Deputy did, a day at a time, newest first: each thing with what was kept of it, and a way to it where it has a place. */
@@ -16,7 +16,7 @@ export function DeputyDid({ days, status, more }: DeputyDidProps) {
           <Words as="note" tone="mute">
             {status.words}
           </Words>
-          {status.ways?.map((way) => <Act key={way.words} to={way} words={way.words} said={way.said} />)}
+          {status.ways?.map((way) => <WayOut key={way.words} way={way} small />)}
         </View>
       ) : null}
       {days.map(({ day, did }) => (
@@ -31,7 +31,7 @@ export function DeputyDid({ days, status, more }: DeputyDidProps) {
           </View>
         </View>
       ))}
-      {more ? <Act to={more} words={more.words} /> : null}
+      {more ? <WayOut way={more} small /> : null}
     </View>
   );
 }

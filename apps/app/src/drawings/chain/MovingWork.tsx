@@ -4,13 +4,14 @@ import { dayNumber, layMoves } from '@almodeer/charts';
 import { formOf } from '@almodeer/tokens';
 import type { Span } from '../../kit/hand';
 import { useLook } from '../../kit/look';
+import { Act } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
 import { Icon } from '../../ui/Icon';
 import { ArrowRightIcon } from '../../ui/icons';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import type { DrawnList, MovingWorkListProps, MovingWorkProps } from './contract';
-import { DateEnd, monthOf, placed, Small, useAxisWords, useChainWords, useNames, useWorkRoom } from './shared';
+import { DateEnd, monthOf, placed, useAxisWords, useChainWords, useNames, useWorkRoom } from './shared';
 
 const stretch = ([from, to]: Span) => [dayNumber(from), dayNumber(to)] as const;
 
@@ -39,7 +40,11 @@ export function MovingWork({ today, rows, follow, goLive, onList }: MovingWorkPr
           const words = (key: string): ReactNode => {
             if (key === 'more') {
               const more = say.moreTasks(laid.left);
-              return <Small words={more.words} said={more.said} onPress={onList} />;
+              return (
+                <Act small said={more.said} onPress={onList}>
+                  {more.words}
+                </Act>
+              );
             }
             const row = key.startsWith('name:') ? byId.get(key.slice(5)) : undefined;
             if (!row) return axis(key);

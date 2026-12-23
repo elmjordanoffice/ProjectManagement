@@ -54,8 +54,8 @@ export interface GoLiveProps {
   today: Day;
   start: Day;
   due: Due;
-  /** Both null while it is too early to forecast. */
-  lands: Landing;
+  /** Both null while it is too early to forecast. Null where the reader reads no forecast: nothing then says there is one. */
+  lands: Landing | null;
   /** The day it went live. Nothing is forecast after it. */
   metOn?: Day | null;
 }

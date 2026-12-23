@@ -14,7 +14,6 @@ import {
   useMovingWorkList,
   Wait,
   type ChainProps,
-  type DrawnList,
   type LateWork,
   type Moved,
   type Rating,
@@ -23,7 +22,7 @@ import {
   type Waiting,
 } from '@/drawings';
 import { Ground, Target, useLook, Words, type Day, type Person, type Span } from '@/kit';
-import { Shelf, useSay, type Stories } from '../story';
+import { Listed, Shelf, useSay, type Stories } from '../story';
 
 /** The drawings of people and work, with the demo project's own records as they stand on Wednesday 10 March 2027. */
 
@@ -47,49 +46,6 @@ function Sheet({ name, wide = 1176, children }: { name: string; wide?: number; c
     <Shelf name={name}>
       <View style={{ maxWidth: wide, alignSelf: 'stretch' }}>{children}</View>
     </Shelf>
-  );
-}
-
-/** The list a drawing opens, as rows on the page. On a page it stands in the panel, with a search where it is long. */
-function Listed({ list: { title, note, groups } }: { list: DrawnList }) {
-  const { c } = useLook();
-  return (
-    <View style={{ maxWidth: 380, gap: 16 }}>
-      <View>
-        <Words as="title" heading={2}>
-          {title}
-        </Words>
-        {note ? (
-          <Words as="note" tone="mute">
-            {note}
-          </Words>
-        ) : null}
-      </View>
-      {groups.map((group) => (
-        <View key={group.id}>
-          {group.title ? (
-            <Words as="note" weight="600">
-              {group.title} {group.counted ? null : group.items.length}
-            </Words>
-          ) : null}
-          {group.items.map((item) => (
-            <View key={item.id} style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.hair }}>
-              <View style={{ flex: 1 }}>
-                <Words weight="500">{item.name}</Words>
-                {typeof item.note === 'string' ? (
-                  <Words as="note" tone="mute">
-                    {item.note}
-                  </Words>
-                ) : (
-                  item.note
-                )}
-              </View>
-              {item.end}
-            </View>
-          ))}
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -183,14 +139,12 @@ function ChainLists() {
   const list = useChainList({ today: TODAY, late: LATE, then: THEN, waits: WAITS });
   const good = useChainList({ today: GOOD.today, late: GOOD.late, then: GOOD.then, waits: WAITS.slice(0, 3) });
   return (
-    <>
-      <Shelf name={say('the chain as a list', 'السلسلة كقائمة')}>
-        <Listed list={list} />
-      </Shelf>
-      <Shelf name={say('on a good day', 'في يوم جيد')}>
-        <Listed list={good} />
-      </Shelf>
-    </>
+    <Listed
+      lists={[
+        [say('the chain as a list', 'السلسلة كقائمة'), list],
+        [say('on a good day', 'في يوم جيد'), good],
+      ]}
+    />
   );
 }
 
@@ -282,14 +236,12 @@ function CascadeLists() {
   const now = useCascadeList({ today: TODAY, tried: false, groups });
   const tried = useCascadeList({ today: TODAY, tried: true, groups });
   return (
-    <>
-      <Shelf name={say('the plan as it is', 'الخطة كما هي')}>
-        <Listed list={now} />
-      </Shelf>
-      <Shelf name={say('with a change tried', 'مع تجربة تغيير')}>
-        <Listed list={tried} />
-      </Shelf>
-    </>
+    <Listed
+      lists={[
+        [say('the plan as it is', 'الخطة كما هي'), now],
+        [say('with a change tried', 'مع تجربة تغيير'), tried],
+      ]}
+    />
   );
 }
 
@@ -363,6 +315,7 @@ function Spans() {
       </Sheet>
       <Sheet name={say('how far from each of two dates', 'البعد عن كل من الموعدين')} wide={552}>
         <HowFar
+          today={TODAY}
           rows={[
             { id: 'clause', what: 'Release for user acceptance testing', due: '2027-06-15', source: <From>{say('Clause 4.3', 'البند 4.3')}</From>, lands: [{ on: '2027-07-11', words: PLAN(say) }] },
             { id: 'annex', what: 'Release for user acceptance testing', due: '2027-06-22', source: <From>{say('Annex B, B.2', 'الملحق B، البند B.2')}</From>, lands: [{ on: '2027-07-11', words: PLAN(say) }] },
@@ -371,6 +324,7 @@ function Spans() {
       </Sheet>
       <Sheet name={say('go-live, and where a change puts it', 'التشغيل، وموعده مع التغيير')} wide={552}>
         <HowFar
+          today={TODAY}
           rows={[
             {
               id: 'live',
@@ -387,7 +341,7 @@ function Spans() {
         />
       </Sheet>
       <Sheet name={say('early', 'قبل موعده')} wide={552}>
-        <HowFar rows={[{ id: 'live', what: 'Go-live', due: '2027-08-31', source: say('in the contract', 'في العقد'), goLive: true, lands: [{ on: '2027-08-22', words: PLAN(say) }] }]} />
+        <HowFar today={TODAY} rows={[{ id: 'live', what: 'Go-live', due: '2027-08-31', source: say('in the contract', 'في العقد'), goLive: true, lands: [{ on: '2027-08-22', words: PLAN(say) }] }]} />
       </Sheet>
     </>
   );
@@ -437,11 +391,7 @@ function Moves() {
 function MovesList() {
   const say = useSay();
   const list = useMovingWorkList({ today: TODAY, rows: PAST, following: FOLLOWING });
-  return (
-    <Shelf name={say('the work that moves as a list', 'الأعمال المنقولة كقائمة')}>
-      <Listed list={list} />
-    </Shelf>
-  );
+  return <Listed lists={[[say('the work that moves as a list', 'الأعمال المنقولة كقائمة'), list]]} />;
 }
 
 /* ---------------------------------------------------------------- giving a date and a rating */

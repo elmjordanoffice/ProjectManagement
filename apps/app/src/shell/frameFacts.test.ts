@@ -108,7 +108,7 @@ describe('go-live in the frame', () => {
   });
 
   it('is the contract’s date alone for whoever reads no forecast, and where no milestone carries it', () => {
-    const alone = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: { plan: null, pace: null }, metOn: null };
+    const alone = { today: '2027-03-10', start: '2026-11-01', due: { on: '2027-08-31' }, lands: null, metOn: null };
     expect(goLiveOf(null, project)).toEqual(alone);
     expect(goLiveOf({ ...finish, key: null, contract: null }, project)).toEqual(alone);
   });

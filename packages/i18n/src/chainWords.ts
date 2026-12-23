@@ -66,8 +66,8 @@ interface Phrases {
   moves: { said: Plural; follow: Plural; alone: string; after: string; list: Plural; listNote: string; before: string; following: string };
   countdown: { said: string };
   far: { row: string; and: string };
-  ruler: { none: string; value: string; back: string; on: string; type: string; field: string; give: string; clear: string; unread: string; outside: string };
-  rating: { likelihood: string; impact: string; said: string; attention: string; below: string; lower: string; higher: string };
+  ruler: { none: string; value: string; back: string; on: string; type: string; give: string; clear: string; unread: string; outside: string };
+  rating: { likelihood: string; impact: string; said: string; attention: string; below: string };
   lists: { chain: Plural; freed: string; finished: string; chainNote: string; late: Plural; both: Plural; after: string; alone: Plural; startsAfter: { one: string; both: string; all: string }; cascade: string; cascadeNote: string; cascadeTried: string };
 }
 
@@ -138,13 +138,12 @@ const en: Phrases = {
     back: 'A day back',
     on: 'A day on',
     type: 'Type a date',
-    field: 'The date',
     give: 'Set the date',
     clear: 'Clear',
     unread: 'That is not one day. Write it like {example}.',
     outside: 'Give a day from {first} to {last}.',
   },
-  rating: { likelihood: 'Likelihood', impact: 'Impact', said: 'Likelihood {likelihood}, impact {impact}', attention: 'needs attention', below: 'Below the line', lower: '{label}: lower', higher: '{label}: higher' },
+  rating: { likelihood: 'Likelihood', impact: 'Impact', said: 'Likelihood {likelihood}, impact {impact}', attention: 'needs attention', below: 'Below the line' },
   lists: {
     chain: { one: 'What waits on the late task', two: 'What waits on two late tasks', other: 'What waits on {count} late tasks' },
     freed: 'What no longer waits',
@@ -244,13 +243,12 @@ const ar: Phrases = {
     back: 'يوم إلى الوراء',
     on: 'يوم إلى الأمام',
     type: 'كتابة موعد',
-    field: 'الموعد',
     give: 'اعتماد الموعد',
     clear: 'مسح',
     unread: 'هذا ليس يومًا واحدًا. يُكتب مثل {example}.',
     outside: 'المتاح من {first} إلى {last}.',
   },
-  rating: { likelihood: 'الاحتمال', impact: 'الأثر', said: 'الاحتمال {likelihood}، والأثر {impact}', attention: 'بحاجة إلى انتباه', below: 'دون الخط', lower: '{label}: خفض', higher: '{label}: رفع' },
+  rating: { likelihood: 'الاحتمال', impact: 'الأثر', said: 'الاحتمال {likelihood}، والأثر {impact}', attention: 'بحاجة إلى انتباه', below: 'دون الخط' },
   lists: {
     chain: { one: 'ما ينتظر المهمة المتأخرة', two: 'ما ينتظر المهمتين المتأخرتين', few: 'ما ينتظر {count} مهام متأخرة', other: 'ما ينتظر {count} مهمة متأخرة' },
     freed: 'ما لم يعد ينتظر',
@@ -367,7 +365,6 @@ export function chainWords(locale: Locale, today: string) {
       back: w.ruler.back,
       on: w.ruler.on,
       type: w.ruler.type,
-      field: w.ruler.field,
       give: w.ruler.give,
       clear: w.ruler.clear,
       /** "in 34 days", which only counts from today. */
@@ -384,8 +381,6 @@ export function chainWords(locale: Locale, today: string) {
         const said = interpolate(w.rating.said, { likelihood: low(likelihood), impact: low(impact) });
         return attention ? `${said}${w.comma}${w.rating.attention}` : said;
       },
-      lower: (label: string) => interpolate(w.rating.lower, { label }),
-      higher: (label: string) => interpolate(w.rating.higher, { label }),
     },
     lists: {
       /** The list's title, `n` being the late tasks. */

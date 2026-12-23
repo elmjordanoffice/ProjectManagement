@@ -1,4 +1,4 @@
-import type { ComponentRef, ComponentType, ReactNode, RefObject } from 'react';
+import type { ComponentRef, ReactNode, RefObject } from 'react';
 import type { ScrollView } from 'react-native';
 import type { StoneState } from '@almodeer/charts';
 import type { Locale } from '@almodeer/i18n';
@@ -70,20 +70,12 @@ export interface InFrame {
 /** What an address alone says of a page: all but its name. */
 export type ByPath = Omit<InFrame, 'name'>;
 
-/** Go-live's two small drawings, which the frame is handed: the line under the project's name, and the words of a phone's bar. */
-export interface GoLiveDrawings {
-  Line: ComponentType<GoLiveProps>;
-  Words: ComponentType<GoLiveProps>;
-}
-
 /** What stands open over the page. One at a time. */
 export type Opened = 'projects' | 'account' | 'deputy' | 'search' | null;
 
 /** `Frame`: the page in its sidebar, its rail or its two bars, by the window's class and the person's own fold. */
 export interface FrameProps {
   facts: FrameFacts;
-  /** Null until they are drawn: the project's name then stands without its dates. */
-  goLive?: GoLiveDrawings | null;
   /** The person's own fold on this device. */
   kept: KeptFold | null;
   onKept: (kept: KeptFold) => void;
@@ -115,7 +107,6 @@ export interface FrameActions {
 }
 export interface SidebarProps extends FrameActions {
   facts: FrameFacts;
-  goLive?: GoLiveDrawings | null;
   onFold: () => void;
 }
 /** On a desktop the rail can be unfolded; on a tablet it is all there is. */
@@ -125,7 +116,6 @@ export interface RailProps extends FrameActions {
 }
 export interface PageBarProps extends FrameActions {
   facts: FrameFacts;
-  goLive?: GoLiveDrawings | null;
   page: ByPath | null;
   /** How tall the bar is, and what it says once it has been measured: the page starts under it. */
   height: number;

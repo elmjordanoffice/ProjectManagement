@@ -1,17 +1,16 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import { layRating, type RatingPlace } from '@almodeer/charts';
 import { impactWord, likelihoodWord, ratingNeedsAttention } from '@almodeer/domain';
 import { useLook } from '../../kit/look';
+import { Stepper } from '../../kit/parts/Choosing';
+import { useTell } from '../../kit/parts/tell';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
-import { MinusIcon, PlusIcon } from '../../ui/icons';
 import { Drawing } from '../Drawing';
 import { Stone } from '../marks';
 import { Shapes } from '../Shapes';
 import type { Grade, Rating, RatingSquareProps } from './contract';
-import { Ring } from './Ring';
-import { Told, useChainWords } from './shared';
+import { useChainWords } from './shared';
 
 const needs = ({ likelihood, impact }: RatingPlace) => ratingNeedsAttention(likelihood as Grade, impact as Grade);
 
@@ -22,14 +21,10 @@ const needs = ({ likelihood, impact }: RatingPlace) => ratingNeedsAttention(like
 export function RatingSquare({ value, onChange }: RatingSquareProps) {
   const { m } = useLook();
   const say = useChainWords('');
-  const [told, setTold] = useState('');
+  const tell = useTell();
   const words = { likelihood: (n: Grade) => m.registerPages.likelihood[likelihoodWord(n)], impact: (n: Grade) => m.registerPages.impact[impactWord(n)] };
   const said = (of: Rating) => say.rating.said(words.likelihood(of.likelihood), words.impact(of.impact), needs(of));
   const laid = layRating(value, needs);
-  const change = (next: Rating) => {
-    onChange?.(next);
-    setTold(said(next));
-  };
   const attention = needs(value);
 
   return (
@@ -48,7 +43,13 @@ export function RatingSquare({ value, onChange }: RatingSquareProps) {
               ? laid.places.map(({ likelihood, impact, s, y }) => (
                   <Target
                     key={`${likelihood}.${impact}`}
-                    to={{ onPress: () => change({ likelihood: likelihood as Grade, impact: impact as Grade }) }}
+                    to={{
+                      onPress: () => {
+                        const next = { likelihood: likelihood as Grade, impact: impact as Grade };
+                        onChange(next);
+                        tell(said(next));
+                      },
+                    }}
                     tabIndex={-1}
                     accessible={false}
                     aria-hidden
@@ -64,8 +65,9 @@ export function RatingSquare({ value, onChange }: RatingSquareProps) {
         </Words>
       </View>
       <View style={{ gap: 8 }}>
-        <Step label={say.rating.likelihood} value={value.likelihood} sayOf={words.likelihood} onChange={onChange && ((likelihood) => change({ ...value, likelihood }))} />
-        <Step label={say.rating.impact} value={value.impact} sayOf={words.impact} onChange={onChange && ((impact) => change({ ...value, impact }))} />
+        {(['likelihood', 'impact'] as const).map((of) => (
+          <Stepper key={of} label={say.rating[of]} value={value[of]} from={1} to={5} sayOf={(n) => words[of](n as Grade)} heard={(n) => said({ ...value, [of]: n as Grade })} onChange={onChange && ((n) => onChange({ ...value, [of]: n as Grade }))} />
+        ))}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
           <Stone state={attention ? 'risk' : 'open'} />
           <Words as="note" weight={attention ? '600' : '400'} tone={attention ? 'ink' : 'mute'}>
@@ -73,31 +75,6 @@ export function RatingSquare({ value, onChange }: RatingSquareProps) {
           </Words>
         </View>
       </View>
-      <Told words={told} />
-    </View>
-  );
-}
-
-/** One of the two words, with a ring on each side of it that goes a step down or up. */
-function Step({ label, value, sayOf, onChange }: { label: string; value: Grade; sayOf: (value: Grade) => string; onChange: ((value: Grade) => void) | undefined }) {
-  const { rtl, scale } = useLook();
-  const say = useChainWords('');
-  return (
-    <View role="group" aria-label={label} style={{ gap: 4 }}>
-      <Words as="note" tone="mute">
-        {label}
-      </Words>
-      {onChange ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Ring icon={MinusIcon} label={say.rating.lower(label)} off={value === 1} onPress={() => onChange((value - 1) as Grade)} />
-          <Words as="name" align="center" style={{ minWidth: (rtl ? 92 : 108) * scale }}>
-            {sayOf(value)}
-          </Words>
-          <Ring icon={PlusIcon} label={say.rating.higher(label)} off={value === 5} onPress={() => onChange((value + 1) as Grade)} />
-        </View>
-      ) : (
-        <Words as="name">{sayOf(value)}</Words>
-      )}
     </View>
   );
 }

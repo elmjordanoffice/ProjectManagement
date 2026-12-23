@@ -3,6 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { frameWords, interpolate, pluralise, spokenCount } from '@almodeer/i18n';
 import { Face } from '../../drawings/marks';
+import { GoLiveLine } from '../../drawings/slip/GoLive';
 import { Tooltip } from '../../ui';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CaretUpDownIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '../../ui/icons';
@@ -36,13 +37,13 @@ function Here({ start }: { start: number }) {
 }
 
 /** The floating sidebar of a desktop: the project with its dates, search, the four spaces with the open one's pages, Knowledge, Deputy and the person. */
-export function Sidebar({ facts, goLive = null, opened, onOpen, onFold }: SidebarProps) {
+export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
   const { m } = useLook();
   const { spaces, others, here } = facts;
   return (
     <Glass role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
       <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 10 }}>
-        <Head facts={facts} goLive={goLive} opened={opened} onOpen={onOpen} />
+        <Head facts={facts} opened={opened} onOpen={onOpen} />
         <Tools opened={opened} onOpen={onOpen} onFold={onFold} />
         {spaces.map((space, i) => (
           <View key={space.id}>
@@ -64,14 +65,14 @@ export function Sidebar({ facts, goLive = null, opened, onOpen, onFold }: Sideba
   );
 }
 
-function Head({ facts: { around }, goLive, opened, onOpen }: Pick<SidebarProps, 'facts' | 'goLive' | 'opened' | 'onOpen'>) {
+function Head({ facts: { around }, opened, onOpen }: Pick<SidebarProps, 'facts' | 'opened' | 'onOpen'>) {
   const { c, locale, m } = useLook();
   const opener = useOpener('projects');
   if (!around) return <View aria-hidden style={{ height: 16, width: 150, margin: 13, borderRadius: 6, backgroundColor: c.fill }} />;
   const { words, record } = headOf(around, m);
   const count = around.kind === 'project' ? null : around.count;
-  const dates = around.kind === 'project' && goLive ? around.goLive : null;
-  const heard = heardAs(headSaid(around, locale, m, !!goLive));
+  const dates = around.kind === 'project' ? around.goLive : null;
+  const heard = heardAs(headSaid(around, locale, m, true));
   return (
     <Target
       ref={opener}
@@ -98,9 +99,9 @@ function Head({ facts: { around }, goLive, opened, onOpen }: Pick<SidebarProps, 
           </Words>
         </View>
       )}
-      {dates && goLive ? (
+      {dates ? (
         <View aria-hidden style={{ marginTop: 12 }}>
-          <goLive.Line {...dates} />
+          <GoLiveLine {...dates} />
         </View>
       ) : null}
     </Target>

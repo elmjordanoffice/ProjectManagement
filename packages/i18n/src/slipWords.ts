@@ -113,6 +113,19 @@ export function slipLive(at: SlipReader, on: string, brief = false): SlipBit[] {
   return [{ words: `${slipWords(at.locale).live} ` }, { words: slipDay(at, on, brief), strong: true }];
 }
 
+/**
+ * Go-live's days wherever they are said in short, under its small line, in a phone's bar and in the list of projects:
+ * the contract's first, then the pace so far. Without `lands` the reader reads no forecast, so nothing says there is one.
+ */
+export function goLiveDays(at: SlipReader, due: SlipDue, lands: SlipLands | null, metOn?: string | null): SlipBit[][] {
+  const contract: SlipBit[] = [{ words: slipDue(at, due, true) }, { words: ` ${slipBasis(at.locale, ['due'], true)}` }];
+  if (metOn) return [contract, slipLive(at, metOn, true)];
+  if (!lands) return [contract];
+  if (!lands.pace) return [contract, [{ words: slipWords(at.locale).tooEarly }]];
+  if (!due.or && lands.pace === due.on) return slipByDay(due.on, { plan: null, pace: lands.pace }).map((day) => slipDated(at, day.on, day.of, { brief: true }));
+  return [contract, slipDated(at, lands.pace, ['pace'], { brief: true, late: lands.pace > due.on })];
+}
+
 /** Dates that fall on one day are one entry, with every basis of it, in the calendar's order. */
 export function slipByDay(due: string, { plan, pace }: SlipLands): { on: string; of: SlipBasis[] }[] {
   const on = new Map<string, SlipBasis[]>([[due, ['due']]]);

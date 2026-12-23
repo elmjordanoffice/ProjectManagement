@@ -3,24 +3,23 @@ import { headingOf, projectLine, projectsCalendar, type ProjectDates } from './p
 
 const TODAY = '2027-03-10';
 const late: ProjectDates = { today: TODAY, start: '2027-01-10', due: { on: '2027-08-31' }, lands: { plan: '2027-09-29', pace: '2027-12-08' } };
-const early: ProjectDates = { today: TODAY, start: '2027-01-03', due: { on: '2027-07-29' }, lands: { plan: '2027-07-15', pace: null } };
+const early: ProjectDates = { today: TODAY, start: '2027-01-03', due: { on: '2027-07-29' }, lands: { plan: '2027-07-15', pace: '2027-07-20' } };
 const numbers = (d: string) => (d.match(/-?\d*\.?\d+/g) ?? []).map(Number);
 const place = (width: number, dates: ProjectDates, all = [late, early]) => projectLine(width, dates, projectsCalendar(all, width));
 
 describe('where a project is heading', () => {
-  it('is the pace so far once that is past the contract, and the plan while it is in time', () => {
-    expect(headingOf(late)).toEqual({ on: '2027-12-08', basis: 'pace', late: true });
-    expect(headingOf(early)).toEqual({ on: '2027-07-15', basis: 'plan', late: false });
-    expect(headingOf({ ...early, lands: { plan: '2027-07-15', pace: '2027-07-20' } })).toEqual({ on: '2027-07-15', basis: 'plan', late: false });
-    expect(headingOf({ ...early, lands: { plan: '2027-08-02', pace: null } })).toEqual({ on: '2027-08-02', basis: 'plan', late: true });
+  it('is where the pace so far takes it, in time or not', () => {
+    expect(headingOf(late)).toEqual({ on: '2027-12-08', late: true });
+    expect(headingOf(early)).toEqual({ on: '2027-07-20', late: false });
   });
 
-  it('is late only past the later of two dates nobody has settled', () => {
-    expect(headingOf({ ...early, due: { on: '2027-07-10', or: '2027-07-20' } })).toMatchObject({ late: false });
+  it('is late past the first of two dates nobody has settled', () => {
+    expect(headingOf({ ...early, due: { on: '2027-07-10', or: '2027-07-29' } })).toMatchObject({ late: true });
   });
 
-  it('is nowhere while it is too early to forecast, and nowhere once it is live', () => {
-    expect(headingOf({ ...early, lands: { plan: null, pace: null } })).toBeNull();
+  it('is nowhere without a pace, for whoever reads no forecast, and once it is live', () => {
+    expect(headingOf({ ...early, lands: { plan: '2027-07-15', pace: null } })).toBeNull();
+    expect(headingOf({ ...early, lands: null })).toBeNull();
     expect(headingOf({ ...late, metOn: '2027-03-01' })).toBeNull();
   });
 });
@@ -63,6 +62,14 @@ describe('projects on one calendar', () => {
     const red = drawn.shapes.find((s) => s.dash)!;
     expect(numbers(red.d)[0]).toBeGreaterThan(drawn.today);
     expect(drawn.shapes.some((s) => s.line === 'planned')).toBe(false);
+  });
+
+  it('keep both dates of a contract that gives two inside the width', () => {
+    const two: ProjectDates = { ...early, due: { on: '2027-07-29', or: '2027-12-20' } };
+    const drawn = place(296, two, [late, two]);
+    const outlined = drawn.shapes.filter((s) => s.fill === 'ground' && s.line === 'ink');
+    expect(outlined).toHaveLength(2);
+    for (const { d } of outlined) expect(numbers(d)[0]).toBeLessThanOrEqual(296);
   });
 
   it('end in a solid diamond on the day a project went live', () => {

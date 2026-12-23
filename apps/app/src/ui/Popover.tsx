@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Re
 import { Modal, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, space } from '@almodeer/tokens';
+import { firstStop, menuKey, type MenuKeyEvent } from '../kit/parts/keys';
 import { useTheme } from '../theme/ThemeProvider';
 import type { PressRef } from './Press';
 import { Material } from './Surface';
-import { firstStop, menuKey, type MenuKeyEvent } from './menuKeys';
 import { domProps, isWeb } from './web';
 
 interface Rect {
@@ -76,7 +76,7 @@ export function Popover({
         ref={panel}
         // Escape closes the panel from the moment it opens, with focus already in it. The modal's
         // own Escape handling starts only once its fade has finished.
-        {...((isWeb ? { onKeyDown: (e: MenuKeyEvent) => (e.key === 'Escape' ? onClose() : menuKey(e)) } : {}) as object)}
+        {...((isWeb ? { onKeyDown: (e: MenuKeyEvent & { currentTarget: HTMLElement }) => (e.key === 'Escape' ? onClose() : menuKey(e, e.currentTarget)) } : {}) as object)}
         style={{ position: 'absolute', ...place }}
       >
         <Material level={sheet ? 3 : 2} borderRadius={sheet ? radius.l : radius.m} style={{ padding: sheet ? space[2] : 6 }}>

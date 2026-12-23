@@ -5,12 +5,15 @@ import type { LayerProps } from './Layer';
 import { giveBack, headingsBefore } from './landing';
 
 /** What is open, the latest last. Escape closes only that one. */
-const open: { close: () => void }[] = [];
+const open: { close: () => void; holds: (node: Node | null) => boolean }[] = [];
 let closed = 0;
 
 function onKey(e: KeyboardEvent) {
   const top = open.at(-1);
   if (e.key !== 'Escape' || e.isComposing || !top) return;
+  // On the page beside it, or in something that opened over it, Escape is theirs.
+  const at = document.activeElement;
+  if (at !== document.body && !top.holds(at)) return;
   e.preventDefault();
   e.stopPropagation();
   top.close();
@@ -27,17 +30,18 @@ function closeOff(by: 1 | -1) {
  * Holds what stands over the page, at the end of the document. When it closes, the keyboard goes back to what opened
  * it, or to what stands there now, unless the person has gone somewhere else.
  */
-export function Layer({ modal, onClose, children }: LayerProps) {
+export function Layer({ modal, here = false, onClose, children }: LayerProps) {
   const [from] = useState(() => {
     const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     return { opener, headings: headingsBefore(opener) };
   });
+  const node = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
   });
   useEffect(() => {
-    const own = { close: () => close.current() };
+    const own = { close: () => close.current(), holds: (at: Node | null) => !!node.current?.contains(at) };
     if (!open.length) document.addEventListener('keydown', onKey, true);
     open.push(own);
     return () => {
@@ -52,9 +56,10 @@ export function Layer({ modal, onClose, children }: LayerProps) {
   }, [modal]);
   // After what it held has left the page, so the keyboard is known to have nowhere to be.
   useEffect(() => () => giveBack(from.opener, from.headings), [from]);
-  return (
-    <Portal>
+  const held = (
+    <div ref={node} style={{ display: 'contents' }}>
       <OwnWords>{children}</OwnWords>
-    </Portal>
+    </div>
   );
+  return here ? held : <Portal>{held}</Portal>;
 }

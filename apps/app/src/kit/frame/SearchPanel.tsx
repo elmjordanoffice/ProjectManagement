@@ -10,9 +10,9 @@ import { CaretRightIcon, ListBulletsIcon, MagnifyingGlassIcon, XIcon } from '../
 import { domProps, isWeb, web } from '../../ui/web';
 import type { Press } from '../hand';
 import { useLook } from '../look';
+import { Act, Acts, WayOut } from '../parts/Buttons';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import { Act } from './Act';
 import type { Found, SearchPanelProps } from './contract';
 import { Glass } from './Glass';
 import { Grown } from './Grown';
@@ -94,10 +94,12 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
 
   // What can be done about it stands straight under it, but after asking Deputy where nothing else is listed.
   const ways = status?.ways?.length ? (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, paddingHorizontal: 12, paddingVertical: 4 }}>
-      {status.ways.map((way) => (
-        <Act key={way.words} to={way} words={way.words} said={way.said} />
-      ))}
+    <View style={{ paddingHorizontal: 12, paddingVertical: 4 }}>
+      <Acts>
+        {status.ways.map((way) => (
+          <WayOut key={way.words} way={way} small />
+        ))}
+      </Acts>
     </View>
   ) : null;
 
@@ -229,7 +231,9 @@ function Field({ words, onWords, onClose, onMove, onEnter, list, active, long }:
       ) : null}
       {phone ? (
         <View style={{ paddingHorizontal: 8 }}>
-          <Act to={{ onPress: onClose }} words={w.shut} />
+          <Act small onPress={onClose}>
+            {w.shut}
+          </Act>
         </View>
       ) : null}
     </View>

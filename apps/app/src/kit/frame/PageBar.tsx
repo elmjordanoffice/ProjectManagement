@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { BAR_GROWS } from '@almodeer/tokens';
 import { frameWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { GoLiveWords } from '../../drawings/slip/GoLive';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretLeftIcon, MagnifyingGlassIcon } from '../../ui/icons';
 import { domProps } from '../../ui/web';
@@ -8,7 +9,7 @@ import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { headOf, headSaid } from './around';
-import type { ByPath, FrameFacts, GoLiveDrawings, PageBarProps } from './contract';
+import type { ByPath, FrameFacts, PageBarProps } from './contract';
 import { barForm } from './fold';
 import { heardAs } from './Heard';
 import { useOpener } from './openers';
@@ -16,13 +17,13 @@ import { MyFace, SEARCH_KEYS } from './Sidebar';
 import { PIECE, TopBar } from './TopBar';
 
 /** What stands under the name at the head of a phone: go-live's words, or how many projects there are and which is open. Null where there is nothing to say. */
-export function useHeadLine(facts: FrameFacts, goLive: GoLiveDrawings | null, page: ByPath | null) {
+export function useHeadLine(facts: FrameFacts, page: ByPath | null) {
   const { locale } = useLook();
   const { around } = facts;
   const w = frameWords(locale);
   if (!around) return null;
   // Read beside someone else, a page says no forecast.
-  if (around.kind === 'project') return around.goLive && goLive && !page?.shared ? <goLive.Words {...around.goLive} /> : null;
+  if (around.kind === 'project') return around.goLive && !page?.shared ? <GoLiveWords {...around.goLive} /> : null;
   if (around.count === null) return null;
   const projects = pluralise(locale, w.projects, around.count);
   const words = around.kind === 'projects' && around.open ? interpolate(w.isOpen, { projects, name: isolate(around.open) }) : projects;
@@ -34,13 +35,13 @@ export function useHeadLine(facts: FrameFacts, goLive: GoLiveDrawings | null, pa
 }
 
 /** The bar at the head of a phone: the way back, the project with one line on go-live, and search with the person. */
-export function PageBar({ facts, goLive = null, page, opened, onOpen, height, onHeight }: PageBarProps) {
+export function PageBar({ facts, page, opened, onOpen, height, onHeight }: PageBarProps) {
   const { c, locale, m, window, scale } = useLook();
   const { around, me, invited } = facts;
   const [projects, search, account] = [useOpener('projects'), useOpener('search'), useOpener('account')];
-  const line = useHeadLine(facts, goLive, page);
+  const line = useHeadLine(facts, page);
   const head = around ? headOf(around, m) : null;
-  const heard = heardAs(around ? headSaid(around, locale, m, !!goLive && !page?.shared) : null);
+  const heard = heardAs(around ? headSaid(around, locale, m, !page?.shared) : null);
   const slim = barForm({ width: window.width, scale }) === 'name';
   const back = page?.back;
   const square = { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' } as const;

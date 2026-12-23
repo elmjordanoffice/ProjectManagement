@@ -6,11 +6,12 @@ import { dayNumber, layCascade, pathAt, seenAt, wayOf, type CascadeRow, type Mov
 import type { ChainWords } from '@almodeer/i18n';
 import type { Day, Span } from '../../kit/hand';
 import { useLook } from '../../kit/look';
+import { Act } from '../../kit/parts/Buttons';
 import { Words } from '../../kit/Words';
 import { Drawing } from '../Drawing';
 import { Shapes } from '../Shapes';
 import type { CascadeListProps, CascadeProps, DrawnList, Reached } from './contract';
-import { DateEnd, monthOf, placed, Small, Told, useAxisWords, useChainWords, useNames, useTried, useWorkRoom } from './shared';
+import { DateEnd, monthOf, placed, useAxisWords, useChainWords, useNames, useToldChange, useTried, useWorkRoom } from './shared';
 
 const stretch = ([from, to]: Span) => [dayNumber(from), dayNumber(to)] as const;
 
@@ -51,6 +52,7 @@ export function Cascade({ today, over, rows, tried, onList }: CascadeProps) {
   const last = [...rows].reverse().find((r) => r.due) ?? rows[rows.length - 1];
   const answer = last && saysOf(say, last, tried);
   const said = last && answer ? say.cascadeSaid({ name: last.name, on: answer.on, stands: answer.stands?.words ?? '', was: answer.was }) : say.lists.cascade;
+  useToldChange(said);
 
   return (
     <View style={{ alignSelf: 'stretch' }}>
@@ -98,7 +100,11 @@ export function Cascade({ today, over, rows, tried, onList }: CascadeProps) {
           const words = (key: string): ReactNode => {
             if (key === 'more') {
               const more = say.moreTasks(laid.left);
-              return <Small words={more.words} said={more.said} onPress={onList} />;
+              return (
+                <Act small said={more.said} onPress={onList}>
+                  {more.words}
+                </Act>
+              );
             }
             const at = key.indexOf(':');
             const row = byId.get(key.slice(at + 1));
@@ -128,7 +134,6 @@ export function Cascade({ today, over, rows, tried, onList }: CascadeProps) {
           };
         }}
       />
-      <Told words={said} />
     </View>
   );
 }

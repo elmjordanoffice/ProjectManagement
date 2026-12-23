@@ -69,7 +69,7 @@ export function goLiveOf(finish: Finish | null, project: { today: string; starts
   if (finish?.contract) {
     return { today: finish.today, start, due: { on: finish.contract.date }, lands: { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null }, metOn: finish.finished?.on ?? null };
   }
-  return finishesOn ? { today: project.today, start, due: { on: finishesOn }, lands: { plan: null, pace: null }, metOn: null } : null;
+  return finishesOn ? { today: project.today, start, due: { on: finishesOn }, lands: null, metOn: null } : null;
 }
 
 const STONES = { on_track: 'done', finished: 'done', at_risk: 'risk', off_track: 'late' } as const satisfies Record<ProjectStatus | 'finished', StoneState>;

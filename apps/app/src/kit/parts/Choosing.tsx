@@ -9,7 +9,7 @@ import { edge } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
-import { Acts } from './Buttons';
+import { Acts, pressedIn } from './Buttons';
 import type { AnswersProps, ChoicesProps, FilterProps, StepperProps, TriesProps } from './contract';
 import type { KeyPress } from './Floating';
 import { Gauge, useWidths } from './Gauge';
@@ -18,9 +18,6 @@ import { useTell } from './tell';
 
 /** Inside a question that has been answered: what wasn't chosen has lost its ink. */
 export const Settled = createContext(false);
-
-/** A button that stays in, said on the web and in the apps alike. */
-export const pressedIn = (on: boolean) => (isWeb ? { 'aria-pressed': on } : { 'aria-selected': on }) as object;
 
 /** An answer's inner edge at each side, and the least room its second line can be read in. */
 const PAD = 18;
@@ -138,14 +135,22 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose }:
   );
 }
 
-const RING = 20;
 const RING_GAP = 12;
+
+/** How wide the ring before a choice is. */
+export const choiceRing = (scale: number) => 20 * Math.min(scale, 1.3);
+
+/** The ring before a choice, full where it is the chosen one. It is level with the first line of the choice's name, at any size of text. */
+export function ChoiceRing({ on }: { on: boolean }) {
+  const { c, scale } = useLook();
+  const size = choiceRing(scale);
+  return <View style={[{ width: size, height: size, borderRadius: size / 2, marginTop: (22 * scale - size) / 2 }, on ? edge(c.ink, size * 0.3) : edge(c.control)]} />;
+}
 
 /** Changes that a drawing beside them bends to, and the ways that move no date, which have no ring. */
 export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) {
   const { c, scale } = useLook();
   const line = (first: boolean) => (first ? null : { borderTopWidth: 1, borderColor: c.hair });
-  const ring = RING * Math.min(scale, 1.3);
   const words = (name: string, note: ReactNode, hovered = false) => (
     <>
       <Words weight="600" tight balance style={hovered ? { textDecorationLine: 'underline' } : undefined}>
@@ -167,7 +172,7 @@ export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) 
             <Target to={{ onPress: () => onTry(on ? null : id) }} {...pressedIn(on)} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: RING_GAP, minHeight: 52, paddingVertical: 12 }}>
               {({ hovered }) => (
                 <>
-                  <View style={[{ width: ring, height: ring, borderRadius: ring / 2, marginTop: 1 }, on ? edge(c.ink, 6) : edge(c.control)]} />
+                  <ChoiceRing on={on} />
                   <View style={{ flex: 1, minWidth: 0 }}>{words(name, note, hovered)}</View>
                 </>
               )}
@@ -176,7 +181,7 @@ export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) 
         );
       })}
       {others.map(({ id, words: name, note, action }, i) => (
-        <View key={id} role="listitem" style={[line(i === 0 && !tries.length), { paddingTop: 12, paddingBottom: 2, paddingStart: ring + RING_GAP }]}>
+        <View key={id} role="listitem" style={[line(i === 0 && !tries.length), { paddingTop: 12, paddingBottom: 2, paddingStart: choiceRing(scale) + RING_GAP }]}>
           {words(name, note)}
           <Acts>{action}</Acts>
         </View>
@@ -234,26 +239,30 @@ export function Round({ icon, label, onPress, off = false, ringed = false, direc
 }
 
 /** A step down, the word for where it stands, a step up. The word is told as it changes. */
-export function Stepper({ label, value, from, to, sayOf, onChange }: StepperProps) {
+export function Stepper({ label, value, from, to, sayOf, heard = sayOf, onChange }: StepperProps) {
   const { locale, rtl, scale } = useLook();
   const tell = useTell();
   const w = partsWords(locale);
   const step = (by: 1 | -1) => () => {
-    onChange(value + by);
-    tell(sayOf(value + by));
+    onChange?.(value + by);
+    tell(heard(value + by));
   };
   return (
     <View role="group" aria-label={label} style={{ gap: 4 }}>
       <Words as="note" tone="mute">
         {label}
       </Words>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        <Round icon={MinusIcon} label={w.lower(label)} onPress={step(-1)} off={value <= from} ringed />
-        <Words as="name" align="center" style={{ minWidth: (rtl ? 92 : 108) * scale }}>
-          {sayOf(value)}
-        </Words>
-        <Round icon={PlusIcon} label={w.higher(label)} onPress={step(1)} off={value >= to} ringed />
-      </View>
+      {onChange ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Round icon={MinusIcon} label={w.lower(label)} onPress={step(-1)} off={value <= from} ringed />
+          <Words as="name" align="center" style={{ minWidth: (rtl ? 92 : 108) * scale }}>
+            {sayOf(value)}
+          </Words>
+          <Round icon={PlusIcon} label={w.higher(label)} onPress={step(1)} off={value >= to} ringed />
+        </View>
+      ) : (
+        <Words as="name">{sayOf(value)}</Words>
+      )}
     </View>
   );
 }

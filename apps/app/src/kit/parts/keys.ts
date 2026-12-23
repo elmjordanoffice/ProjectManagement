@@ -25,3 +25,38 @@ export function startingWith(letter: string, words: readonly string[], at: numbe
   }
   return null;
 }
+
+const MENU_ITEMS = '[role="menuitem"],[role="menuitemradio"],[role="menuitemcheckbox"]';
+const CONTROLS = 'button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])';
+
+/**
+ * Where the keyboard goes when something opens: in a menu, the item that is checked, else its first item (the WAI-ARIA
+ * menu button pattern); in anything else, its first control.
+ */
+export function firstStop(within: HTMLElement): HTMLElement | null {
+  return within.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ?? within.querySelector<HTMLElement>(MENU_ITEMS) ?? within.querySelector<HTMLElement>(CONTROLS);
+}
+
+export interface MenuKeyEvent {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  preventDefault: () => void;
+}
+
+/**
+ * In a menu, the arrows up and down, Home and End move between its items, as a screen reader tells the person they will,
+ * and a letter moves to the next item that starts with it. Other keys, letters typed with Ctrl, Alt or Cmd (shortcuts
+ * such as copy), and keys pressed outside an item (in a field, say) are left alone.
+ */
+export function menuKey(e: MenuKeyEvent, within: HTMLElement): void {
+  const items = Array.from(within.querySelectorAll<HTMLElement>(MENU_ITEMS));
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  if (at < 0 || e.key === 'ArrowLeft' || e.key === 'ArrowRight') return;
+  const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+  const next = moveTo(e.key, at, items.length, false) ?? (plain ? startingWith(e.key, items.map((item) => item.getAttribute('aria-label') ?? item.textContent ?? ''), at) : null);
+  if (next === null) return;
+  e.preventDefault();
+  items[next]?.focus();
+}

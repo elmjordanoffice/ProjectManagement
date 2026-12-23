@@ -6,6 +6,8 @@ import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon } from '../../ui/icons';
 import { domProps, isWeb } from '../../ui/web';
 import { PageArea, usePageWidth } from '../Brief';
+import { FrameTop, useScroller } from '../frame/FrameTop';
+import { useKeptClear } from '../frame/room';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
@@ -31,6 +33,8 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
   const narrow = !alone && !list.page.wide;
   const entry = useRef<ComponentRef<typeof View>>(null);
   const was = useRef(open);
+  const scroller = useScroller();
+  const kept = useKeptClear();
 
   // Where each is a page, opening one takes the list away and going back takes the entry: the keyboard goes with it.
   useEffect(() => {
@@ -65,7 +69,12 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
       <View onLayout={list.measure} style={{ position: 'absolute', height: 0, start: columns.start, end: columns.end }} />
       <PageArea page={list.page}>
         {alone ? (
-          <ScrollView style={{ flex: 1, backgroundColor: c.paper, display: open === null ? 'flex' : 'none' }} contentContainerStyle={{ paddingTop: phone ? 8 : 32, paddingStart: columns.start, paddingEnd: columns.end, paddingBottom: foot }}>
+          <ScrollView
+            ref={open === null ? scroller : undefined}
+            style={[{ flex: 1, backgroundColor: c.paper, display: open === null ? 'flex' : 'none' }, kept]}
+            contentContainerStyle={{ paddingTop: phone ? 8 : 32, paddingStart: columns.start, paddingEnd: columns.end, paddingBottom: foot }}
+          >
+            {phone ? <FrameTop inset={0} /> : null}
             {listed}
           </ScrollView>
         ) : (
@@ -80,9 +89,11 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
         <ScrollView
           // Another entry starts at its top.
           key={open}
-          style={{ flex: 1, backgroundColor: c.paper }}
+          ref={alone ? scroller : undefined}
+          style={[{ flex: 1, backgroundColor: c.paper }, kept]}
           contentContainerStyle={{ paddingTop: phone ? 8 : 32, paddingStart: alone ? columns.start : narrow ? 28 : 56, paddingEnd: columns.end, paddingBottom: foot, maxWidth: alone ? undefined : 1240 }}
         >
+          {phone ? <FrameTop inset={0} /> : null}
           {alone && !phone ? (
             <View style={{ marginStart: -14, marginBottom: 4 }}>
               <Round icon={CaretLeftIcon} label={partsWords(locale).toList} onPress={() => onOpen(null)} directional />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { slipAr } from './messages/slipAr';
 import { slipEn } from './messages/slipEn';
-import { goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDue, slipLanded, slipLargeSum, slipLateness, slipMoved, slipResult, slipRoom, slipRoomSaid, slipShare, slipSum, slipText, type PostLane, type SlipReader } from './slipWords';
+import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDue, slipLanded, slipLargeSum, slipLateness, slipMoved, slipResult, slipRoom, slipRoomSaid, slipShare, slipSum, slipText, type PostLane, type SlipReader } from './slipWords';
 
 /** What a reader sees: hard spaces read as spaces. */
 const seen = (text: string) => text.replaceAll('\u00A0', ' ').replace(/[\u2066\u2068\u2069]/g, '');
@@ -64,6 +64,32 @@ describe('the words of the dates', () => {
     expect(slipByDay('2027-08-31', { plan: '2027-08-20', pace: '2027-08-20' })).toEqual([{ on: '2027-08-20', of: ['plan', 'pace'] }, { on: '2027-08-31', of: ['due'] }]);
     expect(slipBasis('en', ['plan', 'due'])).toBe('in the contract and if the rest goes to plan');
     expect(slipBasis('ar', ['due', 'plan'], true)).toBe('في العقد وإن سار الباقي حسب الخطة');
+  });
+});
+
+describe('go-live in short', () => {
+  const days = (at: SlipReader, ...of: [Parameters<typeof goLiveDays>[1], Parameters<typeof goLiveDays>[2], string?]) => goLiveDays(at, ...of).map((day) => seen(slipText(day)));
+
+  it('is the contract’s day, then the pace so far, red once it is past the contract', () => {
+    expect(days(en, live, asItIs)).toEqual(['31 Aug in the contract', '8 Dec at the pace so far']);
+    expect(days(ar, live, asItIs)).toEqual(['31 أغسطس في العقد', '8 ديسمبر بالوتيرة الحالية']);
+    expect(goLiveDays(en, live, asItIs).map((day) => day.some((bit) => bit.late))).toEqual([false, true]);
+    expect(goLiveDays(en, live, { plan: '2027-08-20', pace: '2027-08-24' }).map((day) => day.some((bit) => bit.late))).toEqual([false, false]);
+  });
+
+  it('is one day when the pace so far meets the contract, and both dates of a contract that gives two', () => {
+    expect(days(en, live, { plan: '2027-08-20', pace: '2027-08-31' })).toEqual(['31 Aug in the contract and at the pace so far']);
+    expect(days(en, { on: '2027-06-15', or: '2027-06-22' }, { plan: null, pace: '2027-07-11' })).toEqual(['15 or 22 Jun in the contract', '11 Jul at the pace so far']);
+  });
+
+  it('says that nothing can be forecast yet to those who read the forecast, and nothing of one to anyone else', () => {
+    expect(days(en, live, { plan: '2027-08-20', pace: null })).toEqual(['31 Aug in the contract', 'Too early to forecast']);
+    expect(days(en, live, null)).toEqual(['31 Aug in the contract']);
+  });
+
+  it('is the day it went live from then on', () => {
+    expect(days(en, live, asItIs, '2027-09-02')).toEqual(['31 Aug in the contract', 'Live since 2 Sep']);
+    expect(days(ar, live, null, '2027-09-02')).toEqual(['31 أغسطس في العقد', 'التشغيل منذ 2 سبتمبر']);
   });
 });
 

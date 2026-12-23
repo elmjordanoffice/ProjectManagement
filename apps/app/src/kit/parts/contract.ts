@@ -49,6 +49,8 @@ export type SecondProps = Press & {
   /** The page's width: in a card and at the foot of a phone's first screen. */
   wide?: boolean;
   waiting?: boolean;
+  /** What a screen reader hears when the words alone don't say what it does. */
+  said?: string;
   /** The key `useLanding` finds it by. */
   landing?: string;
 };
@@ -64,6 +66,8 @@ export type ActProps = Press & {
   small?: boolean;
   /** Whether the block it opens on the page is open, and that block's id. */
   opens?: { id: string; open: boolean };
+  /** One of several, and whether it is the one that holds. */
+  on?: boolean;
   /** What a screen reader hears when the words alone don't say where it goes. */
   said?: string;
   landing?: string;
@@ -208,7 +212,10 @@ export interface StepperProps {
   to: number;
   /** "Possible" for 3. */
   sayOf: (value: number) => string;
-  onChange: (value: number) => void;
+  /** What is told of a step where its own word isn't enough: a rating is heard whole. */
+  heard?: (value: number) => string;
+  /** Left out, it is only read. */
+  onChange?: (value: number) => void;
 }
 
 /** `Menu`: small ways out of a button. It opens beside it, and gives the keyboard back. */
@@ -408,7 +415,7 @@ export interface PanelProps {
   title: string;
   /** Before the title: Deputy's stone, a face. */
   mark?: ReactNode;
-  /** Its action, which stays in sight. While one is orange, the page's own stands back as an outline. */
+  /** Its action, which stays in sight, or follows the words where the letters are very large. While one is orange, the page's own stands back as an outline. */
   foot?: ReactNode;
   /** It is filled in rather than read, so on a phone it stands taller. */
   fills?: boolean;
