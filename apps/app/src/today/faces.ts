@@ -1,6 +1,6 @@
 import type { MatterPerson } from '@almodeer/domain';
 import type { Person } from '../kit';
-import { initialsOf } from '../ui/Bits';
+import { initialsOf } from '../ui/initials';
 
 const SIDES = { internal: 'us', client: 'client', vendor: 'vendor', other: 'vendor' } as const;
 

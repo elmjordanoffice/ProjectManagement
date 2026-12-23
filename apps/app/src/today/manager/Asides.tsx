@@ -1,3 +1,6 @@
+import { View } from 'react-native';
+import { calendarDaysBetween } from '@almodeer/domain';
+import { Tick } from '../../drawings';
 import { Act, Acts, Done, Facts, Go, NotSaved, Second, useLook, Words } from '../../kit';
 import { asideOf, type AsideMatter, type AsideOpens } from './aside';
 import { useDayPage } from './day';
@@ -7,8 +10,8 @@ const useOpens = () => {
   return (opens: AsideOpens) => ('form' in opens ? { onPress: () => open(opens.form === 'value' ? { value: opens.benefitId } : opens.form) } : go(opens));
 };
 
-/** A matter that needs no more than its record, its day and the way to it. */
-export function AsideBody({ matter }: { matter: AsideMatter }) {
+/** A matter that needs no more than its record, its day and the way to it. As the page's large thing, a tick for every day it is over. */
+export function AsideBody({ matter, lead = false }: { matter: AsideMatter; lead?: boolean }) {
   const { locale, m } = useLook();
   const { say, today } = useDayPage();
   const { record, words, note } = asideOf(matter, { locale, m, say, today });
@@ -28,6 +31,11 @@ export function AsideBody({ matter }: { matter: AsideMatter }) {
             </Words>
           ))}
         />
+      ) : null}
+      {lead && matter.on !== null && matter.on < today ? (
+        <View style={{ marginTop: 16 }}>
+          <Tick days={calendarDaysBetween(matter.on, today)} tone="late" />
+        </View>
       ) : null}
     </>
   );

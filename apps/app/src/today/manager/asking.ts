@@ -99,6 +99,6 @@ export function questionShort(locale: Locale, say: DayWords, q: OpenQuestion, to
 }
 
 /** The question as the letter to the client asks it, in the contract's language. */
-export function forLetter(say: DayWords, q: OpenQuestion, answer: string | null = null): LetterQuestion {
-  return { text: questionText(say, q), clauses: [...new Set(q.quotes.flatMap((quote) => (quote.clause ? [quote.clause] : [])))], neededBy: q.neededBy, answer };
+export function forLetter(locale: Locale, say: DayWords, q: OpenQuestion, answer: string | null = null): LetterQuestion {
+  return { text: questionText(say, q), clauses: sourcesOf(locale, q).map((s) => s.label), neededBy: q.neededBy, answer };
 }

@@ -157,6 +157,8 @@ export const dayEn = {
   },
   coming: {
     contract: 'In the contract',
+    scheduled: 'In the contract. The Schedule has it on {date}.',
+    both: 'The contract holds both dates.',
     noCheckIn: 'no check-in yet',
     waits: 'waits for earlier work',
     withSponsor: 'With the sponsor, to decide',

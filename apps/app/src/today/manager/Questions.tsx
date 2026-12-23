@@ -5,7 +5,7 @@ import { isolate } from '@almodeer/i18n';
 import { Face, TwoWaits } from '../../drawings';
 import { Act, Acts, Answers, Choices, Field, MessageButton, NotSaved, Question, Quote, Row, Rows, Second, SourceLink, useLanding, useLook, usePage, Words, type Source } from '../../kit';
 import { Icon } from '../../ui/Icon';
-import { CheckIcon } from '../../ui/icons';
+import { CaretLeftIcon, CheckIcon } from '../../ui/icons';
 import { faceOf } from '../faces';
 import type { Answered } from './data';
 import { spoken, useDayPage, useSays } from './day';
@@ -268,15 +268,18 @@ export function QuestionsCard({ matter }: { matter: QuestionsMatter }) {
   if (one) {
     return (
       <View style={{ gap: 8 }}>
-        <Act
-          small
-          onPress={() => {
-            setAsked(null);
-            land(`question:${one.key}`);
-          }}
-        >
-          {say.questions.back}
-        </Act>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Icon icon={CaretLeftIcon} size={14} weight="bold" color={c.ink} directional />
+          <Act
+            small
+            onPress={() => {
+              setAsked(null);
+              land(`question:${one.key}`);
+            }}
+          >
+            {say.questions.back}
+          </Act>
+        </View>
         <Asked q={one} />
       </View>
     );

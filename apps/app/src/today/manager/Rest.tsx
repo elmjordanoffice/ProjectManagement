@@ -18,7 +18,8 @@ const SOON = 7;
 export function ComingUp() {
   const { locale, m } = useLook();
   const { day, me, say, today, go } = useDayPage();
-  const rows = (day.list!.comingUp ?? []).map((row) => comingRow(row, { locale, m, say, me }));
+  const inPlan = new Map(day.work.data?.commitments.map((c) => [c.taskId, c]));
+  const rows = (day.list!.comingUp ?? []).map((row) => comingRow(row, { locale, m, say, me, planned: 'taskId' in row ? inPlan.get(row.taskId) : undefined }));
   if (!rows.length) return null;
   const two = rows.some((row) => row.when.or);
   return (
@@ -58,14 +59,14 @@ function Counts({ halves }: { halves: boolean }) {
 const Half = ({ children }: { children: ReactNode }) => <View style={{ flex: 1, minWidth: 0 }}>{children}</View>;
 
 /** Work with no date, a count and the way in each. */
-export function Spare({ heading }: { heading: string }) {
+export function Spare({ heading, beside = true }: { heading: string; /** In two halves where there is room for them. */ beside?: boolean }) {
   const { layout, scale } = useLook();
   const { day } = useDayPage();
   if (!day.list!.later?.length) return null;
   return (
     <View>
       <Heading>{heading}</Heading>
-      <Counts halves={layout !== 'phone' && scale < 1.6} />
+      <Counts halves={beside && layout !== 'phone' && scale < 1.6} />
     </View>
   );
 }
@@ -73,7 +74,7 @@ export function Spare({ heading }: { heading: string }) {
 /** On a day with nothing late: what can begin, what is under way, or what comes after the first facts. */
 export function NextUp({ lead }: { lead: Lead }) {
   const { me, day, say, today, openTask } = useDayPage();
-  if (lead.kind === 'facts' || lead.kind === 'contract') return <Spare heading={say.parts.after} />;
+  if (lead.kind === 'facts' || lead.kind === 'contract') return <Spare heading={say.parts.after} beside={false} />;
   const { work } = day;
   if (work.isError && !work.data) return <NotLoaded error={work.error} onRetry={() => void work.refetch()} />;
   if (!work.data) return <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 3 }]} />;

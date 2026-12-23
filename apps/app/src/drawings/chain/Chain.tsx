@@ -327,7 +327,7 @@ export function useChainList({ today, late, then, waits }: ChainListProps): Draw
         name: t.name,
         note: <Lines of={[t.who ? personName(locale, t.who.name) : say.nobody, i === 0 && undone.length > 0 && !t.doneOn ? say.lists.startsAfter(undone.length) : null]} />,
         ...(t.doneOn ? { state: 'done' as const } : {}),
-        end: end(t.doneOn ?? t.due),
+        end: t.contract && t.due && !t.doneOn && daysSince(t.due, today) > 0 ? <DateEnd on={short(t.due)} lines={[{ words: say.stands(daysSince(t.due, today)).words, late: true }]} /> : end(t.doneOn ?? t.due),
       })),
     },
     { id: 'after', ...(undone.length > 0 ? { title: say.lists.after } : {}), items: waiting(waits.filter((r) => r.on === undefined)) },

@@ -4,7 +4,7 @@
  * project's own. On an Arabic page a Latin name never stands inside an address to the reader: the greeting goes without
  * it, and the client is «العميل».
  */
-import { clauseLabel } from './clauseLabel';
+import { secondCount } from './counts';
 import { formatDate, interpolate, intlTag, pluralise, type Locale } from './format';
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
@@ -25,6 +25,7 @@ export interface TwoLines {
 /** A question to the client as its letter needs it. */
 export interface LetterQuestion {
   text: string;
+  /** Where its words stand, as the letter's own language says it. */
   clauses: readonly string[];
   neededBy: string | null;
   answer?: string | null;
@@ -74,7 +75,6 @@ export function dayWords(locale: Locale, today: string) {
     waitsForIt: (things: readonly string[]) => interpolate(w.questions.stopsAll, { things: joinList(locale, things.map((t) => personName(locale, t.replace(/\.$/, '')))) }),
     answerOf: (who: string, client: boolean) => interpolate(w.questions.field, { party: party(who, client) }),
     allRecorded: (n: number) => plural(w.questions.allRecorded, n),
-    clauses: (list: readonly string[]) => joinList(locale, list.map((clause) => clauseLabel(locale, clause))),
     moveTasks: (n: number) => plural(w.replan.move, n),
     tasksMoved: (n: number) => plural(w.replan.moved, n),
     seeAll: (n: number) => plural(w.replan.all, n),
@@ -104,11 +104,13 @@ export function clientLetter(locale: Locale, today: string, { project, party, to
   const w = back ? say.letter.back : say.letter.ask;
   const n = questions.length;
   const lines = questions.map((q, i) => {
-    const asked = q.clauses.length ? interpolate(say.letter.ask.from, { question: q.text, clauses: say.clauses(q.clauses) }) : q.text;
+    const asked = q.clauses.length ? interpolate(say.letter.ask.from, { question: q.text, clauses: joinList(locale, q.clauses) }) : q.text;
     const more = back ? q.answer! : q.neededBy ? interpolate(say.letter.ask.needed, { date: say.date(q.neededBy) }) : '';
     return `${i + 1}. ${more ? interpolate(say.letter.back.answer, { question: asked, answer: more }) : asked}`;
   });
-  const subject = back ? interpolate(say.letter.back.subject, { date: say.date(today), project }) : pluralise(locale, say.letter.ask.subject, n, { project });
-  const body = [...(to ? [interpolate(say.letter.dear, { name: to })] : []), pluralise(locale, w.opens, n, { party }), lines.join('\n'), from].join('\n\n');
+  const counted = secondCount(locale, n, back ? 'feminine' : 'masculine');
+  const count = `${counted[0]!.toUpperCase()}${counted.slice(1)}`;
+  const subject = back ? interpolate(say.letter.back.subject, { date: say.date(today), project }) : pluralise(locale, say.letter.ask.subject, n, { project, count });
+  const body = [...(to ? [interpolate(say.letter.dear, { name: firstName(to) })] : []), pluralise(locale, w.opens, n, { party, count: back ? counted : locale === 'ar' ? secondCount(locale, n, 'feminine') : count }), lines.join('\n\n'), from].join('\n\n');
   return { subject: subject.replaceAll(NB, ' '), body: body.replaceAll(NB, ' ') };
 }

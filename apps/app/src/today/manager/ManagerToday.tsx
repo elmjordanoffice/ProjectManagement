@@ -62,8 +62,8 @@ function TheDay() {
   const { me, say, today, visit } = useDayPage();
   const lead = useLead();
   const says = useSays();
-  // Facts alone are a project's first day, which has a page of its own on a phone too.
-  const deck = layout === 'phone' && visit.shown.length > 0 && !(lead.kind === 'facts' && visit.shown.length === 1);
+  // Good news is said before what is left to do, and facts alone are a project's first day: both have a page of their own on a phone too.
+  const deck = layout === 'phone' && visit.shown.length > 0 && lead.kind !== 'met' && !(lead.kind === 'facts' && visit.shown.length === 1);
   useInFrame({ name: m.nav.spaces.today, quiet: deck });
   const strip = visit.open.length ? <Strip matters={visit.open.map((one) => ({ id: one.key, state: one.state, says: says(one) }))} /> : null;
   return (
@@ -83,13 +83,13 @@ function TheDay() {
 }
 
 /** What a matter rests on: its drawing, its record or its questions. */
-function Proof({ matter }: { matter: Matter }) {
+function Proof({ matter, card = false }: { matter: Matter; /** Under its own large words. */ card?: boolean }) {
   if (matter.kind === 'chain' || matter.kind === 'late') return <LateWork matter={matter} />;
   if (matter.kind === 'questions') return <QuestionsCard matter={matter} />;
   if (matter.kind === 'replan') return <ReplanDrawing />;
   if (matter.kind === 'look_back') return <Decided matter={matter} />;
   if (matter.kind === 'facts') return <LeadDrawing lead={{ kind: 'facts', key: matter.key, count: matter.count }} matter={matter} />;
-  return isAside(matter) ? <AsideBody matter={matter} /> : null;
+  return isAside(matter) ? <AsideBody matter={matter} lead={card} /> : null;
 }
 
 /** What can be done about it. The page's first matter has its one orange button. */
@@ -116,7 +116,7 @@ function TheDeck() {
     else if (matter.kind === 'questions' && !visit.isOpen(matter.key)) {
       settled.push({ id: matter.key, words: say.allRecorded(visit.questions.length) });
       asked = matter;
-    } else cards.push({ id: matter.key, state: matter.state, says: says(matter), proof: <Proof matter={matter} />, foot: <Does matter={matter} first={!cards.length} /> });
+    } else cards.push({ id: matter.key, state: matter.state, says: says(matter), proof: <Proof matter={matter} card />, foot: <Does matter={matter} first={!cards.length} /> });
   }
   return (
     <View style={{ paddingBottom: 12 }}>
@@ -158,26 +158,32 @@ function UnderLead({ lead }: { lead: Lead }) {
   const { day, say, visit } = useDayPage();
   const says = useSays();
   const { wide } = usePage();
+  const phone = useLook().layout === 'phone';
   const parts = visit.shown.filter((matter) => !leads(lead, matter));
   const coming = (day.list!.comingUp ?? []).length > 0;
+  const after = (day.list!.later ?? []).length > 0 || (lead.kind !== 'facts' && lead.kind !== 'contract');
   if (!parts.length && !['chain', 'late', 'aside'].includes(lead.kind)) {
     return (
       <>
-        <Band ground="quiet">
-          <Cols apart={36}>
-            <Col of={6}>
-              <NextUp lead={lead} />
-            </Col>
-            {coming ? (
-              <Col of={6}>
-                <ComingUp />
-              </Col>
-            ) : null}
-          </Cols>
-        </Band>
+        {after || coming ? (
+          <Band ground="quiet">
+            <Cols apart={36}>
+              {after ? (
+                <Col of={6}>
+                  <NextUp lead={lead} />
+                </Col>
+              ) : null}
+              {coming ? (
+                <Col of={6}>
+                  <ComingUp />
+                </Col>
+              ) : null}
+            </Cols>
+          </Band>
+        ) : null}
         <Band close>
-          <View style={{ marginTop: 12 }}>
-            <Foot rule={false} />
+          <View style={{ marginTop: after || coming ? 12 : 0 }}>
+            <Foot rule={!after && !coming} />
           </View>
         </Band>
       </>
@@ -187,16 +193,19 @@ function UnderLead({ lead }: { lead: Lead }) {
   const part = (matter: Matter) => (
     <Part key={matter.key} heading={spoken(says(matter))} drawn={matter.kind === 'replan'}>
       <Proof matter={matter} />
-      <View style={{ marginTop: matter.kind === 'look_back' ? 0 : 16 }}>
+      <View style={{ marginTop: matter.kind !== 'look_back' ? 16 : phone ? 14 : 0 }}>
         <Does matter={matter} first={false} />
       </View>
     </Part>
   );
-  const work = parts.filter((matter) => matter.kind !== 'questions' && matter.kind !== 'look_back').map(part);
   const looks = parts.filter((matter) => matter.kind === 'look_back').map(part);
-  const spare = (day.list!.later ?? []).length ? <Spare key="spare" heading={say.parts.spare} /> : null;
+  const others = parts.filter((matter) => matter.kind !== 'questions' && matter.kind !== 'look_back').map(part);
+  const quietDay = lead.kind === 'met' || lead.kind === 'open' || lead.kind === 'clear';
+  const next = quietDay ? <NextUp key="next" lead={lead} /> : (day.list!.later ?? []).length ? <Spare key="spare" heading={lead.kind === 'facts' ? say.parts.after : say.parts.spare} /> : null;
   const ahead = coming ? <ComingUp key="ahead" /> : null;
-  const beside = [...looks, ahead].filter(Boolean);
+  // What needs a person has the wider side: a decision to look back on stands beside work, or in its place.
+  const first = [...(others.length ? others : looks), next].filter(Boolean);
+  const beside = [...(others.length ? looks : []), ahead].filter(Boolean);
   return (
     <>
       {questions?.kind === 'questions' ? (
@@ -209,8 +218,7 @@ function UnderLead({ lead }: { lead: Lead }) {
           <Cols>
             <Col of={beside.length ? 7 : 12}>
               <Pile>
-                {work}
-                {spare}
+                {first}
               </Pile>
             </Col>
             {beside.length ? (
@@ -223,10 +231,10 @@ function UnderLead({ lead }: { lead: Lead }) {
           </Cols>
         ) : (
           <Pile>
-            {work}
+            {others}
             {looks}
-            {ahead}
-            {spare}
+            {quietDay ? next : ahead}
+            {quietDay ? ahead : next}
           </Pile>
         )}
         <Foot rule />

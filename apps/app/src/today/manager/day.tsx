@@ -88,7 +88,7 @@ export function DayProvider({ day, asked, children }: { day: Day; /** What the a
     from: me.user.name,
     to: asking?.for ?? null,
     language,
-    questions: visit.questions.map((q) => ({ key: q.key, ...forLetter(theirs, q, visit.settled(q.key) ? visit.of(q.key).kept : null) })),
+    questions: visit.questions.map((q) => ({ key: q.key, ...forLetter(language, theirs, q, visit.settled(q.key) ? visit.of(q.key).kept : null) })),
   });
   const page: DayPage = {
     projectId: project.id,

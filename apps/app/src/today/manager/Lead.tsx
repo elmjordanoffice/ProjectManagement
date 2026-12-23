@@ -54,9 +54,11 @@ export function LeadPart({ lead }: { lead: Lead }) {
   return (
     <>
       <LargeThing says={says} />
-      <View style={{ marginTop: phone ? 28 : late ? (rtl ? 10 : 18) : 40 }}>
-        <LeadDrawing lead={lead} matter={matter} />
-      </View>
+      {lead.kind === 'contract' ? null : (
+        <View style={{ marginTop: phone ? 28 : late ? (rtl ? 10 : 18) : 40 }}>
+          <LeadDrawing lead={lead} matter={matter} />
+        </View>
+      )}
       <View style={{ marginTop: phone ? 24 : late ? 28 : 32 }}>{acts}</View>
     </>
   );
@@ -65,10 +67,9 @@ export function LeadPart({ lead }: { lead: Lead }) {
 /** What the lead rests on, drawn. */
 export function LeadDrawing({ lead, matter }: { lead: Lead; matter: Matter | undefined }) {
   if (matter?.kind === 'chain' || matter?.kind === 'late') return <LateWork matter={matter} />;
-  if (matter && isAside(matter)) return <AsideBody matter={matter} />;
+  if (matter && isAside(matter)) return <AsideBody matter={matter} lead />;
   if (lead.kind === 'facts') return <Facts />;
   if (lead.kind === 'met') return <Met met={lead.met} />;
-  if (lead.kind === 'contract') return null;
   return <ToDate lead={lead} />;
 }
 

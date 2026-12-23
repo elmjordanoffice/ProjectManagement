@@ -1,6 +1,7 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { clauseLabel, type DayWords, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../../commitments/briefWords';
+import type { Commitment } from '../../commitments/data';
 import type { Due, Person } from '../../kit';
 import { ALL_DRAFTS_HREF, ENTRY_PLACE, registerHref } from '../../registers/registerHref';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -24,12 +25,18 @@ export interface DatedThing {
   opens: Opens;
 }
 
-export function comingRow(row: ComingUp, { locale, m, say, me }: { locale: Locale; m: Messages; say: DayWords; me: string }): DatedThing {
+type Planned = Pick<Commitment, 'dueSource' | 'finish' | 'due'>;
+
+export function comingRow(row: ComingUp, { locale, m, say, me, planned }: { locale: Locale; m: Messages; say: DayWords; me: string; /** What the plan holds for a commitment. */ planned?: Planned }): DatedThing {
   const w = say.coming;
   const base = { when: { on: row.on }, record: null, words: null, who: [], note: null };
   switch (row.kind) {
-    case 'commitment':
+    case 'commitment': {
+      // A date the contract sets says so, and where the Schedule has it: nobody checks in on it.
+      const contract = row.milestone && row.confidence === null && planned?.dueSource === 'deadline';
+      if (contract) return { ...base, id: `task:${row.taskId}`, when: { on: row.on, ...(row.other ? { or: row.other } : {}) }, record: row.name, note: row.other ? w.both : planned.finish < planned.due ? say.fill(w.scheduled, { date: say.date(planned.finish) }) : w.contract, opens: { task: row.taskId } };
       return { ...base, id: `task:${row.taskId}`, when: { on: row.on, ...(row.other ? { or: row.other } : {}) }, record: row.name, who: row.owners.map((o) => faceOf(o, me)), note: row.confidence ? m.confidence[row.confidence] : w.noCheckIn, opens: { task: row.taskId } };
+    }
     case 'decision':
       return { ...base, id: `decision:${row.decisionId}`, record: row.question, note: row.withSponsor ? w.withSponsor : w.decide, opens: { href: `/run/decisions/${row.decisionId}` } };
     case 'entry':

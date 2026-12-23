@@ -155,6 +155,8 @@ export const dayAr = {
   },
   coming: {
     contract: 'في العقد',
+    scheduled: 'في العقد، وهو في الجدول الزمني {date}.',
+    both: 'يذكر العقد الموعدين.',
     noCheckIn: 'لا تقدير بعد',
     waits: 'بانتظار عمل يسبقه',
     withSponsor: 'لدى الراعي، بانتظار القرار',
