@@ -171,6 +171,8 @@ describe('What if’s changes', () => {
     // The way or sign it was tried from, on whose answer the scenario is kept once saved.
     expect(tryHref('Hosting approval takes weeks', signTry(dep), 'w1')).toBe('/plan/what-if/new?name=Hosting+approval+takes+weeks&change=dependency&task=t1&entry=d1&on=2027-03-15&rehearsal=w1');
     expect(tryHref('At the pace so far', { kind: 'base', base: 'pace' }, 's1')).toBe('/plan/what-if/new?name=At+the+pace+so+far&change=base&base=pace&rehearsal=s1');
+    // The change the room has drawn, as it drew it.
+    expect(tryHref('Acceptance slips.', { kind: 'overlap', linkId: 'l1', fromTaskId: 't2', percent: 50 }, 'w1')).toBe('/plan/what-if/new?name=Acceptance+slips&change=overlap&link=l1&from=t2&share=50&rehearsal=w1');
   });
 
   it('on a way that also rests on a lesson saying how many weeks the wait took, the dependency arrives that many weeks after it is needed, so Try it moves something', () => {

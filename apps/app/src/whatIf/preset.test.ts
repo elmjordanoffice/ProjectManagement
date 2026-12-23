@@ -26,6 +26,7 @@ describe('a new scenario started from its address (the rehearsal room’s "Try i
     expect(presetFrom({ change: 'dependency', entry: ID(20) }, plan).changes).toEqual([{ kind: 'dependency', entryId: ID(20), on: '2027-03-15' }]);
     expect(presetFrom({ change: 'assumption', entry: ID(21) }, plan).changes).toEqual([{ kind: 'assumption', entryId: ID(21), days: 5 }]);
     expect(presetFrom({ change: 'side_by_side', task: ID(3) }, plan).changes).toEqual([{ kind: 'overlap', linkId: ID(10), fromTaskId: ID(2), percent: 50 }]);
+    expect(presetFrom({ change: 'overlap', link: ID(10), from: ID(2), share: '40' }, plan).changes).toEqual([{ kind: 'overlap', linkId: ID(10), fromTaskId: ID(2), percent: 40 }]);
     expect(presetFrom({ change: 'days_off', on: '2027-05-16' }, plan).changes).toEqual([{ kind: 'daysOff', from: '2027-05-16', to: '2027-05-16' }]);
     expect(presetFrom({ change: 'start', task: ID(4), on: '2027-04-01' }, plan).changes).toEqual([{ kind: 'start', taskId: ID(4), on: '2027-04-01' }]);
   });
@@ -36,6 +37,8 @@ describe('a new scenario started from its address (the rehearsal room’s "Try i
     expect(presetFrom({ change: 'duration', task: ID(1) }, plan).changes).toEqual([]);
     expect(presetFrom({ change: 'days_off', on: '2027-02-30' }, plan).changes).toEqual([]);
     expect(presetFrom({ change: 'start', task: 'not-an-id' }, plan).changes).toEqual([]);
+    expect(presetFrom({ change: 'overlap', link: ID(99), from: ID(2) }, plan).changes).toEqual([]);
+    expect(presetFrom({ change: 'overlap', link: ID(10), from: ID(2), share: 'half' }, plan).changes).toEqual([]);
     expect(presetFrom({ change: 'rates' }, plan)).toEqual({ name: '', changes: [], base: 'plan', rehearsal: null });
     expect(presetFrom({}, plan)).toEqual({ name: '', changes: [], base: 'plan', rehearsal: null });
     // Days off need their dates, which only the manager knows.
