@@ -27,6 +27,8 @@ export type View = (typeof VIEWS)[number];
 export type Word = 'all' | 'late' | 'toStart' | 'can';
 export type Opened = 'filter' | 'add' | 'assign' | 'shift' | 'remove';
 
+/** Where the keyboard lands in one's own work: on what is in hand, or on the words that say nothing is. */
+export const LEAD = 'mine-lead';
 const LAST = 'tasksView';
 const isView = (at: string | null | undefined): at is View => VIEWS.some((view) => view === at);
 
@@ -239,7 +241,7 @@ export function useTasks(snapshot: PlanSnapshot) {
     tick,
     toLast: () => {
       const id = choosing.chosen.size ? choosing.current : last.current;
-      if (id) land(`task:${id}`);
+      if (id) land(view === 'mine' ? LEAD : `task:${id}`);
     },
     adding,
     setAdding,

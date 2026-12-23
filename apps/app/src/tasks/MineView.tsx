@@ -8,7 +8,7 @@ import { useLook } from '../kit/look';
 import { Act, Acts, Done, Go, Loading, NotLoaded, NotSaved } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
-import { Words } from '../kit/Words';
+import { Words, type TextNode } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
 import { useFaces } from '../schedule/type';
 import { deliveredOn, endedOn, lateParts } from '../schedule/work';
@@ -21,7 +21,7 @@ import type { Row } from './board';
 import { chainOf, waitersOf, type Asks } from './mine';
 import { PieceRow, Unfold } from './pieces';
 import { dueOf, lineOf } from './say';
-import type { TasksPage } from './useTasks';
+import { LEAD, type TasksPage } from './useTasks';
 
 /** How far ahead a day can be given. */
 const YEAR = 366;
@@ -30,7 +30,6 @@ const WIDE = 480;
 /** What waits for a piece, and what comes later, open with this many. */
 const FEW = 3;
 const LATER = 8;
-const LAND = 'mine-lead';
 
 /** One's own work: the one piece that needs a word now, what it waits for, and what comes later with where it lands. */
 export function MineView({ page, after }: { page: TasksPage; after: ReactNode }) {
@@ -38,14 +37,17 @@ export function MineView({ page, after }: { page: TasksPage; after: ReactNode })
   const { layout } = useLook();
   const all = (
     <Acts>
-      <Act onPress={() => go('list')}>{w.mine.seeAll}</Act>
+      <Act onPress={() => go('list')} landing="mine-none">
+        {w.mine.seeAll}
+      </Act>
     </Acts>
   );
+  const title = usePlace<TextNode>(LEAD);
   const empty = !snapshot.myPersonId ? [w.mine.noPerson, w.mine.noPersonNote] : !mine.lead && !mine.also.length && !mine.waiting.length && !mine.later.length && !mine.done.length ? [w.mine.free, w.mine.freeNote] : null;
   if (empty) {
     return (
       <View style={{ paddingTop: 20, gap: 6, maxWidth: 560 }}>
-        <Words as="title" heading={2}>
+        <Words as="title" heading={2} landing ref={title}>
           {empty[0]}
         </Words>
         <Words tone="mute">{empty[1]}</Words>
@@ -80,16 +82,19 @@ export function MineView({ page, after }: { page: TasksPage; after: ReactNode })
 }
 
 function Nothing({ page: { w, mine, go } }: { page: TasksPage }) {
+  const title = usePlace<TextNode>(LEAD);
   const more = mine.later.length > 0;
   return (
     <View style={{ gap: 4 }}>
-      <Words as="title" heading={2}>
+      <Words as="title" heading={2} landing ref={title}>
         {w.mine.nothing}
       </Words>
       <Words tone="mute">{more ? w.mine.nothingNote : mine.waiting.length ? '' : w.mine.nothingLeft}</Words>
       {more || mine.waiting.length ? null : (
         <Acts>
-          <Act onPress={() => go('list')}>{w.mine.seeAll}</Act>
+          <Act onPress={() => go('list')} landing="mine-none">
+            {w.mine.seeAll}
+          </Act>
         </Acts>
       )}
     </View>
@@ -112,7 +117,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
   const { w, every, snapshot, may, move, openTask } = page;
   const own = useTaskPage();
   const { task, c, today, step } = own;
-  const title = usePlace<TargetNode>(LAND);
+  const title = usePlace<TargetNode>(LEAD);
   const row = every.get(task.id)!;
   const late = task.late ? lateParts({ task, waits: [] }, today, w.schedule)[0]!.words : null;
   const due = dueOf(row, w);
@@ -126,7 +131,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
   const day = asks === 'day' || step.at === 'give';
   const done =
     may(task) && !task.milestone && !before.length ? (
-      <Act small onPress={() => void move(task, 'done')}>
+      <Act small onPress={() => void move(task, 'done')} landing={LEAD} leaves>
         {w.mine.mark}
       </Act>
     ) : null;
@@ -306,7 +311,7 @@ function Rest({ page }: { page: TasksPage }) {
                 line={lineOf(row, today, w)}
                 onOpen={(id) => {
                   takeUp(id);
-                  land(LAND);
+                  land(LEAD);
                 }}
               />
             ))}

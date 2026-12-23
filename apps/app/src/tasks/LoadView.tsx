@@ -225,11 +225,12 @@ function PersonFace({ page: { snapshot }, person }: { page: TasksPage; person: L
 /** Whose weeks these are. A press lists their tasks. */
 function PersonName({ page: { w, go }, page, person, children }: { page: TasksPage; person: LoadPerson; children?: ReactNode }) {
   const { layout, touch } = useLook();
+  const place = usePlace<TargetNode>(`load:${person.personId}`);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
       <PersonFace page={page} person={person} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Target to={{ onPress: () => go('list', { people: person.personId }) }} aria-label={w.person(w.load.theirs, person.name)} style={{ alignSelf: 'flex-start', minHeight: layout === 'phone' ? 24 : 32, justifyContent: 'center' }}>
+        <Target ref={place} to={{ onPress: () => go('list', { people: person.personId }) }} aria-label={w.person(w.load.theirs, person.name)} style={{ alignSelf: 'flex-start', minHeight: layout === 'phone' ? 24 : 32, justifyContent: 'center' }}>
           {({ hovered }) => (
             <>
               <Words as="note" weight="600" style={hovered ? { textDecorationLine: 'underline' } : undefined}>

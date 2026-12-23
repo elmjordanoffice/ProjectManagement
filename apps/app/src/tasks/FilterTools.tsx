@@ -6,7 +6,8 @@ import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
 import { Act, Acts, Drop, Field, Filter, Go, Menu, Panel } from '../kit/parts';
 import { pressedIn } from '../kit/parts/Buttons';
-import { Target } from '../kit/Target';
+import { usePlace } from '../kit/parts/landing';
+import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import type { PlanPerson } from '../plan/data';
 import { initialsOf } from '../ui';
@@ -58,7 +59,11 @@ export function Whose({ page, most }: { page: TasksPage; most: number }) {
   const { c } = useLook();
   const { w, snapshot, filters, setFilters, setOpen, pieces } = page;
   const working = new Set(pieces.flatMap((task) => task.assignees.map((a) => a.personId)));
-  const people = inPlanOrder(snapshot.people.filter((p) => working.has(p.id)), (p) => p.id, snapshot.tasks);
+  const people = inPlanOrder(
+    snapshot.people.filter((p) => working.has(p.id)),
+    (p) => p.id,
+    snapshot.tasks,
+  );
   const shown = people.length > most ? people.slice(0, most - 1) : people;
   const some = people.some((p) => filters.people.includes(p.id));
   const press = (id: string) => () => setFilters({ ...filters, people: filters.people.includes(id) ? filters.people.filter((x) => x !== id) : [...filters.people, id] });
@@ -68,7 +73,14 @@ export function Whose({ page, most }: { page: TasksPage; most: number }) {
       {shown.map((p) => {
         const on = filters.people.includes(p.id);
         return (
-          <Target key={p.id} to={{ onPress: press(p.id) }} {...pressedIn(on)} aria-label={w.person(w.only, p.name)} {...domProps({ title: p.name })} style={({ hovered }) => ({ width: PITCH, height: 44, borderRadius: corners.field, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? c.hover : undefined })}>
+          <Target
+            key={p.id}
+            to={{ onPress: press(p.id) }}
+            {...pressedIn(on)}
+            aria-label={w.person(w.only, p.name)}
+            {...domProps({ title: p.name })}
+            style={({ hovered }) => ({ width: PITCH, height: 44, borderRadius: corners.field, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? c.hover : undefined })}
+          >
             <View style={{ opacity: some && !on ? 0.35 : 1 }}>
               <Face initials={initialsOf(p.name)} side={sideOf(p, snapshot.myPersonId)} size="small" />
             </View>
@@ -137,7 +149,7 @@ const SWITCHES = ['critical', 'waiting', 'risk'] as const;
 
 /** Whose, for which company, in which phase, by when: each narrows the list as it is pressed. A set worth keeping is kept under a name. */
 export function FilterPanel({ page }: { page: TasksPage }) {
-  const { w, snapshot, filters, setFilters, saved, save, forget, close, kept, narrowed, showAll, view, phone } = page;
+  const { w, snapshot, filters, setFilters, saved, save, forget, close, kept, narrowed, showAll, view, phone, land } = page;
   const [name, setName] = useState('');
   const [tried, setTried] = useState(false);
   const n = w.narrow;
@@ -148,6 +160,7 @@ export function FilterPanel({ page }: { page: TasksPage }) {
     setTried(true);
     if (!name.trim()) return;
     save(name);
+    land(`view:${name.trim()}`);
     setName('');
     setTried(false);
   };
@@ -177,10 +190,8 @@ export function FilterPanel({ page }: { page: TasksPage }) {
           <Group label={w.saved.title}>
             {saved.map((v) => (
               <View key={v.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' }}>
-                <Pill words={v.name} on={sameFilters(v.filters, filters)} onPress={() => setFilters(v.filters)} />
-                <Target to={{ onPress: () => forget(v.name) }} aria-label={w.fill(w.saved.remove, { name: v.name })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                  <Remove />
-                </Target>
+                <Pill words={v.name} on={sameFilters(v.filters, filters)} onPress={() => setFilters(v.filters)} landing={`view:${v.name}`} />
+                <Remove label={w.fill(w.saved.remove, { name: v.name })} name={v.name} onPress={() => forget(v.name)} />
               </View>
             ))}
           </Group>
@@ -246,9 +257,14 @@ export function FilterPanel({ page }: { page: TasksPage }) {
   );
 }
 
-function Remove() {
+function Remove({ label, name, onPress }: { label: string; name: string; onPress: () => void }) {
   const { c } = useLook();
-  return <Icon icon={XIcon} weight="bold" size={12} color={c.mute} />;
+  const place = usePlace<TargetNode>(`forget:${name}`);
+  return (
+    <Target ref={place} to={{ onPress }} aria-label={label} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon icon={XIcon} weight="bold" size={12} color={c.mute} />
+    </Target>
+  );
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
@@ -263,10 +279,17 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** One thing to narrow by. Chosen, it is filled. */
-function Pill({ words, on, onPress }: { words: string; on: boolean; onPress: () => void }) {
+function Pill({ words, on, onPress, landing }: { words: string; on: boolean; onPress: () => void; landing?: string }) {
   const { c } = useLook();
+  const place = usePlace<TargetNode>(landing);
   return (
-    <Target to={{ onPress }} role="checkbox" aria-checked={on} style={({ hovered }) => [{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: corners.full, justifyContent: 'center', maxWidth: '100%' }, on ? { backgroundColor: c.ink } : edge(hovered ? c.ink : c.control)]}>
+    <Target
+      ref={place}
+      to={{ onPress }}
+      role="checkbox"
+      aria-checked={on}
+      style={({ hovered }) => [{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: corners.full, justifyContent: 'center', maxWidth: '100%' }, on ? { backgroundColor: c.ink } : edge(hovered ? c.ink : c.control)]}
+    >
       <Words as="note" weight="500" tone={on ? 'paper' : 'ink'}>
         {words}
       </Words>
@@ -283,7 +306,9 @@ export function NoneShown({ page }: { page: TasksPage }) {
         {allGiven ? w.allGiven : w.none}
       </Words>
       <Acts>
-        <Act onPress={showAll}>{w.showAll}</Act>
+        <Act onPress={showAll} landing="tasks-none">
+          {w.showAll}
+        </Act>
       </Acts>
     </View>
   );
