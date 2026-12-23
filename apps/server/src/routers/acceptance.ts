@@ -124,6 +124,10 @@ export const acceptanceRouter = router({
         .map((r) => toDueRule(r, facts));
       const terms = facts.filter((f) => f.kind === 'payment_term');
       const termQuotes = await citationsFor(tx, 'contract_item', terms.map((t) => t.id));
+      // The words each review rule stands on: its own clause, or the fact it was read from.
+      const factOf = new Map(rules.map((r) => [r.id, r.source === 'fact' && r.fact ? (resolveFactLink(r.fact, facts).fact?.id ?? null) : null]));
+      const ruleQuotes = await citationsFor(tx, 'due_rule', rules.filter((r) => r.source === 'clause').map((r) => r.id));
+      const factQuotes = await citationsFor(tx, 'contract_item', [...factOf.values()].filter((id): id is string => id !== null));
       const a = await readAcceptance(tx, { taskId: task.id });
       let delivery = null;
       if (a) {
@@ -174,7 +178,7 @@ export const acceptanceRouter = router({
       return {
         today: now,
         task: { id: task.id, name: task.name, partyId: task.owed_to_party_id, partyName: task.party_name },
-        rules: rules.map((r) => ({ id: r.id, label: r.label, offset: r.offset, onSilence: r.onSilence, clause: r.clause })),
+        rules: rules.map((r) => ({ id: r.id, label: r.label, offset: r.offset, onSilence: r.onSilence, clause: r.clause, quotes: ruleQuotes.get(r.id) ?? factQuotes.get(factOf.get(r.id) ?? '') ?? [] })),
         // Pre-set only when exactly one delivery rule applies; nothing else is picked for the manager.
         presetRuleId: rules.length === 1 ? rules[0]!.id : null,
         paymentTerms: terms.map((t) => ({ fact: t.link, clause: clauseOf(t), quotes: termQuotes.get(t.id) ?? [] })),
