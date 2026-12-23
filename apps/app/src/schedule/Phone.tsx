@@ -30,12 +30,17 @@ interface PhoneProps {
   /** The rows chosen, while several are being chosen: a press then chooses a row, and opens it at other times. */
   picks: ReadonlySet<string> | null;
   onChoose: (id: string, how: 'toggle') => void;
+  /** On a project that runs sprints, a row's kind, its sprint and its size. */
+  detailOf: ((row: ScheduleRow) => string | null) | null;
 }
 
 const DOT: SayPart = { words: ' · ', tone: 'mute' };
 const quiet = (words: string): SayPart => ({ words, tone: 'mute' });
 const ink = (words: string, weight?: '500' | '600'): SayPart => ({ words, tone: 'ink', ...(weight ? { weight } : {}) });
 const bad = (words: string): SayPart => ({ words, tone: 'lateInk', weight: '600' });
+
+/** The line of a row that says its kind, its sprint and its size, where it has one. */
+const lineOf = (detail: string | null | undefined): SayPart[][] => (detail ? [[quiet(detail)]] : []);
 
 const dueOf = (row: ScheduleRow, w: ScheduleWords): string | null => {
   const dates = owes(row.task);
@@ -161,7 +166,7 @@ export function ByDate(p: PhoneProps) {
                           picked={p.picks ? p.picks.has(row.task.id) : null}
                           on={on}
                           what={what}
-                          note={noteOf(row, section.id, p)}
+                          note={[...noteOf(row, section.id, p), ...lineOf(p.detailOf?.(row))]}
                           first={n === 0}
                           late={section.id === 'late'}
                           day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
@@ -217,7 +222,7 @@ function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'rea
   return { end: w.day(to), under: [] };
 }
 
-const LaneRow = memo(function LaneRow({ row, picked, scale, contract, reading, today, w, faces, wide, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; scale: DayScale; contract: number | null; reading: GanttReading; today: string; w: ScheduleWords; faces: Faces; wide: number; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+const LaneRow = memo(function LaneRow({ row, detail, picked, scale, contract, reading, today, w, faces, wide, onOpen, onChoose }: { row: ScheduleRow; detail: string | null; picked: boolean | null; scale: DayScale; contract: number | null; reading: GanttReading; today: string; w: ScheduleWords; faces: Faces; wide: number; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
   const { c, locale } = useLook();
   const { end, under } = laneSays(row, { reading, today, w });
   const marks = ganttMarks(row.work, scale, LANE / 2, { reading, today: dayNumber(today), reach: 8 });
@@ -237,7 +242,9 @@ const LaneRow = memo(function LaneRow({ row, picked, scale, contract, reading, t
           </Text>
           {end ? <Text style={{ ...faces.of('note', '400', locale), color: c.mute }}>{runs(faces, end, 'note', '400')}</Text> : null}
         </View>
-        {under.length ? <Parts of={under} faces={faces} /> : null}
+        {[...(under.length ? [under] : []), ...lineOf(detail)].map((of, i) => (
+          <Parts key={i} of={of} faces={faces} />
+        ))}
         <View style={{ marginTop: 6 }}>
           <Strokes width={wide} height={LANE} of={[...lines, ...marks.under, ...marks.over]} />
         </View>
@@ -313,11 +320,11 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
       {wide
         ? groups.map(({ phase, rows: under }) => (
             <View key={phase?.task.id ?? 'none'} role="group" aria-label={phase?.task.name}>
-              {phase ? <PhaseHead row={phase} w={w} faces={faces} reading={reading} wide={wide} onFold={p.onFold} onOpen={p.onOpen} /> : null}
+              {phase ? <PhaseHead row={phase} detail={p.detailOf?.(phase) ?? null} w={w} faces={faces} reading={reading} wide={wide} onFold={p.onFold} onOpen={p.onOpen} /> : null}
               {under.length ? (
                 <View role="list" aria-label={phase ? undefined : w.byPhase} style={{ paddingBottom: 14 }}>
                   {under.map((row) => (
-                    <LaneRow key={row.task.id} row={row} picked={p.picks ? p.picks.has(row.task.id) : null} scale={scale} contract={due} reading={reading} today={today} w={w} faces={faces} wide={wide} onOpen={p.onOpen} onChoose={p.onChoose} />
+                    <LaneRow key={row.task.id} row={row} detail={p.detailOf?.(row) ?? null} picked={p.picks ? p.picks.has(row.task.id) : null} scale={scale} contract={due} reading={reading} today={today} w={w} faces={faces} wide={wide} onOpen={p.onOpen} onChoose={p.onChoose} />
                   ))}
                 </View>
               ) : null}
@@ -333,7 +340,7 @@ const DOTS = 18;
 const END = 44 - (44 - DOTS) / 2;
 
 /** A phase over its lanes: its name folds it, and the dots at its end open what is known of it. One that holds nothing yet has only that to open. */
-function PhaseHead({ row, w, faces, reading, wide, onFold, onOpen }: { row: ScheduleRow; w: ScheduleWords; faces: Faces; reading: GanttReading; wide: number; onFold: (id: string) => void; onOpen: (id: string) => void }) {
+function PhaseHead({ row, detail, w, faces, reading, wide, onFold, onOpen }: { row: ScheduleRow; detail: string | null; w: ScheduleWords; faces: Faces; reading: GanttReading; wide: number; onFold: (id: string) => void; onOpen: (id: string) => void }) {
   const { c, scale } = useLook();
   const { work, task, phase } = row;
   const [from, to] = reading === 'today' && work.now ? work.now : [work.began ?? work.from, work.ended ?? work.to];
@@ -360,6 +367,11 @@ function PhaseHead({ row, w, faces, reading, wide, onFold, onOpen }: { row: Sche
             <Words as="note" tone="mute">
               {w.between(isoOf(from), isoOf(to))}
             </Words>
+            {detail ? (
+              <Words as="note" tone="mute">
+                {detail}
+              </Words>
+            ) : null}
           </View>
         </Target>
       </View>

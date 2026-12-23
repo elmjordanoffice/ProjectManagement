@@ -277,7 +277,7 @@ function Rows({ page, timeline, table }: { page: SchedulePage; timeline: React.R
   const tablePlace = useRef<Place | null>(null);
   const said = sentenceOf(page);
   if (page.phone) {
-    const list = { rows, today: snapshot.today, reading, w, onOpen: page.openTask, picks: page.several ? page.chosen : null, onChoose: page.choose };
+    const list = { rows, today: snapshot.today, reading, w, onOpen: page.openTask, picks: page.several ? page.chosen : null, onChoose: page.choose, detailOf: page.detailOf };
     return page.phoneView === 'date' ? <ByDate {...list} /> : <ByPhase {...list} every={every} contract={contract} lane={lane} onFold={page.fold} />;
   }
   if (page.view === 'table') {

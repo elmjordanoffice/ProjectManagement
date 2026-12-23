@@ -81,6 +81,12 @@ describe('what a row owes', () => {
 });
 
 describe('what a row says', () => {
+  it('says of a phase only how it runs, when it runs in sprints', () => {
+    const phase = only({ summary: true });
+    const words = scheduleWords('en', today);
+    expect(sayingsOf(phase, 'plan', today, words, { names: true })).toEqual([]);
+    expect(sayingsOf(phase, 'plan', today, words, { names: true, detail: 'A block of 10 sprints' }).map(({ parts, state }) => [parts.map((p) => p.words).join(''), state])).toEqual([['A block of 10 sprints', true]]);
+  });
   const late = { late: true, start: '2027-02-01', finish: '2027-02-14', due: '2027-02-14', status: 'in_progress', percentComplete: 60, assignees: [{ personId: 'p', allocation: 100 }] } as Partial<PlanTask>;
   it('says how late first, and lets the owner’s name go before that', () => {
     expect(says(late)).toEqual(['24 days late · 60%\u00A0done · Yousef Karim'.replace('60%', '\u206860%\u2069'), '24 days late · \u206860%\u2069\u00A0done · Yousef', '24 days late · Yousef', '24 days late · \u206860%\u2069\u00A0done', '24 days late']);

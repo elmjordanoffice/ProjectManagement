@@ -209,9 +209,10 @@ export function lateParts(row: Pick<ScheduleRow, 'task' | 'waits'>, today: strin
 /** What a row says at its marks' end, from the whole of it down to the least: how it stands, how much is done, and who has it. */
 export function sayingsOf(row: ScheduleRow, reading: GanttReading, today: string, w: ScheduleWords, { names, detail }: { names: boolean; detail?: string | null }): Saying[] {
   const { task } = row;
-  if (task.summary) return [];
   const ink = (words: string, weight: SayPart['weight'] = '500'): SayPart => ({ words, tone: 'ink', weight });
   const quiet = (words: string): SayPart => ({ words, tone: 'mute' });
+  // A phase says nothing at its bracket's end but how it runs.
+  if (task.summary) return detail ? [{ parts: [quiet(detail)], state: true }] : [];
   const due = owes(task);
   const andDue = due.length ? `${w.comma}${w.fill(w.due, { date: w.dueDays(due) })}` : '';
   const next = reading === 'today' ? row.now : null;

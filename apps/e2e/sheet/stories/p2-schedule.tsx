@@ -68,7 +68,26 @@ const given: Plan = {
   counts: { ...plan.counts, late: plan.counts.late - 1 },
 };
 
+/** The same project with its building run in sprints, on the dates that work has in the plan. */
+const build = plan.tasks.find((t) => t.name === 'Build and integrate')!;
+const sprint = (number: number, startsOn: string, endsOn: string, state: 'closed' | 'active' | 'planned') => ({ id: `sprint-${number}`, number, name: null, startsOn, endsOn, state, phaseId: build.id });
+const SPRINTS = [sprint(1, '2027-02-08', '2027-02-18', 'closed'), sprint(2, '2027-02-21', '2027-03-04', 'closed'), sprint(3, '2027-03-07', '2027-03-18', 'active'), sprint(4, '2027-03-21', '2027-04-01', 'planned'), sprint(5, '2027-04-04', '2027-04-25', 'planned')];
+const POINTS: Record<string, readonly [number, points: number]> = { 'Set up development and test environments': [1, 3], 'Build secure messaging': [2, 5], 'Build appointment booking': [3, 8], 'Build test results and prescription renewals': [4, 5] };
+const inSprints: Plan = {
+  ...plan,
+  tasks: plan.tasks.map((t) => {
+    if (t.id === build.id) return { ...t, inSprints: true, plannedSprints: SPRINTS.length };
+    const [number, points] = POINTS[t.name] ?? [];
+    const own = SPRINTS.find((x) => x.number === number);
+    return own ? { ...t, kind: 'story' as const, sprintId: own.id, estimate: points!, sprintDated: true, start: own.startsOn, finish: own.endsOn } : t;
+  }),
+  agile: { approach: 'hybrid', cadence: 'sprints', sprintWeeks: 2, estimates: 'points', runsSprints: true, sprints: SPRINTS, notInSprint: 9, releases: [] },
+};
+
 const stories: Stories = {
+  sprints: page({ over: { 'plan.get': inSprints } }),
+  sprintsTable: page({ over: { 'plan.get': inSprints }, press: [TABLE] }),
+  sprintsPhase: page({ over: { 'plan.get': inSprints }, press: [PHASE] }),
   plan: page(),
   delivered: page({ over: { 'plan.get': given } }),
   deliveredToday: page({ over: { 'plan.get': given }, press: [FROM_TODAY] }),
