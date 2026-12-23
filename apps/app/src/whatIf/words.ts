@@ -3,8 +3,8 @@
  * the list's answer, a scenario's first sentence, each change in a line, the refusals, the comparison's
  * sentence and the money. Apart from React so they can be checked on their own.
  */
-import { budgetAmount, detachWaw, expectedText, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
-import { calendarDaysBetween, type WhatIfBase, type WhatIfChange, type WhatIfNames, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
+import { budgetAmount, detachWaw, expectedText, finishSentence, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
+import { calendarDaysBetween, type Finish, type WhatIfBase, type WhatIfChange, type WhatIfNames, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
 import { day, personName, weekdayName } from '../plan/format';
 
 type M = Messages['whatIf'];
@@ -43,14 +43,19 @@ function dateWithBasis(locale: Locale, base: WhatIfBase, iso: string): string {
 
 /**
  * The list's answer, in two sentences: how many scenarios are kept, then when the plan as it is
- * finishes, with what that date rests on: "4 scenarios kept. The plan as it is finishes Go-live on 26
- * Sep 2027 if the rest goes to plan." The plan's untouched date is never given as when it will be.
+ * finishes, with what that date rests on, as every page of the project has it: "4 scenarios kept. The plan
+ * as it is finishes Go-live on 26 Sep 2027 if the rest goes to plan." A finished project says when it
+ * finished, and with no date to give, why.
  */
-export function listSentence(m: M, locale: Locale, count: number, planAsIs: Pick<WhatIfResult, 'key'>): string {
-  const kept = count === 0 ? m.list.countNone : say(locale, m.list.count, { scenarios: pluralise(locale, m.phrases.scenarios, count) });
-  const when = dateWithBasis(locale, 'plan', planAsIs.key.dates.earliest);
-  const asIs = planAsIs.key.name ? say(locale, m.list.asIs, { key: nameIn(planAsIs.key.name), when }) : say(locale, m.list.asIsNoKey, { when });
-  return `${kept} ${asIs}`;
+export function listSentence(m: M, locale: Locale, count: number, planAsIs: Finish): string {
+  const kept = count === 0 ? (planAsIs.finished ? null : m.list.countNone) : say(locale, m.list.count, { scenarios: pluralise(locale, m.phrases.scenarios, count) });
+  return [kept, asIsSentence(m, locale, planAsIs)].filter(Boolean).join(' ');
+}
+
+function asIsSentence(m: M, locale: Locale, f: Finish): string {
+  if (f.finished || !f.restToPlan) return finishSentence(locale, f);
+  const when = dateWithBasis(locale, 'plan', f.restToPlan.on);
+  return f.key ? say(locale, m.list.asIs, { key: nameIn(f.key.name), when }) : say(locale, m.list.asIsNoKey, { when });
 }
 
 /**

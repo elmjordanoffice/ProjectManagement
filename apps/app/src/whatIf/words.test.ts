@@ -1,11 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from '@almodeer/i18n';
-import type { WhatIfPlan, WhatIfResult } from '@almodeer/domain';
+import { ar, en, noDateText } from '@almodeer/i18n';
+import type { Finish, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
 import { compareGroups, type CompareColumn } from './compare';
 import { amount, changeLine, compareSentence, firstSentence, lateBy, listSentence, paymentsNote, refusal } from './words';
 
 const key = { taskId: 'k', name: 'Go-live', contract: '2027-08-31', source: 'Clause 4.4', dates: { earliest: '2027-10-04', likely: '2027-12-21' }, asIs: { earliest: '2027-09-26', likely: '2027-12-08' } };
 const plan = { schedule: { tasks: [{ id: 'b', name: 'Build appointment booking' }] } } as unknown as Pick<WhatIfPlan, 'schedule'>;
+/** The patient portal's finish as every page reads it, with what differs. */
+const finish = (over: Partial<Finish>): Finish => ({
+  today: '2027-03-10',
+  key: { taskId: 'k', name: 'Go-live' },
+  contract: { date: '2027-08-31', source: 'Clause 4.4' },
+  finished: null,
+  restToPlan: { on: '2027-09-26', days: 26 },
+  atPace: { on: '2027-12-08', days: 99 },
+  oneDate: false,
+  noDate: null,
+  ...over,
+});
 /** The words as read: without the invisible marks that keep a name's direction, and with plain spaces. */
 const strip = (s: string) => s.replace(/[\u2066-\u2069\u2060]/g, '').replace(/\u00a0/g, ' ');
 
@@ -40,10 +52,18 @@ describe('a scenario’s first sentence (section 3.2)', () => {
 
 describe('the list’s answer', () => {
   it('counts the scenarios, then says when the plan as it is finishes and what that rests on, never the plan’s untouched date', () => {
-    const asIs = { key: { ...key, dates: { earliest: '2027-09-26', likely: '2027-12-08' } } };
+    const asIs = finish({});
     expect(strip(listSentence(en.whatIf, 'en', 3, asIs))).toBe('3 scenarios kept. The plan as it is finishes Go-live on 26 Sep 2027 if the rest goes to plan.');
     expect(strip(listSentence(en.whatIf, 'en', 0, asIs))).toBe('No scenario kept yet. The plan as it is finishes Go-live on 26 Sep 2027 if the rest goes to plan.');
     expect(strip(listSentence(ar.whatIf, 'ar', 4, asIs))).toBe('في القائمة 4 سيناريوهات. تُنهي الخطة كما هي «Go-live» في 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة.');
+  });
+
+  it('says of a finished project when it finished, and with no date to give, why', () => {
+    const done = finish({ key: { taskId: 'k', name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null });
+    expect(strip(listSentence(en.whatIf, 'en', 0, done))).toBe('Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    expect(strip(listSentence(en.whatIf, 'en', 2, done))).toBe('2 scenarios kept. Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.');
+    expect(strip(listSentence(ar.whatIf, 'ar', 0, done))).toContain('انتهى في 3 نوفمبر 2026، بعد موعد العقد');
+    expect(listSentence(en.whatIf, 'en', 0, finish({ restToPlan: null, atPace: null, noDate: 'no_schedule' }))).toBe(`No scenario kept yet. ${noDateText('en', 'no_schedule')}`);
   });
 });
 

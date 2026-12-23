@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { finishOf } from './finish';
 import { calendarDaysBetween } from './forecast';
 import { compareFacts, penaltyAt, scheduleEdits, WhatIfChange, WhatIfChanges, workOutPlanAsIs, workOutScenario, type WhatIfPlan, type WhatIfResult } from './whatIf';
 import { createCalendar, SAUDI_WEEK } from '@almodeer/schedule';
 import { finishForecast, type ScheduleEvidence, type ScheduleTaskEvidence } from './forecast';
 import { finishChances, type ProgressHistory } from './replay';
+import { projectStatus } from './status';
+import { wadiGhaim, WG_TODAY } from './test/wadiGhaim';
 
 const ID = (n: number) => `01a230c0-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const T = { design: ID(1), review: ID(2), build: ID(3), extra: ID(4), golive: ID(5), approval: ID(6), assumption: ID(7), line: ID(8), pay: ID(9), penalty: ID(10), duty: ID(11) };
@@ -38,9 +41,7 @@ function plan(over: Partial<WhatIfPlan> = {}): WhatIfPlan {
     task(T.extra, 'Messaging', 10, { position: 4 }),
     task(T.golive, 'Go-live', 0, { position: 5, deadline: '2027-03-25', deadlineSource: 'Clause 4.4', owedToParty: true }),
   ];
-  return {
-    today: '2027-01-03',
-    schedule: {
+  const schedule: ScheduleEvidence = {
       startsOn: '2027-01-03',
       finishesOn: '2027-03-25',
       calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: [] },
@@ -53,9 +54,14 @@ function plan(over: Partial<WhatIfPlan> = {}): WhatIfPlan {
         { id: L.extraGolive, predecessorId: T.extra, successorId: T.golive, type: 'FS', lag: 0, lagUnit: 'd' },
       ],
       baseline: null,
-    },
+    };
+  return {
+    today: '2027-01-03',
+    schedule,
     pace: null,
     chances: null,
+    agile: null,
+    finish: finishOf(finishForecast(schedule, '2027-01-03')),
     people: { [T.build]: { owners: ['Tariq Habib'], owedTo: null }, [T.review]: { owners: ['Salma Rahman'], owedTo: 'Qamar Health Cluster' } },
     dependencies: [{ id: T.approval, title: 'Written approval', taskId: T.build, neededBy: '2027-02-01' }],
     assumptions: [{ id: T.assumption, title: 'Test environments are ready', taskId: T.build, verifyBy: null }],
@@ -184,7 +190,7 @@ describe('working out a scenario (section 6.3)', () => {
     const late = workOutScenario(plan({ schedule: { ...p.schedule, tasks } }), [{ kind: 'duration', taskId: T.review, days: 30 }], 'plan');
     expect(late.commitments.late.map((c) => [c.name, c.due, c.otherDue])).toEqual([
       ['Client review', expect.any(String), null],
-      ['Build', '2027-03-11', '2027-03-04'],
+      ['Build', '2027-03-04', '2027-03-11'],
     ]);
   });
 
@@ -316,3 +322,50 @@ describe('a scenario’s chances (section 6.3)', () => {
   });
 });
 
+
+describe('a project that runs in sprints', () => {
+  const e = wadiGhaim('demo').evidenceOn(WG_TODAY);
+  const { forecast } = projectStatus({ day: WG_TODAY, evidence: e, previous: null });
+  const pace = forecast.pace && { doneHundredths: Math.round(forecast.pace.doneDays * 100), plannedDays: forecast.pace.plannedDays };
+  const wgr = plan({ today: WG_TODAY, schedule: e.schedule, agile: e.agile!, finish: finishOf(forecast), pace, people: {}, dependencies: [], assumptions: [], clientDuties: [], payments: [], penalties: [], duties: [] });
+
+  it('finishes, as it is, on the dates its own forecast gives, its releases among them', () => {
+    const { key, headline } = workOutScenario(wgr, [], 'plan');
+    expect(key).toMatchObject({ name: 'Rollout complete', dates: { earliest: '2027-07-15', likely: '2027-07-15' }, asIs: { earliest: forecast.earliest, likely: forecast.likely } });
+    expect(headline).toEqual({ date: '2027-07-15', asIs: '2027-07-15' });
+  });
+
+  it('moves the work after the sprints with a change, and keeps the pace it was measured at', () => {
+    const uat = e.schedule.tasks.find((t) => t.duration > 5 && !e.agile!.items.some((i) => i.id === t.id) && !e.agile!.phases.some((p) => p.id === t.id) && t.status === 'not_started')!;
+    const { key } = workOutScenario(wgr, [{ kind: 'duration', taskId: uat.id, days: uat.duration + 5 }], 'plan');
+    expect(key.dates.earliest > key.asIs.earliest).toBe(true);
+    expect(calendarDaysBetween(key.asIs.earliest, key.dates.earliest)).toBe(7);
+    expect(key.asIs.earliest).toBe('2027-07-15');
+  });
+
+  it('lets work moved after go-live out of its release, which then needs fewer points', () => {
+    const open = e.agile!.items.filter((i) => i.releaseId === e.agile!.releases[1]!.id && !i.done && i.estimateTenths);
+    expect(open.length).toBeGreaterThan(2);
+    const release = (changes: WhatIfChange[]) => workOutScenario({ ...wgr, schedule: { ...wgr.schedule, finishesOn: null } }, changes, 'pace').milestones.find((m) => m.taskId === e.agile!.releases[1]!.milestoneId)?.dates.likely;
+    const all = open.map((i) => ({ kind: 'defer' as const, taskId: i.id }));
+    expect(release([])).toBe('2027-06-03');
+    expect(release(all)! < '2027-06-03').toBe(true);
+  });
+});
+
+describe('when a commitment is due with nothing saved', () => {
+  it('is the day the plan gives it, never the day unfinished work would move to, so work past its day still lands late', () => {
+    // Three weeks in with nothing started and no baseline: every page says the client's review, planned to end on 28 January, is late.
+    const late = plan({ today: '2027-02-07' });
+    const { commitments } = workOutScenario(late, [], 'plan');
+    expect(commitments.late.map((c) => [c.name, c.due])).toEqual([['Client review', '2027-01-28'], ['Build', '2027-02-25']]);
+    expect(commitments.late.every((c) => c.finish > c.due)).toBe(true);
+    expect(commitments.asIsLate).toBe(2);
+  });
+
+  it('is the earlier of the contract’s two dates, whichever was entered second', () => {
+    const p = plan();
+    const two = plan({ schedule: { ...p.schedule, tasks: p.schedule.tasks.map((t) => (t.id === T.build ? { ...t, deadline: '2027-04-30', altDeadline: '2027-02-10' } : t)) } });
+    expect(workOutScenario(two, [], 'plan').commitments.late.map((c) => [c.name, c.due, c.otherDue])).toEqual([['Build', '2027-02-10', '2027-04-30']]);
+  });
+});

@@ -118,15 +118,17 @@ export default function WhatIfScreen() {
   const open = (id: string) => router.push(`/plan/what-if/${id}` as Href);
   const make = () => router.push('/plan/what-if/new' as Href);
   const empty = data.scenarios.length === 0;
+  // A finished project has no work left to move: its scenarios can be read, and none is made.
+  const finished = data.planAsIs.finished !== null;
   return (
     <View>
       {/* With none kept, "New scenario" sits under the empty state's words instead. */}
-      <PageHeader title={m.title} main={full || empty ? undefined : { label: m.list.newScenario, icon: PlusIcon, onPress: make }} />
+      <PageHeader title={m.title} main={full || empty || finished ? undefined : { label: m.list.newScenario, icon: PlusIcon, onPress: make }} />
       <View style={{ gap: space[5] }}>
         <Text variant="title2" level={2} testID="what-if-answer">
           {listSentence(m, t.locale, data.scenarios.length, data.planAsIs)}
         </Text>
-        {full && oldest ? (
+        {full && oldest && !finished ? (
           <Card tone="plain">
             <View style={{ gap: space[2] }}>
               <Text variant="footnote">{interpolate(m.list.limit, { max: data.limit, name: isolate(oldest.name) })}</Text>
@@ -137,7 +139,11 @@ export default function WhatIfScreen() {
           </Card>
         ) : null}
         {empty ? (
-          <EmptyState icon={ArrowsSplitIcon} title={m.list.emptyTitle} body={m.list.emptyBody} action={{ label: m.list.newScenario, onPress: make }} />
+          finished ? (
+            <EmptyState icon={ArrowsSplitIcon} title={m.list.finishedTitle} body={m.list.finishedBody} />
+          ) : (
+            <EmptyState icon={ArrowsSplitIcon} title={m.list.emptyTitle} body={m.list.emptyBody} action={{ label: m.list.newScenario, onPress: make }} />
+          )
         ) : (
           <View style={{ gap: space[3] }}>
             {data.scenarios.map((s) => (

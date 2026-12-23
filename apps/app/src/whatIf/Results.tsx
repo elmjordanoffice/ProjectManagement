@@ -11,7 +11,7 @@
 import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { chancesLine, clauseLabel, dueDayText, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
+import { chancesLine, clauseLabel, contractDateText, doneText, dueDayText, formatNumber, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import type { PenaltyReading, TwoDates, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { DetailLine } from '../commitments/DetailLine';
@@ -384,9 +384,9 @@ export function Results({ plan, result, readOnly = false }: { plan: ResultsPlan;
                   {m.name}
                 </Text>
                 <Text variant="caption" tone="muted" tabular>
-                  {due(m.deadline, m.source)}
+                  {m.other ? contractDateText(t.locale, { due: m.deadline, source: m.source, other: m.other }, { length: 'medium', sources: true, start: true }) : due(m.deadline, m.source)}
                 </Text>
-                <Dates dates={m.dates} asIs={m.asIs} deadline={m.deadline} />
+                {m.done ? <Text variant="footnote">{doneText(t.locale, m.doneOn ?? null, 'medium')}</Text> : <Dates dates={m.dates} asIs={m.asIs} deadline={m.deadline} />}
               </View>
             ))}
           </View>

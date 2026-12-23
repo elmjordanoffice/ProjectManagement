@@ -166,6 +166,23 @@ describe('when something is expected', () => {
     expect(plan.tasks.filter((t) => t.expected !== null && (t.expected < TODAY || t.status === 'done'))).toEqual([]);
   });
 
+  it('is the same in What if, for the plan as it is, on all three projects: in sprints, step by step, and once it has finished', async () => {
+    for (const [who, projectId, on, pace] of [
+      ['layla', p.ids.qpp, '2027-09-26', '2027-12-08'],
+      ['layla', p.ids.wgr, '2027-07-15', '2027-07-15'],
+      ['hana', p.ids.qlr, '2026-11-03', '2026-11-03'],
+    ] as const) {
+      const { forecast } = (await p.api(who).status.read.query({ projectId }))!;
+      expect([forecast!.earliest, forecast!.likely]).toEqual([on, pace]);
+      const finish = (await digestOf(who, projectId)).status!.finish;
+      expect((await p.api(who).whatIf.list.query({ projectId })).planAsIs).toEqual(finish);
+      const { plan, result } = await p.api(who).whatIf.get.query({ projectId, id: null });
+      expect(plan.finish).toEqual(finish);
+      // A scenario is read against the same dates, so none starts from another finish.
+      if (!plan.finish.finished) expect(result.key.asIs).toEqual({ earliest: on, likely: pace });
+    }
+  });
+
   it('is the release’s own forecast for the milestone it delivers', async () => {
     const plan = await p.api('layla').plan.get.query({ projectId: p.ids.wgr });
     const status = await p.api('layla').status.read.query({ projectId: p.ids.wgr });

@@ -9,7 +9,7 @@
  * (packages/domain/src/whatIf.ts) works the scenario out from it, here and in the app alike.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { dueUnitFromQuote, finishForecast, paceSoFar, percentOf, moveInputOf, calendarFor, type WhatIfPlan } from '@almodeer/domain';
+import { calendarFor, dueUnitFromQuote, finishedOf, finishForecast, finishOf, likelySchedule, moveInputOf, paceSoFar, percentOf, type FinishForecast, type WhatIfPlan } from '@almodeer/domain';
 import { moveUnfinishedWork } from '@almodeer/schedule';
 import { TRPCError } from '@trpc/server';
 import { readStatusEvidence } from '../status/evidence';
@@ -34,17 +34,24 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   if (!read) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
   const schedule = read.evidence.schedule;
 
-  // Step 3c's pace so far, measured once on the plan as it is: the past does not change with a scenario.
-  const forecast = finishForecast(schedule, today);
+  // The status's own forecast, and the pace so far it measures, once on the plan as it is: the past does not change
+  // with a scenario. Work in sprints or flow is laid out by its releases, so its pace is its step-by-step work's.
+  const { agile } = read.evidence;
+  const calendar = calendarFor(schedule);
+  let forecast: FinishForecast;
   let pace: WhatIfPlan['pace'] = null;
-  if (forecast.case === 'range') {
-    const calendar = calendarFor(schedule);
-    pace = paceSoFar(schedule, moveUnfinishedWork(moveInputOf(schedule, today, calendar)), today, calendar);
+  if (agile) {
+    const likely = likelySchedule(schedule, agile, today).forecast;
+    forecast = finishedOf(schedule, likely, calendar);
+    if (likely.pace) pace = { doneHundredths: Math.round(likely.pace.doneDays * 100), plannedDays: likely.pace.plannedDays };
+  } else {
+    forecast = finishForecast(schedule, today);
+    if (forecast.case === 'range') pace = paceSoFar(schedule, moveUnfinishedWork(moveInputOf(schedule, today, calendar)), today, calendar);
   }
   // The finish forecast's chances from the progress history, as the status pipeline works them out: the
   // stretches a scenario is replayed at (docs/foresight.md section 6.3), the pipeline's own answer while the
   // plan, the history and the day are the same. Work in sprints or flow has none here.
-  const history = read.evidence.agile || !options.chances ? null : await readHistory(tx, projectId, today);
+  const history = agile || !options.chances ? null : await readHistory(tx, projectId, today);
   const chances = history ? finishChancesOnce(schedule, history, forecast) : null;
 
   // People on each task, and the party outside the team each is owed to.
@@ -189,6 +196,8 @@ export async function readWhatIfPlan(tx: Tx, projectId: string, userId: string, 
   return {
     today,
     schedule,
+    agile: agile ?? null,
+    finish: finishOf(forecast),
     pace,
     chances,
     people,

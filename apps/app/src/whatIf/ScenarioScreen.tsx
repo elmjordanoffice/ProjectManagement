@@ -66,6 +66,8 @@ export default function ScenarioScreen() {
   }
   // A new page for each scenario, so what was typed for one never shows on another.
   if (page.data.scenario?.state === 'applied') return <Applied key={page.data.scenario.id} page={page.data} back={back} />;
+  // Once the project has finished there is nothing left to try: the list says when it finished.
+  if (page.data.plan.finish.finished) return <Redirect href={'/plan/what-if' as Href} />;
   // A new scenario may start with one change set from its address, as the rehearsal room's "Try it in the time machine" opens it.
   const preset = page.data.scenario ? null : presetFrom(params, page.data.plan);
   return <Scenario key={page.data.scenario?.id ?? 'new'} page={page.data} back={back} preset={preset} />;

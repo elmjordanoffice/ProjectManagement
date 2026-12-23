@@ -30,6 +30,9 @@ export const whatIfEn = {
     newScenario: 'New scenario',
     emptyTitle: 'No scenario yet',
     emptyBody: 'Change one thing, such as an approval that arrives late, days off or two tasks run side by side, and see the dates, the money and every commitment move. Nothing changes in the plan until it is applied.',
+    /** On a finished project, in place of an offer to make one. */
+    finishedTitle: 'The project has finished',
+    finishedBody: 'A scenario moves work that is still to come, and none is left, so there is none to make.',
     choose: 'Choose to compare',
     chooseNamed: 'Choose {name} to compare',
     compare: 'Compare',

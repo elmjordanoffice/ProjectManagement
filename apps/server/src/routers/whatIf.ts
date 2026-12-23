@@ -149,15 +149,14 @@ export const whatIfRouter = router({
     ctx.run(async (tx) => {
       // The list shows each scenario's first sentence, never its chances: none is replayed here.
       const { plan, fingerprint } = await contextOf(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, { chances: false });
-      // The plan as it is plans the rest from today; the plan's untouched date is never given as when the key date will be (docs/architecture.md section 3.19).
       const asIs = workOutPlanAsIs(plan);
-      const planAsIs = workOutScenario(plan, [], 'plan', asIs, { chances: false });
       const rows = await readScenarios(tx, input.projectId);
       // An applied scenario reads as it was applied, never worked out again.
       const applied = await readApplied(tx, input.projectId);
       return {
         today: plan.today,
-        planAsIs: { key: planAsIs.key },
+        // The plan as it is finishes when every other page says it does (docs/architecture.md section 3.19).
+        planAsIs: plan.finish,
         limit: WHAT_IF_LIMITS.kept,
         kept: counted(rows),
         scenarios: rows.map((r) => {
