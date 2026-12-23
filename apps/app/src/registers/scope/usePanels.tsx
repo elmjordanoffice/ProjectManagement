@@ -62,7 +62,7 @@ export function usePanels(seen: ScopeSeen, acts: ScopeActs, opens: ScopeOpen = n
       case 'drafts':
         return seen.drafts.length ? <DraftsPanel drafts={seen.drafts} acts={acts} onClose={close} onDone={done} /> : null;
       case 'export':
-        return <ExportPanel open onClose={close} title={w.board.label} link={acts.exportLink} />;
+        return <ExportPanel open onClose={close} title={w.table.exportTitle} link={acts.exportLink} />;
       default:
         return null;
     }

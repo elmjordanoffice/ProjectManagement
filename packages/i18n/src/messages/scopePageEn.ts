@@ -167,11 +167,11 @@ export const scopePageEn = {
   },
   /** What someone who doesn't manage reads: the checks alone. */
   reader: {
-    title: plural({ one: '1 check', other: '{count} checks' }),
     none: 'No check is shared with you yet.',
+    exportTitle: 'Export the checks',
   },
   more: 'More',
-  table: { full: 'Full table', export: 'Export', back: 'Scope and quality', milestone: 'Milestone', fee: 'Share of the fee', clause: 'Clause' },
+  table: { full: 'Full table', export: 'Export', exportTitle: 'Export the deliverables', back: 'Scope and quality', milestone: 'Milestone', fee: 'Share of the fee', clause: 'Clause' },
   ask: {
     title: 'What did they ask for?',
     ours: 'What do we want to change?',

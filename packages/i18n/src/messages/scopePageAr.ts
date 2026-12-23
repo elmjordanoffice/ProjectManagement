@@ -187,11 +187,11 @@ export const scopePageAr: typeof scopePageEn = {
     noneGo: 'فتح العقد',
   },
   reader: {
-    title: { zero: 'لا فحوص', one: 'فحص واحد', two: 'فحصان', few: '{count} فحوص', many: '{count} فحصًا', other: '{count} فحص' },
     none: 'لا فحوص مشتركة معك بعد.',
+    exportTitle: 'تصدير الفحوص',
   },
   more: 'المزيد',
-  table: { full: 'الجدول الكامل', export: 'تصدير', back: 'النطاق والجودة', milestone: 'المَعلَم', fee: 'نسبته من الأتعاب', clause: 'البند' },
+  table: { full: 'الجدول الكامل', export: 'تصدير', exportTitle: 'تصدير المُخرَجات', back: 'النطاق والجودة', milestone: 'المَعلَم', fee: 'نسبته من الأتعاب', clause: 'البند' },
   ask: {
     title: 'ما الذي طلبه العميل؟',
     ours: 'ما الذي نريد تغييره؟',

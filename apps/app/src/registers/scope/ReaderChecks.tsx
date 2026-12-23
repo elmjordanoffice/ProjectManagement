@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { headlines, interpolate, pluralise, scopePageWords, slipDay } from '@almodeer/i18n';
+import { headlines, interpolate, scopePageWords, slipDay } from '@almodeer/i18n';
 import { Act, Heading, Lines, Row, Rows, useLook } from '../../kit';
 import { checksBySubject } from '../compute';
 import type { Check } from '../data';
@@ -39,7 +39,7 @@ export function ReaderChecks({ checks, today, views, exportLink }: { checks: rea
           </View>
         }
       />
-      <ExportPanel open={exporting} onClose={() => setExporting(false)} title={pluralise(locale, w.reader.title, checks.length)} link={exportLink} />
+      <ExportPanel open={exporting} onClose={() => setExporting(false)} title={w.reader.exportTitle} link={exportLink} />
     </>
   );
 }

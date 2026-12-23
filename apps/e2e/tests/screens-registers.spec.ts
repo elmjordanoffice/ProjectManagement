@@ -403,8 +403,8 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   await page.goto('/plan/scope');
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
-  const checklist = page.getByRole('dialog', { name: /^Export/ });
-  await expect(checklist.getByRole('radio', { name: 'Excel', exact: true })).toBeVisible();
+  const checklist = page.getByRole('dialog', { name: 'Export the deliverables' });
+  await expect(checklist.getByRole('button', { name: 'Excel', exact: true })).toBeVisible();
   await expect(checklist.getByText('Only entries safe to share outside')).toHaveCount(0);
   await page.keyboard.press('Escape');
 });
