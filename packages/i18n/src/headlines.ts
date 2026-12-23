@@ -80,6 +80,7 @@ const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا',
 const ITEM: Noun = ['بند واحد', 'بندان', 'بنود', 'بندًا', 'بند'];
 const DECISION: Noun = ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار'];
 const PROJECT: Noun = ['مشروع واحد', 'مشروعان', 'مشاريع', 'مشروعًا', 'مشروع'];
+const SIGN: Noun = ['مؤشر واحد', 'مؤشران', 'مؤشرات', 'مؤشرًا', 'مؤشر'];
 const LESSON: Noun = ['درس واحد', 'درسان', 'دروس', 'درسًا', 'درس'];
 /** After «في» and «لـ». */
 const PARTY_OF: Noun = ['طرف واحد', 'طرفين', 'أطراف', 'طرفًا', 'طرف'];
@@ -285,8 +286,21 @@ export const headlines = {
       ({ n }) => [atStart(n, 'way this could', 'ways this could'), 'still fail'],
       ({ n }) => [n === 1 ? 'طريقة قد يتعثّر بها' : n === 2 ? 'طريقتان قد يتعثّر بهما' : `${counted(n, ['', '', 'طرق', 'طريقة'])} قد يتعثّر بها`, 'هذا المشروع'],
     ),
+    /** Nothing joins the signs into ways, so the signs themselves are counted. */
+    signs: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'sign this could', 'signs this could'), 'still fail'],
+      ({ n }) => [counted(n, SIGN), 'على تعثّر محتمل'],
+    ),
+    /** The records hold no sign of it failing. */
+    clear: fixed(['No sign found', 'of this failing'], ['لا مؤشر', 'على تعثّر المشروع']),
+    /** An earlier rehearsal, as it was kept. */
+    earlier: form<{ on: string }>(
+      ({ on }, day) => ['The rehearsal', `of ${day(on)}`],
+      ({ on }, day) => ['تمرين', day(on)],
+    ),
     /** Every way has an answer. */
     answered: fixed(['Every way to fail', 'has an answer'], ['لكل طريقة تعثّر', 'إجابة']),
+    signsAnswered: fixed(['Every sign', 'has an answer'], ['لكل مؤشر', 'إجابة']),
     /** No rehearsal yet. */
     none: fixed(['Not rehearsed yet'], ['لم يُجرَ', 'تمرين بعد']),
     /** There is no contract and no Schedule to rehearse. */

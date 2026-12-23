@@ -23,7 +23,7 @@ export const headlineExamples: Examples = {
   },
   run: { late: [{ n: 5 }], unheard: [{ n: 3 }], kept: [{ n: 4 }], first: [{ on: '2027-01-17' }] },
   report: { sees: [{ status: 'risk' }, { status: 'off' }] },
-  rehearsal: { ways: [{ n: 4 }] },
+  rehearsal: { ways: [{ n: 4 }], signs: [{ n: 21 }], earlier: [{ on: '2027-03-03' }] },
   risks: {
     over: [{ n: 3 }],
     left: [{ n: 5 }],

@@ -47,6 +47,7 @@ export * from './conversationRecordWords';
 export * from './commitmentPageWords';
 export * from './runWords';
 export * from './riskPageWords';
+export * from './rehearsalPageWords';
 export * from './clausePlace';
 export * from './contractPageWords';
 export * from './questionWords';
