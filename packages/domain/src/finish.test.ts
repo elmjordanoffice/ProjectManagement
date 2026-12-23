@@ -70,6 +70,18 @@ describe('finishOf: when a project finishes, each date with its basis', () => {
   });
 });
 
+describe('a key date delivered and waiting for its party (E168)', () => {
+  it('says the day it was delivered beside the forecast, which stays, and is not finished', async () => {
+    const seed = await seedProject();
+    const plain = finishForecast(seed.schedule, seed.plan.today);
+    const schedule = { ...seed.schedule, tasks: seed.schedule.tasks.map((t) => (t.id === plain.key!.taskId ? { ...t, deliveredOn: '2027-03-09' } : t)) };
+    const f = finishForecast(schedule, seed.plan.today);
+    expect(f).toEqual({ ...plain, delivered: { on: '2027-03-09', daysAfter: 0 } });
+    expect(finishOf(f)).toEqual({ ...finishOf(plain), delivered: { on: '2027-03-09', daysAfter: 0 } });
+    expect(finishOf(plain)).not.toHaveProperty('delivered');
+  });
+});
+
 describe('milestoneDates: a milestone’s due date, and the date it is expected with its basis', () => {
   const open: MilestoneFacts = { done: false, doneOn: null, due: '2027-06-15', source: 'Clause 4.3', other: null, moved: '2027-07-06', release: null, finish: null };
 
@@ -102,5 +114,16 @@ describe('milestoneDates: a milestone’s due date, and the date it is expected 
     expect(milestoneDates({ ...open, due: '2027-03-07', moved: '2027-04-04' }, '2027-03-10')).toMatchObject({ late: true, after: false, restToPlan: '2027-04-04' });
     expect(milestoneDates({ ...open, moved: '2027-03-01' }, '2027-03-10').restToPlan).toBeNull();
     expect(milestoneDates({ ...open, moved: '2027-06-15' }, '2027-03-10').after).toBe(false);
+  });
+
+  it('is neither late nor expected once it is delivered and waits: it gives the day, and how late that was', () => {
+    const given = { ...open, due: '2027-03-07', moved: '2027-04-04' };
+    expect(milestoneDates({ ...given, deliveredOn: '2027-03-09' }, '2027-03-10')).toMatchObject({ done: false, late: false, after: false, restToPlan: null, atPace: null, delivered: { on: '2027-03-09', daysAfter: 2 } });
+    // Sent back, its delivery does not stand: late again from its date.
+    expect(milestoneDates({ ...given, deliveredOn: null }, '2027-03-10')).toMatchObject({ late: true, restToPlan: '2027-04-04' });
+    // Between the contract's two dates nobody can say how late it was.
+    const two = { ...given, other: { date: '2027-03-15', source: 'Annex B' }, deliveredOn: '2027-03-09' };
+    expect(milestoneDates(two, '2027-03-10').delivered).toEqual({ on: '2027-03-09', daysAfter: null });
+    expect(milestoneDates({ ...given, done: true, doneOn: '2027-03-09', deliveredOn: '2027-03-09' }, '2027-03-10')).not.toHaveProperty('delivered');
   });
 });

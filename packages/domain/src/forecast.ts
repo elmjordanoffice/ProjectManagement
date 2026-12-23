@@ -26,7 +26,9 @@ import {
   type MoveResult,
   type TaskStatus,
 } from '@almodeer/schedule';
-import { countedDeadline } from './deadlines';
+import { countedDeadline, deadlinesOf } from './deadlines';
+import { deliveredOf, type Delivered } from './trouble';
+import { calendarDaysBetween } from './workCalendar';
 
 /** The thresholds of the forecast, rule version 1 (decision E25). */
 export const FORECAST_THRESHOLDS = {
@@ -69,6 +71,8 @@ export interface ScheduleTaskEvidence {
   finishedOn?: string | null;
   /** The day its party accepted it, or it counted as accepted: a later day of its own, said beside the day it was done and never counted as our lateness. */
   acceptedOn?: string | null;
+  /** The day it was delivered, while it waits for its party (`isDelivered` in trouble.ts): it is not done, and no reason counts its date as missed. */
+  deliveredOn?: string | null;
 }
 
 export interface ScheduleLinkEvidence {
@@ -149,6 +153,12 @@ export interface FinishForecast {
    * another day. Null in every other case.
    */
   done: { on: string | null; days: number | null; accepted?: string } | null;
+  /**
+   * There only when the key date's milestone is delivered and waits for its party (E168): the day, and how many
+   * calendar days after the contract date. The dates above stay the forecast they were, of when the milestone
+   * is done; no page says them as when it will land, and no reason counts them.
+   */
+  delivered?: Delivered;
 }
 
 /** The engine's calendar for the project's working week and holidays. */
@@ -253,19 +263,22 @@ export function finishForecast(evidence: ScheduleEvidence, today: string, given?
   return finishedOf(evidence, forecastOn(evidence, today, calendar, given?.moved), calendar);
 }
 
-/** Calendar days from a to b, negative when b is before a: how far a finish falls from its contract date. */
-export const calendarDaysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
-
 /**
  * Once the key date's milestone is done, nothing is forecast: the day it was done (`finishedOn`) stands in
  * every date of the forecast, against the contract date, and never the date the Schedule planned for it.
- * Every reader of the forecast, the status rule's reasons, snapshot and words, reads the same. Any other
- * forecast is returned as it is.
+ * Every reader of the forecast, the status rule's reasons, snapshot and words, reads the same. While it is
+ * delivered and waits, the forecast keeps its dates and says the day beside them. Any other forecast is
+ * returned as it is.
  */
 export function finishedOf<F extends FinishForecast>(evidence: Pick<ScheduleEvidence, 'tasks'>, forecast: F, calendar: Calendar): F {
   if (!forecast.key) return forecast;
   const task = evidence.tasks.find((t) => t.id === forecast.key!.taskId);
-  if (!task || (task.status !== 'done' && task.percentComplete < 100)) return forecast;
+  if (!task) return forecast;
+  if (task.status !== 'done' && task.percentComplete < 100) {
+    const dates = deadlinesOf({ ...task, altDeadline: task.altDeadline ? { date: task.altDeadline, source: task.altDeadlineSource } : null });
+    const delivered = deliveredOf({ ...task, dates: dates.map((d) => d.date) });
+    return delivered ? { ...forecast, delivered } : forecast;
+  }
   const on = task.finishedOn ?? null;
   const accepted = task.acceptedOn && task.acceptedOn !== on ? { accepted: task.acceptedOn } : {};
   const contract = forecast.contract;

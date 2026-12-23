@@ -8,8 +8,8 @@
  * packages/schedule), which it measures by planned dates alone. No page calls a task late by it.
  */
 import type { RiskReason } from './commitments';
-import { countedDeadline } from './deadlines';
-import { calendarDaysBetween } from './forecast';
+import { countedDeadline, deadlinesOf } from './deadlines';
+import { calendarDaysBetween } from './workCalendar';
 
 export type WorkStatus = 'not_started' | 'in_progress' | 'done';
 
@@ -29,25 +29,65 @@ export function dueOf(t: { deadline: string | null; altDeadline?: string | null;
   return { due: t.finish, dueSource: 'plan' };
 }
 
-/** Late: not done, and its due date is before today. Due today is not late yet. */
-export const isLate = (t: { status: WorkStatus; due: string | null }, today: string): boolean => t.status !== 'done' && t.due !== null && t.due < today;
+/** The dates a piece of work is due by, the earlier first: `dueOf`'s, and the contract's second one while it gives two. None with no due date. */
+export function dueDatesOf(t: Parameters<typeof dueOf>[0]): string[] {
+  const { due, dueSource } = dueOf(t);
+  if (due === null) return [];
+  return dueSource === 'deadline' ? deadlinesOf({ deadline: t.deadline, altDeadline: t.altDeadline ? { date: t.altDeadline, source: null } : null }).map((d) => d.date) : [due];
+}
+
+/**
+ * Delivered and waiting (E168): its delivery is recorded and stands, and it is not done yet, because the party it
+ * is owed to has not accepted it, or, owed to nobody, because nobody has marked it done. It is not late, whatever
+ * today is, and nothing is asked of its owner; it is not done either, so what comes after it still waits.
+ *
+ * `deliveredOn`, wherever these rules take it, is the day of a delivery that stands, as the database's
+ * `app.delivered_milestones` gives it (migration 0127); one its party sent back has none, and is late again from
+ * its due date. A caller that reads no deliveries leaves it out.
+ */
+export const isDelivered = (t: { status: WorkStatus; deliveredOn?: string | null }): boolean => t.status !== 'done' && !!t.deliveredOn;
+
+/**
+ * A delivery that waits, as a page says it: its day, and how many calendar days after its due date that was, which
+ * is how late the milestone was and no longer grows; 0 by its date. Null with no due date, and between the two
+ * dates of a contract that gives two, where nobody can say.
+ */
+export interface Delivered {
+  on: string;
+  daysAfter: number | null;
+}
+
+/** The delivery of a milestone that waits, or null for one that is done or not delivered. `dates` are its due dates, the earlier first. */
+export function deliveredOf(t: { status: WorkStatus; deliveredOn?: string | null; dates: readonly string[] }): Delivered | null {
+  if (!isDelivered(t)) return null;
+  const on = t.deliveredOn!;
+  const [first] = t.dates;
+  if (first === undefined) return { on, daysAfter: null };
+  if (on <= first) return { on, daysAfter: 0 };
+  return { on, daysAfter: on > t.dates.at(-1)! ? calendarDaysBetween(first, on) : null };
+}
+
+/** Late: not done and not delivered, and its due date is before today. Due today is not late yet. */
+export const isLate = (t: { status: WorkStatus; due: string | null; deliveredOn?: string | null }, today: string): boolean => t.status !== 'done' && !isDelivered(t) && t.due !== null && t.due < today;
 
 /** How late, in calendar days from the due date to today; 0 when it is not late. */
-export const daysLate = (t: { status: WorkStatus; due: string | null }, today: string): number => (isLate(t, today) ? calendarDaysBetween(t.due!, today) : 0);
+export const daysLate = (t: { status: WorkStatus; due: string | null; deliveredOn?: string | null }, today: string): number => (isLate(t, today) ? calendarDaysBetween(t.due!, today) : 0);
 
 /**
  * How a contract date stands: `ahead` of today with its work open; `missed`, past with its work not done;
  * `kept`, done by its date; `met_late`, done after it; or `unknown`, done on no recorded day, or between the
- * two dates of a contract that gives two. `dates` are its dates, the earlier first (`contractDatesOf`).
+ * two dates of a contract that gives two. Work delivered and waiting met its date, or did not, on the day it was
+ * delivered: it is never missed. `dates` are its dates, the earlier first (`contractDatesOf`).
  */
 export type ContractDateState = 'ahead' | 'missed' | 'kept' | 'met_late' | 'unknown';
-export function contractDateState(t: { done: boolean; doneOn: string | null; dates: readonly string[] }, today: string): ContractDateState {
+export function contractDateState(t: { done: boolean; doneOn: string | null; deliveredOn?: string | null; dates: readonly string[] }, today: string): ContractDateState {
   const first = t.dates[0]!;
   const last = t.dates.at(-1)!;
-  if (!t.done) return first < today ? 'missed' : 'ahead';
-  if (t.doneOn === null) return 'unknown';
-  if (t.doneOn <= first) return 'kept';
-  return t.doneOn > last ? 'met_late' : 'unknown';
+  if (!t.done && !t.deliveredOn) return first < today ? 'missed' : 'ahead';
+  const met = t.done ? t.doneOn : t.deliveredOn!;
+  if (met === null) return 'unknown';
+  if (met <= first) return 'kept';
+  return met > last ? 'met_late' : 'unknown';
 }
 
 /** A link by which an earlier piece keeps a later one from starting, or does not. */
@@ -74,8 +114,8 @@ export function waitingOnOf(links: readonly WaitLink[], statusOf: (id: string) =
     .map((l) => l.predecessorId);
 }
 
-/** Waiting: not started, and something before it still keeps it from starting, whether or not that piece has an owner. */
-export const isWaiting = (t: { status: WorkStatus; waitingOn: readonly string[] }): boolean => t.status === 'not_started' && t.waitingOn.length > 0;
+/** Waiting: not started, and something before it still keeps it from starting, whether or not that piece has an owner. What has been delivered waits for nothing before it. */
+export const isWaiting = (t: { status: WorkStatus; deliveredOn?: string | null; waitingOn: readonly string[] }): boolean => t.status === 'not_started' && !isDelivered(t) && t.waitingOn.length > 0;
 
 /** What the rules read of a piece of work: the plan's row, or an item of continuous flow. */
 export interface TroubleTask {
@@ -92,6 +132,8 @@ export interface TroubleTask {
   progress: 'not_started' | 'on_track' | 'behind' | 'late' | 'done';
   /** The pieces that still keep it from starting (`waitingOnOf`), in the plan's order. */
   waitingOn: readonly string[];
+  /** The day of its delivery that stands, for a milestone (`isDelivered`). */
+  deliveredOn?: string | null;
 }
 
 /** What the dates and links say of one piece of work. Nobody's own mark is in it, so it reads the same for every reader. */
@@ -112,10 +154,15 @@ export interface Trouble {
   heldUp: boolean;
   /** Less is done than the plan expects by now, on work that can start and is not late. */
   behind: boolean;
+  /** Delivered and waiting (`isDelivered`): then none of the above holds. Null for anything else. */
+  delivered: Delivered | null;
 }
 
-/** Every piece before `from` through what still holds it back, directly or further back. A piece that has started is held back by nothing. */
-export function heldBackBy(from: string, tasks: ReadonlyMap<string, Pick<TroubleTask, 'id' | 'status' | 'waitingOn'>>): string[] {
+/** What the reading back through a plan needs of each piece. */
+type Linked = Pick<TroubleTask, 'id' | 'status' | 'waitingOn' | 'deliveredOn'>;
+
+/** Every piece before `from` through what still holds it back, directly or further back. A piece that has started, or has been delivered, is held back by nothing. */
+export function heldBackBy(from: string, tasks: ReadonlyMap<string, Linked>): string[] {
   const seen = new Set<string>();
   const start = tasks.get(from);
   const queue = start && isWaiting(start) ? [...start.waitingOn] : [];
@@ -131,13 +178,14 @@ export function heldBackBy(from: string, tasks: ReadonlyMap<string, Pick<Trouble
 
 /**
  * The next steps towards a piece that waits: everything before it that is still open and that nothing holds
- * back, so asking its owner can move it. None for a piece that can start. Read back from what `waitingOn`
- * names, which is the nearest open work before it and may itself only be waiting.
+ * back, so asking its owner can move it. None for a piece that can start. A milestone delivered and waiting is
+ * no step of its owner's: only its party can move it. Read back from what `waitingOn` names, which is the
+ * nearest open work before it and may itself only be waiting.
  */
-export const nextStepsTo = (from: string, tasks: ReadonlyMap<string, Pick<TroubleTask, 'id' | 'status' | 'waitingOn'>>): string[] =>
+export const nextStepsTo = (from: string, tasks: ReadonlyMap<string, Linked>): string[] =>
   heldBackBy(from, tasks).filter((id) => {
     const t = tasks.get(id);
-    return t !== undefined && !isWaiting(t);
+    return t !== undefined && !isWaiting(t) && !isDelivered(t);
   });
 
 /** The rules above for every piece of a plan at once, since whether one is held up depends on those before it. */
@@ -146,17 +194,19 @@ export function troubleOf(tasks: readonly TroubleTask[], today: string): Map<str
   const out = new Map<string, Trouble>();
   for (const t of tasks) {
     const { due, dueSource } = dueOf(t);
-    const late = isLate({ status: t.status, due }, today);
+    const late = isLate({ ...t, due }, today);
     const waiting = isWaiting(t);
+    const delivered = deliveredOf({ ...t, dates: dueDatesOf(t) });
     out.set(t.id, {
       due,
       dueSource,
       late,
-      daysLate: daysLate({ status: t.status, due }, today),
-      landsLateBy: t.status !== 'done' && !late && due !== null && t.finish > due ? calendarDaysBetween(due, t.finish) : 0,
+      daysLate: daysLate({ ...t, due }, today),
+      landsLateBy: t.status !== 'done' && !delivered && !late && due !== null && t.finish > due ? calendarDaysBetween(due, t.finish) : 0,
       waiting,
       heldUp: false,
-      behind: !late && !waiting && (t.progress === 'behind' || t.progress === 'late'),
+      behind: !late && !waiting && !delivered && (t.progress === 'behind' || t.progress === 'late'),
+      delivered,
     });
   }
   for (const t of tasks) {
@@ -213,11 +263,13 @@ export type Place = (typeof PLACES)[number];
 /**
  * The one place of a commitment, on every bar, list, file and count: each sits in exactly one. Late comes
  * before at risk, and both before when it starts, so nothing in trouble hides among the work to come.
+ * A milestone delivered and waiting is on track, whenever it was planned to start: it is open, nothing is
+ * wrong with it and nothing is asked of its owner. Its row says that it was delivered and waits.
  * `dated`: for the sponsor, by the dated reasons alone.
  */
-export function placeOf(c: TroubleReasons & { percentComplete: number; start: string }, today: string, dated = false): Place {
+export function placeOf(c: TroubleReasons & { percentComplete: number; start: string; delivered?: Delivered | null }, today: string, dated = false): Place {
   if (c.kept) return 'done';
   if (c.overdue) return 'late';
   if (isAtRisk(dated ? { ...c, reasons: datedReasons(c.reasons) } : c)) return 'at_risk';
-  return c.percentComplete > 0 || c.start <= today ? 'on_track' : 'later';
+  return c.delivered || c.percentComplete > 0 || c.start <= today ? 'on_track' : 'later';
 }

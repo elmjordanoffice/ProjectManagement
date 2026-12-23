@@ -68,6 +68,8 @@ export interface NotHeardInput {
     lastCheckin: string | null;
     /** Held up by late work before it (`isHeldUp`, trouble.ts): it cannot start, so no word on it is expected yet. */
     heldUp: boolean;
+    /** Delivered and waiting for its party (`isDelivered`, trouble.ts): no word is expected from its owner any more. */
+    delivered?: boolean;
   }[];
   /** Parties outside our organisation and the last word recorded from each. */
   parties: readonly { id: string; name: string; lastWord: string | null }[];
@@ -178,10 +180,11 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
 
   // Commitments: due soon or overdue, the owners' last check-in 10 working days old or more, or none since it
   // started. Work held up by something late cannot start: its owner is asked nothing, and its party owes it to no one yet.
+  // Nor is an owner asked of what they have delivered.
   const dueSoon = ahead(T.commitmentDueWithin);
   const silentCommitment = ago(T.commitmentSilentFor);
   const owedSoon = new Map<string, string>();
-  const expected = input.commitments.filter((c) => !c.heldUp);
+  const expected = input.commitments.filter((c) => !c.heldUp && !c.delivered);
   for (const c of expected) {
     if (c.due > ahead(T.partyOwesWithin) || !c.partyId) continue;
     const was = owedSoon.get(c.partyId);
