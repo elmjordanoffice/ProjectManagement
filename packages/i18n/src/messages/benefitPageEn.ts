@@ -147,7 +147,6 @@ export const benefitPageEn = {
     choose: 'Choose who answers',
     message: 'Message',
     rests: 'Rests on {deliverables}',
-    restsNone: 'It rests on no deliverable yet.',
   },
   letter: {
     greeting: 'Hello {name},',
@@ -198,6 +197,7 @@ export const benefitPageEn = {
     notSet: 'It isn’t set yet, so no value can be recorded.',
     frozen: 'The project is archived, so this stays as it was.',
     setOn: 'Set on {date}',
+    restSet: 'The rest set on {date}',
     form: {
       title: 'How it is measured',
       unit: 'What is counted, in a word or two',
@@ -227,7 +227,6 @@ export const benefitPageEn = {
     starting: 'Before',
     target: 'Target',
     by: 'By',
-    source: 'Where it is written',
   },
 
   record: {

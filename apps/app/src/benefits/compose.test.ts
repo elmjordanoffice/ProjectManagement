@@ -1,7 +1,7 @@
-import { importColumns, importPeriod } from '@almodeer/domain';
+import { importColumns, importPeriod, type MeasureField } from '@almodeer/domain';
 import { benefitPageWords } from '@almodeer/i18n';
 import { describe, expect, it } from 'vitest';
-import { composeImport, composeNext, composeStory, shareOf, standingCounts, standingOf, stoneOf, timelineOf, verdictsOf } from './compose';
+import { composeImport, composeNext, composeStory, settingsOf, shareOf, standingCounts, standingOf, stoneOf, timelineOf, verdictsOf } from './compose';
 import type { BenefitHistory, ImportRow } from './data';
 import { freePeriods, heldFor, kindsOffered, nextUp, periodFirst, periodInFile, periodsFor, periodsOffered, typedNumber } from './recording';
 import { benefit, CALLS, historyOf, PRINTS, SOONER, THREE, TODAY } from './test/qamar';
@@ -139,6 +139,19 @@ describe('what can be recorded', () => {
     expect(nextUp(calls, TODAY)).toEqual({ for: '2027-03-31', from: '2027-04-01' });
     expect(nextUp(calls_({ startedOn: null, values: [] }), TODAY)).toBeNull();
     expect(nextUp(calls_({ measure: { every: 'recorded' } }), TODAY)).toBeNull();
+  });
+});
+
+describe('who set how it is measured', () => {
+  const HANA = { on: '2026-10-20', by: 'Hana Aziz' };
+  const set = (field: MeasureField, over: Partial<typeof HANA> = {}) => ({ field, ...HANA, ...over });
+
+  it('is said once for what was set together, and apart for what was set again', () => {
+    expect(settingsOf([])).toEqual({ usual: null, apart: [] });
+    expect(settingsOf([set('unit'), set('every'), set('valuesFrom')])).toEqual({ usual: set('unit'), apart: [] });
+    const again = set('unit', { on: '2027-03-10' });
+    expect(settingsOf([again, set('every'), set('valuesFrom')])).toEqual({ usual: set('every'), apart: [again] });
+    expect(settingsOf([set('unit'), set('every', { by: 'Omar Saleh' })]).apart).toHaveLength(1);
   });
 });
 

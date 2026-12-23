@@ -63,7 +63,7 @@ const SCREENS: { path: string; title: { en: string | RegExp; ar: string | RegExp
   // The register pages and their views (docs/spaces-and-registers.md section 3.3).
   { path: '/plan/team?view=responsibilities', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
   { path: '/plan/scope', title: DELIVERED },
-  { path: '/plan/scope?view=benefits', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
+  { path: '/plan/scope?view=benefits', title: { en: /^(Benefits are measured after go-\u2060?live|No benefits yet)$/, ar: /^(تُقاس المنافع بعد التشغيل|لا منافع بعد)$/ } },
   { path: '/plan/risks', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
   { path: '/plan/risks?view=raid', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },
   { path: '/plan/risks?view=raid&filter=issues', title: { en: 'Risks and issues', ar: 'المخاطر والمشكلات' } },

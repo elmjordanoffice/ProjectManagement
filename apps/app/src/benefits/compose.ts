@@ -3,7 +3,7 @@
  * server's own answers: how each stands, what comes next, and where each of one benefit's values came from.
  */
 import { trackShare, type StoneState } from '@almodeer/charts';
-import { benefitTimeline, dueSince, stillToGo, VALUES_NEEDED, type BenefitStateKey, type BenefitTimeline } from '@almodeer/domain';
+import { benefitTimeline, dueSince, stillToGo, VALUES_NEEDED, type BenefitStateKey, type BenefitTimeline, type MeasureField } from '@almodeer/domain';
 import type { BenefitStanding } from '@almodeer/i18n';
 import type { BenefitHistory, BenefitItem, ImportRow } from './data';
 import { nextUp } from './recording';
@@ -164,4 +164,13 @@ export function composeImport(rows: readonly ImportRow[]): { adds: ImportRow[]; 
     same: rows.filter(({ outcome }) => outcome === 'same').length,
     out: rows.filter((row): row is LeftOut => !TAKEN.includes(row.outcome)),
   };
+}
+
+type SetBy = { field: MeasureField; on: string; by: string | null };
+
+/** Who set how a benefit is measured: what most of it was set by, said once, and what was set at another time or by someone else. */
+export function settingsOf(set: readonly SetBy[]): { usual: SetBy | null; apart: SetBy[] } {
+  const like = (one: SetBy) => set.filter(({ on, by }) => on === one.on && by === one.by);
+  const usual = set.reduce<SetBy | null>((most, one) => (most && like(most).length >= like(one).length ? most : one), null);
+  return { usual, apart: usual ? set.filter((one) => !like(usual).includes(one)) : [] };
 }

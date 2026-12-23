@@ -85,7 +85,11 @@ export function offerDone(locale: Locale, names: readonly string[]): string {
   return names.length === 1 ? interpolate(w.setOne, { name: isolateName(locale, names[0]!) }) : scopeCount(locale, w.set, names.length);
 }
 
-export const offerSaid = (locale: Locale, names: readonly string[]): string => interpolate(scopePageWords(locale).offer.useSaid, { names: joinList(locale, names.map((name) => isolateName(locale, name))) });
+/** The words on the button, then what it is used for, since a number alone says it only to who sees the rows. */
+export function offerSaid(locale: Locale, names: readonly string[]): string {
+  const { use, useSaid } = scopePageWords(locale).offer;
+  return interpolate(useSaid, { use: scopeCount(locale, use, names.length), names: joinList(locale, names.map((name) => isolateName(locale, name))) });
+}
 
 /** How a deliverable stands to its acceptance, once one of its four steps has begun. */
 export interface DeliverableStanding {

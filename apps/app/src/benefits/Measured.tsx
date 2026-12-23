@@ -1,28 +1,29 @@
 import { View } from 'react-native';
-import { SHARINGS } from '@almodeer/domain';
-import { benefitName, benefitOften, benefitPageWords, interpolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
+import { SHARINGS, type MeasureField } from '@almodeer/domain';
+import { benefitName, benefitOften, benefitPlain, benefitPageWords, formatNumber, interpolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
 import { Act, Heading, Lines, Row, Rows, Words } from '../kit';
 import { useStacked } from '../kit/parts/Rows';
 import { Clause } from '../registers/clauses';
+import { settingsOf } from './compose';
 import type { BenefitSeen } from './contract';
-
-type SetBy = BenefitSeen['measureSet'][number];
 
 /** How a benefit is measured, and who said so. */
 export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChange }: { seen: BenefitSeen; at: SlipReader; onChange: (() => void) | undefined }) {
   const { locale } = at;
-  const w = benefitPageWords(locale).measure;
+  const { measure: w, written } = benefitPageWords(locale);
   const stacked = useStacked();
   const { measure, start, startedOn } = benefit;
-  const setAt = ({ on, by }: SetBy) => [interpolate(w.setOn, { date: slipDay(at, on) }), by && isolateName(locale, by)].filter(Boolean).join(' · ');
-  // Set at one time by one person, as it mostly is, it is said once under them all.
-  const [first] = measureSet;
-  const together = first && measureSet.every(({ on, by }) => on === first.on && by === first.by);
-  const facts: { name: string; field: SetBy['field']; says: string | null | undefined }[] = [
+  const { usual, apart } = settingsOf(measureSet);
+  const setAt = ({ on, by }: { on: string; by: string | null }, says = w.setOn) => [interpolate(says, { date: slipDay(at, on) }), by && isolateName(locale, by)].filter(Boolean).join(' · ');
+  const again = (field: MeasureField) => apart.find((one) => one.field === field);
+  // The target and the decimals are read on the drawing; they stand here too once someone set them again.
+  const facts: { name: string; field: MeasureField; says: string | null | undefined }[] = [
     { name: w.counted, field: 'unit', says: measure.unit },
     { name: w.better, field: 'better', says: measure.better && w.ways[measure.better] },
     { name: w.from, field: 'valuesFrom', says: measure.valuesFrom },
-    { name: w.every, field: 'every', says: benefitOften(at, measure.every, start, startedOn) },
+    { name: w.every, field: again('measureFrom') ? 'measureFrom' : 'every', says: benefitOften(at, measure.every, start, startedOn) },
+    { name: written.target, field: 'targetValue', says: again('targetValue') && measure.targetValue !== undefined ? benefitPlain(locale, measure.targetValue, measure) : null },
+    { name: w.form.decimals, field: 'decimals', says: again('decimals') && measure.decimals !== undefined ? formatNumber(locale, measure.decimals) : null },
   ];
   const told = facts.filter(({ says }) => says);
   return (
@@ -42,15 +43,15 @@ export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChan
         {told.length ? (
           <Rows label={w.title}>
             {told.map(({ name, field, says }) => {
-              const by = together ? undefined : measureSet.find((one) => one.field === field);
+              const by = again(field);
               return <Row key={field} plain name={<>{name}</>} note={by ? setAt(by) : undefined} end={<Words as="note" record="whole" align={stacked ? 'start' : 'end'}>{says}</Words>} />;
             })}
           </Rows>
         ) : null}
         {benefit.measureReady ? null : <Words tone="mute">{w.notSet}</Words>}
-        {together ? (
+        {usual ? (
           <Words as="note" tone="mute">
-            {setAt(first)}
+            {setAt(usual, apart.length ? w.restSet : w.setOn)}
           </Words>
         ) : null}
         {archivedOn ? (

@@ -15,7 +15,7 @@ export const scopePageAr: typeof scopePageEn = {
       other: 'في العقد معيار جاهز لـ{word} منها',
     },
     use: { zero: 'اعتماده', one: 'اعتماده لهذا المُخرَج', two: 'اعتماده لهذين المُخرَجين', few: 'اعتماده لهذه المُخرَجات، وعددها {word}', many: 'اعتماده لهذه المُخرَجات، وعددها {word}', other: 'اعتماده لهذه المُخرَجات، وعددها {word}' },
-    useSaid: 'اعتماده لـ{names}',
+    useSaid: '{use}: {names}',
     usedOne: 'معيار {name} من العقد نفسه',
     usedMore: {
       zero: 'لا معيار من العقد بعد',

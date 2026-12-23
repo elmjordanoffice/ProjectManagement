@@ -1,6 +1,6 @@
 import { ar, en, formatDate, isolate, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, exportFrom, heading, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, exportFrom, heading, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -212,7 +212,6 @@ test('every register opens on its sentence and its visual, with its plain list, 
     ['/plan/stakeholders?view=communication', 'Next: a report to Qamar Health Cluster on 11 March 2027.', T.report],
     // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.
     ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
-    ['/plan/scope?view=benefits', '2 benefits recorded, resting on 1 deliverable; measuring starts after go-live.', T.bookings],
     ['/plan/decisions?view=lessons', '2 lessons recorded; the latest on 10 March 2027.', T.lesson],
   ];
   for (const [path, sentence, first] of pages) {
@@ -227,6 +226,10 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await expect(heading(page, 'Five deliverables lack acceptance criteria')).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: 'Production release' }).first()).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: 'Clause 7.2' }).first()).toBeVisible();
+  // The benefits the contract gives can be measured from go-live on.
+  await page.goto('/plan/scope?view=benefits');
+  await expect(heading(page, drawn('Benefits are measured after go-live'))).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: T.bookings.replace(/\.$/, '') })).toBeVisible();
   // The communication plan says what it holds and whom it misses under the next message.
   await page.goto('/plan/stakeholders?view=communication');
   await expect(page.getByText('3 regular messages and 1 notice; nothing reaches Bayan Hosting.')).toBeVisible();

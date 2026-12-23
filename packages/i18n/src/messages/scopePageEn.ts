@@ -17,7 +17,7 @@ export const scopePageEn = {
     one: 'The contract already gives {name} a test',
     more: plural({ one: 'The contract already gives one of these a test', other: 'The contract already gives {word} of these a test' }),
     use: plural({ one: 'Use it for this one', other: 'Use it for these {word}' }),
-    useSaid: 'Use it for {names}',
+    useSaid: '{use}: {names}',
     usedOne: '{name} has the contract’s own test',
     usedMore: plural({ one: 'One of these has the contract’s own test', other: '{word} of these have the contract’s own test' }),
     setOne: 'Set for {name}',

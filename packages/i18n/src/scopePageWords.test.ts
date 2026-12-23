@@ -25,7 +25,8 @@ describe('the words of Scope and quality', () => {
     expect(offerDone('en', RELEASES)).toBe('Set for these two');
     expect(plain(offerTitle('ar', RELEASES, false))).toBe('في العقد معيار جاهز لاثنين منها');
     expect(plain(offerDone('ar', RELEASES))).toBe('حُدّد لهذين المُخرَجين');
-    expect(offerSaid('en', RELEASES)).toBe('Use it for Release for user acceptance testing and Production release');
+    expect(offerSaid('en', RELEASES)).toBe('Use it for these two: Release for user acceptance testing and Production release');
+    expect(plain(offerSaid('ar', RELEASES))).toMatch(/^اعتماده لهذين المُخرَجين: /);
   });
 
   it('count milestones in a word, and in the noun itself in Arabic', () => {

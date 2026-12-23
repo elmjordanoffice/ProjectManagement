@@ -66,6 +66,7 @@ const stories: Stories = {
   undated: show({ ...CALLS, ...later, start: { kind: 'go_live', undated: true } }),
   unset: show(unset, { gap }),
   excused: show(unset, { excused }),
+  'set-again': show(CALLS, { measureSet: SET.map((field) => ({ field, on: field === 'valuesFrom' || field === 'targetValue' ? TODAY : '2026-10-20', by: field === 'targetValue' ? 'Layla Haddad' : 'Hana Aziz' })) }),
   early: show({ ...CALLS, values: CALLS.values!.slice(0, 2), before: null }),
   novalue: show({ ...CALLS, values: [], before: null, startedOn: '2027-02-20', start: { kind: 'date', date: '2027-02-20' } }),
   corrected: show(CALLS, { history: corrected }),

@@ -175,7 +175,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     choose: 'اختيار المسؤول',
     message: 'رسالة',
     rests: 'تستند إلى {deliverables}',
-    restsNone: 'لا تستند إلى أي مُخرَج بعد.',
   },
   letter: {
     greeting: 'مرحبًا {name}،',
@@ -226,6 +225,7 @@ export const benefitPageAr: typeof benefitPageEn = {
     notSet: 'لم تُحدَّد بعد، فلا يمكن تسجيل أي قيمة.',
     frozen: 'المشروع مؤرشف، فتبقى كما كانت.',
     setOn: 'حُدّدت في {date}',
+    restSet: 'حُدّد الباقي في {date}',
     form: {
       title: 'طريقة القياس',
       unit: 'ما يُحسب، بكلمة أو كلمتين',
@@ -255,7 +255,6 @@ export const benefitPageAr: typeof benefitPageEn = {
     starting: 'القيمة السابقة',
     target: 'المستهدف',
     by: 'الموعد',
-    source: 'موضعه',
   },
 
   record: {
