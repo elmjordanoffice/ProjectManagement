@@ -42,7 +42,6 @@ export function composeCall(ctx: DigestContext, projectId: string): Promise<Call
     const keys = new Set(list.commitments.filter((c) => c.key).map((c) => c.taskId));
     const owed = client
       ? callOwed({
-          today: list.today,
           clientPartyId: client.partyId,
           clientPeople: peopleOf(list, client.partyId),
           commitments: list.commitments,

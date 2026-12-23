@@ -9,7 +9,7 @@ const work = (taskId: string, due: string, over: Partial<OwedInput['commitments'
   taskId, name: taskId, due, dueSource: 'baseline', overdue: false, heldUp: false, kept: false, owners: [owner('yousef')], owedToPartyId: QAMAR, ...over,
 });
 const owed = (over: Partial<OwedInput> = {}) =>
-  callOwed({ today: '2027-03-10', clientPartyId: QAMAR, clientPeople: new Set(['salma']), commitments: [], contractDates: new Map(), dependencies: [], ...over });
+  callOwed({ clientPartyId: QAMAR, clientPeople: new Set(['salma']), commitments: [], contractDates: new Map(), dependencies: [], ...over });
 
 describe('what each side owes, on the brief for a call', () => {
   it('gives the contract’s date with its clause, both dates while two are open, and the Schedule’s own for the rest', () => {
@@ -21,10 +21,10 @@ describe('what each side owes, on the brief for a call', () => {
         ['Handover', []],
       ]),
     });
-    expect(weOwe.map((r) => [r.name, r.on, r.other, r.from, r.daysLate])).toEqual([
-      ['Design accepted', '2027-03-07', null, { kind: 'contract', source: 'Annex B, M2' }, 3],
-      ['Release', '2027-06-15', { on: '2027-06-22', source: 'Annex B, M4' }, { kind: 'contract', source: 'Clause 4.3' }, 0],
-      ['Handover', '2027-09-26', null, { kind: 'schedule' }, 0],
+    expect(weOwe.map((r) => [r.name, r.on, r.other, r.from])).toEqual([
+      ['Design accepted', '2027-03-07', null, { kind: 'contract', source: 'Annex B, M2' }],
+      ['Release', '2027-06-15', { on: '2027-06-22', source: 'Annex B, M4' }, { kind: 'contract', source: 'Clause 4.3' }],
+      ['Handover', '2027-09-26', null, { kind: 'schedule' }],
     ]);
   });
 
@@ -43,17 +43,18 @@ describe('what each side owes, on the brief for a call', () => {
       ],
     });
     expect(weOwe).toEqual([]);
-    expect(theyOwe.map((r) => [r.label, r.name, r.on, r.daysLate])).toEqual([
-      [null, 'Name a contact', '2027-03-01', 9],
-      ['D3', 'A name for the steering committee', '2027-03-08', 2],
-      ['D1', 'Written approval', '2027-03-15', 0],
-      [null, 'Test data', '2027-05-23', 0],
+    expect(theyOwe.map((r) => [r.label, r.name, r.on])).toEqual([
+      [null, 'Name a contact', '2027-03-01'],
+      ['D3', 'A name for the steering committee', '2027-03-08'],
+      ['D1', 'Written approval', '2027-03-15'],
+      [null, 'Test data', '2027-05-23'],
     ]);
   });
 
-  it('carries no colleague, no share done and nothing an owner has said', () => {
-    const json = JSON.stringify(owed({ commitments: [work('Release', '2027-06-15')] }));
+  it('carries no colleague, no share done, nothing an owner has said and nobody’s lateness', () => {
+    const json = JSON.stringify(owed({ commitments: [work('Release', '2027-06-15'), work('Design accepted', '2027-03-07', { overdue: true })] }));
     for (const word of ['yousef', 'at_risk', 'percent', 'Waiting for the interfaces']) expect(json).not.toContain(word);
+    expect(json).not.toMatch(/late|overdue/i);
   });
 });
 
