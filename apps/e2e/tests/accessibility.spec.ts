@@ -1,4 +1,4 @@
-import { ar, en, formatDate, frameWords, interpolate, isolate } from '@almodeer/i18n';
+import { ar, contractPageWords, contractPaperWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, planPageWords, questionWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,9 @@ import {
   confirmRegisters,
   decidedIssue,
   ensureReading,
+  drawn,
   expectAccessible as check,
+  expectPage,
   heading,
   openIssueEntry,
   openSlip,
@@ -41,7 +43,8 @@ async function settled(target: Locator) {
 }
 
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
-const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
+/** `page` is the name of a page that is headed by its large thing, which changes with the project. */
+const SCREENS: ({ path: string } & ({ title: { en: string; ar: string }; page?: undefined } | { page: { en: string; ar: string }; title?: undefined }))[] = [
   // Each space's home, with its sentence as the title of its visual (docs/spaces-and-registers.md section 3.2).
   { path: '/plan', title: { en: 'Plan', ar: 'الخطة' } },
   { path: '/run', title: { en: 'Run', ar: 'التنفيذ' } },
@@ -55,7 +58,7 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=people', title: { en: 'Commitments', ar: 'الالتزامات' } },
-  { path: '/plan/contract?view=dates', title: { en: 'Contract', ar: 'العقد' } },
+  { path: '/plan/contract?view=dates', page: { en: 'Contract', ar: 'العقد' } },
   { path: '/plan/team', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
   // The register pages and their views (docs/spaces-and-registers.md section 3.3).
   { path: '/plan/team?view=responsibilities', title: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
@@ -69,20 +72,20 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/plan/stakeholders', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders?view=communication', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/decisions?view=lessons', title: { en: 'Decisions and lessons', ar: 'القرارات والدروس' } },
-  { path: '/plan/documents', title: { en: 'Documents', ar: 'المستندات' } },
-  { path: '/plan/documents?view=reading', title: { en: 'Documents', ar: 'المستندات' } },
-  { path: '/plan/documents?view=outgoing', title: { en: 'Documents', ar: 'المستندات' } },
-  { path: '/plan/documents?view=sent', title: { en: 'Documents', ar: 'المستندات' } },
-  { path: '/plan/documents/review', title: { en: 'Review', ar: 'المراجعة' } },
-  { path: '/plan/documents/review?tab=issues', title: { en: 'Review', ar: 'المراجعة' } },
-  { path: '/plan/documents/review?tab=questions', title: { en: 'Review', ar: 'المراجعة' } },
-  { path: '/plan/plans', title: { en: 'Charter and plans', ar: 'الميثاق والخطط' } },
-  { path: '/plan/plans/charter', title: { en: 'Charter', ar: 'ميثاق المشروع' } },
-  { path: '/plan/plans/scope', title: { en: 'Scope statement', ar: 'بيان النطاق' } },
-  { path: '/plan/plans/responsibilities', title: { en: 'Responsibility matrix', ar: 'مصفوفة المسؤوليات' } },
-  { path: '/plan/plans/risks', title: { en: 'Risk register', ar: 'سجل المخاطر' } },
-  { path: '/plan/plans/stakeholders', title: { en: 'Stakeholder register', ar: 'سجل أصحاب المصلحة' } },
-  { path: '/plan/plans/kickoff', title: { en: 'Kickoff drafts', ar: 'مسودات الانطلاق' } },
+  { path: '/plan/documents', page: { en: 'Documents', ar: 'المستندات' } },
+  { path: '/plan/documents?view=reading', page: { en: 'Documents', ar: 'المستندات' } },
+  { path: '/plan/documents?view=outgoing', page: { en: 'Documents', ar: 'المستندات' } },
+  { path: '/plan/documents?view=sent', page: { en: 'Documents', ar: 'المستندات' } },
+  { path: '/plan/documents/review', page: { en: 'Facts', ar: factsPageWords('ar').name } },
+  { path: '/plan/documents/review?tab=issues', page: { en: 'Contract', ar: 'العقد' } },
+  { path: '/plan/documents/review?tab=questions', page: { en: 'Contract', ar: 'العقد' } },
+  { path: '/plan/plans', page: { en: 'Charter and plans', ar: 'الميثاق والخطط' } },
+  { path: '/plan/plans/charter', page: { en: 'Charter', ar: 'ميثاق المشروع' } },
+  { path: '/plan/plans/scope', page: { en: 'Scope statement', ar: 'بيان النطاق' } },
+  { path: '/plan/plans/responsibilities', page: { en: 'Responsibility matrix', ar: 'مصفوفة المسؤوليات' } },
+  { path: '/plan/plans/risks', page: { en: 'Risk register', ar: 'سجل المخاطر' } },
+  { path: '/plan/plans/stakeholders', page: { en: 'Stakeholder register', ar: 'سجل أصحاب المصلحة' } },
+  { path: '/plan/plans/kickoff', page: { en: 'Kick-off', ar: kickoffPageWords('ar').name } },
   { path: '/settings', title: { en: 'Settings', ar: 'الإعدادات' } },
   { path: '/settings/project', title: { en: 'Project settings', ar: 'إعدادات المشروع' } },
 ];
@@ -90,7 +93,7 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
 const SDD = 'Write the solution design document';
 /** Someone with no account yet, invited to the demo project, who opens the invitation link. */
 const INVITEE = 'invited.reader@example.test';
-let passageId = '';
+let passage: { id: string; text: string };
 let invitationId = '';
 /** A commitment no journey completes: the design document is marked done in the contract's journeys, and done work leaves the open list. */
 const UX = 'UX design and clickable prototype';
@@ -143,8 +146,8 @@ test.beforeAll(async ({ browser }) => {
   await expect.poll(async () => (await trpc<{ topic: Topic }>(page.request, 'briefs.get', { briefId }, 'query')).topic?.state, { timeout: 60_000, intervals: [500] }).not.toBe('working');
   // A passage of the contract that Deputy cites, which the reader opens marked; and an invitation
   // (kept from an earlier start of this block, as one address can be invited only once).
-  const contract = await trpc<{ passages: { id: string; clauseRef: string | null }[] }>(page.request, 'projects.document', { documentId: DEMO.contract }, 'query');
-  passageId = contract.passages.filter((p) => p.clauseRef)[3]!.id;
+  const contract = await trpc<{ passages: { id: string; clauseRef: string | null; text: string }[] }>(page.request, 'projects.document', { documentId: DEMO.contract }, 'query');
+  passage = contract.passages.filter((p) => p.clauseRef)[3]!;
   const open = await trpc<{ id: string; email: string }[]>(page.request, 'invitations.list', { projectId: DEMO.project }, 'query');
   invitationId =
     open.find((i) => i.email === INVITEE)?.id ??
@@ -173,7 +176,8 @@ for (const locale of ['en', 'ar'] as const) {
       for (const s of SCREENS) {
         test(s.path, async ({ page }) => {
           await signInAs(page, USERS.layla.email, s.path);
-          await expect(heading(page, s.title[locale])).toBeVisible();
+          if (s.page) await expectPage(page, s.page[locale]);
+          else await expect(heading(page, s.title[locale])).toBeVisible();
           await check(page);
         });
       }
@@ -305,7 +309,7 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('Deputy’s panel with its work, a second-opinion fix, and the sponsor’s home', async ({ page }) => {
+      test('Deputy’s panel with its work, a point of the second opinion being answered, and the sponsor’s home', async ({ page }) => {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/plans/scope');
         await expect(heading(page, en ? 'Scope statement' : 'بيان النطاق')).toBeVisible();
@@ -322,11 +326,15 @@ for (const locale of ['en', 'ar'] as const) {
         await page.keyboard.press('Escape');
         await expect(about).toHaveCount(0);
         await page.getByRole('button', { name: en ? 'Close Deputy' : 'إغلاق النائب' }).click();
-        // The journeys before these filled every gap Almodeer's checks find, so the point to answer is Deputy's.
-        await page.getByRole('button', { name: new RegExp(`^${MESSAGES[locale].secondOpinion.adjust}: `) }).first().click();
-        await expect(page.getByRole('dialog').getByRole('textbox')).toBeVisible();
+        // The journeys before these filled every gap Almodeer's checks find, so the point to answer is Deputy's: beside its
+        // words in the plan, and then with the reason asked for that keeps it as it is.
+        const point = planPageWords(locale).point;
+        const notes = page.getByRole('main').getByRole('note');
+        await expect(notes.getByRole('button', { name: point.no, exact: true }).first()).toBeVisible();
         await check(page);
-        await page.keyboard.press('Escape');
+        await notes.getByRole('button', { name: point.no, exact: true }).first().click();
+        await expect(page.getByRole('main').getByRole('textbox', { name: point.refuse.label })).toBeVisible();
+        await check(page);
 
         // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3).
         await signInAs(page, USERS.omar.email, '/today');
@@ -350,12 +358,21 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the document reader, at a cited passage and with a search', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, `/plan/documents/${DEMO.contract}?passage=${passageId}`);
+        const w = contractPaperWords(locale);
+        await signInAs(page, USERS.layla.email, `/plan/documents/${DEMO.contract}?passage=${passage.id}`);
         await expect(page.getByRole('heading', { level: 1, name: /Services agreement/ })).toBeVisible();
-        await expect(page.locator(`#passage-${passageId}`)).toBeInViewport();
+        await expect(page.getByRole('main').getByText(passage.text.slice(0, 60)).first()).toBeInViewport();
         await check(page);
-        await page.getByRole('searchbox', { name: locale === 'en' ? 'Find in this document' : 'البحث في هذا المستند' }).fill('acceptance');
-        await expect(page.getByRole('listitem').filter({ hasText: /acceptance/i }).first()).toBeVisible();
+        await page.getByRole('searchbox', { name: w.find.contract }).fill('acceptance');
+        const { of } = paperWords(locale).find;
+        await expect(page.getByText(new RegExp(`^${interpolate(of, { at: '1', count: '\\d+' }).replaceAll(' ', '\\s')}$`))).toBeVisible();
+        await check(page);
+        // Its clauses stand beside it where there is room, and open from a button where there isn't.
+        await page.getByRole('searchbox', { name: w.find.contract }).fill('');
+        await expect(page.getByRole('navigation', { name: w.clauses.label }).getByRole('button').first()).toBeVisible();
+        await page.setViewportSize({ width: 820, height: 1180 });
+        await page.getByRole('button', { name: /^\d+\s(clauses|بند)/ }).click();
+        await settled(page.getByRole('menu', { name: w.clauses.label }));
         await check(page);
       });
 
@@ -375,7 +392,9 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       const m = MESSAGES[locale];
-      const rowAction = (action: string, label: string) => interpolate(m.common.rowAction, { action, label });
+      const out = outgoingPageWords(locale);
+      const paper = documentsPageWords(locale);
+      const w = contractPageWords(locale);
       /** Opens a task's sheet from the Schedule, by the open button in its row. */
       const openTask = async (page: Page, task: string) => {
         await signInAs(page, USERS.layla.email, '/plan/schedule');
@@ -388,125 +407,155 @@ for (const locale of ['en', 'ar'] as const) {
       const openSignatureRequest = async (page: Page, state: 'draft' | 'approved') => {
         await signInAs(page, USERS.layla.email, null);
         await page.goto(`/plan/documents/outgoing/${await signatureRequest(page.request, state)}`);
-        await expect(page.getByRole('heading', { level: 2, name: m.outgoing.status })).toBeVisible();
+        await expect(heading(page, SIGNATURE)).toBeVisible();
+        await expect(page.getByRole('list', { name: out.steps.label })).toBeVisible();
       };
 
-      /** The start of the notice on a date that relies on an open issue, up to the issue's title. */
-      const reliesOn = (title: string) => {
-        // Worded as the app words it, with an English title marked to keep its direction in an Arabic line.
-        const notice = interpolate(m.dates.issueNotice, { title });
-        return notice.slice(0, notice.indexOf(title) + title.length);
-      };
-
-      test('the contract dates while two issues of the reading are open', async ({ page }) => {
+      /** The contract's dates as a list beside its page. */
+      const datesList = async (page: Page) => {
         await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        // The release shows both its dates, and the first report shows the notice of the two rhythms with a way to the issue.
-        const release = page
-          .getByRole('region', { name: m.dates.groups.later, exact: true })
-          .getByRole('listitem')
-          .filter({ hasText: RELEASE })
-          .filter({ hasText: interpolate(m.dates.source.clause, { clause: '4.3' }) });
-        await expect(release).toContainText(m.dates.openIssue);
-        for (const day of ['2027-06-15', '2027-06-22']) await expect(release).toContainText(formatDate(locale, `${day}T00:00:00Z`, 'long'));
-        const report = page.getByRole('region', { name: m.dates.groups.coming_up, exact: true }).getByRole('listitem').filter({ hasText: REPORT });
-        await expect(report).toContainText(reliesOn(CONTRACT_ISSUES.rhythms));
-        await expect(report.getByRole('button', { name: m.dates.seeIssue })).toBeVisible();
+        await expectPage(page, m.nav.contract);
+        await page.getByRole('button', { name: showList }).first().click();
+        const list = page.getByRole('dialog', { name: w.list.title });
+        await expect(list.getByRole('listitem').first()).toBeVisible();
+        await settled(list);
+        return list;
+      };
+      const showList = locale === 'en' ? 'Show as a list' : 'عرضها كقائمة';
+      /** One date's own panel, from the list. */
+      const openDate = async (page: Page, label: string) => {
+        await (await datesList(page)).getByRole('listitem').filter({ hasText: drawn(label) }).getByRole('button').first().click();
+        const panel = page.getByRole('dialog', { name: label, exact: true });
+        await expect(panel.getByRole('button').first()).toBeVisible();
+        await settled(panel);
+        return panel;
+      };
+      /** A promise with no date yet: its row, which opens what would date it. */
+      const openPromise = async (page: Page, label: string) => {
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
+        await page.getByRole('main').getByRole('button', { name: new RegExp(`^${label}`) }).first().click();
+        const panel = page.getByRole('dialog', { name: label, exact: true });
+        await expect(panel.getByRole('button', { name: m.dates.setRule, exact: true })).toBeVisible();
+        await settled(panel);
+        return panel;
+      };
+
+      test('the contract while two of its points are open, with the letter that asks the client', async ({ page }) => {
+        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
+        const { name } = questionWords(locale);
+        const twice = page.getByRole('group', { name: name.date }).first();
+        for (const clause of [/4\.3/, /B\.2/]) await expect(twice.getByRole('button', { name: clause }).first()).toBeVisible();
+        await expect(page.getByRole('group', { name: name.rhythm }).first()).toBeVisible();
+        await check(page);
+      });
+
+      test('the contract’s dates as a list, while its release has two', async ({ page }) => {
+        const list = await datesList(page);
+        await expect(list.getByRole('listitem').filter({ hasText: RELEASE }).first()).toContainText(locale === 'en' ? '15 or 22 Jun' : '15 أو 22 يونيو');
         await check(page);
       });
 
       test('the contract dates with a rule open', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: interpolate(m.dates.actionsFor, { label: REPORT }) }).first().click();
-        await page.getByRole('menuitem', { name: m.dates.changeRule }).click();
+        await (await openDate(page, REPORT)).getByRole('button', { name: m.dates.changeRule }).click();
         const sheet = page.getByRole('dialog', { name: interpolate(m.dates.rule.editTitle, { label: REPORT }) });
-        // The rule rests on the open issue of the two rhythms, and its sheet says so.
-        await expect(sheet.getByText(reliesOn(CONTRACT_ISSUES.rhythms))).toBeVisible();
+        await expect(sheet.getByRole('textbox', { name: m.dates.rule.firstOn })).toHaveValue(/\S/);
+        await settled(sheet);
         await check(page);
       });
 
       test('a review rule, with the acceptance criteria to choose from when the client stays silent', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: interpolate(m.dates.actionsFor, { label: REVIEW_DUTY }) }).first().click();
-        await page.getByRole('menuitem', { name: m.dates.changeRule }).click();
+        await (await openDate(page, REVIEW_DUTY)).getByRole('button', { name: m.dates.changeRule }).click();
         const sheet = page.getByRole('dialog', { name: interpolate(m.dates.rule.editTitle, { label: REVIEW_DUTY }) });
-        await expect(sheet.getByRole('radio', { name: m.dates.rule.silenceOptions.deemed_accepted, checked: true })).toBeVisible();
-        await expect(sheet.getByRole('radio', { name: /7\.3$/ })).toBeVisible();
+        await expect(sheet.getByRole('button', { name: m.dates.rule.silenceOptions.deemed_accepted, pressed: true })).toBeVisible();
+        const clause = sheet.getByRole('button', { name: new RegExp(`^${m.dates.rule.silenceClause}`) });
+        await expect(clause).toBeVisible();
+        await check(page);
+        await clause.click();
+        await expect(page.getByRole('menuitemradio', { checked: true })).toHaveCount(1);
+        await settled(page.getByRole('menu'));
         await check(page);
       });
 
-      test('what is not sorted yet, and a new rule counting from a plan task', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        const needs = page.getByRole('region', { name: m.dates.groups.needs_a_date, exact: true });
-        await expect(needs.getByRole('button', { name: rowAction(m.dates.setRule, TEST_DATA) })).toBeVisible();
+      test('a promise with no date yet, and a new rule counting from a plan task', async ({ page }) => {
+        const promise = await openPromise(page, TEST_DATA);
         await check(page);
-        await needs.getByRole('button', { name: rowAction(m.dates.setRule, TEST_DATA) }).click();
+        await promise.getByRole('button', { name: m.dates.setRule, exact: true }).click();
         const sheet = page.getByRole('dialog', { name: interpolate(m.dates.rule.newTitle, { label: TEST_DATA }) });
         await expect(sheet.getByRole('textbox', { name: m.dates.rule.label })).toHaveValue(/\S/);
-        await sheet.getByRole('radio', { name: m.dates.rule.anchorKinds.task_start }).click();
-        await expect(sheet.getByRole('radiogroup', { name: m.dates.rule.anchorTask }).getByRole('radio').first()).toBeVisible();
+        await sheet.getByRole('button', { name: m.dates.rule.anchorKinds.task_start }).click();
+        await sheet.getByRole('button', { name: new RegExp(`^${m.dates.rule.anchorTask}`) }).click();
+        await expect(page.getByRole('menuitemradio').first()).toBeVisible();
+        await settled(page.getByRole('menu'));
         await check(page);
       });
 
-      test('keeping a fact off the calendar', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: rowAction(m.dates.keepOff, TEST_DATA) }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.dates.keepOffTitle, { label: TEST_DATA }) })).toBeVisible();
+      test('keeping a promise off the calendar', async ({ page }) => {
+        const promise = await openPromise(page, TEST_DATA);
+        await promise.getByRole('button', { name: w.day.keepOff, exact: true }).click();
+        await expect(promise.getByRole('textbox', { name: w.day.reason })).toBeVisible();
         await check(page);
       });
 
       test('stopping a rule', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: interpolate(m.dates.actionsFor, { label: REPORT }) }).first().click();
-        await page.getByRole('menuitem', { name: m.dates.stopRule }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.dates.stopTitle, { label: REPORT }) })).toBeVisible();
+        const panel = await openDate(page, REPORT);
+        await panel.getByRole('button', { name: m.dates.stopRule }).click();
+        await expect(panel.getByText(w.day.stopHint)).toBeVisible();
         await check(page);
       });
 
-      test('the contract dates with a mark open', async ({ page }) => {
-        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: interpolate(m.dates.actionsFor, { label: REPORT }) }).first().click();
-        await page.getByRole('menuitem', { name: m.dates.markDone }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.dates.markTitle.done, { label: REPORT }) })).toBeVisible();
+      test('a date of the contract, to be marked done', async ({ page }) => {
+        const panel = await openDate(page, REPORT);
+        await expect(panel.getByRole('button', { name: m.dates.markDone, exact: true })).toBeVisible();
+        await expect(panel.getByRole('textbox', { name: m.dates.markNote })).toBeVisible();
         await check(page);
       });
 
       test('preparing the payment request for an event', async ({ page }) => {
         // Opened and checked, never prepared: Go-live has not happened, and the day it happened is the manager's to enter.
-        await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: rowAction(m.dates.prepareRequest, GO_LIVE) }).click();
+        const list = await datesList(page);
+        await list.getByRole('list', { name: w.list.fee }).getByRole('listitem').filter({ hasText: drawn(GO_LIVE) }).getByRole('button').first().click();
+        const share = page.getByRole('dialog', { name: GO_LIVE, exact: true });
+        await settled(share);
+        await check(page);
+        await share.getByRole('button', { name: w.day.prepare }).click();
         // The milestone's name keeps its own direction inside the title, in both languages.
-        await expect(page.getByRole('dialog', { name: interpolate(m.payment.prepareTitle, { label: isolate(GO_LIVE) }) })).toBeVisible();
+        const sheet = page.getByRole('dialog', { name: interpolate(m.payment.prepareTitle, { label: isolate(GO_LIVE) }) });
+        await expect(sheet).toBeVisible();
+        await settled(sheet);
         await check(page);
       });
 
-      test('About the contract', async ({ page }) => {
+      test('what payment requests rest on, with every candidate', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: m.dates.aboutContract, exact: true }).click();
-        const about = page.getByRole('dialog', { name: m.contractSetup.title });
-        await expect(about.getByRole('button', { name: m.contractSetup.change, exact: true })).toBeVisible();
-        await check(page);
+        await expect(page.getByRole('heading', { level: 2, name: w.before.titleOnce })).toBeVisible();
         // The project manager's choices, every candidate with its quote.
-        await about.getByRole('button', { name: m.contractSetup.change, exact: true }).click();
+        await page.getByRole('button', { name: w.before.changeOne, exact: true }).click();
+        const about = page.getByRole('dialog', { name: w.before.titleOnce });
         await expect(about.getByRole('radio').first()).toBeVisible();
+        await settled(about);
         await check(page);
       });
 
       test('the clause picker', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: m.dates.fromClause }).click();
-        await expect(page.getByRole('dialog', { name: m.dates.clause.title }).getByRole('listitem').first()).toBeVisible();
+        await page.getByRole('button', { name: w.undated.fromClause }).click();
+        const picker = page.getByRole('dialog', { name: m.dates.clause.title });
+        await expect(picker.getByRole('listitem').first()).toBeVisible();
+        await settled(picker);
         await check(page);
       });
 
       test('a rule from a clause, with the sentence chosen', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-        await page.getByRole('button', { name: m.dates.fromClause }).click();
+        await page.getByRole('button', { name: w.undated.fromClause }).click();
         const picker = page.getByRole('dialog', { name: m.dates.clause.title });
-        await picker.getByRole('textbox', { name: m.dates.clause.filter }).fill('10.1');
-        await picker.getByRole('button', { name: new RegExp(`^${interpolate(m.dates.source.clause, { clause: '10\\.1' })}(?![.\\d])`) }).click();
+        await picker.getByRole('searchbox', { name: m.dates.clause.filter }).fill('10.1');
+        await picker.getByRole('button', { name: interpolate(m.dates.source.clause, { clause: '10.1' }), exact: true }).click();
         await picker.getByRole('radio', { name: CHANGE_QUOTE }).click();
+        await check(page);
         await picker.getByRole('button', { name: m.dates.clause.useSentence }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.dates.rule.clauseTitle, { clause: '10.1' }) }).getByText(CHANGE_QUOTE)).toBeVisible();
+        await expect(picker.getByRole('textbox', { name: m.dates.rule.label })).toBeVisible();
+        await expect(picker.getByText(CHANGE_QUOTE)).toBeVisible();
         await check(page);
       });
 
@@ -535,47 +584,50 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('a draft payment request, with Edit, Cancel and Approve open', async ({ page }) => {
+      test('a draft payment request, with a note, its name and Cancel open', async ({ page }) => {
         await openSignatureRequest(page, 'draft');
-        await page.getByRole('button', { name: m.outgoing.edit, exact: true }).click();
-        const edit = page.getByRole('dialog', { name: m.outgoing.editTitle });
-        await expect(edit.getByRole('textbox', { name: m.outgoing.noteField })).toBeVisible();
+        await page.getByRole('button', { name: new RegExp(`^(${out.note.add}|${out.note.own.change})$`) }).click();
+        await expect(page.getByRole('textbox', { name: out.note.field })).toBeVisible();
         await check(page);
-        await edit.getByRole('button', { name: m.common.cancel, exact: true }).click();
-        await expect(edit).toBeHidden();
-        await page.getByRole('button', { name: m.outgoing.cancel, exact: true }).click();
-        const cancel = page.getByRole('dialog', { name: interpolate(m.outgoing.cancelTitle, { title: SIGNATURE }) });
-        await expect(cancel).toBeVisible();
+        for (const [item, title] of [[out.menu.name, out.name.title], [out.menu.cancel, out.cancel.title]] as const) {
+          await page.getByRole('main').getByRole('button', { name: paperWords(locale).more, exact: true }).click();
+          await settled(page.getByRole('menu'));
+          await check(page);
+          await page.getByRole('menuitem', { name: item, exact: true }).click();
+          const panel = page.getByRole('dialog', { name: title });
+          await settled(panel);
+          await check(page);
+          await page.keyboard.press('Escape');
+          await expect(panel).toBeHidden();
+        }
+      });
+
+      test('a payment request, approved, with the way to reopen it', async ({ page }) => {
+        await openSignatureRequest(page, 'approved');
+        await expect(page.getByRole('heading', { name: out.give.title })).toBeVisible();
         await check(page);
-        await cancel.getByRole('button', { name: m.outgoing.keep, exact: true }).click();
-        await expect(cancel).toBeHidden();
-        await page.getByRole('button', { name: m.outgoing.approve, exact: true }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.outgoing.approveTitle, { title: SIGNATURE }) })).toBeVisible();
+        await page.getByRole('main').getByRole('button', { name: paperWords(locale).more, exact: true }).click();
+        await expect(page.getByRole('menuitem', { name: out.menu.reopen, exact: true })).toBeVisible();
+        await settled(page.getByRole('menu'));
         await check(page);
       });
 
-      test('a payment request, approved, with Reopen open', async ({ page }) => {
+      test('a payment request with how it was sent open', async ({ page }) => {
         await openSignatureRequest(page, 'approved');
-        await check(page);
-        await page.getByRole('button', { name: m.outgoing.reopen, exact: true }).click();
-        const reopen = page.getByRole('dialog', { name: interpolate(m.outgoing.reopenTitle, { title: SIGNATURE }) });
-        await expect(reopen.getByText(m.outgoing.reopenBody)).toBeVisible();
-        await check(page);
-        await reopen.getByRole('button', { name: m.common.cancel, exact: true }).click();
-        await expect(reopen).toBeHidden();
-      });
-
-      test('a payment request with Mark as sent open', async ({ page }) => {
-        await openSignatureRequest(page, 'approved');
-        await page.getByRole('button', { name: m.outgoing.markSent }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.outgoing.markSentTitle, { title: SIGNATURE }) })).toBeVisible();
+        await expect(page.getByRole('button', { name: out.give.today, exact: true })).toBeVisible();
+        await page.getByRole('button', { name: new RegExp(`^(${out.give.more}|${out.give.how})$`) }).click();
+        const how = page.getByRole('dialog', { name: out.how.title });
+        await expect(how.getByRole('checkbox').first()).toBeVisible();
+        await settled(how);
         await check(page);
       });
 
       test('a payment request with Download open', async ({ page }) => {
         await openSignatureRequest(page, 'approved');
-        await page.getByRole('button', { name: m.outgoing.download, exact: true }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.outgoing.exportTitle, { title: SIGNATURE }) }).getByRole('radio').first()).toBeVisible();
+        await page.getByRole('button', { name: out.give.download, exact: true }).click();
+        const download = page.getByRole('dialog', { name: out.give.downloadTitle });
+        await expect(download.getByRole('group').first()).toBeVisible();
+        await settled(download);
         await check(page);
       });
 
@@ -587,22 +639,22 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('a payment request shown in Arabic, with its English quotes', async ({ page }) => {
         await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${work.sent}`);
-        await page.getByRole('radio', { name: m.plans.arabic, exact: true }).click();
-        await expect(page.locator('div[lang="ar"][dir="rtl"]').filter({ hasText: '960,000.00 SAR' }).first()).toBeVisible();
+        await page.getByRole('group', { name: out.read }).getByRole('button', { name: out.languages.ar, exact: true }).click();
+        await expect(page.locator('[lang="ar"][dir="rtl"]').filter({ hasText: '960,000.00 SAR' }).last()).toBeVisible();
         await check(page);
       });
 
       test('the sent documents, empty, as a reader nothing was shared with', async ({ page }) => {
         // Rami Aoun, for Bayan Hosting, to whom nothing is sent: the sponsor has the weekly status journey C12 shares with them.
         await signInAs(page, USERS.rami.email, '/plan/documents?view=sent');
-        await expect(page.getByText(m.outgoing.emptySentTitle, { exact: true })).toBeVisible();
+        await expectPage(page, m.nav.documents);
+        await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${paper.what.payment_request}`) })).toHaveCount(0);
         await check(page);
       });
 
       test('the sent documents and a sent payment request, as a reader it was shared with', async ({ page }) => {
         await signInAs(page, USERS.yousef.email, '/plan/documents?view=sent');
-        const sent = page.getByRole('list', { name: m.outgoing.views.sent });
-        await expect(sent.getByRole('listitem').first()).toBeVisible();
+        await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${paper.what.payment_request}`) }).first()).toBeVisible();
         await check(page);
         await page.goto(`/plan/documents/outgoing/${work.sent}`);
         await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
@@ -640,7 +692,6 @@ for (const locale of ['en', 'ar'] as const) {
       });
 
       test('the labelled rail and a space’s home on a tablet, and the phone tab bar with the main action', async ({ page }) => {
-        const en = locale === 'en';
         const pagesInPlan = interpolate(m.nav.pagesIn, { space: m.nav.spaces.plan });
         await page.setViewportSize({ width: 1024, height: 768 });
         await signInAs(page, USERS.layla.email, '/plan/documents');
@@ -652,10 +703,9 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.getByRole('main').getByRole('list', { name: pagesInPlan })).toBeVisible();
         await check(page);
         await page.setViewportSize({ width: 390, height: 844 });
-        // Documents opens on the archive's Files, whose main action is Add a file; the contract reading's is Add a document.
         await page.goto('/plan/documents?view=reading');
-        await expect(heading(page, en ? 'Documents' : 'المستندات')).toBeVisible();
-        await expect(page.getByRole('button', { name: m.documents.add, exact: true })).toBeVisible();
+        await expectPage(page, m.nav.documents);
+        await expect(page.getByRole('button', { name: paper.go.file, exact: true })).toBeVisible();
         await check(page);
       });
 
@@ -748,19 +798,26 @@ for (const locale of ['en', 'ar'] as const) {
   for (const appearance of ['light', 'dark'] as const) {
     test.describe(`${locale}, ${appearance}, after the signature’s request is sent`, () => {
       test.beforeEach(async ({ page }) => presetLook(page, locale, appearance));
-      const m = MESSAGES[locale];
+      const out = outgoingPageWords(locale);
 
-      test('a sent payment request, with Invoice received and Mark paid open', async ({ page }) => {
+      test('a sent payment request, with the days asked for: when the invoice arrived, and when it was paid', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
         await page.goto(`/plan/documents/outgoing/${await signatureRequest(page.request, 'sent')}`);
-        await page.getByRole('button', { name: m.outgoing.invoiceReceived, exact: true }).click();
-        const invoice = page.getByRole('dialog', { name: m.outgoing.invoiceTitle });
-        await expect(invoice.getByRole('textbox', { name: m.outgoing.invoiceOn })).toBeVisible();
+        await page.getByRole('button', { name: out.invoice.go, exact: true }).click();
+        const invoice = page.getByRole('dialog', { name: out.invoice.ask });
+        await expect(invoice.getByRole('radio').first()).toBeVisible();
+        await settled(invoice);
         await check(page);
-        await invoice.getByRole('button', { name: m.common.cancel, exact: true }).click();
+        // Another day than the last few is typed.
+        await invoice.getByRole('radio', { name: out.day.other }).click();
+        await expect(invoice.getByRole('textbox', { name: out.day.other })).toBeVisible();
+        await check(page);
+        await page.keyboard.press('Escape');
         await expect(invoice).toBeHidden();
-        await page.getByRole('button', { name: m.outgoing.markPaid, exact: true }).click();
-        await expect(page.getByRole('dialog', { name: interpolate(m.outgoing.paidTitle, { title: SIGNATURE }) }).getByRole('textbox', { name: m.outgoing.paidField })).toBeVisible();
+        await page.getByRole('button', { name: out.due.go, exact: true }).click();
+        const paid = page.getByRole('dialog', { name: out.due.ask });
+        await expect(paid.getByRole('radio').first()).toBeVisible();
+        await settled(paid);
         await check(page);
       });
     });

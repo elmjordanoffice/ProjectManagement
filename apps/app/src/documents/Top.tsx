@@ -61,7 +61,7 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
       ))}
       {gaps.map((g, i) => {
         const w1 = wide(files.length + i);
-        return <Filed key={g.key} width={w1} tall={tall} cover={(on) => <NoCover width={w1} strong={on}>{g.words}</NoCover>} name={w.page.missing} notes={[g.note]} to={g.onPress ? { onPress: g.onPress } : null} />;
+        return <Filed key={g.key} width={w1} tall={tall} cover={(on) => <NoCover heard width={w1} strong={on}>{g.words}</NoCover>} name={w.page.missing} notes={[g.note]} to={g.onPress ? { onPress: g.onPress } : null} />;
       })}
       {end}
     </View>

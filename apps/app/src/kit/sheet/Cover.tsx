@@ -129,10 +129,10 @@ export function Cover({ of, picture, photo = false, width, peek = false }: Cover
 }
 
 /** The page that a record names and nobody has sent. Too small a one holds no words. */
-export function NoCover({ width, peek = false, strong = false, children }: { width: number; peek?: boolean; /** A pointer is over what it is a part of. */ strong?: boolean; children?: ReactNode }) {
+export function NoCover({ width, peek = false, strong = false, heard = false, children }: { width: number; peek?: boolean; /** A pointer is over what it is a part of. */ strong?: boolean; /** Its words are the file's name, which nothing beside it says. */ heard?: boolean; children?: ReactNode }) {
   const { c } = useLook();
   return (
-    <View aria-hidden style={[{ width, height: coverHeight(width, peek), borderRadius: 4, borderWidth: 1.5, borderStyle: 'dashed', borderColor: strong ? c.ink : c.control, alignItems: 'center', justifyContent: 'center', padding: width < 80 ? 0 : 10 }, corner]}>
+    <View aria-hidden={heard ? undefined : true} style={[{ width, height: coverHeight(width, peek), borderRadius: 4, borderWidth: 1.5, borderStyle: 'dashed', borderColor: strong ? c.ink : c.control, alignItems: 'center', justifyContent: 'center', padding: width < 80 ? 0 : 10 }, corner]}>
       {width < 80 ? null : typeof children === 'string' ? (
         <Words as="note" weight="600" align="center" balance>
           {children}
