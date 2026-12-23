@@ -105,6 +105,8 @@ describe('a milestone’s dates', () => {
 
   it('counts the dates already missed and those expected to be, in words that tell them apart', () => {
     expect([missedCountText('en', 'missed', 1), missedCountText('en', 'expected', 3)]).toEqual(['1 contract date already missed', '3 contract dates expected to be missed']);
+    expect([missedCountText('en', 'metLate', 1), missedCountText('en', 'metLate', 2)]).toEqual(['1 contract date met late', '2 contract dates met late']);
+    expect([missedCountText('ar', 'metLate', 1), missedCountText('ar', 'metLate', 2)]).toEqual(['موعد واحد في العقد أُنجز عمله بعد فواته', 'موعدان في العقد أُنجز عملهما بعد فواتهما']);
     expect([missedCountText('ar', 'missed', 1), missedCountText('ar', 'missed', 2), missedCountText('ar', 'expected', 3)]).toEqual(['فات موعد واحد في العقد', 'فات موعدان في العقد', 'يُتوقَّع أن تفوت 3 مواعيد في العقد']);
   });
 });

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { partyColor, projectIdentity, radius, space } from '@almodeer/tokens';
-import { finishLine, formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { finishedText, formatDate, formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { byRisk, isLateOrAtRisk, monthMarks, STAGES, positionIn, timeline } from '@almodeer/domain';
 import { useTRPC } from '../../../src/lib/trpc';
 import { usePlanList, useReadiness } from '../../../src/plans/data';
@@ -44,7 +44,7 @@ import { reasonText, troubleFlag } from '../../../src/commitments/estimate';
 import { useDatesView, useDeliveries, useOutgoing, usePrepareOnOpen } from '../../../src/living/data';
 import { livingNext } from '../../../src/living/rules';
 import { WaitingForAnswer } from '../../../src/living/WaitingForAnswer';
-import { todaySentence, type TodayTarget } from '../../../src/overview/answers';
+import { cardFinish, todaySentence, type TodayTarget } from '../../../src/overview/answers';
 import { contractOpened } from '../../../src/overview/contractOpened';
 import { nextStep, setupStep, type NextStep, type StepSource } from '../../../src/overview/nextStep';
 import { StatusStrip } from '../../../src/overview/StatusStrip';
@@ -395,6 +395,7 @@ function ActiveToday() {
   // The days run to the contract date the plan's key date carries; a finished project has none left to count.
   const contractOn = finish?.contract?.date ?? p.finishesOn;
   const span = timeline(p.startsOn, contractOn, today);
+  const ends = cardFinish(finish, p.keyDate, contractOn, today);
   const stageIndex = STAGES.indexOf(p.phase as (typeof STAGES)[number]);
   const crowd = (people.data?.parties ?? []).flatMap((party) =>
     party.people.map((person) => ({
@@ -459,11 +460,11 @@ function ActiveToday() {
               <View style={{ gap: space[4] }}>
                 {finishLoading ? (
                   <Skeleton width="60%" height={phone ? 52 : 68} />
-                ) : finish?.finished ? (
+                ) : ends.says === 'finished' ? (
                   <Text variant="headline" weight="500" testID="overview-finished">
-                    {finishLine(t.locale, finish)}
+                    {finishedText(t.locale, ends.on, ends.days)}
                   </Text>
-                ) : (
+                ) : ends.says === 'nothing' ? null : (
                   <View
                     style={{
                       flexDirection: 'row',
@@ -491,7 +492,7 @@ function ActiveToday() {
                     </View>
                   </View>
                 )}
-                {phone || finishLoading || finish?.finished ? null : <Track startsOn={p.startsOn!} finishesOn={contractOn!} today={today} months={span.months} />}
+                {phone || finishLoading || ends.says !== 'days' ? null : <Track startsOn={p.startsOn!} finishesOn={contractOn!} today={today} months={span.months} />}
                 <View
                   style={{
                     flexDirection: 'row',

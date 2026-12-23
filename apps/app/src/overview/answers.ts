@@ -6,7 +6,7 @@
  * thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import { countsInRing, isLateOrAtRisk, placeOf, type Finish, type Place } from '@almodeer/domain';
+import { calendarDaysBetween, countsInRing, isLateOrAtRisk, placeOf, type Finish, type Place } from '@almodeer/domain';
 import { ar, contractDateText, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
@@ -117,6 +117,23 @@ export function trackTitle(m: Messages, locale: Locale, finish: Finish | null, m
   const expected = next ? expectedText(locale, { restToPlan: next.restToPlan ?? null, atPace: next.atPace ?? null }) : null;
   if (next && expected) return interpolate(s.trackNext, { name: next.name, expected });
   return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.filter((x) => x.done).length) });
+}
+
+/**
+ * What Today's project card says about the contract date: when the project finished and how far from that date,
+ * the days to it or past it, or neither. A reader with no forecast (a client, a vendor, the organisation's
+ * leaders) has `keyDate` instead, whether the date's milestone is done; with that unknown to them, no days past
+ * are counted, since the project may have finished.
+ */
+export function cardFinish(
+  finish: Finish | null,
+  keyDate: { done: boolean; doneOn: string | null } | null,
+  contractOn: string | null,
+  today: string,
+): { says: 'finished'; on: string | null; days: number | null } | { says: 'days' } | { says: 'nothing' } {
+  if (finish?.finished) return { says: 'finished', ...finish.finished };
+  if (!finish && keyDate?.done) return { says: 'finished', on: keyDate.doneOn, days: keyDate.doneOn && contractOn ? calendarDaysBetween(contractOn, keyDate.doneOn) : null };
+  return !finish && !keyDate && contractOn !== null && contractOn < today ? { says: 'nothing' } : { says: 'days' };
 }
 
 /**

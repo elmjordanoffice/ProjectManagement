@@ -7,7 +7,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { sprintTotals, tenthsOf } from '../agile/totals';
 import { acceptedMilestones, doneDays } from '../status/doneDays';
 import { sharedLoad } from '../today/shared';
-import { contractDatesOf, countedDeadline, deadlinesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type DueSource, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
+import { contractDatesOf, contractDateState, countedDeadline, deadlinesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type ContractDateState, type DueSource, type GivenDate, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
@@ -454,8 +454,10 @@ export interface PlanSnapshot {
    * neither waiting nor late (UX-13): what a waiting task waits for is counted, not the task.
    * `datesMissed`: contract dates that have passed with their work not done; `datesExpectedMissed`: those
    * still ahead that the work passes even if the rest goes to plan. They are two counts, never one.
+   * `datesMetLate`: those whose work is done, after the date. `noDatePassed`: there are contract dates, and
+   * none of them passed before its work was done, as far as every done day is known.
    */
-  counts: { tasks: number; late: number; behind: number; critical: number; datesMissed: number; datesExpectedMissed: number; done: number };
+  counts: { tasks: number; late: number; behind: number; critical: number; datesMissed: number; datesExpectedMissed: number; datesMetLate: number; noDatePassed: boolean; done: number };
   /**
    * Work in sprints (docs/delivery-and-agile.md section 17.1), on a project whose work runs in sprints;
    * null on every other project. The sprint lane's sprints, and how many backlog items are in no sprint
@@ -867,11 +869,11 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     ? leaves.filter((t) => t.milestone && t.deadline === contractFinish).sort((a, b) => b.finish.localeCompare(a.finish))[0]
     : undefined;
   // A contract date with two dates open counts by the earlier, as the reminder and the status rule do.
-  const contractDue = (t: PlanTaskView) => contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, t.id === key?.id)[0]?.date;
-  for (const t of leaves) t.contractDate = contractDue(t) !== undefined;
-  const dated = open.filter((t) => t.contractDate);
-  const missed = dated.filter((t) => contractDue(t)! < today);
-  const expectedMissed = dated.filter((t) => contractDue(t)! >= today && t.expected !== null && t.expected > contractDue(t)!);
+  const datesFor = (t: PlanTaskView) => contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, t.id === key?.id).map((d) => d.date);
+  for (const t of leaves) t.contractDate = datesFor(t).length > 0;
+  const dated = leaves.filter((t) => t.contractDate).map((t) => ({ task: t, due: datesFor(t)[0]!, state: contractDateState({ done: t.status === 'done', doneOn: t.doneOn, dates: datesFor(t) }, today) }));
+  const standing = (state: ContractDateState) => dated.filter((d) => d.state === state);
+  const expectedMissed = standing('ahead').filter((d) => d.task.expected !== null && d.task.expected > d.due);
   const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === result.projectFinish).at(-1);
   const snapshot: PlanSnapshot = {
     projectId: data.projectId,
@@ -923,8 +925,10 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       late: leaves.filter((t) => t.late).length,
       behind: leaves.filter((t) => t.behind).length,
       critical: leaves.filter((t) => t.critical && t.status !== 'done').length,
-      datesMissed: missed.length,
+      datesMissed: standing('missed').length,
       datesExpectedMissed: expectedMissed.length,
+      datesMetLate: standing('met_late').length,
+      noDatePassed: dated.length > 0 && dated.every((d) => d.state === 'ahead' || d.state === 'kept'),
       done: leaves.filter((t) => t.status === 'done').length,
     },
     agile: data.agile

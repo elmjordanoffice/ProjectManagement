@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { RiskReason } from './commitments';
 import { deadlinesOf } from './deadlines';
-import { datedReasons, daysLate, dueOf, isAtRisk, isLate, isLateOrAtRisk, isStuck, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
+import { contractDateState, datedReasons, daysLate, dueOf, isAtRisk, isLate, isLateOrAtRisk, isStuck, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
 
 const TODAY = '2027-03-10';
 
 const piece = (id: string, over: Partial<TroubleTask> = {}): TroubleTask => ({ id, status: 'not_started', finish: '2027-03-20', deadline: null, baselineFinish: null, progress: 'on_track', waitingOn: [], ...over });
+
+describe('how a contract date stands', () => {
+  const at = (done: boolean, doneOn: string | null, dates = ['2027-02-28']) => contractDateState({ done, doneOn, dates }, TODAY);
+  it('is missed only while its work is open, and a date met after its day is never one that was kept', () => {
+    expect([at(false, null, ['2027-03-10']), at(false, null), at(true, '2027-02-28'), at(true, '2027-03-01'), at(true, null)]).toEqual(['ahead', 'missed', 'kept', 'met_late', 'unknown']);
+  });
+  it('is neither kept nor late when the work was done between the contract’s two dates', () => {
+    const two = ['2027-02-14', '2027-02-28'];
+    expect([at(true, '2027-02-14', two), at(true, '2027-02-20', two), at(true, '2027-03-01', two), at(false, null, two)]).toEqual(['kept', 'unknown', 'met_late', 'missed']);
+  });
+});
 
 describe('due', () => {
   it('is the contract\'s deadline, else the baseline, else the plan', () => {

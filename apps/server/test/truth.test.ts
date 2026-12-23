@@ -29,6 +29,15 @@ describe('a finished project', () => {
     expect(finishLine('en', row.finish!)).toBe('Finished on 3 November 2026, 34 days after its contract date');
   });
 
+  it('is known to be done, with its day, to the client and the organisation’s leaders, who read no forecast', async () => {
+    for (const who of ['hana', 'salma', 'noura'] as const) {
+      expect((await p.api(who).projects.get.query({ projectId: p.ids.qlr })).keyDate, who).toEqual({ done: true, doneOn: '2026-11-03' });
+      expect((await p.api(who).projects.get.query({ projectId: p.ids.qpp })).keyDate, who).toEqual({ done: false, doneOn: null });
+    }
+    // The vendor's own page holds no go-live, so nothing is said of it.
+    expect((await p.api('rami').projects.get.query({ projectId: p.ids.qpp })).keyDate).toBeNull();
+  });
+
   it('is said to have finished on its day since the person last looked, with no likely date', async () => {
     const hana = p.api('hana');
     await hana.since.list.query({ projectId: p.ids.qlr, space: 'today' });
@@ -213,7 +222,18 @@ describe('a contract date', () => {
     const items = (key: string) => schedule.checks.find((c) => c.key === key)!.items;
     expect([items('dates_missed').length, items('dates_expected_missed').length]).toEqual([plan.counts.datesMissed, plan.counts.datesExpectedMissed]);
     expect([plan.counts.datesMissed, plan.counts.datesExpectedMissed]).toEqual([1, 5]);
+    expect(plan.counts.noDatePassed).toBe(false);
     expect([...items('dates_missed'), ...items('dates_expected_missed')].every((i) => dated.some((t) => t.id === i.id))).toBe(true);
+  });
+
+  it('met after its day is counted as that on a finished project, never as a date nobody missed', async () => {
+    const plan = await p.api('hana').plan.get.query({ projectId: p.ids.qlr });
+    const late = plan.tasks.filter((t) => t.contractDate && t.doneOn! > t.deadline!).map((t) => t.name);
+    expect(late).toContain('Go-live');
+    expect(plan.counts).toMatchObject({ datesMissed: 0, datesExpectedMissed: 0, datesMetLate: late.length, noDatePassed: false });
+    // Wadi Ghaim has passed none of its contract dates with the work not done.
+    const wadi = await p.api('layla').plan.get.query({ projectId: p.ids.wgr });
+    expect(wadi.counts).toMatchObject({ datesMissed: 0, datesMetLate: 0, noDatePassed: true });
   });
 
   it('keeps both days while the contract gives two, for Health and the sponsor, and one once it is settled', async () => {

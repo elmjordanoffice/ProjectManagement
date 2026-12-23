@@ -19,6 +19,7 @@ import {
   noneThisWeek,
   passedLine,
   ringCount,
+  cardFinish,
   teamItems,
   teamPlanSentence,
   todayItems,
@@ -145,6 +146,23 @@ const GO_LIVE: Finish = {
   noDate: null,
 };
 const FINISHED: Finish = { ...GO_LIVE, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null };
+
+describe('the project card’s word on the contract date', () => {
+  const done = { done: true, doneOn: '2026-11-03' };
+  it('says when a finished project finished, to a client or the organisation’s leaders as to its team', () => {
+    expect(cardFinish(FINISHED, done, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: '2026-11-03', days: 34 });
+    expect(cardFinish(null, done, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: '2026-11-03', days: 34 });
+    // Finished before its contract date: no days are left to count either.
+    expect(cardFinish(null, { done: true, doneOn: '2027-03-01' }, '2027-08-31', TODAY)).toEqual({ says: 'finished', on: '2027-03-01', days: -183 });
+    expect(cardFinish(null, { done: true, doneOn: null }, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: null, days: null });
+  });
+  it('counts days past the date only when it is known not to be done', () => {
+    expect(cardFinish(GO_LIVE, { done: false, doneOn: null }, '2027-08-31', TODAY)).toEqual({ says: 'days' });
+    expect(cardFinish(null, { done: false, doneOn: null }, '2027-03-01', TODAY)).toEqual({ says: 'days' });
+    expect(cardFinish(null, null, '2027-03-01', TODAY)).toEqual({ says: 'nothing' });
+    expect(cardFinish(null, null, '2027-08-31', TODAY)).toEqual({ says: 'days' });
+  });
+});
 
 describe('the milestone track', () => {
   const task = (id: string, name: string, over: Partial<PlanTask>) =>

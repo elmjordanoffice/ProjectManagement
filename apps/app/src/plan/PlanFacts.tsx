@@ -38,6 +38,8 @@ export function PlanFacts({
   const key = snapshot.keyDate;
   const end = snapshot.planEnd;
   const { finish } = useFinish(snapshot.projectId);
+  // A finished project says when it finished; that nothing is late, or no date missed, says nothing beside it.
+  const done = !!finish?.finished;
   // The plan's own end on the same basis as the key date's: with unfinished work moved to after today.
   const ends = expectedText(t.locale, { restToPlan: end.expected, atPace: null }, 'medium');
   return (
@@ -89,7 +91,7 @@ export function PlanFacts({
           <View style={{ width: space[2] }} />
           {c.late > 0 ? (
             <CountChip tone="red" label={pluralise(t.locale, t.m.plan.late, c.late)} value="late" filter={filter} onFilter={onFilter} />
-          ) : (
+          ) : done ? null : (
             <Status tone="green" label={t.m.plan.nothingLate} />
           )}
           {c.behind > 0 ? (
@@ -106,7 +108,8 @@ export function PlanFacts({
           ) : null}
           {c.datesMissed > 0 ? <Status tone="red" label={missedCountText(t.locale, 'missed', c.datesMissed)} /> : null}
           {c.datesExpectedMissed > 0 ? <Status tone="amber" label={missedCountText(t.locale, 'expected', c.datesExpectedMissed)} /> : null}
-          {c.datesMissed + c.datesExpectedMissed === 0 && snapshot.tasks.some((x) => x.contractDate) ? <Status tone="green" label={t.m.plan.noDateMissed} /> : null}
+          {c.datesMetLate > 0 ? <Status tone="ink" label={missedCountText(t.locale, 'metLate', c.datesMetLate)} /> : null}
+          {!done && c.noDatePassed && c.datesExpectedMissed === 0 ? <Status tone="green" label={t.m.plan.noDateMissed} /> : null}
         </View>
       ) : null}
       {snapshot.canEdit ? null : (

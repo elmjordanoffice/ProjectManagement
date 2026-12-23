@@ -35,6 +35,21 @@ export const isLate = (t: { status: WorkStatus; due: string | null }, today: str
 /** How late, in calendar days from the due date to today; 0 when it is not late. */
 export const daysLate = (t: { status: WorkStatus; due: string | null }, today: string): number => (isLate(t, today) ? calendarDaysBetween(t.due!, today) : 0);
 
+/**
+ * How a contract date stands: `ahead` of today with its work open; `missed`, past with its work not done;
+ * `kept`, done by its date; `met_late`, done after it; or `unknown`, done on no recorded day, or between the
+ * two dates of a contract that gives two. `dates` are its dates, the earlier first (`contractDatesOf`).
+ */
+export type ContractDateState = 'ahead' | 'missed' | 'kept' | 'met_late' | 'unknown';
+export function contractDateState(t: { done: boolean; doneOn: string | null; dates: readonly string[] }, today: string): ContractDateState {
+  const first = t.dates[0]!;
+  const last = t.dates.at(-1)!;
+  if (!t.done) return first < today ? 'missed' : 'ahead';
+  if (t.doneOn === null) return 'unknown';
+  if (t.doneOn <= first) return 'kept';
+  return t.doneOn > last ? 'met_late' : 'unknown';
+}
+
 /** A link by which an earlier piece keeps a later one from starting, or does not. */
 export interface WaitLink {
   predecessorId: string;

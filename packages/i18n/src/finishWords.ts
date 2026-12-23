@@ -150,6 +150,6 @@ export function dueDayText(locale: Locale, due: string, other: string | null | u
  */
 export const milestonesDrawnText = (locale: Locale, pace: boolean): string => words(locale).drawn[pace ? 'withPace' : 'restToPlan'];
 
-/** How many contract dates are already missed, or are expected to be: never one count for the two. */
-export const missedCountText = (locale: Locale, which: 'missed' | 'expected', count: number): string =>
-  pluralise(locale, which === 'missed' ? words(locale).missed : words(locale).expectedMissed, count);
+/** How many contract dates are already missed, are expected to be, or were met after their day: never one count for two of them. */
+export const missedCountText = (locale: Locale, which: 'missed' | 'expected' | 'metLate', count: number): string =>
+  pluralise(locale, words(locale)[which === 'expected' ? 'expectedMissed' : which], count);
