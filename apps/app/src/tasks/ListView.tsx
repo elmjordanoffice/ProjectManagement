@@ -326,7 +326,7 @@ const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, face
     name: name(),
     state: (
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <View style={{ width: 16, height: 20 * scale, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 16 * scale, height: 20 * scale, alignItems: 'center', justifyContent: 'center' }}>
           {/* One that lies stands on the ground of its box, so it is raised to the middle of its words. */}
           <View style={stands.stone === 'late' || stands.stone === 'risk' ? null : { transform: [{ translateY: -3 }] }}>
             <Stone state={stands.stone} />

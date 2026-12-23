@@ -67,7 +67,6 @@ export const scheduleAr: typeof scheduleEn = {
   phaseDone: 'مكتملة',
   phaseOf: 'اكتمل {done} من {all}',
   fold: 'إخفاء مهام «{name}»',
-  unfold: 'عرض مهام «{name}»',
   comments: { zero: 'لا تعليقات', one: 'تعليق واحد', two: 'تعليقان', few: '{count} تعليقات', many: '{count} تعليقًا', other: '{count} تعليق' },
   choose: 'اختيار «{name}»',
   span: 'من {from} إلى {to}',
@@ -102,7 +101,6 @@ export const scheduleAr: typeof scheduleEn = {
   days: { zero: 'لا أيام عمل', one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' },
   noRoom: 'لا شيء',
   tableNote: 'بعد: FS من نهاية إلى بداية، SS من بداية إلى بداية، FF من نهاية إلى نهاية، SF من بداية إلى نهاية. الفائض الزمني ما تحتمله المهمة من تأجيل قبل أن يتغيّر موعد نهاية المشروع.',
-  emptyColumns: 'لا شيء مسجّل في {columns}.',
   edit: '{column} في «{name}»',
   editHow: 'الضغط مرتين على خلية يفتحها للتعديل، ومفتاح F2 يفتح خلايا الصف.',
   openPhase: 'فتح «{name}»',
@@ -190,7 +188,6 @@ export const scheduleAr: typeof scheduleEn = {
     summaryRule: 'قاعدة تاريخ على مرحلة لا يُؤخذ بها',
     fix: 'إصلاح',
     fixed: 'أُزيلت قاعدة التاريخ، وروابطها تحدد أيامها',
-    fixedLink: 'أُزيل الرابط',
   },
   empty: {
     title: 'لا مهام بعد',
@@ -202,7 +199,6 @@ export const scheduleAr: typeof scheduleEn = {
   offer: { say: { zero: '', one: 'موعد واحد في العقد بلا مَعلَم هنا.', two: 'موعدان في العقد بلا مَعلَمين هنا.', few: '{count} مواعيد في العقد بلا معالم هنا.', many: '{count} موعدًا في العقد بلا معالم هنا.', other: '{count} موعد في العقد بلا معالم هنا.' }, go: { zero: 'إضافة', one: 'إضافته', two: 'إضافتهما', few: 'إضافتها', many: 'إضافتها', other: 'إضافتها' } },
   hidden: { title: 'الجدول الزمني غير متاح لدورك', body: 'تُطلب المواعيد من مدير المشروع، وما يخصك من عمل في صفحة اليوم.' },
   failed: 'تعذّر تحميل الجدول الزمني',
-  reading2: 'تحميل الجدول الزمني',
   keys: {
     title: 'اختصارات لوحة المفاتيح',
     rows: 'التنقل بين المهام',

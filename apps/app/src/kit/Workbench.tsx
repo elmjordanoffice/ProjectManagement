@@ -44,7 +44,7 @@ export function Workbench({ name, count, back, views, end, row, foot, flow = fal
   const kept = useKeptClear();
   const phone = layout === 'phone';
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
-  const loose = phone && scale >= 1.25;
+  const loose = scale >= 1.25;
   const after = { paddingEnd: phone ? 0 : EDGE };
   const title = (
     <Words as={phone ? 'title' : 'name'} heading={1} landing style={loose ? { flexShrink: 1 } : undefined}>
@@ -62,7 +62,7 @@ export function Workbench({ name, count, back, views, end, row, foot, flow = fal
           </Words>
         ) : null}
         {/* Its words begin inside their own targets. */}
-        {views && !phone ? <View style={{ marginStart: 25 }}>{views}</View> : null}
+        {views && !phone ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
         {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
       </View>
       {views && phone ? <View style={{ marginTop: 2, marginBottom: 8 }}>{views}</View> : null}

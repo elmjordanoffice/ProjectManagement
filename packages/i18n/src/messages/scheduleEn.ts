@@ -66,7 +66,6 @@ export const scheduleEn = {
   phaseDone: 'Done',
   phaseOf: '{done} of {all} done',
   fold: 'Hide the tasks of {name}',
-  unfold: 'Show the tasks of {name}',
   comments: p('{count} comment', '{count} comments'),
   choose: 'Choose {name}',
   span: '{from} to {to}',
@@ -103,7 +102,6 @@ export const scheduleEn = {
   days: p('{count} working day', '{count} working days'),
   noRoom: 'None',
   tableNote: 'After: FS finish to start, SS start to start, FF finish to finish, SF start to finish. Room is how long a task can wait before the project’s end moves.',
-  emptyColumns: 'Nothing is recorded for {columns}.',
   edit: '{column} of {name}',
   editHow: 'Press twice on a cell to change it, or F2 on a row.',
   openPhase: 'Open {name}',
@@ -180,7 +178,6 @@ export const scheduleEn = {
     summaryRule: 'a date rule on a phase is ignored',
     fix: 'Fix',
     fixed: 'Its date rule is taken off, so its links set its days',
-    fixedLink: 'The link is taken off',
   },
   empty: {
     title: 'No tasks yet',
@@ -192,7 +189,6 @@ export const scheduleEn = {
   offer: { say: p('{count} date in the contract has no milestone here.', '{count} dates in the contract have no milestone here.'), go: p('Add it', 'Add them') },
   hidden: { title: 'The Schedule isn’t shared with your role', body: 'Ask the project manager for the dates you need. What is yours to do is on Today.' },
   failed: 'The Schedule didn’t load',
-  reading2: 'Reading the Schedule',
   keys: {
     title: 'Keyboard shortcuts',
     rows: 'Move between tasks',

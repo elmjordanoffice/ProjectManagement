@@ -49,7 +49,7 @@ export interface LoadLayout {
   /** One week's part of the width. */
   pitch: number;
   shapes: Shape[];
-  /** The words over each run: their middle, their top and the width they may take. */
+  /** The words over each run: their middle, their top, and the width they may take before they run into the blocks beside it. */
   runs: { run: LoadRun; x: number; y: number; w: number }[];
 }
 
@@ -57,6 +57,20 @@ const WIDEST = 56;
 const OUTLINE = 1.5;
 const HEAVY = 2;
 const HATCH = 7;
+/** Between the words of a run and what stands beside them. */
+const APART = 8;
+
+/** Where words over a run begin and end: in the middle of its weeks, but never past the ends of the row. */
+export function runWordsAt(x: number, long: number, width: number): { from: number; to: number } {
+  const from = Math.max(0, Math.min(width - long, x - long / 2));
+  return { from, to: from + long };
+}
+
+/** Which runs can be said in full, each `long` wide: those that keep clear of the blocks beside them and of each other's words. */
+export function saidInFull(runs: LoadLayout['runs'], long: readonly number[], width: number): boolean[] {
+  const at = runs.map((run, i) => runWordsAt(run.x, long[i]!, width));
+  return runs.map((run, i) => long[i]! <= run.w && (i === 0 || at[i - 1]!.to + APART <= at[i]!.from) && (i === runs.length - 1 || at[i]!.to + APART <= at[i + 1]!.from));
+}
 
 /** An outline whose line lies within the box it is given. */
 const outline = (x: number, y: number, w: number, h: number, width: number, r: number): Shape => ({ d: box(x + width / 2, y + width / 2, w - width, h - width, r), fill: 'ground', line: 'ink', width });
@@ -103,7 +117,7 @@ export function layLoad(weeks: readonly LoadWeek[], { width, unit, lift = 0 }: L
     runs: said
       ? overRuns(weeks).map((run) => {
           const top = Math.min(...weeks.slice(run.from, run.to + 1).map((week) => base - (Math.min(week.days, week.line) + run.over) * unit));
-          return { run, x: ((run.from + run.to + 1) / 2) * pitch, y: top - lift, w: (run.to - run.from + 1) * pitch };
+          return { run, x: ((run.from + run.to + 1) / 2) * pitch, y: top - lift, w: (run.to - run.from + 1) * pitch + pitch - wide - APART };
         })
       : [],
   };

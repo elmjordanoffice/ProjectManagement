@@ -102,7 +102,9 @@ function Desk({ snapshot }: { snapshot: PlanSnapshot }) {
       <WeeksRow page={page} load={load} />
     )
   ) : view === 'mine' ? undefined : phone && view === 'board' ? (
-    <Filter small label={w.board.column} kinds={COLUMNS.map((id) => ({ id, words: w.schedule.statuses[id], count: inColumn(board, id) }))} chosen={page.column} onChoose={page.setColumn} />
+    <View style={{ flexShrink: 1 }}>
+      <Filter small label={w.board.column} kinds={COLUMNS.map((id) => ({ id, words: w.schedule.statuses[id], count: inColumn(board, id) }))} chosen={page.column} onChoose={page.setColumn} />
+    </View>
   ) : phone ? (
     <>
       <View style={{ marginStart: -12 }}>

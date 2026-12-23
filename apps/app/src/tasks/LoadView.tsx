@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { layLoad, overRuns, type LoadRun } from '@almodeer/charts';
+import { layLoad, overRuns, saidInFull, runWordsAt, type LoadRun } from '@almodeer/charts';
 import { corners } from '@almodeer/tokens';
 import { Drawing } from '../drawings/Drawing';
 import { Face } from '../drawings/marks';
@@ -29,6 +29,13 @@ import { namedWeeks, uncounted, weeksIn, whatGives, type Load, type LoadPerson }
 const NAMES = 312;
 /** A day's height in a block, and the room over the blocks for what is said of a run. */
 const UNIT = { wide: 7, phone: 6 } as const;
+/** From this size of text the names stand over the weeks, and what is over the line beside the name, as on a phone. */
+const BIG = 1.4;
+function useSet(phone: boolean): { side: boolean; told: boolean } {
+  const { layout, scale } = useLook();
+  const big = scale >= BIG;
+  return { side: layout === 'desktop' && !big, told: phone || big };
+}
 const LIFT = { en: 21, ar: 24 } as const;
 /** A week's name needs this much beside the next one's. */
 const NAMED = 58;
@@ -52,13 +59,14 @@ export function WeeksRow({ page: { w }, load }: { page: TasksPage; load: LoadPag
 /** Each person's planned days in each week, under a line at the days they can work. What is over it stands on it, in words: never in a colour beside a face. */
 export function LoadView({ page, load }: { page: TasksPage; load: LoadPage }) {
   const { phone } = page;
-  const { layout, scale } = useLook();
+  const { scale } = useLook();
+  const { side } = useSet(phone);
   const foot = useFootRoom();
   const [room, setRoom] = useState(0);
-  const strip = layout === 'desktop' ? room - NAMES : room;
+  const strip = side ? room - NAMES : room;
   const measure = (width: number) => {
     setRoom(width);
-    if (width) load.setWeeks(phone ? 8 : weeksIn(layout === 'desktop' ? width - NAMES : width, scale));
+    if (width) load.setWeeks(phone ? 8 : weeksIn(side ? width - NAMES : width, scale));
   };
   const body = (
     <View onLayout={(e) => measure(Math.floor(e.nativeEvent.layout.width))} style={{ minHeight: 1 }}>
@@ -94,19 +102,21 @@ interface Weekly {
 
 function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; room: number; strip: number }) {
   const { w, phone, today } = page;
-  const { c, layout, scale } = useLook();
+  const { c, scale } = useLook();
+  const { side: desktop } = useSet(phone);
   const [open, setOpen] = useState<Weekly['open']>(null);
   const [calm, setCalm] = useState(false);
   const data = load.data!;
   const { busy, idle } = load.loads!;
   const { weeks, scope } = data;
   const pitch = strip / Math.max(1, weeks.length);
-  const named = useMemo(() => namedWeeks(weeks, pitch >= NAMED * scale), [weeks, pitch, scale]);
+  // Where a week is narrower than its name only some are named, and the first and the last keep within the row.
+  const sparse = pitch < NAMED * scale;
+  const named = useMemo(() => namedWeeks(weeks, !sparse), [weeks, sparse]);
   // A phone tells first who has more work than days, and keeps the others behind their count.
   const within = phone && busy.length > 1 ? busy.filter((x) => !x.worst) : [];
   const shown = busy.filter((x) => !within.includes(x));
   const weekly: Weekly = { page, data, strip, open, onWeek: (personId, week) => setOpen(week === null ? null : { personId, week }) };
-  const desktop = layout === 'desktop';
   const line = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, width: desktop ? NAMES : undefined, paddingEnd: 12 }}>
       <View aria-hidden style={{ width: 22, height: 1, backgroundColor: c.planned }} />
@@ -119,12 +129,12 @@ function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; r
     <View aria-hidden style={{ flexDirection: 'row', width: strip }}>
       {weeks.map(({ start, end }, i) => {
         const now = start <= today && today <= end;
-        const side = phone && i === 0 ? 'flex-start' : phone && i === weeks.length - 1 ? 'flex-end' : 'center';
+        const side = sparse && i === 0 ? 'flex-start' : sparse && i === weeks.length - 1 ? 'flex-end' : 'center';
         return (
           <View key={start} style={{ width: pitch, alignItems: side }}>
             {named[i] ? (
               // Its words may be wider than its week where the weeks beside it have no name.
-              <View style={{ width: phone ? 120 : undefined, alignItems: side, marginHorizontal: phone && side === 'center' ? -40 : 0 }}>
+              <View style={{ width: sparse ? 120 : undefined, alignItems: side, marginHorizontal: sparse && side === 'center' ? -40 : 0 }}>
                 <Words as="small" tone={now ? 'today' : 'mute'} weight={now ? '600' : '400'} piece>
                   {now ? w.load.thisWeek : w.day(start)}
                 </Words>
@@ -191,7 +201,7 @@ function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; r
           </Words>
           <View role="list" style={{ marginTop: 12, flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 14 }}>
             {idle.map((person) => (
-              <View key={person.personId} role="listitem" style={{ width: phone || scale >= 1.4 ? '100%' : Math.floor((room - 48) / 3) }}>
+              <View key={person.personId} role="listitem" style={{ width: phone || scale >= BIG ? '100%' : Math.floor((room - 48) / 3) }}>
                 <PersonName page={page} person={person}>
                   <Notes page={page} person={person} />
                 </PersonName>
@@ -290,9 +300,8 @@ function Notes({ page: { w, snapshot, every, today }, person, load }: { page: Ta
 function PersonWeeks({ load, first, ...weekly }: Weekly & { load: Load; first: boolean }) {
   const { page, data, strip, open } = weekly;
   const { w, phone, snapshot } = page;
-  const { layout } = useLook();
+  const { side, told } = useSet(phone);
   const { person, worst } = load;
-  const desktop = layout === 'desktop';
   const week = open?.personId === person.personId ? open.week : null;
   const calendar = useMemo(() => calendarOf(snapshot), [snapshot]);
   const said = (run: LoadRun) => {
@@ -302,11 +311,11 @@ function PersonWeeks({ load, first, ...weekly }: Weekly & { load: Load; first: b
     return run.from === run.to ? w.fill(w.load.once, { from }) : w.fill(w.load.each, { from, to: w.day(isoOf(to)) });
   };
   return (
-    <View style={{ paddingTop: 20, marginTop: first ? 0 : desktop ? 8 : 14 }}>
-      <View style={desktop ? { flexDirection: 'row', alignItems: 'flex-end' } : { gap: 12 }}>
-        <View style={desktop ? { width: NAMES, paddingEnd: 24, alignSelf: 'flex-start' } : null}>
+    <View style={{ paddingTop: 20, marginTop: first ? 0 : side ? 8 : 14 }}>
+      <View style={side ? { flexDirection: 'row', alignItems: 'flex-end' } : { gap: 12 }}>
+        <View style={side ? { width: NAMES, paddingEnd: 24, alignSelf: 'flex-start' } : null}>
           <PersonName page={page} person={person}>
-            {!phone ? (
+            {!told ? (
               <Notes page={page} person={person} load={load} />
             ) : worst ? (
               <Words as="small">
@@ -319,14 +328,14 @@ function PersonWeeks({ load, first, ...weekly }: Weekly & { load: Load; first: b
         <View style={{ width: strip }}>
           <Strip load={load} {...weekly} week={week} />
         </View>
-        {phone ? (
+        {told ? (
           <View>
             <Notes page={page} person={person} load={load} />
           </View>
         ) : null}
       </View>
       {week === null ? null : (
-        <View style={{ marginStart: desktop ? NAMES : 0, marginTop: 12 }}>
+        <View style={{ marginStart: side ? NAMES : 0, marginTop: 12 }}>
           <OneWeek load={load} {...weekly} week={week} />
         </View>
       )}
@@ -351,29 +360,27 @@ function Strip({ load, page, data, week, onWeek }: Weekly & { load: Load; week: 
     (row.current as unknown as HTMLElement).querySelectorAll<HTMLElement>('[role="button"], button')[to]?.focus();
   };
   const unit = phone ? UNIT.phone : UNIT.wide;
-  const lift = phone ? 0 : LIFT[locale] * scale;
+  const lift = useSet(phone).told ? 0 : LIFT[locale] * scale;
   return (
     <Drawing
       said={w.person(w.load.weeksOf, person.name)}
       draw={({ width }) => {
         const laid = layLoad(weeks, { width, unit, lift });
         const tall = Math.max(44, laid.height);
+        const long = (words: string) => Math.ceil(faces.wide(words, 'small', '600')) + 6;
+        const over = laid.runs.map(({ run }) => w.count(w.load.over, run.over));
+        const full = saidInFull(laid.runs, over.map(long), width);
         return {
           height: laid.height,
           over: <Shapes of={laid.shapes} />,
-          labels: laid.runs.map(({ run, x, y }) => {
-            const over = w.count(w.load.over, run.over);
-            const long = (words: string) => Math.ceil(faces.wide(words, 'small', '600')) + 6;
-            // Wider than its week, it would run into what is said of the next.
-            const words = long(over) > laid.pitch ? w.count(w.load.overBrief, run.over) : over;
+          labels: laid.runs.map(({ run, x, y }, i) => {
+            const words = full[i] ? over[i]! : w.count(w.load.overBrief, run.over);
             const wide = long(words);
             return {
               key: `run:${run.from}`,
-              // Over the middle of its weeks, but never past the ends of the row.
-              s: Math.max(wide / 2, Math.min(width - wide / 2, x)),
+              s: runWordsAt(x, wide, width).from,
               y,
               w: wide,
-              a: 'mid' as const,
               silent: true,
               bare: true,
               words: (

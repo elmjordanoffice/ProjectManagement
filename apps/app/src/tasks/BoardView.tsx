@@ -107,7 +107,7 @@ export function BoardView({ page, after }: { page: TasksPage; after: ReactNode }
       <View ref={area} aria-label={w.board.label} role="group">
         {lanes
           ? lanes.map((lane, i) => (
-              <View key={lane.id} style={{ marginTop: i ? 34 : 4 }}>
+              <View key={lane.id} style={{ marginTop: i ? 34 : 10 }}>
                 <LaneName page={page} id={lane.id} name={laneName(lane.name)} />
                 {columns(lane.board, true)}
               </View>
