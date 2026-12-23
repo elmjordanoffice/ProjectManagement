@@ -94,8 +94,9 @@ async function save(page: Page, name: keyof typeof WHAT_IF_NAMES) {
 test('F4a: What if changes nothing until applied: "Hosting approved seven weeks late"', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/schedule');
   const before = fingerprint(await planOf(page.request));
-  await page.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('menuitem', { name: 'What if…' }).click();
+  // Offered where the days stand as they would be from today, beside the move they rest on.
+  await page.getByRole('button', { name: 'From today', exact: true }).click();
+  await page.getByRole('main').getByText('Try something else', { exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
   // The plan as it is finishes on the one date every page gives, with what it rests on.
   await expect(page.getByTestId('what-if-answer')).toHaveText(

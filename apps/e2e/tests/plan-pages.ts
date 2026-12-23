@@ -8,6 +8,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 /** A name as a pattern. The page keeps the parts of a name such as go-live on one line with a joiner that nobody sees. */
 export const exactly = (words: string): string => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/-/g, '-\\u2060?');
 
+/** Words as a page shows them: a name set in its own direction stands there without the marks that a sentence carries it in. */
+export const asShown = (words: string): RegExp => new RegExp(`^${exactly(words.replace(/[\u2066-\u2069]/g, ''))}$`);
+
 /** A task's line on the timeline: its name, its dates and how it stands are one button. */
 export const line = (page: Page, name: string): Locator => page.getByRole('list', { name: 'Timeline' }).getByRole('button', { name: new RegExp(`^${exactly(name)}\\. `) });
 
@@ -47,6 +50,13 @@ export async function type(page: Page, name: string, column: Column, words: stri
 
 export const panelOf = (page: Page, name: string): Locator => page.getByRole('dialog', { name, exact: true });
 
+/** A phase that is wholly done stands folded: opens it on the Schedule, in either language, so that its tasks show. */
+export async function openPhase(page: Page, name: string): Promise<void> {
+  const head = page.getByRole('main').getByRole('button', { name: new RegExp(`^${exactly(name)}\\. `) });
+  await expect(head).toBeVisible();
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+}
+
 /** Opens a task from the Schedule, on the timeline or in the table, whichever is shown. */
 export async function openTask(page: Page, name: string): Promise<Locator> {
   await line(page, name)
@@ -73,7 +83,7 @@ export async function unfold(panel: Locator, part: Part): Promise<void> {
   await expect(head).toHaveAttribute('aria-expanded', 'true');
 }
 
-export type Fact = 'Start' | 'Finish' | 'Date' | 'Length' | 'How it is placed' | 'Contract date' | 'Promised to';
+export type Fact = 'Start' | 'Finish' | 'In the plan' | 'Length' | 'How it is placed' | 'Contract date' | 'Promised to';
 
 /** One line of the panel's Dates, which says a fact and opens to change it. */
 export const fact = (panel: Locator, name: Fact, is = ''): Locator => panel.getByRole('button', { name: new RegExp(`^${name}: ${exactly(is)}`) });
@@ -110,10 +120,19 @@ export const undoBeside = (page: Page, words: string): Locator => told(page, wor
 /** What a task needs of the reader first, in their own list of Tasks. */
 export const mine = (page: Page, name: string): Locator => page.getByRole('main').getByRole('heading', { name: new RegExp(`^${exactly(name)}$`) });
 
-/** Gives a day on the ruler by typing it, in *Mine*, where the day itself is what is pressed to type another. */
+/** Gives a day on the ruler by typing it, in *Mine* or in the task's panel, where the day itself is what is pressed to type another. */
 export async function typeTheDay(of: Page | Locator, iso: string): Promise<void> {
-  const ruler = of.getByRole('group', { name: 'The day you expect it' });
+  const ruler = of.getByRole('group', { name: /^The day (you expect it|it lands)$/ });
   await ruler.getByRole('button', { name: /Type a date$/ }).click();
   await ruler.getByRole('textbox').fill(iso);
   await ruler.getByRole('textbox').press('Enter');
+}
+
+/** Says in the panel's More how far a piece of work has come. */
+export async function setState(page: Page, panel: Locator, state: 'Not started' | 'In progress' | 'Done'): Promise<void> {
+  await panel.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: state, exact: true }).click();
+  await panel.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('menuitemradio', { name: state, exact: true, checked: true })).toBeVisible();
+  await page.keyboard.press('Escape');
 }

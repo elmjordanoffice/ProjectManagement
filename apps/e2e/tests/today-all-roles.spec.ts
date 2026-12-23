@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, expectAccessible, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
+import { typeTheDay } from './plan-pages';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
@@ -74,9 +75,12 @@ test('T2: Yousef records a check-in on QPP in place, the ring fills, and QPP’s
   const sheet = page.getByRole('dialog', { name: 'Write the solution design document' });
   await expect(sheet).toBeVisible();
   // Past its due date, the check-in asks when it will land (UX-14).
-  await sheet.getByLabel('Expected date').fill('24 Mar 2027');
-  await sheet.getByRole('button', { name: 'Save the date' }).click();
-  await expect(page.getByText(/Saved/).first()).toBeVisible();
+  await sheet.getByRole('button', { name: 'Give a date', exact: true }).click();
+  const step = page.getByRole('dialog');
+  await typeTheDay(step, '2027-03-24');
+  await step.getByRole('button', { name: /^Save 24\sMarch$/ }).click();
+  await expect(sheet.getByRole('heading', { name: /^It lands on 24\sMarch$/ })).toBeVisible();
+  await expect(sheet.getByText(/^Said today/)).toBeVisible();
   // The page stays All my projects; the project open did not change for a sheet.
   await expect(page).toHaveURL(/\/today\/all$/);
   await page.keyboard.press('Escape');

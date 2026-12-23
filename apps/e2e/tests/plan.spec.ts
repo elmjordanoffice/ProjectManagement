@@ -822,7 +822,7 @@ test('the Undo beside what was done reverts the change it names, not the latest 
   await page.goto('/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
   try {
-    await page.getByRole('group', { name: 'Whose work' }).getByRole('button', { name: `Only ${USERS.yousef.name}` }).click();
+    await page.getByRole('group', { name: 'Whose work' }).getByRole('button', { name: `YK, ${USERS.yousef.name}` }).click();
     const done = (name: string) => page.getByRole('checkbox', { name: `Done: ${name}` });
     await done(SDD).click();
     await expect(told(page, `${SDD} is done`)).toBeVisible();
