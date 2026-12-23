@@ -72,6 +72,7 @@ export const contractPageAr: typeof contractPageEn = {
     readOnly: 'التأكيد لمدير المشروع.',
     check: 'تغيّر هذا في آخر قراءة، ويلزم التحقق منه.',
   },
+  readingClause: 'جارٍ قراءة البند',
   pick: { fact: 'اختيار موعد', task: 'اختيار مهمة', event: 'اختيار ما يُحسب منه', unit: 'اختيار وحدة', clause: 'اختيار بند' },
   late: {
     goLive: 'إذا تأخر التشغيل',

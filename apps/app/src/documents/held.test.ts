@@ -18,7 +18,8 @@ describe('what a file is called', () => {
   it('is a change request’s number with what it changes, and a payment request’s number', () => {
     expect(held({ type: 'outgoing', subKind: 'change_request', label: '2' }, { language: 'en', lines: [], about: 'Add a results history screen.' }).name).toBe('CR-2: Add a results history screen');
     expect(held({ type: 'outgoing', subKind: 'change_request', label: '2' }).name).toBe('CR-2');
-    expect(held({ type: 'outgoing', subKind: 'payment_request', label: '1', title: 'The agreement was signed.' }).name).toBe('Payment request 1');
+    expect(held({ type: 'outgoing', subKind: 'payment_request', label: '1', title: 'The agreement was signed.' })).toMatchObject({ name: 'Payment request 1', about: 'The agreement was signed.' });
+    expect(held({ type: 'outgoing', subKind: 'change_request', label: '2' }).about).toBeNull();
   });
   it('tells a plan’s versions apart only when there are two', () => {
     expect(held({ type: 'plan', subKind: 'charter' }).name).toBe('Charter');

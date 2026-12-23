@@ -69,6 +69,8 @@ interface EditorProps {
   /** Where the fields start; null while code's proposal is on its way, with `pending` in their place. */
   initial: RuleForm | null;
   pending?: ReactNode;
+  /** The proposal didn't come, so there is nothing to confirm. */
+  failed?: boolean;
   base: { source: DueRuleSource; factId: string | null };
   ruleId?: string | undefined;
   version?: number | undefined;
@@ -81,8 +83,8 @@ interface EditorProps {
   onClose: () => void;
 }
 
-function RuleEditor({ title, initial, pending, base, ruleId, version, citation, top, anchorMatched = false, back, onClose }: EditorProps) {
-  const { m } = useLook();
+function RuleEditor({ title, initial, pending, failed = false, base, ruleId, version, citation, top, anchorMatched = false, back, onClose }: EditorProps) {
+  const { m, locale } = useLook();
   const r = m.dates.rule;
   const client = useTRPCClient();
   const refresh = useRefreshContract();
@@ -115,17 +117,17 @@ function RuleEditor({ title, initial, pending, base, ruleId, version, citation, 
       fills
       onClose={onClose}
       title={title}
-      foot={
+      foot={failed && !form ? undefined : (
         <>
           <Acts>
-            <Go waiting={save.isPending} onPress={() => form && save.mutate()}>
+            <Go waiting={save.isPending} notYet={form ? null : contractPageWords(locale).readingClause} onPress={() => save.mutate()}>
               {r.save}
             </Go>
             {back ? <Act onPress={back.onPress}>{back.words}</Act> : null}
           </Acts>
           {save.error ? <NotSaved error={save.error} why={refusal(save.error)} /> : null}
         </>
-      }
+      )}
     >
       <View style={{ gap: 20 }}>
         {top}
@@ -369,6 +371,7 @@ export function FactRulePanel({ factId, label, ruleId, version, existing, onClos
       title={interpolate(existing ? m.dates.rule.editTitle : m.dates.rule.newTitle, { label })}
       initial={p ? formFromRule(existing ?? p.proposal.rule, label) : null}
       pending={proposal.isError ? <NotLoaded error={proposal.error} onRetry={() => void proposal.refetch()} /> : <Loading blocks={[{ kind: 'rows', count: 5 }]} />}
+      failed={proposal.isError}
       base={{ source: 'fact', factId }}
       ruleId={ruleId}
       version={version}

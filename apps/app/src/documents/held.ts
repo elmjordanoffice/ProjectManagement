@@ -20,6 +20,8 @@ export interface Held {
   name: string;
   /** Somebody typed the name, so it keeps its own language's direction. */
   record: boolean;
+  /** What a paper that is only numbered is for: the milestone a payment request asks for. */
+  about: string | null;
   state: FileState;
   /** It was approved and hasn't gone yet. */
   toSend: boolean;
@@ -88,6 +90,7 @@ export function heldOf(locale: Locale, m: Messages, i: ArchiveItem, cover?: Firs
     shelf: i.type === 'source' ? 'agreed' : i.type === 'plan' ? 'plans' : i.type === 'task_file' || i.type === 'conversation_file' ? 'other' : (SHELF_OF[i.subKind ?? ''] ?? 'other'),
     what: documentsPageWords(locale).what[what],
     ...nameOf(locale, m, i, cover),
+    about: i.type === 'outgoing' && i.subKind === 'payment_request' ? i.title : null,
     state: i.lifecycle,
     toSend: i.type === 'outgoing' && i.lifecycle === 'approved',
     on: i.datedOn,

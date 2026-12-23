@@ -75,6 +75,8 @@ export const contractPageEn = {
     readOnly: 'The project manager confirms these.',
     check: 'This changed in the latest reading. Check it again.',
   },
+  /** Why a rule can't be confirmed yet: its clause is still being read. */
+  readingClause: 'Reading the clause',
   /** What a field of a rule says until one is chosen. */
   pick: { fact: 'Choose a date', task: 'Choose a task', event: 'Choose what it counts from', unit: 'Choose a unit', clause: 'Choose a clause' },
   late: {

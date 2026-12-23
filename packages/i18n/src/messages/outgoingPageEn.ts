@@ -91,7 +91,7 @@ export const outgoingPageEn = {
   },
   paid: { title: 'Paid {date}', was: 'It was due {date}.' },
   cancelled: { title: 'This request was cancelled', body: 'It stays in Documents. Nothing takes its place by itself.' },
-  name: { title: 'Change its name', label: 'Its name in Documents', help: 'The client doesn’t see it.', save: 'Save the name', first: 'Write a name first' },
+  name: { title: 'Change its name', label: 'Its name in Documents', help: 'Everyone who reads the request here sees this name.', save: 'Save the name', first: 'Write a name first' },
   cancel: { title: 'Cancel this request?', body: 'It stays in Documents as cancelled, and it can’t be brought back. A new one is made only when you ask for it.', go: 'Cancel the request', keep: 'Keep it' },
   read: 'The language of the request',
   /** Each language by its own name, on a page in either. */
