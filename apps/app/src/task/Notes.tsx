@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Field, NotSaved } from '../kit/parts';
+import { Act, Acts, Field, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
-import { usePlanActions } from '../plan/actions';
+import { usePlanActions, type Saved } from '../plan/actions';
 import { File } from './Comment';
 import { useDraft } from './drafts';
 import { Fold, Heading, Said } from './parts';
@@ -25,26 +25,45 @@ function Inside() {
   const [touched, setTouched] = useState(draft !== '');
   const [why, setWhy] = useState<string | null>(null);
   const saved = task.notes ?? '';
-  // What the note held, and the task's version, when this edit began: a teammate's note written meanwhile is never overwritten.
-  const began = useRef({ value: saved, version: task.version });
+  // What the note held, and the task's version, when this edit began: a teammate's note written meanwhile is never overwritten unseen.
+  const [began, setBegan] = useState({ value: saved, version: task.version });
+  const [refused, setRefused] = useState(false);
+  // It stands under one's own words once those were refused, so keeping them is a choice made over it.
+  const theirs = touched && refused && saved !== began.value ? saved : null;
+  const latest = useRef(draft);
+  // The field was left while its last save was on its way.
+  const left = useRef(false);
   const write = (words: string) => {
-    if (!touched) began.current = { value: saved, version: task.version };
+    latest.current = words;
+    if (!touched) setBegan({ value: saved, version: task.version });
     setTouched(true);
     setDraft(words);
   };
+  const [busy, setBusy] = useState(false);
   const keep = async () => {
-    if (!touched) return;
-    const words = draft.trim();
-    if (words === saved.trim()) {
+    if (busy) left.current = true;
+    if (!touched || busy) return;
+    if (draft.trim() === saved.trim()) {
       setTouched(false);
       setDraft('');
       return;
     }
-    const version = saved === began.current.value ? task.version : began.current.version;
-    const kept = await change('notes', () => actions.updateTask({ ...task, version }, { notes: words || null }));
+    const version = theirs !== null || saved === began.value ? task.version : began.version;
+    setBusy(true);
+    let sent: string;
+    let kept: Saved | null;
+    do {
+      sent = latest.current;
+      left.current = false;
+      kept = await change('notes', () => actions.updateTask({ ...task, version }, { notes: sent.trim() || null }));
+    } while (kept && left.current && latest.current !== sent);
+    setBusy(false);
+    setRefused(!kept);
     if (!kept) return;
-    setTouched(false);
-    setDraft('');
+    if (latest.current === sent) {
+      setTouched(false);
+      setDraft('');
+    } else setBegan({ value: sent.trim(), version });
     say('notes', { tone: 'success', words: w.dates.saved, undo: kept.undo });
   };
   const files = activity.data?.files ?? [];
@@ -52,8 +71,31 @@ function Inside() {
     <View style={{ gap: 16 }}>
       {canEdit ? (
         <View>
-          <Field kind="lines" label={w.notes.label} placeholder={w.notes.hint} value={touched ? draft : saved} onChange={write} onLeave={() => void keep()} />
+          <Field kind="lines" label={w.notes.label} placeholder={w.notes.hint} value={touched ? draft : saved} onChange={write} onLeave={() => void (theirs === null && keep())} />
           <Said at="notes" />
+          {theirs === null ? null : (
+            <View style={{ marginTop: 10, gap: 8 }}>
+              <Words as="note" record="whole">
+                <Words tone="mute">{`${theirs ? w.notes.theirs : w.notes.emptied} `}</Words>
+                {theirs}
+              </Words>
+              <Acts>
+                <Act small waiting={busy} onPress={() => void keep()}>
+                  {w.notes.mine}
+                </Act>
+                <Act
+                  small
+                  onPress={() => {
+                    setTouched(false);
+                    setRefused(false);
+                    setDraft('');
+                  }}
+                >
+                  {w.notes.keepTheirs}
+                </Act>
+              </Acts>
+            </View>
+          )}
         </View>
       ) : saved ? (
         <Words record="whole" weight="400" balance={false}>

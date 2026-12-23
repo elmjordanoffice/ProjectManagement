@@ -86,7 +86,7 @@ export const taskPanelEn = {
     finish: 'If the rest goes to plan',
   },
   done: { on: 'Done on {date}', plain: 'Done', metOn: 'Met on {date}', met: 'Met', markMet: 'Mark it met', undo: 'Not done after all', mark: 'Mark it done', start: 'Mark it started', accepted: 'The client accepted it, so it counts as done. Nobody has marked it done in the Schedule yet.' },
-  held: { waits: 'It can’t move until this is done', ask: 'Ask for a date' },
+  held: { one: 'It can’t move until this is done', several: 'It can’t move until these are done', ask: 'Ask for a date' },
   question: {
     ask: 'Will it be done by {date}?',
     askMet: 'Will it be met by {date}?',
@@ -267,7 +267,7 @@ export const taskPanelEn = {
     },
     share: '{percent} of its length',
   },
-  notes: { title: 'Notes and files', one: 'One note', files: p('{count} file', '{count} files'), none: 'None', hint: 'A note for whoever opens this', label: 'Note', filesTitle: 'Files' },
+  notes: { title: 'Notes and files', one: 'One note', files: p('{count} file', '{count} files'), none: 'None', hint: 'A note for whoever opens this', label: 'Note', filesTitle: 'Files', theirs: 'Someone wrote this meanwhile:', emptied: 'Someone emptied it meanwhile.', mine: 'Put mine in its place', keepTheirs: 'Keep theirs' },
   path: {
     label: 'The way to its acceptance',
     delivered: 'Delivered',

@@ -13,6 +13,7 @@ import { usePlanActions } from '../plan/actions';
 import type { PlanLink } from '../plan/data';
 import { parseLag } from '../plan/format';
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
+import { RootRows, useRoots } from './Lead';
 import { Block, Fold, Heading, Said } from './parts';
 import { useSpots } from './spots';
 import { useTaskPage } from './useTask';
@@ -23,16 +24,24 @@ const FOUND = 8;
 
 /** What it starts after and what follows it. */
 export function OrderFold({ first = false }: { first?: boolean }) {
-  const { w, task, snapshot, canEdit, go, c, data } = useTaskPage();
+  const { w, task, snapshot, canEdit, go, c, data, lead } = useTaskPage();
+  const roots = useRoots();
   const before = snapshot.links.filter((l) => l.successorId === task.id);
   const after = snapshot.links.filter((l) => l.predecessorId === task.id);
   if (task.summary) return null;
   const o = w.order;
+  // Where the panel begins with something else, the late work further back in the chain is said here.
+  const further = lead === 'question' || lead === 'lands' ? roots.filter((r) => !before.some((l) => l.predecessorId === r.id)) : [];
   // Where nothing follows it and no party is owed it, the project manager is who waits for it.
   const waits = !after.length && c && !c.kept ? c.waiting.map((id) => data?.people.find((p) => p.id === id)?.name).filter((n): n is string => !!n) : [];
   return (
     <Fold id="order" title={o.title} note={w.between(before.length, after.length)} first={first}>
       <Linked title={o.startsAfter} links={before} other={(l) => l.predecessorId} />
+      {further.length ? (
+        <View style={{ marginBottom: 14 }}>
+          <RootRows of={further} />
+        </View>
+      ) : null}
       <Linked title={o.follow} links={after} other={(l) => l.successorId} />
       {waits.length ? (
         <Words as="note" tone="mute" style={{ marginBottom: 8 }}>

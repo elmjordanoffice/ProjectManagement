@@ -109,15 +109,50 @@ export function Stands() {
   );
 }
 
-/** The late work that holds this one: its rows, and the ask for its dates before them or after. */
-export function HeldBy({ title, askFirst = false, beside }: { title: string; askFirst?: boolean; beside?: ReactNode }) {
-  const { c, w, byId, snapshot, data, canEdit, see } = useTaskPage();
-  const roots: (Asked & { name: string; late: number })[] = (c?.heldUpBy ?? []).map((h) => ({
+type Root = Asked & { name: string; late: number };
+
+/** The late work that holds this one up, wherever in its chain it stands. */
+export function useRoots(): Root[] {
+  const { c, byId, snapshot, data } = useTaskPage();
+  return (c?.heldUpBy ?? []).map((h) => ({
     id: h.taskId,
     name: h.name,
     late: h.daysLate,
     owners: byId.get(h.taskId) ? ownersOf(byId.get(h.taskId)!, snapshot, data?.commitments.find((x) => x.taskId === h.taskId) ?? null) : [],
   }));
+}
+
+export function RootRows({ title: given, of: roots }: { title?: string; of: readonly Root[] }) {
+  const { w, see } = useTaskPage();
+  const title = given ?? (roots.length > 1 ? w.held.several : w.held.one);
+  return (
+    <View>
+      <Heading>{title}</Heading>
+      <Rows label={title}>
+        {roots.map((r) => (
+          <Row
+            key={r.id}
+            mark={<Stone state="late" />}
+            name={r.name}
+            plain
+            note={r.owners.length ? w.names(r.owners.map((o) => o.name)) : w.who.nobody}
+            end={
+              <Words as="note" tone="lateInk" align="end">
+                {w.late(r.late)}
+              </Words>
+            }
+            open={{ onPress: () => see(r.id) }}
+          />
+        ))}
+      </Rows>
+    </View>
+  );
+}
+
+/** The late work that holds this one: its rows, and the ask for its dates before them or after. */
+export function HeldBy({ title, askFirst = false, beside }: { title?: string; askFirst?: boolean; beside?: ReactNode }) {
+  const { canEdit } = useTaskPage();
+  const roots = useRoots();
   const askable = roots.filter((r) => r.owners.length && !r.owners.some((o) => o.me));
   const ask = canEdit && (askable.length || beside) ? <AskForDate about={askable} record={[]} beside={beside} /> : null;
   return (
@@ -125,24 +160,7 @@ export function HeldBy({ title, askFirst = false, beside }: { title: string; ask
       {askFirst ? ask : null}
       {roots.length ? (
         <View style={{ marginTop: askFirst && ask ? 26 : 0 }}>
-          <Heading>{title}</Heading>
-          <Rows label={title}>
-            {roots.map((r) => (
-              <Row
-                key={r.id}
-                mark={<Stone state="late" />}
-                name={r.name}
-                plain
-                note={r.owners.length ? w.names(r.owners.map((o) => o.name)) : w.who.nobody}
-                end={
-                  <Words as="note" tone="lateInk" align="end">
-                    {w.late(r.late)}
-                  </Words>
-                }
-                open={{ onPress: () => see(r.id) }}
-              />
-            ))}
-          </Rows>
+          <RootRows title={title} of={roots} />
         </View>
       ) : null}
       {!askFirst && ask ? <Block gap={12}>{ask}</Block> : null}
@@ -212,6 +230,7 @@ export function LeadPart() {
   const page = useTaskPage();
   const { w, lead, mine, owners, task, c, canEdit, go, today } = page;
   const record = toRecord(owners, canEdit);
+  const roots = useRoots();
   const passed = c?.expectedOn && c.expectedOn < today && lead !== 'done' ? w.fill(w.lands.was, { date: w.long(c.expectedOn) }) : null;
   switch (lead) {
     case 'question':
@@ -249,7 +268,7 @@ export function LeadPart() {
     case 'held':
       return (
         <Block>
-          <HeldBy title={w.held.waits} />
+          <HeldBy />
         </Block>
       );
     case 'lands':
@@ -267,15 +286,20 @@ export function LeadPart() {
         </Block>
       ) : null;
     case 'still':
-      return record.length ? (
-        <Block gap={14}>
-          <Acts>
-            {record.map((o) => (
-              <Act key={o.id} onPress={() => go({ at: 'answer', owner: o.id })}>
-                {w.person(w.ask.recordOf, o.name)}
-              </Act>
-            ))}
-          </Acts>
+      return roots.length || record.length ? (
+        <Block gap={roots.length ? 22 : 14}>
+          {roots.length ? <RootRows of={roots} /> : null}
+          {record.length ? (
+            <View style={{ marginTop: roots.length ? 12 : 0 }}>
+              <Acts>
+                {record.map((o) => (
+                  <Act key={o.id} onPress={() => go({ at: 'answer', owner: o.id })}>
+                    {w.person(w.ask.recordOf, o.name)}
+                  </Act>
+                ))}
+              </Acts>
+            </View>
+          ) : null}
         </Block>
       ) : null;
     default:

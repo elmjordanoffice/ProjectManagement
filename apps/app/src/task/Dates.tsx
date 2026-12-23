@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
 import { DayRuler } from '../drawings/chain';
@@ -30,20 +30,31 @@ const LONGEST = 3650;
 
 type Patch = Parameters<PlanActions['updateTask']>[1];
 
-/** One change to the task from the version the edit began at, unless its own value hasn't changed since: then on top of the task as it is now. */
-function useSave(at: string, value: unknown, onSaved: () => void) {
+/**
+ * One change to the task from the version the edit began at, unless its own value hasn't changed since: then on top of the
+ * task as it is now. What was given while a save was on its way (`given`) stays to be saved next. After a refusal the plan
+ * shows what it holds now, so the next press is a choice made over that.
+ */
+function useSave(at: string, value: unknown, given: unknown, onSaved: () => void) {
   const { task, change, say, w } = useTaskPage();
   const actions = usePlanActions();
-  const began = useRef({ value: JSON.stringify(value), version: task.version });
+  const is = JSON.stringify(value);
+  const typed = JSON.stringify(given);
+  const [began, setBegan] = useState<{ value: string; version: number } | null>({ value: is, version: task.version });
+  if (!began) setBegan({ value: is, version: task.version });
   const [busy, setBusy] = useState(false);
+  const latest = useRef(typed);
+  useEffect(() => {
+    latest.current = typed;
+  });
   const save = async (patch: Patch, words: string = w.dates.saved) => {
     setBusy(true);
-    const version = JSON.stringify(value) === began.current.value ? task.version : began.current.version;
+    const version = !began || is === began.value ? task.version : began.version;
     const kept = await change(at, () => actions.updateTask({ ...task, version }, patch));
     setBusy(false);
-    if (!kept) return;
-    say(at, { tone: 'success', words, undo: kept.undo });
-    onSaved();
+    if (kept) say(at, { tone: 'success', words, undo: kept.undo });
+    if (kept && latest.current === typed) onSaved();
+    else setBegan(null);
   };
   return { save, busy };
 }
@@ -78,9 +89,11 @@ function Day({ label, value, onChange, first }: { label: string; value: string |
 
 function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { w, task } = useTaskPage();
-  const [on, setOn] = useState(task.start);
+  // Until a day is chosen it is the plan's own, which another change may still move.
+  const [chosen, setOn] = useState<string | null>(null);
+  const on = chosen ?? task.start;
   const effectOf = useEffectOf();
-  const { save, busy } = useSave(at, task.start, onDone);
+  const { save, busy } = useSave(at, task.start, on, onDone);
   const effect = on === task.start ? null : effectOf({ taskId: task.id, start: on });
   return (
     <>
@@ -99,9 +112,10 @@ function StartEdit({ onDone, at }: { onDone: () => void; at: string }) {
 
 function FinishEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { w, task, calendar } = useTaskPage();
-  const [on, setOn] = useState(task.finish);
+  const [chosen, setOn] = useState<string | null>(null);
+  const on = chosen ?? task.finish;
   const effectOf = useEffectOf();
-  const { save, busy } = useSave(at, task.finish, onDone);
+  const { save, busy } = useSave(at, task.finish, on, onDone);
   const duration = durationToFinish(calendar, task.start, on);
   const effect = on === task.finish || duration === null ? null : effectOf({ taskId: task.id, duration });
   return (
@@ -126,26 +140,30 @@ function FinishEdit({ onDone, at }: { onDone: () => void; at: string }) {
 
 function LengthEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { w, task } = useTaskPage();
-  const [text, setText] = useState(String(task.duration));
+  const [written, setText] = useState<string | null>(null);
+  const text = written ?? String(task.duration);
   const effectOf = useEffectOf();
-  const { save, busy } = useSave(at, task.duration, onDone);
+  const { save, busy } = useSave(at, task.duration, text, onDone);
   const days = parseDuration(text);
   const good = days !== null && days >= 1 && days <= LONGEST;
   const effect = good && days !== task.duration ? effectOf({ taskId: task.id, duration: days }) : null;
+  const send = () => {
+    if (effect && !busy) void save({ duration: days! }, w.fill(w.dates.ends, { date: w.long(effect.finish) }));
+  };
   const by = (n: number) => setText(String(Math.max(1, Math.min(LONGEST, (good ? days : task.duration) + n))));
   return (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <Round icon={MinusIcon} label={w.dates.shorter} ringed off={good && days <= 1} onPress={() => by(-1)} />
         <View style={{ flex: 1 }}>
-          <Field label={w.dates.length} unlabelled kind="number" value={text} onChange={setText} end={w.order.units.d} error={text.trim() && !good ? w.dates.badLength : null} />
+          <Field label={w.dates.length} unlabelled kind="number" value={text} onChange={setText} onSubmit={send} end={w.order.units.d} error={text.trim() && !good ? w.dates.badLength : null} />
         </View>
         <Round icon={PlusIcon} label={w.dates.longer} ringed onPress={() => by(1)} />
       </View>
       {effect ? <Effect>{`${w.fill(w.dates.ends, { date: w.long(effect.finish) })}. ${effect.words}`}</Effect> : null}
       {effect ? (
         <Acts>
-          <Second waiting={busy} onPress={() => void save({ duration: days! }, w.fill(w.dates.ends, { date: w.long(effect.finish) }))}>
+          <Second waiting={busy} onPress={send}>
             {w.dates.save}
           </Second>
         </Acts>
@@ -161,7 +179,7 @@ function PlacedEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const [rule, setRule] = useState<Rule>(task.constraint.type);
   const [on, setOn] = useState(task.constraint.date);
   const effectOf = useEffectOf();
-  const { save, busy } = useSave(at, [task.mode, task.constraint], onDone);
+  const { save, busy } = useSave(at, [task.mode, task.constraint], [mode, rule, on], onDone);
   const d = w.dates;
   const choose = (next: Rule) => {
     setRule(next);
@@ -173,7 +191,15 @@ function PlacedEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const effect = !same && mode === 'auto' && rule === 'SNET' && date ? effectOf({ taskId: task.id, start: date }) : null;
   return (
     <>
-      <Answers label={d.placed} chosen={mode} onAnswer={setMode} answers={[{ id: 'auto', words: d.byLinks }, { id: 'manual', words: d.byHand }]} />
+      <Answers
+        label={d.placed}
+        chosen={mode}
+        onAnswer={setMode}
+        answers={[
+          { id: 'auto', words: d.byLinks },
+          { id: 'manual', words: d.byHand },
+        ]}
+      />
       {mode === 'manual' ? (
         <Words as="note" tone="mute">
           {d.byHandNote}
@@ -204,7 +230,7 @@ function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const [adding, setAdding] = useState(false);
   const [other, setOther] = useState('');
   const [otherSource, setOtherSource] = useState('');
-  const { save, busy } = useSave(at, [task.deadline, task.deadlineSource, alt], onDone);
+  const { save, busy } = useSave(at, [task.deadline, task.deadlineSource, alt], [on, source, other, otherSource], onDone);
   const kept = (date: string) => w.fill(d.kept, { date: w.long(date) });
   if (task.deadline && alt) {
     const both = [
@@ -277,7 +303,7 @@ function ContractEdit({ onDone, at }: { onDone: () => void; at: string }) {
 
 function PromisedEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const { w, task, data } = useTaskPage();
-  const { save } = useSave(at, task.owedToPartyId, onDone);
+  const { save } = useSave(at, task.owedToPartyId, null, onDone);
   const parties = (data?.parties ?? []).filter((p) => p.kind !== 'internal');
   return (
     <Choices
@@ -296,11 +322,7 @@ const EDIT: Record<Which, (props: { onDone: () => void; at: string }) => ReactNo
 export function DatesFold({ first = false }: { first?: boolean }) {
   const { w, task, snapshot } = useTaskPage();
   const d = w.dates;
-  const note = task.milestone
-    ? (varianceOf(task, w) ?? w.long(task.finish))
-    : task.summary
-      ? `${w.long(task.start)} ${w.fill(w.give.to, { date: w.long(task.finish) })}`
-      : w.count(d.days, task.duration);
+  const note = task.milestone ? (varianceOf(task, w) ?? w.long(task.finish)) : task.summary ? `${w.long(task.start)} ${w.fill(w.give.to, { date: w.long(task.finish) })}` : w.count(d.days, task.duration);
   return (
     <Fold id="dates" title={d.title} note={note} first={first}>
       <Facts key={task.id} task={task} started={snapshot.progressKeptFrom} />
@@ -318,6 +340,11 @@ function Facts({ task, started }: { task: PlanTask; started: string | null }) {
   const { m } = useLook();
   const { w, canEdit, data } = useTaskPage();
   const [open, setOpen] = useState<Which | null>(null);
+  const opened = useRef<Which | null>(null);
+  const see = (which: Which | null) => {
+    opened.current = which;
+    setOpen(which);
+  };
   const d = w.dates;
   const variance = varianceOf(task, w);
   // A row in a sprint takes its sprint's dates, and a phase that runs in sprints its planned sprints', so neither is typed.
@@ -346,11 +373,21 @@ function Facts({ task, started }: { task: PlanTask; started: string | null }) {
         const Edit = EDIT[row.id];
         return (
           <View key={row.id}>
-            <Fact name={row.name} value={row.value} first={i === 0} open={open === row.id} onPress={row.can ? () => setOpen(open === row.id ? null : row.id) : undefined} said={row.can ? w.fill(d.change, { name: row.name, value: row.value }) : undefined} landing={at}>
+            <Fact
+              name={row.name}
+              value={row.value}
+              first={i === 0}
+              open={open === row.id}
+              onPress={row.can ? () => see(open === row.id ? null : row.id) : undefined}
+              said={row.can ? w.fill(d.change, { name: row.name, value: row.value }) : undefined}
+              landing={at}
+            >
               <Edit
                 at={at}
                 onDone={() => {
-                  setOpen(null);
+                  // Another one was opened while this one was saved: that is where the person is now.
+                  if (opened.current !== row.id) return;
+                  see(null);
                   land(at);
                 }}
               />

@@ -175,6 +175,8 @@ const stories: Stories = {
   placed: task(DESIGN, { press: [FOLDS[1]!, its((w) => w.dates.placed)] }),
   contract: task(DESIGN, { press: [FOLDS[1]!, its((w) => w.dates.contract)] }),
   order: task(DESIGN, { press: [FOLDS[2]!] }),
+  waits: task(idOf('Build appointment booking')),
+  waitsMine: task(INTEGRATE, { by: own, press: [FOLDS[2]!] }),
   addLink: task(DESIGN, { press: [FOLDS[2]!, its((w) => w.order.add)] }),
   more: task(DESIGN, { press: [MORE] }),
   list: task(DESIGN, { press: [its((w) => w.fill(w.waits.all, { count: w.number(19) }))] }),
