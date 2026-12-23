@@ -53,6 +53,20 @@ export class UndoHistory {
   private redos: KeptStep[] = [];
   private scope: string | null = null;
   private next = 1;
+  private readonly heard = new Set<() => void>();
+
+  /** Hears of every change to what can be undone or redone, for the buttons that do. */
+  subscribe = (hear: () => void): (() => void) => {
+    this.heard.add(hear);
+    return () => this.heard.delete(hear);
+  };
+
+  private changed(): void {
+    for (const hear of this.heard) hear();
+  }
+
+  canUndo = (): boolean => this.steps.length > 0;
+  canRedo = (): boolean => this.redos.length > 0;
 
   /** Starts a new history when the project or organisation is not the one the history is for. */
   enter(scope: string): void {
@@ -72,6 +86,7 @@ export class UndoHistory {
     const id = this.next++;
     this.steps = [...this.steps.slice(-(LIMIT - 1)), { ...step, id }];
     this.redos = [];
+    this.changed();
     return id;
   }
 
@@ -81,13 +96,16 @@ export class UndoHistory {
     const at = id === undefined ? this.steps.length - 1 : this.steps.findIndex((s) => s.id === id);
     if (at < 0) return undefined;
     const [step] = this.steps.splice(at, 1);
+    this.changed();
     return step;
   }
 
   /** Takes out the step undone most recently, to make it again. */
   takeRedo(scope: string): KeptStep | undefined {
     if (scope !== this.scope) return undefined;
-    return this.redos.pop();
+    const step = this.redos.pop();
+    this.changed();
+    return step;
   }
 
   /**
@@ -98,6 +116,7 @@ export class UndoHistory {
     if (scope !== this.scope) return;
     this.settle(step.before, now);
     if (step.reapply) this.redos = [...this.redos.slice(-(LIMIT - 1)), { ...step, before: now ?? step.before }];
+    this.changed();
   }
 
   /**
@@ -108,6 +127,7 @@ export class UndoHistory {
     if (scope !== this.scope) return;
     this.settle(step.after, again);
     this.steps = [...this.steps.slice(-(LIMIT - 1)), { ...step, after: again }];
+    this.changed();
   }
 
   /** `from` and `to` are the same item in the same state: every step that names one names the other. */

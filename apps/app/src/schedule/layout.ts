@@ -1,0 +1,79 @@
+/** Where everything of the Schedule's drawing stands, worked out for all its rows before any is drawn. */
+import { dayScale, ganttAxis, ganttMarks, ganttRange, ganttWords, type DayScale, type GanttAxis, type GanttMarks, type GanttReading, type GanttWords } from '@almodeer/charts';
+import type { SayPart } from '@almodeer/i18n';
+import { linesIn, type Faces } from './type';
+import type { Saying, ScheduleRow } from './work';
+
+export type Zoom = 'fit' | 'months' | 'weeks';
+/** Points to a day. */
+const PER: Record<Exclude<Zoom, 'fit'>, number> = { months: 5.2, weeks: 13 };
+/** Before the first day of what is seen, once the drawing opens at today. */
+export const BEFORE_TODAY = 160;
+
+export interface Ground {
+  scale: DayScale;
+  from: number;
+  to: number;
+  width: number;
+  today: number;
+  /** Where the contract's day ends and today begins, as lines down the drawing. */
+  contractX: number | null;
+  todayX: number;
+  axis: GanttAxis;
+}
+
+export function groundOf(days: readonly number[], today: number, contract: number | null, room: number, zoom: Zoom, nameWidth: (day: number) => number): Ground {
+  const [from, to] = ganttRange(contract === null ? days : [...days, contract], today);
+  const width = Math.round(Math.max(room, zoom === 'fit' ? 0 : PER[zoom] * (to - from)));
+  const scale = dayScale(from, to, 0, width);
+  return { scale, from, to, width, today, contractX: contract === null ? null : scale.at(contract + 1), todayX: scale.at(today), axis: ganttAxis(scale, from, to, zoom === 'weeks', nameWidth) };
+}
+
+/** Where the drawing stands when it opens: at its start while all of it is seen, else a little before today. */
+export const opensAt = (ground: Ground, zoom: Zoom): number => (zoom === 'fit' ? 0 : Math.max(0, ground.todayX - BEFORE_TODAY));
+
+export interface Drawn {
+  marks: GanttMarks;
+  words: (GanttWords & { parts: SayPart[] }) | null;
+}
+
+export interface Drawing {
+  ground: Ground;
+  height: number;
+  reading: GanttReading;
+  path: boolean;
+  baseline: boolean;
+  faces: Faces;
+  /** What a row can say, from its whole to its least. */
+  sayings: (row: ScheduleRow) => Saying[];
+}
+
+/** One row of the drawing. */
+export function drawRow(row: ScheduleRow, { ground, height, reading, path, baseline, faces, sayings }: Drawing): Drawn {
+  const { scale, width, contractX, todayX, today } = ground;
+  const marks = ganttMarks(row.work, scale, height / 2, { reading, today, path, baseline, reach: Math.min(9, height / 4) });
+  const says = sayings(row);
+  if (!says.length) return { marks, words: null };
+  const wide = (text: string) => faces.wide(text, 'small', '600');
+  const line = faces.of('small', '500', faces.locale).lineHeight;
+  const tall = height >= line * 2 + 6;
+  const measured = says.map(({ parts, state }) => {
+    const whole = parts.reduce((sum, part) => sum + faces.wide(part.words, 'small', part.weight ?? '400'), 0) + 6;
+    if (!tall || !state) return { width: whole, narrow: whole, state };
+    const text = parts.map((part) => part.words).join('');
+    const least = Math.max(...text.split(' ').map(wide)) + 6;
+    const pair = [whole * 0.58, whole * 0.66, whole * 0.75].find((w) => w >= least && linesIn(text, w - 6, wide) <= 2);
+    return { width: whole, narrow: pair ?? whole, state };
+  });
+  const put = ganttWords(measured, marks, { width, keep: contractX === null ? [todayX] : [todayX, contractX], tall });
+  return { marks, words: put ? { ...put, parts: says[put.say]!.parts } : null };
+}
+
+/** The pane of names is as wide as the longest of them, so that none is cut where there is room; past `most` they take two lines. */
+export function paneOf(rows: readonly ScheduleRow[], faces: Faces, { most, before, indent }: { most: number; before: number; indent: (row: ScheduleRow) => number }): number {
+  const longest = Math.max(
+    160,
+    ...rows.map((row) => faces.wide(row.task.name, 'note', row.phase ? '600' : '500') + indent(row) + (row.phase ? 20 + 96 : before + (row.task.commentCount ? 38 : 0))),
+  );
+  return Math.min(Math.round(most), Math.ceil(longest) + 18);
+}

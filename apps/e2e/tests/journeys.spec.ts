@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO, USERS, heading, mainNav, openSpace, searchField, setLanguage, signInAs, todayLink, trpc } from './helpers';
+import { line } from './plan-pages';
 
 /**
  * Phase 0 is done when a person can sign in, switch language and appearance, see the demo
@@ -45,13 +46,14 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   // The late-task count opens the Schedule already filtered to late work, and the filter stays in the address.
   await status.getByTestId('status-late').click();
   await expect(page).toHaveURL(/\/plan\/schedule\?filter=late/);
-  const late = page.getByRole('button', { name: /^\d+ late tasks?$/ });
+  const late = page.getByRole('main').getByRole('button', { name: /^Late \d+$/ });
   await expect(late).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('listitem', { name: /, Project kick-off$/ })).toHaveCount(0);
+  await expect(line(page, 'Write the solution design document')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Timeline' }).getByRole('button', { name: /^Project kick-off/ })).toHaveCount(0);
   await page.reload();
   await expect(late).toHaveAttribute('aria-pressed', 'true');
   // Switching the filter off leaves the address clean again.
-  await late.click();
+  await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: /^All \d+$/ }).click();
   await expect(late).toHaveAttribute('aria-pressed', 'false');
   await expect(page).not.toHaveURL(/filter=/);
 
@@ -393,6 +395,9 @@ const DEAD_ENDS = [
   'The Schedule and tasks are for the project team',
   'Nothing assigned to you',
   'Text not shared with you',
+  'This isn’t here, or it isn’t shared with you.',
+  'No task has your name on it yet',
+  'You aren’t on this project’s team',
 ];
 
 async function signInFresh(page: Page, who: Who) {
@@ -554,17 +559,21 @@ test('every old address opens its page’s new home and keeps its parameters', a
   }
 });
 
-test('a sponsor with nothing assigned opens Tasks on the Board’s cards, and an empty My tasks offers every task', async ({ page }) => {
+test('a sponsor with no task of their own opens Tasks on the Board’s cards, and an empty Mine offers every task', async ({ page }) => {
   await signInAs(page, USERS.omar.email, '/run/tasks');
   await expect(heading(page, 'Tasks')).toBeVisible();
   // Cards first (docs/redesign.md section 3): every task as a table is one tap deeper.
-  await expect(page.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('list', { name: 'In progress' }).getByText('Write the solution design document')).toBeVisible();
-  await page.getByRole('radio', { name: 'My tasks' }).click();
-  await expect(page.getByText('Nothing assigned to you')).toBeVisible();
+  const views = page.getByRole('group', { name: 'How to see it' });
+  await expect(views.getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'In progress' }).getByRole('button', { name: 'Write the solution design document', exact: true })).toBeVisible();
+  await views.getByRole('button', { name: 'Mine', exact: true }).click();
+  await expect(page.getByText('No task has your name on it yet')).toBeVisible();
   await page.getByRole('button', { name: 'See all tasks' }).click();
-  await expect(page.getByRole('radio', { name: 'All tasks' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByText('Every task by phase: who does it, and whether it can start.')).toBeVisible();
+  await expect(views.getByRole('button', { name: 'List', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // Every task by phase, with who does it, what it waits for and how it stands.
+  const all = page.getByRole('table', { name: 'Every task, by phase' });
+  for (const head of ['Task', 'State', 'Due', 'Person', 'Waits for']) await expect(all.getByRole('columnheader', { name: head, exact: true })).toBeVisible();
+  await expect(all.getByRole('button', { name: 'Write the solution design document', exact: true })).toBeVisible();
 });
 
 /** How many matters need the person on the project named, as the server counts them. */
@@ -742,11 +751,10 @@ test('in Arabic, a sentence the app writes runs right to left even when it opens
     const key = page.getByTestId('status-key-date').getByText(/^«/);
     await expect(key).toHaveAttribute('dir', 'rtl');
     expect(await direction(key)).toBe('rtl');
-    // A task card's line of what it waits for.
+    // What an own piece of work waits for, under its name.
     await page.goto('/run/tasks?view=mine');
-    const waits = page.getByText(/تنتظر «/).first();
+    const waits = page.getByRole('main').getByText(/بانتظار/).first();
     await expect(waits).toBeVisible();
-    await expect(waits).toHaveAttribute('dir', 'rtl');
     expect(await direction(waits)).toBe('rtl');
   } finally {
     await setLanguage(page.request, 'en');
@@ -810,14 +818,16 @@ test.describe('on a wide screen', () => {
     await signInAs(page, USERS.layla.email, null);
     await setLanguage(page.request, 'en');
 
-    // A working page: the full column, its title compact with the page's count beside it.
-    await page.goto('/run/tasks');
+    // A working page: its list takes the window from that edge to its margin at the end, and its title is compact, with the page's count beside it.
+    await page.goto('/run/tasks?view=list');
     const tasks = heading(page, 'Tasks');
     await expect(tasks).toBeVisible();
-    // None of Layla's own tasks is late: the milestone past its date waits for others' late work.
-    await expect(page.getByText(/^\d+ tasks$/)).toBeVisible();
-    const working = (await column(tasks))!;
-    expect(working.width).toBe(1320);
+    // Beside it, on the project's tasks, how many there are.
+    await expect(page.getByText(/^\d+\stasks$/)).toBeVisible();
+    const working = { left: (await tasks.boundingBox())!.x };
+    const list = (await page.getByRole('table', { name: 'Every task, by phase' }).boundingBox())!;
+    expect(Math.abs(list.x - working.left)).toBeLessThan(1);
+    expect(list.x + list.width).toBeGreaterThanOrEqual(1920 - 24);
     const compact = await tasks.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
     await page.goto('/run/commitments');

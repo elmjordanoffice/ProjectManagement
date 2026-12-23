@@ -1,0 +1,420 @@
+import { memo, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
+import { Stone, Stones } from '../drawings/marks';
+import { Heard } from '../kit/Heard';
+import { useLook } from '../kit/look';
+import { Act, Acts, Field, Tool } from '../kit/parts';
+import { usePlace } from '../kit/parts/landing';
+import { Target, type TargetNode } from '../kit/Target';
+import { Words } from '../kit/Words';
+import { useFootRoom } from '../kit/Workbench';
+import { mark, useRowPresses } from '../schedule/mark';
+import { RowStyle } from '../schedule/RowStyle';
+import { Ring } from '../schedule/TimelineRow';
+import { Name, Parts, useFaces, type Faces } from '../schedule/type';
+import { ownDue, standingOf } from '../schedule/work';
+import { Icon } from '../ui/Icon';
+import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, PlusIcon } from '../ui/icons';
+import { domProps, isWeb, web } from '../ui/web';
+import type { Row } from './board';
+import type { ListColumn, PhaseGroup } from './list';
+import { FacesOf, LEVEL, MilestoneOf, Tick } from './pieces';
+import { dueOf, lineOf } from './say';
+import { useListKeys } from './useListKeys';
+import type { TasksPage } from './useTasks';
+
+/** A drawing of a phase's pieces holds about this many; a longer one is said in words. */
+const STONES = 24;
+
+interface Shape {
+  columns: { id: ListColumn; words: string; width: number; end?: boolean }[];
+  tick: number;
+  /** The room of a tablet: faces without names, and no column for what a piece waits for. */
+  mid: boolean;
+}
+
+/** Which columns there is room for, with the reader's own letters; null where rows read better under each other, as on a phone. */
+function shapeOf(room: number, scale: number, w: TasksPage['w']): Shape | null {
+  const k = Math.min(scale, 1.7);
+  const of = (mid: boolean, wide: { state: number; due: number; person: number; waits: number; name: number }): Shape | null => {
+    const tick = 52;
+    const rest = (wide.state + wide.due + wide.person + wide.waits) * k;
+    const name = room - tick - rest;
+    if (name < wide.name * k) return null;
+    const c = w.schedule.columns;
+    return {
+      tick,
+      mid,
+      columns: [
+        { id: 'name', words: c.name, width: name },
+        { id: 'state', words: c.state, width: wide.state * k },
+        { id: 'due', words: c.due, width: wide.due * k, end: true },
+        { id: 'person', words: w.list.person, width: wide.person * k },
+        ...(wide.waits ? [{ id: 'waits' as const, words: w.list.waitsFor, width: wide.waits * k }] : []),
+      ],
+    };
+  };
+  return of(false, { state: 252, due: 130, person: 188, waits: 230, name: 220 }) ?? of(true, { state: 232, due: 100, person: 96, waits: 0, name: 180 });
+}
+
+/** Every piece by its phase. Each phase says how it stands; those that are over, or still ahead, are folded. */
+export function ListView({ page, after }: { page: TasksPage; after: ReactNode }) {
+  const { phone, groups, choose, canEdit } = page;
+  const { c, scale } = useLook();
+  const [room, setRoom] = useState(0);
+  const area = useRef<ComponentRef<typeof View>>(null);
+  const faces = useFaces();
+  const foot = useFootRoom();
+  const shape = useMemo(() => (phone || !room ? null : shapeOf(room, scale, page.w)), [phone, room, scale, page.w]);
+  useRowPresses(area, { choose: canEdit ? choose : undefined });
+  useListKeys(page, area);
+
+  const drawn = (
+    <>
+      <RowStyle hover={c.hover} />
+      {shape ? <Heads page={page} shape={shape} /> : null}
+      {groups.map((group, i) => (
+        <Phase key={group.id} group={group} page={page} shape={shape} faces={faces} first={i === 0} />
+      ))}
+    </>
+  );
+  const table = { ...(shape ? { role: 'table' as const } : { role: 'group' as const }), 'aria-label': page.w.list.label };
+  if (phone)
+    return (
+      <>
+        <View ref={area} {...table}>
+          {drawn}
+        </View>
+        {after}
+      </>
+    );
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 28 + foot }}>
+      <View ref={area} {...table} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+        {room ? drawn : null}
+      </View>
+      {after}
+    </ScrollView>
+  );
+}
+
+function Heads({ page: { w, sort, sortBy, several }, shape }: { page: TasksPage; shape: Shape }) {
+  const { c, touch } = useLook();
+  const tall = touch ? 44 : 40;
+  return (
+    <View role="row" style={[{ flexDirection: 'row', minHeight: tall, backgroundColor: c.paper, borderBottomWidth: 1, borderColor: c.planned }, web({ position: 'sticky', top: 0, zIndex: 3 })]}>
+      <View role="columnheader" style={{ width: shape.tick }}>
+        <Heard>{several ? w.schedule.chooseSeveral : w.schedule.statuses.done}</Heard>
+      </View>
+      {shape.columns.map(({ id, words, width, end }) => {
+        const on = sort?.id === id;
+        return (
+          <View key={id} role="columnheader" {...domProps({ 'aria-sort': on ? (sort!.down ? 'descending' : 'ascending') : 'none' })} style={{ width, paddingEnd: end ? 24 : 12 }}>
+            <Target to={{ onPress: () => sortBy(id) }} ring="inside" {...domProps({ title: w.fill(w.list.sort, { column: words }) })} style={{ flex: 1, minHeight: tall, flexDirection: end ? 'row-reverse' : 'row', alignItems: 'center', gap: 5 }}>
+              {({ hovered }) => (
+                <>
+                  <Words as="small" weight={on ? '600' : '500'} tone={on || hovered ? 'ink' : 'mute'} piece>
+                    {words}
+                  </Words>
+                  {on ? <Icon icon={sort!.down ? ArrowDownIcon : ArrowUpIcon} size={14} color={c.ink} /> : null}
+                </>
+              )}
+            </Target>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+type Group = PhaseGroup & { folded: boolean };
+
+function Phase({ group, page, shape, faces, first }: { group: Group; page: TasksPage; shape: Shape | null; faces: Faces; first: boolean }) {
+  const { w, canEdit, adding, setAdding, fold, chosen, several, openTask, stand, choose, tick, may, every, today } = page;
+  const { c, scale } = useLook();
+  const { phase, rows, folded, id } = group;
+  const place = usePlace<TargetNode>(`phase:${id}`);
+  const name = phase?.name ?? w.list.outside;
+  const [from, to] = group.days;
+  const counted = [w.fill(w.list.phaseSaid, { done: group.done, all: group.all.length }), group.late ? w.count(w.list.phaseLate, group.late) : '', group.risk ? w.count(w.list.phaseRisk, group.risk) : ''].filter(Boolean).join(w.comma);
+  const stones =
+    group.stones.length <= STONES ? (
+      <Stones of={group.stones} size={0.72} said={counted} />
+    ) : (
+      <Words as="note" tone="mute">
+        {counted}
+      </Words>
+    );
+  const closes = folded && group.closes && !shape?.mid ? group.closes : null;
+  const add = () => {
+    if (folded) fold(id);
+    setAdding(id);
+  };
+  const caret = <Icon icon={folded ? CaretRightIcon : CaretDownIcon} weight="bold" directional={folded} size={12} color={c.mute} />;
+  const title = (hovered: boolean) => (
+    <Words weight="600" record tight style={[{ flexShrink: 1 }, hovered ? { textDecorationLine: 'underline' } : null]}>
+      {name}
+    </Words>
+  );
+  const plus = canEdit && phase ? <Tool icon={PlusIcon} label={w.named(w.list.addTo, name)} onPress={add} /> : null;
+  const press = { to: { onPress: () => fold(id) }, ring: 'inside' as const, 'aria-expanded': !folded, ref: place };
+
+  const head = shape ? (
+    <View role="row">
+      <View role="cell" style={{ minHeight: 48, flexDirection: 'row', flexWrap: scale >= 1.6 ? 'wrap' : 'nowrap', alignItems: 'center', gap: 14 }}>
+        <Target {...press} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+          {({ hovered }) => (
+            <>
+              {caret}
+              {title(hovered)}
+            </>
+          )}
+        </Target>
+        {stones}
+        <Words as="note" tone="mute" piece>
+          {w.schedule.between(from, to)}
+        </Words>
+        <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+          {closes ? <Closing row={closes} page={page} /> : null}
+          {plus}
+        </View>
+      </View>
+    </View>
+  ) : (
+    <Target {...press} style={{ minHeight: 44, paddingVertical: 6 }}>
+      {({ hovered }) => (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {caret}
+            <View style={{ flex: 1, minWidth: 0 }}>{title(hovered)}</View>
+            <Words as="note" tone="mute" piece>
+              {w.schedule.phase(group.done, group.all.length)}
+            </Words>
+          </View>
+          <View style={{ paddingStart: 20, paddingTop: 4, paddingBottom: 5 }}>{stones}</View>
+        </>
+      )}
+    </Target>
+  );
+  return (
+    <View role={shape ? 'rowgroup' : 'group'} aria-label={name} style={shape ? { borderTopWidth: first ? 0 : 1, borderColor: c.hair } : { marginTop: 10, borderBottomWidth: folded ? 1 : 0, borderColor: c.hair }}>
+      {head}
+      {folded ? null : (
+        <View role={shape ? undefined : 'list'} style={shape || !rows.length ? null : { borderTopWidth: 1, borderColor: c.hair }}>
+          {rows.map((row, i) => (
+            <ListRow
+              key={row.task.id}
+              row={row}
+              waits={row.task.waiting ? row.task.waitingOn.flatMap((x) => every.get(x) ?? []) : []}
+              first={i === 0}
+              shape={shape}
+              w={w}
+              today={today}
+              faces={faces}
+              chosen={chosen.has(row.task.id)}
+              several={several}
+              may={may(row.task)}
+              onOpen={openTask}
+              onStand={stand}
+              onChoose={choose}
+              onTick={tick}
+            />
+          ))}
+        </View>
+      )}
+      {adding === id && !folded ? <AddRow page={page} id={id} name={name} from={shape?.tick ?? 0} /> : null}
+    </View>
+  );
+}
+
+/** The milestone a folded phase ends with: met or still promised, never late here, because the rows say that. */
+function Closing({ row, page: { w } }: { row: Row; page: TasksPage }) {
+  const due = dueOf(row, w);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+      <MilestoneOf row={row} />
+      <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
+        {row.task.name}
+        {row.task.status === 'done' || !due ? '' : `${w.comma}${w.fill(w.list.due, { date: due })}`}
+      </Words>
+    </View>
+  );
+}
+
+interface ListRowProps {
+  row: Row;
+  waits: readonly Row[];
+  first: boolean;
+  shape: Shape | null;
+  w: TasksPage['w'];
+  today: string;
+  faces: Faces;
+  chosen: boolean;
+  several: boolean;
+  may: boolean;
+  onOpen: (id: string) => void;
+  onStand: (id: string) => void;
+  onChoose: (id: string, how: 'toggle' | 'range') => void;
+  onTick: TasksPage['tick'];
+}
+
+const same = (a: ListRowProps, b: ListRowProps) => (Object.keys(a) as (keyof ListRowProps)[]).every((key) => (key === 'waits' ? a.waits.length === b.waits.length && a.waits.every((row, i) => row === b.waits[i]) : a[key] === b[key]));
+
+const ListRow = memo(function ListRow({ row, waits, first, shape, w, today, faces, chosen, several, may, onOpen, onStand, onChoose, onTick }: ListRowProps) {
+  const { c, scale, touch } = useLook();
+  const { task } = row;
+  const { id } = task;
+  const place = usePlace<TargetNode>(`task:${id}`);
+  const again = usePlace<TargetNode>(`row:${id}`);
+  const size = shape && !touch ? 32 : 44;
+  const tick = several ? <Ring on={chosen} always label={w.named(w.schedule.choose, task.name)} onPress={() => onChoose(id, 'toggle')} /> : <Tick row={row} may={may} w={w} tick={onTick} size={size} />;
+  const name = (style?: object) => (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {shape ? <MilestoneOf row={row} /> : null}
+      <Target
+        ref={(node) => {
+          place.current = node;
+          again.current = node;
+        }}
+        to={{ onPress: () => (several ? onChoose(id, 'toggle') : onOpen(id)) }}
+        onFocus={() => onStand(id)}
+        {...mark({ row: id })}
+        style={[LEVEL, { flex: 1, minWidth: 0 }, style]}
+      >
+        {({ hovered }) => (
+          <>
+            {shape ? (
+              <Name faces={faces} name={task.name} weight="500" hovered={hovered} />
+            ) : (
+              <>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <MilestoneOf row={row} />
+                  <Name faces={faces} name={task.name} weight="500" hovered={hovered} />
+                </View>
+                <Parts of={lineOf(row, today, w, { share: true })} faces={faces} />
+              </>
+            )}
+            <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, zIndex: 1 }} />
+          </>
+        )}
+      </Target>
+    </View>
+  );
+  const quiet = (words: string) => <Parts of={[{ words, tone: 'mute' }]} faces={faces} as="small" />;
+  const shell = [
+    { flexDirection: 'row' as const, alignItems: 'center' as const, borderTopWidth: shape || !first ? 1 : 0, borderColor: c.hair, backgroundColor: chosen ? c.fill : undefined },
+    web({ contentVisibility: 'auto', containIntrinsicSize: shape ? 'auto 45px' : 'auto 61px' }),
+  ];
+  if (!shape) {
+    return (
+      <View role="listitem" {...mark({ line: id })} style={[shell, { minHeight: 60, gap: 4 }]}>
+        <View style={{ marginStart: -12, width: 44, alignItems: 'center', zIndex: 2 }}>{tick}</View>
+        <View style={[LEVEL, { flex: 1, minWidth: 0, paddingVertical: 10 }]}>{name()}</View>
+        <FacesOf row={row} most={1} apart={chosen} />
+      </View>
+    );
+  }
+  const stands = standingOf(row, today, w.schedule);
+  const due = dueOf(row, w);
+  const own = ownDue(task);
+  const share = task.status === 'in_progress' && task.percentComplete > 0 ? w.schedule.share(task.percentComplete) : '';
+  // What it waits for has a column of its own where there is room for one.
+  const apart = !shape.mid && row.waits.length > 0 && task.status === 'not_started' && !task.delivered;
+  const why = apart ? (task.late || task.start > today ? '' : w.fill(w.list.starts, { date: w.day(task.start) })) : stands.why;
+  const under = [share, why].filter(Boolean).join(w.comma);
+  const says = apart && !task.late ? { words: w.schedule.state.waiting, tone: 'mute' as const } : stands;
+  const cells: Record<ListColumn, ReactNode> = {
+    name: name(),
+    state: (
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ width: 16 * scale, height: 20 * scale, alignItems: 'center', justifyContent: 'center' }}>
+          {/* One that lies stands on the ground of its box, so it is raised to the middle of its words. */}
+          <View style={stands.stone === 'late' || stands.stone === 'risk' ? null : { transform: [{ translateY: -3 }] }}>
+            <Stone state={stands.stone} />
+          </View>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Parts of={[{ words: says.words, tone: says.tone, ...(says.tone === 'lateInk' ? { weight: '600' as const } : {}) }]} faces={faces} />
+          {under ? quiet(under) : null}
+        </View>
+      </View>
+    ),
+    due: (
+      <View style={{ alignItems: 'flex-end' }}>
+        {due ? <Parts of={[{ words: due, tone: 'ink' }]} faces={faces} /> : null}
+        {task.status !== 'done' && !task.delivered && (own || !due) ? quiet(w.fill(w.list.planned, { date: w.day(task.finish) })) : null}
+      </View>
+    ),
+    person: (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <FacesOf row={row} apart={chosen} beside={!shape.mid} />
+        {shape.mid ? null : (
+          <View style={{ flex: 1 }}>
+            <Parts of={[{ words: row.owners.length ? w.briefly(row.owners) : w.narrow.nobody, tone: row.owners.length ? 'ink' : 'mute' }]} faces={faces} />
+          </View>
+        )}
+      </View>
+    ),
+    waits:
+      task.status !== 'done' && !task.delivered && waits.length ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <FacesOf row={waits[0]!} most={1} apart={chosen} />
+          <View style={{ flex: 1 }}>{quiet(`${waits[0]!.task.name}${waits.length > 1 ? ` ${w.count(w.list.andMore, waits.length - 1)}` : ''}`)}</View>
+        </View>
+      ) : null,
+  };
+  return (
+    <View role="row" {...mark({ line: id })} {...domProps({ 'aria-selected': chosen || undefined })} style={[shell, { minHeight: touch ? 56 : 44 }]}>
+      <View role="cell" style={{ width: shape.tick, zIndex: 2, alignItems: 'flex-start' }}>
+        <View style={several ? { width: 32, height: 44, justifyContent: 'center' } : { marginStart: size === 32 ? -6 : -12 }}>{tick}</View>
+      </View>
+      {shape.columns.map(({ id: column, width, end }) => (
+        <View key={column} role="cell" style={[LEVEL, { width, paddingVertical: 6, paddingEnd: end ? 24 : 12 }]}>
+          {cells[column]}
+        </View>
+      ))}
+    </View>
+  );
+}, same);
+
+/** One name after another: Enter adds a piece and leaves the field open for the next. */
+function AddRow({ page: { w, add, setAdding, land }, id, name, from }: { page: TasksPage; id: string; name: string; from: number }) {
+  const { m } = useLook();
+  const phone = from === 0;
+  const [words, setWords] = useState('');
+  // The next name can be typed while the last one is on its way; one that is refused comes back to the field.
+  const turn = useRef(Promise.resolve());
+  const put = () => {
+    const next = words.trim();
+    if (!next) return;
+    setWords('');
+    turn.current = turn.current.then(async () => {
+      if (!(await add(id, next))) setWords((now) => now || next);
+    });
+  };
+  const close = () => {
+    setAdding(null);
+    land(`phase:${id}`);
+  };
+  // Heard before the field, which would let the keyboard go with Enter and keep Escape to itself.
+  const keys = (e: { key: string; target: EventTarget; nativeEvent: { isComposing: boolean }; preventDefault: () => void; stopPropagation: () => void }) => {
+    if (e.key === 'Escape') close();
+    else if (e.key === 'Enter' && !e.nativeEvent.isComposing && (e.target as HTMLElement).tagName === 'INPUT') put();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  return (
+    <View style={{ paddingStart: phone ? 0 : from, paddingVertical: 10, maxWidth: 560, gap: 4 }} {...(isWeb ? ({ onKeyDownCapture: keys } as object) : null)}>
+      <Field label={w.named(w.list.adding, name)} value={words} onChange={setWords} onSubmit={put} help={w.list.next} focused />
+      <Acts>
+        <Act small={!phone} onPress={put}>
+          {w.schedule.add}
+        </Act>
+        <Act small={!phone} onPress={close}>
+          {m.common.done}
+        </Act>
+      </Acts>
+    </View>
+  );
+}

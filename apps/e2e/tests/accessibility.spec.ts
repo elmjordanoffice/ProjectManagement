@@ -1,4 +1,4 @@
-import { ar, en, formatDate, frameWords, interpolate, isolate } from '@almodeer/i18n';
+import { ar, en, formatDate, frameWords, interpolate, isolate, scheduleWords, taskPanelWords, tasksWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,7 @@ import {
   startRegisters,
   trpc,
 } from './helpers';
+import { exactly } from './plan-pages';
 
 /** Waits until nothing around an element is still fading in, so contrast is measured on the colours people see. */
 async function settled(target: Locator) {
@@ -163,6 +164,10 @@ for (const locale of ['en', 'ar'] as const) {
   for (const appearance of ['light', 'dark'] as const) {
     test.describe(`${locale}, ${appearance}`, () => {
       test.beforeEach(async ({ page }) => presetLook(page, locale, appearance));
+      const m = MESSAGES[locale];
+      const schedule = scheduleWords(locale, '2027-03-10');
+      const words = taskPanelWords(locale, '2027-03-10');
+      const tasks = tasksWords(locale, '2027-03-10');
 
       test('sign-in', async ({ page }) => {
         await page.goto('/sign-in');
@@ -255,25 +260,39 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
 
         await page.goto('/run/tasks?view=list');
-        await page.getByRole('group', { name: en ? 'Filters' : 'عوامل التصفية' }).getByRole('button', { name: en ? 'Person' : 'الشخص', exact: true }).click();
-        const menu = page.getByRole('menu', { name: en ? 'Person' : 'الشخص' });
-        await expect(menu).toBeVisible();
-        await settled(menu);
+        await page.getByRole('main').getByRole('button', { name: new RegExp(`^${tasks.filter}`) }).click();
+        const panel = page.getByRole('dialog', { name: tasks.narrow.title });
+        await expect(panel).toBeVisible();
+        await settled(panel);
         await check(page);
       });
 
       test('the plan’s menus and a readiness item’s menu, open', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/plan/schedule');
         await expect(heading(page, locale === 'en' ? 'Schedule' : 'الجدول الزمني')).toBeVisible();
-        for (const name of locale === 'en' ? ['Show', 'More'] : ['تصفية', 'المزيد']) {
-          await page.getByRole('button', { name, exact: true }).click();
-          // Measured once the popover has faded in, when it is a dialog.
-          await expect(page.getByRole('dialog', { name })).toBeVisible();
-          await expect(page.getByRole('menu', { name })).toBeVisible();
+        const main = page.getByRole('main');
+        for (const [button, name] of [[schedule.show, schedule.show], [new RegExp(`^${schedule.zoomSaid}: `), schedule.zoomSaid], [schedule.more, schedule.more]] as const) {
+          await main.getByRole('button', { name: button, exact: true }).click();
+          const menu = page.getByRole('menu', { name, exact: true });
+          await expect(menu).toBeVisible();
+          // Measured once the menu has faded in.
+          await settled(menu);
           await check(page);
           await page.keyboard.press('Escape');
-          await expect(page.getByRole('menu', { name })).toHaveCount(0);
+          await expect(menu).toHaveCount(0);
         }
+        // The days as they would be from today, with the bar that offers the move, and the same plan as a table.
+        await main.getByRole('button', { name: schedule.reading.today, exact: true }).click();
+        await expect(page.getByRole('region', { name: schedule.name, exact: true })).toBeVisible();
+        await check(page);
+        await main.getByRole('button', { name: schedule.table, exact: true }).click();
+        await expect(page.getByRole('table', { name: schedule.tableName })).toBeVisible();
+        await check(page);
+        // Chosen tasks, with the bar of what can be done to them.
+        await page.getByRole('checkbox', { name: new RegExp(SDD) }).first().click();
+        await expect(page.getByRole('toolbar', { name: schedule.bulk.label })).toBeVisible();
+        await check(page);
+        await page.keyboard.press('Escape');
         await page.goto('/report/stages');
         const itemActions = locale === 'en' ? /^Actions for / : /^إجراءات البند: /;
         await page.getByRole('button', { name: itemActions }).first().click();
@@ -286,16 +305,17 @@ for (const locale of ['en', 'ar'] as const) {
         const en = locale === 'en';
         await signInAs(page, USERS.layla.email, '/plan/schedule');
         await expect(heading(page, en ? 'Schedule' : 'الجدول الزمني')).toBeVisible();
-        await page.getByRole('button', { name: en ? 'More' : 'المزيد', exact: true }).click();
-        await page.getByRole('menuitem', { name: en ? 'Export' : 'تصدير', exact: true }).click();
+        const more = page.getByRole('main').getByRole('button', { name: schedule.more, exact: true });
+        await more.click();
+        await page.getByRole('menuitem', { name: schedule.export, exact: true }).click();
         const exportSheet = page.getByRole('dialog', { name: en ? 'Export the Schedule' : 'تصدير الجدول الزمني' });
-        await exportSheet.getByRole('radio', { name: en ? 'Choose dates' : 'تواريخ أختارها' }).click();
+        await exportSheet.getByRole('button', { name: en ? 'Choose dates' : 'تواريخ أختارها', exact: true }).click();
         await expect(exportSheet.getByRole('textbox').first()).toBeVisible();
         await check(page);
         await page.keyboard.press('Escape');
         await expect(exportSheet).toHaveCount(0);
 
-        await page.getByRole('button', { name: en ? 'More' : 'المزيد', exact: true }).click();
+        await more.click();
         await page.getByRole('menuitem', { name: en ? 'Import from Microsoft Project or Excel' : 'استيراد من Microsoft Project أو Excel' }).click();
         const importSheet = page.getByRole('dialog', { name: en ? 'Import from Microsoft Project or Excel' : 'الاستيراد من Microsoft Project أو Excel' });
         const chooser = page.waitForEvent('filechooser');
@@ -339,13 +359,25 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('a team member’s check-ins', async ({ page }) => {
         await signInAs(page, USERS.yousef.email, '/run/tasks?view=mine');
-        const panel = page.getByRole('region', { name: locale === 'en' ? 'How sure are you?' : 'ما مدى ثقتك؟' });
-        await expect(panel).toBeVisible();
+        // The piece in hand is asked for a day, on the ruler.
+        const land = page.getByRole('main').getByRole('group', { name: tasks.mine.day });
+        await expect(land).toBeVisible();
         await check(page);
-        // Opened up: the later commitments, a percent waiting for its tap, and what one person waits on.
-        await panel.getByRole('button', { name: locale === 'en' ? /^Later commitments/ : /^التزامات لاحقة/ }).click();
-        await panel.getByRole('button', { name: locale === 'en' ? 'Set to 50%' : /^تغييره إلى .*50/ }).last().click();
-        await page.getByRole('region', { name: locale === 'en' ? 'What matters now' : 'ما يهم الآن' }).locator('[aria-expanded="false"]').first().click();
+        // Opened up: the reason beside the day, then a later commitment in its panel, where its owner says how sure they are of
+        // it and how much of it is done, with everything that is folded unfolded.
+        await page.getByRole('main').getByRole('button', { name: tasks.mine.why, exact: true }).click();
+        await expect(page.getByRole('main').getByRole('textbox').first()).toBeVisible();
+        await check(page);
+        await page.locator('#mine-later').getByRole('button').first().click();
+        const panel = page.getByRole('dialog');
+        await expect(panel.getByRole('group', { name: words.question.label })).toBeVisible();
+        // One at a time, since each that opens is no longer among those still folded.
+        const folded = panel.locator('h3 [aria-expanded="false"]');
+        for (let left = await folded.count(); left; left -= 1) {
+          await folded.first().click();
+          await expect(folded).toHaveCount(left - 1);
+        }
+        await settled(panel);
         await check(page);
       });
 
@@ -374,14 +406,14 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      const m = MESSAGES[locale];
       const rowAction = (action: string, label: string) => interpolate(m.common.rowAction, { action, label });
       /** Opens a task's sheet from the Schedule, by the open button in its row. */
       const openTask = async (page: Page, task: string) => {
         await signInAs(page, USERS.layla.email, '/plan/schedule');
-        await page.getByRole('button', { name: new RegExp(`: ${task}$`) }).first().click();
-        const panel = page.getByRole('dialog', { name: task });
-        await expect(panel.getByText(m.acceptance.title)).toBeVisible();
+        const name = exactly(task);
+        await page.getByRole('list', { name: schedule.timeline }).getByRole('button', { name: new RegExp(`^${name}\\. `) }).click();
+        const panel = page.getByRole('dialog', { name: new RegExp(`^${name}$`) });
+        await expect(panel.getByRole('list', { name: words.path.label })).toBeVisible();
         return panel;
       };
       /** Opens a payment request as the project manager, once it is in the state the check needs. */
@@ -519,14 +551,15 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('recording a delivery in the task panel', async ({ page }) => {
         const panel = await openTask(page, GO_LIVE);
-        await panel.getByRole('button', { name: m.acceptance.recordDelivery }).click();
-        await expect(panel.getByRole('radio').first()).toBeVisible();
+        // Late work is asked for first, so the delivery may stand beside it or be the one thing to do; it is recorded under the panel's own name for it.
+        await panel.getByRole('button', { name: words.more.deliver, exact: true }).click();
+        await expect(page.getByRole('dialog').getByRole('radio').first()).toBeVisible();
         await check(page);
       });
 
       test('a delivery and its acceptance in the task panel', async ({ page }) => {
         const panel = await openTask(page, DESIGN_ACCEPTED);
-        await expect(panel.getByText(m.acceptance.statuses.accepted, { exact: true })).toBeVisible();
+        await expect(panel.getByRole('list', { name: words.path.label }).getByRole('listitem').filter({ hasText: words.path.accepted })).toContainText(/\d/);
         await check(page);
       });
 
@@ -695,34 +728,37 @@ for (const locale of ['en', 'ar'] as const) {
 
       // The phone and tablet layouts (UX-09, UX-19, UX-52, UX-53, UX-54).
       test('the outline, quick add, a task, the calendar, the board and the workload on a phone, and the upright tablet', async ({ page }) => {
+        // Twelve screens, each measured, in one walk.
+        test.setTimeout(120_000);
         const en = locale === 'en';
         await page.setViewportSize({ width: 390, height: 844 });
         await signInAs(page, USERS.layla.email, '/plan/schedule');
         await expect(heading(page, en ? 'Schedule' : 'الجدول الزمني')).toBeVisible();
         await check(page);
 
-        await page.getByRole('button', { name: en ? 'Add task' : 'إضافة مهمة', exact: true }).first().click();
+        await page.getByRole('main').getByRole('button', { name: schedule.byPhase, exact: true }).click();
+        await check(page);
+
+        await page.getByRole('main').getByRole('button', { name: schedule.add, exact: true }).click();
         const add = page.getByRole('dialog', { name: en ? 'Add a task' : 'إضافة مهمة' });
         await settled(add);
         await check(page);
         await page.keyboard.press('Escape');
         await expect(add).toHaveCount(0);
 
-        await page.getByRole('list', { name: en ? 'Task list' : 'قائمة المهام' }).getByText(SDD).first().click();
-        const panel = page.getByRole('dialog', { name: new RegExp(SDD) });
+        await page.getByRole('main').getByRole('button', { name: schedule.byDate, exact: true }).click();
+        await page.getByRole('main').getByRole('button', { name: new RegExp(UX) }).first().click();
+        const panel = page.getByRole('dialog', { name: UX });
         await settled(panel);
         await check(page);
-        await panel.getByRole('button', { name: new RegExp(`^${en ? 'When' : 'الموعد'}`) }).click();
-        await panel.getByRole('button', { name: new RegExp(`^${en ? 'Start' : 'البداية'}: `) }).click();
-        const calendar = page.getByRole('dialog', { name: en ? 'Start' : 'البداية', exact: true });
-        await settled(calendar);
+        await panel.getByRole('button', { name: new RegExp(`^${words.dates.title}`) }).click();
+        await panel.getByRole('button', { name: new RegExp(`^${words.dates.placed}: `) }).click();
+        await expect(panel.getByRole('button', { name: words.dates.byLinks })).toBeVisible();
         await check(page);
-        await page.keyboard.press('Escape');
-        await expect(calendar).toHaveCount(0);
         await page.keyboard.press('Escape');
         await expect(panel).toHaveCount(0);
 
-        for (const view of ['board', 'workload']) {
+        for (const view of ['mine', 'list', 'board', 'workload']) {
           await page.goto(`/run/tasks?view=${view}`);
           await expect(heading(page, en ? 'Tasks' : 'المهام')).toBeVisible();
           await check(page);
@@ -730,7 +766,7 @@ for (const locale of ['en', 'ar'] as const) {
 
         await page.setViewportSize({ width: 820, height: 1180 });
         await page.goto('/plan/schedule');
-        await expect(page.getByRole('radiogroup', { name: en ? 'Show the plan as' : 'طريقة عرض الخطة' })).toBeVisible();
+        await expect(page.getByRole('group', { name: schedule.views })).toBeVisible();
         await check(page);
         await page.goto('/today');
         await expect(heading(page, en ? 'Today' : 'اليوم')).toBeVisible();

@@ -55,7 +55,7 @@ export function Second(props: SecondProps) {
   return <Button {...props} look="line" />;
 }
 
-function Button({ look, children, wide = false, waiting = false, notYet, said, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+function Button({ look, children, wide = false, waiting = false, notYet, missing, said, landing, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { c, layout } = useLook();
   const beside = useContext(Beside);
   const why = useId();
@@ -66,6 +66,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, said, l
       // The first press is still being answered, so a second does nothing. It keeps its words, its colour and its place.
       to={waiting ? { onPress: nothing } : (to as Press)}
       off={!!notYet}
+      lacks={missing}
       gives={!waiting}
       aria-label={said}
       aria-busy={waiting || undefined}

@@ -5,6 +5,7 @@ import { DEMO, expectAccessible, heading, presetLook, projectButton, signInAs, t
 import { confirmMilestones, onProject, WADI_CONTRACT_PATH } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { makeSprintsProject, readContractInto } from './agilePlanShots';
+import { closePanel, exactly, openTask } from './plan-pages';
 
 /**
  * Work in sprints in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 6.2, 7.1, 17.1, 17.5 and
@@ -125,11 +126,11 @@ test('the Schedule draws Build as the block of its sprints, each item at its spr
     const lane = page.getByRole('list', { name: ar ? 'الدورات' : 'Sprints', exact: true });
     await expect(lane.getByRole('link')).toHaveCount(10);
     if (!ar) {
-      await expect(lane.getByRole('link', { name: 'Sprint 4, 28 Feb 2027 to 11 Mar 2027, running' })).toBeVisible();
-      await expect(lane.getByRole('link', { name: 'Sprint 3, 14 Feb 2027 to 25 Feb 2027, closed' })).toBeVisible();
+      await expect(lane.getByRole('link', { name: /^Sprint 4, 28\sFeb to 11\sMar, running$/ })).toBeVisible();
+      await expect(lane.getByRole('link', { name: /^Sprint 3, 14\sFeb to 25\sFeb, closed$/ })).toBeVisible();
       await expect(page.getByText('A block of 10 sprints').first()).toBeVisible();
-      await expect(page.getByRole('listitem', { name: new RegExp(`${REORDER}, Story · Sprint 4 · 5 points`) })).toBeVisible();
-      await expect(page.getByTestId('schedule-not-in-sprint')).toContainText(/backlog items are not in a sprint yet\./);
+      await expect(page.getByRole('list', { name: 'Timeline' }).getByRole('listitem').filter({ hasText: REORDER })).toContainText('Story · Sprint 4 · 5 points');
+      await expect(page.getByTestId('schedule-not-in-sprint')).toContainText(/^\d+ not in a sprint/);
     }
     await expectAccessible(page);
     if (!ar) {
@@ -148,8 +149,8 @@ test('the Schedule draws Build as the block of its sprints, each item at its spr
   for (const look of LOOKS) {
     const ar = look[0] === 'ar';
     const phone = await open(browser, 'omar', '/plan/schedule', { phone: true, look });
-    const rows = phone.getByRole('list', { name: ar ? 'قائمة المهام' : 'Task list' });
-    await expect(rows.getByRole('link', { name: ar ? /^الدورة 4 .*جارية$/ : /^Sprint 4 .*Running$/ })).toBeVisible();
+    await phone.getByRole('group', { name: ar ? 'طريقة العرض' : 'How to see it' }).getByRole('button', { name: ar ? 'حسب المرحلة' : 'By phase' }).click();
+    await expect(phone.getByRole('main').getByRole('link', { name: ar ? /^الدورة\s4 .*جارية$/ : /^Sprint\s4 .*running$/ })).toBeVisible();
     await expectAccessible(phone);
     await phone.context().close();
   }
@@ -162,40 +163,44 @@ test('a top-level row of a Mixed project runs in sprints from its task sheet, wi
   await setup.context().close();
 
   const page = await open(browser, 'layla', '/plan/schedule');
-  await page.getByRole('button', { name: 'Open: Pharmacy kiosk pilot' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Pharmacy kiosk pilot' });
-  const part = sheet.getByTestId('runs-in-sprints');
+  const panel = await openTask(page, 'Pharmacy kiosk pilot');
+  await panel.getByRole('button', { name: /^Runs in sprints\b/ }).click();
+  const part = panel.getByTestId('runs-in-sprints');
   await expect(part.getByText('On the Schedule it is one block of its planned sprints, and its stories and bugs are planned on the backlog.')).toBeVisible();
-  await part.getByRole('button', { name: 'One sprint more' }).click();
-  await expect(part.getByText('2', { exact: true })).toBeVisible();
+  await part.getByRole('button', { name: 'Planned sprints: higher' }).click();
+  await expect(part.getByText('2 sprints', { exact: true })).toBeVisible();
   await expectAccessible(page);
   await part.getByRole('button', { name: 'Run it in sprints' }).click();
-  await expect(page.getByText('Pharmacy kiosk pilot runs in 2 sprints.')).toBeVisible();
-  await expect(part.getByText('Its sprints: 1 Aug 2027 to 26 Aug 2027.')).toBeVisible();
+  await expect(part.getByText('Pharmacy kiosk pilot runs in 2 sprints.')).toBeVisible();
+  await expect(part.getByText(/^Its sprints: 1\sAugust to 26\sAugust\.$/)).toBeVisible();
   await expect(page.getByRole('list', { name: 'Sprints', exact: true }).getByRole('link')).toHaveCount(12);
   await expect(page.getByText('A block of 2 sprints').first()).toBeVisible();
   await part.getByRole('button', { name: 'Run it step by step' }).click();
-  await expect(page.getByText('Pharmacy kiosk pilot runs step by step again.')).toBeVisible();
+  await expect(part.getByText('Pharmacy kiosk pilot runs step by step again.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Sprints', exact: true }).getByRole('link')).toHaveCount(10);
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await closePanel(page, panel);
 
   // Build holds its items, so it keeps running in sprints: its planned sprints change, but it is offered no way back.
-  await page.getByRole('button', { name: 'Open: Build' }).click();
-  const build = page.getByRole('dialog', { name: 'Build' }).getByTestId('runs-in-sprints');
-  await expect(build.getByText('10', { exact: true })).toBeVisible();
+  // Its name folds it, so on the timeline its bracket opens it, or Enter, and in the table its days do.
+  await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'Table' }).click();
+  await page.getByRole('table').getByRole('button', { name: /^Open Build\b/ }).click();
+  const build = page.getByRole('dialog', { name: 'Build' });
+  await build.getByRole('button', { name: /^Runs in sprints\b/ }).click();
+  await expect(build.getByTestId('runs-in-sprints').getByText('10 sprints', { exact: true })).toBeVisible();
   await expect(build.getByRole('button', { name: 'Run it step by step' })).toHaveCount(0);
   await page.context().close();
 
   // In Arabic and dark, the part passes axe; the team lead, who does not manage the plan, is offered none of it.
   const ar = await open(browser, 'layla', '/plan/schedule', { look: ['ar', 'dark'] });
-  await ar.getByRole('button', { name: 'فتح: Pharmacy kiosk pilot' }).click();
-  await expect(ar.getByRole('dialog', { name: 'Pharmacy kiosk pilot' }).getByTestId('runs-in-sprints')).toBeVisible();
+  await ar.getByRole('list', { name: 'المخطط الزمني' }).getByRole('button', { name: new RegExp(`^${exactly('Pharmacy kiosk pilot')}`) }).click();
+  await ar.getByRole('dialog', { name: 'Pharmacy kiosk pilot' }).getByRole('button', { name: /^تُنفَّذ في دورات/ }).click();
+  await expect(ar.getByTestId('runs-in-sprints')).toBeVisible();
   await expectAccessible(ar);
   await ar.context().close();
   const yousef = await open(browser, 'yousef', '/plan/schedule');
-  await yousef.getByRole('button', { name: 'Open: Pharmacy kiosk pilot' }).click();
-  await expect(yousef.getByRole('dialog', { name: 'Pharmacy kiosk pilot' })).toBeVisible();
-  await expect(yousef.getByTestId('runs-in-sprints')).toHaveCount(0);
+  const read = await openTask(yousef, 'Pharmacy kiosk pilot');
+  await expect(read.getByRole('button', { name: /^Dates\b/ })).toBeVisible();
+  await expect(read.getByRole('button', { name: /^Runs in sprints\b/ })).toHaveCount(0);
   await yousef.context().close();
 });
 

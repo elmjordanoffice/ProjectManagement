@@ -82,14 +82,6 @@ export function weekStart(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** "10 Jan", or "10 Jan 2028" outside this year: a date that fits a narrow column. */
-export function dayCompact(locale: Locale, iso: string, today: string): string {
-  // The year is left out when it is this year, and written in full otherwise: "10 يناير 27" reads
-  // as a day number in Arabic (UX-70).
-  const year = iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
-  return shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`)));
-}
-
 /**
  * "10 Mar, 14:05": a comment or a change dated on the project's own day, with its time on the person's own
  * clock, so a project whose day is set apart from the calendar dates its changes as its other days.

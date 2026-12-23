@@ -165,6 +165,26 @@ export interface TwoWaitsProps {
   }[];
 }
 
+/** `TaskTime`: one task in time, with a red tick a day past its date, and the day given for it. */
+export interface TaskTimeProps {
+  today: Day;
+  /** The day it began, or is planned to. */
+  from: Day;
+  started: boolean;
+  /** The day it is held to, and the later of two that the contract gives while neither is settled. */
+  due: Day;
+  or?: Day;
+  /** Where the plan ends it. */
+  to: Day;
+  /** The day it was done. */
+  done?: Day;
+  /** The day a milestone was delivered, while it waits for its party. */
+  delivered?: Day | undefined;
+  /** The day given for it, while it hasn't landed. */
+  lands?: Day;
+  milestone?: boolean;
+}
+
 /** `Countdown`: a tick a day from today to a date, days off lowest. */
 export interface CountdownProps {
   today: Day;
@@ -199,11 +219,17 @@ export interface DayRulerProps {
   onClear?: () => void;
   /** What the date is for, as its label. */
   label: string;
+  /** The first day that can be given: tomorrow, unless it is said. */
+  first?: Day;
   /** The last day that can be given. */
   last: Day;
+  /** What the day in hand is to what is being dated, in the place of how far off it is. */
+  says?: (day: Day) => string;
   calendar: Pick<WorkCalendar, 'isWorkday'>;
   /** Dates the app holds, standing taller with their words. */
   notes: readonly { on: Day; words: string }[];
+  /** The day stands between the two buttons with its weekday, over what it means, and is pressed to type another: where it is the one thing a page asks. */
+  centred?: boolean;
 }
 
 /** 1 to 5: rare to almost certain, negligible to severe. */

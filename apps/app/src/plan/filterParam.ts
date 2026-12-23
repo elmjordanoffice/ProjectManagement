@@ -5,7 +5,7 @@
  */
 import type { PlanFilter } from './data';
 
-const FILTERS: readonly PlanFilter[] = ['all', 'mine', 'late', 'behind', 'critical'];
+const FILTERS: readonly PlanFilter[] = ['all', 'mine', 'late', 'behind', 'critical', 'dates', 'conflicts'];
 
 /** Reads a filter from the address; anything else shows the whole plan. */
 export function planFilterFrom(value: string | string[] | undefined): PlanFilter {

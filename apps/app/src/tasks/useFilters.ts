@@ -9,8 +9,8 @@ import { kept, keptKey } from '../lib/kept';
 import { useSession } from '../state/session';
 import { filtersFrom, filtersParse, NO_FILTERS, paramsOf, sameFilters, type Filters } from './filters';
 
-/** The lists with the filter bar. */
-export type FilterPage = 'tasks' | 'board' | 'commitments';
+/** The lists with a filter. The tasks as a list and on the board share one. */
+export type FilterPage = 'tasks' | 'commitments';
 
 export interface SavedView {
   name: string;
@@ -46,8 +46,15 @@ export function useFilters(page: FilterPage, fallback: Filters = NO_FILTERS) {
   const rememberedText = kept.get(lastKey);
   const remembered = useMemo(() => filtersParse(rememberedText), [rememberedText]);
   const filters = fromAddress ?? remembered ?? fallback;
-  const [saved, setSaved] = useState<SavedView[]>(() => readSaved(kept.get(savedKey)));
-  useEffect(() => setSaved(readSaved(kept.get(savedKey))), [savedKey]);
+  // The board had views of its own before it shared its filter with the list: they stand after the list's.
+  const boardKey = page === 'tasks' ? keptKey(me.user.id, project?.id ?? 'none', 'filters.board.saved') : null;
+  const read = useCallback((): SavedView[] => {
+    const own = readSaved(kept.get(savedKey));
+    const named = new Set(own.map((v) => v.name.toLocaleLowerCase()));
+    return [...own, ...readSaved(boardKey && kept.get(boardKey)).filter((v) => !named.has(v.name.toLocaleLowerCase()))].slice(0, MAX_SAVED);
+  }, [savedKey, boardKey]);
+  const [saved, setSaved] = useState<SavedView[]>(read);
+  useEffect(() => setSaved(read()), [read]);
 
   // The last filter came back from the device: put it in the address too, so the page says what it shows.
   const restore = !fromAddress && !!remembered && !sameFilters(remembered, NO_FILTERS);
@@ -68,8 +75,9 @@ export function useFilters(page: FilterPage, fallback: Filters = NO_FILTERS) {
     (next: SavedView[]) => {
       setSaved(next);
       kept.set(savedKey, next.length > 0 ? JSON.stringify(next) : null);
+      if (boardKey) kept.set(boardKey, null);
     },
-    [savedKey],
+    [savedKey, boardKey],
   );
 
   /** Saves the filter shown now under a name; a view of the same name is replaced. */

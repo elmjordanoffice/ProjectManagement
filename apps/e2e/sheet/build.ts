@@ -102,7 +102,7 @@ const options = (): BuildOptions => ({
   // Web forms first, as Metro resolves them.
   resolveExtensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.mjs', '.js', '.json'],
   loader: { '.js': 'jsx', '.ttf': 'file', '.png': 'file' },
-  define: { __DEV__: 'false', global: 'globalThis', 'process.env': '{"NODE_ENV":"production","EXPO_OS":"web"}' },
+  define: { __DEV__: 'false', global: 'globalThis', 'process.env': '{"NODE_ENV":"production","EXPO_OS":"web","EXPO_PUBLIC_API_URL":"http://sheet"}' },
   plugins: [forWeb, worklets()],
 });
 
