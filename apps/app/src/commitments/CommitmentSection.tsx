@@ -19,7 +19,7 @@ import { useFinish } from '../plan/finish';
 import { day, names } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { CheckIn } from './CheckIn';
-import { ChainSides, ConfidenceStatus } from './CommitmentsScreen';
+import { ChainSides, ConfidenceStatus } from './rows';
 import { CONFIDENCE_TONE, useCommitments, useDrafts } from './data';
 import { landsText, reasonText } from './estimate';
 

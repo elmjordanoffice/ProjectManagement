@@ -18,7 +18,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Card, EmptyState, ErrorState, ListRow, PageBack, PageHeader, PageSkeleton, Tag, Text } from '../ui';
 import { BuildingsIcon, FileTextIcon } from '../ui/icons';
-import { PartySides } from '../commitments/CommitmentsScreen';
+import { PartySides } from '../commitments/rows';
 import { useCommitments } from '../commitments/data';
 import { usePlanLive, useSeesPlan } from '../plan/data';
 import { PersonButton } from './PersonSheet';

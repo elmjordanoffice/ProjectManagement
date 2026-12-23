@@ -33,7 +33,7 @@ import { useContractSources } from '../living/data';
 import { useMoneySources } from '../money/counts';
 import { useRegisterSources } from '../registers/counts';
 import { briefTitle } from './briefWords';
-import { CommitmentRow } from './CommitmentsScreen';
+import { CommitmentRow } from './rows';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
 import { PreparedReports } from '../reports/PreparedReports';
 import { decisionAction, decisionRows, type DecisionRow } from './decisions';
