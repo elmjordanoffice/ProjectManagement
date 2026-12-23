@@ -8,7 +8,8 @@
 /**
  * A milestone of their page delivered and waiting (E168, `isDelivered` in trouble.ts): never late there, for them or
  * for us. The day, how late it was and the last day to answer are theirs to read once they were asked to answer it in
- * the app; until then all three are null, and their page says nothing of a delivery.
+ * the app. Until then their page is sent nothing of a delivery; only on their own side's work is this there with all
+ * three null, so that nothing more is asked of them for it.
  */
 export interface PartyDelivery {
   on: string | null;

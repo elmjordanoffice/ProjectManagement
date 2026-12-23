@@ -28,7 +28,7 @@ export interface PartyRow extends PartyWait {
   kept: boolean;
   /** The day it was done, once it is; null while it is open and when no day is recorded. */
   doneOn: string | null;
-  /** Delivered and waiting for them (E168); left out for anything else. It holds nothing until they were asked to answer it. */
+  /** Delivered and waiting for them, once they were asked to answer it (E168); on their own side's work, before that too, with no day. Left out for anything else. */
   delivered?: PartyDelivery;
   /**
    * Past its date, not done and not delivered. Their own side's work that waits for earlier work is told as waiting, never as
@@ -67,10 +67,14 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
   const delivered = new Map(
     (await tx.execute<{ task_id: string; on: string | null; answer_by: string | null }>(sql`select task_id, delivered_on::text as on, review_due::text as answer_by from app.my_party_delivered(${projectId})`)).rows.map((r) => [r.task_id, r]),
   );
-  /** What they may read of a row's delivery, how late it was counted against the date their page gives it. */
-  const deliveryOf = (taskId: string, r: Pick<(typeof rows)[number], 'due' | 'status'>): PartyDelivery | undefined => {
+  /**
+   * What they may read of a row's delivery, how late it was counted against the date their page gives it. Of work
+   * owed to them, nothing at all until they were asked to answer it: not even that there is a delivery with no day.
+   * Their own side's work says that it asks nothing more of them.
+   */
+  const deliveryOf = (taskId: string, r: Pick<(typeof rows)[number], 'due' | 'status' | 'relation'>): PartyDelivery | undefined => {
     const d = delivered.get(taskId);
-    if (!d) return undefined;
+    if (!d || (d.on === null && r.relation !== 'owes')) return undefined;
     const dates = [r.due, contract.get(taskId) ?? null].filter((on): on is string => on !== null).sort();
     return { on: d.on, daysAfter: deliveredOf({ status: r.status, deliveredOn: d.on, dates })?.daysAfter ?? null, answerBy: d.answer_by };
   };
@@ -80,7 +84,7 @@ export async function partyCommitments(tx: Tx, projectId: string, today: string)
       const wait = partyWaitOf(task_id, byId, links, today);
       const kept = r.status === 'done';
       const delivery = deliveryOf(task_id, r);
-      const overdue = !kept && !delivery && r.due !== null && r.due < today && !(r.relation === 'owes' && wait.waitsToStart);
+      const overdue = !kept && !delivered.has(task_id) && r.due !== null && r.due < today && !(r.relation === 'owes' && wait.waitsToStart);
       return { ...r, taskId: task_id, teamWaits: team_waits, agreed: r.due !== null && !contract.has(task_id), otherDue: contract.get(task_id) ?? null, ...wait, kept, doneOn: doneOn.get(task_id) ?? null, ...(delivery ? { delivered: delivery } : {}), overdue };
     }),
     links: links.map((l) => ({ predecessorId: l.predecessorId, successorId: l.successorId })),

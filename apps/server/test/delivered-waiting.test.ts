@@ -153,9 +153,16 @@ describe('every page', () => {
 
   it('is late again from its due date once it is sent back, and tells the client nothing of a delivery they were not asked about', async () => {
     await deliver(ON_TIME, false);
-    // Not shared: it is not late on the client's page, and the page says no more.
+    // Not shared: it is not late on the client's page, and what their page is sent holds no word of a delivery.
     const quiet = await everyPage();
-    expect([quiet.client.overdue, quiet.client.delivered]).toEqual([false, { on: null, daysAfter: null, answerBy: null }]);
+    expect(quiet.client.overdue).toBe(false);
+    const sent = JSON.stringify([
+      await p.api('salma').commitments.party.query({ projectId: P }),
+      await p.api('salma').commitments.between.query({ projectId: P }),
+      await p.api('salma').search.find.query({ projectId: P, query: NAME }),
+    ]);
+    expect(sent).toContain(NAME);
+    expect(sent).not.toContain('delivered');
     await sendBack('2027-03-10');
     const back = await everyPage();
     expect([back.task.late, back.team.late, back.commitment.overdue, back.client.overdue, back.sponsor.late]).toEqual([true, true, true, true, true]);
