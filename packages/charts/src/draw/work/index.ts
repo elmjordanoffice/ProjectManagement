@@ -6,5 +6,6 @@ export * from './moves';
 export * from './rating';
 export * from './ruler';
 export * from './spans';
+export * from './taskTime';
 export * from './travel';
 export * from './wait';
