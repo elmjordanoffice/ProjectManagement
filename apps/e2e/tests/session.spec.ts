@@ -219,7 +219,7 @@ test('a failed check of who is signed in never falls back to what was kept for t
   await page.unroute(/\/trpc\/[^?]*me\.get/);
   await page.getByRole('button', { name: 'Try again' }).click();
   await showMore(page);
-  await expect(page.getByRole('heading', { name: 'Commitments at risk' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Commitments late or at risk' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);
 });

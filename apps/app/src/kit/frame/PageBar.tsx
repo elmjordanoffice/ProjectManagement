@@ -28,8 +28,7 @@ export function useHeadLine(facts: FrameFacts, page: ByPath | null) {
   // Read beside someone else, a page says no forecast.
   if (around.kind === 'project') return around.goLive && !page?.shared ? <GoLiveWords {...around.goLive} brief={!!page?.back && window.width < BESIDE_BACK} /> : null;
   if (around.count === null) return null;
-  const projects = pluralise(locale, w.projects, around.count);
-  const words = around.kind === 'projects' && around.open ? interpolate(w.isOpen, { projects, name: isolate(around.open) }) : projects;
+  const words = around.kind === 'projects' && around.open ? interpolate(w.isOpen, { name: isolate(around.open) }) : pluralise(locale, w.projects, around.count);
   return (
     <Words as="small" tone="mute">
       {words}

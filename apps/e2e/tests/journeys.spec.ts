@@ -19,25 +19,28 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(page.getByText('Qamar patient portal').first()).toBeVisible();
   // The status strip says how the project stands, each fact opening its page (UX-12).
   const status = page.getByRole('list', { name: 'Project status' });
-  await expect(status.getByTestId('status-key-date')).toHaveText('Go-live due 31 Aug 2027, planned 22 Aug 2027');
+  await expect(status.getByTestId('status-key-date')).toHaveText('Go-live due 31 Aug 2027: 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far');
   await expect(status.getByTestId('status-stage')).toHaveText('Stage: Starting up');
   await expect(status.getByTestId('status-late')).toHaveText(/^\d+ late tasks$/);
-  // The stuck commitments in the work bar's words and numbers (one word for one thing), opening exactly the commitments counted.
-  const stuckFact = status.getByTestId('status-commitments');
-  await expect(stuckFact).toHaveText(/^\d+ commitments? late, \d+ at risk$/);
-  const [, lateCount, riskCount] = /^(\d+) commitments? late, (\d+) at risk$/.exec((await stuckFact.textContent()) ?? '')!;
+  // The commitments late and at risk in the work bar's words and numbers (one word for one thing), opening exactly the commitments counted.
+  const troubleFact = status.getByTestId('status-commitments');
+  await expect(troubleFact).toHaveText(/^\d+ commitments? late, \d+ at risk$/);
+  const [, lateCount, riskCount] = /^(\d+) commitments? late, (\d+) at risk$/.exec((await troubleFact.textContent()) ?? '')!;
   const work = page.getByTestId('work-card');
-  await expect(work.getByRole('heading', { level: 2 })).toHaveText(new RegExp(`^${Number(lateCount) + Number(riskCount)} of the \\d+ commitments that have started are stuck\\.$`));
+  // Its sentence says apart what is at risk before it is due to start, which an earlier journey's check-in may have left.
+  const said = work.getByRole('heading', { level: 2 });
+  await expect(said).toHaveText(new RegExp(`^Of the \\d+ commitments planned to have started by now, ${lateCount} are late and \\d+ at risk\\.( \\d+ more, not due to start yet, (is|are) at risk\\.)?$`));
+  const [, started, notStarted] = /late and (\d+) at risk\.(?: (\d+) more, )?/.exec((await said.textContent()) ?? '')!;
+  expect(Number(started) + Number(notStarted ?? 0)).toBe(Number(riskCount));
   await expect(work.getByRole('button', { name: `Late ${lateCount}`, exact: true })).toBeVisible();
   await expect(work.getByRole('button', { name: `At risk ${riskCount}`, exact: true })).toBeVisible();
   await expect(page.getByText('Your role: Project manager')).toHaveCount(0);
-  // The Next step follows delivery before setup: Layla's own contract milestone, past its date, comes before the reading (UX-10).
-  await expect(page.getByTestId('next-step')).toHaveText('Solution design accepted is yours and is 3 days past its due date.');
-  await page.getByRole('button', { name: 'Open the task' }).click();
-  const task = page.getByRole('dialog', { name: 'Solution design accepted' });
-  await expect(task).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(task).toHaveCount(0);
+  // The Next step follows delivery before setup (UX-10): Layla's own contract milestone waits for two late pieces,
+  // so the step is those two, with who owns each and how late it is, before the reading.
+  await expect(page.getByTestId('next-step')).toHaveText(/^Two pieces are late: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)\. \d+ commitments wait on them\.$/);
+  await page.getByRole('button', { name: 'See what it holds up' }).click();
+  await expect(page).toHaveURL(/\/run\/commitments/);
+  await page.goto('/today');
 
   // The late-task count opens the Schedule already filtered to late work, and the filter stays in the address.
   await status.getByTestId('status-late').click();
@@ -52,7 +55,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(late).toHaveAttribute('aria-pressed', 'false');
   await expect(page).not.toHaveURL(/filter=/);
 
-  // Each part of the work bar opens exactly the commitments it counts, as does the strip's stuck fact.
+  // Each part of the work bar opens exactly the commitments it counts, as does the strip's count of both.
   for (const [part, count] of [
     ['Late', lateCount],
     ['At risk', riskCount],
@@ -166,7 +169,7 @@ test('words the Team page for a client or vendor from their own side', async ({ 
   await expect(heading(page, 'Team and roles')).toBeVisible();
   await expect(page.getByText(/^Project team · \d+ people$/)).toBeVisible();
   await expect(page.getByText(/^Your organisation · \d+ people$/)).toBeVisible();
-  await expect(page.getByText('Our team')).toHaveCount(0);
+  await expect(page.getByText('Our side', { exact: true })).toHaveCount(0);
   // Whether our staff have accounts is not the client's business.
   await expect(page.getByText('No account yet')).toHaveCount(0);
   // Deputy works for the project team, so nothing of it stands round a client's page. Their Settings say what it is.
@@ -587,10 +590,7 @@ test('one number stands in the navigation, what needs you on Today, the same as 
     await openSpace(page, space);
     await expect(heading(page, space)).toBeVisible();
     await expect(nav.getByRole('list', { name: `Pages in ${space}` })).toBeVisible();
-    for (const link of await nav.getByRole('link').all()) {
-      if (/^Today/.test((await link.getAttribute('aria-label')) ?? '')) continue;
-      await expect(link).not.toContainText(/\d/);
-    }
+    for (const link of await nav.getByRole('link', { name: /^(?!Today)/ }).all()) await expect(link).not.toContainText(/\d/);
   }
   await openSpace(page, 'Run');
   await expect(homeList(page, 'Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours late or at risk$/);
@@ -726,9 +726,9 @@ test('in Arabic, a sentence the app writes runs right to left even when it opens
   try {
     await page.goto('/today');
     await expect(heading(page, 'اليوم')).toBeVisible();
-    // The Next step: «Solution design accepted» من مسؤوليتك…
+    // The Next step, which names the late pieces by their own English names: فات موعد عملين: «Write the solution design document»…
     const step = page.getByTestId('next-step');
-    await expect(step).toHaveText(/^«\u2068Solution design accepted\u2069» من مسؤوليتك/);
+    await expect(step).toHaveText(/^فات موعد عملين: «\u2068Write the solution design document\u2069»/);
     await expect(step).toHaveAttribute('dir', 'rtl');
     expect(await direction(step)).toBe('rtl');
     // The key date in the status list, which opens with the milestone's name.
@@ -807,14 +807,15 @@ test.describe('on a wide screen', () => {
     await page.goto('/run/tasks');
     const tasks = heading(page, 'Tasks');
     await expect(tasks).toBeVisible();
-    await expect(page.getByText(/^\d+ tasks · \d+ late$/)).toBeVisible();
+    // None of Layla's own tasks is late: the milestone past its date waits for others' late work.
+    await expect(page.getByText(/^\d+ tasks$/)).toBeVisible();
     const working = (await column(tasks))!;
     expect(working.width).toBe(1320);
     const compact = await tasks.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
 
     await page.goto('/run/commitments');
     await expect(heading(page, 'Commitments')).toBeVisible();
-    await expect(page.getByText(/^\d+ open · \d+ at risk$/)).toBeVisible();
+    await expect(page.getByText(/^\d+ open · \d+ late · \d+ at risk$/)).toBeVisible();
 
     // A page made for reading: narrower, from the same edge, with the large title.
     await page.goto('/plan/plans/scope');

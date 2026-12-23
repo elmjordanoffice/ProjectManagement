@@ -14,7 +14,7 @@ const en = {
   waits: plural({ one: 'Deputy, {count} thing waiting for you', other: 'Deputy, {count} things waiting for you' }),
   projects: plural({ one: '{count} project', other: '{count} projects' }),
   /** On a phone, whose Plan, Run and Report the tabs open while all of a person's projects are shown. */
-  isOpen: '{projects} · {name} is open',
+  isOpen: '{name} is open',
   openProject: 'The open project:',
   menu: {
     projects: 'Projects',
@@ -114,7 +114,7 @@ const ar: FrameWords = {
     other: 'النائب، {count} أمر ينتظرك',
   }),
   projects: plural({ one: 'مشروع واحد', two: 'مشروعان', few: '{count} مشاريع', many: '{count} مشروعًا', other: '{count} مشروع' }),
-  isOpen: '{projects}، والمفتوح {name}',
+  isOpen: 'المفتوح {name}',
   openProject: 'المشروع المفتوح:',
   menu: {
     projects: 'المشاريع',
