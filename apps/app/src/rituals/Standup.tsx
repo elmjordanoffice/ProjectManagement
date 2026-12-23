@@ -109,51 +109,36 @@ function AnswerForm({
   );
 }
 
-/** Their own answer for today, or a line that it was given with the way to change it. */
-export function OwnStandup({ onSaved }: { onSaved?: () => void }) {
+/** Their own answer for today, to give or to change until the day ends, in the panel that names the stand-up. */
+export function OwnStandup({ onSaved }: { onSaved: () => void }) {
   const t = useTheme();
   const trpc = useTRPC();
   const projectId = useProjectId();
   const toast = useToast();
   const mine = useQuery(trpc.standup.mine.queryOptions({ projectId }, { enabled: !!projectId }));
-  const [changing, setChanging] = useState(false);
   if (!mine.data) return null;
   const view: StandupCardView = mine.data;
-  const w = t.m.agile.standup;
   const r = t.m.rituals.standup;
   const s = view.sprint;
   const sprint = s ? (s.name ? own(t.locale, s.name) : sprintName(t.locale, s.number)) : null;
-  const answered = view.answer !== null && !changing;
   return (
-    <View testID="standup-card" role="region" aria-label={w.card} style={{ gap: space[3] }}>
-      <View style={{ gap: space[1] }}>
-        <Text variant="headline" level={2}>
-          {answered ? r.answered : w.card}
-        </Text>
-        <Text variant="footnote" tone="muted">
-          {/* In continuous flow the stand-up belongs to no sprint: it asks everyone with an item in progress. */}
-          {!s || !sprint ? t.m.flow.standup.asked : s.daysToGo <= 1 ? interpolate(r.sprintLastDay, { sprint }) : interpolate(r.sprintLine, { sprint, days: countPhrase(t.locale, 'workingDays', s.daysToGo) })}
-        </Text>
-      </View>
-      {answered ? (
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button label={r.change} variant="quiet" size="small" onPress={() => setChanging(true)} />
-        </View>
-      ) : (
-        <AnswerForm
-          sprintId={s?.id ?? null}
-          person={{ id: view.personId, recordedFor: false }}
-          items={view.items}
-          initial={view.answer}
-          levels
-          onSaved={(stuck, lead) => {
-            setChanging(false);
-            onSaved?.();
-            // Saying something is stuck is help, thanked in words (principle 5).
-            toast.success(stuck > 0 && lead ? interpolate(w.thanks, { lead: own(t.locale, lead) }) : r.saved);
-          }}
-        />
-      )}
+    <View testID="standup-card" style={{ gap: space[3] }}>
+      <Text variant="footnote" tone="muted">
+        {/* In continuous flow the stand-up belongs to no sprint: it asks everyone with an item in progress. */}
+        {!s || !sprint ? t.m.flow.standup.asked : s.daysToGo <= 1 ? interpolate(r.sprintLastDay, { sprint }) : interpolate(r.sprintLine, { sprint, days: countPhrase(t.locale, 'workingDays', s.daysToGo) })}
+      </Text>
+      <AnswerForm
+        sprintId={s?.id ?? null}
+        person={{ id: view.personId, recordedFor: false }}
+        items={view.items}
+        initial={view.answer}
+        levels
+        onSaved={(stuck, lead) => {
+          onSaved();
+          // Saying something is stuck is help, thanked in words (principle 5).
+          toast.success(stuck > 0 && lead ? interpolate(t.m.agile.standup.thanks, { lead: own(t.locale, lead) }) : r.saved);
+        }}
+      />
     </View>
   );
 }

@@ -176,6 +176,8 @@ export const dayEn = {
     reviews: 'Private reviews',
     meeting: 'Prepare another meeting',
     since: 'What changed since you last looked',
+    /** Shown for the rest of the day once theirs is in. */
+    standup: 'Change your stand-up answer',
   },
   /** A source that opens beside the words it proves. */
   source: { read: 'Read it in the document', place: '{title}, page {page}', needed: 'Needed by {date}', dependency: 'Dependency {label}' },

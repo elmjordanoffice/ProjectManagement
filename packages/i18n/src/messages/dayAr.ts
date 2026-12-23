@@ -174,6 +174,7 @@ export const dayAr = {
     reviews: 'المراجعات الخاصة',
     meeting: 'التحضير لاجتماع آخر',
     since: 'ما تغيّر منذ آخر زيارة',
+    standup: 'تعديل إجابتك في الوقفة اليومية',
   },
   source: { read: 'قراءته في المستند', place: '{title}، الصفحة {page}', needed: 'مطلوب بحلول {date}', dependency: 'الاعتمادية {label}' },
   meeting: { title: 'التحضير لاجتماع', with: 'مع من الاجتماع؟', party: 'أي شركة؟', day: 'اليوم', name: 'اسم للاجتماع، عند الحاجة', prepare: 'تحضير الإحاطة', prepared: 'إحاطات سابقة', example: 'مثل 24 مارس 2027', has: 'له إحاطة بالفعل' },

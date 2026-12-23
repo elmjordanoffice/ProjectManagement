@@ -349,7 +349,7 @@ export function HowTheWorkRuns() {
   const setup = data.setup;
   return (
     <SettingsCard title={t.m.agile.settings.title} body={t.m.projects.settings.body} testID="settings-how-the-work-runs">
-      {data.asks && data.suggestion ? <ChooseCard bare /> : <Approach data={data} />}
+      {data.asks && data.suggestion ? <ChooseCard /> : <Approach data={data} />}
       {setup ? (
         <>
           <Divider />

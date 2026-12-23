@@ -12,7 +12,7 @@ import { DayProvider, useDayPage, useSays } from '../day';
 import { useDay } from '../dayData';
 import { faceOf, NOBODY } from '../faces';
 import { Panels } from '../Panels';
-import { AsidePart, NoDay, SmallFoot, useStrip } from '../Parts';
+import { AsidePart, NoDay, SmallFoot, StandupAgain, useStrip } from '../Parts';
 import { useRetrospective } from '../Retrospective';
 import { AskBand, askerOf, LastSaid, useMineWords } from './Ask';
 import { askedAbout, dateOf, lastWord, mineLead, othersBefore, ownMatter, pathOfMine, shownNext, waitedFor, type MineLead } from './mine';
@@ -87,7 +87,9 @@ function TheDay() {
           {retrospective}
           <Dates but={asks} />
         </Pile>
-        <SmallFoot />
+        <SmallFoot>
+          <StandupAgain />
+        </SmallFoot>
       </Band>
     </Brief>
   );

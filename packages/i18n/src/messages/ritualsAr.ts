@@ -17,8 +17,6 @@ export const ritualsAr: typeof ritualsEn = {
     // {item} comes with its marks, «…», set apart with the item's name in its own direction (design system section 11).
     stuckLine: 'ما الذي يعيق {item}؟',
     saved: 'حُفظت وقفتك اليومية، ويمكن تعديلها حتى نهاية اليوم.',
-    change: 'تعديل الإجابة',
-    answered: 'وصلت وقفتك اليومية لهذا اليوم.',
     answers: 'الإجابات',
     by: '{name} · {time}',
     stuckItem: 'متعثّر: {item}',

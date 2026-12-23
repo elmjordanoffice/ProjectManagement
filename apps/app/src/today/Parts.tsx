@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import type { Matter } from '@almodeer/domain';
 import { mineDayWords } from '@almodeer/i18n';
 import { Act, Acts, Brief, Heading, Loading, NotLoaded, Strip, useInFrame, useLook } from '../kit';
 import { usePrivateReviews } from '../foresight/data';
+import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { AsideActs, AsideBody } from './AsideParts';
 import { isAside } from './aside';
@@ -52,6 +54,17 @@ export function AsidePart({ matter, lead = false }: { matter: Matter; /** Its bu
       </View>
     </Part>
   );
+}
+
+/** Once their own stand-up is in, the way to change it until the day ends. */
+export function StandupAgain() {
+  const { open, projectId, say } = useDayPage();
+  const { data } = useQuery(useTRPC().standup.mine.queryOptions({ projectId }));
+  return data?.answer ? (
+    <Act small onPress={() => open('standup')}>
+      {say.foot.standup}
+    </Act>
+  ) : null;
 }
 
 /** The small ways out at the foot of a Today that manages nothing: what changed, their other projects, and the private reviews of whoever holds one. */

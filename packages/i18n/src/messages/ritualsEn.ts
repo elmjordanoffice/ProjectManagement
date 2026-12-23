@@ -17,8 +17,6 @@ export const ritualsEn = {
     item: 'How sure are you about “{item}”?',
     stuckLine: 'What holds “{item}” up?',
     saved: 'Your stand-up is saved. You can change it until the day ends.',
-    change: 'Change your answer',
-    answered: 'Your stand-up for today is in.',
     answers: 'Answers',
     /** "{name} · 09:14", above an answer. */
     by: '{name} · {time}',
