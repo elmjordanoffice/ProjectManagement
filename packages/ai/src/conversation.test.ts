@@ -137,11 +137,11 @@ describe('the checks', () => {
     expect(check([PROMISE], [DECIDED])).toEqual({
       kept: [
         {
-          kind: 'commitment', quotes: [{ messageId: 'm-list', words: 'I will send the interface list by Thursday.' }], asSaid: false, alone: ['m-list'], ownerPersonId: 'p-yousef', title: 'Send the interface list',
+          kind: 'commitment', quotes: [{ messageId: 'm-list', words: 'I will send the interface list by Thursday.', before: 1 }], asSaid: false, alone: ['m-list'], ownerPersonId: 'p-yousef', title: 'Send the interface list',
           dateWords: 'by Thursday', due: '2027-03-11',
         },
         {
-          kind: 'decision', quotes: [{ messageId: 'm-decided', words: MESSAGES[1]!.words }], asSaid: true, alone: ['m-decided'],
+          kind: 'decision', quotes: [{ messageId: 'm-decided', words: MESSAGES[1]!.words, before: 0 }], asSaid: true, alone: ['m-decided'],
           question: 'Decided: the clinicians see the booking flow before the design review, so that nothing is drawn twice', chosen: 'Before the design review', reason: 'so that nothing is drawn twice',
         },
       ],
@@ -175,6 +175,51 @@ describe('the checks', () => {
     expect(check([], [{ ...DECIDED, quotes, reasonWords: long.words }], { messages: [long, ...messages.slice(1)] }).dropped).toEqual(['too_long']);
   });
 
+  it('leave a decision’s reason to the person where it names a record that not everyone may read, and keep the sentence that gives it', () => {
+    const mark = RECORD_MARK;
+    for (const [words, decided, reason, reads] of [
+      [`Decided: we wait. Because of ${mark} and its costs this year.`, 'Decided: we wait.', `Because of ${mark} and its costs this year.`, 'Because of [a record] and its costs this year'],
+      [`تقرر: ننتظر المراجعة. بسبب ${mark} وتكاليفه هذا العام.`, 'تقرر: ننتظر المراجعة.', `بسبب ${mark} وتكاليفه هذا العام.`, 'بسبب [a record] وتكاليفه هذا العام'],
+    ] as const) {
+      const of = (named: string | null, reasonWords: string) =>
+        check([], [{ ...DECIDED, quotes: [{ message: 'M1', words: decided }], question: 'x', chosen: 'x', reasonWords }], { messages: [message('m-1', HANA.id, words, { named: [named] })] }).kept.map((k) => k.kind === 'decision' && [k.reason, k.quotes.map((q) => [q.words, q.reason ?? false])]);
+      const quotes = [[decided, false], [reason, true]];
+      expect(of(null, reads)).toEqual([[null, quotes]]);
+      // The words around it are its reason still, and so is what the whole team reads.
+      expect(of(null, reads.replace(/^.*\] /u, ''))).toEqual([[reads.replace(/^.*\] /u, ''), quotes]]);
+      expect(of('Host the portal', reads.replace('[a record]', 'Host the portal'))).toEqual([[reads.replace('[a record]', 'Host the portal'), quotes]]);
+    }
+    // Someone who writes the same signs by hand names no record.
+    const typed = 'Decided: we wait. Because of [a record] and its costs.';
+    expect(check([], [{ ...DECIDED, quotes: [{ message: 'M1', words: 'Decided: we wait.' }], reasonWords: 'Because of [a record] and its costs' }], { messages: [message('m-1', HANA.id, typed)] }).kept).toMatchObject([{ reason: 'Because of [a record] and its costs' }]);
+  });
+
+  it('keep a promise that trails off, whichever way its dots are written', () => {
+    for (const [words, title, dateWords] of [
+      ['I will send the interface list by Thursday...', 'Send the interface list', 'by Thursday'],
+      ['I will send the interface list by Thursday…', 'Send the interface list', 'by Thursday'],
+      ['سأرسل قائمة الواجهات يوم الخميس...', 'قائمة الواجهات', 'يوم الخميس'],
+      ['سأرسل قائمة الواجهات يوم الخميس…', 'قائمة الواجهات', 'يوم الخميس'],
+    ] as const)
+      for (const quote of [words, words.replace('...', '…'), words.replace('…', '...')])
+        expect([quote, check([{ ...PROMISE, quotes: [{ message: 'M1', words: quote }], title, dateWords }], [], { messages: [message('m-1', YOUSEF.id, `Hello. ${words}`)] })]).toMatchObject([quote, { kept: [{ title, asSaid: false, due: '2027-03-11', quotes: [{ messageId: 'm-1', words }] }], dropped: [] }]);
+  });
+
+  it('leave the day to the person, with no words beside it, where those that name it are too many to show or name a record that not everyone may read', () => {
+    const long = { en: `I will finish the call list ${'and the slides for the clinics '.repeat(7)}next week.`, ar: `سأنهي قائمة المكالمات ${'وشرائح العيادات الثلاث '.repeat(10)}خلال الأسبوع القادم.` };
+    for (const [words, title, dateWords, kept] of [
+      [long.en, 'Finish the call list', long.en, null],
+      [long.en, 'Finish the call list', 'next week', 'next week'],
+      [long.ar, 'قائمة المكالمات', long.ar, null],
+      [long.ar, 'قائمة المكالمات', 'خلال الأسبوع القادم', 'خلال الأسبوع القادم'],
+      [`I will finish the call list once ${RECORD_MARK} is agreed.`, 'Finish the call list', 'once [a record] is agreed', null],
+      [`سأنهي قائمة المكالمات بعد اعتماد ${RECORD_MARK}.`, 'قائمة المكالمات', 'بعد اعتماد [a record]', null],
+    ] as const) {
+      const c = check([{ ...PROMISE, quotes: [{ message: 'M1', words: words.replace(RECORD_MARK, '[a record]') }], title, dateWords }], [], { messages: [message('m-1', YOUSEF.id, words, { named: [null] })] });
+      expect([dateWords, c]).toMatchObject([dateWords, { kept: [{ title, dateWords: kept, due: null, quotes: [{ words }] }], dropped: [] }]);
+    }
+  });
+
   it('read no day from words edited on a later day, unless both days give the same one', () => {
     const edited = (words: string, dateWords: string) => check([{ ...PROMISE, quotes: [{ message: 'M1', words }], dateWords }], [], { messages: [message('m', YOUSEF.id, words, { editedOn: '2027-03-10' })] }).kept;
     expect(edited('I will send the interface list tomorrow.', 'tomorrow')).toMatchObject([{ due: null, dateWords: 'tomorrow' }]);
@@ -198,7 +243,22 @@ describe('the checks', () => {
 
   it('give a quote back in the message’s own characters, its marks included', () => {
     const quote = { message: 'M1', words: 'Section 5 of Write the solution design document is half written.' };
-    expect(check([{ ...PROMISE, quotes: [quote, PROMISE.quotes[0]!] }]).kept[0]!.quotes[0]).toEqual({ messageId: 'm-list', words: `Section 5 of ${RECORD_MARK} is half written.` });
+    expect(check([{ ...PROMISE, quotes: [quote, PROMISE.quotes[0]!] }]).kept[0]!.quotes[0]).toEqual({ messageId: 'm-list', words: `Section 5 of ${RECORD_MARK} is half written.`, before: 0 });
+  });
+
+  it('say how many records their message names before each quote, by which two sentences that differ only in the task they name are two', () => {
+    for (const [words, says, title, dateWords] of [
+      [`After ${RECORD_MARK}: I will finish ${RECORD_MARK} by Thursday. I will finish ${RECORD_MARK} by Thursday.`, (task: string) => `I will finish ${task} by Thursday.`, (task: string) => `Finish ${task}`, 'by Thursday'],
+      [`بعد ${RECORD_MARK}.\nسأنهي ${RECORD_MARK} يوم الخميس. سأنهي ${RECORD_MARK} يوم الخميس.`, (task: string) => `سأنهي ${task} يوم الخميس.`, (task: string) => task, 'يوم الخميس'],
+    ] as const) {
+      const messages = [message('m-1', YOUSEF.id, words, { named: [null, 'Print the badges', 'Install the racks'] })];
+      const both = ['Print the badges', 'Install the racks'].map((task): Commitment => ({ ...PROMISE, quotes: [{ message: 'M1', words: says(task) }], title: title(task), dateWords }));
+      const { kept, dropped } = check(both, [], { messages });
+      expect(dropped).toEqual([]);
+      expect(kept.map((k) => k.kind === 'commitment' && [k.title, k.asSaid, k.alone, k.quotes[0]!.before])).toEqual([[title('Print the badges'), false, [], words.startsWith('After') ? 0 : 1], [title('Install the racks'), false, [], 2]]);
+      // Named to nobody, they read the same to Deputy, and are the first of the two.
+      expect(check(both.map((c) => ({ ...c, quotes: [{ message: 'M1', words: says('[a record]') }] })), [], { messages: [{ ...messages[0]!, named: [null, null, null] }] })).toMatchObject({ kept: [{ quotes: [{ before: words.startsWith('After') ? 0 : 1 }] }], dropped: ['repeats'] });
+    }
   });
 
   it('drop what names a message, a person or a record it was not given, and a quote that is not in its message word for word', () => {
@@ -250,7 +310,7 @@ describe('what a card says', () => {
   const called = (words: string, title: string, others: string[] = []) => {
     const messages = [...others.map((o, i) => message(`m-${i}`, HANA.id, o)), message('m-his', YOUSEF.id, words)];
     const { kept } = check([{ ...PROMISE, quotes: [{ message: `M${messages.length}`, words }], title, dateWords: 'none' }], [], { messages });
-    expect(kept.map((k) => k.quotes)).toEqual([[{ messageId: 'm-his', words }]]);
+    expect(kept.map((k) => k.quotes)).toEqual([[{ messageId: 'm-his', words, before: 0 }]]);
     return kept.map((k) => [k.kind === 'commitment' && k.title, k.asSaid])[0];
   };
 
@@ -289,6 +349,9 @@ describe('what a card says', () => {
     const named = (name: string | null, title: string) => check([{ ...PROMISE, quotes: [{ message: 'M1', words: `I will send ${name ?? '[a record]'} to the clinics.` }], title, dateWords: 'none' }], [], { messages: [message('m-1', YOUSEF.id, words, { named: [name] })] }).kept;
     expect(named('The interface list', 'Send the interface list')).toMatchObject([{ title: 'Send the interface list', asSaid: false }]);
     expect(named(null, 'Send a record to the clinics')).toMatchObject([{ title: 'I will send to the clinics', asSaid: true, quotes: [{ words }] }]);
+    // Nor where the sentence says "record" itself.
+    const itself = check([{ ...PROMISE, quotes: [{ message: 'M1', words: 'I will send the record [a record] today.' }], title: 'Send the record [a record]', dateWords: 'none' }], [], { messages: [message('m-1', YOUSEF.id, `I will send the record ${RECORD_MARK} today.`, { named: [null] })] });
+    expect(itself.kept).toMatchObject([{ title: 'I will send the record today', asSaid: true }]);
     const only = check([{ ...PROMISE, quotes: [{ message: 'M1', words: '[a record]' }], title: 'Do it', dateWords: 'none' }], [], { messages: [message('m-1', YOUSEF.id, RECORD_MARK, { named: [null] })] });
     expect(only).toEqual({ kept: [], dropped: ['quote'] });
   });

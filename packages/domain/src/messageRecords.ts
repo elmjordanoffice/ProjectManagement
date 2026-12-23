@@ -50,6 +50,8 @@ export const RECORD_LIMITS = {
   quotes: 3,
   /** Why a decision was made. */
   reason: 2000,
+  /** The words a date was read from. */
+  dateWords: 200,
   /** The title code takes from a message's first sentence, in characters. */
   title: 120,
   /** "Already in the project". */
@@ -112,7 +114,7 @@ export const WaitsSchema = z.discriminatedUnion('who', [
 export type RecordWaits = z.infer<typeof WaitsSchema>;
 
 /** The words a date was read from, which are always shown beside it. */
-const DateWordsSchema = lines(200);
+const DateWordsSchema = lines(RECORD_LIMITS.dateWords);
 
 export const RECORD_FIELDS = {
   commitment: z.strictObject({

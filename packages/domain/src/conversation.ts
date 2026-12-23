@@ -211,6 +211,8 @@ export function announcementOnToday(m: Pick<MessageFacts, 'announcement' | 'remo
  * reader sees, or not, under their own access (E154).
  */
 export const RECORD_MARK = '\uFFFC';
+/** How many records some words name. */
+export const marksIn = (words: string): number => words.split(RECORD_MARK).length - 1;
 
 /** Words as they are kept: one kind of line end, nothing blank at either end, and no null character, which the database cannot hold. */
 export function cleanWords(text: string): string {
@@ -244,7 +246,7 @@ export function draftRefusal(draft: MessageDraft): ConversationRefusal | null {
   if (words === '' && draft.files.length === 0) return 'messageEmpty';
   if (wordsLength(words) > CONVERSATION_LIMITS.words) return 'messageTooLong';
   if (draft.files.length > CONVERSATION_LIMITS.files) return 'tooManyFiles';
-  if (draft.records.length > CONVERSATION_LIMITS.records || draft.records.length !== words.split(RECORD_MARK).length - 1) return 'badReferences';
+  if (draft.records.length > CONVERSATION_LIMITS.records || draft.records.length !== marksIn(words)) return 'badReferences';
   return null;
 }
 

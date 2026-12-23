@@ -26,7 +26,7 @@
 import { z } from 'zod';
 import { findQuote, foldPlain } from '@almodeer/documents';
 import {
-  alikeRecords, dueSaid, holdsPromise, onePromise, RECORD_LIMITS, RECORD_MARK, sentencesAround, sentencesIn, tellingWords, titleFrom, weekdayOf, type Promised, type WorkCalendar,
+  alikeRecords, dueSaid, holdsPromise, marksIn, onePromise, RECORD_LIMITS, RECORD_MARK, sentencesAround, sentencesIn, tellingWords, titleFrom, weekdayOf, type Promised, type WorkCalendar,
 } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import { addressesReader } from './askWords';
@@ -148,6 +148,8 @@ export type ConversationDrop = 'unknown_ref' | 'quote' | 'owner' | 'date_words' 
 export interface CardQuote {
   messageId: string;
   words: string;
+  /** How many records its message names before these words: which ones their marks stand for. */
+  before: number;
   asked?: true;
   reason?: true;
 }
@@ -217,6 +219,9 @@ function reads({ m, start, end }: Part): string {
   const { written, from } = readable(m);
   return written.slice(from.findIndex((at) => at >= start), from.findLastIndex((at) => at < end) + 1);
 }
+/** Whether a stretch of a message names a record that Deputy was not given by name: what it wrote of those words would say "a record" for it. */
+const namesUnnamed = (m: ConversationMessage, start: number, end: number) =>
+  m.named.slice(marksIn(m.words.slice(0, start)), marksIn(m.words.slice(0, end))).some((name) => name === null);
 /** The same as a title may hold them: a record that not everyone may read is left out. */
 const says = (parts: readonly Part[]) => parts.map((p) => reads(p).replaceAll(A_RECORD, ' ').replace(/[ \t]{2,}/g, ' ')).join('\n');
 const meet = (a: Part, b: Part) => a.m === b.m && a.start < b.end && b.start < a.end;
@@ -351,6 +356,8 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
       if (!parts.some((p) => foldPlain(reads(p)).includes(foldPlain(dateWords!)))) return 'date_words';
       const read = dueSaid(parts.map((p) => ({ text: readable(p.m).written, quote: reads(p), on: p.m.on, editedOn: p.m.editedOn ?? null })), dateWords, input.calendar);
       if (read) ({ on: due, words: dateWords } = read);
+      // Too many to stand beside a day, or with a record among them that nobody is told the name of: the day is asked for without them.
+      if (dateWords.length > RECORD_LIMITS.dateWords || dateWords.includes(A_RECORD)) [due, dateWords] = [null, null];
     }
     if (wayValuesMissing(title, says(parts)).length > 0) return 'unsupported_value';
     if (saysWhatItMayNot(title)) return 'person';
@@ -375,13 +382,14 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
       // From a message that states the decision where one says it, else from any other given.
       const near = [...found.map((p) => p.m), ...input.messages].map((m) => sentencesWith(m, d.reasonWords, 'reason')).find((p) => p !== null);
       if (!near) return 'quote';
-      const { text, written } = readable(near.m);
+      const { text, written, from, to } = readable(near.m);
       const at = findQuote(text, d.reasonWords);
       const words = at.ok ? written.slice(at.start, at.end) : '';
       if (words.length > RECORD_LIMITS.reason) return 'too_long';
-      // One in a third message is left to the person, since a card rests on two at most.
+      // One in a third message is left to the person, since a card rests on two at most; and so is one that names a record
+      // not everyone may read, whose sentence is on the card for the person to put otherwise.
       const all = joined(parts, near);
-      if (fits(all)) [parts, reason] = [all, words];
+      if (fits(all)) [parts, reason] = [all, at.ok && !namesUnnamed(near.m, from[at.start]!, to[at.end - 1]!) ? words : null];
     }
     return { kind: 'decision', parts, wrote: question, chosen, reason };
   };
@@ -421,13 +429,14 @@ export function checkConversation(raw: ConversationProposalsOutput, input: Propo
   };
   const kept = cards.map((card): CheckedConversationProposal => {
     const said = says(card.parts);
-    const asSaid = !inOwnWords(card.wrote, said);
+    const stands = (text: string) => !text.includes(A_RECORD) && inOwnWords(text, said);
+    const asSaid = !stands(card.wrote);
     const called = asSaid ? sentenceOf(card.kind, card.parts) : card.wrote;
-    const quotes = inOrder(card.parts).map(({ m, start, end, as }): CardQuote => ({ messageId: m.id, words: m.words.slice(start, end), ...(as === 'said' ? {} : { [as]: true }) }));
+    const quotes = inOrder(card.parts).map(({ m, start, end, as }): CardQuote => ({ messageId: m.id, words: m.words.slice(start, end), before: marksIn(m.words.slice(0, start)), ...(as === 'said' ? {} : { [as]: true }) }));
     const holds = { quotes, asSaid, alone: alone(card) };
     return card.kind === 'commitment'
       ? { kind: card.kind, ...holds, ownerPersonId: card.ownerPersonId, title: called, dateWords: card.dateWords, due: card.due }
-      : { kind: card.kind, ...holds, question: called, chosen: inOwnWords(card.chosen, said) ? card.chosen : null, reason: card.reason };
+      : { kind: card.kind, ...holds, question: called, chosen: stands(card.chosen) ? card.chosen : null, reason: card.reason };
   });
   return { kept, dropped };
 }
