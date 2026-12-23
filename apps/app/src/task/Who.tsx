@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { corners } from '@almodeer/tokens';
 import { Act, Acts, Field, Filter } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
+import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -31,7 +32,7 @@ export function Who() {
   const can = canEdit && !task.summary;
   const busy = useQuery(trpc.plan.busy.queryOptions({ taskId: task.id }, { enabled: can }));
   const peaks = new Map(busy.data?.map((b) => [b.personId, b.peakPercent]));
-  const give = (id: string, share: number | null) => void change('who', () => actions.assign(task, id, share));
+  const give = (id: string, share: number | null) => void change('who', () => actions.assign(task, id, share)).then((done) => done && land('who'));
   const others = snapshot.people.filter((p) => !owners.some((o) => o.id === p.id));
   const asked = plain(query.trim());
   const found = asked ? others.filter((p) => plain(`${p.name} ${p.roleTitle ?? ''}`).includes(asked)) : others;
@@ -42,7 +43,7 @@ export function Who() {
     <View>
       {owners.length ? (
         <View>
-          <Heading>{s.on}</Heading>
+          <Heading landing="who">{s.on}</Heading>
           <View role="list" aria-label={s.on}>
             {owners.map((o, i) => (
               <On key={o.id} owner={o} first={i === 0} peak={busy.data ? (peaks.get(o.id) ?? 0) : null} onShare={can ? (share) => give(o.id, share) : undefined} />
@@ -55,7 +56,7 @@ export function Who() {
       <Said at="who" />
       {can && others.length ? (
         <Block>
-          <Heading>{owners.length ? s.adding : s.title}</Heading>
+          <Heading landing={owners.length ? undefined : 'who'}>{owners.length ? s.adding : s.title}</Heading>
           {all ? (
             <View style={{ marginTop: 8 }}>
               <Field label={s.find} placeholder={s.find} unlabelled kind="search" value={query} onChange={setQuery} focused />

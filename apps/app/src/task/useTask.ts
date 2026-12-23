@@ -9,6 +9,7 @@ import { useLook } from '../kit/look';
 import { useManages, type ForTask } from '../living/data';
 import { useTRPC } from '../lib/trpc';
 import { calendarOf, usePlan, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { usePlanActions, type Saved } from '../plan/actions';
 import { useHeard, type PlanSaid } from '../plan/said';
 import { refreshFromPlan } from '../plan/refresh';
 import { rowsOf, standingOf, type ScheduleRow } from '../schedule/work';
@@ -78,6 +79,10 @@ export interface TaskPage {
   saidAt: string | null;
   /** Makes a change to the plan from a part of the panel, so that what came of it is said there. */
   change: <R>(at: string, run: () => Promise<R>) => Promise<R>;
+  /** Records how far it has come, from a part of the panel. */
+  progress: (at: string, from: PlanTask, change: { status?: PlanTask['status']; percent?: number }) => Promise<Saved | null>;
+  /** Puts back what it stood at before it was marked done here. */
+  notDone: (() => void) | null;
   say: (at: string, said: PlanSaid) => void;
   hush: () => void;
 }
@@ -102,11 +107,13 @@ export function useTask(taskId: string, { see, close }: { see: (taskId: string) 
   const commitments = useCommitments().data;
   const manages = useManages();
   const readOnly = useContext(ReadOnlyContext);
+  const actions = usePlanActions();
   const [step, setStep] = useState<Step>({ at: 'task' });
   const [open, setOpen] = useState(NONE);
   const [heard, letGo] = useHeard();
   const [own, setOwn] = useState<PlanSaid | null>(null);
   const [saidAt, setSaidAt] = useState<string | null>(null);
+  const [notDone, setNotDone] = useState<Saved | null>(null);
   // Another task in this one's place opens as itself, with nothing of the last one's.
   const [shown, setShown] = useState(taskId);
   if (shown !== taskId) {
@@ -115,6 +122,7 @@ export function useTask(taskId: string, { see, close }: { see: (taskId: string) 
     setOpen(NONE);
     setOwn(null);
     setSaidAt(null);
+    setNotDone(null);
   }
   const task = snapshot?.tasks.find((t) => t.id === taskId);
   const owed = !!task?.milestone && task.owedToPartyId !== null && manages;
@@ -135,6 +143,13 @@ export function useTask(taskId: string, { see, close }: { see: (taskId: string) 
   const owners = ownersOf(task, snapshot, c);
   const mine = owners.find((o) => o.me) ?? null;
   const canEdit = snapshot.canEdit && !readOnly;
+  const refresh = () => Promise.all([refreshFromPlan(qc, trpc), qc.invalidateQueries(trpc.notHeard.pathFilter())]);
+  const change: TaskPage['change'] = (at, run) => {
+    setOwn(null);
+    letGo();
+    setSaidAt(at);
+    return run();
+  };
   const page: TaskPage = {
     w,
     m,
@@ -175,19 +190,23 @@ export function useTask(taskId: string, { see, close }: { see: (taskId: string) 
       }),
     see,
     close,
-    refresh: () => Promise.all([refreshFromPlan(qc, trpc), qc.invalidateQueries(trpc.notHeard.pathFilter())]),
+    refresh,
     said: own ?? heard,
     saidAt,
-    change: (at, run) => {
-      setOwn(null);
-      letGo();
-      setSaidAt(at);
-      return run();
+    change,
+    progress: async (at, from, to) => {
+      const saved = await change(at, () => actions.setProgress(from, to));
+      if (saved) setNotDone(to.status === 'done' || to.percent === 100 ? saved : null);
+      void refresh();
+      return saved;
     },
+    notDone: task.status === 'done' ? (notDone?.undo ?? null) : null,
     say: (at, said) => {
       letGo();
       setSaidAt(at);
-      setOwn(said);
+      // Once it is undone, that is what there is to say.
+      const { undo } = said;
+      setOwn(undo ? { ...said, undo: () => (setOwn(null), undo()) } : said);
     },
     hush: () => {
       setOwn(null);

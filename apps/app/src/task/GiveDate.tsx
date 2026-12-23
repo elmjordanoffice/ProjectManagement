@@ -7,6 +7,7 @@ import { dayNumber, isoOf } from '../plan/scale';
 import { useWhy, WhyField } from './Offer';
 import { Percent } from './Share';
 import { Block } from './parts';
+import { useSpots, type Spots } from './spots';
 import { ThenRows } from './ThenRows';
 import { useAnswer } from './useAnswer';
 import { useTaskPage } from './useTask';
@@ -20,6 +21,7 @@ export function useGiveDate(owner: Owner | null) {
   const page = useTaskPage();
   const { w, task, go } = page;
   const answer = useAnswer(owner);
+  const { spot, goTo } = useSpots();
   const why = useWhy(owner);
   const [on, setOn] = useState<string | null>(null);
   const [percent, setPercent] = useState<number | null>(null);
@@ -40,16 +42,16 @@ export function useGiveDate(owner: Owner | null) {
     foot: (
       <View style={{ gap: 10 }}>
         {answer.error ? <NotSaved error={answer.error} /> : null}
-        <Go wide onPress={save} waiting={answer.pending} notYet={on ? null : w.give.first}>
+        <Go wide onPress={save} waiting={answer.pending} notYet={on ? null : w.give.first} missing={() => goTo('day')}>
           {answer.error ? w.question.again : on ? w.fill(w.give.save, { date: w.long(on) }) : w.give.saveNone}
         </Go>
       </View>
     ),
-    body: owner ? <Give owner={owner} on={on} onDay={setOn} share={share} onShare={setPercent} why={why} /> : null,
+    body: owner ? <Give owner={owner} on={on} onDay={setOn} share={share} onShare={setPercent} why={why} spot={spot} /> : null,
   };
 }
 
-function Give({ owner, on, onDay, share, onShare, why }: { owner: Owner; on: string | null; onDay: (on: string | null) => void; share: number; onShare: (percent: number) => void; why: ReturnType<typeof useWhy> }) {
+function Give({ owner, on, onDay, share, onShare, why, spot }: { owner: Owner; on: string | null; onDay: (on: string | null) => void; share: number; onShare: (percent: number) => void; why: ReturnType<typeof useWhy>; spot: Spots['spot'] }) {
   const { w, c, task, today, calendar } = useTaskPage();
   const g = w.give;
   const due = c?.due ?? task.due ?? task.finish;
@@ -79,9 +81,9 @@ function Give({ owner, on, onDay, share, onShare, why }: { owner: Owner; on: str
         )}
         {before ? <Words tone="mute">{` ${before}`}</Words> : null}
       </Words>
-      <Block gap={14}>
+      <View ref={spot('day')} style={{ marginTop: 14 }}>
         <DayRuler today={today} value={on} onChange={onDay} label={g.day} last={last} calendar={calendar} notes={notes} />
-      </Block>
+      </View>
       {on ? (
         <Block gap={30}>
           <ThenRows on={on} />

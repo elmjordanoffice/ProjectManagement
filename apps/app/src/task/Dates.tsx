@@ -4,6 +4,7 @@ import { formatDate, isolate, type TaskPanelWords } from '@almodeer/i18n';
 import { DayRuler } from '../drawings/chain';
 import { Act, Acts, Answers, Choices, DayField, Field, PickField, Second } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
+import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { parseDay } from '../lib/dates';
@@ -346,7 +347,13 @@ function Facts({ task, started }: { task: PlanTask; started: string | null }) {
         return (
           <View key={row.id}>
             <Fact name={row.name} value={row.value} first={i === 0} open={open === row.id} onPress={row.can ? () => setOpen(open === row.id ? null : row.id) : undefined} said={row.can ? w.fill(d.change, { name: row.name, value: row.value }) : undefined} landing={at}>
-              <Edit onDone={() => setOpen(null)} at={at} />
+              <Edit
+                at={at}
+                onDone={() => {
+                  setOpen(null);
+                  land(at);
+                }}
+              />
             </Fact>
             <Said at={at} />
           </View>

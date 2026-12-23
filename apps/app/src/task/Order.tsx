@@ -5,6 +5,7 @@ import type { LinkKind } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
 import { Act, Acts, Answers, Choices, Either, Field, Go, Menu, Row, Rows } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
+import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -13,6 +14,7 @@ import type { PlanLink } from '../plan/data';
 import { parseLag } from '../plan/format';
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
 import { Block, Fold, Heading, Said } from './parts';
+import { useSpots } from './spots';
 import { useTaskPage } from './useTask';
 
 const KINDS = ['FS', 'SS', 'FF', 'SF'] as const;
@@ -80,7 +82,7 @@ function Linked({ title, links, other }: { title: string; links: readonly PlanLi
                       button={(way) => <Round icon={DotsThreeIcon} label={ways} onPress={way.onPress} size={18} />}
                       groups={[
                         [{ words: w.order.change, icon: PencilSimpleIcon, onPress: () => go({ at: 'link', id: link.id }) }],
-                        [{ words: w.order.removeLink, icon: TrashIcon, onPress: () => void change('order', () => actions.removeLink(link)) }],
+                        [{ words: w.order.removeLink, icon: TrashIcon, onPress: () => void change('order', () => actions.removeLink(link)).then((gone) => gone && land('order')) }],
                       ]}
                     />
                   </View>
@@ -94,11 +96,18 @@ function Linked({ title, links, other }: { title: string; links: readonly PlanLi
   );
 }
 
+/** Back to the task, where what the change did stands beside its links. */
+const backToOrder = (go: (step: { at: 'task' }) => void) => {
+  go({ at: 'task' });
+  land('order');
+};
+
 /** The link being changed, as the panel shows it: how the two are tied and how far apart. Null while none is. */
 export function useLinkForm(id: string | null) {
   const { m } = useLook();
-  const { w, snapshot, byId, task, go, change } = useTaskPage();
+  const { w, snapshot, byId, task, go, change, say } = useTaskPage();
   const actions = usePlanActions();
+  const { spot, goTo } = useSpots();
   const link = snapshot.links.find((l) => l.id === id);
   const [began, setBegan] = useState(link);
   const [kind, setKind] = useState<LinkKind>(link?.type ?? 'FS');
@@ -113,21 +122,24 @@ export function useLinkForm(id: string | null) {
   }
   if (!link || !began) return null;
   const o = w.order;
+  const seen = () => backToOrder(go);
   const other = byId.get(link.predecessorId === task.id ? link.successorId : link.predecessorId)?.name ?? '';
   const lag = parseLag(gap);
   const save = async () => {
     if (lag === null) return;
     setBusy(true);
-    const kept = await change('link', () => actions.updateLink(began, { type: kind, lag, lagUnit: unit }));
+    const kept = await change('order', () => actions.updateLink(began, { type: kind, lag, lagUnit: unit }));
     setBusy(false);
-    if (kept) go({ at: 'task' });
+    if (!kept) return;
+    say('order', { tone: 'success', words: w.dates.saved, undo: kept.undo });
+    seen();
   };
   return {
     title: w.named(o.ways, other),
     foot: (
       <View style={{ gap: 8 }}>
-        <Said at="link" />
-        <Go wide onPress={() => void save()} waiting={busy} notYet={lag === null ? (unit === '%' ? o.badShare : o.badGap) : null}>
+        <Said at="order" />
+        <Go wide onPress={() => void save()} waiting={busy} notYet={lag === null ? (unit === '%' ? o.badShare : o.badGap) : null} missing={() => goTo('gap')}>
           {o.save}
         </Go>
       </View>
@@ -139,7 +151,9 @@ export function useLinkForm(id: string | null) {
           <Choices label={o.kind} chosen={kind} onChoose={setKind} choices={KINDS.map((k) => ({ id: k, words: m.plan.linkTypes[k], note: m.plan.linkTypeHints[k] }))} />
         </View>
         <Block>
-          <Field label={o.gap} help={o.gapHelp} value={gap} onChange={setGap} error={lag === null ? (unit === '%' ? o.badShare : o.badGap) : null} />
+          <View ref={spot('gap')}>
+            <Field label={o.gap} help={o.gapHelp} value={gap} onChange={setGap} error={lag === null ? (unit === '%' ? o.badShare : o.badGap) : null} />
+          </View>
           <View style={{ marginTop: 12, alignItems: 'flex-start' }}>
             <Either label={o.gap} ways={(['d', '%'] as const).map((u) => ({ id: u, words: u === 'd' ? m.plan.lagDays : m.plan.lagPercent }))} chosen={unit} onChoose={setUnit} />
           </View>
@@ -157,12 +171,13 @@ export function AddLink() {
   const [way, setWay] = useState<'before' | 'after'>('before');
   const [query, setQuery] = useState('');
   const o = w.order;
+  const seen = () => backToOrder(go);
   const taken = new Set([task.id, ...snapshot.links.flatMap((l) => (way === 'before' ? (l.successorId === task.id ? [l.predecessorId] : []) : l.predecessorId === task.id ? [l.successorId] : []))]);
   const asked = query.trim().toLowerCase();
   const found = snapshot.tasks.filter((t) => !t.summary && !taken.has(t.id) && (!asked || String(t.row) === asked || t.name.toLowerCase().includes(asked))).slice(0, FOUND);
   const add = async (id: string) => {
     const made = await change('order', () => actions.addLink(way === 'before' ? { predecessorId: id, successorId: task.id } : { predecessorId: task.id, successorId: id }));
-    if (made) go({ at: 'task' });
+    if (made) seen();
   };
   return (
     <>

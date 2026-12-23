@@ -6,11 +6,11 @@ import { usePlace } from '../kit/parts/landing';
 import { Warning } from '../kit/parts/Warning';
 import { useLook } from '../kit/look';
 import { Target, type TargetNode } from '../kit/Target';
-import { Words, type Tone } from '../kit/Words';
+import { Words, type TextNode, type Tone } from '../kit/Words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
-import { isWeb } from '../ui/web';
+import { isWeb, web } from '../ui/web';
 import { useTaskPage, type FoldId } from './useTask';
 import type { FaceSide } from './view';
 
@@ -23,9 +23,10 @@ export function Block({ children, gap = 24 }: { children: ReactNode; gap?: numbe
 }
 
 /** The words over a short list. */
-export function Heading({ children }: { children: ReactNode }) {
+export function Heading({ children, landing }: { children: ReactNode; landing?: string }) {
+  const node = usePlace<TextNode>(landing);
   return (
-    <Words as="note" weight="600" heading={3} balance={false}>
+    <Words ref={node} landing={landing !== undefined} as="note" weight="600" heading={3} balance={false}>
       {children}
     </Words>
   );
@@ -107,21 +108,31 @@ export function Fact({ name, value, tone, first = false, said, open = false, onP
   );
 }
 
+/** Clear of the panel's head, and of the fade over its foot. */
+const CLEAR = web({ scrollMarginTop: 14, scrollMarginBottom: 34 });
+
 /** What the last change made in this part did, or why it wasn't made. */
 export function Said({ at }: { at: string }) {
   const { said, saidAt } = useTaskPage();
   const tell = useTell();
   const here = said && saidAt === at ? said : null;
+  const node = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
-    if (here?.tone === 'success') tell(here.words);
+    if (!here) return;
+    if (here.tone === 'success') tell(here.words);
+    // It is seen wherever it stands in the panel, once what was pressed has given way to it.
+    const wait = setTimeout(() => {
+      if (isWeb) (node.current as unknown as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+    }, 60);
+    return () => clearTimeout(wait);
   }, [here, tell]);
   if (!here) return null;
   return here.tone === 'success' ? (
-    <View style={{ marginTop: 6 }}>
-      <Done words={here.words} undo={here.undo} />
+    <View ref={node} style={[{ marginTop: 6 }, CLEAR]}>
+      <Done words={here.words} undo={here.undo} landing={at} />
     </View>
   ) : (
-    <View role="alert" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }}>
+    <View ref={node} role="alert" style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }, CLEAR]}>
       <Warning beside="note" size={18} />
       <Words as="note" weight="600" style={{ flexShrink: 1 }}>
         {here.words}

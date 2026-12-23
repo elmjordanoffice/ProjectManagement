@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Stone } from '../drawings/marks';
 import { usePrivateReviews } from '../foresight/data';
+import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Field, Go, Loading, NotLoaded, Panel } from '../kit/parts';
 import { Target } from '../kit/Target';
@@ -30,6 +31,7 @@ import { Path } from './Path';
 import { usePathForm } from './PathForms';
 import { Question, useAskingHelp } from './Question';
 import { Share } from './Share';
+import { useSpots } from './spots';
 import { SprintsFold } from './Sprints';
 import { TaskPageProvider, useTask, useTaskPage, type TaskPage } from './useTask';
 import { canUpdateProgress, pastDates, troubled } from './view';
@@ -247,7 +249,7 @@ function ReviewRow() {
 
 /** What is done with the whole of it. */
 function useMore() {
-  const { w, m, task, snapshot, canEdit, readOnly, owners, acceptance, go, close, change, refresh } = useTaskPage();
+  const { w, m, task, snapshot, canEdit, readOnly, owners, acceptance, go, close, progress } = useTaskPage();
   const actions = usePlanActions();
   const router = useRouter();
   const can = canUpdateProgress(snapshot, task) && !readOnly;
@@ -261,7 +263,7 @@ function useMore() {
           words: w.states[status],
           on: now === status,
           onPress: () => {
-            if (now !== status) void change('task', () => actions.setProgress(task, { status })).then(() => refresh());
+            if (now !== status) void progress('task', task, { status });
           },
         }))
       : [],
@@ -286,7 +288,8 @@ function useMore() {
             icon: TrashIcon,
             onPress: () => {
               close();
-              void actions.deleteTasks([task]);
+              // The row it was opened from goes with it.
+              void actions.deleteTasks([task]).then(() => land('deleted'));
             },
           },
         ]
@@ -301,6 +304,7 @@ function useNameForm(on: boolean) {
   const [draft, setDraft] = useDraft(`${task.id} name`);
   const [began, setBegan] = useState({ name: task.name, version: task.version, on });
   const [busy, setBusy] = useState(false);
+  const { spot, goTo } = useSpots();
   if (began.on !== on) setBegan({ name: task.name, version: task.version, on });
   const words = draft || began.name;
   const [emptied, setEmptied] = useState(false);
@@ -325,22 +329,24 @@ function useNameForm(on: boolean) {
     foot: (
       <View style={{ gap: 8 }}>
         <Said at="name" />
-        <Go wide onPress={() => void save()} waiting={busy} notYet={shown.trim() ? null : w.name.needed}>
+        <Go wide onPress={() => void save()} waiting={busy} notYet={shown.trim() ? null : w.name.needed} missing={() => goTo('name')}>
           {w.name.save}
         </Go>
       </View>
     ),
     body: (
-      <Field
-        label={w.name.label}
-        value={shown}
-        onChange={(next) => {
-          setEmptied(!next);
-          setDraft(next);
-        }}
-        onSubmit={() => void save()}
-        focused
-      />
+      <View ref={spot('name')}>
+        <Field
+          label={w.name.label}
+          value={shown}
+          onChange={(next) => {
+            setEmptied(!next);
+            setDraft(next);
+          }}
+          onSubmit={() => void save()}
+          focused
+        />
+      </View>
     ),
   };
 }

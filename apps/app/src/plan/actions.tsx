@@ -92,7 +92,7 @@ export interface PlanActions {
   outdent: (tasks: PlanTask[]) => Promise<boolean>;
   move: (tasks: PlanTask[], direction: 'up' | 'down') => Promise<boolean>;
   addLink: (input: { predecessorId: string; successorId: string; type?: LinkType; lag?: number; lagUnit?: LagUnit }) => Promise<boolean>;
-  updateLink: (link: PlanLink, change: { type: LinkType; lag: number; lagUnit: LagUnit }) => Promise<boolean>;
+  updateLink: (link: PlanLink, change: { type: LinkType; lag: number; lagUnit: LagUnit }) => Promise<Saved | null>;
   removeLink: (link: PlanLink) => Promise<boolean>;
   /**
    * Sets a task's predecessors from MS Project notation, as of when the edit began: the row numbers
@@ -521,9 +521,10 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       },
 
       addLink: async (input) => {
+        let id: number | null = null;
         const result = await attempt(async () => {
           const added = await client.plan.addLink.mutate({ type: 'FS', lag: 0, lagUnit: 'd', ...input });
-          keep({
+          id = keep({
             before: null,
             after: { id: added.id, version: added.version },
             revert: async (expected) => {
@@ -538,14 +539,15 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         if (!result) return false;
         const snap = latest();
         const name = (id: string) => snap?.tasks.find((x) => x.id === id)?.name ?? '';
-        toast.success(interpolate(t.m.plan.linked, { before: name(input.predecessorId), after: name(input.successorId) }));
+        say(interpolate(t.m.plan.linked, { before: name(input.predecessorId), after: name(input.successorId) }), id);
         return true;
       },
 
       updateLink: async (link, change) => {
+        let id: number | null = null;
         const result = await attempt(async () => {
           const updated = await client.plan.updateLink.mutate({ linkId: link.id, version: link.version, ...change });
-          keep({
+          id = keep({
             before: { id: link.id, version: link.version },
             after: { id: link.id, version: updated.version },
             revert: async (expected) => {
@@ -559,13 +561,14 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           });
           return updated;
         });
-        return result !== null;
+        return result ? saved(id) : null;
       },
 
       removeLink: async (link) => {
+        let id: number | null = null;
         const ok = await attempt(async () => {
           const removed = await client.plan.removeLink.mutate({ linkId: link.id, version: link.version });
-          keep({
+          id = keep({
             before: { id: link.id, version: link.version },
             after: null,
             // The link comes back with a new id; steps that expected the old one are pointed at it.
@@ -579,7 +582,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           return removed;
         });
         if (!ok) return false;
-        toast.success(t.m.plan.linkRemoved);
+        say(t.m.plan.linkRemoved, id);
         return true;
       },
 

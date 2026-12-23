@@ -1,14 +1,14 @@
 /** How much of a task is done: the figure, a step down and a step up, and its bar. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { Act, Acts, Field, Go } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
+import { land, usePlace } from '../kit/parts/landing';
 import { useTell } from '../kit/parts/tell';
 import { useLook } from '../kit/look';
-import { Target } from '../kit/Target';
+import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
-import { usePlanActions } from '../plan/actions';
 import type { PlanTask } from '../plan/data';
 import { MinusIcon, PlusIcon } from '../ui/icons';
 import { Said } from './parts';
@@ -21,6 +21,10 @@ export function Percent({ value, onChange }: { value: number; onChange?: ((value
   const tell = useTell();
   const s = w.share;
   const [typed, setTyped] = useState<string | null>(null);
+  const typedOut = () => {
+    setTyped(null);
+    land('share');
+  };
   const figure = Number(typed?.trim().replace(/[%٪]/g, '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))));
   const good = typed !== null && typed.trim() !== '' && Number.isInteger(figure) && figure >= 0 && figure <= 100;
   const give = (next: number) => {
@@ -41,27 +45,27 @@ export function Percent({ value, onChange }: { value: number; onChange?: ((value
     <View role="group" aria-label={s.label}>
       {typed !== null ? (
         <View style={{ gap: 10, marginBottom: 12 }}>
-          <Field label={s.field} kind="number" end="%" value={typed} onChange={setTyped} focused onSubmit={() => good && (give(figure), setTyped(null))} error={typed.trim() && !good ? m.plan.errors.badPercent : null} />
+          <Field label={s.field} kind="number" end="%" value={typed} onChange={setTyped} focused onSubmit={() => good && (give(figure), typedOut())} error={typed.trim() && !good ? m.plan.errors.badPercent : null} />
           <Acts>
             <Go
               onPress={() => {
                 if (!good) return;
                 give(figure);
-                setTyped(null);
+                typedOut();
               }}
             >
               {w.dates.save}
             </Go>
-            <Act onPress={() => setTyped(null)}>{m.common.cancel}</Act>
+            <Act onPress={typedOut}>{m.common.cancel}</Act>
           </Acts>
         </View>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: onChange ? 44 : 28, marginBottom: 6 }}>
           <View style={{ flex: 1 }}>
             {onChange ? (
-              <Target to={{ onPress: () => setTyped(String(value)) }} aria-label={w.fill(s.type, { percent: w.percent(value) })} style={({ hovered }) => ({ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginStart: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
+              <Typable said={w.fill(s.type, { percent: w.percent(value) })} onPress={() => setTyped(String(value))}>
                 {words}
-              </Target>
+              </Typable>
             ) : (
               words
             )}
@@ -78,6 +82,17 @@ export function Percent({ value, onChange }: { value: number; onChange?: ((value
         <View style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%', borderRadius: 4, backgroundColor: c.ink }} />
       </View>
     </View>
+  );
+}
+
+/** The figure, pressed to type it; the keyboard comes back to it. */
+function Typable({ said, onPress, children }: { said: string; onPress: () => void; children: ReactNode }) {
+  const { c } = useLook();
+  const node = usePlace<TargetNode>('share');
+  return (
+    <Target ref={node} to={{ onPress }} aria-label={said} style={({ hovered }) => ({ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', marginStart: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
+      {children}
+    </Target>
   );
 }
 
@@ -130,9 +145,8 @@ function usePercent(task: PlanTask, save: (task: PlanTask, percent: number) => P
 
 /** The task's own percent, for whoever may change it. */
 export function Share({ can }: { can: boolean }) {
-  const { task, change } = useTaskPage();
-  const actions = usePlanActions();
-  const [percent, setPercent] = usePercent(task, (from, to) => change('share', () => actions.setProgress(from, { percent: to })));
+  const { task, progress } = useTaskPage();
+  const [percent, setPercent] = usePercent(task, (from, to) => progress('share', from, { percent: to }));
   return (
     <View>
       <Percent value={can ? percent : task.percentComplete} onChange={can ? setPercent : undefined} />

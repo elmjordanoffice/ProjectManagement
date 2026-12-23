@@ -6,8 +6,9 @@ import { mentionRuns, type Confidence } from '@almodeer/domain';
 import { interpolate, isolate, personName } from '@almodeer/i18n';
 import type { StoneState } from '@almodeer/charts';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Done, Filter, Go, Menu, Loading, NotLoaded, NotSaved } from '../kit/parts';
+import { Act, Acts, Filter, Go, Menu, Loading, NotLoaded, NotSaved } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
+import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -15,7 +16,7 @@ import { joinList } from '../plan/format';
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
 import { File } from './Comment';
 import { MentionInput } from './MentionInput';
-import { FaceOf, Fold } from './parts';
+import { FaceOf, Fold, Said } from './parts';
 import { useTaskPage, type ActivityItem } from './useTask';
 import { sideOf } from './view';
 
@@ -54,7 +55,13 @@ function List({ items }: { items: readonly ActivityItem[] }) {
   const [why, setWhy] = useState<string | null>(null);
   if (activity.error) return <NotLoaded error={activity.error} onRetry={activity.retry} />;
   if (!activity.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
-  if (!items.length) return <Words tone="mute">{w.said.none}</Words>;
+  if (!items.length)
+    return (
+      <>
+        <Said at="said" />
+        <Words tone="mute">{w.said.none}</Words>
+      </>
+    );
   const found = kind === 'all' ? items : items.filter((i) => i.kind === OF[kind]);
   const shown = all ? found : found.slice(-SHOWN);
   const v = w.said.views;
@@ -68,6 +75,7 @@ function List({ items }: { items: readonly ActivityItem[] }) {
         onChoose={setKind}
         kinds={[{ id: 'all', words: v.all }, { id: 'comments', words: v.comments }, ...(has('answers') ? [{ id: 'answers' as const, words: v.answers }] : []), { id: 'changes', words: v.changes }]}
       />
+      <Said at="said" />
       {why ? <NotSaved why={why} /> : null}
       {shown.length < found.length ? (
         <Acts>
@@ -95,7 +103,7 @@ function List({ items }: { items: readonly ActivityItem[] }) {
 
 function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'comment' }>; onFail: (why: string) => void }) {
   const { m, locale } = useLook();
-  const { w } = useTaskPage();
+  const { w, say } = useTaskPage();
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
@@ -110,12 +118,19 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
       setWords(null);
     },
   });
-  const remove = useMutation({ mutationFn: () => client.tasks.deleteComment.mutate({ commentId: item.id }), meta: { saysWhy: true }, onSuccess: refetch });
+  const remove = useMutation({
+    mutationFn: () => client.tasks.deleteComment.mutate({ commentId: item.id }),
+    meta: { saysWhy: true },
+    onSuccess: async () => {
+      await refetch();
+      say('said', { tone: 'success', words: w.said.removed });
+      land('said');
+    },
+  });
   const who = item.authorName ?? m.task.someone;
   const save = () => {
     if (words !== null && (words.trim() || item.files.length) && !edit.isPending) edit.mutate(words.trim());
   };
-  if (remove.isSuccess) return <Done words={w.said.removed} />;
   return (
     <View style={{ flexDirection: 'row', gap: 12 }}>
       <FaceOf name={who} side={side(item.authorName)} />

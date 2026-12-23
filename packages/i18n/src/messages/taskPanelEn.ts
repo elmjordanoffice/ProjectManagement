@@ -138,7 +138,7 @@ export const taskPanelEn = {
     first: 'Choose a day first.',
   },
   time: { started: 'Started {date}', plannedFrom: 'Planned from {date}', plannedTo: 'Planned {date}', plannedOn: 'Planned {date}', after: p('{count} day after', '{count} days after') },
-  share: { done: 'done', label: 'How much of it is done', less: 'Less', more: 'More', type: '{percent} done. Press to type it', field: 'Done, in percent' },
+  share: { done: 'done', label: 'How much of it is done', less: 'Less done', more: 'More done', type: '{percent} done. Press to type it', field: 'Done, in percent' },
   waits: {
     on: p('{count} commitment waits on it', '{count} commitments wait on it'),
     onOther: p('{count} commitment waits on it and one other late task', '{count} commitments wait on it and one other late task'),

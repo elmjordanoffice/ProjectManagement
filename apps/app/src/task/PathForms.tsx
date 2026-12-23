@@ -14,6 +14,7 @@ import { useTRPCClient } from '../lib/trpc';
 import { Clause } from './clause';
 import { useLivingWhy } from './Path';
 import { Block } from './parts';
+import { useSpots, type Spots } from './spots';
 import { useTaskPage } from './useTask';
 
 type Form = 'deliver' | 'again' | 'record' | 'count' | 'undeliver';
@@ -27,6 +28,12 @@ const Label = ({ children }: { children: ReactNode }) => (
   </Words>
 );
 
+const Part = ({ at, spot, children }: { at: string; spot: Spots['spot']; children: ReactNode }) => (
+  <View ref={spot(at)} style={{ marginTop: 24 }}>
+    {children}
+  </View>
+);
+
 /** A form of the path, as the panel shows it: what it is called, its fields, its button. Null while no form is open. */
 export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode } | null {
   const { m, locale } = useLook();
@@ -34,6 +41,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
   const client = useTRPCClient();
   const refresh = useRefreshLiving();
   const why = useLivingWhy();
+  const { spot, goTo } = useSpots();
   const f = w.path.form;
   const data = acceptance?.data ?? null;
   const d = data?.delivery ?? null;
@@ -58,7 +66,21 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
   }
   const day = enteredDay(on, { today, ...(at === 'record' ? { from: d?.deliveredOn } : at === 'again' ? { from: d?.defectsOn } : at === 'count' ? { after: d?.reviewDue } : null) });
 
-  const missing = !at || at === 'undeliver' ? null : at === 'record' && !kind ? f.kindFirst : !day.ok ? f.first : at === 'deliver' && !rule ? f.ruleFirst : at === 'deliver' && !pay ? f.payFirst : at === 'record' && kind === 'accepted' && !evidence ? f.evidenceFirst : null;
+  // The first thing that is still to be given: why it has to be, and the part of the form it is in.
+  const lacking =
+    !at || at === 'undeliver'
+      ? null
+      : at === 'record' && !kind
+        ? { why: f.kindFirst, spot: 'kind' }
+        : !day.ok
+          ? { why: f.first, spot: 'day' }
+          : at === 'deliver' && !rule
+            ? { why: f.ruleFirst, spot: 'rule' }
+            : at === 'deliver' && !pay
+              ? { why: f.payFirst, spot: 'pay' }
+              : at === 'record' && kind === 'accepted' && !evidence
+                ? { why: f.evidenceFirst, spot: 'evidence' }
+                : null;
   const save = useMutation({
     mutationFn: async (): Promise<Payment> => {
       if (at === 'undeliver') return void (await client.acceptance.remove.mutate({ id: d!.id, version: d!.version }));
@@ -82,10 +104,14 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
   const party = w.record(data.task.partyName ?? '');
   const early = day.ok || day.problem !== 'early' ? null : at === 'record' ? m.contractErrors.beforeDelivery : at === 'again' ? m.contractErrors.beforeDefects : m.contractErrors.reviewNotEnded;
   const dayError = day.ok ? null : day.problem === 'future' ? m.contractErrors.dateInFuture : (early ?? (tried && day.problem === 'missing' ? f.first : null));
-  const field = (label: string, help?: string) => <DayField label={label} value={on} onChange={setOn} help={help} error={dayError} />;
-  const press = () => {
+  const field = (label: string, help?: string) => (
+    <View ref={spot('day')}>
+      <DayField label={label} value={on} onChange={setOn} help={help} error={dayError} />
+    </View>
+  );
+  const complete = () => {
     setTried(true);
-    if (!missing) save.mutate();
+    if (lacking) goTo(lacking.spot);
   };
   const titles: Record<Form, string> = { deliver: f.deliver, again: f.again, record: w.fill(f.record, { party }), count: f.count, undeliver: w.path.removeTitle };
   const button = at === 'undeliver' ? w.path.remove : at === 'record' ? f.saveAnswer : at === 'count' ? w.path.count : day.ok ? w.fill(f.saveDay, { date: w.long(day.day) }) : f.save;
@@ -94,7 +120,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
     foot: (
       <View style={{ gap: 10 }}>
         {save.error ? <NotSaved {...why(save.error)} /> : null}
-        <Go wide onPress={press} waiting={save.isPending} notYet={missing}>
+        <Go wide onPress={() => save.mutate()} waiting={save.isPending} notYet={lacking?.why} missing={complete}>
           {save.error ? w.question.again : button}
         </Go>
       </View>
@@ -105,7 +131,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
       ) : at === 'deliver' ? (
         <>
           {field(f.day, f.dayWhy)}
-          <Block>
+          <Part at="rule" spot={spot}>
             <Label>{f.rule}</Label>
             {data.rules.length ? (
               <Choices
@@ -119,8 +145,8 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
                 {f.noRules}
               </Words>
             )}
-          </Block>
-          <Block>
+          </Part>
+          <Part at="pay" spot={spot}>
             <Label>{f.pay}</Label>
             {data.paymentTerms.length ? (
               <Choices label={f.pay} chosen={pay} onChoose={setPay} choices={[...data.paymentTerms.map((x) => ({ id: x.fact.id, words: isolate(x.fact.label), note: x.clause ? w.fill(m.dates.source.clause, { clause: x.clause }) : undefined })), { id: NONE, words: f.noPay }]} />
@@ -129,7 +155,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
                 {f.noTerms}
               </Words>
             )}
-          </Block>
+          </Part>
         </>
       ) : at === 'again' ? (
         <>
@@ -143,15 +169,17 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
         </>
       ) : (
         <>
-          <Answers label={titles.record} answers={(['accepted', 'defects'] as const).map((id) => ({ id, words: f.kinds[id] }))} chosen={kind} onAnswer={setKind} />
+          <View ref={spot('kind')}>
+            <Answers label={titles.record} answers={(['accepted', 'defects'] as const).map((id) => ({ id, words: f.kinds[id] }))} chosen={kind} onAnswer={setKind} />
+          </View>
           {kind ? (
             <>
               <Block>{field(f.on)}</Block>
               {kind === 'accepted' ? (
-                <Block>
+                <Part at="evidence" spot={spot}>
                   <Label>{f.evidence}</Label>
                   <Choices label={f.evidence} chosen={evidence} onChoose={setEvidence} choices={RECORDED_EVIDENCE.map((id) => ({ id, words: m.acceptance.evidenceKinds[id] }))} />
-                </Block>
+                </Part>
               ) : null}
               <Block>
                 <Field kind="lines" label={kind === 'accepted' ? f.note : f.changes} placeholder={f.optional} value={note} onChange={(words) => setNote(words.slice(0, kind === 'accepted' ? 500 : 2000))} />

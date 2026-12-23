@@ -1,18 +1,16 @@
 import { View } from 'react-native';
 import { Act, Acts, Done, Go } from '../kit/parts';
 import { Words } from '../kit/Words';
-import { usePlanActions } from '../plan/actions';
 import { Said } from './parts';
 import { useTaskPage } from './useTask';
 import { canUpdateProgress } from './view';
 
 /** A piece of work that is done, or one that the client accepted and nobody has marked done yet. */
 export function DonePart() {
-  const { w, task, snapshot, today, change, refresh } = useTaskPage();
-  const actions = usePlanActions();
-  const can = canUpdateProgress(snapshot, task);
+  const { w, task, snapshot, readOnly, progress, notDone } = useTaskPage();
+  const can = canUpdateProgress(snapshot, task) && !readOnly;
   const d = w.done;
-  const set = (status: 'done' | 'in_progress') => void change('done', () => actions.setProgress(task, { status })).then(() => refresh());
+  const set = (status: 'done' | 'in_progress') => void progress('done', task, { status });
   if (task.recorded)
     return (
       <View style={{ gap: 12 }}>
@@ -30,9 +28,9 @@ export function DonePart() {
   const on = task.doneOn ? w.fill(task.milestone ? d.metOn : d.on, { date: w.long(task.doneOn) }) : task.milestone ? d.met : d.plain;
   return (
     <View>
-      {/* On its own day a slip of the finger is undone here; later it is a change of its own. */}
-      <Done words={on} undo={can && task.doneOn === today ? () => set('in_progress') : undefined} landing="done" />
-      {can && task.doneOn !== today ? (
+      {/* What was just pressed here is put back as it was; later it is a change of its own. */}
+      <Done words={on} undo={can && notDone ? notDone : undefined} landing="done" />
+      {can && !notDone ? (
         <Acts>
           <Act small onPress={() => set('in_progress')}>
             {d.undo}
