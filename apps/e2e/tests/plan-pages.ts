@@ -1,0 +1,101 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/**
+ * The Schedule, a task's panel and Tasks, as the journeys find their way in them: a task's line on the timeline, its row and
+ * cells in the table, the panel that opens over any page, and the parts of the panel that stand folded to one line.
+ */
+
+const exactly = (words: string) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A task's line on the timeline: its name, its dates and how it stands are one button. */
+export const line = (page: Page, name: string): Locator => page.getByRole('list', { name: 'Timeline' }).getByRole('button', { name: new RegExp(`^${exactly(name)}\\. `) });
+
+/** The Schedule opens as its table, which holds every figure of the plan. */
+export async function asTable(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('almodeer.scheduleView', 'table'));
+}
+
+/** A task's row in the Schedule's table. */
+export const row = (page: Page, name: string): Locator =>
+  page
+    .getByRole('table', { name: 'The Schedule as a table' })
+    .getByRole('row')
+    .filter({ has: page.getByRole('button', { name, exact: true }) });
+
+/** The row number that a task has in the table, which *After* names it by. */
+export const rowNumber = (page: Page, name: string, n: number): Locator => row(page, name).getByRole('cell', { name: String(n), exact: true });
+
+export type Column = 'Task' | 'Start' | 'Finish' | 'Done' | 'Length' | 'After';
+const CELL: Readonly<Record<Column, string>> = { Task: 'name', Start: 'start', Finish: 'finish', Done: 'done', Length: 'length', After: 'after' };
+
+export const cell = (page: Page, name: string, column: Column): Locator => row(page, name).locator(`[data-cell$=":${CELL[column]}"]`);
+
+/** Opens a cell of the table as a person does, with a double press, and gives the field it becomes. */
+export async function editCell(page: Page, name: string, column: Column): Promise<Locator> {
+  await cell(page, name, column).dblclick();
+  const field = page.getByRole('textbox', { name: `${column} of ${name}`, exact: true });
+  await expect(field).toBeFocused();
+  return field;
+}
+
+export async function type(page: Page, name: string, column: Column, words: string): Promise<void> {
+  const field = await editCell(page, name, column);
+  await field.fill(words);
+  await field.press('Enter');
+}
+
+export const panelOf = (page: Page, name: string): Locator => page.getByRole('dialog', { name, exact: true });
+
+/** Opens a task from the Schedule, on the timeline or in the table, whichever is shown. */
+export async function openTask(page: Page, name: string): Promise<Locator> {
+  await line(page, name)
+    .or(row(page, name).getByRole('button', { name, exact: true }))
+    .click();
+  const panel = panelOf(page, name);
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Puts the panel away: Escape while the keyboard is in it, as a person does who has just changed something there. */
+export async function closePanel(page: Page, panel: Locator): Promise<void> {
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(panel).toHaveCount(0);
+}
+
+export type Part = 'Wait on it' | 'What was said' | 'Dates' | 'Order' | 'Notes and files';
+
+/** Opens a part of the panel that stands folded, and leaves it as it is where it is open already. */
+export async function unfold(panel: Locator, part: Part): Promise<void> {
+  const head = panel.getByRole('heading', { level: 3 }).getByRole('button', { name: new RegExp(`^${part}\\b`) });
+  await expect(head).toBeVisible();
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+}
+
+export type Fact = 'Start' | 'Finish' | 'Date' | 'Length' | 'How it is placed' | 'Contract date' | 'Promised to';
+
+/** One line of the panel's Dates, which says a fact and opens to change it. */
+export const fact = (panel: Locator, name: Fact, is = ''): Locator => panel.getByRole('button', { name: new RegExp(`^${name}: ${exactly(is)}`) });
+
+/** Opens the length of the task in the panel, and gives its field. */
+export async function openLength(panel: Locator): Promise<Locator> {
+  await unfold(panel, 'Dates');
+  await fact(panel, 'Length').click();
+  const field = panel.getByRole('textbox', { name: 'Length' });
+  await expect(field).toBeVisible();
+  return field;
+}
+
+/** The Schedule's own Undo, first in its heading: a message about one change has an Undo of its own. */
+export const undoOf = (page: Page): Locator => page.getByRole('main').getByRole('button', { name: 'Undo', exact: true }).first();
+
+/** The bar at the foot of the window that says how many tasks are chosen, and what can be done with them. */
+export const chosenBar = (page: Page): Locator => page.getByRole('toolbar', { name: 'Chosen tasks' });
+
+/** Opens a page's More, and gives its menu. */
+export async function openMore(page: Page): Promise<Locator> {
+  await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  const menu = page.getByRole('menu', { name: 'More' });
+  await expect(menu).toBeVisible();
+  return menu;
+}

@@ -32,8 +32,8 @@ type Patch = Parameters<PlanActions['updateTask']>[1];
 
 /**
  * One change to the task from the version the edit began at, unless its own value hasn't changed since: then on top of the
- * task as it is now. What was given while a save was on its way (`given`) stays to be saved next. After a refusal the plan
- * shows what it holds now, so the next press is a choice made over that.
+ * task as it is now. What was given while a save was on its way (`given`) stays, and is saved next if that was pressed too.
+ * After a refusal the plan shows what it holds now, so the next press is a choice made over that.
  */
 function useSave(at: string, value: unknown, given: unknown, onSaved: () => void) {
   const { task, change, say, w } = useTaskPage();
@@ -47,14 +47,25 @@ function useSave(at: string, value: unknown, given: unknown, onSaved: () => void
   useEffect(() => {
     latest.current = typed;
   });
-  const save = async (patch: Patch, words: string = w.dates.saved) => {
+  const running = useRef(false);
+  const next = useRef<(() => Promise<void>) | null>(null);
+  const send = async (patch: Patch, words: string) => {
+    running.current = true;
     setBusy(true);
     const version = !began || is === began.value ? task.version : began.version;
     const kept = await change(at, () => actions.updateTask({ ...task, version }, patch));
+    running.current = false;
     setBusy(false);
+    const after = next.current;
+    next.current = null;
     if (kept) say(at, { tone: 'success', words, undo: kept.undo });
-    if (kept && latest.current === typed) onSaved();
-    else setBegan(null);
+    if (kept && latest.current === typed) return onSaved();
+    setBegan(null);
+    if (kept) await after?.();
+  };
+  const save = async (patch: Patch, words: string = w.dates.saved) => {
+    if (running.current) next.current = () => send(patch, words);
+    else await send(patch, words);
   };
   return { save, busy };
 }
@@ -148,7 +159,7 @@ function LengthEdit({ onDone, at }: { onDone: () => void; at: string }) {
   const good = days !== null && days >= 1 && days <= LONGEST;
   const effect = good && days !== task.duration ? effectOf({ taskId: task.id, duration: days }) : null;
   const send = () => {
-    if (effect && !busy) void save({ duration: days! }, w.fill(w.dates.ends, { date: w.long(effect.finish) }));
+    if (effect) void save({ duration: days! }, w.fill(w.dates.ends, { date: w.long(effect.finish) }));
   };
   const by = (n: number) => setText(String(Math.max(1, Math.min(LONGEST, (good ? days : task.duration) + n))));
   return (

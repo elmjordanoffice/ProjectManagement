@@ -47,7 +47,8 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
   const said = (day: number | null) => (day === null ? say.ruler.none : says ? `${say.date(isoOfDay(day))}${say.comma}${says(isoOfDay(day))}` : say.ruler.value(isoOfDay(day), near(day)));
   const give = (day: number) => {
     const held = withinRuler(day, bounds);
-    if (held !== given) onChange(isoOfDay(held));
+    // The same day too: whoever gives it means that day, even where the one shown moves a moment later.
+    onChange(isoOfDay(held));
     return held;
   };
   const step = (by: number) => () => tell(said(give((given ?? bounds.first - 1) + by)));
