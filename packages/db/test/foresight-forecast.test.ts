@@ -80,11 +80,10 @@ describe('app.outside_view answers the managers alone (E92)', () => {
 });
 
 describe('how late the finished projects were is counted in calendar days', () => {
-  it('gives the range from the first baseline\'s finish to the day it was done, which is the day it was delivered where that is recorded: 28 days for one accepted 34 days after', async () => {
+  it('gives the range from the first baseline\'s finish to the day it was done, so one finished 34 days late gives 34', async () => {
     await owner.query('begin');
     try {
-      // Three finished projects of the same approach: on their first baseline's date, 10 calendar days after it, and
-      // marked done 34 days after it, when the client accepted what had been delivered 28 days after it.
+      // Three finished projects of the same approach: on their first baseline's date, 10 and 34 calendar days after it.
       for (const [i, done] of ['2026-09-30', '2026-10-10', '2026-11-03'].entries()) {
         const id = async () => (await owner.query('select app.uuidv7() as id')).rows[0].id as string;
         const [project, key] = [await id(), await id()];
@@ -92,17 +91,9 @@ describe('how late the finished projects were is counted in calendar days', () =
         await owner.query("insert into plan_task (id, org_id, project_id, position, name, duration, deadline, percent_complete, status, created_by) values ($1, $2, $3, 0, 'Go-live', 0, '2026-09-30', 100, 'done', $4)", [key, DEMO.org, project, U.layla.id]);
         await owner.query('update plan_task set actual_start_on = $2, actual_finish_on = $2 where id = $1', [key, done]);
         await owner.query("insert into plan_baseline (id, org_id, project_id, saved_by, saved_at, tasks) values (app.uuidv7(), $1, $2, $3, '2026-05-03', $4)", [DEMO.org, project, U.layla.id, { [key]: { start: '2026-09-30', finish: '2026-09-30', duration: 0 } }]);
-        if (done !== '2026-11-03') continue;
-        const party = await id();
-        await owner.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'Client', 'client')", [party, DEMO.org, project]);
-        await owner.query('update plan_task set owed_to_party_id = $2 where id = $1', [key, party]);
-        await owner.query(
-          "insert into acceptance (id, org_id, project_id, task_id, party_id, delivered_on, status, accepted_on, evidence, recorded_by) values (app.uuidv7(), $1, $2, $3, $4, '2026-10-28', 'accepted', $5, 'letter', $6)",
-          [DEMO.org, project, key, party, done, U.layla.id],
-        );
       }
       await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
-      expect((await owner.query('select app.outside_view($1) as v', [DEMO.project])).rows[0].v).toEqual({ approach: 'step_by_step', n: 3, late: 2, min: 10, max: 28 });
+      expect((await owner.query('select app.outside_view($1) as v', [DEMO.project])).rows[0].v).toEqual({ approach: 'step_by_step', n: 3, late: 2, min: 10, max: 34 });
     } finally {
       await owner.query('rollback');
     }

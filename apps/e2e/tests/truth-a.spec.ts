@@ -116,7 +116,7 @@ for (const locale of ['en', 'ar'] as const) {
     await expect(finished.getByTestId('track-card')).toBeVisible();
     await showMore(finished, { more: m.todayScreen.showMore, less: m.todayScreen.showLess });
     const all = (await linesOf(finished.getByRole('main'))).join('\n');
-    expect(all).toMatch(locale === 'en' ? /28 October 2026, 28 days after/ : /28 أكتوبر 2026/);
+    expect(all).toMatch(locale === 'en' ? /3 November 2026, 34 days after/ : /3 نوفمبر 2026/);
     expect(all).not.toMatch(locale === 'en' ? /161|30 Apr/ : /161|30 أبريل/);
   });
 }

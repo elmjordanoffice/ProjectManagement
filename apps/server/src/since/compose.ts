@@ -390,9 +390,7 @@ async function statusLines(r: Reading): Promise<SinceLine[]> {
   const finished = r.finish?.finished ?? null;
   // A snapshot of a finished project holds its actual day as its finish; a leader's rows hold no date, so theirs is the newest.
   const leader = r.leader;
-  // One recorded before the milestone's record closed was still a forecast, even one that gave the day it was then delivered.
-  const closedOn = finished && !leader ? ((await r.tx.execute<{ on: string | null }>(sql`select closed_on::text as on from app.key_date_done(${r.projectId})`)).rows[0]?.on ?? null) : null;
-  const done = (s: (typeof rows)[number], i: number) => finished !== null && (leader ? i === 0 : s.likely_on === finished.on && s.computed_on >= (closedOn ?? s.computed_on));
+  const done = (s: (typeof rows)[number], i: number) => finished !== null && (leader ? i === 0 : s.likely_on === finished.on && s.computed_on >= (finished.on ?? s.computed_on));
   const read = (s: (typeof rows)[number], i: number) => ({ status: shownStatus(s.status, done(s, i)), likely: finished ? null : s.likely_on, finished: done(s, i) });
   return rows.flatMap((s, i): SinceLine[] => {
     if (new Date(s.updated_at).getTime() <= r.seenAt.getTime()) return [];

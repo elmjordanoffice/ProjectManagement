@@ -25,13 +25,13 @@ async function digestOf(who: Person, projectId: string): Promise<TodayDigest> {
 describe('a finished project', () => {
   it('reads Finished with its day and no date still to come, on All my projects and in what changed', async () => {
     const row = (await digestOf('hana', p.ids.qlr)).status!;
-    expect(row).toMatchObject({ status: 'on_track', shown: 'finished', finish: { finished: { on: '2026-10-28', days: 28 }, restToPlan: null, atPace: null, noDate: null } });
-    expect(finishLine('en', row.finish!)).toBe('Finished on 28 October 2026, 28 days after its contract date');
+    expect(row).toMatchObject({ status: 'on_track', shown: 'finished', finish: { finished: { on: '2026-11-03', days: 34 }, restToPlan: null, atPace: null, noDate: null } });
+    expect(finishLine('en', row.finish!)).toBe('Finished on 3 November 2026, 34 days after its contract date');
   });
 
   it('is known to be done, with its day, to the client and the organisation’s leaders, who read no forecast', async () => {
     for (const who of ['hana', 'salma', 'noura'] as const) {
-      expect((await p.api(who).projects.get.query({ projectId: p.ids.qlr })).keyDate, who).toEqual({ done: true, doneOn: '2026-10-28' });
+      expect((await p.api(who).projects.get.query({ projectId: p.ids.qlr })).keyDate, who).toEqual({ done: true, doneOn: '2026-11-03' });
       expect((await p.api(who).projects.get.query({ projectId: p.ids.qpp })).keyDate, who).toEqual({ done: false, doneOn: null });
     }
     // The vendor's own page holds no go-live, so nothing is said of it.
@@ -51,12 +51,12 @@ describe('a finished project', () => {
       ),
     );
     // Hana last looked before the snapshot that holds the finish was recorded.
-    const first = (await p.owner.query<{ at: Date }>('select min(computed_at) as at from status_snapshot where project_id = $1 and likely_on = $2 and computed_on >= $3', [p.ids.qlr, '2026-10-28', '2026-11-03'])).rows[0]!;
+    const first = (await p.owner.query<{ at: Date }>('select min(computed_at) as at from status_snapshot where project_id = $1 and likely_on = $2 and computed_on >= $2', [p.ids.qlr, '2026-11-03'])).rows[0]!;
     await p.owner.query("update last_seen set seen_at = $2::timestamptz - interval '1 second' where project_id = $1", [p.ids.qlr, first.at]);
     const list = await hana.since.list.query({ projectId: p.ids.qlr, space: 'today' });
     const status = list.lines.filter((l) => l.kind === 'status');
     const said = status.map((l) => sinceLineText('en', l));
-    expect(said.filter((text) => text.startsWith('Finished on 28 October 2026, 28 days after its contract date.'))).toHaveLength(1);
+    expect(said.filter((text) => text.startsWith('Finished on 3 November 2026, 34 days after its contract date.'))).toHaveLength(1);
     expect(said[0]).toMatch(/^(Finished on|The status is now Finished)/);
     expect(said.filter((text) => /likely|at the pace/i.test(text))).toEqual([]);
     expect(status.filter((l) => l.kind === 'status' && (l.likely !== null || (l.before?.likely ?? null) !== null))).toEqual([]);
@@ -88,9 +88,8 @@ describe('the day something was done', () => {
 
   it('is the same in the status, One Today, the plan and the closure pack', async () => {
     const said = await goLiveDone();
-    expect(said).toMatchObject({ status: { on: '2026-10-28', days: 28 }, today: { on: '2026-10-28', days: 28 }, keyDate: '2026-10-28', task: '2026-10-28' });
-    // The client accepted it six days later, which the pack says beside it and nobody counts as our lateness.
-    expect(said.pack).toContain('done on 28 October 2026; accepted in Almodeer on 3 November 2026');
+    expect(said).toMatchObject({ status: { on: '2026-11-03', days: 34 }, today: { on: '2026-11-03', days: 34 }, keyDate: '2026-11-03', task: '2026-11-03' });
+    expect(said.pack).toContain('done on 3 November 2026');
   });
 
   it('is the same in a report, which never gives the planned day of what is done', async () => {
@@ -99,29 +98,29 @@ describe('the day something was done', () => {
     const page = await hana.reports.get.query({ projectId: p.ids.qlr, id, locale: 'en' });
     if (page.view !== 'manager') throw new Error('Hana manages the lab results app');
     const [en, ar] = page.laid.map((laid) => laid.blocks.find((b) => b.key === 'milestones')!.lines.map((l) => l.text).find((l) => l.includes('Go-live'))!);
-    expect(en).toBe('Go-live: done on 28 October 2026. Accepted.');
-    expect(ar).toContain('أُنجز في 28 أكتوبر 2026.');
+    expect(en).toBe('Go-live: done on 3 November 2026. Accepted.');
+    expect(ar).toContain('أُنجز في 3 نوفمبر 2026.');
     // The plan as it was made, untouched by the work, would have finished in April.
     expect(JSON.stringify(page.laid)).not.toMatch(/30 April 2026|30 أبريل 2026|2026-04-30/);
     await hana.reports.cancel.mutate({ id, version: page.version });
   });
 
-  it('is what a custom report measures lateness by, in calendar days: the 28 its status sentence gives', async () => {
+  it('is what a custom report measures lateness by, in calendar days: the 34 its status sentence gives', async () => {
     const late = async (period: unknown) => {
       const query = { measures: ['tasks_late', 'working_days_late'], dimensions: ['phase'], filters: [], period, sort: null };
       const outcome = await p.api('hana').customReports.run.query({ projectId: p.ids.qlr, query: query as never });
       if (!outcome.ok) throw new Error(JSON.stringify(outcome.refusals));
       return outcome.result.rows.map((r) => ({ values: r.values, tasks: r.items[0]!.map((i) => i.label) }));
     };
-    // Both dated by the contract for 30 September 2026 and both done on 28 October, 28 days after it: the release, and go-live, delivered that day.
-    expect(await late({ kind: 'month', year: 2026, month: 9 })).toEqual([{ values: [2, 56], tasks: ['Release to patients', 'Go-live'] }]);
+    // Both dated by the contract for 30 September 2026: go-live on 3 November, 34 days, and the release on 28 October, 28 days.
+    expect(await late({ kind: 'month', year: 2026, month: 9 })).toEqual([{ values: [2, 62], tasks: ['Release to patients', 'Go-live'] }]);
     const status = await p.api('hana').status.read.query({ projectId: p.ids.qlr });
-    expect(status.forecast).toMatchObject({ done: { on: '2026-10-28', days: 28 } });
+    expect(status.forecast).toMatchObject({ done: { on: '2026-11-03', days: 34 } });
   });
 
   it('is none in all four when none is recorded, and never the planned day', async () => {
     const goLive = (await p.owner.query<{ id: string; done: string }>("select id, actual_finish_on::text as done from plan_task where project_id = $1 and name = 'Go-live'", [p.ids.qlr])).rows[0]!;
-    const accepted = (await p.owner.query<{ id: string; on: string }>('select id, delivered_on::text as on from acceptance where task_id = $1', [goLive.id])).rows[0]!;
+    const accepted = (await p.owner.query<{ id: string; on: string }>('select id, accepted_on::text as on from acceptance where task_id = $1', [goLive.id])).rows[0]!;
     const other = (await p.owner.query<{ id: string }>("select t.id from plan_task t where t.project_id = $1 and t.id <> $2 and not exists (select 1 from acceptance a where a.task_id = t.id) limit 1", [p.ids.qlr, goLive.id])).rows[0]!;
     // Written past the audit trail, with its triggers off: the project's row says something changed.
     const set = async (actual: string | null, acceptanceOf: string) => {
@@ -132,7 +131,7 @@ describe('the day something was done', () => {
       await p.owner.query('update project set version = version + 1 where id = $1', [p.ids.qlr]);
     };
     try {
-      // With its delivery and acceptance alone, the day it was delivered.
+      // With its acceptance alone, the day it was accepted.
       await set(null, goLive.id);
       expect(await goLiveDone()).toMatchObject({ status: { on: accepted.on }, today: { on: accepted.on }, keyDate: accepted.on, task: accepted.on });
       // With neither, no day is made up: the plan holds one it was planned for, and nobody reads it.
@@ -146,10 +145,10 @@ describe('the day something was done', () => {
     }
   });
 
-  it('is what the database gives for every done task of every project', async () => {
+  it('is the actual finish, else what the database gives a milestone, for every done task of every project', async () => {
     for (const [who, project] of [['layla', p.ids.qpp], ['layla', p.ids.wgr], ['hana', p.ids.qlr]] as const) {
       const plan = await p.api(who).plan.get.query({ projectId: project });
-      const rows = (await p.owner.query<{ id: string; on: string | null }>('select id, app.milestone_done_day(id)::text as on from plan_task where project_id = $1', [project])).rows;
+      const rows = (await p.owner.query<{ id: string; on: string | null }>('select id, coalesce(actual_finish_on, app.milestone_done_day(id))::text as on from plan_task where project_id = $1', [project])).rows;
       const kept = new Map(rows.map((r) => [r.id, r.on]));
       const done = plan.tasks.filter((t) => !t.summary && t.status === 'done');
       expect(done.length).toBeGreaterThan(0);
@@ -180,7 +179,7 @@ describe('when something is expected', () => {
     for (const [who, projectId, on, pace] of [
       ['layla', p.ids.qpp, '2027-09-26', '2027-12-08'],
       ['layla', p.ids.wgr, '2027-07-15', '2027-07-15'],
-      ['hana', p.ids.qlr, '2026-10-28', '2026-10-28'],
+      ['hana', p.ids.qlr, '2026-11-03', '2026-11-03'],
     ] as const) {
       const { forecast } = (await p.api(who).status.read.query({ projectId }))!;
       expect([forecast!.earliest, forecast!.likely]).toEqual([on, pace]);

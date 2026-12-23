@@ -92,7 +92,7 @@ describe('on the seed, 10 March 2027', () => {
   it('shows Requirements workshops\' actual dates, and the history\'s first day (item 1)', async () => {
     const plan = await api('yousef').plan.get.query({ projectId: P });
     const workshops = plan.tasks.find((t) => t.id === planId('workshops'))!;
-    expect([workshops.actualStartOn, workshops.doneOn]).toEqual(['2027-01-24', '2027-02-04']);
+    expect([workshops.actualStartOn, workshops.actualFinishOn]).toEqual(['2027-01-24', '2027-02-04']);
     expect(plan.progressKeptFrom).toBe('2026-12-01');
   });
 

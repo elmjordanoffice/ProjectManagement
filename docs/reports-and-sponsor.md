@@ -612,7 +612,7 @@ Once the key date's milestone is done, nothing is left to forecast. The forecast
 | No contract date | Finished on {done}. | انتهى في {done}. |
 | The forecast card's title | Finished on {done}, after (before) its contract date. | انتهى في {done}، بعد (قبل) موعد العقد. |
 
-- **Where it shows.** The sponsor's home (block 1's sentence is the finish alone; block 2 draws a milestone done on the day it was done), Report's home ("What the sponsor sees" and the status line), Today's "What the sponsor sees: Finished on …" and its milestone track's title, Plan's Schedule sentence, the sponsor's list of projects, the reports' status block (no forecast chart for a finished project), and the portfolio's rows, project page and export. On the demo, Qamar lab results app reads "Finished on 28 October 2026, 28 days after its contract date, 30 September 2026." where it read "On track" with a likely 30 April 2026.
+- **Where it shows.** The sponsor's home (block 1's sentence is the finish alone; block 2 draws a milestone done on the day it was done), Report's home ("What the sponsor sees" and the status line), Today's "What the sponsor sees: Finished on …" and its milestone track's title, Plan's Schedule sentence, the sponsor's list of projects, the reports' status block (no forecast chart for a finished project), and the portfolio's rows, project page and export. On the demo, Qamar lab results app reads "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." where it read "On track" with a likely 30 April 2026.
 
 ## 10. The Today warning
 

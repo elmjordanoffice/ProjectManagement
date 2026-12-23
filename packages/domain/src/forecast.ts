@@ -61,11 +61,10 @@ export interface ScheduleTaskEvidence {
   /** Owed to a party outside the team, such as the client, to whom the contract's milestones are owed. */
   owedToParty: boolean;
   /**
-   * The day it was done, once it is done: the day it was delivered, where a delivery is recorded, so the days
-   * its party took to accept it are never counted as our lateness; else its actual finish from the progress
-   * history (`app.milestone_done_day`, migration 0131). Null while it is not done or no day is recorded; never a
-   * planned date. It moves no reason: once the key date's milestone is done, the forecast reads it in place of a
-   * forecast (case `finished`).
+   * The day it was done, once it is done: its actual finish from the progress history; failing that, the day
+   * its acceptance was recorded, else the day it was delivered. Null while it is not done or no day is
+   * recorded; never a planned date. It moves no reason: once the key date's milestone is done, the forecast
+   * reads it in place of a forecast (case `finished`).
    */
   finishedOn?: string | null;
 }
@@ -255,7 +254,7 @@ export function finishForecast(evidence: ScheduleEvidence, today: string, given?
 export const calendarDaysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 /**
- * Once the key date's milestone is done, nothing is forecast: the day it was done (`finishedOn`) stands in
+ * Once the key date's milestone is done, nothing is forecast: its actual finish (`finishedOn`) stands in
  * every date of the forecast, against the contract date, and never the date the Schedule planned for it.
  * Every reader of the forecast, the status rule's reasons, snapshot and words, reads the same. Any other
  * forecast is returned as it is.

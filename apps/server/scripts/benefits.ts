@@ -9,8 +9,8 @@
  *   scope, not as a deliverable, so no deliverable link is made.
  * - 20 October 2026: Hana sets how B1 and B2 are measured, from when Go-live is done, each month. The day
  *   after, Omar records their starting values for September 2026 (a value needs how often it is measured).
- * - Go-live's record closes on 3 November 2026, when Qamar accepts it (QLR's own fixture), so the first
- *   values are November's: Omar records B1's and B2's on 3 December 2026, 5 January 2027 and 4 February 2027.
+ * - Go-live is done on 3 November 2026 (QLR's own fixture), so the first values are November's: Omar
+ *   records B1's and B2's on 3 December 2026, 5 January 2027 and 4 February 2027.
  * - 1 February 2027: Hana sets how B3 is measured, from that day; on 3 February she records its starting
  *   value for January. On 8 February she marks B2 realised.
  * - 4 March 2027: Hana imports `qlr-benefit-values.xlsx`: B1's and B3's February values are kept; B4 is no

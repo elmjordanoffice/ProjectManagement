@@ -63,6 +63,6 @@ export const headlineExamples: Examples = {
   portfolio: { risk: [{ n: 1 }] },
   all: { needs: [{ n: 6, on: 2 }], partial: [{ n: 4 }], first: [{ n: 2 }] },
   archived: { some: [{ n: 2 }] },
-  project: { status: [{ status: 'risk', on: '2027-03-08' }, { status: 'off', on: '2027-03-08' }], track: [{ on: '2027-01-10' }], live: [{ on: '2026-10-28' }] },
+  project: { status: [{ status: 'risk', on: '2027-03-08' }, { status: 'off', on: '2027-03-08' }], track: [{ on: '2027-01-10' }], live: [{ on: '2026-11-03' }] },
   review: { late: [{ n: 6 }] },
 };
