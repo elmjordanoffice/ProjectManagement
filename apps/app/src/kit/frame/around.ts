@@ -1,4 +1,4 @@
-import { frameWords, goLiveDays, pluralise, slipText, type Locale, type Messages } from '@almodeer/i18n';
+import { frameWords, goLiveDays, interpolate, isolate, pluralise, slipText, type Locale, type Messages } from '@almodeer/i18n';
 import type { GoLiveProps } from '../../drawings/slip/contract';
 import type { Around } from './contract';
 
@@ -15,5 +15,6 @@ export function headSaid(around: Around, locale: Locale, m: Messages, withDates:
   const { words } = headOf(around, m);
   const count = around.kind === 'projects' ? around.count : around.kind === 'organisation' ? around.count : null;
   const dates = around.kind === 'project' && around.goLive && withDates ? goLiveTexts(locale, around.goLive) : [];
-  return [words, ...dates, ...(count === null ? [] : [pluralise(locale, frameWords(locale).projects, count)])].join(locale === 'ar' ? '، ' : ', ');
+  const open = around.kind === 'projects' && around.open ? [interpolate(frameWords(locale).isOpen, { name: isolate(around.open) })] : [];
+  return [words, ...dates, ...(count === null ? [] : [pluralise(locale, frameWords(locale).projects, count)]), ...open].join(locale === 'ar' ? '، ' : ', ');
 }
