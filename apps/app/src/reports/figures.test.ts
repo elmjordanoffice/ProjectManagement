@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { amountInput, figureInputOf, flaggedList, readFigureInput, sourceTarget, timelineMarks } from './figures';
+import { ar, en } from '@almodeer/i18n';
+import { amountInput, figureInputOf, flaggedList, readFigureInput, sourceTarget, timelineMarks, timelineWords } from './figures';
 
 describe('a figure a manager changes by hand (section 12.4)', () => {
   it('reads a date, an amount and a count for their units', () => {
@@ -72,6 +73,18 @@ describe('the reports timeline (docs/design-system.md section 14.4)', () => {
   it('leaves out a next date whose report is already prepared', () => {
     const marks = timelineMarks([report('next', 'draft', { occursOn: '2027-04-08' })], [{ id: 'rule', label: 'Progress report', next: '2027-04-08', nextReportId: 'next', late: [] }]);
     expect(marks.map((m) => m.id)).toEqual(['next']);
+  });
+
+  it('tells the managers what is late, waits and is scheduled, and everyone else only what was sent to them', () => {
+    const drafts = [report('draft', 'draft'), report('approved', 'approved')];
+    const marks = timelineMarks([...drafts, report('sent', 'sent')], [{ id: 'rule', label: 'Progress report', next: '2027-04-08', nextReportId: null, late: ['2027-02-25'] }]);
+    const of = { marks, sent: 1, scheduled: 1, drafts };
+    expect(timelineWords(en, 'en', { ...of, manages: true })).toEqual({ title: '1 report is late.', summary: '1 sent, 1 waiting, 1 scheduled.' });
+    expect(timelineWords(en, 'en', { ...of, marks: [], manages: true }).title).toBe('No report is late.');
+    // A client or the sponsor is sent no draft and no schedule, so nothing is said of them, not even that there are none.
+    const reader = { manages: false, marks: timelineMarks([report('sent', 'sent')], []), sent: 1, scheduled: 0, drafts: [] };
+    expect(timelineWords(en, 'en', reader)).toEqual({ title: '1 report has been sent and shared with you.', summary: '' });
+    expect(timelineWords(ar, 'ar', reader)).toEqual({ title: 'أُرسل إليك تقرير واحد وشورك معك.', summary: '' });
   });
 });
 

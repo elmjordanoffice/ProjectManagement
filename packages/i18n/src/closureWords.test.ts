@@ -89,6 +89,10 @@ describe('the closure pack’s words', () => {
     expect(packsSummary('en', [{ state: 'sent', party: Q }])).toBe('1 closure pack: sent to Qamar Health Cluster, no answer yet.');
     expect(packsSummary('en', [{ state: 'returned', party: Q }, { state: 'accepted', party: Q }])).toBe('2 closure packs: returned by Qamar Health Cluster; accepted by Qamar Health Cluster.');
     expect(packsSummary('ar', [{ state: 'sent', party: Q }])).toBe(`حزمة إغلاق واحدة: أُرسلت إلى ${setApart(Q)}، ولا رد بعد.`);
+    // Anyone but the managers reads the packs shared with them alone, so an empty list says nothing of the project's.
+    expect(packsSummary('en', [], true)).toBe('No closure pack has been shared with you yet.');
+    expect(packsSummary('ar', [], true)).toBe('لم تُشارَك معك أي حزمة إغلاق بعد.');
+    expect(packsSummary('en', [])).toBe('0 closure packs.');
   });
 
   it('names an item on a page by its own title and kind, never "Report: {title}" or "Document sent" (screen review item 19)', () => {

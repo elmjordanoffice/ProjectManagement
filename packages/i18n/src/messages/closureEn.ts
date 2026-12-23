@@ -57,6 +57,8 @@ export const closureEn = {
     /** The list's answer: each pack with where it stands, "1 closure pack: sent to Qamar Health Cluster, no answer yet." */
     counted: plural({ one: '1 closure pack', other: '{count} closure packs' }),
     summary: '{packs}: {states}.',
+    /** For anyone but the managers, who is sent only the packs shared with them: it says nothing of the project's own. */
+    noneShared: 'No closure pack has been shared with you yet.',
     states: {
       draft: 'a draft for {party}',
       approved: 'approved for {party}, not sent yet',

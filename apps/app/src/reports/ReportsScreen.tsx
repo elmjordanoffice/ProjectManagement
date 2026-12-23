@@ -24,7 +24,7 @@ import { useManages } from '../living/data';
 import { CustomReports } from '../customReports/CustomReports';
 import { useReadsCustomReports } from '../customReports/data';
 import { reportsErrorText, useRefreshReports, useReportsList, type ReportListRow, type ReportRule, type ReportsView } from './data';
-import { groupTimelineMarks, timelineMarks, type MarkSubject, type TimelineGroup } from './figures';
+import { groupTimelineMarks, timelineMarks, timelineWords, type MarkSubject, type TimelineGroup } from './figures';
 import { NewReportSheet } from './NewReportSheet';
 import { OUTGOING_STATUS_TONE } from '../ui/statusColours';
 
@@ -157,9 +157,10 @@ function subjectWords(t: ReturnType<typeof useTheme>, s: MarkSubject): string {
  * The reports timeline (docs/design-system.md section 14.4): sent reports as ink dots, those prepared
  * and waiting as rings, scheduled ones as muted rings, a report due and unsent red with "Late". Each
  * mark is named with its report and who it is for; reports of one kind on the same day share one
- * mark, which says how many they are. A report's mark opens it, and a shared one its list.
+ * mark, which says how many they are. A report's mark opens it, and a shared one its list. `headed`:
+ * false where the page has just said the same sentence above it.
  */
-export function ReportsTimeline({ marks, today, title, summary }: { marks: ReturnType<typeof timelineMarks>; today: string; title: string; summary: string }) {
+export function ReportsTimeline({ marks, today, title, summary, headed = true }: { marks: ReturnType<typeof timelineMarks>; today: string; title: string; summary: string; headed?: boolean }) {
   const t = useTheme();
   const router = useRouter();
   const w = t.m.reports;
@@ -168,9 +169,11 @@ export function ReportsTimeline({ marks, today, title, summary }: { marks: Retur
   const name = (g: TimelineGroup) => (g.marks.length > 1 ? pluralise(t.locale, w.page.timelineMany, g.marks.length) : subjectWords(t, g.marks[0]!.subject));
   return (
     <View style={{ gap: space[3] }}>
-      <Text variant="headline" level={2}>
-        {title}
-      </Text>
+      {headed ? (
+        <Text variant="headline" level={2}>
+          {title}
+        </Text>
+      ) : null}
       <DateLine
         marks={groups.map((g) => ({
           id: g.id,
@@ -210,17 +213,18 @@ export function ReportsScreen() {
   // The timeline draws every report and schedule, whichever view is open.
   const drafts = useReportsList('drafts', manages);
   const sent = useReportsList('sent');
-  if (list.isPending || sent.isPending) return <PageSkeleton rows={3} />;
-  if (!list.data || !sent.data) return <ErrorState onRetry={() => void list.refetch()} detail={(list.error ?? sent.error)?.message} />;
+  if (list.isPending || sent.isPending || (manages && drafts.isPending)) return <PageSkeleton rows={3} />;
+  if (!list.data || !sent.data || (manages && !drafts.data)) {
+    const failed = [list, sent, drafts].filter((q) => q.isError);
+    return <ErrorState onRetry={() => failed.forEach((q) => void q.refetch())} detail={failed[0]?.error?.message} />;
+  }
   const counts = list.data.counts;
   const n = (x: number) => formatNumber(t.locale, x);
   // Waiting for approval are the drafts, as the Drafts list holds them; an approved report waits only to be sent.
   const waiting = (drafts.data?.reports ?? []).filter((r) => r.status === 'draft').length;
   const sentence = manages ? interpolate(w.page.sentence, { sent: n(counts.sent), waiting: n(waiting), scheduled: n(counts.scheduled) }) : pluralise(t.locale, w.page.sentenceReader, counts.sent);
   const marks = timelineMarks([...(drafts.data?.reports ?? []), ...sent.data.reports], drafts.data?.rules ?? []);
-  const late = marks.filter((m) => m.late).length;
-  const title = late > 0 ? pluralise(t.locale, w.page.timelineTitle, late) : w.page.timelineNoneLate;
-  const summary = interpolate(w.page.timelineSummary, { sent: n(counts.sent), waiting: n(waiting), scheduled: n(counts.scheduled) });
+  const { title, summary } = timelineWords(t.m, t.locale, { manages, marks, sent: counts.sent, scheduled: counts.scheduled, drafts: drafts.data?.reports ?? [] });
   const views = offered.map((v) => ({ value: v, label: w.page.views[v] }));
   const custom = view === 'custom';
   const reports = list.data.reports;
@@ -242,7 +246,7 @@ export function ReportsScreen() {
         )}
         {marks.length > 0 && !custom ? (
           <Card padding={t.layout === 'phone' ? space[5] : space[6]}>
-            <ReportsTimeline marks={marks} today={list.data.today} title={title} summary={summary} />
+            <ReportsTimeline marks={marks} today={list.data.today} title={title} summary={summary} headed={manages} />
           </Card>
         ) : null}
         {offered.length > 1 ? <Segmented label={w.page.viewsLabel} value={view} segments={views} onChange={(v) => router.setParams({ view: v === offered[0] ? undefined : v })} views /> : null}

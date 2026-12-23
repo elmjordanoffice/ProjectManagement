@@ -52,9 +52,9 @@ export function ClosureListScreen() {
       <PageHeader title={w.packsTitle} />
       <View style={{ gap: space[4] }}>
         <Text variant="title2" level={2} role="status">
-          {packsSummary(t.locale, d.packs)}
+          {packsSummary(t.locale, d.packs, d.view === 'shared')}
         </Text>
-        {d.packs.length === 0 && waiting.length === 0 ? <EmptyState icon={HandshakeIcon} title={w.packsTitle} body={w.card.noParty} /> : null}
+        {d.view === 'manager' && d.packs.length === 0 && waiting.length === 0 ? <EmptyState icon={HandshakeIcon} title={w.packsTitle} body={w.card.noParty} /> : null}
         {waiting.map((p) => (
           <Card key={p.id} padding={space[5]}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3], alignItems: 'center' }}>

@@ -3,6 +3,7 @@
  * and 12.10): what a manager typed for a figure, read for its unit; the reports timeline's marks;
  * and what the approval dialog lists as flagged. Figures themselves are computed by the server.
  */
+import { formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { parseDay, westernDigits } from '../lib/dates';
 
 export type FigureUnit = 'date' | 'minor' | 'count' | 'status' | 'text';
@@ -116,6 +117,27 @@ export function timelineMarks(reports: readonly ListedReport[], rules: readonly 
     }
   }
   return marks.sort((a, b) => (a.on < b.on ? -1 : a.on > b.on ? 1 : 0));
+}
+
+/**
+ * What the timeline says, over it and to a screen reader. The managers read every report, so theirs says
+ * how many are late, wait for approval and are scheduled. Everyone else reads only what was sent and
+ * shared with them, so theirs says that and nothing of late, waiting or scheduled reports.
+ */
+export function timelineWords(
+  m: Messages,
+  locale: Locale,
+  of: { manages: boolean; marks: readonly TimelineMark[]; sent: number; scheduled: number; drafts: readonly { status: string }[] },
+): { title: string; summary: string } {
+  const w = m.reports.page;
+  if (!of.manages) return { title: pluralise(locale, w.sentenceReader, of.sent), summary: '' };
+  const late = of.marks.filter((x) => x.late).length;
+  const n = (x: number) => formatNumber(locale, x);
+  return {
+    title: late > 0 ? pluralise(locale, w.timelineTitle, late) : w.timelineNoneLate,
+    // Waiting for approval are the drafts; an approved report waits only to be sent.
+    summary: interpolate(w.timelineSummary, { sent: n(of.sent), waiting: n(of.drafts.filter((r) => r.status === 'draft').length), scheduled: n(of.scheduled) }),
+  };
 }
 
 /** One mark on the timeline: a report or a date of its own, or several of one kind on one day, drawn as one. */

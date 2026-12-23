@@ -73,6 +73,7 @@ export const closureAr: typeof closureEn = {
     sentence: plural({ zero: 'لا حزم إغلاق.', one: 'حزمة إغلاق واحدة.', two: 'حزمتا إغلاق.', few: '{count} حزم إغلاق.', many: '{count} حزمة إغلاق.', other: '{count} حزمة إغلاق.' }),
     counted: plural({ zero: 'لا حزم إغلاق', one: 'حزمة إغلاق واحدة', two: 'حزمتا إغلاق', few: '{count} حزم إغلاق', many: '{count} حزمة إغلاق', other: '{count} حزمة إغلاق' }),
     summary: '{packs}: {states}.',
+    noneShared: 'لم تُشارَك معك أي حزمة إغلاق بعد.',
     states: {
       draft: 'مسودة إلى {party}',
       approved: 'معتمدة إلى {party}، ولم تُرسَل بعد',
