@@ -70,7 +70,8 @@ export function partyLead({ youOwe, youAreOwed, undated }: Sides, today: string,
   const next = open.find((p) => p.needs > 0 || dayOf(p, today) >= today);
   if (!next) return { kind: quiet };
   if (next.needs > 0 && next.due <= addCalendarDays(today, SOON)) return { kind: 'ours', next };
-  return { kind: youOwe.some((p) => p.kept) ? 'next' : 'first', next };
+  // A late piece they put off came before it, as one they have done did.
+  return { kind: youOwe.some((p) => p.kept || p.overdue) ? 'next' : 'first', next };
 }
 
 /** What the page's question is about: their late work, or the next piece, whose day can be given at any time. */

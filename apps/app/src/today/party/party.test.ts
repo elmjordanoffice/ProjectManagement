@@ -26,7 +26,7 @@ describe('what a guest’s page leads with', () => {
     const said = { ...late, owners: [{ personId: 'p', confidence: null, checkedOn: TODAY, expectedOn: '2027-03-15' }] } as unknown as Owe;
     expect(lead(sides([said, DATA])).kind).toBe('past');
     // Put off, it lets the next date lead, and is never passed over as if nothing were left.
-    expect(lead(sides([late, DATA]))).toMatchObject({ kind: 'first', next: DATA });
+    expect(lead(sides([late, DATA]))).toMatchObject({ kind: 'next', next: DATA });
     expect(lead(sides([late]))).toEqual({ kind: 'rest' });
     // Both of the pieces that go before the review are late, and so is what comes after it: the page says it waits.
     expect(lead(sides([REVIEW, DATA], [ACCEPTED]))).toEqual({ kind: 'ours', next: REVIEW });
