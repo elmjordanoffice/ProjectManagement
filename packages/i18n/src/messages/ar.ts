@@ -30,6 +30,7 @@ import { closureAr } from './closureAr';
 import { todayAllAr } from './todayAllAr';
 import { conversationAr } from './conversationAr';
 import { conversationRecordsAr } from './conversationRecordsAr';
+import { healthPageAr } from './healthPageAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
 import { plansAr } from './plansAr';
@@ -3743,6 +3744,7 @@ export const ar: Messages = {
   money: moneyAr,
   budgetPage: budgetPageAr,
   exportPanel: exportPanelAr,
+  healthPage: healthPageAr,
   scopePage: scopePageAr,
   benefitPage: benefitPageAr,
   stagesView: stagesViewAr,

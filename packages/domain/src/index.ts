@@ -42,6 +42,7 @@ export * from './costMonths';
 export * from './confidenceTrend';
 export * from './status';
 export * from './rings';
+export * from './ringOrder';
 export * from './reportCatalogue';
 export * from './reports';
 export * from './reportRun';

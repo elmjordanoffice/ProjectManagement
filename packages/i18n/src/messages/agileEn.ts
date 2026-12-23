@@ -325,25 +325,6 @@ export const agileEn = {
     releaseMilestone: '{milestone} · {release}, {done} of {scope} · likely {likely} at the pace so far · due {due}',
   },
 
-  rings: {
-    checks: {
-      releases_after_due: {
-        heading: plural({ one: '1 release likely after its milestone’s due date', other: '{count} releases likely after their milestone’s due date' }),
-        item: '{name}, likely {likely} at the pace so far, due {due}',
-        nothingDone: '{name}: the last three sprints finished nothing, due {due}',
-      },
-      items_unanswered: { heading: plural({ one: '1 done item the product owner has not answered', other: '{count} done items the product owner has not answered' }), item: '{name}' },
-      items_without_criteria: { heading: plural({ one: '1 item in the sprint with no acceptance criteria', other: '{count} items in the sprint with no acceptance criteria' }), item: '{name}' },
-      columns_over_limit: { heading: plural({ one: '1 board column over its limit', other: '{count} board columns over their limit' }), item: '{name}: {count} of {limit}' },
-      sprints_unrecorded: {
-        heading: plural({ one: '1 closed sprint with no review or retrospective', other: '{count} closed sprints with no review or retrospective' }),
-        review: 'Sprint {number}: no review',
-        retrospective: 'Sprint {number}: no retrospective',
-        both: 'Sprint {number}: no review or retrospective',
-      },
-    },
-  },
-
   reports: {
     blocks: { sprints: 'Sprints', releases: 'Releases', velocity: 'Done per sprint' },
     flagged: {

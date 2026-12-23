@@ -96,7 +96,7 @@ test('F17: over six working days of moves, Flow over time draws, Item age lists 
   await expectAccessible(page);
 
   await page.goto('/report/health');
-  await expect(page.getByTestId('release-1-title')).toHaveText(/^Too early to forecast/);
+  await expect(page.getByTestId('health-releases')).toContainText('Too early for a likely date');
   await page.context().close();
 });
 

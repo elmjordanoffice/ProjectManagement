@@ -958,11 +958,10 @@ for (const locale of ['en', 'ar'] as const) {
       test.beforeEach(async ({ page }) => presetLook(page, locale, appearance));
       const m = MESSAGES[locale];
 
-      test('the forecast’s chances and the outside view on Report → Health, and the chances on Report’s home', async ({ page }) => {
+      test('the forecast’s chances and past projects on Project health, and the chances on Report’s home', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/report/health');
-        await expect(heading(page, m.sponsor.report.pages.health)).toBeVisible();
-        await expect(page.getByTestId('health-forecast-chances')).toBeVisible();
-        await expect(page.getByTestId('health-outside')).toBeVisible();
+        await expectPage(page, m.sponsor.report.pages.health);
+        await expect(page.getByTestId('health-early')).toBeVisible();
         await check(page);
         await page.goto('/report');
         await expect(heading(page, m.nav.spaces.report)).toBeVisible();

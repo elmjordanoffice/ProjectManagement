@@ -73,7 +73,7 @@ describe('the large thing’s fixed forms', () => {
           return new RegExp(`(?<![\\d,.])${n}(?![\\d,.])`).test(words.replace(/\d+[ \u00a0](?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر|[JFMASOND][a-z]+)/g, '')) ? [`${path}: ${words}`] : [];
         };
         // "2 of 2" areas: the whole is a figure beside the part.
-        return numbers.length === 0 || path === 'health.some' ? [] : [...figure(1, en), ...figure(1, ar), ...figure(2, ar)];
+        return numbers.length === 0 || path === 'health.some' || path === 'health.most' ? [] : [...figure(1, en), ...figure(1, ar), ...figure(2, ar)];
       }),
     );
     expect(wrong).toEqual([]);

@@ -7,6 +7,7 @@
  * follows it keeps its planned days until the manager moves it, so a cell says how much of its work cannot
  * start by then, because it waits for earlier work.
  */
+import type { PartyKind } from '@almodeer/domain';
 import type { Calendar } from '@almodeer/schedule';
 import type { PlanSnapshot, PlanTaskView } from './snapshot';
 
@@ -26,7 +27,7 @@ export interface WorkloadCell {
 
 export interface WorkloadView {
   weeks: { start: string; end: string; workdays: number }[];
-  people: { personId: string; name: string; roleTitle: string | null; partyName: string; cells: WorkloadCell[] }[];
+  people: { personId: string; name: string; roleTitle: string | null; partyName: string; partyKind: PartyKind; cells: WorkloadCell[] }[];
 }
 
 /** The weekday a working week starts on: the first working day after the days off. */
@@ -125,7 +126,7 @@ export function workload(
           taskIds: [...taskIds],
         };
       });
-      return { personId: p.id, name: p.name, roleTitle: p.roleTitle, partyName: p.partyName, cells };
+      return { personId: p.id, name: p.name, roleTitle: p.roleTitle, partyName: p.partyName, partyKind: p.partyKind, cells };
     });
   return { weeks, people };
 }

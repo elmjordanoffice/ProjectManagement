@@ -325,13 +325,13 @@ const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
     Plan: ['Contract', 'Scope and quality', 'Charter and plans', 'Documents', 'Schedule', 'Budget', 'Stakeholders', 'Team and roles', 'Risks and issues', 'Rehearsal room', 'Decisions and lessons', 'What if…'],
     Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
     // Report → Reports is the managers' always; Health and What the sponsor sees are theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
-    Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
+    Report: ['Stages', 'Reports', 'Project health', 'What the sponsor sees'],
   },
   hana: {
     Today: [],
     Plan: ['Contract', 'Scope and quality', 'Charter and plans', 'Documents', 'Schedule', 'Budget', 'Stakeholders', 'Team and roles', 'Risks and issues', 'Rehearsal room', 'Decisions and lessons', 'What if…'],
     Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
-    Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
+    Report: ['Stages', 'Reports', 'Project health', 'What the sponsor sees'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
   // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).

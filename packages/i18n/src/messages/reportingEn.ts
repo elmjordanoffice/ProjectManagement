@@ -181,8 +181,6 @@ export const reportingEn = {
   },
   /** The seven health rings, for the managers only (section 5). */
   rings: {
-    title: 'Health rings',
-    page: 'Project health',
     domains: { governance: 'Governance', scope: 'Scope', schedule: 'Schedule', finance: 'Finance', stakeholders: 'Stakeholders', resources: 'Resources', risk: 'Risk' },
     /** Only when every check has data. */
     allFine: 'All fine',
@@ -190,91 +188,9 @@ export const reportingEn = {
     needAttention: plural({ one: '1 needs attention', other: '{count} need attention' }),
     withoutData: plural({ one: '1 without data', other: '{count} without data' }),
     tooLittleData: 'Too little data',
-    feeds: {
-      decision_log: 'Record a decision in the decision log to see this.',
-      quality_checklist: 'Confirm the quality and acceptance checklist to see this.',
-      contract_dates: 'Put the contract’s dates on the Schedule to see this.',
-      budget: 'Add budget lines to see this.',
-      communication: 'Confirm the communication plan to see this.',
-      responsibilities: 'Confirm the responsibility matrix to see this.',
-      risk_register: 'Confirm the risk register to see this.',
-    },
     /** Report's "Show more" line for Health (section 4.3). */
     showMore: plural({ one: '1 of 7 rings needs attention.', other: '{count} of 7 rings need attention.' }),
     noneNeedAttention: 'No ring needs attention.',
-    /** A reason: what the check counts, then the items it names. */
-    line: '{heading}: {items}.',
-    itemJoin: '; ',
-    checks: {
-      decisions_late: {
-        heading: plural({ one: '1 decision past its “decide by” date', other: '{count} decisions past their “decide by” date' }),
-        item: '{name}, to decide by {date}',
-        waiting: '{name}, to decide by {date}: waiting for {who} since {since}',
-      },
-      changes_unsent: { heading: plural({ one: '1 request decided as a change with no change request sent', other: '{count} requests decided as changes with no change request sent' }), item: '{name}' },
-      no_criteria: { heading: plural({ one: '1 deliverable with no acceptance criteria', other: '{count} deliverables with no acceptance criteria' }), item: '{name}' },
-      checks_not_passed: { heading: plural({ one: '1 quality check not passed', other: '{count} quality checks not passed' }), item: '{name}' },
-      requests_late: { heading: plural({ one: '1 client request past its assessment date', other: '{count} client requests past their assessment date' }), item: '{name}, to assess by {date}' },
-      /** Their counts are finishWords' two, already missed and expected to be; {due} is its contract date, with both dates while neither is settled. */
-      dates_missed: { item: '{name}, {due}' },
-      dates_expected_missed: { item: '{name} is expected on {expected}, {due}' },
-      critical_at_risk: {
-        /** Late and at risk are counted apart, as on every page: past its date, and not late but its owner says it may be. */
-        heading: plural({ one: '1 piece of critical-path work whose owner says it is at risk', other: '{count} pieces of critical-path work whose owners say they are at risk' }),
-        late: plural({ one: '1 piece of critical-path work late', other: '{count} pieces of critical-path work late' }),
-        lateAndAtRisk: plural({ one: '{late}, and 1 whose owner says it is at risk', other: '{late}, and {count} whose owners say they are at risk' }),
-        past: '{name}, {due}',
-        at_risk: '{name}, which {owners} said was at risk on {date}',
-        will_miss: '{name}, which {owners} said will miss its date, on {date}',
-        past_at_risk: '{name}, {due}, which {owners} said was at risk on {date}',
-        past_will_miss: '{name}, {due}, which {owners} said will miss its date, on {date}',
-      },
-      finish_after_contract: { likely: 'The likely finish at the pace so far, {likely}, is after the contract date, {contract}.', tooSlow: 'At the pace so far no likely finish can be given: the work would take more than five times as long as planned.' },
-      dependencies_late: { heading: plural({ one: '1 dependency past its needed-by date', other: '{count} dependencies past their needed-by date' }), item: '{name}, needed by {date}' },
-      duties_late: { heading: plural({ one: '1 duty of ours past its date and not marked done', other: '{count} duties of ours past their date and not marked done' }), item: '{name}, due {due}' },
-      lines_over: { heading: plural({ one: '1 budget line over its budget', other: '{count} budget lines over their budget' }), item: '{name}, over by {amount}' },
-      forecast_over: { sentence: 'At the rate so far the work would cost {amount} more than the budget.' },
-      acceptances_unbilled: { heading: plural({ one: '1 acceptance with no payment request sent', other: '{count} acceptances with no payment request sent' }), item: '{name}, accepted on {date}' },
-      payments_overdue: { heading: plural({ one: '1 client payment past its due date', other: '{count} client payments past their due date' }), item: '{name}, {amount}, due {date}' },
-      reports_late: { heading: plural({ one: '1 report due and not sent', other: '{count} reports due and not sent' }), item: '{name}, due {date}' },
-      owed_to_client_at_risk: {
-        heading: plural({ one: '1 commitment owed to the client at risk', other: '{count} commitments owed to the client at risk' }),
-        late: plural({ one: '1 commitment owed to the client late', other: '{count} commitments owed to the client late' }),
-        lateAndAtRisk: plural({ one: '{late}, and 1 at risk', other: '{late}, and {count} at risk' }),
-        item: '{name}: {why}',
-      },
-      parties_unreached: { heading: plural({ one: '1 party that no message in the communication plan reaches', other: '{count} parties that no message in the communication plan reaches' }), item: '{name}' },
-      parties_quiet: {
-        heading: plural({ one: '1 party gone quiet while it owes work soon', other: '{count} parties gone quiet while they owe work soon' }),
-        item: '{name}, nothing recorded since {date}',
-        never: '{name}, nothing recorded yet',
-      },
-      engagement_gaps: { sentence: plural({ one: '1 person to manage closely is less engaged than wanted.', other: '{count} people to manage closely are less engaged than wanted.' }) },
-      over_capacity: { sentence: plural({ one: '1 person is over capacity this week or next.', other: '{count} people are over capacity this week or next.' }) },
-      unassigned: { heading: plural({ one: '1 unfinished task with no one assigned', other: '{count} unfinished tasks with no one assigned' }), item: '{name}' },
-      accountability: {
-        heading: plural({ one: '1 deliverable with no one, or two people, accountable', other: '{count} deliverables with no one, or two people, accountable' }),
-        none: '{name}: no one accountable',
-        two: '{name}: two people accountable',
-      },
-      risks_incomplete: {
-        heading: plural({ one: '1 open risk lacks an owner, a response or a review date', other: '{count} open risks lack an owner, a response or a review date' }),
-        item: '{name}: {lacks}',
-        lacks: { owner: 'no owner', response: 'no response', review_date: 'no review date' },
-        lacksJoin: ', ',
-      },
-      risks_past_review: { heading: plural({ one: '1 risk past its review date', other: '{count} risks past their review date' }), item: '{name}, to review by {date}' },
-      assumptions_unverified: {
-        heading: plural({ one: '1 assumption past its verify-by date, or with none', other: '{count} assumptions past their verify-by date, or with none' }),
-        item: '{name}, to verify by {date}',
-        none: '{name}, with no verify-by date',
-      },
-      issues: {
-        heading: plural({ one: '1 issue with no owner, or past its review date', other: '{count} issues with no owner, or past their review date' }),
-        noOwner: '{name}: no owner',
-        pastReview: '{name}, to review by {date}',
-      },
-    },
   },
   /** The project's confidence trend on Run → Commitments, for the managers only (section 5.5). */
   trend: {

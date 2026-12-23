@@ -282,7 +282,8 @@ export interface RowProps {
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
 export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
-  when: Due;
+  /** Null where it should have a date and has none, which the column says. */
+  when: Due | null;
   /** The project's day: a date in another year says its year. */
   today: Day;
   /** The column is wide enough for two dates, or a date with its year, because one of this list's rows has one. */

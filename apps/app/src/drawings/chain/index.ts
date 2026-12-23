@@ -4,5 +4,6 @@ export { Cascade, useCascadeList } from './Cascade';
 export { Wait } from './Wait';
 export { MovingWork, useMovingWorkList } from './MovingWork';
 export { Countdown, HowFar, TwoWaits } from './Spans';
+export { Slips } from './Slips';
 export { DayRuler } from './DayRuler';
 export { RatingSquare } from './RatingSquare';

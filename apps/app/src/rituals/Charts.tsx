@@ -4,8 +4,8 @@
  * a list" for its values in reading order. The drawings come from packages/charts, the one layout each
  * chart has, which a report's files draw from too. Loading is a skeleton shaped like the chart, still;
  * with too little data the title says what is missing and nothing is drawn. Nothing here animates, so
- * reduced motion reads the same. Run → Sprint, Plan → Backlog, a release's page, sprint planning and
- * Report → Health all show these same cards.
+ * reduced motion reads the same. Run → Sprint, Plan → Backlog, a release's page and sprint
+ * planning all show these same cards.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -216,30 +216,5 @@ export function ReleaseCard({ card, children }: { card: ReleaseCardProps; childr
         </Sheet>
       ) : null}
     </VisualCard>
-  );
-}
-
-/**
- * The releases tied to milestones, each with its card, for Report → Health (section 3.1), and done per
- * sprint, which each forecast rests on; in continuous flow, which has no sprint, the forecast rests on
- * the items finished per week, which its method says, and there is no done per sprint.
- */
-export function ReleaseCards({ releases }: { releases: { releases: (ReleaseCardProps & { id: string })[]; velocity: { figures: Velocity; chart: VelocityInput } | null } }) {
-  const t = useTheme();
-  const tied = releases.releases.filter((r) => r.milestone !== null);
-  return (
-    <View style={{ gap: space[3] }}>
-      <Text variant="title2" level={2}>
-        {t.m.rituals.charts.releases}
-      </Text>
-      {tied.length === 0 ? (
-        <Text variant="body" tone="muted">
-          {t.m.rituals.charts.noRelease}
-        </Text>
-      ) : (
-        tied.map((r) => <ReleaseCard key={r.id} card={r} />)
-      )}
-      {releases.velocity ? <VelocityCard figures={releases.velocity.figures} chart={releases.velocity.chart} /> : null}
-    </View>
   );
 }

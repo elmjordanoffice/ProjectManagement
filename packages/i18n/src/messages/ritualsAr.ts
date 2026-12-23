@@ -129,7 +129,6 @@ export const ritualsAr: typeof ritualsEn = {
     plannedValue: 'المخطَّط {value}',
     doneValue: 'المنجز {value}',
     plannedDone: 'المخطَّط · المنجز',
-    releases: 'الإصدارات',
     releasesLine: plural({
       one: 'إصدار واحد مرتبط بمَعلَم في العقد.',
       two: 'إصداران مرتبطان بمَعلَمَين في العقد.',
@@ -137,7 +136,6 @@ export const ritualsAr: typeof ritualsEn = {
       many: '{count} إصدارًا مرتبطًا بمعالم في العقد.',
       other: '{count} إصدار مرتبط بمعالم في العقد.',
     }),
-    noRelease: 'لا إصدار مرتبطًا بمَعلَم بعد.',
     method: 'كيف يُحسب هذا التوقّع',
     loading: 'جارٍ رسم المخطط',
     showList: 'عرض كقائمة',

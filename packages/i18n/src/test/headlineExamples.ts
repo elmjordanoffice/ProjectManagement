@@ -52,7 +52,7 @@ export const headlineExamples: Examples = {
     first: [{ n: 5 }],
     stands: [{ stage: 'initiating' }, { stage: 'executing' }],
   },
-  health: { some: [{ n: 3, of: 7 }] },
+  health: { some: [{ n: 3, of: 7 }], most: [{ n: 5, of: 7 }] },
   closure: { held: [{ n: 2 }] },
   sponsor: { decide: [{ n: 2 }], status: [{ status: 'risk' }, { status: 'off' }], began: [{ on: '2027-01-10' }] },
   mine: { past: [{ n: 1 }], first: [{ on: '2027-03-21' }] },

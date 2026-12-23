@@ -113,14 +113,16 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
   }
 });
 
-test('F7: once both designs are done, the stakeholders ring counts Qamar among the parties gone quiet, and a message to them waits for Layla’s approval', async ({ page }) => {
+test('F7: once both designs are done, project health counts Qamar among the parties gone quiet, and a message to them waits for Layla’s approval', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   const putBack = await finishDesigns(page.request);
   try {
-    // The ring counts the party, and its line opens Not heard yet on it.
+    // The page counts the party under Stakeholders, and its row opens Not heard yet on it.
     await page.goto('/report/health');
-    await expect(page.getByText(/party gone quiet while it owes work soon/)).toBeVisible();
-    await page.getByRole('button', { name: /Qamar Health Cluster, nothing recorded since 17 February 2027/ }).click();
+    await page.getByRole('group', { name: 'The seven areas' }).getByRole('button', { name: /^Stakeholders / }).click();
+    const stakeholders = page.getByTestId('health-stakeholders');
+    await expect(stakeholders).toContainText(/Last\s+word\s+on\s+17\s+February/);
+    await stakeholders.getByRole('link', { name: /Qamar Health Cluster/ }).first().click();
     await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
     const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027. Needed by 28 February 2027.` });
     await expect(party).toBeVisible();

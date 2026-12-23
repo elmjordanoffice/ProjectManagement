@@ -68,6 +68,9 @@ const spelt = (n: number, noun: Noun, names: readonly string[] = ARABIC.masculin
 /** A verb before its count: «بقي يوم», «بقيت 5 أيام», «بقي 11 يومًا». */
 const stays = (n: number, noun: Noun) => `${pick(n, ['بقي', 'بقي', 'بقيت', 'بقي'])} ${counted(n, noun)}`;
 
+/** So many of a project's areas: «مجال واحد من 7», «6 من 7 مجالات». */
+const areasOf = (n: number, of: number) => (n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من${NB}${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`);
+
 const BENEFIT: Noun = ['منفعة واحدة', 'منفعتان', 'منافع', 'منفعة'];
 const DAY: Noun = ['يوم واحد', 'يومان', 'أيام', 'يومًا', 'يوم'];
 /** After «منذ», «خلال», «بـ» and as the length of a delay. */
@@ -639,13 +642,15 @@ export const headlines = {
     /** Areas that are At risk or Off track. */
     some: form<{ n: number; of: number }>(
       ({ n, of }) => [`${n === 1 ? 'One' : n}${NB}of${NB}${of} areas`, n === 1 ? 'needs attention' : 'need attention'],
-      ({ n, of }) => [
-        n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من${NB}${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`,
-        'بحاجة إلى انتباه',
-      ],
+      ({ n, of }) => [areasOf(n, of), 'بحاجة إلى انتباه'],
     ),
     /** Every area is On track. */
     all: fixed(['Every area', 'is on track'], ['المجالات كلها', 'في المسار الصحيح']),
+    /** Nothing needs attention where there is something to judge by, and some areas have too little recorded. */
+    most: form<{ n: number; of: number }>(
+      ({ n, of }) => [`${n === 1 ? 'One' : n}${NB}of${NB}${of} areas`, n === 1 ? 'is on track' : 'are on track'],
+      ({ n, of }) => [areasOf(n, of), 'في المسار الصحيح'],
+    ),
     /** Most areas have too little recorded. */
     early: fixed(['Too little recorded', 'to judge yet'], ['المسجّل حتى الآن', 'لا يكفي للحكم']),
   },

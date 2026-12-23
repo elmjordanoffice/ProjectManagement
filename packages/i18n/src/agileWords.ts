@@ -565,54 +565,8 @@ export function releaseMilestoneLine(locale: Locale, m: { milestone: string; rel
 }
 
 // ---------------------------------------------------------------------------------------------
-// The rings, reports, "Since you last looked" and readiness
+// Reports, "Since you last looked" and readiness
 // ---------------------------------------------------------------------------------------------
-
-/** The parts of a ring check of work in sprints its reason reads (packages/domain `RingCheck`, `AGILE_RING_CHECKS`). */
-export interface AgileCheckForWords {
-  key: keyof typeof en.agile.rings.checks;
-  state: 'fine' | 'attention' | 'late' | 'no_data';
-  count: number;
-  items: readonly {
-    name: string;
-    likely?: string | null;
-    due?: string | null;
-    source?: string | null;
-    count?: number;
-    limit?: number;
-    number?: number;
-    lacks?: readonly ('owner' | 'response' | 'review_date' | 'review' | 'retrospective')[];
-  }[];
-}
-
-/** A check's reason: what it counts, then the items it names. Null for a check that is fine or has no data. */
-export function agileCheckReason(locale: Locale, check: AgileCheckForWords): { heading: string; items: string[]; line: string } | null {
-  if (check.state === 'fine' || check.state === 'no_data') return null;
-  const c = words(locale).rings.checks;
-  const r = all(locale).reporting.rings;
-  const due = (i: AgileCheckForWords['items'][number]) => (i.source ? `${longDate(locale, i.due!)} (${contractSource(locale, i.source)})` : longDate(locale, i.due!));
-  const items = check.items.map((i): string => {
-    switch (check.key) {
-      case 'releases_after_due':
-        return i.likely ? interpolate(c.releases_after_due.item, { name: own(locale, i.name), likely: longDate(locale, i.likely), due: due(i) }) : interpolate(c.releases_after_due.nothingDone, { name: own(locale, i.name), due: due(i) });
-      case 'columns_over_limit': {
-        // A column the template made carries its preset, named in the reader's language until the team renames it.
-        const preset = (['to_do', 'in_progress', 'in_review', 'done'] as const).find((p) => p === i.name);
-        return interpolate(c.columns_over_limit.item, { name: preset ? defaultColumnName(locale, preset) : own(locale, i.name), count: number(locale, i.count ?? 0), limit: number(locale, i.limit ?? 0) });
-      }
-      case 'sprints_unrecorded': {
-        const lacks = (i.lacks ?? []).filter((l) => l === 'review' || l === 'retrospective');
-        const form = lacks.length === 2 ? 'both' : lacks[0] === 'review' ? 'review' : 'retrospective';
-        return interpolate(c.sprints_unrecorded[form], { number: number(locale, i.number ?? 0) });
-      }
-      case 'items_unanswered':
-      case 'items_without_criteria':
-        return interpolate(c[check.key].item, { name: own(locale, i.name) });
-    }
-  });
-  const heading = pluralise(locale, c[check.key].heading as Plural, check.count);
-  return { heading, items, line: interpolate(r.line, { heading, items: items.join(r.itemJoin) }) };
-}
 
 /** An agile block's name in a report, and why a flagged part is flagged for a client. */
 export function agileBlockWords(locale: Locale): { blocks: typeof en.agile.reports.blocks; flagged: typeof en.agile.reports.flagged } {

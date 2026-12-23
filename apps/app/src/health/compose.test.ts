@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { slipText, type SlipBit } from '@almodeer/i18n';
+import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, firstOpen, healthAt, heldOver, isDated, keyOf, linesOf, methodOf, releasesOf, viewsOf } from './compose';
+import type { HealthSeen } from './contract';
+import { budgetOf, CHANCES, empty, LOAD, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY } from './test/portal';
+
+/** The words alone: spaces that hold a pair together and the marks that isolate a name are not read. */
+const plain = (words: string) => words.replaceAll('\u00a0', ' ').replace(/[\u2060\u2066-\u2069]/g, '');
+const said = (bits: readonly SlipBit[] | null | undefined) => plain(slipText(bits ?? []));
+const at = (seen: HealthSeen) => healthAt('en', seen);
+const area = (seen: HealthSeen, domain: string) => areasOf(at(seen), seen.rings).find((one) => one.domain === domain)!;
+
+describe('the seven areas', () => {
+  const seen = seenOf();
+
+  it('stand the worst first, each with its checks as stones and its one reason', () => {
+    const areas = areasOf(at(seen), seen.rings);
+    expect(areas).toHaveLength(7);
+    expect(areas[0]).toMatchObject({ domain: 'schedule', name: 'Schedule' });
+    expect(areas.map(({ stones }) => stones[0])).toEqual([...areas.map(({ stones }) => stones[0]!)].sort((a, b) => ['late', 'risk', 'done', 'none'].indexOf(a) - ['late', 'risk', 'done', 'none'].indexOf(b)));
+    expect(said(areas[0]!.why)).toBe('99 days late at the pace so far');
+    expect(areas.at(-1)).toMatchObject({ domain: 'governance', lead: null });
+  });
+
+  it('are counted by those that need attention, and their stones by what each means', () => {
+    const { of, troubled, judged } = countAreas(seen.rings);
+    expect([of, troubled, judged]).toEqual([7, 6, 7]);
+    const stones = areasOf(at(seen), seen.rings).flatMap((one) => one.stones);
+    expect(keyOf('en', seen.rings).map(({ state, words }) => [state, words])).toEqual(
+      (['late', 'risk', 'done', 'none'] as const).map((state) => [state, expect.stringMatching(new RegExp(`^${stones.filter((stone) => stone === state).length} `))]),
+    );
+  });
+
+  it('open at the worst, or at Schedule while none needs attention', () => {
+    const none = empty();
+    expect(firstOpen(areasOf(at(seen), seen.rings)).domain).toBe('schedule');
+    expect(firstOpen(areasOf(at(none), none.rings)).domain).toBe('schedule');
+    const [, second] = areasOf(at(seen), seen.rings);
+    expect(firstOpen(areasOf(at(seen), seen.rings.filter(({ domain }) => domain !== 'schedule'))).domain).toBe(second!.domain);
+  });
+
+  it('say nothing of an empty project but that too little is recorded', () => {
+    const none = empty();
+    const schedule = area(none, 'schedule');
+    expect(schedule).toMatchObject({ little: true, lead: null });
+    expect(askOf(at(none), schedule, none)).toEqual({ words: 'Open the contract’s dates', opens: { href: '/plan/contract?view=dates' } });
+  });
+});
+
+describe('what is wrong in an area', () => {
+  it('draws every contract date that lands late, by its day', () => {
+    const dates = datesOf(area(seenOf(), 'schedule'));
+    expect(dates.map(({ id }) => id)).toEqual(['design', 'integration', 'hosting', 'uat', 'tested', 'golive']);
+    expect(dates[3]!.due).toEqual({ on: '2027-06-15', or: '2027-06-22' });
+  });
+
+  it('leaves out a milestone that was delivered and waits for its answer: it is not late', () => {
+    const seen = seenOf({ contractDates: RECORDS.contractDates.map((one) => (one.taskId === 'design' ? { ...one, delivered: { on: '2027-03-05', daysAfter: 0 } } : one)) });
+    expect(datesOf(area(seen, 'schedule')).map(({ id }) => id)).not.toContain('design');
+  });
+
+  it('puts what is late first, by its date, then what has no date', () => {
+    const seen = seenOf();
+    const lines = linesOf(at(seen), area(seen, 'risk'));
+    expect(lines.map(({ on, late }) => [on, late && plain(late)])).toEqual([
+      ['2027-01-10', '59 days late'],
+      ['2027-03-01', '9 days late'],
+      [null, null],
+      [null, null],
+    ]);
+    expect(lines.every(isDated)).toBe(true);
+    expect(plain(lines[3]!.notes.join())).toBe('A risk with no response and no review date');
+  });
+
+  it('says one party once, with everything that is said of it', () => {
+    const seen = seenOf();
+    const parties = linesOf(at(seen), area(seen, 'stakeholders')).filter(({ id }) => id.startsWith('party'));
+    expect(parties.map(({ name }) => name)).toEqual(['Qamar Health Cluster', 'Bayan Hosting']);
+    expect(parties[0]!.notes.map(plain)).toContain('Last word on 17 February');
+  });
+
+  it('finds whoever holds more than this week or the next, in the plan’s order', () => {
+    // Dana’s third week is over too, but the check looks at two.
+    expect(heldOver(LOAD).map(({ name }) => name)).toEqual(['Sami Odeh', 'Tariq Habib']);
+  });
+
+  it('is settled by one act: where the whole of it is settled, or its first record', () => {
+    const seen = seenOf();
+    const ask = (domain: string) => askOf(at(seen), area(seen, domain), seen);
+    expect(ask('schedule')).toEqual({ words: 'See what moves them', opens: { href: '/plan' } });
+    expect(ask('risk')).toEqual({ words: 'Check the first one', opens: { href: '/plan/risks?view=raid&entry=a1' } });
+    expect(ask('resources')).toMatchObject({ opens: { href: '/run/tasks?view=workload' } });
+    expect(ask('finance')).toEqual({ words: 'Open Budget', opens: { href: '/plan/budget' } });
+    expect(ask('governance')).toBeNull();
+  });
+
+  it('asks nothing of an archived project, and a closing one for no date to set', () => {
+    const risks = { assumptions: null, risks: RECORDS.risks!.map((one) => ({ ...one, hasResponse: true })) };
+    const closing = seenOf(risks, { running: false });
+    expect(askOf(at(closing), area(closing, 'risk'), closing)).toEqual({ words: 'Open Risks and issues', opens: { href: '/plan/risks' } });
+    const running = seenOf(risks);
+    expect(askOf(at(running), area(running, 'risk'), running)?.words).toBe('Complete the first one');
+    const archived = seenOf(risks, { running: false, archived: true });
+    expect(askOf(at(archived), area(archived, 'risk'), archived)).toBeNull();
+    const over = { ...empty(), running: false };
+    expect(askOf(at(over), area(over, 'schedule'), over)).toBeNull();
+    expect(said(area(over, 'schedule').why)).toBe('Too little recorded');
+    expect(checkedOf(at(over), area(over, 'schedule'), over).map(({ words }) => said(words)).join()).not.toContain('yet');
+  });
+});
+
+describe('the finish', () => {
+  const of = (seen: HealthSeen) => finishOf(at(seen), seen);
+
+  it('is a sum a person can redo, beside the date if the rest goes to plan', () => {
+    const { pace, plan, said: words } = of(seenOf());
+    expect(words).toBeNull();
+    expect(pace!.sum).toEqual({ terms: '142 × 50 ÷ 36.5', comes: '194.5' });
+    expect(said(pace!.told)).toContain('That is 195 working days from today, to 8 December, 99 days late.');
+    expect([plan!.name, said(plan!.told)]).toEqual(['If the rest goes to plan', '26 September, 26 days late']);
+  });
+
+  it('gives no sum where it follows the releases, and says how each comes about', () => {
+    const { pace, releases } = of(seenOf({}, { forecast: SPRINT_FORECAST }));
+    expect([pace!.sum, said(pace!.told)]).toEqual([null, '29 September, 29 days late']);
+    expect(releases).toHaveLength(2);
+  });
+
+  it('is a fact once it is finished, or was delivered and waits: nothing else is forecast of it', () => {
+    const finished = seenOf({}, { running: false, forecast: { ...PACE, case: 'finished', likely: null, pace: null, needed: null, against: null, done: { on: '2027-09-05', days: 5 }, chances: CHANCES } });
+    const delivered = seenOf({}, { forecast: { ...PACE, delivered: { on: '2027-03-05', daysAfter: 0 }, chances: CHANCES } });
+    for (const [seen, title] of [
+      [finished, 'When it finished'],
+      [delivered, 'What was delivered'],
+    ] as const) {
+      expect(of(seen)).toMatchObject({ title, pace: null, plan: null });
+      expect(viewsOf(at(seen), seen).chances).toBeNull();
+      expect(methodOf(at(seen), seen)).toEqual({ finish: null, chances: null });
+    }
+    expect(plain(of(delivered).said!)).toContain('5 March');
+  });
+
+  it('says what is missing before the pace can be measured', () => {
+    expect(of(seenOf({}, { forecast: TOO_EARLY })).said).toBeTruthy();
+    expect(of(empty()).said).toBeTruthy();
+  });
+
+  it('waits for eight stretches and three finished projects, and says how many there are', () => {
+    const { chances, past, early } = viewsOf(at(seenOf()), seenOf());
+    expect([chances, past]).toEqual([null, null]);
+    expect(early.map(({ key, have, need }) => [key, have, need])).toEqual([
+      ['chances', 5, 8],
+      ['past', OUTSIDE.n, 3],
+    ]);
+  });
+
+  it('fills a stone for each stretch that ends by the contract’s date', () => {
+    const { chances, past, early } = viewsOf(at(seenOf()), seenOf({}, { forecast: { ...PACE, chances: CHANCES }, outside: PAST }));
+    expect(chances!.stones.filter((stone) => stone === 'done')).toHaveLength(2);
+    expect(chances!.stones).toHaveLength(9);
+    expect(chances!.show).toBe('Show the 9 stretches');
+    expect(plain(past!.said)).toContain('3 finished after their first baseline');
+    expect(early).toEqual([]);
+  });
+
+  it('gives each release its milestone’s date, its likely one, and how sure that is', () => {
+    const seen = seenOf({}, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: RELEASES });
+    const [first] = releasesOf(at(seen), seen);
+    expect(first).toMatchObject({ due: '2027-06-15', href: '/plan/backlog/releases/1' });
+    expect(said(first!.stands)).toBe('4 July, 19 days late');
+    expect(first!.soFar.map(plain)).toEqual(['40 of 124 points done']);
+    expect(first!.chances).toContain('2 of them');
+  });
+});
+
+it('counts the cost of nothing where the budget has no costs', () => {
+  const seen = seenOf({}, { budget: budgetOf({ spentMinor: 0n, earnedMinor: 0n, costs: 0, costsTo: null }) });
+  expect(area(seen, 'finance').lead).toBeNull();
+});

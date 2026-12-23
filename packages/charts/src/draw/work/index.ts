@@ -5,6 +5,7 @@ export * from './chain';
 export * from './moves';
 export * from './rating';
 export * from './ruler';
+export * from './slips';
 export * from './spans';
 export * from './travel';
 export * from './wait';
