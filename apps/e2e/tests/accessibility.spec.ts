@@ -1,4 +1,4 @@
-import { ar, en, formatDate, frameWords, interpolate, isolate } from '@almodeer/i18n';
+import { ar, dayWords, en, formatDate, frameWords, interpolate, isolate, partsWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,7 @@ import {
   decidedIssue,
   ensureReading,
   expectAccessible as check,
+  expectPage,
   heading,
   openIssueEntry,
   openSlip,
@@ -20,7 +21,6 @@ import {
   prepareKickoff,
   preparePlanSet,
   presetLook,
-  showMore,
   signInAs,
   signatureRequest,
   startRegisters,
@@ -41,7 +41,8 @@ async function settled(target: Locator) {
 }
 
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
-const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
+/** `page` is the name of a page that is headed by its large thing, which changes with the project. */
+const SCREENS: ({ path: string } & ({ title: { en: string; ar: string }; page?: undefined } | { page: { en: string; ar: string }; title?: undefined }))[] = [
   // Each space's home, with its sentence as the title of its visual (docs/spaces-and-registers.md section 3.2).
   { path: '/plan', title: { en: 'Plan', ar: 'الخطة' } },
   { path: '/run', title: { en: 'Run', ar: 'التنفيذ' } },
@@ -50,7 +51,9 @@ const SCREENS: { path: string; title: { en: string; ar: string } }[] = [
   { path: '/run/tasks?view=list', title: { en: 'Tasks', ar: 'المهام' } },
   { path: '/run/tasks?view=board', title: { en: 'Tasks', ar: 'المهام' } },
   { path: '/run/tasks?view=workload', title: { en: 'Tasks', ar: 'المهام' } },
-  { path: '/today', title: { en: 'Today', ar: 'اليوم' } },
+  { path: '/today', page: { en: 'Today', ar: 'اليوم' } },
+  { path: '/today/all', page: { en: 'All my projects', ar: 'كل مشاريعي' } },
+  { path: '/today/brief/call', page: { en: 'Brief for the call', ar: 'إحاطة المكالمة' } },
   { path: '/report/stages', title: { en: 'Stages', ar: 'المراحل' } },
   { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
@@ -173,7 +176,8 @@ for (const locale of ['en', 'ar'] as const) {
       for (const s of SCREENS) {
         test(s.path, async ({ page }) => {
           await signInAs(page, USERS.layla.email, s.path);
-          await expect(heading(page, s.title[locale])).toBeVisible();
+          if (s.page) await expectPage(page, s.page[locale]);
+          else await expect(heading(page, s.title[locale])).toBeVisible();
           await check(page);
         });
       }
@@ -204,7 +208,10 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('a meeting brief', async ({ page }) => {
         await signInAs(page, USERS.layla.email, `/today/brief/${briefId}`);
-        await expect(heading(page, locale === 'en' ? 'Meeting with Qamar Health Cluster' : 'اجتماع مع Qamar Health Cluster')).toBeVisible();
+        await expectPage(page, locale === 'en' ? 'Meeting with Qamar Health Cluster' : `اجتماع مع ${isolate('Qamar Health Cluster')}`);
+        await check(page);
+        // Deleting it is asked once more where the button stands.
+        await page.getByRole('button', { name: m.callDay.meeting.delete, exact: true }).click();
         await check(page);
       });
 
@@ -331,9 +338,8 @@ for (const locale of ['en', 'ar'] as const) {
         // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3).
         await signInAs(page, USERS.omar.email, '/today');
         await expect(page).toHaveURL(/\/sponsor$/);
-        await expect(page.getByTestId('sponsor-needs')).toBeVisible();
-        await expect(page.getByTestId('since-sponsor_home').getByRole('heading')).toBeVisible();
-        await settled(page.getByTestId('sponsor-home'));
+        await expectPage(page, m.nav.spaces.today);
+        await settled(page.getByRole('main'));
         await check(page);
       });
 
@@ -510,10 +516,9 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('the Overview with the dates coming up', async ({ page }) => {
+      test('Today with the contract’s dates coming up', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/today');
-        await showMore(page, { more: m.todayScreen.showMore, less: m.todayScreen.showLess });
-        await expect(page.getByRole('list', { name: m.today.comingUpTitle }).getByRole('listitem').filter({ hasText: REPORT })).toBeVisible();
+        await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toBeVisible();
         await check(page);
       });
 
@@ -611,7 +616,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('what Deputy did', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/today');
-        await expect(heading(page, locale === 'en' ? 'Today' : 'اليوم')).toBeVisible();
+        await expectPage(page, locale === 'en' ? 'Today' : 'اليوم');
         await page.keyboard.press('Control+j');
         const panel = page.getByRole('complementary', { name: frameWords(locale).deputyName });
         await panel.getByRole('button', { name: frameWords(locale).deputy.did }).click();
@@ -630,9 +635,13 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      test('a client representative’s overview and stages', async ({ page }) => {
+      test('a client representative’s Today and stages', async ({ page }) => {
         await signInAs(page, USERS.salma.email, '/today');
-        await expect(page.getByRole('list', { name: locale === 'en' ? 'Between your side and the project team' : 'بين جانبكم وفريق المشروع' })).toBeVisible();
+        await expect(page.getByRole('main').getByRole('img', { name: locale === 'en' ? /^Between you and / : /^ما بينك وبين / })).toBeVisible();
+        await check(page);
+        // What each side owes, as a list.
+        await page.getByRole('main').getByRole('button', { name: locale === 'en' ? 'Show as a list' : 'عرض كقائمة', exact: true }).click();
+        await settled(page.getByRole('dialog'));
         await check(page);
         await page.goto('/report/stages');
         await expect(heading(page, locale === 'en' ? 'Stages' : 'المراحل')).toBeVisible();
@@ -659,21 +668,25 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      // The redesign's phone screens: Today with the list its ring opens, the space homes, the filter sheet and the views menu over the page's title.
-      test('Today and its ring’s list, the space homes, the filter sheet and the views menu on a phone', async ({ page }) => {
+      // The phone's screens: Today with its cards, and two of its panels, the space homes, the filter sheet and the views menu over the page's title.
+      test('Today and its panels, the space homes, the filter sheet and the views menu on a phone', async ({ page }) => {
         const m = MESSAGES[locale];
         await page.setViewportSize({ width: 390, height: 844 });
         await signInAs(page, USERS.layla.email, '/today');
-        await expect(heading(page, m.nav.spaces.today)).toBeVisible();
-        await expect(page.getByTestId('today-sentence')).toBeVisible();
+        await expectPage(page, m.nav.spaces.today);
+        const main = page.getByRole('main');
+        await expect(main.getByRole('group', { name: partsWords(locale).deck.which }).getByRole('button').first()).toBeVisible();
         await check(page);
-        const ringName = new RegExp(`^${m.visuals.todayRing.name.replace('{handled}', '\\d+').replace('{total}', '\\d+')}$`);
-        await page.getByRole('button', { name: ringName }).click();
-        const list = page.getByRole('dialog', { name: m.todayScreen.listTitle });
-        await settled(list);
+        for (const opens of [dayWords(locale, '2027-03-10').foot.meeting, dayWords(locale, '2027-03-10').foot.since]) {
+          await main.getByRole('button', { name: opens, exact: true }).click();
+          await settled(page.getByRole('dialog'));
+          await check(page);
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('dialog')).toHaveCount(0);
+        }
+        await main.getByRole('button', { name: partsWords(locale).private, exact: true }).click();
+        await settled(main);
         await check(page);
-        await page.keyboard.press('Escape');
-        await expect(list).toHaveCount(0);
         for (const home of ['plan', 'run'] as const) {
           await page.goto(`/${home}`);
           await expect(heading(page, m.nav.spaces[home])).toBeVisible();
@@ -681,7 +694,6 @@ for (const locale of ['en', 'ar'] as const) {
         }
         await page.goto('/run/commitments?view=list');
         await expect(heading(page, m.commitments.title)).toBeVisible();
-        const main = page.getByRole('main');
         await main.getByRole('button', { name: new RegExp(`^${m.find.filters.label}`) }).click();
         const filters = page.getByRole('dialog', { name: m.find.filters.label });
         await settled(filters);
@@ -733,9 +745,8 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.getByRole('radiogroup', { name: en ? 'Show the plan as' : 'طريقة عرض الخطة' })).toBeVisible();
         await check(page);
         await page.goto('/today');
-        await expect(heading(page, en ? 'Today' : 'اليوم')).toBeVisible();
-        // The next step's card slides in once its answer arrives; its button is measured once it has.
-        await settled(page.getByTestId('next-step'));
+        await expectPage(page, en ? 'Today' : 'اليوم');
+        await settled(page.getByRole('main'));
         await check(page);
       });
     });

@@ -1,7 +1,7 @@
 import { ar, en } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, expectAccessible, presetLook, signInAs, trpc, trpcStatus } from './helpers';
+import { USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, trpcStatus } from './helpers';
 import { onProject } from './new-projects';
 import { playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
@@ -76,41 +76,44 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   expect(forManager.status).toBe('on_track');
   await layla.context().close();
 
-  // One status for everyone: the sponsor reads the same as the project manager. Omar's home lists the Qamar patient portal, At risk,
-  // first and Wadi Ghaim second; Wadi Ghaim's block 2 shows each release's milestone with its progress and likely date.
+  // One status for everyone: the sponsor reads the same as the project manager. Omar's Today lists the Qamar patient portal, At risk,
+  // first and Wadi Ghaim second; Wadi Ghaim's own draws each release's milestone from its date to the day it is likely.
   const omar = await open(browser, 'omar', '/sponsor');
   const forSponsor = await trpc<{ status: string }>(omar.request, 'status.read', { projectId: project }, 'query');
   expect(forSponsor.status).toBe(forManager.status);
-  // The questions they are asked across their projects stand above that list, in one of their own.
-  const rows = omar.getByTestId('sponsor-projects').getByRole('list', { name: 'Your projects', exact: true }).getByRole('listitem');
+  const rows = omar.getByRole('main').getByRole('region', { name: 'Your two projects' }).getByRole('button');
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText('Qamar patient portal');
-  await expect(rows.nth(1)).toContainText('Wadi Ghaim refill app');
-  await rows.nth(1).getByRole('button').click();
-  await expect(omar.getByTestId('sponsor-milestones').getByText('First release accepted · Release 1, 60 of 96 points · likely 22 Apr at the pace so far · due 29 Apr', { exact: true })).toBeVisible();
+  await expect(rows.nth(0)).toHaveAccessibleName(/^Qamar patient portal: At risk, /);
+  await expect(rows.nth(1)).toHaveAccessibleName(/^Wadi Ghaim refill app: On track, /);
+  await rows.nth(1).click();
+  await expect(omar.getByRole('img', { name: /First release accepted: 29 Apr to 22 Apr, 7 days early, At the pace so far/ })).toBeVisible();
+  // How many of its points are done is on the backlog, which the sponsor reads.
+  await omar.goto('/plan/backlog');
+  await expect(omar.getByText('Release 1: 60 of 96 points', { exact: true })).toBeVisible();
   await omar.context().close();
 });
 
 test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records three answers as told, and the summary names nobody missing', async ({ browser }) => {
-  // Lina's card on Lina's own Today, answered in under a minute.
+  // The stand-up is what Lina's own Today leads with, and the one thing the navigation counts. It is answered over the page.
   const lina = await open(browser, 'lina', '/today');
-  const card = lina.getByTestId('standup-card');
-  await expect(card.getByRole('heading', { name: 'Your stand-up for today.' })).toBeVisible();
-  // The ring counts the stand-up, and the Next step names it rather than say nothing needs Lina; its button brings the card into view.
-  await expect(lina.getByTestId('today-sentence')).toHaveText('1 thing needs you today.');
-  await expect(lina.getByTestId('next-step')).toHaveText('Your stand-up for today.');
-  await lina.getByRole('button', { name: 'Open the stand-up', exact: true }).click();
-  await expect(card).toBeFocused();
-  // Nothing of Lina's is late a day before Sprint 4 ends: the strip reads as the Schedule does.
-  await expect(lina.getByTestId('status-late')).toHaveText('No late tasks in the project');
-  await expect(lina.getByTestId('status-key-date')).toHaveText('Rollout complete due 29 Jul 2027: 15 Jul 2027 if the rest goes to plan');
+  await expect(heading(lina, 'Your stand-up for today')).toBeVisible();
+  await expect(mainNav(lina).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
+  // Nothing is late a day before Sprint 4 ends, and the project's button reads as the Schedule does.
+  await expect(lina.getByRole('main')).not.toContainText(/late/i);
+  await expect(projectButton(lina, 'Wadi Ghaim refill app')).toHaveAccessibleName(/29 Jul in the contract, 15 Jul /);
+  await lina.getByRole('button', { name: 'Answer the stand-up', exact: true }).click();
+  const card = lina.getByRole('dialog', { name: 'Your stand-up for today' });
   // Every item of Lina's in Sprint 4 is done, so the card asks only for the line for the day.
   await expect(card.getByText('Your items in this sprint are done.')).toBeVisible();
   await expect(card.getByRole('radiogroup')).toHaveCount(0);
   await card.getByRole('textbox', { name: 'What I will work on today' }).fill('Checking the expired prescriptions fix on older phones.');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(lina.getByText('Your stand-up is saved. You can change it until the day ends.')).toBeVisible();
-  await expect(card.getByRole('heading', { name: 'Your stand-up for today is in.' })).toBeVisible();
+  // It needs nothing more, and can be changed until the day ends.
+  await expect(card).toHaveCount(0);
+  await expect(heading(lina, 'All your tasks are done')).toBeVisible();
+  await expect(mainNav(lina).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
+  await expect(lina.getByRole('button', { name: 'Change your stand-up answer', exact: true })).toBeVisible();
   await lina.context().close();
 
   // Yousef, the team lead, records Tariq's answer and Sami's, Sami's with an item stuck.
@@ -163,12 +166,11 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Reem, the client's product owner, answers from Today.
   const reem = await open(browser, 'reem', '/today');
   // Sprint 4's four done items: Reem accepts two and returns one, and "Reorder a refill from the prescription history" is left for later.
-  await expect(reem.getByRole('heading', { name: '4 items wait for your acceptance.' })).toBeVisible();
-  // The Next step opens the same list as the card below it, and never the sprint, which a client's product owner is not shown.
+  await expect(heading(reem, 'Finished work to accept')).toBeVisible();
+  await expect(reem.getByText('4 items wait for your acceptance.')).toBeVisible();
+  // The page opens their list, and never the sprint, which a client's product owner is not shown.
   await expect(reem.getByRole('button', { name: 'Open the sprint' })).toHaveCount(0);
-  const answers = reem.getByRole('button', { name: 'Accept or return' });
-  await expect(answers).toHaveCount(2);
-  await answers.first().click();
+  await reem.getByRole('button', { name: 'Look at them', exact: true }).click();
   const sheet = reem.getByRole('dialog', { name: 'Waiting for your acceptance' });
   const returned = 'Pay on pick-up or online';
   for (const [n, accepted] of ['See when a refill is ready', 'The refill list shows expired prescriptions'].entries()) {
@@ -228,11 +230,10 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   await lina.context().close();
 });
 
-test('the stand-up card fits a phone, its line and Save within it', async ({ browser }) => {
+test('the stand-up fits a phone, its line and Save within it', async ({ browser }) => {
   const lina = await open(browser, 'lina', '/today', { phone: true });
+  await lina.getByRole('button', { name: 'Change your stand-up answer', exact: true }).click();
   const card = lina.getByTestId('standup-card');
-  await expect(card).toBeVisible();
-  await card.getByRole('button', { name: 'Change your answer' }).click();
   await expect(card.getByRole('textbox', { name: 'What I will work on today' })).toHaveValue('Checking the expired prescriptions fix on older phones.');
   await expect(card.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 0 });
   const box = await card.boundingBox();
@@ -245,7 +246,14 @@ for (const locale of ['en', 'ar'] as const) {
     test(`the ceremonies' and charts' screens pass axe in ${locale}, ${appearance}`, async ({ browser }) => {
       const m = locale === 'ar' ? ar : en;
       const pages: { who: keyof typeof USERS; at: string; ready: (p: Page) => Promise<void> }[] = [
-        { who: 'lina', at: '/today', ready: (p) => expect(p.getByTestId('standup-card')).toBeVisible() },
+        {
+          who: 'lina',
+          at: '/today',
+          ready: async (p) => {
+            await p.getByRole('button', { name: m.day.foot.standup, exact: true }).click();
+            await expect(p.getByTestId('standup-card')).toBeVisible();
+          },
+        },
         { who: 'yousef', at: '/run/sprint', ready: (p) => expect(p.getByTestId('burndown-title')).toBeVisible() },
         { who: 'yousef', at: '/run/sprint?view=standup', ready: (p) => expect(p.getByTestId('standup-summary')).toBeVisible() },
         { who: 'yousef', at: '/run/sprint/3/review', ready: (p) => expect(p.getByTestId('review-sentence')).toBeVisible() },

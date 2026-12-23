@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, presetLook, searchField, signInAs, USERS } from './helpers';
+import { DEMO, expectAccessible, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
 import { ensureAskProject } from './ask-project';
 import { onProject } from './new-projects';
 
@@ -30,7 +30,7 @@ async function open(browser: Browser, who: keyof typeof USERS, project: string):
   await presetLook(page, 'en', 'light');
   await onProject(page, project);
   await signInAs(page, USERS[who].email, '/today');
-  await expect(page.getByRole('heading', { level: 1, name: /^Today/ })).toBeVisible();
+  await expectPage(page, 'Today');
   return page;
 }
 

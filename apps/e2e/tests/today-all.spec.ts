@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, mainNav, presetLook, projectButton, signInAs, USERS } from './helpers';
+import { expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -10,17 +10,16 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  * knowledge and benefits, as `pnpm db:seed` leaves them, on Wednesday 10 March 2027.
  *
  * T1: Layla Haddad lands on All my projects on a fresh browser and reads it: the bar's "All my
- * projects", the sentence across her projects and the ring, each line led by its project's code and
- * read aloud with its name, and Your projects worst first. A QPP line opens its page in QPP, and the
- * Today tab returns to All my projects; a WGR line makes WGR the project open, in her role there.
- * Choosing QPP in the project's menu opens QPP's Today, where she lands next time, and choosing All my
- * projects again brings her back. Every line of every seeded person with two or more projects opens
- * without a refusal. Lina Farouk, Rami Aoun and Reem Khatib, with one project each, see their Today as
- * before, and /today/all opens it; the organisation's leaders with no project role land on the
- * portfolio and are offered no All my projects.
+ * projects", how many things need her and on how many projects, one list by day with the late work first, each row
+ * with its project, and Your projects on one calendar, worst first. A row is answered over the list, or opens its page
+ * in its own project, and the Today tab returns to All my projects. Choosing QPP in the project's menu opens QPP's
+ * Today, where she lands next time, and choosing All my projects again brings her back. Every row of every seeded
+ * person with two or more projects opens without a refusal. Lina Farouk, Rami Aoun and Reem Khatib, with one project
+ * each, see their Today as before, and /today/all opens it; the organisation's leaders with no project role land on
+ * the portfolio and are offered no All my projects.
  *
- * T3: the phone: the line over the large title, the switcher's sheet with All my projects first, the
- * three cards, Your projects as an inset grouped list, and Plan's home naming the project open.
+ * T3: the phone: the count and the first row on the first screen, the switcher's sheet with All my projects, Your
+ * projects, and Plan's home naming the project open.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -34,22 +33,28 @@ async function open(browser: Browser, who: keyof typeof USERS, path: string, opt
   return page;
 }
 
-/** All my projects has drawn its sentence once every project's lines have come. */
-async function allReady(page: Page): Promise<Locator> {
+/** All my projects has said what needs the person once every project's matters have come. Its rows are given back. */
+async function allReady(page: Page, locale: 'en' | 'ar' = 'en'): Promise<Locator> {
   await expect(page).toHaveURL(/\/today\/all$/);
-  const sentence = page.getByTestId('today-sentence');
-  await expect(sentence).toBeVisible({ timeout: 30_000 });
-  return sentence;
+  await expectPage(page, locale === 'ar' ? 'كل مشاريعي' : 'All my projects');
+  await expect(projectsPart(page, locale).getByRole('button').first()).toBeVisible({ timeout: 30_000 });
+  return rowsOf(page, locale);
 }
 
-/** Opens every stack of cards on the page in full, so each line can be counted and opened. */
-async function showAllLines(page: Page): Promise<void> {
-  const more = page.getByRole('button', { name: /^Show \d+ more$/ });
-  while ((await more.count()) > 0) await more.first().click();
-}
+/** The one list of what needs the person, whichever project it stands on. */
+const rowsOf = (page: Page, locale: 'en' | 'ar' = 'en') => page.getByRole('main').getByRole('list', { name: locale === 'ar' ? 'كل مشاريعي' : 'All my projects' }).locator(':scope > [role="listitem"]');
 
-/** The names of Your projects' rows, in order. */
-const projectRows = (page: Page) => page.getByTestId('your-projects').getByRole('listitem');
+/** Where each project is heading, on one calendar. */
+const projectsPart = (page: Page, locale: 'en' | 'ar' = 'en') => page.getByRole('main').getByRole('region', { name: locale === 'ar' ? /^مشاريعك|^مشروعاك/ : /^Your \w+ projects$/ });
+
+/** The names of Your projects, in order, each with how it stands. */
+const projectRows = (page: Page) => projectsPart(page).getByRole('button', { name: /^(Qamar|Wadi)[^:]+: / });
+
+/** How many matters need the person on each of their projects, as the server counts them. */
+async function mattersOf(page: Page): Promise<number[]> {
+  const projects = await trpc<{ id: string; myRole: string | null }[]>(page.request, 'projects.list', undefined, 'query');
+  return Promise.all(projects.filter((p) => p.myRole).map(async ({ id }) => (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId: id }, 'query')).matters.length));
+}
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(600_000);
@@ -64,60 +69,77 @@ test.beforeAll(async ({ browser }) => {
 
 test('T1: Layla lands on All my projects on a fresh browser and reads what needs her on QPP and WGR', async ({ browser }) => {
   const page = await open(browser, 'layla', '/');
-  const sentence = await allReady(page);
+  const rows = await allReady(page);
+  const main = page.getByRole('main');
   // The head of the sidebar reads All my projects; the project's menu opens from it.
   await expect(projectButton(page, 'All my projects')).toBeVisible();
-  await expect(sentence).toHaveText(/^\d+ things need you today, across all your projects\.$/);
-  // The ring is QPP's ring and WGR's added together: it counts as many things as the sentence.
-  const count = Number((await sentence.innerText()).match(/^(\d+)/)![1]);
-  await expect(page.getByRole('img', { name: `0 of ${count} handled today` })).toBeVisible();
-  // Each line leads with its project's code and is read aloud with the project's name.
-  const decisions = page.getByTestId('all-decision');
-  await expect(decisions.getByText('QPP ·').first()).toBeVisible();
-  await expect(decisions.getByRole('button', { name: /^Qamar patient portal: / }).first()).toBeVisible();
-  await expect(decisions.getByRole('button', { name: /^Wadi Ghaim refill app: / }).first()).toBeVisible();
+  // One count: the server's matters on her projects together, in what the page says first, in its rows and beside Today.
+  const each = await mattersOf(page);
+  const count = each.reduce((a, b) => a + b, 0);
+  expect(each.filter((n) => n > 0)).toHaveLength(2);
+  await expect(heading(page, `${count} things need you on two projects`)).toBeVisible();
+  await expect(rows).toHaveCount(count);
+  await expect(mainNav(page).getByRole('link', { name: `Today, ${count} things need you`, exact: true })).toBeVisible();
+  // The late work comes first, with who and how late, and is asked about where it stands. Every row names its project.
+  await expect(rows.first()).toContainText('Late');
+  await expect(rows.first()).toContainText('Qamar patient portal');
+  await expect(rows.first().getByRole('listitem', { name: 'Yousef Karim, Write the solution design document, 24 days late' })).toBeVisible();
+  await expect(rows.first().getByRole('listitem', { name: 'Dana Yassin, UX design and clickable prototype, 28 days late' })).toBeVisible();
+  await expect(rows.first().getByRole('button', { name: /^Ask both for a date/ })).toBeVisible();
+  for (const row of await rows.all()) await expect(row).toContainText(/Qamar patient portal|Wadi Ghaim refill app/);
+  await expect(rows.filter({ hasText: 'Wadi Ghaim refill app' })).toHaveCount(each[1]!);
   // What waits on her: Solution design accepted, which three people wait on.
-  const yours = page.getByTestId('all-yours');
-  await expect(yours.getByRole('button', { name: /^Qamar patient portal: Solution design accepted/ })).toBeVisible();
-  await expect(yours.getByText(/3 people wait on it/).first()).toBeVisible();
-  // Her private reviews, with their lock.
-  await expect(page.getByText('Your private review of Project kick-off is ready. Only you can see it.')).toBeVisible();
-  // The client's review waits for two late tasks of ours, so it is among the work held up, with what holds it, and Not
-  // heard yet asks nobody for word on it: its line comes once the review can start (not-heard.spec.ts).
-  await expect(page.getByRole('button', { name: /^Qamar patient portal: Client review of the design Held up by two late pieces/ })).toBeVisible();
-  await expect(page.getByTestId('all-not-heard')).toHaveCount(0);
-  // Your projects, worst first: QPP at risk, then WGR on track.
+  const waited = main.getByRole('region', { name: 'Others wait on you' });
+  await expect(waited.getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText('3 people wait on it');
+  // Her private reviews and prompts about people are closed until she opens them, and nothing of them is said before.
+  await expect(page.getByText(/private review|Prompts about people/i)).toHaveCount(0);
+  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
+  await expect(main.getByRole('listitem').filter({ hasText: 'Project kick-off' }).getByText('Your private review is ready')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Prompts about people' })).toHaveCount(2);
+  // The client's review waits for two late tasks of ours, so Not heard yet asks nobody for word on it: its line comes once
+  // the review can start (not-heard.spec.ts).
+  await expect(main.getByRole('region', { name: 'Not heard yet' })).toHaveCount(0);
+  // Your projects, worst first: QPP at risk, then WGR on track, each with where it is heading and the contract's date.
   await expect(projectRows(page)).toHaveCount(2);
-  await expect(projectRows(page).nth(0)).toContainText('Qamar patient portal');
-  await expect(projectRows(page).nth(0)).toContainText('26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far · Contract date: 31 Aug 2027');
-  await expect(projectRows(page).nth(1)).toContainText('Wadi Ghaim refill app');
-  await expect(projectRows(page).nth(1)).toContainText('15 Jul 2027 if the rest goes to plan · Contract date: 29 Jul 2027');
-  // From earlier projects, under Show more, as QPP's Today offers it.
-  await page.getByRole('button', { name: 'Show more', exact: true }).click();
-  await expect(page.getByTestId('all-earlier').getByText('Training clinic staff in groups of eight worked.')).toBeVisible();
+  await expect(projectRows(page).nth(0)).toHaveAccessibleName('Qamar patient portal: At risk, 8 December 99 days late at the pace so far, In the contract: 31 August');
+  await expect(projectRows(page).nth(1)).toHaveAccessibleName('Wadi Ghaim refill app: On track, 15 July 14 days before its contract date at the pace so far, In the contract: 29 July');
+  // From an earlier project: one lesson on the page, and the rest in a panel.
+  await expect(main.getByRole('region', { name: 'From an earlier project' }).getByText('Training clinic staff in groups of eight worked.')).toBeVisible();
   await expectAccessible(page);
   await page.context().close();
 });
 
-test('T1: a line opens its project in Layla’s role there, and the Today tab returns to All my projects', async ({ browser }) => {
+test('T1: a row is answered over the list or opens its page in its own project, and the Today tab returns to All my projects', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today/all');
-  await allReady(page);
-  await showAllLines(page);
-  // A QPP line that opens a page opens it in QPP.
-  await page.getByRole('link', { name: /^Qamar patient portal: 1 decision to look back on/ }).click();
-  await expect(page).toHaveURL(/\/run\/decisions\?view=lookback$/);
+  const rows = await allReady(page);
+  // A decision to look back on opens over the list, with what was decided and why, and leaves the list where it is.
+  await rows.filter({ hasText: 'How do we run the client’s design review?' }).getByRole('button', { name: /^Look back on it/ }).click();
+  const panel = page.getByRole('dialog', { name: 'How did a decision turn out?' });
+  await expect(panel.getByRole('group', { name: 'How did it turn out?' }).getByRole('button')).toHaveCount(4);
+  await panel.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page).toHaveURL(/\/today\/all$/);
+  // A QPP row that opens a page opens it in QPP: the unfinished work, on QPP's own Today, with what would move.
+  await rows.filter({ hasText: 'tasks are still planned before today' }).getByRole('button', { name: /^See what moves/ }).click();
+  await expect(page).toHaveURL(/\/today$/);
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
-  await mainNav(page).getByRole('link', { name: /^Today/ }).click();
+  await expect(page.getByRole('dialog', { name: /^\d+ tasks that would move$/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.goto('/today/all');
   await allReady(page);
-  // A WGR line makes WGR the project open, so Plan, Run and Report show WGR; Today keeps its scope.
-  await showAllLines(page);
-  await page.getByRole('button', { name: /^Wadi Ghaim refill app: \d+ (person|people) to talk to/ }).click();
-  await expect(page).toHaveURL(/\/today\?people=open$/);
+  // A WGR row makes WGR the project open, so Plan, Run and Report show WGR; Today keeps its scope.
+  await rows.filter({ hasText: 'Its review is still to record' }).getByRole('button', { name: /^Record the review/ }).click();
+  await expect(page).toHaveURL(/\/run\/sprint\/4\/review$/);
   await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'People to talk to' })).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: /^Today/ })).toHaveAttribute('href', '/today/all');
   await mainNav(page).getByRole('link', { name: /^Plan/ }).click();
   await expect(projectButton(page, 'Wadi Ghaim refill app')).toBeVisible();
+  await mainNav(page).getByRole('link', { name: /^Today/ }).click();
+  await allReady(page);
+  // The people to talk to on a project open over the list too, and are that project's.
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
+  await main.getByRole('listitem').filter({ hasText: 'Wadi Ghaim refill app' }).getByRole('button', { name: 'Prompts about people' }).click();
+  await expect(page.getByRole('dialog', { name: 'People to talk to' }).getByRole('listitem').first()).toBeVisible();
   await page.context().close();
 });
 
@@ -131,7 +153,8 @@ test('T1: choosing QPP opens its own Today, where Layla lands next time, and All
   await expect(menu.getByRole('menuitemradio', { name: 'All my projects' })).toHaveAttribute('aria-checked', 'true');
   await menu.getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
   await expect(page).toHaveURL(/\/today$/);
-  await expect(page.getByTestId('next-step')).toBeVisible();
+  await expectPage(page, 'Today');
+  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   // Her next sign-in on this browser lands on QPP's Today, as she left it.
   await signInAs(page, USERS.layla.email, '/');
   await expect(page).toHaveURL(/\/today$/);
@@ -145,40 +168,42 @@ test('T1: choosing QPP opens its own Today, where Layla lands next time, and All
   await page.context().close();
 });
 
-test('T1: every line of every person with two or more projects opens without a refusal', async ({ browser }) => {
+test('T1: every row of every person with two or more projects opens without a refusal', async ({ browser }) => {
   test.setTimeout(1_200_000);
   for (const who of ['layla', 'hana', 'yousef', 'salma'] as const) {
     const page = await open(browser, who, '/today/all');
     await allReady(page);
-    // "Show more" is there only while it holds something, and it stays open once opened.
-    const more = page.getByRole('button', { name: 'Show more', exact: true });
-    if (await more.isVisible()) await more.click();
-    await showAllLines(page);
-    // Each line's one button, named with its project and its line.
-    const buttons = page.getByTestId('all-today').getByRole('button', { name: /^(Qamar patient portal|Wadi Ghaim refill app|Qamar lab results app): .+, / }).and(page.locator('[aria-label]'));
-    const names = await buttons.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')!));
-    expect(names.length, who).toBeGreaterThan(0);
+    // Each row's way in, on the list, and in the parts under it: who waits on them and what nobody has answered.
+    const main = page.getByRole('main');
+    const ways = main.getByRole('listitem').getByRole('button').and(main.locator('[aria-label]'));
+    const names = [...new Set(await ways.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')!)))];
+    if (who !== 'salma') expect(names.length, who).toBeGreaterThan(0);
     for (const name of names) {
       await page.goto('/today/all');
       await allReady(page);
-      await showAllLines(page);
-      const button = page.getByTestId('all-today').getByRole('button', { name, exact: true });
-      // A line opened earlier may be handled since, as a private review is once read.
+      const button = main.getByRole('button', { name, exact: true });
+      // A row opened earlier may be handled since, as a private review is once read.
       if ((await button.count()) === 0) continue;
       await button.first().click();
-      // A sheet opens in place; a page opens in the line's project. Neither refuses nor sends the person elsewhere.
+      const said = main.getByText(/not allowed|isn’t yours|don’t have access|isn’t available to you|Something went wrong|isn’t shared with you/i);
+      // Asking about late work asks in place. A panel opens over the list; a page opens in the row's project. Neither
+      // refuses nor sends the person elsewhere.
+      if (/^Ask /.test(name)) {
+        await expect(main.getByText(/^Asked/).first(), `${who}: ${name}`).toBeVisible();
+        continue;
+      }
       await page.waitForFunction(() => window.location.pathname !== '/today/all' || !!document.querySelector('[role="dialog"]'));
-      const sheet = page.getByRole('dialog');
-      if (await sheet.isVisible()) {
-        await expect(sheet.getByText(/not allowed|isn’t yours/i), `${who}: ${name}`).toHaveCount(0);
+      const panel = page.getByRole('dialog');
+      if (await panel.isVisible()) {
+        await expect(panel.getByText(/not allowed|isn’t yours|isn’t shared with you/i), `${who}: ${name}`).toHaveCount(0);
         await page.keyboard.press('Escape');
-        await expect(sheet).toBeHidden();
+        await expect(panel).toBeHidden();
         continue;
       }
       // A page the role is not offered would send the person back to their landing.
       await expect(page.getByRole('heading', { level: 1 }).first(), `${who}: ${name}`).toBeVisible({ timeout: 20_000 });
       await expect(page, `${who}: ${name}`).not.toHaveURL(/\/today\/all$/);
-      await expect(page.getByText(/You don’t have access|isn’t available to you|Something went wrong/), `${who}: ${name}`).toHaveCount(0);
+      await expect(said, `${who}: ${name}`).toHaveCount(0);
     }
     await page.context().close();
   }
@@ -189,21 +214,21 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
   await allReady(hana);
   // Worst first, as the portfolio and the sponsor's list order them.
   await expect(projectRows(hana)).toHaveCount(3);
-  await expect(projectRows(hana).nth(0)).toContainText('Qamar patient portal');
-  await expect(projectRows(hana).nth(1)).toContainText('Qamar lab results app');
+  await expect(projectRows(hana).nth(0)).toHaveAccessibleName(/^Qamar patient portal: /);
   // The day it was delivered, not 3 November when Qamar accepted it (E164).
-  await expect(projectRows(hana).nth(1)).toContainText('Finished on 28 October 2026, 28 days after its contract date');
-  await expect(projectRows(hana).nth(2)).toContainText('Wadi Ghaim refill app');
+  await expect(projectRows(hana).nth(1)).toHaveAccessibleName('Qamar lab results app: Went live, Live 28 Oct 2026 28 days late');
+  await expect(projectRows(hana).nth(2)).toHaveAccessibleName(/^Wadi Ghaim refill app: /);
   await hana.context().close();
 
-  // A guest reads no live status: her rows follow the contract date, with no status or likely date.
+  // A guest reads no live status: her rows follow the contract's date, with no status, no likely date, and not that ours came late.
   const salma = await open(browser, 'salma', '/');
   await allReady(salma);
   await expect(projectRows(salma)).toHaveCount(2);
-  await expect(projectRows(salma).nth(0)).toContainText('Qamar lab results app');
-  await expect(projectRows(salma).nth(1)).toContainText('Qamar patient portal');
-  await expect(salma.getByTestId('your-projects')).not.toContainText(/On track|At risk|Finished|if the rest goes to plan|at the pace so far/);
-  await expect(salma.getByTestId('all-yours').getByRole('link', { name: /^Qamar patient portal: Client review of the design Waits for/ })).toBeVisible();
+  await expect(projectRows(salma).nth(0)).toHaveAccessibleName('Qamar lab results app: Live 28 Oct 2026');
+  await expect(projectRows(salma).nth(1)).toHaveAccessibleName('Qamar patient portal: 31 August in the contract');
+  await expect(salma.getByRole('main')).not.toContainText(/On track|At risk|Finished|if the rest goes to plan|at the pace so far|late/i);
+  // Her side's review waits for our two deliveries, so nothing is asked of her on either project.
+  await expect(heading(salma, 'Nothing needs you on any project')).toBeVisible();
   await expectAccessible(salma);
   await salma.context().close();
 
@@ -225,18 +250,17 @@ test('T1: Hana’s and Salma’s projects in their order; Lina, Rami and Reem se
 
 test('T3: on a phone, the bar’s All my projects opens the project’s menu, and Plan’s home names the project open', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today/all', { phone: true });
-  await allReady(page);
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-  // The sentence, the ring and the first card fit the first screen.
-  const first = page.getByTestId('all-decision').getByRole('listitem').first();
-  await expect(first).toBeInViewport();
+  const rows = await allReady(page);
+  // What needs her and the first row fit the first screen.
+  await expect(heading(page, /^\d+ things need you on two projects$/)).toBeInViewport();
+  await expect(rows.first().getByRole('heading')).toBeInViewport();
   const button = projectButton(page, 'All my projects');
   const box = (await button.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);
   await button.click();
   await expect(page.getByRole('menuitemradio', { name: 'All my projects' })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
-  // Your projects is an inset grouped list; a row opens that project's Today.
+  // Your projects stand under the list, each a press that opens it.
   await expect(projectRows(page)).toHaveCount(2);
   await expectAccessible(page);
   await mainNav(page).getByRole('link', { name: /^Plan/ }).click();
@@ -245,10 +269,11 @@ test('T3: on a phone, the bar’s All my projects opens the project’s menu, an
   await page.context().close();
 });
 
-test('T3: in Arabic the code keeps its direction and the line is read with the project’s name', async ({ browser }) => {
+test('T3: in Arabic the page counts and names each row’s project, whose English name keeps its direction', async ({ browser }) => {
   const page = await open(browser, 'layla', '/today/all', { phone: true, locale: 'ar' });
-  await expect(page.getByTestId('today-sentence')).toHaveText(/^ينتظرك اليوم|^تنتظرك اليوم/, { timeout: 30_000 });
-  await expect(page.getByTestId('all-decision').getByRole('button', { name: /^\u2068?Qamar patient portal\u2069?: / }).first()).toBeVisible();
+  const rows = await allReady(page, 'ar');
+  await expect(heading(page, /^\d+ أمور بحاجة إليك في مشروعين$/)).toBeVisible();
+  await expect(rows.first()).toContainText('Qamar patient portal');
   await expectAccessible(page);
   await page.context().close();
 });

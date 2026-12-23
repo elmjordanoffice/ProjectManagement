@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, confirmFacts, confirmRegisters, ensureReading, expectAccessible, presetLook, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
+import { DEMO, confirmFacts, confirmRegisters, ensureReading, expectAccessible, heading, mainNav, presetLook, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { B1_TITLE, B2_TITLE, B3_TITLE, ensureBenefits, VALUES_FILE } from './benefits-fixture';
 import { moveDay } from './wadi-ghaim';
@@ -215,33 +215,33 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
   await signInAs(setup, USERS.hana.email, null);
   await moveDay(setup.request, '2027-04-02');
   try {
-    // Omar is the sponsor of the Qamar patient portal too, so his home opens on the short list; QLR's home is named.
+    // Omar is the sponsor of the Qamar patient portal too, so their home opens on all their projects; QLR's own is named.
     const omar = await open(browser, 'omar', `/sponsor?project=${QLR}`);
-    const needs = omar.getByTestId('sponsor-needs');
-    await expect(needs.getByRole('heading', { name: 'What Hana Aziz needs from you' })).toBeVisible();
-    const row = needs.getByTestId('sponsor-benefit-due');
-    await expect(row.getByText('Record a value · Due since 1 April 2027')).toBeVisible();
-    await expect(row.getByText(B1_TITLE)).toBeVisible();
+    const needs = omar.getByRole('main');
+    await expect(heading(omar, 'A benefit’s value to record')).toBeVisible();
+    await expect(needs.getByText(`${B1_TITLE.replace(/\.$/, '')}: the value for March 2027 is due.`)).toBeVisible();
+    await expect(mainNav(omar).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
     await expectAccessible(omar);
-    await row.getByRole('button', { name: 'Record a value' }).click();
+    await needs.getByRole('button', { name: 'Record the value', exact: true }).click();
     const sheet = omar.getByRole('dialog', { name: 'Record a value' });
     await expect(sheet.getByRole('radio', { name: 'March 2027' })).toBeChecked();
     await sheet.getByLabel('Value', { exact: true }).fill('2100');
     await sheet.getByRole('button', { name: 'Record', exact: true }).click();
     await expect(omar.getByText('Value recorded.')).toBeVisible();
-    await expect(needs.getByTestId('sponsor-benefit-due')).toHaveCount(0);
+    await expect(needs.getByRole('button', { name: 'Record the value', exact: true })).toHaveCount(0);
+    await expect(mainNav(omar).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
 
     const hana = await open(browser, 'hana', '/today');
-    const due = hana.getByTestId('benefits-due');
+    const due = hana.getByRole('main');
     await expect(due.getByText(`${B3_TITLE.replace(/\.$/, '')}: the value for March 2027 is due.`)).toBeVisible();
     await expect(due.getByText(B1_TITLE.replace(/\.$/, ''))).toHaveCount(0);
     await expectAccessible(hana);
-    await due.getByRole('button', { name: 'Record a value' }).click();
+    await due.getByRole('button', { name: 'Record the value', exact: true }).click();
     const record = hana.getByRole('dialog', { name: 'Record a value' });
     await record.getByLabel('Value', { exact: true }).fill('6800');
     await record.getByRole('button', { name: 'Record', exact: true }).click();
     await expect(hana.getByText('Value recorded.')).toBeVisible();
-    await expect(hana.getByTestId('benefits-due')).toHaveCount(0);
+    await expect(due.getByRole('button', { name: 'Record the value', exact: true })).toHaveCount(0);
   } finally {
     await moveDay(setup.request, '2027-03-10');
   }
