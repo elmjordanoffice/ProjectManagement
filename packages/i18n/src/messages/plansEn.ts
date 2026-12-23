@@ -190,19 +190,11 @@ export const plansEn = {
   },
   /** The four Phase 1b plans drawn from the registers (docs/spaces-and-registers.md section 13). */
   registerPlans: {
-    fromRegister: 'Edited in the {register}: this plan is composed from its confirmed entries, and drafts never count.',
-    openRegister: 'Open the register',
-    frozen: 'Approved on {date}: a copy of the register as it was then',
     changedTitle: 'Changed since approval',
     changedBody: 'Approving again keeps a new copy.',
     added: 'Added: {label}',
     changed: 'Changed: {label}',
     removed: 'Removed: {label}',
-    yourEntries: 'This plan is kept live in its register, where you see the entries you own or are named in.',
-    /** A plan drawn from a register, on its tile: how many confirmed entries its draft is composed from. */
-    composedFrom: plural({ one: 'Composed from 1 confirmed entry', other: 'Composed from {count} confirmed entries' }),
-    composedFromNone: 'Its register has no confirmed entry yet',
-    registers: { stakeholders: 'stakeholder register', responsibilities: 'responsibility matrix', risks: 'risk register', communication: 'communication plan' },
   },
   plans: {
     title: 'Charter and plans',

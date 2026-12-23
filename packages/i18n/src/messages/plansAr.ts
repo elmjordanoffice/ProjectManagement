@@ -187,18 +187,11 @@ export const plansAr: typeof plansEn = {
     number_not_in_sources: 'في هذا البند رقم أو تاريخ لا يرد في المصادر التي يستند إليها.',
   },
   registerPlans: {
-    fromRegister: 'مكان التعديل: {register}. تُؤلَّف هذه الخطة من البنود المؤكدة وحدها، ولا تُحتسب المسودات.',
-    openRegister: 'فتح السجل',
-    frozen: 'اعتُمدت في {date}: نسخة من السجل كما كان حينها',
     changedTitle: 'تغيّر منذ الاعتماد',
     changedBody: 'الاعتماد من جديد يحفظ نسخة جديدة.',
     added: 'أُضيف: {label}',
     changed: 'تغيّر: {label}',
     removed: 'حُذف: {label}',
-    yourEntries: 'تُتابَع هذه الخطة أولًا بأول في سجلها، وفيه ترى البنود التي تتولاها أو ورد اسمك فيها.',
-    composedFrom: { zero: 'لا بند مؤكَّد في سجلها بعد', one: 'مؤلَّفة من بند مؤكَّد واحد', two: 'مؤلَّفة من بندين مؤكَّدين', few: 'مؤلَّفة من {count} بنود مؤكَّدة', many: 'مؤلَّفة من {count} بندًا مؤكَّدًا', other: 'مؤلَّفة من {count} بند مؤكَّد' },
-    composedFromNone: 'لا بند مؤكَّد في سجلها بعد',
-    registers: { stakeholders: 'سجل أصحاب المصلحة', responsibilities: 'مصفوفة المسؤوليات', risks: 'سجل المخاطر', communication: 'خطة التواصل' },
   },
   plans: {
     title: 'الميثاق والخطط',

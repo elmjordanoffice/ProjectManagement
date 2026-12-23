@@ -112,6 +112,8 @@ export default {
   stakeholders: page('stakeholders', got(plan('7:stakeholders'))),
   responsibilities: page('responsibilities', got(plan('7:responsibilities'))),
   risks: page('risks', got(plan('6:risks'))),
+  /** Its register has moved on since the version in force, and a new draft shows it. */
+  registerChanged: page('risks', got(plan('6:risks'), { changed: [{ kind: 'changed', id: 'b', label: 'Annex A is missing' }, { kind: 'removed', id: 'c', label: 'Test data comes late' }] })),
   communication: page('communication', got(plan('6:communication'))),
   /** A plan drawn from its register, approved, and what has changed there since. */
   registerApproved: page('risks', got(versioned(plan('6:risks'), { status: 'approved', approvedOn: '2027-03-01', approvedBy: 'Layla Haddad' }), { changed: [{ kind: 'added', id: 'a', label: 'The hosting company isn’t approved in time' }, { kind: 'changed', id: 'b', label: 'Annex A is missing' }], versions: plan('6:risks').versions.map((v) => ({ ...v, status: 'approved' as const, approvedOn: '2027-03-01', approvedBy: 'Layla Haddad' })) })),

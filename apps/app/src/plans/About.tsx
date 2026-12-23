@@ -32,7 +32,7 @@ export function aboutPlan(props: AboutProps): ReactNode {
   const { page, version } = desk;
   if (version.status !== 'draft') return <Approved {...props} />;
   if (!page.canManage) return null;
-  const parts = [draftingHead(props), page.fromRegister ? <FromRegister key="register" {...props} /> : null, desk.drafting ? null : opinionHead(props)].filter(Boolean);
+  const parts = [draftingHead(props), page.fromRegister ? <FromRegister key="register" {...props} /> : null, page.changed?.length ? <ChangedSince key="changed" {...props} /> : null, desk.drafting ? null : opinionHead(props)].filter(Boolean);
   return parts.length ? <View style={{ rowGap: 24 }}>{parts}</View> : null;
 }
 
@@ -152,7 +152,7 @@ function Settled(props: AboutProps) {
 }
 
 function Approved({ desk, changes: { start }, why, onShow }: AboutProps) {
-  const { locale, m } = useLook();
+  const { locale } = useLook();
   const w = planPageWords(locale);
   const tell = useTell();
   const { page, version } = desk;
@@ -205,9 +205,7 @@ function Approved({ desk, changes: { start }, why, onShow }: AboutProps) {
         </Ways>
         {start.error ? <NotSaved error={start.error} why={why(start.error)} /> : null}
       </Head>
-      {page.changed?.length ? (
-        <Listed title={m.registerPlans.changedTitle} body={m.registerPlans.changedBody} lines={page.changed.map((c) => interpolate(m.registerPlans[c.kind], { label: isolate(c.label) }))} />
-      ) : null}
+      {page.changed?.length ? <ChangedSince desk={desk} /> : null}
       {page.marks.length ? <Listed title={w.approved.records} lines={[...new Set(page.marks.map((x) => planMarkNote(locale, x.name, x)))]} /> : null}
     </View>
   );
@@ -215,6 +213,13 @@ function Approved({ desk, changes: { start }, why, onShow }: AboutProps) {
 
 /** From this many the rest wait behind a press. */
 const FEW = 5;
+
+/** What the register has added, changed or taken out since the plan was approved from it. */
+function ChangedSince({ desk }: Pick<AboutProps, 'desk'>) {
+  const { m } = useLook();
+  const w = m.registerPlans;
+  return <Listed title={w.changedTitle} body={w.changedBody} lines={(desk.page.changed ?? []).map((c) => interpolate(w[c.kind], { label: isolate(c.label) }))} />;
+}
 
 function Listed({ title, body, lines }: { title: string; body?: string; lines: readonly string[] }) {
   const { locale } = useLook();
@@ -225,7 +230,7 @@ function Listed({ title, body, lines }: { title: string; body?: string; lines: r
       <Words as="note" weight="600" heading={3}>
         {title}
       </Words>
-      <View role="list" style={{ marginTop: 4, rowGap: 4 }}>
+      <View role="list" aria-label={title} style={{ marginTop: 4, rowGap: 4 }}>
         {shown.map((l) => (
           <View key={l} role="listitem">
             <Words as="note" record="whole" balance={false}>
