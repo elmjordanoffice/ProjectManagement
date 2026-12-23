@@ -9,7 +9,6 @@ export const plansPageEn = {
     failed: 'Deputy didn’t finish {plan}. {why}',
     answer: plural({ one: 'The second opinion on {plan} leaves one point for you to settle.', other: 'The second opinion on {plan} leaves {count} points for you to settle.' }),
     ask: 'Before you approve {plan}, Deputy can check it against the contract and say what it leaves out.',
-    askWaits: 'Before {plan} is approved, Deputy can check it against the contract and say what it leaves out.',
     askAgain: 'Something in {plan} changed after its second opinion.',
     /** Without Deputy only the app's own checks answer. */
     askAlone: 'Before {plan} is approved, Almodeer can check it for gaps. Deputy isn’t set up here.',

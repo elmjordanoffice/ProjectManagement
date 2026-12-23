@@ -24,7 +24,6 @@ export const documentsPageEn = {
     asked: 'Asked for by the contract',
     signed: 'Signed copy',
     needed: 'Needed before archiving',
-    justNow: 'Added just now',
   },
   go: {
     add: 'Add {file}',

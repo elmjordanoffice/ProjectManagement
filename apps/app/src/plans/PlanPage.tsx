@@ -26,6 +26,7 @@ import { canAct, PlanAction, SaveState, unsaved, useVersions, VersionChip } from
 import { NoteName, PointNote } from './PointNote';
 import { theNumber, type PointCard } from './points';
 import { Meanwhile, SectionPanel, type OpenSection } from './SectionPanel';
+import { ClausesFrom } from './sheet/Cites';
 import { OnSheetContext, type OnSheet } from './sheet/onSheet';
 import { PlanSheet } from './sheet/PlanSheet';
 import { usePlan, usePlanChanges, type Desk, type PlanChanges } from './usePlan';
@@ -248,43 +249,45 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
 
   return (
     <OnSheetContext.Provider value={on}>
-      <ClauseSources>
-        <Paper
-          name={name}
-          state={state}
-          version={<VersionChip desk={desk} onShow={show} start={start} onBoth={toBoth} />}
-          back={back}
-          language={content.language}
-          onScroll={() => setHere(reached(outlined.map((p) => `part:${p.id}`))?.slice('part:'.length) ?? null)}
-          end={
-            <>
-              {menu}
-              {phone || !hasAction ? null : action}
-            </>
-          }
-          foot={phone && hasAction ? action : undefined}
-          outline={outlined.length ? <Outline {...about} here={here ?? outlined[0]!.id} /> : undefined}
-          above={(hasOutline) => (hasOutline || !outlined.length ? null : <Jump chip={<OutlineChip {...about} words={pluralise(locale, w.parts.count, outlined.length)} />} remains={phone && unsaved(desk) ? <SaveState desk={desk} onBoth={toBoth} /> : answers && (page.review || moved) ? <Words as="note" tone="mute">{waits ? pluralise(locale, w.parts.left, waits) : w.parts.none}</Words> : null} />)}
-          aside={aboutPlan({ desk, named, waits, changes, deputy, why, onShow: show, onAgain: () => setOpen({ is: 'again' }) })}
-          below={
-            version.handWritten ? (
-              <Words as="note" tone="mute">
-                {m.plans.handWritten}
-              </Words>
-            ) : undefined
-          }
-        >
-          <PlanSheet
-            name={page.releasePlan ? messages(content.language).agilePlan.plan.releasePlan : kind === 'charter' ? planPageWords(content.language).sheet.charter : messages(content.language).planKinds[kind]}
-            from={org.name}
-            project={project?.name ?? ''}
-            parts={parts}
-            onChange={editable ? (part) => setOpen({ is: 'section', at: { part } }) : undefined}
-            before={editable && desk.written.meanwhile ? (part) => part.defs.map((d) => <Meanwhile key={d.key} section={d.key} title={partName(locale, kind, part)} />) : undefined}
-          />
-        </Paper>
-        {open?.is === 'section' ? <SectionPanel open={open.at} title={partName(locale, kind, open.at.part)} why={why} onClose={shut} /> : null}
-      </ClauseSources>
+      <ClausesFrom value={desk.clausesOf}>
+        <ClauseSources>
+          <Paper
+            name={name}
+            state={state}
+            version={<VersionChip desk={desk} onShow={show} start={start} onBoth={toBoth} />}
+            back={back}
+            language={content.language}
+            onScroll={() => setHere(reached(outlined.map((p) => `part:${p.id}`))?.slice('part:'.length) ?? null)}
+            end={
+              <>
+                {menu}
+                {phone || !hasAction ? null : action}
+              </>
+            }
+            foot={phone && hasAction ? action : undefined}
+            outline={outlined.length ? <Outline {...about} here={here ?? outlined[0]!.id} /> : undefined}
+            above={(hasOutline) => (hasOutline || !outlined.length ? null : <Jump chip={<OutlineChip {...about} words={pluralise(locale, w.parts.count, outlined.length)} />} remains={phone && unsaved(desk) ? <SaveState desk={desk} onBoth={toBoth} /> : answers && (page.review || moved) ? <Words as="note" tone="mute">{waits ? pluralise(locale, w.parts.left, waits) : w.parts.none}</Words> : null} />)}
+            aside={aboutPlan({ desk, named, waits, changes, deputy, why, onShow: show, onAgain: () => setOpen({ is: 'again' }) })}
+            below={
+              version.handWritten ? (
+                <Words as="note" tone="mute">
+                  {m.plans.handWritten}
+                </Words>
+              ) : undefined
+            }
+          >
+            <PlanSheet
+              name={page.releasePlan ? messages(content.language).agilePlan.plan.releasePlan : kind === 'charter' ? planPageWords(content.language).sheet.charter : messages(content.language).planKinds[kind]}
+              from={org.name}
+              project={project?.name ?? ''}
+              parts={parts}
+              onChange={editable ? (part) => setOpen({ is: 'section', at: { part } }) : undefined}
+              before={editable && desk.written.meanwhile ? (part) => part.defs.map((d) => <Meanwhile key={d.key} section={d.key} title={partName(locale, kind, part)} />) : undefined}
+            />
+          </Paper>
+          {open?.is === 'section' ? <SectionPanel open={open.at} title={partName(locale, kind, open.at.part)} why={why} onClose={shut} /> : null}
+        </ClauseSources>
+      </ClausesFrom>
       {open?.is === 'fill' ? (
         <FillPanel
           card={open.card}

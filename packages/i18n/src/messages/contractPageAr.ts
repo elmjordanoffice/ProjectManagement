@@ -16,7 +16,6 @@ export const contractPageAr: typeof contractPageEn = {
   startReading: 'تكليف النائب بقراءته',
   waitFacts: 'لا تُبنى المواعيد والمبالغ إلا على معلومات راجعتها بنفسك.',
   clause: { place: '{title}، الصفحة {page}', open: 'قراءته في المستند', gone: 'لم تعد هذه العبارة في المستند.' },
-  open: 'المسائل المفتوحة',
   settled: 'المسائل المحسومة',
   change: 'تغيير',
   openAgain: 'عادت هذه المسألة مفتوحة',
@@ -150,5 +149,4 @@ export const contractPageAr: typeof contractPageEn = {
     reason: 'سبب إبقائه خارج التقويم',
     stopRule: 'إيقاف تذكيراته',
   },
-  hidden: 'مواعيد العقد لدى مدير المشروع والمدير المشارك.',
 };

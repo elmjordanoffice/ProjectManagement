@@ -14,6 +14,7 @@ import { sectionWordsIn, type PlanPart } from './parts';
 import { CitesList, useCites } from './sheet/Cites';
 import { newItem } from './sheet/Lines';
 import { useOnSheet } from './sheet/onSheet';
+import type { Desk } from './usePlan';
 
 export interface OpenSection {
   part: PlanPart;
@@ -101,10 +102,8 @@ function lines(value: SectionValue): string[] {
 }
 
 /** Someone else saved the same section while this person was writing in it. Both stand until one is kept. */
-export function Meanwhile({ section, title }: { section: string; title: string }) {
+export function BothStand({ of: { written: { meanwhile }, keep }, section, title }: { of: Pick<Desk, 'written' | 'keep'>; section: string; title: string }) {
   const { locale } = useLook();
-  const { desk } = useOnSheet();
-  const { meanwhile } = desk.written;
   if (meanwhile?.section !== section) return null;
   const [theirs, yours] = [lines(meanwhile.theirs), lines(meanwhile.yours)];
   const own = (of: string[], other: string[]) => of.filter((l) => !other.includes(l)).join('\n') || planPageWords(locale).sheet.empty;
@@ -113,10 +112,12 @@ export function Meanwhile({ section, title }: { section: string; title: string }
       <Words as="note" tone="mute">
         {interpolate(planPageWords(locale).edit.meanwhile, { section: title })}
       </Words>
-      <ChangedMeanwhile who={null} theirs={own(theirs, yours)} yours={own(yours, theirs)} onKeep={desk.keep} />
+      <ChangedMeanwhile who={null} theirs={own(theirs, yours)} yours={own(yours, theirs)} onKeep={keep} />
     </View>
   );
 }
+
+export const Meanwhile = (of: { section: string; title: string }) => <BothStand of={useOnSheet().desk} {...of} />;
 
 interface FormProps {
   section: string;

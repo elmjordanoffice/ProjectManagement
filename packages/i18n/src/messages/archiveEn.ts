@@ -21,10 +21,6 @@ export const archiveEn = {
     drafts: plural({ one: '1 draft', other: '{count} drafts' }),
     items: plural({ one: '1 item', other: '{count} items' }),
   },
-
-  views: { files: 'Files', reading: 'Contract reading', outgoing: 'Outgoing', sent: 'Sent' },
-  viewsLabel: 'What Documents shows',
-  question: 'Where is that file?',
   sentence: {
     /** For the managers. */
     waiting: '{files} in the archive; {waiting} wait for you.',
@@ -34,10 +30,7 @@ export const archiveEn = {
     readable: '{files} you can read; the latest added on {date}.',
     none: 'No file here yet.',
   },
-  waitsForYou: 'Waits for you',
-  groupsLabel: 'Group the files',
-  groups: { none: 'Newest first', kind: 'By kind', stage: 'By stage', month: 'By month' },
-  kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files', conversation_files: 'In the conversation' },
+  kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files' },
   fileKinds: {
     deliverable: 'Deliverable',
     correspondence: 'Correspondence',
@@ -60,22 +53,6 @@ export const archiveEn = {
     cancelled: 'Cancelled',
   },
   lifecycleLabel: 'Lifecycle',
-  showAll: 'Show all',
-  fullTable: 'The full table',
-  fullTableTitle: 'Every item in the archive',
-  filters: {
-    label: 'Filter the files',
-    tag: 'Tag',
-    anyTag: 'Any tag',
-    lifecycle: 'Lifecycle',
-    anyLifecycle: 'Any lifecycle',
-    addedBy: 'Added by',
-    anyone: 'Anyone',
-    words: 'Words',
-    wordsHint: 'Titles, descriptions, tags and file names',
-    clear: 'Clear the filters',
-    noMatch: 'No file matches these filters.',
-  },
   columns: {
     number: 'No.',
     title: 'Title',
@@ -90,7 +67,6 @@ export const archiveEn = {
     sha256: 'SHA-256',
     path: 'Where in the package',
   },
-  versionOf: 'Version {k} of {n}',
   sizeKb: '{size} KB',
   sizeMb: '{size} MB',
   outgoingLabels: { payment_request: 'Payment request {n}', change_request: 'CR-{n}', report: 'Report', minutes: 'Minutes', closure_pack: 'Closure pack {n}' },

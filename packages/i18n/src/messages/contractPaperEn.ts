@@ -48,7 +48,7 @@ export const contractPaperEn = {
     supplier: 'the supplier',
   },
   /** For someone who hears the line. */
-  heard: { open: 'to settle', check: 'to check', used: 'used in {page}' },
+  heard: { open: 'to settle', check: 'to check' },
 
   point: {
     dates: '{first} or {second}?',

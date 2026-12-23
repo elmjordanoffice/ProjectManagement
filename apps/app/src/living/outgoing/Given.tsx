@@ -8,13 +8,12 @@ import { View } from 'react-native';
 import { dayNumber } from '@almodeer/charts';
 import { alsoReads, interpolate, outgoingPageWords, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
-import { Face, PayTerm } from '../../drawings';
+import { PayTerm } from '../../drawings';
 import { usePlace } from '../../kit/parts/landing';
-import { usePeople } from '../../screens/hooks';
-import { initialsOf } from '../../ui';
 import { PAGE_HREF } from '../../shell/nav';
 import type { ManagerPage } from '../data';
 import { DayPanel, SentPanel, type HowSent } from './DayPanels';
+import { ForClient } from './ForClient';
 import type { Steps } from './useOutgoingPage';
 
 interface GivenProps {
@@ -51,28 +50,6 @@ const Note = ({ children }: { children: string }) => (
     {children}
   </Words>
 );
-
-/** Who at the client it is for: a fact, read from the project's people. */
-function ForClient() {
-  const people = usePeople().data;
-  const person = people?.parties.flatMap((p) => p.people).find((p) => p.projectRole === 'client_rep');
-  if (!person) return null;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', columnGap: 10, marginTop: 18 }}>
-      <Face initials={initialsOf(person.name)} side="client" size="small" />
-      <View style={{ flexShrink: 1 }}>
-        <Words as="note" weight="600" record>
-          {person.name}
-        </Words>
-        {person.roleTitle ? (
-          <Words as="note" tone="mute" record>
-            {person.roleTitle}
-          </Words>
-        ) : null}
-      </View>
-    </View>
-  );
-}
 
 /** Its file and its words, to take along. The first of them is orange until one has been taken. */
 function Take({ go, steps: { copy, copyWhy }, language, onTaken, onDownload }: { go: boolean } & Pick<GivenProps, 'steps' | 'language' | 'onTaken' | 'onDownload'>) {

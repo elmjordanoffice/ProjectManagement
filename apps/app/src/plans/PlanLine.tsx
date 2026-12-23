@@ -17,7 +17,7 @@ export function useVersions(desk: Desk, onShow: (versionId: string | undefined) 
 }
 
 /** What was typed is kept without being asked. Where it wasn't, the line says so and has the way on. */
-export function SaveState({ desk, onBoth }: { desk: Desk; onBoth: (section: string) => void }) {
+export function SaveState({ desk, needs, onBoth }: { desk: Pick<Desk, 'written' | 'flush'>; /** What is missing before it can be kept: saving again would change nothing. */ needs?: string | null; onBoth: (section: string) => void }) {
   const { locale } = useLook();
   const w = planPageWords(locale);
   const { saving, failed, meanwhile } = desk.written;
@@ -25,6 +25,13 @@ export function SaveState({ desk, onBoth }: { desk: Desk; onBoth: (section: stri
     return (
       <Words as="note" tone="mute">
         {saving ? w.saving : w.saves}
+      </Words>
+    );
+  }
+  if (needs) {
+    return (
+      <Words as="note" weight="600">
+        {`${w.unsaved}. ${needs}`}
       </Words>
     );
   }
@@ -40,7 +47,7 @@ export function SaveState({ desk, onBoth }: { desk: Desk; onBoth: (section: stri
   );
 }
 
-export const unsaved = ({ written: { failed, meanwhile } }: Desk): boolean => !!failed || !!meanwhile;
+export const unsaved = ({ written: { failed, meanwhile } }: Pick<Desk, 'written'>): boolean => !!failed || !!meanwhile;
 
 export function VersionChip({ desk, onShow, start, onBoth }: { desk: Desk; onShow: (versionId: string | undefined) => void; start: MenuWay | null; onBoth: (section: string) => void }) {
   const { locale, layout } = useLook();

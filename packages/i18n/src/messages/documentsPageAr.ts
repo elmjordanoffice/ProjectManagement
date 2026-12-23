@@ -23,7 +23,6 @@ export const documentsPageAr: typeof documentsPageEn = {
     asked: 'يذكره العقد',
     signed: 'النسخة الموقَّعة',
     needed: 'مطلوبة قبل الأرشفة',
-    justNow: 'أُضيف الآن',
   },
   go: {
     add: 'إضافة {file}',

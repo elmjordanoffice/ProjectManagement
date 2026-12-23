@@ -47,7 +47,7 @@ export const contractPaperAr: typeof contractPaperEn = {
     client: 'العميل',
     supplier: 'المورّد',
   },
-  heard: { open: 'يلزم حسمه', check: 'تلزم مراجعتها', used: 'تُستخدم في: {page}' },
+  heard: { open: 'يلزم حسمه', check: 'تلزم مراجعتها' },
 
   point: {
     dates: '{first} أم {second}؟',

@@ -2,18 +2,18 @@
  * One plan for its page: its version with what is being typed in it, the clauses its lines stand on, and everything that
  * can be done with it. What is typed is saved by itself (`writer.ts`); whatever else changes the plan waits for that.
  */
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { emptySection, gapRemains, isGapCheck, sectionsIn, type ChallengeResponse, type PlanContent, type PlanKind, type SectionValue } from '@almodeer/domain';
-import { citedAt, type ClauseAt } from '../contract/clauses';
 import { useLook } from '../kit';
-import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPCClient } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
-import { isWeb } from '../ui/web';
 import { isRunning, planErrorText, usePlanPage, type PlanPage, type PlanVersion, type Point } from './data';
 import { theNumber } from './points';
+import { useClauses, type ClausesOf } from './useClauses';
 import { useRefreshPlans } from './usePlansPage';
+import { useWriting } from './useWriting';
 import { planWriter, type PlanWriter, type Written } from './writer';
 
 /** The words that a point is about, as they read now, and whether they are still marked: a line of its section, or the section's own. */
@@ -67,8 +67,7 @@ export interface Desk {
   /** The version that the server has now. */
   rowVersion: () => number;
   keep: PlanWriter['keep'];
-  /** The clauses a source stands on. A person who can't read the contract gets none. */
-  clausesOf: (refId: string) => readonly ClauseAt[];
+  clausesOf: ClausesOf;
   answer: ReturnType<typeof useAnswers>;
   /** Points taken back by a press stay open, whatever the plan says now. */
   leaveOpen: (points: readonly Point[]) => void;
@@ -89,21 +88,6 @@ function useAnswers(refresh: () => Promise<unknown>) {
     onSettled: refresh,
     meta: { saysWhy: true },
   });
-}
-
-/** The clauses that the confirmed facts and the issues of the contract were read from, by the source's id. */
-function useClauses(on: boolean) {
-  const trpc = useTRPC();
-  const { project } = useSession();
-  const of = [{ projectId: project?.id ?? '' }, { enabled: on && !!project }] as const;
-  const items = useQuery(trpc.reading.items.queryOptions(...of)).data;
-  const findings = useQuery(trpc.reading.findings.queryOptions(...of)).data;
-  return useMemo(() => {
-    const by = new Map<string, ClauseAt[]>();
-    for (const i of items ?? []) if (i.citations[0]) by.set(i.id, [citedAt(i.citations[0])]);
-    for (const f of findings ?? []) by.set(f.id, f.citations.map(citedAt));
-    return (refId: string) => by.get(refId) ?? [];
-  }, [items, findings]);
 }
 
 export function usePlan(kind: PlanKind, versionId: string | undefined) {
@@ -139,23 +123,8 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
       }),
     [client, id, kind, project?.id, refresh],
   );
-  const written = useSyncExternalStore(writer.subscribe, writer.now, writer.now);
-  useEffect(() => {
-    if (version) writer.read({ rowVersion: version.rowVersion, sections: version.content.sections });
-  }, [writer, version]);
-  // Words still on their way are sent when the page is left, whichever way it is left.
-  useEffect(() => {
-    if (!isWeb) return () => void writer.flush();
-    const hidden = () => document.visibilityState === 'hidden' && void writer.flush();
-    const leaves = (e: BeforeUnloadEvent) => writer.waits() && e.preventDefault();
-    document.addEventListener('visibilitychange', hidden);
-    window.addEventListener('beforeunload', leaves);
-    return () => {
-      document.removeEventListener('visibilitychange', hidden);
-      window.removeEventListener('beforeunload', leaves);
-      void writer.flush();
-    };
-  }, [writer]);
+  const given = useMemo(() => (version ? { rowVersion: version.rowVersion, sections: version.content.sections } : null), [version]);
+  const { written, flush } = useWriting(writer, given);
 
   const answer = useAnswers(refresh);
   const clausesOf = useClauses(!!page?.canManage);
@@ -186,12 +155,6 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
     },
     [writer],
   );
-  const flush = useCallback(async () => {
-    await writer.flush();
-    const { failed, meanwhile } = writer.now();
-    return !failed && !meanwhile;
-  }, [writer]);
-
   const desk: Desk | null = page && version && content ? { page, version, content, written, editable, drafting, closed: !!project?.archivedOn, write, flush, rowVersion: () => writer.rowVersion() ?? version.rowVersion, keep: writer.keep, clausesOf, answer, leaveOpen: (points) => points.forEach((p) => settledHere.current.add(p.id)) } : null;
   return { read, page, desk, refresh, why: (error: unknown) => planErrorText(m, error) };
 }

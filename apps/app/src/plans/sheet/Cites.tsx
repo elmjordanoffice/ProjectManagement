@@ -2,7 +2,7 @@
  * The clauses a plan's line stands on: numbers in the sheet's margin where it has the room, as a contract has its own, and
  * after the line's last word elsewhere. Whoever may read the contract opens them; for everyone else they are words.
  */
-import { Fragment, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import type { PlanRef } from '@almodeer/domain';
 import { clausePlace } from '@almodeer/i18n';
@@ -10,7 +10,11 @@ import { clauseSource } from '../../contract/clauses';
 import { HEARD, SourceLink, useLook, Words, type Source } from '../../kit';
 import { Margin, useMargin } from '../../kit/sheet';
 import { clauseIn } from '../refLabel';
-import { useOnSheet } from './onSheet';
+import type { ClausesOf } from '../useClauses';
+
+const Clauses = createContext<ClausesOf>(() => []);
+/** Gives every line under it the clauses that its sources were read from. */
+export const ClausesFrom = Clauses.Provider;
 
 export interface Cite {
   label: string;
@@ -22,7 +26,7 @@ export interface Cite {
 /** Each clause once, in the order the line's sources name them. */
 export function useCites(): (refs: readonly PlanRef[]) => Cite[] {
   const { locale } = useLook();
-  const { clausesOf } = useOnSheet().desk;
+  const clausesOf = useContext(Clauses);
   return (refs) => {
     const by = new Map<string, Cite>();
     for (const ref of refs) {

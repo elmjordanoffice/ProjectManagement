@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, type TextStyle } from 'react-native';
 import { type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { domProps, web } from '../../ui/web';
@@ -34,21 +34,23 @@ export interface TypedProps {
   onLeave?: () => void;
   ask?: TypedAsk | null;
   /** Some of its words that are still open: they stand on a line of ink until someone types here. */
-  marked?: string | null;
+  marked?: string | readonly string[] | null;
 }
 
 const isWeb = Platform.OS === 'web';
 
-/** Words with one stretch of them on a line of ink: what is still to be settled in them. */
-export function OnInk({ words, of }: { words: string; of?: string | null | undefined }) {
+/** Words with some of them on a line of ink: what is still to be settled in them. */
+export function OnInk({ words, of }: { words: string; of?: string | readonly string[] | null | undefined }): ReactNode {
   const { c } = useLook();
-  const from = of ? words.indexOf(of) : -1;
-  if (!of || from < 0) return words;
+  const [first, ...others] = (typeof of === 'string' ? [of] : (of ?? [])).filter((one) => one && words.includes(one)).sort((a, b) => words.indexOf(a) - words.indexOf(b));
+  if (!first) return words;
+  const from = words.indexOf(first);
   return (
     <>
       {words.slice(0, from)}
-      <Text style={[{ textDecorationLine: 'underline', textDecorationColor: c.ink }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '0.28em' })]}>{of}</Text>
-      {words.slice(from + of.length)}
+      {/* A browser finds the place of it by these. */}
+      <Text {...(isWeb ? { dataSet: { ink: first } } : null)} style={[{ textDecorationLine: 'underline', textDecorationColor: c.ink }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '0.28em' })]}>{first}</Text>
+      <OnInk words={words.slice(from + first.length)} of={others} />
     </>
   );
 }

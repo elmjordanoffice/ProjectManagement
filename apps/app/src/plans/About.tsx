@@ -6,11 +6,10 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { isRegisterPlan, PLAN_REGISTER } from '@almodeer/domain';
 import { interpolate, isolate, personName, planMarkNote, planPageWords, pluralise, slipDay } from '@almodeer/i18n';
-import { Act, Go, NotSaved, Second, useLook, useTell, Words, type TextNode } from '../kit';
-import { usePlace } from '../kit/parts/landing';
+import { Act, Go, NotSaved, Second, useLook, useTell, Words } from '../kit';
 import { isRunning, runErrorText } from './data';
 import { registerHref } from '../registers/registerHref';
-import { DeputyStone } from '../ui/DeputyStone';
+import { Head, Say } from './Head';
 import { Ways } from './PointNote';
 import type { Desk, PlanChanges } from './usePlan';
 
@@ -26,32 +25,6 @@ export interface AboutProps {
   onShow: (versionId: string | undefined) => void;
   onAgain: () => void;
 }
-
-function Head({ title, deputy = false, landing, children }: { title: string; deputy?: boolean; landing?: string; children?: ReactNode }) {
-  const { scale } = useLook();
-  const node = usePlace<TextNode>(landing);
-  return (
-    <View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', columnGap: 10 }}>
-        {deputy ? (
-          <View style={{ paddingTop: 7 * scale }}>
-            <DeputyStone size={20 * Math.min(scale, 1.6)} />
-          </View>
-        ) : null}
-        <Words as="name" heading={2} landing ref={node} style={{ flexShrink: 1 }}>
-          {title}
-        </Words>
-      </View>
-      {children}
-    </View>
-  );
-}
-
-const Say = ({ children }: { children: ReactNode }) => (
-  <Words as="note" balance={false} style={{ marginTop: 6 }}>
-    {children}
-  </Words>
-);
 
 /** Nothing where nothing is to be said: the points beside the words speak for themselves. */
 export function aboutPlan(props: AboutProps): ReactNode {

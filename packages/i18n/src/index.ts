@@ -54,3 +54,4 @@ export * from './factsPageWords';
 export * from './outgoingPageWords';
 export * from './plansPageWords';
 export * from './planPageWords';
+export * from './kickoffPageWords';

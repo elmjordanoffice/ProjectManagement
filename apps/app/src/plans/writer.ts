@@ -34,6 +34,8 @@ export interface Saves {
   changed: (error: unknown) => boolean;
   /** Nothing is left to save. */
   onSaved: () => void;
+  /** A section without what nobody has written yet, where that isn't whole lines of a list or a table. */
+  tidy?: (value: SectionValue) => SectionValue;
 }
 
 const filled = (cells: Readonly<Record<string, string>>) => Object.values(cells).some((cell) => cell.trim() !== '');
@@ -74,6 +76,7 @@ const WAIT = 800;
 const TRIES = 4;
 
 export function planWriter(saves: Saves, wait = WAIT) {
+  const clean = saves.tidy ?? tidy;
   let server: PlanAt | null = null;
   /** What each section said on the server when the first unsaved letter was typed in it. */
   const from = new Map<string, SectionValue | undefined>();
@@ -94,7 +97,7 @@ export function planWriter(saves: Saves, wait = WAIT) {
     set({ saving: true, failed: null });
     let tries = 0;
     for (let section = next(); section !== undefined && server; section = next()) {
-      const value = tidy(state.mine[section]!);
+      const value = clean(state.mine[section]!);
       const was = from.get(section);
       from.delete(section);
       try {
@@ -115,7 +118,7 @@ export function planWriter(saves: Saves, wait = WAIT) {
           return;
         }
         const theirs = server.sections[section];
-        if (sameWords(theirs, tidy(state.mine[section]!))) from.delete(section);
+        if (sameWords(theirs, clean(state.mine[section]!))) from.delete(section);
         else if (theirs && !sameWords(theirs, was)) set({ meanwhile: { section, theirs, yours: value } });
       }
     }
@@ -149,13 +152,13 @@ export function planWriter(saves: Saves, wait = WAIT) {
       server = given;
       // What was kept, and what someone else has written since, is read from the page; a line still empty, or the space after a word, is only here.
       const mine = Object.fromEntries(
-        Object.entries(state.mine).filter(([key, value]) => from.has(key) || (sameWords(tidy(value), given.sections[key]) && !sameLetters(value, given.sections[key]))),
+        Object.entries(state.mine).filter(([key, value]) => from.has(key) || (sameWords(clean(value), given.sections[key]) && !sameLetters(value, given.sections[key]))),
       );
       if (Object.keys(mine).length !== Object.keys(state.mine).length) set({ mine });
     },
     write(section: string, value: SectionValue) {
       const kept = server?.sections[section];
-      if (!from.has(section) && !sameWords(tidy(value), kept)) from.set(section, kept);
+      if (!from.has(section) && !sameWords(clean(value), kept)) from.set(section, kept);
       set({ mine: { ...state.mine, [section]: value } });
       clearTimeout(timer);
       if (from.size) timer = setTimeout(() => void flush(), wait);

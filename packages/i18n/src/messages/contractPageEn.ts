@@ -17,7 +17,6 @@ export const contractPageEn = {
   waitFacts: 'Dates and money rest only on facts that you have checked.',
   /** A clause's own card. */
   clause: { place: '{title}, page {page}', open: 'Read it in the document', gone: 'These words are no longer in the document.' },
-  open: 'Points to settle',
   settled: 'Settled points',
   change: 'Change',
   openAgain: 'This point is open again',
@@ -143,5 +142,4 @@ export const contractPageEn = {
     reason: 'Why it stays off',
     stopRule: 'Stop its reminders',
   },
-  hidden: 'The project manager and the co-manager keep the contract’s dates.',
 };

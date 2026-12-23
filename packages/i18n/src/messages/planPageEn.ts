@@ -148,7 +148,7 @@ export const planPageEn = {
     go: 'Approve it',
     approving: 'Approving',
   },
-  told: { approved: 'Approved. The team and the sponsor can read it', started: 'Version {number} is ready to change', asked: 'Deputy is checking it', checked: 'Checked', out: 'The line is out' },
+  told: { approved: 'Approved. The team and the sponsor can read it', started: 'Version {number} is ready to change', asked: 'Deputy is checking it', checked: 'Checked' },
   none: {
     go: 'Have Deputy write it',
     write: 'It isn’t written yet. {plan} starts from the facts you confirmed, and you approve it.',

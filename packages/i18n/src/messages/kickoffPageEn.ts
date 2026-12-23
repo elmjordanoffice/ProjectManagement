@@ -1,0 +1,38 @@
+/** The page of the two papers for the kick-off: the outline for its slides and the first email to the client. How far each is, is worded as Charter and plans words it. */
+export const kickoffPageEn = {
+  name: 'Kick-off',
+  which: { label: 'Which paper', outline: 'Slides', email: 'First email' },
+  /** Neither can be written before the charter is approved. */
+  needs: { words: 'Deputy writes the slides and the first email from the approved charter. Nobody has approved it yet.', go: 'Open the charter' },
+  off: 'Deputy isn’t set up here, so nobody writes these for you.',
+  none: {
+    outline: 'What each slide of the first meeting says, from the approved charter.',
+    email: 'It introduces the team, proposes the meeting and asks what only the client can settle.',
+    go: 'Have it written',
+    both: 'Have both written',
+    only: { outline: 'Only the slides', email: 'Only the email' },
+  },
+  drafting: { title: 'Deputy is writing it', body: 'You can leave this page.' },
+  failed: { title: 'Deputy didn’t finish writing it', go: 'Have it written again' },
+  outline: { title: 'Kick-off meeting', body: 'Only the project’s managers see it here. Copy it into your slides.', copy: 'Copy the slides', slide: 'Slide {number}', heading: 'Title of slide {number}', point: 'Slide {number}, point {point}', points: 'What it says', perLine: 'One point on each line, {most} at most.', begin: 'Title', write: 'Write a point' },
+  email: {
+    body: 'Almodeer sends nothing. It goes to the client from your own email.',
+    opened: 'Send it from your own email, then say so here.',
+    byManager: '{name} sends it, from their own email.',
+    byAnyone: 'The project manager sends it, from their own email.',
+    by: 'By {name}. It stays as the client got it.',
+    stays: 'It stays as the client got it.',
+    copy: 'Copy the email',
+    subject: 'Subject',
+    text: 'The message',
+  },
+  stands: 'What it stands on',
+  check: { title: 'Check {value}', body: 'Neither the confirmed facts nor the charter gives it.' },
+  /** Why what was typed isn't kept yet. */
+  unfit: { slide: 'A slide needs a title.', email: 'It needs a subject and a message.' },
+  edit: { slides: 'The slides', slide: 'Change slide {number}', email: 'Change the email', add: 'Add a slide', up: 'Move up', out: 'Take it out' },
+  again: { menu: 'Have it written again', body: 'Deputy writes it anew from the approved charter. What you changed in this one isn’t kept.', go: 'Write it again' },
+  sent: { menu: 'Mark as sent', title: 'Mark the email as sent', body: 'Do this once it has gone from your own email.', after: 'It can’t be changed after that. The open points in it count as raised with the client.' },
+  goBack: 'Go back',
+  told: { copied: 'Copied', notCopied: 'It couldn’t be copied. Try again.', sent: 'Marked as sent', writing: 'Deputy is writing it', writingBoth: 'Deputy is writing both' },
+};

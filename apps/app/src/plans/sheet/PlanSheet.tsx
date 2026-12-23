@@ -6,18 +6,16 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { SectionValue } from '@almodeer/domain';
 import { interpolate, planPageWords } from '@almodeer/i18n';
-import { Loading, Part, Target, useLook, Words, type TargetNode } from '../../kit';
+import { Loading, Part, useLook, Words } from '../../kit';
 import { useSheet } from '../../kit/Paper';
-import { usePlace } from '../../kit/parts/landing';
 import { Letterhead, SheetTitle } from '../../kit/sheet';
-import { Icon } from '../../ui/Icon';
-import { PencilSimpleIcon } from '../../ui/icons';
 import { partName, sectionWordsIn, type PlanPart } from '../parts';
 import { DatesPart } from './Dates';
 import { ColumnsPart, EntriesPart } from './Entries';
 import { ListPart, TextPart } from './Lines';
 import { useOnSheet } from './onSheet';
 import { PaymentsPart } from './Payments';
+import { Pencil } from './Pencil';
 import { PeoplePart } from './People';
 import { RaciPart } from './Raci';
 
@@ -64,34 +62,13 @@ function Section({ part, alone, onChange, before }: { part: PlanPart; /** Its pl
             <Words as="name" heading={3} landing style={{ flexShrink: 1, flexGrow: 1 }}>
               {title}
             </Words>
-            {onChange ? <Pencil section={partName(reader, desk.page.kind, part)} shown={always || near} onPress={onChange} landing={`pencil:${part.key}`} /> : null}
+            {onChange ? <Pencil label={interpolate(planPageWords(reader).edit.open, { section: partName(reader, desk.page.kind, part) })} shown={always || near} onPress={onChange} landing={`pencil:${part.key}`} /> : null}
           </View>
         )}
         {before}
         <Body part={part} title={title} value={content.sections[part.defs[0]!.key]!} />
       </View>
     </Part>
-  );
-}
-
-/** The way into a section. It stands in its heading's line and makes it no taller. */
-function Pencil({ section, shown, onPress, landing }: { section: string; shown: boolean; onPress: () => void; landing: string }) {
-  const { c, letters, layout, scale } = useLook();
-  const { reader } = useSheet();
-  const node = usePlace<TargetNode>(landing);
-  const [on, setOn] = useState(false);
-  const line = letters('name').lineHeight;
-  return (
-    <Target
-      ref={node}
-      to={{ onPress }}
-      aria-label={interpolate(planPageWords(reader).edit.open, { section })}
-      onFocus={() => setOn(true)}
-      onBlur={() => setOn(false)}
-      style={({ hovered }) => ({ width: 44, height: 44, marginVertical: (line - 44) / 2, marginEnd: layout === 'phone' ? -12 : -13, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: hovered ? c.hover : undefined, opacity: shown || on ? 1 : 0 })}
-    >
-      {({ hovered }) => <Icon icon={PencilSimpleIcon} size={18 * Math.min(scale, 1.4)} color={hovered ? c.ink : c.mute} />}
-    </Target>
   );
 }
 
