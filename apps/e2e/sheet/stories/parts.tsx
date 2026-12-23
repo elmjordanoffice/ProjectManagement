@@ -857,13 +857,15 @@ function States() {
         <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'rows', count: 3 }, { kind: 'button' }]} />
       </Shelf>
       <Shelf name={say('didn’t load', 'تعذّر التحميل')}>
-        <NotLoaded onRetry={nothing} />
+        <NotLoaded error={new Error('Failed to fetch')} onRetry={nothing} />
+        <NotLoaded error={new Error('It broke.')} onRetry={nothing} />
       </Shelf>
       <Shelf name={say('not saved', 'لم يُحفظ')}>
         <View style={{ flexDirection: layout === 'phone' ? 'column' : 'row', gap: 16, alignItems: layout === 'phone' ? 'stretch' : 'center' }}>
           <Second onPress={nothing}>{say('Save', 'حفظ')}</Second>
           <NotSaved />
         </View>
+        <NotSaved error={new Error('Failed to fetch')} />
         <NotSaved why={say('The budget is locked until the board has met.', 'الميزانية مقفلة إلى أن يجتمع المجلس.')} />
       </Shelf>
       <Shelf name={say('nothing in a list', 'لا شيء في القائمة')}>

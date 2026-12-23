@@ -229,7 +229,8 @@ test('TA5: the drawings say what they hold: risk names, the current place, the p
   const main = page.getByRole('main');
   const card = await dotOf(main.getByText('QPP', { exact: true }).first());
   expect(card).toMatch(/^rgb\((?!0, 0, 0\))/);
-  await page.goto('/projects');
+  await page.goto('/today/all');
+  await showMore(page);
   expect(card).toBe(await dotOf(main.getByText('Qamar patient portal', { exact: true }).first()));
   await page.context().close();
 
@@ -313,7 +314,10 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
       await expect(main).toContainText(ours);
       const theirs = (await main.innerText()).replace(ours, '');
       for (const words of refused[locale]) expect(theirs, `${locale} ${size}`).not.toContain(words);
-      await expect(page.getByRole('navigation').filter({ visible: true }).first()).not.toContainText(/\d/);
+      // No place in the navigation carries a number: the only figures there are the contract's date, over the places.
+      const places = page.getByRole('navigation').filter({ visible: true }).first().getByRole('link');
+      await expect(places.first()).toBeVisible();
+      expect((await places.allInnerTexts()).join(' '), `${locale} ${size}`).not.toMatch(/\d/);
       await page.goto('/run/commitments');
       const owes = page.getByRole('list', { name: m.commitments.partyGroups.owes });
       await expect(owes).toContainText(waiting);

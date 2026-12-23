@@ -56,7 +56,7 @@ type Say = (en: string, ar: string) => string;
 const TODAY = '2027-03-10';
 const QAMAR: GoLiveProps = { today: TODAY, start: '2026-12-01', due: { on: '2027-08-31' }, lands: { plan: '2027-10-05', pace: '2027-12-08' } };
 const WADI: GoLiveProps = { today: TODAY, start: '2026-11-22', due: { on: '2027-07-29' }, lands: { plan: '2027-07-15', pace: '2027-07-20' } };
-const LAB: GoLiveProps = { today: TODAY, start: '2026-05-03', due: { on: '2026-10-28' }, lands: { plan: null, pace: null }, metOn: '2026-10-28' };
+const LAB: GoLiveProps = { today: TODAY, start: '2026-05-03', due: { on: '2026-09-30' }, lands: { plan: null, pace: null }, metOn: '2026-10-28' };
 const LONG = 'National appointments and referrals platform for the health clusters of the central and eastern regions';
 const LONG_AR = 'منصة المواعيد والإحالات الوطنية للتجمعات الصحية في المنطقتين الوسطى والشرقية';
 
