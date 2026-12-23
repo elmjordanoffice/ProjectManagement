@@ -661,10 +661,11 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(page.getByText(SHARE_QUOTE)).toHaveCount(0);
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
 
-  // The accepted milestone is still open in the plan and past its date, but it waits for the late prototype, so the
-  // next step names that work and not the milestone (UX-10). Layla marks it done on the Schedule.
+  // The client's acceptance makes the milestone done on every page before anyone marks it in the plan, so the late prototype
+  // holds up only the client's review now. The next step names the late work that most others wait on, and not the milestone
+  // (UX-10). Layla marks it done on the Schedule.
   await switchTo(page, 'layla', '/today');
-  await expect(page.getByTestId('next-step')).toContainText('UX design and clickable prototype');
+  await expect(page.getByTestId('next-step')).toContainText('Set up development and test environments');
   await expect(page.getByTestId('next-step')).not.toContainText(M2);
   await page.goto('/plan/schedule');
   await page.getByRole('button', { name: `Open: ${M2}` }).click();
