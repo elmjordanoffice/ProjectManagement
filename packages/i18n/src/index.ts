@@ -44,3 +44,4 @@ export * from './frameWords';
 export * from './planWords';
 export * from './conversationWords';
 export * from './conversationRecordWords';
+export * from './commitmentPageWords';
