@@ -57,4 +57,12 @@ describe('the first words of what is on the shelf', () => {
     expect(await covers('noura')).toEqual({});
     expect(await p.api('lina').shelf.covers.query({ projectId: p.qlr.project }).then((s) => s.covers, code)).toEqual({});
   });
+
+  it('opens a closure pack written in both languages with its English', async () => {
+    const { id } = await p.api('hana').closurePack.prepare.mutate({ projectId: p.qlr.project, partyId: p.qlr.partyClient });
+    expect((await p.api('hana').closurePack.get.query({ projectId: p.qlr.project, id })).language).toBe('both');
+    const pack = (await covers('hana'))[id]!;
+    expect(pack).toMatchObject({ language: 'en', head: { kind: 'Closure pack' } });
+    expect(pack.lines[0]).toEqual({ as: 'title', text: 'Handover and acceptance' });
+  });
 });

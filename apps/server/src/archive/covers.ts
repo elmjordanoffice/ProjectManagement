@@ -138,10 +138,11 @@ async function ofPlans(tx: Tx, from: string, rows: readonly ArchiveItemRow[]): P
   });
 }
 
-type SentRow = { id: string; kind: string; sequence: number; title: string; language: Locale; content: unknown; on: string };
+type SentRow = { id: string; kind: string; sequence: number; title: string; /** A report and a closure pack can be written in both. */ language: Locale | 'both'; content: unknown; on: string };
 
 function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
-  const { language } = o;
+  // What is written in both languages opens with its English.
+  const language = languagesOf(o.language)[0]!;
   const m = messages(language);
   const head = (kind: keyof typeof m.archive.coverKinds, locale = language) => ({ from, kind: messages(locale).archive.coverKinds[kind] });
   const on: CoverLine = { as: 'note', text: formatDate(language, o.on, 'long') };
