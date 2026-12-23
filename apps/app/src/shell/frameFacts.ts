@@ -62,14 +62,32 @@ export function aroundOf({ loading, inOrganisation: inArea, allShown, held, proj
   return { kind: 'project', ...project, goLive };
 }
 
-/** A project's dates as the frame draws them: the contract's, and what the finish forecast gives. Whoever reads no forecast has the contract's alone. */
-export function goLiveOf(finish: Finish | null, project: { today: string; startsOn: string | null; finishesOn: string | null }): GoLiveProps | null {
-  const { startsOn: start, finishesOn } = project;
-  if (!start) return null;
-  if (finish?.contract) {
-    return { today: finish.today, start, due: { on: finish.contract.date }, lands: { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null }, metOn: finish.finished?.on ?? null };
-  }
-  return finishesOn ? { today: project.today, start, due: { on: finishesOn }, lands: null, metOn: null } : null;
+/** Whether a project went live, and the day where it is known, for a reader who may know it (`status.finishes`). */
+export type WentLive = { done: boolean; on: string | null } | null;
+
+/**
+ * A project's dates as the frame draws them: the contract's, and what the finish forecast gives. Once it is live, the day it went
+ * live and nothing after it. Whoever reads no forecast has the contract's date and that day, where they may know it; where they
+ * may not, or nobody gave the day, nothing is said past the contract's date, because the project may be over.
+ */
+export function goLiveOf(finish: Finish | null, live: WentLive, project: { today: string; startsOn: string | null; finishesOn: string | null }): GoLiveProps | null {
+  const due = finish?.contract?.date ?? project.finishesOn;
+  if (!due) return null;
+  const went: WentLive = finish ? { done: finish.finished !== null, on: finish.finished?.on ?? null } : live;
+  const dates = { today: finish?.today ?? project.today, start: project.startsOn, due: { on: due } };
+  if (went?.done && went.on) return { ...dates, lands: null, metOn: went.on };
+  if (!went || went.done) return { ...dates, lands: null, metOn: null, untold: true };
+  return { ...dates, lands: finish?.contract ? { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null } : null, metOn: null };
+}
+
+/**
+ * Whose matters the number beside Today counts: those of the projects the frame's head names, so that the two always agree. An
+ * archived project has no matters, only the values that are still due on it.
+ */
+export function countedOf(allShown: boolean, held: readonly { id: string }[], project: { id: string; archivedOn: string | null; myRole: string | null } | null): { matters: string[]; values: string | null } {
+  if (allShown) return { matters: held.map((p) => p.id), values: null };
+  if (!project?.myRole) return { matters: [], values: null };
+  return project.archivedOn ? { matters: [], values: project.id } : { matters: [project.id], values: null };
 }
 
 const STONES = { on_track: 'done', finished: 'done', at_risk: 'risk', off_track: 'late' } as const satisfies Record<ProjectStatus | 'finished', StoneState>;

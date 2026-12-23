@@ -68,8 +68,6 @@ export const en = {
     mainNavigation: 'Main navigation',
     /** Read out after a page's name when its badge shows: only what needs the person's action. */
     badges: {
-      /** Today's count: the things that need the person today, the same count as Today's sentence and ring. */
-      today: plural({ one: '1 thing needs you today', other: '{count} things need you today' }),
       atRisk: plural({ one: '1 of yours late or at risk', other: '{count} of yours late or at risk' }),
       invitations: plural({ one: '1 invitation waiting to be accepted', other: '{count} invitations waiting to be accepted' }),
     },

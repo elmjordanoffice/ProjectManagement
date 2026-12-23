@@ -218,7 +218,7 @@ Each kind keeps its own rule for who gets it, from the role on the project (`doc
 
 - **The ring is the sum of each project's ring** (decision E141). Each project's items are kept on the device under the same key that project's Today uses (`keptKey(user, project, 'todayRing')`, `apps/app/src/overview/useToday.ts`), so an item handled from All my projects fills that project's own ring, and one handled on the project counts as handled here. A project where the person is sponsor adds its questions waiting, which its row already counts as "{n} things need you"; the sponsor's own home draws no ring, and still draws none.
 - **The sentence** counts the same open items and names how many projects hold them (section 4.5); with none, it counts what is offered to set up, as Today's does.
-- **The Today badge,** while Today is scoped to All my projects, counts the same items (`useNavBadges`, `apps/app/src/shell/badges.ts`). The other badges keep counting the project open.
+- **The number beside Today** in the frame counts what the frame's head names: every project while All my projects is shown, and otherwise the project open. It is the number of matters the server counts for the person (`matters.list`, `docs/ui/house-style.md` section 8), read by `useNeeds` in `apps/app/src/shell/useFrameFacts.ts`. The page as this document has it counts its own lines, so the two can differ until Today is rebuilt on the same matters.
 - Nothing about the ring reaches the server, as now.
 
 ### 5.5 What opening it prepares

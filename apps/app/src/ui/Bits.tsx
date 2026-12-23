@@ -87,7 +87,7 @@ export function AvatarStack({ people, max = 5, size = 32 }: { people: { name: st
 }
 
 /** A small count beside a navigation item. Its number is part of the item's accessible name. */
-export function Badge({ count, strong }: { count: number; strong?: boolean }) {
+export function Badge({ count }: { count: number }) {
   const t = useTheme();
   return (
     <View
@@ -97,12 +97,12 @@ export function Badge({ count, strong }: { count: number; strong?: boolean }) {
         paddingHorizontal: 6,
         borderRadius: radius.pill,
         ...corner,
-        backgroundColor: strong ? t.c.button : t.c.fill,
+        backgroundColor: t.c.fill,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text variant="caption" weight="600" tone={strong ? 'onButton' : 'mutedOnFill'} tabular lang="en" maxFontSizeMultiplier={1.3}>
+      <Text variant="caption" weight="600" tone="mutedOnFill" tabular lang="en" maxFontSizeMultiplier={1.3}>
         {String(count)}
       </Text>
     </View>

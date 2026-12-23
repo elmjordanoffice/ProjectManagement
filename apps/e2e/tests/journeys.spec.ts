@@ -567,22 +567,21 @@ test('a sponsor with nothing assigned opens Tasks on the Board’s cards, and an
   await expect(page.getByText('Every task by phase: who does it, and whether it can start.')).toBeVisible();
 });
 
-/** Today's sentence's count, which the number on Today repeats: "4 things need you today." gives 4, "Nothing needs you today." 0. */
-async function todayCount(page: Page): Promise<number> {
-  const sentence = page.getByTestId('today-sentence');
-  await expect(sentence).toHaveText(/^(\d+ things? needs? you today|Nothing needs you today|Nothing is late; \d+ things? to set up)\.$/);
-  return Number(/^(\d+)/.exec((await sentence.textContent()) ?? '')?.[1] ?? 0);
+/** How many matters need the person on the project named, as the server counts them. */
+async function mattersOn(page: Page, project: string): Promise<number> {
+  const { id } = (await trpc<{ id: string; name: string }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.name === project)!;
+  return (await trpc<{ matters: unknown[] }>(page.request, 'matters.list', { projectId: id }, 'query')).matters.length;
 }
 
 /** What Today is called in the navigation for that count: its name alone when nothing needs the person. */
 const todayNamed = (n: number) => (n === 0 ? 'Today' : n === 1 ? 'Today, 1 thing needs you' : `Today, ${n} things need you`);
 
-test('one number stands in the navigation, what needs you on Today, the same as Today’s own sentence says', async ({ page }) => {
+test('one number stands in the navigation, beside Today: what needs you on the project it names, as the server counts it', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
   await expect(heading(page, 'Today')).toBeVisible();
   const nav = mainNav(page);
-  // Today's number counts what Today's sentence and ring count: one definition, so the two never disagree.
-  const needs = await todayCount(page);
+  // One definition for every page and the frame, so no two of them can disagree.
+  const needs = await mattersOn(page, 'Qamar patient portal');
   expect(needs).toBeGreaterThan(0);
   await expect(nav.getByRole('link', { name: todayNamed(needs), exact: true })).toContainText(String(needs));
   // Nothing else in the navigation carries a number: how many commitments are late or at risk stands on Run's own home.
@@ -594,13 +593,13 @@ test('one number stands in the navigation, what needs you on Today, the same as 
   }
   await openSpace(page, 'Run');
   await expect(homeList(page, 'Run').getByRole('link', { name: 'Commitments', exact: true })).toHaveAccessibleDescription(/\d+ of yours late or at risk$/);
-  // A team member's number counts their own Today too: their commitments at risk not checked in on today.
+  // A team member's number counts what needs them, by their own role.
   await page.context().clearCookies();
   await signInAs(page, USERS.yousef.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/');
   await expect(heading(page, 'Today')).toBeVisible();
-  const own = await todayCount(page);
+  const own = await mattersOn(page, 'Qamar patient portal');
   await expect(mainNav(page).getByRole('link', { name: todayNamed(own), exact: true })).toBeVisible();
 });
 

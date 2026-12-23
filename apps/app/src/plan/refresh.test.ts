@@ -5,7 +5,7 @@ import superjson from 'superjson';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import type { AppRouter } from '@almodeer/server/router';
 import { refreshFromPlan } from './refresh';
-import { rereadAfterConflict } from '../lib/conflict';
+import { rereadAfterConflict, rereadMatters } from '../lib/reread';
 
 const qc = new QueryClient();
 const client = createTRPCClient<AppRouter>({ links: [httpLink({ url: 'http://localhost/trpc', transformer: superjson })] });
@@ -39,6 +39,25 @@ describe('a change on the server, announced on the plan’s channel', () => {
     for (const key of keys) qc.setQueryData(key, { kept: true });
     await refreshFromPlan(qc, trpc);
     for (const key of keys) expect(qc.getQueryState(key)?.isInvalidated, JSON.stringify(key)).toBe(true);
+  });
+});
+
+describe('what needs the person, whose number stands in the frame', () => {
+  const matters = trpc.matters.list.queryKey({ projectId });
+
+  it('is read again when the plan’s channel says that the project changed', async () => {
+    qc.setQueryData(matters as QueryKey, { kept: true });
+    await refreshFromPlan(qc, trpc);
+    expect(qc.getQueryState(matters)?.isInvalidated).toBe(true);
+  });
+
+  it('is read again after a change of the person’s own, and nothing else is', async () => {
+    const fresh = new QueryClient();
+    const plan = trpc.plan.get.queryKey({ projectId });
+    for (const key of [matters, plan] as QueryKey[]) fresh.setQueryData(key, { kept: true });
+    await rereadMatters(fresh);
+    expect(fresh.getQueryState(matters)?.isInvalidated).toBe(true);
+    expect(fresh.getQueryState(plan)?.isInvalidated).toBe(false);
   });
 });
 
