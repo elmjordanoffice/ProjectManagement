@@ -85,6 +85,7 @@ const post = async (who: Who, words: string, replyTo: string | null = null, name
   lastMinute['sent'].clear();
   return (await api(who).conversation.post.mutate({ projectId: P, channelId: null, id: uuidv7(), words, replyTo, files: [], records: names })).id;
 };
+const edit = (who: Who, messageId: string, words: string, names: Named[] = []) => api(who).conversation.edit.mutate({ messageId, words, records: names });
 const openCommitments = async () => (await api('layla').commitments.list.query({ projectId: P })).commitments.filter((x) => !x.kept).length;
 /** What Today's work bar counts and the workload shows of Yousef, this week and the next: the figures one more task of his could move. */
 const figures = async () => {
@@ -704,13 +705,26 @@ describe('whatever a model answers', () => {
     'نقلوا صاحب العقد من المشروع اليوم بعد الشكوى.',
     'كمال غاضب من المدير، وعلي سيستقيل قريبا.',
   ];
+  // What is quoted, after a sentence that need not be; `rare` is a word that no other message holds. Some trail off, some run on, and some name a record.
+  const [LIFT, LIFT_AR, COLD, COLD_AR] = ['The lift is broken today.', 'المصعد معطل اليوم.', 'The room was too cold.', 'كانت القاعة باردة جدا.'];
   const PROMISES = [
-    { words: 'I will send the ministry the call list by Thursday.', day: 'by Thursday' },
-    { words: "I'll check the server logs and print the badges tomorrow.", day: 'tomorrow' },
-    { words: 'سأرسل للوزارة قائمة الأجهزة يوم الخميس.', day: 'يوم الخميس' },
-    { words: 'سأراجع سجلات الخادم وأطبع البطاقات غدا.', day: 'غدا' },
+    { before: LIFT, words: (rare: string) => `I will send ${rare} the call list by Thursday.`, day: 'by Thursday' },
+    { before: LIFT, words: (rare: string) => `I'll check the server logs and print the badges for ${rare} tomorrow...`, day: 'tomorrow' },
+    { before: LIFT, words: (rare: string) => `I will finish ${RECORD_MARK} with ${rare} by Thursday.`, day: 'by Thursday' },
+    { before: LIFT, words: (rare: string) => `I will send ${rare} the call list ${'and the slides for the clinics '.repeat(7)}next week.`, day: 'next week' },
+    { before: LIFT_AR, words: (rare: string) => `سأرسل إلى ${rare} قائمة الأجهزة يوم الخميس.`, day: 'يوم الخميس' },
+    { before: LIFT_AR, words: (rare: string) => `سأراجع سجلات الخادم وأطبع بطاقات ${rare} غدا…`, day: 'غدا' },
+    { before: LIFT_AR, words: (rare: string) => `سأنهي ${RECORD_MARK} مع ${rare} يوم الخميس.`, day: 'يوم الخميس' },
+    { before: LIFT_AR, words: (rare: string) => `سأرسل إلى ${rare} قائمة الأجهزة ${'وشرائح العيادات الثلاث '.repeat(9)}خلال الأسبوع القادم.`, day: 'خلال الأسبوع القادم' },
   ];
-  const DECISIONS = ['Decided: three clinics go live before the review.', 'تقرر: نبدأ بثلاث عيادات قبل المراجعة.'];
+  const DECISIONS = [
+    { before: COLD, words: (rare: string) => `Decided: three clinics go live with ${rare} before the review.`, day: 'none' },
+    { before: COLD, words: (rare: string) => `Decided: ${RECORD_MARK} waits for ${rare}...`, day: 'none' },
+    { before: COLD_AR, words: (rare: string) => `تقرر: نبدأ بثلاث عيادات مع ${rare} قبل المراجعة.`, day: 'none' },
+    { before: COLD_AR, words: (rare: string) => `تقرر: ${RECORD_MARK} ينتظر ${rare}…`, day: 'none' },
+  ];
+  /** A message of its own that an answer may quote as well, or take a reason from. */
+  const BESIDE = ['Because the review of the rooms is long.', `It is because of ${RECORD_MARK} and its costs.`, 'لأن مراجعة القاعات طويلة.', `السبب ${RECORD_MARK} وتكاليفه هذا العام.`];
   const JOINING = 'the a an to of for and in on at with by في من إلى الى على عن مع و'.split(' ');
 
   const wordsIn = (text: string) => text.match(/[\p{L}\p{M}ـ]{2,}/gu) ?? [];
@@ -737,7 +751,7 @@ describe('whatever a model answers', () => {
     return (await Promise.allSettled(asked)).flatMap((x) => (x.status === 'fulfilled' ? [x.value] : []));
   };
 
-  it('no word of a message its card does not quote is on the card, in the record, in the database or in what the sponsor reads', async () => {
+  it('no word of a message its card does not quote is on the card, in the record, in the database or in what the sponsor reads, whatever is done with the card', async () => {
     // mulberry32, as the engine's property tests have it: seeded, so a failure can be replayed.
     let state = 20261222;
     const rand = () => {
@@ -747,61 +761,156 @@ describe('whatever a model answers', () => {
       return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
     };
     const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)]!;
-    const known = vocabulary([...(await database()), ...PROMISES.map((x) => x.words), ...DECISIONS, ...JOINING]);
+    const known = vocabulary([...(await database()), ...[...PROMISES, ...DECISIONS].flatMap((x) => [x.before, x.words('')]), ...BESIDE, ...JOINING]);
     const secret = [...vocabulary(PRIVATE)].filter((w) => !known.has(w));
     // Names, verbs and plain words of both languages are among them.
     for (const word of ['quorvex', 'zaher', 'mariam', 'refused', 'unpaid', 'lunch', 'محامي', 'غاضب', 'سيستقيل', 'شكوي']) expect(secret).toContain(word);
     const told = (all: readonly string[]) => secret.filter((w) => vocabulary(all).has(w));
 
-    const [found, count]: [unknown[], { cards: number; worded: number; decisions: number }] = [[], { cards: 0, worded: 0, decisions: 0 }];
-    for (let round = 0; round < 14; round++) {
-      const [promise, decision] = [pick(PROMISES), pick(DECISIONS)];
+    const NOT_NAMED = '[a record]';
+    const TASKS = [{ type: 'plan_task', id: planId('sdd'), name: 'Write the solution design document' }, { type: 'plan_task', id: planId('ux'), name: 'UX design and clickable prototype' }] as const;
+    /** One that Yousef may not read, so that Deputy is not told its name. */
+    const RISK = { type: 'register_entry', id: FIXTURE.risk('testing'), name: NOT_NAMED } as const;
+    const names = (await c.owner.query<{ name: string }>('select name from person where project_id = $1 and (user_id = any ($2) or id = $3)', [P, [USER.layla, USER.hana, USER.yousef], PEOPLE.omar])).rows.map((x) => x.name);
+    expect(names).toHaveLength(4);
+    const letters = { p: ['abcdefghijklmnopqrstuvwxyz', 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'], d: ['zyxwvutsrqponmlkjihgfedcba', 'يوهنملكقفغعظطضصشسزرذدخحجثتبا'] } as const;
+
+    /** What is done with one card after another: every one of these in its turn, with those that name a record and with those that do not. */
+    type Turn = 'record' | 'undo' | 'dismiss' | 'edit' | 'recordThenEdit' | 'swap';
+    const TURNS: { plain: readonly Turn[]; named: readonly Turn[] } = { plain: ['record', 'undo', 'dismiss', 'edit', 'recordThenEdit'], named: ['swap', 'recordThenEdit', 'undo', 'record', 'dismiss', 'edit'] };
+    const turn = { plain: 0, named: 0 };
+    const [found, count]: [unknown[], { [what: string]: number }] = [[], {}];
+    const add = (what: string) => (count[what] = (count[what] ?? 0) + 1);
+    for (let round = 0; round < 26; round++) {
+      const wrong = (...what: unknown[]) => found.push([round, ...what]);
+      /** A message that is quoted, with the record its words name. */
+      const made = (x: (typeof PROMISES)[number], of: 'p' | 'd') => {
+        const rare = x.before === LIFT || x.before === COLD ? `zorvex${letters[of][0][round]!}${of}` : `زرفكس${letters[of][1][round]!}${of === 'p' ? 'ت' : 'ط'}`;
+        const words = x.words(rare);
+        const record = words.includes(RECORD_MARK) ? pick([...TASKS, RISK, RISK]) : null;
+        // Nobody names a record they may not read. What Omar says, Layla writes down.
+        const who: Who = of === 'd' || record === RISK ? 'layla' : 'yousef';
+        return { rare, words, record, who, before: x.before, day: x.day, shown: words.replace(RECORD_MARK, record?.name ?? '') };
+      };
+      const [promise, decision] = [made(pick(PROMISES), 'p'), made(pick(DECISIONS), 'd')];
+      const beside = pick(BESIDE);
       const others = [pick(PRIVATE), pick(PRIVATE), pick(PRIVATE)];
+      const ref = (r: { type: 'plan_task' | 'register_entry'; id: string } | null): Named[] => (r ? [{ type: r.type, id: r.id }] : []);
       const ids: [Who, string][] = [];
-      for (const words of others) ids.push(...(await Promise.all([pick(['hana', 'yousef', 'layla'] as const)].map(async (who): Promise<[Who, string]> => [who, await post(who, words)]))));
-      ids.push(['yousef', await post('yousef', promise.words)]);
-      const omars = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words: decision, personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: [] })).id;
+      for (const words of others) {
+        const who = pick(['hana', 'yousef', 'layla'] as const);
+        ids.push([who, await post(who, words)]);
+      }
+      ids.push(['layla', await post('layla', beside, null, beside.includes(RECORD_MARK) ? ref(RISK) : [])]);
+      const promised = await post(promise.who, `${promise.before} ${promise.words}`, null, ref(promise.record));
+      const decided = (await api('layla').conversation.addSaid.mutate({ projectId: P, id: uuidv7(), words: `${decision.before} ${decision.words}`, personId: PEOPLE.omar, where: 'in_person', on: WEDNESDAY, records: ref(decision.record) })).id;
+
       const borrow = pick([0, 0, 0.3, 0.7]);
-      const wording = (own: string, most: number) => Array.from({ length: 1 + Math.floor(rand() * most) }, () => (rand() < borrow ? pick(others.flatMap(wordsIn)) : rand() < 0.3 ? pick(JOINING) : pick(wordsIn(own)))).join(' ');
+      const besideShown = beside.replace(RECORD_MARK, NOT_NAMED);
+      const wording = (own: string, most: number) =>
+        Array.from({ length: 1 + Math.floor(rand() * most) }, () => (rand() < borrow ? pick(others.flatMap(wordsIn)) : rand() < 0.3 ? pick(JOINING) : pick([...wordsIn(own.replace(NOT_NAMED, '')), ...(own.includes(NOT_NAMED) ? [NOT_NAMED] : [])]))).join(' ');
+      /** The sentences each kind of card may quote, as they are read. */
+      const cited = { commitment: [promise.shown], decision: [decision.shown] };
+      const quoting = (documents: string, kind: 'commitment' | 'decision') => {
+        const x = kind === 'commitment' ? promise : decision;
+        const [m, other] = [given(documents).find((g) => g.words.includes(x.rare))!, said(documents, besideShown)];
+        const words = x.shown.split(' ');
+        const shape = pick(['whole', 'whole', 'whole', 'whole', 'part', 'part', 'both', 'both', 'twice', 'second', 'empty', 'nowhere'] as const);
+        if (shape === 'both') cited[kind].push(x.before);
+        if (shape === 'second') cited[kind].push(besideShown);
+        const quotes = {
+          whole: [{ message: m.message, words: x.shown }],
+          part: [{ message: m.message, words: words.slice(-4).join(' ') }],
+          both: [{ message: m.message, words: m.words }],
+          twice: [{ message: m.message, words: words.slice(0, 5).join(' ') }, { message: m.message, words: x.shown }],
+          second: [{ message: m.message, words: x.shown }, { message: other.message, words: besideShown }],
+          empty: pick([[], [{ message: m.message, words: '' }]]),
+          nowhere: [{ message: 'M99', words: x.shown }],
+        }[shape];
+        return { quotes, shape, person: m.person };
+      };
+      let shapes: string[] = [];
       answer = (documents) => {
-        const [p, d] = [said(documents, promise.words), said(documents, decision)];
+        const [p, d] = [quoting(documents, 'commitment'), quoting(documents, 'decision')];
+        shapes = [p.shape, d.shape];
+        const reasonWords = pick(['none', 'none', besideShown, besideShown, besideShown.slice(0, -1), decision.shown, 'It was cheaper that way.']);
+        if (reasonWords.startsWith(besideShown.slice(0, -1))) cited.decision.push(besideShown);
         return {
-          commitments: [{ quotes: [{ message: p.message, words: p.words }], owner: p.person, title: wording(promise.words, 8), dateWords: promise.day, why: wording(promise.words, 12), repeats: 'none' }],
-          decisions: [{ quotes: [{ message: d.message, words: d.words }], question: wording(decision, 10), chosen: wording(decision, 6), reasonWords: 'none', why: wording(decision, 12), repeats: 'none' }],
+          commitments: [{ quotes: p.quotes, owner: rand() < 0.9 ? p.person : pick(['T99', 'Hana', 'none']), title: wording(promise.shown, 8), dateWords: pick([promise.day, promise.day, promise.day, promise.shown, promise.shown, 'none', 'next Ramadan']), why: wording(promise.shown, 12), repeats: 'none' }],
+          decisions: [{ quotes: d.quotes, question: wording(decision.shown, 10), chosen: wording(decision.shown, 6), reasonWords, why: wording(decision.shown, 12), repeats: 'none' }],
         };
       };
       await records('layla').prepare.mutate({ projectId: P, language: 'en' });
       await built.worker.drain();
-      const { cards } = await records('layla').waiting.query({ projectId: P });
+      const waiting = async () => (await records('layla').waiting.query({ projectId: P })).cards;
+      const cards = await waiting();
+      for (const [i, kind] of (['commitment', 'decision'] as const).entries()) if (/empty|nowhere/.test(shapes[i]!) && cards.some((x) => x.draft.kind === kind)) wrong(kind, 'a card that quotes nothing');
+
+      /** The words of a card or a sheet, without the records its quotes name, which each reader opens or not. */
+      const said1 = (x: object) => texts(JSON.parse(JSON.stringify(x, (key, v: unknown) => (key === 'records' ? undefined : v))) as object);
+      const settled = new Set<string>();
       for (const card of cards) {
-        count.cards++;
-        const own = card.draft.kind === 'decision' ? decision : promise.words;
-        if (!card.needsTitle) count.worded++;
-        // Beside its sentence it holds who said it and the phase it goes in, and nothing else: not even a word the project already knew.
-        const beside = vocabulary([own, ...JOINING, 'Yousef Karim', 'Omar Saleh', card.place?.phase ?? '']);
-        const more = texts(card).flatMap(wordsIn).filter((w) => !beside.has(folded(w)));
-        if (more.length > 0) found.push([round, card.draft.kind, more]);
-        const fields = card.draft.kind === 'decision' ? { ...card.draft.fields, chosen: card.draft.fields.chosen ?? own, reason: 'It was agreed.', involved: [PEOPLE.omar] } : card.draft.fields;
-        const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card.id, ...press(card), draft: { kind: card.draft.kind, fields } as never, language: 'en' });
-        if (!done.record.open) throw new Error('a record its own maker cannot open');
-        if (card.draft.kind === 'decision') count.decisions++;
-        const record = card.draft.kind === 'decision' ? await api('omar').decisions.get.query({ projectId: P, id: done.record.id }) : done.record;
-        const stored = (await c.owner.query<{ row: object }>(`select to_jsonb(x) as row from ${card.draft.kind === 'decision' ? 'decision' : 'plan_task'} x where id = $1`, [done.record.id])).rows[0]!.row;
-        const kept = (await c.owner.query<{ row: object }>('select to_jsonb(x) as row from message_proposal x where id = $1', [card.id])).rows[0]!.row;
-        const words = told([...texts(record), JSON.stringify(stored), JSON.stringify(kept)]);
-        if (words.length > 0) found.push([round, 'the record', words]);
+        const kind = card.draft.kind as 'commitment' | 'decision';
+        const [x, id] = kind === 'decision' ? [decision, decided] : [promise, promised];
+        add(kind);
+        if (!card.needsTitle) add('worded');
+        if (x.record) add(x.record === RISK ? 'unnamed' : 'named');
+        if (x.words.length > 200) add('long');
+        if (/(?:\.\.\.|…)$/u.test(x.words)) add('trailing');
+        if (card.quotes.some((q) => q.reason)) add('reason');
+        // Beside its sentences it holds who said them and the phase it goes in, and nothing else: not even a word the project already knew.
+        const mayHold = vocabulary([...cited[kind].map((words) => words.replace(NOT_NAMED, '')), ...JOINING, ...names, card.place?.phase ?? '']);
+        const holdsMore = (of: object) => said1(of).flatMap(wordsIn).filter((w) => !mayHold.has(folded(w)));
+        for (const [what, of] of [['the card', card], ['the sheet', (await sheet('layla', '', kind, card.id)).draft]] as const) if (holdsMore(of).length > 0) wrong(what, kind, holdsMore(of));
+        // Each of its records is the one its words name.
+        const recordsOf = (quotes: Card['quotes']) => {
+          const [shown, named] = [quotes.map((q) => q.records.map((r) => (r.open ? r.id : null))), quotes.map((q) => (q.words.includes(RECORD_MARK) ? [q.words.includes(x.rare) ? x.record!.id : RISK.id] : []))];
+          if (quotes.length !== card.quotes.length || JSON.stringify(shown) !== JSON.stringify(named)) wrong('records', shown, named);
+        };
+        recordsOf(card.quotes);
+        const swapped = () => edit(x.who, id, `${x.before} ${x.words}`, ref(TASKS.find((r) => r.id !== x.record!.id)!));
+
+        const of: readonly Turn[] = x.record ? TURNS.named : TURNS.plain;
+        const what = of[turn[x.record ? 'named' : 'plain']++ % of.length]!;
+        add(what);
+        if (what === 'dismiss') await records('layla').dismiss.mutate({ projectId: P, proposalId: card.id });
+        if (what === 'edit' || what === 'swap') {
+          if (what === 'edit') await edit(x.who, id, 'The room is free again.');
+          else await swapped();
+          if ((await waiting()).some((y) => y.id === card.id)) wrong(kind, `it waits after ${what}`);
+        }
+        if (what === 'record' || what === 'recordThenEdit' || what === 'undo') {
+          const f = card.draft.kind === 'decision' ? { ...card.draft.fields, chosen: card.draft.fields.chosen ?? x.rare, reason: card.draft.fields.reason ?? 'It was agreed.', involved: [PEOPLE.omar] } : { ...card.draft.fields, due: card.due ?? THURSDAY, dateWords: card.due && card.dateWords };
+          const done = await records('layla').record.mutate({ projectId: P, messageId: null, proposalId: card.id, ...press(card), draft: { kind, fields: f } as never, language: 'en' });
+          if (!done.record.open) throw new Error('a record its own maker cannot open');
+          if (what === 'recordThenEdit') await (x.record ? swapped() : edit(x.who, id, 'The room is free again.'));
+          const { from } = await records('layla').fromChannel.query({ projectId: P, type: kind === 'decision' ? 'decision' : 'plan_task', recordId: done.record.id });
+          recordsOf(from!.kept[0]!.quotes);
+          const record = kind === 'decision' ? await api('omar').decisions.get.query({ projectId: P, id: done.record.id }) : done.record;
+          const stored = (await c.owner.query<{ row: object }>(`select to_jsonb(x) as row from ${kind === 'decision' ? 'decision' : 'plan_task'} x where id = $1`, [done.record.id])).rows[0]!.row;
+          const kept = (await c.owner.query<{ row: object }>('select to_jsonb(x) as row from message_proposal x where id = $1', [card.id])).rows[0]!.row;
+          const words = told([...texts(record), JSON.stringify(stored), JSON.stringify(kept)]);
+          if (words.length > 0) wrong('the record', words);
+          if (what !== 'undo') settled.add(x.rare);
+          else if (!done.undo) settled.add(x.rare);
+          else {
+            await records('layla').undo.mutate({ projectId: P, ...done.undo });
+            const back = (await waiting()).find((y) => y.id === card.id);
+            if (!back || holdsMore(back).length > 0) wrong(kind, 'taken back', back && holdsMore(back));
+          }
+        }
       }
-      // Whatever was put forward is dealt with, so each round starts afresh.
-      const left = told([...(await database()), JSON.stringify(await sponsors(), (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))]);
-      if (left.length > 0) found.push([round, 'the database or the sponsor', left]);
-      for (const [who, id] of ids) await api(who).conversation.remove.mutate({ messageId: id });
-      await api('layla').conversation.remove.mutate({ messageId: omars });
+      const everywhere = async () => [...(await database()), JSON.stringify(await sponsors(), (_, v: unknown) => (typeof v === 'bigint' ? String(v) : v))];
+      const left = told(await everywhere());
+      if (left.length > 0) wrong('the database or the sponsor', left);
+      for (const [who, id] of [...ids, [promise.who, promised], [decision.who, decided]] as const) await api(who).conversation.remove.mutate({ messageId: id });
+      // Once its message is removed, what was said is only in what was recorded of it.
+      const still = (await everywhere()).join(' ');
+      for (const { rare } of [promise, decision]) if (!settled.has(rare) && still.includes(rare)) wrong('it stays once it is removed', rare);
     }
     expect([found.length, found.slice(0, 6)]).toEqual([0, []]);
-    // It says something only while cards come through, some with Deputy's own title.
-    expect(count.cards).toBeGreaterThan(20);
-    expect(count.decisions).toBeGreaterThan(8);
-    expect(count.worded).toBeGreaterThan(3);
+    // It says something only while cards of both kinds and of every shape come through, some with Deputy's own title, and each thing is done with some of them.
+    for (const [what, least] of [['commitment', 12], ['decision', 12], ['worded', 5], ['named', 3], ['unnamed', 3], ['long', 2], ['trailing', 5], ['reason', 3], ['record', 4], ['recordThenEdit', 4], ['undo', 4], ['dismiss', 4], ['edit', 4], ['swap', 2]] as const) expect([what, count[what] ?? 0]).toEqual([what, expect.toSatisfy((n: number) => n >= least)]);
   }, 240_000);
 });
 
@@ -824,7 +933,6 @@ describe('what a model could answer, and what becomes of the messages after', ()
   }
   const cards = async (who: Who) => (await records(who).waiting.query({ projectId: P })).cards;
   const remove = (who: Who, messageId: string) => api(who).conversation.remove.mutate({ messageId });
-  const edit = (who: Who, messageId: string, words: string, names: Named[] = []) => api(who).conversation.edit.mutate({ messageId, words, records: names });
   const thingsSaid = async () => (await api('hana').archive.check.query({ projectId: P })).thingsSaid;
   /** Layla decides, and Deputy takes the reason from what Yousef wrote. */
   const decided = (reason: string, before: () => Promise<unknown> = async () => undefined, over: Partial<ConversationProposalsOutput['decisions'][number]> = {}) => async (documents: string): Promise<Answered> => {
