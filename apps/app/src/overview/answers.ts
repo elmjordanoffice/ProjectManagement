@@ -1,13 +1,12 @@
 /**
  * The answers Today and the space homes open with, worked out from what the person already reads
  * (docs/redesign.md section 3; docs/spaces-and-registers.md sections 3.2, 4 and 12): the counts of
- * the work bar and their words, the milestones of the track and its title, who waits on the
- * person, the items the Today ring counts and how many of them are handled, and the next dated
- * thing. Kept apart from the screens so each rule can be checked on its own.
+ * the work bar and their words, the milestones of the track and its title, what needs the
+ * person as the stand-up counts it, and the next dated thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import { asksItsOwner, calendarDaysBetween, countsInRing, deliveredOf, placeOf, type Delivered, type DeliveredTo, type Finish, type Place } from '@almodeer/domain';
-import { ar, contractDateText, deliveredText, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { asksItsOwner, countsInRing, placeOf, type Finish, type Place } from '@almodeer/domain';
+import { ar, contractDateText, dueDayText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { briefTitle } from '../commitments/briefWords';
 import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
@@ -16,8 +15,8 @@ import type { CalendarRowView, DatesView } from '../living/data';
 import { rowTitle } from '../living/words';
 import type { DecisionItem } from '../money/data';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { datesOf, expectedTrack, finishTone } from '../plan/finishDates';
-import { day, isolate, joinList } from '../plan/format';
+import { datesOf, expectedTrack } from '../plan/finishDates';
+import { isolate, joinList } from '../plan/format';
 import type { TrackMilestone } from '../visuals';
 
 const long = (locale: Locale, iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
@@ -119,42 +118,6 @@ export function trackTitle(m: Messages, locale: Locale, finish: Finish | null, m
   return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.filter((x) => x.done).length) });
 }
 
-/**
- * What Today's project card says about the contract date: when the project finished and how far from that date,
- * the days to it or past it, or neither. A reader with no forecast (a client, a vendor, the organisation's
- * leaders) has `keyDate` instead, whether the date's milestone is done; with that unknown to them, no days past
- * are counted, since the project may have finished. Nor are they while that milestone is delivered and waits for
- * its party (E168): how late it was stopped that day.
- */
-export function cardFinish(
-  finish: Finish | null,
-  keyDate: { done: boolean; doneOn: string | null; deliveredOn?: string; deliveredTo?: DeliveredTo } | null,
-  contractOn: string | null,
-  today: string,
-): { says: 'finished'; on: string | null; days: number | null } | { says: 'delivered'; delivered: Delivered } | { says: 'days' } | { says: 'nothing' } {
-  if (finish?.finished) return { says: 'finished', ...finish.finished };
-  if (!finish && keyDate?.done) return { says: 'finished', on: keyDate.doneOn, days: keyDate.doneOn && contractOn ? calendarDaysBetween(contractOn, keyDate.doneOn) : null };
-  if (finish?.delivered) return { says: 'delivered', delivered: finish.delivered };
-  if (!finish && keyDate?.deliveredOn) return { says: 'delivered', delivered: deliveredOf({ status: 'not_started', deliveredOn: keyDate.deliveredOn, deliveredTo: keyDate.deliveredTo, dates: contractOn ? [contractOn] : [] })! };
-  return !finish && !keyDate && contractOn !== null && contractOn < today ? { says: 'nothing' } : { says: 'days' };
-}
-
-/**
- * The status strip's first fact: the contract's date and when the project is expected to finish, each date
- * with what it rests on, coloured by the dates it names (`finishTone`); for a finished one the day it was
- * done. The contract's date alone where no milestone carries it, or its finish is not at hand.
- */
-export function keyDateFact(m: Messages, locale: Locale, finish: Finish | null, finishesOn: string | null): { label: string; tone?: ReturnType<typeof finishTone> } | null {
-  const o = m.overview;
-  if (!finish?.key || !finish.contract) return finishesOn ? { label: interpolate(o.stripContract, { date: day(locale, finishesOn) }) } : null;
-  const words = { name: finish.key.name, due: day(locale, finish.contract.date) };
-  const tone = finishTone(finish);
-  if (finish.finished) return { label: finish.finished.on ? interpolate(o.stripKeyDone, { ...words, done: day(locale, finish.finished.on) }) : interpolate(o.stripKeyDoneNoDay, words), tone };
-  if (finish.delivered) return { label: interpolate(m.visuals.withWord, { text: interpolate(m.plan.keyDue, { name: words.name, date: words.due }), word: deliveredText(locale, finish.delivered, { length: 'medium' }) }), tone };
-  const expected = expectedText(locale, { restToPlan: finish.restToPlan?.on ?? null, atPace: finish.oneDate ? null : (finish.atPace?.on ?? null) }, 'medium');
-  return { label: expected ? interpolate(o.stripKey, { ...words, expected }) : interpolate(m.plan.keyDue, { name: words.name, date: words.due }), tone };
-}
-
 const CLAUSE = [en, ar].map((msgs) => new RegExp(`^${msgs.plans.labels.clause.replace('{ref}', '(.+)')}$`));
 
 /** The clause number in a deadline's source, "Clause 4.4" giving "4.4", for the contract line's label; null for any other source. */
@@ -170,7 +133,7 @@ export function clauseOf(source: string | null | undefined): string | null {
 /** Where one of Today's items opens: a page, a task's sheet, the people prompts, or a part of Today itself. */
 export type TodayTarget = { href: string } | { task: string } | { seek: string };
 
-/** One thing that needs the person today: the key the ring keeps for it, its words and where it opens, if anywhere. */
+/** One thing that needs the person today: its key, its words and where it opens, if anywhere. */
 export interface TodayItem {
   key: string;
   label: string;
@@ -247,40 +210,6 @@ export function todayItems(
     return input.party && deliveries ? guestItems(m, input.party, deliveries) : null;
   }
   return null;
-}
-
-/** What the device keeps of the ring: the items it showed this person today. */
-export interface KeptRing {
-  day: string;
-  keys: string[];
-}
-
-/**
- * The ring's count: the items open now, and the ones kept from earlier today that are not open any
- * more, which are handled. The kept list starts again on a new day.
- */
-export function ringCount(kept: KeptRing | null, open: readonly string[], today: string): { handled: number; total: number; kept: KeptRing } {
-  const before = kept?.day === today ? kept.keys : [];
-  const now = new Set(open);
-  const handled = before.filter((k) => !now.has(k)).length;
-  return { handled, total: open.length + handled, kept: { day: today, keys: [...new Set([...before, ...open])] } };
-}
-
-/**
- * The Today sentence: how many things need the person, the same count as the ring's open items. With
- * none open but `setUp` things offered below it to set up (the setup step, the contract to read, the
- * rehearsal offer), it counts those, so "Nothing needs you today." never sits above a button asking for
- * something. "Nothing is late" is said only when `late`, the project's own count, was read and is 0; with
- * something late, or the count unread (null), a manager reads that nothing waits for their decision. A
- * client or vendor has nothing to set up and reads that nothing waits for them.
- */
-export function todaySentence(m: Messages, locale: Locale, open: number, rest: { role: 'manages' | 'team' | 'guest' | 'other'; setUp?: number; late: number | null }): string {
-  if (open > 0) return pluralise(locale, m.todayScreen.sentence, open);
-  if (rest.role === 'guest') return m.todayScreen.guestNothing;
-  const setUp = rest.setUp ?? 0;
-  if (rest.late === 0) return setUp > 0 ? pluralise(locale, m.todayScreen.setUp, setUp) : m.overview.nothingWhy;
-  if (setUp > 0) return pluralise(locale, m.todayScreen.setUpNoDecision, setUp);
-  return rest.role === 'manages' ? m.todayScreen.noDecision : m.overview.nothingWhy;
 }
 
 /** A dated thing coming: a contract date, a meeting, or a decision to make, to be answered by the sponsor, or to look back on. */

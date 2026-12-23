@@ -7,7 +7,8 @@ import { useTRPC } from '../../lib/trpc';
 import type { SponsorHome } from '../../status/data';
 import { whyLines } from '../../status/words';
 import { useSession } from '../../state/session';
-import { useDayPage, spoken } from '../day';
+import { useDayPage } from '../day';
+import { spoken } from '../says';
 import { useSponsorWords } from './Asks';
 import { goLiveDelivered, lanesOf, statusSaid, type Stood } from './sponsor';
 

@@ -7,7 +7,8 @@ import { usePrivateReviews } from '../foresight/data';
 import { useSession } from '../state/session';
 import { AsideActs, AsideBody } from './AsideParts';
 import { isAside } from './aside';
-import { spoken, useDayPage, useSays } from './day';
+import { useDayPage, useSays } from './day';
+import { spoken } from './says';
 
 /** What a page's reads have in common, as far as waiting for them goes. */
 interface Read {

@@ -2,9 +2,8 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { headlines } from '@almodeer/i18n';
 import { dueSince, type Matter } from '@almodeer/domain';
-import { BackTo, Band, Brief, Heading, LargeThing, Loading, NotLoaded, Panel, Pile, useInFrame, useLook, Words } from '../../kit';
+import { BackTo, Band, Brief, Heading, LargeThing, Loading, NotLoaded, Pile, useInFrame, useLook, Words } from '../../kit';
 import { HowWeKnow } from '../../status/HowWeKnow';
-import { Talk } from '../../status/Talk';
 import { useBenefits, useBenefitsDue } from '../../benefits/data';
 import { useSponsorHome, type SponsorHome } from '../../status/data';
 import { WriteNote } from '../../status/WriteNote';
@@ -17,7 +16,7 @@ import { useDay, type Day } from '../dayData';
 import { Ends } from '../Ends';
 import { Panels } from '../Panels';
 import { AsidePart, NoDay, SmallFoot, useStrip } from '../Parts';
-import { Asks, useSponsorWords } from './Asks';
+import { AskFirst, Asks, useSponsorWords } from './Asks';
 import { DatesAndRisks, useNews } from './Rest';
 import { sponsorLead, valueDue, waitingFirst, type DecideMatter } from './sponsor';
 import { Standing, standsAlone, useStanding, useStart, WaysIn } from './Standing';
@@ -157,16 +156,7 @@ function TheDay({ home, preview }: { home: ReturnType<typeof useSponsorHome>; pr
         ) : null}
       </Brief>
       {data ? <HowWeKnow open={over === 'know'} onClose={shut} view={data.status} budget={data.budget} /> : null}
-      {asks.map(({ ask }) => (
-        <Panel key={ask.id} open={typeof over === 'object' && over !== null && 'ask' in over && over.ask === ask.id} onClose={shut} title={say.ask} fills>
-          <View style={{ gap: 20 }}>
-            <Words as="name" record="whole">
-              {ask.question}
-            </Words>
-            <Talk target={{ projectId, subjectType: 'decision', subjectId: ask.id, readers: { kind: 'decision' } }} />
-          </View>
-        </Panel>
-      ))}
+      <AskFirst asks={asks.map(({ ask }) => ask)} />
     </>
   );
 }

@@ -22,7 +22,6 @@ export type ReportHomeFacts = AppRouterOutputs['status']['reportHome'];
 export type SponsorHome = AppRouterOutputs['sponsor']['home'];
 export type SponsorMilestone = SponsorHome['milestones'][number];
 export type SponsorAsk = SponsorHome['asks'][number];
-export type SponsorProject = AppRouterOutputs['sponsor']['projects'][number];
 export type BudgetSummary = NonNullable<AppRouterOutputs['budget']['forecast']>;
 export type CommentThread = AppRouterOutputs['comments']['list'];
 
@@ -82,11 +81,6 @@ export function useSponsorHome(projectId: string | null) {
   return useQuery(trpc.sponsor.home.queryOptions({ projectId: projectId ?? '' }, { enabled: !!projectId }));
 }
 
-export function useSponsorProjects(enabled: boolean) {
-  const trpc = useTRPC();
-  return useQuery(trpc.sponsor.projects.queryOptions(undefined, { enabled }));
-}
-
 /**
  * The one of the sponsor's projects that is open at /sponsor: the one its link names, or the only one. With none chosen
  * /sponsor is every project of theirs, which belongs to no one project.
@@ -95,7 +89,10 @@ export function useSponsorChoice(): { sponsor: boolean; chosen: string | null } 
   const { project, projectRole, projects } = useSession();
   const params = useLocalSearchParams<{ project?: string }>();
   const theirs = projects.filter((p) => p.myRole === 'sponsor');
-  const chosen = theirs.find((p) => p.id === params.project) ?? (theirs.length === 1 ? theirs[0]! : null);
+  const live = theirs.filter((p) => !p.archivedOn);
+  // One that is archived opens when it is asked for, or when there is no other.
+  const only = live.length === 1 ? live[0]! : live.length ? null : (theirs.find((p) => p.id === project?.id) ?? theirs[0]);
+  const chosen = theirs.find((p) => p.id === params.project) ?? only;
   return { sponsor: project !== null && projectRole === 'sponsor', chosen: chosen?.id ?? null };
 }
 

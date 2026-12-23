@@ -25,6 +25,7 @@ import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
+import { allDayEn } from './allDayEn';
 import { mineDayEn } from './mineDayEn';
 import { partyDayEn } from './partyDayEn';
 import { sponsorDayEn } from './sponsorDayEn';
@@ -145,11 +146,6 @@ export const en = {
   },
   overview: {
     title: 'Today',
-    yourRole: 'Your role: {role}',
-    yourOrgRole: 'Your organisation role: {role}',
-    nextStep: 'Next step',
-    readContract: 'Read the contract',
-    readContractWhy: 'Everything in the project starts from what was agreed.',
     /** A client's or vendor's Overview: the most urgent thing their side owes, and what lies between the sides. */
     guestOverdue: plural({ one: '{name} is 1 day past its date.', other: '{name} is {count} days past its date.' }),
     guestDue: '{name} is due {date}.',
@@ -165,132 +161,29 @@ export const en = {
     /** Where some of the pieces are their own side's, or are not on their page: "the project team" stands for those in the list. */
     guestWaitsFor: '{name} waits for {pieces}.',
     guestNothingYet: 'Nothing is needed from you yet.',
-    guestOpen: 'Open Commitments',
-    guestTitle: 'Between your side and the project team',
-    guestPastDate: plural({ one: '1 past its date', other: '{count} past their date' }),
-    guestPastDateOfTwo: plural({ one: '1 past its date', other: 'both past their date' }),
     starts: 'Starts',
     keyDue: '{name} due',
     contractDate: 'Contract date',
     client: 'Client',
     stage: 'Management stage',
-    /** The ring on the stage card, in two lines: "Stage" over "1 of 4", never a fraction (UX-68). */
-    ringStage: 'Stage',
-    ringOf: '{index} of {total}',
     noProjectsTitle: 'No projects yet',
     noProjectsBody: 'Projects you’re invited to appear here. Every project starts from its contract.',
-    viewInvitation: 'View invitation',
     pendingInvitations: plural({ one: 'You have an invitation waiting', other: 'You have {count} invitations waiting' }),
-    greetingMorning: 'Good morning, {name}',
-    greetingAfternoon: 'Good afternoon, {name}',
-    greetingEvening: 'Good evening, {name}',
-    daysToStart: plural({ one: 'day until the project starts', other: 'days until the project starts' }),
     daysLeft: plural({ one: 'day left', other: 'days left' }),
-    daysOver: plural({ one: 'day past the contract date', other: 'days past the contract date' }),
-    noDates: 'The start and finish dates aren’t set yet.',
-    timeUsed: '{percent} of the time used',
     addContract: 'Add the contract',
-    addContractWhy: 'Everything in the project starts from what was agreed. Add the contract and Deputy will read it.',
-    startReading: 'Read the documents',
-    startReadingWhy: 'The documents are ready. Deputy can list what they commit each side to.',
-    seeReading: 'See the reading',
-    seeReadingWhy: 'Deputy is reading the documents.',
     reviewFacts: 'Review the facts',
-    reviewFactsWhy: plural({ one: '1 fact from the documents is waiting for you.', other: '{count} facts from the documents are waiting for you.' }),
-    reviewIssues: 'Review the issues',
-    reviewIssuesWhy: plural({ one: '1 issue in the documents needs settling.', other: '{count} issues in the documents need settling.' }),
-    answerQuestions: 'Answer the questions',
-    answerQuestionsWhy: plural({ one: 'Deputy has 1 question only you can answer.', other: 'Deputy has {count} questions only you can answer.' }),
-    readingStopped: 'See what happened',
-    readingStoppedWhy: 'Deputy’s reading stopped before it finished.',
-    draftPlans: 'Draft the plans',
-    draftPlansWhy: 'The facts are reviewed. Deputy can draft the charter and the other plans from them.',
-    askReview: 'Ask for a second opinion',
-    askReviewWhy: 'A second opinion finds the weak points in {plan} before you approve it.',
-    answerReview: plural({ one: 'Review 1 point on {plan}', other: 'Review {count} points on {plan}' }),
-    answerReviewWhy: plural({ one: 'Accept, adjust or dismiss it before {plan} can be approved.', other: 'Accept, adjust or dismiss each one before {plan} can be approved.' }),
-    approvePlan: 'Review and approve',
-    approvePlanWhy: 'Every point on {plan} is answered. It is ready for your approval.',
-    awaitingApproval: 'See the plans',
-    awaitingApprovalWhy: 'Every point on {plan} is answered. The project manager can approve it now.',
-    draftingPlans: 'See the plans',
-    draftingPlansWhy: 'Deputy is drafting the plans.',
     setDates: 'Set the contract’s dates',
-    setDatesWhy: plural({
-      one: '1 of the contract’s duties and deliverables has no place on the calendar yet.',
-      other: '{count} of the contract’s duties and deliverables have no place on the calendar yet.',
-    }),
-    approveDocument: 'Approve “{title}”',
-    approveDocumentWhy: '“{title}” is composed from the contract and waits for your approval.',
     markAccepted: 'Mark {task} as done',
-    markAcceptedWhy: '{task} is accepted. Mark it done in the Schedule.',
     /** The status strip under the greeting (UX-12): each part opens the page it counts. */
     statusLabel: 'Project status',
-    /** `expected` is the finish on one line, each date with what it rests on (finishWords.ts). */
-    stripKey: '{name} due {due}: {expected}',
-    /** Once done: the day it was done, never the planned day (E144), or that it is done when no day is recorded. */
-    stripKeyDone: '{name} due {due}, done {done}',
-    stripKeyDoneNoDay: '{name} due {due}, done',
-    stripContract: 'Contract date {date}',
-    stripLate: plural({ one: '1 late task', other: '{count} late tasks' }),
-    stripNoLate: 'No late tasks',
-    /** The same for a team member, whose page is otherwise about their own work. */
-    stripLateProject: plural({ one: '1 late task in the project', other: '{count} late tasks in the project' }),
-    stripNoLateProject: 'No late tasks in the project',
-    /** The commitments late and at risk, in the work bar's words and colours. */
-    stripAtRisk: plural({ one: '1 commitment at risk', other: '{count} commitments at risk' }),
-    stripLateOnly: plural({ one: '1 commitment late', other: '{count} commitments late' }),
-    stripLateAndRisk: plural({ one: '1 commitment late, {atRisk} at risk', other: '{count} commitments late, {atRisk} at risk' }),
-    stripNoTrouble: 'No commitment late or at risk',
-    stageReadyTile: 'Ready to move to {stage}',
-    /** Next steps from the delivery itself, ranked above the setup work (UX-10). */
-    ownMilestoneWhy: plural({ one: '{name} is yours and is 1 day past its due date.', other: '{name} is yours and is {count} days past its due date.' }),
     openTask: 'Open the task',
-    chainLate: plural({ one: '{name} is 1 day late.', other: '{name} is {count} days late.' }),
-    chainForecast: plural({ one: '{name} is forecast to finish 1 day late.', other: '{name} is forecast to finish {count} days late.' }),
-    chainAtRisk: '{name} is at risk.',
-    chainWaits: plural({ one: '1 commitment waits on it.', other: '{count} commitments wait on it.' }),
-    /** The pieces that hold up the most work, each with its owners and how late it is. */
-    chainOneLate: 'One piece is late: {pieces}.',
-    chainTwoLate: 'Two pieces are late: {pieces}.',
-    chainManyLate: plural({ other: '{count} pieces are late: {pieces}.' }),
-    chainTwo: 'Two pieces hold up the same work: {pieces}.',
-    chainMany: plural({ other: '{count} pieces hold up the same work: {pieces}.' }),
-    chainWaitsTwo: plural({ one: '1 commitment waits on them.', other: '{count} commitments wait on them.' }),
-    chainWaitsMany: plural({ one: '1 commitment waits on them.', other: '{count} commitments wait on them.' }),
-    openChain: 'See what it holds up',
-    briefToday: 'You meet {who} today. The brief is ready.',
-    briefTomorrow: 'You meet {who} tomorrow. The brief is ready.',
-    briefOn: 'You meet {who} on {date}. The brief is ready.',
-    openBrief: 'Open the brief',
-    stageReadyWhy: 'Everything for {stage} is ready. The project can move to {next}.',
     moveStage: 'Move to {stage}',
-    answerReviewOfWhy: plural({ one: 'Your plans have {total} review points in all. Answer this one before {plan} can be approved.', other: 'Your plans have {total} review points in all. Answer these before {plan} can be approved.' }),
-    myNextWhy: 'Your next commitment is {name}, due {date}.',
-    myNextLateWhy: plural({ one: 'Your next commitment, {name}, is 1 day past its due date.', other: 'Your next commitment, {name}, is {count} days past its due date.' }),
-    /** The next commitment cannot start: what holds it up follows, and nothing is asked. */
-    myNextWaitsWhy: 'Your next commitment, {name}, cannot start until earlier work is done.',
-    nothingWhy: 'Nothing needs you today.',
-    /** Something ranked above what could be read did not load, so no step is offered as if it came first. */
-    nextFailedWhy: 'Your next step could not be worked out, because part of the project did not load.',
   },
   /**
-   * Today's answer (docs/spaces-and-registers.md sections 3.2, 4 and 12): its sentence, the one
-   * button on each of its cards and the titles of the visuals under them.
+   * What needs the project's managers and what is coming (docs/spaces-and-registers.md sections 3.2, 4
+   * and 12), as the spaces and the stand-up say it: the one button on each card, and the visuals' titles.
    */
   todayScreen: {
-    /** The open items of the Today ring; with none, the Overview's own "Nothing needs you today." */
-    sentence: plural({ one: '1 thing needs you today.', other: '{count} things need you today.' }),
-    /** With nothing open, for those who decide, while something is late or it could not be read whether anything is. */
-    noDecision: 'Nothing waits for your decision.',
-    /** With nothing open, for a client or vendor. */
-    guestNothing: 'Nothing waits for you.',
-    /**
-     * With nothing open but things offered to set up (the setup step, the contract to read, the rehearsal
-     * offer): counted, so the cards below do not contradict it. "Nothing is late" only once that was read.
-     */
-    setUpNoDecision: plural({ one: 'Nothing waits for your decision; 1 thing to set up.', other: 'Nothing waits for your decision; {count} things to set up.' }),
-    setUp: plural({ one: 'Nothing is late; 1 thing to set up.', other: 'Nothing is late; {count} things to set up.' }),
     /** Each "Waiting for your decision" card's one button, by the row it shows. */
     cardActions: {
       facts: 'Review the facts',
@@ -310,8 +203,6 @@ export const en = {
       pastDate: 'See the entries',
       people: 'See who',
     },
-    /** A team member's own commitments late, held up or at risk, each a card that opens it. */
-    yourAtRisk: 'Yours late, waiting or at risk',
     /** The work bar's title: how many of the commitments planned to have started by now are late and at risk. */
     work: {
       of: plural({ one: 'Of the 1 commitment planned to have started by now, {parts}.', other: 'Of the {count} commitments planned to have started by now, {parts}.' }),
@@ -336,7 +227,6 @@ export const en = {
     trackEmpty: 'Add a milestone to see the timeline.',
     /** The same, for those who cannot add one. */
     trackNone: 'No milestones yet.',
-    /** The people who need the reader: those waiting on their late or at-risk commitments and, for the project manager alone, the people prompts. */
     /** The people card's title, its two sets each with its own count, never one count of both. The first is Run's sentence's, the second the people prompts'. */
     peopleWaiting: plural({ one: '1 person is waiting on you', other: '{count} people are waiting on you' }),
     peopleBoth: '{waiting}; {talk}',
@@ -3071,6 +2961,7 @@ export const en = {
   benefits: benefitsEn,
   closure: closureEn,
   day: dayEn,
+  allDay: allDayEn,
   mineDay: mineDayEn,
   partyDay: partyDayEn,
   sponsorDay: sponsorDayEn,

@@ -15,15 +15,28 @@ import { AcceptSheet } from '../rituals/SprintToday';
 import { OwnStandup } from '../rituals/Standup';
 import { lineWords, shownLines } from '../since/lines';
 import { faceOf, sideOf } from './faces';
-import { useDayPage } from './day';
+import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
 import { promptWords } from './manager/prompts';
 import { MovesPanel } from './manager/Replan';
 import { useSince } from './useSince';
 
+/** A form of its own over the page: the stand-up, finished work to accept, a benefit's value. */
+export function Forms({ over, onClose }: { over: Over | null; onClose: () => void }) {
+  const { m } = useLook();
+  return (
+    <>
+      <Panel open={over === 'standup'} onClose={onClose} title={m.agile.standup.card} fills>
+        <OwnStandup onSaved={onClose} />
+      </Panel>
+      <AcceptSheet open={over === 'accept'} onClose={onClose} />
+      {over !== null && typeof over === 'object' && 'value' in over ? <RecordSheet benefitId={over.value} onClose={onClose} /> : null}
+    </>
+  );
+}
+
 /** Whatever stands open over the day, one at a time. */
 export function Panels() {
-  const { m } = useLook();
   const { letter, over, pm, shut } = useDayPage();
   return (
     <>
@@ -32,11 +45,7 @@ export function Panels() {
       {over === 'people' && pm ? <PeoplePanel /> : null}
       {over === 'since' ? <SincePanel /> : null}
       {over === 'meeting' ? <MeetingPanel /> : null}
-      <Panel open={over === 'standup'} onClose={shut} title={m.agile.standup.card} fills>
-        <OwnStandup onSaved={shut} />
-      </Panel>
-      <AcceptSheet open={over === 'accept'} onClose={shut} />
-      {over !== null && typeof over === 'object' && 'value' in over ? <RecordSheet benefitId={over.value} onClose={shut} /> : null}
+      <Forms over={over} onClose={shut} />
     </>
   );
 }
@@ -138,32 +147,44 @@ function PeoplePanel() {
 
 /** What changed since the reader last cleared this list. A line leaves it once it is opened. */
 function SincePanel() {
-  const { locale, m } = useLook();
-  const { say, shut } = useDayPage();
-  const { list, first, follow, markAll } = useSince();
-  const [all, setAll] = useState(false);
-  const words = m.since;
-  const view = list.data;
-  const { shown, more } = shownLines(view?.lines ?? [], all);
+  const { m } = useLook();
+  const page = useDayPage();
+  const { say, shut } = page;
+  const since = useSince(page);
+  const { markAll, list } = since;
   return (
     <Panel
       open
       onClose={shut}
       title={say.foot.since}
       foot={
-        markAll.offered && shown.length ? (
+        markAll.offered && list.data?.lines.length ? (
           <Second onPress={markAll.run} waiting={markAll.waiting}>
-            {words.markAll}
+            {m.since.markAll}
           </Second>
         ) : undefined
       }
     >
+      <SinceLines of={since} label={say.foot.since} />
+    </Panel>
+  );
+}
+
+/** The lines of one project, and what is left out of them. */
+export function SinceLines({ of: { list, first, follow, markAll }, label }: { of: ReturnType<typeof useSince>; label: string }) {
+  const { locale, m } = useLook();
+  const [all, setAll] = useState(false);
+  const words = m.since;
+  const view = list.data;
+  const { shown, more } = shownLines(view?.lines ?? [], all);
+  return (
+    <>
       {list.isPending ? (
         <Loading blocks={[{ kind: 'rows', count: 4 }]} />
       ) : list.isError && !view ? (
         <NotLoaded error={list.error} onRetry={() => void list.refetch()} />
       ) : shown.length ? (
-        <Rows label={say.foot.since}>
+        <Rows label={label}>
           {shown.map((line) => {
             const { text, detail } = lineWords(locale, line);
             return <Row key={line.id} name={<Words weight="500">{text}</Words>} note={detail} open={{ onPress: () => follow(line) }} />;
@@ -184,7 +205,7 @@ function SincePanel() {
         </Words>
       ) : null}
       {markAll.error ? <NotSaved error={markAll.error} /> : null}
-    </Panel>
+    </>
   );
 }
 

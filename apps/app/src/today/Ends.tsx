@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
+import { placeOrder } from '@almodeer/domain';
 import { landsWords, sponsorDayWords } from '@almodeer/i18n';
 import { Finishes, type ProjectEnd } from '../drawings';
 import { Lines, ListPanel, Loading, useLook, Words } from '../kit';
@@ -9,19 +10,40 @@ import { useMatters } from '../matters/data';
 import { useSession, type ProjectSummary } from '../state/session';
 import { projectEnd } from './endsOf';
 
-/** Where each of the projects is heading, on one calendar. A press opens a project on its own Today. */
-export function Ends({ of, today, label }: { of: readonly ProjectSummary[]; today: string; label: string }) {
+interface EndsOf {
+  of: readonly ProjectSummary[];
+  today: string;
+  label: string;
+  /** What is said under a project's status. Left out, it is how many things wait for the reader there. */
+  noteOf?: (projectId: string) => string | null;
+  /** Reads a project again, where it couldn't be read. */
+  lostOf?: (projectId: string) => (() => void) | null;
+}
+
+/** Where each of the projects is heading, on one calendar, the worst first. A press opens a project on its own Today. */
+export function Ends({ of, today, label, noteOf, lostOf }: EndsOf) {
   const { locale } = useLook();
   const { setProject } = useSession();
   const [listed, setListed] = useState(false);
   const read = useQuery(useTRPC().status.finishes.queryOptions());
-  const needs = useMatters(of.map((p) => p.id));
+  const needs = useMatters(of.map((p) => p.id), !noteOf);
   const say = sponsorDayWords(locale, today);
   if (read.isPending) return <Loading blocks={[{ kind: 'drawing', height: of.length * 90 }]} />;
-  const rows = of.map((project, i): ProjectEnd => {
-    const waits = needs[i]!.read.data?.matters.length ?? 0;
-    const row = projectEnd(locale, today, project, read.data?.find((one) => one.projectId === project.id), { open: { onPress: () => setProject(project.id) }, note: waits ? say.waiting(waits) : null });
-    return read.isError && !read.data ? { ...row, lost: { onAgain: () => void read.refetch() } } : row;
+  const stands = new Map(read.data?.map((one) => [one.projectId, one]));
+  const waits = new Map(needs.map((one) => [one.projectId, one.read.data?.matters.length ?? 0]));
+  const byId = new Map(of.map((project) => [project.id, project]));
+  const again = () => void read.refetch();
+  const order = placeOrder(
+    of.map(({ id, name }) => {
+      const { status = null, contract = null } = stands.get(id) ?? {};
+      return { projectId: id, name, status: status === 'finished' ? null : status, contract };
+    }),
+  );
+  const rows = order.map(({ projectId }): ProjectEnd => {
+    const waiting = waits.get(projectId) ?? 0;
+    const row = projectEnd(locale, today, byId.get(projectId)!, stands.get(projectId), { open: { onPress: () => setProject(projectId) }, note: noteOf ? noteOf(projectId) : waiting ? say.waiting(waiting) : null });
+    const onAgain = lostOf?.(projectId) ?? (read.isError && !read.data ? again : null);
+    return onAgain ? { ...row, lost: { onAgain } } : row;
   });
   return (
     <>

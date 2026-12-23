@@ -8,7 +8,7 @@ import { ENTRY_PLACE, registerHref } from '../registers/registerHref';
 import { quotedIn } from './quoted';
 
 /** What the sources of some questions open: the contract's own words, or the dependency by its name. */
-export function TodaySources({ questions, today, children }: { questions: readonly OpenQuestion[]; today: string; children: ReactNode }) {
+export function TodaySources({ questions, today, onLeave, children }: { questions: readonly OpenQuestion[]; today: string; /** Before a way out of the page is followed. */ onLeave?: () => void; children: ReactNode }) {
   const quotes = questions.flatMap((q) => q.quotes);
   const entries = questions.flatMap((q) => q.entries);
   return (
@@ -16,9 +16,9 @@ export function TodaySources({ questions, today, children }: { questions: readon
       card={({ source, onClose }) => {
         const [kind, id] = source.id.split(/:(.*)/s) as [string, string];
         const entry = kind === 'entry' ? entries.find((e) => e.id === id) : undefined;
-        if (entry) return <EntryCard entry={entry} today={today} source={source} onClose={onClose} />;
+        if (entry) return <EntryCard entry={entry} today={today} source={source} onLeave={onLeave} onClose={onClose} />;
         const quote = quotes.find((q) => q.passageId === id);
-        return quote ? <PassageCard quote={quote} source={source} onClose={onClose} /> : null;
+        return quote ? <PassageCard quote={quote} source={source} onLeave={onLeave} onClose={onClose} /> : null;
       }}
     >
       {children}
@@ -26,13 +26,19 @@ export function TodaySources({ questions, today, children }: { questions: readon
   );
 }
 
-function PassageCard({ quote, source, onClose }: { quote: OpenQuestion['quotes'][number]; source: Source; onClose: () => void }) {
+interface CardOf {
+  source: Source;
+  onLeave: (() => void) | undefined;
+  onClose: () => void;
+}
+
+function PassageCard({ quote, source, onLeave, onClose }: CardOf & { quote: OpenQuestion['quotes'][number] }) {
   const { m } = useLook();
   const trpc = useTRPC();
   const document = useQuery(trpc.projects.document.queryOptions({ documentId: quote.documentId }));
   const passage = document.data?.passages.find((p) => p.id === quote.passageId);
   const title = isolate(quote.documentTitle);
-  const ways: Way[] = [{ words: m.day.source.read, href: `/plan/documents/${quote.documentId}?${new URLSearchParams({ passage: quote.passageId, quote: quote.quote })}` }];
+  const ways: Way[] = [{ words: m.day.source.read, href: `/plan/documents/${quote.documentId}?${new URLSearchParams({ passage: quote.passageId, quote: quote.quote })}`, onPress: onLeave }];
   return (
     <SourceCard
       source={source}
@@ -46,7 +52,7 @@ function PassageCard({ quote, source, onClose }: { quote: OpenQuestion['quotes']
   );
 }
 
-function EntryCard({ entry, today, source, onClose }: { entry: OpenQuestion['entries'][number]; today: string; source: Source; onClose: () => void }) {
+function EntryCard({ entry, today, source, onLeave, onClose }: CardOf & { entry: OpenQuestion['entries'][number]; today: string }) {
   const { locale, m } = useLook();
   const say = dayWords(locale, today);
   return (
@@ -55,7 +61,7 @@ function EntryCard({ entry, today, source, onClose }: { entry: OpenQuestion['ent
       place={isolate(entry.title)}
       quote={null}
       note={entry.dueOn ? say.fill(say.source.needed, { date: say.date(entry.dueOn) }) : null}
-      ways={[{ words: m.day.matter.openEntry[entry.kind], href: registerHref(ENTRY_PLACE[entry.kind], entry.id) }]}
+      ways={[{ words: m.day.matter.openEntry[entry.kind], href: registerHref(ENTRY_PLACE[entry.kind], entry.id), onPress: onLeave }]}
       onClose={onClose}
     />
   );

@@ -11,13 +11,14 @@ import { AsideActs, AsideBody } from '../AsideParts';
 import { isAside } from '../aside';
 import { dateJustMet } from '../chain';
 import { useDay } from '../dayData';
-import { DayProvider, spoken, useDayPage, useSays, type Over } from '../day';
+import { DayProvider, useDayPage, useSays, type Over } from '../day';
 import { AskForDate, LateWork } from './Late';
 import { LeadActs, LeadDrawing, LeadPart } from './Lead';
 import { leadOf, leads, type Lead } from './leading';
 import { Decided, TurnedOut } from './LookBack';
 import { Panels } from '../Panels';
 import { NoDay, Part } from '../Parts';
+import { spoken } from '../says';
 import { QuestionsBand, QuestionsCard, QuestionsFoot } from './Questions';
 import { ReplanActs, ReplanDrawing } from './Replan';
 import { ComingUp, Foot, NextUp, Spare } from './Rest';
@@ -33,8 +34,8 @@ export function ManagerToday({ projectId }: { projectId: string }) {
   usePrepareRegisters();
   usePrepareOnOpen();
   const day = useDay(projectId);
-  const { people, accept, brief } = useLocalSearchParams<{ people?: string; accept?: string; brief?: string }>();
-  const asked: Over | null = people === 'open' ? 'people' : accept === 'open' ? 'accept' : brief === 'new' ? 'meeting' : null;
+  const { people, accept, brief, moves } = useLocalSearchParams<{ people?: string; accept?: string; brief?: string; moves?: string }>();
+  const asked: Over | null = people === 'open' ? 'people' : accept === 'open' ? 'accept' : brief === 'new' ? 'meeting' : moves === 'open' ? 'moves' : null;
   if (!day.list) return <NoDay name={m.nav.spaces.today} read={day.read} />;
   return (
     <DayProvider key={projectId} day={day} asked={asked}>

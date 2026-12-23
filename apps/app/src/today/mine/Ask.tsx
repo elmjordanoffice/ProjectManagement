@@ -121,7 +121,7 @@ function Told({ c, by, named, onAgain }: { c: OwnPiece; by: Asker; named: boolea
 const LEFT = 'left';
 
 /** When it will be done, or whether its day holds; how far it is; and what would help. One button sends it. */
-function Question({ c, by, named = false, narrow = false, onSent }: { c: OwnPiece; by: Asker; named?: boolean; /** In a panel it stands as it does on a phone. */ narrow?: boolean; onSent: () => void }) {
+export function Question({ c, by, named = false, narrow = false, onSent }: { c: OwnPiece; by: Asker; named?: boolean; /** In a panel it stands as it does on a phone. */ narrow?: boolean; onSent: () => void }) {
   const { acts, day, say: words, today, visit } = useDayPage();
   const { layout } = useLook();
   const { wide } = usePage();
@@ -302,7 +302,7 @@ function Question({ c, by, named = false, narrow = false, onSent }: { c: OwnPiec
   return (
     <View style={{ gap: 20 }}>
       {name}
-      {wide && !by.column ? (
+      {wide && !narrow && !by.column ? (
         <Cols>
           <Col of={5}>{done ? finished : when}</Col>
           <Col of={7}>

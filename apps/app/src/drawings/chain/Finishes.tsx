@@ -17,10 +17,12 @@ const numbered = (on: string | null | undefined): number | null => (on ? dayNumb
 
 /** What stands under a project's day, in one run of words: how it stands to the contract, then what the day rests on. */
 function Under({ of, after = false }: { of: readonly SlipBit[]; after?: boolean }) {
+  // Each stands on one line of its own, but where the reader's text is too large for a line to hold it.
+  const large = useLook().scale > 1.3;
   return of.map(({ words, strong, late }, i) => (
     <Words key={i} as="note" weight={strong ? '600' : undefined} tone={late ? 'lateInk' : i === 0 && of.length > 1 ? 'ink' : strong ? 'ink' : 'mute'}>
       {i === 0 ? (after ? ' · ' : '') : ' '}
-      {words}
+      {large ? words.replaceAll('\u00A0', ' ') : words}
     </Words>
   ));
 }
@@ -81,7 +83,7 @@ export function Finishes({ today, label, projects, onList }: FinishesProps) {
             const { day, under } = say.projectEnds(p);
             if (phone)
               return (
-                <Words as="note" weight="600" tone="ink">
+                <Words as="note" weight="600" tone={day.late ? 'lateInk' : 'ink'}>
                   {day.words}
                   <Under of={under} after={!!day.words} />
                 </Words>

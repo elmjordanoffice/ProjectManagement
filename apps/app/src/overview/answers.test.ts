@@ -11,19 +11,15 @@ import {
   decisionItems,
   guestItems,
   guestPlanSentence,
-  keyDateFact,
   ownedPlanSentence,
   runSentence,
   comingItems,
   nextTitle,
   noneThisWeek,
   passedLine,
-  ringCount,
-  cardFinish,
   teamItems,
   teamPlanSentence,
   todayItems,
-  todaySentence,
   trackMilestones,
   trackTitle,
   upcoming,
@@ -147,29 +143,6 @@ const GO_LIVE: Finish = {
 };
 const FINISHED: Finish = { ...GO_LIVE, contract: { date: '2026-09-30', source: 'Clause 4.3' }, finished: { on: '2026-10-28', days: 28 }, restToPlan: null, atPace: null };
 
-describe('the project card’s word on the contract date', () => {
-  const done = { done: true, doneOn: '2026-10-28' };
-  it('says when a finished project finished, to a client or the organisation’s leaders as to its team', () => {
-    expect(cardFinish(FINISHED, done, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: '2026-10-28', days: 28 });
-    expect(cardFinish(null, done, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: '2026-10-28', days: 28 });
-    // Finished before its contract date: no days are left to count either.
-    expect(cardFinish(null, { done: true, doneOn: '2027-03-01' }, '2027-08-31', TODAY)).toEqual({ says: 'finished', on: '2027-03-01', days: -183 });
-    expect(cardFinish(null, { done: true, doneOn: null }, '2026-09-30', TODAY)).toEqual({ says: 'finished', on: null, days: null });
-  });
-  it('counts days past the date only when it is known not to be done', () => {
-    expect(cardFinish(GO_LIVE, { done: false, doneOn: null }, '2027-08-31', TODAY)).toEqual({ says: 'days' });
-    expect(cardFinish(null, { done: false, doneOn: null }, '2027-03-01', TODAY)).toEqual({ says: 'days' });
-    expect(cardFinish(null, null, '2027-03-01', TODAY)).toEqual({ says: 'nothing' });
-    expect(cardFinish(null, null, '2027-08-31', TODAY)).toEqual({ says: 'days' });
-  });
-  it('counts no days past it while its milestone is delivered and waits for its party', () => {
-    const delivered = { on: '2027-03-05', daysAfter: 4, to: 'client' as const };
-    expect(cardFinish({ ...GO_LIVE, delivered }, null, '2027-03-01', TODAY)).toEqual({ says: 'delivered', delivered });
-    // The organisation's leaders, who read no forecast, are told the same.
-    expect(cardFinish(null, { done: false, doneOn: null, deliveredOn: '2027-03-05', deliveredTo: 'client' }, '2027-03-01', TODAY)).toEqual({ says: 'delivered', delivered });
-  });
-});
-
 describe('the milestone track', () => {
   const task = (id: string, name: string, over: Partial<PlanTask>) =>
     ({
@@ -225,13 +198,6 @@ describe('the milestone track', () => {
 
   it('colours the key date by when it is expected, not by the untouched plan', () => {
     expect(finishTone(GO_LIVE)).toBe('amber');
-    // The strip says both dates with what each rests on, and never the untouched plan's.
-    const { label, tone } = keyDateFact(en, 'en', GO_LIVE, '2027-08-31')!;
-    expect([label, tone]).toEqual(['Go-live due 31 Aug 2027: 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far', 'amber']);
-    expect(plain(keyDateFact(ar, 'ar', GO_LIVE, null)!.label)).toBe('«Go-live»: الاستحقاق 31 أغسطس 2027، والمتوقَّع 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، أو 8 ديسمبر 2027 بالوتيرة الحالية');
-    expect(keyDateFact(en, 'en', FINISHED, '2026-09-30')).toEqual({ label: 'Go-live due 30 Sep 2026, done 28 Oct 2026', tone: 'red' });
-    expect(keyDateFact(en, 'en', null, '2027-08-31')).toEqual({ label: 'Contract date 31 Aug 2027' });
-    expect(keyDateFact(en, 'en', null, null)).toBeNull();
     expect(finishTone({ ...GO_LIVE, restToPlan: { on: '2027-08-30', days: -1 } })).toBe('amber');
     expect(finishTone({ ...GO_LIVE, restToPlan: { on: '2027-08-30', days: -1 }, atPace: { on: '2027-08-31', days: 0 } })).toBe('green');
     expect(finishTone({ ...GO_LIVE, today: '2027-09-01' })).toBe('red');
@@ -286,17 +252,6 @@ describe('the Today ring', () => {
     expect(items[0]).toMatchObject({ label: 'Solution design accepted', detail: 'Waiting for your answer' });
   });
 
-  it('counts the items gone since earlier today as handled, and starts again the next day', () => {
-    const first = ringCount(null, ['row:facts', 'row:dates'], TODAY);
-    expect(first).toMatchObject({ handled: 0, total: 2 });
-    const later = ringCount(first.kept, ['row:dates'], TODAY);
-    expect(later).toMatchObject({ handled: 1, total: 2 });
-    const more = ringCount(later.kept, ['row:dates', 'row:people'], TODAY);
-    expect(more).toMatchObject({ handled: 1, total: 3 });
-    expect(more.kept.keys).toEqual(['row:facts', 'row:dates', 'row:people']);
-    expect(ringCount(more.kept, ['row:people'], '2027-03-11')).toMatchObject({ handled: 0, total: 1, kept: { day: '2027-03-11', keys: ['row:people'] } });
-  });
-
   it('gives Today one list by role, which its ring, its sentence and the Today badge all count', () => {
     const counts = todayCounts({
       manages: true,
@@ -319,9 +274,6 @@ describe('the Today ring', () => {
     expect(rows.map((r) => r.key)).toContain('people');
     expect(items.map((i) => i.key)).toEqual(['row:facts', 'row:dates', 'row:documents']);
     expect(items.map((i) => i.target)).toEqual([{ href: '/plan/documents/review' }, { href: '/plan/contract?view=dates' }, { href: '/plan/documents?view=outgoing' }]);
-    const ring = ringCount(null, items.map((i) => i.key), TODAY);
-    expect(ring.total - ring.handled).toBe(items.length);
-    expect(todaySentence(en, 'en', items.length, { role: 'manages', late: 5 })).toBe('3 things need you today.');
     // A row with no page or task to open is listed with nothing to press.
     expect(decisionItems([{ key: 'unanswered', kind: 'unanswered', count: 1, label: 'x' }])[0]!.target).toBeNull();
     // Nothing is counted until every source has loaded, and nothing for a role Today counts nothing for.
@@ -335,40 +287,6 @@ describe('the Today ring', () => {
     expect(todayItems(en, { role: 'client_rep', decisions: null, commitments: null, party, deliveries: undefined })).toBeNull();
     expect(todayItems(en, { role: 'client_rep', decisions: null, commitments: null, party, deliveries: [{ id: 'd', taskName: 'M2' }] })).toHaveLength(1);
     expect(todayItems(en, { role: 'vendor_rep', decisions: null, commitments: null, party, deliveries: undefined })).toEqual([]);
-  });
-
-  it('says how many things need the person, in both languages', () => {
-    const read = { role: 'manages', late: 0 } as const;
-    expect(todaySentence(en, 'en', 0, read)).toBe('Nothing needs you today.');
-    // Nothing open, but things offered below to set up: they are counted, never contradicted.
-    expect(todaySentence(en, 'en', 0, { ...read, setUp: 2 })).toBe('Nothing is late; 2 things to set up.');
-    expect(todaySentence(ar, 'ar', 0, { ...read, setUp: 2 })).toBe('لا شيء فات موعده، وثمة أمران للإعداد.');
-    expect(todaySentence(en, 'en', 3, { ...read, setUp: 2 })).toBe('3 things need you today.');
-    expect(todaySentence(en, 'en', 1, read)).toBe('1 thing needs you today.');
-    expect(todaySentence(en, 'en', 4, read)).toBe('4 things need you today.');
-    expect(todaySentence(ar, 'ar', 2, read)).toBe('ينتظرك اليوم أمران.');
-    expect(todaySentence(ar, 'ar', 4, read)).toBe('تنتظرك اليوم 4 أمور.');
-    expect(todaySentence(ar, 'ar', 11, read)).toBe('ينتظرك اليوم 11 أمرًا.');
-  });
-
-  it('says that nothing is late only once that was read and is so', () => {
-    // One late commitment, or a count that did not load.
-    for (const late of [1, null]) {
-      for (const setUp of [0, 1, 2]) {
-        expect(todaySentence(en, 'en', 0, { role: 'manages', setUp, late })).not.toContain('Nothing is late');
-        expect(todaySentence(ar, 'ar', 0, { role: 'manages', setUp, late })).not.toContain('فات موعد');
-      }
-      expect(todaySentence(en, 'en', 0, { role: 'manages', late })).toBe('Nothing waits for your decision.');
-      expect(todaySentence(en, 'en', 0, { role: 'manages', setUp: 1, late })).toBe('Nothing waits for your decision; 1 thing to set up.');
-      expect(todaySentence(ar, 'ar', 0, { role: 'manages', setUp: 1, late })).toBe('لا شيء ينتظر قرارك، وثمة أمر واحد للإعداد.');
-      // A team member decides nothing here: none of their own work needs them, whatever is late elsewhere.
-      expect(todaySentence(en, 'en', 0, { role: 'team', late })).toBe('Nothing needs you today.');
-    }
-  });
-
-  it('never gives a client or vendor anything to set up', () => {
-    expect(todaySentence(en, 'en', 0, { role: 'guest', setUp: 1, late: null })).toBe('Nothing waits for you.');
-    expect(todaySentence(ar, 'ar', 0, { role: 'guest', setUp: 1, late: null })).toBe('لا شيء ينتظركم.');
   });
 });
 

@@ -8,7 +8,8 @@ import { Icon } from '../../ui/Icon';
 import { CaretLeftIcon, CheckIcon } from '../../ui/icons';
 import { faceOf } from '../faces';
 import type { Answered } from '../dayData';
-import { spoken, useDayPage, useSays } from '../day';
+import { useDayPage, useSays } from '../day';
+import { spoken } from '../says';
 import { askedAs, daysUntil, givenAnswers, neededOf, questionShort, questionText, questionTitle, sourcesOf } from './asking';
 
 export type QuestionsMatter = Extract<Matter, { kind: 'questions' }>;

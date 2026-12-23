@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { View } from 'react-native';
-import type { Matter, MatterTask } from '@almodeer/domain';
+import type { MatterTask } from '@almodeer/domain';
 import { partsWords, slipLateness } from '@almodeer/i18n';
 import { Chain, Face, Tick, useChainList } from '../../drawings';
 import { Act, Acts, Done, Facts, Go, ListPanel, Loading, NotLoaded, NotSaved, Row, Rows, useLook, Words } from '../../kit';
@@ -8,10 +7,7 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import { faceOf } from '../faces';
 import { pathOfWork, type PathOfWork } from '../chain';
 import { useDayPage } from '../day';
-
-export type LateMatter = Extract<Matter, { kind: 'chain' | 'late' }>;
-
-const ownersOf = (tasks: readonly MatterTask[]) => [...new Set(tasks.flatMap((t) => t.owners.slice(0, 1).map((o) => o.name)))];
+import { useAsk, type LateMatter } from './ask';
 
 /** Late work, who has it and what stands behind it; or, where nothing waits on it, the late tasks themselves. */
 export function LateWork({ matter }: { matter: LateMatter }) {
@@ -68,30 +64,8 @@ export function AskForDate({ matter }: { matter: LateMatter }) {
   const { layout, locale } = useLook();
   const { acts, visit, say, today, me, openTask, open, go } = useDayPage();
   const phone = layout === 'phone';
-  const [away, setAway] = useState<{ taskIds: string[]; names: string[] } | null>(null);
-  const { did, busy, error } = visit.of(matter.key);
   const { tasks } = matter;
-  const mine = (t: MatterTask) => t.owners.some((o) => o.name === me);
-  const left = tasks.filter((t) => t.needsDay && !mine(t) && t.owners.length > 0);
-  const yours = tasks.filter((t) => t.needsDay && mine(t));
-  const asked = tasks.filter((t) => t.askedOn === today);
-  const names = ownersOf(left);
-
-  const ask = () =>
-    visit.act(matter.key, async () => {
-      const sent = await acts.ask(left.map((t) => t.taskId));
-      setAway(sent.notReached.length ? { taskIds: sent.notReached.map((n) => n.taskId), names: [...new Set(sent.notReached.flatMap((n) => n.owners.map((o) => o.name)))] } : null);
-      return sent.asked.length ? { words: say.asked(ownersOf(tasks.filter((t) => sent.asked.includes(t.taskId)))) } : null;
-    });
-  const inPerson = () =>
-    visit.act(matter.key, async () => {
-      await acts.ask(away!.taskIds, true);
-      setAway(null);
-      return { words: say.asked([...ownersOf(asked), ...away!.names]) };
-    });
-
-  const said = did ? did.words : asked.length ? say.asked(ownersOf(asked)) : null;
-  const unreached = away !== null && left.some((t) => away.taskIds.includes(t.taskId));
+  const { ask, busy, error, inPerson, toAsk, names, said, unreached, yours } = useAsk({ matter, acts, visit, say, today, me });
   const all = tasks.length === 1 ? openTask(tasks[0]!.taskId) : go({ href: `${PAGE_HREF.commitments}?view=list&filter=risk` });
   const more = (
     <>
@@ -107,7 +81,7 @@ export function AskForDate({ matter }: { matter: LateMatter }) {
   );
   const main = said ? (
     <Done words={said} landing={matter.key} />
-  ) : left.length ? (
+  ) : toAsk.length ? (
     <Go onPress={() => void ask()} waiting={busy} wide={phone} landing={matter.key}>
       {say.askFor(names)}
     </Go>
@@ -127,7 +101,7 @@ export function AskForDate({ matter }: { matter: LateMatter }) {
         <Acts>
           {main}
           {more}
-          {!said && left.length ? (
+          {!said && toAsk.length ? (
             <Words as="note" tone="mute">
               {say.askNote(names.length)}
             </Words>
@@ -136,7 +110,7 @@ export function AskForDate({ matter }: { matter: LateMatter }) {
       )}
       {unreached ? (
         <Acts>
-          <Words as="note">{say.noAccount(away.names)}</Words>
+          <Words as="note">{say.noAccount(unreached)}</Words>
           <Act small onPress={() => void inPerson()} waiting={busy && said !== null}>
             {say.ask.inPerson}
           </Act>

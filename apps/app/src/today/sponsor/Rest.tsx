@@ -21,7 +21,7 @@ export function DatesAndRisks({ home }: { home: SponsorHome }) {
   const dates = otherDates(home.milestones, say.dates.pace);
   const risks = useRisks(home);
   const news = useNews(home);
-  const { follow } = useSince();
+  const { follow } = useSince(useDayPage());
   const aside = risks.length > 0 || news.length > 0;
   // Under the dates, there is room for the two of them side by side on a tablet.
   const across = !wide && layout !== 'phone' && scale < 1.3 && risks.length > 0 && news.length > 0;
@@ -150,7 +150,7 @@ function Risks({ of }: { of: readonly Entry[] }) {
 
 /** What changed since their last visit. The managers' own visits aren't the sponsor's, so the preview has none. */
 export function useNews({ preview }: Pick<SponsorHome, 'preview'>) {
-  const { list } = useSince();
+  const { list } = useSince(useDayPage());
   return preview ? [] : (list.data?.lines ?? []);
 }
 

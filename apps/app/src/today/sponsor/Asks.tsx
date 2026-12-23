@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { sponsorDayWords } from '@almodeer/i18n';
-import { Act, Acts, Answers, Choices, Done, Field, Go, NotSaved, useLook, usePage, Words } from '../../kit';
+import { Act, Acts, Answers, Choices, Done, Field, Go, NotSaved, Panel, useLook, usePage, Words } from '../../kit';
 import { errorCode } from '../../lib/trpc';
+import { Talk } from '../../status/Talk';
 import { useDayPage } from '../day';
 import type { DecideMatter } from './sponsor';
 
@@ -16,8 +17,8 @@ export function useSponsorWords() {
   return sponsorDayWords(locale, useDayPage().today);
 }
 
-/** The decisions that wait, two of them side by side, and then what was sent, a line each. */
-export function Asks({ of, managerName }: { of: readonly DecideMatter[]; managerName: string | null }) {
+/** The decisions that wait, two of them side by side, and then what was sent, a line each. In a panel, whose title is what is asked, it isn't said again. */
+export function Asks({ of, managerName, titled = false }: { of: readonly DecideMatter[]; managerName: string | null; titled?: boolean }) {
   const { visit } = useDayPage();
   const { layout, scale, c } = useLook();
   const { width } = usePage();
@@ -26,12 +27,12 @@ export function Asks({ of, managerName }: { of: readonly DecideMatter[]; manager
   const sent = of.filter((m) => visit.settled(m.key));
   const beside = waiting.length === 2 && width / scale >= 700;
   return (
-    <View style={{ marginTop: phone ? 20 : 36 }}>
+    <View style={{ marginTop: titled ? 4 : phone ? 20 : 36 }}>
       {waiting.length ? (
         <View style={beside ? { flexDirection: 'row', gap: width >= 900 ? 56 : 40 } : { gap: phone ? 40 : 44 }}>
           {waiting.map((matter) => (
             <View key={matter.key} style={beside ? { flex: 1, minWidth: 0 } : { maxWidth: phone ? undefined : 640 * scale }}>
-              <Ask matter={matter} managerName={managerName} />
+              <Ask matter={matter} managerName={managerName} titled={titled} />
             </View>
           ))}
         </View>
@@ -63,7 +64,7 @@ function Sent({ matter }: { matter: DecideMatter }) {
 }
 
 /** By when; what is asked, as the project manager wrote it; why; and its answers, of equal weight. The first press chooses, and a line of why is sent with it. */
-function Ask({ matter, managerName }: { matter: DecideMatter; managerName: string | null }) {
+function Ask({ matter, managerName, titled }: { matter: DecideMatter; managerName: string | null; titled: boolean }) {
   const { layout } = useLook();
   const { acts, go, open, say: words, today, visit } = useDayPage();
   const say = useSponsorWords();
@@ -99,11 +100,13 @@ function Ask({ matter, managerName }: { matter: DecideMatter; managerName: strin
           {ask.remindedOn ? `${ask.decideBy ? ' · ' : ''}${say.reminder(ask.remindedOn)}` : ''}
         </Words>
       ) : null}
-      <Words as="name" record="whole" heading={2} balance>
-        {ask.question}
-      </Words>
+      {titled ? null : (
+        <Words as="name" record="whole" heading={2} balance>
+          {ask.question}
+        </Words>
+      )}
       {ask.why ? (
-        <Words as="note" tone="mute" record="whole" balance style={{ marginTop: 6 }}>
+        <Words as={titled ? 'body' : 'note'} tone="mute" record="whole" balance={!titled} style={{ marginTop: titled ? 0 : 6 }}>
           {ask.why}
         </Words>
       ) : null}
@@ -140,4 +143,20 @@ function Ask({ matter, managerName }: { matter: DecideMatter; managerName: strin
       </View>
     </View>
   );
+}
+
+/** What the sponsor asks back before deciding: the decision's own comments, which its project reads. */
+export function AskFirst({ asks }: { asks: readonly DecideMatter['ask'][] }) {
+  const { over, projectId, shut } = useDayPage();
+  const say = useSponsorWords();
+  return asks.map((ask) => (
+    <Panel key={ask.id} open={typeof over === 'object' && over !== null && 'ask' in over && over.ask === ask.id} onClose={shut} title={say.ask} fills>
+      <View style={{ gap: 20 }}>
+        <Words as="name" record="whole">
+          {ask.question}
+        </Words>
+        <Talk target={{ projectId, subjectType: 'decision', subjectId: ask.id, readers: { kind: 'decision' } }} />
+      </View>
+    </Panel>
+  ));
 }

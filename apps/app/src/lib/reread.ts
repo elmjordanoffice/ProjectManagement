@@ -11,8 +11,17 @@ export function rereadAfterConflict(qc: QueryClient, error: unknown): Promise<vo
   return httpStatus(error) === 409 ? qc.invalidateQueries() : undefined;
 }
 
-/** The person's own settings (`me.…`): their language, their appearance, their name. */
-const ownSettings = (change: MutationKey | undefined): boolean => Array.isArray(change?.[0]) && change[0][0] === 'me';
+/** Whose change it was: the router's name and the change's own. */
+const nameOf = (change: MutationKey | undefined): readonly unknown[] => (Array.isArray(change?.[0]) ? change[0] : []);
 
-/** What needs the person: almost anything they do can settle a matter or bring one, so it is asked again after every change that is kept, except to their own settings. */
-export const rereadMatters = (qc: QueryClient, change?: MutationKey): Promise<void> | undefined => (ownSettings(change) ? undefined : qc.invalidateQueries({ queryKey: [['matters']] }));
+/**
+ * What needs the person, and what each project says of itself on a page of all of them: almost anything they do can settle a
+ * matter or bring one, so both are asked again after every change that is kept, except to their own settings (`me.…`). What a
+ * project prepares when it is opened changes only some of them, and the page that asked for it reads those again itself.
+ */
+export function rereadMatters(qc: QueryClient, change?: MutationKey): Promise<unknown> | undefined {
+  const [router, name] = nameOf(change);
+  if (router === 'me') return undefined;
+  const routers = router === 'today' && name === 'prepare' ? ['matters'] : ['matters', 'today'];
+  return Promise.all(routers.map((one) => qc.invalidateQueries({ queryKey: [[one]] })));
+}
