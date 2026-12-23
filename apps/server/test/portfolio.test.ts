@@ -46,9 +46,9 @@ describe('the list, worst first, and each finish against its contract date (gate
     expect(rows.map((r) => [r.code, r.status, r.since, r.likely, r.doneOn, r.contract, r.needsManager])).toEqual([
       ['QPP', 'at_risk', '2027-03-08', '2027-12-08', null, '2027-08-31', false],
       // Qamar lab results app is on track, and its contract date is the nearest, so it comes before Wadi Ghaim refill app. Its key
-      // date's milestone, Go-live, was done on 3 November 2026, the day the progress history saw it reach 100% once Qamar accepted it,
-      // and its finish is that day, never the 30 April 2026 the Schedule planned (decision of 20 December 2026): it reads Finished.
-      ['QLR', 'on_track', '2026-11-10', '2026-11-03', '2026-11-03', '2026-09-30', false],
+      // date's milestone, Go-live, was delivered on 28 October 2026, and its finish is that day (the owner's rule of 22 December 2026):
+      // not 3 November, when Qamar accepted it, nor the 30 April 2026 the Schedule planned. It reads Finished.
+      ['QLR', 'on_track', '2026-11-10', '2026-10-28', '2026-10-28', '2026-09-30', false],
       ['WGR', 'on_track', '2026-12-31', '2027-07-15', null, '2027-07-29', false],
     ]);
     const counts = portfolioCounts(rows);
@@ -75,7 +75,7 @@ describe('each project’s finish in the project menu, for those who lead the or
       expect([who, finishes.length]).toEqual([who, 3]);
       expect([who, finishes.find((f) => f.projectId === p.ids.qpp)]).toEqual([who, { projectId: p.ids.qpp, contract: '2027-08-31', status: 'at_risk', since: '2027-03-08', finish: null, live: { done: false, on: null } }]);
       // They read no forecast, and still read that a project went live, and the day.
-      expect([who, finishes.find((f) => f.projectId === p.ids.qlr)]).toMatchObject([who, { contract: '2026-09-30', finish: null, live: { done: true, on: '2026-11-03' } }]);
+      expect([who, finishes.find((f) => f.projectId === p.ids.qlr)]).toMatchObject([who, { contract: '2026-09-30', finish: null, live: { done: true, on: '2026-10-28' } }]);
     }
   });
 });
@@ -84,11 +84,11 @@ describe('a finished project in the portfolio (E144)', () => {
   it('QLR reads its done day against its contract date, Finished, updated when its status last changed', async () => {
     const qlr = await p.api('noura').portfolio.project.query({ projectId: p.ids.qlr });
     // The status rule's finish is the done day, never the Schedule's planned 30 April 2026; the row and the word agree.
-    expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-10', likely: '2026-11-03', doneOn: '2026-11-03', contract: '2026-09-30' });
-    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-11-03', done: true, side: 'after', doneDays: 34 });
+    expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-10', likely: '2026-10-28', doneOn: '2026-10-28', contract: '2026-09-30' });
+    expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-10-28', done: true, side: 'after', doneDays: 28 });
     expect(portfolioStatus(qlr.row)).toBe('finished');
     expect(projectSentence('en', { ...qlr.row, status: portfolioStatus(qlr.row), doneDays: portfolioFinish(qlr.row).doneDays })).toBe(
-      'Finished on 3 November 2026, 34 days after its contract date, 30 September 2026.',
+      'Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.',
     );
     // "Last changed" is when its status, finish or reasons last changed: the snapshot of 10 November 2026, which already holds the
     // done day as its finish, read on 10 March 2027 with nothing changed since.
@@ -121,7 +121,7 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
 
   it('QLR: done after its contract date, its lessons confirmed, closing readiness, no budget; WGR: nothing late', async () => {
     const qlr = await p.api('maha').portfolio.project.query({ projectId: p.ids.qlr });
-    expect(qlr.row).toMatchObject({ stage: 'closing', doneOn: '2026-11-03', contract: '2026-09-30' });
+    expect(qlr.row).toMatchObject({ stage: 'closing', doneOn: '2026-10-28', contract: '2026-09-30' });
     expect(qlr.row.counts).toMatchObject({ commitmentsOpen: 0, commitmentsDone: 5, lessonsConfirmed: 4, entriesConfirmed: 4, readyNow: 2, readyTotal: 4, decisionsOpen: 0 });
     expect([qlr.budget, qlr.manager]).toEqual([null, 'Hana Aziz']);
     // Phase 5's join: closure work is Closing's readiness, 2 of 4 before any pack, and its benefits by state, as the Benefits page counts them.

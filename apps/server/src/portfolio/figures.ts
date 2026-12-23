@@ -127,8 +127,8 @@ export async function workOutFigures(db: Db, orgId: string, managerId: string, p
       packs: sources.packs.map((p) => ({ answered: p.outcome !== null, accepted: p.outcome === 'signed' })),
     });
     // The milestone that carries the contract date, done: the day the status rule reads as its finish (E144,
-    // `finishedOf` in packages/domain/src/forecast.ts): its actual finish in the progress history, else the day its
-    // acceptance was recorded or it was delivered; never its planned finish, and never a day after the figures' own.
+    // `finishedOf` in packages/domain/src/forecast.ts): the day it was delivered, else its actual finish in the
+    // progress history; never its planned finish, and never a day after the figures' own.
     // With none, the row says no day rather than make one up.
     const done = run.result.forecast.case === 'finished' ? (run.result.forecast.done?.on ?? null) : null;
     const keyDoneOn = done !== null && done <= day ? done : null;

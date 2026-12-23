@@ -97,7 +97,7 @@ export function updatedLine(locale: Locale, at: Date | string, timeZone: string,
 
 /**
  * "What the sponsor sees: At risk, since 8 March 2027.", in the project at a glance on Today. A finished
- * project's line carries its finish: "What the sponsor sees: Finished on 3 November 2026, 34 days after its
+ * project's line carries its finish: "What the sponsor sees: Finished on 28 October 2026, 28 days after its
  * contract date, 30 September 2026."
  */
 export function atAGlanceLine(locale: Locale, status: ProjectStatusWord, since: string, forecast?: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'> | null): string {
@@ -349,7 +349,7 @@ function tooLittle(locale: Locale, f: ForecastForWords, reader: ForecastReader):
 
 /**
  * A finished project's sentence (decision of 20 December 2026): the day its key date's milestone was done,
- * against the contract date, in calendar days, as every screen says it: "Finished on 3 November 2026, 34
+ * against the contract date, in calendar days, as every screen says it: "Finished on 28 October 2026, 28
  * days after its contract date, 30 September 2026." Null unless the forecast is finished with its day recorded.
  */
 export function finishedSentence(locale: Locale, f: Pick<ForecastForWords, 'case' | 'contract' | 'done' | 'key'>): string | null {

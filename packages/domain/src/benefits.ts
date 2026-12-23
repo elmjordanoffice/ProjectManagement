@@ -164,7 +164,7 @@ export function periodEnded(every: BenefitEvery, forDate: string, today: string)
   return every === 'recorded' ? forDate <= today : forDate < today;
 }
 
-/** The first period measured: the one measuring starts in (go-live on 3 November measures November). */
+/** The first period measured: the one measuring starts in (a go-live whose record closed on 3 November measures November). */
 export function firstPeriodEnd(every: Exclude<BenefitEvery, 'recorded'>, startedOn: string): string {
   return periodEnd(every, startedOn);
 }

@@ -358,7 +358,7 @@ describe('what a client or vendor representative waits on, and what links it', (
     });
   });
 
-  it('counts a milestone the party accepted as done, on the day they accepted it, before anyone marks it done; team members read that it is accepted and nobody else does', async () => {
+  it('counts a milestone the party accepted as done, on the day it was delivered and not the day they accepted it, before anyone marks it done; team members read that it is accepted and nobody else does', async () => {
     const page = (q: Query) => q('select task_id, percent, status from app.my_party_commitments($1) where task_id = $2', [DEMO.project, planId('m2')]);
     const done = (q: Query) => q('select task_id, done_on::text from app.my_party_done_days($1) where task_id = $2', [DEMO.project, planId('m2')]);
     const accepted = (q: Query) => q('select task_id from app.accepted_milestones($1)', [DEMO.project]);
@@ -378,12 +378,12 @@ describe('what a client or vendor representative waits on, and what links it', (
       expect((await q('select status, percent_complete from plan_task where id = $1', [planId('m2')]))[0]).toEqual({ status: 'not_started', percent_complete: 0 });
       for (const reader of [U.layla.id, U.hana.id, U.yousef.id, U.omar.id]) {
         await actAs(q, reader);
-        expect((await q('select app.milestone_done_on($1)::text as on', [planId('m2')]))[0]).toEqual({ on: '2027-03-09' });
+        expect((await q('select app.milestone_done_on($1)::text as on', [planId('m2')]))[0]).toEqual({ on: '2027-03-08' });
         expect(await accepted(q)).toEqual([{ task_id: planId('m2') }]);
       }
       await actAs(q, U.salma.id);
       expect(await page(q)).toEqual([{ task_id: planId('m2'), percent: 100, status: 'done' }]);
-      expect(await done(q)).toEqual([{ task_id: planId('m2'), done_on: '2027-03-09' }]);
+      expect(await done(q)).toEqual([{ task_id: planId('m2'), done_on: '2027-03-08' }]);
       expect(await accepted(q)).toEqual([]);
       // The vendor's page does not hold the milestone, and the leaders read no plan.
       for (const other of [U.rami.id, U.faris.id, U.noura.id]) {
@@ -392,6 +392,30 @@ describe('what a client or vendor representative waits on, and what links it', (
       }
     });
     await app.as(OTHER.pm.id, OTHER.org, async (q) => expect([await done(q), await accepted(q)]).toEqual([[], []]));
+  });
+
+  it('was done on the day of the delivery that stands, however much later it is accepted or marked done; with its defects listed, on the day it was marked', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("select set_config('app.today', $1, true)", [TODAY]);
+      const doneOn = async () => (await q('select app.milestone_done_on($1)::text as on', [planId('m2')]))[0]!.on;
+      const set = (to: string) => q(`update acceptance set ${to}, version = version + 1 where task_id = $1`, [planId('m2')]);
+      await q("insert into acceptance (id, org_id, project_id, task_id, party_id, delivered_on, recorded_by) values (app.uuidv7(), $1, $2, $3, $4, '2027-03-02', app.user_id())", [
+        DEMO.org, DEMO.project, planId('m2'), DEMO.partyClient,
+      ]);
+      // Delivered alone, it is not done, and has no day.
+      expect(await doneOn()).toBeNull();
+      const [task] = await q('select version from plan_task where id = $1', [planId('m2')]);
+      await q("select app.update_task_progress($1, $2, 'done', 100::smallint)", [planId('m2'), task!.version]);
+      expect((await q('select actual_finish_on::text as on from plan_task where id = $1', [planId('m2')]))[0]).toEqual({ on: TODAY });
+      expect(await doneOn()).toBe('2027-03-02');
+      await set("status = 'defects', defects_on = '2027-03-04', defects_note = 'Two forms are missing.'");
+      expect(await doneOn()).toBe(TODAY);
+      // Delivered again after them, on the later day.
+      await set("status = 'delivered', round = round + 1, delivered_on = '2027-03-06'");
+      expect(await doneOn()).toBe('2027-03-06');
+      await set("status = 'accepted', accepted_on = '2027-03-09', evidence = 'letter'");
+      expect(await doneOn()).toBe('2027-03-06');
+    });
   });
 
   it('gives a representative the day each finished piece of their own page was done, and nobody else any', async () => {
@@ -414,11 +438,11 @@ describe('what a client or vendor representative waits on, and what links it', (
   });
 
   it('says whether the milestone on the contract’s finish date is done, to whoever may read it: not to a vendor whose page does not hold it', async () => {
-    const key = (q: Query) => q('select done, done_on::text from app.key_date_done($1)', [DEMO.project]);
+    const key = (q: Query) => q('select done, done_on::text, closed_on::text from app.key_date_done($1)', [DEMO.project]);
     await app.as(U.layla.id, DEMO.org, async (q) => {
       for (const reader of [U.layla.id, U.yousef.id, U.omar.id, U.salma.id, U.noura.id, U.faris.id]) {
         await actAs(q, reader);
-        expect(await key(q)).toEqual([{ done: false, done_on: null }]);
+        expect(await key(q)).toEqual([{ done: false, done_on: null, closed_on: null }]);
       }
       await actAs(q, U.rami.id);
       expect(await key(q)).toEqual([]);
@@ -428,7 +452,16 @@ describe('what a client or vendor representative waits on, and what links it', (
       await q("select app.update_task_progress($1, $2, 'done', 100::smallint)", [planId('m6'), goLive.version]);
       for (const reader of [U.salma.id, U.noura.id]) {
         await actAs(q, reader);
-        expect(await key(q)).toEqual([{ done: true, done_on: '2027-09-26' }]);
+        expect(await key(q)).toEqual([{ done: true, done_on: '2027-09-26', closed_on: '2027-09-26' }]);
+      }
+      // Its delivery recorded, it was done on that day, and its record closed when it was marked done.
+      await actAs(q, U.layla.id);
+      await q("insert into acceptance (id, org_id, project_id, task_id, party_id, delivered_on, recorded_by) values (app.uuidv7(), $1, $2, $3, $4, '2027-09-20', app.user_id())", [
+        DEMO.org, DEMO.project, planId('m6'), DEMO.partyClient,
+      ]);
+      for (const reader of [U.layla.id, U.salma.id, U.noura.id]) {
+        await actAs(q, reader);
+        expect(await key(q)).toEqual([{ done: true, done_on: '2027-09-20', closed_on: '2027-09-26' }]);
       }
       await actAs(q, U.rami.id);
       expect(await key(q)).toEqual([]);

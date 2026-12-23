@@ -172,14 +172,16 @@ describe('the project the outside view is read on', () => {
 describe('a task\'s actual dates (section 4)', () => {
   it('shows them, or says the Schedule\'s dates stand', () => {
     const unbroken = (lines: string[]) => lines.map((l) => l.replace(/\u00a0/g, ' '));
-    expect(unbroken(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' }))).toEqual(['Started 24 January 2027', 'Finished 4 February 2027']);
-    expect(unbroken(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' }, 'medium'))).toEqual(['Started 24 Jan 2027', 'Finished 4 Feb 2027']);
-    expect(unbroken(actualLines('en', { actualStartOn: null, actualFinishOn: null, percentComplete: 100, keptFrom: '2027-03-10' }))).toEqual(['Actual dates are kept from 10 March 2027; this one shows its Schedule dates.']);
+    expect(unbroken(actualLines('en', { actualStartOn: '2027-01-24', doneOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' }))).toEqual(['Started 24 January 2027', 'Finished 4 February 2027']);
+    expect(unbroken(actualLines('en', { actualStartOn: '2027-01-24', doneOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' }, 'medium'))).toEqual(['Started 24 Jan 2027', 'Finished 4 Feb 2027']);
+    expect(unbroken(actualLines('en', { actualStartOn: null, doneOn: null, percentComplete: 100, keptFrom: '2027-03-10' }))).toEqual(['Actual dates are kept from 10 March 2027; this one shows its Schedule dates.']);
     // Under the label «الفعلي», each part says only what it is: «البدء» and «الانتهاء».
-    const ar = actualLines('ar', { actualStartOn: '2027-01-24', actualFinishOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' });
+    const ar = actualLines('ar', { actualStartOn: '2027-01-24', doneOn: '2027-02-04', percentComplete: 100, keptFrom: '2026-12-01' });
     expect(unbroken(ar)).toEqual(['البدء 24 يناير 2027', 'الانتهاء 4 فبراير 2027']);
     expect(ar.join(' · ')).not.toContain('الفعلي');
     // A part is kept on one line, its word with its date: no plain space inside it.
-    expect(actualLines('en', { actualStartOn: '2027-01-24', actualFinishOn: null, percentComplete: 40, keptFrom: '2026-12-01' })[0]).toBe('Started\u00a024\u00a0January\u00a02027');
+    expect(actualLines('en', { actualStartOn: '2027-01-24', doneOn: null, percentComplete: 40, keptFrom: '2026-12-01' })[0]).toBe('Started\u00a024\u00a0January\u00a02027');
+    // Delivered on 28 October and marked done on 3 November, when its record began: it was finished on the day it was delivered.
+    expect(unbroken(actualLines('en', { actualStartOn: '2026-11-03', doneOn: '2026-10-28', percentComplete: 100, keptFrom: '2026-03-10' }))).toEqual(['Finished 28 October 2026']);
   });
 });

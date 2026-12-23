@@ -59,7 +59,7 @@ function distanceAgain(locale: Locale, days: number | null): string {
   return days === 0 ? d.on : pluralise(locale, days > 0 ? d.after : d.before, Math.abs(days));
 }
 
-/** "Finished on 3 November 2026, 34 days after its contract date", with that date itself when `contract` is given; "Done" with no day recorded. */
+/** "Finished on 28 October 2026, 28 days after its contract date", with that date itself when `contract` is given; "Done" with no day recorded. */
 export function finishedText(locale: Locale, on: string | null, days: number | null, contract?: string): string {
   if (on === null) return words(locale).doneNoDate;
   return interpolate(words(locale).finished, { date: formatDate(locale, on, 'long'), distance: distance(locale, days, contract) });
@@ -84,7 +84,7 @@ export function finishSentence(locale: Locale, f: FinishForWords): string {
 
 /**
  * The finish on one short line: "26 September 2027 if the rest goes to plan, or 8 December 2027 at the pace
- * so far", "Finished on 3 November 2026, 34 days after its contract date", or the reason there is no date.
+ * so far", "Finished on 28 October 2026, 28 days after its contract date", or the reason there is no date.
  */
 export function finishLine(locale: Locale, f: FinishForWords, length: DateLength = 'long'): string {
   if (f.finished) return finishedText(locale, f.finished.on, f.finished.days);

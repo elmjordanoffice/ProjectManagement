@@ -241,7 +241,7 @@ describe('what the demo holds (gate items 5, 8 to 10, 13, 17 and 19)', () => {
     expect(ordered('hana').map(row)).toEqual([
       ['QPP', 'at_risk', 'at_risk', { restToPlan: '2027-09-26', atPace: '2027-12-08' }, '2027-08-31'],
       // Finished: shown so, with the day it finished and no date still to come; its raw status orders it (E144).
-      ['QLR', 'on_track', 'finished', { finished: { on: '2026-11-03', days: 34 } }, '2026-09-30'],
+      ['QLR', 'on_track', 'finished', { finished: { on: '2026-10-28', days: 28 } }, '2026-09-30'],
       ['WGR', 'on_track', 'on_track', { restToPlan: '2027-07-15', atPace: '2027-07-15' }, '2027-07-29'],
     ]);
     expect(ordered('layla').map((d) => d.project.code)).toEqual(['QPP', 'WGR']);

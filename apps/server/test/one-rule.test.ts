@@ -70,7 +70,7 @@ describe('a milestone the contract gives two dates', () => {
 });
 
 describe('a milestone its party has accepted', () => {
-  it('is done on every page on the day it was accepted, though nobody has marked it done in the plan', async () => {
+  it('is done on every page on the day it was delivered, though nobody has marked it done in the plan', async () => {
     const layla = p.api('layla');
     const name = 'Solution design accepted';
     const open = await everyPage(name);
@@ -83,14 +83,15 @@ describe('a milestone its party has accepted', () => {
     const met = await everyPage(name);
     expect(met.done).toEqual([true, true, true, true, true]);
     expect(met.late).toEqual([false, false, false, false, false, false]);
-    expect(met.doneOn).toEqual(Array(5).fill('2027-03-09'));
+    // Due 7 March and delivered on the 8th, it was a day late, whatever day the client answered.
+    expect(met.doneOn).toEqual(Array(5).fill('2027-03-08'));
     expect(met.counts).toEqual({ late: open.counts.late - 1, missed: open.counts.missed - 1 });
     // The plan itself still says what was recorded, which marking it done changes, and Today still asks for that.
     expect(met.task.recorded).toEqual({ status: 'not_started', percent: 0 });
     expect((await layla.acceptance.forProject.query({ projectId: p.ids.qpp })).acceptedStillOpen.map((t) => t.name)).toEqual([name]);
     const said = (await clientReport()).filter((l) => l.startsWith(name));
     // Its milestone line and its delivery agree, and it is no longer under what we owe.
-    expect(said).toEqual(['Solution design accepted: done on 9 March 2027. Accepted.', 'Solution design accepted: delivered 8 March 2027. Accepted on 9 March 2027.']);
+    expect(said).toEqual(['Solution design accepted: done on 8 March 2027. Accepted.', 'Solution design accepted: delivered 8 March 2027. Accepted on 9 March 2027.']);
     // Marked done, nothing is left to record.
     await layla.tasks.updateProgress.mutate({ taskId: met.task.id, version: met.task.version, status: 'done' });
     expect((await everyPage(name)).task.recorded).toBeNull();
@@ -100,9 +101,9 @@ describe('a milestone its party has accepted', () => {
 describe('work finished late', () => {
   it('gives the client the day it was done beside the day it was due', async () => {
     const party = await p.api('salma').commitments.party.query({ projectId: p.ids.qlr });
-    expect(party.commitments.find((c) => c.name === 'Go-live')).toMatchObject({ kept: true, due: '2026-09-30', doneOn: '2026-11-03' });
+    expect(party.commitments.find((c) => c.name === 'Go-live')).toMatchObject({ kept: true, due: '2026-09-30', doneOn: '2026-10-28' });
     const { groups } = await p.api('hana').dates.view.query({ projectId: p.ids.qlr });
     const goLive = groups.earlier.find((r) => r.label === 'Go-live')!;
-    expect(goLive.occurrence).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: '2026-11-03' } });
+    expect(goLive.occurrence).toMatchObject({ on: '2026-09-30', mark: { status: 'done', on: '2026-10-28' } });
   });
 });
