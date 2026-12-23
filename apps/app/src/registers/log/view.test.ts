@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyFields, ENTRY_STATUSES_3B, type RegisterKind } from '@almodeer/domain';
 import type { OpenQuestion } from '../../matters/questions';
 import type { Entry, Link } from '../data';
-import { aheadOf, ANSWERS, dateOf, groupsOf, lacksWho, openCounts, openFirst, ownDate, reviewAfter, showFrom, stoneOf, tasksOf, tiedEntries, told, type Log } from './view';
+import { aheadOf, ANSWERS, dateOf, groupsOf, lacksWho, openCounts, openFirst, ownDate, reviewAfter, showFrom, sourcesOf, stoneOf, tasksOf, tiedEntries, told, type Log } from './view';
 
 const TODAY = '2027-03-10';
 const yousef = { id: 'yousef', name: 'Yousef Karim', onProject: true };
@@ -64,6 +64,16 @@ describe('one entry', () => {
     const question = { key: 'q', entries: [{ id: 'R2' }, { id: 'A3' }] } as unknown as OpenQuestion;
     expect(tiedEntries(slips, { ...log, links: [], questions: [question] }).map((e) => e.id)).toEqual(['A3']);
     expect(tasksOf(hosting, [...log.links, link('R1', 'env', true)])).toEqual([{ id: 'env', name: 'Task env' }]);
+  });
+
+  it('says a source once: not again where its question already stands as a way there', () => {
+    const [noDate, comment] = [{ kind: 'finding', id: 'f1', label: 'No date for the approval' }, { kind: 'comment', id: 'c1', label: 'Comment of 4 March 2027' }] as Entry['refs'];
+    const raised = { ...hosting, refs: [noDate!, comment!] };
+    const asked = (question: { text: string } | null) => ({ questions: [{ key: 'q', question, findings: [{ id: 'f1', title: 'No date for the approval' }], entries: [{ id: 'R1' }] }] as unknown as OpenQuestion[] });
+    expect(sourcesOf(raised, log)).toEqual([noDate, comment]);
+    expect(sourcesOf(raised, asked(null))).toEqual([comment]);
+    // The question is put in words of its own there, so what it came from is still said.
+    expect(sourcesOf(raised, asked({ text: 'When will it be approved?' }))).toEqual([noDate, comment]);
   });
 
   it('bites on the day what it waits for is needed, before the day it is reviewed', () => {

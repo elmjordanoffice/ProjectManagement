@@ -52,6 +52,15 @@ export const tasksOf = (e: Pick<Entry, 'id'>, links: readonly Link[]): { id: str
 
 export const questionsOf = (e: Pick<Entry, 'id'>, log: Pick<Log, 'questions'>): OpenQuestion[] => log.questions.filter((q) => q.entries.some((x) => x.id === e.id));
 
+/** What an open question is called: its own words, or what was found in the contract where nobody has put it in words. */
+export const questionName = (q: Pick<OpenQuestion, 'question' | 'findings'>): string => q.question?.text ?? q.findings[0]?.title ?? '';
+
+/** What an entry was raised from, without what already stands beside it as a question to open. */
+export function sourcesOf(e: Pick<Entry, 'id' | 'refs'>, log: Pick<Log, 'questions'>): Entry['refs'] {
+  const said = new Set(questionsOf(e, log).flatMap((q) => (q.question ? [] : q.findings.slice(0, 1).map((f) => f.id))));
+  return e.refs.filter((r) => !(r.kind === 'finding' && said.has(r.id)));
+}
+
 const fieldsOf = (e: Entry) => e.fields as Record<string, unknown>;
 export const weWait = (e: Entry): boolean => e.kind === 'dependency' && fieldsOf(e).direction !== 'they_wait';
 

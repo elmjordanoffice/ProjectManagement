@@ -16,7 +16,7 @@ import { personWord, statusWord } from '../words';
 import { Failed, Part, Written } from './Part';
 import type { EntryChanges, LogPage } from './useLog';
 import { useKept } from './useKept';
-import { ANSWERS, DATE_FIELD, lacksWho, ownDate, questionsOf, reviewAfter, tasksOf, tiedEntries, told, type AnswerSaid, type EntryDate } from './view';
+import { ANSWERS, DATE_FIELD, lacksWho, ownDate, questionName, questionsOf, reviewAfter, sourcesOf, tasksOf, tiedEntries, told, type AnswerSaid, type EntryDate } from './view';
 import { personOf } from './who';
 
 interface Of {
@@ -299,7 +299,7 @@ export function Tied({ page, e, w, onOpen, onTask }: Of & { onOpen: (id: string)
           return <Row key={t.id} name={at?.name ?? t.name} plain note={at?.delivered ? deliveredText(locale, at.delivered, { length: 'medium' }) : w.taskDue(at?.due ?? null, at?.deadlines[1]?.date ?? null)} {...(onTask && at ? { open: { onPress: () => onTask(t.id) }, caret: true } : null)} />;
         })}
         {questions.map((q) => (
-          <Row key={q.key} name={q.question?.text ?? q.findings[0]?.title ?? ''} plain note={w.questionFor(page.asked?.for?.person?.name ?? null)} open={{ href: PAGE_HREF.contract }} caret />
+          <Row key={q.key} name={questionName(q)} plain note={w.questionFor(page.asked?.for?.person?.name ?? null)} open={{ href: PAGE_HREF.contract }} caret />
         ))}
         {ways.map((way) => (
           <Row key={way.id} name={way.title} plain note={w.tied.way} open={{ href: REHEARSAL }} caret />
@@ -316,6 +316,7 @@ export function Record({ page, e, detail, w }: Of & { detail: EntryDetail | unde
   const origin = useQuery(trpc.lessons.riskOrigin.queryOptions({ riskId: e.id }, { enabled: page.manages && e.kind === 'risk' && e.state === 'confirmed' }));
   const p = m.registerPages.sheet;
   const quotes = detail?.quotes ?? [];
+  const sources = sourcesOf(e, page.log);
   const feminine = e.kind === 'issue' || e.kind === 'dependency';
   const facts = [
     interpolate(feminine ? p.raisedOnFeminine : p.raisedOn, { date: formatDate(locale, e.raisedOn, 'long') }),
@@ -334,9 +335,9 @@ export function Record({ page, e, detail, w }: Of & { detail: EntryDetail | unde
           </View>
         );
       })}
-      {e.refs.length ? (
+      {sources.length ? (
         <View style={{ marginBottom: 8 }}>
-          {e.refs.map((r) => (
+          {sources.map((r) => (
             <Words key={`${r.kind}${r.id}`} record>
               {r.label}
             </Words>
