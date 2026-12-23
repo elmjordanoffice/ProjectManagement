@@ -1,3 +1,6 @@
-import BriefScreen from '../../../../src/commitments/BriefScreen';
+import { Moved } from '../../../../src/shell/Moved';
 
-export default BriefScreen;
+/** A meeting brief's old address, now under Today. */
+export default function OldBrief() {
+  return <Moved own={['id']} />;
+}

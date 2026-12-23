@@ -1,0 +1,138 @@
+/**
+ * The words the shared parts of a page say by themselves (docs/ui/house-style.md sections 7 to 10 and 12): the way back
+ * from a press, a message's three steps, the panel, the strip and what stands where a part can't show itself. A page
+ * gives its own words to a part; these are the ones no page has to give.
+ */
+import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { personName } from './names';
+
+const plural = (p: Plural): Plural => p;
+
+const words = {
+  en: {
+    undo: 'Undo',
+    save: 'Save',
+    send: { read: 'Read and send', drafted: 'The message is drafted. Read it and send it from your own email.', sent: 'Marked as sent today' },
+    message: {
+      title: 'Message',
+      to: 'To',
+      subject: 'Subject',
+      body: 'The message',
+      open: 'Open in your email',
+      again: 'Open it again',
+      sent: 'Mark as sent',
+      copy: 'Copy',
+      copied: 'Copied',
+      note: 'Almodeer sends nothing. The message goes from your own email.',
+      noteSent: 'Send it there, then say so here.',
+    },
+    needs: plural({ one: '1 thing needs you', other: '{count} things need you' }),
+    deck: { label: 'What needs you', which: 'Which one', of: '{n} of {count}: {words}' },
+    more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
+    find: 'Find a name',
+    found: plural({ one: '1 name', other: '{count} names' }),
+    nothingFound: 'Nothing matches “{query}”.',
+    asList: 'Show as a list',
+    toList: 'Back to the list',
+    private: 'Private to you',
+    recorded: 'Recorded today, with this answer as its source.',
+    lower: '{label}: lower',
+    higher: '{label}: higher',
+    either: '{a} or {b}',
+    waiting: 'One moment',
+    notSaved: 'It wasn’t saved. Try again.',
+    changed: { title: 'Yours isn’t saved yet. Another was given a moment ago.', theirs: 'From {name}', someone: 'From someone else', yours: 'Yours' },
+  },
+  ar: {
+    undo: 'تراجع',
+    save: 'حفظ',
+    send: { read: 'قراءتها وإرسالها', drafted: 'صيغت الرسالة، بانتظار قراءتها وإرسالها من بريدك.', sent: 'أُكّد إرسالها اليوم' },
+    message: {
+      title: 'رسالة',
+      to: 'إلى',
+      subject: 'الموضوع',
+      body: 'نص الرسالة',
+      open: 'فتحها في بريدك',
+      again: 'فتحها مجددًا',
+      sent: 'تأكيد الإرسال',
+      copy: 'نسخ',
+      copied: 'نُسخت الرسالة',
+      note: 'لا يرسل التطبيق شيئًا، وتُرسل الرسالة من بريدك.',
+      noteSent: 'تُرسل من بريدك، ثم يُؤكَّد إرسالها هنا.',
+    },
+    needs: plural({
+      zero: 'لا شيء بحاجة إليك',
+      one: 'أمر واحد بحاجة إليك',
+      two: 'أمران بحاجة إليك',
+      few: '{count} أمور بحاجة إليك',
+      many: '{count} أمرًا بحاجة إليك',
+      other: '{count} أمر بحاجة إليك',
+    }),
+    deck: { label: 'ما يحتاج إليك', which: 'أيها', of: '{n} من {count}: {words}' },
+    more: plural({ one: 'عرض واحد آخر', two: 'عرض اثنين آخرين', other: 'عرض {count} أخرى' }),
+    find: 'البحث عن اسم',
+    found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),
+    nothingFound: 'لا نتائج تطابق «{query}».',
+    asList: 'عرضها كقائمة',
+    toList: 'العودة إلى القائمة',
+    private: 'خاص بك',
+    recorded: 'سُجّلت الإجابة اليوم، وهي المصدر.',
+    lower: '{label}: خفض',
+    higher: '{label}: رفع',
+    either: '{a} أو {b}',
+    waiting: 'لحظة واحدة',
+    notSaved: 'لم يُحفظ. يُرجى المحاولة مرة أخرى.',
+    changed: { title: 'لم تُحفظ قيمتك بعد، فقد سُجّلت قيمة أخرى قبل لحظات.', theirs: 'من {name}', someone: 'من شخص آخر', yours: 'قيمتك' },
+  },
+} as const satisfies Record<Locale, unknown>;
+
+/** The parts' own words in one language, with those that count or name something as functions. */
+export function partsWords(locale: Locale) {
+  const w = words[locale];
+  const { common, handheld } = locale === 'ar' ? ar : en;
+  return {
+    ...w,
+    close: common.close,
+    /** A phone's sheet, to the whole screen and back. */
+    taller: handheld.sheetTaller,
+    shorter: handheld.sheetShorter,
+    loading: common.loading,
+    retry: common.retry,
+    notLoaded: { title: common.errorTitle, body: common.errorBody },
+    offline: common.offline,
+    notShared: common.notFound,
+    /** Nothing here answers what was typed. */
+    nothingFound: (query: string) => interpolate(w.nothingFound, { query }),
+    /** "4 things need you", «4 أمور بحاجة إليك». */
+    needs: (count: number) => pluralise(locale, w.needs, count),
+    /** A card's button: "2 of 4: Four questions for Salma". */
+    oneOf: (n: number, count: number, about: string) => interpolate(w.deck.of, { n: formatNumber(locale, n), count: formatNumber(locale, count), words: about }),
+    more: (count: number) => pluralise(locale, w.more, count),
+    found: (count: number) => pluralise(locale, w.found, count),
+    lower: (label: string) => interpolate(w.lower, { label }),
+    higher: (label: string) => interpolate(w.higher, { label }),
+    /** Whose value stands against yours. */
+    theirs: (name: string | null) => (name ? interpolate(w.changed.theirs, { name: personName(locale, name) }) : w.changed.someone),
+  };
+}
+
+export type PartsWords = ReturnType<typeof partsWords>;
+
+/**
+ * A row's date in its own column: "15 Mar", or two dates that are one doubt, "15 or 22 Jun", "30 Apr or 4 May". The
+ * year stands only where it isn't this one.
+ */
+export function columnDate(locale: Locale, today: string, { on, or }: { on: string; or?: string }): string {
+  const style = (iso: string) => (iso.slice(0, 4) === today.slice(0, 4) ? 'short' : 'medium');
+  const last = or ?? on;
+  if (!or || or === on) return formatDate(locale, on, style(on));
+  const first = on.slice(0, 7) === or.slice(0, 7) ? formatNumber(locale, Number(on.slice(8))) : formatDate(locale, on, on.slice(0, 4) === or.slice(0, 4) ? 'short' : style(on));
+  return interpolate(words[locale].either, { a: first, b: formatDate(locale, last, style(last)) });
+}
+
+/** The people on one row: "Tariq Habib, Yousef Karim", «Tariq Habib، Yousef Karim», each name whole and in its own direction. */
+export function rowPeople(locale: Locale, list: readonly string[]): string {
+  return list.map((name) => personName(locale, name)).join(locale === 'ar' ? '، ' : ', ');
+}

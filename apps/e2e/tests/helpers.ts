@@ -1,15 +1,20 @@
+import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 export const USERS = {
   faris: { email: 'faris@sarab.example', name: 'Faris Nasser' },
+  noura: { email: 'noura@sarab.example', name: 'Noura Al-Faisal' },
   layla: { email: 'layla@sarab.example', name: 'Layla Haddad' },
   hana: { email: 'hana@sarab.example', name: 'Hana Aziz' },
   yousef: { email: 'yousef@sarab.example', name: 'Yousef Karim' },
   omar: { email: 'omar@sarab.example', name: 'Omar Saleh' },
+  maha: { email: 'maha@sarab.example', name: 'Maha Qasim' },
   salma: { email: 'salma@qamar-health.example', name: 'Salma Rahman' },
   rami: { email: 'rami@bayan-hosting.example', name: 'Rami Aoun' },
+  lina: { email: 'lina@sarab.example', name: 'Lina Farouk' },
+  reem: { email: 'reem@wadi-ghaim.example', name: 'Reem Khatib' },
 } as const;
 
 /** Signs in through the development endpoint on a request context; a page's request context shares its cookies with the page. */
@@ -91,20 +96,32 @@ export function mainNav(page: Page) {
   return page.getByRole('navigation', { name: 'Main navigation' });
 }
 
-/** Opens one of the four spaces from the main navigation; until step 3b each opens on its first page. */
-export async function openSpace(page: Page, space: 'Today' | 'Plan' | 'Run' | 'Report'): Promise<void> {
-  await mainNav(page).getByRole('link', { name: space, exact: true }).click();
+/** Today in the main navigation, named with what needs the person: "Today, 2 things need you", or "Today" alone. */
+export function todayLink(nav: Locator): Locator {
+  return nav.getByRole('link', { name: /^Today(, \d+ things? needs? you)?$/ });
 }
 
-/**
- * Opens a page from the sidebar as a person does: the list of its space's pages, opened with the
- * space's chevron where it is closed, then the page.
- */
-export async function openFromSidebar(page: Page, space: string, name: string): Promise<void> {
+/** Opens one of the four spaces from the main navigation: its home where it has one (Plan, and Run for those who read the work bar), otherwise its one page. */
+export async function openSpace(page: Page, space: 'Today' | 'Plan' | 'Run' | 'Report'): Promise<void> {
   const nav = mainNav(page);
-  const pages = nav.getByRole('button', { name: `Pages in ${space}` });
-  if ((await pages.getAttribute('aria-expanded')) !== 'true') await pages.click();
-  await nav.getByRole('link', { name, exact: true }).click();
+  await (space === 'Today' ? todayLink(nav) : nav.getByRole('link', { name: space, exact: true })).click();
+}
+
+/** Opens a page from the sidebar as a person does: its space, whose pages the sidebar lists once it is open, then the page. */
+export async function openFromSidebar(page: Page, space: 'Plan' | 'Run' | 'Report', name: string): Promise<void> {
+  const pages = mainNav(page).getByRole('list', { name: `Pages in ${space}` });
+  if (!(await pages.isVisible())) await openSpace(page, space);
+  await pages.getByRole('link', { name, exact: true }).click();
+}
+
+/** The button at the head of the frame, named after what the person is in: a project, all of theirs, or an organisation. Its menu holds their projects. */
+export function projectButton(page: Page, name: string): Locator {
+  return page.getByRole('button', { name: new RegExp(`^${name}`) }).and(page.locator('[aria-haspopup="menu"]'));
+}
+
+/** The field of the app's search, which Ctrl K opens: it finds records and pages, and asks Deputy. */
+export function searchField(page: Page): Locator {
+  return page.getByRole('combobox', { name: 'Search, or ask a question' });
 }
 
 export const DEMO = {
@@ -133,6 +150,14 @@ export async function trpc<T>(request: APIRequestContext, procedure: string, inp
 /** Saves the signed-in person's language on their account, as the account menu does. */
 export async function setLanguage(request: APIRequestContext, locale: 'en' | 'ar'): Promise<void> {
   await trpc(request, 'me.updatePreferences', { locale }, 'mutation');
+}
+
+/**
+ * Saves the signed-in person's language and appearance on their account, as Settings does. A journey
+ * that reads English sets it first: the accessibility checks before it leave accounts in Arabic and dark.
+ */
+export async function setLook(request: APIRequestContext, locale: 'en' | 'ar', appearance: 'light' | 'dark'): Promise<void> {
+  await trpc(request, 'me.updatePreferences', { locale, appearance }, 'mutation');
 }
 
 /**
@@ -220,16 +245,73 @@ export async function preparePlanSet(request: APIRequestContext, { approve = [],
     await expect.poll(async () => settled((await page(kind)).review), { timeout: 60_000, intervals: [500] }).toBe(true);
     if (!approve.includes(kind)) continue;
     plan = await page(kind);
-    for (const point of plan.points.filter((p) => p.response === 'open')) {
-      const answer = { challengeId: point.id, rowVersion: point.rowVersion, response: 'accepted' };
-      const accepted = await request.post('/trpc/plans.respond', { data: { json: answer }, headers: { 'x-almodeer-org': DEMO.org } });
-      if (accepted.ok()) continue;
-      // A check that names something missing is accepted only once the plan has it, so it is adjusted with a reason instead.
-      expect(await accepted.text()).toContain('stillMissing');
-      await trpc(request, 'plans.respond', { ...answer, response: 'adjusted', reason: 'Agreed with the client at the kickoff, and written into the next version.' }, 'mutation');
-    }
+    await answerPoints(request, plan.points);
     plan = await page(kind);
     await trpc(request, 'plans.approve', { versionId: plan.version!.id, rowVersion: plan.version!.rowVersion }, 'mutation');
+  }
+}
+
+/**
+ * Answers every open point of a plan's second opinion: accepted, or, for a check that names something
+ * the plan does not have yet, which is accepted only once the plan has it, adjusted with a reason.
+ */
+export async function answerPoints(request: APIRequestContext, points: readonly { id: string; rowVersion: number; response: string }[]): Promise<void> {
+  for (const point of points.filter((p) => p.response === 'open')) {
+    const answer = { challengeId: point.id, rowVersion: point.rowVersion, response: 'accepted' };
+    const accepted = await request.post('/trpc/plans.respond', { data: { json: answer }, headers: { 'x-almodeer-org': DEMO.org } });
+    if (accepted.ok()) continue;
+    expect(await accepted.text()).toContain('stillMissing');
+    await trpc(request, 'plans.respond', { ...answer, response: 'adjusted', reason: 'Agreed with the client at the kickoff, and written into the next version.' }, 'mutation');
+  }
+}
+
+/** The two pieces of ours that the client's review of the design waits for, both late on 10 March 2027. */
+const DESIGNS = ['Write the solution design document', 'UX design and clickable prototype'];
+
+/** Marks both designs the client's review waits for as done, and gives the way to put them back as they were. */
+export async function finishDesigns(request: APIRequestContext): Promise<(request: APIRequestContext) => Promise<void>> {
+  type Row = { id: string; name: string; version: number; status: 'not_started' | 'in_progress' | 'done'; percentComplete: number };
+  const read = async (r: APIRequestContext) => (await trpc<{ tasks: Row[] }>(r, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.filter((t) => DESIGNS.includes(t.name));
+  const before = await read(request);
+  const set = async (r: APIRequestContext, to: (t: Row) => { status: Row['status']; percent?: number }) =>
+    void (await trpc(r, 'plan.setProgressMany', { projectId: DEMO.project, tasks: (await read(r)).map((t) => ({ taskId: t.id, version: t.version, ...to(t) })) }, 'mutation'));
+  await set(request, () => ({ status: 'done' }));
+  return (r) =>
+    set(r, (t) => {
+      const was = before.find((b) => b.id === t.id)!;
+      return { status: was.status, percent: was.percentComplete };
+    });
+}
+
+type DraftingState = { visible: boolean; started?: boolean; deputy?: { running: boolean } };
+type Drafted = { drafts: { id: string; version: number }[] };
+
+/**
+ * Starts the demo project's registers through the API, as "Start the registers" on Plan's home does,
+ * and waits for Deputy's first draft (hand-written fixtures, fixtures/demo-registers.ts). Started
+ * registers are left as they are.
+ */
+export async function startRegisters(request: APIRequestContext): Promise<void> {
+  const state = () => trpc<DraftingState>(request, 'drafting.state', { projectId: DEMO.project }, 'query');
+  if (!(await state()).started) await trpc(request, 'drafting.start', { projectId: DEMO.project, language: 'en' }, 'mutation');
+  await expect.poll(async () => (await state()).deputy?.running, { timeout: 60_000, intervals: [500] }).toBe(false);
+}
+
+/** The registers whose drafts confirmRegisters confirms. */
+export type DraftedRegister = 'risks' | 'assumptions' | 'issues' | 'dependencies' | 'benefits' | 'stakeholders' | 'matrix' | 'communication';
+
+/** Confirms every draft waiting in the registers named, as the project manager does with "Confirm all" in each. */
+export async function confirmRegisters(request: APIRequestContext, registers: readonly DraftedRegister[]): Promise<void> {
+  const project = { projectId: DEMO.project };
+  const drafts = async (register: DraftedRegister): Promise<{ table: string; rows: Drafted['drafts'] }> => {
+    if (register === 'stakeholders') return { table: 'stakeholder', rows: (await trpc<Drafted>(request, 'stakeholders.list', project, 'query')).drafts };
+    if (register === 'matrix') return { table: 'raci_assignment', rows: (await trpc<Drafted>(request, 'matrix.letters', project, 'query')).drafts };
+    if (register === 'communication') return { table: 'communication_item', rows: (await trpc<Drafted>(request, 'communication.items', project, 'query')).drafts };
+    return { table: 'register_entry', rows: (await trpc<Drafted>(request, 'registers.entries', { ...project, view: register }, 'query')).drafts };
+  };
+  for (const register of registers) {
+    const { table, rows } = await drafts(register);
+    if (rows.length > 0) await trpc(request, 'registers.confirmAll', { table, rows: rows.map((r) => ({ id: r.id, version: r.version })) }, 'mutation');
   }
 }
 
@@ -562,4 +644,69 @@ export async function prepareContractWork(request: APIRequestContext) {
   await setIssue(request, CONTRACT_ISSUES.release, 'open');
   await setIssue(request, CONTRACT_ISSUES.rhythms, 'open');
   return { sent };
+}
+
+/**
+ * An open slip decision: one already open, or one opened as Yousef's will-miss check-in on Integration
+ * complete is followed by the project manager's opening step, as Today runs it. The request is left
+ * signed in as the project manager.
+ */
+export async function openSlip(request: APIRequestContext): Promise<string> {
+  type Log = { decisions: { id: string; kind: string; status: string }[] };
+  const open = async () => (await trpc<Log>(request, 'decisions.list', { projectId: DEMO.project }, 'query')).decisions.find((d) => d.kind === 'slip' && d.status === 'open')?.id;
+  await signInRequest(request, USERS.layla.email);
+  const found = await open();
+  if (found) return found;
+  await signInRequest(request, USERS.yousef.email);
+  const mine = await trpc<{ myPersonId: string; commitments: { taskId: string; name: string }[] }>(request, 'commitments.list', { projectId: DEMO.project }, 'query');
+  const task = mine.commitments.find((c) => c.name === 'Integration complete')!;
+  await trpc(request, 'commitments.checkIn', { projectId: DEMO.project, taskId: task.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
+  await signInRequest(request, USERS.layla.email);
+  await trpc(request, 'dates.prepare', { projectId: DEMO.project }, 'mutation');
+  return (await open())!;
+}
+
+/** An open issue of the issue log: the booking issue the register journeys enter, or one entered here when they have not run. */
+export async function openIssueEntry(request: APIRequestContext): Promise<{ id: string; title: string }> {
+  type Entries = { entries: { id: string; title: string; status: string }[] };
+  const open = async () => (await trpc<Entries>(request, 'registers.entries', { projectId: DEMO.project, view: 'issues' }, 'query')).entries.find((e) => e.status === 'open');
+  const found = await open();
+  if (found) return found;
+  const entry = { title: 'The booking flow needs a further design round with the clinicians.', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal' };
+  await trpc(request, 'registers.create', { projectId: DEMO.project, kind: 'issue', entry, fields: { impact: null, action: null } }, 'mutation');
+  return (await open())!;
+}
+
+/** A decision on the reading's release issue, decided by the project manager, with the issue open so it can be settled with it. */
+export async function decidedIssue(request: APIRequestContext): Promise<string> {
+  type Finding = { id: string; title: string; status: string; version: number };
+  const issue = async () => (await trpc<Finding[]>(request, 'reading.findings', { projectId: DEMO.project }, 'query')).find((f) => f.title === CONTRACT_ISSUES.release)!;
+  const before = await issue();
+  if (before.status !== 'open') await trpc(request, 'reading.setFinding', { findingId: before.id, version: before.version, status: 'open' }, 'mutation');
+  type Log = { decisions: { id: string; question: string; status: string }[] };
+  const decided = (await trpc<Log>(request, 'decisions.list', { projectId: DEMO.project }, 'query')).decisions.find((d) => d.question === CONTRACT_ISSUES.release && d.status === 'decided');
+  if (decided) return decided.id;
+  const { id } = await trpc<{ id: string }>(request, 'decisions.fromIssue', { projectId: DEMO.project, findingId: (await issue()).id, language: 'en' }, 'mutation');
+  const current = await trpc<{ decision: { version: number } }>(request, 'decisions.get', { projectId: DEMO.project, id }, 'query');
+  await trpc(request, 'decisions.decide', { id, version: current.decision.version, optionId: 'confirm_date', reason: 'The client confirms the date in writing.', agreedWith: [], lookBackOn: null, language: 'en' }, 'mutation');
+  return id;
+}
+
+/** Exports the register the page shows from its Export sheet, and reads the file back. */
+export async function exportFrom(page: Page, format: 'Excel' | 'Word' | 'PDF', language: 'English' | 'Arabic', externalOnly = false) {
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: /^Export: / });
+  await sheet.getByRole('radio', { name: format, exact: true }).click();
+  await sheet.getByRole('radio', { name: language, exact: true }).click();
+  if (externalOnly) await sheet.getByRole('switch', { name: 'Only entries safe to share outside' }).click();
+  const file = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Download', exact: true }).click();
+  const done = await file;
+  await expect(sheet).toBeHidden();
+  return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
+}
+
+/** The words of a spreadsheet's first sheet, from its shared strings and its inline cells. */
+export function sheetWords(bytes: Buffer): string {
+  return [zipEntry(bytes, 'xl/sharedStrings.xml') ?? '', zipEntry(bytes, 'xl/worksheets/sheet1.xml') ?? ''].join(' ');
 }

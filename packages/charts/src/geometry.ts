@@ -11,6 +11,7 @@ export function clamp(value: number, min: number, max: number): number {
 
 /** Rounds to hundredths, so paths and positions compare and serialise the same everywhere. */
 export function round(value: number): number {
+  'worklet';
   return Math.round(value * 100) / 100 + 0;
 }
 
@@ -86,4 +87,33 @@ export function estimateTextWidth(text: string, fontSize: number): number {
     else em += 0.56;
   }
   return Math.ceil(em * fontSize);
+}
+
+/**
+ * How far a width estimate may fall short of the drawn text: a label is given this much more room
+ * than its estimate, so it is drawn whole and never cut short.
+ */
+export const LABEL_SLACK = 1.15;
+
+/** The room a label of an estimated width takes, with the slack above. */
+export function labelRoom(width: number): number {
+  return Math.ceil(width * LABEL_SLACK);
+}
+
+/**
+ * How many lines a label takes when it wraps at its spaces to fit a width, from the estimate above;
+ * a word wider than the width takes a line of its own. Never fewer than one.
+ */
+export function wrappedLines(text: string, fontSize: number, width: number): number {
+  const words = text.split(/\s+/).filter(Boolean);
+  let lines = 1;
+  let line = '';
+  for (const word of words) {
+    const longer = line ? `${line} ${word}` : word;
+    if (line && estimateTextWidth(longer, fontSize) > width) {
+      lines += 1;
+      line = word;
+    } else line = longer;
+  }
+  return lines;
 }

@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Conn, DEMO, OTHER, TENANT_TABLES, U, orgColumn, prepareTestDatabase, type Query } from './harness';
+import pg from 'pg';
+import { roleUrl } from '../scripts/env';
+import { Conn, DEMO, OTHER, TENANT_TABLES, TEST_DB, U, orgColumn, prepareTestDatabase, type Query } from './harness';
+import { OBSERVER, addObserver } from './registers-fixture';
 
 let app: Conn;
 
@@ -55,7 +58,7 @@ describe('tenant isolation', () => {
       expect(await count(q, 'select count(*) as n from party')).toBe(3);
       expect(await count(q, 'select count(*) as n from person')).toBe(11);
       expect(await count(q, 'select count(*) as n from project_member')).toBe(6);
-      expect(await count(q, 'select count(*) as n from membership')).toBe(9);
+      expect(await count(q, 'select count(*) as n from membership')).toBe(11);
     });
     for (const [user, org] of [
       [OTHER.pm.id, OTHER.org],
@@ -70,12 +73,111 @@ describe('tenant isolation', () => {
     }
   });
 
+  it('the other organisation’s managers see its own scenario, what it showed when applied and its penalty anchor (so the time machine’s checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await count(q, 'select count(*) as n from scenario')).toBe(1);
+      expect(await count(q, 'select count(*) as n from penalty_anchor')).toBe(1);
+      expect(await count(q, 'select count(*) as n from scenario_applied')).toBe(1);
+    });
+  });
+
   it('the other organisation sees its own plan set (so the plan-set checks above are not vacuous)', async () => {
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
       for (const [table, n] of [['plan_document', 1], ['plan_version', 1], ['plan_run', 2], ['plan_challenge', 1], ['kickoff_draft', 1], ['readiness_mark', 1]] as const) {
         expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, n]);
       }
     });
+  });
+
+  it('the other organisation sees its own rows of step 3f (so the checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const [table, n] of [
+        ['project_template', 1], ['agile_setup', 1], ['board_column', 3], ['sprint', 1], ['release', 1], ['item_state', 1], ['item_acceptance', 1],
+        ['backlog_share', 1], ['standup_answer', 1], ['sprint_review', 1], ['review_feedback', 1], ['retrospective', 1], ['retro_note', 1],
+        ['jira_import', 1],
+      ] as const) {
+        expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, n]);
+      }
+    });
+  });
+
+  it('the other organisation reads its own knowledge of step 3h-b, and neither reads the other\'s lessons or Library', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const [table, n] of [['knowledge_item', 1], ['knowledge_link', 1], ['lesson_offer', 1]] as const) {
+        expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, n]);
+      }
+      expect((await q("select title from app.org_lessons(null, '{}')")).map((r) => r.title)).toEqual(['Other lesson']);
+      expect((await q("select title from app.search_library('way')")).map((r) => r.title)).toEqual(['Other guide']);
+      expect(await count(q, "select count(*) as n from app.org_lessons(null, '{}') where project_id = $1", [DEMO.project])).toBe(0);
+    });
+    for (const user of [U.layla.id, U.faris.id, U.lina.id]) {
+      await app.as(user, DEMO.org, async (q) => {
+        expect(await count(q, "select count(*) as n from app.org_lessons(null, '{}') where id = $1", [OTHER.lesson])).toBe(0);
+        expect(await count(q, "select count(*) as n from app.search_library('way')")).toBe(0);
+        expect(await count(q, 'select count(*) as n from app.lesson_offers($1)', [OTHER.project])).toBe(0);
+        expect(await q('select app.knowledge_target_project($1, $2) as p', ['source_document', OTHER.doc])).toEqual([{ p: null }]);
+      });
+    }
+    // Pointing the context at the other organisation shows its knowledge to none of ours.
+    await app.as(U.layla.id, OTHER.org, async (q) => {
+      expect(await count(q, "select count(*) as n from app.org_lessons(null, '{}')")).toBe(0);
+    });
+  });
+
+  it('the other organisation reads its own rows of step 3h-a (so the archive checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const table of ['project_archive_event', 'archive_export', 'project_tombstone']) {
+        expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, 1]);
+      }
+      expect(await q('select * from app.archived_projects()')).toEqual([]);
+    });
+    // The demo organisation's people find none of them, whatever their role.
+    for (const who of ['layla', 'faris', 'maha', 'noura', 'salma'] as const) {
+      await app.as(U[who].id, DEMO.org, async (q) => {
+        for (const table of ['project_archive_event', 'archive_export', 'project_tombstone']) expect([who, table, await count(q, `select count(*) as n from ${table}`)]).toEqual([who, table, 0]);
+        expect([who, await q('select * from app.archive_items($1)', [OTHER.project])]).toEqual([who, []]);
+      });
+    }
+  });
+
+  it('the other organisation’s leaders and managers read its own portfolio figures, and no one of the demo reads them (so the portfolio’s checks above are not vacuous)', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await count(q, 'select count(*) as n from portfolio_figures')).toBe(1);
+    });
+    for (const who of ['faris', 'maha', 'noura', 'layla'] as const) {
+      await app.as(U[who].id, DEMO.org, async (q) => {
+        expect([who, await count(q, 'select count(*) as n from portfolio_figures where project_id = $1', [OTHER.project])]).toEqual([who, 0]);
+        await expectDenied(q("select app.record_portfolio_figures($1, '2027-03-10', '{}'::jsonb, repeat('b', 64), null)", [OTHER.project]), /notAllowed/);
+      });
+    }
+  });
+
+  it('benefits across the organisation (Phase 5’s join): each organisation’s leaders count their own projects’ benefits, never the other’s', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await q('select project_id, state, benefits from app.portfolio_benefits()')).toEqual([{ project_id: OTHER.project, state: 'stopped', benefits: 1 }]);
+    });
+    for (const who of ['faris', 'maha', 'noura', 'layla', 'salma'] as const) {
+      await app.as(U[who].id, DEMO.org, async (q) => {
+        expect([who, await count(q, 'select count(*) as n from app.portfolio_benefits() where project_id = $1', [OTHER.project])]).toEqual([who, 0]);
+      });
+    }
+    // Pointing the context at the other organisation from outside it counts nothing of it.
+    await app.as(U.faris.id, OTHER.org, async (q) => expect(await q('select * from app.portfolio_benefits()')).toEqual([]));
+  });
+
+  it('the other organisation’s managers read its own closure pack of Phase 5a, and the demo organisation’s people none of it (so the checks above are not vacuous)', async () => {
+    const tables = ['closure_pack', 'closure_pack_item', 'closure_pack_link', 'closure_pack_export'];
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      for (const table of tables) expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, 1]);
+      expect(await count(q, 'select count(*) as n from app.pack_items($1)', [OTHER.closurePack])).toBe(1);
+    });
+    for (const who of ['layla', 'faris', 'maha', 'noura', 'salma'] as const) {
+      await app.as(U[who].id, DEMO.org, async (q) => {
+        for (const table of tables) expect([who, table, await count(q, `select count(*) as n from ${table}`)]).toEqual([who, table, 0]);
+        expect([who, await count(q, 'select count(*) as n from app.pack_items($1)', [OTHER.closurePack])]).toEqual([who, 0]);
+        expect([who, await q('select * from app.pack_item_access($1, $2)', [OTHER.closurePack, OTHER.closurePackItem]), await q('select app.pack_items_hold($1) as changed', [OTHER.closurePack])]).toEqual([who, [], [{ changed: null }]]);
+      });
+    }
   });
 
   it('people of another organisation are invisible', async () => {
@@ -472,5 +574,114 @@ describe('function privileges', () => {
       await auth.close();
     }
     await expectDenied(app.as(U.layla.id, DEMO.org, (q) => q("select app.register_app_user(app.uuidv7(), 'x@y.example', 'X', true)")));
+  });
+});
+
+describe('the owner without a project role and an observer (step 3b)', () => {
+  beforeAll(async () => {
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    try {
+      await addObserver(owner);
+    } finally {
+      await owner.end();
+    }
+  });
+
+  it('read the project’s row, its parties, people and members, and no task, check-in, plan version, register entry, budget line or decision', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      // Something of each to miss: a confirmed risk and an approved plan version.
+      await q(
+        `insert into register_entry (id, org_id, project_id, kind, title, owner_person_id, status, raised_on, fields, state, origin, created_by)
+         values (app.uuidv7(), $1, $2, 'risk', 'Testers are not trained in time.', $3, 'open', '2027-03-10', '{}', 'confirmed', 'manager', $4)`,
+        [DEMO.org, DEMO.project, DEMO.people.yousef, U.layla.id],
+      );
+      const [doc] = await q("insert into plan_document (id, org_id, project_id, kind, created_by) values (app.uuidv7(), $1, $2, 'charter', $3) returning id", [DEMO.org, DEMO.project, U.layla.id]);
+      const [v] = await q("insert into plan_version (id, org_id, project_id, document_id, number, content, summary, created_by) values (app.uuidv7(), $1, $2, $3, 1, '{}', '{}', $4) returning id", [
+        DEMO.org, DEMO.project, doc!.id, U.layla.id,
+      ]);
+      await q('select app.approve_plan($1, 1, true)', [v!.id]);
+      const seen = async () => {
+        const n: Record<string, number> = {};
+        for (const table of ['project', 'party', 'person', 'project_member', 'plan_task', 'commitment_checkin', 'plan_version', 'register_entry', 'budget_line', 'cost_entry', 'decision']) {
+          n[table] = await count(q, `select count(*) as n from ${table}`);
+        }
+        return n;
+      };
+      const manager = await seen();
+      // The seed's decided decision and, from step 3c, its two questions to the sponsor.
+      expect(manager).toMatchObject({ project: 1, plan_version: 1, register_entry: 1, budget_line: 7, cost_entry: 3, decision: 3 });
+      expect(manager.plan_task).toBeGreaterThan(30);
+      expect(manager.commitment_checkin).toBeGreaterThan(0);
+      for (const user of [U.faris.id, OBSERVER.id]) {
+        await q("select set_config('app.user_id', $1, true)", [user]);
+        expect([user, await seen()]).toEqual([
+          user,
+          {
+            project: 1, party: 3, person: 11, project_member: manager.project_member,
+            plan_task: 0, commitment_checkin: 0, plan_version: 0, register_entry: 0, budget_line: 0, cost_entry: 0, decision: 0,
+          },
+        ]);
+      }
+    });
+  });
+});
+
+describe('One Today’s reads, one organisation at a time (docs/one-today.md section 7; gate item 24)', () => {
+  // The reads `today.project`, `today.archivedDue` and `today.prepare` make of their own (apps/server/src/today/digest.ts and
+  // apps/server/src/routers/today.ts): the project's row with the role held on it, and the person's own "Since you last looked" row.
+  const held = (q: Query, projectId: string) =>
+    q('select p.id, app.project_role(p.id)::text as role from project p where p.id = $1 and p.org_id = app.org_id()', [projectId]);
+  const archived = (q: Query) => q('select p.id from project p where p.org_id = app.org_id() and p.archived_at is not null');
+  const lastSeen = (q: Query, projectId: string) => q("select l.seen_at from last_seen l where l.user_id = app.user_id() and l.project_id = $1 and l.space = 'today'", [projectId]);
+
+  it('give each organisation its own project and role, and nothing of the other, from either side', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      expect(await held(q, DEMO.project)).toEqual([{ id: DEMO.project, role: 'manager' }]);
+      expect(await held(q, OTHER.project)).toEqual([]);
+      expect((await archived(q)).filter((r) => r.id === OTHER.project)).toEqual([]);
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      expect(await held(q, OTHER.project)).toEqual([{ id: OTHER.project, role: 'manager' }]);
+      expect(await held(q, DEMO.project)).toEqual([]);
+    });
+    // Pointing the context at an organisation one does not belong to reads nothing of it.
+    await app.as(OTHER.pm.id, DEMO.org, async (q) => expect(await held(q, DEMO.project)).toEqual([]));
+  });
+
+  it('read the person’s own “Since you last looked” row only, never another organisation’s', async () => {
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => {
+      await q("select * from app.visit_seen($1, 'today')", [OTHER.project]);
+      expect(await lastSeen(q, OTHER.project)).toHaveLength(1);
+      await q("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [U.layla.id, DEMO.org]);
+      expect(await lastSeen(q, OTHER.project)).toEqual([]);
+      expect(await count(q, 'select count(*) as n from last_seen where project_id = $1', [OTHER.project])).toBe(0);
+      await q("select set_config('app.org_id', $1, true)", [OTHER.org]);
+      expect(await count(q, 'select count(*) as n from last_seen where project_id = $1', [OTHER.project])).toBe(0);
+    });
+  });
+
+  it('a person who belongs to both organisations reads, in each, only that organisation’s project and role', async () => {
+    const owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    const person = '01a2309f-0000-7000-8000-0000000000f2';
+    try {
+      await owner.query("insert into membership (id, org_id, user_id, role) values (app.uuidv7(), $1, $2, 'member')", [OTHER.org, U.layla.id]);
+      await owner.query("insert into person (id, org_id, project_id, party_id, name, user_id) values ($1, $2, $3, $4, 'Layla Haddad', $5)", [person, OTHER.org, OTHER.project, OTHER.party, U.layla.id]);
+      await owner.query("insert into project_member (id, org_id, project_id, user_id, role, party_id, person_id) values (app.uuidv7(), $1, $2, $3, 'team', $4, $5)", [OTHER.org, OTHER.project, U.layla.id, OTHER.party, person]);
+      await app.as(U.layla.id, OTHER.org, async (q) => {
+        expect(await held(q, OTHER.project)).toEqual([{ id: OTHER.project, role: 'team' }]);
+        expect(await held(q, DEMO.project)).toEqual([]);
+      });
+      await app.as(U.layla.id, DEMO.org, async (q) => {
+        expect(await held(q, DEMO.project)).toEqual([{ id: DEMO.project, role: 'manager' }]);
+        expect(await held(q, OTHER.project)).toEqual([]);
+      });
+    } finally {
+      await owner.query('delete from project_member where user_id = $1 and project_id = $2', [U.layla.id, OTHER.project]);
+      await owner.query('delete from person where id = $1', [person]);
+      await owner.query('delete from membership where user_id = $1 and org_id = $2', [U.layla.id, OTHER.org]);
+      await owner.end();
+    }
   });
 });

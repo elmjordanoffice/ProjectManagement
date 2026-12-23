@@ -1,18 +1,20 @@
 /**
- * What waits for the manager's decision (docs/commitments.md section 6), row by row. The Overview
- * lists these rows, and the Overview's badge in the navigation is their total, so the two always
- * agree.
+ * What waits for the manager's decision (docs/commitments.md section 6), row by row, in words. What
+ * each row counts is the domain's one rule (`todayCounts` and `waitingRows` in packages/domain), which
+ * a project's own Today and its digest on All my projects both use (decision E138); the words and
+ * where each row opens are the app's. The Overview lists these rows; its sentence, its ring and its
+ * badge in the navigation count one for each, but for the people to talk to, who are shown and never
+ * counted (`countsInRing`).
  */
 import type { Href } from 'expo-router';
+import { waitingRows, WAITING_ROW_KINDS, type TodayCounts, type WaitingRow, type WaitingRowKind } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { PlanList } from '../plans/data';
-import { isRunning } from '../plans/status';
 import { joinList } from '../plan/format';
-import type { CommitmentsData } from './data';
+import { ALL_DRAFTS_HREF, DRAFT_HREF, registerHref } from '../registers/registerHref';
 
 /** What a row counts, which decides its one button (todayScreen.cardActions). */
-export const DECISION_KINDS = ['facts', 'issues', 'questions', 'secondOpinion', 'review', 'approve', 'dates', 'documents', 'unanswered', 'willMiss', 'people'] as const;
-export type DecisionKind = (typeof DECISION_KINDS)[number];
+export const DECISION_KINDS = WAITING_ROW_KINDS;
+export type DecisionKind = WaitingRowKind;
 
 export interface DecisionRow {
   key: string;
@@ -26,23 +28,8 @@ export interface DecisionRow {
   opens?: 'people';
   /** The row opens this task's sheet: the milestone whose delivery waits for an answer. */
   task?: string;
-}
-
-/** The contract's dates and paperwork waiting for the managers (useContractDecisions). */
-export interface ContractCounts {
-  datesToSet: number;
-  /** Payment requests and other outgoing documents waiting for the project manager's approval. */
-  draftDocuments: number;
-  /** Deliveries whose review ended without the client's answer, for the project manager. */
-  unanswered: number;
-  /** The first such delivery's milestone, which the row opens. */
-  unansweredTask: string | null;
-}
-
-interface ReadingCounts {
-  proposed: number;
-  findingsOpen: number;
-  questionsOpen: number;
+  /** Its button's words when they are not its kind's: the will-miss row that opens a slip decision. */
+  action?: string;
 }
 
 /** Each row's one button, by what the row counts: every kind has its own, so none falls back to another's. */
@@ -67,6 +54,16 @@ export function decisionAction(m: Messages, kind: DecisionKind): string {
       return a.documents;
     case 'unanswered':
       return a.unanswered;
+    case 'requests':
+      return a.requests;
+    case 'decide':
+      return a.decide;
+    case 'lookBack':
+      return a.lookBack;
+    case 'drafts':
+      return a.drafts;
+    case 'pastDate':
+      return a.pastDate;
     case 'willMiss':
       return a.willMiss;
     case 'people':
@@ -78,67 +75,64 @@ export function decisionAction(m: Messages, kind: DecisionKind): string {
   }
 }
 
-export function decisionRows(
-  m: Messages,
-  locale: Locale,
-  sources: {
-    counts: ReadingCounts | null | undefined;
-    plans: PlanList | undefined;
-    data: CommitmentsData | undefined;
-    /** People prompts, which only the project manager holds. */
-    promptCount: number;
-    pm: boolean;
-    contract?: ContractCounts;
-  },
-): DecisionRow[] {
-  const { counts, data, promptCount, pm, contract } = sources;
-  const planList = sources.plans?.visible ? sources.plans : null;
-  const drafts = (planList?.plans ?? []).filter((p) => p.current?.status === 'draft');
-  // Drafts never reviewed, or changed since, while nothing is being drafted or reviewed (UX-50).
-  const needReview = planList?.canManage ? drafts.filter((p) => !isRunning(p.draftRun?.status) && !isRunning(p.review?.status) && (!p.review || p.review.stale)) : [];
-  const toApprove = planList?.canApprove ? drafts.filter((p) => p.review && !p.review.stale && p.review.open === 0 && !isRunning(p.review.status)).length : 0;
-  const willMiss = (data?.commitments ?? []).filter((c) => !c.kept && c.confidence === 'will_miss').length;
-  const rows: DecisionRow[] = [];
-  const add = (row: DecisionRow) => {
-    if (row.count > 0) rows.push(row);
-  };
-  if (counts) {
-    add({ key: 'facts', kind: 'facts', count: counts.proposed, label: pluralise(locale, m.today.facts, counts.proposed), href: '/documents/review' });
-    add({ key: 'issues', kind: 'issues', count: counts.findingsOpen, label: pluralise(locale, m.today.issues, counts.findingsOpen), href: '/documents/review?tab=issues' });
-    add({ key: 'questions', kind: 'questions', count: counts.questionsOpen, label: pluralise(locale, m.today.questions, counts.questionsOpen), href: '/documents/review?tab=questions' });
-  }
-  // One row per plan with open points, each opening that plan at its second opinion (UX-23).
-  for (const p of drafts) {
-    const open = p.review?.open ?? 0;
-    add({ key: `second-${p.kind}`, kind: 'secondOpinion', count: open, label: pluralise(locale, m.today.secondOpinionPlan, open, { plan: m.planKinds[p.kind] }), href: `/plans/${p.kind}?focus=second-opinion` });
-  }
-  add({
-    key: 'review',
-    kind: 'review',
-    count: needReview.length,
-    label: pluralise(locale, m.today.plansNeedReview, needReview.length),
-    hint: joinList(locale, needReview.map((p) => m.planKinds[p.kind])),
-    href: '/plans',
-  });
-  add({ key: 'approve', kind: 'approve', count: toApprove, label: pluralise(locale, m.today.plansToApprove, toApprove), href: '/plans' });
-  // The contract's rows come after the plan set's and before the commitments' (docs/living-plans.md 3).
-  if (contract) {
-    add({ key: 'dates', kind: 'dates', count: contract.datesToSet, label: pluralise(locale, m.today.datesToSet, contract.datesToSet), hint: m.today.datesToSetHint, href: '/commitments?view=dates' });
-    // The project manager alone approves documents and answers for a silent review: a co-manager sees neither row.
-    if (pm) {
-      add({ key: 'documents', kind: 'documents', count: contract.draftDocuments, label: pluralise(locale, m.today.documentsToApprove, contract.draftDocuments), href: '/documents?view=outgoing' });
-      add({
-        key: 'unanswered',
-        kind: 'unanswered',
-        count: contract.unanswered,
-        label: pluralise(locale, m.today.unanswered, contract.unanswered),
-        hint: m.today.unansweredHint,
-        task: contract.unansweredTask ?? undefined,
-      });
+/** Where the registers' rows open: the one register that holds them all, else the place that lists every one. */
+function registerRowsHref(r: NonNullable<TodayCounts['registers']>): { drafts: Href; pastDate: Href } {
+  // Plan's home, at its "Drafts to confirm", lists the drafts of every register and the proposed changes themselves; the RAID log lists
+  // risks, issues and dependencies together, what needs attention first and the earliest date first among them.
+  return { drafts: (r.draftsIn ? DRAFT_HREF[r.draftsIn] : ALL_DRAFTS_HREF) as Href, pastDate: (r.pastDateIn ? DRAFT_HREF[r.pastDateIn] : registerHref('raid')) as Href };
+}
+
+/** One row in words, with where it opens. */
+function worded(m: Messages, locale: Locale, c: TodayCounts, r: WaitingRow): DecisionRow {
+  const base = { key: r.key, kind: r.kind, count: r.count };
+  const n = r.count;
+  switch (r.kind) {
+    case 'facts':
+      return { ...base, label: pluralise(locale, m.today.facts, n), href: '/plan/documents/review' };
+    case 'issues':
+      return { ...base, label: pluralise(locale, m.today.issues, n), href: '/plan/documents/review?tab=issues' };
+    case 'questions':
+      return { ...base, label: pluralise(locale, m.today.questions, n), href: '/plan/documents/review?tab=questions' };
+    // One row per plan with open points, each opening that plan at its second opinion (UX-23).
+    case 'secondOpinion':
+      return { ...base, label: pluralise(locale, m.today.secondOpinionPlan, n, { plan: m.planKinds[r.plan!] }), href: `/plan/plans/${r.plan}?focus=second-opinion` as Href };
+    case 'review':
+      return { ...base, label: pluralise(locale, m.today.plansNeedReview, n), hint: joinList(locale, (r.plans ?? []).map((k) => m.planKinds[k])), href: '/plan/plans' };
+    case 'approve':
+      return { ...base, label: pluralise(locale, m.today.plansToApprove, n), href: '/plan/plans' };
+    case 'dates':
+      return { ...base, label: pluralise(locale, m.today.datesToSet, n), hint: m.today.datesToSetHint, href: '/plan/contract?view=dates' };
+    case 'documents':
+      return { ...base, label: pluralise(locale, m.today.documentsToApprove, n), href: '/plan/documents?view=outgoing' };
+    case 'unanswered':
+      return { ...base, label: pluralise(locale, m.today.unanswered, n), hint: m.today.unansweredHint, task: c.contract.unansweredTask ?? undefined };
+    case 'requests':
+      return { ...base, label: pluralise(locale, m.money.today.requests, n), href: '/plan/scope?view=changes' };
+    case 'decide':
+      return { ...base, label: pluralise(locale, m.money.today.decide, n), href: '/run/decisions' };
+    case 'lookBack':
+      return { ...base, label: pluralise(locale, m.money.today.lookBack, n), href: '/run/decisions?view=lookback' };
+    case 'drafts':
+      return { ...base, label: pluralise(locale, m.today.registerDrafts, n), href: registerRowsHref(c.registers!).drafts };
+    case 'pastDate':
+      return { ...base, label: pluralise(locale, m.today.entriesPastDate, n), hint: m.today.entriesPastDateHint, href: registerRowsHref(c.registers!).pastDate };
+    case 'willMiss': {
+      // For the managers the row opens the slip decision, or Run → Decisions when there are several; otherwise the commitments at risk.
+      const slips = c.money?.slips ?? [];
+      const href: Href = slips.length === 1 ? (`/run/decisions/${slips[0]}` as Href) : slips.length > 1 ? '/run/decisions' : '/run/commitments?view=list&filter=risk';
+      return { ...base, label: pluralise(locale, m.today.willMiss, n), hint: m.today.willMissHint, href, action: slips.length > 0 ? m.money.today.openSlips : undefined };
+    }
+    // Private to the project manager, and opened on the Overview itself, where the prompts are.
+    case 'people':
+      return { ...base, label: pluralise(locale, m.today.people, n), hint: m.peoplePrompts.private, opens: 'people' };
+    default: {
+      const unknown: never = r.kind;
+      throw new Error(`No words for ${String(unknown)}`);
     }
   }
-  add({ key: 'willMiss', kind: 'willMiss', count: willMiss, label: pluralise(locale, m.today.willMiss, willMiss), hint: m.today.willMissHint, href: '/commitments?view=list&filter=risk' });
-  // Private to the project manager, and opened on the Overview itself, where the prompts are.
-  if (pm) add({ key: 'people', kind: 'people', count: promptCount, label: pluralise(locale, m.today.people, promptCount), hint: m.peoplePrompts.private, opens: 'people' });
-  return rows;
+}
+
+/** "Waiting for your decision", row by row in its order, from the domain's counts; none where nothing is counted for the person. */
+export function decisionRows(m: Messages, locale: Locale, counts: TodayCounts | null | undefined): DecisionRow[] {
+  return counts ? waitingRows(counts).map((r) => worded(m, locale, counts, r)) : [];
 }

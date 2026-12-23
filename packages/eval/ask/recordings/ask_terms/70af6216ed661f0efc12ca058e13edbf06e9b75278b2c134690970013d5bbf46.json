@@ -1,0 +1,20 @@
+{
+  "key": "70af6216ed661f0efc12ca058e13edbf06e9b75278b2c134690970013d5bbf46",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.814Z",
+  "output": {
+    "terms": [
+      "مدة الضمان",
+      "warranty",
+      "warrants equipment"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

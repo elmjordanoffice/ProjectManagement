@@ -1,0 +1,191 @@
+/**
+ * The rows of search (docs/ui/pages/sheets-states.md section 7), built from what the person is offered and what the server
+ * found for them: with nothing typed, what they opened lately, their last questions and what can be done from here; once
+ * something is typed, pages, actions and records too. What a person can't open isn't there.
+ */
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { PLAN_SECTIONS, rowNumberIn, runsProject, textMatches, type PartyKind, type PlanKind } from '@almodeer/domain';
+import { frameWords } from '@almodeer/i18n';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import { isManagerRole, useCommitments } from '../commitments/data';
+import { useLook } from '../kit';
+import { useTRPC } from '../lib/trpc';
+import { useCreateAccess } from '../newProject/data';
+import { ORGANISATION_HOME, organisationPages } from '../organisation/pages';
+import { usePlanActions } from '../plan/actions';
+import { usePlan, useSeesPlan } from '../plan/data';
+import { usePlanView } from '../plan/planView';
+import { useTaskSheet } from '../plan/TaskSheet';
+import { usePlanList } from '../plans/data';
+import { sectionWords } from '../plans/Sections';
+import { useProject } from '../screens/hooks';
+import { offersProjectSettings } from '../settings/projectDetails';
+import { useSession } from '../state/session';
+import { initialsOf, isWeb, type IconComponent } from '../ui';
+import {
+  BuildingsIcon,
+  CalendarCheckIcon,
+  ChartBarHorizontalIcon,
+  CheckSquareOffsetIcon,
+  DiamondIcon,
+  FileTextIcon,
+  GearSixIcon,
+  KanbanIcon,
+  KeyboardIcon,
+  NotepadIcon,
+  PlusIcon,
+  ScalesIcon,
+  ScrollIcon,
+  StackIcon,
+  UploadSimpleIcon,
+  UserPlusIcon,
+  WarningCircleIcon,
+  WarningIcon,
+} from '../ui/icons';
+import { PAGE_HREF, useNav } from './nav';
+import { hitRow, type Row, type SearchHit } from './paletteGroups';
+import { useShell } from './ShellContext';
+import { orgName } from './useFrameFacts';
+
+const go = (href: string): Row['target'] => ({ kind: 'href', href });
+const doing = (run: () => void): Row['target'] => ({ kind: 'run', run });
+
+/** Plans with more than one section list their sections too: "Charter: Objectives" opens the charter there. */
+const SECTIONED = (Object.keys(PLAN_SECTIONS) as PlanKind[]).filter((kind) => PLAN_SECTIONS[kind].length > 1);
+
+const SIDES: Partial<Record<PartyKind, 'us' | 'client' | 'vendor'>> = { internal: 'us', sponsor: 'us', client: 'client', vendor: 'vendor' };
+
+/** What can be done from anywhere, each only for those the server lets do it, the most asked for first. */
+export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
+  const { locale, m, touch } = useLook();
+  const router = useRouter();
+  const { orgRole, project, projectRole } = useSession();
+  const { openNewProject, openShortcuts } = useShell();
+  const { pages } = useNav();
+  const sees = useSeesPlan();
+  const plan = usePlan().data;
+  const manages = useProject().data?.can.manage === true;
+  const creates = useCreateAccess().data?.canCreate === true;
+  const { addTask } = usePlanActions();
+  const { view } = usePlanView();
+  const { open } = useTaskSheet();
+  return useMemo(() => {
+    const has = (page: string) => pages.some((p) => p.key === page);
+    const edits = sees && !!plan?.canEdit && has('schedule');
+    const runs = runsProject(projectRole) && !project?.archivedOn;
+    const added = (milestone: boolean) =>
+      doing(() => {
+        router.push(PAGE_HREF.schedule);
+        void addTask({ name: milestone ? m.plan.newMilestone : m.plan.newTask, milestone }).then((id) => id && open(id));
+      });
+    const all: [offered: boolean, id: string, label: string, icon: IconComponent, target: Row['target']][] = [
+      [runs && has('risks'), 'add-risk', m.registerPages.add.risk, WarningIcon, doing(() => add('risk'))],
+      [runs && has('decisions'), 'add-decision', frameWords(locale).search.decide, ScalesIcon, doing(() => add('decision'))],
+      [!!project && (runsProject(projectRole) || orgRole === 'owner' || orgRole === 'admin'), 'invite', m.team.invite, UserPlusIcon, go(`${PAGE_HREF.team}?invite=1`)],
+      // Where the plan shows as an outline, a task is added with the outline's short sheet (UX-09).
+      [edits, 'add-task', m.plan.addTask, PlusIcon, view === 'outline' ? go(`${PAGE_HREF.schedule}?add=task`) : added(false)],
+      [edits, 'add-milestone', m.plan.addMilestone, DiamondIcon, added(true)],
+      [manages && has('documents'), 'add-document', m.documents.add, UploadSimpleIcon, go(`${PAGE_HREF.documents}?add=1`)],
+      [isManagerRole(projectRole) && has('today'), 'prepare', m.today.prepareMeeting, NotepadIcon, go(`${PAGE_HREF.today}?brief=new`)],
+      [sees && has('tasks') && !!plan?.myPersonId, 'my-tasks', m.tasks.tabs.mine, CheckSquareOffsetIcon, go(`${PAGE_HREF.tasks}?view=mine`)],
+      [sees && has('tasks'), 'board', m.tasks.tabs.board, KanbanIcon, go(`${PAGE_HREF.tasks}?view=board`)],
+      [sees && has('tasks') && (manages || (plan?.myRole === 'team' && !!plan.myPersonId)), 'workload', m.tasks.tabs.workload, ChartBarHorizontalIcon, go(`${PAGE_HREF.tasks}?view=workload`)],
+      [sees && has('schedule'), 'today', m.find.palette.today, CalendarCheckIcon, go(`${PAGE_HREF.schedule}?at=today`)],
+      [sees && has('commitments'), 'at-risk', m.find.palette.atRisk, WarningCircleIcon, go(`${PAGE_HREF.commitments}?view=list&filter=risk`)],
+      [creates, 'new-project', m.projects.newProject.title, PlusIcon, doing(openNewProject)],
+      // The keys are named only where there is a keyboard to press them.
+      [isWeb && !touch, 'shortcuts', m.find.shortcuts.title, KeyboardIcon, doing(openShortcuts)],
+    ];
+    return all.flatMap(([offered, id, label, icon, target]) => (offered ? [{ id: `action-${id}`, group: 'actions' as const, label, mark: { icon }, target }] : []));
+  }, [add, addTask, creates, locale, m, manages, open, openNewProject, openShortcuts, orgRole, pages, plan, project, projectRole, router, sees, touch, view]);
+}
+
+/** The person's spaces, then each page with its space beside it, only those they are offered; and the settings, found by what they hold too. */
+export function usePlaces(words: string): Row[] {
+  const { m, touch } = useLook();
+  const { chooseAllProjects, held, org, orgRole, project } = useSession();
+  const { spaces } = useNav();
+  return useMemo(() => {
+    const rows: Row[] = [];
+    const place = (id: string, label: string, detail: string | undefined, icon: IconComponent, target: Row['target'], ...also: string[]) => {
+      if (textMatches(words, label, ...also)) rows.push({ id, group: 'goTo', label, detail, mark: { icon }, target });
+    };
+    for (const space of spaces) place(`space-${space.key}`, space.label(m), undefined, space.icon, go(space.href));
+    if (held.offered) place('all-projects', m.todayAll.allProjects, m.nav.spaces.today, StackIcon, doing(chooseAllProjects), m.nav.spaces.today);
+    for (const space of spaces) for (const page of space.pages) place(`nav-${page.key}`, page.label(m), space.label(m), page.icon, go(page.href), space.label(m));
+    const own = m.projectSettings;
+    if (project && offersProjectSettings(project.myRole)) place('project-settings', own.title, project.name, GearSixIcon, go('/settings/project'), own.details, own.workingDays, own.deputy);
+    const area = organisationPages(orgRole);
+    const o = m.projects.organisation;
+    if (area.length) place('organisation', o.title, org.name, BuildingsIcon, go(ORGANISATION_HOME), ...area.map((page) => o.pages[page]));
+    const holds = isWeb && !touch ? m.settings.paletteDetail : m.settings.paletteDetailPhone;
+    place('settings', m.settings.title, holds, GearSixIcon, go('/settings'), holds, m.account.language, m.account.appearance, m.account.dark, m.account.light, 'English', 'العربية');
+    return rows;
+  }, [chooseAllProjects, held.offered, m, org.name, orgRole, project, spaces, touch, words]);
+}
+
+/** What the open project holds: what the server found in it, its plans and their sections, its people and parties, and its documents. */
+export function useProjectRows(words: string, hits: readonly SearchHit[]): Row[] {
+  const { locale, m } = useLook();
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const { pages } = useNav();
+  const sees = useSeesPlan();
+  const plans = usePlanList().data;
+  const commitments = useCommitments().data;
+  const of = { projectId: project?.id ?? '' };
+  const documents = useQuery(trpc.projects.documents.queryOptions(of, { enabled: !!project })).data;
+  const people = useQuery(trpc.projects.people.queryOptions(of, { enabled: !!project })).data;
+  return useMemo(() => {
+    const row = rowNumberIn(words);
+    const rows: Row[] = hits.map((hit) => hitRow(hit, { m, locale, row }));
+    // Every plan for a manager, the approved ones for everyone else, as Charter and plans shows them (UX-51).
+    if (plans?.visible && pages.some((p) => p.key === 'plans')) {
+      for (const p of plans.plans) {
+        if (!plans.canManage && !p.approved) continue;
+        const [name, holds] = [m.planKinds[p.kind], m.planKindSummaries[p.kind]];
+        if (textMatches(words, name, holds)) rows.push({ id: `plan-${p.kind}`, group: 'plans', label: name, detail: holds, mark: { icon: ScrollIcon }, target: go(`${PAGE_HREF.plans}/${p.kind}`) });
+        if (!SECTIONED.includes(p.kind)) continue;
+        // A section of work in sprints is found only on a project whose plan holds it.
+        for (const section of PLAN_SECTIONS[p.kind].filter((s) => !('sprints' in s) || p.sprints)) {
+          const { title } = sectionWords(m, p.kind, section.key);
+          if (textMatches(words, title)) rows.push({ id: `plan-${p.kind}-${section.key}`, group: 'plans', label: `${name}: ${title}`, mark: { icon: ScrollIcon }, target: go(`${PAGE_HREF.plans}/${p.kind}?focus=section-${section.key}`) });
+        }
+      }
+    }
+    for (const party of people?.parties ?? []) {
+      for (const p of party.people) {
+        if (!textMatches(words, p.name, p.roleTitle, party.name)) continue;
+        rows.push({ id: `person-${p.id}`, group: 'people', label: p.name, detail: [p.roleTitle, party.name].filter(Boolean).join(' · '), mark: { person: { name: p.name, initials: initialsOf(p.name), side: SIDES[party.kind] ?? 'none' } }, target: { kind: 'person', id: p.id } });
+      }
+      // A party's page reuses the commitments, which only those who see the plan read.
+      if (sees && commitments && party.kind !== 'internal' && textMatches(words, party.name)) {
+        rows.push({ id: `party-${party.id}`, group: 'parties', label: party.name, detail: `${m.partyKinds[party.kind]} · ${m.find.palette.partyDetail}`, mark: { icon: BuildingsIcon }, target: go(`${PAGE_HREF.team}/${party.id}`) });
+      }
+    }
+    for (const d of documents ?? []) if (textMatches(words, d.title)) rows.push({ id: `doc-${d.id}`, group: 'documents', label: d.title, detail: m.documentKinds[d.kind], mark: { icon: FileTextIcon }, target: go(`${PAGE_HREF.documents}/${d.id}`) });
+    return rows;
+  }, [commitments, documents, hits, locale, m, pages, people, plans, sees, words]);
+}
+
+/** The person's other projects and organisations, by name. */
+export function useOthers(words: string): Row[] {
+  const { m } = useLook();
+  const { me, org, project, projects, setOrg, setProject } = useSession();
+  return useMemo(
+    () => [
+      ...projects.filter((p) => p.id !== project?.id && textMatches(words, p.name, p.code)).map((p): Row => ({ id: `project-${p.id}`, group: 'projects', label: p.name, detail: p.code, mark: { icon: StackIcon }, target: doing(() => setProject(p.id)) })),
+      ...me.organisations.filter((o) => o.id !== org.id && textMatches(words, orgName(m, o))).map((o): Row => ({ id: `org-${o.id}`, group: 'organisations', label: orgName(m, o), mark: { icon: BuildingsIcon }, target: doing(() => setOrg(o.id)) })),
+    ],
+    [m, me.organisations, org.id, project?.id, projects, setOrg, setProject, words],
+  );
+}
+
+export type Asked = AppRouterOutputs['ask']['mine']['questions'][number];
+
+/** The person's own questions of the last seven days: one opens its answer again. */
+export function questionRows(questions: readonly Asked[], scopes: Record<Asked['scope'], string>, again: (q: Asked) => void): Row[] {
+  return questions.map((q) => ({ id: `question-${q.id}`, group: 'questions', label: q.question, detail: scopes[q.scope], mark: 'deputy', target: doing(() => again(q)) }));
+}

@@ -1,0 +1,29 @@
+{
+  "key": "d909c5504f000921043597e8885730912e251a72e9af303d8375a458a11895a3",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.662Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Under clause 7.1 the Provider notifies the Customer within 12 hours of detecting a security incident affecting Customer data.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "within twelve (12) hours of detecting it"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

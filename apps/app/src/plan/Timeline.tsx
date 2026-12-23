@@ -7,13 +7,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, View, type GestureResponderHandlers, type PanResponderInstance } from 'react-native';
 import Svg, { Defs, G, Line, Path, Pattern, Rect } from 'react-native-svg';
-import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
+import { formatDate, interpolate, placeLabel, pluralise } from '@almodeer/i18n';
 import { constraintForMove, type Calendar, type ScheduleResult } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Text, domProps, useToast, web } from '../ui';
 import { usePlanActions } from './actions';
 import { barTone, lateStretch, milestoneTone, type BarTone } from './barTone';
+import { rowState, stateWord, todayState, todayWash } from './todayState';
 import { previewSchedule, shortName, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day as fmtDay } from './format';
 import { arrowPath, BAR_HEIGHT, dayNumber, HEADER_HEIGHT, isoOf, ROW_HEIGHT, route, ticks, type Scale } from './scale';
@@ -254,7 +255,8 @@ export function TimelineBody({
       const draggable = () => {
         const { snapshot: snap, editable: can } = latest.current;
         const task = snap.tasks.find((x) => x.id === taskId);
-        return !!task && can && !task.summary && (kind !== 'resize' || !task.milestone);
+        // A row in a sprint is dated by its sprint, and a phase that runs in sprints by its planned sprints: neither is dragged (section 17.1).
+        return !!task && can && !task.summary && !task.sprintDated && !task.inSprints && (kind !== 'resize' || !task.milestone);
       };
       const originY = () => (latest.current.rowOf.get(taskId) ?? 0) * ROW_HEIGHT + ROW_HEIGHT / 2;
       responder = PanResponder.create({
@@ -298,15 +300,17 @@ export function TimelineBody({
 
   const todaySpan = scale.span(snapshot.today, snapshot.today);
   const linkColor = t.c.inkMuted;
-  const critColor = t.c.red;
-  // The part to do and the part done of each kind of bar, both at 3:1 or more on the card (UX-21).
+  // The colour roles of docs/design-system.md section 14.2: what remains in ink-muted and what is done
+  // in ink, both at 3:1 or more on the card; red only for late and amber only for behind, each with its
+  // word in the row. Critical work, while it is shown, is outlined in ink and its links drawn in ink.
+  const critColor = t.c.ink;
   const barColours: Record<BarTone, { todo: string; done: string }> = {
-    plan: { todo: t.c.bar, done: t.c.barDone },
-    critical: { todo: t.c.barCritical, done: t.c.barCriticalDone },
-    behind: { todo: t.c.barBehind, done: t.c.barBehindDone },
-    done: { todo: t.c.green, done: t.c.green },
+    plan: { todo: t.c.inkMuted, done: t.c.ink },
+    critical: { todo: t.c.inkMuted, done: t.c.ink },
+    behind: { todo: t.c.inkMuted, done: t.c.ink },
+    done: { todo: t.c.ink, done: t.c.ink },
   };
-  const milestoneColours = { done: t.c.green, late: t.c.redInk, critical: critColor, plain: t.c.ink };
+  const milestoneColours = { atRisk: t.c.amberEdge, done: t.c.ink, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink };
 
   return (
     <View aria-hidden {...LTR} style={{ width: scale.width, height, direction: 'ltr' }}>
@@ -324,6 +328,11 @@ export function TimelineBody({
                 return <Rect key={d} x={s.x} y={0} width={s.width} height={height} fill={alpha(t.c.ink, t.appearance === 'dark' ? 0.06 : 0.035)} />;
               })
           : null}
+        {/* What each row is doing today, washed across its whole row under every other mark (todayState). */}
+        {rows.map((r, i) => {
+          const wash = todayWash(todayState(r, snapshot.today), t.c);
+          return wash ? <Rect key={`today${r.id}`} x={0} y={i * ROW_HEIGHT} width={scale.width} height={ROW_HEIGHT} fill={wash} /> : null;
+        })}
         {rows.map((r, i) =>
           r.id === selectedId || picked.has(r.id) ? <Rect key={`sel${r.id}`} x={0} y={i * ROW_HEIGHT} width={scale.width} height={ROW_HEIGHT} fill={picked.has(r.id) ? t.c.fill : t.c.glassSelected} /> : null,
         )}
@@ -409,13 +418,20 @@ export function TimelineBody({
         const w = where(task);
         const y = i * ROW_HEIGHT;
         const selected = task.id === selectedId;
-        const tone = barColours[barTone({ ...task, critical: w.critical }, showCritical)];
+        const kind = barTone({ ...task, critical: w.critical }, showCritical);
+        const tone = barColours[kind];
         const colour = tone.done;
         const late = lateStretch(task, snapshot.today) !== null;
-        const assignees = task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n).map(shortName).join(', ');
+        const behind = task.status !== 'done' && task.behind;
+        // Every state but on track, done and not begun is said in the row as well as drawn, so no meaning rests on colour alone.
+        const row = rowState(task, snapshot.today);
+        const landsLate = task.milestone && milestoneTone({ ...task, critical: w.critical }, showCritical) === 'atRisk';
+        const state = row !== 'on_track' && row !== 'done' && row !== 'not_started' ? stateWord(t.m, task, snapshot.today) : landsLate ? placeLabel(t.locale, 'at_risk') : null;
+        const assignees = [state, task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n).map(shortName).join(', ')].filter(Boolean).join(' · ');
         const dragging = drag?.taskId === task.id;
         const linkTarget =
           drag?.kind === 'link' && Math.floor((drag.originY + drag.dy) / ROW_HEIGHT) === i && drag.taskId !== task.id && !task.summary;
+        const outlined = !task.summary && showCritical && w.critical && task.status !== 'done' && !selected && !linkTarget;
 
         if (task.milestone) {
           const c = scale.centre(w.start);
@@ -436,6 +452,7 @@ export function TimelineBody({
                   web({ cursor: editable ? (dragging ? 'grabbing' : 'grab') : 'pointer', touchAction: 'none', userSelect: 'none' }),
                 ]}
               >
+                {outlined ? <View style={{ position: 'absolute', width: 18, height: 18, transform: [{ rotate: '45deg' }], borderRadius: 3, borderWidth: 1.5, borderColor: critColor }} /> : null}
                 <View
                   style={{
                     width: 13,
@@ -451,15 +468,18 @@ export function TimelineBody({
               <BarLabel
                 scale={scale}
                 anchor={scale.rtl ? c - 14 : c + 14}
-                text={
+                text={[
+                  state,
                   // While the contract gives two dates for it, the milestone says both (UX-79).
                   task.deadline && task.altDeadline
                     ? `${fmtDay(t.locale, w.start, 'short')} · ${interpolate(t.m.plan.dueEither, {
                         first: fmtDay(t.locale, task.deadline < task.altDeadline.date ? task.deadline : task.altDeadline.date, 'short'),
                         second: fmtDay(t.locale, task.deadline < task.altDeadline.date ? task.altDeadline.date : task.deadline, 'short'),
                       })}`
-                    : fmtDay(t.locale, w.start, 'short')
-                }
+                    : fmtDay(t.locale, w.start, 'short'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               />
               {selected && editable ? <LinkDot x={c + sign * 14} handlers={handlers(task.id, 'link')} /> : null}
             </View>
@@ -467,6 +487,53 @@ export function TimelineBody({
         }
 
         const s = scale.span(w.start, w.finish);
+        if (task.inSprints) {
+          // A phase that runs in sprints is the block of its planned sprints, each drawn in its place (section 5.3).
+          const own = (snapshot.agile?.sprints ?? []).filter((x) => x.phaseId === task.id && x.state !== 'cancelled');
+          const blockEnd = scale.rtl ? s.x : s.x + s.width;
+          return (
+            <View key={task.id} style={{ position: 'absolute', start: 0, top: y, width: scale.width, height: ROW_HEIGHT }} pointerEvents="box-none">
+              <View
+                {...handlers(task.id, 'move')}
+                style={[
+                  {
+                    position: 'absolute',
+                    start: s.x,
+                    width: Math.max(s.width, 4),
+                    top: (ROW_HEIGHT - BAR_HEIGHT) / 2,
+                    height: BAR_HEIGHT,
+                    borderRadius: 5,
+                    borderWidth: selected ? 2 : 1,
+                    borderStyle: selected ? 'solid' : 'dashed',
+                    borderColor: selected ? t.c.link : t.c.inkMuted,
+                  },
+                  web({ cursor: 'pointer', userSelect: 'none' }),
+                ]}
+              />
+              {own.map((sp) => {
+                const at = scale.span(sp.startsOn, sp.endsOn);
+                return (
+                  <View
+                    key={sp.id}
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      start: at.x + 1.5,
+                      width: Math.max(at.width - 3, 2),
+                      top: (ROW_HEIGHT - BAR_HEIGHT) / 2 + 3,
+                      height: BAR_HEIGHT - 6,
+                      borderRadius: 3,
+                      backgroundColor: sp.state === 'closed' ? t.c.ink : sp.state === 'active' ? t.c.card : t.c.inkMuted,
+                      borderWidth: sp.state === 'active' ? 2 : 0,
+                      borderColor: t.c.link,
+                    }}
+                  />
+                );
+              })}
+              <BarLabel scale={scale} anchor={blockEnd + sign * 8} text={pluralise(t.locale, t.m.agilePlan.schedule.block, task.plannedSprints ?? own.length)} />
+            </View>
+          );
+        }
         if (task.summary) {
           return (
             <View key={task.id} style={{ position: 'absolute', start: 0, top: y, width: scale.width, height: ROW_HEIGHT }} pointerEvents="box-none">
@@ -486,6 +553,20 @@ export function TimelineBody({
         const endX = scale.rtl ? s.x : s.x + s.width;
         return (
           <View key={task.id} style={{ position: 'absolute', start: 0, top: y, width: scale.width, height: ROW_HEIGHT }} pointerEvents="box-none">
+            {outlined ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  start: s.x - 3,
+                  width: Math.max(s.width, 4) + 6,
+                  top: (ROW_HEIGHT - BAR_HEIGHT) / 2 - 3,
+                  height: BAR_HEIGHT + 6,
+                  borderRadius: 8,
+                  borderWidth: 1.5,
+                  borderColor: critColor,
+                }}
+              />
+            ) : null}
             <View
               {...handlers(task.id, 'move')}
               style={[
@@ -508,10 +589,13 @@ export function TimelineBody({
               ]}
             >
               <View style={{ width: `${task.percentComplete}%`, height: '100%', backgroundColor: colour }} />
-              {/* A late bar ends in red, where the hatching past its finish begins. */}
+              {/* A late bar ends in red, where the hatching past its finish begins; a bar behind on its own work ends in amber with its darker edge. */}
               {late ? <View style={{ position: 'absolute', [scale.rtl ? 'start' : 'end']: 0, top: 0, bottom: 0, width: 4, backgroundColor: t.c.redInk }} /> : null}
+              {behind ? (
+                <View style={{ position: 'absolute', [scale.rtl ? 'start' : 'end']: 0, top: 0, bottom: 0, width: 6, backgroundColor: t.c.amber, borderWidth: 1, borderColor: t.c.amberEdge, borderRadius: 2 }} />
+              ) : null}
             </View>
-            {editable ? (
+            {editable && !task.sprintDated ? (
               <View
                 {...handlers(task.id, 'resize')}
                 style={[
@@ -520,7 +604,7 @@ export function TimelineBody({
                 ]}
               />
             ) : null}
-            {assignees ? <BarLabel scale={scale} anchor={endX + sign * 8} text={assignees} plate={late} /> : null}
+            {assignees ? <BarLabel scale={scale} anchor={endX + sign * (outlined ? 11 : 8)} text={assignees} plate={late} /> : null}
             {selected && editable ? <LinkDot x={endX + sign * (assignees ? 0 : 10)} handlers={handlers(task.id, 'link')} raised={!!assignees} /> : null}
           </View>
         );

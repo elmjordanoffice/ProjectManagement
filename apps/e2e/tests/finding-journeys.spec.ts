@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, presetLook, searchField, setLanguage, signInAs, trpc } from './helpers';
 
 /**
- * Finding work (UX-17, UX-18, UX-34, UX-45): the command palette finds tasks, commitments, plans,
+ * Finding work (UX-17, UX-18, UX-34, UX-45): search finds tasks, commitments, plans,
  * briefs and risks and offers the common actions; every name opens the same person sheet, and a
  * party's heading its page; icon-only buttons say their name and shortcut; and All tasks, the Board
  * and Commitments share one filter bar that the page's address keeps.
@@ -15,25 +15,25 @@ type PlanTask = { id: string; name: string; row: number; summary: boolean; statu
 type Plan = { tasks: PlanTask[]; people: { id: string; name: string }[] };
 const planOf = (page: Page) => trpc<Plan>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
 
-function palette(page: Page) {
-  return page.getByRole('combobox', { name: 'Command palette' });
-}
-
-test('the command palette finds a task by name or row number, opens it in the task panel, and offers it again as Recent', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+test('search finds a task by name or row number, opens it in the task panel, and offers it again under Opened lately', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   const sdd = (await planOf(page)).tasks.find((x) => x.name === SDD)!;
 
-  // An empty box offers the common actions, each one the server would allow.
+  // An empty field offers the first of what can be done from anywhere, and names the rest, each one the server would allow.
   await page.keyboard.press('Control+k');
-  for (const action of ['Add task', 'Add milestone', 'Prepare for a meeting', 'Add a document', 'Go to today in the plan', 'My tasks', 'Board', 'Workload', 'Commitments at risk', 'Keyboard shortcuts']) {
+  const actions = page.getByRole('group', { name: 'Do', exact: true });
+  await expect(actions.getByRole('option')).toHaveText([/^Add a risk/, /^Add a question to decide/, /^Invite someone/, /^Every action/]);
+  await actions.getByRole('option', { name: /^Every action/ }).click();
+  for (const action of ['Add task', 'Add milestone', 'Prepare for a meeting', 'Add a document', 'Go to today in the plan', 'My tasks', 'Board', 'Workload', 'Commitments late or at risk', 'New project', 'Keyboard shortcuts']) {
     await expect(page.getByRole('option', { name: new RegExp(`^${action}`) })).toBeVisible();
   }
-  await expect(page.getByRole('option', { name: /^Recent/ })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Opened lately' })).toHaveCount(0);
 
-  await palette(page).fill('solution design');
-  const found = page.getByRole('option', { name: new RegExp(`^${SDD}`) });
-  await expect(found).toContainText(`Row ${sdd.row}`);
+  await searchField(page).fill('solution design');
+  // The task itself, by its name and who does it: the decision on its slip, once its owner says it will miss, is found too.
+  const found = page.locator(`#palette-task-${sdd.id}`);
+  await expect(found).toContainText(SDD);
   await expect(found).toContainText('Yousef Karim');
   await found.click();
   await expect(page.getByRole('dialog', { name: SDD })).toBeVisible();
@@ -41,36 +41,37 @@ test('the command palette finds a task by name or row number, opens it in the ta
 
   // The row number alone finds it too, as the plan's grid numbers it.
   await page.keyboard.press('Control+k');
-  await palette(page).fill(String(sdd.row));
-  await expect(page.getByRole('option', { name: new RegExp(`^${SDD}`) })).toBeVisible();
-  await palette(page).fill('');
-  // With the box empty again, what was opened comes first.
+  await searchField(page).fill(String(sdd.row));
+  await expect(found).toContainText(`Row ${sdd.row}`);
+  await searchField(page).fill('');
+  // With the field empty again, what was opened comes first.
+  await expect(page.getByRole('option').first()).toHaveAttribute('id', /^palette-recent-/);
   await expect(page.locator('[id^="palette-recent-"]').first()).toContainText(SDD);
   await page.locator('[id^="palette-recent-"]').first().click();
   await expect(page.getByRole('dialog', { name: SDD })).toBeVisible();
 });
 
-test('the palette finds risks, briefs, plan sections, people and parties; a person opens their sheet', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+test('search finds risks, briefs, plan sections, people and parties; a person opens their sheet', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   await page.keyboard.press('Control+k');
 
   // A section of a longer plan opens at that section.
-  await palette(page).fill('objectives');
+  await searchField(page).fill('objectives');
   await page.getByRole('option', { name: /^Charter: Objectives/ }).click();
-  await expect(page).toHaveURL(/\/plans\/charter\?focus=section-objectives|\/plans\/charter$/);
+  await expect(page).toHaveURL(/\/plan\/plans\/charter\?focus=section-objectives|\/plan\/plans\/charter$/);
   await expect(heading(page, 'Charter')).toBeVisible();
 
   // Typing the word for a kind lists that kind.
   await page.keyboard.press('Control+k');
-  await palette(page).fill('commitments at');
-  await page.getByRole('option', { name: /^Commitments at risk/ }).click();
-  await expect(page).toHaveURL(/\/commitments\?view=list&filter=risk/);
+  await searchField(page).fill('commitments late');
+  await page.getByRole('option', { name: /^Commitments late or at risk/ }).click();
+  await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
   await expect(page.getByRole('switch', { name: 'At risk', checked: true })).toBeVisible();
 
   // A person opens their sheet: facts only.
   await page.keyboard.press('Control+k');
-  await palette(page).fill('Yousef');
+  await searchField(page).fill('Yousef');
   await page.getByRole('option', { name: /^Yousef Karim/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Yousef Karim' });
   await expect(sheet.getByText('Technical lead').first()).toBeVisible();
@@ -88,55 +89,57 @@ test('the palette finds risks, briefs, plan sections, people and parties; a pers
 
   // A party opens its page.
   await page.keyboard.press('Control+k');
-  await palette(page).fill('Qamar Health');
+  await searchField(page).fill('Qamar Health');
   await page.getByRole('option', { name: /^Qamar Health Cluster/ }).click();
   await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
 });
 
-test('the palette offers a client representative only their own commitments and none of the plan’s actions', async ({ page }) => {
-  await signInAs(page, USERS.salma.email, '/overview');
-  await expect(heading(page, 'Overview')).toBeVisible();
+test('search offers a client representative only their own commitments and none of the plan’s actions', async ({ page }) => {
+  await signInAs(page, USERS.salma.email, '/today');
+  await expect(heading(page, 'Today')).toBeVisible();
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('option', { name: /^Commitments at risk/ })).toHaveCount(0);
+  // The keys of the keyboard are all that can be done from here.
+  await expect(page.getByRole('option')).toHaveText([/^Keyboard shortcuts/]);
+  await expect(page.getByRole('option', { name: /^Commitments late or at risk/ })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /^Add task/ })).toHaveCount(0);
   await expect(page.getByRole('option', { name: /^Prepare for a meeting/ })).toHaveCount(0);
-  await palette(page).fill('anonymised');
+  await searchField(page).fill('anonymised');
   const own = page.getByRole('option', { name: /^Anonymised test data from the client/ });
   await expect(own).toContainText('On your Commitments page');
   // A task the client does not owe is not found, even by its exact name.
-  await palette(page).fill(SDD);
+  await searchField(page).fill(SDD);
   await expect(page.getByRole('option', { name: new RegExp(`^${SDD}`) })).toHaveCount(0);
 });
 
-test('every keyboard shortcut is on one sheet, opened with ? or from the palette and the account menu; icon buttons say their name and keys', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'Project plan')).toBeVisible();
+test('every keyboard shortcut is on one sheet, opened with ? or from search and Settings; icon buttons say their name and keys', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'Schedule')).toBeVisible();
 
   await page.keyboard.press('?');
   const sheet = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Everywhere' })).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'Project plan' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Schedule' })).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'Lists' })).toBeVisible();
   await expect(sheet.getByRole('listitem', { name: 'Indent: Alt+Shift+→' })).toBeVisible();
   await expect(sheet.getByRole('listitem', { name: /^Search or jump to anything: Ctrl\+K$/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
 
-  // From the palette.
+  // From search.
   await page.keyboard.press('Control+k');
-  await palette(page).fill('keyboard');
+  await searchField(page).fill('keyboard');
   await page.getByRole('option', { name: /^Keyboard shortcuts/ }).click();
   await expect(sheet).toBeVisible();
   await page.keyboard.press('Escape');
 
   // Typing a question mark in a field types it, and opens nothing.
   await page.keyboard.press('Control+k');
-  await palette(page).fill('what?');
-  await expect(page.getByText('Nothing matches “what?”.')).toBeVisible();
+  await searchField(page).fill('what?');
+  await expect(page.getByText('Nothing here mentions “what?”')).toBeVisible();
   await expect(sheet).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(palette(page)).toHaveCount(0);
+  await expect(searchField(page)).toHaveCount(0);
 
   // An icon-only button says its name on hover, and its shortcut as it is printed on the keyboard.
   await page.getByRole('button', { name: 'Add milestone' }).hover();
@@ -158,8 +161,8 @@ test('every keyboard shortcut is on one sheet, opened with ? or from the palette
 
 test('in Arabic the shortcuts sheet mirrors the outline arrows, and the hover label reads Arabic then the keys', async ({ page }) => {
   await presetLook(page, 'ar', 'light');
-  await signInAs(page, USERS.layla.email, '/plan');
-  await expect(heading(page, 'خطة المشروع')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await expect(heading(page, 'الجدول الزمني')).toBeVisible();
   await page.keyboard.press('?');
   const sheet = page.getByRole('dialog', { name: 'اختصارات لوحة المفاتيح' });
   await expect(sheet).toBeVisible();
@@ -176,8 +179,8 @@ test('in Arabic the shortcuts sheet mirrors the outline arrows, and the hover la
 });
 
 test('Team opens each person’s sheet and each outside party’s page, which lists both sides and the documents shared with them', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/team');
-  await expect(heading(page, 'Team')).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/team');
+  await expect(heading(page, 'Team and roles')).toBeVisible();
   // The people with their roles and accounts are one tap deeper than their avatars.
   await page.getByRole('button', { name: 'Show as a list' }).click();
   // A person's card is named by what it shows, so what is heard matches what is seen (WCAG 2.5.3).
@@ -203,7 +206,7 @@ test('Team opens each person’s sheet and each outside party’s page, which li
   const qamar = page.getByRole('link', { name: /^Qamar Health Cluster/ });
   await expect(qamar).toHaveAccessibleName(/^Qamar Health Cluster.*Client.*people/);
   await qamar.click();
-  await expect(page).toHaveURL(/\/team\/[0-9a-f-]+$/);
+  await expect(page).toHaveURL(/\/plan\/team\/[0-9a-f-]+$/);
   await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'What they owe us' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'What we owe them' })).toBeVisible();
@@ -212,13 +215,13 @@ test('Team opens each person’s sheet and each outside party’s page, which li
   await expect(page.getByRole('heading', { name: 'Documents shared with them' })).toBeVisible();
   // Back returns to Team.
   await page.goBack();
-  await expect(heading(page, 'Team')).toBeVisible();
+  await expect(heading(page, 'Team and roles')).toBeVisible();
 });
 
 test('a team member sees a party’s people on Team but no party page, and is told so at its address', async ({ page }) => {
-  await signInAs(page, USERS.salma.email, '/team');
-  await expect(heading(page, 'Team')).toBeVisible();
-  await expect(page.locator('a[href^="/team/"]')).toHaveCount(0);
+  await signInAs(page, USERS.salma.email, '/plan/team');
+  await expect(heading(page, 'Team and roles')).toBeVisible();
+  await expect(page.locator('a[href^="/plan/team/"]')).toHaveCount(0);
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
   const sheet = page.getByRole('dialog', { name: 'Layla Haddad' });
   await expect(sheet.getByText('Project manager').first()).toBeVisible();
@@ -227,12 +230,12 @@ test('a team member sees a party’s people on Team but no party page, and is to
   await expect(sheet.getByRole('heading', { name: 'Open tasks' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   const parties = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
-  await page.goto(`/team/${parties.parties.find((p) => p.kind === 'client')!.id}`);
+  await page.goto(`/plan/team/${parties.parties.find((p) => p.kind === 'client')!.id}`);
   await expect(page.getByText('Not shared with you')).toBeVisible();
 });
 
 test('Commitments by party lists what each outside party owes us and what we owe them, and opens its page', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/commitments?view=parties');
+  await signInAs(page, USERS.layla.email, '/run/commitments?view=parties');
   await expect(page.getByRole('radio', { name: 'By party', checked: true })).toBeVisible();
   const client = page.getByRole('region', { name: 'Qamar Health Cluster' });
   await expect(client.getByRole('heading', { name: 'What they owe us' })).toBeVisible();
@@ -242,7 +245,7 @@ test('Commitments by party lists what each outside party owes us and what we owe
 });
 
 test('All tasks filters combine, live in the address, come back on the next visit and can be saved as a view', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/tasks?view=list');
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
   const plan = await planOf(page);
   const yousef = plan.people.find((p) => p.name === USERS.yousef.name)!.id;
@@ -271,8 +274,8 @@ test('All tasks filters combine, live in the address, come back on the next visi
   // A reload keeps the filter; so does coming back to the page without one in the address.
   await page.reload();
   await expect(bar.getByRole('switch', { name: 'Late', checked: true })).toBeVisible();
-  await page.goto('/overview');
-  await page.goto('/tasks?view=list');
+  await page.goto('/today');
+  await page.goto('/run/tasks?view=list');
   await expect(bar.getByRole('switch', { name: 'Late', checked: true })).toBeVisible();
   await expect(page).toHaveURL(/filter=late/);
 
@@ -304,7 +307,7 @@ test('All tasks filters combine, live in the address, come back on the next visi
 });
 
 test('the Board groups by person or phase, and Back returns to the view before', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/tasks?view=list');
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
   await expect(heading(page, 'Tasks')).toBeVisible();
   await page.getByRole('radiogroup', { name: 'Tasks' }).getByRole('radio', { name: 'Board' }).click();
   await expect(page).toHaveURL(/view=board/);
@@ -332,7 +335,7 @@ test('the Board groups by person or phase, and Back returns to the view before',
 });
 
 test('the Commitments list opens on what is at risk; switches combine and every view has its own last filter', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/commitments?view=list');
+  await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
   const bar = page.getByRole('group', { name: 'Filters' });
   await expect(bar.getByRole('switch', { name: 'At risk', checked: true })).toBeVisible();
   // On a wide screen the list is a table (UX-48); its rows sit under the row of headings.
@@ -346,9 +349,9 @@ test('the Commitments list opens on what is at risk; switches combine and every 
   await expect(bar.getByRole('button', { name: 'Party: Qamar Health Cluster' })).toBeVisible();
 
   // All tasks keeps its own filter: none was chosen there.
-  await page.goto('/tasks?view=list');
+  await page.goto('/run/tasks?view=list');
   await expect(page.getByRole('group', { name: 'Filters' }).getByRole('switch', { name: 'Late', checked: false })).toBeVisible();
-  await page.goto('/commitments?view=list');
+  await page.goto('/run/commitments?view=list');
   await expect(bar.getByRole('button', { name: 'Party: Qamar Health Cluster' })).toBeVisible();
   await expect(bar.getByRole('switch', { name: 'Late', checked: true })).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(BOOKING) })).toHaveCount(0);

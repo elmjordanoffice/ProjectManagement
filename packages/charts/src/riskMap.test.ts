@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldLevel, layoutRiskMap, spreadMarkers } from './riskMap';
+import { foldLevel, layoutRiskMap, listBeside, riskGridFor, spreadMarkers } from './riskMap';
 
 describe('folding a five-step scale', () => {
   it('folds 1–2 into low, 3 into medium and 4–5 into high', () => {
@@ -24,6 +24,20 @@ describe('spreading numbered markers in a cell', () => {
   });
 });
 
+describe('the form a risk map takes in the room it has', () => {
+  it('is 5 by 5 while each of its cells can still be pressed, and 3 by 3 in less', () => {
+    expect(riskGridFor(5 * 44 + 4 * 2 + 90, 90)).toBe(5);
+    expect(riskGridFor(5 * 44 + 4 * 2 + 89, 90)).toBe(3);
+  });
+
+  it('puts the named risks beside it only where a name can be read there', () => {
+    // Half a row on a desktop: the map takes 460 of 520, and the names go under it.
+    expect(listBeside(520, 460, 24)).toBe(false);
+    expect(listBeside(460 + 24 + 159, 460, 24)).toBe(false);
+    expect(listBeside(460 + 24 + 160, 460, 24)).toBe(true);
+  });
+});
+
 describe('the risk map', () => {
   const risks = [
     { id: 'r1', likelihood: 5, impact: 5 },
@@ -45,8 +59,10 @@ describe('the risk map', () => {
     expect(top.y).toBe(0);
     expect(top.x).toBeGreaterThan(bottom.x);
     expect(bottom.y).toBe(4 * 66);
-    expect(top.corner).toBe(true);
-    expect(map.cells.filter((c) => c.corner)).toHaveLength(1);
+    // The corner where both are highest is at the top, on the end side, and is drawn like every other cell.
+    expect([top.likelihood, top.impact]).toEqual([5, 5]);
+    expect(top.x).toBe(Math.max(...map.cells.map((c) => c.x)));
+    expect('corner' in top).toBe(false);
   });
 
   it('sizes cells from the width, up to their target and never below 44', () => {
@@ -93,8 +109,8 @@ describe('the risk map', () => {
       expect(c.y).toBe(l.y);
       expect(c.x - rtl.x).toBe(ltr.width - (l.x - ltr.x) - l.size);
     });
-    const corner = rtl.cells.find((c) => c.corner)!;
-    expect(corner.x).toBe(rtl.x);
+    const highest = rtl.cells.find((c) => c.likelihood === 5 && c.impact === 5)!;
+    expect(highest.x).toBe(rtl.x);
   });
 
   it('leaves out a risk with no rating', () => {

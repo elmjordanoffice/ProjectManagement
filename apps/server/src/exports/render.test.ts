@@ -5,8 +5,8 @@
  */
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { isolate } from '@almodeer/i18n';
-import { isolatedParts, renderDocx, renderHtml, textDirection, type ExportDoc } from './render';
+import { isolate, textDirection } from '@almodeer/i18n';
+import { isolatedParts, renderDocx, renderHtml, type ExportDoc } from './render';
 
 const QUOTE = '10% on signature';
 const LINE = `البند 8.2: «${isolate(QUOTE)}»`;

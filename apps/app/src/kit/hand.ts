@@ -1,0 +1,51 @@
+import type { IconComponent } from '../ui/Icon';
+import type { FaceProps } from '../drawings/marks';
+
+/** What a page has in its hand, in the shapes that every track's parts and drawings take it. */
+
+/** A day, "2026-03-10". Parts write it out in the reader's language. */
+export type Day = string;
+
+/** A stretch of days, its first and its last. */
+export type Span = readonly [Day, Day];
+
+/** The date a contract gives. While it gives two and nobody has settled them, both are always said. */
+export interface Due {
+  on: Day;
+  or?: Day | null;
+}
+
+/** When something lands: if the rest goes to plan, and at the pace so far. Null where the project can't say yet. */
+export interface Landing {
+  plan: Day | null;
+  pace: Day | null;
+}
+
+/** Someone by name, with what their face needs. */
+export interface Person extends Pick<FaceProps, 'initials' | 'side' | 'photo'> {
+  name: string;
+}
+
+/** What a press does (`Target`): it goes to a page, a real link with an address, or it does something here. `onPress` beside an address runs first. */
+export type Press = { href: string; onPress?: () => void } | { onPress: () => void; href?: undefined };
+
+/** A small way to something, under its own words. */
+export type Way = Press & {
+  words: string;
+  icon?: IconComponent;
+  /** What a screen reader hears when the words alone don't say where it goes. */
+  said?: string;
+};
+
+/** Where a fact stands: a document's own words, or the record that holds it. */
+export interface Source {
+  id: string;
+  /** "Annex B, B.4", "Dependency D1". A clause keeps the number its document gives it. */
+  label: string;
+}
+
+/** What a press did: "Marked as sent today". It works backwards until the page is left. */
+export interface Did {
+  words: string;
+  undo?: () => void;
+}

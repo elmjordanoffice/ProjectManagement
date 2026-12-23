@@ -1,0 +1,19 @@
+{
+  "key": "f3819cd1baaa1cc103fc911986240cf091b246c9d747258f515311006cc1b18d",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.842Z",
+  "output": {
+    "terms": [
+      "Annex A missing",
+      "Annex A"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

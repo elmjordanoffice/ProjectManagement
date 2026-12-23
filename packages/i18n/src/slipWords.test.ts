@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import { slipAr } from './messages/slipAr';
+import { slipEn } from './messages/slipEn';
+import { goLiveDays, goLiveSaid, landedLateness, postLaneSaid, postLaneWords, postSaid, slipBasis, slipByDay, slipChanged, slipDay, slipDue, slipLanded, slipLargeSum, slipLateness, slipMoved, slipResult, slipRoom, slipRoomSaid, slipShare, slipSum, slipText, type PostLane, type SlipReader } from './slipWords';
+
+/** What a reader sees: hard spaces read as spaces. */
+const seen = (text: string) => text.replaceAll('\u00A0', ' ').replace(/[\u2066\u2068\u2069]/g, '');
+const en: SlipReader = { locale: 'en', today: '2027-03-10' };
+const ar: SlipReader = { locale: 'ar', today: '2027-03-10' };
+const live = { on: '2027-08-31' };
+const asItIs = { plan: '2027-09-26', pace: '2027-12-08' };
+const early = { plan: '2027-08-31', pace: '2027-11-03' };
+
+const leaves = (value: unknown, key = ''): [string, string][] => (typeof value === 'string' ? [[key, value]] : Object.entries(value as object).flatMap(([k, v]) => leaves(v, key ? `${key}.${k}` : k)));
+
+describe('the words of the dates', () => {
+  it('hold the same places in both languages, and none is empty', () => {
+    const arabic = new Map(leaves(slipAr));
+    const places = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+    for (const [key, value] of leaves(slipEn)) {
+      const other = arabic.get(key);
+      expect(value, key).not.toBe('');
+      if (/\.(one|other)$/.test(key)) continue;
+      expect(other, key).toBeTruthy();
+      expect(places(other!), key).toEqual(places(value));
+    }
+  });
+
+  it('say a day in one piece, short where it is narrow, and its year only when it is another one', () => {
+    expect(slipDay(en, '2027-12-08')).toBe('8\u00A0December');
+    expect([slipDay(en, '2027-12-08', true), slipDay(en, '2028-01-14', true), slipDay(en, '2028-01-14')].map(seen)).toEqual(['8 Dec', '14 Jan 2028', '14 January 2028']);
+    expect([slipDay(ar, '2027-09-26'), slipDay(ar, '2028-01-14')].map(seen)).toEqual(['26 سبتمبر', '14 يناير 2028']);
+  });
+
+  it('say a date the contract gives twice as two', () => {
+    expect(seen(slipDue(en, { on: '2027-06-15', or: '2027-06-22' }))).toBe('15 or 22 June');
+    expect(seen(slipDue(en, { on: '2027-06-28', or: '2027-07-05' }, true))).toBe('28 Jun or 5 Jul');
+    expect(seen(slipDue(ar, { on: '2027-06-15', or: '2027-06-22' }))).toBe('15 أو 22 يونيو');
+    expect(seen(slipDue(en, { on: '2027-06-15', or: null }))).toBe('15 June');
+  });
+
+  it('count lateness as the house style writes it at 1, 2, 3 and 11', () => {
+    expect([1, 2, 3, 11].map((n) => seen(slipLateness('en', n)))).toEqual(['1 day late', '2 days late', '3 days late', '11 days late']);
+    expect([1, 2, 3, 11].map((n) => seen(slipLateness('ar', n)))).toEqual(['متأخر يومًا واحدًا', 'متأخر يومين', 'متأخر 3 أيام', 'متأخر 11 يومًا']);
+    expect([1, 2, 3, 11].map((n) => seen(slipLateness('en', -n)))).toEqual(['1 day early', '2 days early', '3 days early', '11 days early']);
+    expect([1, 2, 3, 11].map((n) => seen(slipLateness('ar', -n)))).toEqual(['قبل موعده بيوم واحد', 'قبل موعده بيومين', 'قبل موعده بـ3 أيام', 'قبل موعده بـ11 يومًا']);
+    expect([slipLateness('en', 0), slipLateness('ar', 0)]).toEqual(['on its date', 'في موعده']);
+  });
+
+  it('count lateness against both dates while two stand', () => {
+    expect([1, 2, 3, 11].map((n) => seen(slipLateness('en', n + 7, n)))).toEqual(['1 or 8 days late', '2 or 9 days late', '3 or 10 days late', '11 or 18 days late']);
+    expect([1, 2, 3, 11].map((n) => seen(slipLateness('ar', n + 7, n)))).toEqual(['متأخر يومًا واحدًا أو 8 أيام', 'متأخر يومين أو 9 أيام', 'متأخر 3 أو 10 أيام', 'متأخر 11 أو 18 يومًا']);
+    expect([slipLateness('en', 0, -7), slipLateness('en', 5, -2), slipLateness('ar', 1, -6)].map(seen)).toEqual(['meets both dates', 'up to 5 days late', 'متأخر حتى يوم واحد']);
+    expect(seen(landedLateness('en', '2027-08-25', { on: '2027-06-15', or: '2027-06-22' }))).toBe('64 or 71 days late');
+  });
+
+  it('say the room before go-live in whole weeks from two weeks on', () => {
+    expect([119, 14, 13, 1, 0, -3, -21].map((n) => seen(slipRoom('en', n)))).toEqual(['17 weeks before go-live', '2 weeks before go-live', '13 days before go-live', '1 day before go-live', 'on the day of go-live', '3 days after go-live', '3 weeks after go-live']);
+    expect([119, 14, 21, 7].map((n) => seen(slipRoom('ar', n)))).toEqual(['قبل التشغيل بـ17 أسبوعًا', 'قبل التشغيل بأسبوعين', 'قبل التشغيل بـ3 أسابيع', 'قبل التشغيل بـ7 أيام']);
+  });
+
+  it('say dates of one day once, with every basis they have', () => {
+    expect(slipByDay('2027-08-31', early)).toEqual([{ on: '2027-08-31', of: ['due', 'plan'] }, { on: '2027-11-03', of: ['pace'] }]);
+    expect(slipByDay('2027-08-31', { plan: '2027-08-20', pace: '2027-08-20' })).toEqual([{ on: '2027-08-20', of: ['plan', 'pace'] }, { on: '2027-08-31', of: ['due'] }]);
+    expect(slipBasis('en', ['plan', 'due'])).toBe('in the contract and if the rest goes to plan');
+    expect(slipBasis('ar', ['due', 'plan'], true)).toBe('في العقد وإن سار الباقي حسب الخطة');
+  });
+});
+
+describe('go-live in short', () => {
+  const days = (at: SlipReader, ...of: [Parameters<typeof goLiveDays>[1], Parameters<typeof goLiveDays>[2], string?]) => goLiveDays(at, ...of).map((day) => seen(slipText(day)));
+
+  it('is the contract’s day, then the pace so far, red once it is past the contract', () => {
+    expect(days(en, live, asItIs)).toEqual(['31 Aug in the contract', '8 Dec at the pace so far']);
+    expect(days(ar, live, asItIs)).toEqual(['31 أغسطس في العقد', '8 ديسمبر بالوتيرة الحالية']);
+    expect(goLiveDays(en, live, asItIs).map((day) => day.some((bit) => bit.late))).toEqual([false, true]);
+    expect(goLiveDays(en, live, { plan: '2027-08-20', pace: '2027-08-24' }).map((day) => day.some((bit) => bit.late))).toEqual([false, false]);
+  });
+
+  it('is one day when the pace so far meets the contract, and both dates of a contract that gives two', () => {
+    expect(days(en, live, { plan: '2027-08-20', pace: '2027-08-31' })).toEqual(['31 Aug in the contract and at the pace so far']);
+    expect(days(en, { on: '2027-06-15', or: '2027-06-22' }, { plan: null, pace: '2027-07-11' })).toEqual(['15 or 22 Jun in the contract', '11 Jul at the pace so far']);
+  });
+
+  it('says that nothing can be forecast yet to those who read the forecast, and nothing of one to anyone else', () => {
+    expect(days(en, live, { plan: '2027-08-20', pace: null })).toEqual(['31 Aug in the contract', 'Too early to forecast']);
+    expect(days(en, live, null)).toEqual(['31 Aug in the contract']);
+  });
+
+  it('is the day it went live from then on', () => {
+    expect(days(en, live, asItIs, '2027-09-02')).toEqual(['31 Aug in the contract', 'Live since 2 Sep']);
+    expect(days(ar, live, null, '2027-09-02')).toEqual(['31 أغسطس في العقد', 'التشغيل منذ 2 سبتمبر']);
+  });
+});
+
+describe('go-live, said', () => {
+  it('gives every date with what it rests on', () => {
+    expect(seen(goLiveSaid(en, live, asItIs))).toBe('Go-live: 31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far.');
+    expect(seen(goLiveSaid(ar, live, asItIs))).toBe('التشغيل: 31 أغسطس في العقد، و26 سبتمبر إذا سار باقي العمل وفق الخطة، و8 ديسمبر بالوتيرة الحالية.');
+    expect(seen(goLiveSaid(en, live, early))).toBe('Go-live: 31 August in the contract and if the rest goes to plan, 3 November at the pace so far.');
+    expect(seen(goLiveSaid(en, { on: '2027-08-31', or: '2027-09-07' }, asItIs))).toBe('Go-live: 31 August or 7 September in the contract, 26 September if the rest goes to plan, 8 December at the pace so far.');
+  });
+
+  it('says so when it is too early to forecast, and forecasts nothing once it is live', () => {
+    expect(seen(goLiveSaid(en, live, { plan: null, pace: null }))).toBe('Go-live: 31 August in the contract. Too early to forecast.');
+    expect(seen(goLiveSaid(ar, live, { plan: '2027-09-04', pace: null }))).toBe('التشغيل: 31 أغسطس في العقد، و4 سبتمبر إذا سار باقي العمل وفق الخطة. من المبكر توقّع الموعد.');
+    expect(seen(goLiveSaid(en, live, asItIs, '2027-09-02'))).toBe('Go-live: 31 August in the contract. Live since 2 September.');
+  });
+
+  it('gives a change’s result with the late date marked, and the one a narrow drawing leaves out', () => {
+    expect(seen(slipText(slipResult(en, live, early)))).toBe('31 August if the rest goes to plan, 3 November at the pace so far');
+    expect(slipResult(en, live, early).map((bit) => [!!bit.strong, !!bit.late])).toEqual([[true, false], [false, false], [false, false], [true, true], [false, false]]);
+    expect(seen(slipText(slipResult(en, live, early, 'plan')))).toBe('31 Aug if the rest goes to plan');
+    expect(seen(slipText(slipResult(ar, live, early, 'pace')))).toBe('3 نوفمبر بالوتيرة الحالية');
+    expect(seen(slipText(slipResult(ar, live, early)))).toBe('31 أغسطس إذا سار باقي العمل وفق الخطة، و3 نوفمبر بالوتيرة الحالية');
+    expect([slipMoved('en', -26), slipMoved('ar', 7), slipMoved('en', 0)].map((s) => s && seen(s))).toEqual(['26 days sooner', 'أبعد بـ7 أيام', null]);
+  });
+
+  it('gives a changed day by what the change did, then the day, then how it stands to the contract', () => {
+    const cell = (...[was, on]: [string | null, string]) => {
+      const { moved, date, against } = slipChanged(en, live, was, on);
+      return [moved && seen(moved), seen(date), seen(against.words), !!against.late];
+    };
+    expect(cell('2027-09-26', '2027-08-31')).toEqual(['26 days sooner', '31 August', 'on the contract’s date', false]);
+    expect(cell('2027-12-08', '2027-12-15')).toEqual(['7 days later', '15 December', '106 days late', true]);
+    expect(cell('2027-09-26', '2027-09-26')).toEqual([null, '26 September', '26 days late', true]);
+    expect(cell(null, '2027-08-24')).toEqual([null, '24 August', '7 days early', false]);
+    expect(seen(slipChanged(en, { on: '2027-08-31', or: '2027-09-07' }, null, '2027-08-31').against.words)).toBe('meets both dates');
+  });
+
+  it('keeps each day whole, and lets two days of different months stand on two lines', () => {
+    expect(slipDue(en, { on: '2027-06-15', or: '2027-06-22' })).toBe('15\u00A0or\u00A022\u00A0June');
+    expect(slipDue(en, { on: '2027-08-31', or: '2027-09-14' })).toBe('31\u00A0August or 14\u00A0September');
+  });
+
+  it('reddens go-live’s own date and only the lateness of the others', () => {
+    expect(slipLanded(en, '2027-04-13', { on: '2027-03-07' }).map((bit) => [seen(bit.words), !!bit.late])).toEqual([['13 Apr', false], [' 37 days late', true]]);
+    expect(slipLanded(en, '2027-12-08', live, true).map((bit) => !!bit.late)).toEqual([true, true]);
+    expect(slipLanded(en, '2027-08-24', live, true).some((bit) => bit.late)).toBe(false);
+  });
+
+  it('never says that go-live doesn’t wait for a date with room', () => {
+    expect(slipRoomSaid('en', 'Production environment ready', 119, true)).toBe('Production environment ready: go-live waits for it, and it has room before go-live. It moves too.');
+    expect(slipRoomSaid('en', 'Production environment ready', -4, false)).toBe('Production environment ready: go-live waits for it.');
+  });
+});
+
+describe('the post, said', () => {
+  const time: PostLane = { kind: 'time', start: '2027-01-10', today: '2027-03-10', due: live, lands: asItIs };
+  const money: PostLane = { kind: 'money', currency: 'SAR', digits: 2, budget: '360000000', spent: '40650000', spentTo: '2027-02-28', lands: { plan: '363210000', pace: '390865385' } };
+  const work: PostLane = { kind: 'work', currency: 'SAR', digits: 2, whole: '360000000', done: '37440000' };
+  const read = (locale: 'en' | 'ar', lane: PostLane) => {
+    const l = postLaneWords(locale, lane);
+    return [l.promise, l.large.words, slipText(l.says), slipText(l.also), l.used].map(seen);
+  };
+
+  it('gives time, money and work as the design does', () => {
+    expect(read('en', time)).toEqual(['31 August', '8 December', '99 days late at the pace so far', '26 September, 26 days late if the rest goes to plan', '25% used']);
+    expect(read('en', money)).toEqual(['SAR 3.6M', 'SAR 3.91M', 'SAR 308,654 over at the cost so far', 'SAR 3.63M if the rest is on budget', '11% · SAR 406,500 spent to 28 February']);
+    expect(read('en', work)).toEqual(['All of it', '10% done', 'counted at its budget', '', 'SAR 374,400 worth']);
+    expect(read('ar', money)).toEqual(['3.6 مليون ريال', '3.91 مليون ريال', 'تجاوز 308,654 ريالًا بمعدل الإنفاق الحالي', '3.63 مليون ريال إن جرى الباقي وفق الميزانية', '11% · صُرف 406,500 ريال حتى 28 فبراير']);
+  });
+
+  it('lets a large sum part before its currency and nowhere else, for large text on a phone', () => {
+    expect(postLaneWords('ar', money).large.words).toBe('3.91\u00A0مليون ريال');
+    expect(postLaneWords('en', money).large.words).toBe('SAR\u00A03.91M');
+  });
+
+  it('says as much on a good day, and none of it is late', () => {
+    const good = postLaneWords('en', { ...money, lands: { plan: '359311000', pace: '354000000' } });
+    expect([good.large.words, slipText(good.says)].map(seen)).toEqual(['SAR 3.54M', 'SAR 60,000 under at the cost so far']);
+    expect([good.large, ...good.says, ...good.also].some((bit) => bit.late)).toBe(false);
+    expect(seen(slipText(postLaneWords('en', { ...time, lands: { plan: '2027-08-22', pace: '2027-08-24' } }).says))).toBe('7 days early at the pace so far');
+  });
+
+  it('never writes two sums that differ alike', () => {
+    expect(seen(slipLargeSum('en', '360200000', 2, 'SAR', '360000000'))).toBe('SAR 3,602,000');
+    expect(seen(slipLargeSum('en', '360000000', 2, 'SAR', '360000000'))).toBe('SAR 3.6M');
+    expect(seen(slipLargeSum('en', '64000000', 2, 'SAR'))).toBe('SAR 640,000');
+  });
+
+  it('has no forecast on the first day, and says when it starts', () => {
+    const first = postLaneWords('en', { ...time, today: '2027-01-11', lands: { plan: null, pace: null } });
+    expect([first.large.words, slipText(first.says), first.used].map(seen)).toEqual(['No forecast yet', 'it starts after four weeks of work', '1 day used of 233']);
+  });
+
+  it('counts riyals as Arabic does, and keeps the percent sign on the figure’s right', () => {
+    expect([slipSum('ar', '500', 2, 'SAR'), slipSum('ar', '1100', 2, 'SAR'), slipSum('ar', '6000000', 2, 'SAR'), slipSum('ar', '1000', 2, 'USD')].map(seen)).toEqual(['5 ريالات', '11 ريالًا', '60,000 ريال', '10 USD']);
+    expect([slipShare('ar', 0.253), slipShare('en', 0.998)]).toEqual(['\u206625%\u2069', '99%']);
+  });
+
+  it('names what it measures', () => {
+    expect(postSaid('en', [time, money, work])).toBe('Time, money and work against what we promised.');
+    expect(postSaid('en', [time])).toBe('Time against what we promised.');
+    expect(postSaid('ar', [time, money])).toBe('ما التزمنا به، وموقع الوقت والمال منه.');
+  });
+
+  it('is heard a whole lane at a time', () => {
+    const heard = (locale: 'en' | 'ar', lane: PostLane) => seen(postLaneSaid(locale, postLaneWords(locale, lane)));
+    expect(heard('en', time)).toBe('Time. What we promised: 31 August. 25% used. 8 December, 99 days late at the pace so far. 26 September, 26 days late if the rest goes to plan.');
+    expect(heard('ar', work)).toBe('العمل. ما التزمنا به: كله. بقيمة 374,400 ريال. اكتمل 10%، محسوبًا بميزانيته.');
+  });
+});

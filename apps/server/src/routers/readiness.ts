@@ -4,14 +4,17 @@
  * database function, so everyone on our side of the project sees the same readiness without seeing
  * the contract; client and vendor representatives do not see it.
  */
-import { sql } from '@almodeer/db';
+import { sql, type Tx } from '@almodeer/db';
 import {
+  assessAgileReadiness,
   assessReadiness,
   isAutoReadiness,
   monitoringActive,
+  projectDayOf,
   READINESS_KEYS,
   READINESS_MARKS,
   STAGES,
+  type AgileReadinessEvidence,
   type ReadinessEvidence,
   type ReadinessMarkStatus,
   type Stage,
@@ -20,30 +23,70 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { projectToday } from '../commitments/load';
+import { projectClock } from '../plan/clock';
+import { reportReadiness } from '../reports/readiness';
 
 const projectInput = z.object({ projectId: z.uuid() });
+
+/** The counts `app.readiness_evidence` adds on a project whose work runs in sprints (migration 0045). */
+export interface RawAgileReadiness {
+  productOwnerNamed: boolean;
+  definitionOfDoneLines: number;
+  countsItems: boolean;
+  releases: number;
+  firstReleaseItems: number;
+  firstReleaseUnestimated: number;
+  closedSprints: number;
+  closedSprintsUnrecorded: number;
+}
+
+/**
+ * The four keys' evidence, from the counts, with the first release's name for its reason: its own
+ * name, or its number for "Release {n}" in the reader's language, which the app words. A reader who
+ * does not read the plan reads the counts without the name.
+ */
+export async function agileReadiness(tx: Tx, projectId: string, raw: RawAgileReadiness | undefined): Promise<AgileReadinessEvidence | null> {
+  if (!raw) return null;
+  const first = (await tx.execute<{ name: string }>(sql`select coalesce(name, number::text) as name from release where project_id = ${projectId} order by number limit 1`)).rows[0];
+  return {
+    productOwnerNamed: raw.productOwnerNamed,
+    doneLines: raw.definitionOfDoneLines,
+    estimates: raw.countsItems ? 'items' : 'points',
+    firstRelease: raw.releases > 0 ? { name: first?.name ?? '', unestimated: raw.firstReleaseUnestimated } : null,
+    closedSprints: raw.closedSprints,
+    closedWithoutRecords: raw.closedSprintsUnrecorded,
+  };
+}
+
 const keyInput = z.string().refine((k) => READINESS_KEYS.includes(k), 'unknown');
 
 export const readinessRouter = router({
   get: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
+      // The registers' dates are read on the project's day, which tests and development pin.
+      const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const row = (
         await tx.execute<{ evidence: ReadinessEvidence | null; conflicts: number | null; phase: Stage; version: number; manages: boolean; approves: boolean }>(
-          sql`select app.readiness_evidence(p.id) as evidence, app.open_date_conflicts(p.id) as conflicts, p.phase, p.version,
+          sql`select app.readiness_evidence(p.id, ${today}::date) as evidence, app.open_date_conflicts(p.id) as conflicts, p.phase, p.version,
                      app.manages_project(p.id) as manages, app.is_project_manager(p.id) as approves
               from project p where p.id = ${input.projectId}`,
         )
       ).rows[0];
       if (!row?.evidence) return { visible: false as const };
       // A deadline the contract gives two dates for is an issue still open with the client (UX-79).
-      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0 };
+      // Reports going out on schedule are dated by the server, from the report rules (step 3c).
+      const evidence: ReadinessEvidence = { ...row.evidence, dateConflicts: row.conflicts ?? 0, reports: today ? await reportReadiness(tx, input.projectId, today) : undefined };
       const marks = (
         await tx.execute<{ key: string; status: ReadinessMarkStatus; note: string; marked_at: Date; marker: string | null }>(
           sql`select m.key, m.status, m.note, m.marked_at, u.name as marker from readiness_mark m left join app_user u on u.id = m.marked_by where m.project_id = ${input.projectId}`,
         )
       ).rows;
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const plain = marks.map((m) => ({ key: m.key, status: m.status, note: m.note }));
-      const lists = [...STAGES, 'monitoring' as const].map((stage) => ({ stage, items: assessReadiness(stage, evidence, plain) }));
+      // On a project whose work runs in sprints, each stage's keys of work in sprints follow its own (docs/delivery-and-agile.md section 17.7).
+      const agile = await agileReadiness(tx, input.projectId, (row.evidence as { agile?: RawAgileReadiness }).agile);
+      const lists = [...STAGES, 'monitoring' as const].map((stage) => ({ stage, items: [...assessReadiness(stage, evidence, plain), ...(agile ? assessAgileReadiness(stage, agile, plain) : [])] }));
       return {
         visible: true as const,
         stage: row.phase,
@@ -52,7 +95,7 @@ export const readinessRouter = router({
         canMark: row.manages,
         canMove: row.approves,
         lists,
-        marks: marks.map((m) => ({ key: m.key, status: m.status, note: m.note, markedAt: new Date(m.marked_at), markedBy: m.marker })),
+        marks: marks.map((m) => ({ key: m.key, status: m.status, note: m.note, markedOn: projectDayOf(clock, m.marked_at), markedBy: m.marker })),
       };
     }),
   ),

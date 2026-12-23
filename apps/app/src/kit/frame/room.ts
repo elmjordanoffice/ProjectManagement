@@ -1,0 +1,52 @@
+import { createContext, useContext, useLayoutEffect, type ReactNode } from 'react';
+import type { ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { web } from '../../ui/web';
+import { useLook } from '../look';
+import type { InFrame, Scroller } from './contract';
+
+/** What the page tells the frame, and what the frame leaves to the page. */
+export interface PageInFrame {
+  /** What the page said of itself; null for one that said nothing. */
+  page: InFrame | null;
+  tell: (page: InFrame | null) => void;
+  /** The line a phone's bar has no room for: it stands at the head of the page and goes with it. */
+  line: ReactNode;
+  scroller: Scroller;
+  /** How far down from its top a phone's page passes under the bar at its head. */
+  covered: number;
+  /** What the bar at the head keeps clear of at the window's top: a camera, the time. */
+  inset: number;
+  /** The page starts clear of the bar by itself. For one that doesn't, the frame does it. */
+  clears: () => () => void;
+}
+
+const nothing = () => undefined;
+export const PageInFrameContext = createContext<PageInFrame>({ page: null, tell: nothing, line: null, scroller: { current: null }, covered: 0, inset: 0, clears: () => nothing });
+
+/** For whatever lays the head of a phone's page: the room it leaves there, which passes under the bar once it scrolls. */
+export function useClearOfHead(mine = true): number {
+  const { covered, clears } = useContext(PageInFrameContext);
+  useLayoutEffect(() => (mine ? clears() : undefined), [mine, clears]);
+  return covered;
+}
+
+/** How far from the top of a phone's page something that stays there while the page scrolls has to stand, to be under the bar and not behind it. */
+export function useUnderBar(): number {
+  return useContext(PageInFrameContext).covered;
+}
+
+/** The tab bar's height, and how far up from the window's foot it stands. */
+export const TAB_BAR = { height: 64, up: 18 } as const;
+
+/** How far up a phone's page the tab bar reaches: what stands at the foot of a page stands over it. */
+export function useTabBarTop(): number {
+  return Math.max(TAB_BAR.up, useSafeAreaInsets().bottom) + TAB_BAR.height;
+}
+
+/** For whatever scrolls a phone's page: what the keyboard is on is never left under a bar. The web scrolls it clear, and the apps do it themselves. */
+export function useKeptClear(): ViewStyle | null {
+  const { layout } = useLook();
+  const [head, foot] = [useUnderBar(), useTabBarTop()];
+  return layout === 'phone' ? (web({ scrollPaddingTop: head + 16, scrollPaddingBottom: foot + 20 }) as ViewStyle) : null;
+}

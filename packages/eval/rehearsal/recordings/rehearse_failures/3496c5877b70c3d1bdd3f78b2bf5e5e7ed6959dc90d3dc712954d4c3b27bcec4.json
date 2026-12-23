@@ -1,0 +1,109 @@
+{
+  "key": "3496c5877b70c3d1bdd3f78b2bf5e5e7ed6959dc90d3dc712954d4c3b27bcec4",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.656Z",
+  "output": {
+    "ways": [
+      {
+        "title": "لا هامش للإصدار الثاني فيتأخر.",
+        "how": "ينتهي الإصدار الثاني قبيل موعده إن سار الباقي حسب الخطة.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          },
+          {
+            "text": "عرض الأمر على الراعي الآن",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "تطول مراجعة المتجر في أيام العطل.",
+        "how": "موافقة المتجر مطلوبة قريبًا، ووجد مشروع سابق أسابيع العطل أبطأ، ولا عطلة مُدخلة.",
+        "signs": [
+          "S2",
+          "S3",
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "طلب إفادة الآن",
+            "moves": "يضع السجل على موعد",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "إدخال العطل في التقويم",
+            "moves": "ينقل كل موعد لاحق إلى حيث يمكن",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة العطل في آلة الزمن",
+            "moves": "يبيّن المواعيد التي تتحرك",
+            "refs": [
+              "S4"
+            ],
+            "tries": "days_off",
+            "trySign": "S4"
+          }
+        ]
+      },
+      {
+        "title": "يتعطل القبول في صمت.",
+        "how": "لا قاعدة تحدد معنى السكوت.",
+        "signs": [
+          "S5"
+        ],
+        "changes": [
+          {
+            "text": "طلب قاعدة مكتوبة",
+            "moves": "يحسم معنى السكوت",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للمتابعة",
+            "moves": "يتطلب تذكيرًا",
+            "refs": [
+              "S5"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

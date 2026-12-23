@@ -1,0 +1,21 @@
+{
+  "key": "0637677a6ffe554d1841d0eb35448808ba9ed260d5c5d95da19e5222b87e6107",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.809Z",
+  "output": {
+    "terms": [
+      "شهادة القبول الموقعة",
+      "أيام عمل",
+      "signed acceptance certificate",
+      "working days"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

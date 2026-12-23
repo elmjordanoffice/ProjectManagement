@@ -211,6 +211,9 @@ export function outgoingText(doc: ExportDoc): string {
         case 'signatures':
           for (const party of block.parties) lines.push(party.heading, ...party.lines.map((line) => `${line}:`));
           break;
+        case 'visual':
+          lines.push(block.alt);
+          break;
       }
     }
     lines.push('');

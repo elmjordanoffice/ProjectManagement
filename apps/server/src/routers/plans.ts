@@ -1,6 +1,10 @@
 /**
  * The plan set (docs/plan-set.md): drafting each plan from the confirmed facts, editing it section
  * by section, the second opinion and the manager's answers, approving, new versions and exports.
+ * From step 3b the stakeholder register, the responsibility matrix, the risk register and the
+ * communication plan are drawn from the live registers (docs/spaces-and-registers.md section 13):
+ * a manager opening one composes its draft from the confirmed rows, and they are never drafted,
+ * edited or started again here.
  * The manager and co-manager draft, edit and answer; the project manager alone approves; team
  * members and the sponsor read approved versions. Row-level security enforces all of it
  * (migration 0005); these procedures check first so a refusal reads clearly.
@@ -11,11 +15,15 @@ import {
   CHALLENGE_RESPONSES,
   checkPlan,
   composePlan,
+  composeRegisterPlan,
+  isRegisterPlan,
+  planChanges,
   gapRemains,
   isGapCheck,
   PLAN_KINDS,
   parsePlanContent,
   planContentSchema,
+  projectDayOf,
   scheduleMatchesPlan,
   sectionDef,
   summarisePlan,
@@ -25,6 +33,7 @@ import {
   type PlanKind,
   type PlanRef,
   type PlanSummary,
+  type ProjectClock,
 } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -36,7 +45,9 @@ import { mergeSectionEdit } from '../plans/edit';
 import { EXPORT_FORMATS } from '../exports/links';
 import { signExportLink } from '../plans/export';
 import { lateWorkIn } from '../plan/catchUp';
+import { dayOrNone, keptDay, projectClock } from '../plan/clock';
 import { loadSnapshot, saveBaseline } from './plan';
+import { composeDraft, registerPlanData, unengaged } from '../plans/fromRegisters';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const kindInput = z.enum(PLAN_KINDS);
@@ -55,14 +66,26 @@ const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message })
 
 async function rolesIn(tx: Tx, projectId: string) {
   const row = (
-    await tx.execute<{ manages: boolean; approves: boolean; sees: boolean }>(
-      sql`select app.manages_project(${projectId}) as manages, app.is_project_manager(${projectId}) as approves, app.sees_plan(${projectId}) as sees`,
+    await tx.execute<{ manages: boolean; approves: boolean; sees: boolean; sprints: 'agile' | 'hybrid' | null }>(
+      sql`select app.manages_project(${projectId}) as manages, app.is_project_manager(${projectId}) as approves, app.sees_plan(${projectId}) as sees,
+                 (select case when app.works_in_sprints(p.id) and p.approach in ('agile', 'hybrid') then p.approach::text end from project p where p.id = ${projectId}) as sprints`,
     )
   ).rows[0];
-  return { manages: row?.manages ?? false, approves: row?.approves ?? false, sees: row?.sees ?? false };
+  return { manages: row?.manages ?? false, approves: row?.approves ?? false, sees: row?.sees ?? false, sprints: row?.sprints ?? null };
 }
 
+/**
+ * How a plan is named on a project whose work runs in sprints (docs/delivery-and-agile.md section
+ * 17.8): the Schedule of a project in Sprints is its release plan; every other plan keeps its name.
+ */
+const namedFor = (kind: PlanKind, sprints: 'agile' | 'hybrid' | null) => ({ sprints: sprints !== null, releasePlan: kind === 'schedule' && sprints === 'agile' });
+
 const isOpen = (status: string | null | undefined) => status === 'queued' || status === 'running';
+
+/** A plan drawn from the registers is edited in its register, never here. */
+function requireOwnEditor(kind: PlanKind) {
+  if (isRegisterPlan(kind)) throw bad('fromRegisters');
+}
 
 /** Whether a Deputy run was answered by the hand-written test fixtures, so the app labels its text. */
 const handWritten = (model: string | null) => model === FIXTURE_MODEL;
@@ -76,11 +99,11 @@ interface ReviewState {
   stale: boolean;
   open: number;
   total: number;
-  createdAt: Date;
+  createdOn: string;
 }
 
 /** The latest second opinion on each of these versions. */
-async function reviewsOf(tx: Tx, versions: { id: string; version: number }[]): Promise<Map<string, ReviewState>> {
+async function reviewsOf(tx: Tx, clock: ProjectClock, versions: { id: string; version: number }[]): Promise<Map<string, ReviewState>> {
   const out = new Map<string, ReviewState>();
   if (versions.length === 0) return out;
   const rows = (
@@ -102,7 +125,7 @@ async function reviewsOf(tx: Tx, versions: { id: string; version: number }[]): P
       stale: rowVersion.get(r.plan_version_id) !== r.seen_version,
       open: r.open,
       total: r.total,
-      createdAt: new Date(r.created_at),
+      createdOn: projectDayOf(clock, r.created_at),
     });
   }
   return out;
@@ -126,10 +149,10 @@ export interface ChallengeView {
   response: ChallengeResponse;
   reason: string | null;
   respondedBy: string | null;
-  respondedAt: Date | null;
+  respondedOn: string | null;
 }
 
-async function pointsOf(tx: Tx, runId: string): Promise<ChallengeView[]> {
+async function pointsOf(tx: Tx, clock: ProjectClock, runId: string): Promise<ChallengeView[]> {
   const rows = (
     await tx.execute<{
       id: string; version: number; origin: 'check' | 'deputy'; section: string; entry_id: string | null; code: PlanCheckCode | null; subject: string | null;
@@ -143,7 +166,7 @@ async function pointsOf(tx: Tx, runId: string): Promise<ChallengeView[]> {
   return rows.map((r) => ({
     id: r.id, rowVersion: r.version, origin: r.origin, section: r.section, entryId: r.entry_id, code: r.code, subject: r.subject, weakness: r.weakness,
     why: r.why, usually: r.usually, fix: r.fix, refs: r.refs, unverified: r.unverified, response: r.response, reason: r.reason, respondedBy: r.responder,
-    respondedAt: r.responded_at ? new Date(r.responded_at) : null,
+    respondedOn: dayOrNone(clock, r.responded_at),
   }));
 }
 
@@ -201,6 +224,7 @@ type AnswerablePoint = {
   response: ChallengeResponse;
   kind: PlanKind;
   content: unknown;
+  composed: boolean;
 };
 
 /**
@@ -212,7 +236,7 @@ async function answerablePoints(tx: Tx, ids: string[], response: ChallengeRespon
   const unique = [...new Set(ids)];
   const points = (
     await tx.execute<AnswerablePoint>(
-      sql`select c.id, c.project_id, c.run_id, c.plan_version_id, v.status, c.origin, c.section, c.entry_id, c.code, c.response, d.kind, v.content
+      sql`select c.id, c.project_id, c.run_id, c.plan_version_id, v.status, c.origin, c.section, c.entry_id, c.code, c.response, d.kind, v.content, v.composed
           from plan_challenge c join plan_version v on v.id = c.plan_version_id join plan_document d on d.id = v.document_id
           where c.id = any(${sql.param(unique)}::uuid[])`,
     )
@@ -228,7 +252,16 @@ async function answerablePoints(tx: Tx, ids: string[], response: ChallengeRespon
   if (latest?.id !== first.run_id) throw bad('noLongerValid');
   if (response === 'accepted') {
     const content = parsePlanContent(first.kind, first.content);
-    const missing = points.some((p) => p.origin === 'check' && p.code && isGapCheck(p.code) && gapRemains(first.kind, content, { section: p.section, code: p.code, entryId: p.entry_id }));
+    // A composed stakeholder register is engaged through the managers' assessments, not a column of its own.
+    const assessed = first.composed && first.kind === 'stakeholders';
+    const unassessed = assessed ? await unengaged(tx, points.flatMap((p) => (p.code === 'stakeholder_without_engagement' && p.entry_id ? [p.entry_id] : []))) : new Set<string>();
+    const missing = points.some(
+      (p) =>
+        p.origin === 'check' &&
+        p.code &&
+        isGapCheck(p.code) &&
+        (assessed && p.code === 'stakeholder_without_engagement' ? unassessed.has(p.entry_id ?? '') : gapRemains(first.kind, content, { section: p.section, code: p.code, entryId: p.entry_id })),
+    );
     if (missing) throw bad('stillMissing');
   }
   return points;
@@ -252,10 +285,10 @@ export const plansRouter = router({
         await tx.execute<{
           id: string; kind: PlanKind; cur_id: string | null; cur_number: number | null; cur_status: 'draft' | 'approved' | null; cur_version: number | null;
           cur_summary: PlanSummary | null; cur_updated: Date | null; run_status: RunState | null; run_error: string | null; run_model: string | null;
-          app_id: string | null; app_number: number | null; app_summary: PlanSummary | null; approved_at: Date | null; approver: string | null;
+          app_id: string | null; app_number: number | null; app_summary: PlanSummary | null; approved_on: string | null; approved_at: Date | null; approver: string | null; app_composed: boolean | null;
         }>(sql`select d.id, d.kind, cur.id as cur_id, cur.number as cur_number, cur.status as cur_status, cur.version as cur_version, cur.summary as cur_summary,
                       cur.updated_at as cur_updated, r.status as run_status, r.error_code as run_error, r.model as run_model,
-                      app.id as app_id, app.number as app_number, app.summary as app_summary, app.approved_at, u.name as approver
+                      app.id as app_id, app.number as app_number, app.summary as app_summary, app.approved_on::text, app.approved_at, u.name as approver, app.composed as app_composed
                from plan_document d
                left join plan_version cur on cur.id = d.current_version_id
                left join plan_run r on r.id = cur.run_id
@@ -263,8 +296,9 @@ export const plansRouter = router({
                left join app_user u on u.id = app.approved_by
                where d.project_id = ${input.projectId}`)
       ).rows;
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const drafts = docs.filter((d) => d.cur_id && d.cur_status === 'draft').map((d) => ({ id: d.cur_id!, version: d.cur_version! }));
-      const reviews = roles.manages ? await reviewsOf(tx, drafts) : new Map<string, ReviewState>();
+      const reviews = roles.manages ? await reviewsOf(tx, clock, drafts) : new Map<string, ReviewState>();
       const byKind = new Map(docs.map((d) => [d.kind, d]));
       return {
         visible: true as const,
@@ -274,21 +308,24 @@ export const plansRouter = router({
         factCount: roles.manages ? await confirmedFactCount(tx, input.projectId) : 0,
         plans: PLAN_KINDS.map((kind) => {
           const d = byKind.get(kind);
-          const approved = d?.app_id ? { id: d.app_id, number: d.app_number!, approvedAt: new Date(d.approved_at!), approvedBy: d.approver, summary: d.app_summary! } : null;
+          const approved = d?.app_id ? { id: d.app_id, number: d.app_number!, approvedOn: keptDay(clock, d.approved_on, d.approved_at)!, approvedBy: d.approver, summary: d.app_summary! } : null;
           // Team members and the sponsor see the approved version only; the draft row is hidden from them.
           const current =
             d?.cur_id && d.cur_status
-              ? { id: d.cur_id, number: d.cur_number!, status: d.cur_status, summary: d.cur_summary!, updatedAt: new Date(d.cur_updated!) }
+              ? { id: d.cur_id, number: d.cur_number!, status: d.cur_status, summary: d.cur_summary!, updatedOn: projectDayOf(clock, d.cur_updated!) }
               : approved
-                ? { id: approved.id, number: approved.number, status: 'approved' as const, summary: approved.summary, updatedAt: approved.approvedAt }
+                ? { id: approved.id, number: approved.number, status: 'approved' as const, summary: approved.summary, updatedOn: approved.approvedOn }
                 : null;
           const status: PlanStatus = !current ? 'none' : current.status === 'approved' ? 'approved' : approved ? 'changes' : 'draft';
           return {
             kind,
+            ...namedFor(kind, roles.sprints),
             documentId: d?.id ?? null,
             status,
             current,
             approved,
+            /** Drawn from its register: edited there, and composed from its confirmed rows (section 13). */
+            fromRegister: isRegisterPlan(kind),
             draftRun: roles.manages && d?.run_status ? { status: d.run_status, errorCode: d.run_error, handWritten: handWritten(d.run_model) } : null,
             review: current && current.status === 'draft' ? (reviews.get(current.id) ?? null) : null,
           };
@@ -298,66 +335,86 @@ export const plansRouter = router({
   ),
 
   /** One plan: a version's sections, its versions, and for managers the second opinion on it. */
-  get: orgProcedure.input(projectInput.extend({ kind: kindInput, versionId: z.uuid().optional() })).query(({ ctx, input }) =>
+  get: orgProcedure.input(projectInput.extend({ kind: kindInput, versionId: z.uuid().optional(), language: languageInput.optional() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const roles = await rolesIn(tx, input.projectId);
       if (!roles.sees) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
+      // A plan drawn from a register: a manager's read composes its draft from the confirmed rows first.
+      const composedNow = roles.manages && isRegisterPlan(input.kind) ? await composeDraft(tx, ctx.orgId, input.projectId, input.kind, input.language ?? 'en') : null;
       const doc = (
         await tx.execute<{ id: string; current_version_id: string | null; approved_version_id: string | null; version: number }>(
           sql`select id, current_version_id, approved_version_id, version from plan_document where project_id = ${input.projectId} and kind = ${input.kind}`,
         )
       ).rows[0];
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const versions = doc
         ? (
-            await tx.execute<{ id: string; number: number; status: 'draft' | 'approved' | 'superseded'; created_at: Date; approved_at: Date | null; approver: string | null }>(
-              sql`select v.id, v.number, v.status, v.created_at, v.approved_at, u.name as approver
+            await tx.execute<{ id: string; number: number; status: 'draft' | 'approved' | 'superseded'; created_at: Date; approved_on: string | null; approved_at: Date | null; approver: string | null }>(
+              sql`select v.id, v.number, v.status, v.created_at, v.approved_on::text, v.approved_at, u.name as approver
                   from plan_version v left join app_user u on u.id = v.approved_by where v.document_id = ${doc.id} order by v.number desc`,
             )
-          ).rows.map((v) => ({ id: v.id, number: v.number, status: v.status, createdAt: new Date(v.created_at), approvedAt: v.approved_at ? new Date(v.approved_at) : null, approvedBy: v.approver }))
+          ).rows.map((v) => ({ id: v.id, number: v.number, status: v.status, createdOn: projectDayOf(clock, v.created_at), approvedOn: keptDay(clock, v.approved_on, v.approved_at), approvedBy: v.approver }))
         : [];
       const chosenId = input.versionId ?? (roles.manages ? doc?.current_version_id : doc?.approved_version_id) ?? null;
       if (input.versionId && !versions.some((v) => v.id === input.versionId)) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const base = { kind: input.kind, canManage: roles.manages, canApprove: roles.approves, documentId: doc?.id ?? null, versions };
+      const base = { kind: input.kind, ...namedFor(input.kind, roles.sprints), canManage: roles.manages, canApprove: roles.approves, documentId: doc?.id ?? null, versions, fromRegister: isRegisterPlan(input.kind) };
       // The Schedule's dates come from the Project plan, which assumes late work catches up until the
       // project manager moves it: the page says so while that is the case (UX-77).
       const lateWork = input.kind === 'schedule' ? await lateWorkIn(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) : 0;
-      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, acceptance: [] };
+      if (!doc || !chosenId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, acceptance: [], changed: null };
 
       const v = (
         await tx.execute<{
           id: string; number: number; status: 'draft' | 'approved' | 'superseded'; content: unknown; summary: PlanSummary; version: number; created_at: Date; updated_at: Date;
-          approved_at: Date | null; approver: string | null; run_status: RunState | null; run_error: string | null; run_model: string | null;
-        }>(sql`select v.id, v.number, v.status, v.content, v.summary, v.version, v.created_at, v.updated_at, v.approved_at, u.name as approver,
-                      r.status as run_status, r.error_code as run_error, r.model as run_model
+          approved_on: string | null; approved_at: Date | null; approver: string | null; run_status: RunState | null; run_error: string | null; run_model: string | null; composed: boolean;
+        }>(sql`select v.id, v.number, v.status, v.content, v.summary, v.version, v.created_at, v.updated_at, v.approved_on::text, v.approved_at, u.name as approver,
+                      r.status as run_status, r.error_code as run_error, r.model as run_model, v.composed
                from plan_version v left join app_user u on u.id = v.approved_by left join plan_run r on r.id = v.run_id
                where v.id = ${chosenId}`)
       ).rows[0];
+      // A team member reads no version of the risk register or the communication plan (decision E37): they are shown their register instead.
+      if (!v && !input.versionId) return { ...base, version: null, draftRun: null, review: null, points: [], people: [], scheduleOutOfDate: false, lateWork, acceptance: [], changed: null };
       if (!v) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const review = roles.manages ? ((await reviewsOf(tx, [{ id: v.id, version: v.version }])).get(v.id) ?? null) : null;
+      const review = roles.manages ? ((await reviewsOf(tx, clock, [{ id: v.id, version: v.version }])).get(v.id) ?? null) : null;
       const content = parsePlanContent(input.kind, v.content);
       // A schedule drafted before the Project plan's milestones moved cannot be approved until it shows their dates again.
       const scheduleOutOfDate =
         roles.manages && input.kind === 'schedule' && v.status === 'draft' && v.id === doc.current_version_id
           ? !scheduleMatchesPlan(content, await loadMilestones(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY))
           : false;
+      // For a frozen copy composed from the register: what the register changed since, row by row. For
+      // the draft composed after an approval: what it changes in the frozen copy, which approving replaces.
+      const frozen =
+        isRegisterPlan(input.kind) && roles.manages && v.status === 'draft' && v.composed && doc.approved_version_id
+          ? (await tx.execute<{ content: unknown }>(sql`select content from plan_version where id = ${doc.approved_version_id}`)).rows[0]
+          : undefined;
+      const changed = !isRegisterPlan(input.kind) || !roles.manages
+        ? null
+        : v.status !== 'draft' && v.composed
+          ? planChanges(input.kind, content, composedNow ?? composeRegisterPlan(input.kind, await registerPlanData(tx, input.projectId, content.language)))
+          : frozen
+            ? planChanges(input.kind, parsePlanContent(input.kind, frozen.content), content)
+            : null;
       return {
         ...base,
+        changed,
         version: {
           id: v.id,
           number: v.number,
           status: v.status,
           rowVersion: v.version,
+          composed: v.composed,
           content,
           summary: v.summary,
           isCurrent: v.id === doc.current_version_id,
-          createdAt: new Date(v.created_at),
-          updatedAt: new Date(v.updated_at),
-          approvedAt: v.approved_at ? new Date(v.approved_at) : null,
+          createdOn: projectDayOf(clock, v.created_at),
+          updatedOn: projectDayOf(clock, v.updated_at),
+          approvedOn: keptDay(clock, v.approved_on, v.approved_at),
           approvedBy: v.approver,
         },
         draftRun: roles.manages && v.run_status ? { status: v.run_status, errorCode: v.run_error, handWritten: handWritten(v.run_model) } : null,
         review,
-        points: review ? await pointsOf(tx, review.runId) : [],
+        points: review ? await pointsOf(tx, clock, review.runId) : [],
         people: roles.manages ? await peopleOf(tx, input.projectId) : [],
         scheduleOutOfDate,
         lateWork,
@@ -383,6 +440,11 @@ export const plansRouter = router({
         const words = composeWords(input.language, brief.project.currency);
         const kinds = [...new Set(input.kinds)];
         for (const kind of kinds) {
+          // A plan drawn from a register is composed from its confirmed rows, never drafted by Deputy.
+          if (isRegisterPlan(kind)) {
+            await composeDraft(tx, ctx.orgId, input.projectId, kind, input.language);
+            continue;
+          }
           let doc = (
             await tx.execute<{ id: string }>(sql`select id from plan_document where project_id = ${input.projectId} and kind = ${kind} for update`)
           ).rows[0];
@@ -435,9 +497,13 @@ export const plansRouter = router({
       ctx.run(async (tx) => {
         const v = await versionFacts(tx, input.versionId);
         await requireManager(tx, v.project_id);
+        requireOwnEditor(v.kind);
         requireEditable(v);
-        if (!sectionDef(v.kind, input.section)) throw bad('invalid');
+        const def = sectionDef(v.kind, input.section);
+        if (!def) throw bad('invalid');
         const content = parsePlanContent(v.kind, v.content);
+        // A section of work in sprints is edited only on a plan that holds it (docs/delivery-and-agile.md section 17.8).
+        if (def.sprints && !(input.section in content.sections)) throw bad('invalid');
         const candidate = planContentSchema(v.kind).safeParse({ ...content, sections: { ...content.sections, [input.section]: input.value } });
         if (!candidate.success) throw bad('invalid');
         const people = new Set((await peopleOf(tx, v.project_id)).map((p) => p.id));
@@ -461,12 +527,13 @@ export const plansRouter = router({
   newVersion: orgProcedure.input(z.object({ documentId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const doc = (
-        await tx.execute<{ id: string; project_id: string; approved_version_id: string | null }>(
-          sql`select id, project_id, approved_version_id from plan_document where id = ${input.documentId}`,
+        await tx.execute<{ id: string; project_id: string; approved_version_id: string | null; kind: PlanKind }>(
+          sql`select id, project_id, approved_version_id, kind from plan_document where id = ${input.documentId}`,
         )
       ).rows[0];
       if (!doc) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       await requireManager(tx, doc.project_id);
+      requireOwnEditor(doc.kind);
       const existing = (await tx.execute<{ id: string }>(sql`select id from plan_version where document_id = ${doc.id} and status = 'draft'`)).rows[0];
       if (existing) return { versionId: existing.id };
       if (!doc.approved_version_id) throw bad('noLongerValid');
@@ -539,7 +606,8 @@ export const plansRouter = router({
       const content = parsePlanContent('schedule', v.content);
       const brief = await loadBrief(tx, v.project_id, ctx.userId, content.language, ctx.config.ALMODEER_TODAY);
       const composed = composePlan('schedule', brief, composeWords(content.language, brief.project.currency), newEntryId);
-      const saved = store({ ...content, sections: { ...content.sections, milestones: composed.sections.milestones! } }, 'schedule');
+      // On a project with sprints, the releases come from the records as they are now too (section 17.8).
+      const saved = store({ ...content, sections: { ...content.sections, milestones: composed.sections.milestones!, ...(composed.sections.releases ? { releases: composed.sections.releases } : {}) } }, 'schedule');
       const rows = (
         await tx.execute<{ version: number }>(sql`update plan_version set content = ${saved.content}::jsonb, summary = ${saved.summary}::jsonb, updated_at = now(), version = version + 1
                                                   where id = ${v.id} and version = ${input.rowVersion} and status = 'draft' returning version`)
@@ -581,7 +649,13 @@ export const plansRouter = router({
         : [];
       const keyOf = (c: { section: string; code: string; entry_id: string | null; subject: string | null }) => JSON.stringify([c.section, c.code, c.entry_id, c.subject]);
       const answered = new Map(earlier.map((c) => [keyOf(c), c]));
-      for (const [i, check] of checkPlan(v.kind, content).entries()) {
+      let checks = checkPlan(v.kind, content);
+      if (v.kind === 'stakeholders' && (await tx.execute<{ composed: boolean }>(sql`select composed from plan_version where id = ${v.id}`)).rows[0]?.composed) {
+        // A composed copy leaves the assessments out: the engagement check reads them instead.
+        const unassessed = await unengaged(tx, checks.flatMap((c) => (c.code === 'stakeholder_without_engagement' && c.entryId ? [c.entryId] : [])));
+        checks = checks.filter((c) => c.code !== 'stakeholder_without_engagement' || unassessed.has(c.entryId ?? ''));
+      }
+      for (const [i, check] of checks.entries()) {
         const id = (
           await tx.execute<{ id: string }>(sql`insert into plan_challenge (id, org_id, project_id, run_id, plan_version_id, ordinal, origin, section, entry_id, code, subject)
                                                values (app.uuidv7(), ${ctx.orgId}, ${v.project_id}, ${runId}, ${v.id}, ${i}, 'check', ${check.section}, ${check.entryId},

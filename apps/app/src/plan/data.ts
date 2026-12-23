@@ -4,22 +4,22 @@
  * the same engine only to preview a drag before it is saved.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createCalendar, schedule, type Calendar, type PlanTaskInput, type ScheduleResult } from '@almodeer/schedule';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
 import { useTRPC } from '../lib/trpc';
 import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
-import { lateOrBehind } from '../tasks/groups';
 import { isWeb } from '../ui';
+import { refreshFromPlan } from './refresh';
 
 export type PlanSnapshot = AppRouterOutputs['plan']['get'];
 export type PlanTask = PlanSnapshot['tasks'][number];
 export type PlanLink = PlanSnapshot['links'][number];
 export type PlanPerson = PlanSnapshot['people'][number];
-/** Which tasks the plan shows. */
-export type PlanFilter = 'all' | 'mine' | 'late' | 'critical';
+
+export { visibleRows, type PlanFilter } from './visibleRows';
 
 export interface Viewer {
   userId: string;
@@ -39,30 +39,7 @@ export function usePlan() {
   return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees }));
 }
 
-/**
- * Fetches again everything read from the plan: the plan and the workload; the commitments, people
- * prompts and meeting briefs composed from it on every read; and the contract dates, deliveries,
- * payment requests and Deputy's log, because dates follow plan tasks, deliveries are recorded on
- * milestones, and the Overview's next step asks for an accepted milestone to be marked done.
- */
-export function refreshFromPlan(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<unknown> {
-  return Promise.all([
-    qc.invalidateQueries(trpc.plan.pathFilter()),
-    qc.invalidateQueries(trpc.tasks.pathFilter()),
-    qc.invalidateQueries(trpc.commitments.pathFilter()),
-    qc.invalidateQueries(trpc.people.pathFilter()),
-    qc.invalidateQueries(trpc.briefs.pathFilter()),
-    // Someone else's edit, approval or answer in the plan set, or a change it is checked against.
-    qc.invalidateQueries(trpc.plans.pathFilter()),
-    qc.invalidateQueries(trpc.kickoff.pathFilter()),
-    qc.invalidateQueries(trpc.readiness.pathFilter()),
-    qc.invalidateQueries(trpc.dates.pathFilter()),
-    qc.invalidateQueries(trpc.acceptance.pathFilter()),
-    qc.invalidateQueries(trpc.outgoing.pathFilter()),
-    qc.invalidateQueries(trpc.contract.pathFilter()),
-    qc.invalidateQueries(trpc.deputy.actions.pathFilter()),
-  ]);
-}
+export { refreshFromPlan };
 
 /** When the plan cannot stream changes (a native app without EventSource), it checks this often. */
 const POLL_MS = 15_000;
@@ -163,29 +140,39 @@ export interface Preview {
   start?: string;
 }
 
-/** The engine's input for the plan as it stands, with one change applied. */
+/**
+ * The engine's input for the plan as it stands, with one change applied. On a plan with sprints, rows
+ * dated by their sprint stay out, as links never move them, and a phase that runs in sprints is the one
+ * block of its planned sprints, kept at its first sprint's day once that has started (section 17.1).
+ */
 export function inputFor(snapshot: PlanSnapshot, calendar: Calendar, preview?: Preview) {
-  const tasks: PlanTaskInput[] = snapshot.tasks.map((t) => {
-    const changed = preview?.taskId === t.id ? preview : undefined;
-    const manual = t.mode === 'manual';
-    return {
-      id: t.id,
-      parentId: t.parentId,
-      order: t.row,
-      duration: t.summary ? 0 : (changed?.duration ?? t.duration),
-      mode: t.mode,
-      start: manual ? (changed?.start ?? t.manualStart) : null,
-      constraint: changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint,
-      deadline: t.deadline,
-      percentComplete: t.percentComplete,
-    };
-  });
+  const fixed = new Set(snapshot.tasks.filter((t) => t.sprintDated).map((t) => t.id));
+  const started = new Set((snapshot.agile?.sprints ?? []).filter((s) => s.phaseId && (s.state === 'active' || s.state === 'closed')).map((s) => s.phaseId!));
+  const tasks: PlanTaskInput[] = snapshot.tasks
+    .filter((t) => !fixed.has(t.id))
+    .map((t) => {
+      const changed = preview?.taskId === t.id ? preview : undefined;
+      const manual = t.mode === 'manual' || started.has(t.id);
+      return {
+        id: t.id,
+        parentId: t.parentId,
+        order: t.row,
+        duration: t.summary && !t.inSprints ? 0 : (changed?.duration ?? t.duration),
+        mode: manual ? 'manual' : 'auto',
+        start: manual ? (changed?.start ?? (started.has(t.id) ? t.start : t.manualStart)) : null,
+        constraint: changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint,
+        deadline: t.deadline,
+        percentComplete: t.percentComplete,
+      };
+    });
   return {
     projectStart: snapshot.projectStart,
     calendar,
     statusDate: snapshot.today,
     tasks,
-    links: snapshot.links.map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: { value: l.lag, unit: l.lagUnit } })),
+    links: snapshot.links
+      .filter((l) => !fixed.has(l.predecessorId) && !fixed.has(l.successorId))
+      .map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: { value: l.lag, unit: l.lagUnit } })),
   };
 }
 
@@ -200,33 +187,4 @@ export function shortName(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length < 2) return name;
   return `${parts[0]} ${parts[parts.length - 1]!.charAt(0)}.`;
-}
-
-/** The rows to show: collapsed summaries hide what is under them; a filter keeps matches and their summaries. */
-export function visibleRows(tasks: PlanTask[], collapsed: Set<string>, filter: PlanFilter, myPersonId: string | null): PlanTask[] {
-  if (filter === 'all') {
-    const hidden = new Set<string>();
-    return tasks.filter((x) => {
-      if (x.parentId && (collapsed.has(x.parentId) || hidden.has(x.parentId))) {
-        hidden.add(x.id);
-        return false;
-      }
-      return true;
-    });
-  }
-  const matches = (x: PlanTask) =>
-    !x.summary &&
-    (filter === 'mine'
-      ? !!myPersonId && x.assignees.some((a) => a.personId === myPersonId)
-      : filter === 'late'
-        ? lateOrBehind(x)
-        : x.critical);
-  const byId = new Map(tasks.map((x) => [x.id, x]));
-  const keep = new Set<string>();
-  for (const x of tasks) {
-    if (!matches(x)) continue;
-    keep.add(x.id);
-    for (let p = x.parentId; p; p = byId.get(p)?.parentId ?? null) keep.add(p);
-  }
-  return tasks.filter((x) => keep.has(x.id));
 }

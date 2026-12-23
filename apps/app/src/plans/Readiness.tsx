@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
-import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { agileReadinessReasonText, releaseName, formatDate, formatNumber, handoverMetLine, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { STAGES, type ReadinessItem, type Stage } from '@almodeer/domain';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -34,9 +34,24 @@ import { READINESS_TONE } from '../ui/statusColours';
 type Shown = Stage | 'monitoring';
 type ItemKey = keyof Messages['readiness'];
 
-/** Why an item stands where it does, in words: a count, a plan's name, or the manager's mark. */
+type AgileKey = keyof Messages['agile']['readiness']['keys'];
+type AgileReason = keyof Messages['agile']['readiness']['reasons'];
+
+/** A readiness key's name: step 3c's, or one of work in sprints (docs/delivery-and-agile.md section 17.7). */
+export function readinessLabel(m: Messages, key: string): string {
+  return key in m.agile.readiness.keys ? m.agile.readiness.keys[key as AgileKey] : m.readiness[key as ItemKey];
+}
+
+/** Why an item stands where it does, in words: a count, a plan's name, the first release's name, or the manager's mark. */
 export function reasonText(m: Messages, locale: Locale, item: ReadinessItem): string {
-  const message = m.readinessReasons[item.reason];
+  if (item.reason in m.agile.readiness.reasons && !(item.reason in m.readinessReasons)) {
+    // The first release by its own name, or by its number as "Release {n}" in the reader's language.
+    const release = item.release && /^\d+$/.test(item.release) ? releaseName(locale, Number(item.release)) : (item.release ?? null);
+    return agileReadinessReasonText(locale, { reason: item.reason as AgileReason, count: item.count, release });
+  }
+  // Handover met from a closure pack names the party and the day (docs/closure-and-portfolio.md section 4.8).
+  if (item.reason === 'handover_met' && item.handover) return handoverMetLine(locale, item.handover);
+  const message = m.readinessReasons[item.reason as keyof Messages['readinessReasons']];
   const params = { plan: item.plan ? m.planKindsInSentence[item.plan] : '' };
   return typeof message === 'string' ? interpolate(message, params) : pluralise(locale, message, item.count ?? 0, params);
 }
@@ -44,7 +59,7 @@ export function reasonText(m: Messages, locale: Locale, item: ReadinessItem): st
 
 function Row({ item, mark, canMark, clear, onMark, onClear }: {
   item: ReadinessItem;
-  mark: { markedAt: Date; markedBy: string | null } | undefined;
+  mark: { markedOn: string; markedBy: string | null } | undefined;
   canMark: boolean;
   /** The page that clears an item not ready yet (UX-25). */
   clear: { href: Href; label: string } | null;
@@ -56,7 +71,7 @@ function Row({ item, mark, canMark, clear, onMark, onClear }: {
   const p = t.m.stagesPage;
   const anchor = useRef<PressRef | null>(null);
   const [menu, setMenu] = useState(false);
-  const label = t.m.readiness[item.key as ItemKey];
+  const label = readinessLabel(t.m, item.key);
   const canReady = !item.auto && item.status !== 'ready';
   const canNotApply = item.status !== 'not_applicable';
   const hasMark = Boolean(mark);
@@ -85,7 +100,7 @@ function Row({ item, mark, canMark, clear, onMark, onClear }: {
         {item.note ? <LabelledText label={p.noteLabel} text={item.note} tone="primary" /> : null}
         {/* On a phone no word is smaller than 13 points. */}
         <Text variant={t.layout === 'phone' ? 'footnote' : 'caption'} tone="muted">
-          {mark ? interpolate(p.markedBy, { name: mark.markedBy ?? '', date: formatDate(t.locale, mark.markedAt) }) : item.auto ? p.auto : p.manual}
+          {mark ? interpolate(p.markedBy, { name: mark.markedBy ?? '', date: formatDate(t.locale, mark.markedOn) }) : item.auto ? p.auto : p.manual}
         </Text>
         {clear ? (
           <View style={{ alignSelf: 'flex-start' }}>
@@ -250,7 +265,7 @@ export function ReadinessPanel({ stage, current }: { stage: Shown; current: Stag
         open={marking !== null}
         onClose={() => setMarking(null)}
         title={marking?.status === 'ready' ? p.markReadyTitle : p.notApplicableTitle}
-        description={marking ? t.m.readiness[marking.item.key as ItemKey] : undefined}
+        description={marking ? readinessLabel(t.m, marking.item.key) : undefined}
         width={520}
         footer={
           <>

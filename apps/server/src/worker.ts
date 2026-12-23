@@ -9,6 +9,21 @@ import { log } from './logger';
 import { MAX_ATTEMPTS, backoff, failRun, markParseFailed, runParse, runReading, type ClaimedJob, type JobOutcome } from './pipeline';
 import { failPlanRun, runPlanJob } from './plans/jobs';
 import { failDailyJob, runDailyJob } from './commitments/jobs';
+import { failRegistersJob, runRegistersJob } from './registers/drafting';
+import { failDecisionJob, runDecisionJob } from './decisions/jobs';
+import { failCustomReportJob, runCustomReportJob } from './customReports/jobs';
+import { failDraftReport, runDraftReport, runPrepareReport } from './reports/jobs';
+import { SWEEP_MS, sweepReports } from './reports/sweep';
+import { failApproachJob, queueSuggestion, runApproachJob } from './approach/suggest';
+import { expireQuestions, failAskJob, runAskJob } from './ask/jobs';
+import { failRehearsalJob, runRehearsalJob } from './rehearsal/jobs';
+import { failHabitJob, runHabitJob } from './foresight/habitJobs';
+import { runArchiveExport, runArchiveText, runThumbnail } from './archive/jobs';
+import { expirePackages, failHandoverLetter, runHandoverLetter, runPackExport } from './closure/jobs';
+import { deleteDueProjects, expireExports } from './archive/retention';
+import type { ExportFetch } from './archive/export';
+import type { PdfRenderer } from './exports/render';
+import type { PreviewDrawer } from './archive/preview';
 
 /**
  * How long a job stays with a worker that has stopped renewing its lease. A running job renews its
@@ -20,20 +35,75 @@ const IDLE_MS = 2000;
 /** The error a job of an unknown kind finishes with. */
 export const UNKNOWN_KIND = 'job.unknown_kind';
 
+export interface ArchiveTools {
+  pdf: PdfRenderer;
+  preview: PreviewDrawer;
+  fetch: ExportFetch;
+  secret: string;
+  /** The largest export ZIP built; a larger one is refused (archive/export.ts). */
+  maxExportBytes?: number;
+}
+
 export class Worker {
   private running = false;
   private current: Promise<unknown> = Promise.resolve();
   private timer: NodeJS.Timeout | null = null;
+  private sweepTimer: NodeJS.Timeout | null = null;
+  private sweeping: Promise<unknown> = Promise.resolve();
+  /** What the archive's jobs draw and export with (docs/knowledge-and-archive.md sections 7 and 12), set once the app is built. */
+  private archive: ArchiveTools | null = null;
 
   constructor(
     private readonly db: Db,
     private readonly files: FileStore,
     private readonly ai: () => AiSetup,
-    /** The pinned date in development and tests (ALMODEER_TODAY), which plans read milestones against. */
-    private readonly today?: string,
+    /**
+     * The pinned date in development and tests (ALMODEER_TODAY), which plans read milestones against:
+     * a date, or where to read it each time, so the worker follows the date the server follows.
+     */
+    private readonly pinned?: string | (() => string | undefined),
     /** Tests shorten the lease to see it renewed. */
     private readonly leaseSeconds = LEASE_SECONDS,
   ) {}
+
+  /**
+   * The drawer of uploaded files' previews (a browser of its own per file), the browser that prints the
+   * export's index, and the server's own export routes, which the archive export fetches in process.
+   */
+  useArchive(archive: ArchiveTools): void {
+    this.archive = archive;
+  }
+
+  /**
+   * Deletes the archived projects whose deletion is due (docs/knowledge-and-archive.md section 10.6), and
+   * removes from storage every file no other row uses. The sweep does this every 15 minutes.
+   */
+  async sweepDeletions(): Promise<number> {
+    return deleteDueProjects(this.db, this.files, this.today);
+  }
+
+  /** Marks the archive exports past their seven days expired and removes their files (section 12). The sweep does this every 15 minutes. */
+  async sweepExports(): Promise<number> {
+    return expireExports(this.db, this.files);
+  }
+
+  /** Marks closure packs' packages past their seven days expired and removes their files (docs/closure-and-portfolio.md section 4.5), with the sweep above. */
+  async sweepPackages(): Promise<number> {
+    return expirePackages(this.db, this.files);
+  }
+
+  private get today(): string | undefined {
+    return typeof this.pinned === 'function' ? this.pinned() : this.pinned;
+  }
+
+  /**
+   * Sweeps the report rules and queues each report due now in its project's own today (decision
+   * E27). The worker does this when it starts and then every 15 minutes; tests call it at each
+   * pinned date.
+   */
+  async sweepReports(): Promise<number> {
+    return sweepReports(this.db, this.today);
+  }
 
   /** Extends the lease on a job this worker holds. Returns whether it still holds the job: false once another worker has claimed it. */
   private async renew(job: ClaimedJob): Promise<boolean> {
@@ -47,11 +117,21 @@ export class Worker {
    * something else.
    */
   private async run(job: ClaimedJob): Promise<JobOutcome> {
+    // A job queued for a project before it was archived does nothing once it is (section 10.2), apart from the export.
+    const archived = (await this.db.execute<{ yes: boolean }>(sql`select app.job_on_archived_project(${job.kind}, ${job.subject_id}) as yes`)).rows[0]?.yes;
+    if (archived) {
+      log('info', 'job.archived_project', { kind: job.kind, job: job.id });
+      return { outcome: 'done' };
+    }
     switch (job.kind) {
       case 'parse_document':
-        return runParse(this.db, this.files, job);
-      case 'read_documents':
-        return runReading(this.db, this.ai(), job, () => this.renew(job));
+        return runParse(this.db, this.files, job, this.ai());
+      case 'read_documents': {
+        // Once the contract is read, Deputy suggests how the work will run, while it is not chosen.
+        const outcome = await runReading(this.db, this.ai(), job, () => this.renew(job));
+        if (outcome.outcome === 'done') await queueSuggestion(this.db, this.ai(), job);
+        return outcome;
+      }
       case 'draft_plan':
       case 'challenge_plan':
       case 'draft_kickoff':
@@ -59,6 +139,38 @@ export class Worker {
       case 'draft_progress':
       case 'brief_topic':
         return runDailyJob(this.db, this.ai(), job, this.today);
+      case 'draft_registers':
+        return runRegistersJob(this.db, this.ai(), job, this.today);
+      case 'check_request':
+      case 'decision_options':
+        return runDecisionJob(this.db, this.ai(), job, this.today);
+      case 'custom_report_query':
+        return runCustomReportJob(this.db, this.ai(), job, this.today);
+      case 'prepare_report':
+        return runPrepareReport(this.db, this.ai(), job, this.today);
+      case 'draft_report':
+        return runDraftReport(this.db, this.ai(), job, this.today);
+      case 'suggest_approach':
+        return runApproachJob(this.db, this.ai(), job);
+      case 'answer_question':
+        return runAskJob(this.db, this.ai(), job);
+      case 'rehearse_failures':
+        return runRehearsalJob(this.db, this.ai(), job);
+      case 'suggest_habit':
+        return runHabitJob(this.db, this.ai(), job);
+      case 'read_archive_text':
+        return runArchiveText(this.db, this.files, job);
+      case 'make_thumbnail':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runThumbnail(this.db, this.files, this.archive.preview, job);
+      case 'export_archive':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runArchiveExport(this.db, this.files, this.archive, job, this.today);
+      case 'draft_handover_letter':
+        return runHandoverLetter(this.db, this.ai(), job);
+      case 'export_closure_pack':
+        if (!this.archive) return { outcome: 'retry', error: 'archive.not_ready', delaySeconds: 30 };
+        return runPackExport(this.db, this.files, this.archive, job);
       default:
         log('warn', 'job.unknown_kind', { kind: job.kind, job: job.id });
         return { outcome: 'failed', error: UNKNOWN_KIND };
@@ -79,6 +191,25 @@ export class Worker {
       case 'draft_progress':
       case 'brief_topic':
         return failDailyJob(this.db, job, 'internal');
+      case 'draft_registers':
+        return failRegistersJob(this.db, job, 'internal');
+      case 'check_request':
+      case 'decision_options':
+        return failDecisionJob(this.db, job, 'internal');
+      case 'custom_report_query':
+        return failCustomReportJob(this.db, job, 'internal');
+      case 'draft_report':
+        return failDraftReport(this.db, job, 'internal');
+      case 'suggest_approach':
+        return failApproachJob(this.db, job, 'internal');
+      case 'answer_question':
+        return failAskJob(this.db, job, 'internal');
+      case 'rehearse_failures':
+        return failRehearsalJob(this.db, job, 'internal');
+      case 'suggest_habit':
+        return failHabitJob(this.db, job, 'internal');
+      case 'draft_handover_letter':
+        return failHandoverLetter(this.db, job, 'internal');
     }
   }
 
@@ -119,6 +250,18 @@ export class Worker {
   start(): void {
     if (this.running) return;
     this.running = true;
+    const sweep = () => {
+      this.sweeping = Promise.all([
+        this.sweepReports().catch((error: unknown) => log('warn', 'reports.sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        // Ask's questions are kept seven days (docs/knowledge-and-archive.md section 18.6).
+        expireQuestions(this.db).catch((error: unknown) => log('warn', 'ask.expire_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepDeletions().catch((error: unknown) => log('warn', 'archive.deletion_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepExports().catch((error: unknown) => log('warn', 'archive.export_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+        this.sweepPackages().catch((error: unknown) => log('warn', 'closure.package_sweep_failed', { error: error instanceof Error ? error.name : 'unknown' })),
+      ]);
+    };
+    sweep();
+    this.sweepTimer = setInterval(sweep, SWEEP_MS);
     const tick = () => {
       if (!this.running) return;
       this.current = this.runOnce().then(
@@ -136,6 +279,7 @@ export class Worker {
   async stop(): Promise<void> {
     this.running = false;
     if (this.timer) clearTimeout(this.timer);
-    await this.current;
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    await Promise.all([this.current, this.sweeping]);
   }
 }

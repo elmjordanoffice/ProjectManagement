@@ -4,10 +4,11 @@
  * workload is the managers' view, and a team member sees their own.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { findMentions, type Confidence } from '@almodeer/domain';
+import { findMentions, projectDayOf, type Confidence } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
+import { projectClock } from '../plan/clock';
 import { computePlan, readPlan, todayIn, workloadScope } from '../plan/snapshot';
 import { workload } from '../plan/workload';
 import { signLink } from '../transfer/links';
@@ -23,8 +24,10 @@ export type HistoryChange =
   | 'created' | 'deleted' | 'name' | 'duration' | 'dates' | 'constraint' | 'deadline' | 'progress' | 'outline' | 'order' | 'notes' | 'owedTo'
   | 'linkAdded' | 'linkChanged' | 'linkRemoved' | 'assigned' | 'allocationChanged' | 'unassigned' | 'commented' | 'commentDeleted' | 'restored';
 
-/** One entry in a task's activity. */
-export type ActivityItem =
+/** One entry in a task's activity, with the project's day it was made on: a check-in's own, and otherwise the day of its time. */
+export type ActivityItem = ActivityEntry & { on: string };
+
+type ActivityEntry =
   | {
       kind: 'comment';
       id: string;
@@ -57,7 +60,7 @@ export type ActivityItem =
  */
 export function groupChanges(rows: readonly { at: Date; actor_id: string | null; actor_name: string | null; action: string; details: Record<string, unknown> }[]) {
   const oldestFirst = [...rows].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
-  const out: Extract<ActivityItem, { kind: 'change' }>[] = [];
+  const out: Extract<ActivityEntry, { kind: 'change' }>[] = [];
   let deleted = false;
   for (const r of oldestFirst) {
     let changes = historyChanges(r.action, r.details ?? {}).filter((c) => c !== 'commented');
@@ -187,7 +190,7 @@ export const tasksRouter = router({
       ).rows;
 
       const file = (f: (typeof files)[number]) => ({ id: f.id, fileName: f.file_name, fileSize: f.file_size, mine: f.uploaded_by === ctx.userId });
-      const items: ActivityItem[] = [
+      const entries: ActivityEntry[] = [
         ...comments.map((c) => ({
           kind: 'comment' as const,
           id: c.id,
@@ -216,7 +219,9 @@ export const tasksRouter = router({
         ...groupChanges(audit).filter((g) => !(g.changes.every((c) => c === 'progress') && checkins.some((c) => new Date(c.created_at).getTime() === g.at.getTime()))),
       ];
       const order = { comment: 0, checkin: 1, change: 2 };
-      items.sort((a, b) => a.at.getTime() - b.at.getTime() || order[a.kind] - order[b.kind]);
+      entries.sort((a, b) => a.at.getTime() - b.at.getTime() || order[a.kind] - order[b.kind]);
+      const clock = await projectClock(tx, task.project_id, ctx.config.ALMODEER_TODAY);
+      const items = entries.map((e): ActivityItem => ({ ...e, on: e.kind === 'checkin' ? e.checkedOn : projectDayOf(clock, e.at) }));
       return { items, files: files.map(file) };
     }),
   ),

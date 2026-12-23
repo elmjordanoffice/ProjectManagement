@@ -2,7 +2,8 @@
  * The people who need me (docs/redesign.md sections 2 and 3): avatars, each in a ring of their
  * planned week (assigned days against the days they can work), those needing attention first and
  * larger. A week that is exactly full says "Full"; only the part over capacity is red, with its
- * word. It shows planned capacity, never a score of a person. Rings fill from the week the person
+ * word, which names the week it is about, and the week after where the page shows both. It shows
+ * planned capacity, never a score of a person. Rings fill from the week the person
  * last saw.
  */
 import { useId, type ReactNode } from 'react';
@@ -15,7 +16,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Description, Press, Text, domProps } from '../ui';
 import { Frame, LTR, ltrStyle } from './Frame';
 import { useRoving } from './Marks';
-import { personWords } from './names';
+import { isOver, personWords, type WeekDays } from './names';
 import { useMarkValues } from './useMarkMotion';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -28,6 +29,8 @@ export interface PersonNeed {
   /** Days assigned in the week and the days they can work, when the reader may see them. */
   assigned?: number | null;
   capacity?: number | null;
+  /** The same for the week after, on a page that shows both. */
+  next?: WeekDays | null;
   /** How much of theirs needs the reader; 0 or none for nothing. */
   attention?: number;
   /** Why they need the reader, in a few words ("Waits on your answer"). */
@@ -72,7 +75,7 @@ function Slot({ person, place, lastSeen, dir, drawing }: { person: PersonNeed; p
   // On a phone no word is smaller than 13 points.
   const small = drawing === 'phone' ? 'footnote' : 'caption';
   const words = personWords({ m: t.m, locale: t.locale }, person);
-  const over = person.assigned != null && person.capacity != null && workloadRing(person.assigned, person.capacity).state === 'over';
+  const over = isOver(person);
   return (
     <View style={{ width: place.width, alignItems: 'center', gap: space[1] }}>
       <WeekRing person={person} size={place.size} lastSeen={lastSeen} dir={dir} />

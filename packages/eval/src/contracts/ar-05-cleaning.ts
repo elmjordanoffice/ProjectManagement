@@ -77,6 +77,11 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
+      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      { kind: 'party', fields: { name: 'مستشفى الواحة التخصصي', side: 'client' }, cites: ['~أُبرم هذا العقد'] },
+      { kind: 'party', fields: { name: 'شركة الريان للخدمات المساندة', side: 'supplier' }, cites: ['~أُبرم هذا العقد'] },
+      // What the agreement is for and when it starts: a reader might name it or leave it, so neither missed nor extra.
+      { kind: 'agreement', fields: { startDate: '2027-03-01' }, cites: ['2-1'], optional: true },
       { kind: 'scope', fields: { statement: 'خدمات النظافة اليومية لجميع مرافق المستشفى', boundary: 'included' }, cites: ['1-1'] },
       { kind: 'scope', fields: { statement: 'خدمات الإعاشة للمرضى المنومين', boundary: 'included' }, cites: ['1-2'] },
       { kind: 'scope', fields: { statement: 'جمع النفايات الطبية من الأقسام', boundary: 'included' }, cites: ['1-3'] },

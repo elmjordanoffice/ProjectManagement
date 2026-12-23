@@ -13,7 +13,7 @@ import { PLAN_STATUS_TONE } from '../ui/statusColours';
 type NoticeTone = 'info' | 'warning' | 'deputy';
 
 /** A short notice inside a page or card: an icon, the words, and at most one action. */
-export function Notice({ tone = 'info', children, action, busy }: { tone?: NoticeTone; children: string; action?: ReactNode; busy?: boolean }) {
+export function Notice({ tone = 'info', children, action, busy, below }: { tone?: NoticeTone; children: string; action?: ReactNode; busy?: boolean; below?: ReactNode }) {
   const t = useTheme();
   const edge = tone === 'warning' ? t.c.amber : tone === 'deputy' ? t.c.deputy : t.c.controlLine;
   return (
@@ -43,6 +43,8 @@ export function Notice({ tone = 'info', children, action, busy }: { tone?: Notic
         {children}
       </Text>
       {action}
+      {/* What the notice lists, such as the rows changed since approval, set under its words. */}
+      {below ? <View style={{ flexBasis: '100%', paddingStart: 18 + space[3] }}>{below}</View> : null}
     </View>
   );
 }
@@ -79,9 +81,9 @@ const ORIGIN_ICONS: Record<Exclude<EntryOrigin, 'deputy'>, IconComponent> = {
 export function Origin({ origin }: { origin: EntryOrigin }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
       {origin === 'deputy' ? <DeputyStone size={10} /> : <Icon icon={ORIGIN_ICONS[origin]} size={14} color={t.c.inkMuted} />}
-      <Text variant="footnote" tone={origin === 'deputy' ? 'deputy' : 'muted'} weight="500">
+      <Text variant="footnote" tone={origin === 'deputy' ? 'deputy' : 'muted'} weight="500" style={{ flexShrink: 1 }}>
         {t.m.plans.origins[origin]}
       </Text>
     </View>

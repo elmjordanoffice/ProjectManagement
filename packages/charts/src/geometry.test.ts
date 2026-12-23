@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arcPath, curve, estimateTextWidth, mirrorSpan, mirrorX, polar, polyline, round } from './geometry';
+import { arcPath, curve, estimateTextWidth, mirrorSpan, mirrorX, polar, polyline, round, wrappedLines } from './geometry';
 import { barRadius, drawingFor, ringStroke } from './sizes';
 import { dayNumber, isoOfDay, minutesOf, monthStarts } from './time';
 
@@ -55,6 +55,20 @@ describe('geometry', () => {
     expect(estimateTextWidth('Done 4', 13)).toBeGreaterThan(estimateTextWidth('Done', 13));
     expect(estimateTextWidth('⁨Go-live⁩', 13)).toBe(estimateTextWidth('Go-live', 13));
     expect(estimateTextWidth('متعثّر 8', 14)).toBeGreaterThan(30);
+  });
+});
+
+describe('wrapped labels', () => {
+  it('counts the lines a label takes at its spaces, a word too wide for the width on a line of its own', () => {
+    expect(wrappedLines('', 12, 76)).toBe(1);
+    expect(wrappedLines('All fine', 12, 76)).toBe(1);
+    const state = '4 need attention · 2 without data';
+    expect(wrappedLines(state, 12, 1000)).toBe(1);
+    expect(wrappedLines(state, 12, 76)).toBeGreaterThan(2);
+    expect(wrappedLines('Stakeholders', 12, 10)).toBe(1);
+    expect(wrappedLines('a b', 12, 1)).toBe(2);
+    // As wide as the estimate says it is, it fits on one line.
+    expect(wrappedLines(state, 12, estimateTextWidth(state, 12))).toBe(1);
   });
 });
 

@@ -1,0 +1,126 @@
+{
+  "key": "9738000a69679e8641856d2af814ea07f408a99e0ffa3af88bd807ec46707845",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.612Z",
+  "output": {
+    "ways": [
+      {
+        "title": "Fit-out starts without the floor plans.",
+        "how": "The floor plans were needed by 1 March 2027 and nothing is recorded since.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Hold the task in the time machine",
+            "moves": "Shows what moves if it is late",
+            "refs": [
+              "S1"
+            ],
+            "tries": "dependency",
+            "trySign": "S1"
+          }
+        ]
+      },
+      {
+        "title": "Fit-out runs past its date and squeezes handover.",
+        "how": "Fit-out finishes after its date, and handover has little room.",
+        "signs": [
+          "S2",
+          "S4"
+        ],
+        "changes": [
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S2"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S2"
+          },
+          {
+            "text": "Raise it with the sponsor now",
+            "moves": "Costs a conversation with the sponsor",
+            "refs": [
+              "S4"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "The landlord’s approval holds the works.",
+        "how": "The landlord’s approval is on the critical path.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "Agree the approval dates in writing",
+            "moves": "Moves the approval onto dates",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Try running the tasks side by side",
+            "moves": "Moves the finish earlier",
+            "refs": [
+              "S3"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S3"
+          }
+        ]
+      },
+      {
+        "title": "Handover is planned for the wrong date.",
+        "how": "The contract gives handover two dates.",
+        "signs": [
+          "S6"
+        ],
+        "changes": [
+          {
+            "text": "Ask the client which date governs, in writing",
+            "moves": "Settles the date to plan for",
+            "refs": [
+              "S6"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan for the earlier date until it is settled",
+            "moves": "Keeps the earlier date safe",
+            "refs": [
+              "S6"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

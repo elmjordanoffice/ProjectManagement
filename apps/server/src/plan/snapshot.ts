@@ -4,18 +4,29 @@
  * path come from packages/schedule on every read, so they never disagree with the links.
  */
 import { sql, type Tx } from '@almodeer/db';
-import type { PartyKind } from '@almodeer/domain';
+import { sprintTotals, tenthsOf } from '../agile/totals';
+import { doneDays } from '../status/doneDays';
+import { sharedLoad } from '../today/shared';
+import { contractDatesOf, dueOf, flowReleaseForecasts, isLate, isWaiting, projectDayOf, releaseForecasts, waitingOnOf, type DueSource, type PartyKind, type SprintTotals } from '@almodeer/domain';
 import {
   createCalendar,
   formatPredecessors,
+  moveUnfinishedWork,
+  outline,
   schedule,
+  sprintEngineInput,
+  sprintSchedule,
   variance,
   type Calendar,
   type ConstraintType,
   type Issue,
   type LinkType,
+  type MoveInput,
+  type MoveTaskInput,
   type Progress,
+  type ScheduledTask,
   type ScheduleResult,
+  type SprintState,
 } from '@almodeer/schedule';
 
 /** The step between sibling positions, so a task can be added between two others without moving them. */
@@ -27,6 +38,9 @@ export type ScheduleMode = 'auto' | 'manual';
 
 export type TaskRow = {
   id: string;
+  /** When the percent first rose above 0 and when it reached 100 (migration 0100); read where the plan is. */
+  actual_start_on?: string | null;
+  actual_finish_on?: string | null;
   parent_id: string | null;
   position: number;
   name: string;
@@ -45,6 +59,53 @@ export type TaskRow = {
   owed_to_party_id: string | null;
   version: number;
   comments: number;
+  /** Work in sprints (docs/delivery-and-agile.md section 6.1): every row of a plan that runs no sprint is a task. */
+  kind: TaskKind;
+  in_sprints: boolean;
+  planned_sprints: number | null;
+  sprint_id: string | null;
+  /** Points, as the database's numeric gives it. */
+  estimate: string | null;
+  /** Its place in the backlog: a backlog item has one, any other row none. */
+  backlog_rank: string | null;
+  /** The release a backlog item is planned for. */
+  release_id: string | null;
+};
+
+/** The kind of a row of the plan: a task, or an epic, story or bug of work in sprints. */
+export type TaskKind = 'task' | 'epic' | 'story' | 'bug';
+
+/** A sprint as the Schedule reads it: its name, dates and state, and the phase it sits in on a Mixed project. */
+export interface SprintLaneRow {
+  id: string;
+  number: number;
+  /** The team's name, or null for "Sprint {n}" in the reader's language. */
+  name: string | null;
+  startsOn: string;
+  endsOn: string;
+  state: SprintState;
+  phaseId: string | null;
+}
+
+/** A release and the milestone task it delivers, which the Schedule marks with it and places on its planned date (section 17.1). */
+export type ReleaseRow = {
+  id: string;
+  number: number;
+  name: string | null;
+  milestone_id: string | null;
+  /** The end of the last sprint planned for it, which the managers set (section 8.1). */
+  planned_on: string | null;
+  /** The day it was marked delivered. */
+  delivered_on: string | null;
+};
+
+/** How the work runs, for a project whose work runs in sprints; null for every other project. */
+type AgileRow = {
+  approach: 'agile' | 'hybrid';
+  cadence: 'sprints' | 'flow';
+  sprint_weeks: number;
+  estimates: 'points' | 'items';
+  runs_sprints: boolean;
 };
 
 export type LinkRow = {
@@ -84,6 +145,8 @@ type ProjectRow = {
   version: number;
   manages: boolean;
   role: string | null;
+  /** The first day the progress history covers (migration 0100). */
+  progress_kept_from?: string | null;
 };
 
 type BaselineRow = {
@@ -105,11 +168,27 @@ export interface PlanData {
   /** The project manager's person record. */
   managerPersonId: string | null;
   myUserId: string;
+  /** The day each done task was done, or null when none is recorded (apps/server/src/status/doneDays.ts). */
+  doneDays: ReadonlyMap<string, string | null>;
+  /**
+   * How the work runs and its sprints, on a project whose work runs in sprints; null on every other
+   * project. `done`: what each sprint finished, recorded at its close, and `finished`: in continuous
+   * flow, the day each done item was finished, which the release forecasts are worked out from.
+   */
+  agile: (AgileRow & { sprints: SprintLaneRow[]; releases: ReleaseRow[]; done: ReadonlyMap<string, SprintTotals | null>; finished: ReadonlyMap<string, string> }) | null;
 }
 
-export async function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
+/**
+ * The plan's rows as the person reads them. Within one digest of All my projects, read once and handed
+ * to each route that reads it (apps/server/src/today/shared.ts); everywhere else, read each time.
+ */
+export function readPlan(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
+  return sharedLoad({ userId: myUserId }, `plan:${projectId}`, () => readPlanNow(tx, projectId, myUserId));
+}
+
+async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise<PlanData | null> {
   const project = (
-    await tx.execute<ProjectRow>(sql`select starts_on::text, finishes_on::text, working_weekdays, holidays::text[] as holidays, time_zone, version,
+    await tx.execute<ProjectRow>(sql`select starts_on::text, finishes_on::text, working_weekdays, holidays::text[] as holidays, time_zone, version, progress_kept_from::text,
                                             app.manages_project(id) as manages, app.project_role(id)::text as role
                                      from project where id = ${projectId} and app.sees_plan(id)`)
   ).rows[0];
@@ -117,7 +196,9 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
   // One connection answers one query at a time, so these run in turn.
   const tasks = await tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
                                  t.constraint_date::text, t.deadline::text, t.deadline_source, t.alt_deadline::text, t.alt_deadline_source, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
-                                 (select count(*)::int from task_comment c where c.task_id = t.id) as comments
+                                 t.actual_start_on::text, t.actual_finish_on::text,
+                                 (select count(*)::int from task_comment c where c.task_id = t.id) as comments,
+                                 t.kind::text as kind, t.in_sprints, t.planned_sprints, t.sprint_id, t.estimate::text as estimate, t.backlog_rank, t.release_id
                           from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`);
   const links = await tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
                           where project_id = ${projectId} order by created_at, id`);
@@ -132,6 +213,37 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
                               where b.project_id = ${projectId} order by b.saved_at desc limit 1`);
   const manager = await tx.execute<{ person_id: string }>(sql`select pe.id as person_id from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
                                         where m.project_id = ${projectId} and m.role = 'manager' limit 1`);
+  // Work in sprints: how it runs and its sprints, read only where the project's work runs in sprints, so every other plan reads as it did.
+  const agileRow = (
+    await tx.execute<AgileRow>(sql`select p.approach::text as approach, a.cadence, a.sprint_weeks, a.estimates::text as estimates, app.runs_sprints(p.id) as runs_sprints
+                                   from project p join agile_setup a on a.project_id = p.id
+                                   where p.id = ${projectId} and app.works_agile(p.id) and p.approach in ('agile', 'hybrid')`)
+  ).rows[0];
+  const sprints = agileRow
+    ? (
+        await tx.execute<{ id: string; number: number; name: string | null; starts_on: string; ends_on: string; state: SprintState; phase_id: string | null; done_items: number | null; done_points: string | null; done_unestimated: number | null }>(
+          sql`select id, number, name, starts_on::text, ends_on::text, state::text as state, phase_id, done_items, done_points::text, done_unestimated
+              from sprint where project_id = ${projectId} order by starts_on, number`,
+        )
+      ).rows
+    : [];
+  const releases = agileRow ? (await tx.execute<ReleaseRow>(sql`select id, number, name, milestone_id, planned_on::text, delivered_on::text from release where project_id = ${projectId} order by number`)).rows : [];
+  // In continuous flow, the day each done item last came into done by a move made here, as the status evidence counts it (app.agile_evidence): Jira's history is not the team's pace.
+  const finished =
+    agileRow?.cadence === 'flow'
+      ? (
+          await tx.execute<{ id: string; on: string }>(
+            sql`select f.task_id as id, f.on_day::text as on
+                from (select distinct on (y.task_id) y.task_id, y.on_day, y.cause
+                      from (select st.task_id, st.on_day, st.at, st.id, st.status, st.cause, lag(st.status) over (partition by st.task_id order by st.at, st.id) as before
+                            from item_state st where st.project_id = ${projectId}) y
+                      join plan_task t on t.id = y.task_id and t.status = 'done' and t.backlog_rank is not null
+                      where y.status = 'done' and y.before is distinct from 'done'
+                      order by y.task_id, y.at desc, y.id desc) f
+                where f.cause <> 'jira'`,
+          )
+        ).rows
+      : [];
   return {
     projectId,
     project,
@@ -143,6 +255,16 @@ export async function readPlan(tx: Tx, projectId: string, myUserId: string): Pro
     baseline: baseline.rows[0] ?? null,
     managerPersonId: manager.rows[0]?.person_id ?? null,
     myUserId,
+    doneDays: await doneDays(tx, projectId),
+    agile: agileRow
+      ? {
+          ...agileRow,
+          sprints: sprints.map((r): SprintLaneRow => ({ id: r.id, number: r.number, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, state: r.state, phaseId: r.phase_id })),
+          releases,
+          done: new Map(sprints.map((r) => [r.id, sprintTotals(r.done_items, r.done_points, r.done_unestimated)])),
+          finished: new Map(finished.map((f) => [f.id, f.on])),
+        }
+      : null,
   };
 }
 
@@ -176,11 +298,33 @@ export interface PlanTaskView {
   deadlineSource: string | null;
   /** A second date the contract gives for the same deadline, open with the client until settled. */
   altDeadline: { date: string; source: string | null } | null;
+  /** The contract sets a date for it (`isContractDate` in packages/domain/src/status.ts), whatever its length; false for a summary. */
+  contractDate: boolean;
   percentComplete: number;
   status: TaskStatus;
   notes: string | null;
+  /** The plan's own dates, as linked: "planned". With work late, `finish` is not when it will happen; `expected` is. */
   start: string;
   finish: string;
+  /**
+   * When it is expected if the rest goes to plan: its finish once unfinished work is moved to after today.
+   * An item dated by its sprint takes its sprint's last day. Null once done, and when the plan holds it to a
+   * day that has passed.
+   */
+  expected: string | null;
+  /**
+   * The days what is left of it falls on: its planned dates while they are ahead, and, once they have passed,
+   * the days "Move unfinished work to after today" would give it, from the day the rest of it resumes for
+   * work under way. The workload counts these days, so late work still weighs on someone, on top of what the
+   * Schedule already gives them. Null once done, and for a summary.
+   */
+  left: { start: string; finish: string } | null;
+  /** An epic's items that are in no sprint yet, so have no dates and no rows here, though its progress counts them; null for any other row. */
+  notInSprint: number | null;
+  /** The milestone of a release: when the release is likely to be finished at the pace so far; null for any other row, and with no forecast. */
+  atPace: string | null;
+  /** The day it was done (`doneDays`); null while it is not, and when no day is recorded. A summary's is its last task's. */
+  doneOn: string | null;
   lateStart: string;
   lateFinish: string;
   totalSlack: number;
@@ -194,6 +338,19 @@ export interface PlanTaskView {
   baseline: { start: string; finish: string; duration: number } | null;
   /** Working days later (positive) or earlier than the baseline. */
   variance: { startDays: number; finishDays: number } | null;
+  /**
+   * When it is due (`dueOf` in packages/domain/src/trouble.ts): the contract's deadline, else its finish
+   * in the saved baseline, else its planned finish, and where that comes from. A summary is due when the
+   * contract says, or not at all.
+   */
+  due: string | null;
+  dueSource: DueSource | null;
+  /** Not done and past its due date; the same test as its commitment's. A phase is late while a piece in it is. */
+  late: boolean;
+  /** It has not started, and something before it still keeps it from starting (`waitingOn`). A phase waits when it has fallen back only because its pieces wait. */
+  waiting: boolean;
+  /** Below its plan on its own work: not late, and nothing before it holds it up. A phase is behind while a piece in it is. */
+  behind: boolean;
   /** Everything this task waits for is done (or started, for start-to-start links). */
   ready: boolean;
   /** The tasks it still waits for. */
@@ -202,6 +359,20 @@ export interface PlanTaskView {
   /** The party outside the team the task is owed to, such as the client for a contract milestone. */
   owedToPartyId: string | null;
   version: number;
+  /** Work in sprints (docs/delivery-and-agile.md sections 5.3, 6.1 and 17.1); a task with none of it on every other plan. */
+  kind: TaskKind;
+  /** A top-level row that runs in sprints: one block of its planned sprints. */
+  inSprints: boolean;
+  plannedSprints: number | null;
+  /** The sprint it is dated by: its own, or the item's it is a sub-task of. */
+  sprintId: string | null;
+  /** The team's estimate in points, on a backlog item. */
+  estimate: number | null;
+  /** Dated by its sprint, or by the items it holds, rather than by the engine: links never move it. */
+  sprintDated: boolean;
+  /** When it really started and finished, kept from Phase 4a (docs/foresight.md section 4). */
+  actualStartOn: string | null;
+  actualFinishOn: string | null;
 }
 
 export interface PlanLinkView {
@@ -237,6 +408,8 @@ export interface PlanSnapshot {
   projectFinish: string;
   /** The finish date in the contract, when the project records one. */
   contractFinish: string | null;
+  /** The first day the progress history covers, for a task's actual dates (docs/foresight.md section 4). */
+  progressKeptFrom: string | null;
   calendar: { workingWeekdays: number[]; holidays: string[]; timeZone: string; version: number };
   canEdit: boolean;
   /** The person record of whoever is reading, so the app can show "my tasks". */
@@ -252,16 +425,42 @@ export interface PlanSnapshot {
   managerPersonId: string | null;
   criticalPath: string[];
   issues: Issue[];
-  baseline: { savedAt: Date; savedBy: string | null } | null;
+  baseline: { savedOn: string; savedBy: string | null } | null;
   /**
    * The milestone that carries the contract's finish date (its deadline is the project's "finishes
-   * on" date), such as Go-live: the date the header leads with. Null when no milestone carries it.
+   * on" date), such as Go-live. Null when no milestone carries it. `planned` is the plan's own date, for
+   * the Schedule's cells and the move of unfinished work alone; `expected` is its date if the rest goes to
+   * plan, and `doneOn` the day it was done, never the planned day (E144). Its date at the pace so far is
+   * the finish forecast's, which `status.read` returns.
    */
-  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean } | null;
-  /** Where the plan's own work ends, and the top-level phase that ends last there. */
-  planEnd: { finish: string; phase: string | null };
-  /** Waiting tasks are not counted as behind: what they wait for is (UX-13). */
-  counts: { tasks: number; late: number; behind: number; critical: number; deadlinesMissed: number; done: number };
+  keyDate: { taskId: string; name: string; deadline: string; source: string | null; planned: string; late: boolean; expected: string | null; doneOn: string | null } | null;
+  /** Where the plan's own work ends, and the top-level phase that ends last there; `expected`: where it ends if the rest goes to plan, null once nothing is left. */
+  planEnd: { finish: string; phase: string | null; expected: string | null };
+  /**
+   * `late`: past the due date, as `isLate` tells it. `behind`: less done than planned on work that is
+   * neither waiting nor late (UX-13): what a waiting task waits for is counted, not the task.
+   * `datesMissed`: contract dates that have passed with their work not done; `datesExpectedMissed`: those
+   * still ahead that the work passes even if the rest goes to plan. They are two counts, never one.
+   */
+  counts: { tasks: number; late: number; behind: number; critical: number; datesMissed: number; datesExpectedMissed: number; done: number };
+  /**
+   * Work in sprints (docs/delivery-and-agile.md section 17.1), on a project whose work runs in sprints;
+   * null on every other project. The sprint lane's sprints, and how many backlog items are in no sprint
+   * yet, which are not on the Schedule.
+   */
+  agile: {
+    approach: 'agile' | 'hybrid';
+    /** In continuous flow (3f-b) the Schedule holds milestones and releases, and no lane of sprints: items carry no dates. */
+    cadence: 'sprints' | 'flow';
+    sprintWeeks: number;
+    estimates: 'points' | 'items';
+    /** The managers and the team lead: they lay out planned sprints. */
+    runsSprints: boolean;
+    sprints: SprintLaneRow[];
+    notInSprint: number;
+    /** Each release with a milestone, marked on it: its items done of their scope, in points or, when one has no estimate, in items. */
+    releases: { number: number; name: string | null; milestoneId: string; unit: 'points' | 'items'; done: number; scope: number }[];
+  } | null;
 }
 
 export type WorkloadScope = 'everyone' | 'mine' | null;
@@ -276,12 +475,98 @@ export function workloadScope(project: { manages: boolean; role: string | null }
   return project.role === 'team' && me ? 'mine' : null;
 }
 
-/** Computes the schedule and everything the plan and task screens show. */
-export function computePlan(data: PlanData, today: string): { snapshot: PlanSnapshot; result: ScheduleResult; calendar: Calendar } {
-  const calendar = calendarOf(data.project);
-  const parents = new Set(data.tasks.map((t) => t.parent_id).filter((p): p is string => p !== null));
-  const projectStart = data.project.starts_on ?? today;
-  const result = schedule({
+/** A backlog row of work in sprints: an epic, story or bug, or a task with a place in the backlog. */
+const isBacklogRow = (t: TaskRow) => t.kind !== 'task' || t.backlog_rank !== null;
+
+/** The backlog items under an epic, whether or not they are in a sprint yet. */
+function itemsOf(tasks: readonly TaskRow[], epicId: string): TaskRow[] {
+  return tasks.filter((t) => t.parent_id === epicId).flatMap((t) => [...(t.backlog_rank !== null && t.kind !== 'epic' ? [t] : []), ...itemsOf(tasks, t.id)]);
+}
+
+/** What the engine needs to schedule a plan whose work runs in sprints: its phases, items and sprints, and each phase's progress. */
+export function sprintPartsOf(data: PlanData, agile: NonNullable<PlanData['agile']>) {
+  const phases = data.tasks.filter((t) => t.in_sprints && t.parent_id === null);
+  const phaseIds = new Set(phases.map((p) => p.id));
+  const parentOf = new Map(data.tasks.map((t) => [t.id, t.parent_id]));
+  const phaseOf = (id: string): string | null => {
+    for (let at = parentOf.get(id) ?? null; at; at = parentOf.get(at) ?? null) if (phaseIds.has(at)) return at;
+    return null;
+  };
+  const items = data.tasks.filter(isBacklogRow);
+  const work = items.filter((t) => t.kind !== 'epic' && t.backlog_rank !== null);
+  /** Points done of scope, or items done of all when one has no estimate or the project counts items (decision E48). */
+  const doneShare = (list: TaskRow[]): number => {
+    if (list.length === 0) return 0;
+    const byItems = agile.estimates === 'items' || list.some((i) => i.estimate === null);
+    const size = (i: TaskRow) => (byItems ? 1 : Number(i.estimate));
+    const total = list.reduce((n, i) => n + size(i), 0);
+    return total === 0 ? 0 : (100 * list.filter((i) => i.status === 'done').reduce((n, i) => n + size(i), 0)) / total;
+  };
+  const percentOf = new Map<string, number>();
+  for (const p of phases) percentOf.set(p.id, doneShare(work.filter((i) => phaseOf(i.id) === p.id)));
+  return {
+    parts: { phases: phases.map((p) => ({ id: p.id, plannedSprints: p.planned_sprints ?? 1 })), items: items.map((t) => ({ id: t.id, sprintId: t.sprint_id })), sprints: agile.sprints, sprintWeeks: agile.sprint_weeks },
+    /** A phase's progress: its items' points done of their scope (section 5.3). */
+    percentOf,
+    doneShare,
+  };
+}
+
+/**
+ * Where each milestone a release delivers is held (docs/delivery-and-agile.md sections 8.1 and 17.1):
+ * no earlier than the release's planned date, the end of the last sprint planned for it, so the
+ * Schedule, the plan set and the reports plan the handover where the release is planned. Its links can
+ * still put it later. Empty on a project whose work does not run in sprints.
+ */
+export function releaseHolds(data: Pick<PlanData, 'agile'>): Map<string, string> {
+  const holds = new Map<string, string>();
+  for (const r of data.agile?.releases ?? []) if (r.milestone_id && r.planned_on) holds.set(r.milestone_id, r.planned_on);
+  return holds;
+}
+
+/**
+ * A task's constraint as the Schedule uses it: a milestone a release delivers starts no earlier than
+ * the release's planned date (releaseHolds), unless the person fixed its date themselves (a manual
+ * milestone, or a constraint other than "as soon as possible" or a sooner "start no earlier than").
+ */
+export function heldConstraint(t: Pick<TaskRow, 'id' | 'mode' | 'constraint_type' | 'constraint_date'>, holds: ReadonlyMap<string, string>): { type: ConstraintType; date: string | null } {
+  const own = { type: t.constraint_type, date: t.constraint_date };
+  const hold = holds.get(t.id);
+  if (!hold || t.mode === 'manual') return own;
+  if (own.type === 'ASAP' || (own.type === 'SNET' && own.date !== null && own.date < hold)) return { type: 'SNET', date: hold };
+  return own;
+}
+
+/**
+ * The mark each release puts on the milestone it delivers (section 17.1), "Release 1 · 60 of 96
+ * points": its items' points done of their scope, or items when one has no estimate or the project
+ * counts items (decision E48).
+ */
+function releaseMarks(data: PlanData, agile: NonNullable<PlanData['agile']>): NonNullable<PlanSnapshot['agile']>['releases'] {
+  const rows = new Set(data.tasks.map((t) => t.id));
+  return agile.releases.flatMap((r) => {
+    if (!r.milestone_id || !rows.has(r.milestone_id)) return [];
+    const own = data.tasks.filter((t) => t.release_id === r.id && t.backlog_rank !== null && t.kind !== 'epic');
+    const unit = agile.estimates === 'points' && own.every((i) => i.estimate !== null) ? 'points' : 'items';
+    // Tenths of a point, so sums of one-decimal estimates stay exact.
+    const size = (i: TaskRow) => (unit === 'points' ? Math.round(Number(i.estimate) * 10) : 10);
+    const sum = (list: TaskRow[]) => list.reduce((n, i) => n + size(i), 0) / 10;
+    return [{ number: r.number, name: r.name, milestoneId: r.milestone_id, unit, done: sum(own.filter((i) => i.status === 'done')), scope: sum(own) }];
+  });
+}
+
+/**
+ * The Schedule of a plan whose work runs in sprints (docs/delivery-and-agile.md sections 5.3 and
+ * 17.1; decision E47): each phase that runs in sprints is one block of its planned sprints, scheduled
+ * by the engine with its links like any task, its progress its items' points done of their scope; each
+ * item in a sprint takes its sprint's first and last day, never moved by links; an epic spans its
+ * items' sprints; an item in no sprint has no dates and is not on the Schedule. The rows it returns are
+ * in the outline's order, with the outline's numbers over the rows shown.
+ */
+function sprintPlan(data: PlanData, agile: NonNullable<PlanData['agile']>, calendar: Calendar, projectStart: string, today: string): { result: ScheduleResult; dated: Set<string>; sprintOf: Map<string, string | null> } {
+  const { parts, percentOf, doneShare } = sprintPartsOf(data, agile);
+  const holds = releaseHolds(data);
+  const result = sprintSchedule({
     projectStart,
     calendar,
     statusDate: today,
@@ -292,18 +577,148 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       duration: t.duration,
       mode: t.mode,
       start: t.manual_start,
-      constraint: { type: t.constraint_type, date: t.constraint_date },
+      constraint: heldConstraint(t, holds),
       deadline: t.deadline,
-      percentComplete: t.percent_complete,
+      percentComplete: percentOf.get(t.id) ?? t.percent_complete,
     })),
-    links: data.links.map((l) => ({
-      id: l.id,
-      predecessorId: l.predecessor_id,
-      successorId: l.successor_id,
-      type: l.type,
-      lag: { value: l.lag, unit: l.lag_unit },
-    })),
+    links: data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } })),
+    ...parts,
   });
+
+  // The rows shown: those the engine scheduled, and those in sprints that have dates.
+  const engine = new Map(result.schedule.tasks.map((t) => [t.id, t]));
+  const datedRows = new Map(result.dated.filter((d) => d.start !== null && d.finish !== null).map((d) => [d.id, d]));
+  // A row is shown only under rows that are shown, so the outline never names a parent it leaves out.
+  const dated = (id: string) => engine.has(id) || datedRows.has(id);
+  const parentOf = new Map(data.tasks.map((t) => [t.id, t.parent_id]));
+  const under = (id: string): boolean => {
+    for (let at = parentOf.get(id) ?? null; at; at = parentOf.get(at) ?? null) if (!dated(at)) return false;
+    return true;
+  };
+  const shown = data.tasks.filter((t) => dated(t.id) && under(t.id));
+  const tree = outline(shown.map((t) => ({ id: t.id, parentId: t.parent_id, order: t.position })));
+  const byId = new Map(data.tasks.map((t) => [t.id, t]));
+  const tasks = tree.map((entry): ScheduledTask => {
+    const own = engine.get(entry.id);
+    const summary = entry.childIds.length > 0;
+    if (own) return { ...own, wbs: entry.wbs, level: entry.level, summary };
+    const d = datedRows.get(entry.id)!;
+    const row = byId.get(entry.id)!;
+    const start = d.start!;
+    const finish = d.finish!;
+    // An epic's progress is its items' points done of their scope, in a sprint or not (decision E48); an item keeps its own.
+    const items = row.kind === 'epic' ? itemsOf(data.tasks, entry.id) : [];
+    const percentComplete = items.length > 0 ? doneShare(items) : row.percent_complete;
+    const done = items.length > 0 ? percentComplete >= 100 : row.status === 'done' || percentComplete >= 100;
+    return {
+      id: entry.id,
+      summary,
+      milestone: false,
+      wbs: entry.wbs,
+      level: entry.level,
+      start,
+      finish,
+      duration: calendar.workdaysBetween(start, finish) + 1,
+      earlyStart: start,
+      earlyFinish: finish,
+      lateStart: start,
+      lateFinish: finish,
+      totalSlack: 0,
+      freeSlack: 0,
+      critical: false,
+      percentComplete,
+      deadlineMissed: row.deadline !== null && finish > row.deadline,
+      // A sprint's work does not move evenly, so an item in a sprint is never behind (section 17.2): the burndown answers for the sprint.
+      progress: done ? 'done' : start > today ? 'not_started' : 'on_track',
+    };
+  });
+  const finishes = tasks.map((t) => t.finish).sort();
+  return {
+    result: { ...result.schedule, projectFinish: [result.schedule.projectFinish, finishes.at(-1) ?? result.schedule.projectFinish].sort().at(-1)!, tasks },
+    dated: new Set(shown.filter((t) => datedRows.has(t.id)).map((t) => t.id)),
+    sprintOf: new Map(result.dated.map((d) => [d.id, d.sprintId])),
+  };
+}
+
+/**
+ * The plan's tasks and links in the engine's terms for moving unfinished work, as computePlan schedules
+ * them. On a plan whose work runs in sprints, items in sprints stay where their sprint is and a phase whose
+ * first sprint has started is kept: a sprint is a time box, and an item it does not finish moves at the
+ * sprint's close (docs/delivery-and-agile.md section 17.1).
+ */
+export function moveInput(data: PlanData, today: string): MoveInput {
+  const calendar = calendarOf(data.project);
+  const sprinted = data.agile ? sprintPartsOf(data, data.agile) : null;
+  const holds = releaseHolds(data);
+  const tasks = data.tasks.map(
+    (t): MoveTaskInput => ({
+      id: t.id,
+      parentId: t.parent_id,
+      order: t.position,
+      duration: t.duration,
+      mode: t.mode,
+      start: t.manual_start,
+      // A release's milestone is held to the release's planned date, as computePlan holds it; what the move writes back is measured from the stored row.
+      constraint: heldConstraint(t, holds),
+      deadline: t.deadline,
+      percentComplete: sprinted?.percentOf.get(t.id) ?? t.percent_complete,
+      status: t.status,
+    }),
+  );
+  const links = data.links.map((l) => ({ id: l.id, predecessorId: l.predecessor_id, successorId: l.successor_id, type: l.type, lag: { value: l.lag, unit: l.lag_unit } }));
+  const base = { projectStart: data.project.starts_on ?? today, calendar, today };
+  if (!sprinted) return { ...base, tasks, links };
+  const prepared = sprintEngineInput(tasks, links, sprinted.parts, calendar);
+  return { ...base, tasks: prepared.tasks, links: prepared.links, keep: prepared.started };
+}
+
+/** When each release's milestone is likely at the pace so far, by milestone: the releases' own forecasts, as the status rule and the release's page read them. */
+function releaseDates(data: PlanData, calendar: Calendar, today: string): Map<string, string> {
+  const agile = data.agile;
+  if (!agile) return new Map();
+  const releases = agile.releases.map((r) => ({ id: r.id, number: r.number, name: r.name ?? '', milestoneId: r.milestone_id, plannedOn: r.planned_on, deliveredOn: r.delivered_on }));
+  const items = data.tasks
+    .filter((t) => t.backlog_rank !== null && t.kind !== 'epic')
+    .map((t) => ({ id: t.id, releaseId: t.release_id, estimateTenths: tenthsOf(t.estimate), done: t.status === 'done' }));
+  const forecasts =
+    agile.cadence === 'flow'
+      ? flowReleaseForecasts({ today, releases, items, finished: agile.finished, calendar })
+      : releaseForecasts({ today, releases, items, sprints: agile.sprints.map((x) => ({ ...x, done: agile.done.get(x.id) ?? null })), estimates: agile.estimates, sprintWeeks: agile.sprint_weeks, calendar });
+  return new Map(forecasts.flatMap((f) => (f.milestoneId && f.likely ? [[f.milestoneId, f.likely] as const] : [])));
+}
+
+/** Computes the schedule and everything the plan and task screens show. */
+export function computePlan(data: PlanData, today: string): { snapshot: PlanSnapshot; result: ScheduleResult; calendar: Calendar } {
+  const calendar = calendarOf(data.project);
+  const projectStart = data.project.starts_on ?? today;
+  const sprinted = data.agile ? sprintPlan(data, data.agile, calendar, projectStart, today) : null;
+  const result =
+    sprinted?.result ??
+    schedule({
+      projectStart,
+      calendar,
+      statusDate: today,
+      tasks: data.tasks.map((t) => ({
+        id: t.id,
+        parentId: t.parent_id,
+        order: t.position,
+        duration: t.duration,
+        mode: t.mode,
+        start: t.manual_start,
+        constraint: { type: t.constraint_type, date: t.constraint_date },
+        deadline: t.deadline,
+        percentComplete: t.percent_complete,
+      })),
+      links: data.links.map((l) => ({
+        id: l.id,
+        predecessorId: l.predecessor_id,
+        successorId: l.successor_id,
+        type: l.type,
+        lag: { value: l.lag, unit: l.lag_unit },
+      })),
+    });
+  // A summary has rows under it on the Schedule: on a plan in sprints, the rows shown.
+  const parents = sprinted ? new Set(result.tasks.filter((t) => t.summary).map((t) => t.id)) : new Set(data.tasks.map((t) => t.parent_id).filter((p): p is string => p !== null));
 
   const rowOf = new Map(result.tasks.map((t, i) => [t.id, i + 1]));
   const byId = new Map(data.tasks.map((t) => [t.id, t]));
@@ -320,25 +735,26 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     assigned.set(a.task_id, list);
   }
 
+  // The plan once unfinished work is moved to after today, and each release at its pace: when things are expected.
+  const move = moveUnfinishedWork(moveInput(data, today));
+  const moved = move.after;
+  const movedDates = new Map(moved.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
+  // Where the unfinished work whose dates have passed goes; what follows it keeps its own planned dates here.
+  const caughtUp = new Map(move.edits.map((e) => [e.taskId, { start: e.how === 'resumes' ? move.from : movedDates.get(e.taskId)!.start, finish: movedDates.get(e.taskId)!.finish }]));
+  const paceOf = releaseDates(data, calendar, today);
+  const ahead = (on: string | null | undefined) => (on && on >= today ? on : null);
+
   const planOrder = new Map(result.tasks.map((t, i) => [t.id, i]));
   const tasks = result.tasks.map((s): PlanTaskView => {
     const row = byId.get(s.id)!;
     const summary = parents.has(s.id);
     const links = (incoming.get(s.id) ?? []).filter((l) => !parents.has(l.predecessor_id) && !summary);
-    // Finish-to-start waits for the work before to be done; start-to-start waits for it to start.
-    // Finish-to-finish and start-to-finish limit the end, not the start, so they never hold a task back.
-    const waitingOn = links
-      .filter((l) => {
-        const before = byId.get(l.predecessor_id);
-        if (!before) return false;
-        if (l.type === 'FS') return before.status !== 'done';
-        if (l.type === 'SS') return before.status === 'not_started';
-        return false;
-      })
-      .map((l) => l.predecessor_id)
+    const waitingOn = waitingOnOf(links.map((l) => ({ predecessorId: l.predecessor_id, type: l.type })), (id) => byId.get(id)?.status)
       // In the plan's own order, so the task named first is the same every time (links made at once have no order of their own).
       .sort((a, b) => (planOrder.get(a) ?? 0) - (planOrder.get(b) ?? 0));
     const saved = data.baseline?.tasks[s.id] ?? null;
+    const status = summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status;
+    const { due, dueSource } = summary && !row.deadline ? { due: null, dueSource: null } : dueOf({ deadline: row.deadline, baselineFinish: saved?.finish ?? null, finish: s.finish });
     return {
       id: s.id,
       parentId: row.parent_id,
@@ -355,11 +771,16 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       deadline: row.deadline,
       deadlineSource: row.deadline ? row.deadline_source : null,
       altDeadline: row.alt_deadline ? { date: row.alt_deadline, source: row.alt_deadline_source } : null,
+      contractDate: false,
       percentComplete: s.percentComplete,
-      status: summary ? (s.percentComplete >= 100 ? 'done' : s.percentComplete > 0 ? 'in_progress' : 'not_started') : row.status,
+      status,
       notes: row.notes,
       start: s.start,
       finish: s.finish,
+      expected: status === 'done' ? null : ahead(sprinted?.dated.has(s.id) ? s.finish : movedDates.get(s.id)?.finish),
+      left: status === 'done' || summary ? null : (caughtUp.get(s.id) ?? { start: s.start, finish: s.finish }),
+      atPace: status === 'done' ? null : ahead(paceOf.get(s.id)),
+      doneOn: summary || status !== 'done' ? null : (data.doneDays.get(s.id) ?? null),
       lateStart: s.lateStart,
       lateFinish: s.lateFinish,
       totalSlack: s.totalSlack,
@@ -374,21 +795,66 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
       assignees: summary ? [] : (assigned.get(s.id) ?? []),
       baseline: saved,
       variance: saved ? variance(s, saved, calendar) : null,
+      due,
+      dueSource,
+      late: !summary && isLate({ status, due }, today),
+      waiting: !summary && isWaiting({ status, waitingOn }),
+      behind: false,
       ready: !summary && row.status !== 'done' && waitingOn.length === 0,
       waitingOn,
       commentCount: row.comments,
       owedToPartyId: summary ? null : row.owed_to_party_id,
+      actualStartOn: summary ? null : (row.actual_start_on ?? null),
+      actualFinishOn: summary ? null : (row.actual_finish_on ?? null),
       version: row.version,
+      kind: row.kind,
+      notInSprint: row.kind === 'epic' && data.agile?.runs_sprints ? itemsOf(data.tasks, s.id).filter((t) => t.sprint_id === null && t.status !== 'done').length : null,
+      inSprints: row.in_sprints,
+      plannedSprints: row.planned_sprints,
+      sprintId: sprinted?.sprintOf.get(s.id) ?? null,
+      estimate: row.estimate === null ? null : Number(row.estimate),
+      sprintDated: sprinted?.dated.has(s.id) ?? false,
     };
   });
 
+  // A summary was done on the day its last task was; with a day missing among them, on none that is known.
+  const under = new Map<string, PlanTaskView[]>();
+  for (const t of tasks) if (t.parentId) under.set(t.parentId, [...(under.get(t.parentId) ?? []), t]);
+  for (const t of [...tasks].reverse()) {
+    if (!t.summary || t.status !== 'done') continue;
+    const days = (under.get(t.id) ?? []).map((c) => c.doneOn);
+    if (days.length > 0 && days.every((d): d is string => d !== null)) t.doneOn = [...days].sort().at(-1)!;
+  }
+
+  // Work behind is below its plan with nothing before it to wait for (`troubleOf`). A phase says what its own
+  // pieces say: late or behind when one of them is, and otherwise waiting when it has fallen back only because
+  // its pieces wait, so its word never disagrees with the plan's counts.
+  const fallenBack = (t: PlanTaskView) => t.progress === 'behind' || t.progress === 'late';
+  for (const t of tasks) t.behind = !t.summary && t.status !== 'done' && !t.late && !t.waiting && fallenBack(t);
+  for (const t of [...tasks].reverse()) {
+    if (!t.summary || t.status === 'done') continue;
+    const pieces = under.get(t.id) ?? [];
+    t.late = pieces.some((c) => c.late);
+    t.behind = pieces.some((c) => c.behind);
+    t.waiting = !t.late && !t.behind && fallenBack(t) && pieces.some((c) => c.waiting);
+  }
+
   const leaves = tasks.filter((t) => !t.summary);
+  // Where the work ends if the rest goes to plan: the moved plan's end, or an item's sprint when that is later.
+  const open = leaves.filter((t) => t.status !== 'done');
+  const expectedEnd = open.length === 0 ? null : ahead([moved.projectFinish, ...open.flatMap((t) => (t.expected ? [t.expected] : []))].sort().at(-1));
   const me = data.people.find((p) => p.user_id === data.myUserId);
   const contractFinish = data.project.finishes_on;
   // The last-planned milestone due on the contract's finish date, when there are several.
   const key = contractFinish
     ? leaves.filter((t) => t.milestone && t.deadline === contractFinish).sort((a, b) => b.finish.localeCompare(a.finish))[0]
     : undefined;
+  // A contract date with two dates open counts by the earlier, as the reminder and the status rule do.
+  const contractDue = (t: PlanTaskView) => contractDatesOf({ ...t, altDeadline: t.altDeadline?.date ?? null, altDeadlineSource: t.altDeadline?.source ?? null }, t.id === key?.id)[0]?.date;
+  for (const t of leaves) t.contractDate = contractDue(t) !== undefined;
+  const dated = open.filter((t) => t.contractDate);
+  const missed = dated.filter((t) => contractDue(t)! < today);
+  const expectedMissed = dated.filter((t) => contractDue(t)! >= today && t.expected !== null && t.expected > contractDue(t)!);
   const lastPhase = tasks.filter((t) => t.parentId === null && t.finish === result.projectFinish).at(-1);
   const snapshot: PlanSnapshot = {
     projectId: data.projectId,
@@ -396,6 +862,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     projectStart: result.projectStart,
     projectFinish: result.projectFinish,
     contractFinish,
+    progressKeptFrom: data.project.progress_kept_from ?? null,
     calendar: {
       workingWeekdays: [...data.project.working_weekdays].sort((a, b) => a - b),
       holidays: data.project.holidays,
@@ -429,19 +896,32 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
     managerPersonId: data.managerPersonId,
     criticalPath: result.criticalPath,
     issues: result.issues,
-    baseline: data.baseline ? { savedAt: new Date(data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
+    baseline: data.baseline ? { savedOn: projectDayOf({ today, timeZone: data.project.time_zone, now: new Date() }, data.baseline.saved_at), savedBy: data.baseline.saved_by } : null,
     keyDate: key
-      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline! }
+      ? { taskId: key.id, name: key.name, deadline: key.deadline!, source: key.deadlineSource, planned: key.finish, late: key.finish > key.deadline!, expected: key.expected, doneOn: key.doneOn }
       : null,
-    planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null },
+    planEnd: { finish: result.projectFinish, phase: lastPhase?.name ?? null, expected: expectedEnd },
     counts: {
       tasks: leaves.length,
-      late: leaves.filter((t) => t.progress === 'late').length,
-      behind: leaves.filter((t) => t.progress === 'behind' && t.waitingOn.length === 0).length,
-      critical: leaves.filter((t) => t.critical).length,
-      deadlinesMissed: tasks.filter((t) => t.deadlineMissed).length,
+      late: leaves.filter((t) => t.late).length,
+      behind: leaves.filter((t) => t.behind).length,
+      critical: leaves.filter((t) => t.critical && t.status !== 'done').length,
+      datesMissed: missed.length,
+      datesExpectedMissed: expectedMissed.length,
       done: leaves.filter((t) => t.status === 'done').length,
     },
+    agile: data.agile
+      ? {
+          approach: data.agile.approach,
+          cadence: data.agile.cadence,
+          sprintWeeks: data.agile.sprint_weeks,
+          estimates: data.agile.estimates,
+          runsSprints: data.agile.runs_sprints,
+          sprints: data.agile.cadence === 'flow' ? [] : data.agile.sprints,
+          notInSprint: data.agile.cadence === 'flow' ? 0 : data.tasks.filter((t) => t.backlog_rank !== null && t.kind !== 'epic' && t.sprint_id === null && t.status !== 'done').length,
+          releases: releaseMarks(data, data.agile),
+        }
+      : null,
   };
   return { snapshot, result, calendar };
 }

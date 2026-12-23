@@ -1,0 +1,112 @@
+/**
+ * The facts of the frame round every page (frameFacts.ts), read for the person and the project that is open. Who is offered which
+ * space and page is navOrder's to say, and the number on Today is the one its page counts (badges.ts).
+ */
+import { useMemo } from 'react';
+import { usePathname } from 'expo-router';
+import { runsProject } from '@almodeer/domain';
+import { pluralise, type Messages } from '@almodeer/i18n';
+import type { FrameFacts, PageLink, Space } from '../kit';
+import { KNOWLEDGE_HOME } from '../knowledge/place';
+import { ORGANISATION_HOME, ORG_PAGE_HREF, organisationPages } from '../organisation/pages';
+import { useFinish } from '../plan/finish';
+import { useProject } from '../screens/hooks';
+import { useSession, type Organisation } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { initialsOf } from '../ui';
+import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
+import { useNavBadges } from './badges';
+import { aroundOf, goLiveOf, hereOf } from './frameFacts';
+import { PAGES, useAllProjectsShown, useInOrganisation, useNav } from './nav';
+import { groupsOf, REHEARSAL } from './navOrder';
+
+/** A client's or a vendor's representative, who has no Deputy and reads no forecast. */
+export function useGuest(): boolean {
+  const { projectRole } = useSession();
+  return projectRole === 'client_rep' || projectRole === 'vendor_rep';
+}
+
+/** An organisation by its name; a person's own space has none. */
+export function orgName(m: Messages, org: Pick<Organisation, 'kind' | 'name'>): string {
+  return org.kind === 'personal' ? m.account.personal : org.name;
+}
+
+/** The words of the invitations to other organisations that wait for the person. */
+export function useInvited(): string | null {
+  const { locale, m } = useTheme();
+  const { me } = useSession();
+  return me.pending.length ? pluralise(locale, m.overview.pendingInvitations, me.pending.length) : null;
+}
+
+/** The organisation's own area, whose two spaces are its projects and its other pages. */
+function useOrganisationSpaces(): Space[] {
+  const { m } = useTheme();
+  const { orgRole, projects } = useSession();
+  return useMemo(() => {
+    const running = projects.filter((p) => !p.archivedOn);
+    const offered = organisationPages(orgRole);
+    const pages = offered.filter((page) => page !== 'projects');
+    const w = m.projects.organisation;
+    return [
+      ...(offered.includes('projects')
+        ? [{ id: 'projects', words: w.pages.projects, href: ORG_PAGE_HREF.projects, icon: SquaresFourIcon, groups: [running.map((p) => ({ id: p.id, words: p.name, href: `${ORG_PAGE_HREF.projects}/${p.id}`, record: true }))] }]
+        : []),
+      ...(pages.length ? [{ id: 'organisation', words: w.title, href: ORGANISATION_HOME, icon: BuildingsIcon, groups: [pages.map((id) => ({ id, words: w.pages[id], href: ORG_PAGE_HREF[id] }))] }] : []),
+    ];
+  }, [m, orgRole, projects]);
+}
+
+/** The project's spaces and their pages; under Today, while it is every project's, those projects. */
+function useProjectSpaces(allShown: boolean): Space[] {
+  const { m } = useTheme();
+  const { projectRole, held, setProject } = useSession();
+  const { spaces } = useNav();
+  const manages = runsProject(projectRole);
+  return useMemo(() => {
+    const projects: PageLink[] = held.projects.map((p) => ({ id: p.id, words: p.name, onPress: () => setProject(p.id), record: true }));
+    return spaces.map(({ key, icon, label, href, pages }): Space => {
+      const own = groupsOf(key, pages.map((p) => p.key), manages).map((group) =>
+        group.map((page): PageLink => (page === 'rehearsal' ? { id: page, words: m.rehearsal.title, href: REHEARSAL } : { id: page, words: PAGES[page].label(m), href: PAGES[page].href })),
+      );
+      return { id: key, words: label(m), href, icon, groups: key !== 'today' ? own : allShown ? [projects] : [] };
+    });
+  }, [m, spaces, manages, allShown, held.projects, setProject]);
+}
+
+export function useFrameFacts(waiting: number): FrameFacts {
+  const { m } = useTheme();
+  const pathname = usePathname();
+  const { me, org, orgRole, project, projects, projectsLoading: loading, held } = useSession();
+  const inOrganisation = useInOrganisation();
+  const allShown = useAllProjectsShown();
+  const guest = useGuest();
+  const invited = useInvited();
+  const needs = useNavBadges().today?.count ?? 0;
+  const details = useProject().data;
+  const { finish, loading: reading } = useFinish(project?.id);
+  const running = projects.filter((p) => !p.archivedOn).length;
+  const organisation = useOrganisationSpaces();
+  const own = useProjectSpaces(allShown);
+  return useMemo(() => {
+    const spaces = inOrganisation ? organisation : loading ? [] : own;
+    return {
+      around: aroundOf({
+        loading,
+        inOrganisation,
+        allShown,
+        held: held.projects.length,
+        project: project ? { name: project.name, initials: initialsOf(project.name) } : null,
+        goLive: details && !reading ? goLiveOf(finish, details) : null,
+        org: { name: orgName(m, org), projects: running },
+      }),
+      spaces,
+      // Knowledge is the organisation's, for its members (docs/knowledge-and-archive.md section 3.4).
+      others: orgRole === 'guest' ? [] : [{ id: 'knowledge', words: m.knowledge.nav.knowledge, href: KNOWLEDGE_HOME, icon: BookOpenTextIcon }],
+      here: hereOf(pathname, spaces),
+      needs,
+      deputy: project && !inOrganisation && !guest ? { waiting } : null,
+      me: { name: me.user.name, initials: initialsOf(me.user.name), side: 'you' },
+      invited,
+    };
+  }, [m, pathname, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, details, finish, reading, organisation, own, waiting]);
+}

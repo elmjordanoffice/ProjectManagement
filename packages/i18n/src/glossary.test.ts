@@ -13,6 +13,9 @@ function leaves(obj: unknown, prefix = ''): [string, string][] {
   });
 }
 
+/** Estimate strings of work in sprints: the counted points, the estimates setting, the forecast's method in points, and the points done a custom report counts. */
+const isEstimate = (key: string) => (key.startsWith('agile.') && /points/i.test(key)) || /\.points_done(\.|$)/.test(key);
+
 interface Rule {
   /** The idea, in English, and the Arabic word kept for it. */
   idea: string;
@@ -23,14 +26,28 @@ interface Rule {
   allowed?: (key: string, value: string) => boolean;
 }
 
+/** Facts Deputy reads in the recorded habit set, in the words they were recorded with. */
+const RECORDED_AT_RISK = new Set(['privateReview.facts.at_risk', 'privateReview.facts.at_risk_late', 'privateReview.facts.overdue_no_sign']);
+
 const RULES: Rule[] = [
+  // The forecast's chances are counted from the project's own stretches; «احتمالية» reads as a stated probability (docs/foresight.md section 16.2).
+  { idea: 'chances', use: 'الفرص', rejects: /احتمالي/ },
   { idea: 'fact', use: 'معلومة', rejects: /حقيقة|حقائق|حقيقت/ },
   // "ملخص" is a summary written after a meeting; a plan's own Summary section is one.
   { idea: 'meeting brief', use: 'إحاطة', rejects: /ملخص/, allowed: (key) => key.startsWith('planSections.') },
   // Deputy's drafts are progress updates; an owner's own answer is a check-in.
   { idea: 'check-in', use: 'تقدير', rejects: /تحديث/, allowed: (_, value) => !/تحديث/.test(value.replace(/تحديث(?:ات|ًا)? (?:ال|لل)تقدم/g, '')) },
-  // The kickoff deck has talking points of its own.
-  { idea: 'second-opinion point', use: 'ملاحظة', rejects: /(?<![\u0621-\u064A])(?:ال|لل|و|ب)?(?:نقطة|نقطت|نقاط)/, allowed: (key) => key === 'kickoff.points' || key === 'kickoff.pointsHelp' },
+  // The kickoff deck has talking points of its own, and estimates are the one other place the word is used (step 3f).
+  {
+    idea: 'second-opinion point',
+    use: 'ملاحظة',
+    rejects: /(?<![\u0621-\u064A])(?:ال|لل|و|ب)?(?:نقطة|نقطت|نقاط)/,
+    allowed: (key) => key === 'kickoff.points' || key === 'kickoff.pointsHelp' || isEstimate(key),
+  },
+  // A sprint is plain Arabic, «دورة», never the transliteration (docs/delivery-and-agile.md section 5.1).
+  { idea: 'sprint', use: 'دورة، دورات', rejects: /سبرنت/ },
+  // An epic is a piece of work, «محور»: «ملحمة» names a story told in verse.
+  { idea: 'epic', use: 'محور، محاور', rejects: /ملحم/ },
   { idea: 'milestone', use: 'معلَم، معالم', rejects: /معلم(?!َ)|مرحلة رئيسية|مراحل رئيسية/ },
   { idea: 'draft', use: 'مسودة، مسودات', rejects: /مسوّد/ },
   { idea: 'slack', use: 'الفائض الزمني', rejects: /فسحة/ },
@@ -46,9 +63,63 @@ const RULES: Rule[] = [
   { idea: 'past its date', use: 'فات موعده', rejects: /(?:^|\s)تجاوز[تا]?\s[^.،:]*موعد/ },
   // The review card names who owes an obligation "الملتزم به"; a bare "على:" said the same thing another way.
   { idea: 'owed by', use: 'الملتزم به', rejects: /^على: / },
+  // The private review's own words are «تدوينك الخاص»: «ملاحظات» is the second opinion's points (docs/foresight.md section 16.2).
+  { idea: 'the private review’s own words', use: 'تدوينك الخاص', rejects: /ملاحظات/, allowed: (key) => !key.startsWith('privateReview.') },
   { idea: 'our side of the contract', use: 'مزوّد الخدمة', rejects: /المورّد|المورد/, allowed: (key) => !key.startsWith('itemValues.owedBy.') },
   { idea: 'a plan, beside the Documents page', use: 'خطة، المستندات', rejects: /وثائق|وثيقة/ },
+  // The portfolio counts and never rates: «تقييم» reads as a rating (docs/closure-and-portfolio.md section 14.2).
+  { idea: 'the portfolio’s counts, never a rating', use: 'أعداد', rejects: /تقييم/, allowed: (key) => !key.startsWith('portfolio.') },
+  // A benefit realised «تحققت»: «إنجاز» is the word for done and for percent complete (docs/closure-and-portfolio.md section 14.2).
+  { idea: 'a benefit realised', use: 'تحققت', rejects: /إنجاز|أُنجز|منجز/, allowed: (key) => !key.startsWith('benefits.') },
+  // A closure pack is «حزمة الإغلاق», or «الحزمة»; a file is «ملف», so the pack is never «ملف» (decision of 20 December 2026).
+  { idea: 'closure pack', use: 'حزمة الإغلاق', rejects: /ملفا? (?:ال)?إغلاق|ملفات (?:ال)?إغلاق|لملف الإغلاق/ },
+  // Within the pack's own words «الملف» alone would mean the pack; a file is named for what it is. `document.numbered` is
+  // line H1 as Deputy's recorded evaluation reads it, kept until a live run records again; the page shows `packNumbered`.
+  {
+    idea: 'the pack, within its own words',
+    use: 'الحزمة',
+    rejects: /(?<![\u0621-\u064A])(?:ال|لل|بال|وال|فال)ملف(?![\u0621-\u064A])(?! (?:المضغوط|المهمة))/,
+    allowed: (key) => !key.startsWith('closure.') || key === 'closure.document.numbered',
+  },
+  // The ZIP of a pack and its files is «الملف المضغوط», a file: «حقيبة» reads as a bag, and «حزمة» is the pack itself.
+  { idea: 'package', use: 'الملف المضغوط', rejects: /حقيب/ },
+  // Go-live is «التشغيل» on every page: «الإطلاق» was a second word for it (decision of 20 December 2026).
+  { idea: 'go-live', use: 'التشغيل', rejects: /إطلاق/ },
+  // All my projects has one name, the one search already uses for the same projects (docs/one-today.md section 13.2).
+  { idea: 'All my projects', use: 'كل مشاريعي', rejects: /(?:جميع|كافة) مشاريعي/ },
+  // One word for each fact about a date (docs/architecture.md section 3.19). «متأخر» is kept for behind the plan's pace,
+  // «متأخرة عن وتيرتها», for later than the baseline, and for what the private review caught late: other ideas.
+  {
+    idea: 'late',
+    use: 'فات موعده',
+    rejects: /متأخّ?ر(?!(?:ة|ان|تان)? (?:[^.،؛]* )?عن (?:وتير|خط الأساس))/,
+    allowed: (key) => key === 'privateReview.sections.late' || key === 'privateReview.none.late',
+  },
+  { idea: 'due date', use: 'موعد الاستحقاق', rejects: /تاريخ (?:ال)?استحقاق/ },
+  { idea: 'due line', use: 'الاستحقاق {date}', rejects: /موعد استحقاق «\{name\}» \{/ },
+  { idea: 'needed by', use: 'مطلوب بحلول', rejects: /الموعد المطلوب/ },
+  // A project's status is «معرّض للخطر»; a commitment is «في خطر». The three facts of the private review are read by
+  // Deputy in the recorded habit set, so they stay as recorded until a live run records them again.
+  {
+    idea: 'commitment at risk',
+    use: 'في خطر',
+    rejects: /معرّ?ض/,
+    allowed: (key) => key === 'reporting.status.words.at_risk' || key.startsWith('portfolio.sentence.') || RECORDED_AT_RISK.has(key),
+  },
+  // Only what a person said blocks them, from a stand-up.
+  { idea: 'stuck', use: 'متعثّر', rejects: /تعثّ?ر/, allowed: (key) => /^(?:trouble\.stuck|agile\.(?:board|standup|since)\.|rituals\.|sprints\.sprint\.things\.)/.test(key) },
 ];
+
+/**
+ * Phase 5's words and the link pages address their reader without a gender (decision of 20 December 2026): no
+ * imperative such as «اطلب», and no «تملك» or «لديك», whose reader is one gender. A passive or a verbal noun
+ * says the same: «يمكن طلب رابط جديد من …», «لا صلاحية للوصول إليها».
+ */
+const GENDERED = /(?:^|[\s«(،])(?:اطلب|اطلبي|تملك|تملكين|لديك|أنت)(?=[\s.،؛:»)]|$)/;
+const PHASE_5 = (key: string) => /^(closure|benefits|portfolio)\./.test(key) || key.startsWith('reportDelivery.page.');
+
+/** «و» stands apart before digits, Latin letters and a count, as joinList writes it («و 6 معالم»، «Excel و PDF»), in Phase 5's words. */
+const JOINED_WAW = /(^|[\s(«،])و(?=[A-Za-z0-9]|\{count\})/;
 
 /** Commands that open a button's label; buttons are verbal nouns ("إضافة مهمة", not "أضف مهمة") (UX-20). */
 const COMMANDS = [
@@ -69,6 +140,14 @@ describe('the Arabic glossary', () => {
   it.each(RULES)('calls a $idea "$use" everywhere', (rule) => {
     const wrong = strings.filter(([key, value]) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false));
     expect(wrong.map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+
+  it('addresses the reader of Phase 5’s words and the link pages without a gender', () => {
+    expect(strings.filter(([key, value]) => PHASE_5(key) && GENDERED.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
+  });
+
+  it('keeps «و» apart from digits and Latin letters in Phase 5’s words', () => {
+    expect(strings.filter(([key, value]) => PHASE_5(key) && JOINED_WAW.test(value)).map(([key, value]) => `${key}: ${value}`)).toEqual([]);
   });
 
   it('gives no stage the name of a space', () => {
@@ -102,11 +181,48 @@ describe('the Arabic glossary', () => {
       ['stages.executing', 'التنفيذ'],
       ['stagesPage.band', 'تمتد على طول التخطيط والتنفيذ'],
       ['todayScreen.waitsOnYou', 'ينتظرك'],
+      ['agile.sprint.name', 'سبرنت {number}'],
+      ['agile.kinds.epic', 'ملحمة'],
+      ['agile.burndown.title.running', 'المتبقي 9 نقاط، وأمام الدورة يوما عمل.'],
+      ['privateReview.sections.ownWords', 'ملاحظاتك'],
+      ['portfolio.project.question', 'تقييم المشروع'],
+      ['closure.package.action', 'تنزيل الحقيبة'],
+      // The words Phase 5's screen review found (20 December 2026).
+      ['closure.title', 'ملف الإغلاق'],
+      ['readinessReasons.handover_waiting.one', 'بانتظار قبول طرف واحد لملف الإغلاق.'],
+      ['closure.items.failed', 'تعذّر تحميل هذا الملف.'],
+      ['closure.package.body', 'ملف ZIP يضم ملف PDF للملف'],
+      ['whatIf.actions.defer', 'نقل عمل إلى ما بعد الإطلاق'],
+      ['todayAll.allProjects', 'جميع مشاريعي'],
+      ['todayAll.allProjects', 'كافة مشاريعي'],
+      // The words for one fact about a date, before each had one (truth first).
+      ['commitments.overdue', 'متأخر'],
+      ['tasks.filters.late', 'المتأخرة'],
+      ['overview.chainLate.few', '«{name}» متأخر {count} أيام.'],
+      ['handheld.quickAdd.due', 'تاريخ الاستحقاق'],
+      ['overview.guestDue', 'موعد استحقاق «{name}» {date}.'],
+      ['notHeard.lines.party', 'لم يُسجَّل شيء من {party} منذ {date}. الموعد المطلوب {needed}.'],
+      ['sponsor.trend.none', 'لا التزام معرّضًا للخطر هذا الأسبوع ولا في الأسبوع الماضي.'],
+      ['visuals.workBar.trouble', 'متعثّر {late}'],
+      ['readiness.earlyWarning', 'إنذار مبكر بالالتزامات المتعثرة'],
     ];
     for (const [key, value] of before) {
       expect(RULES.some((rule) => rule.rejects.test(value) && !(rule.allowed?.(key, value) ?? false)), value).toBe(true);
     }
+    // Behind the plan's pace and later than the baseline are not late, and keep their own words.
+    for (const kept of ['{count} مهمة متأخرة عن وتيرتها', 'متأخرة {count} أيام عن خط الأساس', 'وواحد متأخر عن وتيرته', 'واثنان متأخران عن وتيرتهما']) {
+      expect(RULES.find((rule) => rule.idea === 'late')!.rejects.test(kept), kept).toBe(false);
+    }
     expect(opensWithCommand.test('أضف مهمة')).toBe(true);
+    // The counted points of an estimate may say «نقاط»; a sentence that writes the word itself may not.
+    expect(isEstimate('agile.phrases.points.few')).toBe(true);
+    expect(isEstimate('agile.burndown.title.running')).toBe(false);
     expect(opensWithCommand.test('إضافة مهمة')).toBe(false);
+    expect(GENDERED.test('انتهت صلاحية هذا الرابط. اطلب رابطًا جديدًا من Sarab Systems.')).toBe(true);
+    expect(GENDERED.test('هذه المنفعة غير موجودة، أو لا تملك صلاحية الوصول إليها.')).toBe(true);
+    expect(GENDERED.test('ويمكن طلب رابط جديد من Sarab Systems.')).toBe(false);
+    expect(JOINED_WAW.test('لا عناصر و6 معالم')).toBe(true);
+    expect(JOINED_WAW.test('بصيغتي Excel وPDF')).toBe(true);
+    expect(JOINED_WAW.test('و {count} متأخرة')).toBe(false);
   });
 });

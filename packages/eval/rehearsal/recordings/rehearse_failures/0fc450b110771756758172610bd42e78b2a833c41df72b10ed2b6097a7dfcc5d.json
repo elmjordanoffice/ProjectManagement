@@ -1,0 +1,71 @@
+{
+  "key": "0fc450b110771756758172610bd42e78b2a833c41df72b10ed2b6097a7dfcc5d",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.513Z",
+  "output": {
+    "ways": [
+      {
+        "title": "The legacy export fails and migration stops.",
+        "how": "The migration rests on an assumption still open.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Verify the export now",
+            "moves": "Settles the assumption early",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Set what happens if it proves wrong",
+            "moves": "Shows the slip in the time machine",
+            "refs": [
+              "S2"
+            ],
+            "tries": "assumption",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "The cloud region is approved late.",
+        "how": "The approval is needed soon with nothing recorded since it was raised.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Ask for word now",
+            "moves": "Moves the record onto a date",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Hold the task in the time machine",
+            "moves": "Shows what moves if it is late",
+            "refs": [
+              "S1"
+            ],
+            "tries": "dependency",
+            "trySign": "S1"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

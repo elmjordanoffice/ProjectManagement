@@ -4,9 +4,12 @@
  * prepares meeting briefs, and the proof that people prompts are readable by the project manager
  * who holds them and by no one else.
  */
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planId } from '../seed/plan';
-import { Conn, DEMO, OTHER, U, prepareTestDatabase, type Query } from './harness';
+import { roleUrl } from '../scripts/env';
+import { Conn, DEMO, OTHER, TEST_DB, U, prepareTestDatabase, type Query } from './harness';
+import { addTerms, REVIEW_TERM } from './terms-fixture';
 
 let app: Conn;
 
@@ -119,14 +122,17 @@ describe('checking in', () => {
 });
 
 describe('who sees check-ins and drafts', () => {
-  it('everyone who sees the plan sees check-ins; a client or vendor sees only their own people’s; leaders without a project role see none', async () => {
+  it('the managers and the team see check-ins; the sponsor sees none but their own (from step 3b); a client or vendor sees only their own people’s; leaders without a project role see none', async () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {
       const all = await count(q, 'select count(*) as n from commitment_checkin');
       expect(all).toBe(5);
-      for (const user of [U.layla.id, U.hana.id, U.omar.id]) {
+      for (const user of [U.layla.id, U.hana.id]) {
         await actAs(q, user);
         expect(await count(q, 'select count(*) as n from commitment_checkin')).toBe(all);
       }
+      // Decision E32: the sponsor reads no one else's confidence. Omar owns no commitment in the demo.
+      await actAs(q, U.omar.id);
+      expect(await count(q, 'select count(*) as n from commitment_checkin')).toBe(0);
       await actAs(q, U.salma.id);
       expect(await q('select person_id from commitment_checkin')).toEqual([{ person_id: P.salma }]);
       await actAs(q, U.rami.id);
@@ -185,6 +191,62 @@ describe('what a client or vendor representative sees of the plan', () => {
     });
   });
 
+  it('says which dates on a guest’s page are the contract’s, for the pieces of that page and nobody else', async () => {
+    const deadlines = async (q: (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]>) => (await q('select task_id from app.my_party_deadlines($1)', [DEMO.project])).map((r) => r.task_id);
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      const page = (await q('select task_id from app.my_party_commitments($1)', [DEMO.project])).map((r) => r.task_id);
+      const contract = await deadlines(q);
+      // The milestones owed to the client carry the contract's dates; the test data's date is the saved baseline's.
+      expect(contract).toContain(planId('m2'));
+      expect(contract).not.toContain(planId('data'));
+      expect(page).toEqual(expect.arrayContaining(contract));
+      for (const someone of [U.layla.id, U.yousef.id, U.omar.id, U.faris.id]) {
+        await actAs(q, someone);
+        expect(await deadlines(q)).toEqual([]);
+      }
+    });
+  });
+
+});
+
+describe('what the contract gives the client', () => {
+  let owner: pg.Client;
+  let takeOut: () => Promise<void>;
+  beforeAll(async () => {
+    owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+    await owner.connect();
+    takeOut = await addTerms(owner);
+  });
+  afterAll(async () => {
+    await takeOut?.();
+    await owner?.end();
+  });
+
+  it('is named by its clauses to the client alone: the days to answer, and what holds for every delivery', async () => {
+    const terms = async (q: Query) =>
+      (await q('select t.term, t.days, p.clause_ref from app.my_party_terms($1) t left join passage p on p.id = t.passage_id', [DEMO.project])).map((r) => [r.term, r.days, r.clause_ref]);
+    await app.as(U.salma.id, DEMO.org, async (q) => {
+      expect(await terms(q)).toEqual([['answer', 10, '7.1'], ['accepted_when', null, '7.3']]);
+      // Our side reads the confirmed facts themselves; a vendor, the sponsor and an admin are given nothing here.
+      for (const someone of [U.layla.id, U.hana.id, U.yousef.id, U.omar.id, U.rami.id, U.faris.id]) {
+        await actAs(q, someone);
+        expect([someone, await terms(q)]).toEqual([someone, []]);
+      }
+    });
+    await app.as(OTHER.pm.id, OTHER.org, async (q) => expect(await terms(q)).toEqual([]));
+    await app.as(null, null, async (q) => expect(await terms(q)).toEqual([]));
+  });
+
+  it('is only what a manager has confirmed', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("update contract_item set review_status = 'rejected', rejection_reason = 'wrong_reading', reviewed_by = $2, reviewed_at = now() where id = $1", [REVIEW_TERM, U.layla.id]);
+      await actAs(q, U.salma.id);
+      expect((await q('select term from app.my_party_terms($1)', [DEMO.project])).map((r) => r.term)).toEqual(['accepted_when']);
+    });
+  });
+});
+
+describe('what a client or vendor representative waits on, and what links it', () => {
   it('counts nobody as waiting whose own task that waits for it is already done', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
       const m2 = (await q('select version from plan_task where id = $1', [planId('m2')]))[0]!;
@@ -245,6 +307,35 @@ describe('what a client or vendor representative sees of the plan', () => {
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
       expect(await q(links, [DEMO.project])).toEqual([]);
     });
+  });
+
+  it('says of each link whether the earlier piece keeps the later one from starting, by its type, and whether late work off the page stands behind it', async () => {
+    const held = (rows: Record<string, unknown>[]) => rows.map((r) => [r.predecessor_id, r.successor_id, r.holds, r.late_behind]);
+    const links = 'select predecessor_id, successor_id, holds, late_behind from app.my_party_links($1) where successor_id = $2 order by predecessor_id';
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("select set_config('app.today', $1, true)", [TODAY]);
+      await actAs(q, U.salma.id);
+      // The client's review waits for both late designs, and nothing late and unnamed stands before either.
+      expect(held(await q(links, [DEMO.project, planId('review')])).sort()).toEqual(
+        [
+          [planId('sdd'), planId('review'), true, false],
+          [planId('ux'), planId('review'), true, false],
+        ].sort(),
+      );
+      // The vendor's hosting waits for the integration to start. Behind it stand the late designs, which are not on the vendor's page: true, never which.
+      await actAs(q, U.rami.id);
+      expect(held(await q(links, [DEMO.project, planId('hosting')]))).toEqual([[planId('his'), planId('hosting'), true, true]]);
+      // Once the integration has begun, a start-to-start link holds nothing back, though the integration is not finished.
+      await actAs(q, U.layla.id);
+      const his = (await q('select version from plan_task where id = $1', [planId('his')]))[0]!;
+      await q("select app.update_task_progress($1, $2, 'in_progress', 10::smallint)", [planId('his'), his.version]);
+      await actAs(q, U.rami.id);
+      expect(held(await q(links, [DEMO.project, planId('hosting')]))).toEqual([[planId('his'), planId('hosting'), false, false]]);
+    });
+    // Nobody else reads a row: not our side, not the sponsor's, not another party's work, not another organisation.
+    for (const [user, org] of [[U.layla.id, DEMO.org], [U.yousef.id, DEMO.org], [U.omar.id, DEMO.org], [U.rami.id, DEMO.org], [OTHER.pm.id, OTHER.org]] as const) {
+      await app.as(user, org, async (q) => expect(await q(links, [DEMO.project, planId('review')])).toEqual([]));
+    }
   });
 
   it('only the managers set the party a task is owed to', async () => {

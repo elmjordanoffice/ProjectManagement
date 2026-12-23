@@ -3,13 +3,13 @@
  * findings to resolve, and questions to answer. Only the project's manager and co-manager reach
  * any of it; row-level security enforces that, and these procedures say so clearly first.
  */
-import { sql, type Tx } from '@almodeer/db';
-import { canonicalJson, PROMPT_VERSIONS } from '@almodeer/ai';
-import { detectLanguage } from '@almodeer/documents';
+import { sql } from '@almodeer/db';
+import { canonicalJson } from '@almodeer/ai';
 import {
   CONTRACT_ITEM_KINDS,
   fieldsAreValid,
   ITEM_FIELDS,
+  projectDayOf,
   REVIEW_REJECTION_REASONS,
   type AnyItem,
   type ConfirmationReason,
@@ -25,22 +25,14 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { expectUpdated, requireManager } from '../access';
-import { citationsFor, latestRun } from '../reading/shared';
+import { dayOrNone, projectClock } from '../plan/clock';
+import { answerQuestion, requireLatestReading, setFinding } from '../reading/answer';
+import { citationsFor, latestRun, queueReading } from '../reading/shared';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
 export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 export type RunStep = 'extract' | 'issues' | 'questions' | 'done';
-
-/**
- * Refuses a decision on a fact, issue or question of a reading that a newer one has replaced. The
- * screen that shows it is out of date, and nothing reads a replaced reading, so the decision would
- * be lost. A fact the PM added by hand belongs to no reading.
- */
-async function requireLatestReading(tx: Tx, projectId: string, runId: string | null): Promise<void> {
-  if (runId === null) return;
-  if ((await latestRun(tx, projectId, true)) !== runId) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
-}
 
 const reviewInput = z.discriminatedUnion('action', [
   z.object({ action: z.literal('confirm'), itemId: z.uuid(), version: z.number().int(), note: z.string().trim().max(2000).optional() }),
@@ -60,7 +52,7 @@ export const readingRouter = router({
       const docs = (
         await tx.execute<{ parsed: number; pending: number }>(
           sql`select count(*) filter (where status = 'parsed')::int as parsed, count(*) filter (where status in ('uploaded', 'parsing'))::int as pending
-              from source_document where project_id = ${input.projectId}`,
+              from source_document where project_id = ${input.projectId} and purpose = 'source'`,
         )
       ).rows[0]!;
       const run = (
@@ -84,12 +76,13 @@ export const readingRouter = router({
                    from contract_item where run_id = ${reviewed}`)
           ).rows[0]!
         : null;
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         canManage: true,
         ai: aiState,
         documents: docs,
         run: run
-          ? { id: run.id, status: run.status, step: run.step, errorCode: run.error_code, createdAt: new Date(run.created_at), finishedAt: run.finished_at ? new Date(run.finished_at) : null, documentCount: run.documents }
+          ? { id: run.id, status: run.status, step: run.step, errorCode: run.error_code, readOn: projectDayOf(clock, run.finished_at ?? run.created_at), documentCount: run.documents }
           : null,
         counts: counts
           ? {
@@ -106,21 +99,11 @@ export const readingRouter = router({
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
       if (!ctx.ai().available) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'aiNotConfigured' });
-      const busy = (await tx.execute(sql`select 1 from extraction_run where project_id = ${input.projectId} and status in ('queued', 'running')`)).rows.length > 0;
-      if (busy) throw new TRPCError({ code: 'CONFLICT', message: 'readingInProgress' });
-      const docs = (
-        await tx.execute<{ id: string }>(
-          sql`select id from source_document where project_id = ${input.projectId} and status = 'parsed'
-              order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], kind), created_at`,
-        )
-      ).rows.map((r) => r.id);
-      if (docs.length === 0) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'noDocuments' });
-      const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
-      await tx.execute(sql`insert into extraction_run (id, org_id, project_id, document_ids, language, prompt_versions, requested_by)
-                           values (${id}, ${ctx.orgId}, ${input.projectId}, ${sql.param(docs)}::uuid[], (select locale from app_user where id = app.user_id()),
-                                   ${JSON.stringify(PROMPT_VERSIONS)}::jsonb, app.user_id())`);
-      await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${ctx.orgId}, 'read_documents', ${id}, app.user_id())`);
-      return { runId: id };
+      const queued = await queueReading(tx, ctx.orgId, input.projectId);
+      if ('refused' in queued) {
+        throw new TRPCError(queued.refused === 'readingInProgress' ? { code: 'CONFLICT', message: 'readingInProgress' } : { code: 'PRECONDITION_FAILED', message: 'noDocuments' });
+      }
+      return queued;
     }),
   ),
 
@@ -140,10 +123,11 @@ export const readingRouter = router({
                order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], kind::text), ordinal`)
       ).rows;
       const citations = await citationsFor(tx, 'contract_item', rows.map((r) => r.id));
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return rows.map((r) => ({
         id: r.id, kind: r.kind, fields: r.fields, extractedFields: r.extracted_fields, origin: r.origin, reviewStatus: r.review_status,
         needsConfirmation: r.needs_confirmation, rejectionReason: r.rejection_reason, note: r.review_note,
-        reviewedAt: r.reviewed_at ? new Date(r.reviewed_at) : null, version: r.version, citations: citations.get(r.id) ?? [],
+        reviewedOn: dayOrNone(clock, r.reviewed_at), version: r.version, citations: citations.get(r.id) ?? [],
       }));
     }),
   ),
@@ -205,20 +189,7 @@ export const readingRouter = router({
 
   setFinding: orgProcedure
     .input(z.object({ findingId: z.uuid(), version: z.number().int(), status: z.enum(['open', 'resolved', 'dismissed']), note: z.string().trim().max(2000).optional() }))
-    .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        const finding = (await tx.execute<{ project_id: string; run_id: string }>(sql`select project_id, run_id from finding where id = ${input.findingId}`)).rows[0];
-        if (finding) await requireLatestReading(tx, finding.project_id, finding.run_id);
-        const closing = input.status !== 'open';
-        const rows = (
-          await tx.execute<{ version: number }>(sql`update finding set status = ${input.status}, resolution_note = ${closing ? (input.note ?? null) : null},
-                                                       resolved_by = ${closing ? sql`app.user_id()` : null}, resolved_at = ${closing ? sql`now()` : null},
-                                                       version = version + 1, updated_at = now()
-                                                     where id = ${input.findingId} and version = ${input.version} returning version`)
-        ).rows;
-        return { version: await expectUpdated(tx, rows, 'finding', input.findingId) };
-      }),
-    ),
+    .mutation(({ ctx, input }) => ctx.run((tx) => setFinding(tx, input))),
 
   questions: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -231,8 +202,9 @@ export const readingRouter = router({
         )
       ).rows;
       const citations = await citationsFor(tx, 'question', rows.map((r) => r.id));
+      const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return rows.map((r) => ({
-        id: r.id, text: r.text, why: r.why, status: r.status, answer: r.answer, answeredAt: r.answered_at ? new Date(r.answered_at) : null,
+        id: r.id, text: r.text, why: r.why, status: r.status, answer: r.answer, answeredOn: dayOrNone(clock, r.answered_at),
         version: r.version, citations: citations.get(r.id) ?? [],
       }));
     }),
@@ -241,29 +213,7 @@ export const readingRouter = router({
   /** Stores the PM's answer as a source document of its own, so the next reading can cite it. */
   answer: orgProcedure
     .input(z.object({ questionId: z.uuid(), version: z.number().int(), answer: z.string().trim().min(1).max(5000) }))
-    .mutation(({ ctx, input }) =>
-      ctx.run(async (tx) => {
-        const q = (await tx.execute<{ project_id: string; run_id: string; text: string; status: QuestionStatus; version: number }>(
-          sql`select project_id, run_id, text, status, version from question where id = ${input.questionId}`,
-        )).rows[0];
-        if (!q) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-        await requireLatestReading(tx, q.project_id, q.run_id);
-        if (q.version !== input.version || q.status !== 'open') throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
-        const language = detectLanguage(input.answer);
-        const doc = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
-        await tx.execute(sql`insert into source_document (id, org_id, project_id, kind, title, language, status, page_count, parsed_at, uploaded_by)
-                             values (${doc}, ${ctx.orgId}, ${q.project_id}, 'answer', ${q.text.slice(0, 200)}, ${language}, 'parsed', 1, now(), app.user_id())`);
-        await tx.execute(sql`insert into document_text (document_id, org_id, text, page_starts) values (${doc}, ${ctx.orgId}, ${input.answer}, '{0}')`);
-        await tx.execute(sql`insert into passage (id, org_id, document_id, ordinal, page_start, page_end, clause_ref, heading, text, start_offset, end_offset)
-                             values (app.uuidv7(), ${ctx.orgId}, ${doc}, 1, 1, 1, null, ${q.text.slice(0, 300)}, ${input.answer}, 0, ${input.answer.length})`);
-        const rows = (
-          await tx.execute<{ version: number }>(sql`update question set status = 'answered', answer = ${input.answer}, answer_document_id = ${doc},
-                                                       answered_by = app.user_id(), answered_at = now(), version = version + 1, updated_at = now()
-                                                     where id = ${input.questionId} and version = ${input.version} returning version`)
-        ).rows;
-        return { version: await expectUpdated(tx, rows, 'question', input.questionId), documentId: doc };
-      }),
-    ),
+    .mutation(({ ctx, input }) => ctx.run((tx) => answerQuestion(tx, ctx.orgId, input))),
 
   /** Sets a question aside, or brings a set-aside question back. An answered question stays answered: its answer is a source. */
   setQuestion: orgProcedure

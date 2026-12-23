@@ -128,20 +128,30 @@ export interface DueMark {
   note: string | null;
 }
 
-export type SourceLabel = { kind: 'clause'; clause: string | null } | { kind: 'plan'; taskName: string } | { kind: 'manager'; personName: string };
+/** `written` is the place the plan's deadline was taken from, in the words it was entered with: "Annex B, B.5". */
+export type SourceLabel =
+  | { kind: 'clause'; clause: string | null }
+  | { kind: 'written'; source: string }
+  | { kind: 'plan'; taskName: string }
+  | { kind: 'manager'; personName: string };
 
 /**
- * A date the calendar shows that no rule computes: a milestone of the Project plan owed to a party,
- * or a payment due date from a payment request marked sent. They are marked done in the plan or
- * paid on their payment request, not on the calendar.
+ * A date the calendar shows that no rule computes: a contract date the Project plan carries, or a
+ * milestone it owes a party, or a payment due date from a payment request marked sent. They are marked
+ * done in the plan or paid on their payment request, not on the calendar.
  */
 export interface ExtraDate {
   source: 'plan' | 'payment';
   /** The task or the payment request. */
   id: string;
   on: string;
+  /** Both dates while the contract gives two for it, the earliest as `on`. */
+  candidates?: readonly DateCandidate[] | null;
+  /** The open issues that hold them. */
+  issueIds?: readonly string[];
   label: string;
-  owedBy: Side;
+  /** Null when the plan names no one who owes it. */
+  owedBy: Side | null;
   sourceLabel: SourceLabel;
   done: boolean;
   remindDays: number;
@@ -186,7 +196,7 @@ export interface Occurrence {
   issueIds: readonly string[];
 }
 
-export const CALENDAR_GROUPS = ['coming_up', 'later', 'earlier', 'when_it_happens', 'always', 'needs_a_date'] as const;
+export const CALENDAR_GROUPS = ['passed', 'coming_up', 'later', 'earlier', 'when_it_happens', 'always', 'needs_a_date'] as const;
 export type CalendarGroup = (typeof CALENDAR_GROUPS)[number];
 
 /**
@@ -207,7 +217,8 @@ export interface CalendarRow {
   rule: DueRule | null;
   fact: FactLink | null;
   label: string;
-  owedBy: Side;
+  /** Null when no one is named as owing it. */
+  owedBy: Side | null;
   sourceLabel: SourceLabel;
   /** The Project plan task the date follows, when it follows one. */
   planTask: { id: string; name: string; edge: 'start' | 'finish' } | null;
@@ -485,13 +496,17 @@ function needsOf(rule: DueRule, ctx: DueContext, occurrence: Occurrence): NeedsR
   return 'date';
 }
 
-/** Where a dated row sits: by its state, and otherwise in its own group ("Later", or "When it happens" for events). */
+/**
+ * Where a dated row sits: by its state, and otherwise in its own group ("Later", or "When it happens"
+ * for events). A date gone by is never among those coming up.
+ */
 function place(occurrence: Occurrence, own: 'later' | 'when_it_happens', today: string): CalendarGroup {
   switch (occurrence.state) {
     case 'earlier':
       return 'earlier';
-    case 'window':
     case 'passed':
+      return 'passed';
+    case 'window':
       return 'coming_up';
     case 'marked':
       return occurrence.on !== null && occurrence.on < today ? 'earlier' : own;
@@ -512,7 +527,7 @@ function byDate(a: CalendarRow, b: CalendarRow): number {
  * calendar are left out; facts with no rule yet are listed under "Needs a date".
  */
 export function calendarView(rules: readonly DueRule[], unplaced: readonly UnplacedFact[], ctx: DueContext): CalendarView {
-  const groups: Record<CalendarGroup, CalendarRow[]> = { coming_up: [], later: [], earlier: [], when_it_happens: [], always: [], needs_a_date: [] };
+  const groups: Record<CalendarGroup, CalendarRow[]> = { passed: [], coming_up: [], later: [], earlier: [], when_it_happens: [], always: [], needs_a_date: [] };
   for (const u of unplaced) {
     groups.needs_a_date.push({
       group: 'needs_a_date', month: null, source: 'fact', occurrence: null, rule: null, fact: u.fact, label: u.fact.label, owedBy: u.owedBy,
@@ -555,23 +570,35 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
 
   for (const x of ctx.extra) {
     const occurrence = dated(ctx, {
-      ruleId: null, subject: { kind: x.source === 'plan' ? 'task' : 'payment', id: x.id, label: x.label }, on: x.on, candidates: null,
-      remindDays: x.remindDays, confirmedOn: null, mark: x.done ? { status: 'done', note: null } : null, linkState: 'current', issueIds: [],
+      ruleId: null, subject: { kind: x.source === 'plan' ? 'task' : 'payment', id: x.id, label: x.label }, on: x.on, candidates: x.candidates ?? null,
+      remindDays: x.remindDays, confirmedOn: null, mark: x.done ? { status: 'done', note: null } : null, linkState: 'current', issueIds: x.issueIds ?? [],
     });
     const group = place(occurrence, 'later', ctx.today);
     groups[group].push({
       group, month: monthOf(x.on), source: x.source, occurrence, rule: null, fact: null, label: x.label, owedBy: x.owedBy, sourceLabel: x.sourceLabel,
-      planTask: null, needs: null, linkState: 'current', issueIds: [],
+      planTask: null, needs: null, linkState: 'current', issueIds: x.issueIds ?? [],
     });
   }
 
-  for (const g of ['coming_up', 'later', 'earlier'] as const) groups[g].sort(byDate);
+  for (const g of ['passed', 'coming_up', 'later', 'earlier'] as const) groups[g].sort(byDate);
+  // With no reminder started, what comes up is the next date there is, whichever group it waited in.
+  if (groups.coming_up.length === 0) {
+    const next = [...groups.later, ...groups.when_it_happens].filter((r) => r.occurrence?.state === 'upcoming').sort(byDate)[0];
+    if (next) {
+      const own = next.group;
+      groups[own] = groups[own].filter((r) => r !== next);
+      groups.coming_up = [{ ...next, group: 'coming_up' }];
+    }
+  }
   return { groups };
 }
 
-/** The Overview's "Coming up": dates whose reminder has started, and dates that passed unmarked, the earliest first. */
+/**
+ * What a home page shows of the calendar: the dates gone by and not marked, then those coming up, up
+ * to `limit` of each and the earliest first. Each row's group says which it is.
+ */
 export function comingUp(view: CalendarView, limit = 5): CalendarRow[] {
-  return view.groups.coming_up.slice(0, limit);
+  return [...view.groups.passed.slice(0, limit), ...view.groups.coming_up.slice(0, limit)];
 }
 
 // ---------------------------------------------------------------------------------------------

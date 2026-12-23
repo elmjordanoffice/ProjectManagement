@@ -12,7 +12,7 @@ import { Badge, Card, ErrorState, Icon, ListRow, Skeleton, Text } from '../ui';
 import { ArrowRightIcon } from '../ui/icons';
 import { CheckIn } from './CheckIn';
 import { usePartyCommitments, type PartyCommitment } from './data';
-import { mostUrgent, urgentSentence } from './party';
+import { heldUp, mostUrgent, urgentSentence, waitingSentence } from './party';
 import { countOf } from '../plan/format';
 
 export interface GuestHome {
@@ -28,7 +28,7 @@ export function useGuestHome(enabled: boolean): GuestHome {
   const query = usePartyCommitments(enabled);
   const data = query.data;
   const urgent = data ? mostUrgent(data.commitments, data.myPersonId) : null;
-  return { query, urgent, why: data && urgent ? urgentSentence(t.m, t.locale, urgent, data.today) : null };
+  return { query, urgent, why: data && urgent ? urgentSentence(t.m, t.locale, urgent, data.today, data.commitments) : null };
 }
 
 /** The check-in on the Next step, when it is the person's own, and the two sides' open commitments. */
@@ -54,6 +54,8 @@ export function GuestSections({ home }: { home: GuestHome }) {
     );
   }
   const mine = urgent && data.myPersonId ? urgent.owners.find((o) => o.personId === data.myPersonId) : undefined;
+  // Their side's work that earlier work holds up says what it waits for, unless the Next step above already says it.
+  const waiting = data.commitments.filter((c) => c.relation === 'owes' && c.taskId !== urgent?.taskId && heldUp(c, data.today));
   const open = (relation: 'owes' | 'owed') => data.commitments.filter((c) => c.relation === relation && !c.kept);
   const row = (relation: 'owes' | 'owed') => {
     const rows = open(relation);
@@ -67,7 +69,7 @@ export function GuestSections({ home }: { home: GuestHome }) {
         <ListRow
           title={label}
           subtitle={subtitle}
-          href="/commitments"
+          href="/run/commitments"
           trailing={
             // The count repeats the subtitle's for the eye; the row is read as its title and subtitle.
             <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
@@ -81,7 +83,7 @@ export function GuestSections({ home }: { home: GuestHome }) {
   };
   return (
     <View style={{ gap: space[3] }}>
-      {mine && urgent && !urgent.kept ? (
+      {mine && urgent && !urgent.kept && !heldUp(urgent, data.today) ? (
         <Card padding={space[4]}>
           <CheckIn
             target={{
@@ -117,6 +119,11 @@ export function GuestSections({ home }: { home: GuestHome }) {
           {row('owes')}
           {row('owed')}
         </View>
+        {waiting.map((c) => (
+          <Text key={c.taskId} variant="footnote" tone="muted" autoDirection style={{ padding: space[2] }}>
+            {waitingSentence(t.m, t.locale, c, data.commitments)}
+          </Text>
+        ))}
       </Card>
     </View>
   );

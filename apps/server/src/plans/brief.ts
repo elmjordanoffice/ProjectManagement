@@ -8,9 +8,13 @@ import { randomUUID } from 'node:crypto';
 import { sql, type Tx } from '@almodeer/db';
 import type { DeputyBrief } from '@almodeer/ai';
 import {
+  amountOf,
   CONTRACT_ITEM_KINDS,
+  countUnit,
   parseItem,
+  wholeOf,
   type BriefFact,
+  type BriefRelease,
   type BriefMilestone,
   type BriefPerson,
   type ComposeWords,
@@ -22,7 +26,8 @@ import {
   type ProjectRole,
   type Severity,
 } from '@almodeer/domain';
-import { formatMoney, formatPercent, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { amountPhrase, formatMoney, formatPercent, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { backlogItems, loadAgile } from '../agile/load';
 import { loadSnapshot } from '../routers/plan';
 import type { PlanSnapshot } from '../plan/snapshot';
 
@@ -162,6 +167,7 @@ export async function loadBrief(tx: Tx, projectId: string, userId: string, langu
     : [];
 
   const milestones = await loadMilestones(tx, projectId, userId, pinnedToday);
+  const releases = await loadReleases(tx, projectId, language, pinnedToday);
 
   return {
     language,
@@ -169,9 +175,54 @@ export async function loadBrief(tx: Tx, projectId: string, userId: string, langu
     facts,
     people,
     milestones,
+    ...(releases ? { releases } : {}),
     answers,
     findings,
   };
+}
+
+/**
+ * The plan set's releases on a project whose work runs in sprints (docs/delivery-and-agile.md section
+ * 17.8), in order, in the plan's language: each with the milestone it delivers and that milestone's
+ * due date, its planned date, the sprints it is planned across (from the sprint after the release
+ * before it to the sprint that ends on its planned date) and its scope in points, or in items when one
+ * has no estimate. Null on every other project, whose Schedule has no such section.
+ */
+async function loadReleases(tx: Tx, projectId: string, language: Locale, pinnedToday: string | undefined): Promise<BriefRelease[] | null> {
+  const works = (
+    await tx.execute<{ works: boolean }>(sql`select app.works_in_sprints(p.id) and p.approach in ('agile', 'hybrid') as works from project p where p.id = ${projectId}`)
+  ).rows[0]?.works;
+  if (!works) return null;
+  const data = await loadAgile(tx, projectId, pinnedToday);
+  const m = messages(language);
+  const items = backlogItems(data);
+  const sprints = data.sprints.filter((x) => x.state !== 'cancelled').sort((a, b) => a.number - b.number);
+  const named = (pattern: string, ref: { number: number; name: string | null }) => ref.name ?? interpolate(pattern, { number: String(ref.number) });
+  let after = 0;
+  return [...data.releases]
+    .sort((a, b) => a.number - b.number)
+    .map((r) => {
+      const own = items.filter((i) => i.releaseId === r.id);
+      const unit = countUnit(own, data.setup.estimates);
+      const held = sprints.filter((x) => own.some((i) => i.sprintId === x.id)).map((x) => x.number);
+      const last = sprints.find((x) => x.endsOn === r.plannedOn)?.number ?? (held.length > 0 ? Math.max(...held) : null);
+      const first = Math.min(after + 1, ...held);
+      if (last !== null) after = Math.max(after, last);
+      const span =
+        last === null || first > last
+          ? ''
+          : first === last
+            ? named(m.agile.sprint.name, { number: first, name: sprints.find((x) => x.number === first)?.name ?? null })
+            : interpolate(m.agilePlan.plan.sprintsFromTo, { first: String(first), last: String(last) });
+      return {
+        name: named(m.agile.release.name, r),
+        milestone: r.milestone?.name ?? '',
+        due: r.milestone?.due ?? '',
+        planned: r.plannedOn ?? '',
+        sprints: span,
+        scope: own.length === 0 ? '' : amountPhrase(language, unit, amountOf(wholeOf(own, unit), unit)),
+      };
+    });
 }
 
 /** The few words composed cells need, in the plan's language. */

@@ -4,5 +4,30 @@
   "citationAccuracy": 0.95,
   "findingRecall": 0.6,
   "kindRecall": 0.6,
-  "minExpectedForKind": 5
+  "minExpectedForKind": 5,
+  "ask": {
+    "answeredWithExpected": 24,
+    "unexpectedValues": 0,
+    "answeredUnanswerable": 1,
+    "refusals": 10,
+    "readerLimited": 5
+  },
+  "rehearsal": {
+    "closestInFirstTwo": 32,
+    "unsupportedFigures": 0,
+    "personWays": 0,
+    "threeWaysFromFive": 36,
+    "noSignNoWay": 4
+  },
+  "habit": {
+    "keptWithoutFact": 0,
+    "namesPerson": 0,
+    "matchesExpected": 16
+  },
+  "handover": {
+    "unsupportedFigures": 0,
+    "unsupportedStates": 0,
+    "keptTwo": 20,
+    "allAcceptedClaims": 0
+  }
 }

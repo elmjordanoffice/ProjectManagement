@@ -1,4 +1,4 @@
-import { QueryClient, onlineManager, type Query } from '@tanstack/react-query';
+import { MutationCache, QueryClient, onlineManager, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
@@ -6,9 +6,12 @@ import superjson from 'superjson';
 import { forgetKept } from './kept';
 import { kv } from './kv';
 import { local } from './local';
+import { rereadAfterConflict } from './conflict';
 import { httpStatus, setRequestOrg } from './trpc';
 
-export const queryClient = new QueryClient({
+export const queryClient: QueryClient = new QueryClient({
+  // A change refused because someone changed the record meanwhile reads the pages on screen again.
+  mutationCache: new MutationCache({ onError: (error) => void rereadAfterConflict(queryClient, error) }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
@@ -70,14 +73,25 @@ export function shouldPersist(query: Query): boolean {
 }
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Once the offline copy is read back, every answer in it is asked for again: the copy shows at
+ * once, and the page comes up to date as the answers arrive. Without this, an answer kept less than
+ * half a minute before a reload would count as fresh, and the page would show what changed
+ * elsewhere in the meantime only half a minute later. Offline, the questions wait for the connection.
+ */
+export function refreshKept(): void {
+  void queryClient.invalidateQueries();
+}
 /** Raised when the shape of cached answers changes, so an old cache is discarded rather than misread. */
 export const CACHE_VERSION = 'phase3-ux-1';
 
 export async function clearLocalData(): Promise<void> {
   queryClient.clear();
   answersOrg = null;
-  // Filters, saved views and recent palette items say what the person looked at.
+  // Filters, saved views and recent palette items say what the person looked at, and so does Today's scope.
   forgetKept();
+  local.forget('todayScope:');
   if (persister) await persister.removeClient();
 }
 

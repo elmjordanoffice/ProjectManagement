@@ -1,0 +1,19 @@
+{
+  "key": "301a16f9670c9d87d6018332f104fc518a6817f02d0c99ee40a5f845a470be03",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.836Z",
+  "output": {
+    "outcome": "refused",
+    "refusal": "person",
+    "place": "none",
+    "sentences": []
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

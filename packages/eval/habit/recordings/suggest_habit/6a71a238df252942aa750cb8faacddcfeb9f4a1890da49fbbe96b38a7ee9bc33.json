@@ -1,0 +1,22 @@
+{
+  "key": "6a71a238df252942aa750cb8faacddcfeb9f4a1890da49fbbe96b38a7ee9bc33",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.235Z",
+  "output": {
+    "habit": "Ask each owner for a check-in two weeks before a due date.",
+    "reasoning": "Mapping the legacy fields and cleaning the customer records both went past their due dates with no at-risk check-in or ask before them.",
+    "facts": [
+      "F1",
+      "F2"
+    ],
+    "from": "H3"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

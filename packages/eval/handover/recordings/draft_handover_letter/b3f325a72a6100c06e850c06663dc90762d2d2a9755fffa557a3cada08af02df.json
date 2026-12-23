@@ -1,0 +1,37 @@
+{
+  "key": "b3f325a72a6100c06e850c06663dc90762d2d2a9755fffa557a3cada08af02df",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.336Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "نحن سلّمنا ورقة شروط البطاقة.",
+        "refs": [
+          "H3"
+        ]
+      },
+      {
+        "text": "قُبل معلَم إصدار البطاقات في التطبيق في 24 أغسطس 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "يُسلِّم الملف ورقة شروط البطاقة وميثاق المشروع.",
+        "refs": [
+          "H1",
+          "H3",
+          "H4"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

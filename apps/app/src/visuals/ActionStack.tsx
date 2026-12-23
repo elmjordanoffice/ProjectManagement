@@ -5,10 +5,10 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { pluralise } from '@almodeer/i18n';
+import { isolate, lineName, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Press, Reveal, Status, Text } from '../ui';
+import { Button, Card, Dot, Press, Reveal, Status, Text } from '../ui';
 import { stackWindow } from './names';
 
 export interface ActionCard {
@@ -22,6 +22,14 @@ export interface ActionCard {
   userTitle?: boolean;
   /** A line above the title: what kind of thing this is, or whose. */
   eyebrow?: string;
+  /** The eyebrow's date is past: it is said in red, its words saying so (a question's "Was needed by"). */
+  eyebrowLate?: boolean;
+  /**
+   * The project the card belongs to, on All my projects (docs/one-today.md section 5.2): its colour dot
+   * and code lead the card, over its words on a phone and before them on wider screens, and its name
+   * is read before the card's words, since a code read aloud is a string of letters.
+   */
+  project?: { code: string; name: string; color: string };
   detail?: string;
   /** Late or at risk, always with its word (docs/design-system.md section 14.2). */
   flag?: { word: string; tone: 'red' | 'amber' };
@@ -35,6 +43,9 @@ export interface ActionCard {
   opens?: 'link' | 'button';
   testID?: string;
 }
+
+/** Words read aloud and not shown, as a field's hidden label is. */
+const HIDDEN = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 } as const;
 
 /** The edges of the cards still in the stack, under the last one shown. Decorative: the button below counts them. */
 function Edges({ count }: { count: number }) {
@@ -63,17 +74,55 @@ function Edges({ count }: { count: number }) {
 
 function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean }) {
   const t = useTheme();
+  const phone = t.layout === 'phone';
+  const project = card.project;
+  // The project's code keeps its own direction, so «QPP · …» reads from the right with the code whole. It leads the
+  // eyebrow where the card has one ("QPP · Approve · Needed by …"); otherwise it sits over the title on a phone and
+  // before it on wider screens.
+  const small = phone ? 'footnote' : 'caption';
+  const inline = !!project && !phone && !card.eyebrow;
+  const code = project ? (
+    <View aria-hidden style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+      <Dot color={project.color} size={8} />
+      <Text variant={inline ? 'headline' : small} weight="600" tone="muted" lang="en">
+        {inline || card.eyebrow ? `${t.locale === 'ar' ? isolate(project.code) : project.code} ·` : project.code}
+      </Text>
+    </View>
+  ) : null;
+  const title = (
+    <Text variant="headline" autoDirection={card.userTitle} testID={card.testID} style={inline ? { flex: 1 } : undefined}>
+      {card.title}
+    </Text>
+  );
+  const eyebrow = card.eyebrow ? (
+    // On a phone no word is smaller than 13 points.
+    <Text variant={small} tone={card.eyebrowLate ? 'danger' : 'muted'} style={project ? { flexShrink: 1 } : undefined}>
+      {card.eyebrow}
+    </Text>
+  ) : null;
   const words = (
     <View style={{ flex: 1, gap: space[1] }}>
-      {card.eyebrow ? (
-        // On a phone no word is smaller than 13 points.
-        <Text variant={t.layout === 'phone' ? 'footnote' : 'caption'} tone="muted">
-          {card.eyebrow}
-        </Text>
-      ) : null}
-      <Text variant="headline" autoDirection={card.userTitle} testID={card.testID}>
-        {card.title}
-      </Text>
+      {/* The project's name is read first, as its code read aloud would be a string of letters; the words that follow are the card's own. */}
+      {project ? <Text style={HIDDEN}>{lineName(t.locale, project.name, '')}</Text> : null}
+      {project && card.eyebrow ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[1] }}>
+          {code}
+          {eyebrow}
+        </View>
+      ) : (
+        <>
+          {project && !inline ? code : null}
+          {eyebrow}
+        </>
+      )}
+      {inline ? (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
+          {code}
+          {title}
+        </View>
+      ) : (
+        title
+      )}
       {card.detail ? (
         <Text variant="body" tone="muted">
           {card.detail}
@@ -95,7 +144,15 @@ function ActionCardView({ card, primary }: { card: ActionCard; primary: boolean 
             words
           )}
         </View>
-        {card.action ? <Button label={card.action.label} variant={primary ? 'primary' : 'secondary'} onPress={card.action.onPress} /> : null}
+        {card.action ? (
+          <Button
+            label={card.action.label}
+            variant={primary ? 'primary' : 'secondary'}
+            onPress={card.action.onPress}
+            // Named with its line and project, so each of several Record a value buttons says which it is.
+            {...(project ? { 'aria-label': lineName(t.locale, project.name, `${card.action.label}, ${card.title}`) } : {})}
+          />
+        ) : null}
       </View>
     </Card>
   );

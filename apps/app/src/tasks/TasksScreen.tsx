@@ -11,7 +11,7 @@
  * before.
  */
 import { useMemo, useRef, useState } from 'react';
-import { isAtRisk } from '@almodeer/domain';
+import { isLateOrAtRisk } from '@almodeer/domain';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { interpolate, pluralise } from '@almodeer/i18n';
@@ -31,12 +31,14 @@ import { Board } from './Board';
 import { commitmentEstimates, ownEstimates } from './estimates';
 import { FilterBar, filterChoices } from './FilterBar';
 import { activeCount, filterFacts, keeps, NOBODY, NO_FILTERS, sameFilters, type Filters } from './filters';
-import { groupByDue } from './groups';
+import { groupByDue, headerCounts, myTasks } from './groups';
 import { CardGrid, TaskCard } from './TaskCard';
 import { phaseOf, TaskRow } from './TaskRow';
 import { TaskTable } from './TaskTable';
 import { useFilters, type FilterPage } from './useFilters';
 import { Workload } from './Workload';
+import { KeptSprints } from '../flow/KeptSprints';
+import { useProject } from '../screens/hooks';
 
 type TasksView = 'mine' | 'board' | 'list' | 'workload';
 const VIEWS: TasksView[] = ['mine', 'board', 'list', 'workload'];
@@ -81,6 +83,7 @@ export default function TasksScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string }>();
   const snapshot = plan.data;
+  const project = useProject();
   // Everyone starts on cards: their own, or the Board when nothing is assigned to them, as an empty
   // My tasks would only be a dead end. Every task as a table is one tap deeper.
   const hasOwn = !!snapshot && myTasks(snapshot).length > 0;
@@ -103,28 +106,27 @@ export default function TasksScreen() {
     ...(canSeeWorkload ? [{ value: 'workload' as const, label: t.m.tasks.tabs.workload }] : []),
   ];
 
+  const { count, late } = headerCounts(snapshot, view);
+
   return (
     <View style={{ gap: space[4] }}>
-      {/* A working page: the compact title and what the plan holds, so the lists start higher (UX-62). */}
+      {/* A working page: the compact title and what the view below holds, so the lists start higher (UX-62). */}
       <PageHeader
         compact
         title={t.m.tasks.title}
-        count={[pluralise(t.locale, t.m.tasks.count, snapshot.counts.tasks), snapshot.counts.late > 0 ? pluralise(t.locale, t.m.tasks.lateCount, snapshot.counts.late) : null].filter(Boolean).join(' · ')}
+        count={[pluralise(t.locale, t.m.tasks.count, count), late > 0 ? pluralise(t.locale, t.m.tasks.lateCount, late) : null].filter(Boolean).join(' · ')}
       />
       <View style={{ marginTop: -space[4] }}>
-        <Segmented label={t.m.tasks.title} value={view} segments={segments} onChange={(v) => router.push(`/tasks?view=${v}`)} views />
+        <Segmented label={t.m.tasks.title} value={view} segments={segments} onChange={(v) => router.push(`/run/tasks?view=${v}`)} views />
       </View>
-      {view === 'mine' ? <MyTasks snapshot={snapshot} onSeeAll={() => router.push('/tasks?view=list')} /> : null}
+      {view === 'mine' ? <MyTasks snapshot={snapshot} onSeeAll={() => router.push('/run/tasks?view=list')} /> : null}
       {view === 'list' ? <AllTasks snapshot={snapshot} /> : null}
       {view === 'board' ? <BoardView snapshot={snapshot} /> : null}
       {view === 'workload' ? <Workload snapshot={snapshot} /> : null}
+      {/* The sprints kept read-only once the work no longer runs in sprints (docs/delivery-and-agile.md section 15). */}
+      <KeptSprints shown={!!project.data?.keptSprints} />
     </View>
   );
-}
-
-/** The tasks assigned to the person, without the phases that group them. */
-function myTasks(snapshot: PlanSnapshot): PlanTask[] {
-  return snapshot.tasks.filter((x) => !x.summary && !!snapshot.myPersonId && x.assignees.some((a) => a.personId === snapshot.myPersonId));
 }
 
 function MyTasks({ snapshot, onSeeAll }: { snapshot: PlanSnapshot; onSeeAll: () => void }) {
@@ -162,7 +164,7 @@ function MyTasks({ snapshot, onSeeAll }: { snapshot: PlanSnapshot; onSeeAll: () 
 function useTaskFilter(snapshot: PlanSnapshot, page: Exclude<FilterPage, 'commitments'>) {
   const state = useFilters(page);
   const commitments = useCommitments().data;
-  const atRisk = useMemo(() => new Set((commitments?.commitments ?? []).filter(isAtRisk).map((c) => c.taskId)), [commitments]);
+  const atRisk = useMemo(() => new Set((commitments?.commitments ?? []).filter(isLateOrAtRisk).map((c) => c.taskId)), [commitments]);
   const facts = useMemo(() => filterFacts(snapshot, atRisk), [snapshot, atRisk]);
   const weekStart = snapshot.calendar.workingWeekdays.includes(0) ? 0 : 1;
   const all = snapshot.tasks.filter((x) => !x.summary);

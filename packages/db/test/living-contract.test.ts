@@ -847,7 +847,11 @@ describe('what people who are not managers read (docs/living-plans.md 7 and 13)'
         expect([role, rows.length]).toEqual([role, 1]);
         const [row] = rows as { id: string; content: Content; clauses: Record<string, string | null> }[];
         expect(Object.keys(row!).sort()).toEqual(
-          ['clauses', 'content', 'due_on', 'id', 'invoice_received_on', 'kind', 'language', 'outcome', 'outcome_on', 'sent_by_name', 'sent_on', 'sequence', 'title', 'to_party_id'].sort(),
+          [
+            'clauses', 'content', 'due_on', 'id', 'invoice_received_on', 'kind', 'language', 'outcome', 'outcome_on', 'sent_by_name', 'sent_on', 'sequence', 'title', 'to_party_id',
+            // From step 3c: who it went to and, for a report, its kind, audience and period.
+            'recipients', 'report_kind', 'audience', 'period_from', 'period_to',
+          ].sort(),
         );
         // Who sent it, so the reader knows whose copy has the full text.
         expect([role, (row as { sent_by_name?: string }).sent_by_name]).toEqual([role, 'Layla Haddad']);
@@ -1777,25 +1781,34 @@ describe('what Deputy did', () => {
     });
   });
 
-  it('gate 3a logs only the jobs that exist, and keeps no answer for them', async () => {
+  it('Deputy’s log holds only the jobs that exist (steps 3b, 3c, 3f, 3h and 4b widened gate 3a’s check), and keeps answers only for their jobs', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      const insert = (task: string, subjectType: string, proposal: Record<string, unknown> | null = null) =>
+      const insert = (task: string, subjectType: string, proposal: Record<string, unknown> | null = null, subject: string = READING.run) =>
         q(
           "insert into assistant_action (id, org_id, project_id, task, subject_type, subject_id, requested_by, input_key, status, proposal) values (app.uuidv7(), $1, $2, $3, $4, $5, app.user_id(), $6, 'succeeded', $7) returning id",
-          [DEMO.org, DEMO.project, task, subjectType, READING.run, 'a'.repeat(64), proposal],
+          [DEMO.org, DEMO.project, task, subjectType, subject, 'a'.repeat(64), proposal],
         );
       for (const [task, subjectType] of [
-        ['check_request', 'decision'],
-        ['decision_options', 'decision'],
-        ['draft_report', 'outgoing'],
         ['draft_minutes', 'outgoing'],
+        ['draft_report', 'project'],
         ['read_documents', 'decision'],
         ['brief_topic', 'outgoing'],
+        ['check_request', 'project'],
+        ['draft_registers', 'decision'],
+        ['draft_plan', 'project'],
       ] as const) {
-        await expect(insert(task, subjectType)).rejects.toThrow(/assistant_action_3a/);
+        await expect(insert(task, subjectType)).rejects.toThrow(/assistant_action_5a/);
       }
-      await expect(insert('read_documents', 'extraction_run', { items: [] })).rejects.toThrow(/assistant_action_3a/);
+      await expect(insert('read_documents', 'extraction_run', { items: [] })).rejects.toThrow(/assistant_action_5a/);
+      // draft_registers and custom_report_query are about the project itself, its own id.
+      await expect(insert('draft_registers', 'project')).rejects.toThrow(/assistant_action_5a/);
+      await expect(insert('custom_report_query', 'project')).rejects.toThrow(/assistant_action_5a/);
+      await expect(insert('suggest_approach', 'project')).rejects.toThrow(/assistant_action_5a/);
+      // answer_question is about the project itself, its own id, or about no project for "All my projects".
+      await expect(insert('answer_question', 'project')).rejects.toThrow(/assistant_action_5a/);
+      await expect(insert('answer_question', 'decision')).rejects.toThrow(/assistant_action_5a/);
+      await expect(insert('answer_question', 'organisation', null, DEMO.org)).rejects.toThrow(/assistant_action_5a/);
       for (const [task, subjectType] of [
         ['read_documents', 'extraction_run'],
         ['draft_plan', 'plan_run'],
@@ -1803,9 +1816,16 @@ describe('what Deputy did', () => {
         ['draft_kickoff', 'kickoff_draft'],
         ['draft_progress', 'progress_draft'],
         ['brief_topic', 'meeting_brief'],
+        ['check_request', 'decision'],
+        ['decision_options', 'decision'],
       ] as const) {
         expect(await insert(task, subjectType)).toHaveLength(1);
       }
+      expect(await insert('decision_options', 'decision', { options: [] })).toHaveLength(1);
+      expect(await insert('draft_registers', 'project', { entries: [] }, DEMO.project)).toHaveLength(1);
+      expect(await insert('draft_report', 'outgoing', { summary: [] })).toHaveLength(1);
+      expect(await insert('custom_report_query', 'project', { query: {} }, DEMO.project)).toHaveLength(1);
+      expect(await insert('answer_question', 'project', { outcome: 'not_found' }, DEMO.project)).toHaveLength(1);
     });
   });
 
@@ -1957,19 +1977,22 @@ describe('citations', () => {
 });
 
 describe('the rules the tables keep', () => {
-  it('gate 3a holds only duties and payment requests', async () => {
+  it('the calendar holds duties and, from step 3c, reports, and outgoing documents payment requests, change requests (step 3b) and reports (step 3c): meetings and minutes wait for their steps', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       await expect(
-        q("insert into due_rule (id, org_id, project_id, kind, mode, label, owed_by, source, confirmed_by, confirmed_on) values (app.uuidv7(), $1, $2, 'report', 'ongoing', 'Report', 'supplier', 'manager', $3, $4)", [
+        q("insert into due_rule (id, org_id, project_id, kind, mode, label, owed_by, source, confirmed_by, confirmed_on) values (app.uuidv7(), $1, $2, 'meeting', 'ongoing', 'Meeting', 'supplier', 'manager', $3, $4)", [
           DEMO.org, DEMO.project, U.layla.id, TODAY,
         ]),
-      ).rejects.toThrow(/due_rule_kind_3a/);
+      ).rejects.toThrow(/due_rule_kind_3c/);
+      await q("insert into due_rule (id, org_id, project_id, kind, mode, label, owed_by, source, confirmed_by, confirmed_on) values (app.uuidv7(), $1, $2, 'report', 'ongoing', 'Report', 'supplier', 'manager', $3, $4)", [
+        DEMO.org, DEMO.project, U.layla.id, TODAY,
+      ]);
       await expect(
-        q("insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'report', 'Report', 'en', '{}', $3)", [
+        q("insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values (app.uuidv7(), $1, $2, 'minutes', 'Minutes', 'en', '{}', $3)", [
           DEMO.org, DEMO.project, U.layla.id,
         ]),
-      ).rejects.toThrow(/outgoing_kind_3a/);
+      ).rejects.toThrow(/outgoing_kind_5a/);
     });
   });
 

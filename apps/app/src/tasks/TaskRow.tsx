@@ -11,7 +11,7 @@ import { shortName, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { readyWord } from './ready';
 import { taskNames } from '../plan/format';
 import { canUpdateProgress, useTaskSheet } from '../plan/TaskSheet';
-import { agreedDate, dueParts } from '../plan/due';
+import { taskDates } from '../plan/due';
 import { DetailLine } from '../commitments/DetailLine';
 
 /** The round tick of a task; checked when it is done. */
@@ -154,10 +154,9 @@ export function TaskRow({
   const assignees = task.assignees.map((a) => people.get(a.personId)).filter((n): n is string => !!n);
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x.name]));
   const waiting = task.waitingOn.map((id) => byId.get(id)).filter((n): n is string => !!n);
-  const due = agreedDate(task);
-  const dates = dueParts(t.locale, t.m.tasks, due, task.finish, task.status !== 'done' && (due ?? task.finish) < snapshot.today);
+  const dates = taskDates(t.locale, t.m, snapshot, task);
   const phone = t.layout === 'phone';
-  const detail = !task.ready && task.status !== 'done' ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null;
+  const detail = task.waiting && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null;
   return (
     <View
       role="listitem"

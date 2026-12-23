@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 
-export const CONTRACT_ITEM_KINDS = ['scope', 'deliverable', 'acceptance_criterion', 'milestone', 'payment_term', 'penalty', 'obligation'] as const;
+export const CONTRACT_ITEM_KINDS = ['scope', 'deliverable', 'acceptance_criterion', 'milestone', 'payment_term', 'penalty', 'obligation', 'party', 'agreement'] as const;
 export type ContractItemKind = (typeof CONTRACT_ITEM_KINDS)[number];
 
 export const REVIEW_STATUSES = ['proposed', 'confirmed', 'corrected', 'rejected'] as const;
@@ -29,6 +29,10 @@ export type QuestionStatus = (typeof QUESTION_STATUSES)[number];
 /** Which side of the contract owes something. */
 export const SIDES = ['client', 'supplier', 'both', 'other'] as const;
 export type Side = (typeof SIDES)[number];
+
+/** Which side a party to the contract is (docs/delivery-and-agile.md section 4.5). */
+export const PARTY_SIDES = ['client', 'supplier', 'other'] as const;
+export type PartySide = (typeof PARTY_SIDES)[number];
 
 export const OBLIGATION_KINDS = ['report', 'notice', 'approval', 'provide', 'confidentiality', 'other'] as const;
 export const PENALTY_KINDS = ['delay', 'performance', 'other'] as const;
@@ -96,6 +100,17 @@ export const ITEM_FIELDS = {
     recurrence: maybeText('How often, if it repeats ("every two weeks", "monthly").'),
     noticeDays: maybeNumber('A notice or response period in days, if stated.'),
   }),
+  party: z.object({
+    name: text('The party’s name, as the contract writes it.'),
+    side: z.enum(PARTY_SIDES).describe('Which side it is: the client the work is done for, the supplier that does it, or another party.'),
+  }),
+  agreement: z.object({
+    subject: maybeText('What the agreement is for, as the contract names it: the project, product or service. Null if it names none.'),
+    startDate: maybeDate('The day the agreement or its work starts.'),
+    startRule: maybeText('When it starts, if given as a rule ("on signature").'),
+    finishDate: maybeDate('The day by which the contract says the work must be complete.'),
+    finishRule: maybeText('When the work must be complete, if given as a rule.'),
+  }),
 } satisfies Record<ContractItemKind, z.ZodObject>;
 
 export type ItemFields<K extends ContractItemKind = ContractItemKind> = z.infer<(typeof ITEM_FIELDS)[K]>;
@@ -142,6 +157,9 @@ export function valuesToCheck(item: AnyItem): { numbers: number[]; dates: string
     case 'obligation':
       numbers.push(item.fields.noticeDays);
       break;
+    case 'agreement':
+      dates.push(item.fields.startDate, item.fields.finishDate);
+      break;
     default:
       break;
   }
@@ -164,6 +182,10 @@ export function itemTitle(item: AnyItem): string {
       return item.fields.trigger;
     case 'obligation':
       return item.fields.description;
+    case 'party':
+      return item.fields.name;
+    case 'agreement':
+      return item.fields.subject ?? '';
   }
 }
 

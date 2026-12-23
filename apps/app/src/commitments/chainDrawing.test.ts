@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MergedChain } from '@almodeer/domain';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { chainDrawing, chainSentence, dateLate, type ChainSource } from './chainDrawing';
+import { chainDrawing, chainSentence, type ChainSource } from './chainDrawing';
 
 const c = (taskId: string, facts: Partial<ChainSource> = {}): ChainSource => ({ taskId, kept: false, overdue: false, reasons: [], ...facts });
 
@@ -26,7 +26,8 @@ describe('a chain of commitments as the avatar chain draws it', () => {
       { from: 'root', to: 'next', late: true },
       { from: 'next', to: 'after', late: false },
     ]);
-    expect([...drawn.late]).toEqual(['root', 'next']);
+    // Work the plan lands late is not late until its day passes.
+    expect([...drawn.late]).toEqual(['root']);
   });
 
   it('leaves out what the reader cannot see and never draws a link twice', () => {
@@ -36,10 +37,11 @@ describe('a chain of commitments as the avatar chain draws it', () => {
     expect(drawn.links).toEqual([{ from: 'a', to: 'b', late: false }]);
   });
 
-  it('counts kept work as on time, however late it was', () => {
-    expect(dateLate(c('k', { kept: true, overdue: true, reasons: ['overdue'] }))).toBe(false);
-    expect(dateLate(c('l', { reasons: ['lands_late'] }))).toBe(true);
-    expect(dateLate(c('r', { reasons: ['at_risk'] }))).toBe(false);
+  it('counts kept work as on time, however late it was, and an owner’s doubt as no late date', () => {
+    const chain: MergedChain = { roots: [{ taskId: 'k', via: [] }], steps: ['r'], more: 0, downstream: 1 };
+    const drawn = chainDrawing(chain, new Map([['k', c('k', { kept: true, overdue: true, reasons: ['overdue'] })], ['r', c('r', { reasons: ['at_risk'] })]]));
+    expect([...drawn.late]).toEqual([]);
+    expect(drawn.links).toEqual([{ from: 'k', to: 'r', late: false }]);
   });
 });
 
@@ -51,7 +53,7 @@ describe('the sentence over a chain', () => {
 
   it('names the work that holds the chain up, as a sentence in each language', () => {
     expect(chainSentence('en', en, one, nameOf)).toBe('Write the solution design document holds up 19 commitments.');
-    expect(chainSentence('en', en, two, nameOf)).toBe('Write the solution design document and UX design hold up 19 commitments.');
+    expect(chainSentence('en', en, two, nameOf)).toBe('“Write the solution design document” and “UX design” hold up 19 commitments.');
   });
 
   it('quotes and isolates each task name on an Arabic page, so an English name keeps its order in the sentence', () => {

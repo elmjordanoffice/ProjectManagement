@@ -13,7 +13,7 @@ import { AvatarStack, Icon, Press, Status, Text } from '../ui';
 import { DiamondIcon } from '../ui/icons';
 import { shortName, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { isolate, names, taskNames } from '../plan/format';
-import { agreedDate, dueParts } from '../plan/due';
+import { taskDates } from '../plan/due';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { DetailLine } from '../commitments/DetailLine';
 import type { CardEstimate } from './estimates';
@@ -53,14 +53,13 @@ export function TaskCard({
   const owners = task.assignees.map((a) => people.get(a.personId)).filter((n): n is string => !!n);
   const byId = new Map(snapshot.tasks.map((x) => [x.id, x.name]));
   const waiting = task.waitingOn.map((id) => byId.get(id)).filter((n): n is string => !!n);
-  const due = agreedDate(task);
-  const dates = dueParts(t.locale, t.m.tasks, due, task.finish, task.status !== 'done' && (due ?? task.finish) < snapshot.today);
+  const dates = taskDates(t.locale, t.m, snapshot, task);
   const done = task.status === 'done';
   const width = useContext(CardWidth);
   // The line under the name is the app's own: the phase's name, isolated, and what the task waits for.
-  const why = [detail ? isolate(t.locale, detail) : null, !task.ready && !done && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null]
-    .filter(Boolean)
-    .join(' · ');
+  const why = [detail ? isolate(t.locale, detail) : null, task.waiting && !done && waiting.length > 0 ? interpolate(t.m.tasks.waitingFor, { names: taskNames(t.locale, waiting) }) : null].filter(
+    (x): x is string => !!x,
+  );
   return (
     <View
       role="listitem"
@@ -111,11 +110,7 @@ export function TaskCard({
               {task.name}
             </Text>
           </View>
-          {why ? (
-            <Text variant="footnote" tone="muted" numberOfLines={1}>
-              {why}
-            </Text>
-          ) : null}
+          {why.length > 0 ? <DetailLine parts={why} numberOfLines={1} /> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: space[2], rowGap: space[1] }}>
           {owners.length > 0 ? (

@@ -4,9 +4,10 @@ import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
-import { PLAN_KINDS, type PlanKind } from '@almodeer/domain';
+import { isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, type PlanKind, type RegisterPlanKind } from '@almodeer/domain';
 import { useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
+import { registerHref } from '../registers/registerHref';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Bento, BentoItem, EmptyState, ErrorState, Eyebrow, Icon, PageHeader, PageSkeleton, Reveal, Spinner, Text, Tile, useToast, type MainAction } from '../ui';
@@ -43,7 +44,7 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
   // When it was approved is said below, with who approved it.
   const says = action.key !== 'approved' && action.key !== 'none';
   return (
-    <Tile href={`/plans/${plan.kind}`} padding={space[5]} style={{ flex: 1 }}>
+    <Tile href={`/plan/plans/${plan.kind}`} padding={space[5]} style={{ flex: 1 }}>
       <View style={{ flex: 1, gap: space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <View style={{ flex: 1 }}>
@@ -58,7 +59,7 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
         </View>
         <View style={{ gap: space[1] }}>
           <Text variant="title2" level={2}>
-            {t.m.planKinds[plan.kind]}
+            {plan.releasePlan ? t.m.agilePlan.plan.releasePlan : t.m.planKinds[plan.kind]}
           </Text>
           <Text variant="footnote" tone="muted">
             {t.m.planKindSummaries[plan.kind]}
@@ -67,6 +68,12 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
           {plan.kind === 'schedule' ? (
             <Text variant="footnote" weight="500">
               {t.m.plans.scheduleFrom}
+            </Text>
+          ) : null}
+          {/* The four plans drawn from the registers say how many confirmed entries their draft is composed from (section 13). */}
+          {isRegisterPlan(plan.kind) && current ? (
+            <Text variant="footnote" weight="500">
+              {current.summary.rows > 0 ? pluralise(t.locale, t.m.registerPlans.composedFrom, current.summary.rows) : t.m.registerPlans.composedFromNone}
             </Text>
           ) : null}
         </View>
@@ -78,9 +85,10 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
         ) : null}
         {plan.status === 'approved' && plan.approved ? (
           <Text variant="footnote" tone="muted">
-            {interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, plan.approved.approvedAt), name: plan.approved.approvedBy ?? '' })}
+            {interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, plan.approved.approvedOn), name: plan.approved.approvedBy ?? '' })}
           </Text>
-        ) : current ? (
+        ) : current && !isRegisterPlan(plan.kind) ? (
+          // A plan composed from its register has no sections to write, so it shows no bar of them.
           <Filled filled={current.summary.filled} total={current.summary.sections} />
         ) : null}
         {says ? (
@@ -96,11 +104,36 @@ function PlanTile({ plan, manages, canApprove }: { plan: PlanItem; manages: bool
   );
 }
 
+/**
+ * For a team member, the risk register and the communication plan are their registers, where they see
+ * the entries they own or are named in: they read no version of either plan (decision E37).
+ */
+function RegisterLinkTile({ kind }: { kind: RegisterPlanKind }) {
+  const t = useTheme();
+  return (
+    <Tile href={registerHref(PLAN_REGISTER[kind])} padding={space[5]} style={{ flex: 1 }}>
+      <View style={{ flex: 1, gap: space[3] }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
+          <Icon icon={ArrowUpRightIcon} size={16} color={t.c.inkMuted} directional />
+        </View>
+        <View style={{ gap: space[1] }}>
+          <Text variant="title2" level={2}>
+            {t.m.planKinds[kind]}
+          </Text>
+          <Text variant="footnote" tone="muted">
+            {t.m.registerPlans.yourEntries}
+          </Text>
+        </View>
+      </View>
+    </Tile>
+  );
+}
+
 /** The two kickoff drafts, for the manager: open once the charter is approved. */
 function KickoffTile({ charterApproved }: { charterApproved: boolean }) {
   const t = useTheme();
   return (
-    <Tile href="/plans/kickoff" padding={space[5]} style={{ flex: 1 }} tone="deputy">
+    <Tile href="/plan/plans/kickoff" padding={space[5]} style={{ flex: 1 }} tone="deputy">
       <View style={{ gap: space[3], flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
           <Icon icon={PresentationIcon} size={20} color={t.c.ink} />
@@ -135,7 +168,7 @@ export default function PlansScreen() {
   const qc = useQueryClient();
   const toast = useToast();
   const router = useRouter();
-  const { project } = useSession();
+  const { project, projectRole } = useSession();
   const list = usePlanList();
   // Someone else drafting or approving changes what this page shows.
   usePlanLive();
@@ -166,27 +199,39 @@ export default function PlansScreen() {
   }
 
   const approved = data.plans.filter((p) => p.approved).length;
+  // A team member reads no version of the stakeholder register, the risk register or the communication plan (decision E37), so the count leaves them out.
+  const counted = projectRole === 'team' ? PLAN_KINDS.length - 3 : PLAN_KINDS.length;
   const missing = data.plans.filter((p) => !p.current).map((p) => p.kind);
   const anyDrafted = missing.length < PLAN_KINDS.length;
+  // The page's sentence over the tiles: how many plans are approved, and how many changed since (section 12).
+  const changed = data.plans.filter((p) => p.status === 'changes').length;
+  const approvedPart = approved === 0 ? pluralise(t.locale, t.m.plans.noneApproved, counted) : pluralise(t.locale, t.m.plans.approvedOf, counted, { approved: formatNumber(t.locale, approved) });
+  const sentence = changed > 0 ? interpolate(t.m.plans.approvedSentenceChanged, { approved: approvedPart, changed: pluralise(t.locale, t.m.plans.changedSince, changed) }) : interpolate(t.m.plans.approvedSentence, { approved: approvedPart });
   const header = (main?: MainAction) => (
     <PageHeader
-      fact={interpolate(t.m.plans.approvedCount, { approved: formatNumber(t.locale, approved), total: formatNumber(t.locale, PLAN_KINDS.length) })}
       title={t.m.plans.title}
       // The charter is counted apart from the other plans, so the count is of the plans after it.
       subtitle={pluralise(t.locale, data.canApprove ? t.m.plans.subtitle : t.m.plans.subtitleOther, PLAN_KINDS.length - 1)}
       main={main}
     />
   );
+  // The sentence shows in every state of the page, the empty ones too, as the count under the title did.
+  const sentenceView = (
+    <Text variant="title2" level={2} testID="plans-sentence">
+      {sentence}
+    </Text>
+  );
 
   if (data.canManage && data.factCount === 0 && !anyDrafted) {
     return (
       <>
         {header()}
+        <View style={{ marginBottom: space[5] }}>{sentenceView}</View>
         <EmptyState
           icon={ListChecksIcon}
           title={t.m.plans.noFactsTitle}
           body={t.m.plans.noFactsBody}
-          action={{ label: t.m.plans.reviewFacts, onPress: () => router.push('/documents/review') }}
+          action={{ label: t.m.plans.reviewFacts, onPress: () => router.push('/plan/documents/review') }}
         />
       </>
     );
@@ -195,6 +240,7 @@ export default function PlansScreen() {
     return (
       <>
         {header()}
+        <View style={{ marginBottom: space[5] }}>{sentenceView}</View>
         <EmptyState icon={ScrollIcon} title={t.m.plans.hiddenTitle} body={t.m.plans.hiddenBody} />
       </>
     );
@@ -212,6 +258,7 @@ export default function PlansScreen() {
     <View>
       {header(draftAction)}
       <View style={{ gap: space[3], marginBottom: space[5] }}>
+        {sentenceView}
         {data.canManage && !data.ai.available ? <Notice>{t.m.plans.deputyOff}</Notice> : null}
         {busy ? (
           <Notice tone="deputy" busy>
@@ -227,6 +274,13 @@ export default function PlansScreen() {
               <PlanTile plan={plan} manages={data.canManage} canApprove={data.canApprove} />
             </BentoItem>
           ))}
+          {projectRole === 'team'
+            ? (['risks', 'communication'] as const).map((kind) => (
+                <BentoItem key={kind} style={{ minHeight: phone ? undefined : 240 }}>
+                  <RegisterLinkTile kind={kind} />
+                </BentoItem>
+              ))
+            : null}
           {data.canManage ? (
             <BentoItem style={{ minHeight: phone ? undefined : 240 }}>
               <KickoffTile charterApproved={Boolean(charter?.approved)} />

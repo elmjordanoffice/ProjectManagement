@@ -3,6 +3,7 @@
  * and by the contract's dates and money. Only the managers read them; row-level security keeps it so.
  */
 import { sql, type Tx } from '@almodeer/db';
+import { PROMPT_VERSIONS } from '@almodeer/ai';
 import type { DocumentKind } from '@almodeer/domain';
 
 export interface CitationView {
@@ -34,10 +35,35 @@ export async function latestRun(tx: Tx, projectId: string, succeeded: boolean): 
   return rows.rows[0]?.id ?? null;
 }
 
+/**
+ * Queues a reading of every parsed document of the project, answers included, as the person in the
+ * transaction, in their language. Says why not when a reading is already under way or nothing is
+ * parsed yet; Deputy being set up is the caller's to check.
+ */
+export async function queueReading(tx: Tx, orgId: string, projectId: string): Promise<{ runId: string } | { refused: 'readingInProgress' | 'noDocuments' }> {
+  // Two requests at once queue one reading: the second waits here and then finds the first's.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${projectId} || ':reading', 0))`);
+  const busy = (await tx.execute(sql`select 1 from extraction_run where project_id = ${projectId} and status in ('queued', 'running')`)).rows.length > 0;
+  if (busy) return { refused: 'readingInProgress' };
+  const docs = (
+    await tx.execute<{ id: string }>(
+      sql`select id from source_document where project_id = ${projectId} and status = 'parsed' and purpose = 'source'
+          order by array_position(array['contract','annex','rfp','proposal','minutes','message','other','answer']::document_kind[], kind), created_at`,
+    )
+  ).rows.map((r) => r.id);
+  if (docs.length === 0) return { refused: 'noDocuments' };
+  const id = (await tx.execute<{ id: string }>(sql`select app.uuidv7() as id`)).rows[0]!.id;
+  await tx.execute(sql`insert into extraction_run (id, org_id, project_id, document_ids, language, prompt_versions, requested_by)
+                       values (${id}, ${orgId}, ${projectId}, ${sql.param(docs)}::uuid[], (select locale from app_user where id = app.user_id()),
+                               ${JSON.stringify(PROMPT_VERSIONS)}::jsonb, app.user_id())`);
+  await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'read_documents', ${id}, app.user_id())`);
+  return { runId: id };
+}
+
 /** The quotes each subject rests on, in reading order: the contract first, then its annexes and the rest. */
 export async function citationsFor(
   tx: Tx,
-  type: 'contract_item' | 'finding' | 'question' | 'contract_setup' | 'due_rule',
+  type: 'contract_item' | 'finding' | 'question' | 'contract_setup' | 'due_rule' | 'register_entry' | 'stakeholder' | 'communication_item' | 'decision',
   ids: string[],
 ): Promise<Map<string, CitationView[]>> {
   const out = new Map<string, CitationView[]>();

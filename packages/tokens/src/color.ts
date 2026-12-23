@@ -80,16 +80,13 @@ export interface ColorRoles {
   glassSelected: string;
   glassSelectedEdge: string;
   /**
-   * Plan bars on the timeline (UX-21): the part still to do and the part done, each at least 3:1
-   * against a card in both appearances, so a bar's length and state read as well as its label.
-   * Blue is the plan as it stands, red the critical path while it is shown, amber work behind.
+   * The Schedule's rows for today (docs/design-system.md section 14.2): a faint wash of the today
+   * line's blue across work under way today, and a faint amber wash across work that should have
+   * started and has not, or a milestone due today. Lighter than a selected or chosen row, so the
+   * selection still reads as one, and text on either keeps 4.5:1.
    */
-  bar: string;
-  barDone: string;
-  barCritical: string;
-  barCriticalDone: string;
-  barBehind: string;
-  barBehindDone: string;
+  todayWash: string;
+  notStartedWash: string;
 }
 
 export const light: ColorRoles = {
@@ -133,12 +130,8 @@ export const light: ColorRoles = {
   glassHover: 'rgba(29,29,31,0.05)',
   glassSelected: 'rgba(255,255,255,0.92)',
   glassSelectedEdge: 'rgba(29,29,31,0.08)',
-  bar: '#3D8AE6',
-  barDone: '#0058B0',
-  barCritical: '#E25A64',
-  barCriticalDone: '#A51E2A',
-  barBehind: '#B57E00',
-  barBehindDone: '#7A5200',
+  todayWash: 'rgba(0,102,204,0.07)',
+  notStartedWash: 'rgba(232,161,0,0.14)',
 };
 
 export const dark: ColorRoles = {
@@ -178,13 +171,8 @@ export const dark: ColorRoles = {
   glassHover: 'rgba(255,255,255,0.06)',
   glassSelected: 'rgba(255,255,255,0.11)',
   glassSelectedEdge: 'rgba(255,255,255,0.14)',
-  // In dark appearance the part done is the brighter one, so it still stands out from the part to do.
-  bar: '#3477CC',
-  barDone: '#7DB9FF',
-  barCritical: '#D92D3A',
-  barCriticalDone: '#FF8A84',
-  barBehind: '#9A6700',
-  barBehindDone: '#E8A100',
+  todayWash: 'rgba(64,156,255,0.12)',
+  notStartedWash: 'rgba(232,161,0,0.10)',
 };
 
 /** Overrides when the system asks for more contrast. */
@@ -220,6 +208,14 @@ export const partyColor = {
   sponsor: identity[4],
   partner: identity[5],
 } as const;
+
+/**
+ * A project's identity colour, by the place in the six it keeps (`project.identity`, migration 0111): the same
+ * wherever the project shows, and distinct within its organisation.
+ */
+export function projectIdentity(place: number): string {
+  return identity[((Math.trunc(place) % identity.length) + identity.length) % identity.length]!;
+}
 
 /** A stable identity colour for any id or name. */
 export function identityFor(key: string): string {

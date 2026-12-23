@@ -1,29 +1,30 @@
 /**
- * How a task is drawn on the timeline and marked in the task list (UX-21). The chart is where a
- * project manager looks for trouble, so a bar says its state: done in green, behind on its own work
- * in amber, red only on the critical path while it is shown, the plan's blue otherwise. A late bar
- * keeps its colour and gains a red end, with a hatched stretch from its finish to today showing how
- * late it is. A milestone's diamond is red only while it is late or past its deadline; a critical
- * one is drawn in ink, and in red only while the critical path is shown.
+ * How a task is drawn on the timeline and marked in the task list (docs/design-system.md section
+ * 14.2, replacing UX-21's colours). The chart is where a project manager looks for trouble, so a bar
+ * says its state with the shared colour roles: what remains in ink-muted and what is done in ink;
+ * behind on its own work or past only its planned day, an amber end; late, a red end with a hatched stretch from its finish to
+ * today. Critical work, while the critical path is shown, is outlined in ink, because red is kept for
+ * late. A milestone's diamond is ink, red only while it is late, and amber while the plan finishes it after its
+ * deadline.
  */
 import type { PlanTask } from './data';
-import { behindOwnWork } from '../tasks/groups';
 
 export type BarTone = 'done' | 'critical' | 'behind' | 'plan';
-export type MilestoneTone = 'done' | 'late' | 'critical' | 'plain';
+export type MilestoneTone = 'done' | 'late' | 'atRisk' | 'critical' | 'plain';
 
-type Drawn = Pick<PlanTask, 'status' | 'critical' | 'summary' | 'progress' | 'waitingOn'>;
+type Drawn = Pick<PlanTask, 'status' | 'critical' | 'summary' | 'behind'>;
 
 export function barTone(task: Drawn, showCritical: boolean): BarTone {
   if (task.status === 'done') return 'done';
   if (showCritical && task.critical && !task.summary) return 'critical';
-  if (behindOwnWork(task)) return 'behind';
+  if (task.behind) return 'behind';
   return 'plan';
 }
 
-export function milestoneTone(task: Drawn & Pick<PlanTask, 'deadlineMissed'>, showCritical: boolean): MilestoneTone {
+export function milestoneTone(task: Drawn & Pick<PlanTask, 'late' | 'deadlineMissed'>, showCritical: boolean): MilestoneTone {
   if (task.status === 'done') return 'done';
-  if (task.progress === 'late' || task.deadlineMissed) return 'late';
+  if (task.late) return 'late';
+  if (task.deadlineMissed) return 'atRisk';
   if (showCritical && task.critical) return 'critical';
   return 'plain';
 }
@@ -32,7 +33,7 @@ export function milestoneTone(task: Drawn & Pick<PlanTask, 'deadlineMissed'>, sh
  * The stretch a late task has run past its finish, up to today: what the hatching covers. Null for a
  * task that is not late, a summary (its phase's own tasks show it) or a milestone (its diamond does).
  */
-export function lateStretch(task: Pick<PlanTask, 'progress' | 'summary' | 'milestone' | 'finish'>, today: string): { from: string; to: string } | null {
-  if (task.progress !== 'late' || task.summary || task.milestone || task.finish >= today) return null;
+export function lateStretch(task: Pick<PlanTask, 'late' | 'summary' | 'milestone' | 'finish'>, today: string): { from: string; to: string } | null {
+  if (!task.late || task.summary || task.milestone || task.finish >= today) return null;
   return { from: task.finish, to: today };
 }

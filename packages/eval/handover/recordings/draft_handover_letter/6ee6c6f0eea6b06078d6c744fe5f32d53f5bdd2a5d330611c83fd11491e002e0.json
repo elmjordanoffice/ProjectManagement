@@ -1,0 +1,37 @@
+{
+  "key": "6ee6c6f0eea6b06078d6c744fe5f32d53f5bdd2a5d330611c83fd11491e002e0",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.321Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "Dashboard design approved was accepted in Almodeer on 1 March 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "Dashboard live was counted as accepted under Clause 6.1 on 26 April 2027.",
+        "refs": [
+          "H3"
+        ]
+      },
+      {
+        "text": "The pack hands over the dashboard user guide and the approved scope statement.",
+        "refs": [
+          "H1",
+          "H4",
+          "H5"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

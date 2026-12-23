@@ -7,12 +7,14 @@
  * desktop, and a sheet that opens at full height on a phone, closed from its bar or by dragging
  * its handle down.
  */
+import { MilestoneReviewLink } from '../foresight/MilestoneReviewLink';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { actualLines, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, shadow, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
+import { InProject, useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Avatar,
@@ -29,27 +31,35 @@ import {
   Tag,
   Text,
   TextField,
+  ReadOnlyContext,
 } from '../ui';
 import { CheckIcon, MagnifyingGlassIcon, MinusIcon, PencilSimpleIcon, PlusIcon, TrashIcon, XIcon } from '../ui/icons';
-import { PersonButton } from '../people/PersonSheet';
+import { PersonButton, PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PercentStepper } from '../commitments/CheckIn';
 import { CommitmentSection, HeldUpLink } from '../commitments/CommitmentSection';
 import { useCommitments } from '../commitments/data';
+import { canCheckIn } from '../commitments/estimateWords';
 import { AcceptanceBlock } from '../living/AcceptanceBlock';
 import { useManages } from '../living/data';
 import { readyWord } from '../tasks/ready';
 import { taskLine } from './taskLine';
-import { usePlanActions, type Saved } from './actions';
+import { PlanActionsProvider, usePlanActions, type Saved } from './actions';
 import { calendarOf, previewSchedule, usePlan, type PlanLink, type PlanSnapshot, type PlanTask, type Preview } from './data';
 import { day, durationToFinish, linkCode, linkLabel, names, parseDay, parseDuration, parseLag, taskNames } from './format';
 import { DeadlineTerms } from './DeadlineTerms';
+import { offersSprints, PhaseInSprints } from './PhaseInSprints';
 import { ActivitySection, Composer } from './Activity';
 import { CalendarButton, DateButton, DatePickerSheet, weekStartOf, type PickerDays } from './DatePicker';
 import { dateEffect } from './effect';
 import { Fold } from './Fold';
 
 interface TaskSheetControls {
-  open: (taskId: string) => void;
+  /**
+   * Opens a task's sheet. `projectId` names its project when it is not the one open: a line of All my
+   * projects opens the task over the page, read in that project and the role held there, without
+   * changing the project open (docs/one-today.md section 4.3).
+   */
+  open: (taskId: string, projectId?: string) => void;
   close: () => void;
   openId: string | null;
 }
@@ -57,13 +67,47 @@ interface TaskSheetControls {
 const Ctx = createContext<TaskSheetControls | null>(null);
 
 export function TaskSheetProvider({ children }: { children: ReactNode }) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const controls = useMemo<TaskSheetControls>(() => ({ open: setOpenId, close: () => setOpenId(null), openId }), [openId]);
+  const [opened, setOpened] = useState<{ taskId: string; projectId: string | null } | null>(null);
+  const controls = useMemo<TaskSheetControls>(
+    () => ({ open: (taskId, projectId) => setOpened({ taskId, projectId: projectId ?? null }), close: () => setOpened(null), openId: opened?.taskId ?? null }),
+    [opened],
+  );
   return (
     <Ctx.Provider value={controls}>
       {children}
-      {openId ? <TaskSheet taskId={openId} onClose={() => setOpenId(null)} /> : null}
+      {opened?.projectId ? (
+        <ElsewhereTask projectId={opened.projectId} controls={controls}>
+          <TaskSheet taskId={opened.taskId} onClose={() => setOpened(null)} />
+        </ElsewhereTask>
+      ) : opened ? (
+        <TaskSheet taskId={opened.taskId} onClose={() => setOpened(null)} />
+      ) : null}
     </Ctx.Provider>
+  );
+}
+
+/**
+ * A task of a project other than the one open, from a line of All my projects (docs/one-today.md
+ * section 4.3): read and changed in its own project, in the role held there, with that project's own
+ * undo, its own person sheet, and any task opened from within it in the same project. Writable unless
+ * that project is archived, whatever the project open is.
+ */
+function ElsewhereTask({ projectId, controls, children }: { projectId: string; controls: TaskSheetControls; children: ReactNode }) {
+  const { projects } = useSession();
+  const inner = useMemo<TaskSheetControls>(() => ({ ...controls, open: (taskId, other) => controls.open(taskId, other ?? projectId) }), [controls, projectId]);
+  return (
+    <InProject projectId={projectId}>
+      <ReadOnlyContext.Provider value={!!projects.find((p) => p.id === projectId)?.archivedOn}>
+        <PlanActionsProvider>
+          <PersonSheetProvider>
+            <Ctx.Provider value={inner}>
+              {children}
+              <PersonSheetHost />
+            </Ctx.Provider>
+          </PersonSheetProvider>
+        </PlanActionsProvider>
+      </ReadOnlyContext.Provider>
+    </InProject>
   );
 }
 
@@ -277,7 +321,8 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
       placement="end"
       width={480}
       title={task.name}
-      description={[interpolate(t.m.task.wbs, { wbs: task.wbs }), kind].filter(Boolean).join(' · ')}
+      // Its row, as the Schedule's grid numbers it, so the sheet and the row it opened from read the same number.
+      description={[interpolate(t.m.task.row, { row: String(task.row) }), kind].filter(Boolean).join(' · ')}
       detent="full"
       pinned={t.layout === 'phone' ? <Composer snapshot={snapshot} task={task} compact onSent={() => setActivityOpen(true)} /> : undefined}
     >
@@ -305,6 +350,16 @@ function TaskSheet({ taskId, onClose }: { taskId: string; onClose: () => void })
         <>
           <Section title={t.m.acceptance.title}>
             <AcceptanceBlock taskId={task.id} />
+          </Section>
+          <Divider />
+        </>
+      ) : null}
+      {/* The milestone's private review, for its holder alone (docs/foresight.md section 3.1). */}
+      {task.milestone ? <MilestoneReviewLink taskId={task.id} onOpen={onClose} /> : null}
+      {offersSprints(snapshot, task) ? (
+        <>
+          <Section title={t.m.agilePlan.phase.title}>
+            <PhaseInSprints snapshot={snapshot} task={task} />
           </Section>
           <Divider />
         </>
@@ -362,9 +417,11 @@ function Overview({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }
   const passed = task.deadline !== null && task.status !== 'done' && snapshot.today > task.deadline;
   // A late task whose deadline has passed says so in the sentence; any other missed deadline gets its tag.
   const deadlineTag = task.deadlineMissed && task.deadline && !(passed && task.progress === 'late') ? task.deadline : null;
-  const c = useCommitments().data?.commitments.find((x) => x.taskId === task.id) ?? null;
+  const commitments = useCommitments().data;
+  const c = commitments?.commitments.find((x) => x.taskId === task.id) ?? null;
+  const people = new Map(commitments?.people.map((p) => [p.id, p]));
   // One plain sentence first: "Late: due 10 Feb, 50% done, owner says at risk" (UX-46).
-  const line = taskLine(t.locale, t.m, task, c ? { ...c, owners: c.owners.length } : null);
+  const line = taskLine(t.locale, t.m, snapshot, task, c ? { ...c, owners: c.owners.length, canCheckIn: canCheckIn(c.owners, people) } : null);
   const word = task.summary ? null : readyWord(task);
   return (
     <View style={{ gap: space[2] }}>
@@ -538,7 +595,9 @@ const CONSTRAINTS = ['ASAP', 'ALAP', 'SNET', 'SNLT', 'FNET', 'FNLT', 'MSO', 'MFO
 function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTask }) {
   const t = useTheme();
   const actions = usePlanActions();
-  const editable = snapshot.canEdit && !task.summary;
+  // A row in a sprint takes its sprint's dates, and a phase that runs in sprints its planned sprints', so neither's dates are typed (section 17.1).
+  const editable = snapshot.canEdit && !task.summary && !task.sprintDated && !task.inSprints;
+  const rules = snapshot.canEdit && !task.summary && !task.sprintDated;
   const calendar = useMemo(() => calendarOf(snapshot), [snapshot]);
   const needsDate = task.constraint.type !== 'ASAP' && task.constraint.type !== 'ALAP';
   const variance = task.variance;
@@ -550,8 +609,11 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
     return after ? effectText(t, dateEffect(snapshot.tasks, after.tasks, task.id, snapshot.keyDate)) : null;
   };
   const slack = task.totalSlack <= 0 ? t.m.plan.noSlack : pluralise(t.locale, t.m.plan.slack, task.totalSlack);
+  // The key date is read with what each of its dates rests on, so its planned day stays inside, under the plan's own fields.
   const summary = task.milestone
-    ? day(t.locale, task.start)
+    ? task.id === snapshot.keyDate?.taskId
+      ? undefined
+      : day(t.locale, task.start)
     : [`${day(t.locale, task.start, 'short')} – ${day(t.locale, task.finish)}`, task.summary ? null : slack].filter(Boolean).join(' · ');
 
   return (
@@ -603,7 +665,12 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
           onSave={(duration, version) => actions.updateTask({ ...task, version }, { duration })}
         />
       )}
-      {editable ? (
+      {task.sprintDated ? (
+        <Text variant="footnote" tone="muted">
+          {t.m.agilePlan.schedule.fixed}
+        </Text>
+      ) : null}
+      {rules ? (
         <View style={{ gap: space[3] }}>
           <View style={{ gap: space[2] }}>
             <Text variant="footnote" weight="600">
@@ -689,12 +756,21 @@ function WhenSection({ snapshot, task }: { snapshot: PlanSnapshot; task: PlanTas
             tone={variance.finishDays > 0 ? 'danger' : variance.finishDays < 0 ? 'success' : undefined}
           />
         ) : null}
+        {!task.summary && snapshot.progressKeptFrom ? (
+          <View testID="task-actual">
+            <Fact
+              label={t.m.foresight.actual.title}
+              // In the sheet's own date style ("18 Jan 2027"), each date kept on one line.
+              value={actualLines(t.locale, { actualStartOn: task.actualStartOn, actualFinishOn: task.actualFinishOn, percentComplete: task.percentComplete, keptFrom: snapshot.progressKeptFrom }, 'medium').join(' · ')}
+            />
+          </View>
+        ) : null}
       </View>
     </Section>
   );
 }
 
-/** "Moves 3 later tasks · Go-live stays 22 Aug". */
+/** "Moves 3 later tasks · Go-live stays planned for 22 Aug 2027": where the plan puts it, never when it will happen. */
 function effectText(t: ReturnType<typeof useTheme>, effect: ReturnType<typeof dateEffect>): string {
   const e = t.m.handheld.effect;
   const parts = [effect.moved > 0 ? pluralise(t.locale, e.moves, effect.moved) : e.movesNone];

@@ -1,0 +1,22 @@
+{
+  "key": "9a7f77770504c81261aaad8dba1ba115368d55307087c20552ed57a0aad10ef1",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.277Z",
+  "output": {
+    "habit": "البتّ في كل تأجيل قبل موعده بأسبوعين على الأقل.",
+    "reasoning": "تقرّر تأجيل أسبوع التدريب الثاني في 14 أكتوبر 2027، قبل أقل من عشرة أيام عمل من موعده، مع أن خطر غياب المدرّبين سُجّل مبكرًا.",
+    "facts": [
+      "F2",
+      "F1"
+    ],
+    "from": "H5"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

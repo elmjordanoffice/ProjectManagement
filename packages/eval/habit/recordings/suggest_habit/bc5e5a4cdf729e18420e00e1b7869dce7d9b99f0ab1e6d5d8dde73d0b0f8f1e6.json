@@ -1,0 +1,22 @@
+{
+  "key": "bc5e5a4cdf729e18420e00e1b7869dce7d9b99f0ab1e6d5d8dde73d0b0f8f1e6",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.271Z",
+  "output": {
+    "habit": "Decide a slip at least two weeks before its date.",
+    "reasoning": "The second training week was moved on 14 October 2027, within 10 working days of its date, though the trainers’ risk had been raised early.",
+    "facts": [
+      "F2",
+      "F1"
+    ],
+    "from": "H5"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

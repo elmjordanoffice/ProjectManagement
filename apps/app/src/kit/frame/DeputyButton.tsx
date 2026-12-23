@@ -1,0 +1,105 @@
+import { useId } from 'react';
+import { View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { corner, corners, glow, stoneLight } from '@almodeer/tokens';
+import { frameWords, spokenCount } from '@almodeer/i18n';
+import { DeputyStone } from '../../ui/DeputyStone';
+import { domProps } from '../../ui/web';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import type { FrameActions } from './contract';
+import { SIDE_GROWS } from './fold';
+import { Glass } from './Glass';
+import { heardAs } from '../Heard';
+import { Keys } from './Keys';
+import { useOpener } from './openers';
+import { TAB_BAR } from './room';
+
+export const DEPUTY_KEYS = 'Meta+J Control+J';
+
+/** How wide the brand's edge is. */
+const EDGE = 1.5;
+
+/** The brand's own edge, which Deputy's row alone has: the glow behind, and the ground laid over all but its rim. */
+function Edge() {
+  const { c } = useLook();
+  const id = useId();
+  return (
+    <View aria-hidden pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0.5" x2="1" y2="0.5">
+            {glow.map((colour, i) => (
+              <Stop key={colour} offset={i / (glow.length - 1)} stopColor={colour} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" rx={corners.choice} fill={`url(#${id})`} />
+      </Svg>
+      <View style={{ position: 'absolute', inset: EDGE, borderRadius: corners.choice - EDGE, ...corner, backgroundColor: c.raised }} />
+    </View>
+  );
+}
+
+/**
+ * Deputy's button: a row at the sidebar's foot, a round on the rail, and beside a phone's tab bar a round of glass of its own.
+ * While something waits it has a dot; how many is said aloud and in its panel, so that no second number stands beside Today's.
+ */
+export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 'rail' | 'dock'; waiting: number } & FrameActions) {
+  const { appearance, c, lift, locale, touch } = useLook();
+  const opener = useOpener('deputy');
+  const open = opened === 'deputy';
+  const row = form === 'row';
+  const size = form === 'dock' ? TAB_BAR.height : 52;
+  // On the rail it stands out as a patch lighter than the glass, which in dark a raised ground isn't.
+  const stands = appearance === 'dark' ? c.here : c.raised;
+  const said = spokenCount(locale, 'deputy', waiting);
+  // The round ones show no words, so they have a label.
+  const heard = heardAs(waiting ? said : null);
+  const button = (
+    <Target
+      ref={opener}
+      to={{ onPress: () => onOpen(open ? null : 'deputy') }}
+      aria-label={row ? heard.label : said}
+      aria-expanded={open}
+      gives={!row}
+      {...domProps({ 'aria-keyshortcuts': DEPUTY_KEYS })}
+      style={
+        row
+          ? { minHeight: touch ? 44 : 42, paddingHorizontal: 14.5, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: corners.choice }
+          : { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', ...(form === 'rail' ? { backgroundColor: stands, boxShadow: lift } : { backgroundImage: stoneLight[appearance] }) }
+      }
+    >
+      {row ? <Edge /> : null}
+      <View>
+        <DeputyStone size={row ? 18 : form === 'dock' ? 28 : 24} />
+      </View>
+      {row ? (
+        <>
+          {heard.words}
+          <View aria-hidden={heard.hidden} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+            <Words tight weight="600" grows={SIDE_GROWS}>
+              {frameWords(locale).deputyName}
+            </Words>
+            {waiting ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.ink }} /> : null}
+          </View>
+          <Keys of={DEPUTY_KEYS} />
+        </>
+      ) : null}
+    </Target>
+  );
+  if (row) return button;
+  return (
+    <View>
+      {form === 'dock' ? (
+        <Glass kind="tabs" radius={size / 2} style={{ width: size, height: size }}>
+          {button}
+        </Glass>
+      ) : (
+        button
+      )}
+      {waiting ? <View pointerEvents="none" style={{ position: 'absolute', top: form === 'dock' ? 1 : 2, end: form === 'dock' ? 3 : 2, width: 10, height: 10, borderRadius: 5, backgroundColor: c.ink, boxShadow: `0px 0px 0px 2.5px ${c.raised}` }} /> : null}
+    </View>
+  );
+}

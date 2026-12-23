@@ -93,3 +93,27 @@ describe('reading spreadsheets saved by other programs', () => {
     expect(readXlsx(fixture('scan.pdf'))).toEqual({ ok: false, reason: 'unreadable' });
   });
 });
+
+describe('amounts of money', () => {
+  it('writes an amount as an exact number in a format with its minor digits, which reads back as that number', () => {
+    const bytes = writeXlsx([
+      {
+        name: 'Costs',
+        rows: [
+          ['Line', 'Amount'],
+          ['Design', { amount: '406500.00', digits: 2 }],
+          ['Fils', { amount: '-1.005', digits: 3 }],
+        ],
+      },
+    ]);
+    const styles = strFromU8(unzipSync(bytes)['xl/styles.xml']!);
+    expect(styles).toContain('formatCode="#,##0.00"');
+    expect(styles).toContain('formatCode="#,##0.000"');
+    const read = readXlsx(bytes);
+    expect(read.ok && values(read.sheets[0]!)).toEqual([
+      ['Line', 'Amount'],
+      ['Design', 406500],
+      ['Fils', -1.005],
+    ]);
+  });
+});

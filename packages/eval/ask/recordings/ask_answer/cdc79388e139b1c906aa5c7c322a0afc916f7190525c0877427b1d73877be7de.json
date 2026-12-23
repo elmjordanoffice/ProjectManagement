@@ -1,0 +1,29 @@
+{
+  "key": "cdc79388e139b1c906aa5c7c322a0afc916f7190525c0877427b1d73877be7de",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.706Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause 2.2 has the Service Provider complete mobilisation by 30 April 2027.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "The Service Provider shall complete mobilisation by 30 April 2027."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

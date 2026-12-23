@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fold, matchRank, rowNumberIn, textMatches } from './search';
+import { comparedWords, fold, matchRank, rowNumberIn, sharesWordRun, textMatches } from './search';
 
 describe('search matching', () => {
   it('ignores case and spacing', () => {
@@ -32,5 +32,24 @@ describe('search matching', () => {
   it('ranks a text that starts with the words before one that only contains them', () => {
     expect(matchRank('risk', 'Risk register')).toBe(0);
     expect(matchRank('risk', 'Commitments at risk')).toBe(1);
+  });
+});
+
+describe('words compared for a shared run', () => {
+  it('reads the same word the same way on both sides: apostrophes dropped, hyphens and slashes between words', () => {
+    expect(comparedWords("The hospital’s API can't arrive before go-live/sign-off.")).toEqual(['the', 'hospitals', 'api', 'cant', 'arrive', 'before', 'go', 'live', 'sign', 'off']);
+    expect(comparedWords("hospital's")).toEqual(comparedWords('hospital’s'));
+  });
+
+  it('folds Arabic as the database does: marks, hamza and alef forms, ta marbuta and Arabic-Indic digits', () => {
+    expect(comparedWords('تُسلَّم إدارة الشاشة ٣')).toEqual(comparedWords('تسلم ادارة الشاشه 3'));
+    expect(comparedWords('مسؤول على')).toEqual(comparedWords('مسوول علي'));
+  });
+
+  it('finds a run of six words of a note in a longer text, and not a shorter one', () => {
+    const note = 'The booking screen can’t be finished until the hospital’s API arrives';
+    expect(sharesWordRun('{"title":"The booking screen can\'t be finished until it is designed"}', note, 6)).toBe(true);
+    expect(sharesWordRun('The booking screen cannot be finished until the API arrives', note, 6)).toBe(false);
+    expect(sharesWordRun('anything', 'too short', 6)).toBe(false);
   });
 });

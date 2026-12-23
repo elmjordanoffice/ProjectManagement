@@ -1,0 +1,18 @@
+{
+  "key": "c168ed898d180fd53f6d683125efeb267d70e7b95c06bd5b84900e30e316716b",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.836Z",
+  "output": {
+    "terms": [
+      "technicians"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

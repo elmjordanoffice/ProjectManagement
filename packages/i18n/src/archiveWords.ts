@@ -1,0 +1,93 @@
+/**
+ * The archive's words (docs/knowledge-and-archive.md sections 3.2, 6, 9, 10 and 12), composed from what
+ * packages/domain and the server computed; nothing here computes a figure. A count that can be nought
+ * has a sentence of its own, and a name keeps its own direction in an Arabic line.
+ */
+import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+
+const words = (locale: Locale) => (locale === 'ar' ? ar : en).archive;
+const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
+const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
+
+export type ArchivePhrase = keyof ReturnType<typeof words>['phrases'];
+
+/** A counted phrase: files, versions, tags, gaps, lessons, years, projects, documents. */
+export function archivePhrase(locale: Locale, kind: ArchivePhrase, n: number): string {
+  return pluralise(locale, words(locale).phrases[kind], n);
+}
+
+/** Files' sentence (section 3.2): for the managers what waits for them, for everyone else what they can read. */
+export function filesSentence(locale: Locale, f: { count: number; waiting: number; latestOn: string | null; manages: boolean }): string {
+  const w = words(locale).sentence;
+  if (f.count === 0 || !f.latestOn) return w.none;
+  const files = archivePhrase(locale, 'files', f.count);
+  if (!f.manages) return interpolate(w.readable, { files, date: longDate(locale, f.latestOn) });
+  if (f.waiting === 1) return interpolate(w.waitingOne, { files });
+  if (f.waiting > 1) return interpolate(w.waiting, { files, waiting: formatNumber(locale, f.waiting) });
+  return interpolate(w.latest, { files, date: longDate(locale, f.latestOn) });
+}
+
+/** A file's sentence (section 3.2): "{Lifecycle} on {date}; version {k} of {n}." */
+export function fileSentence(locale: Locale, f: { lifecycle: keyof ReturnType<typeof words>['lifecycle']; on: string; version: number; versions: number }): string {
+  const w = words(locale);
+  return interpolate(w.file.sentence, { lifecycle: w.lifecycle[f.lifecycle], date: longDate(locale, f.on), k: formatNumber(locale, f.version), n: formatNumber(locale, f.versions) });
+}
+
+/** The archive check's sentence (section 9): checks in place out of ten, and the gaps left. */
+export function archiveCheckSentence(locale: Locale, s: { met: number; total: number; gaps: number }): string {
+  const w = words(locale).check;
+  if (s.gaps === 0) return interpolate(w.allMet, { total: formatNumber(locale, s.total) });
+  return interpolate(w.sentence, { met: formatNumber(locale, s.met), total: formatNumber(locale, s.total), gaps: archivePhrase(locale, 'gaps', s.gaps) });
+}
+
+export type ArchiveCheckKey = keyof ReturnType<typeof words>['check']['words'];
+
+/** One check's line as a gap: the record it names, or how many it found. */
+export function archiveGapLine(locale: Locale, check: ArchiveCheckKey, items: { label: string }[]): string {
+  const w = words(locale).check.words;
+  const first = items[0]?.label ?? '';
+  switch (check) {
+    case 'plan_not_approved':
+      return interpolate(w.plan_not_approved, { plan: own(locale, first) });
+    case 'acceptance_missing':
+      return interpolate(w.acceptance_missing, { milestone: own(locale, first) });
+    case 'final_payment_unclaimed':
+      return interpolate(w.final_payment_unclaimed, { instalment: own(locale, first) });
+    case 'signed_copy_missing':
+      return interpolate(w.signed_copy_missing, { document: own(locale, first) });
+    case 'outgoing_unsent':
+    case 'lessons_unconfirmed':
+    case 'drafts_left':
+    case 'items_open':
+      return pluralise(locale, w[check], items.length);
+    default:
+      return w[check];
+  }
+}
+
+/**
+ * The banner every space of an archived project carries (section 10.2): "Read-only." first, which the
+ * banner sets in bold, then when and by whom.
+ */
+export function archivedBanner(locale: Locale, a: { on: string; by: string | null }): { readOnly: string; rest: string } {
+  const w = words(locale).archiving;
+  return { readOnly: w.bannerReadOnly, rest: interpolate(w.banner, { date: longDate(locale, a.on), name: own(locale, a.by ?? '') }) };
+}
+
+/** Organisation → Projects → Archived's sentence (section 3.2). */
+export function archivedProjectsSentence(locale: Locale, f: { count: number; past: number }): string {
+  const w = words(locale).retention;
+  if (f.count === 0) return w.empty;
+  // Arabic agrees the adjective with the count («مشروع واحد مؤرشف»، «مشاريع مؤرشفة»), so each count has its sentence.
+  if (f.past === 0) return pluralise(locale, w.sentenceNone, f.count);
+  return pluralise(locale, w.sentence, f.count, { past: formatNumber(locale, f.past) });
+}
+
+/** A file's size in KB or MB. */
+export function fileSize(locale: Locale, bytes: number): string {
+  const w = words(locale);
+  if (bytes < 1024 * 1024) return interpolate(w.sizeKb, { size: formatNumber(locale, Math.max(1, Math.round(bytes / 1024))) });
+  return interpolate(w.sizeMb, { size: formatNumber(locale, Math.round((bytes / (1024 * 1024)) * 10) / 10) });
+}

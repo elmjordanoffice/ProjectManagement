@@ -1,0 +1,20 @@
+{
+  "key": "5420885d378fa68cd686863f497b172a1efd04c8f56bc344d76494cdc87442b7",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.746Z",
+  "output": {
+    "terms": [
+      "first group",
+      "المجموعة الأولى",
+      "تبدأ المجموعة"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

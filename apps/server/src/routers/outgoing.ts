@@ -5,7 +5,7 @@
  * latest approval to match the document exactly, and approving and marking sent need every fact the
  * document rests on to be as it was. The product sends nothing: the project manager does.
  */
-import { isIsoDate, OUTCOMES_BY_KIND, OUTGOING_OUTCOMES, outgoingFactLinks, paymentDue, resolveFactLink, type OutgoingStatus } from '@almodeer/domain';
+import { ChangeRequestContent, isIsoDate, OUTCOMES_BY_KIND, OUTGOING_OUTCOMES, outgoingFactLinks, paymentDue, resolveFactLink, type OutgoingOutcome, type OutgoingStatus } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -17,6 +17,7 @@ import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFa
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
 import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
+import { changeApprovalMatches, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -89,10 +90,13 @@ export const outgoingRouter = router({
       if (input.view === 'sent') {
         return (await readShared(tx, input.projectId)).map((r) => ({
           id: r.id,
+          kind: r.kind as 'payment_request' | 'change_request' | 'report' | 'closure_pack',
+          // A change request opens its request's page for the managers; everyone else opens the document.
+          changeRequestId: null as string | null,
           sequence: r.sequence,
           title: r.title,
           status: 'sent' as OutgoingStatus,
-          amount: { minor: r.content.amountMinor, digits: r.content.basis.digits, currency: r.content.basis.currency },
+          amount: r.kind === 'payment_request' ? { minor: r.content.amountMinor, digits: r.content.basis.digits, currency: r.content.basis.currency } : null,
           sentOn: r.sent_on as string | null,
           invoiceReceivedOn: r.invoice_received_on,
           dueOn: r.due_on,
@@ -106,25 +110,97 @@ export const outgoingRouter = router({
       await requireManager(tx, input.projectId);
       const ids = (
         await tx.execute<{ id: string }>(
-          sql`select id from outgoing where project_id = ${input.projectId} order by kind, sequence desc`,
+          sql`select id from outgoing where project_id = ${input.projectId} and kind = 'payment_request' order by sequence desc`,
         )
       ).rows;
       const rows = await Promise.all(ids.map((r) => mustRead(tx, r.id)));
-      return rows.map((r) => ({
-        id: r.id,
-        sequence: r.sequence,
-        title: r.title,
-        status: r.status,
-        amount: { minor: r.content.amountMinor, digits: r.content.basis.digits, currency: r.content.basis.currency },
-        sentOn: r.sent_on,
-        invoiceReceivedOn: r.invoice_received_on,
-        dueOn: r.due_on,
-        dueNonWorking: nonWorking(r.due_on),
-        outcome: r.outcome,
-        outcomeOn: r.outcome_on,
-        approvalMatches: approvalMatches(r),
-        version: r.version as number | null,
-      }));
+      const changes = await readChangeDocs(tx, { projectId: input.projectId });
+      // Reports are outgoing documents too (step 3c): listed here, and kept in Report → Reports.
+      const reports = (
+        await tx.execute<{ id: string; sequence: number; title: string; status: OutgoingStatus; sent_on: string | null; matches: boolean; version: number }>(
+          sql`select o.id, o.sequence, o.title, o.status, o.sent_on::text, o.version,
+                     coalesce((select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) = o.content_hash, false) as matches
+              from outgoing o where o.project_id = ${input.projectId} and o.kind = 'report' order by o.sequence desc`,
+        )
+      ).rows;
+      const packs = (
+        await tx.execute<{ id: string; sequence: number; title: string; status: OutgoingStatus; sent_on: string | null; outcome: OutgoingOutcome | null; outcome_on: string | null; matches: boolean; version: number }>(
+          sql`select o.id, o.sequence, o.title, o.status, o.sent_on::text, o.outcome, o.outcome_on::text, o.version,
+                     coalesce((select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) = o.content_hash, false) as matches
+              from outgoing o where o.project_id = ${input.projectId} and o.kind::text = 'closure_pack' order by o.created_at desc`,
+        )
+      ).rows;
+      return [
+        ...rows.map((r) => ({
+          id: r.id,
+          kind: r.kind as 'payment_request' | 'change_request' | 'report' | 'closure_pack',
+          changeRequestId: null as string | null,
+          sequence: r.sequence,
+          title: r.title,
+          status: r.status,
+          amount: { minor: r.content.amountMinor, digits: r.content.basis.digits, currency: r.content.basis.currency } as { minor: string; digits: number; currency: string } | null,
+          sentOn: r.sent_on,
+          invoiceReceivedOn: r.invoice_received_on,
+          dueOn: r.due_on,
+          dueNonWorking: nonWorking(r.due_on),
+          outcome: r.outcome,
+          outcomeOn: r.outcome_on,
+          approvalMatches: approvalMatches(r),
+          version: r.version as number | null,
+        })),
+        ...changes.map((r) => ({
+          id: r.id,
+          kind: 'change_request' as const,
+          changeRequestId: r.change_request_id as string | null,
+          sequence: r.sequence,
+          title: r.title,
+          status: r.status,
+          amount: null,
+          sentOn: r.sent_on,
+          invoiceReceivedOn: null as string | null,
+          dueOn: null as string | null,
+          dueNonWorking: false,
+          outcome: r.outcome,
+          outcomeOn: r.outcome_on,
+          approvalMatches: changeApprovalMatches(r),
+          version: r.version as number | null,
+        })),
+        ...reports.map((r) => ({
+          id: r.id,
+          kind: 'report' as const,
+          changeRequestId: null as string | null,
+          sequence: r.sequence,
+          title: r.title,
+          status: r.status,
+          amount: null,
+          sentOn: r.sent_on,
+          invoiceReceivedOn: null as string | null,
+          dueOn: null as string | null,
+          dueNonWorking: false,
+          outcome: null,
+          outcomeOn: null as string | null,
+          approvalMatches: r.matches,
+          version: r.version as number | null,
+        })),
+        // Closure packs are outgoing documents too (docs/closure-and-portfolio.md section 4.7): listed here, and kept on Report → Stages.
+        ...packs.map((r) => ({
+          id: r.id,
+          kind: 'closure_pack' as const,
+          changeRequestId: null as string | null,
+          sequence: r.sequence,
+          title: r.title,
+          status: r.status,
+          amount: null,
+          sentOn: r.sent_on,
+          invoiceReceivedOn: null as string | null,
+          dueOn: null as string | null,
+          dueNonWorking: false,
+          outcome: r.outcome,
+          outcomeOn: r.outcome_on,
+          approvalMatches: r.matches,
+          version: r.version as number | null,
+        })),
+      ];
     }),
   ),
 
@@ -140,13 +216,25 @@ export const outgoingRouter = router({
       if (!manages) {
         const shared = (await readShared(tx, input.projectId, input.id))[0];
         if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        const language = input.language ?? shared.language;
+        let doc;
+        if (shared.kind === 'change_request') {
+          // A change request shared with the reader: each quote as its clause number, and who sent the full text.
+          const source = await sharedSource(tx, input.projectId, shared);
+          doc = layoutChangeRequest(
+            { ...source, outcome: shared.outcome, outcomeOn: shared.outcome_on, content: ChangeRequestContent.parse(shared.content) },
+            language,
+          );
+        } else {
+          doc = layoutOutgoing(await sharedSource(tx, input.projectId, shared), language);
+        }
         return {
           view: 'shared' as const,
           id: shared.id,
           status: 'sent' as OutgoingStatus,
           title: shared.title,
           language: shared.language,
-          doc: layoutOutgoing(await sharedSource(tx, input.projectId, shared), input.language ?? shared.language),
+          doc,
           sources: [],
           actions: null,
           version: null,

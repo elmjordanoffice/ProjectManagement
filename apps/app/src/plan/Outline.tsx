@@ -8,12 +8,13 @@
  * or in the command palette, comes back to it; Add task beside it opens a short sheet for a task's
  * name, phase, person and date.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useShell } from '../shell/ShellContext';
+import { useUnderBar } from '../kit/frame/room';
 import { useTheme } from '../theme/ThemeProvider';
 import { AvatarStack, Button, EmptyState, Icon, Material, Press, Segmented, Text, Tooltip, useBarActions, web } from '../ui';
 import {
@@ -27,18 +28,21 @@ import {
   PlusIcon,
   UploadSimpleIcon,
 } from '../ui/icons';
-import { behindOwnWork } from '../tasks/groups';
 import { usePlanActions } from './actions';
 import { barTone, milestoneTone } from './barTone';
 import { shortName, visibleRows, type PlanSnapshot, type PlanTask, type Viewer } from './data';
 import { day } from './format';
 import { dayNumber } from './scale';
-import { PROGRESS_TONE, useTaskSheet } from './TaskSheet';
+import { useTaskSheet } from './TaskSheet';
 import { MoveUnfinishedSheet } from './MoveUnfinished';
 import { PlanExportSheet, PlanImportSheet } from './Transfer';
+import { TrackCard } from '../overview/TodayVisuals';
 import { PlanFacts } from './PlanFacts';
 import { QuickAddSheet } from './QuickAdd';
 import { donePhases, todayRow, workUnder } from './outline';
+import { HIDDEN, sprintDetail } from './Grid';
+import { AddSprintsButton, laneSprints, NotInSprintLine, SprintRow, sprintRowsAt } from './SprintLane';
+import { stateTone, stateWord, todayState, todayWash } from './todayState';
 import type { PlanViewChoice } from './planView';
 import { usePlanFilter } from './usePlanFilter';
 
@@ -50,6 +54,7 @@ const LEAD = 128;
 
 export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapshot; viewers: Viewer[]; switcher?: PlanViewChoice | null }) {
   const t = useTheme();
+  const head = useUnderBar();
   const sheet = useTaskSheet();
   const actions = usePlanActions();
   const shell = useShell();
@@ -69,6 +74,8 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
   const span = Math.max(1, dayNumber(snapshot.projectFinish) - first + 1);
   const todayAt = Math.min(1, Math.max(0, (dayNumber(snapshot.today) - first) / span));
   const target = useMemo(() => todayRow(snapshot.tasks, snapshot.today), [snapshot.tasks, snapshot.today]);
+  // On a project with sprints, the sprints are rows of their own between the phases (section 17.1).
+  const sprintsAt = useMemo(() => sprintRowsAt(rows, laneSprints(snapshot)), [rows, snapshot]);
 
   // On a phone the page scrolls; on a tablet the plan fills the window, so the outline scrolls itself.
   const ownScroll = t.layout !== 'phone';
@@ -148,7 +155,7 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
   // Today and Add task are in reach from any row (UX-09). On the web, sticky positioning holds them there.
   const floating =
     switcher || (!inBar && (target || canAdd)) ? (
-      <View style={[{ alignItems: 'flex-end', zIndex: 3 }, web({ position: 'sticky', top: space[2] })]}>
+      <View style={[{ alignItems: 'flex-end', zIndex: 3 }, web({ position: 'sticky', top: head + space[2] })]}>
         <Material level={2} borderRadius={radius.pill} variant="floating" style={{ maxWidth: '100%' }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[1], padding: 4 }}>
             {switcher ? <ViewSwitch choice={switcher} /> : null}
@@ -162,6 +169,8 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
   const body = (
     <View style={{ gap: space[4] }}>
       <PlanFacts snapshot={snapshot} viewers={viewers} filter={filter} onFilter={setFilter} />
+      {/* The Schedule's sentence as its timeline's title, the timeline and its note, above the tasks (section 6.9). */}
+      {snapshot.tasks.length > 0 ? <TrackCard /> : null}
       {floating}
       {snapshot.tasks.length === 0 ? (
         <EmptyState
@@ -207,10 +216,14 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
             style={{ borderRadius: radius.l, borderCurve: 'continuous', borderWidth: 1, borderColor: t.c.cardEdge, backgroundColor: t.c.card, overflow: 'hidden' }}
           >
             {rows.map((task, i) => (
+              <Fragment key={task.id}>
+              {(sprintsAt.get(`before:${task.id}`) ?? []).map((sp) => (
+                <SprintRow key={sp.id} sprint={sp} level={1} />
+              ))}
               <OutlineRow
-                key={task.id}
                 task={task}
-                first={i === 0}
+                first={i === 0 && !sprintsAt.has(`before:${task.id}`)}
+                detail={sprintDetail(t, snapshot, task)}
                 assignees={task.assignees.map((a) => people.get(a.personId)?.name).filter((n): n is string => !!n)}
                 expandable={hasChildren.has(task.id)}
                 collapsed={collapsed.has(task.id)}
@@ -233,8 +246,18 @@ export function Outline({ snapshot, viewers, switcher }: { snapshot: PlanSnapsho
                   end: (dayNumber(task.finish) + 1 - first) / span,
                   today: todayAt,
                 }}
+                today={snapshot.today}
               />
+              {collapsed.has(task.id) ? null : (sprintsAt.get(`after:${task.id}`) ?? []).map((sp) => <SprintRow key={sp.id} sprint={sp} level={2} />)}
+              </Fragment>
             ))}
+            {(sprintsAt.get('end') ?? []).map((sp) => (
+              <SprintRow key={sp.id} sprint={sp} level={1} />
+            ))}
+          </View>
+          <NotInSprintLine snapshot={snapshot} />
+          <View style={{ alignItems: 'flex-start' }}>
+            <AddSprintsButton snapshot={snapshot} />
           </View>
           {snapshot.canEdit ? (
             // The outline has no toolbar, so what the plan's More menu offers beside the timeline is here.
@@ -303,6 +326,7 @@ export function ViewSwitch({ choice }: { choice: PlanViewChoice }) {
 function OutlineRow({
   task,
   first,
+  detail,
   assignees,
   expandable,
   collapsed,
@@ -311,9 +335,12 @@ function OutlineRow({
   onToggle,
   onOpen,
   bar,
+  today,
 }: {
   task: PlanTask;
   first: boolean;
+  /** On a project with sprints, the row's kind, sprint and estimate in words. */
+  detail: string | null;
   assignees: string[];
   expandable: boolean;
   collapsed: boolean;
@@ -323,25 +350,31 @@ function OutlineRow({
   onToggle: () => void;
   onOpen: () => void;
   bar: { start: number; end: number; today: number };
+  /** The project's today, which the today line marks. */
+  today: string;
 }) {
   const t = useTheme();
-  // The timeline's colours (UX-21): red is kept for trouble. The outline never shows the critical path,
-  // so a critical task is drawn like any other, and only a late milestone's diamond is red.
+  // What the row is doing today: a wash across it, and its words in the row (todayState).
+  const now = todayState(task, today);
+  const wash = todayWash(now, t.c);
+  // The timeline's colour roles (docs/design-system.md section 14.2): what remains in ink-muted, what is
+  // done in ink, red only for late and amber only for behind, each beside its word. The outline never
+  // shows the critical path, so a critical task is drawn like any other.
   const colour = task.milestone
-    ? { done: t.c.green, late: t.c.redInk, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, false)]
-    : task.summary && task.status !== 'done'
+    ? { done: t.c.ink, late: t.c.redInk, atRisk: t.c.amberEdge, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, false)]
+    : task.summary || task.status === 'done'
       ? t.c.ink
-      : { done: t.c.green, behind: t.c.barBehind, critical: t.c.barCritical, plan: t.c.bar }[barTone(task, false)];
+      : task.late
+        ? t.c.redInk
+        : { done: t.c.ink, behind: t.c.amberEdge, critical: t.c.inkMuted, plan: t.c.inkMuted }[barTone(task, false)];
   const dates = task.milestone ? day(t.locale, task.start) : `${day(t.locale, task.start, 'short')} – ${day(t.locale, task.finish)}`;
-  // Held up by unfinished work before it: waiting, not behind (UX-13), so no amber mark either.
-  const held = task.progress === 'behind' && !behindOwnWork(task);
-  const tone = held ? 'grey' : PROGRESS_TONE[task.progress];
+  const tone = stateTone(task, today);
   const dot = tone === 'red' ? t.c.red : tone === 'amber' ? t.c.amber : tone === 'green' ? t.c.green : tone === 'ink' ? t.c.ink : t.c.controlLine;
   return (
     <View
       role="listitem"
       onLayout={(e) => onLayoutY(e.nativeEvent.layout.y)}
-      style={{ flexDirection: 'row', alignItems: 'stretch', borderTopWidth: first ? 0 : 1, borderColor: t.c.line }}
+      style={{ flexDirection: 'row', alignItems: 'stretch', borderTopWidth: first ? 0 : 1, borderColor: t.c.line, backgroundColor: wash ?? undefined }}
     >
       <View style={{ width: space[2] + (task.level - 1) * 14 }} />
       {expandable ? (
@@ -409,8 +442,15 @@ function OutlineRow({
               </Text>
             )}
             <Text variant="footnote" weight="600" tabular style={{ marginStart: 'auto' }}>
-              {held ? t.m.tasks.waiting : t.m.plan.progress[task.progress]}
+              {stateWord(t.m, task, today)}
             </Text>
+            {detail ? (
+              <Text variant="footnote" tone="muted" style={{ flexBasis: '100%' }}>
+                {detail}
+              </Text>
+            ) : null}
+            {/* Work under way today is washed across its row, and said here for screen readers, since its word is its progress. */}
+            {now === 'underway' ? <Text style={HIDDEN}>{t.m.plan.todayState.underway}</Text> : null}
           </View>
           <View aria-hidden style={{ height: 6, borderRadius: 3, backgroundColor: t.c.fill }}>
             <View

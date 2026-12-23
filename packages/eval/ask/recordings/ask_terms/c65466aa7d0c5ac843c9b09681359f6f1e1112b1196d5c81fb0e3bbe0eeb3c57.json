@@ -1,0 +1,20 @@
+{
+  "key": "c65466aa7d0c5ac843c9b09681359f6f1e1112b1196d5c81fb0e3bbe0eeb3c57",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.786Z",
+  "output": {
+    "terms": [
+      "تصرف الجهة",
+      "المستخلص",
+      "payment days"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

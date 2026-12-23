@@ -11,7 +11,8 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
   /** Hide the label visually but keep it for screen readers (search fields with an icon). */
   labelHidden?: boolean;
-  help?: string;
+  /** Words under the field: a line, or a line with words of their own set apart in it, such as a contract's quote. */
+  help?: React.ReactNode;
   error?: string | null;
   leading?: React.ReactNode;
   /** A control at the end of the field, such as the calendar beside a typed date. */

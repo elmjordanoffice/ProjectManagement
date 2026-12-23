@@ -1,14 +1,17 @@
 /**
- * Project settings (UX-59), from the project's name and the palette: the project's details, its
- * working days and what Deputy may do. The project manager changes the details (the database
- * refuses anyone else); the co-manager reads them and changes the working days, as in the plan.
+ * Project settings (UX-59), from the project's name and the palette: the project's details, how its
+ * work runs, its working days, saving its outline as a template, and what Deputy may do. The project manager changes the details (the
+ * database refuses anyone else); the co-manager reads them and changes the working days, as in the
+ * plan. How the work runs has its own card in place of the approach field the details once held
+ * (docs/delivery-and-agile.md section 3.1): the details keep the approach as it is when they are saved.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { space } from '@almodeer/tokens';
 import { formatDate, interpolate, pluralise } from '@almodeer/i18n';
-import { DELIVERY_APPROACHES, type DeliveryApproach, type DeputyAuthority } from '@almodeer/domain';
+import type { DeliveryApproach, DeputyAuthority } from '@almodeer/domain';
+import { HowTheWorkRuns } from '../approach/HowTheWorkRuns';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { CalendarSheet } from '../plan/CalendarSheet';
 import { DateField, weekStartOf } from '../plan/DatePicker';
@@ -16,8 +19,8 @@ import { useCalendar, usePlan, useSeesPlan, type PlanSnapshot } from '../plan/da
 import { useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, DeputyStone, EmptyState, ErrorState, PageHeader, PageSkeleton, Segmented, Text, TextField, useToast } from '../ui';
-import { BuildingsIcon, CalendarBlankIcon } from '../ui/icons';
+import { Button, DeputyStone, EmptyState, ErrorState, PageHeader, PageSkeleton, Sheet, Text, TextField, useToast } from '../ui';
+import { BuildingsIcon, CalendarBlankIcon, FloppyDiskIcon } from '../ui/icons';
 import { Fact, SETTINGS_WIDTH, SettingsCard } from './parts';
 import { detailsChanged, detailsProblem, nextHoliday, weekdaysLine, type DetailsForm, type DetailsProblem } from './projectDetails';
 
@@ -124,17 +127,6 @@ function DetailsEditor({ project, snapshot }: { project: Project; snapshot: Plan
         help={ps.contractDateHelp}
         error={problem === 'finishBeforeStart' ? ps.finishBeforeStart : null}
       />
-      <View style={{ gap: space[2] }}>
-        <Text variant="footnote" weight="600">
-          {ps.approach}
-        </Text>
-        <Segmented<DeliveryApproach>
-          label={ps.approach}
-          value={form.approach}
-          onChange={(approach) => set({ approach })}
-          segments={DELIVERY_APPROACHES.map((a) => ({ value: a, label: t.m.approaches[a] }))}
-        />
-      </View>
       <Fact label={ps.code} value={project.code} lang="en" />
       <View style={{ alignItems: 'flex-start' }}>
         <Button label={ps.save} variant="primary" disabled={!detailsChanged(form, saved)} loading={save.isPending} onPress={submit} />
@@ -154,7 +146,6 @@ function DetailsRead({ project }: { project: Project }) {
       <Fact label={ps.client} value={project.clientName ?? ps.noClient} />
       <Fact label={ps.start} value={date(project.startsOn)} />
       <Fact label={ps.contractDate} value={date(project.finishesOn)} />
-      <Fact label={ps.approach} value={t.m.approaches[project.approach]} />
       <Fact label={ps.code} value={project.code} lang="en" />
       <Text variant="footnote" tone="muted">
         {ps.pmOnly}
@@ -190,6 +181,72 @@ function WorkingDays({ snapshot }: { snapshot: PlanSnapshot }) {
           <CalendarSheet snapshot={snapshot} open={open} onClose={() => setOpen(false)} />
         </>
       ) : null}
+    </SettingsCard>
+  );
+}
+
+/**
+ * "Save as a template" «حفظ كقالب», for the project's managers (docs/delivery-and-agile.md section 4.3):
+ * offering the project's outline across the organisation is theirs to decide. The copy keeps the outline,
+ * durations, links and how the work runs, never a fact of the project; owners and admins then find it
+ * under Organisation → Templates.
+ */
+function SaveAsTemplate({ projectId }: { projectId: string }) {
+  const t = useTheme();
+  const ps = t.m.projectSettings;
+  const w = t.m.projects.organisation.templateList;
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [line, setLine] = useState('');
+  const phone = t.layout === 'phone';
+  const close = () => {
+    setOpen(false);
+    setName('');
+    setLine('');
+  };
+  const save = useMutation(
+    trpc.projects.saveAsTemplate.mutationOptions({
+      onSuccess: async (_, input) => {
+        await Promise.all([qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.newProject.pathFilter())]);
+        toast.success(`${interpolate(w.saved, { name: input.name })} ${ps.templateFound}`);
+        close();
+      },
+      onError: (e) => toast.error(errorCode(e) === 'notAllowed' ? ps.templateManagersOnly : t.m.common.errorBody),
+    }),
+  );
+  return (
+    <SettingsCard title={ps.template} body={ps.templateBody} testID="settings-template">
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button label={ps.templateSave} icon={FloppyDiskIcon} onPress={() => setOpen(true)} />
+      </View>
+      <Sheet
+        open={open}
+        onClose={close}
+        title={ps.template}
+        description={w.saveBody}
+        width={560}
+        footer={
+          <>
+            <Button label={t.m.common.cancel} onPress={close} block={phone} />
+            <Button
+              label={ps.templateSave}
+              variant="primary"
+              disabled={!name.trim()}
+              loading={save.isPending}
+              block={phone}
+              onPress={() => save.mutate({ projectId, name: name.trim(), line: line.trim() || null })}
+            />
+          </>
+        }
+      >
+        <View style={{ gap: space[4] }}>
+          <TextField label={w.name} value={name} onChangeText={setName} maxLength={80} />
+          <TextField label={w.line} value={line} onChangeText={setLine} maxLength={300} multiline />
+        </View>
+      </Sheet>
     </SettingsCard>
   );
 }
@@ -235,7 +292,9 @@ export function ProjectSettings() {
               alone, which also moves the project's version, leaves what is being typed in place. */}
           {p.can.editDetails ? <DetailsEditor key={JSON.stringify(savedForm(p))} project={p} snapshot={snapshot} /> : <DetailsRead project={p} />}
         </SettingsCard>
+        {sees ? <HowTheWorkRuns /> : null}
         {sees && snapshot ? <WorkingDays snapshot={snapshot} /> : null}
+        {p.can.manage ? <SaveAsTemplate projectId={p.id} /> : null}
         <DeputyAuthorityCard authority={p.deputyAuthority} />
       </View>
     </View>

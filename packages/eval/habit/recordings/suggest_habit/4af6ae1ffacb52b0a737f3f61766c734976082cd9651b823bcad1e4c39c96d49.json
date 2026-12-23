@@ -1,0 +1,21 @@
+{
+  "key": "4af6ae1ffacb52b0a737f3f61766c734976082cd9651b823bcad1e4c39c96d49",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.253Z",
+  "output": {
+    "habit": "Ask Ziad Faris for a check-in two weeks before each due date.",
+    "reasoning": "The offline mode was flagged will-miss only days before its due date.",
+    "facts": [
+      "F1"
+    ],
+    "from": "H3"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

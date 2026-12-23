@@ -1,0 +1,22 @@
+{
+  "key": "940085f55cd1cdc1d67365fd5501eb350114eb7e932e6bbbc8af1177c07dfd92",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.238Z",
+  "output": {
+    "habit": "طلب تقدير من كل صاحب التزام قبل موعد استحقاقه بأسبوعين.",
+    "reasoning": "تجاوز ربط الحقول القديمة وتنظيف سجلات العملاء موعدَي استحقاقهما دون تقدير «معرّض للخطر» أو طلب إفادة قبلهما.",
+    "facts": [
+      "F1",
+      "F2"
+    ],
+    "from": "H3"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

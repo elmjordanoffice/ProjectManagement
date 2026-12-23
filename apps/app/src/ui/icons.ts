@@ -25,6 +25,7 @@ export { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
 export { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
 export { XIcon } from 'phosphor-react-native/src/icons/X';
 export { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
+export { CalendarPlusIcon } from 'phosphor-react-native/src/icons/CalendarPlus';
 export { FlagIcon } from 'phosphor-react-native/src/icons/Flag';
 export { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
 export { DesktopIcon } from 'phosphor-react-native/src/icons/Desktop';
@@ -102,3 +103,34 @@ export { PresentationChartIcon } from 'phosphor-react-native/src/icons/Presentat
 // The pages' icons on a space's home on a phone.
 export { PathIcon } from 'phosphor-react-native/src/icons/Path';
 export { ClipboardTextIcon } from 'phosphor-react-native/src/icons/ClipboardText';
+export { SignatureIcon } from 'phosphor-react-native/src/icons/Signature';
+// The register pages of Plan (docs/spaces-and-registers.md section 3.3).
+export { ShieldWarningIcon as RisksIcon } from 'phosphor-react-native/src/icons/ShieldWarning';
+export { AddressBookIcon } from 'phosphor-react-native/src/icons/AddressBook';
+export { LightbulbIcon } from 'phosphor-react-native/src/icons/Lightbulb';
+// Step 3b's money pages: Scope and quality, Budget, and Decisions.
+export { TargetIcon } from 'phosphor-react-native/src/icons/Target';
+export { WalletIcon } from 'phosphor-react-native/src/icons/Wallet';
+export { ScalesIcon } from 'phosphor-react-native/src/icons/Scales';
+export { SignpostIcon } from 'phosphor-react-native/src/icons/Signpost';
+export { FileArrowUpIcon } from 'phosphor-react-native/src/icons/FileArrowUp';
+export { FloppyDiskIcon } from 'phosphor-react-native/src/icons/FloppyDisk';
+export { ListNumbersIcon } from 'phosphor-react-native/src/icons/ListNumbers';
+export { PackageIcon } from 'phosphor-react-native/src/icons/Package';
+export { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTilt';
+export { BookOpenTextIcon } from 'phosphor-react-native/src/icons/BookOpenText';
+// One search everywhere and Ask (docs/knowledge-and-archive.md sections 11 and 18).
+export { BooksIcon } from 'phosphor-react-native/src/icons/Books';
+export { ThumbsUpIcon } from 'phosphor-react-native/src/icons/ThumbsUp';
+export { ThumbsDownIcon } from 'phosphor-react-native/src/icons/ThumbsDown';
+export { ChatCircleTextIcon } from 'phosphor-react-native/src/icons/ChatCircleText';
+// The archive (docs/knowledge-and-archive.md): a file's kind on its card, the archive's acts, tags.
+export { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
+export { FileDocIcon } from 'phosphor-react-native/src/icons/FileDoc';
+export { FilePdfIcon } from 'phosphor-react-native/src/icons/FilePdf';
+export { FilePptIcon } from 'phosphor-react-native/src/icons/FilePpt';
+export { FileXlsIcon } from 'phosphor-react-native/src/icons/FileXls';
+export { ImageIcon } from 'phosphor-react-native/src/icons/Image';
+export { TagIcon } from 'phosphor-react-native/src/icons/Tag';
+export { TableIcon } from 'phosphor-react-native/src/icons/Table';
+export { ArrowsSplitIcon } from 'phosphor-react-native/src/icons/ArrowsSplit';

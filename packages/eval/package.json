@@ -13,12 +13,25 @@
     "render": "tsx scripts/render.ts",
     "eval": "tsx scripts/eval.ts",
     "eval:record": "tsx scripts/eval.ts --record",
-    "corrections": "tsx scripts/corrections.ts"
+    "corrections": "tsx scripts/corrections.ts",
+    "ask": "tsx scripts/ask.ts",
+    "ask:record": "tsx scripts/ask.ts --record",
+    "ask:hand-written": "tsx scripts/ask.ts --hand-written",
+    "rehearsal": "tsx scripts/rehearsal.ts",
+    "rehearsal:record": "tsx scripts/rehearsal.ts --record",
+    "rehearsal:hand-written": "tsx scripts/rehearsal.ts --hand-written",
+    "habit": "tsx scripts/habit.ts",
+    "habit:record": "tsx scripts/habit.ts --record",
+    "habit:hand-written": "tsx scripts/habit.ts --hand-written",
+    "handover": "tsx scripts/handover.ts",
+    "handover:record": "tsx scripts/handover.ts --record",
+    "handover:hand-written": "tsx scripts/handover.ts --hand-written"
   },
   "dependencies": {
     "@almodeer/ai": "workspace:*",
     "@almodeer/documents": "workspace:*",
-    "@almodeer/domain": "workspace:*"
+    "@almodeer/domain": "workspace:*",
+    "@almodeer/i18n": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

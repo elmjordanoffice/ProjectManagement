@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { formatDate, isolate } from './format';
+import { keepTogether, scriptRuns } from './lines';
+
+/** Where a line may still part, shown as a bar. */
+const parts = (text: string) => keepTogether(text).split(' ').join('|').replaceAll('\u00A0', ' ').replaceAll('\u2060', '~');
+
+describe('what never parts at the end of a line', () => {
+  it('holds a day, its month and its year, as the dates are written', () => {
+    expect(parts('Due 26 September at the latest')).toBe('Due|26 September|at|the|latest');
+    expect(parts(`Due ${formatDate('en', '2027-12-08', 'long')}`)).toBe('Due|8 December 2027');
+    expect(parts(`الموعد ${formatDate('ar', '2027-12-08', 'long')}`)).toBe('الموعد|8 ديسمبر 2027');
+    expect(parts('Since March 2027')).toBe('Since|March 2027');
+  });
+
+  it('holds a number and its unit, and leaves a number and any other word', () => {
+    expect(parts('99 days late, 3 working days of work')).toBe('99 days|late,|3 working days|of|work');
+    expect(parts('متأخر 26 يومًا، بعد 3 أيام عمل')).toBe('متأخر|26 يومًا،|بعد|3 أيام عمل');
+    expect(parts('Building 3 is ready')).toBe('Building|3|is|ready');
+    expect(parts('5 daylight hours')).toBe('5|daylight|hours');
+  });
+
+  it('holds two numbers that are one doubt', () => {
+    expect(parts('64 or 71 days late')).toBe('64 or 71 days|late');
+    expect(parts('متأخر 64 أو 71 يومًا')).toBe('متأخر|64 أو 71 يومًا');
+  });
+
+  it('holds a currency and its amount, a clause and its number, and an annex and its part', () => {
+    expect(parts('SAR 308,654 over')).toBe('SAR 308,654|over');
+    expect(parts('308,654 ريال فوق الميزانية')).toBe('308,654 ريال|فوق|الميزانية');
+    expect(parts('in Clause 4.3 and Annex B, M2')).toBe('in|Clause 4.3|and|Annex B, M2');
+    expect(parts('في البند 4.3 والملحق B، البند B.2')).toBe('في|البند 4.3|والملحق B، البند B.2');
+  });
+
+  it('holds go-live at its hyphen', () => {
+    expect(parts('Go-live moves')).toBe('Go-~live|moves');
+  });
+});
+
+describe('the parts of a line in the other language', () => {
+  const show = (runs: ReturnType<typeof scriptRuns>) => runs.map((r) => (r.apart ? `[${r.script} ${r.text}]` : r.text)).join('');
+
+  it('stand apart in their own letters, the sentence around them untouched', () => {
+    expect(show(scriptRuns('ar', 'ينتظر Salma Rahman الموافقة'))).toBe('ينتظر [en Salma Rahman] الموافقة');
+    expect(show(scriptRuns('en', 'Approved by سلمى الرحمن today'))).toBe('Approved by [ar سلمى الرحمن] today');
+    expect(scriptRuns('en', 'Nothing recorded since 17 February.')).toEqual([{ text: 'Nothing recorded since 17 February.', script: 'en', apart: false }]);
+  });
+
+  it('take a number only between their own words, so a date after a name stays with its sentence', () => {
+    expect(show(scriptRuns('ar', 'موعد Go-live 15 سبتمبر'))).toBe('موعد [en Go-live] 15 سبتمبر');
+    expect(show(scriptRuns('ar', 'مهمة Phase 2 design متأخرة'))).toBe('مهمة [en Phase 2 design] متأخرة');
+    expect(show(scriptRuns('ar', 'البند B.2، والملحق B'))).toBe('البند [en B.2]، والملحق [en B]');
+    expect(show(scriptRuns('ar', 'من Omar.'))).toBe('من [en Omar].');
+  });
+
+  it('keep what was already set apart, whole and without its marks', () => {
+    expect(show(scriptRuns('ar', `مهمة ${isolate('Backup connection in building 3')} متأخرة`))).toBe('مهمة [en Backup connection in building 3] متأخرة');
+    expect(show(scriptRuns('en', `${isolate('العقد')} is signed`))).toBe('[ar العقد] is signed');
+    expect(scriptRuns('en', '')).toEqual([]);
+  });
+});

@@ -2,26 +2,27 @@
  * Commitments (docs/commitments.md sections 4 and 5): what holds others up first, as chains of
  * avatars with the chain holding the most up on top and its sentence (docs/redesign.md section 3);
  * one tap deeper, every commitment with the filter bar of All tasks and the Board (UX-45), each
- * outside party's commitments both ways, and who waits on whom; for the manager and co-manager, the
- * contract's dates too. Client and vendor representatives see only the commitments between their
- * side and ours, and check in on their own. Anyone else is told why the page is not for them.
+ * outside party's commitments both ways, and who waits on whom. The contract's dates are Plan →
+ * Contract (docs/spaces-and-registers.md section 3.3). Client and vendor representatives see only the
+ * commitments between their side and ours, and check in on their own. Anyone else is told why the
+ * page is not for them.
  */
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { byRisk, isAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
+import { byRisk, chainAround, datedReasons, isAtRisk, isLateOrAtRisk, mergeChains, type MergedChain } from '@almodeer/domain';
 import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
+import { ProjectTrend } from '../status/Trend';
 import { Avatar, Button, byText, EmptyState, ErrorState, PageHeader, PageSkeleton, Press, Segmented, Table, Tag, Text, useTableRoom, type TableColumn } from '../ui';
 import { ArrowRightIcon, BuildingsIcon, FunnelIcon, HandshakeIcon, LinkBreakIcon, UsersThreeIcon } from '../ui/icons';
-import { usePlan, usePlanLive, useSeesPlan } from '../plan/data';
-import { countOf, day, joinList, names, taskNames } from '../plan/format';
+import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { taskDates } from '../plan/due';
+import { day, joinList, names, taskNames } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { AvatarChain } from '../visuals';
-import { DatesView } from '../living/DatesView';
-import { useManages } from '../living/data';
 import { PersonButton } from '../people/PersonSheet';
 import { FilterBar, filterChoices } from '../tasks/FilterBar';
 import { filterFacts, keeps, NO_FILTERS } from '../tasks/filters';
@@ -29,9 +30,10 @@ import { useFilters } from '../tasks/useFilters';
 import { chainDrawing, chainSentence } from './chainDrawing';
 import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
-import { linksBetween, type LinkedRow, type RowLinks } from './party';
+import { owedTo } from './owed';
+import { heldUp, linksBetween, partyDate, waitingSentence, type LinkedRow, type RowLinks } from './party';
 import { ExportCommitments } from './ExportCommitments';
-import { commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
+import { canCheckIn, commitmentDates, EstimateStatus, reasonText, type Estimate } from './estimate';
 import {
   raised,
   useCommitments,
@@ -42,10 +44,8 @@ import {
   type PartyCommitment,
 } from './data';
 
-type Tab = 'chains' | 'list' | 'parties' | 'people' | 'dates';
+type Tab = 'chains' | 'list' | 'parties' | 'people';
 const TABS: Tab[] = ['chains', 'list', 'parties', 'people'];
-/** Contract dates are the managers' to keep (docs/living-plans.md 4). */
-const MANAGER_TABS: Tab[] = [...TABS, 'dates'];
 
 function Panel({ children, label }: { children: React.ReactNode; label?: string }) {
   const t = useTheme();
@@ -85,17 +85,18 @@ export default function CommitmentsScreen() {
 
 /**
  * A commitment's confidence: the lowest of its owners', said as the owner's and dated, out of date
- * once past due, the date they now expect, or that nobody has checked in.
+ * once past due, the date they now expect, or that nobody has checked in, or can: nobody who owns it
+ * has an account.
  */
-export function ConfidenceStatus({ c }: { c: Estimate }) {
-  return <EstimateStatus c={c} />;
+export function ConfidenceStatus({ c, people }: { c: Estimate & Pick<Commitment, 'owners'>; people: ReadonlyMap<string, CommitmentPerson> }) {
+  return <EstimateStatus c={{ ...c, canCheckIn: canCheckIn(c.owners, people) }} />;
 }
 
 
 /** Why a commitment is at risk, and who raised it, in a line; nothing once it is kept. */
-function whyText(t: ReturnType<typeof useTheme>, c: Commitment, people: ReadonlyMap<string, CommitmentPerson>): string | null {
+function whyText(t: ReturnType<typeof useTheme>, c: Commitment, people: ReadonlyMap<string, CommitmentPerson>, me: string | null): string | null {
   if (c.kept) return null;
-  const reason = reasonText(t.locale, t.m, c, (id) => people.get(id)?.name ?? '');
+  const reason = reasonText(t.locale, c, (id) => people.get(id)?.name ?? '', me);
   const by = raised(c, people);
   return [reason, by ? interpolate(t.m.commitments.raisedOn, { name: by.name, date: day(t.locale, by.on, 'short') }) : null].filter(Boolean).join(' · ') || null;
 }
@@ -120,11 +121,26 @@ function OwnerNotes({ c, people }: { c: Commitment; people: ReadonlyMap<string, 
 /**
  * One commitment in a stacked list: what, who, when and how sure, and why it is at risk. How sure
  * sits right after the date, not at the far edge, so the two are read together (UX-48). Opens the task.
+ * For the sponsor: why it is at risk by its dated reasons alone, and nothing an owner said in a
+ * check-in, neither how sure they are nor what would help (docs/spaces-and-registers.md section 16).
  */
-export function CommitmentRow({ c, people }: { c: Commitment; people: ReadonlyMap<string, CommitmentPerson> }) {
+export function CommitmentRow({
+  c,
+  people,
+  me,
+  today,
+}: {
+  c: Commitment;
+  people: ReadonlyMap<string, CommitmentPerson>;
+  /** The reader, whose own earlier work is told as theirs. */
+  me: string | null;
+  today: string;
+}) {
   const t = useTheme();
   const sheet = useTaskSheet();
-  const why = whyText(t, c, people);
+  const dated = useSession().projectRole === 'sponsor';
+  const first = dated && !c.kept ? datedReasons(c.reasons)[0] : undefined;
+  const why = dated ? (first ? t.m.riskReasons[first] : null) : whyText(t, c, people, me);
   return (
     <Press
       role="button"
@@ -143,25 +159,34 @@ export function CommitmentRow({ c, people }: { c: Commitment; people: ReadonlyMa
         {c.name}
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[2], rowGap: 2 }}>
-        <DetailLine numberOfLines={1} parts={[names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')), ...commitmentDates(t.locale, t.m, c)]} />
-        <ConfidenceStatus c={c} />
+        <DetailLine numberOfLines={1} parts={[names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? '')), ...commitmentDates(t.locale, t.m, c, today)]} />
+        {dated ? null : <ConfidenceStatus c={c} people={people} />}
       </View>
       {why ? (
         <Text variant="footnote" tone="muted" numberOfLines={2}>
           {why}
         </Text>
       ) : null}
-      <OwnerNotes c={c} people={people} />
+      {dated ? null : <OwnerNotes c={c} people={people} />}
     </Press>
   );
 }
 
 const CONFIDENCE_RANK: Record<string, number> = { will_miss: 0, at_risk: 1, likely: 2, sure: 3 };
 
-/** The commitments as a table on a wide screen (UX-48): Commitment, Owner, Owed to, Due, Why at risk and Confidence. */
+/**
+ * The commitments as a table on a wide screen (UX-48): Commitment, Owner, Owed to, Due, Why at risk and
+ * Confidence. The sponsor's has no Confidence and no owner's words, and gives why by the dated reasons alone.
+ */
 function CommitmentTable({ rows, data, people }: { rows: Commitment[]; data: CommitmentsData; people: ReadonlyMap<string, CommitmentPerson> }) {
   const t = useTheme();
   const sheet = useTaskSheet();
+  const dated = useSession().projectRole === 'sponsor';
+  const why = (c: Commitment) => {
+    if (!dated) return whyText(t, c, people, data.myPersonId) ?? '';
+    const first = c.kept ? undefined : datedReasons(c.reasons)[0];
+    return first ? t.m.riskReasons[first] : '';
+  };
   const w = t.m.commitments.columns;
   const text = byText(t.locale);
   const owners = (c: Commitment) => names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? ''));
@@ -181,15 +206,15 @@ function CommitmentTable({ rows, data, people }: { rows: Commitment[]; data: Com
               {c.name}
             </Text>
           </Press>
-          <OwnerNotes c={c} people={people} />
+          {dated ? null : <OwnerNotes c={c} people={people} />}
         </View>
       ),
     },
     { key: 'owner', label: w.owner, width: 150, compare: (a, b) => text(owners(a), owners(b)), cell: (c) => <Cell text={owners(c)} /> },
     { key: 'owedTo', label: w.owedTo, width: 150, compare: (a, b) => text(owedTo(a), owedTo(b)), cell: (c) => <Cell text={owedTo(c)} /> },
-    { key: 'due', label: w.due, width: 160, compare: (a, b) => a.due.localeCompare(b.due), cell: (c) => <DetailLine numberOfLines={2} parts={commitmentDates(t.locale, t.m, c)} /> },
-    { key: 'why', label: w.why, flex: 2, compare: byRisk, cell: (c) => <Cell text={whyText(t, c, people) ?? ''} muted /> },
-    { key: 'confidence', label: w.confidence, width: 180, compare: (a, b) => rank(a) - rank(b), cell: (c) => <ConfidenceStatus c={c} /> },
+    { key: 'due', label: w.due, width: 160, compare: (a, b) => a.due.localeCompare(b.due), cell: (c) => <DetailLine numberOfLines={2} parts={commitmentDates(t.locale, t.m, c, data.today)} /> },
+    { key: 'why', label: w.why, flex: 2, compare: byRisk, cell: (c) => <Cell text={why(c)} muted /> },
+    ...(dated ? [] : [{ key: 'confidence', label: w.confidence, width: 180, compare: (a: Commitment, b: Commitment) => rank(a) - rank(b), cell: (c: Commitment) => <ConfidenceStatus c={c} people={people} /> }]),
   ];
   return <Table label={t.m.commitments.tabs.list} columns={columns} groups={[{ key: 'all', rows }]} rowKey={(c) => c.taskId} onOpen={(c) => sheet.open(c.taskId)} />;
 }
@@ -203,30 +228,24 @@ function Cell({ text, muted = false }: { text: string; muted?: boolean }) {
   );
 }
 
-/** The card a commitment's chain is in: it holds the path up, sits on the way from a root, or is on the shared path. */
-export function chainOf(chains: readonly MergedChain[], c: Commitment): MergedChain | undefined {
-  const has = (ch: MergedChain, id: string) => ch.steps.includes(id) || ch.roots.some((r) => r.taskId === id || r.via.includes(id));
-  return chains.find((ch) => has(ch, c.taskId)) ?? (c.blockedBy ? chains.find((ch) => ch.roots.some((r) => r.taskId === c.blockedBy)) : undefined);
-}
-
 /** One step of a chain: the commitment, its owners and dates, and why it is at risk when it holds the path up. Opens it. */
 function ChainStep({
   c,
   people,
+  today,
   root,
-  here,
   line,
 }: {
   c: Commitment;
   people: ReadonlyMap<string, CommitmentPerson>;
+  today: string;
   root: boolean;
-  here: boolean;
   /** A line joins this step to the next one. */
   line: boolean;
 }) {
   const t = useTheme();
   const sheet = useTaskSheet();
-  const reason = root ? reasonText(t.locale, t.m, c, (pid) => people.get(pid)?.name ?? '') : null;
+  const reason = root ? reasonText(t.locale, c, (pid) => people.get(pid)?.name ?? '') : null;
   const owners = names(t.locale, c.owners.map((o) => people.get(o.personId)?.name ?? ''));
   return (
     <View style={{ flexDirection: 'row', gap: space[3] }}>
@@ -237,8 +256,8 @@ function ChainStep({
             height: 12,
             marginTop: space[3] + 3,
             borderRadius: 6,
-            backgroundColor: root ? t.c.red : here ? t.c.selectionFill : t.c.card,
-            borderWidth: root || here ? 0 : 2,
+            backgroundColor: root ? t.c.red : t.c.card,
+            borderWidth: root ? 0 : 2,
             borderColor: t.c.controlLine,
           }}
         />
@@ -247,7 +266,6 @@ function ChainStep({
       <Press
         role="button"
         onPress={() => sheet.open(c.taskId)}
-        aria-current={here ? true : undefined}
         ring="inner"
         style={({ hovered }) => ({
           flex: 1,
@@ -257,71 +275,74 @@ function ChainStep({
           paddingHorizontal: space[2],
           marginBottom: space[1],
           borderRadius: radius.s,
-          backgroundColor: here ? t.c.surface : hovered ? t.c.glassHover : 'transparent',
+          backgroundColor: hovered ? t.c.glassHover : 'transparent',
         })}
       >
-        <Text variant="body" weight={here || root ? '600' : '500'} autoDirection numberOfLines={2}>
+        <Text variant="body" weight={root ? '600' : '500'} autoDirection numberOfLines={2}>
           {c.name}
         </Text>
-        <DetailLine numberOfLines={2} parts={[owners, ...commitmentDates(t.locale, t.m, c), reason]} />
+        <DetailLine numberOfLines={2} parts={[owners, ...commitmentDates(t.locale, t.m, c, today), reason]} />
       </Press>
     </View>
   );
 }
 
+/** A list of a commitment's chain, under its own heading: which way it reads is always said. */
+function ChainPart({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: space[1] }}>
+      <Text variant="footnote" weight="600" tone="muted">
+        {title}
+      </Text>
+      <View role="list" aria-label={title}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 /**
- * What holds a path of commitments up, and the path (UX-56), down the task panel. Chains that meet
- * are one: each commitment at risk that starts it on top, with any steps of its own before the
- * paths join, then the shared path once. Every step opens its commitment; the one being looked at
- * is marked.
+ * The chain a commitment is in, down its task panel (UX-56), read from it in each direction: what it
+ * waits on, each piece that holds it up with the steps from that piece to this one, and what waits on
+ * it. Each has its heading and shows only when it holds something. Every step opens its commitment.
  */
-export function ChainView({ chain, data, current }: { chain: MergedChain; data: CommitmentsData; current?: string }) {
+export function ChainSides({ taskId, data }: { taskId: string; data: CommitmentsData }) {
   const t = useTheme();
+  const around = chainAround(data.commitments, taskId);
   const index = new Map(data.commitments.map((c) => [c.taskId, c]));
   const people = new Map(data.people.map((p) => [p.id, p]));
-  const heldUpBy = pluralise(t.locale, t.m.commitments.heldUpByCount, chain.roots.length);
-  const waiting = chain.roots.length === 1 ? pluralise(t.locale, t.m.commitments.holdsUp, chain.downstream) : pluralise(t.locale, t.m.commitments.heldUpInAll, chain.downstream);
-  const steps = chain.steps.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
+  const found = (ids: readonly string[]) => ids.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
+  const after = found(around.after);
   return (
-    <View style={{ gap: space[2] }}>
-      <Text variant="caption" weight="600" tone="danger">
-        {heldUpBy}
-      </Text>
-      <View role="list" aria-label={heldUpBy}>
-        {chain.roots.map((r) => {
-          const root = index.get(r.taskId);
-          if (!root) return null;
-          const via = r.via.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
-          return (
-            <View key={r.taskId} role="listitem">
-              <ChainStep c={root} people={people} root here={root.taskId === current} line={via.length > 0} />
-              {via.map((c, i) => (
-                <ChainStep key={c.taskId} c={c} people={people} root={false} here={c.taskId === current} line={i < via.length - 1} />
-              ))}
-            </View>
-          );
-        })}
-      </View>
-      {steps.length > 0 ? (
-        <>
-          <Text variant="caption" weight="600" tone="muted" style={{ marginTop: space[1] }}>
-            {waiting}
-          </Text>
-          <View role="list" aria-label={waiting}>
-            {steps.map((c, i) => (
+    <>
+      {around.before.length > 0 ? (
+        <ChainPart title={t.m.commitments.chainBefore}>
+          {around.before.map((b) =>
+            found([b.taskId, ...b.via]).map((c, i, all) => (
               <View key={c.taskId} role="listitem">
-                <ChainStep c={c} people={people} root={false} here={c.taskId === current} line={i < steps.length - 1 || chain.more > 0} />
+                <ChainStep c={c} people={people} today={data.today} root={i === 0} line={i < all.length - 1} />
               </View>
-            ))}
-          </View>
-        </>
+            )),
+          )}
+        </ChainPart>
       ) : null}
-      {chain.more > 0 ? (
-        <Text variant="footnote" tone="muted" style={{ paddingStart: 14 + space[3] + space[2], paddingTop: space[1] }}>
-          {pluralise(t.locale, t.m.commitments.moreFurther, chain.more)}
-        </Text>
+      {after.length > 0 ? (
+        <ChainPart title={t.m.commitments.chainAfter}>
+          {after.map((c, i) => (
+            <View key={c.taskId} role="listitem">
+              <ChainStep c={c} people={people} today={data.today} root={false} line={i < after.length - 1 || around.more > 0} />
+            </View>
+          ))}
+          {around.more > 0 ? (
+            <View role="listitem">
+              <Text variant="footnote" tone="muted" style={{ paddingStart: 14 + space[3] + space[2], paddingTop: space[1] }}>
+                {pluralise(t.locale, t.m.commitments.moreFurther, around.more)}
+              </Text>
+            </View>
+          ) : null}
+        </ChainPart>
       ) : null}
-    </View>
+    </>
   );
 }
 
@@ -330,10 +351,8 @@ function TeamCommitments() {
   const router = useRouter();
   const list = useCommitments();
   usePlanLive();
-  const manages = useManages();
   const params = useLocalSearchParams<{ view?: string }>();
-  const tabs = manages ? MANAGER_TABS : TABS;
-  const tab: Tab = tabs.includes(params.view as Tab) ? (params.view as Tab) : 'chains';
+  const tab: Tab = TABS.includes(params.view as Tab) ? (params.view as Tab) : 'chains';
 
   // A working page: the compact title and what is open, so the list starts higher (UX-62).
   const header = (count?: string, action?: React.ReactNode) => (
@@ -344,36 +363,29 @@ function TeamCommitments() {
         <Segmented
           label={t.m.commitments.title}
           value={tab}
-          segments={tabs.map((v) => ({ value: v, label: v === 'parties' ? t.m.find.byParty.tab : t.m.commitments.tabs[v] }))}
+          segments={TABS.map((v) => ({ value: v, label: v === 'parties' ? t.m.find.byParty.tab : t.m.commitments.tabs[v] }))}
           // Each view is its own entry in the history, so Back returns to the one before.
-          onChange={(v) => router.push(`/commitments?view=${v}`)}
+          onChange={(v) => router.push(`/run/commitments?view=${v}`)}
           views
         />
       </View>
     </>
   );
-  // Contract dates do not wait for the commitments list: they come from the contract, not the plan.
-  if (tab === 'dates') {
-    return (
-      <View style={{ gap: space[4] }}>
-        {header()}
-        <DatesView />
-      </View>
-    );
-  }
   if (list.isPending) return <PageSkeleton rows={5} />;
   if (!list.data) return <ErrorState onRetry={() => void list.refetch()} detail={list.error?.message} />;
   const data = list.data;
   const open = data.commitments.filter((c) => !c.kept).length;
+  const late = data.commitments.filter((c) => c.overdue).length;
   const atRisk = data.commitments.filter(isAtRisk).length;
 
   return (
     <View style={{ gap: space[4] }}>
       {header(
-        data.commitments.length > 0 ? [pluralise(t.locale, t.m.commitments.openCount, open), atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, atRisk) : null].filter(Boolean).join(' · ') : undefined,
+        data.commitments.length > 0 ? [pluralise(t.locale, t.m.commitments.openCount, open), late > 0 ? pluralise(t.locale, t.m.commitments.lateCount, late) : null, atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, atRisk) : null].filter(Boolean).join(' · ') : undefined,
         data.commitments.length > 0 ? <ExportCommitments /> : undefined,
       )}
-      {data.commitments.length === 0 ? (
+      {/* What a party is owed is in the plan before anyone owns it, so that view is never empty for want of a commitment. */}
+      {data.commitments.length === 0 && tab !== 'parties' ? (
         <EmptyState icon={HandshakeIcon} title={t.m.commitments.noneTitle} body={t.m.commitments.noneBody} />
       ) : tab === 'chains' ? (
         <Chains data={data} />
@@ -384,6 +396,8 @@ function TeamCommitments() {
       ) : (
         <PeopleMap data={data} />
       )}
+      {/* The project's confidence trend, for the managers only (docs/reports-and-sponsor.md section 5.5), after the view's own answer. */}
+      <ProjectTrend />
     </View>
   );
 }
@@ -446,7 +460,7 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
   const { projectRole } = useSession();
   const people = useMemo(() => new Map(data.people.map((p) => [p.id, p])), [data.people]);
   // The list opens on what is at risk while anything is, and on everything otherwise, until the person chooses.
-  const state = useFilters('commitments', data.commitments.some(isAtRisk) ? { ...NO_FILTERS, switches: ['risk'] } : NO_FILTERS);
+  const state = useFilters('commitments', data.commitments.some(isLateOrAtRisk) ? { ...NO_FILTERS, switches: ['risk'] } : NO_FILTERS);
   const snapshot = plan.data;
   // Read as the work bar reads them, so a part of the bar opens exactly the commitments it counts.
   const dated = projectRole === 'sponsor';
@@ -493,7 +507,7 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
               <View role="list" aria-label={t.m.commitments.tabs.list}>
                 {shown.map((c) => (
                   <View key={c.taskId} role="listitem">
-                    <CommitmentRow c={c} people={people} />
+                    <CommitmentRow c={c} people={people} me={data.myPersonId} today={data.today} />
                   </View>
                 ))}
               </View>
@@ -507,7 +521,9 @@ function AllCommitments({ data }: { data: CommitmentsData }) {
 
 /**
  * Each organisation's two sides, as a client sees them on their own page: what they owe us (work
- * their people own) and what we owe them (work owed to them). Shared by By party and the party page.
+ * their people own) and what we owe them, which is every task of the plan owed to them (`owedTo`): a
+ * date nobody is assigned to is owed all the same, and its row says that no one owns it yet. Shared by
+ * By party and the party page.
  */
 export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData; partyId: string; level?: 2 | 3 }) {
   const t = useTheme();
@@ -515,19 +531,21 @@ export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData
   const byDue = (a: Commitment, b: Commitment) => Number(a.kept) - Number(b.kept) || a.due.localeCompare(b.due) || a.row - b.row;
   const theyOwe = data.commitments.filter((c) => c.owners.some((o) => people.get(o.personId)?.partyId === partyId)).sort(byDue);
   const weOwe = data.commitments.filter((c) => c.owedToPartyId === partyId && !theyOwe.includes(c)).sort(byDue);
+  const plan = usePlan();
+  const unowned = owedTo(plan.data?.tasks ?? [], partyId).all.filter((x) => x.assignees.length === 0);
   const p = t.m.find.party;
   const party = data.parties.find((x) => x.id === partyId)?.name ?? '';
   return (
     <>
       {[
-        { title: p.theyOwe, rows: theyOwe, none: interpolate(t.m.commitments.partyNothing.owes, { party }) },
-        { title: p.weOwe, rows: weOwe, none: interpolate(t.m.commitments.partyNothing.owed, { party }) },
+        { title: p.theyOwe, rows: theyOwe, unowned: [], none: interpolate(t.m.commitments.partyNothing.owes, { party }) },
+        { title: p.weOwe, rows: weOwe, unowned, none: interpolate(t.m.commitments.partyNothing.owed, { party }) },
       ].map((side) => (
         <View key={side.title} style={{ gap: space[1] }}>
           <Text variant="headline" level={level}>
             {side.title}
           </Text>
-          {side.rows.length === 0 ? (
+          {side.rows.length + side.unowned.length === 0 ? (
             <Text variant="footnote" tone="muted" autoDirection style={{ paddingVertical: space[1] }}>
               {side.none}
             </Text>
@@ -535,7 +553,12 @@ export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData
             <View role="list" aria-label={side.title}>
               {side.rows.map((c) => (
                 <View key={c.taskId} role="listitem">
-                  <CommitmentRow c={c} people={people} />
+                  <CommitmentRow c={c} people={people} me={data.myPersonId} today={data.today} />
+                </View>
+              ))}
+              {side.unowned.map((task) => (
+                <View key={task.id} role="listitem">
+                  <UnownedRow task={task} snapshot={plan.data!} />
                 </View>
               ))}
             </View>
@@ -546,13 +569,40 @@ export function PartySides({ data, partyId, level = 3 }: { data: CommitmentsData
   );
 }
 
+/** Something owed that nobody is assigned to: its name, its dates and that no one owns it yet; opens the task, where someone is assigned. */
+function UnownedRow({ task, snapshot }: { task: PlanTask; snapshot: PlanSnapshot }) {
+  const t = useTheme();
+  const sheet = useTaskSheet();
+  return (
+    <Press
+      role="button"
+      onPress={() => sheet.open(task.id)}
+      ring="inner"
+      style={({ hovered }) => ({
+        gap: 2,
+        paddingVertical: space[2],
+        paddingHorizontal: space[2],
+        borderRadius: radius.s,
+        minHeight: 52,
+        backgroundColor: hovered ? t.c.glassHover : 'transparent',
+      })}
+    >
+      <Text variant="body" weight="500" autoDirection numberOfLines={2}>
+        {task.name}
+      </Text>
+      <DetailLine numberOfLines={1} parts={[task.status !== 'done' && t.m.commitments.noOneOwns, ...taskDates(t.locale, t.m, snapshot, task)]} />
+    </Press>
+  );
+}
+
 /** Commitments by party (UX-18): every organisation outside the team, with a way to its page. */
 function ByParty({ data }: { data: CommitmentsData }) {
   const t = useTheme();
   const router = useRouter();
   const partyOf = new Map(data.people.map((p) => [p.id, p.partyId]));
+  const plan = usePlan();
   const outside = data.parties.filter(
-    (party) => party.kind !== 'internal' && data.commitments.some((c) => c.owedToPartyId === party.id || c.owners.some((o) => partyOf.get(o.personId) === party.id)),
+    (party) => party.kind !== 'internal' && (data.commitments.some((c) => c.owners.some((o) => partyOf.get(o.personId) === party.id)) || owedTo(plan.data?.tasks ?? [], party.id).all.length > 0),
   );
   if (outside.length === 0) return <EmptyState icon={BuildingsIcon} title={t.m.find.byParty.tab} body={t.m.find.byParty.none} />;
   return (
@@ -578,7 +628,7 @@ function ByParty({ data }: { data: CommitmentsData }) {
               icon={ArrowRightIcon}
               iconEnd
               iconDirectional
-              onPress={() => router.push(`/team/${party.id}`)}
+              onPress={() => router.push(`/plan/team/${party.id}`)}
             />
           </View>
           <PartySides data={data} partyId={party.id} />
@@ -632,7 +682,7 @@ function PeopleMap({ data }: { data: CommitmentsData }) {
                   </View>
                 </PersonButton>
                 <Text variant="footnote">
-                  {[pluralise(t.locale, t.m.commitments.owes, l.owes.length), l.atRisk > 0 ? countOf(t.locale, { of: t.m.commitments.atRiskCount, ofTwo: t.m.commitments.atRiskOfTwo }, l.atRisk, l.owes.length) : null].filter(Boolean).join(' · ')}
+                  {[pluralise(t.locale, t.m.commitments.owes, l.owes.length), l.late > 0 ? pluralise(t.locale, t.m.commitments.lateCount, l.late) : null, l.atRisk > 0 ? pluralise(t.locale, t.m.commitments.riskCount, l.atRisk) : null].filter(Boolean).join(' · ')}
                 </Text>
                 <Text variant="footnote" tone="muted" autoDirection>
                   {l.waitsOn.length > 0 ? interpolate(t.m.commitments.waitsOnPeople, { names: list(l.waitsOn) }) : t.m.commitments.waitsOnNobody}
@@ -682,7 +732,7 @@ function PartyCommitments() {
                   <View role="list" aria-label={t.m.commitments.partyGroups[relation]} style={{ gap: space[2] }}>
                     {rows.map((c) => (
                       <View key={c.taskId} role="listitem">
-                        <PartyRow c={c} myPersonId={myPersonId} links={linked.get(c.taskId)} today={party.data.today} managerName={party.data.managerName} />
+                        <PartyRow c={c} rows={commitments} myPersonId={myPersonId} links={linked.get(c.taskId)} today={party.data.today} managerName={party.data.managerName} />
                       </View>
                     ))}
                   </View>
@@ -701,20 +751,20 @@ function PartyCommitments() {
  * the reader's own side is named as theirs, so the client's late review and our late design work
  * read as one story, with both sides of the delay in view.
  */
-function LinkLines({ links }: { links: RowLinks }) {
+function LinkLines({ links, waits }: { links: RowLinks; /** What it waits for is already said, in the sentence above. */ waits: boolean }) {
   const t = useTheme();
   const item = (r: LinkedRow) =>
     r.overdue
       ? interpolate(t.m.commitments.linkOverdue, { name: r.name })
       : r.due
-        ? interpolate(t.m.commitments.linkDue, { name: r.name, date: day(t.locale, r.due, 'short') })
+        ? interpolate(r.planned ? t.m.commitments.linkPlanned : t.m.commitments.linkDue, { name: r.name, date: day(t.locale, r.due, 'short') })
         : r.name;
   const items = (rows: LinkedRow[]) => joinList(t.locale, rows.map(item));
   const yours = links.waitsOn.filter((r) => r.yours);
   const others = links.waitsOn.filter((r) => !r.yours);
   const lines = [
-    others.length > 0 ? interpolate(t.m.commitments.linkWaitsOn, { items: items(others) }) : null,
-    yours.length > 0 ? interpolate(t.m.commitments.linkWaitsOnYours, { items: items(yours) }) : null,
+    others.length > 0 && !waits ? interpolate(t.m.commitments.linkWaitsOn, { items: items(others) }) : null,
+    yours.length > 0 && !waits ? interpolate(t.m.commitments.linkWaitsOnYours, { items: items(yours) }) : null,
     links.holdsUp.length > 0 ? interpolate(t.m.commitments.linkHoldsUp, { items: items(links.holdsUp) }) : null,
   ].filter((l): l is string => l !== null);
   return (
@@ -730,12 +780,15 @@ function LinkLines({ links }: { links: RowLinks }) {
 
 function PartyRow({
   c,
+  rows,
   myPersonId,
   links,
   today,
   managerName,
 }: {
   c: PartyCommitment;
+  /** Every row of the page, by which their own side's earlier work is told from the project team's. */
+  rows: readonly PartyCommitment[];
   myPersonId: string | null;
   links?: RowLinks;
   today: string;
@@ -745,6 +798,8 @@ function PartyRow({
   const t = useTheme();
   const mine = myPersonId ? c.owners.find((o) => o.personId === myPersonId) : undefined;
   const owners = names(t.locale, c.owners.map((o) => o.name));
+  // Their own side's work that earlier work holds up is told as waiting, with nothing asked of them.
+  const waits = c.relation === 'owes' && heldUp(c, today);
   return (
     <View style={{ gap: space[2], paddingVertical: space[2], paddingHorizontal: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
@@ -756,17 +811,22 @@ function PartyRow({
       <DetailLine
         parts={[
           owners,
-          c.due ? { text: interpolate(t.m.commitments.due, { date: day(t.locale, c.due, 'short') }), late: c.overdue } : null,
+          c.due ? { text: partyDate(t.m, t.locale, { due: c.due, planned: c.planned }), late: c.overdue } : null,
           interpolate(t.m.commitments.percentDone, { percent: formatPercent(t.locale, c.percentComplete / 100) }),
         ]}
       />
-      {links ? <LinkLines links={links} /> : null}
+      {waits ? (
+        <Text variant="footnote" autoDirection>
+          {waitingSentence(t.m, t.locale, c, rows)}
+        </Text>
+      ) : null}
+      {links ? <LinkLines links={links} waits={waits} /> : null}
       {c.waiting.length > 0 ? (
         <Text variant="footnote" tone="muted" autoDirection>
           {interpolate(t.m.commitments.waitingOn, { names: names(t.locale, c.waiting.map((w) => w.name)) })}
         </Text>
       ) : null}
-      {mine && !c.kept ? (
+      {mine && !c.kept && !waits ? (
         <CheckIn
           target={{
             taskId: c.taskId,

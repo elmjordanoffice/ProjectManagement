@@ -1,0 +1,78 @@
+/**
+ * What the frame round every page shows (docs/ui/house-style.md section 11), worked out from where the person is and what they
+ * hold. Kept free of icons and components so it can be checked on its own; `useFrameFacts` reads what goes in.
+ */
+import type { StoneState } from '@almodeer/charts';
+import type { Finish, ProjectStatus } from '@almodeer/domain';
+import type { GoLiveProps } from '../drawings/slip/contract';
+import type { Around, FrameFacts } from '../kit/frame/contract';
+import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
+import { orgPageOf } from '../organisation/pages';
+import { inOrganisation, isLanding, PAGE_HREF, PORTFOLIO, rowlessPlace, sectionFor, spaceHomeOf, spaceOf } from './navOrder';
+
+type Here = FrameFacts['here'];
+
+/** The space and the page of an address, whether or not the frame lists that page. */
+function placeOf(pathname: string): Here {
+  if (inKnowledge(pathname)) return pathname === KNOWLEDGE_HOME ? { space: 'knowledge' } : { space: 'knowledge', inside: true };
+  if (inOrganisation(pathname)) {
+    if (pathname === PORTFOLIO) return { space: 'projects' };
+    if (pathname.startsWith(`${PORTFOLIO}/`)) return { space: 'projects', page: pathname.slice(PORTFOLIO.length + 1) };
+    const page = orgPageOf(pathname);
+    return page ? { space: 'organisation', page } : { space: 'organisation' };
+  }
+  const rowless = rowlessPlace(pathname);
+  if (rowless) return within({ space: rowless.space, page: rowless.name }, pathname !== rowless.href);
+  const home = spaceHomeOf(pathname);
+  if (home) return { space: home };
+  const section = sectionFor(pathname);
+  if (!section) return { space: null };
+  const space = spaceOf(section);
+  return space === 'today' ? within({ space }, !isLanding(pathname)) : within({ space, page: section }, pathname !== PAGE_HREF[section]);
+}
+
+const within = (here: Here, inside: boolean): Here => (inside ? { ...here, inside } : here);
+
+/** Where a person is in the frame. What has no row of its own is inside its space, so that something always says where they are. */
+export function hereOf(pathname: string, spaces: readonly { id: string; groups: readonly (readonly { id: string }[])[] }[]): Here {
+  const here = placeOf(pathname);
+  if (here.page === undefined) return here;
+  const rows = spaces.find((s) => s.id === here.space)?.groups.flat() ?? [];
+  return rows.some((row) => row.id === here.page) ? here : { space: here.space, inside: true };
+}
+
+export interface AroundFacts {
+  /** The person's projects are still being read. */
+  loading: boolean;
+  inOrganisation: boolean;
+  /** Today is every project's. */
+  allShown: boolean;
+  /** How many projects that is. */
+  held: number;
+  project: { name: string; initials: string } | null;
+  goLive: GoLiveProps | null;
+  org: { name: string; projects: number };
+}
+
+export function aroundOf({ loading, inOrganisation: inArea, allShown, held, project, goLive, org }: AroundFacts): Around | null {
+  if (inArea) return { kind: 'organisation', name: org.name, count: loading ? null : org.projects };
+  if (loading) return null;
+  if (!project) return { kind: 'organisation', name: org.name, count: null };
+  if (allShown) return { kind: 'projects', count: held, open: project.name };
+  return { kind: 'project', ...project, goLive };
+}
+
+/** A project's dates as the frame draws them: the contract's, and what the finish forecast gives. Whoever reads no forecast has the contract's alone. */
+export function goLiveOf(finish: Finish | null, project: { today: string; startsOn: string | null; finishesOn: string | null }): GoLiveProps | null {
+  const { startsOn: start, finishesOn } = project;
+  if (!start) return null;
+  if (finish?.contract) {
+    return { today: finish.today, start, due: { on: finish.contract.date }, lands: { plan: finish.restToPlan?.on ?? null, pace: finish.atPace?.on ?? null }, metOn: finish.finished?.on ?? null };
+  }
+  return finishesOn ? { today: project.today, start, due: { on: finishesOn }, lands: null, metOn: null } : null;
+}
+
+const STONES = { on_track: 'done', finished: 'done', at_risk: 'risk', off_track: 'late' } as const satisfies Record<ProjectStatus | 'finished', StoneState>;
+
+/** The stone beside a project's state in words. */
+export const stateStone = (state: keyof typeof STONES): StoneState => STONES[state];

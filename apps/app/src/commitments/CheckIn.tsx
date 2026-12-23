@@ -22,10 +22,9 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Button, DeputyStone, IconButton, NumberInput, Press, Spinner, Tag, Text, TextField, useToast } from '../ui';
 import { MinusIcon, PlusIcon } from '../ui/icons';
 import { day, parseDay } from '../plan/format';
-import { dueParts } from '../plan/due';
 import { HandWrittenNote } from '../plans/Bits';
 import { lowersConfidence, type Draft } from './data';
-import { DetailLine } from './DetailLine';
+import { DetailLine, type DetailPart } from './DetailLine';
 
 /** Whose check-in on which commitment. */
 export interface CheckInTarget {
@@ -41,10 +40,15 @@ export interface CheckInTarget {
   self: boolean;
   /** The date of this owner's latest check-in. */
   checkedOn?: string | null;
-  /** The date the plan gives it, when it differs from the agreed date. */
-  planned?: string | null;
+  /** Its dates as its row reads them (`commitmentDates`); its due date alone when they are not given. */
+  dates?: DetailPart[];
   /** Past its due date and not done: the owner is asked when it will land instead. */
   overdue?: boolean;
+  /**
+   * Held up by earlier work with its date gone: what it waits for, said in place of the question. Neither
+   * "how sure are you" nor "when will it land" can be answered by its owner, so nothing is asked.
+   */
+  waitsFor?: string | null;
   /** When the owner last said it will land. */
   expectedOn?: string | null;
   /** The project's today: the earliest date it can still land. */
@@ -233,8 +237,14 @@ export function CheckIn({
   focus,
   percentControl = true,
   askWhatHelps = false,
+  projectId,
 }: {
   target: CheckInTarget;
+  /**
+   * The commitment's project, from a line of All my projects, whose check-in sheet opens over the page
+   * without changing the project open (docs/one-today.md section 4.3); the project open otherwise.
+   */
+  projectId?: string;
   draft?: Draft;
   /** Who will see a lowered confidence; null when the person checking in is the project manager. */
   managerName: string | null;
@@ -257,7 +267,8 @@ export function CheckIn({
   const client = useTRPCClient();
   const toast = useToast();
   const refresh = useRefreshCommitments();
-  const { project } = useSession();
+  const session = useSession();
+  const project = projectId ? { id: projectId } : session.project;
   const ready = draft?.state === 'ready' ? draft : null;
   const [percent, setPercent] = useState(ready?.percent ?? target.percentComplete);
   // The percent just saved, until the plan's own value catches up, so it is not called unsaved meanwhile.
@@ -281,7 +292,7 @@ export function CheckIn({
 
   const showPercent = percentControl && !target.milestone && !(ready && !editing);
   // A percent changed here and not yet saved with a level.
-  const dirty = showPercent && !ready && !target.overdue && percent !== (savedPercent ?? target.percentComplete);
+  const dirty = showPercent && !ready && !target.overdue && !target.waitsFor && percent !== (savedPercent ?? target.percentComplete);
 
   /** The progress a check-in records: Deputy's draft as the owner left it, or the percent set here. */
   const progress = () => ({
@@ -420,7 +431,7 @@ export function CheckIn({
       {showName && target.due ? (
         <DetailLine
           parts={[
-            ...dueParts(t.locale, t.m.commitments, target.due, target.planned ?? target.due, !!target.overdue),
+            ...(target.dates ?? [{ text: interpolate(t.m.commitments.due, { date: day(t.locale, target.due, 'short') }), late: !!target.overdue }]),
             target.self ? null : interpolate(t.m.commitments.recordFor, { name: target.personName }),
           ]}
         />
@@ -489,7 +500,11 @@ export function CheckIn({
           </View>
         </View>
       ) : null}
-      {target.overdue && target.due ? (
+      {target.waitsFor ? (
+        <Text variant="footnote" tone="muted" autoDirection>
+          {target.waitsFor}
+        </Text>
+      ) : target.overdue && target.due ? (
         <WhenWillItLand
           target={target}
           managerName={managerName}
@@ -499,6 +514,7 @@ export function CheckIn({
           showPercent={showPercent}
           progress={progress}
           onSaved={() => setEditing(false)}
+          projectId={project?.id ?? null}
         />
       ) : (
         <>
@@ -593,8 +609,11 @@ function WhenWillItLand({
   showPercent,
   progress,
   onSaved,
+  projectId,
 }: {
   target: CheckInTarget;
+  /** The commitment's project, as the check-in above it has it. */
+  projectId: string | null;
   managerName: string | null;
   percent: number;
   onPercent: (value: number) => void;
@@ -609,7 +628,6 @@ function WhenWillItLand({
   const client = useTRPCClient();
   const toast = useToast();
   const refresh = useRefreshCommitments();
-  const { project } = useSession();
   const [text, setText] = useState(target.expectedOn ? day(t.locale, target.expectedOn) : '');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -617,7 +635,7 @@ function WhenWillItLand({
   const question = target.self ? t.m.commitments.whenLand : interpolate(t.m.commitments.whenLandFor, { name: target.personName });
 
   const save = async () => {
-    if (!project) return;
+    if (!projectId) return;
     const iso = parseDay(text);
     if (!iso) return setError(t.m.plan.errors.badDate);
     if (target.today && iso < target.today) return setError(t.m.commitments.expectedPast);
@@ -626,7 +644,7 @@ function WhenWillItLand({
     try {
       const p = progress();
       await client.commitments.expectLanding.mutate({
-        projectId: project.id,
+        projectId,
         taskId: target.taskId,
         personId: target.personId,
         expectedOn: iso,

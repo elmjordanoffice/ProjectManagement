@@ -163,7 +163,7 @@ function median(values: number[]): number {
 const ENDS_SENTENCE = /[.:;؛!?؟]["'”»)]?$/;
 
 /** Joins a document's lines into paragraphs. Exported for its tests. */
-export function paragraphsOf(pages: { lines: Line[]; height: number }[]): Paragraph[] {
+export function paragraphsOf(pages: { lines: Line[]; height: number; column?: 0 | 1 }[]): Paragraph[] {
   const paragraphs: Paragraph[] = [];
   let current: Paragraph | null = null;
   let previous: Line | null = null;
@@ -190,7 +190,7 @@ export function paragraphsOf(pages: { lines: Line[]; height: number }[]): Paragr
         }
       }
       if (breaks) {
-        current = { text: line.text, pageStart: line.page, pageEnd: line.page };
+        current = { text: line.text, pageStart: line.page, pageEnd: line.page, ...(p.column === undefined ? {} : { column: p.column }) };
         paragraphs.push(current);
       } else if (current) {
         current.text += ` ${line.text}`;
@@ -202,7 +202,14 @@ export function paragraphsOf(pages: { lines: Line[]; height: number }[]): Paragr
   return paragraphs;
 }
 
-export async function readPdf(bytes: Uint8Array): Promise<{ paragraphs: Paragraph[]; pageCount: number } | Refusal> {
+/**
+ * Reads a PDF into paragraphs. With `columns: 2`, each page is read as two columns split at its
+ * middle, the left column's paragraphs before the right's, as a page laid out side by side reads,
+ * each paragraph marked with the column it starts in.
+ * With `runningLines`, lines repeated in the margins of every page, such as a running header, are
+ * kept rather than dropped.
+ */
+export async function readPdf(bytes: Uint8Array, options: { columns?: 1 | 2; runningLines?: boolean } = {}): Promise<{ paragraphs: Paragraph[]; pageCount: number } | Refusal> {
   const task = getDocument({ data: bytes.slice(), disableFontFace: true, useSystemFonts: false, verbosity: 0 });
   let doc;
   try {
@@ -215,7 +222,7 @@ export async function readPdf(bytes: Uint8Array): Promise<{ paragraphs: Paragrap
   }
   try {
     if (doc.numPages > MAX_PAGES) return { refused: 'too_many_pages' };
-    const pages: { lines: Line[]; height: number }[] = [];
+    const pages: { lines: Line[]; height: number; column?: 0 | 1 }[] = [];
     const scannedPages: number[] = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const page = await doc.getPage(n);
@@ -226,14 +233,35 @@ export async function readPdf(bytes: Uint8Array): Promise<{ paragraphs: Paragrap
       const lines = linesOfPage(items, n);
       const letters = lines.reduce((s, l) => s + l.text.replace(/\s/g, '').length, 0);
       if (letters < 10 && ops.fnArray.some((fn) => IMAGE_OPS.has(fn))) scannedPages.push(n);
-      pages.push({ lines, height: page.view[3]! - page.view[1]! });
+      const height = page.view[3]! - page.view[1]!;
+      if (options.columns === 2) {
+        const middle = (page.view[0]! + page.view[2]!) / 2;
+        const left = (it: TextItem) => (it.transform[4] as number) + it.width / 2 < middle;
+        pages.push({ lines: linesOfPage(items.filter(left), n), height, column: 0 }, { lines: linesOfPage(items.filter((it) => !left(it)), n), height, column: 1 });
+      } else pages.push({ lines, height });
       page.cleanup();
     }
     if (scannedPages.length > 0) return { refused: 'scanned', pages: scannedPages };
-    dropRunningLines(pages);
+    if (!options.runningLines) dropRunningLines(pages);
     const paragraphs = paragraphsOf(pages);
     if (paragraphs.length === 0) return { refused: 'empty' };
     return { paragraphs, pageCount: doc.numPages };
+  } finally {
+    await task.destroy();
+  }
+}
+
+/** How many pictures a PDF paints, on all its pages: a logo printed in an export, for one. */
+export async function countPdfImages(bytes: Uint8Array): Promise<number> {
+  const task = getDocument({ data: bytes.slice(), disableFontFace: true, useSystemFonts: false, verbosity: 0 });
+  try {
+    const doc = await task.promise;
+    let count = 0;
+    for (let n = 1; n <= doc.numPages; n++) {
+      const ops = await (await doc.getPage(n)).getOperatorList();
+      count += ops.fnArray.filter((fn) => IMAGE_OPS.has(fn)).length;
+    }
+    return count;
   } finally {
     await task.destroy();
   }

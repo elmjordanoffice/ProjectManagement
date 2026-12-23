@@ -1,0 +1,38 @@
+{
+  "key": "6f9b156c91d8a11a956287ef83468e89da427c44208a9a6dfc82402e89770d69",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.725Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause 4.1 of the Qamar lab results app agreement gives Qamar ten working days to approve the hosting environment.",
+        "sources": [
+          {
+            "item": "S2",
+            "quote": "approve the hosting environment within ten working days"
+          }
+        ]
+      },
+      {
+        "text": "The lesson recorded on that project says the approval came seven weeks after the request.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "approved the hosting environment seven weeks after our request"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

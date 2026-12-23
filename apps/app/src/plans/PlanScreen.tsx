@@ -4,13 +4,15 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { radius, space } from '@almodeer/tokens';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale } from '@almodeer/i18n';
-import { emptySection, PLAN_KINDS, sectionsOf, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
+import { emptySection, isRegisterPlan, PLAN_KINDS, PLAN_REGISTER, sectionsIn, type PlanKind, type SectionDef, type SectionValue } from '@almodeer/domain';
 import { openFileLink } from '../lib/files';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
+import { isolate } from '../plan/format';
+import { registerHref } from '../registers/registerHref';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Press, Segmented, Sheet, Status, Text, useToast } from '../ui';
+import { Button, Card, ConfirmDialog, Divider, EmptyState, ErrorState, PageBack, PageHeader, PageSkeleton, Press, scrollToPart, Segmented, Sheet, Status, Text, useToast } from '../ui';
 import { ArrowDownIcon, DownloadSimpleIcon, LockSimpleIcon, ScrollIcon, SealCheckIcon } from '../ui/icons';
 import { DraftSheet, HandWrittenNote, Notice, PlanStatus } from './Bits';
 import { isRunning, planErrorText, runErrorText, usePlanPage, type PlanPage, type PlanVersion, type Point } from './data';
@@ -127,7 +129,7 @@ function Versions({ page, shownId, onShow }: { page: PlanPage; shownId: string; 
                 </Text>
                 {/* Grey text is too faint on the dark selected fill, so the shown version's line is in full ink. */}
                 <Text variant="caption" tone={shown ? 'primary' : 'muted'}>
-                  {`${t.m.plans.versionStatuses[v.status]} · ${formatDate(t.locale, v.approvedAt ?? v.createdAt)}`}
+                  {`${t.m.plans.versionStatuses[v.status]} · ${formatDate(t.locale, v.approvedOn ?? v.createdOn)}`}
                 </Text>
               </Press>
             </View>
@@ -145,15 +147,6 @@ type ApproveMode = 'normal' | 'unchallenged' | 'stale';
  * instead of approving text the manager never saw.
  */
 type Approving = { mode: ApproveMode; versionId: string; rowVersion: number };
-
-/** Brings a part of the page into view, below the bar along the top of the page. */
-function scrollToPart(id: string, reduceMotion: boolean) {
-  if (typeof document === 'undefined') return;
-  const part = document.getElementById(id);
-  if (!part) return;
-  part.style.scrollMarginTop = '96px';
-  part.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
-}
 
 const scrollToSecondOpinion = (reduceMotion: boolean) => scrollToPart('second-opinion', reduceMotion);
 
@@ -177,7 +170,7 @@ export default function PlanScreen() {
   const { project } = useSession();
   const params = useLocalSearchParams<{ kind: string; version?: string; focus?: string }>();
   const kind = (PLAN_KINDS as readonly string[]).includes(params.kind) ? (params.kind as PlanKind) : null;
-  const page = usePlanPage(kind ?? 'charter', params.version || undefined);
+  const page = usePlanPage(kind ?? 'charter', params.version || undefined, t.locale);
   // An edit, approval or answer by the other manager shows here at once, not only when it refuses the next change.
   usePlanLive();
   const [editing, setEditing] = useState<SectionDef | null>(null);
@@ -235,7 +228,7 @@ export default function PlanScreen() {
     trpc.plans.approve.mutationOptions({
       onSuccess: () => {
         setApproving(null);
-        toast.success(interpolate(t.m.plans.approved, { plan: kind ? t.m.planKindsInSentence[kind] : '' }));
+        toast.success(interpolate(t.m.plans.approved, { plan: page.data?.releasePlan ? t.m.agilePlan.plan.releasePlanInSentence : kind ? t.m.planKindsInSentence[kind] : '' }));
         refresh();
         void qc.invalidateQueries(trpc.plan.pathFilter());
         void qc.invalidateQueries(trpc.kickoff.pathFilter());
@@ -292,7 +285,7 @@ export default function PlanScreen() {
     return () => cancelAnimationFrame(frame);
   }, [params.focus, ready, t.prefs.reduceMotion]);
 
-  const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plans')} style={{ marginBottom: space[2] }} />;
+  const back = <PageBack label={t.m.plans.title} onPress={() => router.navigate('/plan/plans')} style={{ marginBottom: space[2] }} />;
 
   if (!kind) {
     return (
@@ -302,8 +295,10 @@ export default function PlanScreen() {
       </>
     );
   }
-  const planName = t.m.planKinds[kind];
-  const inSentence = t.m.planKindsInSentence[kind];
+  // The Schedule of a project in Sprints is its release plan (docs/delivery-and-agile.md section 17.8).
+  const releasePlan = page.data?.releasePlan === true;
+  const planName = releasePlan ? t.m.agilePlan.plan.releasePlan : t.m.planKinds[kind];
+  const inSentence = releasePlan ? t.m.agilePlan.plan.releasePlanInSentence : t.m.planKindsInSentence[kind];
   if (page.isPending) return <PageSkeleton rows={4} />;
   if (!page.data) {
     if (errorCode(page.error) === 'notAllowed' || errorCode(page.error) === 'FORBIDDEN') {
@@ -330,6 +325,19 @@ export default function PlanScreen() {
     />
   );
 
+  // A plan drawn from a register is edited there, and a team member reads its entries there (section 13).
+  const registerName = isRegisterPlan(kind) ? t.m.registerPlans.registers[kind] : null;
+  const openRegister = isRegisterPlan(kind) ? () => router.push(registerHref(PLAN_REGISTER[kind]) as never) : null;
+  if (!data.version && registerName && openRegister && !data.canManage) {
+    return (
+      <>
+        {back}
+        {header}
+        <EmptyState icon={ScrollIcon} title={planName} body={t.m.registerPlans.yourEntries} action={{ label: t.m.registerPlans.openRegister, onPress: openRegister }} />
+      </>
+    );
+  }
+
   if (!data.version) {
     return (
       <>
@@ -350,7 +358,7 @@ export default function PlanScreen() {
   const drafting = isRunning(data.draftRun?.status);
   const reviewRunning = isRunning(review?.status);
   const isDraft = version.status === 'draft';
-  const editable = data.canManage && isDraft && version.isCurrent && !drafting;
+  const editable = data.canManage && isDraft && version.isCurrent && !drafting && !data.fromRegister;
   const openPoints = review ? data.points.filter((p) => p.response === 'open') : [];
   const defaultId = data.canManage
     ? (data.versions.find((v) => v.status === 'draft') ?? data.versions.find((v) => v.status === 'approved'))?.id
@@ -389,10 +397,16 @@ export default function PlanScreen() {
           </Text>
         </View>
         <Text variant="footnote" tone="muted">
-          {version.approvedAt
-            ? interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, version.approvedAt), name: version.approvedBy ?? '' })
-            : interpolate(t.m.plans.updatedOn, { date: formatDate(t.locale, version.updatedAt) })}
+          {version.approvedOn
+            ? interpolate(t.m.plans.approvedOn, { date: formatDate(t.locale, version.approvedOn), name: version.approvedBy ?? '' })
+            : interpolate(t.m.plans.updatedOn, { date: formatDate(t.locale, version.updatedOn) })}
         </Text>
+        {/* The approved version of a plan drawn from its register is the frozen copy, labelled as such. */}
+        {version.composed && version.approvedOn ? (
+          <Text variant="footnote" weight="500" testID="frozen-copy">
+            {interpolate(t.m.registerPlans.frozen, { date: formatDate(t.locale, version.approvedOn) })}
+          </Text>
+        ) : null}
         {data.canManage && isDraft && version.isCurrent ? (
           data.canApprove ? (
             <View style={{ gap: space[2] }}>
@@ -426,7 +440,7 @@ export default function PlanScreen() {
             <Button label={t.m.plans.toSecondOpinion} icon={ArrowDownIcon} size="small" variant="quiet" onPress={() => scrollToSecondOpinion(t.prefs.reduceMotion)} />
           </View>
         ) : null}
-        {data.canManage && version.status === 'approved' && data.documentId && !data.versions.some((v) => v.status === 'draft') ? (
+        {data.canManage && !data.fromRegister && version.status === 'approved' && data.documentId && !data.versions.some((v) => v.status === 'draft') ? (
           <View style={{ gap: space[2] }}>
             <Button label={t.m.plans.newVersion} variant="primary" block loading={newVersion.isPending} onPress={() => data.documentId && newVersion.mutate({ documentId: data.documentId })} />
             <Text variant="footnote" tone="muted">
@@ -436,14 +450,17 @@ export default function PlanScreen() {
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
           <Button label={t.m.plans.export} icon={DownloadSimpleIcon} size="small" onPress={() => setExporting(true)} />
-          {data.canManage && version.isCurrent && !drafting ? <Button label={t.m.plans.redraft} size="small" variant="quiet" onPress={() => setRedrafting(true)} /> : null}
+          {data.canManage && version.isCurrent && !drafting && !data.fromRegister ? (
+            <Button label={t.m.plans.redraft} size="small" variant="quiet" onPress={() => setRedrafting(true)} />
+          ) : null}
         </View>
         <Versions page={data} shownId={version.id} onShow={(id) => router.setParams({ version: id === defaultId ? undefined : id })} />
       </View>
     </Card>
   );
 
-  const sections = sectionsOf(kind);
+  // A section of work in sprints shows only on a plan that holds it (docs/delivery-and-agile.md section 17.8).
+  const sections = sectionsIn(kind, version.content);
   const planDocument = (
     <Card padding={phone ? space[4] : desktop ? space[8] : space[6]}>
       <View style={{ gap: space[6] }}>
@@ -456,6 +473,7 @@ export default function PlanScreen() {
                 kind={kind}
                 def={def}
                 value={value}
+                composed={version.composed}
                 openPoints={openPoints.filter((p) => p.section === def.key).length}
                 onEdit={
                   editable
@@ -488,6 +506,12 @@ export default function PlanScreen() {
         planRowVersion={version.rowVersion}
         acceptance={data.acceptance}
         onEditSection={(point) => {
+          // A plan drawn from a register has its gaps filled in the register: "Fix now" opens it there.
+          if (isRegisterPlan(kind)) {
+            const place = PLAN_REGISTER[kind];
+            router.push(registerHref(place, (place === 'risks' || place === 'stakeholders') && point.entryId ? point.entryId : undefined) as never);
+            return;
+          }
           const def = sections.find((d) => d.key === point.section);
           if (!def || !editable) return;
           setEditError(null);
@@ -497,8 +521,32 @@ export default function PlanScreen() {
       />
     ) : null;
 
+  const changes = data.changed ?? [];
   const notices = (
     <View style={{ gap: space[3] }}>
+      {registerName && openRegister ? (
+        <Notice action={<Button label={t.m.registerPlans.openRegister} size="small" onPress={openRegister} />}>
+          {interpolate(t.m.registerPlans.fromRegister, { register: registerName })}
+        </Notice>
+      ) : null}
+      {changes.length > 0 ? (
+        <View testID="changed-since-approval">
+          <Notice
+            tone="warning"
+            below={
+              <View role="list" aria-label={t.m.registerPlans.changedTitle} style={{ gap: 2 }}>
+                {changes.map((c) => (
+                  <Text key={`${c.kind}-${c.id}`} role="listitem" variant="footnote" weight="500" autoDirection>
+                    {interpolate(t.m.registerPlans[c.kind], { label: isolate(t.locale, c.label) })}
+                  </Text>
+                ))}
+              </View>
+            }
+          >
+            {`${t.m.registerPlans.changedTitle}. ${t.m.registerPlans.changedBody}`}
+          </Notice>
+        </View>
+      ) : null}
       {viewingOther ? (
         <Notice action={<Button label={t.m.plans.backToCurrent} size="small" onPress={() => router.setParams({ version: undefined })} />}>
           {interpolate(t.m.plans.viewing, { number: formatNumber(t.locale, version.number) })}
@@ -515,7 +563,7 @@ export default function PlanScreen() {
       {data.lateWork > 0 ? (
         <Notice
           tone="warning"
-          action={data.canManage ? <Button label={t.m.plans.openProjectPlan} size="small" onPress={() => router.push('/plan')} /> : undefined}
+          action={data.canManage ? <Button label={t.m.plans.openProjectPlan} size="small" onPress={() => router.push('/plan/schedule')} /> : undefined}
         >
           {`${t.m.plans.lateWarning} ${pluralise(t.locale, t.m.plans.lateDetail, data.lateWork)}`}
         </Notice>

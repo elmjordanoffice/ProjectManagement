@@ -1,0 +1,29 @@
+{
+  "key": "b04e4f1ed0f57eaa3e250fde4abeefc8a850bf9d414391894750b800310050fe",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.807Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "قيمة العقد الإجمالية ثلاثمئة وستون ألف ريال سعودي شاملة ضريبة القيمة المضافة وفق البند ٤-١.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "قيمة العقد الإجمالية ثلاثمئة وستون ألف (٣٦٠٬٠٠٠) ريال سعودي، شاملة ضريبة القيمة المضافة."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

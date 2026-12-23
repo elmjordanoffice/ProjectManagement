@@ -36,8 +36,8 @@ export interface Living {
   breaking: Set<string>;
   /** Every line the server logged. */
   logs: string[];
-  /** Sets the project's today, as ALMODEER_TODAY does. */
-  setToday: (on: string) => void;
+  /** Sets the project's today, as ALMODEER_TODAY does, or, with undefined, leaves it to the real clock. */
+  setToday: (on: string | undefined) => void;
 }
 
 /** The app with the hand-written answers, everyone signed in, and the server's log captured. */

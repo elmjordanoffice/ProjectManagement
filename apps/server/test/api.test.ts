@@ -136,6 +136,38 @@ describe('configuration and sign-in', () => {
   });
 });
 
+describe('moving the pinned day (development and tests only)', () => {
+  const PINNED = { ...baseEnv, ALMODEER_TODAY: '2027-03-10' };
+  const move = (server: ReturnType<typeof createApp>['app'], headers: Record<string, string>, body = '{"day":"2027-03-11"}') =>
+    server.fetch(new Request('http://localhost:8787/api/dev/today', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body }));
+
+  it('is not there without its own setting, even with the day pinned and development sign-in on, as on the public demo', async () => {
+    const env = loadEnv(PINNED);
+    const res = await move(createApp(env, pools).app, { origin: baseEnv.APP_ORIGIN });
+    expect(res.status).toBe(404);
+    expect(env.ALMODEER_TODAY).toBe('2027-03-10');
+  });
+
+  it('a production server refuses to start with it', () => {
+    expect(() => loadEnv({ ...baseEnv, NODE_ENV: undefined, ALMODEER_DEV_SIGNIN: undefined, ALMODEER_DEV_CLOCK: '1' })).toThrow(/ALMODEER_DEV_CLOCK is set in production/);
+  });
+
+  it('with it, needs someone signed in, and refuses a request from another site, signed in or not', async () => {
+    const env = loadEnv({ ...PINNED, ALMODEER_DEV_CLOCK: '1' });
+    const server = createApp(env, pools).app;
+    // No cookie: what any web page can send.
+    expect((await move(server, { origin: baseEnv.APP_ORIGIN })).status).toBe(401);
+    expect((await move(server, { origin: 'https://evil.example', 'content-type': 'text/plain' })).status).toBe(403);
+    const cookie = await signInTo(server, DEMO.users.yousef.email);
+    expect((await move(server, { origin: 'https://evil.example', cookie })).status).toBe(403);
+    expect(env.ALMODEER_TODAY).toBe('2027-03-10');
+    expect((await move(server, { cookie }, '{"day":"tomorrow"}')).status).toBe(400);
+    const res = await move(server, { origin: baseEnv.APP_ORIGIN, cookie });
+    expect(res.status).toBe(200);
+    expect(env.ALMODEER_TODAY).toBe('2027-03-11');
+  });
+});
+
 describe('the PM\'s view', () => {
   let cookie: string;
   beforeAll(async () => {

@@ -377,7 +377,7 @@ describe('the demo’s dates (docs/living-plans.md 4.6)', () => {
   it('shows the first date of a repeating rule that starts after the project’s finish, and no repeats', () => {
     const late = { ...R.report, firstOn: '2027-09-02' };
     expect(only(late).map((o) => o.on)).toEqual(['2027-09-02']);
-    expect(calendarView([late], [], context({ extra: [] })).groups.later.map((r) => r.occurrence!.on)).toEqual(['2027-09-02']);
+    expect(calendarView([late], [], context({ extra: [], events: [] })).groups.coming_up.map((r) => r.occurrence!.on)).toEqual(['2027-09-02']);
   });
 
   it('cannot date a repeating rule whose step is below one', () => {
@@ -429,28 +429,30 @@ describe('the demo’s dates (docs/living-plans.md 4.6)', () => {
 });
 
 describe('the states of a date as the weeks pass', () => {
-  it('opens the review window a week before it ends, and only then shows it under Coming up', () => {
+  it('opens the review window a week before it ends, and moves it out of Coming up once it has passed', () => {
     const at = (today: string) => calendarView(RULES, [], context({ today }));
-    expect(at('2027-03-16').groups.when_it_happens.find((r) => r.source === 'review')!.occurrence!.state).toBe('upcoming');
+    // The reminder has not started, and the review is only the next date there is.
+    expect(at('2027-03-16').groups.coming_up.map((r) => [r.source, r.occurrence!.state])).toEqual([['review', 'upcoming']]);
     const window = at('2027-03-17').groups.coming_up.find((r) => r.source === 'review')!;
     expect(window.occurrence).toMatchObject({ on: '2027-03-24', state: 'window' });
     expect(at('2027-03-24').groups.coming_up.find((r) => r.source === 'review')!.occurrence!.state).toBe('window');
-    expect(at('2027-03-25').groups.coming_up.find((r) => r.source === 'review')!.occurrence!.state).toBe('passed');
-    // Once the client answers, the review is done and leaves Coming up.
+    expect(at('2027-03-25').groups.passed.find((r) => r.source === 'review')!.occurrence!.state).toBe('passed');
+    expect(at('2027-03-25').groups.coming_up.some((r) => r.source === 'review')).toBe(false);
+    // Once the client answers, the review is done and has passed with an answer.
     const answered = calendarView(RULES, [], context({ today: '2027-03-25', events: [{ ...DELIVERY, closed: true }] }));
-    expect(answered.groups.coming_up.some((r) => r.source === 'review')).toBe(false);
+    expect(answered.groups.passed.some((r) => r.source === 'review')).toBe(false);
     expect(answered.groups.earlier.find((r) => r.source === 'review')!.occurrence!.mark).toEqual({ status: 'done', note: null });
   });
 
   it('shows a passed date as passed until it is marked, and a marked one under Earlier', () => {
     const may5 = calendarView(RULES, [], context({ today: '2027-05-05' }));
     const steering = (rows: readonly CalendarRow[]) => rows.filter((r) => r.rule?.id === R.steering.id).map((r) => [r.occurrence!.on, r.occurrence!.state]);
-    expect(steering(may5.groups.coming_up)).toEqual([
+    expect(steering(may5.groups.passed)).toEqual([
       ['2027-03-31', 'passed'],
       ['2027-04-30', 'passed'],
     ]);
     const marked = calendarView(RULES, [], context({ today: '2027-05-05', marks: [{ ruleId: R.steering.id, occursOn: '2027-04-30', status: 'done', note: 'Sent on 29 April' }] }));
-    expect(steering(marked.groups.coming_up)).toEqual([['2027-03-31', 'passed']]);
+    expect(steering(marked.groups.passed)).toEqual([['2027-03-31', 'passed']]);
     expect(marked.groups.earlier.find((r) => r.rule?.id === R.steering.id && r.occurrence?.on === '2027-04-30')!.occurrence).toMatchObject({
       state: 'marked',
       mark: { status: 'done', note: 'Sent on 29 April' },
@@ -460,7 +462,7 @@ describe('the states of a date as the weeks pass', () => {
   it('keeps a payment due on 15 May out of its window until 6 May', () => {
     const due = { ...PAYMENT, on: '2027-05-15' };
     const state = (today: string) => calendarView([], [], context({ today, extra: [due] }));
-    expect(state('2027-05-05').groups.later[0]!.occurrence!.state).toBe('upcoming');
+    expect(state('2027-05-05').groups.coming_up[0]!.occurrence!.state).toBe('upcoming');
     expect(state('2027-05-06').groups.coming_up[0]!.occurrence!.state).toBe('window');
   });
 
@@ -476,8 +478,40 @@ describe('the states of a date as the weeks pass', () => {
 
   it('shows a plan milestone that is late as passed, and a done one under Earlier', () => {
     const milestone: ExtraDate = { source: 'plan', id: M2, on: '2027-03-07', label: 'Solution design accepted', owedBy: 'supplier', sourceLabel: { kind: 'plan', taskName: 'Solution design accepted' }, done: false, remindDays: 5 };
-    expect(calendarView([], [], context({ extra: [milestone] })).groups.coming_up[0]).toMatchObject({ source: 'plan', occurrence: { state: 'passed' } });
+    expect(calendarView([], [], context({ extra: [milestone] })).groups.passed[0]).toMatchObject({ source: 'plan', occurrence: { state: 'passed' } });
     expect(calendarView([], [], context({ extra: [{ ...milestone, done: true }] })).groups.earlier[0]).toMatchObject({ source: 'plan', occurrence: { state: 'marked' } });
+  });
+
+  const extra = (over: Partial<ExtraDate>): ExtraDate => ({ source: 'plan', id: uuid(), on: '2027-03-07', label: 'Solution design accepted', owedBy: 'supplier', sourceLabel: { kind: 'plan', taskName: 'Solution design accepted' }, done: false, remindDays: 5, ...over });
+
+  it('keeps a date gone by out of Coming up, and a date due today in it', () => {
+    const { groups } = calendarView([], [], context({ extra: [extra({}), extra({ on: '2027-03-10', label: 'Due today' })] }));
+    expect(groups.passed.map((r) => [r.label, r.group])).toEqual([['Solution design accepted', 'passed']]);
+    expect(groups.coming_up.map((r) => [r.label, r.occurrence!.state])).toEqual([['Due today', 'window']]);
+  });
+
+  it('starts Coming up with the next date when no reminder has started, and leaves the rest under Later', () => {
+    const next = [extra({}), extra({ on: '2027-08-31', label: 'Go-live' }), extra({ on: '2027-04-30', label: 'Integration complete' })];
+    const view = calendarView([], [], context({ extra: next }));
+    expect(view.groups.coming_up.map((r) => [r.label, r.group, r.occurrence!.state])).toEqual([['Integration complete', 'coming_up', 'upcoming']]);
+    expect(view.groups.later.map((r) => r.label)).toEqual(['Go-live']);
+    // Plan's home, Today and All my projects read the two groups together, each row saying which it is in.
+    expect(comingUp(view).map((r) => [r.group, r.label])).toEqual([['passed', 'Solution design accepted'], ['coming_up', 'Integration complete']]);
+    // A next date that is already marked is not what comes next.
+    expect(calendarView([], [], context({ extra: [extra({ on: '2027-04-30', done: true })] })).groups.coming_up).toEqual([]);
+  });
+
+  it('says both dates while the contract gives two, and which issue is open', () => {
+    const two = extra({
+      on: '2027-06-15', label: 'Release for user acceptance testing', issueIds: [releaseIssue!.findingId],
+      candidates: [{ date: '2027-06-15', clause: '4.3' }, { date: '2027-06-19', clause: 'B.2', document: 'Annex B' }],
+    });
+    const row = calendarView([], [], context({ extra: [two] })).groups.coming_up[0]!;
+    expect(row.issueIds).toEqual([releaseIssue!.findingId]);
+    expect(row.occurrence).toMatchObject({
+      on: '2027-06-15', issueIds: [releaseIssue!.findingId], remindFrom: '2027-06-08',
+      candidates: [{ date: '2027-06-15', clause: '4.3', nonWorking: false }, { date: '2027-06-19', clause: 'B.2', document: 'Annex B', nonWorking: true }],
+    });
   });
 
   it('limits Coming up on the Overview to five, the earliest first', () => {
@@ -518,7 +552,7 @@ describe('when a source changes or disappears', () => {
     // An open issue citing the silence clause is linked from the review rule.
     const silenceIssue: OpenIssue = { ...unclear, findingId: uuid(), spans: [{ passageId: 'passage-7.3', clause: '7.3' }] };
     const linked = calendarView([R.review], [], context({ issues: [silenceIssue] }));
-    expect(linked.groups.when_it_happens.map((r) => r.issueIds)).toEqual([[silenceIssue.findingId], [silenceIssue.findingId]]);
+    expect([...linked.groups.when_it_happens, ...linked.groups.coming_up].filter((r) => r.rule?.id === R.review.id).map((r) => r.issueIds)).toEqual([[silenceIssue.findingId], [silenceIssue.findingId]]);
   });
 
   it('links an open issue on a fact with no rule yet', () => {
@@ -555,7 +589,7 @@ describe('when a source changes or disappears', () => {
 
   it('names the person who entered a rule of their own', () => {
     const own = rule('Monthly call with the hosting company', { source: 'manager', mode: 'repeats', every: { n: 1, unit: 'months' }, firstOn: '2027-04-05', owedBy: 'supplier' });
-    expect(calendarView([own], [], context()).groups.later[0]!.sourceLabel).toEqual({ kind: 'manager', personName: 'Layla Haddad' });
+    expect(calendarView([own], [], context()).groups.later.find((r) => r.rule?.id === own.id)!.sourceLabel).toEqual({ kind: 'manager', personName: 'Layla Haddad' });
   });
 
   it('counts from a date the manager typed', () => {

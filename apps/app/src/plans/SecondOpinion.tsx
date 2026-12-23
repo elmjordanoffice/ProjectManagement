@@ -124,9 +124,9 @@ function PointView({
       )}
       {point.response !== 'open' ? (
         <View style={{ gap: 2 }}>
-          {point.respondedBy && point.respondedAt ? (
+          {point.respondedBy && point.respondedOn ? (
             <Text variant="footnote" tone="muted">
-              {interpolate(s.answered, { response: s.responses[point.response], name: point.respondedBy, date: formatDate(t.locale, point.respondedAt) })}
+              {interpolate(s.answered, { response: s.responses[point.response], name: point.respondedBy, date: formatDate(t.locale, point.respondedOn) })}
             </Text>
           ) : null}
           {point.reason ? <LabelledText label={s.reasonLabel} text={point.reason} tone="primary" /> : null}
@@ -332,7 +332,8 @@ export function SecondOpinion({
 
   const ask = useMutation(
     trpc.plans.challenge.mutationOptions({
-      onSuccess: refresh,
+      // Pending until the plan is read again with its run, so "Reviewing the plan" shows from the tap on.
+      onSuccess: () => Promise.all([qc.invalidateQueries(trpc.plans.pathFilter()), qc.invalidateQueries(trpc.readiness.pathFilter())]),
       onError: (e) => toast.error(planErrorText(t.m, e)),
     }),
   );
@@ -371,7 +372,7 @@ export function SecondOpinion({
   });
   const busy = respond.isPending || respondAll.isPending || fix.isPending;
 
-  const running = isRunning(review?.status);
+  const running = isRunning(review?.status) || ask.isPending;
   const checks = points.filter((p) => p.origin === 'check');
   const deputy = points.filter((p) => p.origin === 'deputy');
   const open = points.filter((p) => p.response === 'open').length;

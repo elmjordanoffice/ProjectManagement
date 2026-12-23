@@ -30,3 +30,4 @@ export * from './Table';
 export * from './BarActions';
 export * from './Grouped';
 export * from './tableSort';
+export * from './MoreActions';

@@ -1,0 +1,187 @@
+/**
+ * The stand-up and the sprint review on Wadi Ghaim refill app (docs/delivery-and-agile.md sections
+ * 10.1, 10.2, 13.4 and 20; section 1.1, items 12 and 13): Lina Farouk answers on Lina's own Today,
+ * Yousef Karim records Tariq Habib's and Sami Odeh's answers as told, Sami's with an item stuck; the
+ * summary reads "3 of 4 answers are in. 1 answer is still to come. 1 item is stuck." and no response
+ * of it, for any role, holds the name or id of the one who has not answered. The sponsor, the client's
+ * representative and observers read no answer. On 11 March Yousef records Sprint 4's review: Reem
+ * Khatib accepts two items and returns one with its reason, and a line of feedback becomes a backlog
+ * item and another a client request.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { reviewSentenceText, standupSummaryText } from '@almodeer/i18n';
+import { DEMO } from '@almodeer/db';
+import { code, message } from './helpers';
+import type { WadiGhaimIds } from '../scripts/wadi-ghaim';
+import { playedWadiGhaim, type Played, type Who } from './wadi-ghaim-setup';
+
+let t: Played;
+const api = (who: Who) => t.api(who);
+let wg: WadiGhaimIds;
+
+beforeAll(async () => {
+  // Wadi Ghaim played through the routes, with its ceremonies: the reviews and retrospectives of Sprints 1 to 3 and the stand-up of 9 March.
+  t = await playedWadiGhaim({ ceremonies: true, seededStatus: true });
+  wg = t.wg;
+  t.day('2027-03-10');
+}, 600_000);
+
+afterAll(async () => {
+  await t?.close();
+});
+
+const P = () => ({ projectId: wg.project });
+const DANA_WORDS = ['Dana Yassin', 'Dana'];
+
+describe('the stand-up of 10 March 2027', () => {
+  it('shows Lina’s own card, with Lina’s items in Sprint 4', async () => {
+    const mine = await api('lina').standup.mine.query(P());
+    expect(mine).toMatchObject({ today: '2027-03-10', sprint: { number: 4, daysToGo: 2 }, answer: null });
+    expect(mine!.items.map((i) => [i.name, i.done])).toEqual([['The refill list shows expired prescriptions', true]]);
+    expect(await api('omar').standup.mine.query(P())).toBeNull();
+  });
+
+  it('reads 3 of 4 once Lina answers and Yousef records Tariq’s and Sami’s, Sami’s stuck, naming nobody who has not answered', async () => {
+    const mine = (await api('lina').standup.mine.query(P()))!;
+    await api('lina').standup.answer.mutate({ ...P(), sprintId: mine.sprint!.id, personId: null, todayLine: 'Checking the expired prescriptions fix on older phones.', stuck: [] });
+    const team = await api('yousef').standup.team.query(P());
+    const person = (name: string) => team.people.find((p) => p.name === name)!;
+    const tariq = person('Tariq Habib');
+    const sami = person('Sami Odeh');
+    const hours = sami.items.find((i) => i.name === 'Show each branch’s opening hours')!;
+    await api('yousef').commitments.checkIn.mutate({ ...P(), taskId: hours.id, personId: sami.id, confidence: 'at_risk' });
+    await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: tariq.id, todayLine: 'Finishing the branch choice on the map.', stuck: [] });
+    const told = await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: sami.id, todayLine: null, stuck: [{ taskId: hours.id, line: 'Waiting for the branch hours from Wadi Ghaim.' }] });
+    expect(told).toMatchObject({ stuck: 1, teamLead: 'Yousef Karim' });
+    for (const who of ['yousef', 'layla', 'hana', 'lina'] as const) {
+      const summary = await api(who).standup.summary.query(P());
+      expect(standupSummaryText('en', summary.summary)).toBe('3 of 4 answers are in. 1 answer is still to come. 1 item is stuck.');
+      const said = JSON.stringify(summary);
+      for (const name of DANA_WORDS) expect(said, who).not.toContain(name);
+      expect(said).not.toContain(person('Dana Yassin').id);
+      expect(summary.answers[0]).toMatchObject({ name: 'Sami Odeh', asTold: 'Yousef Karim', stuck: [{ item: 'Show each branch’s opening hours', line: 'Waiting for the branch hours from Wadi Ghaim.' }] });
+      expect(summary.answers.find((a) => a.name === 'Lina Farouk')!.asTold).toBeNull();
+    }
+    expect(standupSummaryText('ar', (await api('yousef').standup.summary.query(P())).summary)).toBe('وصلت 3 من أصل 4 إجابات. لم تصل بعد: إجابة واحدة. متعثّر: بند واحد.');
+  });
+
+  it('counts only the people asked: once Lina’s item is Tariq’s, her answer no longer counts, and the summary and Today agree', async () => {
+    const bug = (await t.owner.query('select id from plan_task where project_id = $1 and name = $2', [wg.project, 'The refill list shows expired prescriptions'])).rows[0].id as string;
+    const reassign = async (from: string, to: string) => {
+      await t.owner.query('begin');
+      await t.owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [DEMO.users.layla.id, DEMO.org]);
+      await t.owner.query('update task_assignment set person_id = $1 where task_id = $2 and person_id = $3', [to, bug, from]);
+      await t.owner.query('commit');
+    };
+    // Layla gives Lina's item to Tariq later on the day: Lina, who answered, is no longer asked; Dana still is.
+    await reassign(wg.people['Lina Farouk']!, wg.people['Tariq Habib']!);
+    try {
+      const summary = await api('yousef').standup.summary.query(P());
+      expect(standupSummaryText('en', summary.summary)).toBe('2 of 3 answers are in. 1 answer is still to come. 1 item is stuck.');
+      expect((await api('yousef').sprintMoments.today.query(P())).cards).toEqual(expect.arrayContaining([{ kind: 'standup_summary', asked: 3, answered: 2, stuck: 1 }]));
+    } finally {
+      await reassign(wg.people['Tariq Habib']!, wg.people['Lina Farouk']!);
+    }
+  });
+
+  it('never replaces a person’s own answer with one recorded for them', async () => {
+    const team = await api('yousef').standup.team.query(P());
+    const lina = team.people.find((p) => p.name === 'Lina Farouk')!;
+    await expect(api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: lina.id, todayLine: 'Other words', stuck: [] })).rejects.toSatisfy((e) => message(e) === 'answeredByThem');
+  });
+
+  it('reads All 4 answers once Dana’s is recorded', async () => {
+    const team = await api('yousef').standup.team.query(P());
+    const dana = team.people.find((p) => p.name === 'Dana Yassin')!;
+    await api('yousef').standup.answer.mutate({ ...P(), sprintId: team.sprint!.id, personId: dana.id, todayLine: null, stuck: [] });
+    expect(standupSummaryText('en', (await api('yousef').standup.summary.query(P())).summary)).toBe('All 4 answers are in. 1 item is stuck.');
+  });
+
+  it('gives the sponsor, the client’s representative and anyone outside the team no answer, and no team list', async () => {
+    for (const who of ['omar', 'reem', 'salma'] as const) {
+      await expect(api(who).standup.summary.query(P())).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN' || code(e) === 'NOT_FOUND');
+      await expect(api(who).standup.team.query(P())).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN' || code(e) === 'NOT_FOUND');
+    }
+    const today = await api('omar').sprintMoments.today.query(P());
+    expect(today.cards.map((c) => c.kind)).not.toEqual(expect.arrayContaining(['standup', 'standup_summary']));
+    expect(JSON.stringify(today)).not.toContain('Waiting for the branch hours');
+    const omarSince = await api('omar').since.list.query({ ...P(), space: 'sponsor_home' });
+    expect(JSON.stringify(omarSince)).not.toContain('Waiting for the branch hours');
+  });
+
+  it('shows Yousef, the team lead, the summary card, and each person with an item their own card until they answer', async () => {
+    const yousef = await api('yousef').sprintMoments.today.query(P());
+    expect(yousef.cards).toEqual(expect.arrayContaining([{ kind: 'standup_summary', asked: 4, answered: 4, stuck: 1 }]));
+    expect((await api('lina').sprintMoments.today.query(P())).cards.map((c) => c.kind)).not.toContain('standup');
+  });
+
+  it('makes the stuck item an issue: a draft when the team lead makes it, confirmed when a manager does', async () => {
+    const summary = await api('yousef').standup.summary.query(P());
+    const sami = summary.answers.find((a) => a.name === 'Sami Odeh')!;
+    const draft = await api('yousef').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Show each branch’s opening hours is held up' });
+    expect(draft.confirmed).toBe(false);
+    const state = (await t.owner.query('select state, title, owner_person_id from register_entry where id = $1', [draft.entryId])).rows[0];
+    expect(state).toEqual({ state: 'draft', title: 'Show each branch’s opening hours is held up', owner_person_id: wg.people['Yousef Karim']! });
+    const made = await api('layla').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Branch hours are held up' });
+    expect(made.confirmed).toBe(true);
+    await expect(api('lina').standup.stuckToIssue.mutate({ ...P(), answerId: sami.id, taskId: sami.stuck[0]!.taskId, title: 'Mine' })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+  });
+});
+
+describe('Sprint 4’s review, on 11 March 2027', () => {
+  it('is not offered before the sprint’s last day', async () => {
+    t.day('2027-03-10');
+    const review = await api('yousef').sprintReview.get.query({ ...P(), number: 4 });
+    expect(review.sprint.offered).toBe(false);
+    await expect(api('yousef').sprintReview.save.mutate({ ...P(), sprintId: review.sprint.id, heldOn: '2027-03-10', people: [], nextLine: null, version: null })).rejects.toSatisfy((e) => message(e) === 'notYet');
+  });
+
+  it('records who took part, Reem’s answers and the feedback, and reads its sentence', async () => {
+    t.day('2027-03-11');
+    const page = await api('yousef').sprintReview.get.query({ ...P(), number: 4 });
+    const person = (name: string) => page.people.find((p) => p.name === name)!.id;
+    // Held on is a day from the sprint's last day (its default) to today.
+    for (const heldOn of ['2027-02-28', '2027-03-10', '2027-03-12']) {
+      await expect(api('yousef').sprintReview.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn, people: [], nextLine: null, version: null })).rejects.toSatisfy((e) => message(e) === 'heldOnOutside');
+    }
+    const saved = await api('yousef').sprintReview.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', people: ['Layla Haddad', 'Yousef Karim', 'Reem Khatib'].map(person), nextLine: 'Payment by card comes next.', version: null });
+    // A team member does not keep the record: refused as not allowed, never as changed elsewhere.
+    await expect(api('lina').sprintReview.save.mutate({ ...P(), sprintId: page.sprint.id, heldOn: '2027-03-11', people: [], nextLine: null, version: saved.version })).rejects.toSatisfy(
+      (e) => code(e) === 'FORBIDDEN' && message(e) === 'notAllowed',
+    );
+    const item = (name: string) => page.done.find((d) => d.name === name)!.id;
+    expect(page.done.map((d) => d.name)).toEqual(['Reorder a refill from the prescription history', 'See when a refill is ready', 'Pay on pick-up or online', 'The refill list shows expired prescriptions']);
+    await api('reem').sprintReview.answer.mutate({ ...P(), taskId: item('See when a refill is ready'), outcome: 'accepted', reason: null });
+    await api('reem').sprintReview.answer.mutate({ ...P(), taskId: item('The refill list shows expired prescriptions'), outcome: 'accepted', reason: null });
+    await api('reem').sprintReview.answer.mutate({ ...P(), taskId: item('Pay on pick-up or online'), outcome: 'returned', reason: 'The card payment step is missing.' });
+    await expect(api('lina').sprintReview.answer.mutate({ ...P(), taskId: item('Reorder a refill from the prescription history'), outcome: 'accepted', reason: null })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    const after = await api('layla').sprintReview.get.query({ ...P(), number: 4 });
+    expect(after.review).toMatchObject({ heldOn: '2027-03-11', nextLine: 'Payment by card comes next.', recordedBy: 'Yousef Karim', version: saved.version });
+    expect(after.done.find((d) => d.name === 'Pay on pick-up or online')).toMatchObject({ open: false, answer: { outcome: 'returned', reason: 'The card payment step is missing.' } });
+    expect(reviewSentenceText('en', { ...after.figures, unit: after.unit })).toBe('Sprint 4: 10 of 21 points done; 2 items accepted, 1 item returned.');
+    // Feedback: one line becomes a story at the foot of the backlog, another a request from Wadi Ghaim Pharmacies.
+    const a = await api('yousef').sprintReview.addFeedback.mutate({ ...P(), reviewId: saved.id, line: 'Show the pharmacist’s name beside each answer.', fromPersonId: person('Reem Khatib') });
+    const b = await api('yousef').sprintReview.addFeedback.mutate({ ...P(), reviewId: saved.id, line: 'Let patients pay at the counter with a code.', fromPersonId: null });
+    const story = await api('yousef').sprintReview.feedbackToBacklog.mutate({ ...P(), feedbackId: a.id });
+    expect((await t.owner.query('select kind, name, sprint_id from plan_task where id = $1', [story.taskId])).rows[0]).toEqual({ kind: 'story', name: 'Show the pharmacist’s name beside each answer.', sprint_id: null });
+    await expect(api('yousef').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: b.id, partyId: wg.partyClient })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    const request = await api('layla').sprintReview.feedbackToRequest.mutate({ ...P(), feedbackId: b.id, partyId: wg.partyClient });
+    expect((await t.owner.query('select origin, request, received_on::text from change_request where id = $1', [request.changeId])).rows[0]).toEqual({ origin: 'client', request: 'Let patients pay at the counter with a code.', received_on: '2027-03-11' });
+    const feedback = (await api('omar').sprintReview.get.query({ ...P(), number: 4 })).feedback.map((f) => f.became);
+    expect(feedback).toEqual(['item', 'request']);
+  });
+
+  it('is read by the sponsor, and refused to the client’s representatives, who read what reaches them in an approved report', async () => {
+    expect((await api('omar').sprintReview.get.query({ ...P(), number: 4 })).can).toEqual({ record: false, answer: false, recordAnswer: false, toBacklog: false, toRequest: false });
+    for (const who of ['reem', 'salma'] as const) await expect(api(who).sprintReview.get.query({ ...P(), number: 4 })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN' || code(e) === 'NOT_FOUND');
+  });
+
+  it('records the client’s product owner’s answer said in the review, never as Reem’s own tap', async () => {
+    const page = await api('layla').sprintReview.get.query({ ...P(), number: 4 });
+    const reorder = page.done.find((d) => d.name === 'Reorder a refill from the prescription history')!;
+    await api('layla').sprintReview.recordAnswer.mutate({ ...P(), taskId: reorder.id, outcome: 'accepted', reason: null, evidence: 'said_in_review', note: 'Said in the room.', reviewId: page.review!.id });
+    const after = await api('layla').sprintReview.get.query({ ...P(), number: 4 });
+    expect(after.done.find((d) => d.id === reorder.id)!.answer).toMatchObject({ outcome: 'accepted', evidence: 'said_in_review', recordedBy: 'Layla Haddad' });
+    await expect(api('yousef').sprintReview.recordAnswer.mutate({ ...P(), taskId: reorder.id, outcome: 'returned', reason: 'No', evidence: 'email', note: null, reviewId: null })).rejects.toThrow();
+  });
+});

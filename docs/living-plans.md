@@ -39,7 +39,7 @@ Both gates are checked on the seeded Qamar patient portal contract. Today is pin
 4. **Reminders are honest.**
    - A date that falls on a non-working day is flagged, never moved.
    - Dates that fell before a rule was confirmed are listed under "Earlier", without reminders and without red.
-   - Overview → Coming up shows each date from the day its reminder starts.
+   - Overview → Coming up shows each date from the day its reminder starts, or the next one when none has.
 5. **Acceptance to payment.**
    - Layla records the solution design as delivered on 10 March 2027. The review ends on Wednesday 24 March 2027.
    - Salma accepts it in the app.
@@ -146,8 +146,8 @@ A failure in any of these fails the build.
    - from 3b: "{n} client requests to check", "{n} decisions to make", "{n} decisions to look back on".
 
    The rows for documents composed by code are not in Deputy's orange. Orange marks Deputy only.
-3. **Commitments at risk.** As now.
-4. **Coming up** «المواعيد القادمة». Up to five dates whose reminder has started, and dates that passed unmarked. "See all" opens Contract dates.
+3. **Commitments late or at risk.** As now.
+4. **Passed and not marked** «فات موعده ولم يُسجَّل», then **Coming up** «المواعيد القادمة». Up to five of each, in the groups of section 4.1: a date gone by is never under Coming up. "See all" opens Contract dates. Since step 3b the two stand on Plan's home and in All my projects; Today's card names what comes next and says a passed date apart. That card also holds the meetings with a brief and the days to decide by or to look back on, and says "No contract date, meeting or decision is in the next seven days." only once all three were read.
 5. **Prepared for you.** As now. From 3b it also holds a **Reports and minutes** card for drafts waiting for approval.
 6. **The project at a glance.** As now.
 
@@ -165,16 +165,17 @@ The groups, in order:
 
 | Group | What is in it |
 |---|---|
-| **Coming up** | Dates whose reminder has started, and dates that passed and are not marked. A passed date is red until it is marked. |
+| **Passed and not marked** «فات موعده ولم يُسجَّل» | Dates gone by, after their rule was confirmed, with nothing recorded against them. Red until they are marked. |
+| **Coming up** | From today on: dates whose reminder has started, or the next date there is when none has. |
 | **Later** | Future dates, by month. Each row shows the date in words with its weekday, what is due, who owes it (us, the client or both), its source, and when its reminder starts. |
-| **Earlier** «سابقًا» | Dates that fell before their rule was confirmed. They take no reminder and are never red. The manager can mark them. |
-| **When it happens** «عند وقوعه» | Rules that run from an event, in words: "Within 24 hours of becoming aware of it". A review window or a payment due date appears here once its event is recorded. The instalments of clause 8.2 are listed here with their triggers. |
+| **Earlier** «سابقًا» | Dates that have passed and are settled: marked done or not needed, or before their rule was confirmed. The last take no reminder and are never red; the manager can mark them. |
+| **When it happens** «عند وقوعه» | Rules that run from an event, in words: "Within 24 hours of becoming aware of it". A review window or a payment due date appears here once its event is recorded. The instalments of clause 8.2 are listed here with their triggers, and apart from them how long the contract gives to pay ("45 days to pay: Each valid invoice"), which is no instalment. |
 | **Always applies** «سارٍ دائمًا» | Duties with no date, such as confidentiality |
-| **Needs a date** «يحتاج إلى موعد» | Confirmed obligations and deliverables with no rule yet, and rules whose anchor is missing |
+| **Not sorted yet: dated, on an event, or always** «لم يُصنَّف بعد: بموعد، أو عند وقوع حدث، أو سارٍ دائمًا» | Confirmed obligations and deliverables no manager has placed yet, and rules whose anchor is missing. When the clause reads as a day by the grammar of section 4.3, the row says so: "The clause reads as 24 February 2027, already passed. Not confirmed." A reading places nothing and enters no count: only a manager's rule does. |
 
 Rows come from four places:
 - confirmed rules;
-- milestones in the Project plan that are owed to a party, read-only and labelled "From the Project plan". Their date follows the commitments rule: the contract deadline, else the baseline;
+- the contract dates the Project plan carries, done or not, whoever owes them, read-only and labelled with the clause the deadline was taken from. While the contract gives two dates for one, the row holds both and links the open issue. A milestone owed to a party that the contract gives no date takes the baseline's, and is labelled "From the Schedule";
 - review windows from recorded deliveries;
 - payment due dates from payment requests marked sent.
 
@@ -247,7 +248,7 @@ A deliverable with no date in the contract can be dated by **"Follows the Projec
 - **When the source changes.** A rule keeps a link to each fact it relies on: the fact's id, its key and a fingerprint of its fields. After a new reading, or a correction, the link is one of three:
   - **current:** the same fact, unchanged;
   - **changed:** found again by key, but its fields differ. The row shows "Check again" and keeps its reminder, because a dropped reminder is worse than a doubtful one;
-  - **gone:** not among the confirmed facts. The rule moves to "Needs a date" with "Needs a new source".
+  - **gone:** not among the confirmed facts. The rule moves to the group not sorted yet with "Needs a new source".
 - **Holidays.** Clause 1.3 of the demo excludes Saudi public holidays from working days. Holidays count only once entered on the plan's calendar, and the header says how many are entered.
 
 ### 4.5 About the contract
@@ -270,7 +271,7 @@ All dates use the project calendar: Sunday to Thursday, no holidays entered. The
 | 5.1 | Name a sponsor and a single point of contact (client) | 5 working days after the Start Date | Sunday 17 January 2027 | Earlier |
 | 5.2 | Access to test environments (client) | 20 working days after the Start Date | Sunday 7 February 2027 | Earlier |
 | 4.2 | Solution design document (us) | 45 calendar days after the Start Date | Wednesday 24 February 2027 | Earlier |
-| 4.3, B.2 | Release for user acceptance testing (us) | The date on the fact | 15 June 2027 or 22 June 2027: the issue is open | Later; reminder from 8 June 2027 |
+| 4.3, B.2 | Release for user acceptance testing (us) | The date on the fact | 15 June 2027 or 22 June 2027, not settled | Later; reminder from 8 June 2027 |
 | 5.3 | Anonymised test data (client) | 10 working days before User acceptance testing starts in the plan (7 June 2027) | Monday 24 May 2027 | Later; reminder from 17 May 2027 |
 | 6.2 | Written progress report (us) | Every 2 weeks from 11 March 2027, typed by Layla | Thursday 11 March, Thursday 25 March… | Coming up, with the two rhythms notice |
 | B.3 | Progress to the steering committee (us) | Monthly from 31 March 2027, typed by Layla | Wednesday 31 March, Friday 30 April (not a working day)… | Later, with the two rhythms notice |
@@ -552,7 +553,7 @@ Decisions from approved minutes are general decisions. *(Built in step 3e, `docs
 
 Each option records where it came from: code, Deputy or the manager.
 
-**Ask Deputy for options** gives two to four options with consequences, and up to three questions worth asking first. Deputy's options sit beside the others in orange.
+**Ask Deputy for options** gives two to four options with consequences, and up to three questions worth asking first. Deputy's options sit beside the others on the same neutral card, marked with Deputy's mark (the orange stone) and "Suggested by Deputy". *(Corrected in step 3b: they were to sit in orange, but the redesign keeps orange for the one main action and the current place.)*
 - **No option is recommended.** The answer has no field for a recommendation.
 - **An option is dropped** when it uses words that judge: "recommend", "you should", "best option", «نوصي», «الأفضل», «ننصح». Words such as "accepted" or "approved" are allowed only when the evidence it cites already says so.
 
@@ -664,7 +665,7 @@ For the 3b tasks the log also keeps the checked answer as it was shown, with cit
 
 The jobs that already exist write to it too: reading the documents, drafting and challenging plans, the kickoff drafts, progress drafts and meeting topics. Events record what became of an answer: approved, rejected, or replaced by a later answer.
 
-**What Deputy did** «ما فعله النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "Kept 4, dropped 1", what became of it, and the hand-written note for test answers. It shows no prompt text and no scores.
+**What Deputy did** «ما أنجزه النائب», in the Deputy panel, lists the latest 50. Each shows the task in words ("Checked a client request"), a link to what it was about, the date, "Kept 4, dropped 1", what became of it, and the hand-written note for test answers. It shows no prompt text and no scores.
 
 **Deputy's authority** (suggest, act after approval, act alone on routine internal items) is recorded with each action, but the setting is not shown yet. Nothing in Phase 3 acts on its own: every answer waits for the manager. The setting arrives with the first action that does something, in Phase 5.
 
@@ -713,9 +714,9 @@ There are no thresholds that Almodeer chose. Every date comes from a clause, a s
 
 **Still marked by the manager:** commitments tracked, early warning, risks reviewed, handover and lessons. *(Superseded: risks reviewed is checked from step 3b.)*
 
-**Tests that change with 3b:** two tests mark "Decisions recorded with their reasons" ready by hand, which the server will then refuse.
-- `apps/e2e/tests/startup.spec.ts` lines 220 to 231 mark "Commitments tracked with honest confidence" instead.
-- `packages/domain/src/plans.test.ts` lines 187 to 194 move to the monitoring stage and mark "Risks reviewed on their dates". *(Superseded: they mark "Early warning on slipping commitments" instead, `docs/spaces-and-registers.md` section 17.)*
+**Tests that change with 3b:** two tests marked "Decisions recorded with their reasons" ready by hand, which the server refuses from step 3b, because the key is checked from the decision log.
+- `apps/e2e/tests/startup.spec.ts`, in "readiness follows the approved plans", marks "Commitments tracked with honest confidence" instead, and reads the decision log's line for the decided design review.
+- `packages/domain/src/plans.test.ts`, in "leaves what Almodeer cannot see to the manager", moves to the monitoring stage and marks "Early warning on slipping commitments", which stays the manager's mark. It does not mark "Risks reviewed on their dates", which this section first chose: that key is checked from step 3b (`docs/spaces-and-registers.md` section 17).
 
 ## 15. Demo data and journeys
 

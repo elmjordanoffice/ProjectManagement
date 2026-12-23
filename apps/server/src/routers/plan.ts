@@ -9,6 +9,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated, requireManager } from '../access';
 import { orgProcedure, router } from '../trpc';
+import { afterChange } from '../status/afterChange';
 import { busyDuring } from '../plan/workload';
 import { planMoveUnfinished } from '../plan/catchUp';
 import { calendarOf, computePlan, POSITION_GAP, readPlan, todayIn, type PlanSnapshot, type ScheduleMode } from '../plan/snapshot';
@@ -221,19 +222,6 @@ export const planRouter = router({
   /** The whole plan, scheduled, with what the person may do with it. */
   get: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run((tx) => loadSnapshot(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY)),
-  ),
-
-  /**
-   * The date the Overview leads with: the milestone that carries the contract's finish date, and the
-   * date the plan gives it. Only for people who see the plan; anyone else gets null and sees the
-   * contract's date alone, never the internal forecast.
-   */
-  keyDate: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
-      const data = await readPlan(tx, input.projectId, ctx.userId);
-      if (!data) return null;
-      return computePlan(data, todayIn(data.project.time_zone, ctx.config.ALMODEER_TODAY)).snapshot.keyDate;
-    }),
   ),
 
   /**
@@ -533,13 +521,35 @@ export const planRouter = router({
     }),
   ),
 
-  /** Puts back what deleteTasks removed, for the person who deleted it: the undo of a deletion. */
-  restoreTasks: orgProcedure.input(z.object({ trashId: z.uuid() })).mutation(({ ctx, input }) =>
+  /**
+   * What a link to a deleted task may say: its name, who deleted it and when, for anyone who reads the
+   * plan, and `trashId` for the person who deleted it, who can put it back (restoreTasks). Null after a
+   * day, and to anyone else, for whom there never was such a task.
+   */
+  deletedTask: orgProcedure.input(z.object({ taskId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const rows = (await tx.execute<{ task_id: string; version: number }>(sql`select task_id, version from app.restore_tasks(${input.trashId})`)).rows;
-      return { tasks: rows.map((r) => ({ taskId: r.task_id, version: r.version })) };
+      const row = (
+        await tx.execute<{ project_id: string; name: string; by_name: string | null; deleted_at: string; trash_id: string | null }>(
+          sql`select d.project_id, d.name, pe.name as by_name, to_json(d.deleted_at) #>> '{}' as deleted_at, d.trash_id
+              from app.deleted_task(${input.taskId}) d left join person pe on pe.project_id = d.project_id and pe.user_id = d.deleted_by limit 1`,
+        )
+      ).rows[0];
+      return row ? { projectId: row.project_id, name: row.name, deletedBy: row.by_name, deletedAt: new Date(row.deleted_at).toISOString(), trashId: row.trash_id } : null;
     }),
   ),
+
+  /** Puts back what deleteTasks removed, for the person who deleted it: the undo of a deletion. */
+  restoreTasks: orgProcedure.input(z.object({ trashId: z.uuid() })).mutation(async ({ ctx, input }) => {
+    const restored = await ctx.run(async (tx) => {
+      const rows = (await tx.execute<{ task_id: string; version: number }>(sql`select task_id, version from app.restore_tasks(${input.trashId})`)).rows;
+      const project = rows[0] ? ((await tx.execute<{ project_id: string }>(sql`select project_id from plan_task where id = ${rows[0].task_id}`)).rows[0]?.project_id ?? null) : null;
+      return { tasks: rows.map((r) => ({ taskId: r.task_id, version: r.version })), project };
+    });
+    // The tasks are back on the Schedule, which the status rests on. Only app.restore_tasks reads the
+    // trash, so the project is found from the tasks restored, and the rule runs as after any change.
+    if (restored.project) await afterChange(ctx.db, { userId: ctx.userId, orgId: ctx.orgId }, [restored.project], ctx.config.ALMODEER_TODAY);
+    return { tasks: restored.tasks };
+  }),
 
   /**
    * Moves several tasks to new starts in one change, the way moving one does: an automatic task
@@ -859,7 +869,7 @@ export const planRouter = router({
       if (!data) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       const { snapshot, calendar } = computePlan(data, todayIn(data.project.time_zone, ctx.config.ALMODEER_TODAY));
       const view = snapshot.tasks.find((t) => t.id === task.id)!;
-      return busyDuring(snapshot, calendar, { start: view.start, finish: view.finish, exceptTaskId: task.id });
+      return busyDuring(snapshot, calendar, { ...(view.left ?? { start: view.start, finish: view.finish }), exceptTaskId: task.id });
     }),
   ),
 

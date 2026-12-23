@@ -1,0 +1,29 @@
+{
+  "key": "f83b41cec4e4cc9839d43b481742b5e8097d0095661ded073e6c62659293b785",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.816Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "يسدد العميل كل فاتورة خلال ٣٠ يوماً من تاريخها وفق البند 5.3.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "The Customer shall pay each invoice within thirty (30) days of the invoice date."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

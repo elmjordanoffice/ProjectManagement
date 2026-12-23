@@ -1,0 +1,29 @@
+{
+  "key": "71e8b72566595c638b7bec43b80e044325729cdd11f307972e2fd5c681e6576f",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.777Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "يقدّم المقاول الجدول خلال ٣٠ يوماً من تاريخ استلام الموقع وفق البند ٣-١.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "يقدّم المقاول جدول الصيانة الوقائية السنوي خلال ثلاثين (٣٠) يوماً من تاريخ استلام الموقع"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

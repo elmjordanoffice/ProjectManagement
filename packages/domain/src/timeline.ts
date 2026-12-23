@@ -47,3 +47,16 @@ export function positionIn(startsOn: string, finishesOn: string, date: string): 
   const f = utc(finishesOn);
   return Math.min(1, Math.max(0, (utc(date) - s) / Math.max(1, f - s)));
 }
+
+/** A month's name needs this much of the track to itself, as a share of its length. */
+const MONTH_ROOM = 0.07;
+
+/**
+ * Where each month's name stands under the track: where its first day falls, as every other mark on it
+ * does. The month the project starts in begins at the start of the track; it is left out when the next
+ * one would run into it, and so is one that begins too close to the end to be written.
+ */
+export function monthMarks(startsOn: string, finishesOn: string, months: readonly string[]): { month: string; at: number }[] {
+  const marks = months.map((month) => ({ month, at: positionIn(startsOn, finishesOn, month) }));
+  return marks.filter((m, i) => m.at <= 1 - MONTH_ROOM && !(i === 0 && marks[1] !== undefined && marks[1].at - m.at < MONTH_ROOM));
+}

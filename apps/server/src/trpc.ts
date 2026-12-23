@@ -6,6 +6,8 @@ import type { AiSetup } from '@almodeer/ai';
 import type { Env } from './env';
 import type { FileStore } from './files';
 import { log } from './logger';
+import { afterChange, projectsTouched } from './status/afterChange';
+import { sharedLoad } from './today/shared';
 
 export interface Context {
   db: Db;
@@ -19,11 +21,15 @@ export interface Context {
 }
 
 /**
- * The refusals of the contract's money and acceptance functions (migration 0013) that the app
- * explains one by one. Each is a fixed code the database raises, never text from a row; any other
+ * The refusals of the contract's money and acceptance functions (migration 0013) and of the
+ * registers' (migrations 0021 and 0025) that the app explains one by one. Each is a fixed code the database raises, never text from a row; any other
  * refusal of that kind reads as "no longer valid".
  */
 const NAMED_REFUSALS = new Set([
+  'alreadyAsked',
+  'noteRequired',
+  'notOurSide',
+  'notAParty',
   'notDraft',
   'notApproved',
   'approvalStale',
@@ -33,10 +39,126 @@ const NAMED_REFUSALS = new Set([
   'deemedNeedsClause',
   'notShared',
   'alreadyAnswered',
+  'changeIncomplete',
+  'alreadyDecided',
+  'sponsorOnSlip',
+  'shareRefused',
+  'recipientsRequired',
+  'templateRetired',
+  'oneLineReason',
+  'askOptions',
+  'askedChanged',
+  'notSponsor',
+  // Approving a report (migration 0027).
+  'flaggedNotIncluded',
+  'notForAudience',
+  'audienceParty',
+  'figuresChanged',
+  'unknownBlock',
+  'unknownEntry',
+  // New projects, how the work runs and the organisation's members (migrations 0041 to 0043).
+  'codeTaken',
+  'managerNotMember',
+  'templateApproach',
+  'conversionNeeded',
+  'badLines',
+  'productOwner',
+  'teamLead',
+  'lastOwner',
+  'guestRole',
+  'notListable',
+  // Work in sprints (migrations 0042 and 0044).
+  'notAnItem',
+  'badEstimate',
+  'badCriteria',
+  'sprintNotOpen',
+  'sprintsOverlap',
+  'sprintDatesFixed',
+  'notASprintPhase',
+  'phaseNotEmpty',
+  'noSprintPhase',
+  'notPlanned',
+  'sprintEnded',
+  'anotherActive',
+  'notActive',
+  'notEnded',
+  'notOpen',
+  'choicesDontMatch',
+  'noNextSprint',
+  'columnHoldsItems',
+  'clientNotInSprints',
+  'alreadyStopped',
+  'notInScope',
+  'alreadyAdded',
+  'notAMilestone',
+  'releaseMilestone',
+  'alreadyDelivered',
+  'milestoneDelivered',
+  'beforeDefects',
+  'notDone',
+  'alreadyAccepted',
+  'notClientProductOwner',
+  // The ceremonies (migration 0044): an answer the person gave themselves stays theirs.
+  'answeredByThem',
+  'notInSprint',
+  'notASprintDay',
+  'sprintNotActive',
+  'stuckNotTheirs',
+  'sprintNotHeld',
+  'alreadyBecame',
+  'notATry',
+  'notALesson',
+  'notStuck',
+  'unknownOutcome',
+  'unknownEvidence',
+  // Sharing, a client's request and the report items of step 3f (migrations 0042, 0045 and 0047).
+  'unknownSubject',
+  'unknownItem',
+  'decisionOpen',
+  'noSprints',
+  // The Jira import (migration 0055): an issue already in the project, an import already undone.
+  'alreadyHere',
+  'alreadyUndone',
+  'notInSprints',
+  // Continuous flow and converting (migration 0060).
+  'conversionNotOffered',
+  'notAPhase',
+  'badPlan',
+  'badPlacement',
+  'badCadence',
+  'recordsReadOnly',
+  'notInFlow',
+  'nothingInProgress',
+  // The archive (migrations 0081 to 0083).
+  'projectArchived',
+  'alreadyArchived',
+  'notArchived',
+  'notClosing',
+  'reasonNeeded',
+  'descriptionNeeded',
+  'alreadyReplaced',
+  'replacedByVersion',
+  'notAFile',
+  'notAScan',
+  'badKind',
+  'badTags',
+  'badRoles',
+  'unknownParty',
+  'signedCopy',
+  'notSent',
+  'managerNeeded',
+  'managerNotOnProject',
+  'alreadyRequested',
+  'noRequest',
+  'notDue',
+  // The time machine (migration 0102): an eleventh scenario not applied, counted under the project's lock.
+  'tooMany',
+  // The closure pack (migration 0108).
+  'packLive', 'notOwed', 'notReturned', 'itemChanged', 'itemsChanged', 'alreadyAnswered', 'reasonNeeded', 'badRecipients', 'deputyOff', 'dateInPast',
 ]);
 
 /** Maps database refusals to API errors, so a row-level security refusal reads as "not allowed", not "server error". */
-function fromDatabase(error: unknown): TRPCError | null {
+export function fromDatabase(error: unknown): TRPCError | null {
   const found = error as { code?: string; message?: string; cause?: { code?: string; message?: string } } | undefined;
   const pg = found?.code ? found : found?.cause;
   switch (pg?.code) {
@@ -52,7 +174,10 @@ function fromDatabase(error: unknown): TRPCError | null {
       return new TRPCError({ code: 'BAD_REQUEST', message: 'invalid' });
     case '23505':
       return new TRPCError({ code: 'CONFLICT', message: 'duplicate' });
+    // A version checked against the row (40001), or two changes that met and one was stopped so the
+    // other could finish (40P01, a deadlock): either way, changed elsewhere, so read again and try again.
     case '40001':
+    case '40P01':
       return new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
     default:
       return null;
@@ -95,11 +220,32 @@ export const authedProcedure = publicProcedure.use(({ ctx, next }) => {
 export const orgProcedure = authedProcedure.use(async ({ ctx, next }) => {
   if (!ctx.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'organisationRequired' });
   const orgId = ctx.orgId;
-  const run = <T>(fn: (tx: Tx) => Promise<T>) => withContext(ctx.db, { userId: ctx.userId, orgId }, fn);
-  const orgRole = await run(async (tx) => {
-    const rows = await tx.execute<{ role: OrgRole | null }>(sql`select app.org_role() as role`);
-    return rows.rows[0]?.role ?? null;
-  });
+  // Where the day is pinned (ALMODEER_TODAY, in development and tests), each transaction carries it, so the
+  // items' history the database writes takes the project's day from it (docs/architecture.md section 3.14).
+  const run = <T>(fn: (tx: Tx) => Promise<T>) =>
+    withContext(ctx.db, { userId: ctx.userId, orgId }, async (tx) => {
+      const pinned = ctx.config.ALMODEER_TODAY;
+      if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
+      return fn(tx);
+    });
+  // Within one digest of All my projects, whose routes are called in process as the same person, the
+  // organisation's check is made once, by the digest's own request, and shared (apps/server/src/today/shared.ts).
+  const orgRole = await sharedLoad({ userId: ctx.userId, orgId }, 'orgRole', () =>
+    run(async (tx) => {
+      const rows = await tx.execute<{ role: OrgRole | null }>(sql`select app.org_role() as role`);
+      return rows.rows[0]?.role ?? null;
+    }),
+  );
   if (!orgRole) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAMember' });
   return next({ ctx: { ...ctx, orgId, orgRole, run } });
+}).use(async ({ ctx, type, path, getRawInput, next }) => {
+  // After a change to a project's records, the status rule runs again and records any change
+  // (docs/reports-and-sponsor.md section 9.5): the projects are found before the change, while what
+  // it deletes still exists.
+  if (type !== 'mutation') return next();
+  const who = { userId: ctx.userId, orgId: ctx.orgId };
+  const projects = await projectsTouched(ctx.db, who, path, await getRawInput()).catch(() => []);
+  const result = await next();
+  if (result.ok && projects.length > 0) await afterChange(ctx.db, who, projects, ctx.config.ALMODEER_TODAY);
+  return result;
 });

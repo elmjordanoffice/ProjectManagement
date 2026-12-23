@@ -1,0 +1,28 @@
+/** The account menu (docs/ui/pages/sheets-states.md section 9): an invitation that waits, how the app looks and in which language, settings and signing out. */
+import { AccountMenu, useLook } from '../kit';
+import { useSession } from '../state/session';
+import { useTheme } from '../theme/ThemeProvider';
+import { initialsOf } from '../ui';
+import { EnvelopeSimpleIcon, GearSixIcon } from '../ui/icons';
+import { useInvited } from './useFrameFacts';
+
+export function Account({ onClose }: { onClose: () => void }) {
+  const { locale, m } = useLook();
+  const { appearancePref, setAppearancePref, setLocale } = useTheme();
+  const { me, signOut } = useSession();
+  const invited = useInvited();
+  return (
+    <AccountMenu
+      me={{ name: me.user.name, initials: initialsOf(me.user.name), side: 'you' }}
+      address={me.user.email}
+      invitation={invited ? { href: `/invite/${me.pending[0]!.id}`, words: invited, icon: EnvelopeSimpleIcon } : null}
+      appearance={appearancePref === 'system' ? 'device' : appearancePref}
+      onAppearance={(to) => setAppearancePref(to === 'device' ? 'system' : to)}
+      language={locale}
+      onLanguage={setLocale}
+      settings={{ href: '/settings', words: m.settings.title, icon: GearSixIcon }}
+      onSignOut={() => void signOut()}
+      onClose={onClose}
+    />
+  );
+}

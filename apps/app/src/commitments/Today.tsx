@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { byRisk, isAtRisk, MEETING_WITH, type MeetingWith } from '@almodeer/domain';
+import { byRisk, isLateOrAtRisk, MEETING_WITH, todayCounts, type MeetingWith } from '@almodeer/domain';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -23,16 +23,20 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Avatar, Button, Card, DeputyStone, ErrorState, Icon, ListRow, Sheet, Skeleton, Text, TextField, domProps, useToast } from '../ui';
 import { ArrowRightIcon, CalendarBlankIcon, LockSimpleIcon, PlusIcon } from '../ui/icons';
 import { ActionStack, type ActionCard } from '../visuals';
-import { countOf, day, days, taskNames } from '../plan/format';
+import { countOf, day, days, quotedName, taskNames } from '../plan/format';
 import { Chip, useTaskSheet } from '../plan/TaskSheet';
 import { useCalendar, usePlan } from '../plan/data';
 import { DateField, weekStartOf } from '../plan/DatePicker';
 import { ComingUp } from '../living/ComingUp';
-import { useContractDecisions } from '../living/data';
+import { useContractSources } from '../living/data';
+import { useMoneySources } from '../money/counts';
+import { useRegisterSources } from '../registers/counts';
 import { briefTitle } from './briefWords';
 import { CommitmentRow } from './CommitmentsScreen';
 import { useCommitments, type BriefListItem, type CommitmentsData, type PeoplePrompt } from './data';
+import { PreparedReports } from '../reports/PreparedReports';
 import { decisionAction, decisionRows, type DecisionRow } from './decisions';
+import { markStep, stepRan } from '../today/prepared';
 
 const AT_RISK_SHOWN = 5;
 
@@ -58,7 +62,7 @@ export function usePeoplePrompts() {
   const trpc = useTRPC();
   const client = useTRPCClient();
   const qc = useQueryClient();
-  const { project, projectRole } = useSession();
+  const { project, projectRole, me } = useSession();
   const pm = projectRole === 'manager';
   const asked = useRef<string | null>(null);
   const [refreshedFor, setRefreshedFor] = useState<string | null>(null);
@@ -66,13 +70,19 @@ export function usePeoplePrompts() {
   useEffect(() => {
     if (!project || !pm || asked.current === project.id) return;
     asked.current = project.id;
+    // Recorded once per app session, by All my projects or by this Today, whichever opened first (docs/one-today.md section 5.5).
+    if (stepRan(me.user.id, project.id, 'people')) {
+      setRefreshedFor(project.id);
+      return;
+    }
+    markStep(me.user.id, project.id, 'people');
     client.people.refresh
       .mutate({ projectId: project.id })
       // Read again even when nothing new was recorded: the navigation's badge may have read the list before the refresh.
       .then(() => qc.invalidateQueries(trpc.people.prompts.pathFilter()))
       .catch(() => undefined)
       .finally(() => setRefreshedFor(project.id));
-  }, [project, pm, client, qc, trpc]);
+  }, [project, pm, client, qc, trpc, me.user.id]);
   return promptsState(pm, prompts);
 }
 
@@ -96,28 +106,37 @@ export type PeoplePromptsState = ReturnType<typeof promptsState>;
 
 /**
  * What waits for the manager's decision, row by row, the same rows as the navigation's badge, with
- * whether every source has loaded and which failed. The Overview counts them on the Today ring.
+ * whether every source has loaded and which failed. The rows are counted by the domain's one rule,
+ * `todayCounts`, as each project's digest on All my projects is (decision E138), and `counts` is what it
+ * counted. The Overview counts the rows on the Today ring.
  */
 export function useDecisionRows(prompts: PeoplePromptsState) {
   const t = useTheme();
+  const { projectRole } = useSession();
   const commitments = useCommitments();
   const reading = useReadingState();
   const plans = usePlanList();
-  const contract = useContractDecisions(prompts.pm);
+  const contract = useContractSources(prompts.pm);
+  const money = useMoneySources();
+  const registers = useRegisterSources();
   const commitmentsFailed = commitments.isError && !commitments.data;
   // A source that is not asked for (dates and deliveries for a manager only) never counts as failed.
-  const failedSources = [reading, plans, ...contract.queries].filter((q) => q.isError && !q.data);
-  const rows = decisionRows(t.m, t.locale, {
-    counts: reading.data?.counts,
-    plans: plans.data,
-    data: commitments.data,
-    promptCount: prompts.list.length,
+  const failedSources = [reading, plans, ...contract.queries, ...money.queries, ...registers.queries].filter((q) => q.isError && !q.data);
+  const counts = todayCounts({
+    manages: projectRole === 'manager' || projectRole === 'co_manager',
     pm: prompts.pm,
-    contract: contract.counts,
+    reading: reading.data,
+    plans: plans.data,
+    commitments: commitments.data,
+    ...contract.sources,
+    ...money.sources,
+    ...registers.sources,
+    prompts: prompts.list.length,
   });
   return {
-    rows,
-    loading: commitments.isLoading || prompts.loading || reading.isLoading || plans.isLoading || contract.loading,
+    rows: decisionRows(t.m, t.locale, counts),
+    counts,
+    loading: commitments.isLoading || prompts.loading || reading.isLoading || plans.isLoading || contract.loading || money.loading || registers.loading,
     failed: commitmentsFailed || prompts.failed || failedSources.length > 0,
     retry: () => {
       if (commitmentsFailed) void commitments.refetch();
@@ -147,7 +166,7 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
     key: r.key,
     title: r.label,
     detail: r.hint,
-    action: { label: decisionAction(t.m, r.kind), onPress: () => open(r) },
+    action: { label: r.action ?? decisionAction(t.m, r.kind), onPress: () => open(r) },
     onOpen: () => open(r),
     opens: r.href ? 'link' : 'button',
   }));
@@ -179,11 +198,11 @@ export function DecisionCards({ decisions, onPeople, primary }: { decisions: Ret
 
 /**
  * What sits under "Show more" for the manager and co-manager: their own commitments, the
- * commitments at risk, the contract dates coming up, the risks and issues, the project at a glance,
- * and what was prepared for them. On a tablet what was prepared and the people prompts sit side by
- * side (UX-53).
+ * commitments at risk, the contract dates coming up with what changed since they last looked beside
+ * them (`since`), the risks and issues, the project at a glance, and what was prepared for them. On a
+ * tablet what was prepared and the people prompts sit side by side (UX-53).
  */
-export function ManagerMore({ glance, prompts }: { glance?: ReactNode; prompts: PeoplePromptsState }) {
+export function ManagerMore({ glance, prompts, since }: { glance?: ReactNode; prompts: PeoplePromptsState; since?: ReactNode }) {
   const t = useTheme();
   const trpc = useTRPC();
   const { project } = useSession();
@@ -194,6 +213,7 @@ export function ManagerMore({ glance, prompts }: { glance?: ReactNode; prompts: 
   const prepared = (
     <View style={{ gap: space[3] }}>
       <SectionTitle title={t.m.today.preparedTitle} />
+      <PreparedReports />
       <Briefs briefs={briefs.data ?? []} failed={briefs.isError && !briefs.data} onRetry={() => void briefs.refetch()} data={data} commitmentsFailed={commitmentsFailed} />
     </View>
   );
@@ -203,6 +223,7 @@ export function ManagerMore({ glance, prompts }: { glance?: ReactNode; prompts: 
       {data ? <YourCommitments data={data} /> : null}
       {data || commitmentsFailed ? <AtRisk data={data} /> : null}
       <ComingUp />
+      {since}
       <RisksCard />
       {glance}
       {t.layout === 'tablet' && people ? (
@@ -247,7 +268,7 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
   const subtitle = [
     pluralise(t.locale, t.m.today.yourOpen, open.length),
     late > 0 ? countOf(t.locale, { of: t.m.today.yourPast, ofTwo: t.m.today.yourPastOfTwo }, late, open.length) : null,
-    next ? interpolate(t.m.today.yourNext, { name: next.name, date: day(t.locale, next.due, 'short') }) : null,
+    next ? interpolate(t.m.today.yourNext, { name: quotedName(t.locale, next.name), date: day(t.locale, next.due, 'short') }) : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -256,7 +277,7 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
       <ListRow
         title={t.m.today.yourCommitments}
         subtitle={subtitle}
-        href="/tasks?view=mine"
+        href="/run/tasks?view=mine"
         trailing={<Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
       />
     </Card>
@@ -264,26 +285,24 @@ function YourCommitments({ data }: { data: CommitmentsData }) {
 }
 
 /**
- * The commitments at risk that matter most. Without data, the load failed: it says so. On Today it
- * leaves trying again to the decisions card above, which always offers it then, so the page has one
- * primary button rather than two for the same failure; where no such card is above it, `onRetry`
- * offers it here. The sponsor sees the same list on their Overview (UX-12): it opens the
- * commitments they can already read, and changes nothing.
+ * The commitments at risk that matter most. Without data, the load failed: it says so, and leaves
+ * trying again to the decisions card above, which always offers it then, so the page has one primary
+ * button rather than two for the same failure.
  */
-export function AtRisk({ data, onRetry }: { data: CommitmentsData | undefined; onRetry?: () => void }) {
+export function AtRisk({ data }: { data: CommitmentsData | undefined }) {
   const t = useTheme();
   const router = useRouter();
   const people = new Map((data?.people ?? []).map((p) => [p.id, p]));
-  const risky = (data?.commitments ?? []).filter(isAtRisk).sort(byRisk);
+  const risky = (data?.commitments ?? []).filter(isLateOrAtRisk).sort(byRisk);
   return (
     <View style={{ gap: space[3] }}>
       <SectionTitle
         title={t.m.today.atRiskTitle}
-        action={risky.length > 0 ? <Button label={t.m.today.seeAll} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/commitments?view=list&filter=risk')} /> : null}
+        action={risky.length > 0 ? <Button label={t.m.today.seeAll} variant="quiet" size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push('/run/commitments?view=list&filter=risk')} /> : null}
       />
       <Card padding={space[2]}>
         {!data ? (
-          <ErrorState onRetry={onRetry} />
+          <ErrorState />
         ) : risky.length === 0 ? (
           <Text variant="body" tone="muted" style={{ padding: space[3] }}>
             {t.m.today.atRiskNone}
@@ -292,7 +311,7 @@ export function AtRisk({ data, onRetry }: { data: CommitmentsData | undefined; o
           <View role="list" aria-label={t.m.today.atRiskTitle}>
             {risky.slice(0, AT_RISK_SHOWN).map((c) => (
               <View key={c.taskId} role="listitem">
-                <CommitmentRow c={c} people={people} />
+                <CommitmentRow c={c} people={people} me={data.myPersonId} today={data.today} />
               </View>
             ))}
           </View>
@@ -313,7 +332,7 @@ function BriefLinks({ briefs, label }: { briefs: BriefListItem[]; label: string 
             leading={<Icon icon={CalendarBlankIcon} size={18} color={t.c.inkMuted} />}
             title={briefTitle(t.locale, t.m, b)}
             subtitle={`${t.m.brief.with[b.with]} · ${day(t.locale, b.meetsOn)}`}
-            href={`/overview/brief/${b.id}`}
+            href={`/today/brief/${b.id}`}
             trailing={<Icon icon={ArrowRightIcon} size={16} color={t.c.inkMuted} directional />}
           />
         </View>
@@ -434,7 +453,7 @@ function PrepareBrief({ data, briefs, onClose }: { data: CommitmentsData; briefs
     onSuccess: async (r) => {
       await qc.invalidateQueries(trpc.briefs.pathFilter());
       onClose();
-      router.push(`/overview/brief/${r.id}`);
+      router.push(`/today/brief/${r.id}`);
     },
     onError: () => toast.error(t.m.plan.errors.generic),
   });

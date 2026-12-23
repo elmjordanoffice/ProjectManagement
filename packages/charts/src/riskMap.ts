@@ -1,7 +1,7 @@
 /**
  * The risk map (docs/design-system.md section 14.4): likelihood by impact, likelihood rising upward
- * and impact growing in the reading direction, each cell counting its risks. 3 by 3 on a phone and
- * 5 by 5 wider; a five-step scale folds into low (the first two steps), medium and high (the last
+ * and impact growing in the reading direction, each cell counting its risks. 3 by 3 on a phone, or
+ * where five cells would be too small to press, and 5 by 5 wider; a five-step scale folds into low (the first two steps), medium and high (the last
  * two). Numbered risks that share a cell are spread so their markers never overlap.
  */
 import { clamp, round } from './geometry';
@@ -35,8 +35,6 @@ export interface RiskCell {
   size: number;
   riskIds: string[];
   attention: 'overdue' | 'incomplete' | null;
-  /** Both highest: the corner that matters, with a 1 px muted edge. */
-  corner: boolean;
   /** Wide enough for "Incomplete" or "Overdue" under the count; else the word moves to the list. */
   wordFits: boolean;
   markers: RiskMarker[];
@@ -79,6 +77,19 @@ export function spreadMarkers(n: number, cell: number, marker: number, gap = 4):
   return out;
 }
 
+/** The narrowest a risk's name can be read in beside the map: a few words a line. */
+const LIST_LEAST = 160;
+
+/** 5 by 5 while each cell keeps the least size a person can press, in the width the map is drawn in; 3 by 3 in less. */
+export function riskGridFor(width: number, axis: number, gap = MARK.gap): RiskScale {
+  return width - axis - 4 * gap >= 5 * MARK.minTarget ? 5 : 3;
+}
+
+/** Whether the numbered risks are named beside the map, or under it when too little would be left for their names. */
+export function listBeside(width: number, mapWidth: number, gap: number): boolean {
+  return width - mapWidth - gap >= LIST_LEAST;
+}
+
 export function layoutRiskMap({
   risks,
   scale,
@@ -94,7 +105,7 @@ export function layoutRiskMap({
   risks: readonly RiskInput[];
   /** How many steps the register rates on. */
   scale: RiskScale;
-  /** 3 on a phone, 5 wider; a three-step register draws 3 by 3 everywhere. */
+  /** 3 on a phone or in a narrow frame, 5 wider; a three-step register draws 3 by 3 everywhere. */
   grid: RiskScale;
   width: number;
   cellMax: number;
@@ -123,7 +134,7 @@ export function layoutRiskMap({
       const y = row * (size + gap);
       const ids = here.map((r) => r.id);
       const numberedHere = numbered.map((id, k) => ({ id, number: k + 1 })).filter((m) => ids.includes(m.id));
-      // Markers are centred in the cell; a cell with markers shows its count in its top corner.
+      // Markers are centred in the cell; its other risks are counted in its top corner.
       const offsets = spreadMarkers(numberedHere.length, size, marker);
       cells.push({
         likelihood: l,
@@ -133,7 +144,6 @@ export function layoutRiskMap({
         size,
         riskIds: ids,
         attention: here.some((r) => r.overdue) ? 'overdue' : here.some((r) => r.incomplete) ? 'incomplete' : null,
-        corner: l === n && i === n,
         wordFits: size >= CELL_WORD_MIN,
         markers: numberedHere.map((m, k) => ({
           id: m.id,

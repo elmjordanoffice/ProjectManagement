@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { betweenSides, type SidesRow } from './betweenSides';
+
+const row = (taskId: string, relation: SidesRow['relation'], over: Partial<SidesRow> = {}): SidesRow => ({
+  taskId, name: taskId, due: '2027-03-20', planned: true, relation, kept: false, overdue: false, waitsToStart: false, ...over,
+});
+const link = (predecessorId: string, successorId: string) => ({ predecessorId, successorId });
+
+describe('what two sides owe each other, as the other side reads it', () => {
+  const rows = [
+    row('prototype', 'waits_on', { due: '2027-02-10', overdue: true }),
+    row('design', 'waits_on', { due: '2027-02-14', overdue: true }),
+    row('review', 'owes', { due: '2027-02-28', waitsToStart: true }),
+    row('accepted', 'owed', { due: '2027-03-07', planned: false, waitsToStart: true }),
+    row('go-live', 'owed', { due: '2027-08-31', planned: false }),
+  ];
+  const links = [link('prototype', 'review'), link('design', 'review'), link('review', 'accepted')];
+
+  it('says how much of our work theirs needs first, and never which', () => {
+    const told = betweenSides(rows, links);
+    expect(told.youOwe).toEqual([{ taskId: 'review', name: 'review', due: '2027-02-28', planned: true, kept: false, overdue: false, waitsToStart: true, needs: 2 }]);
+    expect(JSON.stringify(told)).not.toMatch(/prototype|design/);
+  });
+
+  it('says what they are owed as it was promised, without our lateness, and whether it needs them first', () => {
+    expect(betweenSides(rows, links).youAreOwed).toEqual([
+      { taskId: 'accepted', name: 'accepted', due: '2027-03-07', planned: false, kept: false, needsYou: true },
+      { taskId: 'go-live', name: 'go-live', due: '2027-08-31', planned: false, kept: false, needsYou: false },
+    ]);
+  });
+
+  it('counts neither what is done nor their own earlier work', () => {
+    const { youOwe, youAreOwed } = betweenSides(
+      [row('design', 'owed', { kept: true }), row('names', 'owes'), row('review', 'owes'), row('approval', 'owes', { kept: true }), row('accepted', 'owed')],
+      [link('design', 'review'), link('names', 'review'), link('approval', 'accepted'), link('design', 'approval')],
+    );
+    expect(youOwe.map((r) => [r.taskId, r.needs])).toEqual([['names', 0], ['review', 0], ['approval', 0]]);
+    expect(youAreOwed.map((r) => [r.taskId, r.needsYou])).toEqual([['design', false], ['accepted', false]]);
+  });
+});

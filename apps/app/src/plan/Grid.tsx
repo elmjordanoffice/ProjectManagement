@@ -13,19 +13,21 @@
  */
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View, type GestureResponderEvent } from 'react-native';
-import { formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { doneOfText, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import { radius, space } from '@almodeer/tokens';
 import { familyFor, useTheme } from '../theme/ThemeProvider';
 import { Avatar, Icon, IconButton, Press, Text, isWeb, useToast, web, Tooltip } from '../ui';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, DiamondIcon, PlusIcon, SidebarSimpleIcon } from '../ui/icons';
-import { behindOwnWork } from '../tasks/groups';
+import { rowState, stateWord, todayState, todayWash } from './todayState';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from './actions';
 import { milestoneTone } from './barTone';
 import { columnsFor, type ColumnKey } from './columns';
 import { usePlan, type PlanSnapshot, type PlanTask } from './data';
+import { isDoublePress, pressedAt, type LastPress } from './doublePress';
 import { day, dayCompact, durationToFinish, parseDay, parseDuration, parsePercent } from './format';
 import { HEADER_HEIGHT, ROW_HEIGHT } from './scale';
+import { releaseLabel, sprintLabel } from '../sprints/words';
 import { alpha } from './Timeline';
 
 interface GridProps {
@@ -38,7 +40,7 @@ interface GridProps {
   picked: ReadonlySet<string>;
   collapsed: Set<string>;
   linkFrom: string | null;
-  /** While the critical path is shown, a critical milestone's diamond is red; otherwise only a late one is. */
+  /** Whether the critical path is shown; a milestone's diamond is red only while it is late (docs/design-system.md section 14.2). */
   showCritical?: boolean;
   onSelect: (taskId: string, how: PickHow) => void;
   onOpen: (taskId: string) => void;
@@ -89,14 +91,12 @@ export function GridHeader({ width }: { width: number }) {
   );
 }
 
-const DOUBLE_MS = 350;
-
 /**
  * Read by screen readers, not shown: the column a cell belongs to, since the header row is drawn for
- * the eye only. It is clipped, not faded out, since iOS leaves fully transparent views out of what
+ * the eye only, and, in the phone outline, work under way today, which the row's wash shows. It is clipped, not faded out, since iOS leaves fully transparent views out of what
  * VoiceOver reads; on a phone or tablet its one remaining pixel has no colour.
  */
-const HIDDEN = [
+export const HIDDEN = [
   { position: 'absolute', width: 1, height: 1, overflow: 'hidden' } as const,
   isWeb ? web({ clipPath: 'inset(50%)', whiteSpace: 'nowrap' }) : { color: 'transparent' },
 ];
@@ -110,7 +110,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
   const { dataUpdatedAt } = usePlan();
   // The task, the links into it and the rows, as they were when the edit began.
   const [editing, setEditing] = useState<{ column: ColumnKey; base: PlanTask; began: PredecessorsEdit } | null>(null);
-  const lastPress = useRef<{ key: string; at: number } | null>(null);
+  const lastPress = useRef<LastPress>(null);
   const columns = columnsFor(width);
   const people = new Map(snapshot.people.map((p) => [p.id, p]));
   const hasChildren = new Set(snapshot.tasks.filter((x) => x.parentId).map((x) => x.parentId!));
@@ -119,6 +119,8 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
   const canEditCell = (task: PlanTask, column: ColumnKey) => {
     if (column === 'done') return !task.summary && (snapshot.canEdit || task.assignees.some((a) => a.personId === snapshot.myPersonId));
     if (!snapshot.canEdit) return false;
+    // A row in a sprint takes its sprint's dates, and a phase that runs in sprints its planned sprints' (section 17.1).
+    if ((task.sprintDated || task.inSprints) && (column === 'duration' || column === 'start' || column === 'finish')) return false;
     if (task.summary) return column === 'name';
     if (task.milestone && column === 'finish') return false;
     return EDITABLE.includes(column);
@@ -144,9 +146,9 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
       return;
     }
     const key = `${task.id}:${column}`;
-    const now = Date.now();
-    const double = lastPress.current?.key === key && now - lastPress.current.at < DOUBLE_MS;
-    lastPress.current = { key, at: now };
+    const at = pressedAt(event);
+    const double = isDoublePress(lastPress.current, key, at);
+    lastPress.current = { key, at };
     onSelect(task.id, 'only');
     if (!double) return;
     lastPress.current = null;
@@ -231,11 +233,18 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
         {rows.map((task) => {
           const selected = task.id === selectedId;
           const chosen = picked.size > 1 && picked.has(task.id);
-          const accent = task.progress === 'late' ? t.c.red : behindOwnWork(task) ? t.c.amber : null;
-          const diamond = { done: t.c.green, late: t.c.redInk, critical: t.c.red, plain: t.c.ink }[milestoneTone(task, showCritical)];
-          const rowLabel = interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name });
+          const accent = task.late ? t.c.red : task.behind ? t.c.amber : null;
+          const diamond = { done: t.c.ink, late: t.c.redInk, atRisk: t.c.amberEdge, critical: t.c.ink, plain: t.c.ink }[milestoneTone(task, showCritical)];
+          const detail = sprintDetail(t, snapshot, task);
+          const rowLabel = detail ? interpolate(t.m.agilePlan.schedule.row, { label: interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name }), detail }) : interpolate(t.m.plan.rowLabel, { row: task.row, name: task.name });
           // A list item cannot carry aria-selected, so a chosen row says so in its name.
-          const label = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;
+          const named = chosen ? interpolate(t.m.plan.bulk.chosenRow, { label: rowLabel }) : rowLabel;
+          // What the row is doing today is said in its name as well as washed across it.
+          const today = todayState(task, snapshot.today);
+          const waits = rowState(task, snapshot.today) === 'waiting';
+          const said = today === 'underway' ? t.m.plan.todayState.underway : today || waits ? stateWord(t.m, task, snapshot.today) : null;
+          const label = said ? interpolate(t.m.plan.rowLabelToday, { label: named, state: said }) : named;
+          const wash = todayWash(today, t.c);
           return (
             <View
               key={task.id}
@@ -247,7 +256,8 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
                 flexDirection: 'row',
                 alignItems: 'center',
                 // Chosen rows take the solid fill: the selected row's glass is white on the white grid in light appearance.
-                backgroundColor: changed.has(task.id) ? alpha(t.c.selectionFill, 0.16) : chosen ? t.c.fill : selected ? t.c.glassSelected : 'transparent',
+                // A wash for today sits under every other mark, so a selection still reads as one.
+                backgroundColor: changed.has(task.id) ? alpha(t.c.selectionFill, 0.16) : chosen ? t.c.fill : selected ? t.c.glassSelected : (wash ?? 'transparent'),
                 borderBottomWidth: 0.5,
                 borderColor: t.c.line,
               }}
@@ -287,6 +297,7 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
                               selected={selected}
                               today={snapshot.today}
                               hint={hovered || focusVisible}
+                              detail={detail}
                             />
                           </>
                         )}
@@ -302,6 +313,28 @@ export function GridRows({ snapshot, calendar, rows, width, selectedId, picked, 
       {snapshot.canEdit ? <QuickAdd width={width} afterTaskId={null} /> : null}
     </View>
   );
+}
+
+/**
+ * A row's place in work in sprints, in words (docs/delivery-and-agile.md section 17.1): an item's kind,
+ * its sprint and the team's estimate; a phase that runs in sprints, the block of its planned sprints.
+ * Null on every other row, and on every row of a project that runs no sprint.
+ */
+export function sprintDetail(t: ReturnType<typeof useTheme>, snapshot: PlanSnapshot, task: PlanTask): string | null {
+  if (!snapshot.agile) return null;
+  // A release shows as a mark on the milestone it delivers (section 17.1).
+  const release = task.milestone ? snapshot.agile.releases.find((r) => r.milestoneId === task.id) : undefined;
+  if (release) return `${releaseLabel(t.locale, release)} · ${doneOfText(t.locale, release.unit, release.done, release.scope)}`;
+  if (task.inSprints) return pluralise(t.locale, t.m.agilePlan.schedule.block, task.plannedSprints ?? 0);
+  if (!task.sprintDated && task.kind === 'task') return null;
+  const sprint = snapshot.agile.sprints.find((x) => x.id === task.sprintId);
+  const parts = [
+    t.m.agile.kinds[task.kind],
+    sprint ? sprintLabel(t.locale, sprint) : null,
+    task.estimate !== null && task.kind !== 'epic' ? pluralise(t.locale, t.m.agile.phrases.points, task.estimate) : null,
+    task.notInSprint ? pluralise(t.locale, t.m.agilePlan.schedule.epicLeft, task.notInSprint) : null,
+  ].filter((x): x is string => !!x);
+  return parts.join(' · ');
 }
 
 /** Rows someone has just changed, here or elsewhere, light up for a moment so the change is seen. */
@@ -342,6 +375,7 @@ function Cell({
   selected,
   today,
   hint,
+  detail,
 }: {
   column: ColumnKey;
   task: PlanTask;
@@ -354,6 +388,8 @@ function Cell({
   onOpen: () => void;
   selected: boolean;
   today: string;
+  /** On a project with sprints, the row's kind, sprint and estimate in words ("Story · Sprint 4 · 5 points"), on a line under the name, so the name keeps the cell's width. */
+  detail: string | null;
   /** The pointer rests on the cell or the keyboard is on it. */
   hint: boolean;
 }) {
@@ -392,7 +428,17 @@ function Cell({
             <View style={{ width: t.touch ? 32 : 18 }} />
           )}
           {task.milestone ? <Icon icon={DiamondIcon} size={12} weight="fill" color={diamond} /> : null}
-          <TaskName name={task.name} summary={task.summary} hint={hint} />
+          {detail ? (
+            // Two lines share the row's height, an Arabic line as tight as a Latin one; a pixel lower leaves room for the caption's descenders.
+            <View style={{ flex: 1, minWidth: 0, justifyContent: 'center', paddingBottom: 1 }}>
+              <TaskName name={task.name} summary={task.summary} hint={hint} tight />
+              <Text variant="caption" tone="muted" numberOfLines={1} style={[{ lineHeight: 16 }, UNCLIPPED]}>
+                {detail}
+              </Text>
+            </View>
+          ) : (
+            <TaskName name={task.name} summary={task.summary} hint={hint} />
+          )}
           {task.commentCount > 0 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
               <Icon icon={ChatCircleIcon} size={12} color={t.c.inkMuted} />
@@ -456,7 +502,11 @@ function Cell({
 }
 
 /** The task's name on one line; when the column cuts it short, the whole name shows on hover and on keyboard focus (UX-33). */
-function TaskName({ name, summary, hint }: { name: string; summary: boolean; hint: boolean }) {
+/** A line cut to one keeps the glyphs that reach past its tightened height: the padding widens what it shows, the margin keeps its place. */
+const UNCLIPPED = { paddingVertical: 2, marginVertical: -2 } as const;
+
+/** The task's name on one line; `tight` when it shares the row with a caption under it. */
+function TaskName({ name, summary, hint, tight = false }: { name: string; summary: boolean; hint: boolean; tight?: boolean }) {
   const box = useRef<ComponentRef<typeof View>>(null);
   const [cut, setCut] = useState(false);
   useEffect(() => {
@@ -466,8 +516,8 @@ function TaskName({ name, summary, hint }: { name: string; summary: boolean; hin
     setCut(!!line && line.scrollWidth > line.clientWidth + 1);
   }, [hint, name]);
   return (
-    <View ref={box} style={{ flex: 1, minWidth: 0 }}>
-      <Text variant="footnote" weight={summary ? '600' : '400'} numberOfLines={1} autoDirection>
+    <View ref={box} style={tight ? { minWidth: 0 } : { flex: 1, minWidth: 0 }}>
+      <Text variant="footnote" weight={summary ? '600' : '400'} numberOfLines={1} autoDirection style={tight ? [{ lineHeight: 18 }, UNCLIPPED] : undefined}>
         {name}
       </Text>
       <Tooltip label={name} show={hint && cut} />

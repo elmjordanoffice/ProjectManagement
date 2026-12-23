@@ -1,0 +1,20 @@
+{
+  "key": "7faf273c9ada0a5dbddf1c851f559cee2e08785c25441223771d4074cd176a4d",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.781Z",
+  "output": {
+    "terms": [
+      "تحتجز الجهة",
+      "ضمان حسن التنفيذ",
+      "retention"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

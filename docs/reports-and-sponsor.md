@@ -112,10 +112,10 @@ It replaces step 3b's Report sentence (`docs/spaces-and-registers.md` section 3.
 
 | Reader | English | Arabic |
 |---|---|---|
-| Managers, the project has a sponsor | {sponsor} sees {status}, since {date}. | يرى {sponsor} حالة المشروع «{status}» منذ {date}. |
+| Managers, the project has a sponsor | {sponsor} sees {status}, since {date}. | حالة المشروع كما تظهر لـ{sponsor}: «{status}»، منذ {date}. |
 | Managers, no sponsor on the project | The project is {status}, since {date}. | حالة المشروع «{status}» منذ {date}. |
 | Managers, second sentence: drafts waiting | {n} reports wait for your approval. | بانتظار اعتمادك: {n تقرير}. |
-| Managers, second sentence: nothing waiting | The next report is due on {date}. | التقرير التالي مستحق في {date}. |
+| Managers, second sentence: nothing waiting | The next report is due on {date}. | موعد استحقاق التقرير التالي {date}. |
 | Managers, second sentence: no schedule | No report is scheduled yet. | لم يُجدول أي تقرير بعد. |
 | Team member, sponsor | The project is {status}, since {date}. | حالة المشروع «{status}» منذ {date}. |
 | Observer | The project is {status}, since {date}. {forecast} | حالة المشروع «{status}» منذ {date}. {forecast} |
@@ -142,6 +142,8 @@ It replaces step 3b's Report sentence (`docs/spaces-and-registers.md` section 3.
 
 The sponsor's status, forecast and budget are on their home (section 11), so their Report holds only the reports sent to them and Stages.
 
+**With nothing to report yet.** Before any report rule is confirmed or any report prepared, the managers' Reports card says the next step rather than repeat the sentence above it: "Schedule a report from the communication plan." «جدوِل تقريرًا من خطة التواصل.», with "Open the communication plan" «فتح خطة التواصل», which opens Plan → Stakeholders → Communication plan. It draws no timeline, as there is nothing to draw. "Waiting for approval", in the sentence of section 4.3 and in the timeline's summary, counts the drafts: an approved report waits only to be sent.
+
 **The stage, and where the track lives.** The lifecycle track and closure work live on Report → Stages (section 8). Report's home names the current stage in its eyebrow line, "Report · Stage 1 of 4 · Starting up" «التقارير · المرحلة 1 من 4 · الانطلاق», and the eyebrow links to Stages, as `docs/spaces-and-registers.md` section 3.1 sets. The track itself is drawn on Stages, not on Report's home. For an observer or a client or vendor representative, the reports timeline shows sent reports only: nothing scheduled, waiting or late, which only the managers see.
 
 ### 4.3 Show more
@@ -161,7 +163,7 @@ One ring per performance domain, in the fixed order of `docs/pmi-alignment.md` s
 - **One segment per check.** Each check below is one segment. A fine check is ink; one that needs attention is amber; one that is late or over is red; one with no data is a dashed outline (`docs/design-system.md` section 14.4).
 - **The words under the ring** give the domain and its state: "All fine" «كلها سليمة» or "{n} need attention" «بحاجة إلى انتباه: {n فحص}», with "· {m} without data" «· بلا بيانات: {m فحص}» when some checks have none. Colour is never the only signal.
 - **No score.** A ring shows which checks pass, never a number out of 100.
-- **Its reasons** are listed under the rings, grouped by domain, in words: "1 contract date missed: Solution design accepted, due 7 March 2027 (Annex B, M2)." Each reason opens the items behind it.
+- **Its reasons** are listed under the rings, grouped by domain, in words: "1 contract date already missed: Solution design accepted, due 7 March 2027 (Annex B, M2)." Each reason opens the items behind it.
 - **The rings explain; the status rule decides.** No ring feeds the status. The rule of section 9 uses its own, fewer, reasons, so the sponsor's status never rests on a check the sponsor cannot read.
 - **The rings stay with the managers** (E30). Some checks count managers-only data: stakeholder engagement, workload by person, and the owners' check-ins on critical-path work, whose reasons name the owner and their answer (section 5.4). The sponsor reads no one else's check-in (E32), and the additions give them no access to team confidence data. So the rings appear on Report → Health, and as the visual of the managers' Report home (section 4.2), for the project manager and co-manager only. They never appear on the sponsor's home, whose six blocks are those of section 11.1, or on What the sponsor sees, which shows that home exactly (section 11.6), and they appear in no report or export (section 12.2). This is decision E30, and `docs/design-system.md` section 14.4 draws it the same way. A sponsor's version of the rings is rejected below.
 - Computed on read, from the records named in each check.
@@ -191,12 +193,12 @@ Every source exists by the end of step 3b, or step 3a where named.
 | Stakeholders | Commitments owed to the client that are at risk, for any reason | Any | – | Nothing owed to the client | Commitments (`docs/commitments.md` section 4) |
 | Stakeholders | Parties no message in the communication plan reaches | Any | – | No communication item confirmed | Communication plan (3b) |
 | Stakeholders | People to manage closely who are less engaged than wanted | Any | – | Engagement not set for anyone to manage closely | Stakeholder register (3b), counts only |
-| Resources | People over capacity this week or next | – | Any | No one assigned | Workload (UX-52, UX-63) |
+| Resources | People over capacity this week or next | Any | – | No one assigned | Workload (UX-52, UX-63) |
 | Resources | Unfinished tasks with no one assigned | Any | – | No task | Schedule |
 | Resources | Deliverables with no one, or two people, accountable | Any | – | No responsibility matrix row | Gap checks `no_accountable` and `two_accountable` (3b) |
 | Risk | Risks that need attention with no owner, no response or no review date | Any | – | No risk confirmed | Risk register (3b), including `risk_without_owner` |
 | Risk | Risks past their review date | – | Any | As above | Risk register (3b) |
-| Risk | Assumptions past their verify-by date, or with none | Any | – | No assumption confirmed | Gap check `assumption_unconfirmed` (3b) |
+| Risk | Assumptions past their verify-by date, or with none | With none | Past the date | No assumption confirmed | Gap check `assumption_unconfirmed` (3b) |
 | Risk | Issues with no owner, or past their review date | No owner | Past its review date | No issue confirmed | Issue log (3b) |
 
 - A risk "needs attention" as step 3b defines it (`docs/spaces-and-registers.md` section 6.2).
@@ -217,8 +219,8 @@ A ring whose checks all have no data is drawn as an outline, with "Too little da
 On 10 March 2027, before the journeys confirm anything:
 
 The **schedule** ring reads "4 need attention · 2 without data":
-- red: 1 contract date missed, Solution design accepted, due 7 March 2027 (Annex B, M2);
-- amber: 5 contract dates expected to be missed. With unfinished work moved after today, Integration complete lands on 30 May 2027 (due 30 April 2027, Annex B, M3); Production environment ready on 30 May 2027 (due 13 May 2027, Annex B, B.5); Release for user acceptance testing on 11 July 2027 (due 15 June 2027, clause 4.3); User acceptance testing complete on 29 August 2027 (due 3 August 2027, Annex B, M5); and Go-live on 26 September 2027 (due 31 August 2027, clause 4.4);
+- red: 1 contract date already missed, Solution design accepted, due 7 March 2027 (Annex B, M2);
+- amber: 5 contract dates expected to be missed. With unfinished work moved after today, Integration complete lands on 30 May 2027 (due 30 April 2027, Annex B, M3); Production environment ready on 30 May 2027 (due 13 May 2027, Annex B, B.5); Release for user acceptance testing on 11 July 2027 (due 15 June 2027, Clause 4.3, or 22 June 2027, Annex B, M4, while the contract gives both); User acceptance testing complete on 29 August 2027 (due 3 August 2027, Annex B, M5); and Go-live on 26 September 2027 (due 31 August 2027, Clause 4.4). Each says "if the rest goes to plan";
 - amber: 1 piece of critical-path work at risk, UX design and clickable prototype, which Dana Yassin said was at risk on 4 March 2027;
 - red: the likely finish, 8 December 2027, is after the contract date;
 - without data: dependencies, because none is confirmed yet, and our contract duties, because the seed confirms no contract rule.
@@ -267,7 +269,7 @@ The likely date is the one at the pace so far, because nothing yet shows that th
 
 **The basis is stated** under the method: the baseline and the day it was saved, the Schedule as it is today, progress as recorded on each task, and the project calendar (Sunday to Thursday on the demo, with no holidays entered).
 
-**Where the code lives.** The pure date-moving part of "Move unfinished work to after today" is `planMoveUnfinished` in `apps/server/src/plan/catchUp.ts` on the UX branch, with the parts of `computePlan` (`apps/server/src/plan/snapshot.ts`) it uses. It moves to `packages/schedule/src/catchUp.ts` as `moveUnfinishedWork`, over the engine's own types. The server's UX-40 preview calls it, and so do `packages/domain/src/forecast.ts` and `status.ts`. `packages/domain` gains `@almodeer/schedule` as a dependency. `packages/schedule` depends on nothing, so no cycle is made, and `packages/domain` never imports server code.
+**Where the code lives.** The pure date-moving part of "Move unfinished work to after today" is `moveUnfinishedWork` in `packages/schedule/src/catchUp.ts`, over the engine's own types; it was `planMoveUnfinished` in `apps/server/src/plan/catchUp.ts`, with the parts of `computePlan` (`apps/server/src/plan/snapshot.ts`) it used. The server's UX-40 preview, still `planMoveUnfinished`, hands it the plan and words its result, and `packages/domain/src/forecast.ts` and `status.ts` call it too. `packages/domain` has `@almodeer/schedule` as a dependency. `packages/schedule` depends on nothing, so no cycle is made, and `packages/domain` never imports server code.
 
 ### 6.2 What the reader sees
 
@@ -325,7 +327,7 @@ On 10 March 2027, computed with `packages/schedule` on the seed:
 - **Pace:** the work free to go ahead is Confirm the sponsor and single point of contact, Mobilise the team and tools, Requirements workshops, Write the solution design document, UX design and clickable prototype, Anonymised test data from the client, Write the operations handbook, and Keep the phone booking line running. They have 36.5 days of work done, of the 50 that the baseline (saved on 1 December 2026) planned by today: a pace of 0.73.
 - **Likely:** 142 working days are left from 10 March to Go-live on the moved Schedule. At 0.73 they take 195 working days, which gives Wednesday 8 December 2027.
 
-Layla and Omar read: "Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4)." The dot and the band past 31 August are red. On Layla's Report home and Health page the forecast's card is titled "Likely to finish on 8 December 2027, after the contract date." «يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.»
+Layla and Omar read: "Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4)." The dot and the band past 31 August are red. On Layla's Report home and Health page the forecast's card is titled "Likely to finish on 8 December 2027, after the contract date." «يُتوقَّع الانتهاء في 8 ديسمبر 2027، بعد موعد العقد.»
 
 **A check on the method.** Earned schedule over the whole baseline instead (how far along the baseline the work done would sit, against the working days gone since the baseline's start) gives a pace of 0.424. The 142 working days left then take 335, and the likely Go-live is 21 June 2028. That figure counts the build's delay twice: the build has not started because the design is late, and the moved Schedule already counts that. So the pace uses work free to go ahead only.
 
@@ -367,6 +369,7 @@ In earned-value terms, these are the estimate at completion with the remaining w
 
 - **The sentence:** "SAR {spent} spent for work worth SAR {earned}. At the rate so far the work will cost SAR {forecast}, against a budget of SAR {budget}." «أُنفق {spent} ريال مقابل عمل قيمته {earned} ريال. وبمعدل الإنفاق الحالي ستبلغ التكلفة {forecast} ريال، والميزانية {budget} ريال.»
 - **The visual** is budget against work done (`docs/design-system.md` section 14.4): spent in ink, work done in `ink-muted`, the forecast as a dashed continuation of spending, the budget as the scale. The gap where spending runs ahead of work done is neutral and said in words; it turns amber only while the status rule counts a budget reason (section 9.2). The part of the forecast past the budget is red, with "Over budget by SAR {amount}" «تتجاوز الميزانية بمبلغ {amount} ريال». On desktop the two measures are lines over time, drawn from status snapshots once there are two on different days; until then desktop draws the two bars.
+- **On Plan → Budget,** whose title is step 3b's sentence of what is spent and what the work done is worth, the line under the bars gives the forecast's answer alone, so the two never repeat each other: "At the rate so far the work will cost SAR {forecast}, SAR {amount} over the budget." «بمعدل الإنفاق الحالي ستبلغ التكلفة {forecast} ريال، فتتجاوز الميزانية بمبلغ {amount} ريال.», or "…, within the budget of SAR {budget}." «…، في حدود الميزانية البالغة {budget} ريال.»
 - **The detail:** "SAR {as budgeted} if the rest goes as budgeted" «{as budgeted} ريال إذا جرى الباقي وفق الميزانية»; "SAR 1.00 of work has cost SAR {rate}" «كلّف كل ريال من العمل {rate} ريال»; "Costs entered up to {date}" «التكاليف مسجّلة حتى {date}».
 - **Amounts** appear exactly as elsewhere in the product (SAR 406,500.00), never shortened.
 
@@ -463,7 +466,7 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 | `likely_after_contract` | The likely finish, {likely}, has been after the contract date, {contract}, since {date}. | يقع موعد الانتهاء المتوقَّع، {likely}، بعد موعد العقد، {contract}، منذ {date}. |
 | `contract_date_missed`, a milestone owed to a party | {task} was due on {date} ({source}) and is not done or accepted. | كان موعد {task} في {date} ({source})، ولم يُنجَز ولم يُقبَل بعد. |
 | `contract_date_missed`, any other task | {task} was due on {date} ({source}) and is not done. | كان موعد {task} في {date} ({source})، ولم يُنجَز بعد. |
-| `duty_missed` | {duty} was due on {date} (clause {clause}) and is not marked done. | كان موعد {duty} في {date} (البند {clause})، ولم يُسجَّل منجزًا. |
+| `duty_missed` | {duty} was due on {date} (Clause {clause}) and is not marked done. | كان موعد {duty} في {date} (البند {clause})، ولم يُسجَّل منجزًا. |
 | `payment_overdue` | {payment request}, SAR {amount}, was due on {date} and is not marked paid. | كان سداد {payment request}، وقدره {amount} ريال، مستحقًا في {date}، ولم يُسجَّل مدفوعًا. |
 | `cost_forecast_over` | At the rate so far the work would cost SAR {forecast}, above the budget of SAR {budget}, since {date}. | منذ {date}، وبمعدل الإنفاق الحالي، تبلغ تكلفة العمل {forecast} ريال، فتتجاوز الميزانية البالغة {budget} ريال. |
 | `owed_work_at_risk` | {n} commitments owed to another party or carrying a contract date have their owner's latest answer at risk or will miss: {names, each with its owner}. | آخرُ تقدير للمسؤول «في خطر» أو «سيتأخر»: {n التزام} من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها ({names}). |
@@ -472,7 +475,7 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 
 | Reason | English | Arabic |
 |---|---|---|
-| `payment_overdue` | A payment the client owes has been overdue since {date}. | على العميل دفعة متأخرة عن موعدها منذ {date}. |
+| `payment_overdue` | A payment the client owes has been overdue since {date}. | على العميل دفعة فات موعد سدادها منذ {date}. |
 | `owed_work_at_risk` | {n} commitments owed to another party or carrying a contract date have been reported at risk for 5 working days or more. | في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: {n التزام} من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها. |
 | `spent_over_budget`, for every reader outside `app.budget_summary` (team members, observers) | The costs entered are more than the whole budget. | تجاوزت التكاليف المسجّلة الميزانية كلها. |
 | `cost_forecast_over`, for the same readers | At the rate so far the work would cost more than the budget, since {date}. | منذ {date}، وبمعدل الإنفاق الحالي، تتجاوز تكلفة العمل الميزانية. |
@@ -497,7 +500,7 @@ English:
 > The status is set from the project's records by the rule below. Nobody chooses it. The project manager can add a note beside it, but cannot change, hide or delay it. The sponsor and the project manager see the same status.
 >
 > **Off track**
-> - at once, when the contract's finish date for {key} ({date}, {source}) has passed and {key} is not done; *(Go-live, 31 August 2027, clause 4.4)*
+> - at once, when the contract's finish date for {key} ({date}, {source}) has passed and {key} is not done; *(Go-live, 31 August 2027, Clause 4.4)*
 > - at once, when the costs entered are more than the whole budget;
 > - after 10 working days in a row in which the likely finish is after that date.
 >
@@ -519,14 +522,14 @@ Arabic:
 > تُحدَّد هذه الحالة من سجلات المشروع وفق القاعدة أدناه، ولا يختارها أحد. لمدير المشروع أن يضيف ملاحظة بجانبها، وليس له أن يغيّرها أو يخفيها أو يؤخّرها. ويرى الراعي ومدير المشروع الحالة نفسها.
 >
 > **خارج المسار**
-> - فورًا، إذا مضى موعد الانتهاء الذي يحدده العقد لـ{key} ({date}، {source}) ولم يُنجَز.
+> - فورًا، إذا مضى موعد الانتهاء الذي يحدده العقد لـ{key} ({date}، {source}) ولم يُنجَز {key} بعد.
 > - فورًا، إذا تجاوزت التكاليف المسجّلة الميزانية كلها.
 > - بعد 10 أيام عمل متتالية يقع فيها موعد الانتهاء المتوقَّع بعد ذلك الموعد.
 >
 > **معرّض للخطر**
 > - فورًا، إذا مضى موعد آخر يحدده العقد ولم يُنجَز العمل المرتبط به، أو لم يُنجَز ولم يُقبَل إن كان معلَمًا مستحقًا لطرف آخر.
 > - فورًا، إذا مضى موعد عملٍ يُلزمنا به العقد دون أن نؤدّيه.
-> - فورًا، إذا تجاوزت دفعةٌ مستحقة على العميل موعد سدادها.
+> - فورًا، إذا فات موعد سداد دفعةٍ مستحقة على العميل.
 > - بعد 10 أيام عمل متتالية تتجاوز فيها التكلفة المتوقَّعة الميزانية.
 > - بعد 5 أيام عمل متتالية يكون فيها آخرُ تقدير للمسؤول عن التزامٍ مستحق لطرف آخر، أو عن التزامٍ يحدد العقد موعده، «في خطر» أو «سيتأخر».
 >
@@ -534,7 +537,7 @@ Arabic:
 >
 > تُعرض أسوأ حالة منطبقة. والسبب الذي يستند إلى تاريخ يُحتسب من اليوم التالي له. والسبب الذي يجب أن يستمر عددًا من الأيام يتوقف احتسابه متى زال 5 أيام عمل متتالية. والأيام هي أيام العمل في تقويم المشروع، بتوقيت {time zone}.
 >
-> الإصدار {n} من القاعدة، المعمول به منذ {date}.
+> النسخة {n} من القاعدة، المعمول بها منذ {date}.
 
 The time zone is the project's, the one `todayIn` already uses.
 
@@ -548,10 +551,10 @@ The time zone is the project's, the one `todayIn` already uses.
 ### 9.5 How it is computed and recorded
 
 As `docs/architecture.md` section 3.9 sets it:
-1. **Evidence.** `app.status_evidence(project, day)`, a definer function, returns the same evidence whoever asks: contract dates kept and missed, acceptances, payment requests and their outcomes, our duties, the Schedule and its baseline (tasks, links, calendar and progress, with no people), budget totals, and confidence as counts per day of commitments owed or dated that are at risk or will miss, never by person. Its output stays on the server.
+1. **Evidence.** `app.status_evidence(project, day)`, a definer function, returns the evidence to the project manager and co-manager only, the same for both: contract dates kept and missed, acceptances, payment requests and their outcomes, our duties, the Schedule and its baseline (tasks, links, calendar and progress, with no people), budget totals, and confidence as counts per day of commitments owed or dated that are at risk or will miss, never by person. The server reads it as a manager of the project for every reader (item 4), so the status is the same whoever reads it, and its budget totals reach no one else even at the database. Its output stays on the server.
 2. **The rule** lives in `packages/domain/src/status.ts`. It takes the evidence, the day and the latest snapshots, and returns the status, its "since" day, its reasons, the reasons still building up, and the forecast. It runs the forecast of section 6 with `packages/schedule`, including `moveUnfinishedWork` (section 6.1).
 3. **Recording.** The server records a change through `app.record_status`, which recomputes the evidence fingerprint from `app.status_evidence`, refuses a snapshot computed from other evidence, and only appends. A snapshot is added only when the status, the finish or the reasons change; its reasons include those still building up, each with the day it was first recorded. The app role cannot insert, update or delete a snapshot.
-4. **When.** Before every read of the status, for any reader, the sponsor included, the server runs the rule and records any change. It does the same after every change to the evidence made through the server. So the project manager cannot hold the status back by not opening the project. The write belongs to the server, made inside whichever reader's request came first: the snapshot records no author and nothing that reader chose.
+4. **When.** Before every read of the status, for any reader, the sponsor included, the server runs the rule and records any change. It does the same after every change to the evidence made through the server. So the project manager cannot hold the status back by not opening the project. The write belongs to the server, made inside whichever reader's request came first, acting as the project manager, or the co-manager where there is none, since only the managers read the evidence and record a snapshot: the snapshot records no author and nothing that reader chose.
 5. **"Updated"** is the time of the latest snapshot: when the status, its finish or its reasons last changed. Because the rule runs before every read, what is shown is always current. Two people reading the same snapshot see the same time.
 6. **Reading.** `app.project_status(project)` returns the latest snapshot, its reasons and the newest note to those `app.sees_readiness` admits, except the organisation's leaders without a project role, who receive the status only (section 9.6). The reasons still building up go to the managers only. It carries no per-person confidence. The project manager's screen adds the names behind the confidence reason, on the server, from the check-ins the project manager already reads.
 
@@ -592,6 +595,24 @@ On 10 March 2027:
 - Computing the status in SQL inside `app.record_status`, so the database could check it. The rule needs the scheduling engine and the forecast, which are TypeScript; a second copy in SQL would drift from the first.
 - Recording only from a background job, never inside a reader's request. "Updated" would then lag behind what the reader sees.
 
+### 9.9 A finished project (E144, 20 December 2026)
+
+Once the key date's milestone is done, nothing is left to forecast. The forecast's case is `finished`, and every date it gives (earliest, likely, latest, the snapshot's finish) is the day the milestone was done: its actual finish from Phase 4's progress history (`plan_task.actual_finish_on`); where none is recorded, the day its latest acceptance was recorded (accepted, or counted as accepted), else the day it was delivered. A planned date is never shown as the day something was done; a milestone done with no day recorded reads "{key} is done; the day it was done is not recorded." «{key}: أُنجز، ولم يُسجَّل يوم إنجازه.» The server reads that day beside the evidence, as it reads names: it moves no reason, and the database's fingerprint is unchanged.
+
+- **The reasons.** The key date's own reason has counted the lateness while the milestone was open, and clears once it is done, as before. The likely finish's reason does not count for a finished project: its finish is a fact, not a likely date. Every other reason (a payment overdue, a duty missed, the budget) counts as before.
+- **The word.** The rule's status is unchanged and recorded as it is. With nothing counting, a finished project reads "Finished" «انتهى», with the neutral stone, never "On track". A reason that still counts keeps its word (At risk, Off track) beside the finish. `shownStatus` in `packages/domain/src/status.ts` is the one place this is chosen; "Since" is not shown beside "Finished", whose day is in the sentence.
+- **The words**, the same for every reader, in calendar days against the contract date:
+
+| Case | English | Arabic |
+|---|---|---|
+| After | Finished on {done}, {n days} after its contract date, {contract}. | انتهى في {done}، بعد موعد العقد {contract} بـ{n يوم}. |
+| Before | Finished on {done}, {n days} before its contract date, {contract}. | انتهى في {done}، قبل موعد العقد {contract} بـ{n يوم}. |
+| On | Finished on {done}, its contract date. | انتهى في {done}، وهو موعد العقد. |
+| No contract date | Finished on {done}. | انتهى في {done}. |
+| The forecast card's title | Finished on {done}, after (before) its contract date. | انتهى في {done}، بعد (قبل) موعد العقد. |
+
+- **Where it shows.** The sponsor's home (block 1's sentence is the finish alone; block 2 draws a milestone done on the day it was done), Report's home ("What the sponsor sees" and the status line), Today's "What the sponsor sees: Finished on …" and its milestone track's title, Plan's Schedule sentence, the sponsor's list of projects, the reports' status block (no forecast chart for a finished project), and the portfolio's rows, project page and export. On the demo, Qamar lab results app reads "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." where it read "On track" with a likely 30 April 2026.
+
 ## 10. The Today warning
 
 Before the rule changes what the sponsor sees, Today warns the project manager, so a sponsor's call never surprises them.
@@ -599,9 +620,9 @@ Before the rule changes what the sponsor sees, Today warns the project manager, 
 - **How it is foreseen.** Each time Today opens, the server runs the rule for each of the next five working days, with the records as they are now and only the day moving. The first day on which the status would get worse is the warning. Five working days matches step 3a's default reminder. Nothing is recorded.
 - **Who sees it:** the project manager and the co-manager, in the card slot step 3b reserved above the next step (`docs/spaces-and-registers.md` section 4). While it shows, it counts as one item in their Today ring, handled when its cause is gone.
 - **Dates, not hours.** The rule works in whole days in the project's time zone, so the warning names the day the change takes effect. E9's example, "Tomorrow at 9:00 the sponsor will see At risk unless 7.1 is accepted", reads in this design as "From tomorrow, {date}, {sponsor} will see At risk unless {task} is done or accepted."
-- **A change for the better** shows as a plain line under the status, with no warning colour: "From {date}, {sponsor} will see {status}." «اعتبارًا من {date}، سيرى {sponsor} الحالة «{status}».»
+- **A change for the better** shows as a plain line under the status, with no warning colour: "From {date}, {sponsor} will see {status}." «اعتبارًا من {date}، ستظهر لـ{sponsor} الحالة «{status}».»
 
-**The wording:** "From {date}, {sponsor} will see {status} unless {condition}." «اعتبارًا من {date}، سيرى {sponsor} الحالة «{status}» ما لم {condition}.» Several conditions are joined with "and" «و». In Arabic every condition follows «ما لم», so its verb is in the jussive, and so is each verb joined to it by «و» or «أو»; the table gives the forms.
+**The wording:** "From {date}, {sponsor} will see {status} unless {condition}." «اعتبارًا من {date}، ستظهر لـ{sponsor} الحالة «{status}» ما لم {condition}.» The Arabic names the sponsor after «لـ», so the verb agrees with «الحالة» and the line reads correctly whoever holds the role. Several conditions are joined with "and" «و». In Arabic every condition follows «ما لم», so its verb is in the jussive, and so is each verb joined to it by «و» or «أو»; the table gives the forms.
 
 | Reason | Condition, English | Condition, Arabic |
 |---|---|---|
@@ -616,7 +637,7 @@ Before the rule changes what the sponsor sees, Today warns the project manager, 
 
 `spent_over_budget` cannot be foreseen: it follows a cost being entered.
 
-**Two buttons:** "See why" «لماذا» opens the reasons, and "Add a note for {sponsor}" «أضف ملاحظة لـ{sponsor}» opens the note (project manager only).
+**Two buttons:** "See why" «لماذا» opens the reasons, and "Add a note for {sponsor}" «إضافة ملاحظة لـ{sponsor}» opens the note (project manager only).
 
 **The project at a glance** on Today gains one line for the managers: "What the sponsor sees: {status}, since {date}." «ما يراه الراعي: «{status}» منذ {date}.» It opens Report → What the sponsor sees.
 
@@ -633,26 +654,30 @@ The strings in this section are the ones `packages/i18n` uses for the sponsor's 
 | # | Block | What it shows | Visual |
 |---|---|---|---|
 | 1 | **Status** «الحالة» | The status word and stone, then the sentence with the likely finish (section 6.2), then "Since", "Updated" and "Why", and "How this status is set". The project manager's note beside it. While something waits for the sponsor, a line under the status, "{name} needs {n} things from you" «ما ينتظره منك مدير المشروع، {name}: {n أمر}», jumps to block 5 | The status stone |
-| 2 | **Milestones done and next** «ما أُنجز من المعالم وما يليها» | The last two milestones done, each with its date; the next two open, each with its due date and source and its expected date on the moved Schedule (section 6.1). "Late" «متأخر» on one past its date; "Expected after its due date" «متوقَّع بعد موعده» on one the Schedule expects to miss | The timeline with milestones only, the one main visual above the fold on a phone |
+| 2 | **Milestones done and next** «ما أُنجز من المعالم وما يليها» | The last two milestones done, each with its date; the next two open, each with its due date and source and its expected date on the moved Schedule (section 6.1), said "if the rest goes to plan"; one that a release delivers also has the release's forecast, said "at the pace so far". "Late" «فات موعده» on one past its date; "Expected after its due date" «متوقَّع بعد الاستحقاق» on one the Schedule expects to miss. While the contract gives two dates for one, both are said | The timeline with milestones only, the one main visual above the fold on a phone |
 | 3 | **Budget spent against work done** «المصروف من الميزانية مقابل العمل المنجز» | Section 7.3's sentence and detail, from `app.budget_summary` | Budget against work done |
-| 4 | **The top three risks** «أهم ثلاثة مخاطر» | The three confirmed open risks that matter most: those that need attention first, then by folded cell (high and high first), then likelihood, then impact, then register order. Each in plain words: "{risk} {Likelihood} and {impact}. {Owner} owns it; review by {date}." with "No owner yet" or "No response yet" when so | The risk map, each of the three numbered in its cell: 3 by 3 on a phone, 5 by 5 on larger screens |
+| 4 | **The top three risks** «أهم ثلاثة مخاطر» | The three confirmed open risks that matter most: those that need attention first, then by folded cell (high and high first), then likelihood, then impact, then register order. Each in plain words: "{risk}", then "Likelihood: {likelihood}; impact: {impact}. {Owner} owns it; review by {date}." with "No owner yet" or "No response yet" when so. The rating words are the risk register's own, which read as values, so each follows its label in both languages | The risk map, each of the three numbered in its cell: 3 by 3 on a phone, 5 by 5 on larger screens |
 | 5 | **What {name} needs from you** «ما يحتاجه منك مدير المشروع، {name}» | Decisions addressed to the sponsor, earliest "decide by" date first: to decide, to approve, or escalated. Each row opens with a caption naming what is asked, "Decide" «قرار», "Approve" «موافقة» or "Escalated to you" «مُصعَّد إليك», then " · " and its "decide by" date as "Needed by {date}" «مطلوب بحلول {date}». Below the caption are the question and why, then its button (section 11.2). The first row's button is the screen's one primary action. Past its date: "Was needed by {date}" «كان مطلوبًا بحلول {date}» in place of "Needed by {date}", in red text, because a date passed with the question still open is late (`docs/design-system.md` sections 3.3, 14.2 and 14.4) | None |
 | 6 | **Since you last looked** «منذ آخر زيارة لك» | What changed since their last visit (section 13), with the marks above moving from where they were then | None |
 
-**Block 2's title** states the answer in words, as `docs/design-system.md` section 14.5 asks, about the open milestone that matters most: the earliest one past its due date; failing that, the earliest one the moved Schedule expects after its due date; failing that, the next one. {expected} is its date on the moved Schedule (section 6.1). The Arabic agrees with «معلَم», as the rest of the block does.
+**Block 2's track** reads what the sponsor is told, never the Schedule's planned dates: a done milestone "Done 17 Jan" «أُنجز 17 يناير», an open one its expected date with what it rests on and its due date, then "Late" «فات موعده» on one past its date, or "Expected after its due date" «متوقَّع بعد الاستحقاق» with its amber stone on one the moved Schedule expects late. The dates come from `milestoneDates` and their words from `finishWords.ts` (`docs/architecture.md` section 3.19).
+
+**Block 2's title** states the answer in words, as `docs/design-system.md` section 14.5 asks, about the open milestone that matters most: the earliest one past its due date; failing that, the earliest one the moved Schedule expects after its due date; failing that, the next one. {expected} is its date on the moved Schedule (section 6.1) with what it rests on: "4 April 2027 if the rest goes to plan" «4 أبريل 2027 إذا سار باقي العمل وفق الخطة». The Arabic agrees with «معلَم», as the rest of the block does.
 
 | Case | English | Arabic |
 |---|---|---|
-| A milestone is past its due date | {milestone} is late, now expected on {expected}. | «{milestone}» متأخر، ويُتوقَّع إنجازه في {expected}. |
-| None late, one expected after its due date | {milestone} is expected on {expected}, after its due date, {due}. | يُتوقَّع إنجاز «{milestone}» في {expected}، بعد موعده {due}. |
-| Neither, and the next milestone has a due date | {milestone} is next, expected on {expected}, by its due date, {due}. | المعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}، بحلول موعده {due}. |
+| A milestone is past its due date | {milestone} is late, now expected on {expected}. | «{milestone}» فات موعده، ويُتوقَّع إنجازه في {expected}. |
+| None late, one expected after its due date | {milestone} is expected on {expected}, after its due date, {due}. | يُتوقَّع إنجاز «{milestone}» في {expected}، بعد الاستحقاق في {due}. |
+| The contract gives two dates for it | {milestone} is expected on {expected}. It is due {first} or {second}; the contract gives two dates. | يُتوقَّع إنجاز «{milestone}» في {expected}. الاستحقاق {first} أو {second}؛ وفي العقد موعدان. |
+| Neither, and the next milestone has a due date | {milestone} is next, expected on {expected}, by its due date, {due}. | المعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}، والاستحقاق {due}. |
 | Neither, and the next milestone has no due date | {milestone} is next, expected on {expected}. | المعلَم التالي «{milestone}»، ويُتوقَّع إنجازه في {expected}. |
+| There is no date to expect it on | {milestone} is late. / {milestone} is next, due {due}. | «{milestone}» فات موعده. / المعلَم التالي «{milestone}»، والاستحقاق {due}. |
 
 With no milestone left open, or none in the Schedule, the block's line in the table of empty states below stands as its title.
 
 **On the demo** on 10 March 2027:
-- block 1 reads "At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (clause 4.4).";
-- block 2 is titled "Solution design accepted is late, now expected on 4 April 2027." and shows Project kick-off, done, 17 January 2027; Solution design accepted, due 7 March 2027 (Annex B, M2), "Late", expected 4 April 2027; and Integration complete, due 30 April 2027 (Annex B, M3), expected 30 May 2027, "Expected after its due date";
+- block 1 reads "At risk. Likely to finish on 8 December 2027; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).";
+- block 2 is titled "Solution design accepted is late, now expected on 4 April 2027 if the rest goes to plan." and shows Project kick-off, done, 17 January 2027; Solution design accepted, due 7 March 2027 (Annex B, M2), "Late", expected 4 April 2027; and Integration complete, due 30 April 2027 (Annex B, M3), expected 30 May 2027, "Expected after its due date";
 - block 4 reads "No risk confirmed yet." with its explanatory line (below) until step 3b's journeys confirm the risks. Then it shows "The testing release is planned for the wrong one of its two dates.", "Scope disputes because Annex A is missing." and "The production environment is late because hosting is not approved.";
 - block 5 shows the two seeded decisions (section 18.1), captioned "Approve · Needed by Monday 15 March 2027" «موافقة · مطلوب بحلول الاثنين 15 مارس 2027» and "Escalated to you · Needed by Wednesday 24 March 2027" «مُصعَّد إليك · مطلوب بحلول الأربعاء 24 مارس 2027».
 
@@ -718,7 +743,7 @@ Each row shows the project's colour dot and name, its status word and stone with
 
 ### 11.6 The managers' preview
 
-Report → What the sponsor sees shows the project manager and co-manager the sponsor's home exactly as the sponsor sees it, from the same functions, with the buttons inert and labelled "This is Omar Saleh's view." «هذا ما يراه عمر صالح.» It also holds the note box (project manager only) and "How this status is set". Like the sponsor's home, it draws no health rings (E30).
+Report → What the sponsor sees shows the project manager and co-manager the sponsor's home exactly as the sponsor sees it, from the same functions, with the buttons inert and labelled "This is Omar Saleh's view." «هذا ما يظهر لعمر صالح.» It also holds the note box (project manager only) and "How this status is set". Like the sponsor's home, it draws no health rings (E30).
 
 Its sixth block uses the manager's own `last_seen`, never the sponsor's, and says so: "Since you last looked, by your own visits. {name}'s list is not shown here." «منذ آخر زيارة لك، بحسب زياراتك أنت. لا تظهر هنا قائمة {name}.»
 
@@ -780,19 +805,22 @@ What each audience gets by default. "Yes": in by default. "Flagged": left out by
 | Coming up | Contract dates and the Schedule | Yes, for their own party's dates and ours owed to them | Yes | Yes |
 | What the project manager needs | Decisions addressed to the sponsor | Never | Yes | Never |
 | What changed | Status snapshots, the Schedule's history, sent documents | Never | Yes | Yes |
+| Benefits (closure) | Each benefit's latest value and what its values show (`docs/closure-and-portfolio.md` section 5.10) | Safe only | Yes | Never |
 
 - **Milestones for a client** show done, due and planned dates, as `docs/living-plans.md` section 9.2 set. A date the Schedule only expects, after moving unfinished work, is a forecast; given to the client beside a contract deadline, it would read as an admission of delay. So expected dates are a separate entry, flagged if added, and the milestone track drawn for a client shows due and planned dates only.
 - **Every figure opens its source.** A figure keeps its source: the measure and the records it counted (`docs/architecture.md` section 3.9). Tapping it opens those records where the reader may see them: the task, the snapshot and its reasons, the budget summary, the risk, the payment request.
 - **Quotes** from the contract never sit in a report's content. Clause numbers do, as in step 3a.
 - **Charts** in a report are drawn by the shared chart code from the report's own figures, so a chart and the numbers beside it always agree.
 - **"Compose again"** «إعادة التجميع», while the report is a draft, brings every computed value up to date and keeps each hand edit. An edited figure whose computed value has changed shows "Now computed: {value}" «القيمة المحسوبة الآن: {value}». Deputy's words then offer "Draft again", because the lines they cited changed.
-- **A saved custom report** can be added to a draft as a block. Its figures become report figures with their sources, and its rows follow the audience rules like any block.
+- **A saved custom report** can be added to a draft as a block, from "Add to this report" «إضافة إلى هذا التقرير»: "Add the custom report “{name}”" «إضافة التقرير المخصّص «{name}»». It is run under the access of whoever composes the report, and again with every "Compose again"; a live view runs it under the reader's access. Its figures become report figures with their sources (its catalogue measure, the saved report and the group counted), so a hand edit, the approval's fingerprint and the budget rules hold for them as for any figure, and each opens the saved report. Its rows follow the audience rules like any block: each measure follows the block whose records it counts (tasks and commitments the work block, milestones the milestones block, risks and issues the risks block, decisions, change requests and client requests, deliveries, payments and the budget their own blocks, documents sent the change requests block). A count cannot leave out what its audience may not read, so a measure whose block is "Safe only" or offered for that party's minutes is flagged, and one whose block is "Yes, for their own party" or "for those sent to that party" is never offered; the confidence count is in no report. The block is flagged when any of its saved reports is, and in its files each saved report is a table under its measures' names, filling `{{custom}}`.
 
 ### 12.4 Hand edits
 
 - **A figure** the managers change keeps both values. It shows "Edited by hand" «عُدِّل يدويًا», with the computed value and who edited it, in the app and in the history copy.
-- **Words** Deputy drafted carry "Drafted by Deputy" «صاغه النائب» until a manager edits them; then they carry "Edited by {name}" «عدّله {name}». A paragraph a manager adds carries "Added by {name}" «أضافه {name}». A block a manager removes stays in the history copy, marked "Removed by {name}" «حذفه {name}».
+- **The status is never edited by hand.** The status block's figures, the status, its "since" day, the likely finish, the finish if the rest goes to plan and the contract date, are the rule's (section 9), so no route takes a hand edit of them and the database refuses one (`report_figure_computed_only`). The report's page offers no edit beside them. "Compose again" is the only way they change, so no report, file or live link states a status the rule did not give.
+- **Words** Deputy drafted carry "Drafted by Deputy" «صاغه النائب» until a manager edits them; then they carry "Edited by {name}" «عُدِّل · {name}». A paragraph a manager adds carries "Added by {name}" «أُضيف · {name}». A block a manager removes stays in the history copy, marked "Removed by {name}" «حُذف · {name}». The Arabic names the person after a passive verb, so no verb takes a gender from them.
 - **Exports to our own side** (team, sponsor) carry a short note beside each edited figure, and the sources as end notes. Exports to a client carry neither, because the client cannot open our sources. The history copy keeps both.
+- **A report read in the app outside our organisation** reads as its files do. A client's or vendor's representative, and anyone reading a report written for a client, gets each figure as sent with no computed value beside it, no editor's name, no source and no mark of who drafted or edited the words.
 
 ### 12.5 Audience rules
 
@@ -803,13 +831,18 @@ The same facts are written differently for a client, a sponsor and the team, and
 - **Flagged if added.** A manager can add a flagged block or entry. It is flagged at once with the reason for its audience:
   - client: "Internal: not marked safe to share outside." «داخلي: لم يُعلَّم آمنًا للمشاركة خارجيًا.»;
   - team: "Not for the whole team: in the register, a team member reads only the entries they own or are named in." «ليس للفريق كله: لا يقرأ عضو الفريق في السجل إلا البنود التي هو مسؤول عنها أو مذكور فيها.»
-- **Approving.** The approval dialog lists every flagged item, and the project manager approves only by ticking "Include these on purpose" «أدرِجها عن قصد». The choice is recorded in the content's list of entries included on purpose, so the approval fingerprint covers it and `app.approve_outgoing` accepts it (`docs/architecture.md` section 4.1).
+- **Approving.** The approval dialog lists every flagged item, and the project manager approves only by ticking "Include these on purpose" «إدراجها عن قصد». The choice is recorded in the content's list of entries included on purpose, so the approval fingerprint covers it and `app.approve_outgoing` accepts it (`docs/architecture.md` section 4.1).
 - **Who reads it in the app.** When the project manager marks a report sent, they tick who in the app may read it (section 12.9). A role can be ticked only when the report holds nothing withheld from that role, apart from what was included on purpose for the report's own audience:
-  - **the team** is refused while the report holds budget figures, register entries not marked safe to share outside, decisions, payments, or what the project manager needs from the sponsor;
-  - **observers** are refused while it holds budget figures, register entries not marked safe to share outside, or what the project manager needs from the sponsor;
+  - **the team** is refused while the report holds budget figures, register entries not marked safe to share outside, decisions, payments, change requests, or what the project manager needs from the sponsor;
+  - **observers** are refused while it holds budget figures, register entries not marked safe to share outside, change requests, or what the project manager needs from the sponsor;
   - **the sponsor** reads everything a report can hold.
 
-  A refused tick is greyed out with its reason, such as "Holds budget figures, which the team does not see." «يتضمن أرقام الميزانية، ولا يطّلع عليها الفريق.» `app.mark_outgoing_sent` refuses the same ticks, so a direct call fails as the screen does, and `reports.test.ts` proves it. Budget figures never reach the team or observers, even on purpose (`docs/prd.md` section 3.2).
+  A saved custom report the report holds counts for what its measures count: risks or issues as register entries not marked safe to share outside, decisions, payments, change requests, client requests and documents sent as change requests, and amounts as budget figures.
+
+  **Budget figures** here are any amount of money the report holds: the budget block, a figure of the budget summary or a budget measure, a payment's amount, and the amounts the status's cost reasons name in a report for the sponsor (section 9.2). Change requests are the managers' (`docs/architecture.md` section 4.1), and reach the sponsor only in a report for them.
+
+  A refused tick is greyed out with its reason, such as "Holds budget figures, which the team does not see." «يتضمن أرقام الميزانية، ولا يطّلع عليها الفريق.» or "Holds change requests, which the team does not see." «يتضمن طلبات التغيير، ولا يطّلع عليها الفريق.» `app.mark_outgoing_sent` refuses the same ticks, so a direct call fails as the screen does, and `reports.test.ts` proves it. Budget figures never reach the team or observers, even on purpose (`docs/prd.md` section 3.2).
+- **The status in a report** is in the sponsor's words (section 12.3). The two cost reasons name their amounts only in a report for the sponsor, and only when whoever composes it reads the budget; a report for the team or a client keeps them in the words every other reader gets (section 9.2), with no amount in its content. A payment overdue is named by its day alone, as the sponsor reads it. So a report for the sponsor whose status names the costs or the budget is never shared with the team or observers, and a live view a team member opens names no amount.
 - **Words for the audience.** Deputy is told the audience. For a client it writes about what we deliver and what we need from them; for the sponsor, about decisions and exposure; for the team, about the work. The figures stay the same.
 
 ### 12.6 Organisation templates
@@ -839,7 +872,7 @@ An organisation can upload its own report templates and branding (E16, `docs/prd
 | `{{milestone.name}}`, `{{milestone.deliverables}}`, `{{milestone.baseline_date}}`, `{{milestone.contract_date}}`, `{{milestone.source}}`, `{{milestone.done_on}}`, `{{milestone.acceptance}}`, `{{milestone.payment}}` | The milestone report's own details (section 12.2) |
 | `{{summary}}` | The report's summary |
 | `{{points}}` | Its points, as a list |
-| `{{milestones.done}}`, `{{milestones.next}}`, `{{milestones.expected}}`, `{{work.done}}`, `{{work.next}}`, `{{risks.top}}`, `{{issues.open}}`, `{{decisions}}`, `{{changes}}`, `{{we_owe}}`, `{{you_owe}}`, `{{deliveries}}`, `{{acceptances}}`, `{{payments}}`, `{{final_payments}}`, `{{coming_up}}`, `{{needs_from_sponsor}}`, `{{changed_since}}`, `{{follow_ups}}`, `{{handover}}`, `{{still_open}}`, `{{lessons}}`, `{{benefits}}` | The block of that name, as a table or list |
+| `{{milestones.done}}`, `{{milestones.next}}`, `{{milestones.expected}}`, `{{work.done}}`, `{{work.next}}`, `{{risks.top}}`, `{{issues.open}}`, `{{decisions}}`, `{{changes}}`, `{{we_owe}}`, `{{you_owe}}`, `{{deliveries}}`, `{{acceptances}}`, `{{payments}}`, `{{final_payments}}`, `{{coming_up}}`, `{{needs_from_sponsor}}`, `{{changed_since}}`, `{{follow_ups}}`, `{{handover}}`, `{{still_open}}`, `{{lessons}}`, `{{benefits}}`, `{{custom}}` | The block of that name, as a table or list; `{{custom}}` is each saved custom report the report holds, as a table |
 | `{{chart.forecast}}`, `{{chart.budget}}`, `{{chart.milestones}}`, `{{chart.risk_map}}`, `{{chart.lifecycle}}`, `{{chart.work}}` | That visual, as a picture |
 
 - **A field whose block the audience leaves out** is removed with its paragraph in Word, or its text box in PowerPoint. A slide whose fields are all left out is dropped. No braces are ever left in a file.
@@ -872,12 +905,12 @@ PDF, Word and PowerPoint, in Arabic, English or both side by side, as the additi
 ### 12.8 The live link
 
 The fourth format (E15).
-- **For readers outside the organisation:** the project manager makes a link for an approved or sent report, choosing when it expires: 1 to 90 days, 30 by default. The link carries a random token of 32 bytes, shown once and stored only as its SHA-256 (`report_link`), bound to the approval fingerprint it serves. `app.report_by_link(token)` serves the frozen, approved version only while it still matches that fingerprint and the link has not expired or been revoked. The page says "Approved by {name} on {date}. This is the version that was sent, and it does not change." It needs no account and opens nothing else in the project. The project manager can revoke a link at any time.
+- **For readers outside the organisation:** the project manager makes a link for an approved or sent report, choosing when it expires: 1 to 90 days, 30 by default. The link carries a random token of 32 bytes, shown once and stored only as its SHA-256 (`report_link`), bound to the approval fingerprint it serves. `app.report_by_link(token)` serves the frozen, approved version only while it still matches that fingerprint and the link has not expired or been revoked. The page says "Approved by {name} on {date}. This is the version that was sent, and it does not change." «الاعتماد: {name}، في {date}. هذه هي النسخة التي أُرسلت، ولا تتغير.» It needs no account and opens nothing else in the project. The project manager can revoke a link at any time.
 - **A random token with an expiry.** E15 records the external link as an expiring link made from a random token stored only as its hash. Only the server can check a token against its stored hash, so nobody can make a valid link without the server, and the project manager can revoke one link at any time.
-- **Recorded.** Making and revoking a link, and every open of it by a link holder, are recorded. `report_link` gains how many times it was opened and when first and last, written by `app.report_by_link`, and each event adds an audit row with ids only, never the reader's address. The report's history shows "Link made by {name} on {date}, expires {date}; opened {n} times, last on {date}." «أنشأ {name} الرابط في {date}، وينتهي في {date}؛ مرات الفتح: {n}، آخرها في {date}.» Before the first open it ends "not opened yet" «لم يُفتح بعد». A link made for a report that is approved but not yet marked sent still shows in history (section 12.10).
+- **Recorded.** Making and revoking a link, and every open of it by a link holder, are recorded. `report_link` gains how many times it was opened and when first and last, written by `app.report_by_link`, and each event adds an audit row with ids only, never the reader's address. The report's history shows "Link made by {name} on {date}, expires {date}; opened {n} times, last on {date}." «الرابط من إنشاء {name} في {date}، وينتهي في {date}؛ مرات الفتح: {n}، آخرها في {date}.» Before the first open it ends "not opened yet" «لم يُفتح بعد». A link made for a report that is approved but not yet marked sent still shows in history (section 12.10).
 - **For signed-in readers inside the organisation** who may read the report, the managers, team members and the sponsor: "Live view" «العرض الحي» recomposes the same report from today's data, under the reader's own access, with the banner "Live: this is today's data, not what was sent on {date}." «عرض حي: هذه بيانات اليوم، لا ما أُرسل في {date}.» The live view shows the code's blocks only, because Deputy's words belong to the sent version. Observers read the frozen copy: a view recomposed under their access would hold almost nothing, because they read no Schedule, register or budget.
 - **An expired, revoked or unknown token** shows "This link has expired or is no longer available. Ask {organisation} for a new one." «انتهت صلاحية هذا الرابط أو لم يعد متاحًا. اطلب رابطًا جديدًا من {organisation}.» and nothing else.
-- Guests signed in to the app read reports sent to their party through Sent, frozen, as in step 3a. Only our organisation's members get the live view.
+- Guests signed in to the app read reports sent to their party through Sent, frozen, as in step 3a, and as their files read (section 12.4). Only our organisation's members get the live view.
 
 ### 12.9 Prepared on schedule
 
@@ -912,7 +945,7 @@ The project manager asks in words, such as "show delays by vendor this quarter",
 
 **How it works.**
 1. The words go to Deputy's `custom_report_query` task, or, with Deputy off, the person fills the same fields in a form.
-2. The answer is a query description: up to three measures, up to two dimensions, up to five filters, a period and a sort, from the fixed catalogue in `packages/domain/src/reportCatalogue.ts`.
+2. The answer is a query description: up to three measures, up to two dimensions, up to five filters, a period and a sort, from the fixed catalogue in `packages/domain/src/reportCatalogue.ts`. A question that names no period is read for this year, which the description shows and the form can change; a period no calendar can place, such as "lately", is refused as a period with no date.
 3. **Code validates it** against the catalogue: every name must exist; every measure must accept every dimension and every filter in the description, as the table below sets; a time dimension needs every measure to have a date; and a measure that needs a baseline is refused when none is saved.
 4. The server runs it by putting together fixed, parameterised query parts for each measure, under the reader's own row-level security. It is never a free-form database query.
 5. The result is a table and one chart from the shared set: bars over time for a time dimension, sorted bars for one other dimension, a table alone for two dimensions. Every figure opens the rows behind it. An empty result reads "Nothing to show for this period." «لا شيء يُعرض لهذه المدة.»
@@ -941,7 +974,7 @@ The project manager asks in words, such as "show delays by vendor this quarter",
 | `work_done_days` | Days of work done: percent complete times duration | None | Same |
 | `commitments` | Commitments | The due date | Those who read commitments |
 | `commitments_overdue` | Unfinished commitments past their due date | The due date | Same |
-| `commitments_at_risk` | Commitments whose owner's latest check-in is at risk or will miss | The due date | Not the sponsor |
+| `commitments_at_risk` | Unfinished commitments that are not late and have a reason to be at risk (`docs/commitments.md` section 4) | The due date | Not the sponsor |
 | `risks_open` | Confirmed risks not closed | The day it was confirmed | As the risk register |
 | `risks_attention` | Open risks that need attention | The day it was confirmed | Same |
 | `risks_past_review` | Open risks past their review date | The review date | Same |
@@ -1027,10 +1060,10 @@ UX-39 merges here: what changed since each person's last visit, for the sponsor 
 - **Each line** says what changed, who changed it where the record names its author, and when. It opens its item.
 
 **When a line clears.**
-- `last_seen` holds, per person, project and space, `seen_at` and the ids of the lines opened since. The list holds every line newer than `seen_at` that is not among those ids, newest first.
-- Opening a line adds its id, and the line leaves the list.
-- `seen_at` moves only when nothing listed is left unopened: when the person opens the last line, or taps "Mark all as seen" «اطّلعتُ على الكل». It then moves to the time of the newest line that was listed, not to the time of the visit, so a change made during the visit still shows next time, and the opened ids are emptied. A visit alone never clears a line.
-- **Bounds.** The list goes back at most 30 days; older lines drop off, with "Older changes are not listed." «التغييرات الأقدم لا تظهر هنا.» at its end. It holds at most 200 lines, newest first. Beyond that it says "{n} earlier changes are not listed, and clear with the rest." «تغييرات أقدم لا تظهر هنا: {n}. وتُمحى مع الباقي.», so the opened ids never pass 200.
+- `last_seen` holds, per person, project and space, `seen_at` and the ids of the lines opened since. The list's window is the newest 200 lines newer than `seen_at`, opened or not; the list holds those of them not among the opened ids, newest first.
+- Opening a line adds its id, and the line leaves the list. The window keeps its place, so opening a line never lets an earlier one in.
+- `seen_at` moves only when every line of the window is opened: when the person opens the last line, or taps "Mark all as seen" «اطّلعتُ على الكل». It then moves to the time of the window's newest line, not to the time of the visit, so a change made during the visit still shows next time, and the opened ids are emptied. A visit alone never clears a line.
+- **Bounds.** The list goes back at most 30 days; older lines drop off, with "Older changes are not listed." «التغييرات الأقدم لا تظهر هنا.» at its end. It holds at most 200 lines, newest first. Beyond that it says "{n} earlier changes are not listed, and clear with the rest." «تغييرات أقدم لا تظهر هنا: {n}. وتُمحى مع الباقي.»: those lines are older than every line of the window, so once the window is cleared, `seen_at` has passed them too. Only the window's ids are kept as opened, so they never pass 200, and every line the list shows can be opened or marked seen until it is empty.
 - Only its owner reads or writes `last_seen`.
 - **Calm:** no count of activity per person, no badge on the block and no colour. A long list shows the newest 10, then "Show more".
 - **The first visit** reads "Nothing yet. From now on, this lists what changes between your visits." «لا شيء بعد. من الآن فصاعدًا تظهر هنا التغييرات بين زياراتك.» and creates the person's `last_seen` row with `seen_at` set to that moment.
@@ -1097,7 +1130,7 @@ All of this is enforced by row-level security and tested for every role.
 
 ## 17. Readiness
 
-Readiness keeps `app.readiness_evidence`, counts only. This step makes one more key automatic, as `docs/spaces-and-registers.md` section 17 planned, with the definition of `docs/living-plans.md` section 14.
+Readiness keeps `app.readiness_evidence`, counts only. This step makes one more key automatic, as `docs/spaces-and-registers.md` section 17 planned, with the definition of `docs/living-plans.md` section 14. Its report rules and their marks come from `app.report_rule_dates`, which gives everyone who sees readiness the same rules, marks and calendar, and nothing of the status evidence.
 
 | Key | Stage | Ready when | Otherwise |
 |---|---|---|---|
@@ -1116,7 +1149,7 @@ Step 3c's seed additions are fictional, written by us, and labelled as demo data
 1. **Two decisions addressed to Omar Saleh**, asked by Layla Haddad on Tuesday 9 March 2027:
    - **Approve:** "Add a second developer to the integration with the hospital information system for eight weeks." Why: "The integration now needs 40 working days, against 35 in the baseline." (the seed's own estimates, `packages/db/seed/plan.ts`). Decide by Monday 15 March 2027.
    - **Escalate:** "Ask Qamar for the interface specification of the hospital information system." Why: "Section 5 of the solution design, the integration design, waits for it." (Yousef Karim's comment on Write the solution design document in the seed). Decide by Wednesday 24 March 2027.
-2. **The first status snapshot, at 09:00 on Wednesday 10 March 2027**, Riyadh time, the pinned today. The seed runs the rule of section 9 (`packages/domain/src/status.ts`) on the seeded records at that moment, as the server would on the first read, and records the result through `app.record_status`, so its evidence fingerprint matches. It is the rule's own snapshot, not an invented history: At risk since Monday 8 March 2027, with the likely finish and the cost forecast first recorded as building up on 10 March (section 9.8). Every screen and journey shows "Updated 10 March 2027, 09:00" until the status, the finish or the reasons change. No earlier snapshot is seeded.
+2. **The first status snapshot, at 09:00 on Wednesday 10 March 2027**, Riyadh time, the pinned today. The seed runs the rule of section 9 (`packages/domain/src/status.ts`) on the seeded records at that moment, as the server would on the first read, and records the result through `app.record_status`, so its evidence fingerprint matches. It is the rule's own snapshot, not an invented history: At risk since Monday 8 March 2027, with the likely finish and the cost forecast first recorded as building up on 10 March (section 9.8). Every screen and journey shows "Updated 10 March 2027, 09:00" until the status, the finish or the reasons change. No earlier snapshot is seeded. "Updated" reads the project's day the snapshot was computed for and the time of day it was computed at, and the database orders snapshots by when they were computed, by the real clock. So the seed records the snapshot for 10 March 2027 at 09:00 Riyadh time on the latest real day not after the moment it runs, and a snapshot recorded later always comes after it (`apps/server/src/status/seed.ts`).
 3. **Nothing else.** Step 3b's budget lines and costs give the budget figures (section 7.5). No note and no `last_seen` row is seeded. Report rules, reports, templates and the logo are created in the journeys.
 
 ### 18.2 Fixtures
@@ -1131,7 +1164,7 @@ All hand-written, and labelled as such.
   - `sarab-steering.pptx`, with a title slide (`{{project.name}}`, `{{report.date}}`) and slides for `{{chart.milestones}}`, `{{risks.top}}`, `{{decisions}}` and `{{budget.forecast}}`;
   - `sarab-report.pdf`, refused;
   - `sarab-unknown.docx`, holding `{{project.margin}}`, refused with that name.
-- **Jabal Sahr clinics booking** (`apps/e2e/fixtures/second-project.ts`), a fictional second project created through the API for the sponsor journeys:
+- **Jabal Sahr clinics booking** (`apps/e2e/fixtures/second-project.ts`), a fictional second project for the sponsor journeys. No route creates a project in this phase, so its shell (the project, its parties, people and members) is written by the database's owner, as the seed writes the demo's, and its Schedule is made through the API as Layla would make it:
   - code JSB, for a fictional client, Jabal Sahr Clinics, from 1 February 2027 to 30 June 2027; Layla Haddad project manager, Omar Saleh sponsor; no baseline and no budget;
   - task "Load the clinic list", 10 days from Monday 1 March 2027 to Sunday 14 March 2027, 70% done, owner Layla;
   - milestone "Clinic list loaded", deadline Sunday 14 March 2027, source "Clause 3.2", owed to no party;
@@ -1150,7 +1183,18 @@ All hand-written, and labelled as such.
 
 ### 18.3 Journeys and tests
 
-End-to-end journeys are in `apps/e2e/tests/reports.spec.ts` and `apps/e2e/tests/sponsor.spec.ts`. They are numbered C1 to C12, apart from step 3b's S and R journeys. Like step 3b's, they start after the reading fixture has run and journey J1 of `docs/living-plans.md` has set the contract dates. Unless a journey says otherwise, no acceptance is recorded, so Solution design accepted is still late; journey J2 records Salma's acceptance, which clears that reason.
+End-to-end journeys are numbered C1 to C12, apart from step 3b's S and R journeys. Like step 3b's, they start after the reading fixture has run. Unless a journey says otherwise, no acceptance is recorded, so Solution design accepted is still late; journey J2 records Salma's acceptance, which clears that reason. They are in these files of `apps/e2e/tests/`, each run by the Playwright project named (`apps/e2e/playwright.config.ts`):
+
+| File | Journeys | Project |
+|---|---|---|
+| `reports.spec.ts` | C1, C3, and the accessibility of Reports, a report and its approval dialog | `reports`, on a fresh database, before any acceptance |
+| `report-files.spec.ts` | C2, C4, C5, and the accessibility of Organisation settings, the live link page and the export, live link and Mark as sent sheets | `reports`, after `reports.spec.ts`: C5 marks Solution design accepted done |
+| `report-history.spec.ts` | C6 | `journeys`, after journey J2 has sent Payment request 1 |
+| `custom-reports.spec.ts` | C7, with its screens' accessibility | `journeys`, before journey J2 |
+| `sponsor.spec.ts` | C8 to C11, with their screens' accessibility | `sponsor`, on a fresh database |
+| `since.spec.ts` | C12, with its screens' accessibility | `journeys`, last |
+
+C2 and C4 read each downloaded file back with the server's own check (`apps/server/scripts/read-back-report.ts`, through `apps/server/src/exports/readBack.ts`). The moves of the clock no screen makes, a person's last look and a live link's age, are written through the database (`apps/e2e/tests/database-clock.ts`); everything else goes through the app's screens and routes.
 
 | Journey | What it proves |
 |---|---|
@@ -1168,10 +1212,12 @@ End-to-end journeys are in `apps/e2e/tests/reports.spec.ts` and `apps/e2e/tests/
 | C12, since you last looked | Omar's first visit reads "Nothing yet." Layla then shares a weekly status with Omar, asks a new question of them, and writes a note. Omar's Report now offers Reports, holding that weekly status. Omar's next visit lists three lines; leaving and coming back still lists all three; opening one clears it, and "Mark all as seen" clears the rest. Yousef's Today shows Layla's new comment on their task, which clears when opened |
 
 **Server and database tests:**
+- `apps/server/test/reports.test.ts`: each of the six reports for each audience it allows, every figure with its source, the flags and the approval, Deputy's words checked, and the live view; `apps/server/test/report-files.test.ts`: C2 to C5 through the routes, on hand-written approved reports whose words and figures are known exactly; `apps/server/src/delivery/document.test.ts`: a report's frozen content as its files and live link page read it, each language holding only the points drafted in it.
+- `apps/server/test/custom-reports.test.ts`: custom reports and the history question; `apps/server/test/since.test.ts`: "Since you last looked" for each role; `apps/server/test/sponsor-ask.test.ts`: asking the sponsor; `apps/server/test/sponsor-home.test.ts` and `sponsor-reads.test.ts`: no confidence of anyone else in anything the sponsor's pages read.
 - `apps/server/test/reports-schedule.test.ts`: item 6 of section 1, with the sweep and the job queue run at each pinned date. It also checks that a rule whose confirming manager has left is skipped and shown on Today.
 - `apps/server/test/status.test.ts`: on the seed, At risk since 8 March 2027, updated at 09:00 on 10 March 2027; the Off track warning from 17 March 2027; item 15 of section 1, with the status read as Layla and as Omar on each working day from 10 to 24 March 2027, the two always the same, on the seed and on the cost fixture with and without its correction; on the seed, Off track since 24 March 2027, and the cost reason applying the same day. Recording Salma's acceptance of Solution design accepted clears its reason at once. On Jabal Sahr, At risk since 15 March 2027, and the warning gone. Days missed are dated correctly when nobody opened the project in between. No route's input accepts a status, a reason or a finish. The trend's route answers Layla Haddad and Hana Aziz and refuses Yousef Karim, Omar Saleh, Salma Rahman and an observer; the rings' route answers Layla and Hana and refuses Omar, Yousef, Salma, Rami Aoun and an observer; and no report composed for any audience it allows, and no export of one in any format, holds a ring (section 1, items 16 and 17; `docs/architecture.md` section 4.1).
-- `packages/schedule/src/catchUp.test.ts`: `moveUnfinishedWork` on the seed gives the dates of section 5.4, and the UX-40 preview gives the same dates through it.
-- `packages/domain/src/status.test.ts`, `forecast.test.ts`, `budgetForecast.test.ts`, `confidenceTrend.test.ts` and `reportCatalogue.test.ts`: every reason, holding and clearing, every too-little-data case, the demo's figures, the trend's points, and every accepted and refused pair of the catalogue.
+- `packages/schedule/src/catchUp.test.ts`: `moveUnfinishedWork` on the seed gives the dates of section 5.4; `apps/server/src/plan/catchUp.test.ts`: the UX-40 preview gives the same dates through it.
+- `packages/domain/src/status.test.ts`, `forecast.test.ts`, `budgetForecast.test.ts`, `confidenceTrend.test.ts`, `rings.test.ts` and `reportCatalogue.test.ts`, and `packages/i18n/src/reportingWords.test.ts` for their words: every reason, holding and clearing, every too-little-data case, the demo's figures, the trend's points, and every accepted and refused pair of the catalogue.
 - `packages/db/test/sponsor.test.ts` and `reports.test.ts`: section 16, including the refused sharing ticks, comments for Salma and an observer, and `app.changes_since` returning nothing a reader's history views do not show.
 
 ### 18.4 Checked at build time
@@ -1187,6 +1233,10 @@ The demo's figures in this note are worked out from the seed as it stands on the
 - the cost fixture's amounts and Jabal Sahr's dates (section 18.2).
 
 The tests of section 18.3 hold these figures, so one that no longer holds fails a test instead of passing unnoticed.
+
+**Computed so far.** The domain code of this step computes these figures from the seed's own TypeScript, read without a database (`packages/domain/src/test/seedProject.ts`), and its tests pin them: the moved Schedule's dates; the forecast and the check on the method; the budget figures, R5's included; the schedule, finance, governance, scope, stakeholders and risk rings, and the resources ring's checks other than people over capacity; the status, its reasons, the days they count from and the warning, on the seed, on Jabal Sahr and on the cost fixture; the custom report's late task; and the trend. Each matches this note. The custom report's figure is checked again through the server's route on the seeded database (`apps/server/test/custom-reports.test.ts`), and still matches. Four still need the database, the server or the journeys: "Updated 10 March 2027, 09:00", the seeded snapshot's time; the two decisions addressed to Omar Saleh, which the database track seeds; people over capacity, which the server's workload counts; and the rings once the journeys confirm the registers and contract rules (journey C11).
+
+**Computed by the server and the journeys.** `apps/server/test/status.test.ts` reads these from the database through the server's routes, and each matches this note: "Updated 10 March 2027, 09:00"; the seven rings of section 5.4 on 10 March 2027, with the five contract dates expected to be missed on the dates given there, and two people over capacity this week or next, which the server's workload counts; At risk since 8 March 2027, Off track from 24 March 2027 and the warning from 17 March 2027; Jabal Sahr On track on 10 March 2027 and At risk from 15 March 2027; the cost fixture with and without its correction; and the trend's points 0, 0, 1 and 1 once Dana Yassin's answer is recorded. `apps/server/test/sponsor-home.test.ts` finds the two decisions addressed to Omar Saleh on the sponsor's home. Journey C11 reads the rings once journey J1 has confirmed the contract rules: the schedule ring reads "4 need attention · 1 without data", our duties having data and none overdue, and the finish forecast, the method's pace of 0.73 and the budget's SAR 3,908,653.85 against SAR 3,600,000.00 are as above.
 
 **Names.** "Jabal Sahr clinics booking", "Jabal Sahr Clinics" and "Cost hold fixture" are names written by us. Before their fixtures are committed, each is checked against public listings of companies and healthcare providers, and renamed if it matches a real organisation (section 1, item 19).
 

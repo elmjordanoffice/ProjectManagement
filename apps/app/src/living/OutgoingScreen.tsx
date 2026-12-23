@@ -7,18 +7,18 @@
  */
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { formatNumber, interpolate, type Locale } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
+import { useTabBarTop } from '../kit';
 import { openFileLink } from '../lib/files';
 import { enteredDay } from '../lib/dates';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { Notice } from '../plans/Bits';
-import { TAB_BAR_HEIGHT } from '../shell/TabBar';
 import { useSession } from '../state/session';
+import { SignedCopy } from '../archive/SignedCopy';
 import { useTheme } from '../theme/ThemeProvider';
 import {
   Button,
@@ -50,12 +50,11 @@ import { dayProblemText, livingErrorText, useRefreshLiving, type ManagerPage, ty
 import { MarkSentSheet } from './MarkSentSheet';
 import { methodOptions } from './PaymentEventSheet';
 import { fullDay, occurrenceWords } from './words';
+import { OUTGOING_STATUS_TONE } from '../ui/statusColours';
 
 type Doc = OutgoingPage['doc'];
 type Block = Doc['sections'][number]['blocks'][number];
 type Dialog = 'approve' | 'reopen' | 'cancel' | 'export' | 'markSent' | 'invoice' | 'paid' | 'edit' | null;
-
-const STATUS_TONE = { draft: 'grey', approved: 'amber', sent: 'ink', cancelled: 'grey' } as const;
 
 export default function OutgoingScreen() {
   const t = useTheme();
@@ -68,7 +67,7 @@ export default function OutgoingScreen() {
     trpc.outgoing.get.queryOptions({ projectId: project?.id ?? '', id: id ?? '', language: language ?? undefined }, { enabled: !!project && !!id, placeholderData: (prev) => prev }),
   );
   const manager = page.data?.view === 'manager';
-  const back = <PageBack label={t.m.outgoing.back} onPress={() => router.push(manager ? '/documents?view=outgoing' : '/documents?view=sent')} style={{ marginBottom: space[3] }} />;
+  const back = <PageBack label={t.m.outgoing.back} onPress={() => router.push(manager ? '/plan/documents?view=outgoing' : '/plan/documents?view=sent')} style={{ marginBottom: space[3] }} />;
   if (page.isPending) return <PageSkeleton rows={4} />;
   if (!page.data) {
     return (
@@ -89,6 +88,7 @@ export default function OutgoingScreen() {
         <>
           <PageHeader fact={p.sentOn ? interpolate(t.m.outgoing.sentOn, { date: fullDay(t.locale, p.sentOn) }) : t.m.outgoing.statuses.sent} title={p.title} />
           <View style={{ gap: space[4] }}>
+            <SignedCopy outgoingId={p.id} label={p.title} canAttach={false} />
             <LanguageChoice value={shownLanguage} onChange={setLanguage} />
             <DocumentBody doc={p.doc} />
           </View>
@@ -245,6 +245,12 @@ function BlockView({ block: b, lang }: { block: Block; lang: Locale }) {
           ))}
         </View>
       );
+    case 'visual':
+      return (
+        <Text variant="footnote" tone="muted" lang={lang} autoDirection style={start}>
+          {b.alt}
+        </Text>
+      );
     case 'signatures':
       return (
         <View style={{ flexDirection: t.layout === 'phone' ? 'column' : 'row', gap: space[5] }}>
@@ -313,7 +319,7 @@ function ManagerDocument({ page, language, onLanguage }: { page: ManagerPage; la
   const refresh = useRefreshLiving();
   const toast = useToast();
   const phone = t.layout === 'phone';
-  const insets = useSafeAreaInsets();
+  const tabBar = useTabBarTop();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [menu, setMenu] = useState(false);
   const anchor = useRef<PressRef | null>(null);
@@ -423,7 +429,7 @@ function ManagerDocument({ page, language, onLanguage }: { page: ManagerPage; la
         title={page.title}
         action={
           <View style={{ flexDirection: 'row' }}>
-            <Status tone={STATUS_TONE[page.status]} label={page.outcome === 'paid' ? o.paidStatus : o.statuses[page.status]} />
+            <Status tone={OUTGOING_STATUS_TONE[page.status]} label={page.outcome === 'paid' ? o.paidStatus : o.statuses[page.status]} />
           </View>
         }
       />
@@ -448,7 +454,7 @@ function ManagerDocument({ page, language, onLanguage }: { page: ManagerPage; la
           style={[
             { flexDirection: 'row', gap: space[2], alignItems: 'center', marginTop: space[4], padding: space[3], borderRadius: radius.l, backgroundColor: t.c.card, borderWidth: 1, borderColor: t.c.cardEdge },
             // It stays above the floating tab bar, which sits over the bottom of a phone's screen.
-            web({ position: 'sticky', bottom: insets.bottom + TAB_BAR_HEIGHT + space[4] }),
+            web({ position: 'sticky', bottom: tabBar + space[2] }),
           ]}
         >
           {primary ? (

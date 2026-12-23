@@ -1,5 +1,5 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
-import { formatDate, formatPercent, FSI, interpolate, intlTag, PDI, pluralise, type Locale, type Messages, type Plural } from '@almodeer/i18n';
+import { formatDate, formatPercent, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages, type Plural } from '@almodeer/i18n';
 import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
 import { westernDigits } from '../lib/dates';
 import type { PlanLink } from './data';
@@ -71,7 +71,7 @@ export function parsePercent(input: string): number | null {
   return n <= 100 ? n : null;
 }
 
-export function day(locale: Locale, iso: string, style: 'short' | 'medium' = 'medium'): string {
+export function day(locale: Locale, iso: string, style: 'short' | 'medium' | 'dayMonth' = 'medium'): string {
   return formatDate(locale, `${iso}T00:00:00Z`, style);
 }
 
@@ -87,12 +87,17 @@ export function dayCompact(locale: Locale, iso: string, today: string): string {
   // The year is left out when it is this year, and written in full otherwise: "10 يناير 27" reads
   // as a day number in Arabic (UX-70).
   const year = iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
-  return new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+  return shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`)));
 }
 
-/** "10 Mar, 14:05": a moment on the person's own clock, such as when a comment was written. */
-export function dateTime(locale: Locale, at: Date | string): string {
-  return new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
+/**
+ * "10 Mar, 14:05": a comment or a change dated on the project's own day, with its time on the person's own
+ * clock, so a project whose day is set apart from the calendar dates its changes as its other days.
+ */
+export function dayAndTime(locale: Locale, on: string, at: Date | string): string {
+  const day = shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${on}T00:00:00Z`)));
+  const time = new Intl.DateTimeFormat(intlTag(locale), { hour: '2-digit', minute: '2-digit' }).format(new Date(at));
+  return `${day}${locale === 'ar' ? '، ' : ', '}${time}`;
 }
 
 /** The weekday's name; 0 is Sunday. */
@@ -122,49 +127,21 @@ export function linkCode(row: number, link: Pick<PlanLink, 'type' | 'lag' | 'lag
   return `${row}${type}${lag}`;
 }
 
-const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
-const LTR_LETTER = /[A-Za-z\u00C0-\u024F]/;
-const NBSP = '\u00A0';
-
-/**
- * Keeps a name's own direction apart from the sentence around it where the two differ: an English
- * name on an Arabic page, or an Arabic name on an English one (UX-49). A name in the page's own
- * direction needs no marks and gets none.
- */
-export function isolate(locale: Locale, text: string): string {
-  return (locale === 'ar' ? LTR_LETTER : RTL_LETTER).test(text) ? `${FSI}${text}${PDI}` : text;
-}
-
-/** A person's name in a sentence. On an Arabic page it also stays on one line, so "Rami Aoun" never splits. */
-export function personName(locale: Locale, name: string): string {
-  return isolate(locale, locale === 'ar' ? name.replace(/ +/g, NBSP) : name);
-}
-
-/**
- * Joins items the language's way: "A, B and C", or "A, B or C" for a choice. Arabic writes
- * "A، B وC": "و" attaches to a quoted name («A» و«B») and takes a space before a bare Latin one,
- * and a choice between items is joined with "أم".
- */
-export function joinList(locale: Locale, items: string[], kind: 'and' | 'or' = 'and'): string {
-  if (items.length < 2) return items.join('');
-  if (locale === 'ar') {
-    const head = items.slice(0, -1).join('، ');
-    const last = items[items.length - 1]!;
-    if (kind === 'or') return `${head} أم ${last}`;
-    return `${head} و${new RegExp(`^${FSI}?[A-Za-z0-9]`).test(last) ? ' ' : ''}${last}`;
-  }
-  if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type: kind === 'or' ? 'disjunction' : 'conjunction' }).format(items);
-  return `${items.slice(0, -1).join(', ')} ${kind === 'or' ? 'or' : 'and'} ${items[items.length - 1]}`;
-}
-
-/** People's names in a sentence: "Layla, Omar and Sara". */
-export function names(locale: Locale, list: string[]): string {
-  return joinList(locale, list.map((name) => personName(locale, name)));
-}
+// Names and lists are written one way on a page and in a file (packages/i18n/src/names.ts).
+export { isolateName as isolate, joinList, names, personName } from '@almodeer/i18n';
 
 /** A task or commitment named inside a sentence: quoted «…» and isolated on an Arabic page, as it is in English. */
 export function taskName(locale: Locale, name: string): string {
   return locale === 'ar' ? `«${FSI}${name}${PDI}»` : name;
+}
+
+/**
+ * An item's name quoted in an Arabic line where it may wrap, such as Today's next commitment: the marks
+ * «…» sit inside the name's own direction, so an English name that runs onto a second line keeps them at
+ * its ends, as the stand-up's question does. The template leaves the marks to it. In English, the name as it is.
+ */
+export function quotedName(locale: Locale, name: string): string {
+  return locale === 'ar' ? `${FSI}«${name}»${PDI}` : name;
 }
 
 /** Task names in a sentence: «A» و«B» in Arabic, "A and B" in English; `or` for a choice between them. */

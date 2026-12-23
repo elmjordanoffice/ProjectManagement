@@ -33,3 +33,13 @@ export const READINESS: Record<Stage | 'monitoring', readonly string[]> = {
   monitoring: ['earlyWarning', 'scopeChecked', 'risksReviewed'],
   closing: ['acceptanceEvidence', 'finalPayments', 'handover', 'lessons'],
 };
+
+/**
+ * The keys readiness gains on a project with sprints or continuous flow (docs/delivery-and-agile.md
+ * section 17.7), each checked from the records; a Step by step project's readiness is unchanged.
+ */
+export const READINESS_AGILE: Readonly<Partial<Record<Stage, readonly string[]>>> = {
+  initiating: ['productOwnerNamed'],
+  planning: ['doneDefined', 'firstReleaseEstimated'],
+  executing: ['sprintsReviewed'],
+};

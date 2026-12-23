@@ -1,0 +1,22 @@
+{
+  "key": "6783bc94cb47e6285c2fbc1f9356c62b5d3b46793b0808d73d0838772f7fcf38",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.244Z",
+  "output": {
+    "habit": "تسجيل ما آل إليه كل قرار في موعد مراجعته.",
+    "reasoning": "بلغ قرارا هذه الفترة موعدَي مراجعتهما، 1 مارس 2027 و15 مارس 2027، ولم يُسجَّل ما آل إليه أيٌّ منهما بعد.",
+    "facts": [
+      "F1",
+      "F2"
+    ],
+    "from": "H6"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

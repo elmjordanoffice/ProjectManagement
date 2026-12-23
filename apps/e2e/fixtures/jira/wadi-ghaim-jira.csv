@@ -1,0 +1,35 @@
+﻿Summary,Issue key,Issue id,Issue Type,Status,Project key,Project name,Resolution,Assignee,Assignee Id,Created,Resolved,Fix versions,Due date,Labels,Labels,Description,Attachment,Comment,Comment,Sprint,Sprint,Parent id,Inward issue link (Blocks),Outward issue link (Blocks),Custom field (Epic Link),Custom field (Rank),Custom field (Story Points)
+Loyalty points,WGA-1,10101,Epic,In Progress,WGA,Wadi Ghaim app,,,,02/Sep/26 9:00 AM,,,,loyalty,,,,,,,,,,,,0|i00003:,
+Reminders,WGA-2,10102,Epic,In Progress,WGA,Wadi Ghaim app,,,,03/Sep/26 9:00 AM,,,,reminders,,,,,,,,,,,,0|i00006:,
+Branch finder,WGA-3,10103,Epic,To Do,WGA,Wadi Ghaim app,,,,04/Sep/26 9:00 AM,,,,branches,,,,,,,,,,,,0|i00009:,
+Earn points on every refill,WGA-4,10104,Story,Done,WGA,Wadi Ghaim app,Done,Tariq Habib,61a0c1d2e3f4a5b6c7d8e901,05/Sep/26 9:00 AM,07/Oct/26 2:40 PM,2.1,,loyalty,backend,"As a patient, I earn *one point* for every riyal of a refill.
+
+h3. Rules
+* Points are whole numbers.
+* A cancelled refill takes its points back.",,05/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;Checked with the pharmacy team: one point per riyal.,,WGA Sprint 7,,,,,WGA-1,0|i0000c:,5
+See the points balance on the home screen,WGA-5,10105,Story,Done,WGA,Wadi Ghaim app,Done,Dana Yassin,61a0c1d2e3f4a5b6c7d8e902,06/Sep/26 9:00 AM,08/Oct/26 11:05 AM,2.1,,loyalty,mobile,,09/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e902;points-balance-mockup.png;https://jira.supplier.example/secure/attachment/20005/points-balance-mockup.png,,,WGA Sprint 7,,,,,WGA-1,0|i0000f:,3
+Spend points at the counter,WGA-6,10106,Story,In Progress,WGA,Wadi Ghaim app,,Sami Odeh,61a0c1d2e3f4a5b6c7d8e903,07/Sep/26 9:00 AM,,2.1,30/Apr/27,loyalty,counter,"At the counter, the pharmacist takes points off the price of a refill.
+
+The patient confirms on their phone before the points are spent.",,07/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;The counter screen needs the patient’s confirmation first.,"08/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;Points can be spent only on refills, not on other products.",WGA Sprint 7,WGA Sprint 8,,,,WGA-1,0|i0000i:,8
+Points expire a year after they are earned,WGA-7,10107,Story,To Do,WGA,Wadi Ghaim app,,,,08/Sep/26 9:00 AM,,2.1,,loyalty,expiry,,,,,,,,,,WGA-1,0|i0000l:,2
+Show the points earned on the receipt,WGA-8,10108,Story,In Review,WGA,Wadi Ghaim app,,Lina Farouk,61a0c1d2e3f4a5b6c7d8e904,09/Sep/26 9:00 AM,,2.1,,loyalty,receipt,,,09/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;The receipt has room for one more line.,,WGA Sprint 7,WGA Sprint 8,,,,WGA-1,0|i0000o:,0.5
+Remind me before a refill runs out,WGA-9,10109,Story,Done,WGA,Wadi Ghaim app,Done,Dana Yassin,61a0c1d2e3f4a5b6c7d8e902,10/Sep/26 9:00 AM,06/Oct/26 4:15 PM,2.1,,reminders,mobile,,,10/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;Tested on both phone sizes.,,WGA Sprint 7,,,,,WGA-2,0|i0000r:,5
+Choose the time of day for reminders,WGA-10,10110,Story,In Progress,WGA,Wadi Ghaim app,,Nadia Haroun,61a0c1d2e3f4a5b6c7d8e906,11/Sep/26 9:00 AM,,2.1,,reminders,settings,,,11/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;Most patients asked for an evening reminder.,,WGA Sprint 7,WGA Sprint 8,,,,WGA-2,0|i0000x:,3
+Turn reminders off for one medicine,WGA-11,10111,Story,To Do,WGA,Wadi Ghaim app,,Nadia Haroun,61a0c1d2e3f4a5b6c7d8e906,12/Sep/26 9:00 AM,,2.1,,reminders,,,,,,WGA Sprint 8,,,,,WGA-2,0|i0000u:,2
+Remind a family member of their refill,WGA-12,10112,Story,Waiting for client,WGA,Wadi Ghaim app,,,,13/Sep/26 9:00 AM,,,,reminders,family,"A patient sets reminders for a family member's refills, with their consent.
+
+_Waiting for the client's answer on how consent is recorded._",,13/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;Waiting for the client’s legal team on consent.,14/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;The client will answer after their board meets.,WGA Sprint 7,WGA Sprint 8,,,,WGA-2,0|i00010:,3
+Reminders in Arabic and English,WGA-13,10113,Story,To Do,WGA,Wadi Ghaim app,,Yousef Karim,61a0c1d2e3f4a5b6c7d8e905,14/Sep/26 9:00 AM,,,,reminders,language,,,,,,,,,,WGA-2,0|i00013:,2
+Find the nearest open branch,WGA-14,10114,Story,In Progress,WGA,Wadi Ghaim app,,Tariq Habib,61a0c1d2e3f4a5b6c7d8e901,15/Sep/26 9:00 AM,,2.1,15/May/27,branches,maps,"Lists the branches open now, nearest first, using the phone's location.
+* Asks before using the location.
+* Works without the location, by city.",18/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e902;branch-finder-map.png;https://jira.supplier.example/secure/attachment/20014/branch-finder-map.png,15/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;The location is asked for only once.,,WGA Sprint 7,WGA Sprint 8,,,WGA-16,WGA-3,0|i00016:,5
+Filter branches by opening hours,WGA-15,10115,Story,To Do,WGA,Wadi Ghaim app,,,,16/Sep/26 9:00 AM,,,,branches,,,,,,,,,,,WGA-3,0|i00019:,3
+Get directions to a branch,WGA-16,10116,Story,To Do,WGA,Wadi Ghaim app,,,,17/Sep/26 9:00 AM,,,,branches,maps,,,,,,,,WGA-14,,WGA-3,0|i0001c:,5
+See which branches have a medicine in stock,WGA-17,10117,Story,To Do,WGA,Wadi Ghaim app,,,,18/Sep/26 9:00 AM,,,,branches,stock,,,18/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;Stock comes from the branches’ systems each night.,,,,,,,WGA-3,0|i0001f:,8
+Call a branch from the app,WGA-18,10118,Story,Done,WGA,Wadi Ghaim app,Done,Sami Odeh,61a0c1d2e3f4a5b6c7d8e903,19/Sep/26 9:00 AM,21/Oct/26 9:30 AM,,,branches,,,,,,WGA Sprint 7,WGA Sprint 8,,,,WGA-3,0|i0001i:,1
+Points counted twice after a refill is cancelled,WGA-19,10119,Bug,Done,WGA,Wadi Ghaim app,Done,Lina Farouk,61a0c1d2e3f4a5b6c7d8e904,20/Sep/26 9:00 AM,20/Oct/26 3:20 PM,2.1,,loyalty,bug,,,20/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;Fixed in the refund step.,,WGA Sprint 8,,,,,WGA-1,0|i0001l:,2
+A reminder arrives a day late after the clocks change,WGA-20,10120,Bug,To Do,WGA,Wadi Ghaim app,,,,01/Sep/26 9:00 AM,,,,reminders,bug,,,,,,,,,,WGA-2,0|i0001o:,1
+The map shows a closed branch as open,WGA-21,10121,Bug,In Review,WGA,Wadi Ghaim app,,Sami Odeh,61a0c1d2e3f4a5b6c7d8e903,02/Sep/26 9:00 AM,,,,branches,bug,Steps: open the branch finder after 10 pm. The {{Al Rawda}} branch shows as open.,03/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e902;closed-branch-shown-open.png;https://jira.supplier.example/secure/attachment/20021/closed-branch-shown-open.png,22/Oct/26 10:00 AM;61a0c1d2e3f4a5b6c7d8e905;The branch’s closing time was read in the wrong time zone.,,WGA Sprint 8,,,,,WGA-3,0|i0001r:,2
+The points balance shows Latin digits in Arabic,WGA-22,10122,Bug,To Do,WGA,Wadi Ghaim app,,,,03/Sep/26 9:00 AM,,,,language,bug,,,,,,,,,,,0|i0001u:,1
+Write the counter staff’s guide to spending points,WGA-23,10123,Sub-task,To Do,WGA,Wadi Ghaim app,,Sami Odeh,61a0c1d2e3f4a5b6c7d8e903,04/Sep/26 9:00 AM,,,,counter,,,,,,,,10106,,,,0|i0001x:,
+Check the receipt printer’s width,WGA-24,10124,Sub-task,Done,WGA,Wadi Ghaim app,Done,Lina Farouk,61a0c1d2e3f4a5b6c7d8e904,05/Sep/26 9:00 AM,19/Oct/26 1:10 PM,,,receipt,,,,,,,,10108,,,,0|i00020:,

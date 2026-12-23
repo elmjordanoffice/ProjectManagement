@@ -1,0 +1,236 @@
+/**
+ * The portfolio (Phase 5c; docs/closure-and-portfolio.md section 6; decisions E125 to E131): each
+ * project of the organisation in counts and health, for its owners, admins and portfolio leads.
+ *
+ * The server works a project's figures out as its manager, from records the leaders do not read, and
+ * records them through `app.record_portfolio_figures`, whose check admits only the keys below, each a
+ * whole number of 0 or more. So the figures are counts, and the budget's three totals as the sponsor
+ * reads them in the currency's smallest unit (owner question 1), and nothing else: no name, no title,
+ * no date and nothing by person (E129).
+ *
+ * Commitments are counted by their dates only (E128): the server builds them with no check-in given,
+ * so no reason from an owner's word (will miss, at risk, stuck today) can be among them, and one held
+ * up is held up only behind a dated reason.
+ */
+import type { Commitment } from './commitments';
+import type { RegisterKind } from './registers';
+import { calendarDaysBetween } from './forecast';
+import { shownStatus, type ProjectStatus, type ShownStatus } from './status';
+
+/** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110, with the closure keys of the join's 0111). */
+export const PORTFOLIO_FIGURE_KEYS = [
+  'commitmentsOpen',
+  'commitmentsDone',
+  'commitmentsOverdue',
+  'commitmentsLandLate',
+  'commitmentsBehind',
+  'risksOpen',
+  'risksNeedAttention',
+  'risksPastReview',
+  'issuesOpen',
+  'issuesPastReview',
+  'assumptionsOpen',
+  'assumptionsPastVerify',
+  'dependenciesOpen',
+  'dependenciesPastNeeded',
+  'lessonsConfirmed',
+  'entriesConfirmed',
+  'decisionsOpen',
+  'decisionsPastDecideBy',
+  'readyNow',
+  'readyTotal',
+  'budgetSpentMinor',
+  'budgetWorkDoneMinor',
+  'budgetForecastMinor',
+  'closureDone',
+  'closureTotal',
+  'packsSent',
+  'packsAnswered',
+  'packsAccepted',
+] as const;
+export type PortfolioFigureKey = (typeof PORTFOLIO_FIGURE_KEYS)[number];
+
+/** The budget's keys: present only where the project has a budget, the forecast only once `app.budget_summary` gives one. */
+export const PORTFOLIO_BUDGET_KEYS = ['budgetSpentMinor', 'budgetWorkDoneMinor', 'budgetForecastMinor'] as const satisfies readonly PortfolioFigureKey[];
+
+type CountKey = Exclude<PortfolioFigureKey, (typeof PORTFOLIO_BUDGET_KEYS)[number]>;
+
+/** A project's figures: every count, and the budget's totals where it has them. */
+export type PortfolioFigures = Record<CountKey, number> & Partial<Record<(typeof PORTFOLIO_BUDGET_KEYS)[number], number>>;
+
+/** Whether a value is a figures object the database admits: only the fixed keys, each count a whole number of 0 or more, each budget amount a whole number. */
+export function validPortfolioFigures(value: unknown): value is Partial<Record<PortfolioFigureKey, number>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  // The budget's three totals are amounts, signed, since credits may exceed costs; every other key is a count.
+  const signed = PORTFOLIO_BUDGET_KEYS as readonly string[];
+  return Object.entries(value).every(([k, v]) => (PORTFOLIO_FIGURE_KEYS as readonly string[]).includes(k) && typeof v === 'number' && Number.isSafeInteger(v) && (v >= 0 || signed.includes(k)));
+}
+
+/**
+ * Where a commitment sits when counted by its dates: done; overdue; landing late by the plan; behind
+ * the plan (or held up by earlier work that is late by its dates); or on time.
+ */
+export type DatedPlace = 'done' | 'overdue' | 'landsLate' | 'behind' | 'onTime';
+
+/** The place of a commitment built with no check-in, by its most serious dated reason. */
+export function datedPlace(c: Pick<Commitment, 'kept' | 'reasons'>): DatedPlace {
+  if (c.kept) return 'done';
+  if (c.reasons.includes('overdue')) return 'overdue';
+  if (c.reasons.includes('lands_late')) return 'landsLate';
+  if (c.reasons.includes('behind') || c.reasons.includes('held_up')) return 'behind';
+  return 'onTime';
+}
+
+/** A confirmed register entry as the figures count it: its kind and what its own rules say of it on the day. */
+export interface CountedEntry {
+  kind: RegisterKind;
+  open: boolean;
+  /** Its date that matters (review on, verify by, needed by) has passed while it is open. */
+  pastItsDate: boolean;
+  /** For a risk, step 3b's one fixed rule; null for other kinds. */
+  needsAttention: boolean | null;
+}
+
+export interface PortfolioInput {
+  /** The project's day the figures are for. */
+  today: string;
+  /** The commitments as built with no check-in given. */
+  commitments: readonly Pick<Commitment, 'kept' | 'reasons'>[];
+  /** Confirmed register entries only. */
+  entries: readonly CountedEntry[];
+  /** The decision log's own decisions (kind `general`), not a client request's or a slip's. */
+  decisions: readonly { open: boolean; decideBy: string | null }[];
+  /** The current stage's readiness: items ready, of those that apply. */
+  readiness: { ready: number; total: number };
+  /** The budget's totals as the sponsor reads them, in the currency's smallest unit; null with no budget line. */
+  budget: { spentMinor: bigint; workDoneMinor: bigint; forecastMinor: bigint | null } | null;
+  /** Closure work: Closing's readiness, items done of those that apply, whatever the current stage (its Handover is met from the packs, E115). */
+  closure: { done: number; total: number };
+  /** The closure packs sent, each with whether it was answered and whether accepted (in the app) or signed (on paper). */
+  packs: readonly { answered: boolean; accepted: boolean }[];
+}
+
+/** An amount in the currency's smallest unit, signed: credits may take a total below nought. */
+const minor = (amount: bigint): number => {
+  const n = Number(amount);
+  if (!Number.isSafeInteger(n)) throw new RangeError('amount');
+  return n;
+};
+
+/** A project's figures, from its records as its manager reads them. */
+export function portfolioFigures(input: PortfolioInput): PortfolioFigures {
+  const places = input.commitments.map(datedPlace);
+  const count = (p: DatedPlace) => places.filter((x) => x === p).length;
+  const of = (kind: RegisterKind) => input.entries.filter((e) => e.kind === kind);
+  const open = (kind: RegisterKind) => of(kind).filter((e) => e.open);
+  const past = (kind: RegisterKind) => open(kind).filter((e) => e.pastItsDate).length;
+  const decisions = input.decisions.filter((d) => d.open);
+  const figures: PortfolioFigures = {
+    commitmentsOpen: places.length - count('done'),
+    commitmentsDone: count('done'),
+    commitmentsOverdue: count('overdue'),
+    commitmentsLandLate: count('landsLate'),
+    commitmentsBehind: count('behind'),
+    risksOpen: open('risk').length,
+    risksNeedAttention: open('risk').filter((e) => e.needsAttention === true).length,
+    risksPastReview: past('risk'),
+    issuesOpen: open('issue').length,
+    issuesPastReview: past('issue'),
+    assumptionsOpen: open('assumption').length,
+    assumptionsPastVerify: past('assumption'),
+    dependenciesOpen: open('dependency').length,
+    dependenciesPastNeeded: past('dependency'),
+    lessonsConfirmed: of('lesson').length,
+    entriesConfirmed: input.entries.length,
+    decisionsOpen: decisions.length,
+    decisionsPastDecideBy: decisions.filter((d) => d.decideBy !== null && d.decideBy < input.today).length,
+    readyNow: input.readiness.ready,
+    readyTotal: input.readiness.total,
+    closureDone: input.closure.done,
+    closureTotal: input.closure.total,
+    packsSent: input.packs.length,
+    packsAnswered: input.packs.filter((p) => p.answered).length,
+    packsAccepted: input.packs.filter((p) => p.answered && p.accepted).length,
+  };
+  if (input.budget) {
+    figures.budgetSpentMinor = minor(input.budget.spentMinor);
+    figures.budgetWorkDoneMinor = minor(input.budget.workDoneMinor);
+    if (input.budget.forecastMinor !== null) figures.budgetForecastMinor = minor(input.budget.forecastMinor);
+  }
+  return figures;
+}
+
+/** Commitments by their dates, as the portfolio's bar draws them: done, on time, behind, and late (overdue or landing late). */
+export interface DatedCommitments {
+  done: number;
+  onTime: number;
+  behind: number;
+  late: number;
+  open: number;
+}
+
+export function datedCommitments(f: Pick<PortfolioFigures, 'commitmentsOpen' | 'commitmentsDone' | 'commitmentsOverdue' | 'commitmentsLandLate' | 'commitmentsBehind'>): DatedCommitments {
+  const late = f.commitmentsOverdue + f.commitmentsLandLate;
+  return { done: f.commitmentsDone, onTime: Math.max(0, f.commitmentsOpen - late - f.commitmentsBehind), behind: f.commitmentsBehind, late, open: f.commitmentsOpen };
+}
+
+/** Worst first, as the sponsor's list orders projects (docs/reports-and-sponsor.md section 11.4): off track, at risk, on track, no status yet. */
+export const WORST_FIRST: Record<ProjectStatus, number> = { off_track: 0, at_risk: 1, on_track: 2 };
+
+/** The order of the portfolio's rows: worst first, then the nearest contract date, then the name. */
+export function worstFirst(a: { status: ProjectStatus | null; contract: string | null; name: string }, b: { status: ProjectStatus | null; contract: string | null; name: string }): number {
+  return (
+    (a.status ? WORST_FIRST[a.status] : 3) - (b.status ? WORST_FIRST[b.status] : 3) ||
+    (a.contract ?? '9999-12-31').localeCompare(b.contract ?? '9999-12-31') ||
+    a.name.localeCompare(b.name)
+  );
+}
+
+/**
+ * A project's finish as the portfolio draws it: its contract date, and its likely finish or, once its key date's
+ * milestone is done, the day it was done. `doneOn` is the status rule's own finish for a finished project (E144,
+ * `finishedOf` in forecast.ts): its actual finish, else its recorded acceptance or delivery, never a planned date.
+ */
+export interface PortfolioFinish {
+  contract: string | null;
+  likely: string | null;
+  doneOn: string | null;
+}
+
+/**
+ * The finish the portfolio reads, by the status rule (E144): the done day once the key date's milestone is done,
+ * whatever the likely date says, else the likely finish; where it falls against the contract date; and, once done,
+ * the calendar days from the contract date, as every screen words it ("34 days after its contract date").
+ */
+export function portfolioFinish(f: PortfolioFinish): { at: string | null; done: boolean; side: 'before' | 'on' | 'after' | null; doneDays: number | null } {
+  const done = f.doneOn !== null;
+  const at = done ? f.doneOn : f.likely;
+  const side = !f.contract || !at ? null : at === f.contract ? 'on' : at < f.contract ? 'before' : 'after';
+  return { at, done, side, doneDays: done && f.contract ? calendarDaysBetween(f.contract, f.doneOn!) : null };
+}
+
+/** Where the finish falls against the contract date; null with no contract date, or no likely finish while not done. */
+export function finishSide(f: PortfolioFinish): 'before' | 'on' | 'after' | null {
+  return portfolioFinish(f).side;
+}
+
+/** The status a row shows: "Finished" once its key date's milestone is done with nothing counting, as every screen (shownStatus). */
+export function portfolioStatus(row: PortfolioFinish & { status: ProjectStatus | null }): ShownStatus | null {
+  return row.status ? shownStatus(row.status, row.doneOn !== null) : null;
+}
+
+/**
+ * The counts the page's sentence and the visual's title read: how many projects, off track and at
+ * risk; how many not yet finished are likely to finish after their contract date; and how many are
+ * likely to finish, or finished, after it.
+ */
+export function portfolioCounts(rows: readonly (PortfolioFinish & { status: ProjectStatus | null })[]): { n: number; off: number; risk: number; likelyAfter: number; after: number } {
+  const after = rows.filter((r) => finishSide(r) === 'after');
+  return {
+    n: rows.length,
+    off: rows.filter((r) => r.status === 'off_track').length,
+    risk: rows.filter((r) => r.status === 'at_risk').length,
+    likelyAfter: after.filter((r) => r.doneOn === null).length,
+    after: after.length,
+  };
+}

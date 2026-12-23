@@ -9,6 +9,15 @@ export function web(style: Record<string, unknown>): ViewStyle & TextStyle {
   return (Platform.OS === 'web' ? style : {}) as ViewStyle & TextStyle;
 }
 
+/** Brings a part of the page, by its id, into view below the bar along the top of the page (web only). */
+export function scrollToPart(id: string, reduceMotion: boolean): void {
+  if (typeof document === 'undefined') return;
+  const part = document.getElementById(id);
+  if (!part) return;
+  part.style.scrollMarginTop = '96px';
+  part.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
 /** Web-only DOM props (dir, lang, aria attributes RN does not type). */
 export function domProps(props: Record<string, string | number | boolean | undefined>): object {
   return Platform.OS === 'web' ? props : {};

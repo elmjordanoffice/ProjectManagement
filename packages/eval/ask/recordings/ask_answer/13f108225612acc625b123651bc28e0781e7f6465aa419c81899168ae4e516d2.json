@@ -1,0 +1,29 @@
+{
+  "key": "13f108225612acc625b123651bc28e0781e7f6465aa419c81899168ae4e516d2",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.781Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "لا يتجاوز مجموع الغرامات ١٠٪ من القيمة الإجمالية للعقد وفق البند ٧-٣.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "لا يتجاوز مجموع الغرامات المفروضة على المقاول عشرة في المئة (١٠٪) من القيمة الإجمالية للعقد."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

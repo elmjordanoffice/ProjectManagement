@@ -1,0 +1,98 @@
+{
+  "key": "cb239ad8e71f74c8c3c23e097d6aaecbfa1ab9f898587c53b80febe4729b0fa5",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.749Z",
+  "output": {
+    "ways": [
+      {
+        "title": "ينتظر العمل الحرج حين يغيب شخص واحد.",
+        "how": "إن غاب Samir Adel تنتظر 6 مهام حرجة.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "مشاركة المعرفة بهذه المهام",
+            "moves": "يتطلب وقتًا من الفريق",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط لمن يغطي العمل",
+            "moves": "يُبقي العمل الحرج ماضيًا",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "تتأخر التراخيص.",
+        "how": "التراخيص مطلوبة قريبًا ولم يُسجَّل شيء.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "طلب إفادة الآن",
+            "moves": "يضع السجل على موعد",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "إيقاف المهمة في آلة الزمن",
+            "moves": "يبيّن ما يتحرك إن تأخر",
+            "refs": [
+              "S2"
+            ],
+            "tries": "dependency",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "تقصّر العطل الجدول دون أن تُرى.",
+        "how": "لا عطلة مُدخلة.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "إدخال العطل في التقويم",
+            "moves": "ينقل كل موعد لاحق إلى حيث يمكن",
+            "refs": [
+              "S3"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة العطل في آلة الزمن",
+            "moves": "يبيّن المواعيد التي تتحرك",
+            "refs": [
+              "S3"
+            ],
+            "tries": "days_off",
+            "trySign": "S3"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

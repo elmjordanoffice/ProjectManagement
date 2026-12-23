@@ -1,31 +1,62 @@
 /**
  * "Due" and "planned" (UX-04). "Due" is only ever the agreed date: the contract's deadline, or else
- * the date in the saved baseline. The plan's own date is "planned". When they fall on the same day
- * only "Due" shows; with no agreed date only "Planned". A planned date later than the due date is
- * the part shown in red, because that gap is the point: the plan is later than the promise.
+ * the date in the saved baseline. The plan's own date is "planned" while it is still to come; once it
+ * has passed with the work undone it reads "was planned for", so no passed day is given as if it were
+ * coming. When they fall on the same day only "Due" shows; with no agreed date only the planned one. A
+ * planned date later than the due date is the part shown in red, because that gap is the point: the
+ * plan is later than the promise. The key date's planned day is never said: when it lands is the
+ * project's finish (src/plan/finish.ts).
  */
-import { interpolate, type Locale } from '@almodeer/i18n';
+import { doneText, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
 import type { DetailPart } from '../commitments/DetailLine';
+import type { PlanSnapshot, PlanTask } from './data';
 import { day, durationToFinish } from './format';
 
-type Words = { due: string; planned: string; plannedOnly: string };
+type Words = { due: string; planned: string; plannedOnly: string; wasPlanned: string; wasPlannedOnly: string };
 
-/** The agreed date of a task in the plan, or null when nothing was agreed for it. */
-export function agreedDate(task: { deadline: string | null; baseline: { finish: string } | null }): string | null {
-  return task.deadline ?? task.baseline?.finish ?? null;
+/** The agreed date of a task in the plan, or null when nothing was agreed for it (`dueOf`). */
+export function agreedDate(task: Pick<PlanTask, 'due' | 'dueSource'>): string | null {
+  return task.dueSource === 'plan' ? null : task.due;
 }
 
-/**
- * The parts of a "Due 18 Apr · planned 25 Apr" line. `overdue` marks the due date itself red, for
- * work past it and not done.
- */
-export function dueParts(locale: Locale, words: Words, due: string | null, planned: string, overdue: boolean): DetailPart[] {
-  const plannedText = (template: string) => interpolate(template, { date: day(locale, planned, 'short') });
-  if (!due) return [{ text: plannedText(words.plannedOnly), late: overdue }];
-  const dueText = { text: interpolate(words.due, { date: day(locale, due, 'short') }), late: overdue };
-  if (due === planned) return [dueText];
-  return [dueText, { text: plannedText(words.planned), late: planned > due }];
+/** A task's dates on its row, card or table line, as the plan snapshot holds them. */
+export const taskDates = (locale: Locale, m: Messages, snapshot: Pick<PlanSnapshot, 'today' | 'keyDate'>, task: PlanTask): DetailPart[] =>
+  dueParts(locale, m.tasks, {
+    due: agreedDate(task),
+    planned: task.finish,
+    today: snapshot.today,
+    overdue: task.late,
+    done: task.status === 'done',
+    doneOn: task.doneOn,
+    key: task.id === snapshot.keyDate?.taskId,
+  });
+
+/** What a row's dates are said from. */
+export interface RowDates {
+  /** The agreed date; null when nothing was agreed. */
+  due: string | null;
+  /** The plan's own finish. */
+  planned: string;
+  today: string;
+  /** Marks the due date itself red, for work past it and not done. */
+  overdue: boolean;
+  done?: boolean;
+  /** The day it was done, where the reader has it. */
+  doneOn?: string | null;
+  /** It carries the contract's finish date. */
+  key?: boolean;
+}
+
+/** The parts of a "Due 18 Apr · planned 25 Apr" line. */
+export function dueParts(locale: Locale, words: Words, d: RowDates): DetailPart[] {
+  const due: DetailPart[] = d.due ? [{ text: interpolate(words.due, { date: day(locale, d.due, 'short') }), late: d.overdue }] : [];
+  // What is done was planned for a day that no longer matters: its agreed date, or else the day it was done.
+  if (d.done) return d.due ? due : d.doneOn ? [doneText(locale, d.doneOn, 'short')] : [];
+  if (d.key || d.due === d.planned) return due;
+  const passed = d.planned < d.today;
+  const template = d.due ? (passed ? words.wasPlanned : words.planned) : passed ? words.wasPlannedOnly : words.plannedOnly;
+  return [...due, { text: interpolate(template, { date: day(locale, d.planned, 'short') }), late: d.due ? d.planned > d.due : d.overdue }];
 }
 
 /**

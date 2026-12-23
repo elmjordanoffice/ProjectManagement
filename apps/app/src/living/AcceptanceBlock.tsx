@@ -60,7 +60,7 @@ function useOutcomeToast() {
   const router = useRouter();
   return (payment: ComposeOutcome) => {
     if (!payment) return;
-    if (payment.ok) toast.success(t.m.acceptance.paymentComposed, { label: t.m.payment.open, run: () => router.push(`/documents/outgoing/${payment.id}`) });
+    if (payment.ok) toast.success(t.m.acceptance.paymentComposed, { label: t.m.payment.open, run: () => router.push(`/plan/documents/outgoing/${payment.id}`) });
     else toast.error(interpolate(t.m.acceptance.paymentNotComposed, { reason: t.m.payment.problems[payment.problem] }));
   };
 }
@@ -143,7 +143,7 @@ function DeliverForm({ data }: { data: ForTask }) {
             ...data.rules.map((r) => ({
               value: r.id,
               label: r.label,
-              hint: [r.offset ? offsetWords(t.locale, t.m, r.offset) : null, r.clause ? sourceWords(t.m, { kind: 'clause', clause: r.clause }) : null].filter(Boolean).join(' · ') || undefined,
+              hint: [r.offset ? offsetWords(t.locale, t.m, r.offset) : null, r.clause ? sourceWords(t.locale, t.m, { kind: 'clause', clause: r.clause }) : null].filter(Boolean).join(' · ') || undefined,
             })),
             { value: NONE, label: a.noReviewRule },
           ]}
@@ -166,7 +166,7 @@ function DeliverForm({ data }: { data: ForTask }) {
               ...data.paymentTerms.map((p) => ({
                 value: p.fact.id,
                 label: p.fact.label,
-                hint: [p.clause ? sourceWords(t.m, { kind: 'clause', clause: p.clause }) : null, p.quotes[0] ? `“${isolate(p.quotes[0].quote)}”` : null].filter(Boolean).join(' · ') || undefined,
+                hint: [p.clause ? sourceWords(t.locale, t.m, { kind: 'clause', clause: p.clause }) : null, p.quotes[0] ? `“${isolate(p.quotes[0].quote)}”` : null].filter(Boolean).join(' · ') || undefined,
               })),
               { value: NONE, label: a.instalmentNone },
             ]}
@@ -258,7 +258,7 @@ function DeliveryView({ data, delivery: d }: { data: ForTask; delivery: Delivery
           <Text variant="footnote">
             {interpolate(a.request, { number: String(d.request.sequence), status: t.m.outgoing.statuses[d.request.status as keyof typeof t.m.outgoing.statuses] ?? d.request.status })}
           </Text>
-          <Button label={t.m.payment.open} size="small" variant="quiet" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push(`/documents/outgoing/${d.request!.id}`)} />
+          <Button label={t.m.payment.open} size="small" variant="quiet" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push(`/plan/documents/outgoing/${d.request!.id}`)} />
         </View>
       ) : null}
       {frozen ? (

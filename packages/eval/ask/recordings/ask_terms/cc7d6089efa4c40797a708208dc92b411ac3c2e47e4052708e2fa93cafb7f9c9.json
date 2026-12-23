@@ -1,0 +1,20 @@
+{
+  "key": "cc7d6089efa4c40797a708208dc92b411ac3c2e47e4052708e2fa93cafb7f9c9",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.841Z",
+  "output": {
+    "terms": [
+      "scope disputes",
+      "Annex A",
+      "نزاعات النطاق"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -22,6 +22,7 @@ import { CheckIn } from './CheckIn';
 import { DetailLine } from './DetailLine';
 import { useCommitments, useDrafts, type Commitment } from './data';
 import { commitmentDates, reasonText } from './estimate';
+import { waitingOnMe } from './waiting';
 
 function Panel({ children, label }: { children: React.ReactNode; label: string }) {
   const t = useTheme();
@@ -48,7 +49,7 @@ function Panel({ children, label }: { children: React.ReactNode; label: string }
  * One person who waits on the viewer. Waiting on one commitment, the row names it and opens it;
  * on several, it opens a short list of them by due date, each opening its commitment (UX-27).
  */
-function WaitingRow({ name, tasks, onOpen }: { name: string; tasks: Commitment[]; onOpen: (taskId: string) => void }) {
+function WaitingRow({ name, tasks, today, onOpen }: { name: string; tasks: Commitment[]; today: string; onOpen: (taskId: string) => void }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   const phone = t.layout === 'phone';
@@ -103,7 +104,7 @@ function WaitingRow({ name, tasks, onOpen }: { name: string; tasks: Commitment[]
                 <Text variant="footnote" weight="600" numberOfLines={1} autoDirection>
                   {c.name}
                 </Text>
-                <DetailLine variant="caption" numberOfLines={1} parts={commitmentDates(t.locale, t.m, c)} />
+                <DetailLine variant="caption" numberOfLines={1} parts={commitmentDates(t.locale, t.m, c, today)} />
               </Press>
             </View>
           ))}
@@ -154,8 +155,9 @@ export function WhatMattersNow() {
   const draftFor = new Map((drafts.data ?? []).map((d) => [d.taskId, d]));
   const focus = new Set(mine.focus);
   const next = mine.next ? index.get(mine.next) : undefined;
-  const nextReason = next ? reasonText(t.locale, t.m, next, nameOf) : null;
+  const nextReason = next ? reasonText(t.locale, next, nameOf, me) : null;
   const open = mine.mine.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
+  const waiting = waitingOnMe(data);
   const iWaitOn = mine.iWaitOn.map((id) => index.get(id)).filter((c): c is Commitment => !!c);
   if (asking.current.projectId !== (project?.id ?? null)) asking.current = { projectId: project?.id ?? null, ids: new Set() };
   for (const c of open) if (checkInReason(c, me, data.today)) asking.current.ids.add(c.taskId);
@@ -177,8 +179,9 @@ export function WhatMattersNow() {
           confidence: owner?.confidence ?? null,
           self: true,
           checkedOn: owner?.checkedOn ?? null,
-          planned: c.finish,
+          dates: commitmentDates(t.locale, t.m, c, data.today),
           overdue: c.overdue,
+          waitsFor: c.heldUp && c.overdue ? reasonText(t.locale, c, nameOf, me) : null,
           expectedOn: owner?.expectedOn ?? null,
           today: data.today,
           note: owner?.note ?? null,
@@ -213,7 +216,7 @@ export function WhatMattersNow() {
             <Text variant="headline" autoDirection>
               {next.name}
             </Text>
-            <DetailLine parts={[...commitmentDates(t.locale, t.m, next), nextReason]} />
+            <DetailLine parts={[...commitmentDates(t.locale, t.m, next, data.today), nextReason]} />
           </Press>
         ) : (
           <View style={{ gap: space[1] }}>
@@ -230,16 +233,17 @@ export function WhatMattersNow() {
             <Text variant="headline" weight="600" level={3}>
               {t.m.now.waitingOnYou}
             </Text>
-            {mine.waitingOnMe.length === 0 ? (
+            {waiting.length === 0 ? (
               <Text variant="footnote" tone="muted">
                 {t.m.now.nobodyWaiting}
               </Text>
             ) : (
               <View role="list" style={{ gap: space[1] }}>
-                {mine.waitingOnMe.map((w) => (
+                {waiting.map((w) => (
                   <WaitingRow
                     key={w.personId}
                     name={nameOf(w.personId)}
+                    today={data.today}
                     tasks={w.taskIds
                       .map((id) => index.get(id))
                       .filter((c): c is Commitment => !!c)
@@ -274,7 +278,7 @@ export function WhatMattersNow() {
                       <DetailLine
                         variant="caption"
                         numberOfLines={1}
-                        parts={[interpolate(t.m.now.from, { names: names(t.locale, c.owners.map((o) => nameOf(o.personId))) }), ...commitmentDates(t.locale, t.m, c)]}
+                        parts={[interpolate(t.m.now.from, { names: names(t.locale, c.owners.map((o) => nameOf(o.personId))) }), ...commitmentDates(t.locale, t.m, c, data.today)]}
                       />
                     </Press>
                   </View>

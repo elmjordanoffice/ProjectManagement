@@ -1,0 +1,21 @@
+{
+  "key": "32f18a9383cee518485716d334e6c37003aa429ecf8b9fe3b09f6143287bde4c",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.225Z",
+  "output": {
+    "habit": "When an issue comes, look for the risk that should have named it, and raise it now.",
+    "reasoning": "The gateway outage came as an issue with no risk raised before it.",
+    "facts": [
+      "F1"
+    ],
+    "from": "H4"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

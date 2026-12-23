@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import type { RiskReason } from './commitments';
+import { datedReasons, daysLate, dueOf, isAtRisk, isLate, isLateOrAtRisk, isStuck, placeOf, troubleOf, waitingOnOf, type TroubleTask } from './trouble';
+
+const TODAY = '2027-03-10';
+
+const piece = (id: string, over: Partial<TroubleTask> = {}): TroubleTask => ({ id, status: 'not_started', finish: '2027-03-20', deadline: null, baselineFinish: null, progress: 'on_track', waitingOn: [], ...over });
+
+describe('due', () => {
+  it('is the contract\'s deadline, else the baseline, else the plan', () => {
+    const all = { deadline: '2027-04-30', baselineFinish: '2027-04-18', finish: '2027-04-25' };
+    expect(dueOf(all)).toEqual({ due: '2027-04-30', dueSource: 'deadline' });
+    expect(dueOf({ ...all, deadline: null })).toEqual({ due: '2027-04-18', dueSource: 'baseline' });
+    expect(dueOf({ ...all, deadline: null, baselineFinish: null })).toEqual({ due: '2027-04-25', dueSource: 'plan' });
+  });
+
+  it('is nothing for an item of continuous flow in progress with no deadline, which is never late', () => {
+    const item = { deadline: null, baselineFinish: null, finish: '2027-03-01', inProgressSince: '2027-02-01' };
+    expect(dueOf(item)).toEqual({ due: null, dueSource: null });
+    expect(isLate({ status: 'in_progress', due: null }, TODAY)).toBe(false);
+    expect(dueOf({ ...item, deadline: '2027-03-05' })).toEqual({ due: '2027-03-05', dueSource: 'deadline' });
+    expect(troubleOf([piece('f', { ...item, status: 'in_progress' })], TODAY).get('f')).toMatchObject({ due: null, late: false, landsLateBy: 0 });
+  });
+});
+
+describe('late', () => {
+  it('is not done and past the due date, in calendar days; due today is not late', () => {
+    expect(isLate({ status: 'in_progress', due: '2027-03-09' }, TODAY)).toBe(true);
+    expect(isLate({ status: 'in_progress', due: TODAY }, TODAY)).toBe(false);
+    expect(isLate({ status: 'done', due: '2027-03-01' }, TODAY)).toBe(false);
+    // 10 February to 10 March, over four weekends: 28 days, not 20.
+    expect(daysLate({ status: 'in_progress', due: '2027-02-10' }, TODAY)).toBe(28);
+    expect(daysLate({ status: 'in_progress', due: '2027-04-10' }, TODAY)).toBe(0);
+  });
+
+  it('is told by the due date and never by the planned finish the schedule engine reads', () => {
+    // Planned to finish on 28 February, due on 30 April: past its planned day, and not late.
+    const t = troubleOf([piece('m', { deadline: '2027-04-30', finish: '2027-02-28', status: 'in_progress', progress: 'late' })], TODAY).get('m')!;
+    expect(t).toMatchObject({ late: false, daysLate: 0, behind: true });
+  });
+});
+
+describe('waiting and held up', () => {
+  it('waits for what comes before it by a finish-to-start link until it is done, and by a start-to-start link until it starts', () => {
+    const status = { done: 'done', started: 'in_progress', idle: 'not_started' } as const;
+    const of = (id: string) => status[id as keyof typeof status];
+    const from = (type: 'FS' | 'SS' | 'FF' | 'SF') => waitingOnOf(['done', 'started', 'idle', 'gone'].map((predecessorId) => ({ predecessorId, type })), of);
+    expect(from('FS')).toEqual(['started', 'idle']);
+    expect(from('SS')).toEqual(['idle']);
+    expect(from('FF')).toEqual([]);
+    expect(from('SF')).toEqual([]);
+  });
+
+  it('is held up when its own date has passed, or what it waits for is late; waiting on work that is on time holds nothing up', () => {
+    const t = troubleOf(
+      [
+        piece('late', { baselineFinish: '2027-03-01', status: 'in_progress' }),
+        piece('fine', { status: 'in_progress' }),
+        piece('next', { finish: '2027-04-01', waitingOn: ['late'] }),
+        piece('further', { finish: '2027-04-10', waitingOn: ['next'] }),
+        piece('ownDate', { baselineFinish: '2027-03-05', waitingOn: ['fine'] }),
+        piece('calm', { finish: '2027-04-01', waitingOn: ['fine'] }),
+        // Once it has begun, nothing holds it back, however late what came before it is.
+        piece('begun', { finish: '2027-04-01', status: 'in_progress', waitingOn: ['late'] }),
+      ],
+      TODAY,
+    );
+    expect([...t].filter(([, x]) => x.waiting).map(([id]) => id)).toEqual(['next', 'further', 'ownDate', 'calm']);
+    expect([...t].filter(([, x]) => x.heldUp).map(([id]) => id)).toEqual(['next', 'ownDate']);
+  });
+
+  it('is held up by work further back once the plan lands it late because of it', () => {
+    const t = troubleOf(
+      [piece('late', { baselineFinish: '2027-03-01', status: 'in_progress' }), piece('next', { waitingOn: ['late'] }), piece('end', { deadline: '2027-04-01', finish: '2027-04-08', waitingOn: ['next'] })],
+      TODAY,
+    );
+    expect(t.get('end')).toMatchObject({ late: false, landsLateBy: 7, heldUp: true });
+  });
+
+  it('is not called behind while it waits', () => {
+    const t = troubleOf([piece('fine', { status: 'in_progress' }), piece('w', { waitingOn: ['fine'], progress: 'behind' }), piece('alone', { progress: 'behind' })], TODAY);
+    expect([t.get('w')!.behind, t.get('alone')!.behind]).toEqual([false, true]);
+  });
+});
+
+describe('late, at risk and stuck, by reasons', () => {
+  const c = (reasons: RiskReason[], over = {}) => ({ kept: false, overdue: reasons.includes('overdue'), reasons, percentComplete: 0, start: '2027-06-01', ...over });
+
+  it('is late or at risk, never both', () => {
+    expect([isAtRisk(c(['overdue', 'at_risk'])), isLateOrAtRisk(c(['overdue', 'at_risk']))]).toEqual([false, true]);
+    expect([isAtRisk(c(['lands_late'])), isLateOrAtRisk(c(['lands_late']))]).toEqual([true, true]);
+    expect([isAtRisk(c([])), isLateOrAtRisk(c([]))]).toEqual([false, false]);
+    expect([isAtRisk(c(['at_risk'], { kept: true })), isLateOrAtRisk(c(['at_risk'], { kept: true }))]).toEqual([false, false]);
+  });
+
+  it('is at risk while the plan lands it after its due date, and late once that date has passed', () => {
+    const t = piece('his', { deadline: '2027-04-18', finish: '2027-04-25', status: 'in_progress' });
+    expect(troubleOf([t], '2027-04-18').get('his')).toMatchObject({ late: false, landsLateBy: 7 });
+    expect(troubleOf([t], '2027-04-19').get('his')).toMatchObject({ late: true, daysLate: 1, landsLateBy: 0 });
+  });
+
+  it('is stuck only when a person said something blocks them', () => {
+    expect(isStuck(c(['stuck_today']))).toBe(true);
+    expect(isStuck(c(['overdue', 'held_up', 'will_miss']))).toBe(false);
+    expect(isAtRisk(c(['stuck_today']))).toBe(true);
+  });
+
+  it('tells the sponsor the dated reasons alone', () => {
+    expect(datedReasons(['overdue', 'will_miss', 'lands_late', 'at_risk', 'stuck_today', 'held_up', 'behind'])).toEqual(['overdue', 'lands_late', 'held_up', 'behind']);
+  });
+
+  it('has one place: done, late, at risk, on track, or later', () => {
+    expect(placeOf(c([], { kept: true }), TODAY)).toBe('done');
+    expect(placeOf(c(['overdue']), TODAY)).toBe('late');
+    // At risk before it starts: it does not hide among the work to come.
+    expect(placeOf(c(['will_miss']), TODAY)).toBe('at_risk');
+    expect(placeOf(c([]), TODAY)).toBe('later');
+    expect(placeOf(c([], { start: TODAY }), TODAY)).toBe('on_track');
+    expect(placeOf(c([], { percentComplete: 5 }), TODAY)).toBe('on_track');
+    // For the sponsor, an owner's own mark places nothing.
+    expect(placeOf(c(['will_miss']), TODAY, true)).toBe('later');
+    expect(placeOf(c(['will_miss', 'held_up']), TODAY, true)).toBe('at_risk');
+  });
+});

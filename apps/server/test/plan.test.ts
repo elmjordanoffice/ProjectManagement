@@ -108,12 +108,16 @@ describe('one schedule story', () => {
   it('names the date the header leads with, where the plan ends, and a deadline passed with the work unfinished', async () => {
     const p = await plan(await as('layla'));
     // Go-live carries the contract's finish date; the plan's own end is the warranty handover.
-    expect(p.keyDate).toEqual({ taskId: planId('m6'), name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', planned: '2027-08-22', late: false });
-    expect(p.planEnd).toEqual({ finish: '2027-09-26', phase: 'Warranty and handover' });
+    expect(p.keyDate).toEqual({ taskId: planId('m6'), name: 'Go-live', deadline: '2027-08-31', source: 'Clause 4.4', planned: '2027-08-22', late: false, expected: '2027-09-26', doneOn: null });
+    const after = (await (await as('layla')).plan.moveUnfinishedPreview.query({ projectId: DEMO.project })).planEnd.after;
+    expect(p.planEnd).toEqual({ finish: '2027-09-26', phase: 'Warranty and handover', expected: after });
     // The milestone is still planned for 28 February, but 7 March has passed and it has not happened.
     const m2 = p.tasks.find((t) => t.id === planId('m2'))!;
     expect(m2).toMatchObject({ finish: '2027-02-28', deadline: '2027-03-07', deadlineMissed: true, deadlineSource: 'Annex B, M2' });
-    expect(p.counts.deadlinesMissed).toBe(1);
+    expect(p.counts).toMatchObject({ datesMissed: 1, datesExpectedMissed: 5 });
+    // The critical path runs through two tasks already done: they hold nothing up, so the count leaves them out.
+    expect(p.tasks.filter((x) => !x.summary && x.critical)).toHaveLength(16);
+    expect(p.counts).toMatchObject({ late: 5, behind: 0, critical: 14 });
     // The contract gives two dates for the release, open with the client.
     expect(p.tasks.find((t) => t.id === planId('m4'))!).toMatchObject({
       deadline: '2027-06-15',
@@ -125,12 +129,10 @@ describe('one schedule story', () => {
     expect(p.counts.behind).toBe(p.tasks.filter((t) => !t.summary && t.progress === 'behind').length - behindAndWaiting.length);
   });
 
-  it('gives the key date to everyone who sees the plan, and nothing to anyone else', async () => {
-    for (const user of ['layla', 'omar', 'yousef'] as const) {
-      expect([user, (await (await as(user)).plan.keyDate.query({ projectId: DEMO.project }))?.planned]).toEqual([user, '2027-08-22']);
-    }
-    for (const user of ['salma', 'rami', 'faris'] as const) {
-      expect([user, await (await as(user)).plan.keyDate.query({ projectId: DEMO.project })]).toEqual([user, null]);
+  it('gives the key date to everyone who sees the plan', async () => {
+    for (const user of ['omar', 'yousef'] as const) {
+      const { keyDate } = await plan(await as(user));
+      expect([user, keyDate?.planned, keyDate?.expected]).toEqual([user, '2027-08-22', '2027-09-26']);
     }
   });
 
@@ -194,11 +196,21 @@ describe('moving unfinished work to after today', () => {
     // Other plans have no such dates.
     expect((await (await as('layla')).plans.get.query({ projectId: DEMO.project, kind: 'charter' })).lateWork).toBe(0);
     const content = { language: 'en' as const, sections: Object.fromEntries(sectionsOf('schedule').map((d) => [d.key, emptySection(d)])) };
-    const source = { kind: 'schedule' as const, content, number: 1, status: 'draft' as const, approvedBy: null, approvedAt: null, project: { name: 'Portal', code: 'P', client: null }, today: TODAY };
+    const source = { kind: 'schedule' as const, content, number: 1, status: 'draft' as const, approvedBy: null, approvedOn: null, project: { name: 'Portal', code: 'P', client: null }, today: TODAY };
     expect(layoutPlan({ ...source, lateWork: 8 }, 'en').warning).toBe('Planned dates assume late work catches up. 8 unfinished tasks are still planned before today.');
     expect(layoutPlan({ ...source, lateWork: 8 }, 'ar').warning).toContain(messages('ar').plans.lateWarning);
     expect(layoutPlan({ ...source, lateWork: 0 }, 'en').warning).toBeNull();
     expect(renderHtml(layoutPlan({ ...source, lateWork: 8 }, 'en'))).toContain('class="warning"');
+  });
+
+  it('gives anyone who reads the plan the day the key date is expected if the rest goes to plan', async () => {
+    const preview = await (await as('layla')).plan.moveUnfinishedPreview.query({ projectId: DEMO.project });
+    for (const user of ['layla', 'yousef', 'omar'] as const) {
+      const { keyDate } = await plan(await as(user));
+      expect([user, keyDate!.planned, keyDate!.expected]).toEqual([user, '2027-08-22', preview.keyDate!.after]);
+    }
+    // A client representative reads no plan, so no date it only expects.
+    expect((await refusal(plan(await as('salma')))).code).toBe('FORBIDDEN');
   });
 
   it('only the project manager may preview or move work', async () => {
@@ -324,10 +336,17 @@ describe('editing the plan', () => {
     expect(added.wbs).toBe('2.3');
     expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.4');
 
-    await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: id, version: added.version }] });
+    const { trashId } = await api.plan.deleteTasks.mutate({ projectId: DEMO.project, tasks: [{ taskId: id, version: added.version }] });
     p = await plan(api);
     expect(p.tasks).toHaveLength(34);
     expect(p.tasks.find((t) => t.id === planId('ux'))!.wbs).toBe('2.3');
+
+    // A link to it says what it was, and its way back to the one who deleted it; to the client there never was one.
+    const told = { projectId: DEMO.project, name: added.name, deletedBy: 'Layla Haddad' };
+    expect(await api.plan.deletedTask.query({ taskId: id })).toEqual({ ...told, deletedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), trashId });
+    expect(await (await as('yousef')).plan.deletedTask.query({ taskId: id })).toMatchObject({ ...told, trashId: null });
+    for (const who of ['salma', 'rami'] as const) expect(await (await as(who)).plan.deletedTask.query({ taskId: id })).toBeNull();
+    expect(await api.plan.deletedTask.query({ taskId: planId('ux') })).toBeNull();
   });
 
   it('the quick add places a task from today with its due date and person, in one change, for managers only', async () => {
@@ -538,6 +557,23 @@ describe('assigning and workload', () => {
     expect(mine.scope).toBe('mine');
     expect(mine.people.map((p) => p.personId)).toEqual([DEMO.people.yousef]);
     expect((await refusal((await as('omar')).tasks.workload.query({ projectId: DEMO.project }))).code).toBe('FORBIDDEN');
+  });
+
+  it('counts late work on the days it still needs, for the part not done', async () => {
+    // Dana's prototype is half done and its fifteen planned days ended on 10 February. Its other half takes
+    // eight working days from today, Wednesday 10 March: two this week, five the next and one after it.
+    const layla = await as('layla');
+    const view = await layla.tasks.workload.query({ projectId: DEMO.project, weeks: 4 });
+    const dana = view.people.find((p) => p.name === 'Dana Yassin')!;
+    expect(dana.cells.map((c) => c.assignedDays)).toEqual([2, 5, 1, 0]);
+    const task = (await plan(layla)).tasks.find((t) => t.id === planId('ux'))!;
+    expect([task.finish, task.left]).toEqual(['2027-02-10', { start: '2027-03-10', finish: '2027-03-21' }]);
+    expect(dana.cells[0]!.taskIds).toEqual([task.id]);
+    // The days are the ones the move sheet and the forecast give, so no page disagrees about them.
+    expect(task.expected).toBe(task.left!.finish);
+    // Work whose planned days are still ahead stays on them: the Schedule has not moved it.
+    const booking = (await plan(layla)).tasks.find((t) => t.name === 'Build appointment booking')!;
+    expect(booking.left).toEqual({ start: booking.start, finish: booking.finish });
   });
 
   it('the plan says whose workload each person sees, so the app offers it only where the workload answers', async () => {

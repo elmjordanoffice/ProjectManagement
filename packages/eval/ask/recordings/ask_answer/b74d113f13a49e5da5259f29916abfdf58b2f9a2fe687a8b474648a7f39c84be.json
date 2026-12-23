@@ -1,0 +1,29 @@
+{
+  "key": "b74d113f13a49e5da5259f29916abfdf58b2f9a2fe687a8b474648a7f39c84be",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.793Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "تصرف الجهة كل دفعة خلال ٣٠ يوماً من تقديم المستخلص مستوفياً وفق البند ٦-٣.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "تصرف الجهة كل دفعة خلال ثلاثين (٣٠) يوماً من تاريخ تقديم المستخلص مستوفياً."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

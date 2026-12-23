@@ -1,0 +1,140 @@
+/**
+ * The queries and shared steps of Plan → Backlog, Run → Sprint, the releases and the client's product
+ * owner's backlog (docs/delivery-and-agile.md sections 6 to 9 and 13). The server decides who reads
+ * what; these hooks ask only on a project whose work runs in sprints, so nobody waits on a refusal.
+ */
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import { errorCode, useTRPC } from '../lib/trpc';
+import { useAgileNav } from '../shell/nav';
+import { useSession } from '../state/session';
+import type { useTheme } from '../theme/ThemeProvider';
+
+export type BacklogPage = AppRouterOutputs['backlog']['page'];
+export type BacklogItem = BacklogPage['groups']['notInSprint'][number];
+export type SharedBacklog = AppRouterOutputs['backlog']['shared'];
+export type SharedItem = SharedBacklog['items'][number];
+export type SprintPage = AppRouterOutputs['sprints']['current'];
+export type BoardPage = AppRouterOutputs['sprints']['board'];
+export type BoardColumnView = BoardPage['columns'][number];
+/** What the board reads: the running sprint's, or continuous flow's, which belongs to no sprint (docs/delivery-and-agile.md section 14.1). */
+export type AnyBoard = Pick<BoardPage, 'columns' | 'definitionOfDone'> & { can: { columns: boolean }; sprint: BoardPage['sprint'] | null; flow?: boolean };
+export type PlanningPage = AppRouterOutputs['sprints']['planning'];
+export type CloseSheetPage = AppRouterOutputs['sprints']['closeSheet'];
+export type ReleasePage = AppRouterOutputs['releases']['get'];
+export type ItemPage = AppRouterOutputs['backlog']['item'];
+
+/** Client and vendor representatives read the backlog shared with their party; everyone else who reads the plan, the whole backlog. */
+export function useReadsShared(): boolean {
+  const { projectRole } = useSession();
+  return projectRole === 'client_rep' || projectRole === 'vendor_rep';
+}
+
+/** Whether the person reads the whole backlog: offered Backlog, and not only the items shared with their party. */
+function useReadsBacklog(): boolean {
+  const backlog = useAgileNav()?.backlog;
+  return !!backlog && !backlog.sharedOnly;
+}
+
+/** Whether the person is offered Run → Sprint. */
+function useReadsSprint(): boolean {
+  return !!useAgileNav()?.sprint;
+}
+
+export function useBacklog() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const reads = useReadsBacklog();
+  return useQuery(trpc.backlog.page.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
+}
+
+export function useSharedBacklog() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const shared = useAgileNav()?.backlog?.sharedOnly === true;
+  return useQuery(trpc.backlog.shared.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && shared }));
+}
+
+export function useItem(taskId: string | null) {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  return useQuery(trpc.backlog.item.queryOptions({ projectId: project?.id ?? '', taskId: taskId ?? '' }, { enabled: !!project && !!taskId }));
+}
+
+export function useSprint() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const reads = useReadsSprint();
+  return useQuery(trpc.sprints.current.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
+}
+
+export function useBoard() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const reads = useReadsSprint();
+  return useQuery(trpc.sprints.board.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
+}
+
+export function usePlanning() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const reads = useReadsSprint();
+  return useQuery(trpc.sprints.planning.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads }));
+}
+
+export function useCloseSheet(enabled: boolean) {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  return useQuery(trpc.sprints.closeSheet.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && enabled }));
+}
+
+export function usePastSprint(number: number) {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const reads = useReadsSprint();
+  return useQuery(trpc.sprints.one.queryOptions({ projectId: project?.id ?? '', number }, { enabled: !!project && number > 0 && reads }));
+}
+
+export function useRelease(number: number) {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const reads = useReadsBacklog();
+  return useQuery(trpc.releases.get.queryOptions({ projectId: project?.id ?? '', number }, { enabled: !!project && number > 0 && reads }));
+}
+
+/**
+ * Fetches every page of work in sprints again after a change, with the plan and the change log that the
+ * same rows show, and the ceremonies' records, the charts and Today's sprint cards drawn from them.
+ */
+export function useRefreshSprints() {
+  const trpc = useTRPC();
+  const client = useQueryClient();
+  return () =>
+    Promise.all(
+      [
+        trpc.backlog.pathFilter(),
+        trpc.sprints.pathFilter(),
+        trpc.flow.pathFilter(),
+        trpc.releases.pathFilter(),
+        trpc.plan.pathFilter(),
+        trpc.changes.pathFilter(),
+        trpc.acceptance.pathFilter(),
+        trpc.standup.pathFilter(),
+        trpc.sprintReview.pathFilter(),
+        trpc.retrospective.pathFilter(),
+        trpc.agileCharts.pathFilter(),
+        trpc.sprintMoments.pathFilter(),
+      ].map((f) => client.invalidateQueries(f)),
+    );
+}
+
+/** Why the server refused a step here, in the person's words. */
+export function sprintsErrorText(t: ReturnType<typeof useTheme>, error: unknown): string {
+  const code = errorCode(error);
+  const own = t.m.sprints.errors as Record<string, string>;
+  if (code && code in own) return own[code]!;
+  if (code === 'CONFLICT') return own.changedElsewhere!;
+  if (code === 'notAllowed' || code === 'FORBIDDEN') return t.m.common.notAllowed;
+  if (code === 'NOT_FOUND' || code === 'notFound') return t.m.common.notFound;
+  return own.generic!;
+}

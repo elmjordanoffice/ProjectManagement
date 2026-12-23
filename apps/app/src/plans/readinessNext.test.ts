@@ -7,10 +7,10 @@ const item = (extra: Partial<ReadinessItem>) => ({ key: 'k', status: 'missing', 
 
 describe('where each readiness item is cleared', () => {
   it('opens the plan, the reading or the team, worded for the link', () => {
-    expect(clearLink(en, item({ plan: 'charter' } as Partial<ReadinessItem>))).toEqual({ href: '/plans/charter', label: 'Open the charter' });
-    expect(clearLink(en, item({ reason: 'facts_waiting' } as Partial<ReadinessItem>))).toEqual({ href: '/documents/review', label: 'Review the facts' });
-    expect(clearLink(en, item({ reason: 'issues_open' } as Partial<ReadinessItem>))?.href).toBe('/documents/review?tab=issues');
-    expect(clearLink(en, item({ reason: 'sponsor_missing' } as Partial<ReadinessItem>))?.href).toBe('/team');
+    expect(clearLink(en, item({ plan: 'charter' } as Partial<ReadinessItem>))).toEqual({ href: '/plan/plans/charter', label: 'Open the charter' });
+    expect(clearLink(en, item({ reason: 'facts_waiting' } as Partial<ReadinessItem>))).toEqual({ href: '/plan/documents/review', label: 'Review the facts' });
+    expect(clearLink(en, item({ reason: 'issues_open' } as Partial<ReadinessItem>))?.href).toBe('/plan/documents/review?tab=issues');
+    expect(clearLink(en, item({ reason: 'sponsor_missing' } as Partial<ReadinessItem>))?.href).toBe('/plan/team');
   });
 
   it('has no link for an item that is ready, or that only the project manager’s mark clears', () => {

@@ -8,7 +8,8 @@ import { web } from './web';
 
 /**
  * An on/off switch with its label. The whole row is the control. As a `row` of an inset grouped
- * list it reads at the list's body size, from the row's edges.
+ * list it reads at the list's body size, from the row's edges. A `disabled` switch is greyed and
+ * cannot be changed, with the reason given in words beside it by the caller.
  */
 export function Switch({
   label,
@@ -17,6 +18,7 @@ export function Switch({
   compact,
   icon,
   row,
+  disabled,
 }: {
   label: string;
   value: boolean;
@@ -24,6 +26,7 @@ export function Switch({
   compact?: boolean;
   icon?: IconComponent;
   row?: boolean;
+  disabled?: boolean;
 }) {
   const t = useTheme();
   const w = 40;
@@ -34,6 +37,7 @@ export function Switch({
       role="switch"
       aria-checked={value}
       aria-label={compact ? label : undefined}
+      disabled={disabled}
       onPress={() => onChange(!value)}
       ring="inner"
       style={({ hovered }) => ({

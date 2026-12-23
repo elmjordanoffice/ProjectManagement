@@ -7,7 +7,9 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
+import { isAtRisk, placeOf, PLACES, ringKeys } from '@almodeer/domain';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { addTerms } from '../../../packages/db/test/terms-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
@@ -83,15 +85,86 @@ describe('the commitments on the project', () => {
   it('says whose estimate a confidence is and when it was given, and that it is out of date once the due date has passed', async () => {
     const list = await api('layla').commitments.list.query({ projectId: P });
     const review = list.commitments.find((c) => c.taskId === task('Client review'))!;
-    // Salma said "Sure" on 17 February; the review was due on 28 February and has not started.
-    expect(review).toMatchObject({ confidence: 'sure', confidenceOn: '2027-02-17', overdue: true, expectedOn: null, stale: true });
-    // What holds it up is named: the design document, its owner and how late it is.
-    expect(review.heldUpBy).toMatchObject({ taskId: task('Write the solution design'), owners: [person('Yousef')] });
-    expect(review.heldUpBy!.lateBy).toBeGreaterThan(0);
+    const sdd = list.commitments.find((c) => c.taskId === task('Write the solution design'))!;
+    // Yousef said "Likely" on 2 March; his design was due on 14 February and he has not said when it will land.
+    expect(sdd).toMatchObject({ confidence: 'likely', confidenceOn: '2027-03-02', overdue: true, heldUp: false, expectedOn: null, stale: true });
+    // Salma said "Sure" on 17 February; the review was due on 28 February and cannot start. Hers is not out of date: nothing is asked of her until it can.
+    expect(review).toMatchObject({ confidence: 'sure', confidenceOn: '2027-02-17', overdue: true, waitsToStart: true, heldUp: true, expectedOn: null, stale: false });
+    expect(review.owners.map((o) => o.stale)).toEqual([false]);
+    // What holds it up is named, both late pieces in the plan's order, each with its owners and how late it is in calendar days.
+    expect(review.heldUpBy).toEqual([
+      { taskId: task('Write the solution design'), name: 'Write the solution design document', owners: [person('Yousef')], daysLate: 24 },
+      { taskId: task('UX design'), name: 'UX design and clickable prototype', owners: [person('Dana')], daysLate: 28 },
+    ]);
     expect(review.reasons).toContain('held_up');
     expect(review.reasons).not.toContain('behind');
     // The root of the chain is held up by nothing earlier.
-    expect(list.commitments.find((c) => c.taskId === task('Write the solution design'))!.heldUpBy).toBeNull();
+    expect(sdd.heldUpBy).toEqual([]);
+  });
+
+  it('counts the demo once each: 24 open, 5 late and 3 at risk, and the Schedule counts the same 5 as late', async () => {
+    const list = await api('layla').commitments.list.query({ projectId: P });
+    const open = list.commitments.filter((c) => !c.kept);
+    const late = open.filter((c) => c.overdue);
+    const atRisk = open.filter(isAtRisk);
+    expect([open.length, late.length, atRisk.length]).toEqual([24, 5, 3]);
+    expect(late.filter(isAtRisk)).toEqual([]);
+    expect(late.map((c) => c.name).sort()).toEqual([
+      'Client review of the design',
+      'Set up development and test environments',
+      'Solution design accepted',
+      'UX design and clickable prototype',
+      'Write the solution design document',
+    ]);
+    const plan = await api('layla').plan.get.query({ projectId: P });
+    expect(plan.counts.late).toBe(5);
+    expect(plan.tasks.filter((t) => t.late && !t.summary).map((t) => t.id).sort()).toEqual(late.map((c) => c.taskId).sort());
+    // Each task carries the due date its commitment has, and whether it can start.
+    for (const c of open) expect(plan.tasks.find((t) => t.id === c.taskId), c.name).toMatchObject({ due: c.due, dueSource: c.dueSource, late: c.overdue, waiting: c.waitsToStart });
+    // Every commitment has one place, and they add up.
+    const places = list.commitments.map((c) => placeOf(c, list.today));
+    expect(PLACES.map((p) => places.filter((x) => x === p).length)).toEqual([4, 5, 3, 0, 16]);
+  });
+
+  it('tells a client that their work waits, and for what, and never that it is late', async () => {
+    const party = await api('salma').commitments.party.query({ projectId: P });
+    const review = party.commitments.find((c) => c.name === 'Client review of the design')!;
+    expect(review).toMatchObject({ waitsToStart: true, overdue: false, forProjectTeam: false });
+    expect(review.heldUpBy.map((h) => [h.name, h.daysLate])).toEqual([
+      ['UX design and clickable prototype', 28],
+      ['Write the solution design document', 24],
+    ]);
+    expect(review.owners.map((o) => o.stale)).toEqual([false]);
+    // It is not a thing that needs Salma: her ring holds no key for it.
+    const digest = await api('salma').today.project.query({ projectId: P });
+    expect(digest.guest!.owes.find((c) => c.taskId === review.taskId)).toMatchObject({ overdue: false, heldUp: true, reasons: [], forProjectTeam: false });
+    expect(ringKeys(digest).filter((k) => k.startsWith('commitment:'))).toEqual([]);
+    // Nor on the search their palette runs.
+    const hits = await api('salma').search.find.query({ projectId: P, query: 'Client review', browse: [] });
+    expect(hits.hits.find((h) => h.kind === 'commitment')).toMatchObject({ overdue: false });
+  });
+
+  it('says only that the project team holds a client up once a late piece is off their page', async () => {
+    // A step of ours between the prototype and the review: the prototype leaves Salma's page, and nobody owns the step.
+    const step = 'fffffff0-0000-4000-8000-000000000118';
+    const copied = (await owner.query("select string_agg(quote_ident(column_name), ', ' order by ordinal_position) as c from information_schema.columns where table_name = 'plan_task' and column_name <> 'id' and is_generated = 'NEVER'")).rows[0].c as string;
+    const link = (await owner.query('select id from task_link where predecessor_id = $1 and successor_id = $2', [task('UX design'), task('Client review')])).rows[0].id as string;
+    try {
+      await owner.query(`insert into plan_task (id, ${copied}) select $1, ${copied} from plan_task where id = $2`, [step, task('Client review')]);
+      await owner.query("update plan_task set name = 'Walk through the prototype', deadline = null, deadline_source = null where id = $1", [step]);
+      await owner.query('update task_link set successor_id = $1 where id = $2', [step, link]);
+      await owner.query("insert into task_link (id, org_id, project_id, predecessor_id, successor_id, type, lag, lag_unit) select app.uuidv7(), org_id, project_id, $1, $2, 'FS', 0, lag_unit from task_link where id = $3", [step, task('Client review'), link]);
+      const party = await api('salma').commitments.party.query({ projectId: P });
+      expect(JSON.stringify(party)).not.toContain('UX design');
+      const review = party.commitments.find((c) => c.name === 'Client review of the design')!;
+      expect(review).toMatchObject({ waitsToStart: true, overdue: false, forProjectTeam: true });
+      expect(review.heldUpBy.map((h) => h.name)).toEqual(['Write the solution design document']);
+      expect(JSON.stringify(await api('salma').today.project.query({ projectId: P }))).not.toContain('UX design');
+    } finally {
+      await owner.query('delete from task_link where predecessor_id = $1', [step]);
+      await owner.query('update task_link set successor_id = $1 where id = $2', [task('Client review'), link]);
+      await owner.query('delete from plan_task where id = $1', [step]);
+    }
   });
 
   it('a team member sees What matters now for themselves', async () => {
@@ -107,7 +180,8 @@ describe('the commitments on the project', () => {
     const party = await api('salma').commitments.party.query({ projectId: P });
     expect(party.myPersonId).toBe(person('Salma'));
     const review = party.commitments.find((c) => c.name === 'Client review of the design')!;
-    expect(review).toMatchObject({ relation: 'owes', overdue: true, owners: [{ name: 'Salma Rahman', confidence: 'sure' }] });
+    // It waits for late work before it, so it is not late to them.
+    expect(review).toMatchObject({ relation: 'owes', overdue: false, waitsToStart: true, owners: [{ name: 'Salma Rahman', confidence: 'sure' }] });
     // Salma waits on the design work; our side's confidence is not shown to them.
     const ux = party.commitments.find((c) => c.name.startsWith('UX design'))!;
     expect(ux).toMatchObject({ relation: 'waits_on', owners: [{ name: 'Dana Yassin', confidence: null }] });
@@ -137,6 +211,59 @@ describe('the commitments on the project', () => {
     const vendor = await api('rami').commitments.party.query({ projectId: P });
     expect(vendor.partyName).toBe('Bayan Hosting');
     expect(vendor.links).toEqual([{ predecessorId: task('Integrate with the hospital information system'), successorId: task('Production environment ready') }]);
+  });
+});
+
+describe('what is owed between two sides, on a representative’s own Today', () => {
+  let takeOut: () => Promise<void>;
+  beforeAll(async () => {
+    takeOut = await addTerms(owner);
+  });
+  afterAll(async () => takeOut?.());
+
+  it('tells each side what they owe and what they are owed, naming none of our work, whose it is or how late', async () => {
+    const salma = await api('salma').commitments.between.query({ projectId: P });
+    expect(salma).toMatchObject({ today: TODAY, myPersonId: person('Salma'), partyName: 'Qamar Health Cluster', managerName: 'Layla Haddad' });
+    // They owe two, and we owe seven that are not done.
+    expect(salma.youOwe.map((r) => [r.name, r.due, r.needs, r.waitsToStart, r.overdue, r.owners.map((o) => [o.name, o.confidence])])).toEqual([
+      ['Client review of the design', '2027-02-28', 2, true, false, [['Salma Rahman', 'sure']]],
+      ['Anonymised test data from the client', '2027-05-23', 0, false, false, [['Salma Rahman', null]]],
+    ]);
+    expect(salma.youAreOwed.filter((r) => !r.kept).map((r) => [r.name, r.planned, r.needsYou])).toEqual([
+      ['Solution design accepted', false, true],
+      ['Integration complete', false, false],
+      ['Release for user acceptance testing', false, false],
+      ['Train forty client staff as trainers', true, false],
+      ['User acceptance testing complete', false, false],
+      ['Go-live', false, false],
+      ['Hand over and close the project', true, false],
+    ]);
+    // What the contract gives them, in its own words.
+    expect(salma.terms.map((t) => [t.term, t.days, t.clause, t.text])).toEqual([
+      ['answer', 10, '7.1', 'The Client shall review each deliverable and either accept it or list its defects in writing within ten (10) working days of receipt.'],
+      ['accepted_when', null, '7.3', 'If the Client does not respond within the period in clause 7.1, the deliverable is deemed accepted.'],
+    ]);
+    const told = JSON.stringify(salma);
+    for (const ours of ['UX design', 'solution design document', 'Dana Yassin', 'Yousef Karim', 'daysLate', 'heldUpBy', 'late_behind']) expect(told).not.toContain(ours);
+
+    const rami = await api('rami').commitments.between.query({ projectId: P });
+    expect(rami.youOwe.map((r) => [r.name, r.needs])).toEqual([['Production environment ready', 1]]);
+    expect(rami).toMatchObject({ partyName: 'Bayan Hosting', youAreOwed: [], terms: [] });
+    expect(JSON.stringify(rami)).not.toContain('hospital information system');
+    // Our side has the list; this is the other side's page.
+    for (const who of ['layla', 'hana', 'yousef', 'omar'] as const) {
+      expect([who, await api(who).commitments.between.query({ projectId: P })]).toEqual([who, expect.objectContaining({ partyName: null, youOwe: [], youAreOwed: [], terms: [] })]);
+    }
+  });
+
+  it('gives a client no term of a contract that is not shared with their side', async () => {
+    const shared = (await owner.query('select id, shared_with_parties from source_document where project_id = $1', [P])).rows;
+    try {
+      await owner.query("update source_document set shared_with_parties = '{}' where project_id = $1", [P]);
+      expect((await api('salma').commitments.between.query({ projectId: P })).terms).toEqual([]);
+    } finally {
+      for (const d of shared) await owner.query('update source_document set shared_with_parties = $2 where id = $1', [d.id, d.shared_with_parties]);
+    }
   });
 });
 

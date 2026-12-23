@@ -6,9 +6,11 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { PressLink, Tag, Text } from '../../ui';
 
 export type Citation = AppRouterOutputs['reading']['items'][number]['citations'][number];
+/** What a passage shows: a citation, or a passage a suggestion quotes or code found, which carry no citation of their own. */
+type Quoted = Omit<Citation, 'citationId'>;
 
 /** Splits a passage around the quoted span, so the quote can be marked. Falls back to finding the words when offsets drift. */
-function parts(c: Citation): [string, string, string] {
+function parts(c: Quoted): [string, string, string] {
   const exact = c.passageText.slice(c.start, c.end) === c.quote;
   const at = exact ? c.start : c.passageText.indexOf(c.quote);
   if (at < 0) return [c.passageText, '', ''];
@@ -19,7 +21,7 @@ function parts(c: Citation): [string, string, string] {
  * A cited passage: where it is (clause, page, document) and its text, with the quoted words marked
  * by a soft band and an underline, never by colour alone. Opens the document at that passage.
  */
-export function Passage({ citation }: { citation: Citation }) {
+export function Passage({ citation }: { citation: Quoted }) {
   const t = useTheme();
   const [before, quote, after] = parts(citation);
   const lang = citation.language;
@@ -48,7 +50,7 @@ export function Passage({ citation }: { citation: Citation }) {
       </Text>
       <View style={{ flexDirection: 'row' }}>
         <PressLink
-          href={`/documents/${citation.documentId}?passage=${citation.passageId}`}
+          href={`/plan/documents/${citation.documentId}?passage=${citation.passageId}`}
           aria-label={`${t.m.review.openInDocument}: ${where}, ${citation.documentTitle}`}
           style={{ minHeight: t.touch ? 44 : 32, justifyContent: 'center' }}
         >

@@ -1,0 +1,237 @@
+import { useContext, useEffect, useId, useRef, useState } from 'react';
+import { Animated as Pulled, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { formatNumber, partsWords } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
+import { Stone } from '../../drawings/marks';
+import { XIcon } from '../../ui/icons';
+import { web } from '../../ui/web';
+import { VERY_LARGE } from '../frame/fold';
+import { Glass } from '../frame/Glass';
+import { Grown } from '../frame/Grown';
+import { MovedContext } from '../frame/openers';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words, type TextNode } from '../Words';
+import { InPanel } from './Buttons';
+import { Round } from './Choosing';
+import type { ListPanelProps, PanelProps } from './contract';
+import { Field } from './Fields';
+import { useFold } from './Fold';
+import { putOn } from './landing';
+import { Layer } from './Layer';
+import { Row, Rows } from './Rows';
+import { useTell } from './tell';
+import { usePull, type Pull } from './usePull';
+
+const WIDTH = { desktop: 420, tablet: 460 } as const;
+/** Between the panel and the window's edges, off a phone. */
+const IN = 12;
+const PAD = 20;
+/** So the shadow or the focus ring of the first thing in it isn't cut. */
+const AIR = 8;
+/** Of a phone's height, for a sheet that is read and for one that is filled in: its foot never stands on the field being asked for. */
+const READ = 0.78;
+const FILLED = 0.88;
+/** A finger here moves the sheet, not the page behind it, and a pointer selects no words on the way. */
+const PULLED = web({ touchAction: 'none', userSelect: 'none' });
+/** The words fade out before the foot, so no line is cut through. */
+const FADE = 28;
+const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
+
+/** The one that is open. Another takes its place. */
+let current: (() => void) | null = null;
+
+/** What opens over the page: Deputy, a drafted message, a drawing as a list. */
+export function Panel({ open, ...rest }: PanelProps) {
+  return open ? <Opened {...rest} /> : null;
+}
+
+/**
+ * The panel while it is open. `inFrame` is Deputy's, which may stand open from one page to the next: on a desktop it has
+ * its own place in the frame beside the page, and one left open the last time takes the keyboard from nobody.
+ */
+export function Opened({ onClose, title, mark, foot, fills = false, inFrame = false, shut, children }: Omit<PanelProps, 'open'> & {
+  inFrame?: boolean;
+  /** What its close button says where "Close" isn't enough. */
+  shut?: string;
+}) {
+  const { c, dir, rtl, layout, locale, window, scale } = useLook();
+  const insets = useContext(SafeAreaInsetsContext);
+  const heading = useRef<TextNode>(null);
+  const phone = layout === 'phone';
+  // Beside a page on a wide window, which stays bright and in use; over everything on a smaller one.
+  const over = layout !== 'desktop';
+  const here = inFrame && !over;
+  const moved = useContext(MovedContext);
+  // Very large letters would leave a held foot most of the panel, so there it follows what is over it.
+  const held = foot && scale < VERY_LARGE ? foot : null;
+  const last = foot && !held ? foot : null;
+  const share = fills ? FILLED : READ;
+  const pull = usePull(share, onClose);
+
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const own = () => close.current();
+    current?.();
+    current = own;
+    // It opens on what it is, not in its first field.
+    if (heading.current && (!here || moved.current)) putOn(heading.current);
+    return () => {
+      if (current === own) current = null;
+    };
+  }, [here, moved]);
+
+  const under = PAD + (phone ? (insets?.bottom ?? 0) : 0);
+  // The frame keeps clear of the screen's own edges by itself.
+  const edges = here ? { top: IN, bottom: IN } : { top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0) };
+  const width = WIDTH[layout === 'tablet' ? 'tablet' : 'desktop'] * Math.min(scale, 1.5);
+  return (
+    <Layer modal={over} here={here} onClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 30, direction: dir }, here ? null : web({ position: 'fixed' })]}>
+        {over ? <Pressable aria-hidden tabIndex={-1} accessible={false} onPress={onClose} style={[{ position: 'absolute', inset: 0, backgroundColor: c.scrim }, web({ cursor: 'default' })]} /> : null}
+        {/* From Deputy's button, at the foot of the page's reading side. */}
+        <Grown
+          how={phone ? 'foot' : 'button'}
+          from={phone ? '50% 100%' : rtl ? '100% 100%' : '0% 100%'}
+          style={phone ? { marginTop: 'auto', maxHeight: '100%' } : { position: 'absolute', ...edges, end: IN, width: Math.min(width, window.width - IN * 2) }}
+        >
+          <Pulled.View style={phone ? [{ flexShrink: 1 }, pull.style] : { flex: 1 }}>
+            <Glass
+              kind="panel"
+              radius={phone ? corners.sheet : corners.card}
+              stands={phone ? 'foot' : undefined}
+              role={here ? 'complementary' : 'dialog'}
+              aria-modal={over || undefined}
+              aria-label={title}
+              style={{ flex: 1 }}
+              inner={{ gap: 14, paddingTop: phone ? PAD + 6 : PAD }}
+            >
+              <InPanel.Provider value>
+                {phone ? <Handle pull={pull} /> : null}
+                <View {...(phone ? pull.handlers : null)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: PAD }, phone ? PULLED : null]}>
+                  {mark}
+                  <Words as="name" heading={2} landing ref={heading} style={{ flex: 1 }}>
+                    {title}
+                  </Words>
+                  <View style={{ margin: -6 }}>
+                    <Round icon={XIcon} label={shut ?? partsWords(locale).close} onPress={onClose} size={18} />
+                  </View>
+                </View>
+                {/* With no foot under them its words run on to the panel's own edge. */}
+                <View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null]}>
+                  <ScrollView keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain' })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
+                    {children}
+                    {last ? <View style={{ gap: 8, marginTop: 26 }}>{last}</View> : null}
+                  </ScrollView>
+                </View>
+                {held ? <View style={{ gap: 8, paddingHorizontal: PAD, paddingBottom: under, marginTop: -14 }}>{held}</View> : null}
+              </InPanel.Provider>
+            </Glass>
+          </Pulled.View>
+        </Grown>
+      </KeyboardAvoidingView>
+    </Layer>
+  );
+}
+
+/** The short line at the top of a phone's sheet: it can be pulled, or pressed for the same. */
+function Handle({ pull }: { pull: Pull }) {
+  const { c, locale } = useLook();
+  const w = partsWords(locale);
+  return (
+    <View {...pull.handlers} style={[{ position: 'absolute', top: 0, start: 0, end: 0, alignItems: 'center', zIndex: 1 }, PULLED]} pointerEvents="box-none">
+      <Target to={{ onPress: pull.turn }} aria-label={pull.whole ? w.shorter : w.taller} ring="inside" style={{ width: 88, height: 44, alignItems: 'center', paddingTop: 8, borderRadius: corners.field }}>
+        <View style={{ width: 36, height: 5, borderRadius: 3, backgroundColor: c.control }} />
+      </Target>
+    </View>
+  );
+}
+
+/** Past this many names in all, the list can be searched. */
+const SEARCHED = 20;
+
+/** A drawing as a list: the same names and dates, all of them, in the drawing's order. */
+export function ListPanel({ open, onClose, title, note, groups }: ListPanelProps) {
+  return (
+    <Panel open={open} onClose={onClose} title={title}>
+      <Listed note={note} groups={groups} />
+    </Panel>
+  );
+}
+
+const plain = (words: string) => words.toLocaleLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u064b-\u0652]/g, '');
+
+function Listed({ note, groups }: Pick<ListPanelProps, 'note' | 'groups'>) {
+  const { locale } = useLook();
+  const w = partsWords(locale);
+  const tell = useTell();
+  const [query, setQuery] = useState('');
+  const asked = plain(query.trim());
+  const found = groups.map((group) => ({ ...group, items: asked ? group.items.filter((item) => plain(item.name).includes(asked)) : group.items })).filter((group) => group.items.length);
+  const count = found.reduce((sum, group) => sum + group.items.length, 0);
+  // How many are left is seen under the field; someone who can't see it hears it once they stop typing.
+  useEffect(() => {
+    if (!asked) return;
+    const settled = setTimeout(() => tell(w.found(count)), 500);
+    return () => clearTimeout(settled);
+  }, [asked, count, tell, w]);
+  return (
+    <>
+      {note ? (
+        <Words as="note" tone="mute" style={{ marginBottom: 12 }}>
+          {note}
+        </Words>
+      ) : null}
+      {groups.reduce((sum, group) => sum + group.items.length, 0) > SEARCHED ? (
+        <View style={{ marginBottom: 14 }}>
+          <Field label={w.find} placeholder={w.find} unlabelled kind="search" value={query} onChange={setQuery} />
+        </View>
+      ) : null}
+      {found.map((group, i) => (
+        <ListGroup key={group.id} {...group} first={i === 0} all={asked !== ''} />
+      ))}
+      {found.length ? null : (
+        <Words tone="mute" style={{ marginTop: 12 }}>
+          {w.nothingFound(query.trim())}
+        </Words>
+      )}
+    </>
+  );
+}
+
+function ListGroup({ title, counted = false, items, first, all }: ListPanelProps['groups'][number] & { first: boolean; all: boolean }) {
+  const { locale, scale } = useLook();
+  const own = useId();
+  const keyOf = (id: string) => `${own}${id}`;
+  const { shown, more } = useFold(items, all, keyOf);
+  return (
+    <View style={{ marginTop: first ? 0 : 26 }}>
+      {title ? (
+        <Words as="note" weight="600" heading={3} balance={false}>
+          {title}
+          {items.length > 1 && !counted ? <Words weight="400" tone="mute">{` ${formatNumber(locale, items.length)}`}</Words> : null}
+        </Words>
+      ) : null}
+      <Rows label={title}>
+        {shown.map((item) => (
+          <Row
+            key={item.id}
+            mark={item.state ? <View style={{ width: 16 * scale }}><Stone state={item.state} /></View> : undefined}
+            name={item.name}
+            plain
+            note={item.note}
+            end={typeof item.end === 'string' ? <Words as="note" weight="600" align="end">{item.end}</Words> : item.end}
+            open={item.open}
+            landing={keyOf(item.id)}
+          />
+        ))}
+      </Rows>
+      {more}
+    </View>
+  );
+}
+

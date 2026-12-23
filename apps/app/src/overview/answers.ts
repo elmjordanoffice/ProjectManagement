@@ -6,111 +6,132 @@
  * thing. Kept apart from the screens so each rule can be checked on its own.
  */
 import type { WorkCounts, WorkPartKind } from '@almodeer/charts';
-import type { RiskReason } from '@almodeer/domain';
-import { ar, en, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
-import type { Commitment, CommitmentsData, PartyData } from '../commitments/data';
+import { countsInRing, isLateOrAtRisk, placeOf, type Finish, type Place } from '@almodeer/domain';
+import { ar, contractDateText, en, expectedText, finishSentence, formatDate, formatNumber, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { briefTitle } from '../commitments/briefWords';
+import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
-import { isolate, joinList } from '../plan/format';
+import { owedTo, type OwedTask } from '../commitments/owed';
+import type { CalendarRowView, DatesView } from '../living/data';
+import { rowTitle } from '../living/words';
+import type { DecisionItem } from '../money/data';
+import type { PlanSnapshot, PlanTask } from '../plan/data';
+import { datesOf, expectedTrack, finishTone } from '../plan/finishDates';
+import { day, isolate, joinList } from '../plan/format';
 import type { TrackMilestone } from '../visuals';
 
-/** The reasons that make a stuck commitment late, in red; the others make it at risk, in amber. */
-const LATE: readonly RiskReason[] = ['overdue', 'will_miss', 'lands_late'];
-/**
- * The reasons the plan dates on its own; the sponsor reads no owner's check-in, so only these count
- * for them (docs/design-system.md section 14.5: overdue, lands late and behind).
- */
-export const DATED: readonly RiskReason[] = ['overdue', 'lands_late', 'behind'];
-
-const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const long = (locale: Locale, iso: string) => formatDate(locale, `${iso}T00:00:00Z`, 'long');
-
-/** Started: done, planned to start on or before today, or with progress above 0. */
-export function hasStarted(c: Pick<Commitment, 'taskId' | 'kept' | 'percentComplete'>, starts: ReadonlyMap<string, string>, today: string): boolean {
-  if (c.kept || c.percentComplete > 0) return true;
-  const start = starts.get(c.taskId);
-  return start !== undefined && start <= today;
-}
-
-/** A started commitment that is not done and at risk, late or at risk by its most serious reason. `dated`: for the sponsor. */
-export function stuckAs(c: Pick<Commitment, 'kept' | 'reasons'>, dated = false): 'late' | 'atRisk' | null {
-  if (c.kept) return null;
-  const reasons = dated ? c.reasons.filter((r) => DATED.includes(r)) : c.reasons;
-  if (reasons.length === 0) return null;
-  return reasons.some((r) => LATE.includes(r)) ? 'late' : 'atRisk';
-}
 
 /** Where a commitment sits on the work bar: one of its parts, or among those that start later. */
 export type WorkPlace = WorkPartKind | 'later';
 
-/** The one rule the work bar counts by, and its parts open by: not started, done, stuck as late or at risk, or moving. */
-export function workPlace(c: Pick<Commitment, 'taskId' | 'kept' | 'percentComplete' | 'reasons'>, starts: ReadonlyMap<string, string>, today: string, dated = false): WorkPlace {
-  if (!hasStarted(c, starts, today)) return 'later';
-  if (c.kept) return 'done';
-  return stuckAs(c, dated) ?? 'moving';
-}
+/** The bar's part for each place the one rule gives (`placeOf`, packages/domain/src/trouble.ts). */
+const PART: Record<Place, WorkPlace> = { done: 'done', late: 'late', at_risk: 'atRisk', on_track: 'onTrack', later: 'later' };
+
+/** The rule the work bar counts by, and its parts open by. `dated`: for the sponsor, by the dated reasons alone. */
+export const workPlace = (c: Pick<Commitment, 'kept' | 'overdue' | 'percentComplete' | 'reasons' | 'start'>, today: string, dated = false): WorkPlace => PART[placeOf(c, today, dated)];
 
 export interface WorkState {
   counts: Required<WorkCounts>;
   started: number;
-  stuck: number;
+  /** Late and at risk together. */
+  trouble: number;
+  /** Those of them at risk that have not begun and are planned to start later. */
+  ahead: number;
   /** The first start among the commitments not started yet, for "the first starts on {date}". */
   firstStart: string | null;
-  /** Which commitments are stuck, so a screen can say who waits on them. */
-  stuckIds: Set<string>;
+  /** Which commitments are late or at risk, so a screen can say who waits on them. */
+  troubleIds: Set<string>;
 }
 
-/** The work bar's counts: done, moving, then stuck as late and at risk, and how many start later. */
-export function workState(commitments: readonly Commitment[], starts: ReadonlyMap<string, string>, today: string, dated = false): WorkState {
-  const counts = { done: 0, moving: 0, late: 0, atRisk: 0, later: 0 };
-  const stuckIds = new Set<string>();
+/** The work bar's counts: done, on track, late, at risk, and how many start later. */
+export function workState(commitments: readonly Commitment[], today: string, dated = false): WorkState {
+  const counts = { done: 0, onTrack: 0, late: 0, atRisk: 0, later: 0 };
+  const troubleIds = new Set<string>();
+  let ahead = 0;
   let firstStart: string | null = null;
   for (const c of commitments) {
-    const place = workPlace(c, starts, today, dated);
+    const place = workPlace(c, today, dated);
     counts[place] += 1;
-    if (place === 'late' || place === 'atRisk') stuckIds.add(c.taskId);
-    const start = starts.get(c.taskId);
-    if (place === 'later' && start && (firstStart === null || start < firstStart)) firstStart = start;
+    if (place === 'late' || place === 'atRisk') troubleIds.add(c.taskId);
+    if (place === 'atRisk' && c.percentComplete === 0 && c.start > today) ahead += 1;
+    if (place === 'later' && (firstStart === null || c.start < firstStart)) firstStart = c.start;
   }
-  return { counts, started: counts.done + counts.moving + counts.late + counts.atRisk, stuck: counts.late + counts.atRisk, firstStart, stuckIds };
+  return { counts, started: counts.done + counts.onTrack + counts.late + counts.atRisk, trouble: counts.late + counts.atRisk, ahead, firstStart, troubleIds };
 }
 
-/** How many of the commitments that have started are stuck: the work bar's title, on Today and on Run's home. */
-export function stuckSentence(m: Messages, locale: Locale, w: WorkState): string {
+/**
+ * The work bar's title: how many of the commitments planned to have started by now are late and how many at
+ * risk, or that they are on track, or that all are done. One at risk that is planned to start later is said
+ * on its own, since it is not among them.
+ */
+export function workSentence(m: Messages, locale: Locale, w: WorkState): string {
   const s = m.todayScreen;
-  const n = (x: number) => formatNumber(locale, x);
-  if (w.started === 0) return w.firstStart ? interpolate(s.nothingStarted, { date: long(locale, w.firstStart) }) : s.noCommitments;
-  // The verb agrees with the part counted: "1 of the 12 … is stuck", "8 of the 12 … are stuck".
-  if (w.stuck === 0) return pluralise(locale, w.counts.moving === 1 ? s.movingOne : s.moving, w.started, { moving: n(w.counts.moving) });
-  return pluralise(locale, w.stuck === 1 ? s.stuckOne : s.stuck, w.started, { stuck: n(w.stuck) });
+  const { done, onTrack, late, later } = w.counts;
+  const atRisk = w.counts.atRisk - w.ahead;
+  const begun = done + onTrack + late + atRisk;
+  const said = (): string => {
+    if (begun === 0) return w.firstStart ? interpolate(s.nothingStarted, { date: long(locale, w.firstStart) }) : s.noCommitments;
+    if (done === begun) return pluralise(locale, later + w.ahead > 0 ? s.work.startedDone : s.work.allDone, done);
+    if (begun === 1) return s.work.one[late ? 'late' : atRisk ? 'atRisk' : 'onTrack'];
+    const lateText = pluralise(locale, s.work.late, late);
+    let parts = pluralise(locale, s.work.onTrack, onTrack);
+    if (late && atRisk) parts = pluralise(locale, s.work.lateAndRisk, atRisk, { late: lateText });
+    else if (late) parts = lateText;
+    else if (atRisk) parts = pluralise(locale, s.work.atRisk, atRisk);
+    return pluralise(locale, s.work.of, begun, { parts });
+  };
+  return w.ahead > 0 ? `${said()} ${pluralise(locale, s.work.ahead, w.ahead)}` : said();
 }
 
-/** The Schedule's milestones for the track: planned date, deadline, done, late, and which carries the contract's date. */
-export function trackMilestones(
-  tasks: readonly { id: string; name: string; milestone: boolean; finish: string; deadline: string | null; status: string; deadlineMissed: boolean }[],
-  keyTaskId: string | null,
-  today: string,
-): TrackMilestone[] {
-  return tasks
-    .filter((t) => t.milestone)
-    .map((t) => {
-      const done = t.status === 'done';
-      return { id: t.id, name: t.name, date: t.finish, due: t.deadline, done, late: !done && (t.deadlineMissed || t.finish < today), key: t.id === keyTaskId };
-    });
+/**
+ * Run's sentence (docs/spaces-and-registers.md section 3.2): the work bar's title, then how many people
+ * wait on the reader's own late or at-risk commitments. With nobody waiting the second clause is left out,
+ * so the sponsor, who owns nothing, and anyone else nobody waits on read the first part alone.
+ */
+export function runSentence(m: Messages, locale: Locale, w: WorkState, waiting: number): string {
+  const work = workSentence(m, locale, w);
+  if (waiting === 0) return work;
+  return pluralise(locale, m.spaceHomes.runWaiting, waiting, { sentence: work.replace(/[.。]$/, '') });
 }
 
-/** The track's title: how far the key date sits from its contract date, or the next milestone when no milestone carries it. */
-export function trackTitle(m: Messages, locale: Locale, key: { name: string; deadline: string; planned: string } | null, milestones: readonly TrackMilestone[]): string {
+/**
+ * The Schedule's milestones as the team's track draws them, the same as the sponsor's (`milestoneDates`,
+ * docs/architecture.md section 3.19): a done one on the day it was done, an open one on the day it is
+ * expected with what that rests on, its due date, and the second date while the contract gives two.
+ */
+export function trackMilestones(plan: Pick<PlanSnapshot, 'today' | 'keyDate'> & { tasks: readonly PlanTask[] }, finish: Finish | null): TrackMilestone[] {
+  return expectedTrack(plan.tasks.filter((t) => t.milestone).map((t) => ({ id: t.id, name: t.name, key: t.id === plan.keyDate?.taskId, ...datesOf(t, plan, finish) })));
+}
+
+/**
+ * The track's title: when the project finishes, each date with what it rests on and its distance from the
+ * contract date, or for a finished one the day it finished (`finishSentence`). When no milestone carries the
+ * contract's date, or its finish is not at hand, the next milestone and when it is expected.
+ */
+export function trackTitle(m: Messages, locale: Locale, finish: Finish | null, milestones: readonly TrackMilestone[]): string {
   const s = m.todayScreen;
   if (milestones.length === 0) return s.trackEmpty;
-  if (key) {
-    const ahead = daysBetween(key.planned, key.deadline);
-    if (ahead > 0) return pluralise(locale, s.trackBefore, ahead, { key: key.name });
-    if (ahead < 0) return pluralise(locale, s.trackAfter, -ahead, { key: key.name });
-    return interpolate(s.trackOn, { key: key.name });
-  }
-  const next = milestones.filter((x) => !x.done).sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (next) return interpolate(s.trackNext, { name: next.name, date: long(locale, next.date) });
-  return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.length) });
+  if (finish?.key) return finishSentence(locale, finish);
+  const next = milestones.filter((x): x is TrackMilestone & { date: string } => !x.done && x.date !== null).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const expected = next ? expectedText(locale, { restToPlan: next.restToPlan ?? null, atPace: next.atPace ?? null }) : null;
+  if (next && expected) return interpolate(s.trackNext, { name: next.name, expected });
+  return pluralise(locale, m.visuals.milestones.summary, milestones.length, { done: formatNumber(locale, milestones.filter((x) => x.done).length) });
+}
+
+/**
+ * The status strip's first fact: the contract's date and when the project is expected to finish, each date
+ * with what it rests on, coloured by the dates it names (`finishTone`); for a finished one the day it was
+ * done. The contract's date alone where no milestone carries it, or its finish is not at hand.
+ */
+export function keyDateFact(m: Messages, locale: Locale, finish: Finish | null, finishesOn: string | null): { label: string; tone?: ReturnType<typeof finishTone> } | null {
+  const o = m.overview;
+  if (!finish?.key || !finish.contract) return finishesOn ? { label: interpolate(o.stripContract, { date: day(locale, finishesOn) }) } : null;
+  const words = { name: finish.key.name, due: day(locale, finish.contract.date) };
+  const tone = finishTone(finish);
+  if (finish.finished) return { label: finish.finished.on ? interpolate(o.stripKeyDone, { ...words, done: day(locale, finish.finished.on) }) : interpolate(o.stripKeyDoneNoDay, words), tone };
+  const expected = expectedText(locale, { restToPlan: finish.restToPlan?.on ?? null, atPace: finish.oneDate ? null : (finish.atPace?.on ?? null) }, 'medium');
+  return { label: expected ? interpolate(o.stripKey, { ...words, expected }) : interpolate(m.plan.keyDue, { name: words.name, date: words.due }), tone };
 }
 
 const CLAUSE = [en, ar].map((msgs) => new RegExp(`^${msgs.plans.labels.clause.replace('{ref}', '(.+)')}$`));
@@ -125,16 +146,8 @@ export function clauseOf(source: string | null | undefined): string | null {
   return null;
 }
 
-/** The people waiting on the reader's own stuck commitments, each once, with the stuck commitments they wait on. */
-export function waitingOnMe(data: Pick<CommitmentsData, 'mine'>, stuckIds: ReadonlySet<string>): { personId: string; taskIds: string[] }[] {
-  return (data.mine?.waitingOnMe ?? []).flatMap((w) => {
-    const taskIds = w.taskIds.filter((id) => stuckIds.has(id));
-    return taskIds.length > 0 ? [{ personId: w.personId, taskIds }] : [];
-  });
-}
-
 /** Where one of Today's items opens: a page, a task's sheet, the people prompts, or a part of Today itself. */
-export type TodayTarget = { href: string } | { task: string } | { people: true } | { seek: string };
+export type TodayTarget = { href: string } | { task: string } | { seek: string };
 
 /** One thing that needs the person today: the key the ring keeps for it, its words and where it opens, if anywhere. */
 export interface TodayItem {
@@ -147,41 +160,44 @@ export interface TodayItem {
 /** Where the client's deliveries waiting for their answer sit on Today, so an item can bring them into view. */
 export const WAITING_ID = 'waiting-for-your-answer';
 
-/** The managers' items: each row of "Waiting for your decision", opening where its card opens. */
+/** The managers' items: each row of "Waiting for your decision" that counts (`countsInRing`), opening where its card opens. */
 export function decisionItems(rows: readonly DecisionRow[]): TodayItem[] {
-  return rows.map((r) => ({
-    key: `row:${r.key}`,
-    label: r.label,
-    detail: r.hint,
-    target: r.opens === 'people' ? { people: true } : r.task ? { task: r.task } : r.href ? { href: r.href as string } : null,
-  }));
+  return rows
+    .filter((r) => countsInRing(r.kind))
+    .map((r) => ({
+      key: `row:${r.key}`,
+      label: r.label,
+      detail: r.hint,
+      target: r.task ? { task: r.task } : r.href ? { href: r.href as string } : null,
+    }));
 }
 
 /**
- * A team member's items on the Today ring: each of their own open commitments at risk, until they
+ * A team member's items on the Today ring: each of their own open commitments late or at risk, until they
  * record a check-in on it today or it is done (docs/spaces-and-registers.md section 4).
  */
 export function teamItems(m: Messages, data: Pick<CommitmentsData, 'commitments' | 'myPersonId' | 'today'>): TodayItem[] {
   const me = data.myPersonId;
   if (!me) return [];
   return data.commitments
-    .filter((c) => !c.kept && c.reasons.length > 0)
+    .filter(isLateOrAtRisk)
     .filter((c) => {
       const mine = c.owners.find((o) => o.personId === me);
       return mine !== undefined && mine.checkedOn !== data.today;
     })
-    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
+    .map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: c.heldUp ? m.riskReasons.held_up : m.riskReasons[c.reasons[0]!], target: { task: c.taskId } }));
 }
 
 /**
  * A client's or vendor's items: each delivery waiting for their answer, and each of their side's
- * commitments past its date until someone on their side records a check-in on it today.
+ * late commitments until someone on their side records a check-in on it today. One that waits for earlier
+ * work is not late to them (`partyWaitOf`), so nothing is asked of them.
  */
 export function guestItems(m: Messages, party: Pick<PartyData, 'commitments' | 'today'>, deliveries: readonly { id: string; taskName: string }[]): TodayItem[] {
   const owed = party.commitments.filter((c) => c.relation === 'owes' && !c.kept && c.overdue && !c.owners.some((o) => o.checkedOn === party.today));
   return [
     ...deliveries.map((d) => ({ key: `delivery:${d.id}`, label: d.taskName, detail: m.acceptance.client.title, target: { seek: WAITING_ID } })),
-    ...owed.map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons.overdue, target: { href: '/commitments' } })),
+    ...owed.map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons.overdue, target: { href: '/run/commitments' } })),
   ];
 }
 
@@ -229,18 +245,75 @@ export function ringCount(kept: KeptRing | null, open: readonly string[], today:
   return { handled, total: open.length + handled, kept: { day: today, keys: [...new Set([...before, ...open])] } };
 }
 
-/** The Today sentence: how many things need the person, the same count as the ring's open items. */
-export function todaySentence(m: Messages, locale: Locale, open: number): string {
-  return open === 0 ? m.overview.nothingWhy : pluralise(locale, m.todayScreen.sentence, open);
+/**
+ * The Today sentence: how many things need the person, the same count as the ring's open items. With
+ * none open but `setUp` things offered below it to set up (the setup step, the contract to read, the
+ * rehearsal offer), it counts those, so "Nothing needs you today." never sits above a button asking for
+ * something. "Nothing is late" is said only when `late`, the project's own count, was read and is 0; with
+ * something late, or the count unread (null), a manager reads that nothing waits for their decision. A
+ * client or vendor has nothing to set up and reads that nothing waits for them.
+ */
+export function todaySentence(m: Messages, locale: Locale, open: number, rest: { role: 'manages' | 'team' | 'guest' | 'other'; setUp?: number; late: number | null }): string {
+  if (open > 0) return pluralise(locale, m.todayScreen.sentence, open);
+  if (rest.role === 'guest') return m.todayScreen.guestNothing;
+  const setUp = rest.setUp ?? 0;
+  if (rest.late === 0) return setUp > 0 ? pluralise(locale, m.todayScreen.setUp, setUp) : m.overview.nothingWhy;
+  if (setUp > 0) return pluralise(locale, m.todayScreen.setUpNoDecision, setUp);
+  return rest.role === 'manages' ? m.todayScreen.noDecision : m.overview.nothingWhy;
 }
 
-/** A dated thing coming: a contract date or a meeting brief. */
+/** A dated thing coming: a contract date, a meeting, or a decision to make, to be answered by the sponsor, or to look back on. */
 export interface Dated {
   id: string;
   /** ISO date. */
   date: string;
   title: string;
+  /** What its day is; a meeting's when left out. */
+  kind?: 'due' | 'decide' | 'sponsor' | 'lookBack';
+  /** The contract's second date, while it gives two. */
+  other?: string | null;
 }
+
+/** What the card reads; a list not read yet, or that did not load, is undefined and never taken for empty. */
+export interface ComingSources {
+  dates: Pick<DatesView, 'groups'> | undefined;
+  briefs: readonly BriefListItem[] | undefined;
+  decisions: readonly Pick<DecisionItem, 'id' | 'question' | 'status' | 'askedOfSponsor' | 'decideBy' | 'lookBackOn' | 'outcome'>[] | undefined;
+}
+
+/** A contract date of the calendar as the card says it: what it is of, and the second date while the contract gives two. */
+function dueItem(m: Messages, row: CalendarRowView, id: string): Dated | null {
+  const o = row.occurrence;
+  if (!o?.on) return null;
+  return { id, date: o.on, title: rowTitle(m, row), kind: 'due', other: o.candidates?.find((c) => c.date !== o.on)?.date ?? null };
+}
+
+/** The contract's dates not yet met, the meetings with a brief, and the decisions with a day to them. */
+export function comingItems(m: Messages, locale: Locale, { dates, briefs, decisions }: ComingSources): Dated[] {
+  const rows = dates ? [...dates.groups.coming_up, ...dates.groups.later, ...dates.groups.when_it_happens] : [];
+  return [
+    ...rows.flatMap((row, i) => (row.occurrence?.mark ? [] : (dueItem(m, row, `date:${i}:${row.occurrence?.on}`) ?? []))),
+    ...(briefs ?? []).flatMap((b): Dated[] => (b.past ? [] : [{ id: `brief:${b.id}`, date: b.meetsOn, title: briefTitle(locale, m, b) }])),
+    ...(decisions ?? []).flatMap((d): Dated[] => {
+      const title = d.question.trim().replace(/[.。]$/, '');
+      if (d.status === 'open') return d.decideBy ? [{ id: `decision:${d.id}`, date: d.decideBy, title, kind: d.askedOfSponsor ? 'sponsor' : 'decide' }] : [];
+      return d.lookBackOn && d.outcome === null ? [{ id: `decision:${d.id}`, date: d.lookBackOn, title, kind: 'lookBack' }] : [];
+    }),
+  ];
+}
+
+/** What the coming week holds none of, once all three lists were read; null while any was not. */
+export const noneThisWeek = (m: Messages, { dates, briefs, decisions }: ComingSources): string | null => (dates && briefs && decisions ? m.todayScreen.nextNoneThisWeek : null);
+
+/** The contract dates gone by and not marked, apart from what is coming: the one there is by its name, or how many. */
+export function passedLine(m: Messages, locale: Locale, rows: readonly CalendarRowView[]): string | null {
+  const only = rows.length === 1 ? dueItem(m, rows[0]!, 'passed') : null;
+  if (rows.length === 0) return null;
+  const what = only ? interpolate(m.todayScreen.nextPassedOne, { what: isolate(locale, only.title), date: dueWords(locale, only) }) : pluralise(locale, m.todayScreen.nextPassedMany, rows.length);
+  return interpolate(m.todayScreen.nextPassed, { heading: m.dates.passed, what });
+}
+
+const dueWords = (locale: Locale, d: Dated): string => contractDateText(locale, { due: d.date, other: d.other ? { date: d.other } : null });
 
 /** What is dated from today on, soonest first. */
 export function upcoming<T extends Dated>(items: readonly T[], today: string): T[] {
@@ -257,12 +330,14 @@ export function daysFrom(today: string, count: number): string[] {
 export function nextTitle(m: Messages, locale: Locale, next: Dated | undefined, today: string): string {
   const s = m.todayScreen;
   if (!next) return s.nextNothing;
-  if (next.date === today) return interpolate(s.nextToday, { what: next.title });
-  return interpolate(s.nextTitle, { what: next.title, date: long(locale, next.date) });
+  const what = isolate(locale, next.title);
+  const kind = next.kind ?? 'meeting';
+  if (next.date === today) return interpolate(s.nextToday[kind], { what });
+  return interpolate(s.nextTitle[kind], { what, date: kind === 'due' ? dueWords(locale, next) : long(locale, next.date) });
 }
 
 /** Plan's sentence for a client's or vendor's representative, who reads no Schedule: how many of the commitments between their side and ours are still open. */
-export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<PartyData, 'commitments' | 'partyName'>): string | null {
+export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<PartyData, 'commitments' | 'partyName' | 'today'>): string | null {
   const s = m.spaceHomes;
   const between = party.commitments.filter((c) => c.relation === 'owes' || c.relation === 'owed');
   const us = between.find((c) => c.relation === 'owed')?.owners[0]?.partyName;
@@ -270,12 +345,48 @@ export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<Party
   const sides = joinList(locale, [isolate(locale, party.partyName), isolate(locale, us)]);
   const open = between.filter((c) => !c.kept);
   if (open.length === 0) return interpolate(s.planGuestDone, { sides });
-  return pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
+  const count = pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
+  // The open one due soonest from today on; one whose date has passed, or with no date yet, is never the next.
+  const next = open.filter((c): c is typeof c & { due: string } => !!c.due && c.due >= party.today).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name))[0];
+  return next ? `${count} ${interpolate(next.planned ? s.planGuestNextPlanned : s.planGuestNext, { name: next.name, date: long(locale, next.due) })}` : count;
 }
 
 /** Plan's sentence for an observer, or someone without a project role: the contract's date and the team. */
 export function teamPlanSentence(m: Messages, locale: Locale, finishesOn: string | null, people: number, parties: number): string {
   const s = m.spaceHomes;
-  const words = { people: pluralise(locale, s.people, people), parties: pluralise(locale, s.parties, parties) };
-  return finishesOn ? interpolate(s.planTeam, { ...words, finish: long(locale, finishesOn) }) : interpolate(s.planTeamNoDate, words);
+  const words = { parties: pluralise(locale, s.parties, parties) };
+  return finishesOn ? pluralise(locale, s.planTeam, people, { ...words, finish: long(locale, finishesOn) }) : pluralise(locale, s.planTeamNoDate, people, words);
+}
+
+/**
+ * Plan's sentence for those who read the Schedule (docs/spaces-and-registers.md section 3.2): how
+ * many of the plan's tasks owed to the client are still open, and how many of those no one owns yet, then the day the contract sets for the key
+ * date. When it is expected, or that it is done, is the timeline's to say under it. Null when there is
+ * neither a client nor a key date to speak of.
+ */
+export function ownedPlanSentence(
+  m: Messages,
+  locale: Locale,
+  input: {
+    client: { id: string; name: string } | null;
+    tasks: readonly OwedTask[];
+    finish: Pick<Finish, 'key' | 'contract' | 'finished'> | null;
+  },
+): string | null {
+  const s = m.spaceHomes;
+  const { client, finish } = input;
+  const parts: string[] = [];
+  if (client) {
+    const name = isolate(locale, client.name);
+    const { all, open, unowned } = owedTo(input.tasks, client.id);
+    if (all.length === 0) parts.push(interpolate(s.planNothingOwed, { client: name }));
+    else if (open.length === 0) parts.push(interpolate(s.planOwedDone, { client: name }));
+    else if (unowned.length === all.length) parts.push(pluralise(locale, s.planOwedNoOwner, all.length, { client: name }));
+    else {
+      parts.push(pluralise(locale, open.length === 1 ? s.planOwedOne : s.planOwed, all.length, { open: formatNumber(locale, open.length), client: name }));
+      if (unowned.length > 0) parts.push(pluralise(locale, unowned.length === open.length ? s.planNoneOwned : s.planSomeUnowned, unowned.length));
+    }
+  }
+  if (finish?.key && finish.contract && !finish.finished) parts.push(interpolate(s.planKeyDue, { key: isolate(locale, finish.key.name), due: long(locale, finish.contract.date) }));
+  return parts.length > 0 ? parts.join(' ') : null;
 }

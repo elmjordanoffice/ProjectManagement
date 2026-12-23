@@ -1,6 +1,6 @@
 /**
- * Every keyboard shortcut on one sheet (UX-34), opened with "?", from the command palette, the
- * account menu or Settings. Grouped as people meet them: everywhere, on the Project plan, and in lists. The
+ * Every keyboard shortcut on one sheet (UX-34), opened with "?", from search or from
+ * Settings. Grouped as people meet them: everywhere, on the Project plan, and in lists. The
  * keys are those of this keyboard (⌘ on a Mac, Ctrl elsewhere), and the outline arrows follow the
  * reading direction, as the plan itself does. Editing keys are listed only for those who may edit.
  */
@@ -11,6 +11,7 @@ import { usePlan, useSeesPlan } from '../plan/data';
 import { outlineKeys } from '../plan/Toolbar';
 import { useTheme } from '../theme/ThemeProvider';
 import { Kbd, Sheet, Text, isMac, keyText, shortcutText } from '../ui';
+import { useGuest } from './useFrameFacts';
 
 interface Row {
   label: string;
@@ -21,6 +22,7 @@ interface Row {
 export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTheme();
   const sees = useSeesPlan();
+  const guest = useGuest();
   const plan = usePlan();
   const s = t.m.find.shortcuts;
   const edit = sees && !!plan.data?.canEdit;
@@ -30,8 +32,9 @@ export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose: () =
 
   const everywhere: Row[] = [
     { label: s.search, keys: [k('Control+K Meta+K')] },
-    { label: s.deputy, keys: [k('Control+J Meta+J')] },
-    ...(t.layout === 'phone' ? [] : [{ label: s.sidebar, keys: [k('Control+\\ Meta+\\')] }]),
+    // A client's or a vendor's representative has no Deputy in the frame, and only a desktop's sidebar folds.
+    ...(guest ? [] : [{ label: s.deputy, keys: [k('Control+J Meta+J')] }]),
+    ...(t.layout !== 'desktop' ? [] : [{ label: s.sidebar, keys: [k('Control+\\ Meta+\\')] }]),
     { label: s.help, keys: ['?'] },
     { label: s.close, keys: [keyText('Escape')] },
   ];

@@ -45,6 +45,8 @@ export function peopleSignals(input: {
   const history = checkinHistory(input.checkins);
   const open = input.commitments.filter((c) => !c.kept);
   const owns = (personId: string) => open.filter((c) => c.owners.some((o) => o.personId === personId));
+  // Work held up by something earlier says nothing about its owner: they cannot start it, so nobody is asked to talk to them about it.
+  const canDo = (personId: string) => owns(personId).filter((c) => !c.heldUp);
 
   for (const person of input.people) {
     if (person.id === input.managerPersonId) continue;
@@ -72,8 +74,8 @@ export function peopleSignals(input: {
 
     const mine = [...history.entries()].filter(([key]) => key.endsWith(`:${person.id}`)).map(([, list]) => list);
 
-    // Has gone quiet: they have checked in before, owe something soon, and have not checked in for ten working days.
-    const dueSoon = owns(person.id).filter((c) => c.due <= input.soon);
+    // Has gone quiet: they have checked in before, owe something soon that they can do, and have not checked in for ten working days.
+    const dueSoon = canDo(person.id).filter((c) => c.due <= input.soon);
     const last = mine.flat().map((c) => c.checkedOn).sort().at(-1);
     if (person.hasAccount && last && dueSoon.length > 0 && last < input.tenWorkingDaysAgo) {
       signals.push({
@@ -84,7 +86,7 @@ export function peopleSignals(input: {
       });
     }
 
-    // Worth a conversation: they lowered their confidence lately, or two or more of their commitments are overdue.
+    // Worth a conversation: they lowered their confidence lately, or two or more of their commitments that nothing holds up are overdue.
     const rank = (c: Confidence) => CONFIDENCE_LEVELS.indexOf(c);
     const lowered = mine
       .map((list) => {
@@ -100,7 +102,7 @@ export function peopleSignals(input: {
       })
       .filter((x): x is { at: CheckinInput; previous: Confidence | null } => x !== null)
       .sort((a, b) => b.at.checkedOn.localeCompare(a.at.checkedOn) || b.at.createdAt.localeCompare(a.at.createdAt));
-    const overdue = owns(person.id).filter((c) => c.overdue).sort((a, b) => a.due.localeCompare(b.due));
+    const overdue = canDo(person.id).filter((c) => c.overdue).sort((a, b) => a.due.localeCompare(b.due));
     if (lowered[0]) {
       const { at, previous } = lowered[0];
       const latest = mine.find((list) => list.at(-1)!.taskId === at.taskId)!.at(-1)!;

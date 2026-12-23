@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { clauseLabel } from './clauseLabel';
+import { FSI, PDI } from './format';
+
+describe('a contract reference in the reader’s language', () => {
+  it('writes a clause the same way, however the records hold it', () => {
+    for (const ref of ['4.4', 'Clause 4.4', 'clause 4.4', 'البند 4.4']) {
+      expect(clauseLabel('en', ref)).toBe('Clause 4.4');
+      expect(clauseLabel('ar', ref)).toBe('البند 4.4');
+    }
+    expect(clauseLabel('ar', '10')).toBe('البند 10');
+    expect(clauseLabel('ar', '5-2')).toBe('البند 5-2');
+  });
+
+  it('writes an annex with its Arabic letter, and keeps what follows the comma as the contract writes it', () => {
+    expect(clauseLabel('ar', 'Annex B, M2')).toBe(`الملحق ب، ${FSI}M2${PDI}`);
+    expect(clauseLabel('ar', 'Annex B, B.5')).toBe(`الملحق ب، ${FSI}B.5${PDI}`);
+    expect(clauseLabel('ar', 'Annex A')).toBe('الملحق أ');
+    expect(clauseLabel('ar', 'Annex E')).toBe('الملحق هـ');
+    expect(clauseLabel('ar', 'Annex B, clause 2')).toBe('الملحق ب، البند 2');
+    expect(clauseLabel('en', 'Annex B, M2')).toBe('Annex B, M2');
+    expect(clauseLabel('en', 'الملحق ب، M2')).toBe('Annex B, M2');
+    expect(clauseLabel('en', 'الملحق (أ)')).toBe('Annex A');
+  });
+
+  it('shows anything else as written, set apart from a sentence in the other language', () => {
+    expect(clauseLabel('ar', 'Programme')).toBe(`${FSI}Programme${PDI}`);
+    expect(clauseLabel('en', 'Programme')).toBe('Programme');
+    expect(clauseLabel('en', 'الجدول الزمني')).toBe(`${FSI}الجدول الزمني${PDI}`);
+  });
+});

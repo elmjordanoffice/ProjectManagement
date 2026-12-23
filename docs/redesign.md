@@ -24,7 +24,7 @@ The visuals come from section 14.4, drawn by one shared set of components (14.6,
 | Visual | Answers | Built in the redesign | With its step |
 |---|---|---|---|
 | Today ring and the stack of action cards | What should I do today? | Yes | |
-| Work bar: done, moving, stuck | What is the status? | Yes, from the commitments | |
+| Work bar: done, on track, late, at risk | What is the status? | Yes, from the commitments | |
 | Milestone track: done, now, upcoming, with the contract date | Are we on track? | Yes, from the Schedule and contract dates | The finish forecast, 3c |
 | People: avatars with a workload ring, attention first and larger | Who needs me? | Yes, from Workload and the people prompts | |
 | Time blocks for the day or week | What is coming next? | Yes, for contract dates and meeting briefs | Meetings, 3d |
@@ -63,7 +63,7 @@ The owner's first look at the phone (7 December 2026): "it looks like a web app 
 3. **Pages are a list to drill into.** A space's home gives its answer first, then its pages as an inset grouped list: a leading icon, the page's name, a count where something waits, and a chevron. A tap pushes the page, with the back button. Inside a page, a segmented control switches between two or three views of the same things, neutral, the chosen segment raised; more views are a menu in the bar. No row of chips that scrolls off the screen.
 4. **Content as the phone shows it.** Under the large title there is no eyebrow line and no description paragraph; a short subtitle only when it carries a fact. Lists are inset grouped: rounded groups on the grouped background, hairline separators inset from the leading edge, rows at least 44 points high with a leading avatar or icon, a title and one second line, and a value or chevron at the trailing end. Never a card inside a card. Body text is 17 points in Latin and 18 in Arabic, second lines 15, and 13 only for small facts such as a date.
 5. **The main action in the bar.** A page's main action is the "+" or a named button in its bar. A full-width button at the foot is for sheets and forms only. Nothing floats over the content.
-6. **Orange is a tint, used sparingly**: the chosen tab, the buttons in the bar and the one main button. On the bars it is drawn in `accentInk`, the nearest orange that passes 4.5:1 over their glass with any card beneath; that shade is put to the owner (`docs/status.md`).
+6. **Orange is a tint, used sparingly**: the chosen tab, the buttons in the bar and the one main button. On glass, orange words are drawn in `accentInk`, the nearest orange that passes 4.5:1 with anything beneath (`docs/design-system.md` section 6.2).
 7. **Touch, not pointer.** Sheets rise from the foot with a grabber and stop at their heights. A row's "…" menu opens an action sheet. No keyboard hints ("Ctrl K") and no hover states on a touch screen. Touch targets are at least 44 points.
 
 A page's sentence and visual fit on the first phone screen, 390 × 844, in both languages.

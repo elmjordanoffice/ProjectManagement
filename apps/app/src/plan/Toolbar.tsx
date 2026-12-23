@@ -1,11 +1,13 @@
 /** The plan's toolbar: the edits a project manager makes most, then how the timeline is shown. */
 import { forwardRef, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { formatDate, interpolate } from '@almodeer/i18n';
+import { useRouter, type Href } from 'expo-router';
+import { formatDate, interpolate, troubleLabel } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, Material, MenuItem, MenuSection, Popover, Press, Segmented, Text, Tooltip, type IconComponent, type PressRef } from '../ui';
 import {
+  ArrowsSplitIcon,
   ArrowDownIcon,
   ArrowUUpLeftIcon,
   ArrowUUpRightIcon,
@@ -138,6 +140,7 @@ export function Toolbar(p: ToolbarProps) {
   const showRef = useRef<PressRef>(null);
   const moreRef = useRef<PressRef>(null);
   const [showOpen, setShowOpen] = useState(false);
+  const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
   const selected = p.snapshot.tasks.find((x) => x.id === p.selectedId) ?? null;
   const edit = p.snapshot.canEdit;
@@ -149,6 +152,7 @@ export function Toolbar(p: ToolbarProps) {
     { value: 'all', label: t.m.tasks.filters.all },
     ...(p.snapshot.myPersonId ? [{ value: 'mine' as const, label: t.m.tasks.filters.mine }] : []),
     { value: 'late', label: t.m.tasks.filters.late },
+    ...(p.snapshot.counts.behind > 0 || p.filter === 'behind' ? [{ value: 'behind' as const, label: troubleLabel(t.locale, 'behind') }] : []),
     { value: 'critical', label: t.m.tasks.filters.critical },
   ];
   const baseline = p.snapshot.baseline;
@@ -373,6 +377,15 @@ export function Toolbar(p: ToolbarProps) {
                   p.onMoveUnfinished();
                 }}
               />
+              {/* The time machine: scenarios worked out on a copy of the plan, the managers' (docs/foresight.md section 3.1). */}
+              <MenuItem
+                icon={ArrowsSplitIcon}
+                label={t.m.whatIf.title}
+                onPress={() => {
+                  setMoreOpen(false);
+                  router.push('/plan/what-if' as Href);
+                }}
+              />
               <MenuItem
                 icon={UploadSimpleIcon}
                 label={t.m.transfer.import}
@@ -397,7 +410,7 @@ export function Toolbar(p: ToolbarProps) {
         {/* About the baseline, not a choice: it sits beside the menu, not in it. */}
         <Text variant="caption" tone="muted" style={{ paddingHorizontal: space[2], paddingVertical: space[2] }}>
           {baseline
-            ? interpolate(t.m.plan.baselineInfo, { date: formatDate(t.locale, baseline.savedAt, 'medium', 'local'), name: baseline.savedBy ?? t.m.task.someone })
+            ? interpolate(t.m.plan.baselineInfo, { date: formatDate(t.locale, baseline.savedOn, 'medium'), name: baseline.savedBy ?? t.m.task.someone })
             : t.m.plan.noBaseline}
         </Text>
       </Popover>

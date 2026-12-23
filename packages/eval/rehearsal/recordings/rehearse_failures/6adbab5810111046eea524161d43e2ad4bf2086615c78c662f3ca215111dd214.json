@@ -1,0 +1,72 @@
+{
+  "key": "6adbab5810111046eea524161d43e2ad4bf2086615c78c662f3ca215111dd214",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.676Z",
+  "output": {
+    "ways": [
+      {
+        "title": "توقف موافقة الوزارة البناء.",
+        "how": "موافقة الوزارة على المسار الحرج، وانتظر مشروع سابق شهرًا لمثلها.",
+        "signs": [
+          "S1",
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "الاتفاق على مواعيد الموافقة كتابيًا الآن",
+            "moves": "يضع الموافقة على مواعيد",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          }
+        ]
+      },
+      {
+        "title": "ينتهي المشروع متأخرًا كما انتهت معظم المشاريع.",
+        "how": "انتهت معظم المشاريع المنتهية من هذا النوع بعد خط أساسها الأول.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "الاحتفاظ بوقت احتياطي قبل موعد العقد",
+            "moves": "يقدّم الانتهاء المخطط",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "عرض الأمر على الراعي الآن",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

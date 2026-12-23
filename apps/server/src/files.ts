@@ -4,13 +4,25 @@
  * document that expire after five minutes (docs/architecture.md section 8).
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface FileStore {
   put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }>;
   get(key: string): Promise<Uint8Array>;
+  /**
+   * Removes a stored file; one already gone is not an error. With `untouchedSince`, only if it was not
+   * stored again since then: identical bytes share one key, so a file put again while no row used it is
+   * about to be used by a new row and stays. Returns whether it was removed.
+   */
+  remove(key: string, untouchedSince?: Date): Promise<boolean>;
 }
+
+/**
+ * How long a file no row uses any more must have gone unstored before it is removed: longer than any
+ * upload takes between storing its bytes and saving the row that uses them (docs/architecture.md section 8).
+ */
+export const REMOVAL_GRACE_MS = 15 * 60 * 1000;
 
 const KEY_PATTERN = /^([0-9a-f-]{36})\/([0-9a-f]{64})$/;
 const IV_BYTES = 12;
@@ -44,7 +56,8 @@ export class LocalEncryptedStore implements FileStore {
     const hash = sha256(bytes);
     const key = `${orgId}/${hash}`;
     const file = this.location(key);
-    const exists = await stat(file).then(
+    // Stored again: its time moves on, so a removal deciding from an older time leaves it (remove below).
+    const exists = await utimes(file, new Date(), new Date()).then(
       () => true,
       () => false,
     );
@@ -68,6 +81,34 @@ export class LocalEncryptedStore implements FileStore {
     decipher.setAAD(Buffer.from(key));
     decipher.setAuthTag(data.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
     return new Uint8Array(Buffer.concat([decipher.update(data.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]));
+  }
+
+  async remove(key: string, untouchedSince?: Date): Promise<boolean> {
+    const file = this.location(key);
+    if (!untouchedSince) {
+      await rm(file, { force: true });
+      return true;
+    }
+    // Moved aside first, so a put from here on finds it missing and writes it anew; then its time decides.
+    const aside = `${file}.${randomBytes(6).toString('hex')}.removing`;
+    const moved = await rename(file, aside).then(
+      () => true,
+      () => false,
+    );
+    if (!moved) return false;
+    const { mtime } = await stat(aside);
+    if (mtime >= untouchedSince) {
+      // Stored again since: put back, unless a put has already written the same bytes in its place.
+      const back = await stat(file).then(
+        () => false,
+        () => true,
+      );
+      if (back) await rename(aside, file);
+      else await rm(aside, { force: true });
+      return false;
+    }
+    await rm(aside, { force: true });
+    return true;
   }
 }
 

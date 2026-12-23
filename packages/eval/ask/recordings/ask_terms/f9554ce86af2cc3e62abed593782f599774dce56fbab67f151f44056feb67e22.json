@@ -1,0 +1,19 @@
+{
+  "key": "f9554ce86af2cc3e62abed593782f599774dce56fbab67f151f44056feb67e22",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.728Z",
+  "output": {
+    "terms": [
+      "training clinic staff",
+      "groups of eight"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

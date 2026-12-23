@@ -1,0 +1,19 @@
+{
+  "key": "1648f2c655614a2a4464220332ecd6630a55f4c1e77d8f79bab5cfd8f724b2c1",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.831Z",
+  "output": {
+    "terms": [
+      "team",
+      "slowest"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

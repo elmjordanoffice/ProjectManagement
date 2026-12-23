@@ -36,7 +36,7 @@ async function managerDoc(who: Who, id: string) {
 
 /** The amount a payment request asks for, in minor units, as the managers' list shows it. */
 async function amountOf(id: string): Promise<string> {
-  return (await l.api('layla').outgoing.list.query({ projectId: P, view: 'outgoing' })).find((r) => r.id === id)!.amount.minor;
+  return (await l.api('layla').outgoing.list.query({ projectId: P, view: 'outgoing' })).find((r) => r.id === id)!.amount!.minor;
 }
 
 async function newReading(): Promise<void> {

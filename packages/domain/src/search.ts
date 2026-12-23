@@ -24,6 +24,38 @@ export function fold(text: string): string {
     .trim();
 }
 
+/** An apostrophe inside a word, in any of its forms: "can't" and "hospital's" stay one word. */
+const APOSTROPHES = /['\u2018\u2019\u02BC\u0060\u00B4]/g;
+
+/**
+ * The words of a text as two texts are compared for a run they share, such as a check-in note's words
+ * in an issue drafted from it (docs/spaces-and-registers.md section 6.4): folded as `fold` folds them
+ * and as the database's app.fold does (marks, the forms of alef, alef maqsura, ta marbuta and hamza
+ * on waw and ya), with any combining mark left dropped, Arabic-Indic digits read as Western ones and
+ * apostrophes dropped, then split at everything that is not a letter or a digit, hyphens and slashes
+ * included. Both texts go through it, so a word reads the same on each side.
+ */
+export function comparedWords(text: string): string[] {
+  return fold(text)
+    .replace(/\p{M}/gu, '')
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(APOSTROPHES, '')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/** Whether a text holds a run of `run` or more words of the note, compared as `comparedWords` reads them. */
+export function sharesWordRun(text: string, note: string, run: number): boolean {
+  const noteWords = comparedWords(note);
+  if (noteWords.length < run) return false;
+  const runs = new Set<string>();
+  for (let i = 0; i + run <= noteWords.length; i++) runs.add(noteWords.slice(i, i + run).join(' '));
+  const words = comparedWords(text);
+  for (let i = 0; i + run <= words.length; i++) if (runs.has(words.slice(i, i + run).join(' '))) return true;
+  return false;
+}
+
 /** Whether any of the texts contains what was typed, folded. Nothing typed matches everything. */
 export function textMatches(query: string, ...texts: (string | null | undefined)[]): boolean {
   const q = fold(query);
@@ -46,4 +78,41 @@ export function rowNumberIn(query: string): number | null {
 /** For ordering results: 0 when a text starts with what was typed, 1 when it only contains it. */
 export function matchRank(query: string, text: string): 0 | 1 {
   return fold(text).startsWith(fold(query)) ? 0 : 1;
+}
+
+/**
+ * A snippet of a text around the first word of the query it holds (project memory's results,
+ * docs/living-plans.md section 11): up to `radius` characters each side, cut at a space, with an
+ * ellipsis where it was cut. Words are compared folded, as the search compares them, and a word
+ * found by its start counts. With no word found, the text's opening.
+ */
+export function snippetAround(text: string, query: string, radius = 80): string {
+  const plain = text.replace(/\s+/g, ' ').trim();
+  if (plain.length <= radius * 2) return plain;
+  // The folded text, with where each folded character came from in the plain text.
+  let folded = '';
+  const from: number[] = [];
+  for (let i = 0; i < plain.length; i++) {
+    const f = fold(plain[i]!);
+    for (const ch of f) {
+      folded += ch;
+      from.push(i);
+    }
+    if (f === '' && plain[i] === ' ') {
+      folded += ' ';
+      from.push(i);
+    }
+  }
+  const words = fold(query)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 2)
+    // A word's start, so «الاشعار» finds «إشعار» once the article is left out, and "testers" finds "tester".
+    .map((w) => w.replace(/^(وال|بال|كال|فال|لل|ال)/, '').slice(0, Math.max(3, w.length - 2)));
+  const hits = words.map((w) => folded.indexOf(w)).filter((i) => i >= 0);
+  const at = hits.length > 0 ? from[Math.min(...hits)]! : 0;
+  let start = Math.max(0, at - radius);
+  let end = Math.min(plain.length, at + radius);
+  if (start > 0) start = plain.indexOf(' ', start) + 1 || start;
+  if (end < plain.length) end = plain.lastIndexOf(' ', end) > start ? plain.lastIndexOf(' ', end) : end;
+  return `${start > 0 ? '…' : ''}${plain.slice(start, end).trim()}${end < plain.length ? '…' : ''}`;
 }

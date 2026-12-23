@@ -1,0 +1,20 @@
+{
+  "key": "48b76270d04ce60c7b2e7d54069aa7d5bfeca6c3661426643cd538518192321c",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.822Z",
+  "output": {
+    "terms": [
+      "صيانة المصاعد",
+      "المصاعد",
+      "lifts maintenance"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "key": "83d40eaa75ba4060d980aa9f4035b15647517423d502ebc1f3f5633f0d597117",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.663Z",
+  "output": {
+    "terms": [
+      "availability target",
+      "Annex A availability"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ar, en, intlTag } from '@almodeer/i18n';
+import { ar, en, interpolate, intlTag } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { countOf, dateTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, readPredecessors, taskNames, weekdayName } from './format';
+import { countOf, dayAndTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, quotedName, readPredecessors, taskNames, weekdayName } from './format';
 import { makeScale, ticks } from './scale';
 
 describe('how a link reads in words', () => {
@@ -75,7 +75,7 @@ describe('plan dates use the app’s locale tag: Western digits and the Gregoria
   it('for the grid’s dates, comment times, weekday names, timeline labels and lists of names', () => {
     const dates = vi.spyOn(Intl, 'DateTimeFormat');
     dayCompact('ar', '2027-03-10', '2027-03-10');
-    dateTime('ar', '2027-03-10T10:00:00Z');
+    dayAndTime('ar', '2027-03-10', '2027-03-10T10:00:00Z');
     weekdayName('ar', 0);
     ticks(makeScale({ zoom: 'months', from: '2027-01-10', to: '2027-03-10', rtl: true, weekStart: 0 }), 'ar', 0);
     expect(dates).toHaveBeenCalled();
@@ -132,23 +132,30 @@ describe('names inside a sentence (UX-49)', () => {
     expect(taskNames('en', ['UX design', 'Write the SDD', 'Build messaging'], 'or')).toBe('UX design, Write the SDD or Build messaging');
     expect(joinList('en', ['A', 'B'])).toBe('A and B');
   });
+
+  it('sets an Arabic line’s quotation marks inside the name’s own direction where the name may wrap', () => {
+    expect(quotedName('ar', 'Load the clinic list')).toBe(`${FSI}«Load the clinic list»${PDI}`);
+    expect(quotedName('en', 'Load the clinic list')).toBe('Load the clinic list');
+    expect(interpolate(ar.today.yourNext, { name: quotedName('ar', 'Book a slot'), date: '17 مارس' })).toBe(`التالي: ${FSI}«Book a slot»${PDI} (17 مارس)`);
+    expect(interpolate(ar.sprints.close.choiceLabel, { name: quotedName('ar', 'Book a slot') })).toBe(`إلى أين ينتقل ${FSI}«Book a slot»${PDI}`);
+  });
 });
 
 describe('a count out of a total (UX-70)', () => {
-  const words = { of: ar.commitments.atRiskCount, ofTwo: ar.commitments.atRiskOfTwo };
+  const words = { of: ar.today.yourPast, ofTwo: ar.today.yourPastOfTwo };
 
   it('says "of the two" in Arabic when the total is two, and "of them" otherwise', () => {
-    expect(countOf('ar', words, 1, 2)).toBe('واحد منهما في خطر');
-    expect(countOf('ar', words, 2, 2)).toBe('كلاهما في خطر');
-    expect(countOf('ar', words, 1, 3)).toBe('واحد منها في خطر');
-    expect(countOf('ar', words, 3, 5)).toBe('3 منها في خطر');
+    expect(countOf('ar', words, 1, 2)).toBe('واحد منهما فات موعده');
+    expect(countOf('ar', words, 2, 2)).toBe('كلاهما فات موعده');
+    expect(countOf('ar', words, 1, 3)).toBe('واحد منها فات موعده');
+    expect(countOf('ar', words, 3, 5)).toBe('3 منها فاتت مواعيدها');
   });
 
   it('reads naturally in English too', () => {
-    const english = { of: en.commitments.atRiskCount, ofTwo: en.commitments.atRiskOfTwo };
-    expect(countOf('en', english, 1, 2)).toBe('1 of them at risk');
-    expect(countOf('en', english, 2, 2)).toBe('both at risk');
-    expect(countOf('en', english, 3, 5)).toBe('3 of them at risk');
+    const english = { of: en.today.yourPast, ofTwo: en.today.yourPastOfTwo };
+    expect(countOf('en', english, 1, 2)).toBe('1 past its due date');
+    expect(countOf('en', english, 2, 2)).toBe('both past their due dates');
+    expect(countOf('en', english, 3, 5)).toBe('3 past their due dates');
   });
 });
 

@@ -1,0 +1,32 @@
+{
+  "key": "be3fdf09b9a7218b2d6678ca5f3e845c01f1b9d3f02b532b4b4367e6c6e45314",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.335Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "قُبلت جميع المعالم الثلاثة في التطبيق، وآخرها في 29 نوفمبر 2027.",
+        "refs": [
+          "H2",
+          "H3",
+          "H4"
+        ]
+      },
+      {
+        "text": "يُسلِّم الملف جدول التذكيرات.",
+        "refs": [
+          "H1",
+          "H5"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

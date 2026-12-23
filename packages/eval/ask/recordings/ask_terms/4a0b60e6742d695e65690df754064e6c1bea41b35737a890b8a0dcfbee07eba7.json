@@ -1,0 +1,19 @@
+{
+  "key": "4a0b60e6742d695e65690df754064e6c1bea41b35737a890b8a0dcfbee07eba7",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.837Z",
+  "output": {
+    "terms": [
+      "المدربين",
+      "أداء"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

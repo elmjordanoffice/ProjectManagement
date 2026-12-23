@@ -1,0 +1,29 @@
+{
+  "key": "390428c50573cbd20744421de15cb039b4511459c8fc172a0fea0ca3165d3b74",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.704Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause 4.7 caps service credits at 15% of that month’s Monthly Service Fee.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "Service credits in any month shall not exceed fifteen per cent (15%) of the Monthly Service Fee for that month."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -1,3 +1,6 @@
-import OutgoingScreen from '../../../../src/living/OutgoingScreen';
+import { Moved } from '../../../../src/shell/Moved';
 
-export default OutgoingScreen;
+/** An outgoing document's old address, now under Plan → Documents. */
+export default function OldOutgoing() {
+  return <Moved own={['id']} />;
+}

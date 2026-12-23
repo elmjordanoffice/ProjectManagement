@@ -1,0 +1,22 @@
+{
+  "key": "56d3be91b22a79f5d9e6ffb6f28fce85a453ef4e437d5c611b090e1bd7e576f3",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.260Z",
+  "output": {
+    "habit": "طلب إفادة قبل انتهاء فترة المراجعة بأسبوع.",
+    "reasoning": "فات اختبارَ قبول المستخدم موعدُه في العقد في 29 أغسطس 2027، ولم تأتِ أول إشارة على العيوب إلا في 22 أغسطس 2027.",
+    "facts": [
+      "F2",
+      "F1"
+    ],
+    "from": "H2"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

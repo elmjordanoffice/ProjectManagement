@@ -4,11 +4,11 @@ import type { PlanItem } from './data';
 import { byNextAction, planAction, planActionText, waitsOnYou } from './nextAction';
 
 type Review = { status: string; open: number; stale: boolean } | null;
-const item = (kind: string, extra: { current?: string | null; review?: Review; draftRun?: string; approvedAt?: string } = {}) =>
+const item = (kind: string, extra: { current?: string | null; review?: Review; draftRun?: string; approvedOn?: string } = {}) =>
   ({
     kind,
     current: extra.current === null ? null : { status: extra.current ?? 'draft' },
-    approved: extra.approvedAt ? { id: 'v1', approvedAt: extra.approvedAt } : null,
+    approved: extra.approvedOn ? { id: 'v1', approvedOn: extra.approvedOn } : null,
     draftRun: extra.draftRun ? { status: extra.draftRun } : null,
     review: extra.review ?? null,
   }) as unknown as PlanItem;
@@ -31,14 +31,14 @@ describe('a plan’s next action', () => {
     const ready = item('charter', { review: { status: 'succeeded', open: 0, stale: false } });
     expect(planAction(ready, coManager)).toEqual({ key: 'approveOther' });
     expect(waitsOnYou(planAction(ready, coManager))).toBe(false);
-    expect(planAction(item('charter', { current: 'approved', approvedAt: '2027-02-01T09:00:00Z' }), reader)).toEqual({ key: 'approved', on: new Date('2027-02-01T09:00:00Z') });
+    expect(planAction(item('charter', { current: 'approved', approvedOn: '2027-02-01' }), reader)).toEqual({ key: 'approved', on: '2027-02-01' });
     expect(planAction(item('charter'), reader)).toEqual({ key: 'none' });
   });
 
   it('is worded for the card’s foot', () => {
     expect(planActionText(en, 'en', { key: 'answer', count: 6 })).toBe('6 points to answer');
     expect(planActionText(en, 'en', { key: 'askAgain' })).toBe('Changed since its second opinion: ask again');
-    expect(planActionText(en, 'en', { key: 'approved', on: new Date('2027-02-01T09:00:00Z') })).toMatch(/^Approved 1 Feb/);
+    expect(planActionText(en, 'en', { key: 'approved', on: '2027-02-01' })).toMatch(/^Approved 1 Feb/);
     const arabic = planActionText(ar, 'ar', { key: 'answer', count: 3 });
     expect(arabic).toContain('3');
     expect(arabic.replace(/\d+/g, '')).not.toMatch(/[A-Za-z]/);
@@ -48,7 +48,7 @@ describe('a plan’s next action', () => {
 describe('the order of the plan cards', () => {
   it('puts what waits on the manager first, keeping the plan set’s order within each', () => {
     const plans = [
-      item('charter', { current: 'approved', approvedAt: '2027-02-01T09:00:00Z' }),
+      item('charter', { current: 'approved', approvedOn: '2027-02-01' }),
       item('scope', { review: { status: 'succeeded', open: 0, stale: false } }),
       item('responsibilities', { review: { status: 'running', open: 0, stale: false } }),
       item('risks', { review: { status: 'succeeded', open: 2, stale: false } }),

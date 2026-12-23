@@ -1,9 +1,8 @@
 /**
  * The work bar (docs/design-system.md section 14.4): one stacked bar of the commitments that have
- * started, done in ink, moving in muted ink, then stuck, red for the late and amber for those at
- * risk. Each part is labelled with its word and count; the stuck parts share "Stuck {n}" with how
- * many are late and at risk beneath it, so the colours always have their words. Parts move from
- * the counts the person last saw.
+ * started, done in ink, on track in muted ink, then red for the late and amber for those at risk.
+ * Each part is labelled with its word and count; the last two share one label, "5 late, 3 at risk", so
+ * the colours always have their words. Parts move from the counts the person last saw.
  */
 import { useId } from 'react';
 import { View } from 'react-native';
@@ -30,18 +29,13 @@ function Part({ index, values, thickness, fill, edge }: { index: number; values:
   return <AnimatedRect y={inset} height={thickness - inset * 2} fill={fill} stroke={edge} strokeWidth={edge ? 1 : 0} animatedProps={props} />;
 }
 
-function Label({ label, words, top, detailStyle }: { label: WorkLabel; words: WorkBarWords; top: number; detailStyle: 'caption' | 'footnote' }) {
-  const text = { done: words.done, moving: words.moving, stuck: words.stuck, later: words.later ?? '' }[label.group];
+function Label({ label, words, top }: { label: WorkLabel; words: WorkBarWords; top: number }) {
+  const text = { done: words.done, onTrack: words.onTrack, trouble: words.trouble, later: words.later ?? '' }[label.group];
   return (
     <View style={{ position: 'absolute', start: label.x, top, width: label.width + MARK.labelLine }}>
       <Text variant="footnote" weight={label.group === 'later' ? '400' : '500'} tone={label.group === 'later' ? 'muted' : 'primary'} tabular>
         {text}
       </Text>
-      {label.group === 'stuck' ? (
-        <Text variant={detailStyle} tone="muted" tabular>
-          {words.stuckDetail}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -66,31 +60,27 @@ function Drawn({
   const clip = `work${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const words = workBarWords({ m: t.m, locale: t.locale }, counts);
   const thickness = SIZES.mainBar[drawing];
-  // On a phone no word is smaller than 13 points, so the line under "Stuck" is a footnote there.
-  const detailStyle = drawing === 'phone' ? 'footnote' : 'caption';
   const widths = {
     done: labelWidth(words.done),
-    moving: labelWidth(words.moving),
-    stuck: Math.max(labelWidth(words.stuck), labelWidth(words.stuckDetail, detailStyle)),
+    onTrack: labelWidth(words.onTrack),
+    trouble: labelWidth(words.trouble),
     later: words.later ? labelWidth(words.later) : 0,
   };
   const layout = layoutWorkBar({ counts, width, thickness, labelWidths: widths, dir });
   const before = layoutWorkBar({ counts: lastSeen ?? counts, width, thickness, dir });
   const values = useMarkValues(workPartVector(layout, dir), lastSeen ? workPartVector(before, dir) : null);
   const line = t.text('footnote').lineHeight;
-  const detail = t.text(detailStyle).lineHeight;
   const onPart = layout.labels.filter((l) => l.line === 'part');
-  const partBlock = onPart.length === 0 ? 0 : line + (onPart.some((l) => l.group === 'stuck') ? detail : 0);
+  const partBlock = onPart.length === 0 ? 0 : line;
   // Labels sit above their parts on tablet and desktop, and beneath the bar on a phone.
   const above = drawing !== 'phone';
   const barTop = layout.started === 0 ? 0 : above ? partBlock + (partBlock ? MARK.labelGap : 0) : 0;
   const partTop = above ? 0 : thickness + MARK.labelGap;
-  const besideHeights = Array.from({ length: layout.besideLines }, (_, i) => line + (layout.labels.some((l) => l.line === i && l.group === 'stuck') ? detail : 0));
   const contentBottom = layout.started === 0 ? 0 : Math.max(barTop + thickness, partTop + partBlock);
   const besideTop = contentBottom + (layout.started > 0 && layout.besideLines > 0 ? MARK.labelLine : 0);
-  const lineTop = (i: number) => besideTop + besideHeights.slice(0, i).reduce((a, b) => a + b + MARK.labelLine, 0);
-  const height = layout.besideLines > 0 ? lineTop(layout.besideLines - 1) + besideHeights.at(-1)! : contentBottom;
-  const partNames: Record<WorkPartKind, string> = { done: words.done, moving: words.moving, late: words.late, atRisk: words.atRisk };
+  const lineTop = (i: number) => besideTop + i * (line + MARK.labelLine);
+  const height = layout.besideLines > 0 ? lineTop(layout.besideLines - 1) + line : contentBottom;
+  const partNames: Record<WorkPartKind, string> = { done: words.done, onTrack: words.onTrack, late: words.late, atRisk: words.atRisk };
   return (
     <View>
       {layout.started === 0 ? (
@@ -125,7 +115,7 @@ function Drawn({
               </View>
             ) : null}
             {layout.labels.map((l) => (
-              <Label key={l.group} label={l} words={words} top={l.line === 'part' ? partTop : lineTop(l.line)} detailStyle={detailStyle} />
+              <Label key={l.group} label={l} words={words} top={l.line === 'part' ? partTop : lineTop(l.line)} />
             ))}
           </View>
         </CrossFade>

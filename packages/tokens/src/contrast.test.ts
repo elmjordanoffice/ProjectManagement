@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasLight, colors, identity, type Appearance } from './color';
+import { canvasLight, colors, identity, projectIdentity, type Appearance } from './color';
 import { contrastRatio, over } from './contrast';
 import { floatingGlass, glass } from './elevation';
 
@@ -82,12 +82,23 @@ describe.each(appearances)('%s appearance', (a) => {
     for (const ground of [c.bg, c.surface, c.card, c.canvas, c.fill]) expect(contrastRatio(c.redInk, ground)).toBeGreaterThanOrEqual(AA);
   });
 
-  it('plan bars, the part to do and the part done, stand out from the card at 3:1 or more (UX-21)', () => {
-    for (const fill of [c.bar, c.barDone, c.barCritical, c.barCriticalDone, c.barBehind, c.barBehindDone, c.green]) {
+  it('plan bars, the part to do and the part done, stand out from the card at 3:1 or more (docs/design-system.md section 14.2)', () => {
+    // What remains in ink-muted, what is done and the critical outline in ink, a behind bar's amber end edged in its darker line.
+    for (const fill of [c.inkMuted, c.ink, c.amberEdge]) {
       expect(contrastRatio(fill, c.card)).toBeGreaterThanOrEqual(3);
     }
     // A late bar's red end and its hatching past its finish are drawn in the red of red text.
     expect(contrastRatio(c.redInk, c.card)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('text on the Schedule’s rows for today passes on both washes, and the washes stay lighter than a selected row', () => {
+    for (const wash of [c.todayWash, c.notStartedWash]) {
+      const ground = over(wash, c.card);
+      // The task's name, its dates and the words beside its bar, the today line's blue, and a missed deadline's red.
+      for (const text of [c.ink, c.inkMuted, c.link, c.redInk]) expect(contrastRatio(text, ground)).toBeGreaterThanOrEqual(AA);
+      // A wash is lighter than a chosen row's fill: it sits closer to the card than the fill does.
+      expect(contrastRatio(ground, c.card)).toBeLessThan(contrastRatio(c.fill, c.card));
+    }
   });
 
   it('green text passes on the surfaces it sits on (it is never on a chip)', () => {
@@ -98,5 +109,10 @@ describe.each(appearances)('%s appearance', (a) => {
 describe('identity colours', () => {
   it('carry white initials at 4.5:1 or more', () => {
     for (const fill of identity) expect(contrastRatio('#FFFFFF', fill)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it('give a project the colour at the place it keeps, six apart', () => {
+    expect([0, 1, 2, 3, 4, 5].map(projectIdentity)).toEqual([...identity]);
+    expect(projectIdentity(6)).toBe(identity[0]);
   });
 });

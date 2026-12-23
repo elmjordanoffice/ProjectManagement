@@ -1,6 +1,10 @@
-/** Bundles the server for production. Workspace packages are compiled in; npm dependencies stay external. */
+/**
+ * Bundles the server for production. Workspace packages are compiled in; npm dependencies stay external.
+ * The container's start step (src/start.ts) is bundled beside it, with a copy of the migrations it applies.
+ */
 import { build } from 'esbuild';
-import { readFileSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { dependencies: Record<string, string> };
 const external = Object.keys(pkg.dependencies).filter((name) => !name.startsWith('@almodeer/'));
@@ -10,8 +14,8 @@ const external = Object.keys(pkg.dependencies).filter((name) => !name.startsWith
 await build({ entryPoints: ['src/node-env.ts'], outfile: 'dist/node-env.js', platform: 'node', target: 'node22', format: 'esm' });
 
 await build({
-  entryPoints: ['src/index.ts'],
-  outfile: 'dist/index.js',
+  entryPoints: ['src/index.ts', 'src/start.ts'],
+  outdir: 'dist',
   bundle: true,
   platform: 'node',
   target: 'node22',
@@ -29,3 +33,11 @@ await build({
     },
   ],
 });
+
+rmSync('dist/migrations', { recursive: true, force: true });
+cpSync('../../packages/db/migrations', 'dist/migrations', { recursive: true });
+
+// pdf.js reads a PDF through its worker module, which it imports from beside the code that loads it
+// ("./pdf.worker.mjs"). Bundled, that is beside index.js; without the file every PDF reads as unreadable.
+const fromDocuments = createRequire(new URL('../../../packages/documents/package.json', import.meta.url));
+cpSync(fromDocuments.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs'), 'dist/pdf.worker.mjs');

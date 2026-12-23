@@ -1,0 +1,29 @@
+{
+  "key": "e3d576879181e17439aa30fb13e2940a6d7573e95a6e0b54fccbfba1b23690a2",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.726Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "The decision on the missed date moved the release to 28 October 2026.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "Move the release to 28 October 2026."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

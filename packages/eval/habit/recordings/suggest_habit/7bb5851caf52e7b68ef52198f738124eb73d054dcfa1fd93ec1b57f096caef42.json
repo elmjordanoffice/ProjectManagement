@@ -1,0 +1,21 @@
+{
+  "key": "7bb5851caf52e7b68ef52198f738124eb73d054dcfa1fd93ec1b57f096caef42",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.255Z",
+  "output": {
+    "habit": "طلب تقدير من Ziad Faris قبل كل موعد استحقاق بأسبوعين.",
+    "reasoning": "جاء تقدير «سيفوت» على الوضع غير المتصل قبل موعد استحقاقه بأيام فقط.",
+    "facts": [
+      "F1"
+    ],
+    "from": "H3"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

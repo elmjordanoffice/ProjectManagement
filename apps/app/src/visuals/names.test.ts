@@ -5,10 +5,14 @@ import { roleColour } from './colour';
 import {
   chainItemName,
   clock,
+  isOver,
   lifecycleTitle,
+  milestoneExpected,
   milestoneName,
+  milestoneRow,
   milestoneSummary,
   milestoneTrackEmpty,
+  peopleTitle,
   personWords,
   riskCellName,
   riskStep,
@@ -19,6 +23,7 @@ import {
   timeBlockName,
   todayRingWords,
   weekday,
+  weekLoad,
   workBarWords,
 } from './names';
 
@@ -34,19 +39,19 @@ describe('the Today ring’s words', () => {
 });
 
 describe('the work bar’s words', () => {
-  const demo = { done: 4, moving: 0, late: 6, atRisk: 2, later: 16 };
+  const demo = { done: 4, onTrack: 0, late: 5, atRisk: 3, later: 16 };
 
   it('reads the demo as the design system words it', () => {
     const words = workBarWords(EN, demo);
-    expect(words.summary).toBe('Done 4, moving 0, stuck 8: 6 late and 2 at risk. 16 start later.');
-    expect([words.done, words.moving, words.stuck, words.stuckDetail, words.later]).toEqual(['Done 4', 'Moving 0', 'Stuck 8', '6 late, 2 at risk', '16 start later']);
-    expect(workBarWords(AR, demo).summary).toBe('أُنجز 4، ويتقدّم 0، وتعثّر 8: متأخر 6، وفي خطر 2. و16 تبدأ لاحقًا.');
-    expect(workBarWords(AR, demo).stuck).toBe('متعثّر 8');
+    expect(words.summary).toBe('Done 4, on track 0, late 5, at risk 3. 16 start later.');
+    expect([words.done, words.onTrack, words.trouble, words.later]).toEqual(['Done 4', 'On track 0', '5 late, 3 at risk', '16 start later']);
+    expect(workBarWords(AR, demo).summary).toBe('أُنجز 4، وفي موعدها 0، وفات موعد 5، وفي خطر 3. و16 تبدأ لاحقًا.');
+    expect(workBarWords(AR, demo).trouble).toBe('فات موعد 5، في خطر 3');
   });
 
   it('leaves out what starts later when nothing does, and picks the plural for one', () => {
     expect(workBarWords(EN, { ...demo, later: 0 }).later).toBeNull();
-    expect(workBarWords(EN, { ...demo, later: 0 }).summary.endsWith('at risk.')).toBe(true);
+    expect(workBarWords(EN, { ...demo, later: 0 }).summary.endsWith('at risk 3.')).toBe(true);
     expect(workBarWords(EN, { ...demo, later: 1 }).later).toBe('1 starts later');
     expect(workBarWords(AR, { ...demo, later: 2 }).later).toBe('اثنان يبدآن لاحقًا');
   });
@@ -58,6 +63,24 @@ describe('milestone names', () => {
     expect(milestoneName(EN, { name: 'Design', date: '1 Mar 2027', state: 'now', late: true })).toBe('Design: late, planned for 1 Mar 2027');
     expect(milestoneName(EN, { name: 'Kickoff', date: '10 Jan 2027', state: 'done', late: true })).toBe('Kickoff: done, 10 Jan 2027');
     expect(plain(milestoneName(AR, { name: 'Go-live', date: '22 أغسطس 2027', state: 'now', late: false }))).toBe('«Go-live»: التالي، مخطط له في 22 أغسطس 2027');
+  });
+
+  it('say what an expected date rests on, on a track’s row and read out', () => {
+    const goLive = { done: false, date: '2027-09-26', due: '2027-08-31', restToPlan: '2027-09-26', atPace: '2027-12-08' };
+    const flat = (s: string) => plain(s).replaceAll('\u00A0', ' ');
+    expect(flat(milestoneRow(EN, goLive))).toBe('Expected 26 Sep if the rest goes to plan, or 8 Dec at the pace so far · due 31 Aug');
+    expect(flat(milestoneRow(AR, goLive))).toBe('متوقَّع 26 سبتمبر إذا سار باقي العمل وفق الخطة، أو 8 ديسمبر بالوتيرة الحالية · الاستحقاق 31 أغسطس');
+    // Both dates of the contract while neither is settled.
+    expect(flat(milestoneRow(EN, { ...goLive, due: '2027-06-15', other: { date: '2027-06-22' }, restToPlan: '2027-07-11', atPace: null }))).toBe(
+      'Expected 11 Jul if the rest goes to plan · due 15 Jun or 22 Jun; the contract gives two dates',
+    );
+    expect(flat(milestoneRow(EN, { ...goLive, restToPlan: null, atPace: null }))).toBe('Due 31 Aug');
+    expect(flat(milestoneRow(EN, { done: true, date: '2027-02-04' }))).toBe('Done 4 Feb');
+    expect(milestoneRow(EN, { done: true, date: null })).toBe('Done');
+    expect(milestoneName(EN, { name: 'Go-live', date: milestoneExpected(EN, goLive, 'medium')!, state: 'upcoming', late: false }, 'expected')).toBe(
+      'Go-live: expected on 26 Sep 2027 if the rest goes to plan, or 8 Dec 2027 at the pace so far',
+    );
+    expect(milestoneSummary(EN, 1, 8, { name: 'Design', date: milestoneExpected(EN, { ...goLive, atPace: null }, 'medium')! }, 'expected')).toBe('1 of 8 milestones done. Next: Design, expected on 26 Sep 2027 if the rest goes to plan.');
   });
 
   it('isolates an English name in an Arabic sentence', () => {
@@ -78,18 +101,52 @@ describe('milestone names', () => {
 });
 
 describe('people', () => {
-  it('give their planned week, and a word when it is full or over', () => {
-    expect(personWords(EN, { name: 'Layla Haddad', assigned: 3, capacity: 5 })).toEqual({ load: '3 days · 5 free', word: null, name: 'Layla Haddad: 3 days · 5 free' });
-    expect(personWords(EN, { name: 'Sami Odeh', assigned: 5, capacity: 5 }).word).toBe('Full');
-    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).name).toBe('Sami Odeh · Over capacity: 7 days · 5 free');
-    expect(personWords(AR, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).word).toBe('فوق الطاقة');
+  it('give their planned week, and a word when it is full or over, always with the week it is about', () => {
+    expect(personWords(EN, { name: 'Layla Haddad', assigned: 3, capacity: 5 })).toEqual({ load: 'this week, 3 of 5 working days', word: null, name: 'Layla Haddad: this week, 3 of 5 working days' });
+    expect(personWords(EN, { name: 'Sami Odeh', assigned: 5, capacity: 5 }).word).toBe('Full this week');
+    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).name).toBe('Sami Odeh · Over capacity this week: this week, 7 days of work in a 5-day week');
+    expect(personWords(AR, { name: 'Sami Odeh', assigned: 7, capacity: 5 }).word).toBe('فوق الطاقة هذا الأسبوع');
+    expect(personWords(EN, { name: 'Huda', assigned: 0, capacity: 5 }).load).toBe('No work this week');
   });
 
-  it('add why the person needs the reader, and work without a known week', () => {
+  it('say this week and the next where the page shows both, as Health counts them', () => {
+    const tariq = { name: 'Tariq Habib', assigned: 5, capacity: 5, next: { assigned: 9, capacity: 5 } };
+    expect(personWords(EN, tariq)).toEqual({
+      load: 'this week, 5 of 5 working days; next week, 9 days of work in a 5-day week',
+      word: 'Full this week, over next week',
+      name: 'Tariq Habib · Full this week, over next week: this week, 5 of 5 working days; next week, 9 days of work in a 5-day week',
+    });
+    expect(personWords(AR, tariq).word).toBe('ممتلئ هذا الأسبوع، وفوق الطاقة الأسبوع المقبل');
+    expect(personWords(AR, tariq).load).toBe('هذا الأسبوع 5 أيام · المتاح 5، والأسبوع المقبل 9 أيام · المتاح 5');
+    expect(personWords(EN, { ...tariq, assigned: 10 }).word).toBe('Over capacity this week and next');
+    expect(personWords(EN, { ...tariq, assigned: 2 }).word).toBe('Over capacity next week');
+    expect(personWords(EN, { ...tariq, assigned: 0 }).load).toBe('this week, no work; next week, 9 days of work in a 5-day week');
+    // The people over capacity are those Health counts: more work than days in either week.
+    const team = [tariq, { ...tariq, assigned: 10, next: { assigned: 0, capacity: 5 } }, { ...tariq, next: { assigned: 5, capacity: 5 } }, { ...tariq, next: null }];
+    expect(team.filter(isOver)).toHaveLength(2);
+  });
+
+  it('never call the days a person can work free', () => {
+    expect(weekLoad(EN, { assigned: 5, capacity: 5 })).toBe('5 of 5 working days');
+    expect(weekLoad(EN, { assigned: 10, capacity: 5 })).toBe('10 days of work in a 5-day week');
+    expect(weekLoad(EN, { assigned: 1, capacity: 0 })).toBe('1 day of work in a week with no working days');
+    expect(weekLoad(AR, { assigned: 10, capacity: 5 })).toBe('10 أيام · المتاح 5');
+    for (const assigned of [0, 1, 4.5, 5, 10]) expect(weekLoad(EN, { assigned, capacity: 5 })).not.toContain('free');
+  });
+
+  it('add why the person needs the reader', () => {
     expect(personWords(EN, { name: 'Huda', reason: 'Waits on your answer' }).name).toBe('Huda · Waits on your answer');
     // The words under the avatar come first, in their order, so the name read out holds what is on screen.
-    expect(personWords(EN, { name: 'Sami Odeh', assigned: 7, capacity: 5, reason: 'Waits on you' }).name).toBe('Sami Odeh · Over capacity · Waits on you: 7 days · 5 free');
-    expect(personWords(EN, { name: 'Huda', assigned: 0, capacity: 5 }).load).toBe('No work this week');
+    expect(personWords(EN, { name: 'Sami Odeh', assigned: 5, capacity: 5, reason: 'Waits on you' }).name).toBe('Sami Odeh · Full this week · Waits on you: this week, 5 of 5 working days');
+  });
+
+  it('title their card with its two sets, each with its own count, never one count of both', () => {
+    expect(peopleTitle(EN, 3, 4)).toBe('3 people are waiting on you; 4 to talk to');
+    expect(peopleTitle(AR, 3, 4)).toBe('ينتظرك 3 أشخاص، و4 للحديث معهم');
+    expect(peopleTitle(EN, 1, 0)).toBe('1 person is waiting on you');
+    // With nobody waiting it is the row's own words, so the two say the same.
+    expect(peopleTitle(EN, 0, 4)).toBe('4 people to talk to');
+    expect(peopleTitle(AR, 0, 2)).toBe('شخصان للحديث معهما');
   });
 });
 

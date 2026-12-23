@@ -114,6 +114,12 @@ export interface PlanActions {
    */
   moveUnfinished: (expected: { taskId: string; version: number }[]) => Promise<{ saved: Saved; moved: number } | null>;
   /**
+   * Applies a time machine scenario's Schedule changes as one change (docs/foresight.md section 6.7),
+   * kept in the Schedule's own undo as well as on the scenario, at the scenario's version the preview
+   * showed. Answers what the server answered: the refusal names what changed since, and who changed it.
+   */
+  applyScenario: (scenarioId: string, version: number) => Promise<{ ok: true; saved: Saved } | { ok: false; changed: ScenarioChanged[] } | null>;
+  /**
    * Adds a plan read from a Microsoft Project or Excel file after the plan's last task, as its
    * preview showed it, in one change that one undo takes back out (UX-41). Rows pasted from a
    * spreadsheet go right after `afterTaskId` (UX-60).
@@ -140,6 +146,18 @@ const KNOWN = new Set([
   'cannotMoveUp', 'cannotMoveDown', 'duplicate', 'notAllowed', 'paymentRequested',
 ]);
 
+/** What a scenario touches that changed since it was worked out, and who changed it (app.apply_scenario; whatIf.applyToSchedule). */
+export interface ScenarioChanged {
+  taskId: string | null;
+  name: string | null;
+  by: string | null;
+  link?: boolean;
+  calendar?: boolean;
+  entry?: boolean;
+  entryId?: string;
+  reason?: 'gone' | 'summary' | 'kind' | 'link' | 'entry';
+}
+
 /** An undo (or redo) the server refused, or that found the plan no longer as the change left it. */
 const REFUSED = new Set(['changedElsewhere', 'notFound', 'duplicate', 'wouldLoop', 'summaryLink', 'summaryRollsUp', 'noLongerValid', 'invalid']);
 
@@ -161,6 +179,8 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
   // One history per project in one organisation: switching either starts a new one.
   const scope = `${org.id}:${projectId}`;
   const [history] = useState(() => new UndoHistory());
+  // Undo and redo take their turns: one pressed while another is on its way waits for it, so it finds the step that one keeps.
+  const [turns] = useState(() => ({ last: Promise.resolve() }));
   const [own] = useState(() => new OwnChanges());
   const [people] = useState(() => new OwnLists<Assignee>((a) => `${a.personId}|${a.allocation}`));
   const [predecessors] = useState(() => new OwnLists<IncomingLink>((l) => `${l.predecessorId}|${l.type}|${l.lag}|${l.lagUnit}`));
@@ -206,7 +226,9 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       return error instanceof UndoRefused || (!!code && REFUSED.has(code));
     };
 
-    const undo: PlanActions['undo'] = async (id) => {
+    const inTurn = (run: () => Promise<void>): Promise<void> => (turns.last = turns.last.then(run, run));
+
+    const undo: PlanActions['undo'] = (id) => inTurn(async () => {
       const step = history.take(scope, id);
       if (!step) {
         toast.success(t.m.plan.nothingToUndo);
@@ -220,9 +242,9 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         toast.error(refused(error) ? t.m.plan.cannotUndo : t.m.plan.errors.generic);
       }
       await refresh();
-    };
+    });
 
-    const redo: PlanActions['redo'] = async () => {
+    const redo: PlanActions['redo'] = () => inTurn(async () => {
       const step = history.takeRedo(scope);
       if (!step?.reapply) {
         toast.success(t.m.plan.nothingToRedo);
@@ -236,7 +258,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         toast.error(refused(error) ? t.m.plan.cannotRedo : t.m.plan.errors.generic);
       }
       await refresh();
-    };
+    });
 
     // A change that finished after the person moved to another project kept no step.
     const saved = (id: number | null): Saved => ({ undo: () => void (id === null ? toast.success(t.m.plan.nothingToUndo) : undo(id)) });
@@ -670,6 +692,24 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
           ),
         );
         return { saved: saved(id), moved: result.moved };
+      },
+
+      applyScenario: async (scenarioId, version) => {
+        const result = await attempt(() => client.whatIf.applyToSchedule.mutate({ projectId, id: scenarioId, version }));
+        if (!result) return null;
+        if (!result.ok) return result;
+        // Undo puts every task back while nobody has changed one since. It has no redo: applying again
+        // needs the scenario worked out again, on the plan as the undo left it.
+        const id = keep({
+          before: null,
+          after: null,
+          revert: async () => {
+            const back = await client.whatIf.undo.mutate({ projectId, id: scenarioId });
+            if (!back.ok) throw new UndoRefused();
+            return null;
+          },
+        });
+        return { ok: true, saved: saved(id) };
       },
 
       importPlan: async (plan, afterTaskId = null) => {

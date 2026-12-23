@@ -1,0 +1,19 @@
+{
+  "key": "30d1891824ea27d9b17da9c60855eeca4678ffc11a3486b83d5b5c5dfbd553d0",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.838Z",
+  "output": {
+    "terms": [
+      "migration plan",
+      "letter"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

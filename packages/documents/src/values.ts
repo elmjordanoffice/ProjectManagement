@@ -80,6 +80,66 @@ export function datesIn(text: string): Set<string> {
 }
 
 /**
+ * A month's name in a day and month written without a year. English names count only with a capital,
+ * as dates are written, so the word "may" is never read as May.
+ */
+const PARTIAL_MONTH_NAMES = Object.keys(MONTHS)
+  .map((name) => (/^[a-z]/.test(name) ? name.charAt(0).toUpperCase() + name.slice(1) : name))
+  .sort((a, b) => b.length - a.length)
+  .join('|');
+const DAY_MONTH = new RegExp(`(?<!\\d)(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${PARTIAL_MONTH_NAMES})(?![\\p{L}\\p{M}])`, 'gu');
+const MONTH_DAY = new RegExp(`(?<![\\p{L}\\p{M}])(${PARTIAL_MONTH_NAMES})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)`, 'gu');
+
+/** A text as the date patterns read it: Arabic presentation forms as plain letters, Eastern Arabic digits as ASCII, one space between words. */
+const datePlain = (text: string) => asciiDigits(text.normalize('NFKC')).replace(/\s+/g, ' ');
+
+/** Where the Gregorian dates of a plain text stand, and the dates written without a year outside them, as "MM-DD". */
+function dateSpans(plain: string): { spans: [number, number][]; dayMonths: { at: [number, number]; value: string }[] } {
+  const spans: [number, number][] = [];
+  const hijri = (m: RegExpMatchArray) => HIJRI_MARK.test(plain.slice(m.index! + m[0].length));
+  const full = (m: RegExpMatchArray, v: string | null) => {
+    if (v && !hijri(m)) spans.push([m.index!, m.index! + m[0].length]);
+  };
+  for (const m of plain.matchAll(DAY_MONTH_YEAR)) full(m, iso(Number(m[3]), MONTHS[m[2]!.toLowerCase()]!, Number(m[1])));
+  for (const m of plain.matchAll(MONTH_DAY_YEAR)) full(m, iso(Number(m[3]), MONTHS[m[1]!.toLowerCase()]!, Number(m[2])));
+  for (const m of plain.matchAll(ISO)) full(m, iso(Number(m[1]), Number(m[2]), Number(m[3])));
+  for (const m of plain.matchAll(NUMERIC_DMY)) full(m, iso(Number(m[3]), Number(m[2]), Number(m[1])));
+  const inFull = (from: number, to: number) => spans.some(([a, b]) => from < b && to > a);
+  const dayMonths: { at: [number, number]; value: string }[] = [];
+  const partial = (m: RegExpMatchArray, month: string, day: string) => {
+    const at: [number, number] = [m.index!, m.index! + m[0].length];
+    // A leap year, so 29 February is a day and month like any other.
+    const valid = iso(2000, MONTHS[month.toLowerCase()]!, Number(day));
+    if (valid && !inFull(at[0], at[1]) && !hijri(m)) dayMonths.push({ at, value: valid.slice(5) });
+  };
+  for (const m of plain.matchAll(DAY_MONTH)) partial(m, m[2]!, m[1]!);
+  for (const m of plain.matchAll(MONTH_DAY)) partial(m, m[1]!, m[2]!);
+  return { spans, dayMonths };
+}
+
+/**
+ * The days and months written without a year ("26 December", "December 26", «26 ديسمبر»), as
+ * "MM-DD". A day and month that is part of a whole date is read with that date, not here.
+ */
+export function dayMonthsIn(text: string): Set<string> {
+  return new Set(dateSpans(datePlain(text)).dayMonths.map((d) => d.value));
+}
+
+/**
+ * The numbers written in a text outside its dates, whole or without a year: a date's day, month and
+ * year are not figures of their own. A date marked Hijri is not read as one, so its figures stay
+ * numbers and are checked as numbers.
+ */
+export function numbersOutsideDates(text: string): Set<string> {
+  const plain = datePlain(text);
+  const { spans, dayMonths } = dateSpans(plain);
+  const blank = [...spans, ...dayMonths.map((d) => d.at)];
+  let out = '';
+  for (let i = 0; i < plain.length; i++) out += blank.some(([a, b]) => i >= a && i < b) ? ' ' : plain[i];
+  return numbersIn(out);
+}
+
+/**
  * Whether an ISO date appears in any of the texts. A date before 1900 never does: it is a Hijri date
  * put where a Gregorian one belongs, whether or not the text marks it as Hijri.
  */

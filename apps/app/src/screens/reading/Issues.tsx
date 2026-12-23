@@ -31,11 +31,14 @@ export function FindingCard({
   finding,
   onSettle,
   onReopen,
+  onDecide,
   busy,
 }: {
   finding: Finding;
   onSettle: (finding: Finding, status: 'resolved' | 'dismissed') => void;
   onReopen: (finding: Finding) => void;
+  /** "Decide this issue", on an open contradiction or ambiguity (docs/living-plans.md section 10.4). */
+  onDecide?: (finding: Finding) => void;
   busy: boolean;
 }) {
   const t = useTheme();
@@ -72,6 +75,9 @@ export function FindingCard({
           {open ? (
             <>
               <Button label={t.m.findings.resolve} icon={CheckIcon} onPress={() => onSettle(finding, 'resolved')} disabled={busy} block={phone} />
+              {onDecide && (finding.kind === 'contradiction' || finding.kind === 'ambiguity') ? (
+                <Button label={t.m.money.decisions.decideIssue} variant="secondary" onPress={() => onDecide(finding)} disabled={busy} block={phone} />
+              ) : null}
               <Button label={t.m.findings.dismiss} variant="quiet" onPress={() => onSettle(finding, 'dismissed')} disabled={busy} block={phone} />
             </>
           ) : (
@@ -160,7 +166,7 @@ export function QuestionCard({
         {question.status === 'answered' && question.answer ? (
           <View style={{ gap: 2, paddingTop: space[4], borderTopWidth: 1, borderTopColor: t.c.cardEdge }}>
             <Text variant="footnote" tone="muted">
-              {question.answeredAt ? interpolate(t.m.questions.answeredOn, { date: formatDate(t.locale, question.answeredAt, 'long', 'local') }) : t.m.questions.answerLabel}
+              {question.answeredOn ? interpolate(t.m.questions.answeredOn, { date: formatDate(t.locale, question.answeredOn, 'long') }) : t.m.questions.answerLabel}
             </Text>
             <Text variant="body" autoDirection>
               {question.answer}

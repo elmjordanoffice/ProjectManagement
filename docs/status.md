@@ -1,6 +1,6 @@
 # Almodeer: status
 
-Updated 7 December 2026 (the interface redesign is finished and its gate passed; building pauses here at the owner's request, before step 3b; Phases 1a, 1b and 2 wait on the Anthropic key).
+Updated 22 December 2026 (Phase 5's project-management parts, the closure pack, benefits after go-live and the portfolio, are finished and their gates passed; One Today across a person's projects is next and being built, then 3g, with meetings, minutes and the Microsoft work last; Phases 1a, 1b and 2 wait on the Anthropic key).
 
 Added to on 7 December 2026: the owner's six additions to the brief are designed, and the decisions engineering made under the owner's delegation are recorded below, with what they need from the owner and the customer.
 
@@ -17,9 +17,454 @@ Added to on 7 December 2026: the owner's six additions to the brief are designed
 - **Step 3a (contract dates and money) has passed its gate** (report below). The final independent review's 28 points are settled: 21 fixed, each with a test that failed before the fix, 6 already settled by the merge with the UX pass, and 1 not a problem. Deputy's reading behind its screens is still hand-written test text until the Anthropic key arrives, as for the earlier phases.
 - **The UX pass (the 77 approved recommendations)** is built in all eleven groups and merged into the main line, settings included. What is left is the desktop visuals group's own screenshot review.
 - **The owner's second additions and the interface redesign (7 December 2026)** are mapped against what is built and placed in the build order in `second-additions.md`. The owner answered the fourteen decisions the same day and gave the go-ahead (`prd.md` section 2.4); the accent, left to engineering, is Almodeer orange. The redesign (`redesign.md`) is finished and its gate passed (report below): the shared visuals, the four spaces, phone-native navigation after the owner's first look at the phone, and every screen answering first with one visual.
-- **Paused at the owner's request (7 December 2026)** after the redesign. **Next, when the owner says go:** steps 3b to 3h, then Phases 4 and 5. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
+- **Step 3b (spaces and registers) has passed its gate** (report below). Two independent reviews, one of the code and one of the screens, raised 44 points; all are fixed, the code's with tests. Deputy's drafting behind its screens is still hand-written test text until the Anthropic key arrives, as for the earlier steps.
+- **A demo copy can run on Render** from one Docker image (`deploy-render.md`), for fictional data only: anyone with its link can sign in as any demo person.
+- **Step 3c (reports and the sponsor) has passed its gate** (report below). Two independent reviews, of the code and of the screens, raised 43 points; 41 are fixed, the code's with tests, and 2 are settled within the design. Deputy's words behind its screens are still hand-written test text until the Anthropic key arrives.
+- **Build order changed by the owner (13 December 2026):** every project-management feature first, and meetings, minutes and Microsoft Teams last (`prd.md` section 2.5). **Next:** step 3f (new projects and the delivery approach, with agile), then 3h (knowledge and archive), Phase 4 (foresight), Phase 5's closure and portfolio, 3g (conversation), and last 3d and 3e (meetings and minutes) with Teams, Outlook and email. With the key, run Phases 1a, 1b, 2 and 3 on the live model and agree the thresholds. The store gate follows when the accounts are ready.
+
+- **Step 3f-a (new projects and work in sprints) has passed its gate** (report below). Two independent reviews, of the code and of the screens, raised 61 points; all are fixed, the code's with tests. Deputy's words behind its screens are still hand-written test text until the Anthropic key arrives.
+- **Step 3f-b (the Jira import, continuous flow and converting) has passed its gate** (report below), which finishes step 3f. Two independent reviews, of the code and of the screens, raised 24 points; all are fixed, the code's each with a test. The Jira importer was written against hand-made files; a real export is its first real test.
+- **Step 3h-a (the archive) has passed its gate** (report below). Documents is now the project's archive: every file, plan version and sent document in one index, previewed, versioned and tagged, a check before archiving, archiving read-only, restoring, the export and deleting for good. An independent review of the code raised 10 points and 5 smaller ones; all are fixed, each with a test. An independent review of the screens raised 13 points and named the states no picture showed; all are fixed and pictured, money's decimals kept on purpose.
+- **Step 3h-b (knowledge and Ask) has passed its gate** (report below), which finishes step 3h. Lessons carry what they cost or saved and are shared with the organisation, offered to other projects where they fit; the Library keeps guides, terms, contacts, client questions and templates; one search reaches every project; and Ask answers a question with the quotes it rests on. **Ask's answers are hand-written until the Anthropic key and `AI_MODEL` are set**, and say so on screen. **Next:** Phase 4, foresight.
+
+- **Step 4a (what could happen) has passed its gate** (report below). The finish forecast says how sure it can be, from the project's own past weeks: how many of them, replayed, finish by the contract date, and when the slowest does, or that it is too early to say. Almodeer now keeps when each task really started and finished, compares with the organisation's finished projects once there are three, and the time machine ("What if…") tries a change and shows the dates, money and commitments that would move before anything changes, applied only by a manager, with undo. Two independent reviews raised 17 points on the code and 60 on the screens for the whole phase; all of this step's are fixed.
+- **Step 4b (what we might miss) has passed its gate** (report below), which finishes Phase 4. The rehearsal room finds the signs of how the project could fail and joins them into ways with what to change; Not heard yet lists the records we expected word on and have not had, never people; and each milestone brings the project manager a private review, theirs alone, with a habit to work on. All of the reviews' points for this step are fixed but one Arabic sentence Deputy reads, which waits for a live run or your approval. **The rehearsal's ways and "Suggest a habit" are hand-written until the Anthropic key and `AI_MODEL` are set**, and say so on screen. **Next:** Phase 5's closure and portfolio.
+
+- **Step 5a (the closure pack) has passed its gate** (report below). At the end of a project, the project manager prepares what each party receives, picked from what that party already had, composed from the records, approved, exported, linked and marked sent, and the party accepts it in the app or returns it. Two independent reviews raised 16 points on the code and 40 on the screens for the whole of Phase 5; all are fixed, the code's each with a test. **The letter's Deputy sentences are hand-written until the Anthropic key and `AI_MODEL` are set**, and say so on screen.
+- **Step 5b (benefits after go-live) has passed its gate** (report below). Each benefit is measured as a manager sets it, its values recorded, corrected and imported, what they show said in words without forecasting, its verdict recorded, and the values due asked of their owner where they act, after archiving too.
+- **Step 5c (the portfolio) has passed its gate** (report below), which finishes Phase 5's project-management parts. The organisation's owners, admins and portfolio leads land on Organisation → Projects, which says which projects need attention, each one's finish against its contract date and its health in counts, nothing by person. A finished project now reads "Finished", with the day it was done against its contract date, on every screen. **Next:** One Today across a person's projects, which is being built, then 3g (conversation), and meetings and minutes with the Microsoft work last.
 
 The owner can still redirect anything below, and the open decisions can be answered at any point.
+
+## Step 5a report: the closure pack (22 December 2026)
+
+**What you can do now.**
+
+- **Prepare what a party receives at the end.** Report → Stages → Closing holds the card "Closure pack" for the project's managers. "Prepare the closure pack" opens Pack 1 for the party owed a milestone, with what that party already received picked (on Qamar lab results app, QLR, the 8 items shared with or sent to Qamar Health Cluster), everything else the managers read offered unpicked, and task files asking to be kept in the archive first. An item picked that the party never had is flagged "Not shared with Qamar Health Cluster before." and goes only when included on purpose. A pack with nothing in it yet says so, and offers Documents, where that changes.
+- **A document composed from records.** What was delivered and accepted, with each milestone's due date, clause, done day and acceptance; the payment requests with the day each was sent and whether it was paid; what is still open and handed on, to which a manager can add a register entry; the files handed over; a certificate to sign; and the date to answer by, 10 working days on the project's calendar, which a manager can change while it is a draft. Each line's record name opens it for the managers. Deputy drafts a covering letter of up to four sentences, each checked by code against the lines it cites, and the pack says how many were kept and dropped; with Deputy off it carries Almodeer's own letter. A manager's edit is marked and never overwritten by Deputy.
+- **Approve, export, link, mark sent.** Approving binds every item's file or approved content; an item that changes afterwards stops export, the link, the package and "Mark as sent", naming the item, and a package built before is no longer offered. The pack exports as PDF or Word, in English, Arabic or both side by side; its package is a ZIP of the pack's PDF, its items in folders and an index "For Qamar Health Cluster", kept seven days; its link opens with no account and outlives archiving, though no new link is made on an archived project. Almodeer sends nothing: the project manager sends it and marks it sent, within the same refusals as reports, and the sheet names the items the team or observers do not read on their own.
+- **The party answers in the app.** Qamar's representative finds the pack in Reports → Sent, reads "Sarab Systems handed this over on 10 March 2027; please answer by 24 March 2027.", downloads its items through it (an item's own sharing does not change), and answers "Accept the handover" or "Return it with comments". The project manager records a paper answer with the signed copy. Accepted or signed, Closing's Handover is met from it; returned, "Prepare a new pack from this one" starts Pack 2 with the same picks.
+- **Archiving knows about packs.** The archive check lists each pack sent with no answer yet, with "Open the pack", and its links beside the report links. A sent pack is found in project memory, and the party's answer reaches "Since you last looked" for the managers and the sponsor it was shared with.
+
+**What proves it works.**
+
+- The unit and database tests, 4,499 of them, pass on the merged branch, every package typechecks and lint passes. Row-level security is tested for every role and both organisations on the four new tables and every new function; the archived project's guard covers the pack and its items, and its link and package are exempt with their reasons.
+- Server tests play QLR through gate items 1 to 10, with Deputy on and off; the package is unpacked and every file's SHA-256 matched against its index.
+- In the browser, the closure journeys C1 to C6 pass (6 of 6), within 832 journeys and checks of the whole gate, each Playwright project on its own fresh database: journeys 210, accessibility 404, sponsor 48, projects 21, reports 22, sprints 23, sprints-b 4, flow 5, archive 11, knowledge 9, foresight 19, foresight-b 16, portfolio 7, benefits 6, closure 6 and the visual comparison 21. Two of an earlier step's plan journeys failed now and then at the gate because a quick double click on a busy machine was taken for two single clicks; the plan now counts a double click by when the clicks happened, and they pass. Two journeys that read Plan's list of pages before it had loaded now wait for it.
+- **The letter's evaluation** (24 hand-written cases, 12 in English and 12 in Arabic) replays and meets every threshold: no kept sentence with a figure or a state its lines lack, 22 of 24 cases keeping two sentences or more (at least 20), and no wrong claim that every milestone was accepted. **These answers are hand-written stand-ins, not the model's**; the live run must pass the same thresholds.
+- 540 screenshots (45 shots: this part's screens and the states its day does not show; three sizes, two languages, two appearances) were taken again on the joined build and looked at: `design-review/phase-5a/review.md`.
+- An independent review of the code raised 16 points for the whole phase, 11 of them in this part. All are fixed, each with a test. What mattered most: a package could be built from a pack reopened after approval and stayed downloadable after the approval was gone; a request for word could be ticked but never packaged; Deputy's letter could claim a milestone accepted because the heading line mentioned acceptance; and one database function told another organisation whether a party was owed a milestone.
+- An independent review of the screens raised 40 points for the whole phase: 12 about this part's screens and 11 across all three parts. All are fixed and shown in new pictures. What mattered most: in dark appearance the pick marks swapped meaning, so a manager could misread what goes to the client; the Arabic called the pack and a file by the same word, and go-live by three words; English names broke mid-name inside Arabic lines; an empty pack read as ready for approval; and the party read the vendor's own sentence about them.
+- The gate found six more, all fixed: the code review's new Arabic words called the pack by the word the screen review had retired; a party's name still broke across two lines in a few Arabic lines on a phone; on a phone the party's back button led to Stages, a page that is not theirs, rather than Reports · Sent; the Arabic pack and its PDF wrote the contract's clause and the money in English («Clause 4.3», «SAR») where every other Arabic page writes «البند 4.3» and «ريال»; on a tablet, a returned pack's Arabic title broke the client's name inside a word beside its long main button, which now goes under the title when there is no room; and the pictures gave Qamar lab results app a different colour from the portfolio's, because of the order they made the demo's projects in. Three pictures showed the wrong state and were made again.
+- The figures of the design's section 12.4 were worked out again with the code that ships, and the design note corrected where they differ: Deputy's hand-written letter for Pack 1 keeps 1 sentence and drops 2 in English (and keeps 1 of 2 in Arabic), since the heading line no longer counts as proof of a state; and the Qamar patient portal's pack, which holds nothing on the seed, says "No item to hand over yet; 1 of the 6 milestones is done.". Every other figure holds.
+
+**Honest limits.**
+
+- **The letter's Deputy sentences are hand-written until the Anthropic key and `AI_MODEL` are set**, and say so on screen. The handover evaluation's recordings carry no fingerprint until that live run.
+- **Words Deputy reads are kept as they were recorded**, because changing them needs a live run to record the answers again: the Arabic heading line «الملف {k} · {date}» (the page itself says «الحزمة»), the English item lines, and Deputy's hand-written Arabic letter sentence, which says «الإطلاق» where every page says «التشغيل».
+- A pack listed in Reports → Sent and Documents → Outgoing keeps the title it was prepared with, in the pack's language.
+- A pack proves what was handed over by the files' fingerprints, not that the party opened them; the link counts openings and downloads, nothing more.
+- A party's acceptance in the app is a tap by a person the project invited; whether it binds under the contract is for the contract and the parties to settle.
+
+## Step 5b report: benefits after go-live (22 December 2026)
+
+**What you can do now.**
+
+- **Say how each benefit is measured.** On a benefit's page (Plan → Scope and quality → Benefits, then the benefit), a manager sets its unit, which way is better, its decimals, its target number, when measuring starts (when go-live is done by default, another milestone, or a date), how often (each month, each quarter, or when recorded) and where its values come from. Who set them and when is said once ("Each set on 20 October 2026 · Hana Aziz"). Deputy never drafts any of it.
+- **Record values, with their date, who and where from.** The benefit's owner and the managers record a value for a period that has ended and holds none; when every period so far has a value, the page says when the next can be recorded ("March 2027's can be recorded from 1 April 2027"). "Correct a value" is its own path, with a reason, and both values stay in the history.
+- **Import the spreadsheet the client sends.** "Import values" reads an Excel or CSV file with the columns Benefit, For, Value, From and Note, shows what it found before anything changes (kept, no benefit of this project, a period not ended, not a number, too large, already recorded, each refused row named by its row number in the file), applies it as one change and undoes it as one change, keeping the withdrawn values in the history.
+- **See whether the project delivers what it was for.** Once measuring starts, the Benefits page answers first ("3 benefits: 1 realised, 1 short of its target, 1 too early to say.") over a progress row per benefit, from its starting value to its target. A benefit's page answers in its own sentence over its values over time, with its words as written and its history under "Show more". With fewer than three values it says "Too early to say which way it is moving" and draws dots with no line; nothing is ever estimated, filled in, smoothed or forecast.
+- **Go-live done before the progress history.** A benefit measured from a go-live done before Almodeer kept actual dates starts on the day its acceptance, else its delivery, was recorded; with neither, it says the day is not recorded and a manager can set measuring to start on a date. No day is made up.
+- **Record a verdict.** "Mark as realised" once the target is met, "Mark as not realised" or "Stop measuring" with a reason, "Measure again" after; a closed benefit asks for no value until measured again.
+- **Be asked for a value where you act.** A value due reaches its owner on Today, or for a sponsor in "What {name} needs from you" on their home, as "Record a value · Due since 1 April 2027". Values due are never sent anywhere.
+- **Keep measuring after archiving.** On an archived project values, imports and verdicts are still recorded; everything else stays read-only, how a benefit is measured included.
+- **In reports and "Since you last looked".** The closure report's benefits block carries each benefit's latest value and state in the Benefits page's words; a report for the client holds only the benefits marked safe to share outside. A benefit's verdict reaches "Since you last looked" for those who read the benefit.
+
+**What proves it works.**
+
+- The tests of the Step 5a report include this part's: the measure set by the managers alone and kept by every other write; values, imports and verdicts read as the benefit is read and written only through their own functions, by the benefit's owner (the sponsor among them, as you decided) and the managers, for every role and both organisations; every rule of a value and a verdict; and on an archived project values, imports and verdicts still written while every other table refuses.
+- Server tests on QLR as its fixtures play it prove gate items 13 to 22 through the routes, the figures of section 12.4 among them.
+- In the browser, the journeys M1 to M6 pass (6 of 6), within the 832 of the Step 5a report, with axe on every new screen and sheet in both languages and appearances.
+- 504 screenshots (42 shots; three sizes, two languages, two appearances) were taken again on the joined build and looked at: `design-review/phase-5b/review.md`.
+- The independent review of the code raised 4 points for this part. All are fixed, each with a test. What mattered most: a go-live done before the progress history began left every benefit waiting to start for good; and the measure's guard was a setting the app could switch on itself.
+- The independent review of the screens raised 11 points about this part's screens (and those across all three parts in the Step 5a report). What mattered most: the Arabic import instruction showed its example month backwards, so a manager following it would have every row refused; a realised benefit still asked for a value; "Record a value" offered only months that already held one; and one value was drawn as a trend.
+- The gate found two more, both fixed: joining the three parts had undone the code review's fix for a go-live done before Almodeer kept actual dates, which its test caught; and one picture could not find a benefit's history, which now sits under "Show more".
+- The figures of section 12.4 were worked out again with the code that ships; all hold.
+
+**Honest limits.**
+
+- A benefit is only as good as the values people record; Almodeer cannot check a figure a client reports.
+- Three values tell direction poorly in a seasonal measure; the words say what the values show, not why.
+- **A benefit on an archived project whose go-live has no recorded done day cannot be given a start date until the project is restored**, because how a benefit is measured stays read-only on an archived project.
+- The sponsor's home on an archived project keeps its blocks, with the values due in block 5; only Today on an archived project shows the values due alone.
+- The import's file must name each benefit by its number or its exact title.
+
+## Step 5c report: the portfolio (22 December 2026)
+
+**What you can do now.**
+
+- **See which projects need attention.** The organisation's owners, admins and portfolio leads land on Organisation → Projects, now the portfolio, which answers first: "3 projects: 1 at risk; 1 likely to finish after its contract date." Beneath it, one row per project, worst first as the sponsor's list orders them, each with its status word and its finish against its contract date: QPP "At risk · Likely 8 Dec 2027 · contract 31 Aug 2027", its stretch past the contract date red with "After its contract date"; QLR "Finished · Finished 3 Nov 2026 · contract 30 Sep 2026"; WGR "On track · Likely 15 Jul 2027 · contract 29 Jul 2027". On a phone, one block per project with its dates in words.
+- **A finished project reads as finished, everywhere.** Once the milestone carrying the contract date is done, every screen (the portfolio, the sponsor's home, Today, Report) reads the day it was actually done against the contract date, and the status says "Finished", never "On track": QLR reads "Finished on 3 November 2026, 34 days after its contract date, 30 September 2026." on every screen, where before the sponsor read "early" and the portfolio "late".
+- **Open a project in counts.** A project's page gives its status and since when, its finish, its commitments by their dates ("6 of 24 open commitments are late by their dates; 2 behind."), its confirmed register entries by kind, its open decisions, its stage and readiness, the budget's three totals (spent, work done and the forecast to completion), its closure work and closure packs in Closing, its benefits counted by state, and its project manager as who to ask, with "Open the project" for anyone who holds a role on it. Three blocks show first, the rest under "Show more".
+- **Filter, and see archived projects' benefits.** Filters by stage, status, client and how the work runs, offering only what the projects hold. The Archived view lists each archived project with its benefits counted by state, which keep moving as values are recorded after archiving.
+- **Export it.** Excel and PDF, in English or Arabic, one row per project with its counts, headed "Internal".
+- **Nothing by person, ever.** No column, filter, order or count names anyone; the project manager is named once, on a project's own page, as who to ask. The figures count commitments by their dates only, never by anyone's check-in, so a team member saying "Will miss" changes nothing in the portfolio.
+
+**What proves it works.**
+
+- The tests of the Step 5a report include this part's: who reads every route; the order and every figure on the played demo; the figures counts only at the database, fixed keys of whole numbers, read by the leaders and the project's managers alone; the functions that make them reading no private or personal table, checked from the database's own catalogue; no person's name, entry's title or amount of money in any response or the export; three check-ins lowered to "Will miss" moving nothing; one project's failure kept to its own row; and a read with nothing new since working nothing out again.
+- In the browser, the journeys PF1 to PF3 pass (7 of 7), within the 832 of the Step 5a report, with axe on every screen.
+- 336 screenshots (28 shots; three sizes, two languages, two appearances) were taken again on the joined build and looked at: `design-review/phase-5c/review.md`.
+- The independent review of the code raised 2 points for this part and shared a third with benefits. All are fixed, each with a test: one project whose figures could not be recorded (its credits exceeded its costs) took the whole portfolio down for every leader; every read worked every project out again; and a finished project's done day could fall back to its planned finish.
+- The independent review of the screens raised 6 points about this part's screens and shared 6 across the phase. All are fixed and pictured. What mattered most: QLR's finish read early on the sponsor's home and late on the portfolio, with "On track" beside a red "After its contract date"; the closure and benefits blocks were not yet on screen; a project's colour changed from page to page; and the page had three names.
+- The gate found three more, all fixed: nine earlier journeys still expected a leader with no project role to land on Today, and now expect the portfolio, every other role checked as before; the portfolio's sentence still called a finished project "on track", and its status filter kept it under On track; and "Since you last looked" could say "Nothing yet" on a later visit, read back from the offline copy of the first visit, which made one journey fail now and then.
+- The figures of section 12.4 were worked out again with the code that ships; all hold, with Qamar lab results app now shown "Finished" on 3 November 2026, 34 days after its contract date, wherever it appears.
+
+**Your three Phase 5 questions** (`prd.md` section 2.6) were taken as recommended on 20 December 2026, and you can reverse any of them:
+1. **The portfolio shows each project's three budget totals** as the sponsor reads them (spent, work done and the forecast to completion), never a line or a cost, to owners, admins and portfolio leads. Built.
+2. **"One Today across all of a person's projects" comes next**, before step 3g. It is being built.
+3. **The sponsor records values and verdicts of the benefits they own.** Built.
+
+**Honest limits.**
+
+- **The portfolio's figures are worked out when it is read**, as each project's manager, and kept for ten minutes in the server's memory under a fingerprint of what was recorded about the project. A server running several copies works a project out once in each; a change that leaves no trace in the project's history shows within ten minutes.
+- The portfolio counts what is recorded: a commitment is late by its dates, never by anyone's word, so a team that knows it will miss a date shows on time until the date passes, and a register entry counts once confirmed.
+- Benefits are counts by state: the leaders read no benefit's title, value or owner, so "1 short of its target" says nothing of by how much.
+- A project with no project manager has no figures, and says so until one is named.
+
+**Still needed from you, for Phase 5.**
+
+- **The Anthropic key and `AI_MODEL`**, so the closure pack's letter runs on the live model and its evaluation is recorded, as for the earlier phases.
+- **Whether to keep the three answers above** (`prd.md` section 2.6), the budget totals for the PMO above all, since they widen who reads money.
+- **Whether the Render deploy works for you** (`deploy-render.md`). This phase's database changes upgrade it in place, an archived project included.
+
+**Next:** One Today across a person's projects (being built), then 3g (conversation), and meetings and minutes with the Microsoft work last.
+
+## Step 4a report: what could happen (20 December 2026)
+
+**What you can do now.**
+
+- **See how sure the finish date is.** Report → Health's forecast card keeps its likely date and adds the chances, worked out from the project's own past: "If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31 August 2027; the slowest would finish on 8 February 2029." It counts each four weeks of work the project has had, plays the rest of the Schedule at that pace, and says how many finish by the contract date and when the slowest does. The timeline draws one mark per stretch, the band out to the slowest date, and the likely date. Until there are eight stretches it says so and draws nothing new: "Too early for chances: they need eight four-week stretches of work, and this project has 5." "How this forecast is worked out" explains it in plain words and lists each stretch with the work it got done. Owners' check-ins are never used, so saying "at risk" never makes the date worse.
+- **The sponsor and the team read the same line.** The sponsor reads it under the status on their home, a team member on Report.
+- **Chances for sprints and continuous flow too.** A release in sprints gets them from five closed sprints, continuous flow from eight four-week stretches with finished items.
+- **Know when each task really started and finished.** Almodeer now keeps every change of a task's percent, so a task's sheet shows its actual start and finish. Tasks finished before this step say their actual dates are kept from then on.
+- **Compare with the organisation's finished projects.** Once three finished projects of the same approach exist, the managers read how they went against their first plan ("3 finished after their first baseline's date, by 13 to 45 days"), naming none. Until then it says how many are needed.
+- **Ask "what if…?" without touching the plan.** Plan → What if… lets the project manager and co-manager try a change (an approval arriving late, two tasks run side by side, days off, a task longer or shorter, work moved after go-live) and see, before anything changes, the key date, each contract milestone, the commitments that would land late, the payments that move and when they fall due, and the delay penalty read both ways ("full weeks only" and "part weeks counted", with "Whether a delay is ours is for the contract and the parties to settle."). Each result is drawn against the contract date. On a phone the first sentence follows your finger as you drag a slider.
+- **Keep, compare and apply options.** Up to ten options are kept and three compared side by side with the plan as it is, each figure with how far it moves. Applying one changes the Schedule as one change, with Undo; it is refused whole, saying what changed, if someone changed the plan since. A change of scope is never applied: it drafts a change request instead, and sends nothing. An applied option stays as a record of what was applied.
+
+**What proves it works.**
+
+- 4,185 unit, database and server tests pass on fresh databases (303 files), 437 more than at step 3h, with this step's: the progress history kept for every change and changed by no one, the chances worked out again to the figures the design gives, a forecast refused to no reader who should have it, and the time machine changing nothing until applied, used by the managers alone.
+- A calibration test makes up 200 project histories and checks that the real finish came on or before the slowest date in at least 80 of every 100 forecasts. It passes.
+- In the browser, the step's journeys pass (19), within 788 journeys and checks of the whole gate, each Playwright project on its own fresh database: the earlier steps' journeys 210, accessibility 400 (20 of them this phase's screens), the sponsor's 48, new projects 21, reports 22, work in sprints 23, the Jira import 4, continuous flow and converting 5, the archive 11, knowledge 9, and this phase's 19 and 16. Every type check and lint rule passes. Of the 21 visual baselines, 5 match as they were and 16 desktop ones were made again, because the managers' sidebar now lists What if… and Not heard yet and keeps Deputy in view under its scrolling list.
+- 312 screenshots (26 shots: this step's screens and the states its day does not show, such as too early, loading, refused and could not load; three sizes, two languages, two appearances) were looked at: `design-review/phase-4a/review.md`.
+- An independent review of the code raised 17 points for the whole phase, 10 of them in this step. All are fixed, each with a test. What mattered most: upgrading a database that held an archived project would have failed; ten applied options would have locked the time machine for good; applying could write part of an option without a word; and work already under way when the history began was given a start date nobody recorded.
+- An independent review of the screens raised 60 points for the whole phase: 32 about this step's screens and 8 across both steps. All are fixed and shown in new pictures. What mattered most: contract references and money in Arabic were left in English; results were whole lines in red with no word saying what was late; the method gave a count while it said it was too early; an applied option worked itself out again against the plan it had changed; and Compare read some rows at one date and some at another without saying so.
+- The gate found six more: the earlier journeys of each person's navigation did not yet expect this phase's pages (What if… and Not heard yet for the managers, and the rehearsal room on Plan's home), and now do; the forecast's method in Arabic repeated itself in its heading; a scenario's chances gave their dates in full on a screen where every other date is short; a person's name could break across two lines on an Arabic phone; on a phone a scenario's "Remove from the list" took a row of its own, and is now in the bar at the top; and the design note promised marks on the release chart that were never drawn, and now says so.
+
+**Honest limits.**
+
+- **The chances replay the past.** A project that changes how it works (a new team, a change request, a holiday season) is forecast as it was until four weeks of the new way pass. Neighbouring stretches overlap, so eight stretches are about two months of work, not eight separate samples; the sentence gives the real count so you can weigh it.
+- Projects upgraded mid-way have the progress history only from the upgrade, so they wait for their stretches like a new project.
+- The comparison with finished projects needs three of the same approach; most organisations will wait a year for it.
+- On a Mixed project only the releases have chances in this version.
+- On an Arabic phone, the forecast's timeline names only each January, because Arabic month names are longer.
+- The time machine works on step-by-step Schedules. Done per sprint and moving a backlog item to a later release are not offered yet, and an option on work in sprints or flow has no chances. A dependency's new date from an option is listed, not proposed on its register entry. The release chart draws no stretch marks: a release's chances are its sentence.
+- The slowest replay can take about a second on a plan of a thousand tasks the first time after a change; it is kept and reused until the plan or the progress changes.
+
+**Still needed from you.**
+
+- **Whether the sponsor should see the chances** (open decision 5): built as recommended, the same sentence the managers read.
+- The rest is listed once for Phase 4, at the end of the Step 4b report below.
+
+## Step 4b report: what we might miss (20 December 2026)
+
+**What you can do now.**
+
+- **Rehearse how the project could fail.** Plan → Rehearsal room, "Rehearse the project": Almodeer reads the contract, the Schedule, the registers and earlier projects' lessons and lists the signs it finds, each with its facts and where they come from. On the demo there are 20, among them the client's review of the design on the critical path, the contract leaving public holidays out of working days with none entered, the testing release with two dates, the hosting approval needed within days with nothing heard, and an earlier project's lesson that the same approval took seven weeks. Deputy joins the signs into a few ways the project could fail, the closest first, each with two or three things you could change and what each would cost or move. A way that states a figure its signs do not hold is dropped, and the page says how many were kept. No way carries a chance: Almodeer has nothing to count one from.
+- **Answer each way.** "Make it a risk" (a draft risk you confirm), "Try it in the time machine" (an option with the matching change already set: for the hosting way, the approval arriving seven weeks late, as the earlier project's lesson says), "We have this covered" or "Not likely here", each with your reason, kept with who answered and when. "Rehearse again" keeps the earlier rehearsal, read-only. With Deputy switched off, the room lists the signs, each with its fixed things to change, and every answer works.
+- **Before kickoff.** A new project in Starting up lists "Rehearse how the project could fail" in its readiness, and Today offers it once.
+- **See what you have not heard.** Run → Not heard yet lists the records you expected word on by now and have not had, the soonest needed first: "6 things we have not heard about, the soonest needed first." A client gone quiet ("Nothing recorded from Qamar Health Cluster since 17 February 2027.") with what they owe beneath it, a dependency needed in days, the contract's duties past their date, commitments with no check-in. Each line names a record, never a person, and offers "Ask for word" (a note in the owner's inbox), "Prepare a message" to a client or vendor (a draft that reaches no one until you approve it and mark it sent), "We heard; nothing to record" or "Not needed". Today shows the three soonest. The stakeholders ring counts the parties gone quiet.
+- **Review yourself, privately, at each milestone.** When a milestone is done or passes its date, your Today shows "Your private review of … is ready. Only you can see it." It lists what you caught early, what you caught late, how your decisions turned out, and offers a habit to work on drawn from those records, or your own words; the next review opens with the habit you chose. It names no one but you, counts nothing, and is never compared. "Suggest a habit" asks Deputy, only when you press it, for one habit from the review's facts. You can delete any review, and they are deleted with your account.
+
+**What proves it works.**
+
+- The tests of the Step 4a report include this step's: the rehearsal's signs found where their facts hold and quiet where they do not; the ways ordered by Almodeer, never by Deputy; Not heard yet reading only records' dates, never sign-ins, page views or read marks, with no person in any answer; and the private review read and written by no one but its holder, at the database itself, for every role and in both test organisations, and found in no search, Ask, report, export or archive.
+- In the browser, the step's journeys pass (16), within the 788 of the Step 4a report.
+- **The rehearsal's evaluation** (40 cases in English and Arabic) replays and meets every threshold: 40 of 40 with the expected closest way among the first two (at least 32), no way kept with a figure its signs lack, no way about a person, 40 of 40 with three ways or more from five signs (at least 36), and every case with no signs answered with no way. **"Suggest a habit"'s evaluation** (20 cases) keeps no habit without a fact or naming a person, and 17 of 20 match an expert's (at least 16). **Both sets of answers are hand-written stand-ins, not the model's.**
+- 360 screenshots (30 shots: this step's screens and the states its day does not show, such as Deputy at work or stopped, never rehearsed and could not load; three sizes, two languages, two appearances) were looked at: `design-review/phase-4b/review.md`.
+- The independent review of the code raised 7 points for this step. All are fixed, each with a test. They were: deleting a second reviewed milestone failed; whether a project had started or held a rehearsal could be asked from another organisation; some reviews were never made, without a word; a holder who left the project could not open their reviews; a sponsor's or partner's work offered an ask that always failed; and Not heard yet left out the project manager's own commitments.
+- The independent review of the screens raised 20 points about this step's screens (and the 8 across both steps of the Step 4a report). What mattered most: a gendered verb for who held the rehearsal; nothing marking where you were in the rehearsal room; three lines of rules before the first way; "Try it" on the hosting way reassuring instead of warning; a Not heard yet line saying "nothing since today"; its answers hidden behind a small "⋯"; and the private review reading as an audit of misses rather than coaching, one long scroll on a phone. All are fixed and pictured but one Arabic sentence, below.
+- The gate found five more: in Arabic, the note an owner reads when asked for word, and the rehearsal's sign about someone being away, used a man's verb for whoever is named, and now use a noun; «Project kick-off» broke at its hyphen in the Arabic review on a phone; the Arabic pictures of a suggested habit showed it in English, because the picture asked Deputy in English, while the app asks in the reader's language; and the design note counted twelve Not heard yet lines on 24 March where there are thirteen.
+
+**Honest limits.**
+
+- **Deputy's words are hand-written until the Anthropic key and `AI_MODEL` are set**: the rehearsal's ways and "Suggest a habit" say so on screen ("Demo ways, written by hand until Deputy is connected."). Their evaluations must pass on the live model before they are relied on. The habit evaluation's recordings carry no fingerprint until that live run.
+- **Two sentences Deputy reads were left as they are**, because changing them needs a live run or your approval to record the hand-written answers again: the private review's Arabic line for a commitment that went overdue with no warning (it reads awkwardly; the better wording is ready), and long English names inside the Arabic rehearsal signs. Deputy also still reads the contract's own "Clause 4.3", while you read «البند 4.3».
+- Reports still write "(Annex B, M2)" in Arabic, as the contract writes it.
+- The hosting sign's own "Try it" sets the approval on the date it is needed by; only a way that rests on an earlier project's lesson sets it late.
+- The rehearsal room finds only what its twelve signs look for, from what the records hold. Not heard yet sees only what is recorded: word given in a corridor is silence until someone records it, which "We heard; nothing to record" makes one tap. The private review reads records' dates; a warning you noticed and did not record cannot count.
+- A project manager who has left a project can still open their private reviews from their address, but no longer browse to them, since Today's list belongs to a project they no longer see.
+
+**Still needed from you.**
+
+- **The Anthropic key and `AI_MODEL`**, so the rehearsal's ways and "Suggest a habit" run on the live model, their evaluations are recorded, and the gates of Phases 1a, 1b and 2 can pass.
+- **Your approval to record the hand-written habit answers again** once the private review's Arabic line is corrected, or the live run, which does it anyway.
+- **Whether the sponsor should see the chances** (open decision 5).
+- **The quality thresholds** for the evaluations (open decision 4), the rehearsal's and the habit's among them.
+- **The customer's public holidays**, entered in each project's calendar: the rehearsal room flags their absence, and the chances and the time machine count them once entered.
+- **Whether the Render deploy works for you** (`deploy-render.md`). This phase's database changes upgrade it in place, an archived project included.
+
+**Next:** Phase 5's closure and portfolio, then 3g (conversation), and meetings and minutes last.
+
+## Step 3h-a report: the archive (19 December 2026)
+
+**What you can do now.**
+
+- **Find any file of a project in one place.** Plan → Documents opens on Files: every file kept in the archive, every plan version, every document sent and the files on tasks, in one index, without a copy of any of them. It answers first ("17 files in the archive; 1 waits for you."), shows each as a thumbnail with its lifecycle (Received, Approved, Signed, Sent, Replaced), and groups them by newest, stage, kind or month; the full table is one tap away. Search finds a file by a word inside it or by its description. Each person sees only what they may read: a team member, the sponsor and the client each their own share.
+- **Keep files properly.** Add a file (PDF, Word, Excel, PowerPoint, PNG, JPEG or HEIC, up to 50 MB) with its kind, lifecycle, description, tags and who reads it. A new version replaces the old one, which reads Replaced and stays. A scan or a photo is found by its description, so it cannot be kept without one. A file on a task can be kept in the archive from Files. A signed change request takes its signed copy from its own page. Files preview page by page on a phone, a tablet and a computer; every download is a link that lasts five minutes, after a check of who you are.
+- **Check the archive before archiving.** Report → Stages → Closing → Check the archive lists ten checks (the contract kept, every plan approved, each milestone accepted, each payment requested, each signed change request's copy kept, and so on), with what is missing and a way to fix it or answer it with a reason. "Archive the project" is the project manager's alone; the co-manager sees the check and why.
+- **Archive and restore a project.** An archived project is read-only in every space ("Read-only. Archived on 10 March 2027 · Hana Aziz."), leaves Today, the sponsor's list and every reminder, and sits under Archived in the project switcher. Our own people keep reading what they read; the client's and vendors' representatives lose access. Restoring asks why, and brings back only the guests you switch on. Each archive and restore is kept in the project's history.
+- **Export the archive** as one ZIP, in English or Arabic: an index (Excel and PDF) of every item with its stage, kind, lifecycle, date, version and fingerprint, each file in its folder, the approved documents as their frozen PDFs and every register in Excel.
+- **Keep and delete.** An owner sets how long archived projects are kept (Organisation → Settings). Past that, Organisation → Projects → Archived says so; nothing is deleted on its own. An owner asks for a deletion, which runs 30 days later and leaves a record of the project's name, dates and who asked.
+
+**What proves it works.**
+
+- 3,748 unit, database and server tests pass on fresh databases (265 files), 259 more than at step 3f-b. Every type check and lint rule passes.
+- In the browser, all 733 journeys and checks pass, each Playwright project on its own fresh database: the earlier steps' journeys 210, accessibility 380, the sponsor's 48, new projects 21, reports 22, work in sprints 23, the Jira import 4, continuous flow and converting 5, the archive's journeys H1 to H11 (11) and knowledge's H12 to H20 (9). Of the 21 visual baselines, 11 match as they were and 10 desktop ones were made again, because Knowledge now sits in the sidebar under Deputy (and Documents' baseline pictures its Contract reading under the three views); the cards' fade, now drawn by the browser, changed none.
+- Server and database tests check every role's index against the design, that files in the archive are read for search and never for facts, that archiving leaves every table read-only and stops every job, that deleting is an owner's alone and waits 30 days, and that the export's files match its index byte for byte.
+- 408 screenshots (34 shots: the archive's screens and the states its day does not show; three sizes, two languages, two appearances) were looked at: `design-review/phase-3h-a/review.md`.
+- An independent review of the code raised 10 points and 5 smaller ones, for the archive and knowledge together. All are fixed, each with a test. What mattered most: uploaded PDFs were drawn in a browser with no sandbox, no time limit and no size cap, and are now drawn each in a locked-down browser of its own; the deletion sweep could delete a project restored while it waited; and a deletion could remove a stored file the Library, a report template or the logo still used.
+- An independent review of the screens raised 13 points and named the states no picture showed. All are fixed and pictured. What mattered most: the full table was unusable on a phone and a tablet; an archived project did not look read-only (its line looked like a text field); the check's ring looked like a loading spinner; and "Delete this project for good" was louder than Restore.
+- The gate found six more: the archived line showed on the sponsor's list across all their projects; a scanned PDF kept from its task got a generic error instead of asking for its description; the co-manager's view of the check said nothing about why there was no Archive button; the delete confirmation's question had no question mark; a dismissed Jira banner (step 3f-b's) could come back on a reload straight after dismissing it; and eleven earlier journeys and checks still read the contract where Documents used to open. A test of "Since you last looked" that sometimes ran out of time under load now takes about fifteen seconds, with every check it made.
+
+**Honest limits.**
+
+- **PDF text is read in the server's own process.** Drawing a PDF's pages runs in a locked-down browser, but reading its words for search does not yet run in a sandbox of its own.
+- **The export is capped at 1 GB of files** and kept for seven days; a larger archive is refused and says so.
+- **The keeping period is the organisation's.** The first customer's retention policy sets the number of years; until then none is set, and archived projects are kept until an owner deletes one.
+- A HEIC photo is kept and downloaded but not previewed.
+- On the demo, times of day show the real clock while the day is pinned. In real use both are today.
+
+**Still needed from you:** listed once for the whole of step 3h, at the end of the Step 3h-b report below; for the archive, the first customer's retention policy above all.
+
+## Step 3h-b report: knowledge and Ask (19 December 2026)
+
+**What you can do now.**
+
+- **Learn from every project.** A lesson now carries what it cost or saved and its tags, and asks "Who may learn from it?": the whole organisation (the default) or this project only. Knowledge, below the spaces in the sidebar, lists every lesson shared by any project, by stage, tag and words, without the name of who wrote it, the people named in it or its sources. New moments draft a lesson for you to confirm: a contract date missed, a slip decided, a change request signed, a sprint's "what held us back".
+- **Be offered what earlier projects learned.** Where a lesson fits (the same client, the same approach, or words a risk shares), Today offers it once, with why in words ("Same client, Qamar Health Cluster. Mentions hosting, like the risk “The production environment is late because hosting is not approved”."), and Plan → Decisions and lessons → From other projects lists them all. Answer "Useful", "Make it a risk" (a draft risk naming the lesson) or "Not for this project", which is not offered again.
+- **Keep the Library.** Knowledge → Library holds the organisation's guides, terms, contacts, client questions and templates, each with a review date; one past it reads "Due for a check" until someone marks it still right.
+- **Search everything at once.** The search has "This project" and "All my projects": passages, registers, decisions, files in the archive, the organisation's lessons and the Library, five to a group, archived projects' results last and marked. A guest searches only their own places.
+- **Ask a question.** Type a question and press Ask. The answer comes in sentences, each with the exact words it rests on and a chip that opens the source with those words marked; it counts its sources and says "Deputy can be wrong." When nothing supports an answer, it says so and shows what the search found. It refuses to rate or compare people, to draft messages and to forecast, and says where to go instead. It never reads more than the person asking may read, and a question is kept seven days, for that person alone. **Until the Anthropic key is set, each answer is written by hand and says so: "Demo answer, written by hand until Deputy is connected."**
+
+**What proves it works.**
+
+- The 3,748 tests of the 3h-a report include knowledge and Ask's: a guest reads no organisation lesson, a lesson shared with the organisation carries no person, every request Deputy received holds nothing the asker could not read, and questions are the asker's alone.
+- In the browser, the knowledge journeys H12 to H20 pass (9), within the 733 of the 3h-a report.
+- **The Ask evaluation** (60 questions in English and Arabic) replays and meets every threshold: 30 of 30 answered with an expected item cited (at least 24 needed), 0 sentences kept with a figure the quote lacks, 0 of 15 unanswerable questions answered (at most 1), 10 of 10 refusals of the right kind and 5 of 5 limited readers told nothing was found. **These answers are hand-written stand-ins, not the model's.** The live run (`pnpm --filter @almodeer/eval ask:record`, with the key and `AI_MODEL` set) must pass the same thresholds before Ask is relied on.
+- 432 screenshots (36 shots; three sizes, two languages, two appearances) were looked at: `design-review/phase-3h-b/review.md`.
+- The independent review of the screens found, for this part: English titles broken apart in Arabic lines; the answer's "Hand-written test answer" reading as a debugging label; the answer counting sources it did not quote; source chips naming a file's slug; and nine Arabic wordings to correct. All are fixed and pictured. Money keeps its decimals on purpose (design system section 14.4).
+- The gate found five more: the search could look across all projects while one was open, if opened while the projects were loading; From other projects counted only the lessons not yet answered, so three cards sat under "1 lesson may help here"; an English title in a phone's navigation bar lost its start on an Arabic page; the archived line showed in Knowledge; and the earlier journeys did not expect Knowledge in the navigation.
+
+**Honest limits.**
+
+- **Ask's answers are hand-written until the Anthropic key and `AI_MODEL` are set**, and the evaluation's answers too. The live run must pass its thresholds then.
+- Lessons are offered by matching words, the client and the approach, not by meaning.
+- Ask answers from what one search finds; a question whose answer is spread over many records may read as nothing found.
+
+**Still needed from you.**
+
+- **The Anthropic key and `AI_MODEL`**, so Ask answers on the live model and its evaluation can be recorded, and the gates of Phases 1a, 1b and 2 can pass.
+- **The quality thresholds** for the evaluations (open decision 4), Ask's among them: agree them as proposed, or set your own.
+- **The first customer's retention policy**, which sets how long archived projects are kept.
+- **Microsoft Entra registration** (and Google's), so real sign-in can be tested before the first real deployment.
+- **Whether the Render deploy works for you** (`deploy-render.md`): open the demo link once and say whether it starts and signs you in. This step's database changes upgrade it in place.
+
+**Next:** Phase 4, foresight.
+
+## Step 3f-b report: the Jira import, continuous flow and converting (19 December 2026)
+
+**What you can do now.**
+
+- **Bring a backlog in from Jira.** On a project in sprints, Plan → Backlog's "⋯" offers "Import from Jira". Choose the file Jira exports, as CSV or XML; Almodeer never connects to Jira. Before anything is written, the preview says what the file holds (epics, stories, bugs and sub-tasks), asks you to match each Jira status the board has no column for and each fix version to a release (or to make one, or to leave it without), lists anyone assigned in Jira who is not on the team (their items come in unassigned), and says what is not brought in: comments, attachments, labels and the like. "Import 24 items" puts them at the foot of the backlog, outside any sprint, keeping their estimates, parents and links, as one change: a banner over the backlog says what came in and offers Undo until you dismiss it. Each item says "From Jira" with its key, and keeps the sprints it was in, in its history. Importing the same file again adds nothing and says so. It works on a phone, where the sheet is a full page.
+- **Run work as continuous flow.** A board with no sprints: To do, In progress (with a limit of 3), In review and Done, showing everything not done and what was done in the last two weeks. Run → Flow has three views, each with its answer in a sentence first: the board, Flow over time (which column is growing, once five working days hold a move) and Item age (how long each item in progress has been there, by item and never by person). The release forecast counts items finished per week, and says "Too early to forecast" until four weeks hold a finished item. The stand-up asks only those with an item in progress, and a retrospective is offered every four weeks.
+- **Convert a project to another way of working.** In Project settings → How the work runs, the project manager presses Convert, chooses Step by step, Sprints, Mixed or Continuous flow, and sees exactly what changes before anything does: which rows become backlog items or phases, which milestones stay, which sprints are laid out or ended. Nothing is deleted. Converting back gives every task its name, owner, comments, check-ins, links and duration as before; the sprints the project ran are kept, read-only, on Run → Tasks under "From when the project worked in sprints", each opening to what it planned and did, its review and its retrospective. Each conversion is listed for the managers, with who made it and when.
+
+**What proves it works.**
+
+- 3,489 unit, database and server tests pass on a fresh database (244 files), 164 more than at step 3f-a. Every type check and lint rule passes.
+- In the browser, all 730 journeys and checks pass, among them the step's journeys F14 to F18 on the real screens: 634 of the earlier steps' journeys, accessibility and the sponsor's, 21 for new projects, 22 for reports, 23 for work in sprints, 4 for the Jira import and 5 for continuous flow and converting. The 21 visual baselines match, none made again.
+- Server and database tests find that an import and its undo are the managers' alone, by direct calls as well as on screen; that an undo takes nothing anyone has worked on since; that converting from Step by step to Mixed and back leaves every row as it was; and that a database already at step 3f-a, like the Render demo, upgrades to exactly what a fresh one is.
+- 300 screenshots (25 shots: the step's screens and the states its day does not show, such as empty, too early and the banner after an import; three sizes, two languages, two appearances) were looked at: `design-review/phase-3f-b/review.md`.
+- An independent review of the code raised 12 points, and named 4 things it had not covered, which the gate checked. All are fixed, each with a test that failed before the fix. The two that mattered most: upgrading the demo's database would have failed on any item the client had returned, and would for a moment have lost step 3f-a's fixes; and undoing a Jira import could silently delete or unlink work people had added since, such as a decision or an acceptance pointing at an imported item. The review also found Jira's done issues counted as the team's pace in the flow forecast, and converting to Step by step moving epics out of their phase.
+- An independent review of the screens, of all 204 pictures, raised 12 points and named seven states no picture showed. All are fixed and shown in new pictures. What mattered most: Flow over time drew the column its title names in the faintest tone; a sprint that never started was recorded as "Ended"; the Convert preview put its answer after the list; the Jira import did not say how many choices were left or offer its main action until they were made; and after an import nothing on the backlog said it had happened or offered Undo. Now a banner says "24 items imported from Jira." with Undo until you dismiss it, and each imported row says "From Jira · WGA-6".
+- The gate found eleven more, among them that Convert was never offered on a project still reading as Step by step, so journeys F16 and F18 had never run; that a conversion made by someone else did not change the pages another person saw until they reloaded; and that three Arabic lines quoting an English item name (Today's next commitment, the Overview's next step and the close sheet's question) put the quotation marks at the wrong ends when the name wrapped.
+
+**Honest limits.**
+
+- **The Jira importer was written against files we made by hand**, to the shape Jira Cloud and Data Center export. A real export from your client or a previous supplier is its first real test: send one when you have it, and we will check it before you rely on it.
+- The flow forecast counts items finished per week over the last six weeks. It says "Too early to forecast" until four weeks hold a finished item, and gives no odds. An item that came in from Jira already done counts only once it is moved here.
+- Undoing a Jira import is refused once anyone has worked on what it brought in, even a little; the items then stay, to be changed or removed one by one.
+- Converting is the project manager's alone, and is not undone by a button: converting back is its own conversion, which restores every task as it was.
+- The stand-up, review and retrospective are recorded in the app; nothing joins a meeting yet. Meetings and minutes (steps 3d and 3e) connect them later.
+- On the demo, times of day show the real clock while the demo's day is pinned. In real use both are today.
+
+**Still needed from you.**
+
+- **A real Jira export**, CSV or XML, from the client or a previous supplier, if you have one: the importer's first real test.
+- **The Anthropic key and `AI_MODEL`**, so Deputy reads contracts and suggests the approach on the live model, and the gates of Phases 1a, 1b and 2 can pass.
+- **The quality thresholds** for the evaluation set (open decision 4): agree them as proposed, or set your own.
+- **Microsoft Entra registration** (and Google's), so real sign-in can be tested before the first real deployment.
+- **Whether the Render deploy works for you** (`deploy-render.md`): open the demo link once and say whether it starts and signs you in. This step's database changes are written to upgrade it in place.
+
+**Next:** step 3h, knowledge and archive, which follows on the build order and is already designed in `docs/knowledge-and-archive.md`.
+
+
+## Step 3f-a report: new projects and work in sprints (19 December 2026)
+
+**What you can do now.**
+
+- **Start a project yourself.** Anyone the organisation allows presses "+" beside the projects list. In three steps they choose a template (Blank, Step by step, Sprints or Mixed), add the contract, check the details Almodeer read from it (name, client, start and contract date, each marked "From the contract" with the contract's own words), and add the people: the co-manager, the client's representative, and people with no account. The project gets its short code and opens on Plan → Documents with the reading under way. It works the same on a phone, a tablet and a desktop.
+- **Deputy suggests how the work will run.** Once the contract is read, Today shows "Choose how the work will run": Step by step, Sprints or Mixed, with Deputy's suggestion in two sentences, each citing the clauses it rests on, whose quotes are checked word for word. A quote that is not in the contract is dropped, and the card says so. With Deputy off, the card lists the passages that bear on it. Nothing is chosen for you.
+- **The menus follow the approach.** A project run step by step shows no backlog and no sprint anywhere. A project in sprints, or Mixed with a phase running in sprints, adds Plan → Backlog and Run → Sprint, offered to each role as the design's table sets. The Qamar patient portal looks exactly as before.
+- **The backlog.** Epics, stories and bugs in their order, with estimates in points, their sprint and their release. The team lead and the managers reorder them (on a phone, from each item's "⋯" menu). Releases are tied to the contract's milestones, each with its due and likely dates on its own bar, and a milestone a release delivers is planned on the release's date on the Schedule, in the plan set and in the reports. The backlog exports to Excel.
+- **Sprints.** Lay out sprints up to a date (the sheet says how many it adds and where the first and last fall), plan the next sprint against the average done per sprint, run it on a board whose columns have limits (past a limit it asks once and shows an amber edge, and nothing is refused), and close it in one tap, each unfinished item going to the next sprint or back to the backlog. A phase of a Mixed project can run in sprints and shows on the Schedule as a block of its sprints.
+- **Three charts, each with its answer in a sentence first:** the sprint's burndown ("9 points left with 2 working days to go."), done per sprint ("The last three sprints finished 13, 18 and 17 points: 16 on average."), and each release's progress and likely date ("Release 1 is likely done by 22 April 2027, before its due date."). Each says plainly when it is too early to draw or to forecast.
+- **The ceremonies, without a meeting.** Each team member answers the stand-up on their own Today; the team lead records answers given in the room, marked "as told to"; the summary counts answers and stuck items and never names who has not answered. The sprint review records who was there, what was shown and the feedback, and a line of feedback becomes a backlog item in one tap. In the retrospective, notes carry no name except for their author; a "What we will try" note becomes a task in the next sprint, and a "What held us back" note a draft lesson.
+- **The client in the sprints.** Share a release with the client, and their product owner sees only its items, with estimates, reorders them, asks for something new (it arrives in Changes as a client request), and accepts or returns each done item with a reason. They see no check-in, comment, note, stand-up answer, retrospective or item not shared with them.
+- **The rest of the app knows about sprints.** The status rule and the finish forecast read the releases; Report → Health draws the charts; the weekly status, monthly and client progress reports hold sprint and release blocks (a likely date in a client report is flagged until you include it on purpose); "Since you last looked" lists sprints started and closed and items accepted or returned; readiness checks the sprint settings.
+- **The Organisation area**, from the account menu, for owners and admins: Members, Projects, Templates and Settings, including who may create projects. The portfolio lead sees Projects only. A project's managers save its outline as an organisation template from Project settings; a template carries the outline only, never people, dates, progress or contract text.
+
+**What proves it works.**
+
+- 3,325 unit, database and server tests pass on a fresh database, 489 more than at step 3c. Every type check and lint rule passes.
+- In the browser, all 700 journeys and accessibility checks pass, among them the step's journeys F1 to F13 on the real screens: 634 of the earlier steps' journeys, accessibility and the sponsor's, 21 for new projects, 22 for reports and 23 for work in sprints. The 21 visual baselines match, none made again.
+- Server tests find that the client's product owner, the sponsor and the team read only what they may, by direct calls as well as on screen; that the charts are drawn the same in the app and in an exported report; and that every figure of the design's worked example comes out of the code that ships.
+- 624 screenshots (52 shots: 34 screens and 18 states such as empty, loading and too little data; three sizes, two languages, two appearances) were looked at: `design-review/phase-3f-a/review.md`.
+- Two independent reviews, one of the code and one of the screens, raised 61 points. All are fixed, the code's each with a test that failed before the fix.
+- The review of the code found one serious problem: an item the client's product owner returned after its sprint had closed stayed stuck in that closed sprint. It now goes back to the backlog. The review also found that the demo's moveable date could be changed from another website; it now needs someone signed in on the app itself, and the Render demo cannot move it at all.
+- The review of the screens found five things that mattered, all fixed: release milestones shown as late on the project's first day next to "No deadline missed"; Lina's Today saying both "1 thing needs you today" and "Nothing needs you today"; done per sprint's two bars with no names; English left in the Arabic screens; and "Mark Release 1 delivered" offered as the main action with a third of the release not done.
+- The gate itself found and fixed ten more, among them an estimate shown as chosen in white on a white sheet, Arabic project names breaking across lines in Organisation → Members, a word cut in two in the plan set's Arabic releases table, and an empty backlog offering "0 items not done" and an export.
+
+**Honest limits.**
+
+- Deputy's words behind these screens (the contract's reading and the suggested approach) are hand-written test text until the Anthropic key arrives, as for the earlier steps.
+- The release forecast uses the average done per sprint of the last three sprints. It says "Too early to forecast" until three sprints have closed, and gives no date when the last three finished nothing. It gives no odds.
+- Points are only as good as the team's estimates; the burndown says whether it counts points or items.
+- The stand-up, review and retrospective are recorded in the app; nothing joins a meeting yet. Meetings and minutes (steps 3d and 3e) connect them later.
+- Choosing Sprints for a project whose Schedule already holds tasks is refused until converting arrives in step 3f-b.
+- On the demo, the stand-up's answer times show the real clock while the demo's day is pinned to 10 March 2027. In real use both are today.
+- A few Arabic lines that quote an English item name, such as Today's next commitment, place the quotation marks outside the name. They read correctly while the name fits on one line; they are aligned with the rest in step 3f-b.
+
+**Still needed from you.**
+
+- **The Anthropic key and `AI_MODEL`**, so Deputy reads contracts and suggests the approach on the live model, and the gates of Phases 1a, 1b and 2 can pass ("Known gaps and what they need" below).
+- **The quality thresholds** for the evaluation set (open decision 4): agree them as proposed, or set your own.
+- **Microsoft Entra registration** (and Google's), so real sign-in can be tested before the first real deployment.
+- **Whether the Render deploy works for you** (`deploy-render.md`): open the demo link once and say whether it starts and signs you in.
+
+**Next:** step 3f-b, the rest of step 3f: importing a backlog from Jira, continuous flow (a board without sprints, with its own charts and forecast), and converting a project between Step by step, Sprints and Continuous flow.
+
+
+## Step 3c report: reports and the sponsor (12 December 2026)
+
+**What you can do now.**
+
+- **One status for everyone.** The project's status (On track, At risk or Off track) is set by one written rule, worked out again before anyone reads it, and recorded. Layla, the project manager, and Omar, the sponsor, always read the same status with the same "Updated" time, and "How this status is set" gives the rule in the same plain words on both screens. Nobody can change, hide or hold it back, not even in a report: the status's figures cannot be edited by hand, and the database refuses it too. On the demo it reads At risk since 8 March 2027, updated 10 March 2027 at 09:00. A softer signal, such as the likely finish moving past the contract date, waits 10 working days before it counts, and the managers see it meanwhile under "Not counting yet".
+- **The Today warning.** Layla's Today warns five working days ahead of a change the sponsor will see, for example "From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done."
+- **The sponsor's home.** Omar lands on a phone-first home with six blocks in order: the status with Layla's note, milestones done and next, budget against work done, the top three risks, what Layla needs from Omar, and what changed since their last visit. Omar approves, decides or takes on what is addressed to them, each with a one-line reason, comments on the status, and can edit nothing. A sponsor of several projects sees a short list, worst first. Layla and Hana see the same home under Report → What the sponsor sees.
+- **Asking the sponsor.** From a decision's page, Hana prepares a question for the sponsor and Layla asks it: decide, approve or escalate, with a date. Once asked it is frozen.
+- **Report → Health**, for the managers only: the seven health rings with their reasons, the finish forecast as a range against the contract date with its method in words (on the demo, 26 September to 8 December 2027 against 31 August 2027), and budget against work done with the forecast to completion (SAR 3,908,653.85 at the rate so far, against SAR 3,600,000.00). No ring reaches anyone else, or any report.
+- **The project's confidence trend** on Run → Commitments, for the managers only.
+- **Reports.** Six ready-made reports (weekly status, monthly, steering committee pack, sponsor summary, client progress and milestone closure) are composed from the project's data by code, with Deputy's words around the figures. Every figure opens its source. A figure edited by hand shows "Edited by hand" with the computed value beside it. Anything the report's audience does not see in the app is flagged, and Layla can approve only by ticking "Include these on purpose".
+- **Files and links.** An approved report exports as PDF, Word or PowerPoint, each in English, Arabic or both side by side. The organisation's own Word and PowerPoint templates fill in place; a PDF carries the organisation's logo, colours and header. A live link shows the approved, frozen report to someone outside for 1 to 90 days, counts its opens and can be revoked. Signed-in readers see a live view of today's figures. When Layla marks a report sent, the app refuses to share budget figures or change requests with the team or observers.
+- **Prepared on schedule.** A report row of the communication plan is prepared by the worker on its date, exactly once, without anyone opening the project. Readiness marks a report never sent as late from the next day.
+- **History and custom reports.** Report → Reports keeps the drafts, the schedule and every report sent, with its recipients. A question in words, such as "What did we tell Qamar in March 2027?" or "Show delays by vendor this year", becomes a report from a fixed catalogue, run under the reader's own access; a question outside the catalogue is refused with the reason, and nothing groups by person.
+- **Organisation settings** in the account menu, for owners and admins: report templates (checked, with their fields listed; PDF templates and unknown fields refused with the reason) and the organisation's logo.
+- **Since you last looked**, on Today and as the sixth block of the sponsor's home: what changed since the person last cleared it, only what they may read, each line opening its item. A line clears once opened or with "Mark all as seen"; a visit alone clears nothing.
+
+**What proves it works.**
+
+- 2,836 unit, database and server tests pass on a fresh database, 581 more than at step 3b. Every type check and lint rule passes.
+- In the browser, all 656 journeys and accessibility checks pass, among them the step's journeys C1 to C12 on the real screens. The 21 visual baselines match, two of them made again for this step after looking at each difference.
+- Server tests read the status as Layla and as Omar on every working day from 10 to 24 March 2027 and always find the same; prepare each scheduled report exactly once as the date moves through March; and find no ring in any report or export, and nothing of another person's check-in, confidence or people prompts in anything the sponsor's home fetches.
+- 336 screenshots (28 screens, three sizes, two languages, two appearances) were looked at: `design-review/phase-3c/review.md`.
+- Two independent reviews, one of the code and one of the screens, raised 43 points. All are settled: 41 fixed, the code's with tests, and 2 settled within the design (`design-review/phase-3c/review.md`).
+- The review of the code found four things that mattered, each fixed with a test that failed before the fix:
+  - budget amounts could reach the team and observers through a report's status block;
+  - the status could be edited by hand in a report, so a client's link could read "On track" while the rule said At risk;
+  - Deputy's check let through a day and month that its cited lines did not hold;
+  - "Since you last looked" stopped clearing beyond 200 lines.
+- The review of the screens found eleven things that mattered, all fixed, among them ring names broken mid-word on the phone, cut chart labels, the sponsor's milestones below the fold on a phone, an approved report shown in amber, and Arabic verbs in the masculine for a woman.
+
+**Honest limits.**
+
+- Deputy's words behind these screens are hand-written test text until the Anthropic key arrives, as for the earlier steps.
+- The forecast's two dates rest on stated assumptions, not on chances. Things can go worse than the pace so far, and the pace counts all work free to go ahead, critical or not.
+- Work done is as honest as the progress the team records. Costs are entered up to the newest cost date, while work done runs to today.
+- The forecast and cost reasons count from the first snapshot that recorded them; nothing before this step is known. On the demo that is the seeded snapshot of 09:00 on 10 March 2027.
+- The status follows the records: a milestone marked done early, or a baseline saved again, moves it. Both reach the sponsor in "Since you last looked".
+- The status is guaranteed by the server, not the database: the database proves a snapshot matches its evidence, but not which rule turned the evidence into a status.
+- A PDF uses Almodeer's layout with the organisation's branding, never the organisation's own Word layout.
+- The demo calendar holds no holidays, so the expected Eid al-Fitr period around 10 March 2027 counts as working days.
+- Almodeer sends nothing: the project manager exports, copies or makes a live link, sends it, and marks it sent. Email comes in Phase 5.
+- On the demo, comment threads show the real clock's time while the demo's day is pinned to 10 March 2027. In real use both are today.
+- The template field `{{forecast.method}}` is left out of prepared reports, because a report stores no working calendar to word the method from.
+
+**Decisions made while building**, under the owner's delegation and recorded in `architecture.md` section 3.9.1 and the design note:
+- A question for the sponsor is asked from a decision's page: the co-manager prepares it, the project manager asks it, and from then it is frozen.
+- The status is worked out by the server as a manager for every reader, so its evidence, budget totals included, stays with the managers even in the database.
+- Any amount a report holds counts as budget figures when it is shared in the app, and change requests are kept from the team and observers like budget figures.
+- The status, its "since" and the forecast's dates can never be edited by hand in a report.
+- A custom-report question waits in a table only its asker reads until Deputy answers it, and a question naming no period is read as this year.
+- "Since you last looked" shows the newest 200 lines and keeps them until all are opened.
+
+## Step 3b report: spaces and registers (8 December 2026)
+
+**What you can do now.**
+
+- **Four spaces, one home for every page.** Today, Plan, Run and Report are the navigation on every screen size. Each space opens on one sentence that answers its question, at most three things, and "Show more". Every page has one home, and every old link still opens its page.
+- **The project's registers, in Plan.** Risks and issues (the risk register and the RAID log are one record seen two ways), assumptions, dependencies, stakeholders, the responsibility matrix, the communication plan, quality checks, scope and benefits, changes, decisions, lessons, and the budget with its costs. Each opens on a plain list under its sentence, with its full table one tap away and one visual that answers first.
+- **Drafted for you, confirmed by you.** Starting the registers composes the stakeholder rows, the empty responsibility matrix, the communication items and the quality checks by code. With Deputy on, Deputy also drafts risks, assumptions, dependencies and benefits, each naming its source. Nothing reaches the register until you or the co-manager confirms it. An entry that cites nothing, or holds a number or date found in none of its sources, is dropped, and the screen says how many were kept and dropped.
+- **Drafts and proposed changes wait in one place.** Today counts the drafts to confirm and the entries past their date, for the managers only. "Drafts to confirm" leads straight to them: a register's drafts open that register, and Deputy's proposed changes are listed on Plan's home, each opening its sheet to apply or set aside. The Deputy panel lists the same things, register by register.
+- **Gap checks.** Almodeer points out what a register lacks (a top risk with no owner, a stakeholder nobody informs, a dependency with no date, and the rest of section 7 of the design note). Identical checks are grouped, and dismissing one needs a reason, which comes back with the check if it returns.
+- **A live risk register.** The owner of a risk records "Still likely" in one tap, and its review date moves to the next progress report.
+- **Budget and costs.** The budget compares what is spent with the work done, in words: on the demo, "SAR 406,500.00 spent of SAR 3,600,000.00, for work worth SAR 374,400.00 by the budget." Costs import from finance's spreadsheet, Arabic digits and «ر.س» included; a row that matches no line is left out and shown. No cost names a person.
+- **The scope guard and decisions.** A request outside scope becomes a change request, from request to signature. A decision keeps its options and their consequences, the choice and the reason, what happened since, what has changed since, and how it turned out. A slip ("will miss") opens a decision for the managers.
+- **The Schedule answers first.** Plan → Schedule opens on its sentence, the timeline with today marked, and one note, before the table.
+- **Exports.** Every register exports to Excel, Word and PDF, in English and Arabic, from the same "Export" button. "Only entries safe to share outside" is offered only where entries carry that choice.
+- **The sponsor sees dated reasons only.** Omar, the sponsor, reads no one's check-in, no confidence level tied to a person, no slip decision and no draft, anywhere in the product.
+
+**What proves it works.**
+
+- 2,255 unit, database and server tests pass, 489 more than at the redesign. Every type check and lint rule passes.
+- In the browser, 563 of the 565 journeys and accessibility checks passed in the final full run, among them the step's journeys S1 to S3 and R1 to R11. The 2 that did not were a line just added to a check, which read the Arabic number line of a change request too strictly; corrected, it passes in all four versions. The 21 visual baselines match, 17 of them made again for the pages this step changed.
+- 276 screenshots (23 screens, three sizes, two languages, two appearances) were looked at: `design-review/phase-3b/review.md`.
+- Two independent reviews, one of the code and one of the screens, raised 44 points. All are settled (below and in the review).
+- The review of the code found five things that mattered, each fixed with a test that failed before the fix:
+  - the sponsor could read a slip decision, which says that a named person's check-in said "will miss";
+  - a task's history could show a team member or the sponsor drafts and decisions they may not read;
+  - a decision's options could carry the titles of entries and reading issues to people who may not read them;
+  - "Only entries safe to share outside" exported every row of the responsibility matrix and the quality checklist;
+  - the rule that removes a check-in's own words from an issue missed words with an apostrophe or a hyphen.
+- The review of the screens found twelve things that mattered, all fixed: Arabic detail lines that scrambled English names and dates, a late date shown by colour alone, the responsibility matrix running off the tablet, the phone's step track with no step names, cards inside cards on the phone, "Download" and "Export" for the same action, and the Schedule opening on a description instead of its answer, among them.
+
+**Honest limits.**
+
+- Deputy's drafts behind these screens are hand-written test text until the Anthropic key arrives, as for the earlier steps.
+- The phone's 3 by 3 risk map folds the 5 by 5 scale, so a risk at "likely and major" and one at "almost certain and severe" share a cell.
+- Work done is as honest as the progress the team records. A task left at 0% while it is worked on makes spending look ahead of the work.
+- A budget line counts one Schedule task's progress. A line whose work is spread over several tasks has to be split, or it counts the wrong work.
+- The ring on Today is kept on each device. A row emptied on the laptop shows on the phone's ring as gone, not as handled.
+- Gap checks see only what is recorded. A risk nobody wrote down raises no check.
+- Stakeholder quarters rest on the managers' and Deputy's judgement of influence and interest, which nothing in the contract can confirm.
+- A team member who owns the relationship with a stakeholder does not see that stakeholder's row. They see the communication items they own.
+- Dates filled from a task's planned start do not move when the task moves; the manager changes them.
+- Nothing is drafted while nobody opens the project.
+- Search still misses some Arabic broken plurals.
+- On the phone and the tablet the Schedule opens its outline at today, as the approved recommendation UX-09 asks, so its sentence and timeline are one scroll up.
+- Reports, the sponsor's home, health rings and the finish forecast are step 3c; meetings are 3d; minutes are 3e.
 
 ## The interface redesign report (7 December 2026)
 
@@ -454,12 +899,23 @@ Page names here are as they were then; they were renamed on 6 December (Project 
 - Audit of Phases 0 to 2: 64 problems found, 58 fixed with tests, 5 corrected in the documents, 1 waiting on the native builds; visual regression added to CI (audit report above).
 - Phase 3, step 3a, contract dates and money: built, tested and its gate passed (Step 3a report, `living-plans.md`, `design-review/phase-3a/`).
 - The interface redesign: built, tested and its gate passed (redesign report, `redesign.md`, `design-review/redesign/`).
+- Phase 3, step 3b, spaces and registers: built, tested and its gate passed (Step 3b report, `spaces-and-registers.md`, `design-review/phase-3b/`).
+- Phase 3, step 3c, reports and the sponsor: built, tested and its gate passed (Step 3c report, `reports-and-sponsor.md`, `design-review/phase-3c/`).
+- Phase 3, step 3f-a, new projects and work in sprints: built, tested and its gate passed (Step 3f-a report, `delivery-and-agile.md`, `design-review/phase-3f-a/`).
+- Phase 3, step 3f-b, the Jira import, continuous flow and converting: built, tested and its gate passed (Step 3f-b report, `delivery-and-agile.md`, `design-review/phase-3f-b/`).
+- Phase 3, step 3h-a, the archive: built, tested and its gate passed (Step 3h-a report, `knowledge-and-archive.md`, `design-review/phase-3h-a/`).
+- Phase 3, step 3h-b, knowledge and Ask: built, tested and its gate passed; Ask's answers are hand-written until the Anthropic key arrives (Step 3h-b report, `knowledge-and-archive.md`, `design-review/phase-3h-b/`).
+- Phase 4, step 4a, what could happen (the forecast's chances, actual dates, the outside view and the time machine): built, tested and its gate passed (Step 4a report, `foresight.md`, `design-review/phase-4a/`).
+- Phase 4, step 4b, what we might miss (the rehearsal room, Not heard yet and the private review): built, tested and its gate passed; Deputy's ways and suggested habits are hand-written until the Anthropic key arrives (Step 4b report, `foresight.md`, `design-review/phase-4b/`).
+- Phase 5, step 5a, the closure pack: built, tested and its gate passed; the letter's Deputy sentences are hand-written until the Anthropic key arrives (Step 5a report, `closure-and-portfolio.md`, `design-review/phase-5a/`).
+- Phase 5, step 5b, benefits after go-live: built, tested and its gate passed (Step 5b report, `closure-and-portfolio.md`, `design-review/phase-5b/`).
+- Phase 5, step 5c, the portfolio, with a finished project read as finished on every screen: built, tested and its gate passed (Step 5c report, `closure-and-portfolio.md`, `design-review/phase-5c/`).
 
 ## In progress
 
-Phase 3, living plans: step 3a (contract dates and money) and the interface redesign have passed their gates. Building is paused at the owner's request; step 3b starts when the owner says go. The gates of Phases 1a, 1b and 2 wait on the Anthropic key; the store gate waits on the owner's accounts.
+Phase 3, living plans: step 3a (contract dates and money), the interface redesign, step 3b (spaces and registers), step 3c (reports and the sponsor), step 3f (new projects, work in sprints, the Jira import, continuous flow and converting) and step 3h (knowledge and archive) have passed their gates, and so have Phase 4 (foresight), in its two parts 4a and 4b, and Phase 5's project-management parts (designed in `closure-and-portfolio.md`), in its three parts 5a the closure pack, 5b benefits after go-live and 5c the portfolio, with the three questions in `prd.md` section 2.6 taken as recommended. By the owner's build order of 13 December 2026, one Today across a person's projects is next and is being built (designed in `one-today.md`: Today gains the scope "All my projects" for anyone with a role on two or more projects, with every project's lines in one list and their projects worst first; decisions E132 to E143 and two questions for you in `prd.md` section 2.7), then 3g (conversation), and last 3d and 3e (meetings and minutes) with the Microsoft work (Teams, Outlook and email). The gates of Phases 1a, 1b and 2, and the live runs of the Ask, rehearsal, habit and handover evaluations, wait on the Anthropic key; the store gate waits on the owner's accounts.
 
-The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17). Step 3b starts after the 3a gate.
+The owner's additions are designed in `prd.md` version 2 and in the design notes for the steps after 3a: `spaces-and-registers.md` (3b), `reports-and-sponsor.md` (3c), `meetings-and-minutes.md` (3d and 3e) and `speech-evaluation.md` (3e). The second half of Phase 3 that `living-plans.md` first planned is folded into steps 3b to 3e, so nothing is built twice; each of its sections that moved now opens with a line naming the step and the section that replaces it. Each note also lists the honest limits that its step's report here will state once the step is built (`living-plans.md` section 16, `spaces-and-registers.md` section 19, `reports-and-sponsor.md` section 19.1 and `meetings-and-minutes.md` section 17).
 
 ## Open decisions for the owner
 
@@ -467,13 +923,15 @@ The owner's additions are designed in `prd.md` version 2 and in the design notes
 |---|---|---|---|
 | 1 | On iPhone, the brief puts Deputy as a centre button in the tab bar. Apple's system tab bar (the one with real Liquid Glass) cannot hold a centre action | **Decided under the owner's delegation, 7 December 2026**, after the owner found the phone looked like a web page: Deputy is a separate round glass button at the trailing end of the tab bar, on every platform, where the phone places its own separate search button (`design-system.md` 8.3, `redesign.md` section 4). The four spaces are the bar's four tabs. The cost stands: the native tabs are rebuilt if a person's role changes while they are showing, and from step 3d an invited observer's Run tab waits for the next time the tabs are built | Built with the redesign |
 | 2 | Brand colour uses that fail contrast (`design-system.md` 3.3) and are not yet decided | Use the proposed shade for each failing use only: link text #0066CC on light grounds, red text #FF6961 in dark, green text #167A39 / #30D158, an amber stone edge #9A6700, and muted text #636366 in light appearance. Version 2 widened that last use: graphite (#6E6E73) on the lit canvas measures 3.89:1, so all muted text in light appearance uses #636366. The owner approved the light red text #C42532 and the bar orange #B33C0D on 7 December 2026 (below) | The proposed shades are used |
-| 3 | The brief lists glass, blur, gradients and shadow as decoration among the things not to do; the owner's redesign request asks for a frosted-glass look | Keep version 2 as built: glass only on navigation and menus, content always on solid cards, every text colour measured over the worst point beneath it with the build failing below 4.5:1, and solid fallbacks under Reduce Transparency and Increase Contrast (`design-system.md` 2.1) | Version 2 is used |
+| 3 | The brief lists glass, blur, gradients and shadow as decoration among the things not to do; the owner's redesign request asks for a frosted-glass look | Glass only on what floats, content always solid, every text colour measured over the worst point beneath it with the build failing below 4.5:1, and solid fallbacks under Reduce Transparency and Increase Contrast (`design-system.md` 2.1 and 6.2) | The owner asked for liquid glass on 22 December 2026, and it is built so |
 | 4 | The Phase 1a evaluation thresholds (Phase 1a report above) | Agree them as proposed; revisit after the first live run if a measure is far above or below | The proposed values are used |
+| 5 | Should the sponsor see the finish forecast's chances (Phase 4; `foresight.md` section 19)? | **Yes**, the same sentence the managers read, in the sponsor's words, with how it is worked out one tap away: it is worked out by code with its basis shown, and it never changes the status rule | Built as recommended: the sponsor reads the chances under the status on their home |
 
 ## Decisions made, and why
 
 | Decision | Why |
 |---|---|
+| **Liquid glass for whatever floats (asked for by the owner, 22 December 2026)** | One part and one recipe make it (`design-system.md` 6.2): the system's own on iPhone, iPad and Mac, and our own on the web. Pages, tables, documents and drawings stay solid, so it never comes between a person and what they read. Because anything may pass beneath a pane, words on it have stronger colours than on a page; the orange approved for the phone's bars, #B33C0D, becomes #8F2F08 in a panel and #772606 in the bars, which are thinner than the bars it was measured on. The bend at the edge is left out under panels, where it can't be seen and drawing it took frames from a page that scrolls beside one |
 | **Two shades approved by the owner (7 December 2026):** red text on light grounds #C42532, and orange text and icons on the phone's glass bars #B33C0D in light appearance | Each is the nearest shade to the brand colour that passes 4.5:1 where the brand colour does not: the brand red measured 4.39:1 on a grey panel, and brand orange falls under 4.5:1 over the bar's glass when a dark card scrolls beneath it. The fills of buttons and stones keep the brand colours (`design-system.md` 3.3) |
 | **One Expo app** (SDK 58) for web, iOS and Android | The owner asked for one app. SDK 58 gives the real system glass on iOS (native tabs, glass headers, `GlassView`, the system sheet) and SwiftUI glass morphing through Expo UI, so the brief's iOS standard is reachable without a separate SwiftUI app. This is confirmed on a device at the store release gate; if morphing or gestures fall short there, I will say so and recommend a native SwiftUI iOS app, as the brief asks |
 | **Desktop web first** | Owner decision 11. Phone layouts are designed in Phase 0 for the web; native-only features (scan, share-in, voice, widgets, actionable notifications) come at the store release gate after Phase 2 |

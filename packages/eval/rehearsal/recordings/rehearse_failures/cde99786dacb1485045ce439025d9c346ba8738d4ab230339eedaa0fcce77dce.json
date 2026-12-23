@@ -1,0 +1,71 @@
+{
+  "key": "cde99786dacb1485045ce439025d9c346ba8738d4ab230339eedaa0fcce77dce",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.519Z",
+  "output": {
+    "ways": [
+      {
+        "title": "يفشل تصدير البيانات القديمة فيتوقف الترحيل.",
+        "how": "يستند الترحيل إلى افتراض ما زال مفتوحًا.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "التحقق من التصدير الآن",
+            "moves": "يحسم الافتراض مبكرًا",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تحديد ما يحدث إن ثبت خطؤه",
+            "moves": "يبيّن التأخر في آلة الزمن",
+            "refs": [
+              "S2"
+            ],
+            "tries": "assumption",
+            "trySign": "S2"
+          }
+        ]
+      },
+      {
+        "title": "تتأخر الموافقة على منطقة السحابة.",
+        "how": "الموافقة مطلوبة قريبًا ولم يُسجَّل شيء منذ رُصدت.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "طلب إفادة الآن",
+            "moves": "يضع السجل على موعد",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "إيقاف المهمة في آلة الزمن",
+            "moves": "يبيّن ما يتحرك إن تأخر",
+            "refs": [
+              "S1"
+            ],
+            "tries": "dependency",
+            "trySign": "S1"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

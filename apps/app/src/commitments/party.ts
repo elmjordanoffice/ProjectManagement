@@ -4,7 +4,7 @@
  * their page wait on one another. Only commitments already on their page are ever named.
  */
 import type { Confidence } from '@almodeer/domain';
-import { interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { interpolate, piecesText, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { day, names } from '../plan/format';
 
 /** The parts of a party commitment these rules read. */
@@ -12,31 +12,54 @@ export interface PartyRow {
   taskId: string;
   name: string;
   due: string | null;
+  /** The date is our plan's, not the contract's. */
+  planned: boolean;
   kept: boolean;
+  /** Past its date and able to start. */
   overdue: boolean;
+  /** Earlier work must be done first (`partyWaitOf`, packages/domain). */
+  waitsToStart: boolean;
+  /** What it waits for among the page's own rows, with how many calendar days late each is. */
+  heldUpBy: { taskId: string; name: string; daysLate: number }[];
+  /** Late work that is not on their page stands before it: said as the project team, never which or how much. */
+  forProjectTeam: boolean;
   relation: 'owes' | 'owed' | 'waits_on';
   owners: { personId: string; name: string; confidence: Confidence | null }[];
 }
 
 const LOW: readonly (Confidence | null)[] = ['at_risk', 'will_miss'];
 
-/** One of the person's own open commitments that is past its date or that they said is at risk. */
-export function ownAtRisk(c: PartyRow, myPersonId: string | null): boolean {
-  if (c.relation !== 'owes' || c.kept || !myPersonId) return false;
+/**
+ * Held up by earlier work: it cannot start, and its date has passed or something before it is late. It
+ * is told as waiting, and nothing is asked of its owner: no check-in, no landing date and no mark.
+ */
+export function heldUp(c: PartyRow, today: string): boolean {
+  return !c.kept && c.waitsToStart && ((c.due !== null && c.due < today) || c.forProjectTeam || c.heldUpBy.some((h) => h.daysLate > 0));
+}
+
+/** One of the person's own open commitments that is past its date or that they said is at risk, and that can move. */
+export function ownAtRisk(c: PartyRow, myPersonId: string | null, today: string): boolean {
+  if (c.relation !== 'owes' || c.kept || !myPersonId || heldUp(c, today)) return false;
   const mine = c.owners.find((o) => o.personId === myPersonId);
   return !!mine && (c.overdue || LOW.includes(mine.confidence));
 }
 
 /**
- * The most urgent thing the person's side owes: what is longest past its date, then what is due
- * soonest, then what has no date. On the same date, the person's own commitment comes first, so
+ * The most urgent thing the person's side owes: what can start before what must wait, then what is
+ * longest past its date, then what is due soonest, then what has no date. On the same date, the person's own commitment comes first, so
  * they can check in on it there and then. Nothing open means nothing urgent.
  */
 export function mostUrgent<T extends PartyRow>(rows: readonly T[], myPersonId: string | null): T | null {
   const open = rows.filter((c) => c.relation === 'owes' && !c.kept);
   const mine = (c: T) => (myPersonId && c.owners.some((o) => o.personId === myPersonId) ? 0 : 1);
-  const sorted = [...open].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || mine(a) - mine(b) || a.name.localeCompare(b.name));
+  const waits = (c: T) => (c.waitsToStart ? 1 : 0);
+  const sorted = [...open].sort((a, b) => waits(a) - waits(b) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || mine(a) - mine(b) || a.name.localeCompare(b.name));
   return sorted[0] ?? null;
+}
+
+/** A date on their page, by what it rests on: "Due 7 Mar" for the contract's, "23 May, planned" for our plan's. */
+export function partyDate(m: Messages, locale: Locale, c: { due: string; planned: boolean }): string {
+  return interpolate(c.planned ? m.commitments.duePlanned : m.commitments.due, { date: day(locale, c.due, 'short') });
 }
 
 /** Whole days from one ISO date to a later one. */
@@ -45,16 +68,40 @@ export function daysBetween(from: string, to: string): number {
 }
 
 /**
+ * What a held-up commitment of the person's side waits for: "Client review of the design waits for two
+ * pieces from the project team: UX design and clickable prototype and Write the solution design document.
+ * Nothing is needed from you yet." Only pieces already on their page are named (`rows` are the page's);
+ * anything else before it is the project team. While a piece of their own side is among them, the last
+ * sentence is left out, since that piece may be theirs to do.
+ */
+export function waitingSentence(m: Messages, locale: Locale, c: PartyRow, rows: readonly PartyRow[]): string {
+  const o = m.overview;
+  const names = c.heldUpBy.map((h) => h.name);
+  const ours = c.heldUpBy.some((h) => rows.find((r) => r.taskId === h.taskId)?.relation === 'owes');
+  const words = { name: c.name, pieces: piecesText(locale, names, c.forProjectTeam) };
+  const waits =
+    ours || c.forProjectTeam
+      ? interpolate(o.guestWaitsFor, words)
+      : names.length === 1
+        ? interpolate(o.guestWaitsForOne, words)
+        : names.length === 2
+          ? interpolate(o.guestWaitsForTwo, words)
+          : pluralise(locale, o.guestWaitsForMany, names.length, words);
+  return ours ? waits : `${waits} ${o.guestNothingYet}`;
+}
+
+/**
  * The guest's Next step, in words: "Client review of the design is 10 days past its date. Layla
  * Haddad waits on it." Days are calendar days, as a client counts them; who waits is named only
- * when someone does.
+ * when someone does. Work of theirs that is held up says what it waits for instead.
  */
-export function urgentSentence(m: Messages, locale: Locale, c: PartyRow & { waiting: { name: string }[] }, today: string): string {
+export function urgentSentence(m: Messages, locale: Locale, c: PartyRow & { waiting: { name: string }[] }, today: string, rows: readonly PartyRow[] = []): string {
+  if (heldUp(c, today)) return waitingSentence(m, locale, c, rows);
   const when =
     c.overdue && c.due
       ? pluralise(locale, m.overview.guestOverdue, daysBetween(c.due, today), { name: c.name })
       : c.due
-        ? interpolate(m.overview.guestDue, { name: c.name, date: day(locale, c.due) })
+        ? interpolate(c.planned ? m.overview.guestPlanned : m.overview.guestDue, { name: c.name, date: day(locale, c.due) })
         : interpolate(m.overview.guestNoDate, { name: c.name });
   if (c.waiting.length === 0) return when;
   return `${when} ${pluralise(locale, m.overview.guestWaits, c.waiting.length, { names: names(locale, c.waiting.map((w) => w.name)) })}`;
@@ -64,6 +111,7 @@ export interface LinkedRow {
   taskId: string;
   name: string;
   due: string | null;
+  planned: boolean;
   overdue: boolean;
   /** The commitment is the person's own side's. */
   yours: boolean;
@@ -84,7 +132,7 @@ export interface RowLinks {
 export function linksBetween(rows: readonly PartyRow[], links: readonly { predecessorId: string; successorId: string }[]): Map<string, RowLinks> {
   const byId = new Map(rows.map((r) => [r.taskId, r]));
   const out = new Map<string, RowLinks>(rows.map((r) => [r.taskId, { waitsOn: [], holdsUp: [] }]));
-  const view = (r: PartyRow): LinkedRow => ({ taskId: r.taskId, name: r.name, due: r.due, overdue: r.overdue, yours: r.relation === 'owes' });
+  const view = (r: PartyRow): LinkedRow => ({ taskId: r.taskId, name: r.name, due: r.due, planned: r.planned, overdue: r.overdue, yours: r.relation === 'owes' });
   for (const l of links) {
     const before = byId.get(l.predecessorId);
     const after = byId.get(l.successorId);

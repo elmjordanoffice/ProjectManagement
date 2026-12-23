@@ -1,0 +1,98 @@
+{
+  "key": "9fb3f1705e6fe639ee6873fc185c5e2725b5ad3c6266da09eea91ac6287906b2",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.770Z",
+  "output": {
+    "ways": [
+      {
+        "title": "ينتهي الاختبار بعد موعده.",
+        "how": "ينتهي الاختبار بعد موعده إن سار الباقي حسب الخطة.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S1"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S1"
+          },
+          {
+            "text": "عرض الأمر على الراعي الآن",
+            "moves": "يتطلب حديثًا مع الراعي",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "ينتظر الاختبار الحرج شخصًا واحدًا.",
+        "how": "إن غابت Lubna Tarek تنتظر 4 مهام حرجة.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "مشاركة المعرفة بهذه المهام",
+            "moves": "يتطلب وقتًا من الفريق",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط لمن يغطي العمل",
+            "moves": "يُبقي العمل الحرج ماضيًا",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "يوقف اعتماد العميل الاختبار.",
+        "how": "لم يُجب Adam Wael العميل عن الاعتماد.",
+        "signs": [
+          "S3"
+        ],
+        "changes": [
+          {
+            "text": "الاتفاق على المواعيد كتابيًا الآن",
+            "moves": "يثبّت المراجعة على مواعيد متفق عليها",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "تجربة تنفيذ المهام جنبًا إلى جنب",
+            "moves": "يقدّم الانتهاء",
+            "refs": [
+              "S3"
+            ],
+            "tries": "side_by_side",
+            "trySign": "S3"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

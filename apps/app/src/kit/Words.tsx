@@ -1,0 +1,207 @@
+import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
+import { isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
+import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
+import { domProps, web } from '../ui/web';
+import { cutFromLines, cutOnPage } from './cut';
+import { useLook } from './look';
+
+const onWeb = Platform.OS === 'web';
+export type TextNode = ComponentRef<typeof Text>;
+
+/** The colours words come in. A red word is a date or a sum past its own; blue is only today. */
+export type Tone = Extract<Role, 'ink' | 'mute' | 'lateInk' | 'riskInk' | 'today' | 'accentInk' | 'onAccent' | 'paper'>;
+
+export interface WordsProps {
+  children: ReactNode;
+  /** The style. Words inside other words keep theirs. */
+  as?: StyleName;
+  weight?: StyleWeight;
+  tone?: Tone;
+  /** A heading, at its level on the page. */
+  heading?: 1 | 2 | 3;
+  /**
+   * A name a person typed, on a line of its own: it keeps its own language's direction and letters, starts at the
+   * reading side, and takes two lines (more with larger text) before it is cut at a word's end, the whole name still
+   * read aloud. `longer` gives it one line more, in a narrow list. A number is the lines it may take where a drawing has
+   * no more room for it: one, on the flag of a date. `whole` is the same name on the page it belongs to, or where someone
+   * has to decide on it: never cut.
+   */
+  record?: boolean | 'longer' | 'whole' | number;
+  /** A name in a row or on a button: the closer line the house style gives it. */
+  tight?: boolean;
+  /** Lines of like length, so no word is left alone. Headings and names always are. */
+  balance?: boolean;
+  /** Held on one line: a date with its count, a figure with its sign. */
+  piece?: boolean;
+  /** Figures that line up under each other. */
+  figures?: boolean;
+  align?: 'start' | 'center' | 'end';
+  /** The most these words grow by with the reader's text size, where that is less than their style's: a name in a bar. */
+  grows?: number;
+  /** For the keyboard to be put on after a press; `ref` finds it. */
+  landing?: boolean;
+  ref?: Ref<TextNode>;
+  id?: string;
+  hidden?: boolean;
+  style?: TextProps['style'];
+}
+
+/** What words inside other words need to know of them. */
+const InWords = createContext<{ as: StyleName; weight: StyleWeight } | null>(null);
+
+/** What opens over the page from inside a sentence isn't part of it: its words start anew. */
+export function OwnWords({ children }: { children: ReactNode }) {
+  return <InWords.Provider value={null}>{children}</InWords.Provider>;
+}
+
+const TIGHT: Record<Locale, number> = { en: 22, ar: 27 };
+/** The arm of a kaf reaches past the edge its line starts on, so a heading that begins with one starts that much further in. */
+const KAF = 0.14;
+
+const inOnePiece = (text: string) => text.replaceAll(' ', '\u00A0').replaceAll('-', '-\u2060');
+
+/**
+ * Every word of the new look goes through here. It sets them in their style, keeps a number with its unit and a date
+ * in one piece, sets a name in the other language apart in its own letters, evens a heading's lines and cuts a
+ * record's name at a word's end.
+ */
+export function Words(props: WordsProps) {
+  const inside = useContext(InWords);
+  return inside ? <Within {...props} inside={inside} /> : <Line {...props} />;
+}
+
+/** The words themselves, each run in its own letters. */
+function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
+  const look = useLook();
+  const set = (children: ReactNode): ReactNode =>
+    Children.map(children, (child) => {
+      if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) return set(child.props.children);
+      if (typeof child !== 'string' && typeof child !== 'number') return child;
+      const kept = keepTogether(String(child));
+      return scriptRuns(look.locale, piece ? inOnePiece(kept) : kept).map((run, i) =>
+        run.apart ? (
+          <Text key={i} {...domProps({ dir: run.script === 'ar' ? 'rtl' : 'ltr', lang: run.script })} style={{ fontFamily: look.letters(as, { weight, script: run.script }).fontFamily }}>
+            {/* A browser keeps an element with its own direction apart; the apps need the marks. */}
+            {onWeb ? run.text : isolate(run.text)}
+          </Text>
+        ) : (
+          run.text
+        ),
+      );
+    });
+  return set;
+}
+
+function Within({ children, as, weight, tone, piece = false, figures, hidden, style, inside }: WordsProps & { inside: { as: StyleName; weight: StyleWeight } }) {
+  const look = useLook();
+  const own = { as: as ?? inside.as, weight: weight ?? (as ? typeStyles[as].weight : inside.weight) };
+  const runs = useRuns(own.as, own.weight, piece);
+  const letters = look.letters(own.as, { weight: own.weight });
+  return (
+    <InWords.Provider value={own}>
+      <Text
+        aria-hidden={hidden || undefined}
+        style={[as ? letters : { fontFamily: letters.fontFamily }, tone ? { color: look.c[tone] } : null, figures ? { fontVariant: ['tabular-nums'] } : null, style]}
+      >
+        {runs(children)}
+      </Text>
+    </InWords.Provider>
+  );
+}
+
+function Line({ children, as = 'body', weight, tone = 'ink', heading, record, tight, balance, piece = false, figures, align = 'start', grows, landing, ref, id, hidden, style }: WordsProps) {
+  const look = useLook();
+  const own = { as, weight: weight ?? typeStyles[as].weight };
+  const runs = useRuns(own.as, own.weight, piece);
+  // A record is one name in one language; a line is the reader's, whatever names stand in it.
+  const name = record ? Children.toArray(children).join('') : null;
+  const script: Locale = name !== null && textDirection(name, look.dir) !== look.dir ? (look.locale === 'ar' ? 'en' : 'ar') : look.locale;
+  const letters = look.letters(as, { weight: own.weight, script, grows });
+  const line = tight ? (TIGHT[script] * letters.fontSize) / 16 : letters.lineHeight;
+  const most = typeof record === 'number' ? record : record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;
+  const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
+
+  const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');
+  const startsWithKaf = script === 'ar' && (!!heading || as === 'lead' || as === 'title' || as === 'name') && typeof children === 'string' && children.startsWith('ك');
+  // The two sides are physical here, because a name's own direction can differ from the page's and it still starts at the reading side.
+  const side = align === 'center' ? 'center' : (align === 'start') === look.rtl ? 'right' : 'left';
+  const ownDir = script === 'ar' ? 'rtl' : 'ltr';
+
+  return (
+    <InWords.Provider value={own}>
+      <Text
+        ref={useBoth(cut.ref, ref)}
+        id={id}
+        role={heading ? 'heading' : undefined}
+        aria-level={heading}
+        aria-hidden={hidden || undefined}
+        onLayout={most ? cut.onLayout : undefined}
+        onTextLayout={most && !onWeb ? cut.onTextLayout : undefined}
+        accessibilityLabel={!onWeb && cut.shown !== null ? (name ?? undefined) : undefined}
+        maxFontSizeMultiplier={grows ?? typeStyles[as].grows}
+        lineBreakStrategyIOS={even ? 'push-out' : undefined}
+        textBreakStrategy={even ? 'balanced' : undefined}
+        {...domProps({ dir: ownDir, lang: script, tabIndex: landing ? -1 : undefined })}
+        style={[
+          letters,
+          { lineHeight: line, color: look.c[tone], textAlign: side, writingDirection: ownDir },
+          figures ? { fontVariant: ['tabular-nums'] } : null,
+          web({ outlineStyle: landing ? 'none' : undefined, textWrap: even ? 'balance' : undefined, textIndent: startsWithKaf ? `${KAF}em` : undefined }),
+          style,
+        ]}
+      >
+        {name === null ? runs(children) : cut.shown === null ? keepTogether(name) : <CutName shown={cut.shown} whole={name} />}
+      </Text>
+    </InWords.Provider>
+  );
+}
+
+/** A cut name to the eye, and the whole of it to a screen reader. In the apps the text's own label says it. */
+function CutName({ shown, whole }: { shown: string; whole: string }) {
+  if (!onWeb) return shown;
+  return (
+    <>
+      <Text aria-hidden>{shown}</Text>
+      <Text style={HEARD}>{whole}</Text>
+    </>
+  );
+}
+
+/** Words for a screen reader alone, on the web. */
+export const HEARD = web({ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' });
+
+/** The name as it is shown, cut to its lines; null while it fits. */
+function useCut(whole: string | null, most: number | null, line: number, size: number, face: string) {
+  const ref = useRef<TextNode>(null);
+  const [width, setWidth] = useState(0);
+  const [cut, setCut] = useState<{ of: string; shown: string | null }>({ of: '', shown: null });
+  // A cut holds only for the name, the width and the letters it was made for.
+  const of = `${whole}|${most}|${width}|${line}|${size}|${face}`;
+  useLayoutEffect(() => {
+    const shown = ref.current as unknown as HTMLElement | null;
+    if (!onWeb || whole === null || most === null || !shown) return;
+    setCut({ of, shown: cutOnPage(shown, whole, most, line) });
+  }, [whole, most, line, of]);
+  return {
+    ref,
+    shown: cut.of === of ? cut.shown : null,
+    onLayout: (e: { nativeEvent: { layout: { width: number } } }) => setWidth(Math.round(e.nativeEvent.layout.width)),
+    onTextLayout: (e: TextLayoutEvent) => {
+      if (whole === null || most === null || cut.of === of) return;
+      const shown = cutFromLines(e.nativeEvent.lines, most, width, size);
+      if (shown !== null && width > 0) setCut({ of, shown });
+    },
+  };
+}
+
+function useBoth(own: RefObject<TextNode | null>, given: Ref<TextNode> | undefined) {
+  return useCallback(
+    (node: TextNode | null) => {
+      own.current = node;
+      if (typeof given === 'function') given(node);
+      else if (given) given.current = node;
+    },
+    [own, given],
+  );
+}

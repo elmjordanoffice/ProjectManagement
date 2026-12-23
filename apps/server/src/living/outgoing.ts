@@ -65,7 +65,7 @@ export async function readOutgoing(tx: Tx, id: string): Promise<OutgoingRow | un
           join project pr on pr.id = o.project_id
           left join app_user u on u.id = o.approved_by
           left join acceptance a on a.id = o.acceptance_id
-          where o.id = ${id}`,
+          where o.id = ${id} and o.kind = 'payment_request'`,
     )
   ).rows[0];
   return row ? { ...row, content: PaymentRequestContent.parse(row.content) } : undefined;
@@ -146,7 +146,7 @@ export async function sourceFor(tx: Tx, row: OutgoingRow, today: string): Promis
 /** A sent document as a reader who is not a manager may read it: its quotes as clause numbers only. */
 export type SharedRow = {
   id: string;
-  kind: 'payment_request';
+  kind: 'payment_request' | 'change_request';
   sequence: number;
   title: string;
   language: 'en' | 'ar';

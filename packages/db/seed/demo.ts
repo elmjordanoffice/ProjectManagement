@@ -7,7 +7,9 @@ import pg from 'pg';
 import { createHash } from 'node:crypto';
 import type { ProjectRole } from '@almodeer/domain';
 import { ANNEX, ANNEX_TITLE, CONTRACT, CONTRACT_TITLE, assemble, type DemoClause } from './contract';
-import { seedPlan } from './plan';
+import { planId, seedPlan } from './plan';
+import { seedRegisters } from './registers';
+import { seedSponsor } from './sponsor';
 
 export const DEMO = {
   org: '01a2309e-2400-7474-937c-3092767fea7f',
@@ -27,6 +29,12 @@ export const DEMO = {
     maha: { id: '01a2309e-56c8-7d17-82e3-98b52f1dd58c', email: 'maha@sarab.example', name: 'Maha Qasim', orgRole: 'admin', projectRole: null as ProjectRole | null },
     salma: { id: '01a2309e-4ef8-7171-856f-fd8c2b2ef3e2', email: 'salma@qamar-health.example', name: 'Salma Rahman', orgRole: 'guest', projectRole: 'client_rep' as ProjectRole | null },
     rami: { id: '01a2309e-52e0-7ff4-9e05-ad0078c609cd', email: 'rami@bayan-hosting.example', name: 'Rami Aoun', orgRole: 'guest', projectRole: 'vendor_rep' as ProjectRole | null },
+    // Demo data for step 3f (docs/delivery-and-agile.md section 22.1): accounts with no role on the Qamar patient portal, for the second
+    // demo project, Wadi Ghaim refill app, which a script creates through the server's routes after this seed. Reem Khatib is a guest who
+    // represents Wadi Ghaim Pharmacies (fictional); Lina Farouk, a person on the Qamar patient portal with no account there, is a member of
+    // Sarab Systems, whose account links to a project's person only when an invitation to that project is accepted.
+    reem: { id: '01a2309e-8a01-7001-8001-0000000000e1', email: 'reem@wadi-ghaim.example', name: 'Reem Khatib', orgRole: 'guest', projectRole: null as ProjectRole | null },
+    lina: { id: '01a2309e-8a01-7001-8001-0000000000e2', email: 'lina@sarab.example', name: 'Lina Farouk', orgRole: 'member', projectRole: null as ProjectRole | null },
   },
   people: {
     layla: '01a2309e-5ab0-7a99-8926-695991c7e895',
@@ -77,17 +85,20 @@ function passageId(documentId: string, ordinal: number): string {
   return `${prefix.slice(0, 8)}-${prefix.slice(8, 12)}-7${h.slice(0, 3)}-${variant}${h.slice(4, 7)}-${h.slice(7, 19)}`;
 }
 
+/** The day the demo contract says it was made, on which it and its annex were added. */
+const CONTRACT_MADE_ON = '2026-12-01';
+
 async function insertDocument(
   client: pg.Client,
-  doc: { id: string; title: string; kind: string; clauses: DemoClause[]; roles: string[]; parties: string[] },
+  doc: { id: string; title: string; kind: string; addedOn: string; clauses: DemoClause[]; roles: string[]; parties: string[] },
 ): Promise<void> {
   const { text, pageStarts, passages } = assemble(doc.clauses);
   const sha = createHash('sha256').update(text).digest('hex');
   await client.query(
     `insert into source_document (id, org_id, project_id, kind, title, language, sha256, page_count, status,
-       shared_with_roles, shared_with_parties, uploaded_by)
-     values ($1, $2, $3, $4, $5, 'en', $6, $7, 'parsed', $8::project_role[], $9::uuid[], $10)`,
-    [doc.id, DEMO.org, DEMO.project, doc.kind, doc.title, sha, pageStarts.length, doc.roles, doc.parties, DEMO.users.layla.id],
+       shared_with_roles, shared_with_parties, uploaded_by, added_on)
+     values ($1, $2, $3, $4, $5, 'en', $6, $7, 'parsed', $8::project_role[], $9::uuid[], $10, $11)`,
+    [doc.id, DEMO.org, DEMO.project, doc.kind, doc.title, sha, pageStarts.length, doc.roles, doc.parties, DEMO.users.layla.id, doc.addedOn],
   );
   await client.query('insert into document_text (document_id, org_id, text, page_starts) values ($1, $2, $3, $4)', [
     doc.id,
@@ -139,6 +150,41 @@ export const AUDITED = [
   ['due_mark', 'due_mark_audit'],
   ['acceptance', 'acceptance_audit'],
   ['outgoing', 'outgoing_audit'],
+  ['register_entry', 'register_entry_audit'],
+  ['stakeholder', 'stakeholder_audit'],
+  ['stakeholder_assessment', 'stakeholder_assessment_audit'],
+  ['raci_assignment', 'raci_assignment_audit'],
+  ['communication_item', 'communication_item_audit'],
+  ['quality_check', 'quality_check_audit'],
+  ['register_proposal', 'register_proposal_audit'],
+  ['budget_line', 'budget_line_audit'],
+  ['cost_import', 'cost_import_audit'],
+  ['cost_entry', 'cost_entry_audit'],
+  ['change_request', 'change_request_audit'],
+  ['decision', 'decision_audit'],
+  ['record_link', 'record_link_audit'],
+  ['gap_check_answer', 'gap_check_answer_audit'],
+  ['status_snapshot', 'status_snapshot_audit'],
+  ['status_note', 'status_note_audit'],
+  ['report_template', 'report_template_audit'],
+  ['report', 'report_audit'],
+  ['report_figure', 'report_figure_audit'],
+  ['report_link', 'report_link_audit'],
+  ['saved_report', 'saved_report_audit'],
+  ['comment', 'comment_audit'],
+  ['project_template', 'project_template_audit'],
+  ['agile_setup', 'agile_setup_audit'],
+  ['board_column', 'board_column_audit'],
+  ['sprint', 'sprint_audit'],
+  ['release', 'release_audit'],
+  ['item_acceptance', 'item_acceptance_audit'],
+  ['backlog_share', 'backlog_share_audit'],
+  ['standup_answer', 'standup_answer_audit'],
+  ['sprint_review', 'sprint_review_audit'],
+  ['review_feedback', 'review_feedback_audit'],
+  ['retrospective', 'retrospective_audit'],
+  ['jira_import', 'jira_import_audit'],
+  ['benefit_import', 'benefit_import_audit'], ['benefit_value', 'benefit_value_audit'], ['benefit_verdict', 'benefit_verdict_audit'],
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */
@@ -151,10 +197,13 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
     // Removing the old demo is setup, not activity: the audit triggers are paused for this
     // transaction only (the table owner may do this), so deleting rows does not write new audit rows.
     for (const [table, trigger] of AUDITED) await client.query(`alter table ${table} disable trigger ${trigger}`);
+    // An archived demo project is read-only (migration 0083); removing it is the one write this transaction is granted.
+    await client.query('insert into archive_write_grant (txid) values (txid_current())');
     await client.query('delete from audit_event where org_id = $1 or actor_user_id = any($2::uuid[])', [DEMO.org, userIds]);
     await client.query('delete from organisation where id = $1', [DEMO.org]);
     await client.query('delete from app_user where id = any($1::uuid[])', [userIds]);
     await client.query('delete from auth."user" where id = any($1::uuid[])', [userIds]);
+    await client.query('delete from archive_write_grant where txid = txid_current()');
     for (const [table, trigger] of AUDITED) await client.query(`alter table ${table} enable trigger ${trigger}`);
 
     for (const u of Object.values(DEMO.users)) {
@@ -193,6 +242,7 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       id: DEMO.docContract,
       title: CONTRACT_TITLE,
       kind: 'contract',
+      addedOn: CONTRACT_MADE_ON,
       clauses: CONTRACT,
       roles: ['team', 'sponsor'],
       parties: [DEMO.partyClient],
@@ -201,11 +251,12 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       id: DEMO.docAnnex,
       title: ANNEX_TITLE,
       kind: 'annex',
+      addedOn: CONTRACT_MADE_ON,
       clauses: ANNEX,
       roles: ['team', 'sponsor'],
       parties: [DEMO.partyClient, DEMO.partyVendor],
     });
-    await seedPlan(client, {
+    const { baseline } = await seedPlan(client, {
       org: DEMO.org,
       project: DEMO.project,
       createdBy: DEMO.users.layla.id,
@@ -222,6 +273,20 @@ export async function seedDemo(ownerUrl: string): Promise<void> {
       },
       users: { layla: DEMO.users.layla.id, hana: DEMO.users.hana.id, yousef: DEMO.users.yousef.id, salma: DEMO.users.salma.id, rami: DEMO.users.rami.id },
       clientParty: DEMO.partyClient,
+    });
+    const review = baseline[planId('review')]!;
+    await seedRegisters(client, {
+      org: DEMO.org,
+      project: DEMO.project,
+      users: { layla: DEMO.users.layla.id, hana: DEMO.users.hana.id },
+      people: { layla: DEMO.people.layla, yousef: DEMO.people.yousef },
+      reviewDates: { start: review.start, finish: review.finish },
+    });
+    await seedSponsor(client, {
+      org: DEMO.org,
+      project: DEMO.project,
+      users: { layla: DEMO.users.layla.id },
+      people: { omar: DEMO.people.omar },
     });
     // Seeding is setup, not activity: the audit trail starts empty for the demo.
     await client.query('delete from audit_event where org_id = $1', [DEMO.org]);

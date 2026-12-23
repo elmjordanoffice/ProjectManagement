@@ -1,0 +1,33 @@
+{
+  "key": "697af6bbb5a507deaec560a5dc162cf58b2e61a6d4b447cfb1f10218dc8187df",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.752Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "The first group starts on 7 March 2027, and every group ends by 30 May 2027.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "تبدأ المجموعة الأولى في ٧ مارس ٢٠٢٧"
+          },
+          {
+            "item": "S1",
+            "quote": "في موعد أقصاه ٣٠ مايو ٢٠٢٧"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -4,7 +4,7 @@
  * date comes from; and a rule as a sentence. Everything here only words what code computed.
  */
 import { weekdayOf, type CalendarRow, type DueRule, type Occurrence, type Offset, type SourceLabel } from '@almodeer/domain';
-import { formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
+import { contractSource, formatDate, formatMoneyMinor, intlTag, interpolate, pluralise, type Locale, type Messages } from '@almodeer/i18n';
 
 /** A calendar date as words with its weekday: "Wednesday 24 March 2027". */
 export function fullDay(locale: Locale, iso: string): string {
@@ -53,7 +53,7 @@ export function listOf(locale: Locale, items: readonly string[], type: 'conjunct
 /**
  * The date of an occurrence in words. A disputed date lists every candidate with its clause, and the
  * annex it is in when it is not the main agreement, joined by "or", because code never picks one:
- * "15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2): the issue is open". A date on a
+ * "15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2), not settled". A date on a
  * non-working day says so and is never moved.
  */
 export function occurrenceWords(locale: Locale, m: Messages, o: Pick<Occurrence, 'on' | 'candidates' | 'nonWorking'>): string | null {
@@ -80,10 +80,12 @@ export function nonWorkingWords(locale: Locale, m: Messages, iso: string): strin
  * Where a date comes from: "Clause 5.3", "From the Project plan" or "Added by Layla Haddad". A plan
  * row is already titled with its task, so its source does not name the task again.
  */
-export function sourceWords(m: Messages, s: SourceLabel): string {
+export function sourceWords(locale: Locale, m: Messages, s: SourceLabel): string {
   switch (s.kind) {
     case 'clause':
       return s.clause ? interpolate(m.dates.source.clause, { clause: s.clause }) : m.dates.source.contract;
+    case 'written':
+      return contractSource(locale, s.source);
     case 'plan':
       return m.dates.fromPlan;
     case 'manager':
@@ -146,18 +148,30 @@ export function rowTitle(m: Messages, row: Pick<CalendarRow, 'label' | 'source' 
 }
 
 /**
+ * What the clause of a row not sorted yet reads as, by the grammar the rule sheet proposes with: "The clause
+ * reads as 24 February 2027, already passed. Not confirmed." It is a reading, and dates nothing.
+ */
+export function readsAs(locale: Locale, m: Messages, o: Pick<Occurrence, 'on' | 'candidates' | 'nonWorking'>, today: string): string | null {
+  if (!o.on) return null;
+  const date = o.candidates && o.candidates.length > 1 ? occurrenceWords(locale, m, o)! : longDay(locale, o.on);
+  return interpolate(o.on < today ? m.dates.readsPassed : m.dates.reads, { date });
+}
+
+/**
  * What a row's date line says, and the rule beneath it when there is one. A dated row shows its date.
  * Under "When it happens", a review window or a payment due date whose event is recorded shows the
  * date it gives, with its rule as the second line; a rule still waiting for its event, and a duty
- * with no date, show the rule as a sentence. A row that needs a date says why it has none.
+ * with no date, show the rule as a sentence. A row not sorted yet says why it has no date, and what its
+ * clause reads as (`reading`) when it reads as one.
  */
 export function rowWhen(
   locale: Locale,
   m: Messages,
   row: Pick<CalendarRow, 'group' | 'needs' | 'rule' | 'occurrence'>,
   tasks: ReadonlyMap<string, string> = new Map(),
+  reading: string | null = null,
 ): { when: string; rule: string | null } {
-  if (row.group === 'needs_a_date') return { when: row.needs ? m.dates.needs[row.needs] : m.dates.needs.rule, rule: null };
+  if (row.group === 'needs_a_date') return { when: row.needs ? m.dates.needs[row.needs] : m.dates.needs.rule, rule: reading };
   const dated = row.occurrence ? occurrenceWords(locale, m, row.occurrence) : null;
   const sentence = row.rule ? ruleWords(locale, m, row.rule, tasks) : null;
   if (row.group === 'when_it_happens' && dated) return { when: dated, rule: sentence };

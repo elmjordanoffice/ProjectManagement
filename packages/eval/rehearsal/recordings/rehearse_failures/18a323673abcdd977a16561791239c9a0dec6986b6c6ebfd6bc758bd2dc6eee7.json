@@ -1,0 +1,71 @@
+{
+  "key": "18a323673abcdd977a16561791239c9a0dec6986b6c6ebfd6bc758bd2dc6eee7",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.572Z",
+  "output": {
+    "ways": [
+      {
+        "title": "يُخطَّط لاعتماد التصميم في الموعد الخطأ.",
+        "how": "يحدد العقد لاعتماد التصميم موعدين.",
+        "signs": [
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "سؤال العميل كتابيًا عن الموعد الذي يسري",
+            "moves": "يحسم الموعد الذي يُخطَّط له",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للموعد الأبكر إلى أن يُحسم",
+            "moves": "يحمي الموعد الأبكر",
+            "refs": [
+              "S2"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "تنتظر المخرجات القبول في صمت.",
+        "how": "لا قاعدة تحدد معنى سكوت العميل.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "طلب قاعدة مكتوبة",
+            "moves": "يحسم معنى السكوت",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "التخطيط للمتابعة قبل انتهاء المهلة",
+            "moves": "يتطلب تذكيرًا",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

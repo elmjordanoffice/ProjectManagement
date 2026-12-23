@@ -1,0 +1,29 @@
+{
+  "key": "facd4b7479b28ca482beb160ba3c7a7627a66f532909500c48902b2717fc843b",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.720Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause 5.1 warrants the Equipment for 24 months from the date of the acceptance certificate.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "The Supplier warrants the Equipment for twenty-four (24) months from the date of the acceptance certificate."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

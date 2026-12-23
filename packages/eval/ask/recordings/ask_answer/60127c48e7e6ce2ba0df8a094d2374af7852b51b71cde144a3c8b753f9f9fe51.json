@@ -1,0 +1,29 @@
+{
+  "key": "60127c48e7e6ce2ba0df8a094d2374af7852b51b71cde144a3c8b753f9f9fe51",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.815Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "يضمن المورّد الجهاز ٢٤ شهراً من تاريخ شهادة القبول وفق البند 5.1.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "The Supplier warrants the Equipment for twenty-four (24) months from the date of the acceptance certificate."
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

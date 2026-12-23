@@ -1,0 +1,100 @@
+/**
+ * Moves of the clock that no screen makes, written through the database as its owner: a person's last
+ * look, to start their "Since you last looked" afresh or as if they last looked earlier (journey C12),
+ * and a live link's age, as if the days it was made for had passed (journey C5), as the server's own
+ * tests move them. Everything else the journeys do goes through the app's screens and routes.
+ *
+ * Run as the table owner of the end-to-end database, the one the global setup seeds; `pg` is the
+ * database package's own.
+ */
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { E2E_DB } from '../server-env';
+import { DEMO } from './helpers';
+
+type Query = (text: string, params?: readonly unknown[]) => Promise<{ rows: Record<string, unknown>[]; rowCount: number | null }>;
+type Client = { connect(): Promise<void>; query: Query; end(): Promise<void> };
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const pg = createRequire(path.join(root, 'packages/db/package.json'))('pg') as { Client: new (o: { connectionString: string }) => Client };
+/** The end-to-end database, as its owner. */
+const OWNER = `postgres://almodeer_owner:almodeer_owner@${process.env.PG_HOST ?? 'localhost:5432'}/${E2E_DB}`;
+
+/** Runs statements in one transaction as the table owner. */
+async function run<T>(fn: (q: Query) => Promise<T>): Promise<T> {
+  const c = new pg.Client({ connectionString: OWNER });
+  await c.connect();
+  try {
+    await c.query('begin');
+    const out = await fn((text, params) => c.query(text, params));
+    await c.query('commit');
+    return out;
+  } catch (e) {
+    await c.query('rollback');
+    throw e;
+  } finally {
+    await c.end();
+  }
+}
+
+/** Starts a person's list for a space afresh: their next visit is their first. */
+export function forgetLastLook(email: string, space: 'today' | 'sponsor_home' = 'today'): Promise<void> {
+  return run(async (q) => {
+    await q('delete from last_seen where project_id = $1 and space = $2 and user_id = (select id from app_user where email = $3)', [DEMO.project, space, email]);
+  });
+}
+
+/** Moves a person's last look back, as if they last cleared their list that long ago, with nothing opened since. */
+export function lastLookedAgo(email: string, interval: string, space: 'today' | 'sponsor_home' | 'plan' | 'run' = 'today', projectId: string = DEMO.project): Promise<void> {
+  return run(async (q) => {
+    await q(
+      `insert into last_seen (org_id, project_id, user_id, space, seen_at)
+       values ($1, $2, (select id from app_user where email = $3), $4, now() - $5::interval)
+       on conflict (user_id, project_id, space) do update set seen_at = now() - $5::interval, opened = '{}'`,
+      [DEMO.org, projectId, email, space, interval],
+    );
+  });
+}
+
+/** Moves a live link back by whole days, as if the clock had moved on that long since it was made: the token in its address names it. */
+export function linkMadeDaysAgo(token: string, days: number): Promise<void> {
+  return run(async (q) => {
+    const moved = await q(
+      `update report_link set created_at = created_at - make_interval(days => $2), expires_at = expires_at - make_interval(days => $2)
+       where token_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`,
+      [token, days],
+    );
+    if (moved.rowCount !== 1) throw new Error('No live link holds that token');
+  });
+}
+
+/**
+ * Moves a document's approval back by whole days, as if the clock had moved on that long since it was approved: the
+ * matrix approves and sends a closure pack on its demo day and then moves the day on for the party's answer, while
+ * the approval's real moment stayed where it was, so its day would follow the moved day. Once only: an approval
+ * already moved is left as it is. A sent document keeps how it was sent (`app.freeze_outgoing`), so its triggers
+ * are held for this one change, as the table's owner, in the end-to-end database alone.
+ */
+export function approvedDaysAgo(outgoingId: string, days: number): Promise<void> {
+  return run(async (q) => {
+    const fresh = await q('select 1 from outgoing where id = $1 and approved_at > now() - make_interval(days => $2)', [outgoingId, days]);
+    if (fresh.rowCount !== 1) return;
+    await q('alter table outgoing disable trigger user');
+    await q('update outgoing set approved_at = approved_at - make_interval(days => $2) where id = $1', [outgoingId, days]);
+    await q('alter table outgoing enable trigger user');
+    await q('update outgoing_approval set approved_at = approved_at - make_interval(days => $2) where outgoing_id = $1', [outgoingId, days]);
+  });
+}
+
+/**
+ * Raises a project's register entry on an earlier day, as if it had been entered then, while nothing
+ * has been reviewed on it since: the demo's dependency on the client's written approval of the hosting
+ * company was raised on 24 February 2027 (docs/foresight.md section 14.4), and the matrix drafts the
+ * registers on the demo's day for the registers' own shots.
+ */
+export function dependencyRaisedOn(title: string, day: string, projectId: string = DEMO.project): Promise<void> {
+  return run(async (q) => {
+    await q(`update register_entry set raised_on = $3 where project_id = $1 and kind = 'dependency' and title = $2 and last_reviewed_on is null and raised_on > $3`, [projectId, title, day]);
+  });
+}

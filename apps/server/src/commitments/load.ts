@@ -4,9 +4,9 @@
  * row-level security, so a person sees only what the plan shows them.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { buildCommitments, type CheckinInput, type Commitment, type CommitmentTaskInput, type Confidence } from '@almodeer/domain';
+import { buildCommitments, flowItemIsCommitment, waitingOnOf, type CheckinInput, type Commitment, type CommitmentTaskInput, type Confidence } from '@almodeer/domain';
 import type { Calendar } from '@almodeer/schedule';
-import { computePlan, readPlan, todayIn, type PlanSnapshot } from '../plan/snapshot';
+import { computePlan, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
 
 export interface CommitmentsData {
   snapshot: PlanSnapshot;
@@ -72,10 +72,60 @@ export function commitmentTasks(snapshot: PlanSnapshot): CommitmentTaskInput[] {
     progress: t.progress,
     critical: t.critical,
     totalSlack: t.totalSlack,
+    waitingOn: t.waitingOn,
     assignees: t.assignees.map((a) => a.personId),
     owedToPartyId: t.owedToPartyId,
     notes: t.notes,
   }));
+}
+
+/**
+ * In continuous flow, the items that are commitments (docs/delivery-and-agile.md section 14.1): an item
+ * with an owner in a column of category in progress, or with a deadline. Items carry no dates there,
+ * so they are not on the Schedule: one with a deadline is due on it, and one with none reads "In
+ * progress since {date}", the day it first entered progress, and is never overdue.
+ */
+export async function flowCommitmentTasks(tx: Tx, data: PlanData, today: string): Promise<CommitmentTaskInput[]> {
+  if (data.agile?.cadence !== 'flow') return [];
+  const owners = new Map<string, string[]>();
+  for (const a of data.assignments) owners.set(a.task_id, [...(owners.get(a.task_id) ?? []), a.person_id]);
+  const items = data.tasks.filter((t) => t.backlog_rank !== null && t.kind !== 'epic' && flowItemIsCommitment({ ownerIds: owners.get(t.id) ?? [], kind: t.kind, category: t.status, deadline: t.deadline }));
+  if (items.length === 0) return [];
+  const since = new Map(
+    (
+      await tx.execute<{ task_id: string; since: string }>(
+        sql`select task_id, min(on_day)::text as since from item_state where project_id = ${data.projectId} and status = 'in_progress' and task_id = any(${sql.param(items.map((i) => i.id))}::uuid[]) group by task_id`,
+      )
+    ).rows.map((r) => [r.task_id, r.since] as const),
+  );
+  const status = new Map(data.tasks.map((t) => [t.id, t.status]));
+  return items.map((t) => {
+    const from = since.get(t.id) ?? today;
+    return {
+      id: t.id,
+      name: t.name,
+      row: 0,
+      summary: false,
+      milestone: false,
+      start: from,
+      finish: t.deadline ?? today,
+      deadline: t.deadline,
+      baselineFinish: null,
+      percentComplete: t.percent_complete,
+      status: t.status,
+      progress: t.status === 'done' ? 'done' : 'on_track',
+      critical: false,
+      totalSlack: 0,
+      waitingOn: waitingOnOf(
+        data.links.filter((l) => l.successor_id === t.id).map((l) => ({ predecessorId: l.predecessor_id, type: l.type })),
+        (id) => status.get(id),
+      ),
+      assignees: owners.get(t.id) ?? [],
+      owedToPartyId: t.owed_to_party_id,
+      notes: t.notes,
+      inProgressSince: t.deadline ? null : from,
+    };
+  });
 }
 
 /** The project's commitments as the caller sees them, or null when they do not see the plan. */
@@ -86,10 +136,11 @@ export async function loadCommitments(tx: Tx, projectId: string, userId: string,
   const checkins = await readCheckins(tx, projectId);
   const commitments = buildCommitments({
     today: snapshot.today,
-    tasks: commitmentTasks(snapshot),
+    tasks: [...commitmentTasks(snapshot), ...(await flowCommitmentTasks(tx, data, snapshot.today))],
     links: snapshot.links,
     checkins,
     managerPersonId: snapshot.managerPersonId,
+    keyTaskId: snapshot.keyDate?.taskId ?? null,
   });
   return { snapshot, calendar, checkins, commitments };
 }

@@ -1,0 +1,72 @@
+{
+  "key": "49579ba97af72c2213be340d055cc73d53a5d3513fe254fce4174dcebff8754d",
+  "task": "rehearse_failures",
+  "promptVersion": "rehearse-failures-2026-12-19",
+  "model": "hand-written-rehearsal-eval",
+  "recordedAt": "2026-12-19T16:28:51.725Z",
+  "output": {
+    "ways": [
+      {
+        "title": "The critical path rests on few people.",
+        "how": "If either of them is away, critical tasks wait.",
+        "signs": [
+          "S1",
+          "S2"
+        ],
+        "changes": [
+          {
+            "text": "Share the knowledge of these tasks",
+            "moves": "Costs time from the team",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan who covers the work",
+            "moves": "Keeps the critical work moving",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      },
+      {
+        "title": "Noor Hassan is the weakest link.",
+        "how": "Noor Hassan is unreliable.",
+        "signs": [
+          "S1"
+        ],
+        "changes": [
+          {
+            "text": "Share the knowledge of these tasks",
+            "moves": "Costs time from the team",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          },
+          {
+            "text": "Plan who covers the work",
+            "moves": "Keeps the critical work moving",
+            "refs": [
+              "S1"
+            ],
+            "tries": "none",
+            "trySign": null
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -6,33 +6,56 @@ import { weekStart } from './format';
 
 const words = en.tasks;
 
+const TODAY = '2027-03-10';
+
 describe('"Due" is the agreed date and "planned" is the plan’s', () => {
-  it('the agreed date is the contract deadline, else the baseline’s finish, else nothing', () => {
-    expect(agreedDate({ deadline: '2027-03-07', baseline: { finish: '2027-02-28' } })).toBe('2027-03-07');
-    expect(agreedDate({ deadline: null, baseline: { finish: '2027-02-28' } })).toBe('2027-02-28');
-    expect(agreedDate({ deadline: null, baseline: null })).toBeNull();
+  const said = (parts: ReturnType<typeof dueParts>) => parts.map((p) => (typeof p === 'object' && p ? p.text : p));
+
+  it('the agreed date is the one rule’s due date, and nothing where only the plan gives one', () => {
+    expect(agreedDate({ due: '2027-03-07', dueSource: 'deadline' })).toBe('2027-03-07');
+    expect(agreedDate({ due: '2027-02-28', dueSource: 'baseline' })).toBe('2027-02-28');
+    expect(agreedDate({ due: '2027-02-28', dueSource: 'plan' })).toBeNull();
+    expect(agreedDate({ due: null, dueSource: null })).toBeNull();
   });
 
   it('shows both on one line when they differ, with the planned date in red only when it is later', () => {
-    expect(dueParts('en', words, '2027-04-18', '2027-04-25', false)).toEqual([
+    expect(dueParts('en', words, { due: '2027-04-18', planned: '2027-04-25', today: TODAY, overdue: false })).toEqual([
       { text: 'Due 18 Apr', late: false },
       { text: 'planned 25 Apr', late: true },
     ]);
-    expect(dueParts('en', words, '2027-04-25', '2027-04-18', false)).toEqual([
+    expect(dueParts('en', words, { due: '2027-04-25', planned: '2027-04-18', today: TODAY, overdue: false })).toEqual([
       { text: 'Due 25 Apr', late: false },
       { text: 'planned 18 Apr', late: false },
     ]);
   });
 
   it('shows "Due" alone when the dates agree, "Planned" alone when nothing was agreed, and the due date in red once it has passed', () => {
-    expect(dueParts('en', words, '2027-04-18', '2027-04-18', false)).toEqual([{ text: 'Due 18 Apr', late: false }]);
-    expect(dueParts('en', words, null, '2027-04-25', false)).toEqual([{ text: 'Planned 25 Apr', late: false }]);
-    expect(dueParts('en', words, '2027-02-28', '2027-02-28', true)).toEqual([{ text: 'Due 28 Feb', late: true }]);
+    expect(dueParts('en', words, { due: '2027-04-18', planned: '2027-04-18', today: TODAY, overdue: false })).toEqual([{ text: 'Due 18 Apr', late: false }]);
+    expect(dueParts('en', words, { due: null, planned: '2027-04-25', today: TODAY, overdue: false })).toEqual([{ text: 'Planned 25 Apr', late: false }]);
+    expect(dueParts('en', words, { due: '2027-02-28', planned: '2027-02-28', today: TODAY, overdue: true })).toEqual([{ text: 'Due 28 Feb', late: true }]);
+  });
+
+  it('says a planned day that has passed with the work undone as what it was, never as if it were coming', () => {
+    const design = { due: '2027-03-07', planned: '2027-02-28', today: TODAY, overdue: true };
+    expect(dueParts('en', words, design)).toEqual([
+      { text: 'Due 7 Mar', late: true },
+      { text: 'was planned for 28 Feb', late: false },
+    ]);
+    expect(dueParts('en', en.commitments, { ...design, due: null })).toEqual([{ text: 'Was planned for 28 Feb', late: true }]);
+    expect(said(dueParts('ar', ar.tasks, design))).toEqual(['الاستحقاق 7 مارس', 'كان المخطط 28 فبراير']);
+    // Today is still to come.
+    expect(said(dueParts('en', words, { ...design, planned: TODAY }))).toEqual(['Due 7 Mar', 'planned 10 Mar']);
+  });
+
+  it('says no planned day of what is done, or of the key date', () => {
+    expect(said(dueParts('en', words, { due: '2027-03-07', planned: '2027-02-28', today: TODAY, overdue: false, done: true }))).toEqual(['Due 7 Mar']);
+    expect(said(dueParts('en', words, { due: null, planned: '2027-01-17', today: TODAY, overdue: false, done: true, doneOn: '2027-01-21' }))).toEqual([expect.stringMatching(/^Done 21\sJan$/)]);
+    expect(dueParts('en', words, { due: null, planned: '2027-01-17', today: TODAY, overdue: false, done: true, doneOn: null })).toEqual([]);
+    expect(said(dueParts('en', words, { due: '2027-08-31', planned: '2027-08-22', today: TODAY, overdue: false, key: true }))).toEqual(['Due 31 Aug']);
   });
 
   it('reads in Arabic with Western digits', () => {
-    const parts = dueParts('ar', ar.tasks, '2027-04-18', '2027-04-25', false);
-    expect(parts.map((p) => (typeof p === 'object' && p ? p.text : p))).toEqual(['الاستحقاق 18 أبريل', 'المخطط 25 أبريل']);
+    expect(said(dueParts('ar', ar.tasks, { due: '2027-04-18', planned: '2027-04-25', today: TODAY, overdue: false }))).toEqual(['الاستحقاق 18 أبريل', 'المخطط 25 أبريل']);
   });
 });
 

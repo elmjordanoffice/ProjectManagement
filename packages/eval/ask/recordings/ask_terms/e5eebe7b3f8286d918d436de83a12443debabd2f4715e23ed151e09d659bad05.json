@@ -1,0 +1,21 @@
+{
+  "key": "e5eebe7b3f8286d918d436de83a12443debabd2f4715e23ed151e09d659bad05",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.829Z",
+  "output": {
+    "terms": [
+      "penalty",
+      "late delivery",
+      "delay penalty",
+      "غرامة التأخير"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

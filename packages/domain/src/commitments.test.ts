@@ -1,21 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chainAround,
   blockedChains,
   buildCommitments,
   mergeChains,
   byRisk,
   checkInReason,
-  isAtRisk,
   lowerConfidence,
+  isOwnCause,
   lowNote,
+  partyWaitOf,
   peopleLinks,
   whatMattersNow,
+  type PartyLink,
   type CheckinInput,
   type CommitmentLinkInput,
   type CommitmentTaskInput,
 } from './commitments';
 import { briefItemKey, briefRefs, composeBrief, refOfItem, ruleTopic, type MeetingPerson } from './meetingBrief';
 import { peopleSignals } from './peopleSignals';
+import { isAtRisk, isLateOrAtRisk, waitingOnOf } from './trouble';
 
 const TODAY = '2027-03-10';
 const CLIENT = 'party-client';
@@ -36,11 +40,18 @@ function task(id: string, over: Partial<CommitmentTaskInput> = {}): CommitmentTa
     progress: 'on_track',
     critical: false,
     totalSlack: 5,
+    waitingOn: [],
     assignees: [],
     owedToPartyId: null,
     notes: null,
     ...over,
   };
+}
+
+/** The commitments of a plan, each task given what still keeps it from starting, as the plan's snapshot gives it. */
+function built(input: Parameters<typeof buildCommitments>[0]): ReturnType<typeof buildCommitments> {
+  const status = new Map(input.tasks.map((t) => [t.id, t.status]));
+  return buildCommitments({ ...input, tasks: input.tasks.map((t) => ({ ...t, waitingOn: waitingOnOf(input.links.filter((l) => l.successorId === t.id), (id) => status.get(id)) })) });
 }
 
 let n = 0;
@@ -80,7 +91,7 @@ const CHECKINS: CheckinInput[] = [
   checkin('e', 'dana', 'will_miss', '2027-03-09'),
 ];
 
-const list = buildCommitments({ today: TODAY, tasks: TASKS, links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' });
+const list = built({ today: TODAY, tasks: TASKS, links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' });
 const of = (id: string) => list.find((c) => c.taskId === id)!;
 
 describe('commitments from the plan', () => {
@@ -95,10 +106,10 @@ describe('commitments from the plan', () => {
     expect([of('d').waiting, of('d').waitingSource]).toEqual([['layla'], 'manager']);
     expect(of('a').waitingSource).toBe('linked');
     // Owed to the client, with nobody linked after it: the client waits, not the manager.
-    const owed = buildCommitments({ today: TODAY, tasks: [task('x', { assignees: ['yousef'], owedToPartyId: CLIENT })], links: [], checkins: [], managerPersonId: 'layla' });
+    const owed = built({ today: TODAY, tasks: [task('x', { assignees: ['yousef'], owedToPartyId: CLIENT })], links: [], checkins: [], managerPersonId: 'layla' });
     expect(owed[0]!.waiting).toEqual([]);
     // The manager's own commitment with nothing after it waits on nobody else.
-    const own = buildCommitments({ today: TODAY, tasks: [task('y', { assignees: ['layla'] })], links: [], checkins: [], managerPersonId: 'layla' });
+    const own = built({ today: TODAY, tasks: [task('y', { assignees: ['layla'] })], links: [], checkins: [], managerPersonId: 'layla' });
     expect(own[0]!.waiting).toEqual([]);
   });
 
@@ -118,22 +129,27 @@ describe('commitments from the plan', () => {
   it('counts nobody as waiting whose own task is finished, so the manager waits instead', () => {
     // A start-to-start link: Salma's task started with Yousef's and is already done.
     const tasks = [task('x', { assignees: ['yousef'], status: 'in_progress' }), task('y', { assignees: ['salma'], status: 'done', percentComplete: 100, progress: 'done' })];
-    const built = buildCommitments({ today: TODAY, tasks, links: [{ predecessorId: 'x', successorId: 'y', type: 'SS' }], checkins: [], managerPersonId: 'layla' });
-    const x = built.find((c) => c.taskId === 'x')!;
+    const list = built({ today: TODAY, tasks, links: [{ predecessorId: 'x', successorId: 'y', type: 'SS' }], checkins: [], managerPersonId: 'layla' });
+    const x = list.find((c) => c.taskId === 'x')!;
     expect([x.waiting, x.waitingSource, x.waitedOnBy]).toEqual([['layla'], 'manager', []]);
-    expect(whatMattersNow(built, 'yousef')).toMatchObject({ focus: [], waitingOnMe: [] });
-    expect(peopleLinks(built).find((p) => p.personId === 'salma')?.waitsOn ?? []).toEqual([]);
+    expect(whatMattersNow(list, 'yousef')).toMatchObject({ focus: [], waitingOnMe: [] });
+    expect(peopleLinks(list).find((p) => p.personId === 'salma')?.waitsOn ?? []).toEqual([]);
   });
 
   it('says why each is at risk, the most serious first', () => {
     expect(of('a').reasons).toEqual(['overdue']);
     // The milestone lands late because Yousef's design, which it waits for, is overdue.
     expect(of('c').reasons).toEqual(['lands_late', 'held_up']);
-    expect(of('e').reasons).toEqual(['will_miss', 'behind']);
+    // Dana's prototype waits for a task nobody is assigned to: it is waiting, so it is not called behind.
+    expect(of('e')).toMatchObject({ waitsToStart: true, reasons: ['will_miss'] });
     expect(of('i').reasons).toEqual(['at_risk']);
-    expect(of('b').reasons).toEqual([]);
+    // Salma's review waits for a late design: it is held up, and so at risk, before its own date.
+    expect(of('b').reasons).toEqual(['held_up']);
     expect(of('f')).toMatchObject({ kept: true, reasons: [] });
-    expect(isAtRisk(of('f'))).toBe(false);
+    expect(['a', 'b', 'c', 'd', 'e', 'f', 'i'].filter((id) => isAtRisk(of(id)))).toEqual(['b', 'c', 'e', 'i']);
+    // The late one is late, not also at risk.
+    expect(isAtRisk(of('a'))).toBe(false);
+    expect(isLateOrAtRisk(of('a'))).toBe(true);
   });
 
   it('is only as sure as its least sure owner, and remembers when an owner first said at risk', () => {
@@ -148,12 +164,12 @@ describe('commitments from the plan', () => {
   });
 
   it('names what holds a commitment up instead of calling it behind, and how late that is', () => {
-    expect(of('a')).toMatchObject({ lateBy: 5, heldUpBy: null });
-    expect(of('c').heldUpBy).toEqual({ taskId: 'a', name: 'Task a', owners: ['yousef'], lateBy: 5 });
-    // Tariq's build is not at risk itself, so nothing is said about it.
-    expect(of('d')).toMatchObject({ reasons: [], heldUpBy: null, blockedBy: 'a' });
+    expect(of('a')).toMatchObject({ lateBy: 5, heldUp: false, heldUpBy: [] });
+    expect(of('c')).toMatchObject({ heldUp: true, heldUpBy: [{ taskId: 'a', name: 'Task a', owners: ['yousef'], daysLate: 5 }] });
+    // Tariq's build waits too, but nothing it waits for directly is late and the plan lands it on time, so nothing is said about it.
+    expect(of('d')).toMatchObject({ reasons: [], waitsToStart: true, heldUp: false, heldUpBy: [], blockedBy: 'a' });
     // A task that cannot start because the design is late is held up, not behind.
-    const waiting = buildCommitments({
+    const waiting = built({
       today: TODAY,
       tasks: [TASKS[0]!, task('w', { assignees: ['tariq'], start: '2027-03-01', finish: '2027-04-10', progress: 'behind' })],
       links: [{ predecessorId: 'a', successorId: 'w', type: 'FS' }],
@@ -161,17 +177,67 @@ describe('commitments from the plan', () => {
       managerPersonId: 'layla',
     }).find((c) => c.taskId === 'w')!;
     expect(waiting.reasons).toEqual(['held_up']);
-    expect(waiting.heldUpBy).toMatchObject({ taskId: 'a', owners: ['yousef'], lateBy: 5 });
+    expect(waiting.heldUpBy).toMatchObject([{ taskId: 'a', owners: ['yousef'], daysLate: 5 }]);
     // Standing alone, the same task is behind.
-    const alone = buildCommitments({ today: TODAY, tasks: [task('w', { assignees: ['tariq'], progress: 'behind' })], links: [], checkins: [], managerPersonId: null })[0]!;
-    expect(alone).toMatchObject({ reasons: ['behind'], heldUpBy: null });
+    const alone = built({ today: TODAY, tasks: [task('w', { assignees: ['tariq'], progress: 'behind' })], links: [], checkins: [], managerPersonId: null })[0]!;
+    expect(alone).toMatchObject({ reasons: ['behind'], heldUpBy: [] });
+  });
+
+  it('names every piece that holds one up, in the plan\'s order, with an owner or without, and never one an earlier piece explains', () => {
+    // The demo's design phase: Dana's prototype and Yousef's design are late, and Salma's review waits for both.
+    const design = [
+      task('sdd', { row: 7, name: 'Write the solution design document', assignees: ['yousef'], baselineFinish: '2027-02-14', finish: '2027-02-14', percentComplete: 60, status: 'in_progress', progress: 'late' }),
+      task('ux', { row: 8, name: 'UX design and clickable prototype', assignees: ['dana', 'hana'], baselineFinish: '2027-02-10', finish: '2027-02-10', percentComplete: 50, status: 'in_progress', progress: 'late' }),
+      task('review', { row: 9, name: 'Client review of the design', assignees: ['salma'], baselineFinish: '2027-02-28', finish: '2027-02-28', progress: 'late' }),
+      task('m2', { row: 10, name: 'Solution design accepted', milestone: true, assignees: ['layla'], deadline: '2027-03-07', finish: '2027-02-28', progress: 'late' }),
+    ];
+    const links = [
+      { predecessorId: 'ux', successorId: 'review', type: 'FS' as const },
+      { predecessorId: 'sdd', successorId: 'review', type: 'FS' as const },
+      { predecessorId: 'review', successorId: 'm2', type: 'FS' as const },
+    ];
+    const plan = built({ today: TODAY, tasks: design, links, checkins: [], managerPersonId: 'layla' });
+    const causes = [
+      { taskId: 'sdd', name: 'Write the solution design document', owners: ['yousef'], daysLate: 24 },
+      { taskId: 'ux', name: 'UX design and clickable prototype', owners: ['dana', 'hana'], daysLate: 28 },
+    ];
+    expect(plan.find((c) => c.taskId === 'review')).toMatchObject({ overdue: true, waitsToStart: true, heldUp: true, heldUpBy: causes });
+    // The milestone waits for the review, which is late too; what explains both is the design.
+    expect(plan.find((c) => c.taskId === 'm2')!.heldUpBy).toEqual(causes);
+    // Work nobody is assigned to holds up what follows it all the same.
+    const nobody = built({ today: TODAY, tasks: design.map((t) => (t.id === 'ux' ? { ...t, assignees: [] } : t)), links, checkins: [], managerPersonId: 'layla' });
+    expect(nobody.find((c) => c.taskId === 'review')!.heldUpBy.map((h) => [h.taskId, h.owners])).toEqual([['sdd', ['yousef']], ['ux', []]]);
+  });
+
+  it('says what one waits for, the nearest open work before it, and whose next step would move it', () => {
+    const names = (l: { taskId: string; owners: string[] }[]) => l.map((w) => [w.taskId, ...w.owners]);
+    // The build waits for the milestone, which waits for the review, which waits for the design: only the design can move now.
+    expect(names(of('d').waitsFor)).toEqual([['c', 'layla']]);
+    expect(names(of('d').nextSteps)).toEqual([['a', 'yousef']]);
+    expect(names(of('b').waitsFor)).toEqual([['a', 'yousef']]);
+    expect(names(of('b').nextSteps)).toEqual([['a', 'yousef']]);
+    // Under way, or free to start: it waits for nothing, and moving it is up to its own owner.
+    for (const id of ['a', 'f']) expect(of(id)).toMatchObject({ waitsFor: [], nextSteps: [] });
+  });
+
+  it('names every piece it waits for in the plan\'s order, with an owner or without', () => {
+    const list = built({
+      today: TODAY,
+      tasks: [task('a', { assignees: ['yousef'] }), task('b'), task('c', { assignees: ['salma'] })],
+      links: [{ predecessorId: 'b', successorId: 'c', type: 'FS' }, { predecessorId: 'a', successorId: 'c', type: 'FS' }],
+      checkins: [],
+      managerPersonId: null,
+    });
+    const c = list.find((x) => x.taskId === 'c')!;
+    expect(c.waitsFor).toEqual([{ taskId: 'a', name: 'Task a', owners: ['yousef'] }, { taskId: 'b', name: 'Task b', owners: [] }]);
+    expect(c.nextSteps).toEqual(c.waitsFor);
   });
 
   it('marks a confidence out of date once past due, until the owner says when it will land', () => {
     // Yousef said "likely" on 2 March for work due 5 March; it is now 10 March.
     expect(of('a')).toMatchObject({ confidence: 'likely', confidenceOn: '2027-03-02', stale: true, expectedOn: null });
     expect(of('a').owners[0]).toMatchObject({ stale: true, expectedOn: null });
-    const landed = buildCommitments({
+    const landed = built({
       today: TODAY,
       tasks: [TASKS[0]!],
       links: [],
@@ -182,16 +248,27 @@ describe('commitments from the plan', () => {
     expect(landed.owners[0]).toMatchObject({ expectedOn: '2027-03-18', stale: false });
     // Not yet due: a confidence is a live estimate.
     expect(of('b').stale).toBe(false);
+    // Past its date but held up: its owner cannot say more until it can start, so what they said is not out of date.
+    const held = built({
+      today: TODAY,
+      tasks: [TASKS[0]!, task('w', { assignees: ['salma'], baselineFinish: '2027-03-08' })],
+      links: [{ predecessorId: 'a', successorId: 'w', type: 'FS' }],
+      checkins: [checkin('w', 'salma', 'likely', '2027-03-02')],
+      managerPersonId: null,
+    }).find((c) => c.taskId === 'w')!;
+    expect(held).toMatchObject({ overdue: true, heldUp: true, stale: false, confidence: 'likely' });
+    expect(held.owners[0]!.stale).toBe(false);
+    expect(checkInReason(held, 'salma', TODAY)).toBeNull();
   });
 
   it('ranks overdue first, then what more people wait on, then the soonest due', () => {
-    const ranked = list.filter(isAtRisk).sort(byRisk).map((c) => c.taskId);
-    expect(ranked).toEqual(['a', 'e', 'c', 'i']);
+    const ranked = list.filter(isLateOrAtRisk).sort(byRisk).map((c) => c.taskId);
+    expect(ranked).toEqual(['a', 'e', 'c', 'i', 'b']);
   });
 
   it('keeps the note given with a lowered confidence while it stays low, and who recorded the latest word', () => {
     const noted = (over: Partial<CheckinInput>, base: CheckinInput) => ({ ...base, ...over });
-    const owners = buildCommitments({
+    const owners = built({
       today: TODAY,
       tasks: [task('n', { assignees: ['salma'], finish: '2027-04-20' })],
       links: [],
@@ -207,7 +284,7 @@ describe('commitments from the plan', () => {
     // Once confidence rises again, the old reason no longer applies; a progress note never counts as one.
     expect(lowNote([{ confidence: 'at_risk', note: 'Waiting for the login.' }, { confidence: 'likely', note: null }])).toBeNull();
     expect(lowNote([{ confidence: 'likely', note: 'Half written.' }])).toBeNull();
-    const told = buildCommitments({
+    const told = built({
       today: TODAY,
       tasks: [task('m', { assignees: ['tariq'] })],
       links: [],
@@ -231,7 +308,7 @@ describe('blocked chains', () => {
   it('shows at most six steps and counts the rest', () => {
     const tasks = Array.from({ length: 9 }, (_, i) => task(`t${i}`, { assignees: [`p${i}`], row: i, finish: i === 0 ? '2027-03-01' : '2027-05-01' }));
     const links = tasks.slice(1).map((t, i) => ({ predecessorId: tasks[i]!.id, successorId: t.id, type: 'FS' as const }));
-    const [chain] = blockedChains(buildCommitments({ today: TODAY, tasks, links, checkins: [], managerPersonId: null }));
+    const [chain] = blockedChains(built({ today: TODAY, tasks, links, checkins: [], managerPersonId: null }));
     expect(chain!.steps).toHaveLength(6);
     expect([chain!.more, chain!.downstream]).toEqual([3, 8]);
   });
@@ -251,7 +328,7 @@ describe('chains that meet (UX-56)', () => {
     task('w', { assignees: ['hana'] }),
   ];
   const fs = (a: string, b: string) => ({ predecessorId: a, successorId: b, type: 'FS' as const });
-  const build = (links: CommitmentLinkInput[]) => buildCommitments({ today: TODAY, tasks, links, checkins: [], managerPersonId: null });
+  const build = (links: CommitmentLinkInput[]) => built({ today: TODAY, tasks, links, checkins: [], managerPersonId: null });
 
   it('names both roots on top and shows the path they share once, counting what waits on either once', () => {
     const list = build([fs('x', 's1'), fs('y', 's1'), fs('s1', 's2'), fs('s2', 's3'), fs('z', 'w')]);
@@ -273,6 +350,29 @@ describe('chains that meet (UX-56)', () => {
     ]);
     expect([merged!.more, merged!.downstream]).toEqual([0, 4]);
   });
+
+  it('is read from one commitment in both directions: what it waits on, and what waits on it', () => {
+    const list = build([fs('x', 's1'), fs('y', 'p'), fs('p', 's2'), fs('s1', 's2'), fs('s2', 's3')]);
+    // Both late pieces and the steps from each to it, and then only what comes after it.
+    expect(chainAround(list, 's2')).toEqual({ before: [{ taskId: 'x', via: ['s1'] }, { taskId: 'y', via: ['p'] }], after: ['s3'], more: 0 });
+    // The late piece itself waits on nothing.
+    expect(chainAround(list, 'x')).toEqual({ before: [], after: ['s1', 's2', 's3'], more: 0 });
+    // The last one has nothing after it, and a step on the way to it is shown once.
+    expect(chainAround(list, 's3')).toEqual({ before: [{ taskId: 'x', via: ['s1', 's2'] }, { taskId: 'y', via: ['p'] }], after: [], more: 0 });
+    // Work that nothing late or at risk touches is in no chain.
+    expect(chainAround(build([fs('p', 's1')]), 'p')).toEqual({ before: [], after: [], more: 0 });
+  });
+});
+
+describe('the reader’s own earlier work', () => {
+  it('is told apart: they own both pieces, and nobody else owns only the earlier one', () => {
+    expect(isOwnCause({ owners: ['me'] }, ['me', 'you'], 'me')).toBe(true);
+    expect(isOwnCause({ owners: ['me', 'you'] }, ['me', 'you'], 'me')).toBe(true);
+    expect(isOwnCause({ owners: ['me', 'other'] }, ['me'], 'me')).toBe(false);
+    expect(isOwnCause({ owners: ['you'] }, ['me', 'you'], 'me')).toBe(false);
+    expect(isOwnCause({ owners: [] }, ['me'], 'me')).toBe(false);
+    expect(isOwnCause({ owners: ['me'] }, ['me'], null)).toBe(false);
+  });
 });
 
 describe('what matters now', () => {
@@ -289,8 +389,8 @@ describe('what matters now', () => {
 
   it('asks for a word today only on what needs one, and why', () => {
     const asks = (tasks: CommitmentTaskInput[], checkins: CheckinInput[] = [], links: CommitmentLinkInput[] = []) => {
-      const built = buildCommitments({ today: TODAY, tasks, links, checkins, managerPersonId: 'layla' });
-      return Object.fromEntries(built.map((c) => [c.taskId, checkInReason(c, 'yousef', TODAY)]));
+      const list = built({ today: TODAY, tasks, links, checkins, managerPersonId: 'layla' });
+      return Object.fromEntries(list.map((c) => [c.taskId, checkInReason(c, 'yousef', TODAY)]));
     };
     expect(
       asks(
@@ -352,9 +452,45 @@ describe('what matters now', () => {
 
   it('maps who waits on whom, person by person', () => {
     const salma = peopleLinks(list).find((p) => p.personId === 'salma')!;
-    expect(salma).toEqual({ personId: 'salma', owes: ['b'], waitedOnBy: ['layla'], waitsOn: ['yousef'], atRisk: 0 });
+    expect(salma).toEqual({ personId: 'salma', owes: ['b'], waitedOnBy: ['layla'], waitsOn: ['yousef'], late: 0, atRisk: 1 });
     const layla = peopleLinks(list).find((p) => p.personId === 'layla')!;
     expect(layla.waitsOn).toEqual(['salma']);
+  });
+});
+
+describe('what a client or vendor is told their work waits for', () => {
+  const TODAY = '2027-03-10';
+  const row = (name: string, due: string | null, kept = false) => ({ name, due, kept });
+  const rows = new Map([
+    ['design', row('Design', '2027-02-14')],
+    ['prototype', row('Prototype', '2027-02-10')],
+    ['plan', row('Test plan', '2027-04-01')],
+    ['review', row('Review', '2027-02-28')],
+    ['accepted', row('Accepted', '2027-03-07')],
+  ]);
+  const link = (predecessorId: string, successorId: string, over: Partial<PartyLink> = {}): PartyLink => ({ predecessorId, successorId, holds: true, lateBehind: false, ...over });
+
+  it('names the late pieces of their own page that nothing earlier explains, the longest late first', () => {
+    const links = [link('design', 'review'), link('prototype', 'review'), link('review', 'accepted')];
+    expect(partyWaitOf('review', rows, links, TODAY)).toEqual({
+      waitsToStart: true,
+      heldUpBy: [{ taskId: 'prototype', name: 'Prototype', daysLate: 28 }, { taskId: 'design', name: 'Design', daysLate: 24 }],
+      forProjectTeam: false,
+    });
+    // The step further on waits for the same two, not for the client's own review.
+    expect(partyWaitOf('accepted', rows, links, TODAY).heldUpBy.map((h) => h.taskId)).toEqual(['prototype', 'design']);
+  });
+
+  it('says the project team, and nothing else, for late work off their page', () => {
+    const links = [link('design', 'review'), link('plan', 'review', { lateBehind: true })];
+    expect(partyWaitOf('review', rows, links, TODAY)).toEqual({ waitsToStart: true, heldUpBy: [{ taskId: 'design', name: 'Design', daysLate: 24 }], forProjectTeam: true });
+    // A late piece of their page that itself waits for late work off it is explained by that work.
+    expect(partyWaitOf('review', rows, [link('design', 'review', { lateBehind: true })], TODAY)).toEqual({ waitsToStart: true, heldUpBy: [], forProjectTeam: true });
+  });
+
+  it('names what it waits for when nothing is late, and waits for nothing once it can start', () => {
+    expect(partyWaitOf('review', rows, [link('plan', 'review')], TODAY)).toEqual({ waitsToStart: true, heldUpBy: [{ taskId: 'plan', name: 'Test plan', daysLate: 0 }], forProjectTeam: false });
+    expect(partyWaitOf('review', rows, [link('design', 'review', { holds: false })], TODAY)).toEqual({ waitsToStart: false, heldUpBy: [], forProjectTeam: false });
   });
 });
 
@@ -411,7 +547,7 @@ describe('the meeting brief', () => {
 
   it('for the sponsor: what is owed to the sponsor’s own party, even when nobody of that party is on the project', () => {
     const report = task('r', { assignees: ['yousef'], finish: '2027-03-01', owedToPartyId: 'party-sponsor' });
-    const commitments = buildCommitments({ today: TODAY, tasks: [...TASKS, report], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' });
+    const commitments = built({ today: TODAY, tasks: [...TASKS, report], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' });
     const brief = composeBrief({ ...base, commitments, with: 'sponsor', partyId: null });
     const ids = (section: 'waiting' | 'owe') => brief.sections[section].map((i) => i.source === 'commitment' && i.taskId);
     // The steering report owed to the sponsor, and the milestone owed to the client that Layla owes.
@@ -422,10 +558,21 @@ describe('the meeting brief', () => {
   it('by rule, never calls an item overdue when it is not', () => {
     // The client waits only on something behind, not past its due date.
     const behind = task('w', { assignees: ['yousef'], finish: '2027-04-01', progress: 'behind', owedToPartyId: CLIENT });
-    const commitments = buildCommitments({ today: TODAY, tasks: [behind], links: [], checkins: [], managerPersonId: 'layla' });
+    const commitments = built({ today: TODAY, tasks: [behind], links: [], checkins: [], managerPersonId: 'layla' });
     const brief = composeBrief({ ...base, commitments, obligations: [], findings: [], with: 'client', partyId: CLIENT });
     expect(brief.sections.waiting).toEqual([{ ref: 'W1', source: 'commitment', taskId: 'w' }]);
     expect(ruleTopic(brief, commitments)).toEqual({ ref: 'W1', rule: 'owed_at_risk' });
+  });
+
+  it('by rule, never makes held-up work of the person met the topic', () => {
+    // Salma owes the review, which has work waiting on it but cannot start until Yousef's design is done.
+    const brief = composeBrief({ ...base, obligations: [], findings: [], with: 'client', partyId: CLIENT });
+    const theirs = { ...brief, sections: { ...brief.sections, waiting: [], owe: [] } };
+    expect(theirs.sections.theyOwe.map((i) => i.source === 'commitment' && i.taskId)).toEqual(['b']);
+    expect(ruleTopic(theirs, list)).toBeNull();
+    // Once the design is done, the review is theirs to answer for.
+    const free = list.map((c) => (c.taskId === 'b' ? { ...c, heldUp: false, overdue: true, reasons: ['overdue' as const] } : c));
+    expect(ruleTopic(theirs, free)).toEqual({ ref: 'T1', rule: 'they_block' });
   });
 
   it('finds the item Deputy chose by what it is, not by its position, once the brief changes', () => {
@@ -435,12 +582,12 @@ describe('the meeting brief', () => {
     expect(briefItemKey(before, 'T9')).toBeNull();
     // Another commitment Salma owes is now overdue and sorts first: the same item is now T2.
     const late = task('z', { assignees: ['salma'], finish: '2027-02-01', row: 0 });
-    const after = composeBrief({ ...base, with: 'client', partyId: CLIENT, commitments: buildCommitments({ today: TODAY, tasks: [...TASKS, late], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' }) });
+    const after = composeBrief({ ...base, with: 'client', partyId: CLIENT, commitments: built({ today: TODAY, tasks: [...TASKS, late], links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' }) });
     expect(after.sections.theyOwe[0]).toMatchObject({ ref: 'T1', taskId: 'z' });
     expect(refOfItem(after, key)).toBe('T2');
     // Once it is finished, it has left the brief.
     const done = TASKS.map((t) => (t.id === 'b' ? { ...t, status: 'done' as const, percentComplete: 100, progress: 'done' as const } : t));
-    const gone = composeBrief({ ...base, with: 'client', partyId: CLIENT, commitments: buildCommitments({ today: TODAY, tasks: done, links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' }) });
+    const gone = composeBrief({ ...base, with: 'client', partyId: CLIENT, commitments: built({ today: TODAY, tasks: done, links: LINKS, checkins: CHECKINS, managerPersonId: 'layla' }) });
     expect(refOfItem(gone, key)).toBeNull();
     expect(refOfItem(before, { section: 'decisions', source: 'finding', findingId: 'f1' })).toBe('D2');
   });
@@ -453,7 +600,7 @@ describe('the meeting brief', () => {
 
   it('keeps to one page and counts what it left off', () => {
     const many = Array.from({ length: 11 }, (_, i) => task(`m${i}`, { assignees: ['salma'], row: i }));
-    const commitments = buildCommitments({ today: TODAY, tasks: many, links: [], checkins: [], managerPersonId: 'layla' });
+    const commitments = built({ today: TODAY, tasks: many, links: [], checkins: [], managerPersonId: 'layla' });
     const brief = composeBrief({ ...base, commitments, obligations: [], findings: [], with: 'client', partyId: CLIENT });
     expect([brief.sections.theyOwe.length, brief.more.theyOwe]).toEqual([8, 3]);
   });
@@ -502,8 +649,12 @@ describe('people signals', () => {
     });
   });
 
-  it('has gone quiet: checked in before, owes something soon, silent for ten working days', () => {
-    expect(find('salma', 'quiet')).toMatchObject({ signalKey: 'quiet:2027-02-17', facts: { kind: 'quiet', lastCheckedOn: '2027-02-17', taskIds: ['b'] } });
+  it('has gone quiet: checked in before, owes something soon that they can do, silent for ten working days', () => {
+    // Salma's review waits for Yousef's late design, so her silence on it says nothing; the test data she can already give does.
+    expect(find('salma', 'quiet')).toBeUndefined();
+    const free = built({ today: TODAY, tasks: [...TASKS, task('s', { assignees: ['salma'], finish: '2027-03-25' })], links: LINKS, checkins: quietCheckins, managerPersonId: 'layla' });
+    const quiet = peopleSignals({ today: TODAY, tenWorkingDaysAgo: '2027-02-24', soon: '2027-03-31', people, managerPersonId: 'layla', commitments: free, checkins: quietCheckins, workload: [] });
+    expect(quiet.find((s) => s.personId === 'salma')).toMatchObject({ kind: 'quiet', signalKey: 'quiet:2027-02-17', facts: { kind: 'quiet', lastCheckedOn: '2027-02-17', taskIds: ['s'] } });
     // Yousef checked in on 8 March; Dana has no account to check in with.
     expect(find('yousef', 'quiet')).toBeUndefined();
     expect(find('dana', 'quiet')).toBeUndefined();
@@ -515,7 +666,7 @@ describe('people signals', () => {
       facts: { kind: 'conversation', reason: 'lowered', taskId: 'i', confidence: 'at_risk', checkedOn: '2027-03-04', previous: null },
     });
     expect(find('dana', 'conversation')).toMatchObject({ facts: { reason: 'lowered', taskId: 'e', confidence: 'will_miss' } });
-    const late = buildCommitments({
+    const late = built({
       today: TODAY,
       tasks: [task('p', { assignees: ['hana'], finish: '2027-03-01' }), task('q', { assignees: ['hana'], finish: '2027-03-03' })],
       links: [],
@@ -524,6 +675,21 @@ describe('people signals', () => {
     });
     const [overdue] = peopleSignals({ today: TODAY, tenWorkingDaysAgo: '2027-02-24', soon: '2027-03-31', people, managerPersonId: 'layla', commitments: late, checkins: [], workload: [] });
     expect(overdue).toMatchObject({ personId: 'hana', signalKey: 'conversation:overdue:2:2027-03-01', facts: { reason: 'overdue', taskIds: ['p', 'q'] } });
+  });
+
+  it('raises nothing about someone whose late commitments wait for someone else\'s late work', () => {
+    const held = built({
+      today: TODAY,
+      tasks: [TASKS[0]!, task('p', { assignees: ['hana'], finish: '2027-03-08' }), task('q', { assignees: ['hana'], finish: '2027-03-09' })],
+      links: [
+        { predecessorId: 'a', successorId: 'p', type: 'FS' },
+        { predecessorId: 'a', successorId: 'q', type: 'FS' },
+      ],
+      checkins: [],
+      managerPersonId: 'layla',
+    });
+    expect(held.filter((c) => c.overdue && c.heldUp).map((c) => c.taskId)).toEqual(['p', 'q']);
+    expect(peopleSignals({ today: TODAY, tenWorkingDaysAgo: '2027-02-24', soon: '2027-03-31', people, managerPersonId: 'layla', commitments: held, checkins: [], workload: [] })).toEqual([]);
   });
 
   it('never raises a prompt about the project manager themselves', () => {

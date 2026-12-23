@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Modal, PanResponder, Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
+import { SurfaceContext } from './Bits';
 import { Button, IconButton } from './Button';
 import { Press } from './Press';
 import { XIcon } from './icons';
@@ -41,7 +42,8 @@ function useCovered(open: boolean): boolean {
  * On a phone the handle at its top can be dragged down to close it. A sheet with a `medium` detent
  * opens at about half the screen, enough for what is read first; dragging the handle up, or
  * pressing it, makes it full height, and dragging down again brings it back (UX-19). A sheet with a
- * `full` detent is a page of its own: it opens at full height whatever it holds.
+ * `full` detent is a page of its own: it fills the screen under the status bar whatever it holds, as
+ * the New project sheet, the Jira import and the Convert preview do on a phone.
  */
 export function Sheet({
   open,
@@ -84,7 +86,14 @@ export function Sheet({
   const side = placement === 'end' && !phone;
   const modalWhenOnTop = useModalOnlyOnTop();
   const medium = phone && detent === 'medium';
+  const page = phone && detent === 'full';
   const [tall, setTall] = useState(false);
+  // Once the body has scrolled, a hairline parts it from the title above, so no half-cut line shows under the title.
+  const [scrolled, setScrolled] = useState(false);
+  // While more of the body waits below, a hairline parts it from the pinned footer, so what is cut off reads as
+  // scrolling on under the footer's solid ground rather than as covered by its buttons.
+  const [body, setBody] = useState({ shown: 0, content: 0, offset: 0 });
+  const moreBelow = body.content - (body.offset + body.shown) > 1;
   useEffect(() => {
     if (open) setTall(false);
   }, [open]);
@@ -123,12 +132,13 @@ export function Sheet({
           style={{
             width: phone ? '100%' : width,
             maxWidth: '100%',
-            maxHeight: phone ? '92%' : side ? '100%' : '86%',
-            height: side ? '100%' : medium ? (tall ? '92%' : '60%') : phone && detent === 'full' ? '92%' : undefined,
+            maxHeight: page ? '100%' : phone ? '92%' : side ? '100%' : '86%',
+            height: side || page ? '100%' : medium ? (tall ? '92%' : '60%') : undefined,
             backgroundColor: t.c.raised,
             borderRadius: phone ? 0 : radius.l,
-            borderTopStartRadius: phone ? radius.xl : radius.l,
-            borderTopEndRadius: phone ? radius.xl : radius.l,
+            borderTopStartRadius: page ? 0 : phone ? radius.xl : radius.l,
+            borderTopEndRadius: page ? 0 : phone ? radius.xl : radius.l,
+            paddingTop: page ? insets.top : 0,
             ...corner,
             boxShadow: shadow(3, t.appearance),
             paddingBottom: phone ? insets.bottom : 0,
@@ -147,14 +157,26 @@ export function Sheet({
             </View>
             <IconButton icon={XIcon} label={t.m.common.close} onPress={onClose} />
           </View>
+          <View aria-hidden style={{ height: StyleSheet.hairlineWidth, marginTop: space[2], backgroundColor: scrolled ? t.c.line : 'transparent' }} />
           <ScrollView
-            contentContainerStyle={{ padding: space[6], gap: space[4] }}
+            onScroll={(e) => {
+              const y = e.nativeEvent.contentOffset.y;
+              setScrolled(y > 0);
+              setBody((b) => (b.offset === y ? b : { ...b, offset: y }));
+            }}
+            onLayout={(e) => {
+              const shown = e.nativeEvent.layout.height;
+              setBody((b) => (b.shown === shown ? b : { ...b, shown }));
+            }}
+            onContentSizeChange={(_, content) => setBody((b) => (b.content === content ? b : { ...b, content }))}
+            scrollEventThrottle={32}
+            contentContainerStyle={{ padding: space[6], paddingTop: space[6] - space[2], gap: space[4] }}
             keyboardShouldPersistTaps="handled"
             role={bodyFocusable ? 'region' : undefined}
             tabIndex={bodyFocusable ? 0 : undefined}
             aria-label={bodyFocusable ? title : undefined}
           >
-            {children}
+            <SurfaceContext.Provider value="raised">{children}</SurfaceContext.Provider>
           </ScrollView>
           {pinned ? (
             <View style={{ borderTopWidth: 1, borderColor: t.c.line, paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: footer ? 0 : space[3] }}>{pinned}</View>
@@ -166,7 +188,15 @@ export function Sheet({
                 justifyContent: 'flex-end',
                 gap: space[3],
                 paddingHorizontal: space[6],
+                paddingTop: space[3],
                 paddingBottom: space[6],
+                // Solid, so nothing of the body shows through it; the hairline above marks where the body goes on beneath it.
+                backgroundColor: t.c.raised,
+                // Wider than a phone the panel keeps its rounded bottom corners under the footer's solid ground.
+                borderBottomStartRadius: phone ? 0 : radius.l,
+                borderBottomEndRadius: phone ? 0 : radius.l,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: moreBelow && !pinned ? t.c.line : 'transparent',
               }}
             >
               {footer}

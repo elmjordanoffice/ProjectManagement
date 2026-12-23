@@ -1,0 +1,29 @@
+{
+  "key": "2e0fd624a8ec95d3fc27413463a866b5986dae719f30dd4009dfdf6a70099e23",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.695Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "Clause ٢-٣ has the contractor submit a report on the equipment and its condition within 15 days of receiving the site.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "خلال خمسة عشر (١٥) يوماً من تاريخ استلام الموقع تقريراً بحصر المعدات وحالتها الفنية"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

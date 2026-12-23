@@ -1,0 +1,20 @@
+{
+  "key": "90627f5984adb84f4aef6e8058e1031040545a67d612da8474a0be4c6fc1ddfa",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.753Z",
+  "output": {
+    "terms": [
+      "payment after plan approval",
+      "اعتماده الخطة التدريبية",
+      "يصرف الطرف الأول"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

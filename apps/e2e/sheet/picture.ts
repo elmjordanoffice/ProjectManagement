@@ -1,0 +1,154 @@
+/**
+ * Takes pictures of stories, whole pages at their full length.
+ *
+ *   node sheet/picture.ts base/type                       English, light, 1440
+ *   node sheet/picture.ts base/type --lang ar --look dark --width 390 --text 200
+ *   node sheet/picture.ts base/type --all                 both languages, light and dark, the three widths
+ *
+ * Each option takes several values, split by commas. `--contrast` asks for more contrast, `--still` for less motion,
+ * `--plain` for less transparency, `--height 900` keeps the window's height, and `--to` names a folder other than
+ * sheet/dist/pictures. A story name that ends in `/` takes every story of that track. An error in a story ends the run with that error.
+ */
+import { mkdir } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { chromium, type Browser, type Page } from '@playwright/test';
+import { buildSheet, out } from './build.ts';
+import { toHash, WIDTHS, type View } from './options.ts';
+
+export interface Shot extends View {
+  /** The window's height. Without it the window is as tall as the page. */
+  height?: number;
+  contrast?: boolean;
+  still?: boolean;
+  /** Less transparency asked for. */
+  plain?: boolean;
+  /** Off where only its colours are read: a phone's picture is then no sharper than a desktop's. */
+  sharp?: boolean;
+}
+
+/** Letters come out the same on every machine: the app's fonts, no hinting, no colour at their edges. */
+export const steady = {
+  args: ['--font-render-hinting=none', '--disable-lcd-text'],
+  env: { ...process.env, FONTCONFIG_FILE: fileURLToPath(new URL('../fonts/fonts.conf', import.meta.url)) },
+};
+
+/** Waits until no word has moved for a few frames: a drawing sets its words once it has measured them, later on a busy machine. */
+async function atRest(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const places = () => [...document.querySelectorAll('[role=heading],[dir]')].map((el) => el.getBoundingClientRect()).map(({ x, y, width }) => `${x} ${y} ${width}`).join();
+    const until = performance.now() + 3000;
+    let before = places();
+    for (let same = 0; same < 6 && performance.now() < until; ) {
+      await frame();
+      const now = places();
+      same = now === before ? same + 1 : 0;
+      before = now;
+    }
+  });
+}
+
+/** Opens a story in a page of its own, as tall as what it holds, once its letters and its drawings are there. */
+export async function openStory(browser: Browser, sheet: string, shot: Shot): Promise<Page> {
+  const page = await browser.newPage({
+    viewport: { width: shot.width, height: shot.height ?? 900 },
+    reducedMotion: shot.still ? 'reduce' : 'no-preference',
+    contrast: shot.contrast ? 'more' : 'no-preference',
+    hasTouch: shot.width < 1100,
+    // A phone's picture is twice as sharp, as the design's own pictures are.
+    deviceScaleFactor: shot.width < 700 && shot.sharp !== false ? 2 : 1,
+  });
+  if (shot.plain) {
+    const features = { 'prefers-reduced-transparency': 'reduce', 'prefers-reduced-motion': shot.still ? 'reduce' : 'no-preference', 'prefers-contrast': shot.contrast ? 'more' : 'no-preference' };
+    await (await page.context().newCDPSession(page)).send('Emulation.setEmulatedMedia', { features: Object.entries(features).map(([name, value]) => ({ name, value })) });
+  }
+  const wrong: string[] = [];
+  page.on('pageerror', (error) => wrong.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') wrong.push(message.text());
+  });
+  await page.goto(sheet + toHash(shot, true));
+  await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', undefined, { timeout: 15_000 }).catch(() => wrong.push('its letters never came'));
+  await page.waitForTimeout(shot.still ? 100 : 400);
+  await atRest(page);
+  if (shot.height === undefined) {
+    const more = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('*')].map((el) => (el.clientHeight > 200 ? el.scrollHeight - el.clientHeight : 0))));
+    if (more > 0) {
+      await page.setViewportSize({ width: shot.width, height: 900 + more });
+      await page.waitForTimeout(200);
+    }
+  }
+  const beside = await page.evaluate(() => {
+    // Some words are past the edge on purpose: the next card of a deck, a table that slides, what is only measured, a mark
+    // that says nothing, and words for a screen reader alone, which run on in a box that shows nothing.
+    const slides = (el: Element | null): boolean => !!el && ((el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) || slides(el.parentElement));
+    const meant = (el: Element) => !!el.closest('[inert], [data-gauge], [style*="clip-path"]') || el.getAttribute('aria-hidden') === 'true' || slides(el);
+    const words = [...document.querySelectorAll('[role=heading],[dir]')].filter((el) => !meant(el)).map((el) => el.getBoundingClientRect());
+    return Math.max(0, ...words.map((box) => Math.max(box.right - innerWidth, -box.left)));
+  });
+  if (beside > 1) wrong.push(`words run ${Math.round(beside)} past the window's edge`);
+  if (wrong.length > 0) throw new Error(`${shot.story}, ${shot.lang}, ${shot.look}, ${shot.width}: ${wrong.join('; ')}`);
+  return page;
+}
+
+/** Every story there is, as `track/story`. */
+export async function storyNames(browser: Browser, sheet: string): Promise<string[]> {
+  const page = await browser.newPage();
+  await page.goto(sheet);
+  const names = await page.evaluate(() => document.documentElement.dataset.stories ?? '');
+  await page.close();
+  return names.split(' ');
+}
+
+async function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      lang: { type: 'string', default: 'en' },
+      look: { type: 'string', default: 'light' },
+      width: { type: 'string', default: '1440' },
+      text: { type: 'string', default: '100' },
+      height: { type: 'string' },
+      contrast: { type: 'boolean', default: false },
+      still: { type: 'boolean', default: false },
+      plain: { type: 'boolean', default: false },
+      all: { type: 'boolean', default: false },
+      to: { type: 'string', default: path.join(out, 'pictures') },
+    },
+  });
+  const list = (value: string) => value.split(',');
+  const langs = (values.all ? ['en', 'ar'] : list(values.lang)) as View['lang'][];
+  const looks = (values.all ? ['light', 'dark'] : list(values.look)) as View['look'][];
+  const widths = values.all ? WIDTHS : list(values.width).map(Number);
+  const texts = list(values.text).map(Number);
+
+  const sheet = await buildSheet();
+  await mkdir(values.to, { recursive: true });
+  const browser = await chromium.launch(steady);
+  try {
+    const known = await storyNames(browser, sheet);
+    const stories = positionals.flatMap((name) => (name.endsWith('/') ? known.filter((one) => one.startsWith(name)) : [name]));
+    if (stories.length === 0) {
+      console.log(known.join('\n'));
+      return;
+    }
+    for (const story of stories)
+      for (const lang of langs)
+        for (const look of looks)
+          for (const width of widths)
+            for (const text of texts) {
+              const page = await openStory(browser, sheet, { story, lang, look, width, text, contrast: values.contrast, still: values.still, plain: values.plain, ...(values.height ? { height: Number(values.height) } : {}) });
+              const name = [story.replace('/', '-'), width, lang, look, text === 100 ? '' : text, values.contrast ? 'contrast' : '', values.plain ? 'plain' : ''].filter(Boolean).join('-');
+              const file = path.join(values.to, `${name}.png`);
+              await page.screenshot({ path: file });
+              await page.close();
+              console.log(file);
+            }
+  } finally {
+    await browser.close();
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

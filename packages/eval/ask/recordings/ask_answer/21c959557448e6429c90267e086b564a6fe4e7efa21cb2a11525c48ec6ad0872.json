@@ -1,0 +1,29 @@
+{
+  "key": "21c959557448e6429c90267e086b564a6fe4e7efa21cb2a11525c48ec6ad0872",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.785Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "تحتجز الجهة ٥٪ من قيمة كل دفعة ضماناً لحسن التنفيذ وفق البند ٦-٤.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "تحتجز الجهة خمسة في المئة (٥٪) من قيمة كل دفعة ضماناً لحسن التنفيذ"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

@@ -3,12 +3,10 @@
  * headings in the chosen language, written by the shared export machinery (exports/render.ts), and
  * downloaded through a link signed for one person (exports/links.ts).
  */
-import { isIsoDate, sectionsOf, type ColumnType, type PlanContent, type PlanKind, type PlanRef } from '@almodeer/domain';
+import { isIsoDate, sectionsIn, type ColumnType, type PlanContent, type PlanKind, type PlanRef } from '@almodeer/domain';
 import { formatDate, interpolate, messages, pluralise, type Locale } from '@almodeer/i18n';
 import { signLink, verifyLink, type ExportFormat } from '../exports/links';
 import { WIDE_TABLE, type ExportBlock, type ExportDoc } from '../exports/render';
-
-export { textDirection } from '../exports/render';
 
 // ---------------------------------------------------------------------------------------------
 // Download links: signed for one person, one version, one format and language, for five minutes.
@@ -43,7 +41,7 @@ export interface ExportSource {
   number: number;
   status: 'draft' | 'approved' | 'superseded';
   approvedBy: string | null;
-  approvedAt: Date | null;
+  approvedOn: string | null;
   project: { name: string; code: string; client: string | null };
   /** The date the export is made, as YYYY-MM-DD. */
   today: string;
@@ -52,7 +50,12 @@ export interface ExportSource {
    * then assume that work catches up, and the document says so. 0 or absent: no warning.
    */
   lateWork?: number;
+  /** The Schedule of a project in Sprints is its release plan (docs/delivery-and-agile.md section 17.8). */
+  releasePlan?: boolean;
 }
+
+/** A plan's name as the document and its file give it. */
+export const planTitle = (m: ReturnType<typeof messages>, kind: PlanKind, releasePlan: boolean | undefined) => (kind === 'schedule' && releasePlan ? m.agilePlan.plan.releasePlan : m.planKinds[kind]);
 
 const sourcesOf = (refs: readonly PlanRef[]) => (refs.length > 0 ? refs.map((r) => r.label).join('; ') : null);
 
@@ -65,7 +68,7 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
     if ((type === 'when' || type === 'date') && isIsoDate(value)) return formatDate(language, value);
     return value;
   };
-  const sections = sectionsOf(src.kind).map((def) => {
+  const sections = sectionsIn(src.kind, src.content).map((def) => {
     const value = src.content.sections[def.key]!;
     const heading = words[def.key]!.title;
     const empty = { type: 'note' as const, text: m.plans.emptySection };
@@ -117,14 +120,14 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
     return { heading, blocks };
   });
   const status =
-    src.status === 'approved' && src.approvedAt
-      ? interpolate(m.exports.approvedBy, { name: src.approvedBy ?? '', date: formatDate(language, src.approvedAt) })
+    src.status === 'approved' && src.approvedOn
+      ? interpolate(m.exports.approvedBy, { name: src.approvedBy ?? '', date: formatDate(language, src.approvedOn) })
       : src.status === 'superseded'
         ? m.exports.superseded
         : m.exports.draftNotice;
   return {
     language,
-    title: m.planKinds[src.kind],
+    title: planTitle(m, src.kind, src.releasePlan),
     meta: [
       `${m.exports.project}: ${src.project.name} (${src.project.code})`,
       ...(src.project.client ? [`${m.exports.client}: ${src.project.client}`] : []),

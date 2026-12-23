@@ -1,0 +1,868 @@
+/**
+ * The large thing's fixed forms (docs/ui/house-style.md section 7): the few words that say where a page stands. Code
+ * fills them from the records; nobody writes a headline. A page tries its own forms in the order they stand here and
+ * shows the first that is true; the note over a form says when that is.
+ *
+ * A form is one or two lines of at most 21 characters, 24 in Arabic, whose letters are narrower. It has no full stop and
+ * no record's own name. Its first count is a figure, or "one"; a second count beside it is a word up to nine, so two
+ * figures never compete. A forecast gives its basis in the line under it. `headlines.test.ts` holds every form to this,
+ * for every count up to 999, every month and every status.
+ */
+import { formatDate, formatNumber, type Locale } from './format';
+import { ar as arabic } from './messages/ar';
+import { en as english } from './messages/en';
+
+/** Who reads it, and the project's own today (YYYY-MM-DD): a date says its year only when it isn't this one. */
+export interface HeadlineAt {
+  locale: Locale;
+  today: string;
+}
+
+/** A form, filled. `LargeThing` takes it as it is. */
+export interface HeadlineSaid {
+  lines: readonly string[];
+  /** The stone of a status that asks for a look, and the line it stands before. */
+  stone?: 'risk' | 'late';
+  stoneLine?: number;
+  /** The line under a forecast, and how it stands to what was promised. */
+  basis?: { words: string; against?: { words: string; late: boolean } };
+}
+
+/** A sum as the app holds it, in whole minor units. */
+export interface HeadlineSum {
+  minor: bigint | string;
+  digits: number;
+  currency: string;
+}
+
+type Lines = readonly [string] | readonly [string, string];
+type Status = 'on' | 'risk' | 'off';
+type Stage = keyof typeof english.stages;
+
+/* ---------------------------------------------------------------- counts, dates and sums */
+
+const NB = '\u00a0';
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+/** A second count, a word up to nine. */
+const word = (n: number) => WORDS[n] ?? formatNumber('en', n);
+const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** "one day", "5 days". */
+const inLine = (n: number, one: string, many: string) => `${n === 1 ? 'one' : formatNumber('en', n)}${NB}${n === 1 ? one : many}`;
+/** The same at the head of a line: "One task", "19 tasks". */
+const atStart = (n: number, one: string, many: string) => opening(inLine(n, one, many));
+
+/** An Arabic noun beside its count: one, two, 3 to 10, 11 to 99, and round hundreds where they differ («يوم» after 100). */
+type Noun = readonly [one: string, two: string, few: string, many: string, hundreds?: string];
+const RULES = new Intl.PluralRules('ar');
+function pick(n: number, [one, two, few, many, hundreds = many]: Noun): string {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  const rule = RULES.select(n);
+  return rule === 'few' ? few : rule === 'many' ? many : hundreds;
+}
+/** One and two are said by the noun itself; from three on the figure stands before it. */
+const counted = (n: number, noun: Noun) => (n === 1 || n === 2 ? pick(n, noun) : `${formatNumber('ar', n)}${NB}${pick(n, noun)}`);
+/** The words for 3 to 10, before a noun that is masculine («أربعة أسئلة») or feminine («أربع إجابات»). */
+const MASCULINE = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة'];
+const FEMININE = ['', 'واحدة', 'اثنتان', 'ثلاث', 'أربع', 'خمس', 'ست', 'سبع', 'ثماني', 'تسع', 'عشر'];
+/** The same with its count as a word up to ten. */
+const spelt = (n: number, noun: Noun, names = MASCULINE) => (n >= 3 && n <= 10 ? `${names[n]!} ${pick(n, noun)}` : counted(n, noun));
+/** A verb before its count: «بقي يوم», «بقيت 5 أيام», «بقي 11 يومًا». */
+const stays = (n: number, noun: Noun) => `${pick(n, ['بقي', 'بقي', 'بقيت', 'بقي'])} ${counted(n, noun)}`;
+
+const DAY: Noun = ['يوم واحد', 'يومان', 'أيام', 'يومًا', 'يوم'];
+/** After «منذ», «خلال», «بـ» and as the length of a delay. */
+const DAY_OF: Noun = ['يوم واحد', 'يومين', 'أيام', 'يومًا', 'يوم'];
+const DAY_LONG: Noun = ['يومًا واحدًا', 'يومين', 'أيام', 'يومًا', 'يوم'];
+const COMMITMENT: Noun = ['التزام واحد', 'التزامان', 'التزامات', 'التزامًا', 'التزام'];
+const DELIVERABLE: Noun = ['مُخرَج واحد', 'مُخرَجان', 'مُخرَجات', 'مُخرَجًا', 'مُخرَج'];
+const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا', 'أمر'];
+const ITEM: Noun = ['بند واحد', 'بندان', 'بنود', 'بندًا', 'بند'];
+const DECISION: Noun = ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار'];
+const PROJECT: Noun = ['مشروع واحد', 'مشروعان', 'مشاريع', 'مشروعًا', 'مشروع'];
+const LESSON: Noun = ['درس واحد', 'درسان', 'دروس', 'درسًا', 'درس'];
+const PERSON: Noun = ['شخص واحد', 'شخصان', 'أشخاص', 'شخصًا', 'شخص'];
+
+/** By how much: «بيوم واحد», «بسبعة أيام», «بـ35 يومًا». */
+const byDays = (n: number) => (n <= 10 ? `ب${spelt(n, DAY_OF)}` : `بـ${counted(n, DAY_OF)}`);
+
+type On = (iso: string) => string;
+const sameYear = ({ today }: HeadlineAt, iso: string) => iso.slice(0, 4) === today.slice(0, 4);
+/** A date inside a form. With its year, the month is short, so the line keeps to its length. */
+const inside = (at: HeadlineAt): On => (iso) => formatDate(at.locale, iso, sameYear(at, iso) ? 'dayMonth' : 'medium').replaceAll(' ', NB);
+/** A date that is the whole form. */
+const alone = (at: HeadlineAt, iso: string) => formatDate(at.locale, iso, sameYear(at, iso) ? 'dayMonth' : 'long').replaceAll(' ', NB);
+
+const currencyWord = (code: string) => (arabic.money.budget.currency as Record<string, string>)[code] ?? code;
+const whole = ({ minor, digits }: HeadlineSum) => Math.round(Number(BigInt(minor)) / 10 ** digits);
+const amount = (locale: Locale, sum: HeadlineSum, figure = formatNumber(locale, whole(sum)), unit = '') =>
+  locale === 'ar' ? `${figure}${unit ? NB + unit : ''}${NB}${currencyWord(sum.currency)}` : `${sum.currency}${NB}${figure}${unit ? NB + unit : ''}`;
+/** A sum as the large thing: in millions from one million on, whole below it. */
+const large = (locale: Locale, sum: HeadlineSum) => {
+  const units = whole(sum);
+  return Math.abs(units) < 1e6 ? amount(locale, sum) : amount(locale, sum, formatNumber(locale, Math.round(units / 1e4) / 100), locale === 'ar' ? 'مليون' : 'million');
+};
+
+/* ---------------------------------------------------------------- how a form is made */
+
+/** A form that always reads the same. */
+const fixed =
+  (en: Lines, ar: Lines) =>
+  ({ locale }: HeadlineAt): HeadlineSaid => ({ lines: locale === 'ar' ? ar : en });
+
+/** A form with values to fill it, and what else it says by them. */
+const form =
+  <V>(en: (values: V, on: On) => Lines, ar: (values: V, on: On) => Lines, more?: (values: V, at: HeadlineAt) => Omit<HeadlineSaid, 'lines'>) =>
+  (at: HeadlineAt, values: V): HeadlineSaid => ({ lines: (at.locale === 'ar' ? ar : en)(values, inside(at)), ...more?.(values, at) });
+
+/** A form that is a date by itself, with its basis under it. */
+const dated =
+  <V extends { on: string }>(basis: (values: V, locale: Locale) => HeadlineSaid['basis']) =>
+  (at: HeadlineAt, values: V): HeadlineSaid => ({ lines: [alone(at, values.on)], basis: basis(values, at.locale) });
+
+/** A form that is a sum by itself, with its basis under it. */
+const costed =
+  <V extends { sum: HeadlineSum }>(basis: (values: V, locale: Locale) => HeadlineSaid['basis']) =>
+  (at: HeadlineAt, values: V): HeadlineSaid => ({ lines: [large(at.locale, values.sum)], basis: basis(values, at.locale) });
+
+const STATUS: Record<Exclude<Status, 'on'>, { en: string; ar: string; seen: string; stone: 'risk' | 'late' }> = {
+  risk: { en: 'At risk', ar: 'معرّض للخطر', seen: 'معرّضًا للخطر', stone: 'risk' },
+  off: { en: 'Off track', ar: 'خارج المسار', seen: 'خارج المسار', stone: 'late' },
+};
+type Trouble = { status: Exclude<Status, 'on'> };
+const stoneAt = (line: number) => ({ status }: Trouble) => ({ stone: STATUS[status].stone, stoneLine: line });
+
+/* ---------------------------------------------------------------- forms that two pages share */
+
+/** Facts read in the contract wait to be checked. */
+const facts = form<{ n: number }>(
+  ({ n }) => [atStart(n, 'fact to check', 'facts to check'), 'in the contract'],
+  ({ n }) => [`${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])} من العقد`, 'بانتظار المراجعة'],
+);
+/** No contract, no plan. */
+const noContract = fixed(['No contract', 'added yet'], ['لم يُضَف', 'العقد بعد']);
+/** Too little recorded to say anything. */
+const tooEarly = fixed(['Too early to say', 'how it is going'], ['من المبكر الحكم', 'على سير المشروع']);
+
+/** Every page's forms, in the order they are tried. */
+export const headlines = {
+  /** Today, for the project manager. */
+  today: {
+    /** Late work holds other commitments up. */
+    waits: form<{ held: number; late: number }>(
+      ({ held, late }) => [atStart(held, 'commitment waits', 'commitments wait'), late === 1 ? 'on a late task' : `on ${word(late)} late tasks`],
+      ({ held, late }) => [counted(held, COMMITMENT), `بانتظار ${counted(late, ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'])}`],
+    ),
+    /** Late work that holds nothing up. */
+    late: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'task is past', 'tasks are past'), n === 1 ? 'its date' : 'their dates'],
+      ({ n }) => [counted(n, ['مهمة واحدة', 'مهمتان', 'مهام', 'مهمة']), pick(n, ['تجاوزت موعدها', 'تجاوزتا موعديهما', 'تجاوزت مواعيدها', 'تجاوزت مواعيدها'])],
+    ),
+    /** Nothing is late; an answer is needed within a week. */
+    due: form<{ n: number }>(
+      ({ n }) => ['A decision is due', n === 0 ? 'today' : `in ${inLine(n, 'day', 'days')}`],
+      ({ n }) => ['قرار مطلوب', n === 0 ? 'اليوم' : `خلال ${counted(n, DAY_OF)}`],
+    ),
+    facts,
+    /** A contract date was met in the last three days, that many days early. */
+    met: form<{ early: number }>(
+      ({ early }) => ['A contract date met,', early ? `${inLine(early, 'day', 'days')} early` : 'on its day'],
+      ({ early }) => ['مَعلَم في العقد تحقّق', early ? `قبل موعده ${byDays(early)}` : 'في يومه'],
+    ),
+    contract: noContract,
+    /** Nothing is late or due within a week; matters are still open. */
+    open: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'thing to settle,', 'things to settle,'), n === 1 ? 'and it isn’t late' : 'none of them late'],
+      ({ n }) => [`${counted(n, MATTER)} للحسم`, pick(n, ['وهو غير متأخر', 'ولم يتأخر أي منهما', 'ولم يتأخر أي منها', 'ولم يتأخر أي منها'])],
+    ),
+    /** None of the above. */
+    clear: fixed(['Nothing needs', 'you today'], ['لا شيء بحاجة', 'إليك اليوم']),
+    /** On a phone, the last card has been answered. */
+    more: fixed(['Nothing more needs', 'you today'], ['لا شيء آخر بحاجة', 'إليك اليوم']),
+  },
+  /** The other matters on Today: a heading on a desktop, a card's large thing on a phone. */
+  matters: {
+    /** Questions to the client still open. `who` is the first name of the person who answers them, where there is one. */
+    questions: form<{ n: number; who: string | null }>(
+      ({ n, who }) => [`${opening(word(n))}${NB}${n === 1 ? 'question' : 'questions'}`, who && who.length <= 17 ? `for ${who}` : 'for the client'],
+      ({ n }) => [spelt(n, ['سؤال واحد', 'سؤالان', 'أسئلة', 'سؤالًا', 'سؤال']), 'للعميل'],
+    ),
+    /** The last of them was answered on this visit. */
+    answered: fixed(['Every question', 'is answered'], ['كل الأسئلة', 'أُجيب عنها']),
+    /** Unfinished tasks whose planned start or finish is before today. Never "past their dates": some finish later. */
+    moves: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'task is still', 'tasks are still'), 'planned before today'],
+      ({ n }) => [`${counted(n, ['مهمة واحدة', 'مهمتان', 'مهام', 'مهمة'])} ${n === 2 ? 'ما زالتا' : 'ما زالت'}`, `${n === 2 ? 'مخططتين' : 'مخططة'} قبل اليوم`],
+    ),
+    /** A decision has reached the day it is looked back on. */
+    look: fixed(['Look back', 'on a decision'], ['مراجعة', 'قرار سابق']),
+  },
+  /** The brief for a call. */
+  call: {
+    /** Questions still open, before the call and as answers come. The count is of what is open now. */
+    open: form<{ n: number }>(
+      ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'answer' : 'answers'}`, 'the plan waits on'],
+      ({ n }) => [spelt(n, ['إجابة واحدة', 'إجابتان', 'إجابات', 'إجابة'], FEMININE), n === 2 ? 'تنتظرهما الخطة' : 'تنتظرها الخطة'],
+    ),
+    /** Every one was answered on this visit. */
+    done: fixed(['Every answer', 'is recorded'], ['كل الإجابات', 'مسجّلة']),
+    /** No question to this party is open: what each side owes is the page. */
+    none: fixed(['Nothing to ask', 'on this call'], ['لا أسئلة', 'لهذه المكالمة']),
+  },
+  plan: {
+    /** The pace so far lands after the contract. `tried`: a change is being tried, and this is the plan as it is. */
+    pace: dated<{ on: string; late: number; tried?: boolean }>(({ late, tried }, locale) =>
+      locale === 'ar'
+        ? { words: `موعد التشغيل بالوتيرة الحالية${tried ? '، في الخطة كما هي' : ''}`, against: { words: `متأخر ${counted(late, DAY_LONG)}`, late: true } }
+        : { words: `Go-live at the pace so far${tried ? ', in the plan as it is' : ''}`, against: { words: `${opening(inLine(late, 'day', 'days'))} late`, late: true } },
+    ),
+    /** It lands before the contract. */
+    early: dated<{ on: string; early: number }>(({ early }, locale) =>
+      locale === 'ar'
+        ? { words: 'موعد التشغيل بالوتيرة الحالية', against: { words: `قبل موعده ${byDays(early)}`, late: false } }
+        : { words: 'Go-live at the pace so far', against: { words: `${opening(inLine(early, 'day', 'days'))} early`, late: false } },
+    ),
+    /** It lands on the contract's day. */
+    holds: dated((_, locale) => ({ words: locale === 'ar' ? 'موعد التشغيل بالوتيرة الحالية، وهو موعده في العقد' : 'Go-live at the pace so far, the day the contract asks' })),
+    /** Too little is finished to give a pace: the date is the contract's. */
+    asked: dated((_, locale) =>
+      locale === 'ar'
+        ? { words: 'موعد التشغيل في العقد', against: { words: 'من المبكر توقّع الموعد', late: false } }
+        : { words: 'Go-live in the contract', against: { words: 'Too early to forecast', late: false } },
+    ),
+    /** No go-live date is confirmed. */
+    none: fixed(['No go-live', 'date yet'], ['لا موعد', 'للتشغيل بعد']),
+  },
+  run: {
+    /** Commitments past their dates. */
+    late: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'commitment is', 'commitments are'), n === 1 ? 'past its date' : 'past their dates'],
+      ({ n }) => [counted(n, COMMITMENT), pick(n, ['تجاوز موعده', 'تجاوزا موعديهما', 'تجاوزت مواعيدها', 'تجاوزت مواعيدها'])],
+    ),
+    /** Due within a week, and nobody has said when. */
+    unheard: form<{ n: number }>(
+      ({ n }) => ['No word yet on', inLine(n, 'commitment', 'commitments')],
+      ({ n }) => ['لا خبر بعد', `عن ${counted(n, ['التزام واحد', 'التزامين', 'التزامات', 'التزامًا', 'التزام'])}`],
+    ),
+    /** Nothing is late; something was finished this week. */
+    kept: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'commitment kept', 'commitments kept'), 'this week'],
+      ({ n }) => [`${n < 3 ? 'أُنجز' : 'أُنجزت'} ${counted(n, COMMITMENT)}`, 'هذا الأسبوع'],
+    ),
+    /** Nothing has come due yet. */
+    first: form<{ on: string }>(
+      ({ on: due }, on) => ['The first commitment', `is due ${on(due)}`],
+      ({ on: due }, on) => ['أول التزام', `موعده ${on(due)}`],
+    ),
+    /** No commitments. */
+    none: fixed(['No commitments yet'], ['لا التزامات بعد']),
+    /** None of the above. */
+    clear: fixed(['Nothing is late'], ['لا شيء متأخر']),
+  },
+  report: {
+    /** The status is At risk or Off track. */
+    sees: form<Trouble>(
+      ({ status }) => ['The sponsor sees', STATUS[status].en],
+      ({ status }) => ['يرى الراعي المشروع', STATUS[status].seen],
+      stoneAt(1),
+    ),
+    /** The status is On track. */
+    track: fixed(['The sponsor sees', 'On track'], ['يرى الراعي المشروع', 'في المسار الصحيح']),
+    /** On track, and nothing has changed since the last report. */
+    sent: fixed(['The sponsor has', 'the latest report'], ['وصل آخر تقرير', 'إلى الراعي']),
+    /** No report has gone out. */
+    none: fixed(['Nothing', 'reported yet'], ['لم يصدر', 'أي تقرير بعد']),
+    /** No status can be worked out. */
+    early: tooEarly,
+  },
+  rehearsal: {
+    /** Ways to fail still to answer. The count is of all of them. */
+    ways: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'way this could', 'ways this could'), 'still fail'],
+      ({ n }) => [n === 1 ? 'طريقة قد يتعثّر بها' : n === 2 ? 'طريقتان قد يتعثّر بهما' : `${counted(n, ['', '', 'طرق', 'طريقة'])} قد يتعثّر بها`, 'هذا المشروع'],
+    ),
+    /** Every way has an answer. */
+    answered: fixed(['Every way to fail', 'has an answer'], ['لكل طريقة تعثّر', 'إجابة']),
+    /** No rehearsal yet. */
+    none: fixed(['Not rehearsed yet'], ['لم يُجرَ', 'تمرين بعد']),
+    /** There is no contract and no Schedule to rehearse. */
+    plan: fixed(['A rehearsal needs', 'a plan first'], ['التمرين يحتاج', 'إلى خطة أولًا']),
+  },
+  /** Risks and issues, and one entry of them. */
+  risks: {
+    /** The nearest date to act has passed. */
+    over: form<{ n: number }>(
+      ({ n }) => ['A response is', `${inLine(n, 'day', 'days')} overdue`],
+      ({ n }) => ['تأخّرت الاستجابة', counted(n, DAY_LONG)],
+    ),
+    /** The nearest date something must be answered by, within six weeks. */
+    left: form<{ n: number }>(
+      ({ n }) => [`${atStart(n, 'day', 'days')} left to act`],
+      ({ n }) => [n === 1 ? 'بقي يوم للتصرف' : `${stays(n, DAY)} للتصرف`],
+    ),
+    /** Entries need attention and none has a date. */
+    many: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'entry needs', 'entries need'), 'attention'],
+      ({ n }) => [`${counted(n, ITEM)} بحاجة`, 'إلى انتباه'],
+    ),
+    /** Every entry has an owner and a response. */
+    owned: fixed(['Every risk has an', 'owner and a response'], ['لكل خطر', 'مسؤول واستجابة']),
+    /** None of the above. */
+    clear: fixed(['No risk needs', 'you now'], ['لا خطر بحاجة', 'إليك الآن']),
+    /** Nothing recorded. */
+    none: fixed(['No risks', 'recorded yet'], ['لم يُسجَّل', 'أي خطر بعد']),
+  },
+  contract: {
+    facts,
+    /** Questions the documents can't answer. */
+    ask: form<{ n: number }>(
+      ({ n }) => (n < 100 ? [`${atStart(n, 'question', 'questions')} only the`, 'client can answer'] : [`${atStart(n, 'question', 'questions')} only`, 'the client can answer']),
+      ({ n }) => [`${counted(n, ['سؤال', 'سؤالان', 'أسئلة', 'سؤالًا', 'سؤال'])} لا يجيب`, `${pick(n, ['عنه', 'عنهما', 'عنها', 'عنها'])} إلا العميل`],
+    ),
+    /** The contract contradicts itself or leaves something out. */
+    settle: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'point to settle', 'points to settle'), 'in the contract'],
+      ({ n }) => [`${counted(n, ['مسألة', 'مسألتان', 'مسائل', 'مسألة'])} في العقد`, 'بانتظار الحسم'],
+    ),
+    /** Nothing is open. */
+    clear: fixed(['Nothing is open', 'in the contract'], ['لا مسائل معلّقة', 'في العقد']),
+    contract: noContract,
+    /** Every question the contract leaves has its answer. */
+    answered: fixed(['No question', 'is open'], ['لا سؤال', 'مفتوح في العقد']),
+  },
+  /** Scope and quality: the deliverables. */
+  scope: {
+    /** Deliverables without acceptance criteria. */
+    lack: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'deliverable lacks', 'deliverables lack'), 'acceptance criteria'],
+      ({ n }) => [counted(n, DELIVERABLE), 'بلا معايير قبول'],
+    ),
+    /** The client has accepted deliverables. */
+    accepted: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'deliverable', 'deliverables'), 'accepted so far'],
+      ({ n }) => [counted(n, DELIVERABLE), `${pick(n, ['مقبول', 'مقبولان', 'مقبولة', 'مقبولة'])} حتى الآن`],
+    ),
+    /** Every deliverable can be accepted, none has been. */
+    clear: fixed(['Every deliverable has', 'acceptance criteria'], ['لكل مُخرَج', 'معايير قبول']),
+    /** Read from the contract, not yet approved. */
+    found: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'deliverable', 'deliverables'), 'in the contract'],
+      ({ n }) => [counted(n, DELIVERABLE), 'في العقد'],
+    ),
+    /** No deliverables. */
+    none: fixed(['No deliverables yet'], ['لا مُخرَجات بعد']),
+  },
+  /** Scope and quality: the changes. */
+  changes: {
+    /** The client asked for something and has no answer yet. */
+    answer: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'request waits', 'requests wait'), 'for your answer'],
+      ({ n }) => [counted(n, ['طلب واحد', 'طلبان', 'طلبات', 'طلبًا', 'طلب']), 'بانتظار ردك'],
+    ),
+    /** Every request has its answer. */
+    clear: fixed(['Every request', 'has its answer'], ['لكل طلب', 'رد مسجّل']),
+    /** Nothing asked for yet. */
+    none: fixed(['No change', 'asked for yet'], ['لم يُطلب', 'أي تغيير بعد']),
+  },
+  budget: {
+    /** The final cost at the cost so far is over the budget. */
+    over: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
+      locale === 'ar'
+        ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: `تتجاوز الميزانية بمبلغ ${amount(locale, by)}`, late: true } }
+        : { words: 'Final cost at the cost so far', against: { words: `${amount(locale, by)} over the budget`, late: true } },
+    ),
+    /** It is inside the budget. */
+    inside: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
+      locale === 'ar'
+        ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
+        : { words: 'Final cost at the cost so far', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
+    ),
+    /** A budget and no costs. */
+    unspent: costed((_, locale) =>
+      locale === 'ar' ? { words: 'الميزانية', against: { words: 'لم يُصرف منها شيء بعد', late: false } } : { words: 'The budget', against: { words: 'Nothing is spent yet', late: false } },
+    ),
+    /** No budget. */
+    none: fixed(['No budget yet'], ['لا ميزانية بعد']),
+  },
+  /** Decisions and lessons. */
+  decisions: {
+    /** A decision is past its date. */
+    past: form<{ n: number }>(
+      ({ n }) => [`A decision${n < 100 ? ' is' : ','} ${inLine(n, 'day', 'days')}`, 'past its date'],
+      ({ n }) => ['قرار تجاوز موعده', byDays(n)],
+    ),
+    /** Decisions due within two weeks. The date is the last of them. */
+    due: form<{ n: number; by: string }>(
+      ({ n, by }, on) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} due`, `by ${on(by)}`],
+      ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `حتى ${on(by)}`],
+    ),
+    /** The last decision looked back on turned out as expected or better. */
+    better: form<{ better: boolean }>(
+      ({ better }) => ['The last decision', better ? 'turned out better' : 'went as expected'],
+      ({ better }) => ['كانت نتيجة آخر قرار', better ? 'أفضل من المتوقع' : 'كما كان متوقعًا'],
+    ),
+    /** None of the above. */
+    clear: fixed(['No decision', 'is waiting'], ['لا قرار', 'بالانتظار']),
+    /** Nothing recorded. */
+    none: fixed(['No decisions yet'], ['لا قرارات بعد']),
+  },
+  /** One decision. */
+  decision: {
+    /** Asked of someone, not answered yet. */
+    waits: form<{ n: number }>(
+      ({ n }) => [`${atStart(n, 'day', 'days')} left`, 'for an answer'],
+      ({ n }) => [stays(n, DAY), 'على موعد الإجابة'],
+    ),
+    /** The answer is due today. */
+    today: fixed(['An answer', 'is due today'], ['موعد الإجابة', 'اليوم']),
+    /** The day for the answer has passed. */
+    past: form<{ n: number }>(
+      ({ n }) => ['The answer is', `${inLine(n, 'day', 'days')} late`],
+      ({ n }) => ['تأخرت الإجابة', counted(n, DAY_LONG)],
+    ),
+    /** The one who reads it is the one who decides. */
+    yours: form<{ by: string }>(
+      ({ by }, on) => ['Your answer', `by ${on(by)}`],
+      ({ by }, on) => ['إجابتك مطلوبة', `بحلول ${on(by)}`],
+    ),
+    /** Decided in words yesterday, with nothing recorded yet. */
+    unrecorded: fixed(['Decided yesterday,', 'not recorded yet'], ['قرار اتُّخذ أمس', 'ولم يُسجَّل بعد']),
+    /** Recorded by the one who decided. */
+    decided: form<{ on: string }>(
+      ({ on: day }, on) => ['Decided', `on ${on(day)}`],
+      ({ on: day }, on) => ['سُجّل القرار', `بتاريخ ${on(day)}`],
+    ),
+    approved: form<{ on: string }>(
+      ({ on: day }, on) => ['Approved', `on ${on(day)}`],
+      ({ on: day }, on) => ['اعتُمد الطلب', `في ${on(day)}`],
+    ),
+    declined: form<{ on: string }>(
+      ({ on: day }, on) => ['Declined', `on ${on(day)}`],
+      ({ on: day }, on) => ['رُفض الطلب', `في ${on(day)}`],
+    ),
+    /** Its day to be looked back on has come. */
+    back: fixed(['How did it', 'turn out?'], ['كيف كانت', 'النتيجة؟']),
+    /** Looked back on. */
+    turned: form<{ how: 'expected' | 'better' | 'worse' | 'mixed' }>(
+      ({ how }) => ['It turned out', { expected: 'as expected', better: 'better than expected', worse: 'worse than expected', mixed: 'mixed' }[how]],
+      ({ how }) => [how === 'mixed' ? 'كانت النتيجة' : 'جاءت النتيجة', { expected: 'كما كان متوقعًا', better: 'أفضل من المتوقع', worse: 'أسوأ من المتوقع', mixed: 'متفاوتة' }[how]],
+    ),
+  },
+  /** Charter and plans. */
+  plans: {
+    /** Plans not approved. */
+    unapproved: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'plan is', 'plans are'), 'not approved yet'],
+      ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'لم تُعتمدا بعد' : 'لم تُعتمد بعد'],
+    ),
+    /** Every plan is approved. */
+    approved: fixed(['Every plan', 'is approved'], ['الخطط كلها', 'معتمدة']),
+    /** The contract is still being checked. */
+    wait: fixed(['The plans wait', 'for the contract'], ['تنتظر الخطط', 'قراءة العقد']),
+  },
+  /** Team and roles: the people, and the roles. */
+  team: {
+    /** Roles the plans need and nobody holds. */
+    empty: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'role has', 'roles have'), 'no one yet'],
+      ({ n }) => [counted(n, ['دور واحد', 'دوران', 'أدوار', 'دورًا', 'دور']), 'بلا شخص بعد'],
+    ),
+    /** Every role has someone. */
+    full: fixed(['Every role', 'has someone'], ['لكل دور', 'شخص']),
+    /** People have joined; roles are not set. */
+    who: form<{ people: number; parties: number }>(
+      ({ people, parties }) => [atStart(people, 'person', 'people'), `in ${word(parties)} ${parties === 1 ? 'party' : 'parties'}`],
+      ({ people, parties }) => [counted(people, PERSON), `في ${spelt(parties, ['طرف واحد', 'طرفين', 'أطراف', 'طرفًا', 'طرف'])}`],
+    ),
+    /** Nobody else is on the project. */
+    alone: fixed(['Only you so far'], ['لا أحد غيرك بعد']),
+  },
+  /** Team and roles: who answers for what. */
+  duties: {
+    /** A deliverable has nobody to answer for it. */
+    lack: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'deliverable has', 'deliverables have'), 'no one to answer'],
+      ({ n }) => [counted(n, DELIVERABLE), `بلا مسؤول ${pick(n, ['عنه', 'عنهما', 'عنها', 'عنها'])}`],
+    ),
+    /** Every deliverable has someone to answer for it. */
+    clear: fixed(['Every deliverable', 'has its person'], ['لكل مُخرَج', 'مسؤول عنه']),
+    /** No deliverable is recorded yet. */
+    none: fixed(['No deliverables', 'to answer for yet'], ['لا مُخرَجات', 'بعد']),
+  },
+  stakeholders: {
+    /** Parties no planned message reaches. */
+    unreached: form<{ n: number }>(
+      ({ n }) => ['No message planned', `for ${word(n)} ${n === 1 ? 'party' : 'parties'}`],
+      ({ n }) => ['لا رسالة مخططة', n === 1 ? 'لطرف واحد' : n === 2 ? 'لطرفين' : `لعدد ${formatNumber('ar', n)}${NB}من الأطراف`],
+    ),
+    /** Every party has a planned message. */
+    reached: fixed(['Every party has', 'a planned message'], ['لكل طرف', 'رسالة مخططة']),
+    /** Nobody recorded. */
+    none: fixed(['No stakeholders yet'], ['لا أصحاب مصلحة', 'حتى الآن']),
+  },
+  /** One party: what each side owes the other. */
+  party: {
+    /** Each side owes the other something. */
+    both: form<{ theirs: number; ours: number }>(
+      ({ theirs, ours }) => [`They owe us ${word(theirs)},`, `we owe them ${word(ours)}`],
+      ({ theirs, ours }) => [`لنا ${spelt(theirs, COMMITMENT)}،`, `وعلينا ${MASCULINE[ours] ?? formatNumber('ar', ours)}`],
+    ),
+    /** Only we owe something. */
+    ours: form<{ ours: number }>(
+      ({ ours }) => [`We owe them ${word(ours)}`, 'and they owe nothing'],
+      ({ ours }) => [`علينا ${counted(ours, COMMITMENT)}`, 'ولا شيء لنا'],
+    ),
+    /** Only they do. */
+    theirs: form<{ theirs: number }>(
+      ({ theirs }) => [`They owe us ${word(theirs)}`, 'and we owe nothing'],
+      ({ theirs }) => [`لنا ${counted(theirs, COMMITMENT)}`, 'ولا شيء علينا'],
+    ),
+    /** Everything owed on both sides is done. */
+    kept: fixed(['Everything owed', 'is done'], ['أُنجز كل', 'ما على الطرفين']),
+    /** Nothing is recorded between us. */
+    none: fixed(['Nothing owed', 'on either side yet'], ['لا التزامات', 'بين الطرفين بعد']),
+  },
+  documents: {
+    /** The contract names a file the project doesn't hold. */
+    missing: fixed(['A file the contract', 'names is missing'], ['ملف يذكره العقد', 'غير موجود هنا']),
+    /** A finished project where a signed paper's signed copy isn't here. */
+    unsigned: fixed(['A signed copy', 'is missing'], ['نسخة موقّعة', 'غير موجودة هنا']),
+    /** A finished project that holds every file it should. */
+    full: form<{ n: number }>(
+      ({ n }) => [`${atStart(n, 'file', 'files')},`, 'and none missing'],
+      ({ n }) => [`${counted(n, ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا', 'ملف'])}،`, 'ولا ينقص منها شيء'],
+    ),
+    /** Every named file is here. */
+    here: fixed(['No file the contract', 'names is missing'], ['كل ملف يذكره العقد', 'موجود هنا']),
+    /** Files wait to be read. */
+    read: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'file to read', 'files to read')],
+      ({ n }) => [counted(n, ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا', 'ملف']), 'بانتظار القراءة'],
+    ),
+    /** No files. */
+    none: fixed(['No files yet'], ['لا ملفات بعد']),
+  },
+  stages: {
+    /** The stage should be over and things are still open. */
+    open: form<{ stage: Stage; n: number }>(
+      ({ stage, n }) => [`${atStart(n, 'thing', 'things')} still open`, `in ${english.stages[stage]}`],
+      ({ stage, n }) => [stays(n, ITEM), `في ${arabic.stages[stage]}`],
+    ),
+    /** The stage is complete. */
+    complete: form<{ stage: Stage }>(
+      ({ stage }) => [english.stages[stage], 'is complete'],
+      ({ stage }) => [`اكتمل ${arabic.stages[stage]}`],
+    ),
+    /** The stage is under way and nothing in it is open today. */
+    clear: fixed(['Nothing is open', 'in this stage'], ['لا شيء معلّق', 'في هذه المرحلة']),
+    /** The first stage has just begun. */
+    first: form<{ n: number }>(
+      ({ n }) => [`${atStart(n, 'thing', 'things')} to do`, `in ${english.stages.initiating}`],
+      ({ n }) => [counted(n, ITEM), 'لتجهيز الانطلاق'],
+    ),
+  },
+  health: {
+    /** Areas that are At risk or Off track. */
+    some: form<{ n: number; of: number }>(
+      ({ n, of }) => [`${n === 1 ? 'One' : n}${NB}of${NB}${of} areas`, n === 1 ? 'needs attention' : 'need attention'],
+      ({ n, of }) => [
+        n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من${NB}${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`,
+        'بحاجة إلى انتباه',
+      ],
+    ),
+    /** Every area is On track. */
+    all: fixed(['Every area', 'is on track'], ['المجالات كلها', 'في المسار الصحيح']),
+    /** Most areas have too little recorded. */
+    early: fixed(['Too little recorded', 'to judge yet'], ['المسجّل حتى الآن', 'لا يكفي للحكم']),
+  },
+  closure: {
+    /** Checks that are not met. */
+    held: form<{ n: number }>(
+      ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'thing holds' : 'things hold'}`, 'the closing up'],
+      ({ n }) => [`${counted(n, MATTER)} ${pick(n, ['يؤخر', 'يؤخران', 'تؤخر', 'تؤخر'])}`, 'الإغلاق'],
+    ),
+    /** Every check is met. */
+    ready: fixed(['Ready to close'], ['جاهز للإغلاق']),
+    /** The client has signed. */
+    closed: fixed(['The project', 'is closed'], ['أُغلق المشروع']),
+    /** Before go-live. */
+    later: fixed(['Closing starts', 'after go-live'], ['يبدأ الإغلاق', 'بعد التشغيل']),
+  },
+  /** The sponsor's Today. */
+  sponsor: {
+    /** Decisions wait for the sponsor. */
+    decide: form<{ n: number }>(
+      ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'}`, n === 1 ? 'waits for you' : 'wait for you'],
+      ({ n }) => [counted(n, DECISION), 'بانتظارك'],
+    ),
+    /** No decision waits; At risk or Off track. */
+    status: form<Trouble>(
+      ({ status }) => ['The project is', STATUS[status].en.toLowerCase()],
+      ({ status }) => ['المشروع', STATUS[status].ar],
+      stoneAt(1),
+    ),
+    /** On track. */
+    track: fixed(['The project is', 'on track'], ['المشروع', 'في المسار الصحيح']),
+    /** The project has just begun. */
+    began: form<{ on: string }>(
+      ({ on: day }, on) => ['The project began', `on ${on(day)}`],
+      ({ on: day }, on) => ['بدأ المشروع', `في ${on(day)}`],
+    ),
+    /** No status and no report. */
+    none: fixed(['No report yet'], ['لا تقرير بعد']),
+  },
+  /** Today, for someone on the team or a vendor. */
+  mine: {
+    /** Their own work is past its date. */
+    past: form<{ n: number }>(
+      ({ n }) => [`${n === 1 ? 'One' : formatNumber('en', n)}${NB}of your tasks`, n === 1 ? 'is past its date' : 'are past their dates'],
+      ({ n }) => [
+        n === 1 ? 'إحدى مهامك' : n === 2 ? 'اثنتان من مهامك' : `${formatNumber('ar', n)}${NB}من مهامك`,
+        pick(n, ['تجاوزت موعدها', 'تجاوزتا موعديهما', 'تجاوزت مواعيدها', 'تجاوزت مواعيدها']),
+      ],
+    ),
+    /** Everything of theirs is done. */
+    done: fixed(['All your tasks', 'are done'], ['أُنجزت', 'مهامك كلها']),
+    /** Nothing of theirs has come due. */
+    first: form<{ on: string }>(
+      ({ on: due }, on) => ['Your first task', `is due ${on(due)}`],
+      ({ on: due }, on) => ['أول مهمة لك', `موعدها ${on(due)}`],
+    ),
+    /** Nothing is given to them. */
+    none: fixed(['No tasks for you yet'], ['لا مهام لك بعد']),
+    /** None of the above. */
+    clear: fixed(['Nothing is due', 'from you this week'], ['لا شيء مطلوب منك', 'هذا الأسبوع']),
+  },
+  /** Today, for the client. */
+  client: {
+    /** A delivery waits for the client to accept it or list its defects. */
+    answer: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'delivery waits', 'deliveries wait'), 'for your answer'],
+      ({ n }) => [counted(n, ['تسليم واحد', 'تسليمان', 'تسليمات', 'تسليمًا', 'تسليم']), 'بانتظار ردك'],
+    ),
+    /** Their own work is past its date because of late work on our side. */
+    ours: form<{ n: number }>(
+      ({ n }) => ['Your review waits', `on ${word(n)} late ${n === 1 ? 'design' : 'designs'}`],
+      ({ n }) => ['مراجعتك بانتظار', counted(n, ['تصميم متأخر', 'تصميمين متأخرين', 'تصاميم متأخرة', 'تصميمًا متأخرًا', 'تصميم متأخر'])],
+    ),
+    /** Nothing on their side waits for an answer or is late. */
+    clear: fixed(['Nothing waits', 'for your answer'], ['لا شيء', 'بانتظار ردك']),
+    /** The first thing they owe is still ahead. */
+    first: form<{ on: string }>(
+      ({ on: due }, on) => ['Your first date', `is ${on(due)}`],
+      ({ on: due }, on) => ['أول موعد عليك', `في ${on(due)}`],
+    ),
+  },
+  /** Run: who hasn't been heard from. */
+  unheard: {
+    /** All of it is due from the client's side, and nothing is recorded from it for that many days. */
+    silent: form<{ days: number }>(
+      ({ days }) => [days === 1 ? 'No word for a day' : `No word for ${inLine(days, 'day', 'days')}`, 'from the client'],
+      ({ days }) => ['لا خبر من العميل', `منذ ${counted(days, DAY_OF)}`],
+    ),
+    /** Word was expected by now and none is recorded. */
+    waits: form<{ n: number }>(
+      ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'answer' : 'answers'}`, n === 1 ? 'is due to you' : 'are due to you'],
+      ({ n }) => [counted(n, ['رد واحد', 'ردّان', 'ردود', 'ردًا', 'رد']), `بانتظار ${pick(n, ['وصوله', 'وصولهما', 'وصولها', 'وصولها'])}`],
+    ),
+    /** Everything expected by now has been heard. */
+    clear: fixed(['No word', 'is overdue'], ['لا خبر متأخر', 'اليوم']),
+    /** Nothing is expected yet. */
+    none: form<{ on: string }>(
+      ({ on: day }, on) => ['The first word is', `expected ${on(day)}`],
+      ({ on: day }, on) => ['أول خبر متوقع', `في ${on(day)}`],
+    ),
+  },
+  benefits: {
+    /** A benefit is short of its target. */
+    short: form<{ n: number }>(
+      ({ n }) => (n < 100 ? [atStart(n, 'benefit is short', 'benefits are short'), n === 1 ? 'of its target' : 'of their targets'] : [atStart(n, 'benefit', 'benefits'), 'short of their target']),
+      ({ n }) => [counted(n, ['منفعة واحدة', 'منفعتان', 'منافع', 'منفعة']), 'دون المستهدف'],
+    ),
+    /** Every benefit that can be judged has met its target. */
+    met: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'benefit', 'benefits'), 'met, none short'],
+      ({ n }) => [`تحققت ${counted(n, ['منفعة', 'منفعتان', 'منافع', 'منفعة'])}`, 'ولا منفعة دون المستهدف'],
+    ),
+    /** Go-live hasn't happened, or too few values to judge. */
+    early: fixed(['Benefits are measured', 'after go-live'], ['تُقاس المنافع', 'بعد التشغيل']),
+    /** No benefit recorded. */
+    none: fixed(['No benefits yet'], ['لا منافع بعد']),
+  },
+  /** One benefit. `left` is a value as the page writes it, with its sign or its currency; what it counts is said in the line under the large thing. */
+  benefit: {
+    /** Measured, and not at its target. */
+    short: form<{ left: string; by: string }>(
+      ({ left, by }, on) => [`${left} to go`, `by ${on(by)}`],
+      ({ left, by }, on) => [`المتبقي ${left}`, `قبل ${on(by)}`],
+    ),
+    /** Someone marked it as not realised. */
+    no: form<{ left: string }>(
+      ({ left }) => ['Not realised,', `${left} short`],
+      ({ left }) => ['غير محققة،', `ينقصها ${left}`],
+    ),
+    /** At its target or past it. */
+    met: form<{ on: string }>(
+      ({ on: day }, on) => ['Target met', `on ${on(day)}`],
+      ({ on: day }, on) => ['تحقق المستهدف', `في ${on(day)}`],
+    ),
+    /** Fewer than three values. */
+    early: form<{ n: 1 | 2 | 3 }>(
+      ({ n }) => ['Too early to say:', `${word(n)} more ${n === 1 ? 'value' : 'values'}`],
+      ({ n }) => ['من المبكر الحكم', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
+    ),
+  },
+  knowledge: {
+    /** Lessons that fit what is open now. */
+    fit: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson fits', 'lessons fit'), 'this project'],
+      ({ n }) => [`${counted(n, ['درس', 'درسان', 'دروس', 'درسًا', 'درس'])} ${pick(n, ['يناسب', 'يناسبان', 'تناسب', 'تناسب'])}`, 'هذا المشروع'],
+    ),
+    /** Every lesson that fits has been used or answered. */
+    used: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson used', 'lessons used'), 'on this project'],
+      ({ n }) => [`${n < 3 ? 'استُخدم' : 'استُخدمت'} ${counted(n, ['درس', 'درسان', 'دروس', 'درسًا', 'درس'])}`, 'في هذا المشروع'],
+    ),
+    /** None fits. The count is of all of them. */
+    clear: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from past projects'],
+      ({ n }) => [counted(n, LESSON), 'من مشاريع سابقة'],
+    ),
+    /** No lessons. */
+    none: fixed(['No lessons yet'], ['لا دروس بعد']),
+  },
+  /** One lesson, by what it did last time. */
+  lesson: {
+    cost: form<{ sum: HeadlineSum }>(
+      ({ sum }) => ['Last time this cost', amount('en', sum)],
+      ({ sum }) => ['كلّف في المرة السابقة', amount('ar', sum)],
+    ),
+    saved: form<{ sum: HeadlineSum }>(
+      ({ sum }) => ['Last time this saved', amount('en', sum)],
+      ({ sum }) => ['وفّر في المرة السابقة', amount('ar', sum)],
+    ),
+    /** It has no sum, and how long it took is recorded. */
+    took: form<{ weeks: number }>(
+      ({ weeks }) => ['Last time this took', `${word(weeks)}${NB}${weeks === 1 ? 'week' : 'weeks'}`],
+      ({ weeks }) => ['استغرق في المرة السابقة', spelt(weeks, ['أسبوعًا واحدًا', 'أسبوعين', 'أسابيع', 'أسبوعًا', 'أسبوع'])],
+    ),
+    /** Neither is recorded. */
+    learned: fixed(['What we learned', 'last time'], ['ما تعلّمناه', 'في المرة السابقة']),
+  },
+  /** All projects, for a portfolio lead. */
+  portfolio: {
+    /** Projects that are At risk or Off track. */
+    risk: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), n === 1 ? 'needs attention' : 'need attention'],
+      ({ n }) => [counted(n, PROJECT), 'بحاجة إلى انتباه'],
+    ),
+    /** Every project is On track. */
+    all: fixed(['Every project', 'is on track'], ['المشاريع كلها', 'في المسار الصحيح']),
+    /** The first project began this week. */
+    began: fixed(['The first project', 'began this week'], ['بدأ أول مشروع', 'هذا الأسبوع']),
+    /** No projects. */
+    none: fixed(['No projects yet'], ['لا مشاريع بعد']),
+  },
+  /** Today across every project a person is on. */
+  all: {
+    /** Things need the person, on one or more projects. */
+    needs: form<{ n: number; on: number }>(
+      ({ n, on }) => [atStart(n, 'thing needs you', 'things need you'), `on ${word(on)} ${on === 1 ? 'project' : 'projects'}`],
+      ({ n, on }) => [`${counted(n, MATTER)} بحاجة إليك`, `في ${counted(on, ['مشروع واحد', 'مشروعين', 'مشاريع', 'مشروعًا', 'مشروع'])}`],
+    ),
+    /** Nothing needs the person on any project. */
+    clear: fixed(['Nothing needs you', 'on any project'], ['لا شيء بحاجة إليك', 'في أي مشروع']),
+    /** One of the projects couldn't be loaded, so the count holds only for the others. */
+    partial: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'thing needs you', 'things need you'), 'on what was loaded'],
+      ({ n }) => [`${counted(n, MATTER)} بحاجة إليك`, 'في ما تم تحميله'],
+    ),
+    /** Every project began this week. */
+    first: form<{ n: number }>(
+      ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'project' : 'projects'}`, 'began this week'],
+      ({ n }) => [n < 3 ? `بدأ ${pick(n, ['مشروع واحد', 'مشروعان', '', ''])}` : `${counted(n, PROJECT)} بدأت`, 'هذا الأسبوع'],
+    ),
+  },
+  /** Projects kept in the archive. */
+  archived: {
+    /** Nothing is archived. */
+    none: fixed(['Nothing is', 'archived yet'], ['لا مشروع', 'في الأرشيف بعد']),
+    some: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'project', 'projects'), 'in the archive'],
+      ({ n }) => [counted(n, PROJECT), 'في الأرشيف'],
+    ),
+  },
+  /** One project of the portfolio, and the sponsor's when no decision waits. */
+  project: {
+    /** At risk or Off track, since that day. */
+    status: form<Trouble & { on: string }>(
+      ({ status, on: day }, on) => [STATUS[status].en, `since ${on(day)}`],
+      ({ status, on: day }, on) => [STATUS[status].ar, `منذ ${on(day)}`],
+      stoneAt(0),
+    ),
+    /** On track. */
+    track: form<{ on: string }>(
+      ({ on: day }, on) => ['On track', `since ${on(day)}`],
+      ({ on: day }, on) => ['في المسار الصحيح', `منذ ${on(day)}`],
+    ),
+    /** It has gone live. */
+    live: form<{ on: string }>(
+      ({ on: day }, on) => ['Live since', on(day)],
+      ({ on: day }, on) => ['بدأ التشغيل', `في ${on(day)}`],
+    ),
+    /** No status yet. */
+    none: fixed(['No status yet'], ['لا حالة بعد']),
+  },
+  /** A milestone looked back on in private. */
+  review: {
+    /** It passed its date without being reached. */
+    passed: fixed(['This milestone', 'passed its date'], ['تجاوز المعلَم', 'موعده']),
+    /** Reached after its date. */
+    late: form<{ n: number }>(
+      ({ n }) => ['This milestone', `came ${inLine(n, 'day', 'days')} late`],
+      ({ n }) => ['جاء المعلَم', `متأخرًا ${counted(n, DAY_LONG)}`],
+    ),
+    /** Reached by its date. */
+    met: fixed(['This milestone', 'was met on its date'], ['أُنجز المعلَم', 'في موعده']),
+    /** No milestone has come yet. */
+    none: fixed(['Your first review', 'is still to come'], ['مراجعتك الأولى', 'لم يحن موعدها']),
+  },
+  /** Starting a project, step by step. */
+  newProject: {
+    /** Nothing is added yet. */
+    start: fixed(['Start with', 'the contract'], ['البداية', 'من العقد']),
+    /** The contract is being read. */
+    reading: fixed(['Reading', 'the contract'], ['تجري قراءة', 'العقد']),
+    /** The project's own facts. */
+    about: fixed(['Check the name', 'and the dates'], ['مراجعة الاسم', 'والموعدين']),
+    /** The same, without a contract. */
+    blank: fixed(['Name the project', 'and its dates'], ['اسم المشروع', 'وموعداه']),
+    people: fixed(['Who is on it?'], ['فريق المشروع', 'من الجهتين']),
+    /** Created. */
+    ready: fixed(['Your project', 'is ready'], ['المشروع', 'جاهز']),
+  },
+  /** An invitation, opened. */
+  invitation: {
+    /** It is for this account and can be accepted. */
+    open: fixed(['You’re invited', 'to a project'], ['وصلتك دعوة', 'إلى مشروع']),
+    /** Expired, withdrawn, or for another account. */
+    shut: fixed(['This invitation', 'can’t be opened'], ['لا يمكن فتح', 'هذه الدعوة']),
+  },
+  signIn: {
+    always: fixed(['Every project', 'needs a manager'], ['كل مشروع', 'يحتاج مديرًا']),
+  },
+  /** In the place of a page. */
+  states: {
+    /** The address leads to no page. */
+    nowhere: fixed(['This page', 'doesn’t exist'], ['هذه الصفحة', 'غير موجودة']),
+    /** The entry isn't there, or isn't this person's to see. */
+    missing: fixed(['This isn’t here,', 'or isn’t shared'], ['هذا غير موجود', 'أو لم يُشارَك معك']),
+    /** A link to a task that was deleted, for someone who could see it. */
+    gone: fixed(['This task', 'was deleted'], ['حُذفت', 'هذه المهمة']),
+    /** The budget, for someone whose role doesn't see it. */
+    refused: fixed(['The budget isn’t', 'shared with you'], ['لم تُشارَك', 'الميزانية معك']),
+    little: tooEarly,
+  },
+};
+
+export type Headlines = typeof headlines;

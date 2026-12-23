@@ -1,0 +1,22 @@
+{
+  "key": "aab4d6061b18f5191157d4ce0a81bdd6a8fbbd8984d1596eeac6d5c6b625fce2",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.247Z",
+  "output": {
+    "habit": "Raise a client’s duty as a risk on the day it is made.",
+    "reasoning": "The client’s test data extract was due on 14 June 2027 and went past its date with nothing raised before it, while our own work was flagged early.",
+    "facts": [
+      "F2",
+      "F1"
+    ],
+    "from": "H1"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

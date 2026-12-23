@@ -1,0 +1,22 @@
+{
+  "key": "cea8f920d0237e85fd40d933045171468cb788c975d99b2e1181ef4a64d669fd",
+  "task": "suggest_habit",
+  "promptVersion": "suggest-habit-2026-12-19",
+  "model": "hand-written-habit-eval",
+  "recordedAt": "2026-12-19T20:16:22.258Z",
+  "output": {
+    "habit": "Ask for word a week before a review period ends.",
+    "reasoning": "User acceptance testing missed its contract date of 29 August 2027, and the first sign on the defects came only on 22 August 2027.",
+    "facts": [
+      "F2",
+      "F1"
+    ],
+    "from": "H2"
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

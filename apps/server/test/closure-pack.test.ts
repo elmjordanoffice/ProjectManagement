@@ -1,0 +1,296 @@
+/**
+ * The closure pack on Qamar lab results app as its fixture plays it (docs/closure-and-portfolio.md gate items
+ * 1 to 9, sections 4.1 to 4.8), with the day pinned to Wednesday 10 March 2027: the card for the managers
+ * alone, Pack 1 prepared for Qamar Health Cluster with what it already had ticked, its document composed from
+ * records with no quote from the contract, the go-live photo picked and flagged, Deputy's hand-written letter
+ * (kept 1, dropped 2) and code's own with Deputy off, a hand edit, approval binding the files, the exports and
+ * the package, marking it sent with the team refused, Salma reading it and downloading the photo through it,
+ * and her acceptance meeting closing's handover.
+ */
+import { createHash } from 'node:crypto';
+import { readdir, utimes } from 'node:fs/promises';
+import path from 'node:path';
+import { unzipSync } from 'fflate';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readXlsx } from '@almodeer/documents';
+import { LocalEncryptedStore } from '../src/files';
+import { code, message } from './helpers';
+import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
+
+let p: PlayedQlr;
+let pack = '';
+beforeAll(async () => {
+  p = await playedQamarLab();
+}, 240_000);
+afterAll(async () => p?.close());
+
+const fetchPath = (path: string) => p.built.app.fetch(new Request(`http://localhost:8787${path}`));
+const get = (who: Parameters<PlayedQlr['api']>[0] = 'hana') => p.api(who).closurePack.get.query({ projectId: p.qlr.project, id: pack });
+const managerView = async () => {
+  const v = await get();
+  if (v.view !== 'manager') throw new Error('Hana manages QLR');
+  return v;
+};
+const lines = (v: Awaited<ReturnType<typeof managerView>>, key: string, language = 'en') => v.documents.find((d) => d.language === language)!.sections.find((s) => s.key === key)!;
+
+describe('the closure card and what goes in (gate items 1 and 2)', () => {
+  it('offers the card to the managers alone, and refuses preparing to everyone else', async () => {
+    const card = await p.api('hana').closurePack.card.query({ projectId: p.qlr.project });
+    expect(card).toMatchObject({ visible: true, parties: [{ name: 'Qamar Health Cluster' }], packs: [], canPrepare: true });
+    for (const who of ['yousef', 'omar', 'salma', 'noura'] as const) {
+      expect([who, await p.api(who).closurePack.card.query({ projectId: p.qlr.project })]).toEqual([who, { visible: false }]);
+      const refused = await p.api(who).closurePack.prepare.mutate({ projectId: p.qlr.project, partyId: p.qlr.partyClient }).catch((e: unknown) => e);
+      expect([who, code(refused)]).toEqual([who, 'FORBIDDEN']);
+    }
+  });
+
+  it('prepares Pack 1 with the 8 items Qamar already had ticked, offers the rest unticked, and asks to keep the task files first', async () => {
+    pack = (await p.api('hana').closurePack.prepare.mutate({ projectId: p.qlr.project, partyId: p.qlr.partyClient })).id;
+    const offers = await p.api('hana').closurePack.offers.query({ id: pack });
+    const label = (o: (typeof offers.offers)[number]) => `${o.itemType}:${o.title ?? o.subKind}`;
+    expect(offers.offers.filter((o) => o.picked).map(label).sort()).toEqual(
+      [
+        'file:Acceptance certificate', 'file:CR-1 signed', 'file:User guide',
+        // Payment request 1 is titled by its event, Payment request 2 by the delivery it claims for.
+        'outgoing:Change request 1', 'outgoing:Change request 2', 'outgoing:Milestone and closure report: Go-live', 'outgoing:The agreement was signed.', 'outgoing:Go-live',
+      ].sort(),
+    );
+    expect(offers.offers.filter((o) => o.offer === 'offered' && !o.picked).map(label).sort()).toEqual(
+      ['file:Go-live day', 'file:Hosting approval letter', 'plan:charter', 'plan:schedule', 'plan:schedule', 'plan:scope', 'source:Qamar lab results app agreement'].sort(),
+    );
+    expect(offers.offers.filter((o) => o.offer === 'keep_first').map(label).sort()).toEqual(['task_file:Results screen.png', 'task_file:Test report.xlsx']);
+    const v = await managerView();
+    expect([v.counts, v.answerBy, v.state, v.letterFrom]).toEqual([{ items: 8, milestones: 1, done: 1, flags: 0 }, '2027-03-24', 'draft', 'code']);
+  });
+
+  it('flags the go-live photo once picked: 9 items and 1 milestone, 1 flag to settle', async () => {
+    const v = await managerView();
+    const offers = await p.api('hana').closurePack.offers.query({ id: pack });
+    const items = offers.offers.filter((o) => o.picked || o.id === p.qlr.files.photo).map((o) => ({ type: o.packType, id: o.id }));
+    await p.api('hana').closurePack.setItems.mutate({ id: pack, version: v.version, items });
+    const after = await managerView();
+    expect(after.counts).toEqual({ items: 9, milestones: 1, done: 1, flags: 1 });
+    expect(after.flagged).toEqual([{ id: p.qlr.files.photo, kind: 'item', title: 'The results screen at the first clinic on go-live day.' }]);
+    // The photo's own page says so to the managers; anyone else who opens a file is told of no pack.
+    const holds = async (who: Parameters<PlayedQlr['api']>[0], id: string) => (await p.api(who).archive.file.query({ id })).packs;
+    expect(await holds('hana', p.qlr.files.photo)).toEqual([{ id: pack, number: 1, party: 'Qamar Health Cluster', state: 'draft', sentOn: null, answeredOn: null }]);
+    expect(await holds('hana', p.qlr.files.hosting)).toEqual([]);
+    expect(await holds('hana', p.qlr.files.userGuide)).toHaveLength(1);
+    expect(await holds('yousef', p.qlr.files.userGuide)).toEqual([]);
+  });
+});
+
+describe('the document, from records (gate item 3)', () => {
+  it('lists Go-live with its due date, clause, done day and acceptance, the two payment requests, nothing open, and the answer-by date', async () => {
+    const v = await managerView();
+    // Done on its actual finish (Phase 4), the day Hana marked it done after Salma accepted it; delivered on 28 October 2026.
+    expect(lines(v, 'delivered').lines.map((l) => l.text)).toEqual(['Go-live: due 30 September 2026 (Clause 4.3); done on 3 November 2026; accepted in Almodeer on 3 November 2026 · Salma Rahman.']);
+    expect(lines(v, 'payments').lines.map((l) => l.text.replace(/\u00a0/g, ' '))).toEqual([
+      'Payment request 1 (Signing): SAR 360,000.00, sent on 15 March 2026; no payment recorded.',
+      'Payment request 2 (Acceptance of the delivery under clause 4.3): SAR 840,000.00, sent on 10 November 2026; no payment recorded.',
+    ]);
+    expect(lines(v, 'open')).toMatchObject({ lines: [], empty: 'Nothing is still open between Qamar Health Cluster and us.' });
+    expect(v.documents[0]!.certificate.answerBy).toBe('Please answer by 24 March 2027.');
+    // Each line opens its record for Hana.
+    expect(lines(v, 'delivered').lines[0]!.record).toEqual({ kind: 'task', id: p.qlr.tasks.goLive });
+  });
+
+  it('holds no quote from the contract, only clause numbers, and no register entry not marked safe to share outside', async () => {
+    const content = (await p.owner.query('select content from outgoing where id = $1', [pack])).rows[0].content;
+    const text = JSON.stringify(content);
+    const passages = (await p.owner.query('select text from passage where document_id = $1 and length(text) > 30', [p.qlr.contract])).rows.map((r) => r.text as string);
+    expect(passages.length).toBeGreaterThan(0);
+    expect(passages.filter((t) => text.includes(t.slice(0, 40)))).toEqual([]);
+    expect(text).toContain('Clause 4.3');
+    expect(content.entries).toEqual([]);
+    expect(content.open).toEqual([]);
+  });
+
+  it('lets a manager change the answer-by date while a draft, and code’s letter says it', async () => {
+    const v = await managerView();
+    await p.api('hana').closurePack.setAnswerBy.mutate({ id: pack, version: v.version, on: '2027-03-25' });
+    const changed = await managerView();
+    expect([changed.answerBy, changed.documents[0]!.letter.sentences[0]!.text]).toEqual(['2027-03-25', expect.stringContaining('return it by 25 March 2027')]);
+    await p.api('hana').closurePack.setAnswerBy.mutate({ id: pack, version: changed.version, on: '2027-03-24' });
+  });
+});
+
+describe('the letter (gate item 4)', () => {
+  it('carries code’s own letter in English and Arabic with Deputy off', async () => {
+    const v = await managerView();
+    expect(v.documents.map((d) => [d.language, d.letter.sentences.map((s) => s.origin)])).toEqual([
+      ['en', ['code']],
+      ['ar', ['code']],
+    ]);
+    expect(v.documents[0]!.letter.sentences[0]!.text).toBe(
+      'This pack sets out what was delivered to Qamar Health Cluster by Sarab Systems under Qamar lab results app agreement, the acceptance recorded for each milestone, and the files handed over. Please review it, sign the certificate in section 6 and return it by 24 March 2027.',
+    );
+    expect(message(await p.api('hana').closurePack.draftLetter.mutate({ id: pack }).catch((e: unknown) => e))).toBe('deputyOff');
+  });
+
+  it('keeps Deputy’s sentence on Go-live and drops the two that rest on the heading alone, “hands over” and “serves 14 clinics”, in English; keeps one of two in Arabic; labelled hand-written', async () => {
+    p.deputy(true);
+    try {
+      await p.api('hana').closurePack.draftLetter.mutate({ id: pack });
+      await p.built.worker.drain();
+    } finally {
+      p.deputy(false);
+    }
+    const v = await managerView();
+    const en = v.documents.find((d) => d.language === 'en')!.letter;
+    const ar = v.documents.find((d) => d.language === 'ar')!.letter;
+    // The heading names the document; since the review of Phase 5 (finding 3) it licenses no state, so "This pack hands
+    // over the lab results app…", citing it alone, is dropped as the figure is.
+    expect([en.kept, en.dropped, en.handWritten, en.sentences.map((s) => s.text)]).toEqual([1, 2, true, ['Go-live was accepted in Almodeer on 3 November 2026.']]);
+    expect([ar.kept, ar.dropped, ar.sentences.every((s) => s.origin === 'deputy')]).toEqual([1, 1, true]);
+    expect(v.letterFrom).toBe('deputy');
+    const action = (await p.owner.query("select status, kept, dropped from assistant_action where task = 'draft_handover_letter' and subject_id = $1", [pack])).rows;
+    expect(action).toEqual([{ status: 'succeeded', kept: 2, dropped: 3 }]);
+  });
+
+  it('marks a sentence Hana edits “Edited by Hana Aziz”', async () => {
+    const v = await managerView();
+    const en = v.documents.find((d) => d.language === 'en')!.letter;
+    await p.api('hana').closurePack.editLetter.mutate({
+      id: pack,
+      version: v.version,
+      language: 'en',
+      sentences: [{ text: 'Go-live was accepted in Almodeer on 3 November 2026 by Qamar Health Cluster.', from: 0 }],
+    });
+    expect(en.sentences.map((s) => s.origin)).toEqual(['deputy']);
+    const after = (await managerView()).documents.find((d) => d.language === 'en')!.letter.sentences;
+    expect(after.map((s) => [s.origin, s.by])).toEqual([['edited', 'Hana Aziz']]);
+  });
+});
+
+describe('approval, export and the package (gate items 5 and 6)', () => {
+  it('refuses approval until the go-live photo is included on purpose, then approves it; the co-manager never approves', async () => {
+    const v = await managerView();
+    expect(await p.api('hana').closurePack.approve.mutate({ id: pack, version: v.version, includeOnPurpose: false })).toEqual({ ok: false, problem: 'flaggedNotIncluded', item: null });
+    const approved = await p.api('hana').closurePack.approve.mutate({ id: pack, version: v.version, includeOnPurpose: true });
+    expect(approved.ok).toBe(true);
+    const after = await managerView();
+    expect([after.state, after.approvedOn, after.approvedBy, after.actions.markSent, after.actions.edit]).toEqual(['approved', '2027-03-10', 'Hana Aziz', true, false]);
+  });
+
+  it('exports the pack as PDF in English, Arabic and both side by side, and as Word', async () => {
+    for (const [format, language] of [['pdf', 'en'], ['pdf', 'ar'], ['pdf', 'both'], ['docx', 'en']] as const) {
+      const link = await p.api('hana').closurePack.exportLink.mutate({ id: pack, format, language });
+      if (!link.ok) throw new Error('every item holds');
+      const res = await fetchPath(link.url);
+      expect([format, language, res.status, res.headers.get('content-type')]).toEqual([format, language, 200, format === 'pdf' ? 'application/pdf' : expect.stringContaining('wordprocessingml')]);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      expect(bytes.byteLength).toBeGreaterThan(1000);
+    }
+  });
+
+  it('builds the package: the pack’s PDF, the 9 items in the folders the index names with the same SHA-256, and an index for Qamar with nothing internal', async () => {
+    const asked = await p.api('hana').closurePack.requestPackage.mutate({ id: pack, language: 'en' });
+    expect(asked.ok).toBe(true);
+    await p.built.worker.drain();
+    const ready = (await p.api('hana').closurePack.packages.query({ id: pack }))[0]!;
+    expect([ready.state, ready.items]).toEqual(['ready', 9]);
+    const zip = unzipSync(new Uint8Array(await (await fetchPath(ready.download!)).arrayBuffer()));
+    const names = Object.keys(zip).sort();
+    expect(names).toContain('Handover and acceptance.pdf');
+    expect(names).toContain('Index.xlsx');
+    expect(names).toContain('Index.pdf');
+    const index = readXlsx(zip['Index.xlsx']!);
+    if (!index.ok) throw new Error('the index reads');
+    const rows = index.sheets[0]!.rows.map((r) => r.map((c) => (c && typeof c === 'object' && 'value' in c ? c.value : c)));
+    expect(rows[0]![0]).toBe('For Qamar Health Cluster');
+    const header = rows[3]!.map(String);
+    const listed = rows.slice(4).filter((r) => r.length > 1);
+    expect(listed).toHaveLength(9);
+    const sha = header.indexOf('SHA-256 in the package');
+    const path = header.indexOf('Path in the package');
+    for (const r of listed) {
+      const bytes = zip[String(r[path])]!;
+      expect([r[path], createHash('sha256').update(bytes).digest('hex')]).toEqual([r[path], String(r[sha])]);
+    }
+    // Nothing but the pack's own file, its 9 items and the index: no register export, no file outside the pack, no "Internal".
+    expect(names.length).toBe(12);
+    expect(JSON.stringify(rows)).not.toMatch(/Internal/);
+    const photo = listed.find((r) => String(r[path]).includes('Go-live day'))!;
+    expect(String(photo[path])).toMatch(/^Files\//);
+  });
+
+  it('removes the package’s file after its seven days and marks it expired', async () => {
+    const [ready] = (await p.owner.query("select file_key from closure_pack_export where pack_id = $1 and state = 'ready'", [pack])).rows as { file_key: string }[];
+    const when = new Date(Date.now() - 3600 * 1000);
+    for (const entry of await readdir(p.env.FILE_STORAGE_DIR, { recursive: true, withFileTypes: true })) {
+      if (entry.isFile()) await utimes(path.join(entry.parentPath, entry.name), when, when);
+    }
+    await p.owner.query("update closure_pack_export set expires_at = now() - interval '1 minute' where pack_id = $1", [pack]);
+    expect(await p.built.worker.sweepPackages()).toBe(1);
+    expect((await p.api('hana').closurePack.packages.query({ id: pack })).map((x) => [x.state, x.download])).toEqual([['expired', null]]);
+    await expect(new LocalEncryptedStore(p.env.FILE_STORAGE_DIR, p.env.FILE_ENCRYPTION_KEY).get(ready!.file_key)).rejects.toThrow();
+  });
+});
+
+describe('sending and reading (gate item 8)', () => {
+  it('refuses ticking the team, as the pack holds payments, and marks it sent to Salma Rahman with the sponsor ticked', async () => {
+    const options = await p.api('hana').closurePack.sendOptions.query({ id: pack });
+    expect(options.refusals).toEqual([
+      { role: 'team', reason: 'payments' },
+      { role: 'team', reason: 'changes' },
+      { role: 'observer', reason: 'payments' },
+      { role: 'observer', reason: 'changes' },
+    ].sort((a, b) => (a.role === b.role ? a.reason.localeCompare(b.reason) : a.role === 'team' ? -1 : 1)));
+    expect(options.people.map((x) => x.name)).toEqual(['Salma Rahman']);
+    const v = await managerView();
+    const salma = options.people[0]!.id;
+    const team = await p.api('hana').closurePack.markSent.mutate({ id: pack, version: v.version, sentOn: '2027-03-10', share: ['team'], recipients: [salma] }).catch((e: unknown) => e);
+    expect(message(team)).toBe('shareRefused');
+    expect(await p.api('hana').closurePack.markSent.mutate({ id: pack, version: v.version, sentOn: '2027-03-10', share: ['sponsor'], recipients: [salma] })).toMatchObject({ ok: true });
+    expect((await managerView()).state).toBe('sent');
+  });
+
+  it('gives Salma the pack from Reports → Sent, with the photo through it, while Documents still does not list it and its own file stays hers to be refused', async () => {
+    const sent = await p.api('salma').reports.list.query({ projectId: p.qlr.project, view: 'sent' });
+    expect(sent.others.map((o) => [o.kind, o.title])).toEqual([['closure_pack', 'Closure pack 1 to Qamar Health Cluster']]);
+    const v = await get('salma');
+    if (v.view !== 'shared') throw new Error('Salma reads the sent pack');
+    expect([v.items.length, v.canAnswer, v.isParty]).toEqual([9, true, true]);
+    const photo = v.items.find((i) => i.description === 'The results screen at the first clinic on go-live day.')!;
+    const res = await fetchPath(photo.url);
+    expect(res.status).toBe(200);
+    expect(createHash('sha256').update(new Uint8Array(await res.arrayBuffer())).digest('hex')).toBe((await p.owner.query('select sha256 from source_document where id = $1', [p.qlr.files.photo])).rows[0].sha256);
+    const report = v.items.find((i) => i.type === 'outgoing' && i.kind === 'report')!;
+    expect((await fetchPath(report.url)).headers.get('content-type')).toBe('application/pdf');
+    expect((await p.api('salma').archive.items.query({ projectId: p.qlr.project })).items.some((i) => i.id === p.qlr.files.photo)).toBe(false);
+    expect(code(await p.api('salma').archive.file.query({ id: p.qlr.files.photo }).catch((e: unknown) => e))).toMatch(/NOT_FOUND|FORBIDDEN/);
+  });
+
+  it('lets Omar, the sponsor ticked, read it, and Yousef see nothing of it', async () => {
+    expect((await get('omar')).view).toBe('shared');
+    expect(code(await get('yousef').catch((e: unknown) => e))).toBe('NOT_FOUND');
+    expect((await p.api('yousef').reports.list.query({ projectId: p.qlr.project, view: 'sent' })).others).toEqual([]);
+  });
+});
+
+describe('the answer (gate item 9, first run)', () => {
+  it('records Salma’s acceptance on 15 March 2027 and meets closing’s handover from it', async () => {
+    p.day('2027-03-15');
+    await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: null });
+    const v = await managerView();
+    expect([v.state, v.answer]).toEqual(['accepted', { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', via: 'app', reason: null }]);
+    // The photo's page says how far the pack got.
+    expect((await p.api('hana').archive.file.query({ id: p.qlr.files.photo })).packs).toEqual([
+      { id: pack, number: 1, party: 'Qamar Health Cluster', state: 'accepted', sentOn: v.sentOn, answeredOn: '2027-03-15' },
+    ]);
+    // Salma's own page says what the managers' says: accepted in the app, and by whom.
+    const own = await get('salma');
+    if (own.view !== 'shared') throw new Error('Salma reads the sent pack');
+    expect([own.state, own.outcome]).toEqual(['accepted', { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', reason: null }]);
+    const readiness = await p.api('hana').readiness.get.query({ projectId: p.qlr.project });
+    if (!readiness.visible) throw new Error('Hana reads readiness');
+    const handover = readiness.lists.find((l) => l.stage === 'closing')!.items.find((i) => i.key === 'handover')!;
+    expect(handover).toMatchObject({ status: 'ready', reason: 'handover_met', handover: { on: '2027-03-15', party: 'Qamar Health Cluster', via: 'app' } });
+    // Answered once; the archive check asks no signed copy of a pack accepted in the app.
+    expect(message(await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: null }).catch((e: unknown) => e))).toBe('alreadyAnswered');
+    const check = await p.api('hana').archive.check.query({ projectId: p.qlr.project });
+    const signed = check.lines.find((l) => l.check === 'signed_copy_missing')!;
+    expect(signed.items.map((i) => i.label)).not.toContain('Closure pack 1 to Qamar Health Cluster');
+  });
+});

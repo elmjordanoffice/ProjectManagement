@@ -13,7 +13,7 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { formatNumber, formatPercent, interpolate, pluralise } from '@almodeer/i18n';
+import { formatPercent, interpolate } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -28,6 +28,7 @@ import { dayNumber, isoOf } from '../plan/scale';
 import { alpha } from '../plan/Timeline';
 import { loadLevel, weeksToFit, WEEKS_MIN, type LoadLevel } from './load';
 import { TaskRow } from './TaskRow';
+import { weekLoad } from '../visuals/names';
 
 const NAME_WIDTH = 200;
 const CELL_WIDTH = 104;
@@ -119,8 +120,7 @@ export function Workload({ snapshot }: { snapshot: PlanSnapshot }) {
                     const selected = chosen?.personId === person.personId && chosen.week === i;
                     // A week given exactly its working days says "Full" (UX-63).
                     const percent = level === 'full' ? t.m.tasks.full : formatPercent(t.locale, cell.percent / 100);
-                    // "10 days · 5 free": the work given, then the room there was, never "10 of 5".
-                    const load = pluralise(t.locale, t.m.tasks.capacity, cell.assignedDays, { capacity: formatNumber(t.locale, cell.capacityDays) });
+                    const load = weekLoad(t, { assigned: cell.assignedDays, capacity: cell.capacityDays });
                     // The spoken name starts with what the cell shows, then says whose week it is.
                     const label = interpolate(t.m.tasks.cellLabel, { percent, days: load, name: person.name, date: day(t.locale, weeks[i]!.start) });
                     return (
@@ -152,17 +152,15 @@ export function Workload({ snapshot }: { snapshot: PlanSnapshot }) {
                           }}
                         >
                           {cell.assignedDays > 0 ? (
-                            // One piece of text on three lines: the share, the days given, the days free. A narrow
-                            // week wraps rather than cutting a line short, and the line breaks keep "Full" and "5 days"
+                            // One piece of text: the share, then the days of work against the days there are. A narrow
+                            // week wraps rather than cutting a line short, and the line break keeps "Full" and the days
                             // apart, so what the cell shows still reads as the start of its spoken name.
                             <Text variant="caption" tabular>
                               <Text variant="footnote" weight="700" tabular>
                                 {percent}
                               </Text>
                               {'\n'}
-                              {pluralise(t.locale, t.m.tasks.daysGiven, cell.assignedDays)}
-                              {'\n'}
-                              {interpolate(t.m.tasks.daysFree, { capacity: formatNumber(t.locale, cell.capacityDays) })}
+                              {load}
                             </Text>
                           ) : (
                             <Text variant="caption" tone="muted" tabular>
@@ -313,13 +311,13 @@ function PhoneWorkload({ snapshot, data, onOffset }: { snapshot: PlanSnapshot; d
   );
 }
 
-/** A person or a week on the phone: the load as a bar, the percent, and the days given against the days free. */
+/** A person or a week on the phone: the load as a bar, the percent, and the days of work against the days there are. */
 function LoadRow({ title, detail, cell, selected, onPress }: { title: string; detail?: string | null; cell: Cell; selected: boolean; onPress: () => void }) {
   const t = useTheme();
   const level = loadLevel(cell);
   const fill = level === 'over' ? t.c.red : level === 'full' ? t.c.inkMuted : t.c.selectionFill;
   const percent = level === 'full' ? t.m.tasks.full : formatPercent(t.locale, cell.percent / 100);
-  const load = pluralise(t.locale, t.m.tasks.capacity, cell.assignedDays, { capacity: formatNumber(t.locale, cell.capacityDays) });
+  const load = weekLoad(t, { assigned: cell.assignedDays, capacity: cell.capacityDays });
   return (
     <Press
       role="button"

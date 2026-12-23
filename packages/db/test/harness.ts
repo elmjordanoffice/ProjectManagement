@@ -3,8 +3,16 @@ import pg from 'pg';
 import { setup } from '../scripts/setup';
 import { roleUrl } from '../scripts/env';
 import { seedDemo, DEMO } from '../seed/demo';
+import { insertOtherBenefits } from './benefits-fixture';
 
-export const TEST_DB = process.env.PG_TEST_DATABASE ?? 'almodeer_test';
+/**
+ * The test database. Each file makes it afresh, so two files must never share one at the same time: the
+ * root configuration runs them one at a time, and where they run side by side (vitest started without it,
+ * from a package's folder) each worker past the first has a database of its own.
+ */
+const BASE_DB = process.env.PG_TEST_DATABASE ?? 'almodeer_test';
+const WORKER = process.env.VITEST_POOL_ID;
+export const TEST_DB = WORKER && WORKER !== '1' ? `${BASE_DB}_w${WORKER}` : BASE_DB;
 
 export const OTHER = {
   org: '01a2309f-0000-7000-8000-000000000001',
@@ -37,6 +45,68 @@ export const OTHER = {
   action: '01a2309f-0000-7000-8000-00000000001c',
   actionEvent: '01a2309f-0000-7000-8000-00000000001d',
   clientParty: '01a2309f-0000-7000-8000-00000000001e',
+  entry: '01a2309f-0000-7000-8000-00000000001f',
+  stakeholder: '01a2309f-0000-7000-8000-000000000020',
+  assessment: '01a2309f-0000-7000-8000-000000000021',
+  letter: '01a2309f-0000-7000-8000-000000000022',
+  message: '01a2309f-0000-7000-8000-000000000023',
+  check: '01a2309f-0000-7000-8000-000000000024',
+  proposal: '01a2309f-0000-7000-8000-000000000025',
+  line: '01a2309f-0000-7000-8000-000000000026',
+  costImport: '01a2309f-0000-7000-8000-000000000027',
+  cost: '01a2309f-0000-7000-8000-000000000028',
+  change: '01a2309f-0000-7000-8000-000000000029',
+  decision: '01a2309f-0000-7000-8000-00000000002a',
+  link: '01a2309f-0000-7000-8000-00000000002b',
+  gap: '01a2309f-0000-7000-8000-00000000002c',
+  snapshot: '01a2309f-0000-7000-8000-00000000002d',
+  note: '01a2309f-0000-7000-8000-00000000002e',
+  template: '01a2309f-0000-7000-8000-00000000002f',
+  report: '01a2309f-0000-7000-8000-000000000030',
+  figure: '01a2309f-0000-7000-8000-000000000031',
+  reportLink: '01a2309f-0000-7000-8000-000000000032',
+  savedReport: '01a2309f-0000-7000-8000-000000000033',
+  comment: '01a2309f-0000-7000-8000-000000000034',
+  reportQuestion: '01a2309f-0000-7000-8000-000000000035',
+  sprint: '01a2309f-0000-7000-8000-000000000036',
+  release: '01a2309f-0000-7000-8000-000000000037',
+  story: '01a2309f-0000-7000-8000-000000000038',
+  share: '01a2309f-0000-7000-8000-000000000039',
+  itemAcceptance: '01a2309f-0000-7000-8000-00000000003a',
+  standup: '01a2309f-0000-7000-8000-00000000003b',
+  review: '01a2309f-0000-7000-8000-00000000003c',
+  feedback: '01a2309f-0000-7000-8000-00000000003d',
+  retrospective: '01a2309f-0000-7000-8000-00000000003e',
+  retroNote: '01a2309f-0000-7000-8000-00000000003f',
+  projectTemplate: '01a2309f-0000-7000-8000-000000000040',
+  jiraImport: '01a2309f-0000-7000-8000-0000000000d1',
+  askQuestion: '01a2309f-0000-7000-8000-0000000000d2',
+  lesson: '01a2309f-0000-7000-8000-0000000000e1',
+  knowledgeItem: '01a2309f-0000-7000-8000-0000000000e2',
+  knowledgeLink: '01a2309f-0000-7000-8000-0000000000e3',
+  lessonOffer: '01a2309f-0000-7000-8000-0000000000e4',
+  archiveEvent: '01a2309f-0000-7000-8000-0000000000d6',
+  archiveExport: '01a2309f-0000-7000-8000-0000000000d7',
+  tombstone: '01a2309f-0000-7000-8000-0000000000d8',
+  deletedProject: '01a2309f-0000-7000-8000-0000000000d9',
+  scenario: '01a2309f-0000-7000-8000-0000000000f1',
+  penaltyAnchor: '01a2309f-0000-7000-8000-0000000000f3',
+  // Phase 4b: the rehearsal room (migration 0103).
+  rehearsal: '01a2309f-0000-7000-8000-0000000004b1',
+  rehearsalSign: '01a2309f-0000-7000-8000-0000000004b2',
+  rehearsalWay: '01a2309f-0000-7000-8000-0000000004b3',
+  rehearsalAnswer: '01a2309f-0000-7000-8000-0000000004b4',
+  rehearsalDismissal: '01a2309f-0000-7000-8000-0000000004b5',
+  notHeardAnswer: '01a2309f-0000-7000-8000-0000000000f4',
+  privateReview: '01a2309f-0000-7000-8000-0000000000f5',
+  privateReviewMade: '01a2309f-0000-7000-8000-0000000000f6',
+  // Phase 5c: the portfolio (migration 0110).
+  portfolioFigures: '01a2309f-0000-7000-8000-0000000005c1',
+  // Phase 5a: a closure pack, one item, its link and its package (migration 0108).
+  closurePack: '01a2309f-0000-7000-8000-0000000005a1',
+  closurePackItem: '01a2309f-0000-7000-8000-0000000005a2',
+  closurePackLink: '01a2309f-0000-7000-8000-0000000005a3',
+  closurePackExport: '01a2309f-0000-7000-8000-0000000005a4',
 } as const;
 
 /** A reading of the demo contract written by the test harness (not by Deputy), so access rules have rows to act on. */
@@ -137,6 +207,15 @@ export async function prepareTestDatabase(): Promise<void> {
     await insertPlanSet(c);
     await insertCommitments(c);
     await insertLiving(c);
+    await insertRegisters(c);
+    await insertReports(c);
+    await insertAgile(c);
+    await insertKnowledge(c);
+    await insertWhatIf(c);
+    await insertForesight(c);
+    await insertPortfolio(c);
+    await insertOtherBenefits(c, { org: OTHER.org, project: OTHER.project, person: OTHER.person, userId: OTHER.pm.id });
+    await insertClosure(c);
     const p = await c.query('select id, text from passage where document_id = $1 and length(text) > 40 order by ordinal limit 1', [DEMO.docContract]);
     READING.passage = p.rows[0].id;
     READING.quote = (p.rows[0].text as string).slice(0, 30);
@@ -272,6 +351,345 @@ async function insertLiving(c: pg.Client): Promise<void> {
   ]);
 }
 
+/**
+ * One row of each register table for the other organisation (step 3b): a confirmed risk with a
+ * proposed change and a link, a stakeholder with an assessment, a letter of the matrix, a message, a
+ * quality check, a budget line with a typed and an imported cost, a change request, a decision and a
+ * dismissed gap check.
+ */
+async function insertRegisters(c: pg.Client): Promise<void> {
+  const base = [OTHER.org, OTHER.project];
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into register_entry (id, org_id, project_id, kind, title, owner_person_id, status, raised_on, fields, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, 'risk', 'Other risk', $4, 'open', '2027-03-01', '{}', 'confirmed', 'manager', $5, $5)`,
+    [OTHER.entry, ...base, OTHER.person, by],
+  );
+  await c.query(
+    `insert into stakeholder (id, org_id, project_id, person_id, party_id, role, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, $4, $5, 'Other role', 'confirmed', 'team', $6, $6)`,
+    [OTHER.stakeholder, ...base, OTHER.person, OTHER.party, by],
+  );
+  await c.query(
+    "insert into stakeholder_assessment (id, org_id, project_id, stakeholder_id, attitude, needs, assessed_by) values ($1, $2, $3, $4, 'neutral', 'Other needs', $5)",
+    [OTHER.assessment, ...base, OTHER.stakeholder, by],
+  );
+  await c.query(
+    `insert into raci_assignment (id, org_id, project_id, subject_kind, task_id, person_id, letter, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, 'task', $4, $5, 'A', 'confirmed', 'manager', $6, $6)`,
+    [OTHER.letter, ...base, OTHER.taskA, OTHER.person, by],
+  );
+  await c.query(
+    `insert into communication_item (id, org_id, project_id, what, owner_person_id, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, 'Other message', $4, 'confirmed', 'manager', $5, $5)`,
+    [OTHER.message, ...base, OTHER.person, by],
+  );
+  await c.query(
+    `insert into quality_check (id, org_id, project_id, subject_kind, task_id, check_text, state, origin, confirmed_by, created_by)
+     values ($1, $2, $3, 'task', $4, 'Other check', 'confirmed', 'manager', $5, $5)`,
+    [OTHER.check, ...base, OTHER.taskA, by],
+  );
+  await c.query(
+    `insert into register_proposal (id, org_id, project_id, subject_table, subject_id, read_version, action, changes, reason, origin, created_by)
+     values ($1, $2, $3, 'register_entry', $4, 1, 'change', '{"title": "Other proposal"}', 'Other reason', 'deputy', $5)`,
+    [OTHER.proposal, ...base, OTHER.entry, by],
+  );
+  await c.query("insert into budget_line (id, org_id, project_id, name, planned_minor, task_id, created_by) values ($1, $2, $3, 'Other line', 100000, $4, $5)", [
+    OTHER.line, ...base, OTHER.taskA, by,
+  ]);
+  await c.query(
+    `insert into cost_import (id, org_id, project_id, file_key, sha256, file_name, mapping, rows_read, rows_kept, imported_by)
+     values ($1, $2, $3, 'other/costs', repeat('b', 64), 'other.xlsx', '{}', 2, 1, $4)`,
+    [OTHER.costImport, ...base, by],
+  );
+  await c.query(
+    `insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, source, import_id, created_by)
+     values ($1, $2, $3, $4, 5000, '2027-03-01', 'Other cost', 'import', $5, $6)`,
+    [OTHER.cost, ...base, OTHER.line, OTHER.costImport, by],
+  );
+  await c.query(
+    "insert into cost_entry (id, org_id, project_id, line_id, amount_minor, incurred_on, description, created_by) values (app.uuidv7(), $1, $2, $3, 7000, '2027-03-02', 'Other typed cost', $4)",
+    [...base, OTHER.line, by],
+  );
+  await c.query("insert into change_request (id, org_id, project_id, origin, request, received_on, created_by) values ($1, $2, $3, 'client', 'Other request', '2027-03-01', $4)", [
+    OTHER.change, ...base, by,
+  ]);
+  await c.query(
+    `insert into decision (id, org_id, project_id, kind, question, change_request_id, options, raised_on, created_by)
+     values ($1, $2, $3, 'request', 'Other question?', $4, '[{"id": "a", "label": "Other option", "origin": "code", "consequence": null}]', '2027-03-01', $5)`,
+    [OTHER.decision, ...base, OTHER.change, by],
+  );
+  await c.query(
+    "insert into record_link (id, org_id, project_id, from_type, from_id, to_type, to_id, relation, created_by) values ($1, $2, $3, 'register_entry', $4, 'plan_task', $5, 'threatens', $6)",
+    [OTHER.link, ...base, OTHER.entry, OTHER.taskA, by],
+  );
+  await c.query(
+    "insert into gap_check_answer (id, org_id, project_id, check_code, subject_key, fingerprint, reason, answered_by) values ($1, $2, $3, 'risk_without_response', $4, repeat('c', 64), 'Other reason', $5)",
+    [OTHER.gap, ...base, OTHER.entry, by],
+  );
+}
+
+/**
+ * One row of each table of step 3c for the other organisation: a status snapshot with its note, a
+ * person's "Since you last looked", a report template, a draft report with a figure and a live link,
+ * a saved custom report, a comment on the status, and a question in words waiting for Deputy.
+ */
+async function insertReports(c: pg.Client): Promise<void> {
+  const base = [OTHER.org, OTHER.project];
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into status_snapshot (id, org_id, project_id, status, since_on, computed_on, rule_version, evidence_key)
+     values ($1, $2, $3, 'on_track', '2027-03-01', '2027-03-10', 1, repeat('a', 64))`,
+    [OTHER.snapshot, ...base],
+  );
+  await c.query("insert into status_note (id, org_id, project_id, snapshot_id, body, written_by) values ($1, $2, $3, $4, 'Other note', $5)", [
+    OTHER.note, ...base, OTHER.snapshot, by,
+  ]);
+  await c.query("insert into last_seen (org_id, project_id, user_id, space, seen_at) values ($1, $2, $3, 'today', now())", [...base, by]);
+  await c.query(
+    `insert into report_template (id, org_id, name, file_key, sha256, file_type, fields, language, uploaded_by)
+     values ($1, $2, 'Other template', 'other/template', repeat('c', 64), 'docx', '{org.name}', 'en', $3)`,
+    [OTHER.template, OTHER.org, by],
+  );
+  await c.query(
+    `insert into outgoing (id, org_id, project_id, kind, title, language, content, created_by) values ($1, $2, $3, 'report', 'Other report', 'en', '{"kind": "report"}', $4)`,
+    [OTHER.report, ...base, by],
+  );
+  await c.query("insert into report (outgoing_id, org_id, project_id, kind, audience, template_id) values ($1, $2, $3, 'weekly_status', 'team', $4)", [
+    OTHER.report, ...base, OTHER.template,
+  ]);
+  await c.query(
+    `insert into report_figure (id, org_id, project_id, report_id, key, label, unit, source, computed)
+     values ($1, $2, $3, $4, 'tasks.done', 'Tasks done', 'count', '{"measure": "tasks"}', '3')`,
+    [OTHER.figure, ...base, OTHER.report],
+  );
+  await c.query(
+    `insert into report_link (id, org_id, project_id, report_id, token_hash, approval_hash, expires_at, created_by)
+     values ($1, $2, $3, $4, repeat('d', 64), repeat('e', 64), now() + interval '30 days', $5)`,
+    [OTHER.reportLink, ...base, OTHER.report, by],
+  );
+  await c.query(
+    `insert into saved_report (id, org_id, project_id, owner_id, name, query, catalogue_version)
+     values ($1, $2, $3, $4, 'Other saved report', '{"measures": ["tasks"], "period": "this_month"}', 1)`,
+    [OTHER.savedReport, ...base, by],
+  );
+  await c.query("insert into comment (id, org_id, project_id, subject_type, subject_id, author_id, body) values ($1, $2, $3, 'status_snapshot', $4, $5, 'Other comment')", [
+    OTHER.comment, ...base, OTHER.snapshot, by,
+  ]);
+  await c.query("insert into report_question (id, org_id, project_id, asked_by, request) values ($1, $2, $3, $4, 'Other question')", [OTHER.reportQuestion, ...base, by]);
+  await c.query("insert into ask_question (id, org_id, project_id, asked_by, scope, question, language) values ($1, $2, $3, $4, 'project', 'Other asked question', 'en')", [
+    OTHER.askQuestion, ...base, by,
+  ]);
+}
+
+/**
+ * One row of each table of step 3f for the other organisation: its project's work runs in sprints, with
+ * a board, a sprint that has started, a release, a story in both with its history, an answer, a share,
+ * a stand-up answer, a review with a feedback line, a retrospective with a note, and a project template.
+ */
+async function insertAgile(c: pg.Client): Promise<void> {
+  const base = [OTHER.org, OTHER.project];
+  const by = OTHER.pm.id;
+  // As the other organisation's project manager, so the story takes its column as a manager's would.
+  await c.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [by, OTHER.org]);
+  await c.query("update project set approach = 'agile', approach_chosen_at = now(), approach_chosen_by = $2 where id = $1", [OTHER.project, by]);
+  await c.query('insert into agile_setup (project_id, org_id) values ($1, $2)', [OTHER.project, OTHER.org]);
+  await c.query(
+    `insert into board_column (id, org_id, project_id, position, preset, category)
+     values (app.uuidv7(), $1, $2, 0, 'to_do', 'not_started'), (app.uuidv7(), $1, $2, 1, 'in_progress', 'in_progress'), (app.uuidv7(), $1, $2, 2, 'done', 'done')`,
+    base,
+  );
+  await c.query("insert into sprint (id, org_id, project_id, number, starts_on, ends_on, created_by) values ($1, $2, $3, 1, '2027-03-07', '2027-03-18', $4)", [
+    OTHER.sprint, ...base, by,
+  ]);
+  await c.query("insert into release (id, org_id, project_id, number, planned_on, created_by) values ($1, $2, $3, 1, '2027-04-01', $4)", [OTHER.release, ...base, by]);
+  await c.query(
+    "insert into plan_task (id, org_id, project_id, position, name, duration, kind, estimate, sprint_id, release_id, created_by) values ($1, $2, $3, 4096, 'Other story', 1, 'story', 3, $4, $5, $6)",
+    [OTHER.story, ...base, OTHER.sprint, OTHER.release, by],
+  );
+  await c.query(
+    `update sprint set state = 'active', started_by = $2, started_at = now(), started_on = '2027-03-07', planned_items = 1, planned_points = 3,
+       planned_unestimated = 0 where id = $1`,
+    [OTHER.sprint, by],
+  );
+  await c.query(
+    `insert into item_acceptance (id, org_id, project_id, task_id, outcome, reason, product_owner_id, recorded_by, evidence, on_day)
+     values ($1, $2, $3, $4, 'returned', 'Other reason', $5, $6, 'in_app', '2027-03-10')`,
+    [OTHER.itemAcceptance, ...base, OTHER.story, OTHER.person, by],
+  );
+  await c.query("insert into backlog_share (id, org_id, project_id, party_id, subject, task_id, shared_by) values ($1, $2, $3, $4, 'item', $5, $6)", [
+    OTHER.share, ...base, OTHER.clientParty, OTHER.story, by,
+  ]);
+  await c.query(
+    `insert into standup_answer (id, org_id, project_id, sprint_id, person_id, on_day, today_line, stuck, recorded_by, as_told)
+     values ($1, $2, $3, $4, $5, '2027-03-10', 'Other line', $6, $7, true)`,
+    [OTHER.standup, ...base, OTHER.sprint, OTHER.person, JSON.stringify([{ taskId: OTHER.story, line: 'Other stuck line' }]), by],
+  );
+  await c.query("insert into sprint_review (id, org_id, project_id, sprint_id, held_on, people, recorded_by) values ($1, $2, $3, $4, '2027-03-18', $5, $6)", [
+    OTHER.review, ...base, OTHER.sprint, [OTHER.person], by,
+  ]);
+  await c.query("insert into review_feedback (id, org_id, project_id, review_id, line, from_person_id, created_by) values ($1, $2, $3, $4, 'Other feedback', $5, $6)", [
+    OTHER.feedback, ...base, OTHER.review, OTHER.person, by,
+  ]);
+  await c.query("insert into retrospective (id, org_id, project_id, sprint_id, held_on, recorded_by) values ($1, $2, $3, $4, '2027-03-18', $5)", [
+    OTHER.retrospective, ...base, OTHER.sprint, by,
+  ]);
+  await c.query("insert into retro_note (id, org_id, project_id, retrospective_id, list, body, author_id) values ($1, $2, $3, $4, 'helped', 'Other note', $5)", [
+    OTHER.retroNote, ...base, OTHER.retrospective, by,
+  ]);
+  await c.query("insert into project_template (id, org_id, name, approach, outline, links, made_from, made_by) values ($1, $2, 'Other template', 'predictive', $3, '[]', $4, $5)", [
+    OTHER.projectTemplate, OTHER.org, JSON.stringify([{ name: 'Other phase', level: 0, kind: 'task', duration: 5 }]), OTHER.project, by,
+  ]);
+  // Step 3f-b: a Jira import that brought the story in.
+  await c.query(
+    `insert into jira_import (id, org_id, project_id, file_key, sha256, file_name, format, choices, issues_read, issues_imported, issues_here, left_out, tasks, imported_by)
+     values ($1, $2, $3, $4, repeat('b', 64), 'other-jira.csv', 'csv', '{}', 1, 1, 0, '{}', $5, $6)`,
+    [OTHER.jiraImport, ...base, `${OTHER.org}/${'b'.repeat(64)}`, JSON.stringify({ [OTHER.story]: { key: 'OTH-1', version: 1, sprints: ['Other sprint'] } }), by],
+  );
+  // Step 3h-a: an export of its archive, the restoring of its project, and the tombstone of a project it deleted.
+  await c.query("insert into archive_export (id, org_id, project_id, requested_by, language) values ($1, $2, $3, $4, 'en')", [OTHER.archiveExport, ...base, by]);
+  await c.query(
+    "insert into project_archive_event (id, org_id, project_id, event, by_user, on_day, note) values ($1, $2, $3, 'restored', $4, '2027-01-04', 'Other reason.')",
+    [OTHER.archiveEvent, ...base, by],
+  );
+  await c.query("insert into project_tombstone (id, org_id, project_id, name, code, files, records) values ($1, $2, $3, 'Other old project', 'OLD', 0, 1)", [
+    OTHER.tombstone,
+    OTHER.org,
+    OTHER.deletedProject,
+  ]);
+  await c.query("select set_config('app.user_id', '', true), set_config('app.org_id', '', true)");
+}
+
+/**
+ * Phase 4a's time machine for the other organisation: a scenario worked out on its plan, and the
+ * milestone its confirmed delay penalty counts from, so another organisation's scenarios have rows to miss.
+ */
+async function insertWhatIf(c: pg.Client): Promise<void> {
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into scenario (id, org_id, project_id, name, changes, fingerprint, basis, worked_out_on, made_by)
+     values ($1, $2, $3, 'Other scenario', $4, md5('other'), '{}', '2027-03-10', $5)`,
+    [OTHER.scenario, OTHER.org, OTHER.project, JSON.stringify([{ kind: 'duration', taskId: OTHER.taskA, days: 5 }]), by],
+  );
+  // Written by the harness as the table's owner, against the other organisation's one contract fact: app.set_penalty_anchor checks the kind.
+  await c.query('insert into penalty_anchor (id, org_id, project_id, penalty_id, task_id, set_by) values ($1, $2, $3, $4, $5, $6)', [
+    OTHER.penaltyAnchor, OTHER.org, OTHER.project, OTHER.item, OTHER.taskB, by,
+  ]);
+  // What an applied scenario showed (migration 0107), written as the table's owner: only app.keep_applied_scenario writes it in the app.
+  await c.query("insert into scenario_applied (scenario_id, org_id, project_id, applied_at, record) values ($1, $2, $3, now(), '{}')", [OTHER.scenario, OTHER.org, OTHER.project]);
+}
+
+/**
+ * Step 3h-b for the other organisation: a lesson its project shares with its organisation, a Library
+ * guide linked to its contract, and a lesson offered with its answer, so another organisation's
+ * knowledge has rows to miss.
+ */
+async function insertKnowledge(c: pg.Client): Promise<void> {
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into register_entry (id, org_id, project_id, kind, number, title, status, raised_on, fields, state, origin, confirmed_by, confirmed_at, scope,
+       scope_set_by, scope_set_at, tags, created_by)
+     values ($1, $2, $3, 'lesson', 1, 'Other lesson', 'open', '2027-03-01', '{"whatHappened": "Other happened", "learned": null, "nextTime": null}', 'confirmed',
+       'manager', $4, now(), 'organisation', $4, now(), '{other}', $4)`,
+    [OTHER.lesson, OTHER.org, OTHER.project, by],
+  );
+  await c.query(
+    `insert into knowledge_item (id, org_id, kind, title, body, keeper_id, review_on, created_by, updated_by) values ($1, $2, 'guide', 'Other guide', 'Other way of working.', $3, '2028-03-01', $3, $3)`,
+    [OTHER.knowledgeItem, OTHER.org, by],
+  );
+  await c.query(
+    `insert into knowledge_link (id, org_id, item_id, target_type, target_id, target_project_id, created_by) values ($1, $2, $3, 'source_document', $4, $5, $6)`,
+    [OTHER.knowledgeLink, OTHER.org, OTHER.knowledgeItem, OTHER.doc, OTHER.project, by],
+  );
+  await c.query(
+    `insert into lesson_offer (id, org_id, project_id, lesson_id, score, why, offered_on, answer, answered_by) values ($1, $2, $3, $4, 2, '[{"kind": "client", "client": "Other Co"}]', '2027-03-10', 'useful', $5)`,
+    [OTHER.lessonOffer, OTHER.org, OTHER.project, OTHER.lesson, by],
+  );
+  // The rehearsal room (migration 0103): a rehearsal with a sign, a way and an answer, and a dismissed offer.
+  await c.query(
+    `insert into rehearsal (id, org_id, project_id, held_on, held_by, stage, before_work, deputy, ways_state, kept, dropped) values ($1, $2, $3, '2027-03-10', $4, 'initiating', true, true, 'done', 1, 0)`,
+    [OTHER.rehearsal, OTHER.org, OTHER.project, by],
+  );
+  await c.query(
+    `insert into rehearsal_sign (id, org_id, project_id, rehearsal_id, ref, position, key, facts) values ($1, $2, $3, $4, 'S1', 1, 'holidays_missing', '{"source": "Clause 1"}')`,
+    [OTHER.rehearsalSign, OTHER.org, OTHER.project, OTHER.rehearsal],
+  );
+  await c.query(
+    `insert into rehearsal_way (id, org_id, project_id, rehearsal_id, position, title, how, changes, signs) values ($1, $2, $3, $4, 1, 'Other way.', 'Other how.', '[{"text": "Other change"}]', '{S1}')`,
+    [OTHER.rehearsalWay, OTHER.org, OTHER.project, OTHER.rehearsal],
+  );
+  await c.query(
+    `insert into rehearsal_answer (id, org_id, project_id, rehearsal_id, way_id, answer, reason, answered_by, answered_on) values ($1, $2, $3, $4, $5, 'not_likely', 'Other reason.', $6, '2027-03-10')`,
+    [OTHER.rehearsalAnswer, OTHER.org, OTHER.project, OTHER.rehearsal, OTHER.rehearsalWay, by],
+  );
+  await c.query(`insert into rehearsal_dismissal (id, org_id, project_id, stage, dismissed_by) values ($1, $2, $3, 'planning', $4)`, [
+    OTHER.rehearsalDismissal,
+    OTHER.org,
+    OTHER.project,
+    by,
+  ]);
+}
+
+/**
+ * Phase 4b for the other organisation: an answer on its Not heard yet and its manager's private review,
+ * so another organisation's radar and reviews have rows to miss.
+ */
+async function insertForesight(c: pg.Client): Promise<void> {
+  const by = OTHER.pm.id;
+  await c.query(
+    `insert into not_heard_answer (id, org_id, project_id, line_key, answer, note, answered_on, quiet_until, answered_by)
+     values ($1, $2, $3, $4, 'heard', 'Other note', '2027-03-10', '2027-03-24', $5)`,
+    [OTHER.notHeardAnswer, OTHER.org, OTHER.project, `commitment:${OTHER.taskA}`, by],
+  );
+  await c.query(
+    `insert into private_review (id, org_id, project_id, milestone_task_id, occasion, owner_user_id, prepared_on, milestone_on, period_from, period_to, facts)
+     values ($1, $2, $3, $4, 'done', $5, '2027-03-10', '2027-03-01', '2027-01-01', '2027-03-01', '{"early": [], "late": [], "decisions": []}')`,
+    [OTHER.privateReview, OTHER.org, OTHER.project, OTHER.taskA, by],
+  );
+  await c.query(
+    `insert into private_review_made (id, org_id, project_id, owner_user_id, milestone_task_id, occasion, milestone_on) values ($1, $2, $3, $4, $5, 'done', '2027-03-01')`,
+    [OTHER.privateReviewMade, OTHER.org, OTHER.project, by, OTHER.taskA],
+  );
+}
+
+/** Phase 5c for the other organisation: its project's portfolio figures, so the portfolio's isolation checks have a row to miss. */
+async function insertPortfolio(c: pg.Client): Promise<void> {
+  await c.query(
+    `insert into portfolio_figures (id, org_id, project_id, computed_on, figures, evidence_key) values ($1, $2, $3, '2027-03-10', '{"commitmentsOpen": 7, "risksOpen": 2}', repeat('a', 64))`,
+    [OTHER.portfolioFigures, OTHER.org, OTHER.project],
+  );
+}
+
+/**
+ * Phase 5a for the other organisation: a draft closure pack to its client, holding its contract, with a
+ * link and a package, so another organisation's packs have rows to miss. Inserted as the table owner.
+ */
+async function insertClosure(c: pg.Client): Promise<void> {
+  const by = OTHER.pm.id;
+  const base = [OTHER.org, OTHER.project] as const;
+  await c.query(
+    `insert into outgoing (id, org_id, project_id, kind, sequence, title, language, to_party_id, content, content_hash, created_by)
+     values ($1, $2, $3, 'closure_pack', 1, 'Other closure pack', 'en', $4, '{"kind": "closure_pack", "items": []}', repeat('0', 64), $5)`,
+    [OTHER.closurePack, ...base, OTHER.clientParty, by],
+  );
+  await c.query("insert into closure_pack (outgoing_id, org_id, project_id, party_id, number, answer_by) values ($1, $2, $3, $4, 1, '2027-03-24')", [
+    OTHER.closurePack, ...base, OTHER.clientParty,
+  ]);
+  await c.query(
+    `insert into closure_pack_item (id, org_id, project_id, pack_id, place, item_type, item_id, identity, title, kind, lifecycle, dated_on, shared_before, flagged)
+     values ($1, $2, $3, $4, 0, 'source', $5, repeat('d', 64), 'Other contract', 'contract', 'received', '2027-03-01', true, false)`,
+    [OTHER.closurePackItem, ...base, OTHER.closurePack, OTHER.doc],
+  );
+  await c.query(
+    `insert into closure_pack_link (id, org_id, project_id, pack_id, token_hash, approval_hash, expires_at, created_by)
+     values ($1, $2, $3, $4, repeat('e', 64), repeat('f', 64), now() + interval '30 days', $5)`,
+    [OTHER.closurePackLink, ...base, OTHER.closurePack, by],
+  );
+  await c.query("insert into closure_pack_export (id, org_id, project_id, pack_id, requested_by, language, approval_hash) values ($1, $2, $3, $4, $5, 'en', repeat('f', 64))", [
+    OTHER.closurePackExport, ...base, OTHER.closurePack, by,
+  ]);
+}
+
 export type Role = 'app' | 'auth' | 'owner';
 
 /** A connection as one of the database roles, with helpers to run statements in a request context. */
@@ -341,6 +759,7 @@ export const TENANT_TABLES = [
   'extraction_rejection',
   'job',
   'plan_task',
+  'task_progress_event',
   'task_link',
   'task_assignment',
   'task_comment',
@@ -365,6 +784,77 @@ export const TENANT_TABLES = [
   'outgoing_approval',
   'assistant_action',
   'assistant_action_event',
+  'register_entry',
+  'stakeholder',
+  'stakeholder_assessment',
+  'raci_assignment',
+  'communication_item',
+  'quality_check',
+  'register_proposal',
+  'budget_line',
+  'cost_import',
+  'cost_entry',
+  'change_request',
+  'decision',
+  'record_link',
+  'gap_check_answer',
+  'status_snapshot',
+  'status_note',
+  'last_seen',
+  'report_template',
+  'report',
+  'report_figure',
+  'report_link',
+  'saved_report',
+  'comment',
+  'report_question',
+  'project_template',
+  'agile_setup',
+  'board_column',
+  'sprint',
+  'release',
+  'item_state',
+  'item_acceptance',
+  'backlog_share',
+  'standup_answer',
+  'sprint_review',
+  'review_feedback',
+  'retrospective',
+  'retro_note',
+  'jira_import',
+  'ask_question',
+  'knowledge_item',
+  'knowledge_link',
+  'lesson_offer',
+  // Step 3h-a: the archive.
+  'project_archive_event',
+  'archive_export',
+  'project_tombstone',
+  // Phase 4a: the time machine.
+  'scenario',
+  'penalty_anchor',
+  'scenario_applied',
+  // Phase 4b: the rehearsal room.
+  'rehearsal',
+  'rehearsal_sign',
+  'rehearsal_way',
+  'rehearsal_answer',
+  'rehearsal_dismissal',
+  // Phase 4b: Not heard yet's answers and the private review.
+  'not_heard_answer',
+  'private_review',
+  'private_review_made',
+  // Phase 5c: the portfolio.
+  'portfolio_figures',
+  // Phase 5b: benefits after go-live.
+  'benefit_import',
+  'benefit_value',
+  'benefit_verdict',
+  // Phase 5a: the closure pack.
+  'closure_pack',
+  'closure_pack_item',
+  'closure_pack_link',
+  'closure_pack_export',
 ] as const;
 
 export function orgColumn(table: (typeof TENANT_TABLES)[number]): string {

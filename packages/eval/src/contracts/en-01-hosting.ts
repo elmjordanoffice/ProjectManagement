@@ -66,6 +66,11 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
+      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      { kind: 'party', fields: { name: 'Nahr Logistics Company', side: 'client' }, cites: ['~This Agreement is made'] },
+      { kind: 'party', fields: { name: 'Sahab Cloud Services', side: 'supplier' }, cites: ['~This Agreement is made'] },
+      // What the agreement is for and when it starts: a reader might name it or leave it, so neither missed nor extra.
+      { kind: 'agreement', fields: { startDate: '2027-04-01' }, cites: ['2.1'], optional: true },
       { kind: 'scope', fields: { statement: "Host the warehouse management system on dedicated servers in the Dammam data centre", boundary: 'included' }, cites: ['1.1'] },
       { kind: 'scope', fields: { statement: 'Migrate the existing system and data to the hosted environment', boundary: 'included' }, cites: ['1.2'] },
       { kind: 'scope', fields: { statement: 'Back up all Customer data daily, keeping each backup thirty days', boundary: 'included' }, cites: ['1.3'] },

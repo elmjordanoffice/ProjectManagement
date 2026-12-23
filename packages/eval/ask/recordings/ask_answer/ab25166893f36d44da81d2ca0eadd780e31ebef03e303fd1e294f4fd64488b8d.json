@@ -1,0 +1,29 @@
+{
+  "key": "ab25166893f36d44da81d2ca0eadd780e31ebef03e303fd1e294f4fd64488b8d",
+  "task": "ask_answer",
+  "promptVersion": "ask-answer-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.809Z",
+  "output": {
+    "outcome": "answer",
+    "refusal": null,
+    "place": "none",
+    "sentences": [
+      {
+        "text": "يرسل الطرف الأول قوائم المتدربين قبل بدء كل مجموعة بـ١٠ أيام على الأقل وفق البند ٣-١.",
+        "sources": [
+          {
+            "item": "S1",
+            "quote": "قبل بدء كل مجموعة بعشرة (١٠) أيام على الأقل"
+          }
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

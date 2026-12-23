@@ -3,6 +3,7 @@ import { WORK_PARTS } from '@almodeer/charts';
 import type { Commitment } from '../commitments/data';
 import type { PlanSnapshot } from '../plan/data';
 import { workState } from '../overview/answers';
+import { visibleRows } from '../plan/visibleRows';
 import {
   activeCount,
   filterFacts,
@@ -122,16 +123,36 @@ describe('what the filter keeps', () => {
   });
 });
 
+describe('the Late filter', () => {
+  // Late by its due date; behind on its own work; held up behind late work; past only its planned day; done.
+  const rows = [
+    { id: 'late', late: true },
+    { id: 'lateAndWaiting', late: true, waiting: true },
+    { id: 'behind', progress: 'behind' },
+    { id: 'pastItsDay', progress: 'late' },
+    { id: 'done', status: 'done', progress: 'done' },
+  ].map((x) => ({ parentId: null, status: 'not_started', critical: false, ready: true, start: '2027-02-01', finish: '2027-03-01', due: '2027-03-20', assignees: [], waitingOn: [], late: false, waiting: false, ...x }));
+  const snapshot = { tasks: rows, people: [], counts: { late: 2 } } as unknown as PlanSnapshot;
+
+  it('keeps exactly the tasks the plan counts as late, and none only behind or past its planned day', () => {
+    const facts = filterFacts(snapshot, new Set());
+    const kept = snapshot.tasks.filter((x) => keeps(facts.task(x), with_({ switches: ['late'] }), today, week));
+    expect(kept.map((x) => x.id)).toEqual(['late', 'lateAndWaiting']);
+    expect(kept.length).toBe(snapshot.counts.late);
+    expect(visibleRows(snapshot.tasks, new Set(), 'late', null).map((x) => x.id)).toEqual(['late', 'lateAndWaiting']);
+  });
+});
+
 describe('a part of the work bar opening the commitments list', () => {
-  // As on the demo at 10 March 2027: done, moving, late for three reasons, at risk for three, and work that starts later.
+  // Done, on track, late, at risk for every reason but being late, and work that starts later.
   const commitments: Commitment[] = [];
   const tasks: Pick<PlanSnapshot['tasks'][number], 'id' | 'parentId' | 'status' | 'critical' | 'ready' | 'start'>[] = [];
   const add = (id: string, start: string, over: Partial<Commitment> = {}) => {
-    commitments.push({ taskId: id, name: id, kept: false, reasons: [], percentComplete: 0, owners: [], owedToPartyId: null, due: '2027-04-01', overdue: false, confidence: null, ...over } as unknown as Commitment);
+    commitments.push({ taskId: id, name: id, kept: false, reasons: [], percentComplete: 0, owners: [], owedToPartyId: null, due: '2027-04-01', overdue: false, confidence: null, start, ...over } as unknown as Commitment);
     tasks.push({ id, parentId: null, status: over.kept ? 'done' : 'not_started', critical: false, ready: true, start });
   };
   for (let i = 0; i < 4; i++) add(`done${i}`, '2027-01-10', { kept: true, percentComplete: 100 });
-  add('moving', '2027-03-01', { percentComplete: 40 });
+  add('onTrack', '2027-03-01', { percentComplete: 40 });
   add('notYetProgressed', '2027-03-08');
   for (let i = 0; i < 5; i++) add(`overdue${i}`, '2027-02-01', { reasons: ['overdue'], overdue: true });
   add('landsLate', '2027-03-01', { reasons: ['lands_late'] });
@@ -142,11 +163,10 @@ describe('a part of the work bar opening the commitments list', () => {
   add('laterButAtRisk', '2027-05-01', { reasons: ['held_up'] });
   for (let i = 0; i < 3; i++) add(`later${i}`, '2027-04-20');
   const snapshot = { tasks, people: [] } as unknown as PlanSnapshot;
-  const starts = new Map(tasks.map((x) => [x.id, x.start]));
 
   it('keeps exactly the commitments the part counts, for everyone and for the sponsor', () => {
     for (const dated of [false, true]) {
-      const counts = workState(commitments, starts, today, dated).counts;
+      const counts = workState(commitments, today, dated).counts;
       const facts = filterFacts(snapshot, new Set(), { today, dated });
       for (const part of WORK_PARTS) {
         const shown = commitments.filter((c) => keeps(facts.commitment(c), with_({ work: [part] }), today, week));
@@ -155,15 +175,17 @@ describe('a part of the work bar opening the commitments list', () => {
       const stuck = commitments.filter((c) => keeps(facts.commitment(c), with_({ work: ['late', 'atRisk'] }), today, week));
       expect(stuck.length).toBe(counts.late + counts.atRisk);
     }
-    expect(workState(commitments, starts, today).counts).toEqual({ done: 4, moving: 2, late: 7, atRisk: 3, later: 4 });
-    // The sponsor reads no owner's check-in (will miss, at risk), and held up is not one of the dated reasons.
-    expect(workState(commitments, starts, today, true).counts).toEqual({ done: 4, moving: 5, late: 6, atRisk: 1, later: 4 });
+    expect(workState(commitments, today).counts).toEqual({ done: 4, onTrack: 2, late: 5, atRisk: 6, later: 3 });
+    // The sponsor reads no owner's mark (will miss, at risk): those two count by their dates, on track.
+    expect(workState(commitments, today, true).counts).toEqual({ done: 4, onTrack: 4, late: 5, atRisk: 4, later: 3 });
   });
 
   it('keeps no task that is not a commitment, and nothing that starts later', () => {
     const facts = filterFacts(snapshot, new Set(), { today, dated: false });
-    expect(keeps(item(), with_({ work: ['moving'] }), today, week)).toBe(false);
-    expect(keeps(facts.commitment(commitments.find((c) => c.taskId === 'laterButAtRisk')!), with_({ work: ['atRisk'] }), today, week)).toBe(false);
+    expect(keeps(item(), with_({ work: ['onTrack'] }), today, week)).toBe(false);
+    expect(keeps(facts.commitment(commitments.find((c) => c.taskId === 'later0')!), with_({ work: ['atRisk'] }), today, week)).toBe(false);
+    // Work at risk is at risk whenever it is planned to start: it is not hidden among the work to come.
+    expect(keeps(facts.commitment(commitments.find((c) => c.taskId === 'laterButAtRisk')!), with_({ work: ['atRisk'] }), today, week)).toBe(true);
     // Without the bar's facts, the list reads no place on the bar.
     expect(filterFacts(snapshot, new Set()).commitment(commitments[0]!).work).toBeNull();
   });

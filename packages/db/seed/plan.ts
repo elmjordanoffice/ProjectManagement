@@ -15,6 +15,13 @@ import { createCalendar, SAUDI_WEEK, schedule, type ConstraintType, type LinkTyp
 
 export const PLAN_START = '2027-01-10';
 
+/**
+ * The day the story's baseline was saved, and how long before the demo's today, 10 March 2027, that is. Its
+ * time is kept that many days back, as the check-ins' are, so the project's clock reads it as that day.
+ */
+export const BASELINE_SAVED_ON = '2026-12-01';
+const BASELINE_DAYS_AGO = 99;
+
 /** The step between sibling positions (the server's POSITION_GAP). */
 const POSITION_GAP = 1024;
 
@@ -131,6 +138,37 @@ const CHECKINS: [string, Who, 'sure' | 'likely' | 'at_risk' | 'will_miss', numbe
   ['ux', 'dana', 'at_risk', 50, 'The booking flow needs another round with the clinicians.', '2027-03-04', 'layla', 6],
 ];
 
+/**
+ * QPP's progress history (docs/foresight.md section 14.1), written by us as demo data: each task's
+ * percent on the days it moved, as [task, project date, percent], ending at the percents the tasks hold
+ * on 10 March 2027, so step 3c's pace is unchanged. It gives Requirements workshops its actual start of
+ * 24 January 2027 and finish of 4 February 2027, and the agreeing check-ins above their percents.
+ */
+export const PROGRESS: [string, string, number][] = [
+  ['sponsor', '2027-01-11', 40],
+  ['sponsor', '2027-01-14', 100],
+  ['mobilise', '2027-01-12', 60],
+  ['mobilise', '2027-01-17', 100],
+  ['kickoff', '2027-01-21', 100],
+  ['workshops', '2027-01-24', 10],
+  ['workshops', '2027-01-27', 40],
+  ['workshops', '2027-02-01', 80],
+  ['workshops', '2027-02-04', 100],
+  ['ux', '2027-01-31', 10],
+  ['ux', '2027-02-09', 20],
+  ['ux', '2027-02-17', 35],
+  ['ux', '2027-02-25', 45],
+  ['ux', '2027-03-04', 50],
+  ['sdd', '2027-02-02', 10],
+  ['sdd', '2027-02-10', 25],
+  ['sdd', '2027-02-18', 40],
+  ['sdd', '2027-02-24', 50],
+  ['sdd', '2027-03-02', 60],
+];
+
+/** The day QPP's progress history begins: the day its plan and baseline were set up. */
+export const PROGRESS_KEPT_FROM = '2026-12-01';
+
 /** Comments since the last check-in: the evidence Deputy drafts progress from. [task, author, text, days before the seed] */
 const COMMENTS: [string, Account, string, number][] = [
   ['sdd', 'yousef', 'Section 5, the integration design, is half written. It needs the interface specification of the hospital information system.', 2],
@@ -150,7 +188,7 @@ export function planId(key: string): string {
 export async function seedPlan(
   client: pg.Client,
   ids: { org: string; project: string; createdBy: string; people: Record<Who, string>; users: Record<Account, string>; clientParty: string },
-): Promise<void> {
+): Promise<{ baseline: Record<string, { start: string; finish: string; duration: number }> }> {
   const positions = new Map<string | null, number>();
   let assigned = 0;
   for (const t of TASKS) {
@@ -239,11 +277,30 @@ export async function seedPlan(
     );
   }
 
+  // The progress history: the seed writes the tasks at their percents of 10 March 2027, which the
+  // database records as made today; the demo's history replaces it, with the actual dates it gives.
+  await client.query('delete from task_progress_event where project_id = $1', [ids.project]);
+  await client.query('update project set progress_kept_from = $2 where id = $1', [ids.project, PROGRESS_KEPT_FROM]);
+  for (const [i, [task, on, percent]] of PROGRESS.entries()) {
+    await client.query(
+      "insert into task_progress_event (org_id, project_id, task_id, percent, on_day, at, by_user, source) values ($1, $2, $3, $4, $5, $5::date + time '09:00' + $6 * interval '1 millisecond', $7, 'edit')",
+      [ids.org, ids.project, planId(task), percent, on, i, ids.users.layla],
+    );
+  }
+  await client.query(
+    `update plan_task t set actual_start_on = (select min(e.on_day) from task_progress_event e where e.task_id = t.id and e.percent > 0),
+                            actual_finish_on = case when t.percent_complete = 100 then (select min(e.on_day) from task_progress_event e where e.task_id = t.id and e.percent = 100) end
+     where t.project_id = $1`,
+    [ids.project],
+  );
+
   const saved = Object.fromEntries(baseline.tasks.map((t) => [t.id, { start: t.start, finish: t.finish, duration: t.duration }]));
-  await client.query("insert into plan_baseline (id, org_id, project_id, saved_by, saved_at, tasks) values (app.uuidv7(), $1, $2, $3, '2026-12-01T09:00:00Z', $4)", [
+  await client.query("insert into plan_baseline (id, org_id, project_id, saved_by, saved_at, tasks) values (app.uuidv7(), $1, $2, $3, now() - make_interval(days => $5), $4)", [
     ids.org,
     ids.project,
     ids.createdBy,
     saved,
+    BASELINE_DAYS_AGO,
   ]);
+  return { baseline: saved };
 }

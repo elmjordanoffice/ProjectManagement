@@ -1,7 +1,7 @@
 /**
  * The person's own Settings, from the account menu (UX-59): their profile, the language and
- * appearance (saved to their account, so they follow them to other devices), and the keyboard
- * shortcuts. The sidebar keeps its quick dark appearance switch.
+ * appearance (saved to their account, so they follow them to other devices), the keyboard
+ * shortcuts, and what Almodeer and Deputy are.
  */
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -118,6 +118,18 @@ function Shortcuts() {
   );
 }
 
+function About() {
+  const { m } = useTheme();
+  const shell = useShell();
+  return (
+    <SettingsCard title={m.about.title} body={m.settings.aboutBody}>
+      <View style={{ alignItems: 'flex-start' }}>
+        <Button label={m.account.about} onPress={shell.openAbout} />
+      </View>
+    </SettingsCard>
+  );
+}
+
 export function AccountSettings() {
   const t = useTheme();
   // Shortcuts are for a keyboard: a phone has none to list, as in the account menu.
@@ -129,6 +141,7 @@ export function AccountSettings() {
         <Profile />
         <Look />
         {keys ? <Shortcuts /> : null}
+        <About />
       </View>
     </View>
   );

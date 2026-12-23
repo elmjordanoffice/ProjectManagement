@@ -14,12 +14,24 @@ import type { Env } from './env';
 import { LocalEncryptedStore, type FileStore } from './files';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
+import { archiveRoutes } from './archive/routes';
 import { Worker } from './worker';
 import { holdOpen, PlanEvents } from './live';
+import { PreviewDrawer } from './archive/preview';
 import { PdfRenderer } from './exports/render';
 import { exportRoutes } from './plans/routes';
 import { outgoingRoutes } from './living/routes';
 import { transferRoutes } from './transfer/routes';
+import { backlogExportRoutes } from './agile/backlogExport';
+import { readDetailsRoutes } from './newProject/readDetails';
+import { registerExportRoutes } from './registers/exportRoutes';
+import { portfolioRoutes } from './portfolio/routes';
+import { moneyRoutes } from './money/routes';
+import { jiraRoutes } from './jira/routes';
+import { deliveryRoutes } from './delivery/routes';
+import { knowledgeRoutes } from './knowledge/routes';
+import { benefitRoutes } from './benefits/routes';
+import { closureRoutes } from './closure/routes';
 
 export const ORG_HEADER = 'x-almodeer-org';
 
@@ -40,7 +52,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const files = options.files ?? new LocalEncryptedStore(env.FILE_STORAGE_DIR, env.FILE_ENCRYPTION_KEY);
   const fromEnv = aiFromEnv(process.env);
   const ai = options.ai ?? (() => fromEnv);
-  const worker = new Worker(db, files, ai, env.ALMODEER_TODAY);
+  const worker = new Worker(db, files, ai, () => env.ALMODEER_TODAY);
   const events = new PlanEvents(pools.app);
   const pdf = new PdfRenderer(env.CHROMIUM_PATH);
   const app = new Hono();
@@ -86,10 +98,40 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     const s = await auth.api.getSession({ headers });
     return s ? { userId: s.user.id } : null;
   };
+
+  // End-to-end tests only: moves the pinned day, as a journey moves the clock to close a sprint on its
+  // last day. Offered only with its own setting (ALMODEER_DEV_CLOCK, which only the end-to-end
+  // configuration sets and a production server refuses to start with, env.ts) while the day is pinned
+  // and development sign-in is on; then to someone signed in, from the app's own origin, as uploads are.
+  if (env.ALMODEER_DEV_CLOCK === '1' && env.ALMODEER_TODAY && env.devSignIn) {
+    const allowedOrigins = new Set([env.APP_ORIGIN, env.BETTER_AUTH_URL]);
+    app.post('/api/dev/today', async (c) => {
+      // A browser always sends Origin on a cross-site POST; a request from another site is refused.
+      const origin = c.req.header('origin');
+      if (origin && !allowedOrigins.has(origin)) return c.json({ error: 'not_allowed' }, 403);
+      if (!(await session(c.req.raw.headers))) return c.json({ error: 'sign_in_required' }, 401);
+      const body = (await c.req.json().catch(() => ({}))) as { day?: unknown };
+      if (typeof body.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.day) || Number.isNaN(Date.parse(`${body.day}T00:00:00Z`))) return c.json({ error: 'invalid' }, 400);
+      env.ALMODEER_TODAY = body.day;
+      return c.json({ today: env.ALMODEER_TODAY });
+    });
+  }
   app.route('/', fileRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
+  app.route('/', archiveRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
   app.route('/', exportRoutes({ env, db, pdf }));
   app.route('/', outgoingRoutes({ env, db, pdf }));
   app.route('/', transferRoutes({ env, db, pdf, session, orgHeader: ORG_HEADER }));
+  app.route('/', backlogExportRoutes({ env, db }));
+  app.route('/', readDetailsRoutes({ env, db, ai, session, orgHeader: ORG_HEADER }));
+  app.route('/', registerExportRoutes({ env, db, pdf, caller: (grant) => appRouter.createCaller({ db, config: env, userId: grant.userId, orgId: grant.orgId, ai, files }) }));
+  app.route('/', moneyRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
+  app.route('/', jiraRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
+  app.route('/', deliveryRoutes({ env, db, pdf, files, session, orgHeader: ORG_HEADER }));
+  app.route('/', knowledgeRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
+  app.route('/', portfolioRoutes({ env, db, pdf }));
+  app.route('/', benefitRoutes({ env, db, files, session, orgHeader: ORG_HEADER }));
+  // A closure pack's files: a plan version or a sent document it holds is printed by the exports' own routes, fetched in process.
+  app.route('/', closureRoutes({ env, db, files, pdf, fetch: async (path) => app.fetch(new Request(`http://localhost${path}`)) }));
 
   // Live updates for an open plan, as server-sent events. A browser's EventSource cannot send
   // headers, so the organisation comes in the query string; access is checked like any other read,
@@ -142,5 +184,14 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     app.get('*', async (c) => c.html(await readFile(path.join(root, 'index.html'), 'utf8')));
   }
 
+  // The archive's jobs draw uploaded files' previews in a browser of their own for each file, never the
+  // exports' browser, and its export fetches the server's own export routes in process through the signed
+  // links a person's download uses.
+  worker.useArchive({
+    pdf,
+    preview: new PreviewDrawer({ executablePath: env.CHROMIUM_PATH }),
+    fetch: async (path) => app.fetch(new Request(`http://localhost${path}`)),
+    secret: env.FILE_SIGNING_SECRET,
+  });
   return { app, auth, worker, events, pdf };
 }

@@ -21,6 +21,7 @@ import {
   LIMITS,
   RACI,
   itemTitle,
+  sectionsIn,
   sectionsOf,
   type AnyItem,
   type BriefPerson,
@@ -566,7 +567,7 @@ export function renderPlan(kind: PlanKind, content: PlanContent, rendered: Rende
     return ns.length > 0 ? ` [${ns.join(', ')}]` : '';
   };
   const lines: string[] = [`The ${kind} plan, section by section:`];
-  for (const def of sectionsOf(kind)) {
+  for (const def of sectionsIn(kind, content)) {
     const value = content.sections[def.key]!;
     lines.push('', `Section "${def.key}":`);
     switch (value.block) {

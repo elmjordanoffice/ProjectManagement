@@ -1,0 +1,35 @@
+{
+  "key": "4a8660b99438fa53c3092441702d1e1ccdac1bfc7aea975f94173233ef0cfd49",
+  "task": "draft_handover_letter",
+  "promptVersion": "draft-handover-letter-2026-12-21",
+  "model": "hand-written-handover-eval",
+  "recordedAt": "2026-12-20T01:01:50.318Z",
+  "output": {
+    "sentences": [
+      {
+        "text": "يُسلِّم هذا الملف شاشات الانتظار في العيادات إلى Qamar Health Cluster بموجب الاتفاقية.",
+        "refs": [
+          "H1"
+        ]
+      },
+      {
+        "text": "قُبل معلَم تشغيل الشاشات في التطبيق في 25 يناير 2027.",
+        "refs": [
+          "H2"
+        ]
+      },
+      {
+        "text": "دُفع طلب الدفعة 1 في 8 فبراير 2027.",
+        "refs": [
+          "H6"
+        ]
+      }
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

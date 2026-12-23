@@ -1,0 +1,20 @@
+{
+  "key": "166062279db8717267c7e3fb9c75dc3811fb5550b5670d72f742c8178d9f99b8",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.807Z",
+  "output": {
+    "terms": [
+      "قوائم بأسمائهم",
+      "يرشّح الطرف الأول",
+      "trainee lists"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

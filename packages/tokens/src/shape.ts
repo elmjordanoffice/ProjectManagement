@@ -18,8 +18,6 @@ export function concentric(outer: number, inset: number): number {
 export const layout = {
   phoneMax: 699,
   tabletMax: 1099,
-  sidebarWidth: 260,
-  deputyPanelWidth: 360,
   proseMeasure: 760,
   margin: { phone: 16, tablet: 24, desktop: 32 },
   touchTarget: 44,

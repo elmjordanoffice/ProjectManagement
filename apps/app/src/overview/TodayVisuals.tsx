@@ -10,35 +10,47 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkPartKind } from '@almodeer/charts';
-import { pluralise } from '@almodeer/i18n';
+import { interpolate } from '@almodeer/i18n';
 import { partyColor, space } from '@almodeer/tokens';
-import { briefTitle } from '../commitments/briefWords';
 import { useCommitments, type BriefListItem, type PeoplePrompt } from '../commitments/data';
+import { waitingOnMe } from '../commitments/waiting';
 import { useTRPC } from '../lib/trpc';
 import type { DatesView } from '../living/data';
+import { useDecisionLog } from '../money/data';
 import { usePersonSheet } from '../people/PersonSheet';
 import { usePlan } from '../plan/data';
+import { useFinish } from '../plan/finish';
+import { day } from '../plan/format';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Icon, Skeleton, Text } from '../ui';
 import { ArrowRightIcon, LockSimpleIcon } from '../ui/icons';
 import { MilestoneTrack, PeopleNeedingMe, TimeBlocks, WorkBar, type PersonNeed } from '../visuals';
-import { milestoneTrackEmpty } from '../visuals/names';
-import { clauseOf, daysFrom, nextTitle, stuckSentence, trackMilestones, trackTitle, upcoming, waitingOnMe, workState, type Dated, type WorkState } from './answers';
+import { milestoneTrackEmpty, peopleTitle } from '../visuals/names';
+import { clauseOf, comingItems, daysFrom, nextTitle, noneThisWeek, passedLine, runSentence, workSentence, trackMilestones, trackTitle, upcoming, workState, type WorkState } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
 export function VisualCard({
   title,
+  note,
+  moved,
   children,
   more,
   testID,
+  titleTestID,
   grow,
 }: {
   title: string;
+  /** A muted line under the title, for what the visual says beside the answer. */
+  note?: string;
+  /** The line under the title saying what moved since the reader last opened the space (docs/design-system.md section 14.5). */
+  moved?: ReactNode;
   children?: ReactNode;
   more?: { label: string; onPress: () => void };
   testID?: string;
+  /** Names the title alone, where a check reads the sentence without the visual's labels. */
+  titleTestID?: string;
   /** Shares a row with the card beside it. */
   grow?: boolean;
 }) {
@@ -46,9 +58,15 @@ export function VisualCard({
   return (
     <Card padding={phone ? space[5] : space[6]} style={grow ? GROW : undefined}>
       <View style={{ gap: space[3] }} testID={testID}>
-        <Text variant="headline" level={2}>
+        <Text variant="headline" level={2} testID={titleTestID}>
           {title}
         </Text>
+        {note ? (
+          <Text variant="footnote" tone="muted" testID={testID ? `${testID}-note` : undefined}>
+            {note}
+          </Text>
+        ) : null}
+        {moved}
         {children}
         {more ? (
           <View style={{ alignItems: 'flex-start' }}>
@@ -64,7 +82,7 @@ export function VisualCard({
 const GROW = { flexGrow: 1, flexBasis: 0, minWidth: 0 } as const;
 
 /** A card's place while its data loads, shaped like a title over a visual. */
-function LoadingCard({ grow }: { grow?: boolean }) {
+export function LoadingCard({ grow }: { grow?: boolean }) {
   return (
     <Card style={grow ? GROW : undefined}>
       <View aria-busy style={{ gap: space[3] }}>
@@ -88,9 +106,8 @@ export function useWork(): { state: WorkState; waiting: { personId: string; task
   const snapshot = plan.data;
   return useMemo(() => {
     if (!data || !snapshot) return commitments.isLoading || plan.isLoading ? 'loading' : null;
-    const starts = new Map(snapshot.tasks.map((t) => [t.id, t.start]));
-    const state = workState(data.commitments, starts, data.today, projectRole === 'sponsor');
-    return { state, waiting: waitingOnMe(data, state.stuckIds) };
+    const state = workState(data.commitments, data.today, projectRole === 'sponsor');
+    return { state, waiting: waitingOnMe(data, state.troubleIds) };
   }, [data, snapshot, commitments.isLoading, plan.isLoading, projectRole]);
 }
 
@@ -99,40 +116,52 @@ export function useWork(): { state: WorkState; waiting: { personId: string; task
  * rule the bar counts by (workPlace), so it holds exactly the commitments the part counts.
  */
 export function partList(...parts: WorkPartKind[]): Href {
-  return `/commitments?view=list&work=${parts.join(',')}`;
+  return `/run/commitments?view=list&work=${parts.join(',')}`;
 }
 
-/** The work bar, titled with how many of the commitments that have started are stuck: its answer, on Today and on Run's home. */
-export function WorkCard({ grow }: { grow?: boolean }) {
+/**
+ * The work bar, titled with how many of the commitments planned to have started are late and at risk: its answer on
+ * Today. On Run's home (`answer`) its title is Run's sentence, which goes on to the people waiting on
+ * the reader's own, so the space's answer is said once.
+ */
+export function WorkCard({ grow, answer, since }: { grow?: boolean; answer?: boolean; since?: ReactNode }) {
   const t = useTheme();
   const router = useRouter();
   const work = useWork();
   if (work === 'loading') return <LoadingCard grow={grow} />;
   if (!work) return null;
   const { state } = work;
-  const title = stuckSentence(t.m, t.locale, state);
+  const title = answer ? runSentence(t.m, t.locale, state, work.waiting.length) : workSentence(t.m, t.locale, state);
   return (
-    <VisualCard title={title} testID="work-card" grow={grow}>
+    <VisualCard title={title} testID="work-card" grow={grow} moved={since}>
       {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(partList(kind))} /> : null}
     </VisualCard>
   );
 }
 
-/** The milestone track, with the contract date, for those who read the Schedule; a milestone opens its task. */
-export function TrackCard() {
+/**
+ * The milestone track, with the contract date, for those who read the Schedule; a milestone opens its
+ * task. Its title says when the project is expected to finish, each date with what it rests on and its
+ * distance from the contract date. On Plan's home (`answer`) the title is Plan's sentence instead, and
+ * the finish is the muted line under it (docs/spaces-and-registers.md section 6.9). Every milestone is
+ * drawn on the day it was done or the day it is expected, as on the sponsor's home, never on the
+ * untouched plan.
+ */
+export function TrackCard({ answer, since }: { answer?: string; since?: ReactNode }) {
   const t = useTheme();
   const plan = usePlan();
   const sheet = useTaskSheet();
   const snapshot = plan.data;
-  if (plan.isLoading) return <LoadingCard />;
+  const { finish, loading } = useFinish(snapshot?.projectId);
+  if (plan.isLoading || (snapshot && loading)) return <LoadingCard />;
   if (!snapshot) return null;
   const key = snapshot.keyDate;
-  const milestones = trackMilestones(snapshot.tasks, key?.taskId ?? null, snapshot.today);
+  const milestones = trackMilestones(snapshot, finish);
   // With no milestone yet, only those who edit the Schedule are asked to add one.
-  const title = milestones.length === 0 ? milestoneTrackEmpty({ m: t.m, locale: t.locale }, snapshot.canEdit) : trackTitle(t.m, t.locale, key, milestones);
+  const title = milestones.length === 0 ? milestoneTrackEmpty({ m: t.m, locale: t.locale }, snapshot.canEdit) : trackTitle(t.m, t.locale, finish, milestones);
   const contractDate = key?.deadline ?? snapshot.contractFinish;
   return (
-    <VisualCard title={title} testID="track-card">
+    <VisualCard title={answer ?? title} note={answer ? title : undefined} moved={since} testID="track-card">
       {milestones.length > 0 ? (
         <MilestoneTrack
           milestones={milestones}
@@ -140,6 +169,7 @@ export function TrackCard() {
           contractDate={contractDate}
           contractClause={key ? clauseOf(key.source) : null}
           title={title}
+          dates="expected"
           onMilestonePress={(id) => sheet.open(id)}
         />
       ) : null}
@@ -148,7 +178,7 @@ export function TrackCard() {
 }
 
 /**
- * The people who need the reader: those waiting on the reader's stuck commitments and, for the
+ * The people who need the reader: those waiting on the reader's late or at-risk commitments and, for the
  * project manager alone, the people their prompts are about, each in a ring of their planned week
  * where the reader sees it. A person opens their sheet; the managers find everyone in the Workload.
  */
@@ -171,12 +201,16 @@ export function PeopleCard({ prompts, grow }: { prompts: readonly PeoplePrompt[]
   if (work === 'loading') return <LoadingCard grow={grow} />;
   const byId = new Map(data.people.map((p) => [p.id, p]));
   const cells = new Map((week.data?.people ?? []).map((p) => [p.personId, p.cells[0]]));
+  // The people Run's sentence counts, then the people prompts, as the row above them counts those.
   const need = new Map<string, { count: number; reason: string; prompted: boolean }>();
   for (const w of work.waiting) need.set(w.personId, { count: w.taskIds.length, reason: t.m.todayScreen.waitsOnYou, prompted: false });
   // People prompts are the project manager's alone; the server gives them to nobody else.
   for (const p of prompts) {
     const before = need.get(p.personId);
-    need.set(p.personId, { count: (before?.count ?? 0) + 1, reason: before?.reason ?? t.m.peoplePrompts.kinds[p.kind], prompted: !before || before.prompted });
+    const kind = t.m.peoplePrompts.kinds[p.kind];
+    // Too much work is said with its week, before anything else about the person: their ring shows this week alone.
+    const overload = p.facts.kind === 'overloaded' && p.facts.weeks[0] ? interpolate(t.m.todayScreen.reasonWeek, { reason: kind, date: day(t.locale, p.facts.weeks[0].start, 'short') }) : null;
+    need.set(p.personId, { count: (before?.count ?? 0) + 1, reason: overload ?? before?.reason ?? kind, prompted: !!overload || !before || before.prompted });
   }
   const people: PersonNeed[] = [...need.entries()].flatMap(([id, n]) => {
     const person = byId.get(id);
@@ -185,11 +219,11 @@ export function PeopleCard({ prompts, grow }: { prompts: readonly PeoplePrompt[]
     return [{ id, name: person.name, color: partyColor[person.partyKind as keyof typeof partyColor], assigned: cell?.assignedDays ?? null, capacity: cell?.capacityDays ?? null, attention: n.count, reason: n.reason }];
   });
   if (people.length === 0) return null;
-  const title = pluralise(t.locale, t.m.todayScreen.peopleTitle, people.length);
+  const title = peopleTitle(t, work.waiting.filter((w) => byId.has(w.personId)).length, new Set(prompts.filter((p) => byId.has(p.personId)).map((p) => p.personId)).size);
   // A prompt's reason is the project manager's private word, so it carries the note that says so, as the prompts do everywhere.
   const promptShown = people.some((p) => need.get(p.id)?.prompted);
   return (
-    <VisualCard title={title} testID="people-card" grow={grow} more={manages ? { label: t.m.todayScreen.seeWorkload, onPress: () => router.push('/tasks?view=workload') } : undefined}>
+    <VisualCard title={title} testID="people-card" grow={grow} more={manages ? { label: t.m.todayScreen.seeWorkload, onPress: () => router.push('/run/tasks?view=workload') } : undefined}>
       <PeopleNeedingMe people={people} title={title} onPersonPress={(id) => persons.open(id)} />
       {promptShown ? <PrivateNote /> : null}
     </VisualCard>
@@ -212,25 +246,27 @@ function PrivateNote() {
 /** How many days of the coming week the time blocks show. */
 const WEEK = 7;
 
+/** Where each thing coming opens. */
+function comingHref(id: string): Href {
+  const [kind, ...rest] = id.split(':');
+  if (kind === 'brief') return `/today/brief/${rest.join(':')}` as Href;
+  if (kind === 'decision') return `/run/decisions/${rest.join(':')}` as Href;
+  return '/plan/contract?view=dates';
+}
+
 /**
- * The next thing coming, for the managers: the contract's dates and the meeting briefs that exist,
- * as time blocks for the week from today. With nothing in that week the blocks are not drawn and
- * the title still names the next date.
+ * The next thing coming, for the managers: the contract's dates, the meetings with a brief and the
+ * decisions with a day to them, as time blocks for the week from today. With nothing in that week the
+ * blocks are not drawn and the title still names the next date. A contract date gone by and not marked
+ * is said apart, under its own words.
  */
 export function NextCard({ dates, briefs }: { dates: DatesView | undefined; briefs: readonly BriefListItem[] | undefined }) {
   const t = useTheme();
   const router = useRouter();
   const plan = usePlan();
   const today = dates?.today ?? plan.data?.today;
-  const items = useMemo(() => {
-    const out: (Dated & { href: Href })[] = [];
-    for (const [i, row] of [...(dates?.groups.coming_up ?? []), ...(dates?.groups.later ?? [])].entries()) {
-      const on = row.occurrence?.on;
-      if (on) out.push({ id: `date:${i}:${on}`, date: on, title: row.label, href: '/commitments?view=dates' });
-    }
-    for (const b of briefs ?? []) if (!b.past) out.push({ id: `brief:${b.id}`, date: b.meetsOn, title: briefTitle(t.locale, t.m, b), href: `/overview/brief/${b.id}` });
-    return out;
-  }, [dates, briefs, t.locale, t.m]);
+  const decisions = useDecisionLog().data?.decisions;
+  const items = useMemo(() => comingItems(t.m, t.locale, { dates, briefs, decisions }), [dates, briefs, decisions, t.locale, t.m]);
   if (!today || (!dates && !briefs)) return null;
   const coming = upcoming(items, today);
   const days = daysFrom(today, WEEK);
@@ -239,9 +275,10 @@ export function NextCard({ dates, briefs }: { dates: DatesView | undefined; brie
   const daysOff = calendar ? days.filter((d) => !calendar.workingWeekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) || calendar.holidays.includes(d)) : [];
   const thisWeek = coming.filter((i) => i.date <= days.at(-1)!);
   const title = nextTitle(t.m, t.locale, coming[0], today);
-  const hrefs = new Map(coming.map((i) => [i.id, i.href]));
+  const none = noneThisWeek(t.m, { dates, briefs, decisions });
+  const passed = passedLine(t.m, t.locale, dates?.groups.passed ?? []);
   return (
-    <VisualCard title={title} testID="next-card" more={{ label: t.m.today.comingUpSeeAll, onPress: () => router.push('/commitments?view=dates') }}>
+    <VisualCard title={title} testID="next-card" more={{ label: t.m.today.comingUpSeeAll, onPress: () => router.push('/plan/contract?view=dates') }}>
       {thisWeek.length > 0 ? (
         <TimeBlocks
           days={days}
@@ -250,14 +287,16 @@ export function NextCard({ dates, briefs }: { dates: DatesView | undefined; brie
           daysOff={daysOff}
           title={title}
           skipEmptyDays
-          onItemPress={(id) => {
-            const href = hrefs.get(id);
-            if (href) router.push(href);
-          }}
+          onItemPress={(id) => router.push(comingHref(id))}
         />
-      ) : coming.length > 0 ? (
+      ) : coming.length > 0 && none ? (
         <Text variant="body" tone="muted">
-          {t.m.todayScreen.nextNoneThisWeek}
+          {none}
+        </Text>
+      ) : null}
+      {passed ? (
+        <Text variant="footnote" weight="500" tone="danger" autoDirection testID="next-passed">
+          {passed}
         </Text>
       ) : null}
     </VisualCard>

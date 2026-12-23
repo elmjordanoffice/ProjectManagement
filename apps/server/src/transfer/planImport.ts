@@ -432,7 +432,8 @@ function planFromDraft(draft: DraftTask[], calendar: Calendar, warnings: Warning
   return { tasks, links, warnings };
 }
 
-const nameKey = (s: string) => fold(s.replace(/\s+/g, ' '));
+/** A person's name as matched against the team: case, spacing, punctuation and the forms of alef aside. */
+export const nameKey = (s: string) => fold(s.replace(/\s+/g, ' '));
 
 function dedupePeople(people: { name: string; allocation: number }[]) {
   const seen = new Set<string>();
@@ -747,6 +748,13 @@ export function previewImport(plan: ImportPlan, data: PlanData, today: string, a
     owed_to_party_id: null,
     version: 1,
     comments: 0,
+    kind: 'task',
+    in_sprints: false,
+    planned_sprints: null,
+    sprint_id: null,
+    estimate: null,
+    backlog_rank: null,
+    release_id: null,
   }));
   const after = computePlan(
     {

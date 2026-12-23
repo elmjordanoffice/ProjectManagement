@@ -3,8 +3,9 @@
  * own evidence (Phase 1b). Items Almodeer can see for itself are checked automatically; the rest
  * are confirmed by the project manager with a note, until later phases give them evidence.
  */
-import { READINESS, type Stage } from './path';
+import { READINESS, READINESS_AGILE, type Stage } from './path';
 import type { PlanKind, PlanSummary } from './plans';
+import type { ReportScheduleEvidence } from './reportSchedule';
 
 export const READINESS_STATUSES = ['ready', 'missing', 'not_applicable'] as const;
 export type ReadinessStatus = (typeof READINESS_STATUSES)[number];
@@ -37,7 +38,73 @@ export interface ReadinessEvidence {
   acceptances: { recorded: number; waiting: number };
   /** Payment requests due (acceptances with an instalment, and payment events entered) and how many of them were sent. */
   payments: { due: number; sent: number };
+  /** Counts read from the live registers' confirmed rows (docs/spaces-and-registers.md section 17). */
+  registers: RegisterEvidence;
+  /**
+   * Reports going out on schedule (docs/reports-and-sponsor.md section 17), worked out on the server
+   * from the report rules' dates (reportSchedule.ts), which the database cannot date.
+   */
+  reports?: ReportScheduleEvidence;
+  /**
+   * Whether a rehearsal is held (docs/foresight.md section 7.5): given while the project is in Starting
+   * up with no task started, and after that once a rehearsal was held then, so a project already under
+   * way reads the same readiness as before.
+   */
+  rehearsal?: { held: boolean };
+  /**
+   * Closing's handover from closure packs (docs/closure-and-portfolio.md section 4.8; E115): how many
+   * parties are owed a milestone, and for each that accepted or signed a pack, the day and how. Given by
+   * the database from migration 0108; with no party owed a milestone, handover stays the manager's mark.
+   */
+  handover?: {
+    owed: number;
+    /** Of the parties owed, those a pack was ever prepared for; the project manager's own mark stands for the rest. */
+    prepared?: number;
+    answered: { party: string; on: string; via: 'app' | 'paper' }[];
+  };
 }
+
+/** What readiness reads from the registers: counts only, never an entry. */
+export interface RegisterEvidence {
+  /** Parties with people on them and no confirmed stakeholder row. */
+  partiesWithoutStakeholder: number;
+  /** Confirmed deliverables, and those without exactly one person on the project accountable. */
+  deliverables: number;
+  deliverablesWithoutOneAccountable: number;
+  /** Confirmed risks, and the open ones with no owner on the project or no response, with no review date, or past it. */
+  risks: number;
+  openRisksWithoutOwnerOrResponse: number;
+  openRisksWithoutReviewDate: number;
+  openRisksPastReview: number;
+  /** Other parties that no confirmed message with an owner reaches. */
+  partiesNotReached: number;
+  decisionsDecided: number;
+  decisionsOpenPastDate: number;
+  /** Requests treated as a change, and how many have their change request sent. */
+  changes: number;
+  changesSent: number;
+  /** Requests still being assessed past their assessment date, or with none. */
+  requestsOpenPastDate: number;
+  requestsOpenWithoutDate: number;
+}
+
+/** The registers' counts before anything is recorded in them. */
+export const NO_REGISTER_EVIDENCE: RegisterEvidence = {
+  partiesWithoutStakeholder: 0,
+  deliverables: 0,
+  deliverablesWithoutOneAccountable: 0,
+  risks: 0,
+  openRisksWithoutOwnerOrResponse: 0,
+  openRisksWithoutReviewDate: 0,
+  openRisksPastReview: 0,
+  partiesNotReached: 0,
+  decisionsDecided: 0,
+  decisionsOpenPastDate: 0,
+  changes: 0,
+  changesSent: 0,
+  requestsOpenPastDate: 0,
+  requestsOpenWithoutDate: 0,
+};
 
 export type ReadinessReason =
   | 'reading_not_done'
@@ -48,8 +115,6 @@ export type ReadinessReason =
   | 'purpose_stated'
   | 'sponsor_missing'
   | 'sponsor_named'
-  | 'register_empty'
-  | 'register_approved'
   | 'issues_open'
   | 'issues_settled'
   | 'email_sent'
@@ -64,7 +129,6 @@ export type ReadinessReason =
   | 'no_risks'
   | 'risks_without_owner'
   | 'risks_owned'
-  | 'communication_empty'
   | 'communication_planned'
   | 'changes_missing'
   | 'changes_described'
@@ -74,9 +138,45 @@ export type ReadinessReason =
   | 'payments_claimed'
   | 'payments_unclaimed'
   | 'no_payments_yet'
+  | 'parties_unknown'
+  | 'parties_known'
+  | 'parties_unreached'
+  | 'no_decision_yet'
+  | 'decisions_late'
+  | 'decisions_logged'
+  | 'changes_unsent'
+  | 'changes_handled'
+  | 'requests_late'
+  | 'requests_undated'
+  | 'requests_checked'
+  | 'risks_past_review'
+  | 'risks_without_review'
+  | 'risks_reviewed'
+  | 'no_report_rule'
+  | 'reports_unsent'
+  | 'reports_late'
+  | 'reports_on_time'
   | 'marked_ready'
   | 'marked_not_applicable'
-  | 'needs_your_mark';
+  | 'needs_your_mark'
+  // The keys of work in sprints (agile/readiness.ts).
+  | 'product_owner_named'
+  | 'product_owner_missing'
+  | 'done_defined'
+  | 'done_empty'
+  | 'no_release'
+  | 'release_unestimated'
+  | 'release_estimated'
+  | 'items_counted'
+  | 'no_sprint_closed'
+  | 'sprints_unreviewed'
+  | 'sprints_reviewed'
+  // The rehearsal room (docs/foresight.md section 7.5).
+  | 'rehearsal_held'
+  | 'rehearsal_not_held'
+  // Closing's handover from closure packs (docs/closure-and-portfolio.md section 4.8).
+  | 'handover_met'
+  | 'handover_waiting';
 
 export interface ReadinessItem {
   key: string;
@@ -88,14 +188,21 @@ export interface ReadinessItem {
   count: number | null;
   /** The plan the item depends on, when it depends on one. */
   plan: PlanKind | null;
+  /** The release a key of work in sprints names, for "{n} items in {release} have no estimate." */
+  release?: string | null;
   /** The manager's note, when the item was marked. */
   note: string | null;
+  /** For handover met from a closure pack: the latest party's answer, "Closure pack accepted on {date} · {party}". */
+  handover?: { on: string; party: string; via: 'app' | 'paper' } | null;
 }
 
 type Outcome = Pick<ReadinessItem, 'status' | 'reason'> & { count?: number; plan?: PlanKind };
 
 const ready = (reason: ReadinessReason, count?: number, plan?: PlanKind): Outcome => ({ status: 'ready', reason, count, plan });
 const missing = (reason: ReadinessReason, count?: number, plan?: PlanKind): Outcome => ({ status: 'missing', reason, count, plan });
+
+/** Starting up's readiness item of the rehearsal room (docs/foresight.md section 7.5). */
+export const REHEARSAL_KEY = 'rehearsalHeld';
 
 /** Each item Almodeer can check, and how. */
 const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
@@ -110,10 +217,11 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
     return charter.purposeStated ? ready('purpose_stated', undefined, 'charter') : missing('purpose_missing', undefined, 'charter');
   },
   sponsorNamed: (e) => (e.sponsorNamed ? ready('sponsor_named') : missing('sponsor_missing')),
+  // The four plans drawn from the registers: the live register's confirmed rows, and the plan approved.
   partiesKnown: (e) => {
-    const register = e.approved.stakeholders;
-    if (!register) return missing('plan_not_approved', undefined, 'stakeholders');
-    return register.rows > 0 ? ready('register_approved', register.rows, 'stakeholders') : missing('register_empty', undefined, 'stakeholders');
+    if (!e.approved.stakeholders) return missing('plan_not_approved', undefined, 'stakeholders');
+    const without = e.registers.partiesWithoutStakeholder;
+    return without > 0 ? missing('parties_unknown', without, 'stakeholders') : ready('parties_known', undefined, 'stakeholders');
   },
   gapsRaised: (e) => {
     if (!e.reading.finished) return missing('reading_not_done');
@@ -136,34 +244,67 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
     return ready('buffer_held', undefined, 'schedule');
   },
   responsibilities: (e) => {
-    const matrix = e.approved.responsibilities;
-    if (!matrix) return missing('plan_not_approved', undefined, 'responsibilities');
-    if (matrix.rows === 0) return missing('responsibilities_empty', undefined, 'responsibilities');
-    if (matrix.rowsWithoutOneAccountable > 0) return missing('rows_without_accountable', matrix.rowsWithoutOneAccountable, 'responsibilities');
-    return ready('responsibilities_clear', matrix.rows, 'responsibilities');
+    if (!e.approved.responsibilities) return missing('plan_not_approved', undefined, 'responsibilities');
+    const r = e.registers;
+    if (r.deliverables === 0) return missing('responsibilities_empty', undefined, 'responsibilities');
+    if (r.deliverablesWithoutOneAccountable > 0) return missing('rows_without_accountable', r.deliverablesWithoutOneAccountable, 'responsibilities');
+    return ready('responsibilities_clear', r.deliverables, 'responsibilities');
   },
   topRisks: (e) => {
-    const risks = e.approved.risks;
-    if (!risks) return missing('plan_not_approved', undefined, 'risks');
-    if (risks.rows === 0) return missing('no_risks', undefined, 'risks');
-    if (risks.highRisksWithoutOwnerOrResponse > 0) return missing('risks_without_owner', risks.highRisksWithoutOwnerOrResponse, 'risks');
-    return ready('risks_owned', risks.rows, 'risks');
+    if (!e.approved.risks) return missing('plan_not_approved', undefined, 'risks');
+    const r = e.registers;
+    if (r.risks === 0) return missing('no_risks', undefined, 'risks');
+    if (r.openRisksWithoutOwnerOrResponse > 0) return missing('risks_without_owner', r.openRisksWithoutOwnerOrResponse, 'risks');
+    return ready('risks_owned', r.risks, 'risks');
   },
   communication: (e) => {
-    const plan = e.approved.communication;
-    if (!plan) return missing('plan_not_approved', undefined, 'communication');
-    return plan.rows > 0 ? ready('communication_planned', plan.rows, 'communication') : missing('communication_empty', undefined, 'communication');
+    if (!e.approved.communication) return missing('plan_not_approved', undefined, 'communication');
+    const unreached = e.registers.partiesNotReached;
+    return unreached > 0 ? missing('parties_unreached', unreached, 'communication') : ready('communication_planned', undefined, 'communication');
   },
   changeControl: (e) => {
     const scope = e.approved.scope;
     if (!scope) return missing('plan_not_approved', undefined, 'scope');
     return scope.changesDescribed ? ready('changes_described', undefined, 'scope') : missing('changes_missing', undefined, 'scope');
   },
+  // Running the project, read from the decision log and the change log.
+  decisionsLogged: (e) => {
+    const r = e.registers;
+    if (r.decisionsDecided === 0) return missing('no_decision_yet');
+    if (r.decisionsOpenPastDate > 0) return missing('decisions_late', r.decisionsOpenPastDate);
+    return ready('decisions_logged', r.decisionsDecided);
+  },
+  changesHandled: (e) => {
+    const r = e.registers;
+    return r.changes > r.changesSent ? missing('changes_unsent', r.changes - r.changesSent) : ready('changes_handled', r.changes);
+  },
+  scopeChecked: (e) => {
+    const r = e.registers;
+    if (r.requestsOpenPastDate > 0) return missing('requests_late', r.requestsOpenPastDate);
+    if (r.requestsOpenWithoutDate > 0) return missing('requests_undated', r.requestsOpenWithoutDate);
+    return ready('requests_checked');
+  },
+  risksReviewed: (e) => {
+    const r = e.registers;
+    if (r.risks === 0) return missing('no_risks');
+    if (r.openRisksPastReview > 0) return missing('risks_past_review', r.openRisksPastReview);
+    if (r.openRisksWithoutReviewDate > 0) return missing('risks_without_review', r.openRisksWithoutReviewDate);
+    return ready('risks_reviewed', r.risks);
+  },
+  // A report counts as late from the day after its date, whether or not it was prepared.
+  reportsOnTime: (e) => {
+    const r = e.reports;
+    if (!r || r.rules === 0) return missing('no_report_rule');
+    if (r.unsent > 0) return missing('reports_unsent', r.unsent);
+    if (r.latestLate) return missing('reports_late');
+    return ready('reports_on_time', r.due);
+  },
   acceptanceEvidence: (e) => {
     if (e.acceptances.recorded === 0) return missing('no_acceptance_yet');
     if (e.acceptances.waiting > 0) return missing('acceptance_waiting', e.acceptances.waiting);
     return ready('acceptance_recorded', e.acceptances.recorded);
   },
+  rehearsalHeld: (e) => (e.rehearsal?.held ? ready('rehearsal_held') : missing('rehearsal_not_held')),
   finalPayments: (e) => {
     if (e.payments.due === 0) return missing('no_payments_yet');
     if (e.payments.sent < e.payments.due) return missing('payments_unclaimed', e.payments.due - e.payments.sent);
@@ -171,20 +312,41 @@ const CHECKS: Record<string, (e: ReadinessEvidence) => Outcome> = {
   },
 };
 
+/** Whether Almodeer checks a key itself: step 3c's checked keys, and every key of work in sprints (agile/readiness.ts). */
 export function isAutoReadiness(key: string): boolean {
-  return key in CHECKS;
+  return key in CHECKS || Object.values(READINESS_AGILE).some((keys) => keys?.includes(key));
 }
 
-/** Every readiness key, for validating what a manager marks. */
-export const READINESS_KEYS: readonly string[] = [...new Set(Object.values(READINESS).flat())];
+/** Every readiness key, those of work in sprints included, for validating what a manager marks. */
+export const READINESS_KEYS: readonly string[] = [...new Set([...Object.values(READINESS).flat(), ...Object.values(READINESS_AGILE).flat(), REHEARSAL_KEY])];
+
+/** A stage's keys: its own, and in Starting up the rehearsal's while the evidence gives it. */
+function stageKeys(stage: Stage | 'monitoring', evidence: ReadinessEvidence): readonly string[] {
+  return stage === 'initiating' && evidence.rehearsal ? [...READINESS[stage], REHEARSAL_KEY] : READINESS[stage];
+}
 
 export function assessReadiness(stage: Stage | 'monitoring', evidence: ReadinessEvidence, marks: readonly ReadinessMark[]): ReadinessItem[] {
   const byKey = new Map(marks.map((m) => [m.key, m]));
-  return READINESS[stage].map((key): ReadinessItem => {
+  return stageKeys(stage, evidence).map((key): ReadinessItem => {
     const mark = byKey.get(key);
     const check = CHECKS[key];
     const auto = Boolean(check);
     if (mark?.status === 'not_applicable') return { key, status: 'not_applicable', auto, reason: 'marked_not_applicable', count: null, plan: null, note: mark.note };
+    // Handover is met from evidence once every party owed a milestone accepted or signed a pack (E115);
+    // on a project with no party owed a milestone it stays the project manager's mark, below. Their own
+    // "ready" still counts for a party no pack was ever prepared for, as one handed over on paper before
+    // packs existed, or on a project archived since; for a party a pack was prepared for, only its answer does.
+    if (key === 'handover' && evidence.handover && evidence.handover.owed > 0) {
+      const h = evidence.handover;
+      const unprepared = Math.max(0, h.owed - (h.prepared ?? h.owed));
+      // While a party owed has had no pack, the item takes the project manager's mark, so it is not code's alone.
+      const auto = unprepared === 0;
+      const waiting = h.owed - h.answered.length - (mark?.status === 'ready' ? unprepared : 0);
+      if (waiting > 0) return { key, status: 'missing', auto, reason: 'handover_waiting', count: waiting, plan: null, note: null };
+      const latest = h.answered[h.answered.length - 1];
+      if (!latest) return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark?.note ?? null };
+      return { key, status: 'ready', auto, reason: 'handover_met', count: null, plan: null, note: auto ? null : (mark?.note ?? null), handover: { on: latest.on, party: latest.party, via: latest.via } };
+    }
     if (!check) {
       if (mark?.status === 'ready') return { key, status: 'ready', auto, reason: 'marked_ready', count: null, plan: null, note: mark.note };
       return { key, status: 'missing', auto, reason: 'needs_your_mark', count: null, plan: null, note: null };

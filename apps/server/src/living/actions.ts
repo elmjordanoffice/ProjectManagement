@@ -12,7 +12,8 @@ import { sql, type schema, type Tx } from '@almodeer/db';
 export interface ActionRecord {
   /** The job that ran it; one row per job. */
   jobId: string;
-  projectId: string;
+  /** Null only for a question asked over "All my projects", which is about the organisation. */
+  projectId: string | null;
   task: schema.AssistantTask;
   subjectType: schema.AssistantSubject;
   subjectId: string;
@@ -26,6 +27,8 @@ export interface ActionRecord {
   kept: number;
   dropped: number;
   usage: Usage;
+  /** For step 3b's tasks, the checked answer as it was shown, as ids, counts and offsets, never the words. */
+  proposal?: unknown;
 }
 
 /**
@@ -50,10 +53,11 @@ export function inputKey(input: unknown): string {
 export async function recordAction(tx: Tx, r: ActionRecord): Promise<void> {
   await tx.execute(sql`
     insert into assistant_action (id, org_id, project_id, job_id, task, subject_type, subject_id, requested_by, model, prompt_version, input_key,
-                                  status, error, kept, dropped, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens)
+                                  status, error, kept, dropped, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, proposal)
     values (app.uuidv7(), app.org_id(), ${r.projectId}, ${r.jobId}, ${r.task}, ${r.subjectType}, ${r.subjectId}, app.user_id(),
             ${r.model?.slice(0, 100) ?? null}, ${r.promptVersion?.slice(0, 100) ?? null}, ${r.input === undefined ? null : inputKey(r.input)}, ${r.status}, ${r.error},
-            ${r.kept}, ${r.dropped}, ${r.usage.inputTokens}, ${r.usage.outputTokens}, ${r.usage.cacheReadTokens}, ${r.usage.cacheWriteTokens})
+            ${r.kept}, ${r.dropped}, ${r.usage.inputTokens}, ${r.usage.outputTokens}, ${r.usage.cacheReadTokens}, ${r.usage.cacheWriteTokens},
+            ${r.proposal === undefined ? null : JSON.stringify(r.proposal)}::jsonb)
     on conflict (job_id) do nothing`);
 }
 

@@ -1,0 +1,20 @@
+{
+  "key": "3d5d5d78d6bf399db11056d75abc27b364ddbd1fa8790c9873bee701b9cf9d24",
+  "task": "ask_terms",
+  "promptVersion": "ask-terms-2026-12-19",
+  "model": "hand-written-ask-eval",
+  "recordedAt": "2026-12-19T10:39:28.805Z",
+  "output": {
+    "terms": [
+      "قيمة العقد الإجمالية",
+      "قيمة العقد",
+      "contract value"
+    ]
+  },
+  "usage": {
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0
+  }
+}

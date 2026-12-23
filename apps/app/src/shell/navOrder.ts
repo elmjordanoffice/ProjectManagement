@@ -1,15 +1,39 @@
 /**
  * The four spaces, Today, Plan, Run and Report, and the pages each project role is offered in them
- * (docs/design-system.md section 8; docs/spaces-and-registers.md sections 3.3 to 3.6). One ordered
- * list drives the desktop sidebar, the tablet rail, the phone tab bar, the sub-page rows, the
- * command palette's "Go to" and where the person lands, so they never disagree. Kept free of icons
- * and components so it can be checked on its own.
+ * (docs/design-system.md section 8; docs/spaces-and-registers.md sections 3.3 to 3.7). One ordered
+ * list drives the desktop sidebar, the tablet rail, the phone tab bar, each
+ * space's home, search's "Go to" and where the person lands, so they never disagree.
+ * Kept free of icons and components so it can be checked on its own.
  */
-import type { ProjectRole } from '@almodeer/domain';
+import type { AgileNav, OrgRole, ProjectRole } from '@almodeer/domain';
+import { ORGANISATION_HOME, ORG_PAGE_HREF } from '../organisation/pages';
+import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../registers/views';
 
-export type Section = 'plan' | 'tasks' | 'overview' | 'documents' | 'plans' | 'commitments' | 'team' | 'stages';
-
-export type SectionHref = `/${Section}`;
+export type Section =
+  | 'today'
+  | 'schedule'
+  | 'whatIf'
+  | 'backlog'
+  | 'contract'
+  | 'scope'
+  | 'risks'
+  | 'team'
+  | 'stakeholders'
+  | 'budget'
+  | 'decisions'
+  | 'plans'
+  | 'documents'
+  | 'sprint'
+  | 'flow'
+  | 'tasks'
+  | 'commitments'
+  | 'runDecisions'
+  | 'notHeard'
+  | 'stages'
+  | 'reports'
+  | 'health'
+  | 'sponsorView'
+  | 'sponsorHome';
 
 export type Space = 'today' | 'plan' | 'run' | 'report';
 
@@ -20,37 +44,100 @@ export const PLAN_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'tea
 export const SPACES: readonly Space[] = ['today', 'plan', 'run', 'report'];
 
 /**
- * The pages built so far in each space, in the order of its sub-pages (docs/design-system.md
- * section 8.1). Today is one page, the Overview, with no sub-pages. Step 3b adds the registers and
- * its other new sub-pages at their places in these lists.
+ * Each page's one home: its address inside its space (docs/spaces-and-registers.md sections 3.3 and
+ * 3.4). Views are not pages: each is a `?view=` on its page's address.
  */
-const IN_SPACE: Record<Space, readonly Section[]> = {
-  today: ['overview'],
-  plan: ['plan', 'team', 'plans', 'documents'],
-  run: ['tasks', 'commitments'],
-  report: ['stages'],
+export const PAGE_HREF: Record<Section, string> = {
+  today: '/today',
+  schedule: '/plan/schedule',
+  whatIf: '/plan/what-if',
+  backlog: '/plan/backlog',
+  contract: '/plan/contract',
+  scope: '/plan/scope',
+  risks: '/plan/risks',
+  team: '/plan/team',
+  stakeholders: '/plan/stakeholders',
+  budget: '/plan/budget',
+  decisions: '/plan/decisions',
+  plans: '/plan/plans',
+  documents: '/plan/documents',
+  sprint: '/run/sprint',
+  flow: '/run/flow',
+  tasks: '/run/tasks',
+  commitments: '/run/commitments',
+  runDecisions: '/run/decisions',
+  notHeard: '/run/not-heard',
+  stages: '/report/stages',
+  reports: '/report/reports',
+  health: '/report/health',
+  sponsorView: '/report/sponsor',
+  sponsorHome: '/sponsor',
 };
 
-/** The people without a role on this project: organisation owners, administrators and portfolio leads. */
-type NavRole = ProjectRole | 'none';
+/** A page with no address in `PAGE_HREF`, which only the managers are offered: the rehearsal room (docs/foresight.md section 3.1). */
+export type Rowless = 'rehearsal';
 
 /**
- * The pages each role may use. A page the role cannot use is not offered in any space, so nobody
- * follows a link to an empty "not for you" page, and a space with none of the role's pages is not
- * shown at all.
+ * The pages of each space in their groups, which the sidebar sets a little apart where a space has many (docs/ui/house-style.md
+ * section 11): Plan holds what was agreed, how it will be done, and what may change it. Every list of a space's pages, from its
+ * home to search, is in this one order. Today is one page with no sub-pages. Work in sprints adds Backlog beside the Schedule,
+ * since both answer "how will we deliver it?", and Sprint first in Run, or Flow in its place in continuous flow
+ * (docs/delivery-and-agile.md section 3.2).
+ */
+const GROUPS: Record<Space, readonly (readonly (Section | Rowless)[])[]> = {
+  today: [['today', 'sponsorHome']],
+  plan: [
+    ['contract', 'scope', 'plans', 'documents'],
+    ['schedule', 'backlog', 'budget', 'stakeholders', 'team'],
+    ['risks', 'rehearsal', 'decisions', 'whatIf'],
+  ],
+  run: [['sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard']],
+  report: [['stages', 'reports', 'health', 'sponsorView']],
+};
+
+const isSection = (page: Section | Rowless): page is Section => page !== 'rehearsal';
+
+const sectionsOf = (space: Space): readonly Section[] => GROUPS[space].flat().filter(isSection);
+
+const IN_SPACE: Record<Space, readonly Section[]> = { today: sectionsOf('today'), plan: sectionsOf('plan'), run: sectionsOf('run'), report: sectionsOf('report') };
+
+/** The pages a person is offered in a space, in its groups; a group that holds none of them isn't there. */
+export function groupsOf(space: Space, offered: readonly Section[], manages: boolean): (Section | Rowless)[][] {
+  return GROUPS[space].map((group) => group.filter((page) => (isSection(page) ? offered.includes(page) : manages))).filter((group) => group.length > 0);
+}
+
+/** The people without a role on this project: organisation owners, administrators and portfolio leads. */
+export type NavRole = ProjectRole | 'none';
+
+/**
+ * The pages each role may use (docs/spaces-and-registers.md section 3.6). A page the role cannot use
+ * is not offered in any space, so nobody follows a link to an empty "not for you" page, and a space
+ * with none of the role's pages is not shown at all.
  */
 const ROLE_PAGES: Record<NavRole, readonly Section[]> = {
-  manager: ['overview', 'plan', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  co_manager: ['overview', 'plan', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  team: ['overview', 'plan', 'team', 'plans', 'documents', 'tasks', 'commitments', 'stages'],
-  // The sponsor is assigned no work and cannot edit, so Tasks is not offered.
-  sponsor: ['overview', 'plan', 'team', 'plans', 'documents', 'commitments', 'stages'],
-  // Clients and vendors see neither the plan nor the plan set; Stages shows them the track only.
-  client_rep: ['overview', 'team', 'documents', 'commitments', 'stages'],
-  vendor_rep: ['overview', 'team', 'documents', 'commitments', 'stages'],
-  // An observer has no plan and no commitments, so no Run: they follow the project from the overview and stages.
-  observer: ['overview', 'team', 'documents', 'stages'],
-  none: ['overview', 'team', 'documents'],
+  // Contract holds the contract's dates and About the contract, which are the managers' to keep (step 3a).
+  // Scope and quality's change log and the Budget are the managers' (docs/spaces-and-registers.md section 16).
+  // Report → Health and What the sponsor sees are the managers' (decision E30; docs/reports-and-sponsor.md section 3).
+  // The time machine, What if…, is the managers' alone (decision E95; docs/foresight.md section 3.3).
+  // Run → Not heard yet is the managers' alone (decision E102; docs/foresight.md section 8.4).
+  // Backlog, Sprint and Flow are offered only as the project's approach gives them to the person (below).
+  manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  co_manager: ['today', 'schedule', 'backlog', 'whatIf', 'contract', 'scope', 'risks', 'team', 'stakeholders', 'budget', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'notHeard', 'stages', 'reports', 'health', 'sponsorView'],
+  // The register pages are offered to a team member and the sponsor only while they hold an entry the person may read, and
+  // Decisions in Run while a decision involves them (below).
+  // Everyone but the managers is offered Reports once a report has been sent or shared to them (below).
+  team: ['today', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'tasks', 'commitments', 'runDecisions', 'stages', 'reports'],
+  // The sponsor is assigned no work and cannot edit, so Tasks is not offered, and reads the budget's totals on
+  // their own home, which takes the place of their Today (docs/reports-and-sponsor.md section 3).
+  sponsor: ['sponsorHome', 'schedule', 'backlog', 'scope', 'risks', 'team', 'stakeholders', 'decisions', 'plans', 'documents', 'sprint', 'flow', 'commitments', 'runDecisions', 'stages', 'reports'],
+  // Clients and vendors see neither the Schedule nor the plan set; Stages shows them the track only, and Reports
+  // holds the reports sent to their party, once one has been. The backlog's items shared with their party are theirs to read.
+  client_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  vendor_rep: ['today', 'backlog', 'team', 'documents', 'commitments', 'stages', 'reports'],
+  // An observer has no plan and no commitments, so no Run: they follow the project from Today, Stages and the reports shared with them.
+  observer: ['today', 'team', 'documents', 'stages', 'reports'],
+  // Owners, admins and portfolio leads already see readiness (app.sees_readiness), so they have Stages too.
+  none: ['today', 'team', 'documents', 'stages'],
 };
 
 /** The roles that always have Documents: they add the documents and read every one. */
@@ -65,22 +152,78 @@ export interface NavFacts {
    * Documents is offered only then, because a page of locked cards or no cards is a dead end.
    */
   readsDocuments: boolean | null;
+  /**
+   * What each register view holds for the person (registerPages.reach), with the decision log's view
+   * held while a decision involves them; null or absent while it loads, when a register page is offered
+   * to the managers alone, who see every view, empty or not.
+   */
+  registers?: Reach | null;
+  /**
+   * Whether the person reads at least one decision; null while the decisions load. A team member or
+   * the sponsor is offered Run → Decisions only then (docs/spaces-and-registers.md section 3.3); the
+   * managers always are.
+   */
+  readsDecisions?: boolean | null;
+  /**
+   * Whether a report has been sent or shared to the person; null or absent while it loads. Everyone
+   * but the managers is offered Report → Reports once one has, and keeps it from then
+   * (docs/reports-and-sponsor.md section 3); the managers always are.
+   */
+  readsReports?: boolean | null;
+  /**
+   * What the project's approach offers the person (agileNav, docs/delivery-and-agile.md sections 3.3
+   * and 3.4); null or absent while it loads, when no Backlog or Sprint is offered, so a step-by-step
+   * project never shows a sprint page or word.
+   */
+  agile?: Pick<AgileNav, 'backlog' | 'sprint' | 'flow'> | null;
 }
+
+const isRegisterPage = (section: Section): section is RegisterPage => (REGISTER_PAGES as readonly string[]).includes(section);
 
 function offered(section: Section, role: ProjectRole | null, facts: NavFacts): boolean {
   if (!ROLE_PAGES[role ?? 'none'].includes(section)) return false;
+  if (section === 'backlog') return !!facts.agile?.backlog;
+  if (section === 'sprint') return !!facts.agile?.sprint;
+  if (section === 'flow') return !!facts.agile?.flow;
+  if (isRegisterPage(section)) return pageOffered(section, role, facts.registers ?? null);
+  if (section === 'runDecisions' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsDecisions === true;
+  if (section === 'reports' && !(role && DOCUMENT_ROLES.includes(role))) return facts.readsReports === true;
   if (section !== 'documents' || (role && DOCUMENT_ROLES.includes(role))) return true;
   if (facts.readsDocuments === null) return DOCUMENTS_EXPECTED.includes(role ?? 'none');
   return facts.readsDocuments;
 }
 
+/** The roles whose Report opens on its home (docs/reports-and-sponsor.md sections 3 and 4.2). */
+const REPORT_HOME_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'observer', 'client_rep', 'vendor_rep'];
+
+/**
+ * Whether a space opens on a home of its own, which says its sentence, shows its visual and lists
+ * its sub-pages (docs/spaces-and-registers.md sections 3.1 and 3.2). Plan always does: every role has
+ * a Plan sentence it may read. Run does for those who read the Schedule and the commitments, whose
+ * work bar and sentence are its answer; a client's or vendor's Run holds their Commitments alone and
+ * opens there, as their party's list carries no start dates to count what has started. Today is a
+ * page itself. Report does for the managers, team members and observers, who read the status, and
+ * for client and vendor representatives, who read how many reports their party has been sent
+ * (docs/reports-and-sponsor.md section 4); the sponsor's Report holds Stages alone until a report is
+ * sent to them, and opens on its home once it holds Reports too; the organisation's leaders without a
+ * project role read no report, so theirs opens on Stages.
+ */
+function opensOnHome(space: Space, role: ProjectRole | null, pages: readonly Section[]): boolean {
+  if (space === 'plan') return true;
+  if (space === 'run') return !!role && PLAN_ROLES.includes(role);
+  if (space === 'report') return (!!role && REPORT_HOME_ROLES.includes(role)) || pages.length > 1;
+  return false;
+}
+
+/** A space's home, where it has one: /plan, /run and /report. */
+export const SPACE_HOME: Partial<Record<Space, string>> = { plan: '/plan', run: '/run', report: '/report' };
+
 export interface SpaceNav {
   key: Space;
-  /**
-   * Where the space's tab and name lead. Today is its own page; until step 3b gives Plan, Run and
-   * Report homes of their own, each opens on the first of its sub-pages the role is offered.
-   */
-  home: Section;
+  /** Where the space's tab and name lead: its home, or, for a space without one, its first page. */
+  href: string;
+  /** Whether `href` is the space's own home, which lists its sub-pages. */
+  home: boolean;
   /** The space's sub-pages the role is offered, in order. Today has none. */
   pages: Section[];
 }
@@ -90,7 +233,8 @@ export function spacesFor(role: ProjectRole | null, facts: NavFacts): SpaceNav[]
   return SPACES.flatMap((key) => {
     const pages = IN_SPACE[key].filter((s) => offered(s, role, facts));
     if (pages.length === 0) return [];
-    return [{ key, home: pages[0]!, pages: key === 'today' ? [] : pages }];
+    const home = opensOnHome(key, role, pages);
+    return [{ key, href: home ? SPACE_HOME[key]! : PAGE_HREF[pages[0]!], home, pages: key === 'today' ? [] : pages }];
   });
 }
 
@@ -105,66 +249,144 @@ export function spaceOf(section: Section): Space {
 }
 
 /** Where everyone lands: Today (decisions E1 and E10). */
-export const LANDING: SectionHref = `/${IN_SPACE.today[0]!}`;
+export const LANDING = PAGE_HREF.today;
 
-const SECTIONS: readonly Section[] = ['plan', 'tasks', 'overview', 'documents', 'plans', 'commitments', 'team', 'stages'];
+/** Today scoped to All my projects, every project the person holds a role on (docs/one-today.md section 4.1; decision E133). */
+export const ALL_TODAY = '/today/all';
+
+/** The portfolio, Organisation → Projects (docs/closure-and-portfolio.md section 6.1). */
+export const PORTFOLIO = ORG_PAGE_HREF.projects;
+
+/** Today's scope: All my projects, or the project open (docs/one-today.md section 4.1). Only Today reads it. */
+export type TodayScope = 'all' | 'project';
+
+/**
+ * What decides where Today opens for a person (docs/one-today.md sections 3 and 4.2): whether All my
+ * projects is offered to them, with a role on two or more projects not archived (decision E132); the
+ * scope they last chose on this device; and whether they are sponsor on every project they hold, whose
+ * short list worst first is their All my projects (decision E134).
+ */
+export interface TodayFacts {
+  offered: boolean;
+  scope: TodayScope;
+  sponsorOnly: boolean;
+}
+
+/**
+ * Where Today opens, for the Today tab and the sidebar's and the rail's Today (docs/one-today.md section
+ * 4.1): All my projects while it is offered and chosen, which for a sponsor of every project they hold
+ * is their short list; otherwise the project open's Today, which for a sponsor is their home, named by
+ * the project when they have others to choose from, since /sponsor alone is then the short list.
+ */
+export function todayHref(role: ProjectRole | null, facts: TodayFacts | null, projectId: string | null = null): string {
+  if (facts?.offered && facts.scope === 'all') return facts.sponsorOnly ? PAGE_HREF.sponsorHome : ALL_TODAY;
+  if (role === 'sponsor') return facts?.offered && projectId ? `${PAGE_HREF.sponsorHome}?project=${projectId}` : PAGE_HREF.sponsorHome;
+  return LANDING;
+}
+
+/**
+ * Where someone lands: Today, in the scope they last chose on this device, All my projects the first
+ * time (docs/one-today.md section 4.2); the sponsor's own home, which takes its place
+ * (docs/reports-and-sponsor.md section 3); and for the organisation's owners, admins and portfolio leads
+ * who hold no role on the project open, the portfolio, where a project's Today would hold little for
+ * them (decision E125), unless they hold roles on two or more projects and chose All my projects.
+ */
+export function landingFor(role: ProjectRole | null, orgRole?: OrgRole | null, today: TodayFacts | null = null, projectId: string | null = null): string {
+  if (today?.offered && today.scope === 'all') return todayHref(role, today, projectId);
+  if (role === null && (orgRole === 'owner' || orgRole === 'admin' || orgRole === 'portfolio_lead')) return PORTFOLIO;
+  return todayHref(role, today, projectId);
+}
+
+/**
+ * Whether an address is in the Organisation area (docs/delivery-and-agile.md section 4.7), which is outside any project: while it
+ * is open the frame stands round the organisation, with its pages in the place of a project's spaces, and without Deputy.
+ */
+export function inOrganisation(pathname: string): boolean {
+  return pathname === ORGANISATION_HOME || pathname.startsWith(`${ORGANISATION_HOME}/`);
+}
+
+/** Whether a path is a Today: the one everyone lands on, All my projects, or the sponsor's home in its place. */
+export function isLanding(pathname: string): boolean {
+  return pathname === LANDING || pathname === ALL_TODAY || pathname === PAGE_HREF.sponsorHome;
+}
+
+const SECTIONS = Object.keys(PAGE_HREF) as Section[];
 
 /** The page a path belongs to, whether or not the person is offered it. */
 export function sectionFor(pathname: string): Section | null {
-  return SECTIONS.find((s) => pathname === `/${s}` || pathname.startsWith(`/${s}/`)) ?? null;
+  return SECTIONS.find((s) => pathname === PAGE_HREF[s] || pathname.startsWith(`${PAGE_HREF[s]}/`)) ?? null;
 }
 
-/** The home of a space on a phone, where a space with several pages lists them. */
-export const SPACE_HOME_PREFIX = '/space/';
+/** The space whose home a path is: /plan is Plan's, /run Run's. */
+export function spaceHomeOf(pathname: string): Space | null {
+  return SPACES.find((s) => SPACE_HOME[s] === pathname) ?? null;
+}
+
+/** The rehearsal room's address. */
+export const REHEARSAL = '/plan/rehearsal';
 
 /**
- * Where a space's tab leads on a phone: Today's own page; the space's home, which lists its pages,
- * when it holds several; or its one page.
+ * Pages of a space that are none of its sections: the rehearsal room, which is Plan's and the managers' alone
+ * (docs/foresight.md section 3.1). While it is open its space is the current place, and its back link leads to the space's
+ * home, or from an earlier rehearsal to the room.
  */
-export function phoneHome(space: SpaceNav): string {
-  if (space.key === 'today') return `/${space.home}`;
-  return space.pages.length > 1 ? `${SPACE_HOME_PREFIX}${space.key}` : `/${space.home}`;
+const ROWLESS: readonly { href: string; space: Space; name: Rowless }[] = [{ href: REHEARSAL, space: 'plan', name: 'rehearsal' }];
+
+/** The page with no row of its own that a path is, or is inside. */
+export function rowlessPlace(pathname: string): (typeof ROWLESS)[number] | null {
+  return ROWLESS.find((p) => pathname === p.href || pathname.startsWith(`${p.href}/`)) ?? null;
 }
 
-/** The space whose home a path is, on a phone: /space/plan is Plan's. */
-export function spaceHomeOf(pathname: string): Space | null {
-  if (!pathname.startsWith(SPACE_HOME_PREFIX)) return null;
-  const key = pathname.slice(SPACE_HOME_PREFIX.length);
-  return SPACES.includes(key as Space) ? (key as Space) : null;
-}
-
-/** What a phone screen's back button returns to: a space, by its name, or a page, by its own. */
-export type Parent = { kind: 'space'; space: Space; href: string } | { kind: 'page'; section: Section; href: string };
+/** What a phone screen's back button returns to: a space, by its name, a page, by its own, the Organisation area's list of pages or one of them, or Knowledge. */
+export type Parent =
+  | { kind: 'space'; space: Space; href: string }
+  | { kind: 'page'; section: Section; href: string }
+  | { kind: 'organisation'; href: string; page?: 'projects' }
+  | { kind: 'knowledge'; href: string }
+  | { kind: 'rowless'; name: Rowless; href: string };
 
 /** Where an outgoing document sits among the Documents views: Outgoing for the managers, Sent for everyone else. */
-const OUTGOING_PREFIX = '/documents/outgoing/';
+const OUTGOING_PREFIX = `${PAGE_HREF.documents}/outgoing/`;
+
+/** A client request's page sits in Scope and quality's Changes view. */
+const CHANGE_PREFIX = `${PAGE_HREF.scope}/changes/`;
+
+/**
+ * A closure pack's page sits under Closing on Report → Stages for its managers; everyone else who reads a sent pack
+ * (its party, the sponsor, a role it was shared with) finds it in Reports' Sent view (docs/closure-and-portfolio.md section 4.7).
+ */
+const PACK_PREFIX = `${PAGE_HREF.stages}/closure/`;
 
 /**
  * The screen a phone screen was pushed from, as its back button names it, or null for a tab's own
- * screen. A space's page goes back to the space's home when the space lists several; a page inside
- * a page (a document, a plan, a party) to that page, and an outgoing document to the view it is
- * listed in, Outgoing for the managers (`manages`) and Sent for everyone else; a meeting brief and
- * the settings to Today.
+ * screen. A space's page goes back to the space's home where the space has one; a page inside a page
+ * (a document, a plan, a party) to that page, and an outgoing document to the view it is listed in,
+ * Outgoing for the managers (`manages`) and Sent for everyone else, as a closure pack's page goes back to Reports' Sent
+ * view for everyone but its managers; a meeting brief, the settings and
+ * the Organisation area and Knowledge to Today, the area's pages to its list, and Knowledge's pages to it.
  */
 export function phoneParent(pathname: string, spaces: SpaceNav[], manages = false): Parent | null {
   if (spaceHomeOf(pathname)) return null;
   if (pathname === '/settings' || pathname.startsWith('/settings/')) return { kind: 'space', space: 'today', href: LANDING };
+  // The Organisation area is reached from the project’s menu on Today; each of its pages from its list of pages.
+  if (pathname === '/organisation') return { kind: 'space', space: 'today', href: LANDING };
+  // A project in the portfolio goes back to the portfolio (docs/closure-and-portfolio.md section 6.3).
+  if (pathname.startsWith(`${PORTFOLIO}/`)) return { kind: 'organisation', href: PORTFOLIO, page: 'projects' };
+  if (pathname.startsWith('/organisation/')) return { kind: 'organisation', href: '/organisation' };
+  // Knowledge is reached from the project’s menu on Today; a lesson or a Library item goes back to it (docs/knowledge-and-archive.md section 3.4).
+  if (pathname === '/knowledge') return { kind: 'space', space: 'today', href: LANDING };
+  if (pathname.startsWith('/knowledge/')) return { kind: 'knowledge', href: '/knowledge' };
+  // A page with no row of its own goes back to its space's home; a page inside it, to it.
+  const rowless = rowlessPlace(pathname);
+  if (rowless) return pathname === rowless.href ? { kind: 'space', space: rowless.space, href: SPACE_HOME[rowless.space] ?? LANDING } : { kind: 'rowless', name: rowless.name, href: rowless.href };
   const section = sectionFor(pathname);
   if (!section) return null;
   const space = spaceOf(section);
-  if (space === 'today') return pathname === LANDING ? null : { kind: 'space', space, href: LANDING };
-  if (pathname.startsWith(OUTGOING_PREFIX)) return { kind: 'page', section, href: `/documents?view=${manages ? 'outgoing' : 'sent'}` };
-  if (pathname !== `/${section}`) return { kind: 'page', section, href: `/${section}` };
-  const offered = spaces.find((s) => s.key === space);
-  return offered && offered.pages.length > 1 ? { kind: 'space', space, href: `${SPACE_HOME_PREFIX}${space}` } : null;
-}
-
-/**
- * How a link is marked for screen readers while `pathname` is open: "page" when it leads to the open
- * page itself, "true" when it holds the open page (a space, or Documents while a document is open),
- * and nothing otherwise.
- */
-export function currentness(pathname: string, href: string, holds: boolean): 'page' | 'true' | undefined {
-  if (pathname === href) return 'page';
-  return holds ? 'true' : undefined;
+  if (space === 'today') return isLanding(pathname) ? null : { kind: 'space', space, href: LANDING };
+  if (pathname.startsWith(OUTGOING_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.documents}?view=${manages ? 'outgoing' : 'sent'}` };
+  if (pathname.startsWith(CHANGE_PREFIX)) return { kind: 'page', section, href: `${PAGE_HREF.scope}?view=changes` };
+  if (pathname.startsWith(PACK_PREFIX) && !manages) return { kind: 'page', section: 'reports', href: `${PAGE_HREF.reports}?view=sent` };
+  if (pathname !== PAGE_HREF[section]) return { kind: 'page', section, href: PAGE_HREF[section] };
+  const holder = spaces.find((s) => s.key === space);
+  return holder?.home ? { kind: 'space', space, href: holder.href } : null;
 }

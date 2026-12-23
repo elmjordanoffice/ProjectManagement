@@ -1,3 +1,6 @@
-import CommitmentsScreen from '../../src/commitments/CommitmentsScreen';
+import { Moved } from '../../src/shell/Moved';
 
-export default CommitmentsScreen;
+/** Commitments' old address, now Run → Commitments; its contract dates are Plan → Contract → Dates. */
+export default function OldCommitments() {
+  return <Moved />;
+}
