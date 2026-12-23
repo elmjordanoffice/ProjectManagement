@@ -137,6 +137,7 @@ export const taskPanelAr: typeof taskPanelEn = {
     saveNone: 'حفظ الموعد',
     first: 'يلزم اختيار يوم أولًا.',
   },
+  time: { started: 'بدأت {date}', plannedFrom: 'مخططة من {date}', plannedTo: 'مخططة حتى {date}', plannedOn: 'مخطط في {date}', after: p('بلا أيام', 'بعده بيوم واحد', 'بعده بيومين', 'بعده بـ{count} أيام', 'بعده بـ{count} يومًا', 'بعده بـ{count} يوم') },
   share: { done: 'اكتمل', label: 'ما اكتمل منها', less: 'أقل', more: 'أكثر', type: 'اكتمل {percent}. الضغط يتيح كتابة النسبة', field: 'ما اكتمل، بالنسبة المئوية' },
   waits: {
     on: p('لا التزام بانتظارها', 'التزام واحد بانتظارها', 'التزامان بانتظارها', '{count} التزامات بانتظارها', '{count} التزامًا بانتظارها', '{count} التزام بانتظارها'),

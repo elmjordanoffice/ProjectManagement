@@ -165,6 +165,24 @@ export interface TwoWaitsProps {
   }[];
 }
 
+/** `TaskTime`: one task in time, with a red tick a day past its date, and the day given for it. */
+export interface TaskTimeProps {
+  today: Day;
+  /** The day it began, or is planned to. */
+  from: Day;
+  started: boolean;
+  /** The day it is held to, and the later of two that the contract gives while neither is settled. */
+  due: Day;
+  or?: Day;
+  /** Where the plan ends it. */
+  to: Day;
+  /** The day it was done. */
+  done?: Day;
+  /** The day given for it, while it hasn't landed. */
+  lands?: Day;
+  milestone?: boolean;
+}
+
 /** `Countdown`: a tick a day from today to a date, days off lowest. */
 export interface CountdownProps {
   today: Day;
