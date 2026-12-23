@@ -13,7 +13,7 @@ export { MessagePanel } from './MessagePanel';
 export { OpenList } from './OpenList';
 export { ListPanel, Panel } from './Panel';
 export { Question } from './Question';
-export { CountRow, DatedRow, Facts, Locked, RestsOn, Row, Rows, StonesKey, StonesRow, Sum } from './Rows';
+export { CountRow, DatedRow, Facts, Lines, Locked, RestsOn, Row, Rows, StonesKey, StonesRow, Sum } from './Rows';
 export { Quote, SourceCard, SourceLink, Sources } from './Source';
 export { ChangedMeanwhile, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';
 export { useTell } from './tell';

@@ -39,9 +39,10 @@ export function cutFromLines(lines: readonly SetLine[], most: number, room: numb
  * It runs before the browser paints, so the uncut name never shows.
  */
 export function cutOnPage(shown: HTMLElement, whole: string, most: number, line: number): string | null {
-  // To the part of a pixel: a name set as wide as itself would be a hair too wide for a rounded width, and cut.
-  const { width } = shown.getBoundingClientRect();
-  if (width === 0) return null;
+  // To the part of a pixel: a name set as wide as itself would be a hair too wide for a rounded width, and cut. And as it is
+  // set, not as it looks: a panel that is still opening is drawn smaller than it is.
+  const width = Number.parseFloat(getComputedStyle(shown).width);
+  if (!(width > 0)) return null;
   const copy = shown.cloneNode(false) as HTMLElement;
   copy.setAttribute('aria-hidden', 'true');
   copy.removeAttribute('id');

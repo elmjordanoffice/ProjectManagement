@@ -60,6 +60,19 @@ export function Facts({ of }: FactsProps) {
   );
 }
 
+/** Several things said of a record, each on a line of its own. */
+export function Lines({ of }: FactsProps) {
+  return (
+    <View style={[LEVEL, { alignSelf: 'stretch' }]}>
+      {of.filter(Boolean).map((line, i) => (
+        <Words key={i} as="note" tone="mute">
+          {line}
+        </Words>
+      ))}
+    </View>
+  );
+}
+
 /** Whether the ends of a line stand one over the other, because the letters are large. */
 export function useStacked(): boolean {
   const { layout, scale } = useLook();
@@ -88,10 +101,10 @@ function Name({ name, weight, open, label, here, landing }: { name: ReactNode; w
   );
 }
 
-/** What is said under a name. `Facts` set their own words. */
+/** What is said under a name. `Facts` and `Lines` set their own words. */
 export function Under({ note }: { note: ReactNode }) {
   if (note === null || note === undefined || note === false || note === '') return null;
-  return typeof note === 'object' && 'type' in note && note.type === Facts ? (
+  return typeof note === 'object' && 'type' in note && (note.type === Facts || note.type === Lines) ? (
     note
   ) : (
     <Words as="note" tone="mute">

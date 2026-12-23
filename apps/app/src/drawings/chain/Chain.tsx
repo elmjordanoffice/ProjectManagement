@@ -7,6 +7,7 @@ import { detailLine, personName } from '@almodeer/i18n';
 import { movement } from '@almodeer/tokens';
 import { useLook } from '../../kit/look';
 import { Act } from '../../kit/parts/Buttons';
+import { Lines } from '../../kit/parts/Rows';
 import { Target } from '../../kit/Target';
 import { Words } from '../../kit/Words';
 import { web } from '../../ui/web';
@@ -326,12 +327,7 @@ export function useChainList({ today, late, then, waits }: ChainListProps): Draw
       items: then.map((t, i) => ({
         id: t.id,
         name: t.name,
-        note: (
-          <>
-            {t.who ? <Words as="note" tone="mute">{personName(locale, t.who.name)}</Words> : null}
-            {i === 0 && undone.length > 0 && !t.doneOn ? <Words as="note" tone="mute">{say.lists.startsAfter(undone.length)}</Words> : null}
-          </>
-        ),
+        note: <Lines of={[t.who ? personName(locale, t.who.name) : null, i === 0 && undone.length > 0 && !t.doneOn ? say.lists.startsAfter(undone.length) : null]} />,
         ...(t.doneOn ? { state: 'done' as const } : {}),
         end: end(t.doneOn ?? t.due),
       })),

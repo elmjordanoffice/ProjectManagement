@@ -249,7 +249,7 @@ export interface RowProps {
   name: ReactNode;
   /** 500 where every row is alike. */
   plain?: boolean;
-  /** What is said about it under its name: one thing, or `Facts`. */
+  /** What is said about it under its name: one thing, `Facts` beside each other, or `Lines` one under the other. */
   note?: ReactNode;
   end?: ReactNode;
   open?: Press;

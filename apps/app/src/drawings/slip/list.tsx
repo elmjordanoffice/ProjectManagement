@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { landedLateness, slipBasis, slipDated, slipDay, slipDue, slipRoom, slipText, slipWords, interpolate } from '@almodeer/i18n';
 import { dayNumber } from '@almodeer/charts';
 import type { ListPanelProps } from '../../kit/parts/contract';
+import { Lines } from '../../kit/parts/Rows';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';
 import type { Milestone, SlipListProps } from './contract';
@@ -41,27 +42,18 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
       </View>
     );
   };
-  const lines = (of: readonly (string | null)[]) => (
-    <>
-      {of.filter((line) => line !== null).map((line) => (
-        <Words key={line} as="note" weight="400" tone="mute">
-          {line}
-        </Words>
-      ))}
-    </>
-  );
   const row = (one: Milestone): Item => {
     const { id, name } = one;
     const { plan, pace } = landingOf(lands, one);
     const on = pace ?? plan;
-    if (one.metOn) return { id, name, note: lines([due(one)]), end: end(one, one.metOn, false), state: 'done' };
+    if (one.metOn) return { id, name, note: due(one), end: end(one, one.metOn, false), state: 'done' };
     if (!on) return { id, name, note: null, end: <Words as="note" weight="600" align="end" piece>{slipDue(at, one.due, true)}</Words> };
-    return { id, name, note: lines([due(one), pace && plan ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null]), end: end(one, on, paced && !pace) };
+    return { id, name, note: <Lines of={[due(one), pace && plan ? slipText(slipDated(at, plan, ['plan'], { brief: true })) : null]} />, end: end(one, on, paced && !pace) };
   };
   const roomy = (one: Milestone): Item => {
     const { plan } = landingOf(lands, one);
     const room = plan && goes ? interpolate(w.list.ifPlan, { room: slipRoom(locale, dayNumber(goes) - dayNumber(plan)) }) : null;
-    return { ...row({ ...one }), note: lines([due(one), room && room.charAt(0).toUpperCase() + room.slice(1), paced ? w.list.noPace : null]) };
+    return { ...row({ ...one }), note: <Lines of={[due(one), room && room.charAt(0).toUpperCase() + room.slice(1), paced ? w.list.noPace : null]} /> };
   };
   /** Go-live waits for all of them; those with room before it stand first and say so. */
   const hasRoom = (one: Milestone) => {
