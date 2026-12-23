@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { Locale } from '@almodeer/i18n';
+import type { IconComponent } from '../../ui/Icon';
 import type { Day, Did, Due, Person, Press, Source, Way } from '../hand';
 
 /** The parts of a page, as a page hands them over (docs/ui/house-style.md 7 to 10 and 12). */
@@ -182,9 +183,53 @@ export interface TriesProps {
 /** `Filter`: views of one list. A kind that holds nothing isn't offered. */
 export interface FilterProps<Id extends string = string> {
   label: string;
-  kinds: readonly { id: Id; words: string; count?: number }[];
+  kinds: readonly { id: Id; words: string; count?: number; /** What it counts is past its date. */ late?: boolean }[];
   chosen: Id;
   onChoose: (id: Id) => void;
+  /** In a workbench's own line of filters, a size down. */
+  small?: boolean;
+}
+
+/** `Tool`: a tool that is one shape. Its name is heard, and shows under a pointer. */
+export interface ToolProps {
+  icon: IconComponent;
+  label: string;
+  onPress: () => void;
+  /** It points along the line, so it turns over in Arabic. */
+  directional?: boolean;
+  /** There is nothing it could do now. */
+  off?: boolean;
+  /** It stays in. */
+  on?: boolean;
+  /** Its keys, as `aria-keyshortcuts` has them: "Control+Z". */
+  keys?: string;
+  opens?: { menu: true; open: boolean };
+}
+
+/** `Drop`: words that open a menu under themselves, for `Menu`'s button. */
+export interface DropProps {
+  children: string;
+  icon?: IconComponent;
+  /** What a screen reader hears before the words: what is chosen here. */
+  label?: string;
+  opens: { menu: true; open: boolean };
+  onPress: () => void;
+}
+
+/** `Either`: two readings of one drawing, in one frame. */
+export interface EitherProps<Id extends string = string> {
+  label: string;
+  ways: readonly { id: Id; words: string }[];
+  chosen: Id;
+  onChoose: (id: Id) => void;
+}
+
+/** `FootBar`: what waits for a decision at a workbench's foot: its words at the reading side, its one action at the far one. */
+export interface FootBarProps {
+  children: ReactNode;
+  acts?: ReactNode;
+  /** A row of tools rather than a sentence: closer together. */
+  tight?: boolean;
 }
 
 /** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */
@@ -202,6 +247,24 @@ export interface FieldProps {
   /** The label is heard and not seen, where the field's place says it. */
   unlabelled?: boolean;
   focused?: boolean;
+  /** The person has left it: what they typed can be judged now. */
+  onLeave?: () => void;
+}
+
+/** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
+export type DayFieldProps = Pick<FieldProps, 'label' | 'value' | 'onChange' | 'help' | 'error'>;
+
+/** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */
+export interface PickFieldProps<Id extends string = string> {
+  label: string;
+  /** Groups with a line between them. `under` starts a row further in: a task of the phase over it. */
+  groups: readonly (readonly { id: Id; words: string; /** A name a person typed. */ record?: boolean; under?: boolean }[])[];
+  chosen: Id | null;
+  onChoose: (id: Id) => void;
+  /** What it says while nothing is chosen. */
+  none?: string;
+  help?: string;
+  error?: string | null;
 }
 
 /** `Stepper`: two rings, and the word between them. */
@@ -224,8 +287,22 @@ export interface MenuProps {
   button: (way: { opens: { menu: true; open: boolean }; onPress: () => void }) => ReactNode;
   label: string;
   /** Groups with a line between them. */
-  groups: readonly (readonly (Way & { on?: boolean; quiet?: boolean })[])[];
+  groups: readonly (readonly MenuWay[])[];
 }
+
+/** One way of a menu. */
+export type MenuWay = Way & {
+  on?: boolean;
+  quiet?: boolean;
+  /** A second line, quieter: what it holds now. */
+  note?: string;
+  /** At its end: how many there are. */
+  end?: string;
+  /** Its icon points along the line, so it turns over in Arabic. */
+  directional?: boolean;
+  /** Nothing it could do now. */
+  off?: boolean;
+};
 
 /* ---------------------------------------------------------------- lists and tables */
 

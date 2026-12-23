@@ -1,0 +1,117 @@
+import { View } from 'react-native';
+import { corners } from '@almodeer/tokens';
+import { Icon } from '../../ui/Icon';
+import { CaretDownIcon } from '../../ui/icons';
+import { domProps } from '../../ui/web';
+import { edge } from '../edge';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import { pressedIn } from './Buttons';
+import type { DropProps, EitherProps, FootBarProps, ToolProps } from './contract';
+
+/** A tool of one shape, 40 to a pointer and 44 to a finger. */
+export function Tool({ icon, label, onPress, directional = false, off = false, on, keys, opens }: ToolProps) {
+  const { c, layout } = useLook();
+  const size = layout === 'desktop' ? 40 : 44;
+  return (
+    <Target
+      to={{ onPress: off ? () => undefined : onPress }}
+      off={off}
+      aria-label={label}
+      aria-expanded={opens?.open}
+      {...domProps({ title: label, 'aria-haspopup': opens ? 'menu' : undefined, 'aria-keyshortcuts': keys })}
+      {...(on === undefined ? null : pressedIn(on))}
+      style={({ hovered }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: on ? c.fill : hovered && !off ? c.hover : undefined })}
+    >
+      <Icon icon={icon} weight="bold" directional={directional} size={18} color={off ? c.planned : c.ink} />
+    </Target>
+  );
+}
+
+/** Words that open a menu under themselves. */
+export function Drop({ children, icon, label, opens, onPress }: DropProps) {
+  const { c, layout } = useLook();
+  return (
+    <Target
+      to={{ onPress }}
+      aria-label={label ? `${label}: ${children}` : undefined}
+      aria-expanded={opens.open}
+      {...domProps({ 'aria-haspopup': 'menu' })}
+      style={({ hovered }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 7,
+        minHeight: layout === 'desktop' ? 36 : 44,
+        paddingHorizontal: 12,
+        borderRadius: corners.field,
+        backgroundColor: hovered || opens.open ? c.hover : undefined,
+      })}
+    >
+      {icon ? <Icon icon={icon} size={16} color={c.mute} /> : null}
+      <Words as="note" weight="500" piece>
+        {children}
+      </Words>
+      <Icon icon={CaretDownIcon} weight="bold" size={12} color={c.mute} />
+    </Target>
+  );
+}
+
+/** Two readings of one drawing in one frame. The one that is on is ink. */
+export function Either<Id extends string>({ label, ways, chosen, onChoose }: EitherProps<Id>) {
+  const { c, layout, focusRing } = useLook();
+  return (
+    <View role="group" aria-label={label} style={[{ flexDirection: 'row', borderRadius: corners.field, overflow: 'hidden', flexShrink: 0 }, edge(c.control)]}>
+      {ways.map(({ id, words }, i) => {
+        const on = id === chosen;
+        return (
+          <Target
+            key={id}
+            to={{ onPress: () => onChoose(id) }}
+            ring="inside"
+            {...pressedIn(on)}
+            style={({ hovered, focused }) => [
+              { minHeight: layout === 'desktop' ? 36 : 44, justifyContent: 'center', paddingHorizontal: 14 },
+              i ? null : { borderTopStartRadius: corners.field, borderBottomStartRadius: corners.field },
+              i === ways.length - 1 ? { borderTopEndRadius: corners.field, borderBottomEndRadius: corners.field } : null,
+              on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
+              // The ring's blue is too close to ink's white in the dark, so a line of the page parts them.
+              on && focused ? edge(c.paper, focusRing + 1.5) : null,
+            ]}
+          >
+            <Words as="note" weight="600" piece tone={on ? 'paper' : 'ink'}>
+              {words}
+            </Words>
+          </Target>
+        );
+      })}
+    </View>
+  );
+}
+
+/** One bar in one place, over the end of the tool it is about. */
+export function FootBar({ children, acts, tight = false }: FootBarProps) {
+  const { c, float, layout } = useLook();
+  const phone = layout === 'phone';
+  return (
+    <View
+      style={{
+        minHeight: 64,
+        flexDirection: 'row',
+        flexWrap: phone ? 'wrap' : 'nowrap',
+        alignItems: 'center',
+        columnGap: tight ? 6 : 20,
+        rowGap: 4,
+        paddingVertical: 8,
+        paddingStart: tight ? 20 : 22,
+        paddingEnd: tight ? 8 : 12,
+        borderRadius: corners.card,
+        backgroundColor: c.raised,
+        boxShadow: `0 0 0 1px ${c.hair}, ${float}`,
+      }}
+    >
+      {children}
+      {acts ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', columnGap: 20, flexShrink: 0 }}>{acts}</View> : null}
+    </View>
+  );
+}

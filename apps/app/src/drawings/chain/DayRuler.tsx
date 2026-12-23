@@ -22,9 +22,9 @@ const WEEK = 7;
 
 /**
  * Gives a date: by pulling the days under one mark, by pressing a day, with the arrow keys, with the two buttons at its
- * ends, or by typing it. No day before tomorrow. A screen reader finds one slider that says the date.
+ * ends, or by typing it. No day before the first, which is tomorrow unless the page says another. A screen reader finds one slider that says the date.
  */
-export function DayRuler({ today, value, onChange, onClear, label, last, calendar, notes }: DayRulerProps) {
+export function DayRuler({ today, value, onChange, onClear, label, first, last, says, calendar, notes }: DayRulerProps) {
   const { c, locale, rtl, scale, keyboard, focusRing } = useLook();
   const say = useChainWords(today);
   const roomOf = useWorkRoom();
@@ -37,17 +37,18 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
   const tell = useTell();
   const slider = useRef<ComponentRef<typeof View>>(null);
 
-  const bounds = { today: dayNumber(today), last: dayNumber(last) };
+  const bounds = { today: dayNumber(today), first: first ? dayNumber(first) : dayNumber(today) + 1, last: dayNumber(last) };
   const given = value === null ? null : dayNumber(value);
   const shown = pulled ?? given;
   const near = (day: number) => day - bounds.today;
-  const said = (day: number | null) => (day === null ? say.ruler.none : say.ruler.value(isoOfDay(day), near(day)));
+  const far = (day: number) => (says ? says(isoOfDay(day)) : say.ruler.from(near(day)));
+  const said = (day: number | null) => (day === null ? say.ruler.none : says ? `${say.date(isoOfDay(day))}${say.comma}${says(isoOfDay(day))}` : say.ruler.value(isoOfDay(day), near(day)));
   const give = (day: number) => {
     const held = withinRuler(day, bounds);
     if (held !== given) onChange(isoOfDay(held));
     return held;
   };
-  const step = (by: number) => () => tell(said(give((given ?? bounds.today) + by)));
+  const step = (by: number) => () => tell(said(give((given ?? bounds.first - 1) + by)));
 
   // The hand's own movement is watched by one responder, made once. What it needs of the day in hand it reads from here.
   const now = useRef({ width, scale, rtl, bounds, given, give });
@@ -84,9 +85,9 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
   });
 
   const onKeyDown = (e: { key: string; preventDefault: () => void }) => {
-    const at = given ?? bounds.today;
+    const at = given ?? bounds.first - 1;
     const [back, ahead] = rtl ? ['ArrowRight', 'ArrowLeft'] : ['ArrowLeft', 'ArrowRight'];
-    const days: Record<string, number> = { [back]: at - 1, ArrowDown: at - 1, [ahead]: at + 1, ArrowUp: at + 1, PageDown: at - WEEK, PageUp: at + WEEK, Home: bounds.today, End: bounds.last };
+    const days: Record<string, number> = { [back]: at - 1, ArrowDown: at - 1, [ahead]: at + 1, ArrowUp: at + 1, PageDown: at - WEEK, PageUp: at + WEEK, Home: bounds.first, End: bounds.last };
     if (!(e.key in days)) return;
     e.preventDefault();
     give(days[e.key]!);
@@ -107,11 +108,11 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
           </Words>
           {shown === null ? null : (
             <Words as="note" tone="mute" piece>
-              {say.ruler.from(near(shown))}
+              {far(shown)}
             </Words>
           )}
         </View>
-        <Round icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.today + 1} onPress={step(-1)} ringed directional />
+        <Round icon={CaretLeftIcon} label={say.ruler.back} off={given === null || given <= bounds.first} onPress={step(-1)} ringed directional />
         <Round icon={CaretRightIcon} label={say.ruler.on} off={given === bounds.last} onPress={step(1)} ringed directional />
       </View>
       <View
@@ -120,12 +121,12 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
         accessible
         focusable
         aria-label={label}
-        aria-valuemin={1}
+        aria-valuemin={near(bounds.first)}
         aria-valuemax={near(bounds.last)}
-        aria-valuenow={near(given ?? bounds.today + 1)}
+        aria-valuenow={near(given ?? bounds.first)}
         aria-valuetext={said(given)}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => give((given ?? bounds.today) + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
+        onAccessibilityAction={(e) => give((given ?? bounds.first - 1) + (e.nativeEvent.actionName === 'increment' ? 1 : -1))}
         onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}
         onFocus={() => setOn(true)}
         onBlur={() => setOn(false)}
@@ -171,6 +172,7 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
         <Typed
           label={label}
           today={today}
+          first={isoOfDay(bounds.first)}
           last={last}
           onGive={(day) => {
             give(dayNumber(day));
@@ -203,12 +205,11 @@ export function DayRuler({ today, value, onChange, onClear, label, last, calenda
 }
 
 /** The same date, typed. What was typed stays where it can't be read, with what would be. */
-function Typed({ label, today, last, onGive }: { label: string; today: string; last: string; onGive: (day: string) => void }) {
+function Typed({ label, today, first, last, onGive }: { label: string; today: string; first: string; last: string; onGive: (day: string) => void }) {
   const { scale } = useLook();
   const say = useChainWords(today);
   const [text, setText] = useState('');
   const [wrong, setWrong] = useState<string | null>(null);
-  const first = isoOfDay(dayNumber(today) + 1);
   const save = () => {
     const day = typedDay(text, today);
     if (day === null) setWrong(say.ruler.unread(isoOfDay(dayNumber(today) + 35)));

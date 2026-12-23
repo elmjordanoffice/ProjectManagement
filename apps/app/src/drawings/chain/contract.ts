@@ -199,8 +199,12 @@ export interface DayRulerProps {
   onClear?: () => void;
   /** What the date is for, as its label. */
   label: string;
+  /** The first day that can be given: tomorrow, unless it is said. */
+  first?: Day;
   /** The last day that can be given. */
   last: Day;
+  /** What the day in hand is to what is being dated, in the place of how far off it is. */
+  says?: (day: Day) => string;
   calendar: Pick<WorkCalendar, 'isWorkday'>;
   /** Dates the app holds, standing taller with their words. */
   notes: readonly { on: Day; words: string }[];

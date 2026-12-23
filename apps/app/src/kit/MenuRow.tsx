@@ -15,9 +15,11 @@ export function MenuRule() {
 }
 
 /** A row of a menu. `chosen` makes it one of several, with a tick on the one that holds. */
-export function MenuRow({ to, words, icon, directional, end, chosen, record, said, language, quiet = false }: {
+export function MenuRow({ to, words, note, icon, directional, end, chosen, record, said, language, quiet = false, off = false }: {
   to: Press;
   words: string;
+  /** A second line, quieter: what it holds now. */
+  note?: string;
   icon?: IconComponent;
   /** The icon points along the line, so it turns over in Arabic. */
   directional?: boolean;
@@ -31,11 +33,14 @@ export function MenuRow({ to, words, icon, directional, end, chosen, record, sai
   language?: 'en' | 'ar';
   /** It stands back from the others. */
   quiet?: boolean;
+  /** Nothing it could do now. It is still reached, so that it can be learnt of. */
+  off?: boolean;
 }) {
   const { c } = useLook();
   return (
     <Target
       to={to}
+      off={off}
       ring="inside"
       aria-label={said}
       // The apps have no word for one of several in a menu; their `aria-checked` says it.
@@ -45,11 +50,16 @@ export function MenuRow({ to, words, icon, directional, end, chosen, record, sai
       {...domProps({ lang: language })}
       style={({ hovered, focused }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 8, paddingHorizontal: 12, borderRadius: corners.field, backgroundColor: hovered || focused ? c.hover : undefined })}
     >
-      {icon ? <Icon icon={icon} directional={directional} color={quiet ? c.mute : c.ink} /> : null}
+      {icon ? <Icon icon={icon} directional={directional} color={off ? c.planned : quiet ? c.mute : c.ink} /> : null}
       <View style={{ flex: 1 }}>
-        <Words record={record || !!language} tight weight={chosen ? '600' : '500'} tone={quiet ? 'mute' : 'ink'}>
+        <Words record={record || !!language} tight weight={chosen ? '600' : '500'} tone={quiet || off ? 'mute' : 'ink'}>
           {words}
         </Words>
+        {note ? (
+          <Words as="small" tone="mute">
+            {note}
+          </Words>
+        ) : null}
       </View>
       {end ? (
         <Words as="small" weight="400" tone="mute">
