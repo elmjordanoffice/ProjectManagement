@@ -111,7 +111,7 @@ test('H14: Layla’s Today counts the lessons offered and opens them, L1 with wh
   await expect(page).toHaveURL(/\/plan\/decisions\?view=from-others$/);
   await expect(page.getByTestId('offers-sentence')).toBeVisible();
   const card = page.getByTestId('lesson-offer').filter({ hasText: L1 });
-  await expect(card).toContainText('From earlier projects: a lesson from Qamar lab results app may help.');
+  await expect(card).toContainText('From Qamar lab results app · Not answered yet');
   await expect(card).toContainText(L1);
   const why = card.getByTestId('offer-why');
   await expect(why).toContainText('Same client, Qamar Health Cluster.');
