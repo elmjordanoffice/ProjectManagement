@@ -149,7 +149,7 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
         ) : null}
         {groups.length ? null : ways}
       </ScrollView>
-      <Foot words={foot} />
+      <Foot words={foot} rows={rows.length > 0} />
     </>
   );
 }
@@ -162,16 +162,15 @@ function Field({ words, onWords, onClose, onMove, onEnter, list, active, long }:
   /** A question being answered is read whole, so its field grows to hold it. */
   long: boolean;
 }) {
-  const { c, dir, layout, letters, locale, rtl, scale, focusRing } = useLook();
+  const { c, dir, layout, letters, locale, rtl, scale } = useLook();
   const w = frameWords(locale).search;
   const phone = layout === 'phone';
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const [on, setOn] = useState(false);
   const [size, line] = phone ? [18, 24] : [20, 28];
   const k = isWeb ? scale : 1;
   const script = /[\u0590-\u08FF]/.test(words) || (!words && locale === 'ar') ? 'ar' : 'en';
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingTop: phone ? 4 : 0, paddingStart: 20, paddingEnd: phone ? 12 : 20, zIndex: 1, boxShadow: on ? `0px ${focusRing}px 0px ${c.focus}` : undefined }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingTop: phone ? 4 : 0, paddingStart: 20, paddingEnd: phone ? 12 : 20 }}>
       {phone ? null : <Icon icon={MagnifyingGlassIcon} size={22} color={c.mute} />}
       <TextInput
         key={long ? 'question' : 'words'}
@@ -187,8 +186,6 @@ function Field({ words, onWords, onClose, onMove, onEnter, list, active, long }:
         placeholderTextColor={c.mute}
         autoCorrect={false}
         enterKeyHint="search"
-        onFocus={() => setOn(true)}
-        onBlur={() => setOn(false)}
         aria-expanded={long ? undefined : !!list}
         // Empty, it takes the interface's direction, so an Arabic hint starts at its own side.
         {...domProps({ dir: words ? 'auto' : dir, ...(long ? {} : { 'aria-controls': list, 'aria-activedescendant': active, 'aria-autocomplete': 'list', autoComplete: 'off' }) })}
@@ -307,8 +304,8 @@ function Key({ children }: { children: string }) {
   );
 }
 
-/** The keys that work here, or what an answer rests on. A phone has no line for the keys it doesn't have. */
-function Foot({ words }: { words: string | undefined }) {
+/** The keys that work here, those of the rows only where there are any, or what an answer rests on. A phone has no line for the keys it doesn't have. */
+function Foot({ words, rows }: { words: string | undefined; rows: boolean }) {
   const { c, layout, locale, touch } = useLook();
   const w = frameWords(locale).search;
   const phone = layout === 'phone';
@@ -321,11 +318,7 @@ function Foot({ words }: { words: string | undefined }) {
         </Words>
       ) : (
         (
-          [
-            ['↑ ↓', w.move],
-            ['↵', w.open],
-            ['esc', w.close],
-          ] as const
+          [...(rows ? ([['↑ ↓', w.move], ['↵', w.open]] as const) : []), ['esc', w.close]] as const
         ).map(([key, what]) => (
           <View key={key} aria-hidden style={{ flexDirection: 'row', gap: 4 }}>
             <Key>{key}</Key>

@@ -111,10 +111,10 @@ export function Answer({ id, lost, everywhere, open, onAgain, onRemoved }: {
   );
 }
 
-/** What stands at an answer's foot: how many records it rests on, and what was kept of it where some was dropped. */
+/** What stands at an answer's foot: how many records it rests on, and what was kept of it where some was dropped; and where a question got none, what an answer comes from. */
 export function useAnswerFoot(q: Question | undefined): string | undefined {
   const { locale } = useLook();
-  if (q?.answer?.outcome !== 'answer') return undefined;
+  if (q?.answer?.outcome !== 'answer') return q?.answer ? frameWords(locale).search.only[q.scope === 'project' ? 'here' : 'everywhere'] : undefined;
   const { sentences, kept, dropped } = q.answer;
   const { records } = sourcesOf(sentences);
   return [pluralise(locale, frameWords(locale).search.sources, records), askKeptDropped(locale, kept, dropped)].filter(Boolean).join(' ');

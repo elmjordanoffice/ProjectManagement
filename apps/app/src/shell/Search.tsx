@@ -184,7 +184,7 @@ export function Search({ first, onAdd, onClose }: {
       if (!hidden.length) return { id: group, title: title(group), found: cut };
       // What else can be done is named, so that the row says more than that there is more.
       if (group === 'actions') return { id: group, title: title(group), found: [...cut, { id: 'palette-more-actions', name: w.every, note: named(hidden.map((r) => r.label)), mark: { icon: ListBulletsIcon }, open: rest }] };
-      return { id: group, title: title(group), found: cut, more: { ...rest, words: pluralise(locale, m.memory.showMore, hidden.length) } };
+      return { id: group, title: title(group), found: cut, more: { ...rest, words: pluralise(locale, group === 'passages' ? w.passages : m.memory.showMore, hidden.length) } };
     });
   const inAll = (hits: NonNullable<typeof across.data>['hits']) =>
     hits.map((hit) => {

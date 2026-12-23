@@ -408,8 +408,8 @@ const answered = (say: Say, judged: 'helped' | null) => (
   <SearchAnswer
     language={say('en', 'ar') as 'en' | 'ar'}
     sentences={[
-      { words: say('The agreement gave Qamar ten working days, about two weeks, to approve the hosting.', 'منحت الاتفاقية العميل عشرة أيام عمل، أي نحو أسبوعين، لاعتماد الاستضافة.'), rests: [1] },
-      { words: say('The approval came seven weeks after the request.', 'وجاء الاعتماد بعد سبعة أسابيع من الطلب.'), rests: [2] },
+      { words: say('The agreement gave Qamar ten working days, about two weeks, to approve the hosting.', 'منحت الاتفاقية العميل عشرة أيام عمل، أي نحو أسبوعين، لاعتماد الاستضافة.'), answers: say('ten working days', 'عشرة أيام عمل'), rests: [1] },
+      { words: say('The approval came seven weeks after the request.', 'وجاء الاعتماد بعد سبعة أسابيع من الطلب.'), answers: say('seven weeks', 'سبعة أسابيع'), rests: [2] },
     ]}
     sources={[
       { quote: 'approve the hosting environment within ten working days', where: say('Clause 4.1, Qamar lab results app', 'البند 4.1، Qamar lab results app'), open },
@@ -495,6 +495,7 @@ export default {
     search: (say) => ({
       words: say('Who on the team is the slowest?', 'من الأبطأ في الفريق؟'),
       answer: <SearchAnswer {...none} language="en" none={{ words: refused(say).words, why: refused(say).why, way: { ...open, words: say('Commitments late or at risk', 'التزامات فات موعدها أو في خطر') } }} />,
+      foot: say('Answers come from the project’s records only.', 'الإجابات من سجلات المشروع وحدها.'),
     }),
   }),
   'search-nothing': whole({

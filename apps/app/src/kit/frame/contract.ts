@@ -112,6 +112,8 @@ export interface SidebarProps extends FrameActions {
 /** On a desktop the rail can be unfolded; on a tablet it is all there is. */
 export interface RailProps extends FrameActions {
   facts: FrameFacts;
+  /** The page is read beside someone else, so a screen reader doesn't say the project's dates either. */
+  shared?: boolean;
   onUnfold?: () => void;
 }
 export interface PageBarProps extends FrameActions {
@@ -258,7 +260,8 @@ export interface SearchAnswerProps {
   reading?: string | null;
   /** Why there is no answer: nothing supports one, or it was refused. What can be asked instead stands under it. */
   none?: { words: string; why?: string; way?: Way } | null;
-  sentences: readonly { words: string; rests: readonly number[] }[];
+  /** `answers` is the part of a sentence that is read at a glance, as it stands in it: how long, how much or when. */
+  sentences: readonly { words: string; answers?: string | null; rests: readonly number[] }[];
   /** The language it was answered in. */
   language: Locale;
   /** The records by their numbers, from 1. */

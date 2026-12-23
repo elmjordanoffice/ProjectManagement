@@ -80,6 +80,60 @@ export function matchRank(query: string, text: string): 0 | 1 {
   return fold(text).startsWith(fold(query)) ? 0 : 1;
 }
 
+const LETTER = /[\u0621-\u064A]/;
+const [ARABIC_STARTS, ARABIC_ENDS] = [
+  ['وال', 'بال', 'كال', 'فال', 'لل', 'ال', 'و'],
+  ['ات', 'ون', 'ين', 'ان', 'ها', 'يه', 'ه'],
+];
+/** Words a search leaves out, among those long enough to be marked. */
+const COMMON = new Set(['about', 'and', 'are', 'did', 'does', 'for', 'from', 'has', 'have', 'how', 'that', 'the', 'this', 'was', 'were', 'what', 'when', 'where', 'which', 'who', 'why', 'will', 'with', 'التي', 'الذي', 'الي', 'علي', 'كيف', 'لماذا', 'ماذا', 'متي', 'من', 'هذا', 'هذه', 'هل']);
+
+/**
+ * What a folded word is looked for by, so that its other forms are found: "hosting" by "host", «الاستضافه» by «استضاف».
+ * Arabic is cut as the database cuts it (`app.arabic_light`); English by the endings its stemmer cuts most.
+ */
+export function stemOf(word: string): string {
+  if (LETTER.test(word)) {
+    const start = ARABIC_STARTS.find((a) => word.startsWith(a) && word.length - a.length >= 3) ?? '';
+    const rest = word.slice(start.length);
+    const end = ARABIC_ENDS.find((a) => rest.endsWith(a) && rest.length - a.length >= 3) ?? '';
+    return rest.slice(0, rest.length - end.length);
+  }
+  const syllables = (part: string) => part.match(/[aeiouy]+[^aeiouy]+/g)?.length ?? 0;
+  let stem = word.replace(/ies$/, 'y').replace(/([^s])s$/, '$1');
+  const verb = /^(.*(?:[^e]))(?:ed|ing)$/.exec(stem)?.[1];
+  if (verb && verb.length >= 3 && /[aeiouy]/.test(verb)) stem = verb.replace(/([^aeioulsz])\1$/, '$1');
+  const noun = /^(.*)(?:al|(?<=[st])ion|e|y)$/.exec(stem)?.[1];
+  if (noun && syllables(noun) > 1) stem = noun;
+  return stem.length >= 3 ? stem : word;
+}
+
+/**
+ * Where a text holds what was typed: the words as they were typed, and the other forms of each of them, which is what a
+ * search finds a text by. In the text's order, none over another.
+ */
+export function heldIn(text: string, query: string): { start: number; end: number }[] {
+  const typed = query.trim();
+  if (!typed) return [];
+  const spans = Array.from(text.matchAll(new RegExp(typed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu')), (at) => ({ start: at.index, end: at.index + at[0].length }));
+  const stems = fold(typed)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length >= 3 && !COMMON.has(word))
+    .map(stemOf);
+  for (const at of text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+    const word = fold(at[0]);
+    const compared = LETTER.test(word) ? stemOf(word) : word;
+    if (stems.some((stem) => compared.startsWith(stem))) spans.push({ start: at.index, end: at.index + at[0].length });
+  }
+  const held: { start: number; end: number }[] = [];
+  for (const span of spans.sort((a, b) => a.start - b.start || b.end - a.end)) {
+    const last = held.at(-1);
+    if (last && span.start < last.end) last.end = Math.max(last.end, span.end);
+    else held.push({ ...span });
+  }
+  return held;
+}
+
 /**
  * A snippet of a text around the first word of the query it holds (project memory's results,
  * docs/living-plans.md section 11): up to `radius` characters each side, cut at a space, with an

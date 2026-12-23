@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Text, View } from 'react-native';
 import { frameWords, interpolate, type Locale } from '@almodeer/i18n';
 import { Icon } from '../../ui/Icon';
@@ -7,6 +8,7 @@ import { domProps, isWeb, web } from '../../ui/web';
 import type { Press, Way } from '../hand';
 import { useLook } from '../look';
 import { Act, Acts, Second } from '../parts/Buttons';
+import { useTell } from '../parts/tell';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { SearchAnswerProps } from './contract';
@@ -21,12 +23,26 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
   const phone = layout === 'phone';
   const size = (phone ? 20 : 24) * (isWeb ? Math.min(scale, 1.6) : 1);
   const line = language === 'ar' ? (phone ? 35 / 20 : 40 / 24) : phone ? 29 / 20 : 34 / 24;
+
+  // The page's one live line says what came, and nothing of the buttons and the records under it.
+  const tell = useTell();
+  const came = none ? [none.words, none.why].filter(Boolean).join(' ') : reading || sentences.map(({ words }) => words).join(' ');
+  const inApp = !!none || !!reading;
+  useEffect(() => {
+    if (came) tell(came, inApp ? undefined : language);
+  }, [tell, came, inApp, language]);
+  const noted = unsaved ? w.unsaved : judged ? w.noted : null;
+  const before = useRef(noted);
+  useEffect(() => {
+    if (noted && noted !== before.current) tell(noted);
+    before.current = noted;
+  }, [tell, noted]);
   return (
     // Why there is no answer is in the app's own words, so it isn't said to be Deputy's.
-    <View role="region" aria-label={none ? w.outcome : m.ask.answerLabel} {...domProps({ 'aria-live': 'polite', 'aria-busy': reading ? true : undefined })} style={{ paddingTop: phone ? 18 : 14, paddingHorizontal: 12, paddingBottom: 6 }}>
+    <View role="region" aria-label={none ? w.outcome : m.ask.answerLabel} aria-busy={reading ? true : undefined} style={{ paddingTop: phone ? 18 : 14, paddingHorizontal: 12, paddingBottom: 6 }}>
       {reading ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Spinner color={c.ink} />
+          <Spinner color={c.ink} label={null} />
           <Words as="note" tone="mute">
             {reading}
           </Words>
@@ -50,7 +66,7 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
           {sentences.map((sentence, i) => (
             <Text key={i} {...domProps({ lang: language })}>
               {i > 0 ? ' ' : ''}
-              {sentence.words}
+              <Answering {...sentence} />
               {sentence.rests.map((n) => (
                 <Number key={n} n={n} />
               ))}
@@ -83,10 +99,10 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
                 {w.remove}
               </Act>
             ) : null}
-            {judged || unsaved ? (
-              <View role="status" style={{ minHeight: 44, justifyContent: 'center' }}>
+            {noted ? (
+              <View style={{ minHeight: 44, justifyContent: 'center' }}>
                 <Words as="note" tone="mute">
-                  {unsaved ? w.unsaved : w.noted}
+                  {noted}
                 </Words>
               </View>
             ) : null}
@@ -101,6 +117,19 @@ export function SearchAnswer({ reading, none, sentences, language, sources, judg
         </View>
       ) : null}
     </View>
+  );
+}
+
+/** A sentence, with the part that is read at a glance darker than the rest. */
+function Answering({ words, answers }: SearchAnswerProps['sentences'][number]) {
+  const at = answers ? words.indexOf(answers) : -1;
+  if (!answers || at < 0) return words;
+  return (
+    <>
+      {words.slice(0, at)}
+      <Words weight="600">{answers}</Words>
+      {words.slice(at + answers.length)}
+    </>
   );
 }
 

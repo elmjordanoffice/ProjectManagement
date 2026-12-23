@@ -41,7 +41,7 @@ function tell(words: string, locale: Locale): void {
   }, SETTLED);
 }
 
-const tellers: Record<Locale, Tell> = { en: (words) => tell(words, 'en'), ar: (words) => tell(words, 'ar') };
+const tellers: Record<Locale, Tell> = { en: (words, language = 'en') => tell(words, language), ar: (words, language = 'ar') => tell(words, language) };
 
 /** Says what a press changed, for someone who can't see it change. What takes the keyboard's focus is read by that, and isn't told as well. */
 export function useTell(): Tell {

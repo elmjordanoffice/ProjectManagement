@@ -17,6 +17,12 @@ describe('search’s groups', () => {
     expect(of(['entries'], 'entries')?.hidden).toEqual([]);
   });
 
+  it('hold two passages of the documents, so that the way to Deputy under them stays in sight', () => {
+    const [passages] = inGroups(some('passages', 5), PER_GROUP.found, new Set());
+    expect(ids(passages?.rows)).toEqual(['passages0', 'passages1']);
+    expect(ids(passages?.hidden)).toHaveLength(3);
+  });
+
   it('stand in one order: what was opened first, what the project holds before its documents, and both before other projects', () => {
     const order = inGroups((['organisations', 'projects', 'library', 'passages', 'titles', 'risks', 'tasks', 'goTo', 'recent'] as const).flatMap((g) => some(g, 1)), PER_GROUP.offered, new Set()).map((g) => g.group);
     expect(order).toEqual(['recent', 'goTo', 'tasks', 'risks', 'titles', 'passages', 'library', 'projects', 'organisations']);
