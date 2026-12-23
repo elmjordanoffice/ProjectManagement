@@ -8,9 +8,10 @@ import type { Piece } from './view';
 export interface Asks {
   /** The day each was asked, by the piece's id, while the ask stands. */
   askedOn: ReadonlyMap<string, Day>;
-  waiting: string | null;
-  failed: { id: string; error: unknown } | null;
-  ask: (id: string, inPerson: boolean) => void;
+  /** The pieces whose ask is on its way, and those it failed for. */
+  waiting: readonly string[];
+  failed: { ids: readonly string[]; error: unknown } | null;
+  ask: (ids: readonly string[], inPerson: boolean) => void;
 }
 
 /** Saying the day a piece will land: whose word it is, or null where it isn't this person's to say. */
@@ -55,14 +56,14 @@ export function AskForDate({ w, piece, asks, sayFor, me, onSay, onOpen, as, plac
   if (!asks) return null;
   if (piece.owners.length === 0) return press(w.giveIt, () => onOpen(piece.id));
   const asked = asks.askedOn.get(piece.id);
-  const failed = asks.failed?.id === piece.id ? <NotSaved error={asks.failed.error} /> : null;
+  const failed = asks.failed?.ids.includes(piece.id) ? <NotSaved error={asks.failed.error} /> : null;
   if (asked) return <Done words={w.askedOn(asked)} landing={key} />;
   const reached = piece.owners.filter((p) => p.ours && p.account);
-  const waiting = asks.waiting === piece.id;
+  const waiting = asks.waiting.includes(piece.id);
   if (reached.length > 0)
     return (
       <>
-        {press(interpolate(w.ask, { name: w.names(reached.map((p) => w.first(p.name))) }), () => asks.ask(piece.id, false), waiting)}
+        {press(interpolate(w.ask, { name: w.names(reached.map((p) => w.first(p.name))) }), () => asks.ask([piece.id], false), waiting)}
         {failed}
       </>
     );
@@ -73,7 +74,7 @@ export function AskForDate({ w, piece, asks, sayFor, me, onSay, onOpen, as, plac
         {interpolate(ours ? w.unreached.ours : w.unreached.others, { names: w.names(piece.owners.map((p) => w.first(p.name))) })}
       </Words>
       <Acts>
-        <Act small onPress={() => asks.ask(piece.id, true)} waiting={waiting} landing={key}>
+        <Act small onPress={() => asks.ask([piece.id], true)} waiting={waiting} landing={key}>
           {w.unreached.did}
         </Act>
         {say && as === 'act' ? (

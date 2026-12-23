@@ -1,8 +1,8 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { commitmentPageWords, interpolate } from '@almodeer/i18n';
-import { Loading, Nothing, NotLoaded, Panel, useInFrame, useLook, useTell, Workbench, type Day } from '../../kit';
+import { Loading, Nothing, NotLoaded, Panel, useInFrame, useLook, useTell, Workbench } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { useTRPC } from '../../lib/trpc';
@@ -19,22 +19,17 @@ import { useFilters } from '../../tasks/useFilters';
 import { useRefreshCommitments } from '../CheckIn';
 import { lowersConfidence, useCommitments, usePartyCommitments, type CommitmentsData, type PartyCommitment, type PartyData } from '../data';
 import { daysBetween } from '../party';
-import type { Asks } from './asks';
 import { CommitmentsView, VIEWS, type CommitmentsTab } from './CommitmentsView';
 import { FilterPanel } from './FilterPanel';
 import { PartyView } from './PartyView';
 import { Say } from './Say';
 import { SayHow } from './SayHow';
-import { SayWhen, type LandingAsked } from './SayWhen';
-import { piecesOf, SHOWN, standing, type Piece, type Shown } from './view';
+import { SayWhen } from './SayWhen';
+import { useAsks } from './useAsks';
+import { calendarOf, lastDay, useSayWhen } from './useSayWhen';
+import { piecesOf, SHOWN, type Shown } from './view';
 
 const HERE = '/run/commitments';
-/** How far ahead a landing day can be given. */
-const YEAR = 366;
-
-const later = (day: Day, days: number): Day => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-const calendarOf = (working: readonly number[], holidays: readonly string[]) => ({ isWorkday: (day: Day) => working.includes(new Date(`${day}T00:00:00Z`).getUTCDay()) && !holidays.includes(day) });
-
 /** Commitments: the team's page, a client's or vendor's own, or why there is none. */
 export function CommitmentsPage() {
   const { locale } = useLook();
@@ -100,10 +95,8 @@ function shownFrom(params: { show?: string; status?: string }): Shown {
 function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
   const { locale } = useLook();
   const router = useRouter();
-  const trpc = useTRPC();
-  const tell = useTell();
   const params = useLocalSearchParams<{ view?: string; who?: string; show?: string; work?: string; status?: string }>();
-  const { project, projectRole } = useSession();
+  const { projectRole } = useSession();
   const manages = useManages();
   const dated = projectRole === 'sponsor';
   const w = commitmentPageWords(locale, data.today);
@@ -112,7 +105,6 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
   const who = params.who && pieces.people.has(params.who) ? params.who : (pieces.cast[0] ?? null);
   const task = useTaskSheet();
   const person = usePersonSheet();
-  const refresh = useRefreshCommitments();
   const saving = useExport();
 
   const state = useFilters('commitments', NO_FILTERS);
@@ -125,49 +117,8 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
   const [filtering, setFiltering] = useState(false);
   const [trend, setTrend] = useState(false);
 
-  const askedFor = useQuery(trpc.notHeard.askedForDate.queryOptions({ projectId: project?.id ?? '' }, { enabled: manages && !!project }));
-  const ask = useMutation(
-    trpc.notHeard.askForDate.mutationOptions({
-      meta: { saysWhy: true },
-      onSuccess: async (answer, sent) => {
-        await askedFor.refetch();
-        const c = pieces.byId.get(sent.taskIds[0]!);
-        if (answer.asked.length && c) tell(`${w.asked.today}: ${w.names(c.owners.map((o) => o.name))}`);
-      },
-    }),
-  );
-  const asks: Asks | null = manages
-    ? {
-        askedOn: new Map((askedFor.data ?? []).map((a) => [a.taskId, a.askedOn])),
-        waiting: ask.isPending ? ask.variables.taskIds[0]! : null,
-        failed: ask.isError ? { id: ask.variables.taskIds[0]!, error: ask.error } : null,
-        ask: (id, inPerson) => {
-          if (project && !ask.isPending) ask.mutate({ projectId: project.id, taskIds: [id], inPerson });
-        },
-      }
-    : null;
-
-  // A late piece's owner says when it lands; the project manager says it for an owner who has no account.
-  const sayFor = (c: Piece): string | null => {
-    if (c.state !== 'late' || c.group !== 'own') return null;
-    if (c.owners.some((p) => p.id === data.myPersonId)) return data.myPersonId;
-    return manages ? (c.owners.find((p) => !p.account)?.id ?? null) : null;
-  };
-  const [saying, setSaying] = useState<string | null>(null);
-  const said = saying ? pieces.byId.get(saying) : undefined;
-  const land = useMutation(
-    trpc.commitments.expectLanding.mutationOptions({
-      meta: { saysWhy: true },
-      onSuccess: async (_kept, sent) => {
-        await refresh();
-        setSaying(null);
-        tell(interpolate(w.land.expected, { date: w.longDay(sent.expectedOn) }));
-      },
-    }),
-  );
-  const about: LandingAsked | null = said
-    ? { id: said.id, name: said.name, who: said.owners.find((p) => p.id === sayFor(said)) ?? null, state: <Say of={standing(w, said)} />, first: said.lands, expected: said.word?.expected ?? null }
-    : null;
+  const asks = useAsks(w, pieces);
+  const say = useSayWhen(w, pieces, plan);
 
   const set = (next: Partial<Record<'view' | 'who' | 'show', string>>) => {
     const query = new URLSearchParams({ view: next.view ?? view, ...(next.who ? { who: next.who } : null) });
@@ -192,8 +143,8 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
       onShow={(show) => router.setParams({ view: 'list', show, status: undefined })}
       filtered={{ rows: pieces.all.filter((c) => left.has(c.id)), on, open: filtering, onOpen: () => setFiltering(true), onClear: () => state.set(NO_FILTERS) }}
       asks={asks}
-      sayFor={sayFor}
-      onSay={setSaying}
+      sayFor={say.sayFor}
+      onSay={say.onSay}
       onPerson={person.open}
       onOpen={task.open}
       partyHref={(id) => `/plan/team/${id}`}
@@ -206,23 +157,7 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
       onTrend={manages ? () => setTrend(true) : null}
     >
       <FilterPanel w={w} open={filtering} onClose={() => setFiltering(false)} choices={filterChoices(plan, { nobody: false, status: false, group: false })} filters={filters} onChange={state.set} saved={state.saved} onSave={state.save} onRemove={state.remove} />
-      <SayWhen
-        w={w}
-        about={about}
-        today={data.today}
-        last={later(data.today, YEAR)}
-        calendar={calendarOf(plan.calendar.workingWeekdays, plan.calendar.holidays)}
-        saving={land.isPending}
-        error={land.error}
-        onSay={({ on: day, note }) => {
-          const owner = said && sayFor(said);
-          if (project && said && owner) land.mutate({ projectId: project.id, taskId: said.id, personId: owner, expectedOn: day, percent: null, note, draftId: null });
-        }}
-        onClose={() => {
-          setSaying(null);
-          land.reset();
-        }}
-      />
+      {say.panel}
       {trend ? (
         <Panel open onClose={() => setTrend(false)} title={w.tools.trend}>
           <ProjectTrend />
@@ -300,7 +235,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
         w={w}
         about={asked && mine && asked.overdue ? { id: asked.taskId, name: asked.name, who: { name: mine.name, initials: initialsOf(mine.name), side: 'you' }, state: asked.due ? <Say of={[{ words: w.lateBy(daysBetween(asked.due, data.today)), tone: 'late', strong: true }]} /> : null, first: null, expected: mine.expectedOn, percent: asked.percentComplete } : null}
         today={data.today}
-        last={later(data.today, YEAR)}
+        last={lastDay(data.today)}
         calendar={calendarOf(data.calendar.workingWeekdays, data.calendar.holidays)}
         saving={when.isPending}
         error={when.error}

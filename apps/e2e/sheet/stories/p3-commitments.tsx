@@ -45,7 +45,7 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
   const [filter, setFilter] = useState(filtering);
   const [filters, setFilters] = useState<Filters>(filtering ? { ...NO_FILTERS, people: ['tariq'] } : NO_FILTERS);
   const [askedOn, setAsked] = useState<ReadonlyMap<string, string>>(new Map(asked ? [['7', TODAY]] : []));
-  const asks: Asks | null = manages ? { askedOn, waiting: null, failed: null, ask: (id) => setAsked(new Map(askedOn).set(id, TODAY)) } : null;
+  const asks: Asks | null = manages ? { askedOn, waiting: [], failed: null, ask: (ids) => setAsked(new Map([...askedOn, ...ids.map((id) => [id, TODAY] as const)])) } : null;
   const piece = open ? pieces.byId.get(open)! : null;
   return (
     <CommitmentsView
