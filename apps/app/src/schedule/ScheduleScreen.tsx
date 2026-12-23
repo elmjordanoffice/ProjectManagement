@@ -65,12 +65,22 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   const area = useRef<ComponentRef<typeof View>>(null);
   const timeline = useRef<TimelineHandle>(null);
   const table = useRef<TableHandle>(null);
-  const show = useCallback((id: string) => (timeline.current ?? table.current)?.show(id), []);
+  const show = useCallback((id: string) => {
+    const at = timeline.current ?? table.current;
+    if (at) at.show(id);
+    // A phone's list is the page itself.
+    else if (isWeb) (area.current as unknown as HTMLElement | null)?.querySelector(`[data-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' });
+  }, []);
   useScheduleKeys(page, area, show);
-  const { atToday } = page;
+  const { atToday, atRow, seenRow } = page;
   useEffect(() => {
     if (atToday) timeline.current?.toToday();
   }, [atToday]);
+  useEffect(() => {
+    if (!atRow || !rows.some((row) => row.task.id === atRow)) return;
+    timeline.current?.toRow(atRow);
+    seenRow();
+  }, [atRow, rows, seenRow]);
   // On a phone the answer is read at the top of the list; its action says it again once that has gone.
   const [gone, setGone] = useState(false);
   const answer = useRef<ComponentRef<typeof View>>(null);

@@ -23,6 +23,8 @@ export interface TimelineHandle {
   /** Brings a row into sight, clear of the head and of the bar at the foot. */
   show: (id: string) => void;
   toToday: () => void;
+  /** Slides to where a row's own days begin. */
+  toRow: (id: string) => void;
 }
 
 export interface TimelineProps {
@@ -149,7 +151,14 @@ export function Timeline(p: TimelineProps) {
 
   const lane = p.lane ? Math.round(44 * k) : 0;
   const surface = useRef<SurfaceHandle>(null);
-  useImperativeHandle(p.ref, () => ({ show: (id) => surface.current?.show(id), toToday: () => surface.current?.slideTo(opensAt(ground, zoom)) }));
+  useImperativeHandle(p.ref, () => ({
+    show: (id) => surface.current?.show(id),
+    toToday: () => surface.current?.slideTo(opensAt(ground, zoom)),
+    toRow: (id) => {
+      const row = rows[at.get(id) ?? -1];
+      if (row) surface.current?.slideTo(Math.max(0, ground.scale.at(row.work.from) - 48 * k));
+    },
+  }));
 
   const line = (i: number, still?: Still) => {
     const { row, drawn: d, said } = drawn[i]!;

@@ -332,8 +332,8 @@ export function useSchedule(snapshot: PlanSnapshot) {
     [phone, actions, m, sheet, snapshot.projectStart, snapshot.today],
   );
 
-  // "Go to today" and "Add a task" from search arrive in the address, also while the Schedule is open.
-  const params = useLocalSearchParams<{ at?: string; add?: string }>();
+  // "Go to today" and "Add a task" from search, and a task's own "Show it in the Schedule", arrive in the address, also while the Schedule is open.
+  const params = useLocalSearchParams<{ at?: string; add?: string; row?: string }>();
   const [atToday, setAtToday] = useState(0);
   useEffect(() => {
     if (params.at !== 'today') return;
@@ -345,6 +345,25 @@ export function useSchedule(snapshot: PlanSnapshot) {
     router.setParams({ add: undefined });
     if (canEdit) void add();
   }, [params.add, canEdit, router, add]);
+
+  const [atRow, setAtRow] = useState<string | null>(null);
+  useEffect(() => {
+    const id = params.row;
+    if (!id) return;
+    router.setParams({ row: undefined });
+    const task = snapshot.tasks.find((x) => x.id === id);
+    if (!task) return;
+    if (!order.includes(id)) {
+      // Whatever hides it gives way: the filter, or the phases folded over it.
+      setFilterTo('all');
+      const over = new Set<string>();
+      for (let up = task.parentId; up; up = snapshot.tasks.find((x) => x.id === up)?.parentId ?? null) over.add(up);
+      setTurned((was) => new Set([...was, ...over].filter((x) => (over.has(x) ? finished.has(x) : true))));
+    }
+    setCurrent(id);
+    setReturnTo(id);
+    setAtRow(id);
+  }, [params.row, router, snapshot.tasks, order, finished, setFilterTo]);
 
   const lane = useMemo<Lane | null>(() => {
     const sprints = laneSprints(snapshot);
@@ -413,6 +432,9 @@ export function useSchedule(snapshot: PlanSnapshot) {
     forgetMoved: () => setMoved(null),
     add,
     atToday,
+    /** The row the page was opened at, until its days have been brought into sight. */
+    atRow,
+    seenRow: () => setAtRow(null),
     open,
     setOpen,
     close: () => setOpen(null),
