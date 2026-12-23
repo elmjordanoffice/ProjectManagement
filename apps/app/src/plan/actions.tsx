@@ -6,7 +6,8 @@
  * took tasks below along. An undo reverts a change only while the task or link is still as that
  * change left it, and a redo makes it again only while it is still as the undo left it (the app's
  * one history, in state/history.tsx and lib/instant/undo.ts). How far a task is, ticked or set, is on
- * screen in the press itself, before the server has answered (lib/instant).
+ * screen in the press itself, before the server has answered (lib/instant), and so are the days a bar is
+ * dragged to on the Schedule.
  *
  * A change to a task is saved against the version the person saw, so the server refuses it when
  * someone else changed the task since. The person's own earlier changes are not someone else's:
@@ -22,6 +23,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { useQueryClient } from '@tanstack/react-query';
 import { interpolate, pluralise } from '@almodeer/i18n';
 import { progress as progressKind } from '../lib/instant/kinds/progress';
+import { taskDates } from '../lib/instant/kinds/taskDates';
 import { useChanges } from '../lib/instant/Provider';
 import type { Ref, UndoStep } from '../lib/instant/undo';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -112,6 +114,12 @@ export interface PlanActions {
   assign: (task: PlanTask, personId: string, allocation: number | null) => Promise<boolean>;
   /** On screen in the press itself. Refused, it goes back in view and the reason is said in the place of any words said of it. */
   setProgress: (task: PlanTask, change: { status?: Status; percent?: number }) => Saved;
+  /**
+   * Moves a task's start or changes its length, on screen in the press itself with all that follows from it. `saved` says
+   * whether the server has it, and that it hasn't been undone meanwhile: only then may any words say so. Refused, it goes
+   * back in view and the reason is said.
+   */
+  setDates: (task: PlanTask, change: { start?: string; duration?: number }) => Saved & { saved: Promise<boolean> };
   saveBaseline: () => Promise<boolean>;
   setCalendar: (workingWeekdays: number[], holidays: string[]) => Promise<boolean>;
   /**
@@ -627,6 +635,11 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
       },
 
       setProgress: (task, change) => ({ undo: instant(progressKind, { taskId: task.id, ...change }, task.version).undo }),
+
+      setDates: (task, { start, duration }) => {
+        const { undo, done, stands } = instant(taskDates, { taskId: task.id, ...(start === undefined ? {} : { start }), ...(duration === undefined ? {} : { duration }) }, task.version);
+        return { undo, saved: done.then((end) => end.standing === 'saved' && stands()) };
+      },
 
       saveBaseline: async () => {
         const ok = await attempt(() => client.plan.saveBaseline.mutate({ projectId }));

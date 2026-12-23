@@ -6,9 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Calendar } from '@almodeer/schedule';
-import type { AppRouterOutputs } from '@almodeer/server/router';
 import { API_URL } from '../lib/config';
 import { useChanges, useDrawn } from '../lib/instant/Provider';
+import type { DrawnPlan } from '../lib/instant/types';
 import { useTRPC } from '../lib/trpc';
 import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
@@ -16,7 +16,7 @@ import { isWeb } from '../ui';
 import { calendarOf } from './engine';
 import { refreshFromPlan } from './refresh';
 
-export type PlanSnapshot = AppRouterOutputs['plan']['get'];
+export type PlanSnapshot = DrawnPlan;
 export type PlanTask = PlanSnapshot['tasks'][number];
 export type PlanLink = PlanSnapshot['links'][number];
 export type PlanPerson = PlanSnapshot['people'][number];

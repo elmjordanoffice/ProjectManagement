@@ -9,4 +9,9 @@ export const feelAr: typeof feelEn = {
   lastChangeOn: 'آخر تغيير كان في «{page}».',
   lastChangeElsewhere: 'آخر تغيير كان في صفحة أخرى.',
   undoIt: 'التراجع عنه',
+  planning: 'تُحسب الخطة الآن',
+  phaseMoves: 'تتحرك المرحلة مع مهامها',
+  sprintMoves: 'مواعيدها من دورتها',
+  keysStart: 'نقل البداية يوم عمل واحدًا',
+  keysEnd: 'نقل النهاية يوم عمل واحدًا',
 };

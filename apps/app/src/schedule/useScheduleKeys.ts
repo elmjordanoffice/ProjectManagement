@@ -4,7 +4,7 @@ import { useLook } from '../kit/look';
 import { topMost } from '../plan/selection';
 import { letterOf } from '../ui/keys';
 import { isWeb } from '../ui/web';
-import { outlineKeys, typing } from './keys';
+import { outlineKeys, turnBack, typing } from './keys';
 import type { SchedulePage } from './useSchedule';
 
 /**
@@ -49,6 +49,8 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
       e.preventDefault();
       e.stopPropagation();
     };
+    // A bar still on its way with the keyboard goes back first: nothing of it is saved yet.
+    if ((e.key === 'Escape' || turnBack(e) === 'undo') && page.giveUp()) return take();
     if (e.key === 'Escape') {
       if (!page.chosen.size && !page.several) return;
       // Its bar goes with the choice, and the keyboard with it to the row it was on.
@@ -92,6 +94,12 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
     }
     if (!current || index < 0) return;
     const { task } = rows[index]!;
+    // The two keys are known by their place, so they are there on an Arabic keyboard too, and each moves the bar to its own side.
+    if (canEdit && (e.code === 'BracketLeft' || e.code === 'BracketRight') && page.view === 'timeline' && page.reading === 'plan' && !page.phone) {
+      take();
+      page.step(task, e.shiftKey ? 'length' : 'start', (e.code === 'BracketRight') !== rtl ? 1 : -1);
+      return;
+    }
     // A ring, a link or a caret inside a row does its own work.
     const own = target?.closest('[data-ring], a[href], [role="checkbox"]');
     if (e.key === 'Enter' && !own && !e.shiftKey) {

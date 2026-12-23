@@ -4,14 +4,14 @@ import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useSlow } from '../lib/instant/Provider';
 
-/** Under the words that say what was just done: that the server hasn't answered yet, once that has taken a second. */
-export function Saving({ record }: { record?: string }) {
+/** Under the words that say what was just done: that the server hasn't answered yet, once that has taken a second. `words` where more than saving is waited for. */
+export function Saving({ record, words }: { record?: string; words?: string }) {
   const { m } = useLook();
   if (!useSlow(record)) return null;
   return (
     <View role="status">
       <Words as="note" tone="mute">
-        {m.feel.saving}
+        {words ?? m.feel.saving}
       </Words>
     </View>
   );

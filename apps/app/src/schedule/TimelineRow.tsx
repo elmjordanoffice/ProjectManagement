@@ -9,6 +9,7 @@ import { Target } from '../kit/Target';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, CheckIcon } from '../ui/icons';
 import { domProps, isWeb, web } from '../ui/web';
+import { boxOf } from './hand';
 import type { Drawn } from './layout';
 import { mark, useFinger } from './mark';
 import type { Still } from './Surface';
@@ -20,8 +21,6 @@ const FOLD = 20;
 const TICK = 28;
 /** Under each level of the plan's outline past the first. */
 const STEP = 16;
-/** Round a row's marks, for the ends of its lines. */
-const ROUND = 12;
 
 /** Before a row's name: its place in the outline, and the ring that chooses it. */
 export const indentOf = (row: Pick<ScheduleRow, 'task' | 'phase'>): number => STEP * Math.max(0, row.task.level - (row.phase ? 1 : 2));
@@ -60,12 +59,11 @@ export interface TimelineRowProps {
   still?: Still | undefined;
 }
 
-function Marks({ of, from, to, height, faint, ground }: { of: readonly Shape[]; from: number; to: number; height: number; faint: boolean; ground: string }) {
+function Marks({ of, from, to, height, faint, ground, moves = false }: { of: readonly Shape[]; from: number; to: number; height: number; faint: boolean; ground: string; /** The hand moves them. */ moves?: boolean }) {
   const { c, rtl } = useLook();
-  const x = Math.floor(from) - ROUND;
-  const width = Math.ceil(to) + ROUND - x;
+  const { x, width } = boxOf({ from, to });
   return (
-    <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: x, width, height, opacity: faint ? 0.3 : 1, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
+    <View aria-hidden pointerEvents="none" {...(moves ? mark({ hand: 'bar' }) : null)} style={{ position: 'absolute', top: 0, start: x, width, height, opacity: faint ? 0.3 : 1, transform: rtl ? [{ scaleX: -1 }] : undefined }}>
       <Svg width={width} height={height} viewBox={`${x} 0 ${width} ${height}`}>
         {of.map(({ d, fill, line, width: thick, dash, round }, i) => (
           <Path
@@ -204,7 +202,7 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
       <View style={{ width: p.width }}>
         {drawn.marks.under.length ? <Marks of={drawn.marks.under} from={drawn.marks.from} to={drawn.marks.to} height={height} faint={faint} ground={ground} /> : null}
         {words ? (
-          <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, height, start: start as DimensionValue, width: wide, justifyContent: 'center', alignItems: words.at === 'end' ? 'flex-end' : 'flex-start' }}>
+          <View aria-hidden pointerEvents="none" {...mark({ hand: 'words' })} style={{ position: 'absolute', top: 0, height, start: start as DimensionValue, width: wide, justifyContent: 'center', alignItems: words.at === 'end' ? 'flex-end' : 'flex-start' }}>
             <View style={{ paddingVertical: 1, paddingHorizontal: 4, marginHorizontal: -4, borderRadius: 4, backgroundColor: ground === c.paper ? under : ground }}>
               <Say parts={words.parts} faces={faces} colours={c} end={words.at === 'end'} two={words.two} />
             </View>
@@ -212,7 +210,8 @@ export const TimelineRow = memo(function TimelineRow(p: TimelineRowProps) {
         ) : null}
         {p.contractX === null ? null : <Upright x={p.contractX} width={1.5} colour={c.ink} />}
         <Upright x={p.todayX} width={2} colour={c.today} />
-        <Marks of={drawn.marks.over} from={drawn.marks.from} to={drawn.marks.to} height={height} faint={faint} ground={ground} />
+        <Marks of={drawn.marks.over} from={drawn.marks.from} to={drawn.marks.to} height={height} faint={faint} ground={ground} moves />
+        {drawn.stays.length ? <Marks of={drawn.stays} from={drawn.marks.from} to={drawn.marks.to} height={height} faint={faint} ground={ground} /> : null}
         {/* A phase's name folds it, so its bracket is what opens it. */}
         {Platform.OS === 'web' ? (
           <>

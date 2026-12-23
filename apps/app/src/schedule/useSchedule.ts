@@ -5,10 +5,11 @@ import type { GanttReading } from '@almodeer/charts';
 import { interpolate, scheduleWords, type SayPart } from '@almodeer/i18n';
 import { useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
+import { withDates } from '../lib/instant/kinds/taskDates';
 import { useTRPC } from '../lib/trpc';
 import { useKept } from '../lib/useKept';
 import { incomingLinks, usePlanActions, type PredecessorsEdit } from '../plan/actions';
-import { previewSchedule, useCalendar, usePlan, type PlanSnapshot, type PlanTask } from '../plan/data';
+import { useCalendar, usePlan, type PlanSnapshot, type PlanTask } from '../plan/data';
 import { visibleRows, type PlanFilter } from '../plan/visibleRows';
 import { useSaid } from '../plan/said';
 import { tasksIn, toggled } from '../plan/selection';
@@ -22,11 +23,12 @@ import { shortcutText } from '../ui/keys';
 import type { Landing, Move } from './Bars';
 import { changeOfCell, savedOver } from './cells';
 import type { Zoom } from './layout';
-import { changeOf, type Pull } from './pull';
+import { canPull, changeOf, fixedBy, type Pull } from './pull';
 import type { Lane } from './SprintLane';
 import { sprintDetail } from './sprintDetail';
 import type { CellAt } from './Table';
 import { useChanged } from './useChanged';
+import { useNudge } from './useNudge';
 import { conflictsOf, countsOf, daysOf, onlyToStart, owes, pastFromToday, rowsOf, sayingsOf, standingOf, type Saying, type ScheduleRow } from './work';
 
 export type View = 'timeline' | 'table';
@@ -39,6 +41,7 @@ export interface Layers {
   baseline: boolean;
 }
 
+const NO_ROWS: ReadonlyMap<string, ScheduleRow> = new Map();
 const ZOOMS: readonly Zoom[] = ['fit', 'months', 'weeks'];
 
 /** The day the contract sets for the project, or the two it holds while they aren't settled. */
@@ -167,42 +170,64 @@ export function useSchedule(snapshot: PlanSnapshot) {
   /* ---- dragging ---- */
 
   const [pull, setPull] = useState<Pull | null>(null);
-  const pulling = useMemo<{ pull: Pull; says: Saying[] } | null>(() => {
-    if (!pull) return null;
-    if (pull.kind === 'link') {
-      const from = snapshot.tasks.find((x) => x.id === pull.id);
-      return { pull, says: from && pull.to ? [{ parts: [{ words: w.named(w.dragged.from, from.name), tone: 'ink', weight: '600' }], state: true }] : [] };
-    }
-    const next = previewSchedule(snapshot, calendar, changeOf(snapshot, calendar, pull));
-    const at = next?.tasks.find((x) => x.id === pull.id);
-    const was = snapshot.tasks.find((x) => x.id === pull.id)!;
-    const days: SayPart = { words: w.between(at?.start ?? was.start, at?.finish ?? was.finish), tone: 'ink', weight: '600' };
+  const pulling = useMemo<{ pull: Pull; says: Saying[]; moved: ReadonlyMap<string, ScheduleRow> } | null>(() => {
+    const task = pull && snapshot.tasks.find((x) => x.id === pull.id);
+    if (!task) return null;
+    const only = (words: string): Saying[] => [{ parts: [{ words, tone: 'ink', weight: '600' }], state: true }];
+    if (pull.kind === 'fixed') return { pull, says: only(fixedBy(task) === 'phase' ? m.feel.phaseMoves : m.feel.sprintMoves), moved: NO_ROWS };
+    if (pull.kind === 'link') return { pull, says: pull.to ? only(w.named(w.dragged.from, task.name)) : [], moved: NO_ROWS };
+    const change = changeOf(snapshot, calendar, pull);
+    const next = change ? withDates(snapshot, change) : snapshot;
+    const at = next.tasks.find((x) => x.id === pull.id)!;
+    const days: SayPart = { words: w.between(at.start, at.finish), tone: 'ink', weight: '600' };
     const key = snapshot.keyDate;
-    const live = key && next ? (next.tasks.find((x) => x.id === key.taskId)?.finish ?? null) : null;
+    const live = key ? (next.tasks.find((x) => x.id === key.taskId)?.finish ?? null) : null;
     const ends: SayPart[] = live && key && live !== key.planned ? [{ words: ` · ${w.fill(w.goLive, { date: w.day(live) })}`, tone: live > key.deadline ? 'lateInk' : 'mute' }] : [];
-    return { pull, says: [{ parts: [days, ...ends], state: true }, { parts: [days], state: true }] };
-  }, [pull, snapshot, calendar, w]);
+    // Only the rows that would stand on other days are drawn again.
+    const others = new Set(next.tasks.filter((x, i) => x !== snapshot.tasks[i]).map((x) => x.id));
+    const moved = new Map([...(others.size ? rowsOf(next) : [])].flatMap(([id, row]) => (others.has(id) ? [[id, { ...row, folded: folded.has(id) }]] : [])));
+    return { pull, says: [{ parts: [days, ...ends], state: true }, { parts: [days], state: true }], moved };
+  }, [pull, snapshot, calendar, folded, m, w]);
 
   const drop = useCallback(
-    async (done: Pull) => {
+    (done: Pull) => {
+      // The bar stays where it was put: the change is drawn in the same moment that the hand lets go of it.
       setPull(null);
       const nameOf = (id: string) => snapshot.tasks.find((x) => x.id === id);
       if (done.kind === 'link') {
         const to = done.to ? nameOf(done.to) : undefined;
         if (!to || to.id === done.id) return;
         if (to.summary) return say.error(m.plan.errors.summaryLink);
-        await actions.addLink({ predecessorId: done.id, successorId: to.id });
+        void actions.addLink({ predecessorId: done.id, successorId: to.id });
         return;
       }
       const change = changeOf(snapshot, calendar, done);
       const task = nameOf(done.id);
       if (!change || !task) return;
-      const saved = await actions.updateTask(task, change.start ? { start: change.start } : { duration: change.duration! });
-      if (!saved) return;
       const words = change.start ? interpolate(m.plan.moved, { name: task.name, date: w.day(change.start) }) : w.named(w.lengthened, task.name);
-      say.success(words, { label: m.plan.undo, run: saved.undo });
+      const { undo, saved } = actions.setDates(task, change);
+      void saved.then((so) => so && say.success(words, { label: m.plan.undo, run: undo }));
     },
     [snapshot, calendar, actions, say, m, w],
+  );
+  const { nudge, giveUp } = useNudge({
+    snapshot,
+    calendar,
+    onPull: setPull,
+    onDrop: drop,
+    onRest: ({ id }) => {
+      const at = pulling?.moved.get(id)?.task;
+      if (at) tell(`${at.name}. ${w.between(at.start, at.finish)}`);
+    },
+  });
+  /** Moves a row's start, or its end, to the next working day or the one before it. */
+  const step = useCallback(
+    (task: PlanTask, kind: 'start' | 'length', by: 1 | -1) => {
+      if (canPull(task)) return nudge(task.id, kind, by);
+      const fixed = fixedBy(task);
+      if (fixed) say.error(fixed === 'phase' ? m.feel.phaseMoves : m.feel.sprintMoves);
+    },
+    [nudge, say, m],
   );
 
   /* ---- a cell of the table ---- */
@@ -373,6 +398,9 @@ export function useSchedule(snapshot: PlanSnapshot) {
     pulling,
     setPull,
     drop,
+    step,
+    /** Puts back a bar that the keyboard has moved and that isn't saved yet; false where there is none. */
+    giveUp,
     editing,
     edit,
     save,

@@ -1,4 +1,4 @@
-import { useCallback, useImperativeHandle, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -9,10 +9,11 @@ import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import type { PlanSnapshot } from '../plan/data';
 import { dayNumber, isoOf } from '../plan/scale';
-import { web } from '../ui/web';
+import { isWeb, web } from '../ui/web';
+import { Hand } from './hand';
 import { drawRow, groundOf, opensAt, paneOf, type Drawn, type Zoom } from './layout';
 import { chooses, useFinger, useRowPresses } from './mark';
-import { canPull, type Pull } from './pull';
+import { canPull, fixedBy, type Pull } from './pull';
 import { SprintLane, type Lane } from './SprintLane';
 import { Surface, type Place, type Still, type SurfaceHandle } from './Surface';
 import { beforeName, indentOf, TimelineRow, type TimelineRowProps } from './TimelineRow';
@@ -51,8 +52,8 @@ export interface TimelineProps {
   sayings: (row: ScheduleRow) => Saying[];
   saidOf: (row: ScheduleRow) => string;
   w: ScheduleWords;
-  /** What stands at a bar's end while it is dragged. */
-  pulling: { pull: Pull; says: Saying[] } | null;
+  /** What stands at a bar's end while it is dragged, and the rows as they would be. */
+  pulling: { pull: Pull; says: Saying[]; moved: ReadonlyMap<string, ScheduleRow> } | null;
   onPull: (pull: Pull | null) => void;
   onDrop: (pull: Pull) => void;
   onOpen: (id: string) => void;
@@ -67,12 +68,23 @@ export interface TimelineProps {
 
 const HEAD = 48;
 
+/** All of a row that its drawing and its words come from. A row is read once, however often the drawing is gone through. */
+const read = new WeakMap<ScheduleRow, string>();
+function textOf(row: ScheduleRow): string {
+  const had = read.get(row);
+  if (had !== undefined) return had;
+  const { task } = row;
+  const text = JSON.stringify([row.work, row.now, row.owners, row.waits, row.folded, row.phase, task.version, task.name, task.commentCount, task.status, task.proposed]);
+  read.set(row, text);
+  return text;
+}
+
 /**
  * Every task on its days. The names keep their pane and the days their head while the rest goes under them, and one
  * scroll moves both ways, so a drag, a wheel and a finger all do what they do on any page.
  */
 export function Timeline(p: TimelineProps) {
-  const { c, dir, rtl, layout, scale: k } = useLook();
+  const { c, dir, rtl, layout, still, scale: k } = useLook();
   const { rows, every, w, reading, zoom, layers, today } = p;
   const faces = useFaces();
   const [room, setRoom] = useState(0);
@@ -113,9 +125,10 @@ export function Timeline(p: TimelineProps) {
   const kept = useRef(new Map<string, { of: unknown[]; drawn: Drawn; said: string; row: ScheduleRow }>());
   const all = { ground, height, reading, path: layers.path, baseline: layers.baseline, faces, sayings: p.sayings };
   const shared = [ground, height, reading, layers.path, layers.baseline, faces, p.sayings, p.saidOf];
-  const drawn = rows.map((row) => {
+  const drawn = rows.map((at) => {
+    const row = p.pulling?.moved.get(at.task.id) ?? at;
     const pulled = p.pulling?.pull.id === row.task.id ? p.pulling.says : null;
-    const mine = [...shared, pulled, JSON.stringify([row.work, row.now, row.owners, row.waits, row.folded, row.phase, row.task.version, row.task.name, row.task.commentCount, row.task.status])];
+    const mine = [...shared, pulled, textOf(row)];
     const had = kept.current.get(row.task.id);
     if (had && had.of.every((x, i) => x === mine[i])) return had;
     const next = { of: mine, drawn: drawRow(row, pulled ? { ...all, sayings: () => pulled } : all), said: p.saidOf(row), row };
@@ -127,14 +140,25 @@ export function Timeline(p: TimelineProps) {
   const strings = useStrings({ rows, drawn: drawn.map((d) => d.drawn), at, links: p.links, layers, chosen: p.chosen, height, pulling: p.pulling?.pull ?? null });
 
   const area = useRef<ComponentRef<typeof View>>(null);
+  const [hand] = useState(() => new Hand(() => area.current as unknown as HTMLElement | null));
+  const days = `${reading} ${zoom} ${room} ${pane} ${dir}`;
+  const stood = useRef(days);
+  useLayoutEffect(() => {
+    if (!isWeb) return;
+    hand.commit({ drawn: new Map(drawn.map((d) => [d.row.task.id, d.drawn])), same: stood.current === days, moving: p.pulling !== null, rtl, still });
+    stood.current = days;
+  });
   usePulls(area, {
+    hand,
     per: ground.scale.per,
     rtl,
     rowHeight: height,
+    pane,
     rowAt: (id, down) => rows[(at.get(id) ?? 0) + down]?.task.id ?? null,
-    canDrag: (id, touch) => {
+    takes: (id, touch) => {
       const row = rows[at.get(id) ?? -1];
-      return p.canEdit && reading === 'plan' && !!row && canPull(row.task) && (!touch || p.chosen.has(id));
+      if (!p.canEdit || reading !== 'plan' || !row || (touch && !p.chosen.has(id))) return null;
+      return canPull(row.task) ? 'moves' : fixedBy(row.task) ? 'fixed' : null;
     },
     onPull: p.onPull,
     onDrop: p.onDrop,

@@ -6,8 +6,12 @@ import type { useTRPC, useTRPCClient } from '../trpc';
 
 /** The answers a person's own changes are drawn over, by the path they are asked at. Another page's answer joins with one line here. */
 export interface Drawn {
-  'plan.get': AppRouterOutputs['plan']['get'];
+  'plan.get': DrawnPlan;
 }
+
+type Plan = AppRouterOutputs['plan']['get'];
+/** The plan as it is drawn. A task is `proposed` while its days are this app's own working out of a change to another, and not the server's yet. */
+export type DrawnPlan = Omit<Plan, 'tasks'> & { tasks: (Plan['tasks'][number] & { proposed?: boolean })[] };
 export type DrawnPath = keyof Drawn;
 
 /** A record as an answer shows it: its version, and the values a change of this kind sets. */

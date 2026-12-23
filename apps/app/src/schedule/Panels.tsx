@@ -160,6 +160,8 @@ export function KeysPanel({ canEdit, w, onClose }: { canEdit: boolean; w: Schedu
           [k.all, ['Control+A Meta+A']],
           [k.in, [`Alt+Shift+${indent}`, `Alt+Shift+${outdent}`]],
           [k.move, ['Alt+Shift+ArrowUp', 'Alt+Shift+ArrowDown']],
+          [m.feel.keysStart, ['[', ']']],
+          [m.feel.keysEnd, ['Shift+[', 'Shift+]']],
           [k.edit, ['F2']],
           [k.add, ['Insert']],
           [k.paste, ['Control+V Meta+V']],

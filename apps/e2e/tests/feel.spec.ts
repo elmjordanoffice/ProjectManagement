@@ -1,5 +1,5 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
-import { USERS, expectAccessible, heading, signInAs } from './helpers';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+import { USERS, expectAccessible, heading, setLanguage, signInAs } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -194,4 +194,121 @@ test('the shortcuts work on an Arabic keyboard, whose keys type other letters', 
   await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
   await press('ن', 'KeyK');
   await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+});
+
+const HYPERCARE = 'Hypercare support';
+const HANDOVER = 'Hand over and close the project';
+const row = (page: Page, name: string) => page.locator('[data-line]').filter({ hasText: name });
+/** Where a bar stands on the page, with whatever the hand or a movement has given it. */
+const barAt = async (page: Page, name: string) => {
+  const { x, width } = (await row(page, name).locator('[data-hand="bar"]').boundingBox())!;
+  return { x, width };
+};
+/** Points to a day with the weeks in sight. */
+const DAY = 13;
+
+/** The Schedule with its weeks in sight, and the last phase's bars in it. */
+async function openWeeks(page: Page, locale: 'en' | 'ar' = 'en') {
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  await page.evaluate(() => localStorage.setItem('almodeer.scheduleZoom', 'weeks'));
+  await setLanguage(page.request, locale);
+  await page.reload();
+  const grip = row(page, HYPERCARE).locator('[data-grip^="bar:"]');
+  await grip.scrollIntoViewIfNeeded();
+  await expect.poll(async () => near(await barAt(page, HYPERCARE), await barAt(page, HYPERCARE))).toBe(true);
+  return grip;
+}
+const near = (a: { x: number }, b: { x: number }, by = 1) => Math.abs(a.x - b.x) <= by;
+
+/** Takes a bar by its middle and brings it along, a frame at a time, with the bar under the pointer all the way. */
+async function pull(page: Page, grip: Locator, by: number) {
+  const { x, y, width, height } = (await grip.boundingBox())!;
+  const [from, at] = [x + width / 2, y + height / 2];
+  const was = await barAt(page, HYPERCARE);
+  await page.mouse.move(from, at);
+  await page.mouse.down();
+  for (let i = 1; i <= 6; i += 1) {
+    await page.mouse.move(from + (by * i) / 6, at);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(Math.abs((await barAt(page, HYPERCARE)).x - was.x - (by * i) / 6)).toBeLessThanOrEqual(1);
+  }
+  return was;
+}
+
+test.describe('a bar on the Schedule', () => {
+  test('is under the pointer all the way, takes along what follows, and stays where it is put while the plan is worked out', async ({ page }) => {
+    const grip = await openWeeks(page);
+    const save = await held(page, 'plan.updateTask');
+    const handover = await barAt(page, HANDOVER);
+    // Seven days and a little over: it lands on the day itself.
+    const was = await pull(page, grip, 7 * DAY + 5);
+    await expect.poll(async () => near(await barAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
+    await page.mouse.up();
+    for (const wait of [120, 200, 500]) {
+      await page.waitForTimeout(wait);
+      expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
+      expect(near(await barAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
+    }
+    // Nothing says that it is done until the server has it.
+    expect(save.answered).toBe(0);
+    await expect(page.getByText(/now starts no earlier than/)).toHaveCount(0);
+    await expect(page.getByText('Working out the plan')).toBeVisible();
+    save.open();
+    await expect(page.getByText(`${HYPERCARE} now starts no earlier than`)).toBeVisible();
+    await expect(page.getByText('Working out the plan')).toHaveCount(0);
+    expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
+    await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    await expect.poll(async () => near(await barAt(page, HANDOVER), handover)).toBe(true);
+    await expect(page.getByText(`Undone: ${HYPERCARE} now starts`)).toBeVisible();
+  });
+
+  test('goes back to its days when the server refuses, with the reason where its words would be, and with Escape', async ({ page }) => {
+    const grip = await openWeeks(page);
+    const save = await held(page, 'plan.updateTask', refusal('notAllowed', 403));
+    save.open();
+    const was = await pull(page, grip, 7 * DAY);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    await page.mouse.up();
+    expect(save.sent).toBe(0);
+
+    await pull(page, grip, 7 * DAY);
+    await page.mouse.up();
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    await expect(page.getByText(/now starts no earlier than/)).toHaveCount(0);
+  });
+
+  test('a phase that is pulled says what gives it its days', async ({ page }) => {
+    await openWeeks(page);
+    const grip = row(page, 'Warranty and handover').locator('[data-grip^="bar:"]');
+    const { x, y, width, height } = (await grip.boundingBox())!;
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2 + 40, y + height / 2, { steps: 4 });
+    await expect(page.getByText('A phase moves with its tasks')).toBeVisible();
+    await page.mouse.up();
+    await expect(page.getByText('A phase moves with its tasks')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  for (const locale of ['en', 'ar'] as const)
+    test(`moves a working day at a time with the keyboard, each key to its own side, and is saved once (${locale})`, async ({ page }) => {
+      const grip = await openWeeks(page, locale);
+      const save = await held(page, 'plan.updateTask');
+      save.open();
+      const was = await barAt(page, HYPERCARE);
+      const id = (await grip.getAttribute('data-grip'))!.split(':')[1]!;
+      await page.locator(`[data-row="${id}"]`).focus();
+      // On an Arabic keyboard the key beside P types another letter; its place is what counts.
+      for (let i = 0; i < 3; i += 1)
+        await page.evaluate(() => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'د', code: 'BracketRight', bubbles: true, cancelable: true })));
+      await expect.poll(async () => (await barAt(page, HYPERCARE)).x - was.x).toBeGreaterThan(2 * DAY);
+      await expect.poll(() => save.answered).toBe(1);
+      expect(save.sent).toBe(1);
+      await expect(page.getByRole('button', { name: locale === 'en' ? 'Undo' : 'تراجع', exact: true }).last()).toBeVisible();
+      await page.keyboard.press('Control+z');
+      await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    });
 });

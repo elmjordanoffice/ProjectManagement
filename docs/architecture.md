@@ -1170,7 +1170,7 @@ The server is the source of truth. The app keeps a persistent local cache of eve
 
 ### 7.1 Changes that are on screen before the server has answered
 
-A tick, a card moved on the board and a percent are drawn in the press itself (`apps/app/src/lib/instant/`). The rules:
+A tick, a card moved on the board, a percent and the days a bar is dragged to are drawn in the press itself (`apps/app/src/lib/instant/`). The rules:
 
 - **The answer is never touched.** The person's own changes are a short list beside react-query's answers, and a page sees the two drawn together (`useDrawn`, given to the query as its `select`). So an answer that was already on its way, a live update or a reload can't make anything flash back, the copy kept on the device never holds something unsaved, and a refusal is one line taken off the list.
 - **One at a time for one record,** each saved past the person's own changes before it (`OwnChanges`). Of the presses that haven't left yet only the newest goes. Everything is read again once, after the last has landed, and what the plan's channel announces meanwhile waits for that, two seconds at most.
@@ -1179,6 +1179,8 @@ A tick, a card moved on the board and a percent are drawn in the press itself (`
 - **Never** for approving, sending or signing: they wait for the server.
 
 A kind of change is one file in `lib/instant/kinds/`. What a tick does to a task's status and percent is `inStep` in `packages/domain`, held to the database's own rule by `packages/db/test/progress.test.ts`.
+
+**A bar in the hand** (`apps/app/src/schedule/hand.ts`). The Schedule is drawn by whole days, and a bar under the pointer lies between two of them, so that part is put on the bar's own element once a frame and draws nothing again. When the hand comes to another day the app asks the server's own engine once (`withDates`, about 6 ms at most) and draws only the rows that would stand on other days, those that follow in a quieter line. The same working out is what is drawn after letting go, so nothing jumps, and it gives way to the server's plan when that comes. The sentence that says when the work now starts, and every total, wait for the server; after a second the page says "Working out the plan". `[` and `]` do the same a working day at a time, saved once when the presses rest.
 
 **One undo** (`apps/app/src/state/history.tsx`). Every change that shows *Undo* beside it keeps a step: thirty of them, for the open project and this visit. Ctrl+Z takes back the last change made on the page that is open. When the last one was made on another page nothing out of sight changes: the app says where it was, with a button that undoes it. In a field the keys are the field's. An undo puts back only what is still as the change left it.
 

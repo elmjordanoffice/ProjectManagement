@@ -12,6 +12,8 @@ export interface Preview {
   duration?: number;
   /** For an automatic task, the "start no earlier than" date a drag would set; for a manual task, its start. */
   start?: string;
+  /** What an automatic task keeps to, where a change puts it back as it was. */
+  constraint?: PlanTaskInput['constraint'];
 }
 
 /**
@@ -34,7 +36,7 @@ export function inputFor(snapshot: PlanSnapshot, calendar: Calendar, preview?: P
         duration: t.summary && !t.inSprints ? 0 : (changed?.duration ?? t.duration),
         mode: manual ? 'manual' : 'auto',
         start: manual ? (changed?.start ?? (started.has(t.id) ? t.start : t.manualStart)) : null,
-        constraint: changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint,
+        constraint: changed?.constraint ?? (changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint),
         deadline: t.deadline,
         percentComplete: t.percentComplete,
       };

@@ -1,11 +1,13 @@
 /**
  * Bars that are dragged, and pressed. The rows only mark what can be taken hold of; one listener on the drawing follows
  * the hand, so hundreds of rows cost nothing. A pointer takes any bar. A finger takes the bar of a chosen row, so that it
- * can still scroll over every other one, and holding still on a bar asks when it should start.
+ * can still scroll over every other one, and holding still on a bar asks when it should start. The bar is under the hand in
+ * every frame (hand.ts), and the plan is worked out again only when the hand has come to another day.
  */
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
 import { isWeb } from '../ui/web';
+import { slideBy, type Ends, type Hand } from './hand';
 import { mark } from './mark';
 import type { Pull } from './pull';
 
@@ -14,14 +16,21 @@ export const grip = (kind: 'bar' | 'end', id: string) => mark({ grip: `${kind}:$
 
 const HOLD = 450;
 const STILL = 4;
+/** How long a bar takes to the start of its day once it is let go, and back to its own days with Escape. */
+const LANDS = 100;
+const BACK = 150;
 
 export interface PullsOf {
+  hand: Hand;
   /** Points to a day. */
   per: number;
   rtl: boolean;
   rowHeight: number;
+  /** What stays at the reading side, over the days. */
+  pane: number;
   rowAt: (id: string, rowsDown: number) => string | null;
-  canDrag: (id: string, touch: boolean) => boolean;
+  /** Whether the hand moves it, or finds that something else gives it its days. */
+  takes: (id: string, touch: boolean) => 'moves' | 'fixed' | null;
   onPull: (pull: Pull | null) => void;
   onDrop: (pull: Pull) => void;
   onPress: (id: string, e: PointerEvent) => void;
@@ -39,37 +48,78 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
     let stop: (() => void) | null = null;
     const down = (e: PointerEvent) => {
       const at = (e.target as HTMLElement).closest<HTMLElement>('[data-grip]');
-      if (!at || e.button !== 0 || stop) return;
+      const scroller = node.closest<HTMLElement>('[role="region"]');
+      if (!at || !scroller || e.button !== 0 || stop) return;
       const [part, id] = at.dataset.grip!.split(':') as ['bar' | 'end', string];
       const touch = e.pointerType !== 'mouse';
-      const drags = now.current.canDrag(id, touch) && !e.shiftKey && !e.metaKey && !e.ctrlKey;
+      const takes = e.shiftKey || e.metaKey || e.ctrlKey ? null : now.current.takes(id, touch);
+      const [left, top] = [scroller.scrollLeft, scroller.scrollTop];
+      const { cursor } = at.style;
       let pull: Pull | null = null;
       let moved = false;
-      const hold = touch ? setTimeout(() => {
-        if (moved) return;
-        stop?.();
-        now.current.onHold(id);
-      }, HOLD) : null;
+      let ends: Ends | null = null;
+      let last = e;
+      let frame = 0;
+      const hold = touch
+        ? setTimeout(() => {
+            if (moved) return;
+            stop?.();
+            now.current.onHold(id);
+          }, HOLD)
+        : null;
+
+      /** Once a frame: the bar first, and the page only when the hand has come to another day, or row. */
+      const follow = () => {
+        frame = 0;
+        const { hand, per, rtl, rowHeight, pane, rowAt, onPull } = now.current;
+        ends ??= hand.at(id);
+        if (!ends) return;
+        const seen = scroller.getBoundingClientRect();
+        const slide = slideBy(last.clientX, rtl ? [seen.left, seen.right - pane] : [seen.left + pane, seen.right], last.clientX - e.clientX);
+        const before = scroller.scrollLeft;
+        if (slide) scroller.scrollLeft += slide;
+        const across = (last.clientX - e.clientX + scroller.scrollLeft - left) * (rtl ? -1 : 1);
+        const rows = Math.round((last.clientY - e.clientY + scroller.scrollTop - top) / rowHeight);
+        const next: Pull = part === 'end' && rows !== 0 ? { id, kind: 'link', to: rowAt(id, rows) } : { id, kind: part === 'end' ? 'length' : 'start', days: Math.round(across / per) };
+        const [from, to] = ends;
+        hand.hold(id, next.kind === 'link' ? ends : next.kind === 'length' ? [from, Math.max(from + per / 2, to + across)] : [from + across, to + across]);
+        at.style.cursor = next.kind === 'link' ? 'crosshair' : next.kind === 'length' ? 'ew-resize' : 'grabbing';
+        if (!pull || JSON.stringify(pull) !== JSON.stringify(next)) {
+          pull = next;
+          onPull(next);
+        }
+        if (scroller.scrollLeft !== before) frame = requestAnimationFrame(follow);
+      };
+
       const move = (m: PointerEvent) => {
-        const [x, y] = [m.clientX - e.clientX, m.clientY - e.clientY];
-        if (!moved && Math.hypot(x, y) < STILL) return;
-        moved = true;
-        if (!drags) return;
+        last = m;
+        if (!moved) {
+          if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < STILL) return;
+          moved = true;
+          if (takes) at.setPointerCapture(e.pointerId);
+          if (takes === 'fixed') now.current.onPull({ id, kind: 'fixed' });
+        }
+        if (takes !== 'moves') return;
         m.preventDefault();
-        const { per, rtl, rowHeight, rowAt, onPull } = now.current;
-        const rows = Math.round(y / rowHeight);
-        const next: Pull = part === 'end' && rows !== 0 ? { id, kind: 'link', to: rowAt(id, rows) } : { id, kind: part === 'end' ? 'length' : 'start', days: Math.round((rtl ? -x : x) / per) };
-        if (pull && JSON.stringify(pull) === JSON.stringify(next)) return;
-        pull = next;
-        onPull(next);
+        if (!frame) frame = requestAnimationFrame(follow);
       };
       const end = (u: PointerEvent) => {
+        // Let go within the frame of its last movement, it is still put where the hand was.
+        if (frame) {
+          last = u;
+          cancelAnimationFrame(frame);
+          follow();
+        }
         stop?.();
-        if (!moved) now.current.onPress(id, u);
-        else if (pull) now.current.onDrop(pull);
+        const { hand, onPress, onPull, onDrop } = now.current;
+        if (!moved) return onPress(id, u);
+        if (!pull) return onPull(null);
+        hand.letGo(LANDS);
+        onDrop(pull);
       };
       const cancel = () => {
         stop?.();
+        now.current.hand.letGo(BACK);
         now.current.onPull(null);
       };
       const key = (k: KeyboardEvent) => {
@@ -81,6 +131,8 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
       stop = () => {
         stop = null;
         if (hold) clearTimeout(hold);
+        cancelAnimationFrame(frame);
+        at.style.cursor = cursor;
         window.removeEventListener('pointermove', move);
         window.removeEventListener('pointerup', end);
         window.removeEventListener('pointercancel', cancel);

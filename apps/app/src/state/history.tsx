@@ -209,10 +209,10 @@ export function useDid(): (words: string, undo: () => Promise<unknown>, redo?: (
 
 /**
  * Makes a change that is on screen in the press itself. It keeps its step at once, and gives the press for the Undo beside the
- * words that say what the hand did. If the server refuses, it goes back in view, its step goes, and the reason is said where
+ * words that say what the hand did (`stands`: it hasn't been taken back since). If the server refuses, it goes back in view, its step goes, and the reason is said where
  * those words stood.
  */
-export function useInstant(): <I extends object, O>(kind: Kind<I, O>, input: I, saw: number) => { undo: () => void; done: Promise<Outcome<O>> } {
+export function useInstant(): <I extends object, O>(kind: Kind<I, O>, input: I, saw: number) => { undo: () => void; done: Promise<Outcome<O>>; stands: () => boolean } {
   const changes = useChanges();
   const { history, steps } = useKept();
   const say = useSaid();
@@ -222,7 +222,9 @@ export function useInstant(): <I extends object, O>(kind: Kind<I, O>, input: I, 
       const first = changes.make(kind, input, saw);
       const record = kind.record(input);
       let last = first;
+      let stands = true;
       const turn = async () => {
+        stands = !stands;
         last = last.back!();
         const end = await last.done;
         if (end.standing === 'refused') throw end.error;
@@ -235,7 +237,7 @@ export function useInstant(): <I extends object, O>(kind: Kind<I, O>, input: I, 
         if (id !== null) history.drop(id);
         say.error(kind.refusals(m)[errorCode(end.error) ?? ''] ?? saveErrorText({ m }, end.error));
       });
-      return { undo: steps.undoOf(id), done: first.done };
+      return { undo: steps.undoOf(id), done: first.done, stands: () => stands };
     },
     [changes, history, steps, say, m],
   );

@@ -6,6 +6,7 @@ import { useLook } from '../kit/look';
 import { Act, Either, Filter, Go, Loading, NotLoaded, NotShared, Second, Tool } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
+import { useSlow } from '../lib/instant/Provider';
 import { useCanUndo } from '../plan/actions';
 import { CalendarSheet } from '../plan/CalendarSheet';
 import { ContractMilestonesOffer } from '../plan/ContractMilestones';
@@ -18,7 +19,7 @@ import { AddSprintsSheet } from '../plan/SprintLane';
 import { PlanExportSheet, PlanImportSheet } from '../plan/Transfer';
 import { ArrowUUpLeftIcon, ArrowUUpRightIcon, PlusIcon } from '../ui/icons';
 import { isWeb } from '../ui/web';
-import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, SaidBar } from './Bars';
+import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, PlanningBar, SaidBar } from './Bars';
 import { EmptySchedule } from './EmptySchedule';
 import { FilterMenu, filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
@@ -62,6 +63,7 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
   const { layout } = useLook();
   const desktop = layout === 'desktop';
   const [said, hush] = useHeard(!page.taskOpen);
+  const slow = useSlow();
   const area = useRef<ComponentRef<typeof View>>(null);
   const timeline = useRef<TimelineHandle>(null);
   const table = useRef<TableHandle>(null);
@@ -160,9 +162,9 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
         )
       }
       foot={
-        said || bar ? (
+        said || slow || bar ? (
           <View style={{ gap: 8 }}>
-            {said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : null}
+            {said ? <SaidBar said={said} w={w} onGone={hush} onBack={() => page.setReturnTo(page.current)} /> : slow ? <PlanningBar /> : null}
             {bar}
           </View>
         ) : undefined

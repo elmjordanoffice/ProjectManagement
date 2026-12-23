@@ -163,6 +163,16 @@ export function MovedBar({ moved, undo, w }: { moved: number; undo: () => void; 
   );
 }
 
+/** Where the words of a moved bar will stand: the server hasn't worked out the plan with it yet. */
+export function PlanningBar() {
+  const { m } = useLook();
+  return (
+    <FootBar>
+      <Saving words={m.feel.planning} />
+    </FootBar>
+  );
+}
+
 /** What was just done, or why it couldn't be, over the foot, with the way back. It is read out as it comes. */
 export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: ScheduleWords; onGone: () => void; /** Where the keyboard goes once a press here takes the bar away. */ onBack: () => void }) {
   const tell = useTell();

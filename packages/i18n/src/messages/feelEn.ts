@@ -11,4 +11,12 @@ export const feelEn = {
   lastChangeOn: 'Your last change was on {page}.',
   lastChangeElsewhere: 'Your last change was on another page.',
   undoIt: 'Undo it',
+  /** Days were moved, and the server hasn't worked out the plan yet. */
+  planning: 'Working out the plan',
+  /** Said at a bar that is pulled and whose days come from something else. */
+  phaseMoves: 'A phase moves with its tasks',
+  sprintMoves: 'Its sprint gives its days',
+  /** The Schedule's keys. */
+  keysStart: 'Move its start a working day',
+  keysEnd: 'Move its end a working day',
 };
