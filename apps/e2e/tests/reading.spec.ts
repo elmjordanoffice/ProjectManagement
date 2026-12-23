@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs } from './helpers';
+import { DEMO, USERS, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, trpc } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -102,6 +102,11 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await read.getByRole('link', { name: '4 points to settle', exact: true }).click();
   await expectPage(page, 'Contract');
   await expect(page.getByRole('heading', { level: 2, name: '4 points to settle in the contract' })).toBeVisible();
+  type Task = { id: string; name: string; version: number; altDeadline: { date: string; source: string | null } | null };
+  const taskNow = async () =>
+    (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((x) => x.name === 'Release for user acceptance testing')!;
+  const both = await taskNow();
+  expect(both.altDeadline).toEqual({ date: '2027-06-22', source: 'Annex B, M4' });
   const dates = page.getByRole('group', { name: 'Which of the two dates holds?' }).first();
   await expect(dates).toContainText('Release for user acceptance testing');
   await dates.getByRole('button', { name: /^15 June/ }).click();
@@ -109,6 +114,10 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await dates.getByRole('button', { name: 'Record this answer' }).click();
   await expect(dates).toContainText('Recorded today');
   await expect(page.getByRole('heading', { level: 2, name: '3 points to settle in the contract' })).toBeVisible();
+  // The Schedule keeps the one. The other is put back for the journeys that follow, where the client hasn't said.
+  const settled = await taskNow();
+  expect(settled.altDeadline).toBeNull();
+  await trpc(page.request, 'plan.updateTask', { taskId: settled.id, version: settled.version, altDeadline: both.altDeadline }, 'mutation');
 
   // Questions: an answer in a person's own words, given beside the clause it is about, becomes a source of its own.
   await page.getByRole('link', { name: 'Read the contract' }).click();
