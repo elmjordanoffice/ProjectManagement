@@ -10,9 +10,9 @@ Read on 5 December 2026: the Human Interface Guidelines (foundations, materials,
 
 | Guideline | What Almodeer does |
 |---|---|
-| Liquid Glass is for the navigation and control layer that floats above content, never for content itself | Glass appears only on the floating sidebar, the tab bar, popovers, menus, the command palette and the Deputy panel. Lists, cards, plans and passages are solid cards |
-| Never stack glass on glass | A sheet over a glass toolbar dims the content beneath and the toolbar becomes solid while the sheet is up. A menu inside a sheet uses a solid elevated surface |
-| Regular glass is the default; clear glass only over rich media; tint sparingly to signal a primary action | We use the regular variant everywhere. There is no rich media under our controls, so clear glass is not used. Tint is reserved for Deputy's own button |
+| Liquid Glass is for the navigation and control layer that floats above content, never for content itself | Glass is only what floats: the sidebar and the rail, a phone's two bars, Deputy's button, menus, cards that open from a mark, panels, sheets and search (section 6.2). Pages, tables, documents and drawings are solid |
+| Never stack glass on glass | No pane is drawn inside another. What is lit inside one, the place you are in or a field, is a plain patch of it. A sheet dims the page and the bars beneath it |
+| Regular glass is the default; clear glass only over rich media; tint sparingly to signal a primary action | We use the regular variant everywhere. There is no rich media under our controls, so clear glass is not used. No pane is coloured: the main action is solid orange with a lit edge |
 | Corners are concentric with their container | One radius scale and a concentric rule (section 5) |
 | System type styles with Dynamic Type | A seven-size scale that maps to the iOS styles, and all text scales to 200% (section 4) |
 | Tab bars: up to five tabs for navigation; search can sit as a separate trailing item; an accessory can sit above the bar | Four tabs, one per space (section 8). The Deputy button is discussed in section 8.3, because the brief's centre button departs from this guidance |
@@ -25,7 +25,7 @@ Read on 5 December 2026: the Human Interface Guidelines (foundations, materials,
 ## 2. Principles in practice
 
 1. **One thing per screen.** Every screen passes the review in section 12 before it ships. The one thing is the ink spotlight card where a screen has a next step.
-2. **Content is solid, controls float.** If something is not a control, it is not glass. Content sits on solid cards; navigation floats on glass above a softly lit canvas.
+2. **Content is solid, controls float.** If something is not a control, it is not glass. What is read stays solid, and what floats over it is glass.
 3. **Light behind, never on.** Colour and light live in the canvas behind the interface (section 6.4), never behind text that has to be read.
 4. **Orange is the one accent.** Almodeer orange marks the one main action and where you are: the current page in the sidebar and the rail, and the current tab. A segmented control stays neutral, its chosen segment raised, as the phone's own control is. Labels on orange are ink, never white. Deputy is recognised by its orange stone, its name and its glow edge, which nothing else carries; on the canvas, orange light sits only where Deputy lives. Links and focus are blue, and status uses small coloured stones always next to a word.
 5. **Strong type, quiet chrome.** Hierarchy comes from size, weight and space. Page titles use the display style in Inter.
@@ -39,7 +39,7 @@ After Phase 0 the owner found the interface "boring" and pointed to a frosted-gl
 
 The brief lists glass, blur, gradients and shadow used as decoration, or anywhere they reduce legibility, among the things not to do. Version 2 uses more of all three than version 1, at the owner's request, under these limits:
 - Glass is only on the navigation and control layer, never under content.
-- Every text colour on glass or on the canvas is measured over the worst point beneath it, and the build fails below 4.5:1 (`packages/tokens/src/contrast.test.ts`).
+- Every text colour on glass or on the canvas is measured over the worst that can lie beneath it, and the tests fail below 4.5:1 (section 6.2 for glass, `packages/tokens/src/contrast.test.ts` for the canvas).
 - Under Reduce Transparency or Increase Contrast the glass and the canvas light become solid, and under Reduce Motion nothing drifts or fades in.
 
 ## 3. Colour
@@ -53,7 +53,7 @@ The brief lists glass, blur, gradients and shadow used as decoration, or anywher
 | `raised` | #FFFFFF | #2C2C2E | Cards and rows on `surface` |
 | `fill` | #E8E8ED | #2C2C2E | Pressed and selected rows, segmented control track, input fill |
 | `ink` | #1D1D1F | #F5F5F7 | Primary text and icons |
-| `ink-muted` | #636366 (proposed, section 3.3) | #A1A1A6 | Secondary text on every surface, the canvas and glass |
+| `ink-muted` | #636366 (proposed, section 3.3) | #A1A1A6 | Secondary text on every surface and the canvas; glass has its own (section 6.2) |
 | `line` | #D2D2D7 | #38383A | Hairlines (decorative separators only; never the only boundary of a control) |
 | `button` | #1D1D1F | #F5F5F7 | The ink fill: the spotlight card, toasts, hover labels and strong badges |
 | `on-button` | #FFFFFF | #1D1D1F | Text on the ink fill |
@@ -61,7 +61,7 @@ The brief lists glass, blur, gradients and shadow used as decoration, or anywher
 | `canvas` | #F2F2F5 | #0A0A0C | The lit canvas behind everything (section 6.4) |
 | `card` | #FFFFFF | #161618 | Content cards on the canvas |
 | `card-edge` | rgba(29,29,31,.07) | rgba(255,255,255,.07) | The hairline that separates a card from the canvas |
-| `glass-hover`, `glass-selected` | rgba(29,29,31,.05), rgba(255,255,255,.92) | rgba(255,255,255,.06), rgba(255,255,255,.11) | Rows on floating glass |
+| `glass-hover`, `glass-selected` | rgba(29,29,31,.05), rgba(255,255,255,.92) | rgba(255,255,255,.06), rgba(255,255,255,.11) | A row under the pointer, and the chosen row of a menu, on pages of the old look |
 
 Dark appearance expresses depth with lighter surfaces: `bg` (#000000), then `surface` (#1C1C1E), then `raised` (#2C2C2E). Text-bearing surfaces stop at #2C2C2E, because muted text loses contrast above it (#A1A1A6 on #3A3A3C is 4.41:1).
 
@@ -69,7 +69,7 @@ Dark appearance expresses depth with lighter surfaces: `bg` (#000000), then `sur
 
 | Token | Value | Use |
 |---|---|---|
-| `accent` | #FF5F1A light, #FF7A3D dark | The one accent (decision D13): the fill of the one main action, and the marker of where you are (the current page in the sidebar and the rail, the current tab). Fills only, never text; on the phone's glass bars, orange text and icons use `accentInk` |
+| `accent` | #FF5F1A light, #FF7A3D dark | The one accent (decision D13): the fill of the one main action, and the marker of where you are (the current page in the sidebar and the rail, the current tab). Fills only, never text; orange words on glass use `accentInk` (section 6.2) |
 | `accent-hover` | #F25415 light, #FF8F5C dark | The accent while hovered or pressed |
 | `on-accent` | #1D1D1F in both | The label and icon on the accent. Ink on #FF5F1A measures 5.53:1 and on #FF7A3D 6.49:1; on the hover shades 4.85:1 and 7.48:1. White on #FF5F1A measures 3.04:1, which fails, so labels on orange are never white |
 | `deputy` | #FF5F1A | Deputy's mark, button fill and glow edge. Fills only, never text |
@@ -115,10 +115,10 @@ Every text pairing was measured (WCAG 2.2 relative luminance). These brand uses 
 | Use | Brand value | Measured | Proposed for this use | Measured |
 |---|---|---|---|---|
 | Link text on `surface` (light) | #0071E3 | 4.31:1 on #F5F5F7 | #0066CC for all blue text on light grounds (fills, focus ring and buttons keep #0071E3) | 5.11:1 on #F5F5F7, 5.57:1 on white |
-| Muted text in light appearance (version 2): on the canvas where its light is strongest, on floating glass, and on `fill` | #6E6E73 (graphite) | 3.89:1 on the canvas at its strongest light; 4.15:1 on #E8E8ED | #636366 for all muted text in light appearance (graphite stays the brand's colour everywhere else) | 4.5:1 or more at every measured point; 4.90:1 on #E8E8ED |
+| Muted text in light appearance (version 2): on the canvas where its light is strongest, and on `fill` | #6E6E73 (graphite) | 3.89:1 on the canvas at its strongest light; 4.15:1 on #E8E8ED | #636366 for all muted text in light appearance (graphite stays the brand's colour everywhere else) | 4.5:1 or more at every measured point; 4.90:1 on #E8E8ED |
 | Red text in dark appearance (error messages) | #D92D3A | 3.55:1 on #1C1C1E | #FF6961 for red text on dark grounds (the stone and button fill keep #D92D3A) | 6.03:1 |
 | Red text in light appearance (a date past due, error messages) on `surface` and `fill` (approved 7 December 2026) | #D92D3A | 4.39:1 on #F5F5F7 | #C42532 for red text on light grounds (the stone and button fill keep #D92D3A) | 5.27:1 on #F5F5F7, 4.70:1 on #E8E8ED, 5.74:1 on white |
-| Orange text and icons on the phone's glass bars, light appearance (approved 7 December 2026) | #FF5F1A | under 4.5:1 over the bar's glass when a dark card scrolls beneath it | #B33C0D (`accentInk`) for orange text and icons on the bars; the main button's fill keeps #FF5F1A with its ink label | 4.5:1 or more over the glass with any card beneath (contrast tests in `packages/tokens`) |
+| Orange words on glass, light appearance | #FF5F1A | under 4.5:1 over glass when something dark passes beneath it | `accentInk`: #8F2F08 in a panel or a menu, #772606 in the thinner bars. The chosen tab's picture keeps #FF5F1A over its name in ink, and the main button's fill keeps it under its ink label | 4.5:1 or more over anything beneath (section 6.2) |
 | Green text (rare: "Confirmed") | #1E9E4A | 3.47:1 on white | #167A39 light, #30D158 dark | 5.42:1, 8.42:1 |
 | Amber stone as a graphic | #E8A100 | 2.20:1 on white | The stone keeps #E8A100 and gains a 1 px inner edge of #9A6700, so its outline reaches 4.87:1. Amber is never text; the "At risk" label is ink | 4.87:1 |
 
@@ -199,7 +199,7 @@ Rules:
 | 28 | The floating sidebar, the Deputy panel, phone sheets at the large detent |
 | pill | Buttons, segmented controls, the tab bar, status pills |
 
-**Continuous corners.** Corners keep the radii above but are drawn as continuous curves (squircles), where the curve eases into the straight edge instead of meeting it at a sharp change. React Native draws them on iOS with `borderCurve: 'continuous'`. On Android and the web the same radius is drawn as the standard rounded corner. The shared components apply it, so no screen sets it by hand: the pressable that every control is built on (buttons, chips, segments, rows), cards, sheets, glass (the sidebar, the tab bar, popovers), badges and tags. The token is `corner` in `packages/tokens`.
+**Continuous corners.** Corners keep the radii above but are drawn as continuous curves (squircles), where the curve eases into the straight edge instead of meeting it at a sharp change. React Native draws them on iOS with `borderCurve: 'continuous'`. On Android and the web the same radius is drawn as the standard rounded corner. The shared components apply it, so no screen sets it by hand: the pressable that every control is built on (buttons, chips, segments, rows), cards, sheets, glass (section 6.2), badges and tags. The token is `corner` in `packages/tokens`.
 
 ## 6. Elevation and material
 
@@ -215,35 +215,50 @@ Shadows describe elevation and nothing else. Each level is a tight contact shado
 | 3 | Sheets, dialogs, Deputy panel overlay | `0 2px 6px rgba(29,29,31,.08), 0 16px 40px rgba(29,29,31,.14)` | as level 2, highlight .08 |
 | 4 | Command palette | `0 4px 12px rgba(29,29,31,.10), 0 28px 72px rgba(29,29,31,.20)` | as level 2, highlight .10, shadow `0 24px 64px rgba(0,0,0,.6)` |
 
-Content sits at level 0 or 1. Controls that float on glass sit at level 2 or 3, and the command palette at 4: the glass component raises anything asked for below 2 to level 2. Nothing else casts a shadow, so a chosen segment or a current page is marked by its fill, not by a shadow. Deputy's soft orange halo belongs to its glow edge (section 6.3).
+Content sits at level 0 or 1. Controls that float on glass sit at level 2 or 3, and the command palette at 4: the glass of section 6.2 has a shadow of its own. Nothing else casts a shadow, so a chosen segment or a current page is marked by its fill, not by a shadow. Deputy's soft orange halo belongs to its glow edge (section 6.3).
 
-### 6.2 Glass, by platform
+### 6.2 Liquid glass
 
-| Platform | Material |
-|---|---|
-| iOS 26 and later | The system's Liquid Glass through Expo's `expo-glass-effect` (`GlassView`, regular style, `GlassContainer` where shapes should merge) and system components that adopt it on their own: native tabs, native stack headers and the system bottom sheet. Morphing between shapes uses Expo UI's SwiftUI modifiers (`glassEffect`, `glassEffectId` with a shared namespace). Checked against Expo SDK 58 documentation; see `docs/status.md` |
-| iOS before 26 | The system blur material (`expo-blur`, system chrome material) |
-| Web | Our own material, below |
-| Android | Our own material through `expo-blur` where the device performs well; otherwise the solid fallback. Confirmed on devices at the store release gate |
+Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/kit/frame/Glass.tsx`, from one recipe, `packages/tokens/src/glass.ts`; no page and no other part writes a blur of its own. Pages of the old look keep the plainer glass of their own menus and dialogs (`apps/app/src/ui/Surface.tsx`) until each is made again.
 
-**Almodeer glass (web and Android)** has the same role as the system glass:
+| Kind | What it is | Blur | Tint, light | Tint, dark | Bends the page at its edge |
+|---|---|---|---|---|---|
+| `side` | The sidebar and the rail | 14 | white 48% | #222226 52% | Yes, its colours together |
+| `tabs` | A phone's tab bar and Deputy's button beside it | 9 | white 46% | #1E1E22 50% | Yes, with a trace of colour |
+| `top` | The two pieces at the head of a phone | 14 | white 60% | #1E1E22 62% | Yes, with a trace of colour |
+| `panel` | Menus, cards that open from a mark, panels, sheets and search | 26 | white 70% | #1E1E22 66% | No: it blurs too widely for a bend to be seen |
 
-- **Two thicknesses.**
-  - *Floating glass* (the sidebar, the Deputy panel, the tab bar): `backdrop-filter: blur(40px) saturate(180%)` over `rgba(255,255,255,.62)` light or `rgba(28,28,30,.62)` dark. On desktop nothing but the canvas passes beneath it, so the canvas light shows through.
-  - *Menu glass* (menus, popovers, the command palette): `blur(24px) saturate(180%)` over `rgba(255,255,255,.88)` light or `rgba(30,30,32,.93)` dark. These open over the page, the ink spotlight included, so the tint is thick enough for muted text to pass over the darkest (light) or brightest (dark) thing beneath.
-  - The saturation boost carries a subtle tint from what is beneath, which is the "adaptive" quality without imitating Apple's refraction.
-- **Edge highlight:** a half-pixel inner highlight on the top edge (`inset 0 .5px 0 rgba(255,255,255,.7)` light, `rgba(255,255,255,.12)` dark) and a half-pixel outer edge (`rgba(29,29,31,.08)` light, `rgba(0,0,0,.4)` dark), with the elevation shadow of its level.
-- **Legibility, tested:** every text colour on glass is measured over the worst point beneath it, and the build fails below 4.5:1. Muted text on floating glass is measured over the canvas at its strongest light, because only the canvas passes beneath the sidebar and the Deputy panel. The tab bar, which content scrolls under, carries ink labels only, measured over the ink spotlight. Muted text on menu glass is measured over the spotlight.
-- **Fallbacks:**
-  - No `backdrop-filter` support, or a low-power device: solid `raised` surface at level 2 elevation.
-  - Reduced transparency (`prefers-reduced-transparency: reduce`, Reduce Transparency on iOS): solid `raised` surface with a 1 px `line` border. The layout does not change.
-  - Increased contrast: solid surface with a 1 px #8E8E93 border.
+**On the web** a pane has six layers, each beside its content and never around it, so what scrolls in a pane leaves its glass where it is:
+
+1. What is behind is blurred, evened out so that words can be read over anything, and its colour strengthened so that it still shows.
+2. At the edge it is bent inwards, as a thick pane bends it. An SVG filter does this, drawn once for each size and corner and shared by the panes that have them. A pane that is changing size has no bend until it stands still. Only browsers built on Chromium can do it; Safari and Firefox get everything else.
+3. The tint, with a little light over its upper third.
+4. Light along its edges, strongest at the head.
+5. A rim that is bright where it faces the light. The light stands up and to the left, and follows a pointer.
+6. A thin line and a soft shadow. The sidebar and the rail have neither: they are lit from behind.
+
+**On iPhone, iPad and Mac** it is the system's own Liquid Glass, through `expo-glass-effect` (`GlassView`, regular, with `GlassContainer` round the tab bar and Deputy's button, and round the two pieces at the head). A system without it gets the system's blur through `expo-blur` under the same tint and edges. **On Android** it is a tint thick enough to read on (90% in light, 92% in dark) with the same edges and no blur: `expo-blur` there needs the page wrapped as its target, which a menu or a sheet in a window of its own can't reach. Both are to be seen on devices at the store release gate.
+
+**Words on glass** take their colours from the pane and not from the page: grey, red, blue, amber and orange each go a step stronger in a panel, and another in the bars, which are thinner. The names in a phone's two bars are ink. Any part put in a pane gets them from `useLook()` without being told. A drawing in a pane has no ground of its own behind its labels. `pnpm contrast` in `apps/e2e` measures every word and mark on every kind of glass, in both appearances and both languages, over the page and over solid ink, white, orange and violet: 4.5:1 for words, 3:1 for marks that carry meaning. The brand's orange has 2.99:1 on plain white. It is let off beside a word that says the same, and Deputy's stone, which stands alone, keeps at least 2.5:1.
+
+**Nothing lies in a pane but plain patches:** the place you are in, a field, and what is under a pointer.
+
+**A phone's top bar** is two pieces, one for what is open and one for search and the account, with the way back before them. The page passes under both and fades and blurs as it goes, further in dark, so that the way back, which stands on no glass of its own, is seen over anything at 3 to 1. In dark their shadow is short, because a wide one would grey the page's title right below. Whatever scrolls starts below them, a heading or a table's head that stays while the page scrolls stops below them, and the focused element is scrolled clear of both bars. With larger text a piece grows with its words and the page starts lower.
+
+**The light in the sidebar** is warm at its foot, where Deputy is, and cool at its head. It stands behind the sidebar or the rail alone and has gone out before the page's words, mirrored in Arabic.
+
+**The main action** has a lit edge on every platform and keeps the brand's orange. A disabled one has no lit edge.
+
+**When it is plain:**
+- Less transparency asked for (`prefers-reduced-transparency`, Reduce Transparency), or a browser that can't blur: a solid ground, #F8F8FA in light and #1D1D20 in dark, with a hairline round it. Nothing shows through, and the layout is the same.
+- More contrast asked for: the solid `raised` ground, with a line of 3:1 round it.
+- Less motion asked for: the rim's light stands still.
 
 Glass never appears on content, never stacks on glass, and is never used where it lowers legibility.
 
 ### 6.3 Deputy's glow edge
 
-Deputy's cards, its item in the sidebar and the rail, and its tab-bar button have a 1.5 px edge in Deputy's gradient (#FFB23F → #FF5F1A → #F2386B). It is drawn as two layers, a gradient behind and the solid card inset by 1.5 px, because a single-layer `background-clip` does not survive React Native Web. Nothing else has a gradient edge.
+Deputy's cards and its item in the sidebar have a 1.5 px edge in Deputy's gradient (#FFB23F → #FF5F1A → #F2386B). On the rail and on a phone its button is round and shows its stone alone, without the edge. It is drawn as two layers, a gradient behind and the solid card inset by 1.5 px, because a single-layer `background-clip` does not survive React Native Web. Nothing else has a gradient edge.
 
 ### 6.4 The lit canvas
 
@@ -296,6 +311,7 @@ The product has four spaces, with Deputy beside them (on a phone, a round button
 > - The sub-page row is gone, and a tablet's rail no longer opens over the page: there, as on a phone, a page is its space and then its row on the space's home.
 > - The name at the head of the frame opens one menu for a person's projects, their other organisations, New project, Settings of this project and the organisation's own pages.
 > - The account menu holds the appearance, the language, Settings and Sign out. The keyboard shortcuts open from "?", from search and from Settings, and About Almodeer from Settings and from "How Deputy works".
+> - A phone's page has two pieces of glass at its head, the project or the page's name, and search with the account, and it passes under them (section 6.2).
 > - Search shows what was opened lately and the last questions asked before anything is typed, and places once something is.
 
 ### 8.1 The spaces and their sub-pages
@@ -470,7 +486,7 @@ Every component has these states designed and tested where they apply: default, 
 | Mention list | closed, open with matches, option active | Typing "@" at the start of a word in a comment opens a listbox of the people on the project under the field, which is a combobox with `aria-activedescendant`. Up and Down move, Enter or Tab puts the name in, Escape closes it; options are 44 tall on phone and 36 on pointer. In a sent comment the name is semibold in the link colour; nobody is notified |
 | File chip | to send (removable), sent (a link) | A small rounded box with a hairline edge: file icon, name and size. Before sending it has a remove button; once sent it is a download link named "Download name, size" that opens a short-lived signed link, and it also appears in the task's Files row. 44 tall on phone, 32 on pointer |
 | Sidebar item | space (with its sub-pages beneath it when open) and sub-page; Deputy; default, hover, selected, focus; with count badge or dot; rail with a caption and a badge dot | Selected is an orange pill with an ink label and a filled icon, the same marker as the current tab. Its focus ring sits outside the pill, where the blue can be seen. The space that holds the selected sub-page keeps its filled icon. Deputy's item carries the orange stone and the glow edge (section 6.3) |
-| Tab bar (phone) | four spaces and the Deputy button; three spaces for those with no Run (section 8.3); until step 3b, four pages, the Deputy button and More with a dot (section 8.5) | Floating glass pill inset from the edges; the selected tab is an orange pill with an ink label and a filled icon; labels always shown; a count or dot when something in the space needs action. Deputy's label sits on the same line as the other tabs' labels in both languages, with the raised button rising out of the icon's slot above it (UX-72) |
+| Tab bar (phone) | four spaces and the Deputy button; three spaces for those with no Run (section 8.3); until step 3b, four pages, the Deputy button and More with a dot (section 8.5) | A pill of glass (section 6.2) inset from the edges, with Deputy's round button of the same height beside it; the place you are in is a plain lit patch, its picture filled and orange and its name in ink; labels always shown; a count on Today, and a dot on Deputy when something waits there |
 | Sub-page row (tablet and phone) | the current space's sub-pages | Pills in a row that scrolls sideways; the current one a neutral `fill` pill with a bold ink label, the rest quiet; 44 high on touch; a list of links, never a segmented control (section 8.1) |
 | Visual | the kinds in section 14.4 | On a solid card under its answer title; labelled directly; three drawings chosen by its width; every mark opens what is behind it; a text equivalent (section 14) |
 | Sheet | medium and large detents (phone), side panel (desktop) | Grabber, drag to dismiss, focus trapped while open. On a phone the grabber follows the finger: let go far enough down and the sheet closes, or a tall sheet goes back to half height; dragged up, a half-height sheet grows. A sheet with the medium detent (the task panel, UX-19) opens at about 60% of the screen and its grabber is also a 44-high button, "Show all of the panel" or "Show less of the panel", with `aria-expanded`. A pinned strip, such as the comment box, stays under the scrolling body. A sheet opened over another, such as the calendar over the task panel, hides the one beneath from screen readers until it closes |
@@ -561,7 +577,7 @@ A reader who looks only at the sentence and the visual understands the page. Bot
 
 ### 14.2 The shared visual language
 
-Every value below joins `packages/tokens`, the only source of values (see the top of this document), so the app and the exports draw from one source. A visual always sits on a solid card (section 2): no glass, gradients or shadows inside it.
+Every value below joins `packages/tokens`, the only source of values (see the top of this document), so the app and the exports draw from one source. A visual always sits on a solid ground (section 2), with no glass, gradients or shadows inside it. In a panel it is drawn on the pane, and its labels have no ground of their own behind them.
 
 **Strokes**
 

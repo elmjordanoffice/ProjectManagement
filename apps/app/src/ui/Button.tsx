@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import { View } from 'react-native';
-import { brand, radius, space } from '@almodeer/tokens';
+import { brand, litAction, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconComponent } from './Icon';
 import { Press, type PressProps, type PressRef } from './Press';
@@ -25,7 +25,7 @@ export interface ButtonProps extends Omit<PressProps, 'children' | 'style'> {
 }
 
 /**
- * Buttons are pills. `primary` is the one main action, filled with the accent (decision D13): one per
+ * Buttons are pills. `primary` is the one main action, the brand's orange with a lit edge (decision D13): one per
  * screen, or one per area where a screen has several. `inverse` is the button on the ink spotlight.
  * `chosen` is the one chosen of a row of choices, in ink beside the others' grey, on a card, a sheet or
  * the page in either appearance; its row says which is chosen to a screen reader too (aria-pressed).
@@ -60,6 +60,8 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
   // and only its fading says it waits; in light appearance the faded orange already reads as waiting.
   const off = disabled && !loading && t.appearance === 'dark' && (variant === 'primary' || variant === 'destructive');
   const fill = off ? { bg: 'rgba(118,118,128,0.24)', bgHover: 'rgba(118,118,128,0.24)', fg: t.c.ink } : colours;
+  // A button that waits for something isn't lit.
+  const lit = variant === 'primary' && !(disabled && !loading);
   return (
     <Press
       ref={ref}
@@ -81,6 +83,7 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
           gap: space[2],
           alignSelf: block ? 'stretch' : 'flex-start',
           backgroundColor: hovered || pressed ? fill.bgHover : fill.bg,
+          ...(lit ? { backgroundImage: hovered || pressed ? litAction.held : litAction.ground, boxShadow: litAction.edges } : null),
         },
       ]}
     >

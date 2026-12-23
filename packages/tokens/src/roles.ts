@@ -1,4 +1,5 @@
 import type { Appearance } from './color';
+import type { GlassKind } from './glass';
 
 /**
  * Colour roles of the house style, section 5. A role is a job, not a hue: a drawing asks for `late`,
@@ -53,13 +54,15 @@ export interface Roles {
   faceVendor: string;
   /** Initials on the client's and a vendor's faces. */
   onFace: string;
-  /** The sidebar, the rail and the tab bar over a blur. */
-  glass: string;
-  /** The same bars where there is no blur, or less transparency is asked for. */
+  /** Whatever floats, where less transparency or more contrast is asked for, or nothing can be blurred. */
   glassPlain: string;
   glassEdge: string;
   /** What lies under a pointer. */
   hover: string;
+  /** The place you are in: a lit patch of the bar, the menu or the list it stands in. */
+  here: string;
+  /** Inside a field. */
+  field: string;
   /** What covers the page behind a sheet. */
   scrim: string;
 }
@@ -93,10 +96,11 @@ export const roles: Record<Appearance, Roles> = {
     faceClient: '#6E4BD8',
     faceVendor: '#0F766E',
     onFace: '#FFFFFF',
-    glass: 'rgba(248,248,250,0.84)',
-    glassPlain: 'rgba(248,248,250,0.98)',
+    glassPlain: '#F8F8FA',
     glassEdge: 'rgba(29,29,31,0.09)',
     hover: 'rgba(29,29,31,0.055)',
+    here: 'rgba(29,29,31,0.085)',
+    field: '#FFFFFF',
     scrim: 'rgba(29,29,31,0.32)',
   },
   dark: {
@@ -125,23 +129,46 @@ export const roles: Record<Appearance, Roles> = {
     faceClient: '#7A5CDC',
     faceVendor: '#0F7D74',
     onFace: '#FFFFFF',
-    glass: 'rgba(29,29,32,0.86)',
-    glassPlain: 'rgba(29,29,32,0.98)',
+    glassPlain: '#1D1D20',
     glassEdge: 'rgba(255,255,255,0.11)',
     hover: 'rgba(255,255,255,0.075)',
+    here: 'rgba(255,255,255,0.14)',
+    field: '#0B0B0D',
     scrim: 'rgba(0,0,0,0.55)',
   },
 };
 
-/** What changes when the reader asks for more contrast: the second line darkens, lines stand out, and the bars become solid. */
+/** What changes when the reader asks for more contrast: the second line darkens, lines stand out, and what floats becomes solid. */
 const firmer: Record<Appearance, Partial<Roles>> = {
-  light: { mute: '#3A3A3C', hair: roles.light.control, glass: roles.light.raised, glassPlain: roles.light.raised },
-  dark: { mute: '#D1D1D6', hair: roles.dark.control, glass: roles.dark.raised, glassPlain: roles.dark.raised },
+  light: { mute: '#3A3A3C', hair: roles.light.control, glassPlain: roles.light.raised },
+  dark: { mute: '#D1D1D6', hair: roles.dark.control, glassPlain: roles.dark.raised },
 };
 
-/** The roles as the reader sees them. */
-export function rolesFor(appearance: Appearance, moreContrast = false): Roles {
-  return moreContrast ? { ...roles[appearance], ...firmer[appearance] } : roles[appearance];
+/** What changes on glass, because anything may pass beneath it: words and lines a step stronger, and a field that lets the glass through. */
+const onGlass: Record<Appearance, Partial<Roles>> = {
+  light: { mute: '#48484C', late: '#CB2532', lateInk: '#94121D', riskInk: '#6B4700', today: '#0058B0', accentInk: '#8F2F08', planned: '#6E6E73', control: '#6E6E73', field: 'rgba(255,255,255,0.5)' },
+  dark: { mute: '#D4D4D9', late: '#FF6661', lateInk: '#FFA09B', riskInk: '#F5C04A', today: '#7DBCFF', accentInk: '#FF9A68', planned: '#98989D', control: '#98989D', field: 'rgba(255,255,255,0.05)' },
+};
+
+/** A bar is thinner than a panel, so its words and lines go another step: they are read with ink beneath them, and in dark with white. */
+const onBar: Record<Appearance, Partial<Roles>> = {
+  light: { mute: '#424246', late: '#AB242E', lateInk: '#840D18', riskInk: '#573A00', today: '#004080', accentInk: '#772606', planned: '#5A5A5F', control: '#5A5A5F', focus: '#0058B0' },
+  dark: { late: '#FF6F6B', lateInk: '#FFA9A4', today: '#8DC4FF', accentInk: '#FFAC83', planned: '#9D9DA1', control: '#9D9DA1', focus: '#48A0FF' },
+};
+
+/** What a kind of glass changes. */
+function changesOn(glass: GlassKind, appearance: Appearance): Partial<Roles> {
+  if (glass === 'panel') return onGlass[appearance];
+  return { ...onGlass[appearance], ...onBar[appearance] };
+}
+
+/** The roles as the reader sees them, on a page or in a pane of glass. The second line of a phone's two bars is in ink. */
+export function rolesFor(appearance: Appearance, moreContrast = false, glass?: GlassKind): Roles {
+  const page = roles[appearance];
+  if (!moreContrast && !glass) return page;
+  const phoneBar = glass === 'tabs' || glass === 'top';
+  const firm = moreContrast ? { ...firmer[appearance], ...(glass ? { field: page.fill } : null) } : null;
+  return { ...page, ...(glass ? changesOn(glass, appearance) : null), ...firm, ...(phoneBar ? { mute: page.ink } : null) };
 }
 
 /** How wide the focus ring is drawn. */

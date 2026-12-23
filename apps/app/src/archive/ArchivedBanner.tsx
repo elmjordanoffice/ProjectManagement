@@ -14,8 +14,9 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Icon, Text, web } from '../ui';
 import { ArchiveIcon } from '../ui/icons';
 
-export function ArchivedBanner() {
-  const t = useTheme();
+/** What an archived project's own pages say of it, or null on any other page. */
+export function useArchivedLine(): { readOnly: string; rest: string } | null {
+  const { locale } = useTheme();
   const { project } = useSession();
   const inOrganisation = useInOrganisation();
   const inKnowledge = useInKnowledge();
@@ -25,7 +26,13 @@ export function ArchivedBanner() {
   // short list across their projects, which marks the archived one "Archived" on its own row.
   const acrossProjects = pathname === PAGE_HREF.sponsorHome && sponsorChoice.chosen !== project?.id;
   if (!project?.archivedOn || inOrganisation || inKnowledge || acrossProjects) return null;
-  const words = archivedBanner(t.locale, { on: project.archivedOn, by: project.archivedBy });
+  return archivedBanner(locale, { on: project.archivedOn, by: project.archivedBy });
+}
+
+export function ArchivedBanner() {
+  const t = useTheme();
+  const words = useArchivedLine();
+  if (!words) return null;
   return (
     <View
       role="status"

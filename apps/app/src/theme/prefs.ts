@@ -15,7 +15,7 @@ function useMedia(query: string): boolean {
   return match;
 }
 
-function useNative(read: () => Promise<boolean>, event: 'reduceMotionChanged' | 'reduceTransparencyChanged'): boolean {
+function useNative(read: () => Promise<boolean>, event: 'reduceMotionChanged' | 'reduceTransparencyChanged' | 'darkerSystemColorsChanged' | 'highTextContrastChanged'): boolean {
   const [value, setValue] = useState(false);
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -30,6 +30,12 @@ function useNative(read: () => Promise<boolean>, event: 'reduceMotionChanged' | 
   return value;
 }
 
+/** "High contrast text" on Android, "Increase Contrast" on an iPhone. */
+const moreContrastOf =
+  Platform.OS === 'android'
+    ? ({ read: AccessibilityInfo.isHighTextContrastEnabled, event: 'highTextContrastChanged' } as const)
+    : ({ read: AccessibilityInfo.isDarkerSystemColorsEnabled, event: 'darkerSystemColorsChanged' } as const);
+
 export interface AccessibilityPrefs {
   reduceMotion: boolean;
   reduceTransparency: boolean;
@@ -43,10 +49,11 @@ export function useAccessibilityPrefs(): AccessibilityPrefs {
   const webContrast = useMedia('(prefers-contrast: more)');
   const nativeMotion = useNative(AccessibilityInfo.isReduceMotionEnabled, 'reduceMotionChanged');
   const nativeTransparency = useNative(AccessibilityInfo.isReduceTransparencyEnabled, 'reduceTransparencyChanged');
+  const nativeContrast = useNative(moreContrastOf.read, moreContrastOf.event);
   return {
     reduceMotion: webMotion || nativeMotion,
     reduceTransparency: webTransparency || nativeTransparency,
-    moreContrast: webContrast,
+    moreContrast: webContrast || nativeContrast,
   };
 }
 

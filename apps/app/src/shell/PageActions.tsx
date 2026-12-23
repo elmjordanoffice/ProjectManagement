@@ -4,16 +4,20 @@ import { CHROME_MAX_FONT_SCALE, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Description, Icon, MenuItem, MenuSection, Popover, Press, Spinner, Text, domProps, type BarAction, type PressRef } from '../ui';
 import { CaretDownIcon } from '../ui/icons';
+import { Glass } from '../kit';
 
-/** The buttons a page hands to the frame on a phone, over the page at its end, so that they stay while it scrolls. */
-export function PageActions({ actions }: { actions: BarAction[] }) {
+/** How much of a page's head its buttons take. */
+export const ACTIONS = 52;
+
+/** The buttons a page hands to the frame on a phone, on a piece of glass under the bar, so that they stay while the page scrolls. */
+export function PageActions({ actions, top }: { actions: BarAction[]; /** Where the bar ends. */ top: number }) {
   if (!actions.length) return null;
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space[2] }}>
+    <Glass kind="top" radius={22} style={{ position: 'absolute', zIndex: 14, top, end: 12, maxWidth: '100%' }} inner={{ flexDirection: 'row', paddingHorizontal: space[1] }}>
       {actions.map((action) => (
         <PageAction key={action.key} action={action} />
       ))}
-    </View>
+    </Glass>
   );
 }
 

@@ -23,6 +23,9 @@ import { useOpener } from './openers';
 export const SEARCH_KEYS = 'Meta+K Control+K';
 export const FOLD_KEYS = 'Meta+Backslash Control+Backslash';
 
+/** How wide the sidebar is. */
+export const SIDE = 236;
+
 /** A space with more pages than this has room between their groups. A shorter list needs none. */
 const MANY = 8;
 
@@ -37,7 +40,7 @@ export function Sidebar({ facts, goLive = null, opened, onOpen, onFold }: Sideba
   const { m } = useLook();
   const { spaces, others, here } = facts;
   return (
-    <Glass role="navigation" aria-label={m.nav.mainNavigation} radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: 236, maxHeight: 900, overflow: 'hidden' }}>
+    <Glass role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={corners.card} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
       <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 10 }}>
         <Head facts={facts} goLive={goLive} opened={opened} onOpen={onOpen} />
         <Tools opened={opened} onOpen={onOpen} onFold={onFold} />
@@ -115,7 +118,7 @@ function Tools({ opened, onOpen, onFold }: Pick<SidebarProps, 'opened' | 'onOpen
         to={{ onPress: () => onOpen('search') }}
         aria-expanded={opened === 'search'}
         {...domProps({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': SEARCH_KEYS })}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: height, paddingHorizontal: 10, borderRadius: corners.field, backgroundColor: c.hover }}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: height, paddingHorizontal: 10, borderRadius: corners.field, backgroundColor: c.field }}
       >
         <Icon icon={MagnifyingGlassIcon} color={c.mute} />
         <View style={{ flex: 1 }}>
@@ -186,7 +189,7 @@ function Row({ to, words, icon, open, on, inside, count = 0 }: { to: Press; word
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
       aria-label={heard.label}
-      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: touch ? 44 : 38, paddingHorizontal: 10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: touch ? 44 : 38, paddingHorizontal: 10, borderRadius: corners.field, backgroundColor: on ? c.here : hovered ? c.hover : undefined })}
     >
       {on ? <Here start={0} /> : null}
       <Icon icon={icon} weight={open ? 'fill' : 'regular'} color={c.ink} />
@@ -219,7 +222,7 @@ function SubRow({ page, on, inside }: { page: PageLink; on: boolean; inside: boo
       to={page}
       ring="inside"
       aria-current={on ? (inside ? 'true' : 'page') : undefined}
-      style={({ hovered }) => ({ minHeight: touch ? 44 : 29, justifyContent: 'center', paddingVertical: page.record ? 4 : 0, paddingStart: 41, paddingEnd: 10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}
+      style={({ hovered }) => ({ minHeight: touch ? 44 : 29, justifyContent: 'center', paddingVertical: page.record ? 4 : 0, paddingStart: 41, paddingEnd: 10, borderRadius: corners.field, backgroundColor: on ? c.here : hovered ? c.hover : undefined })}
     >
       {on ? <Here start={23} /> : null}
       {words}
