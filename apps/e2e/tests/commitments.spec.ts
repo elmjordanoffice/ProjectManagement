@@ -324,7 +324,12 @@ test('in the task panel the percent is set in one place, and an answer for someo
     // One percent control in the whole panel; the question asks only how sure (UX-26).
     const share = panel.getByRole('group', { name: 'How much of it is done' });
     await expect(share).toHaveCount(1);
-    await expect(panel.getByText(/%/)).toHaveCount(1);
+    await expect(panel.getByRole('button', { name: /%/ })).toHaveCount(1);
+    await expect(share.getByRole('button', { name: /%/ })).toHaveText(/0%/);
+    // Nothing outside it says a percent, as words or as a field.
+    const said = await share.getByText(/%/).count();
+    await expect(panel.getByText(/%/)).toHaveCount(said);
+    await expect(panel.getByRole('textbox')).toHaveCount(0);
     // Tariq Habib has no account: the panel says plainly that the answer is recorded for him, and as told to whom.
     await panel.getByRole('button', { name: 'Record Tariq Habib’s answer' }).click();
     const record = panelOf(page, 'Record Tariq Habib’s answer');

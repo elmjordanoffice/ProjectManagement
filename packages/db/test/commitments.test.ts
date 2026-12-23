@@ -187,8 +187,10 @@ describe('taking an answer back', () => {
       const [second] = await checkIn(q, 'sdd', P.yousef, 'at_risk');
       await expect(takeBack(q, first!.checkin_id)).rejects.toThrow(/while nothing stands on it/);
       await expect(takeBack(q, second!.checkin_id, '2027-03-11')).rejects.toThrow(/on its own day/);
-      await actAs(q, U.layla.id);
-      await expect(takeBack(q, second!.checkin_id)).rejects.toThrow(/only its author/);
+      for (const other of [U.layla.id, U.omar.id]) {
+        await actAs(q, other);
+        await expect(takeBack(q, second!.checkin_id)).rejects.toThrow(/only its author/);
+      }
       await actAs(q, U.yousef.id);
       await takeBack(q, second!.checkin_id);
       await takeBack(q, first!.checkin_id);

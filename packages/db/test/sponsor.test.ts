@@ -174,6 +174,8 @@ const WRITES = new Set([
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
+  'take_back_checkin',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the
   // backlog, sprints, releases, sharing, the client's asks and answers, the stand-up, reviews and retrospectives.
   'create_project', 'add_person', 'set_organisation_settings', 'set_member_role', 'remove_member', 'set_may_create', 'save_project_template', 'retire_project_template',
