@@ -100,6 +100,75 @@ describe('what is typed on a plan', () => {
     expect(said(p.server().sections.risks)).toEqual(['One, by Hana']);
   });
 
+  it('doesn’t write over the other’s words where the page heard of them before it saved', async () => {
+    const p = plan({ risks: list('One'), success: list('Used') });
+    p.writer.write('risks', list('One, by Layla'));
+    p.other('risks', list('One, by Hana'));
+    p.writer.read(p.server());
+    expect(said(p.writer.now().meanwhile?.theirs)).toEqual(['One, by Hana']);
+    p.writer.write('success', list('Used daily'));
+    await p.writer.flush();
+    expect(p.saves).toEqual(['success']);
+    expect(said(p.server().sections.risks)).toEqual(['One, by Hana']);
+    // The other goes on writing: what is shown as theirs is what they say now.
+    p.other('risks', list('One and a half, by Hana'));
+    p.writer.read(p.server());
+    expect(said(p.writer.now().meanwhile?.theirs)).toEqual(['One and a half, by Hana']);
+    expect(said(p.writer.now().mine.risks)).toEqual(['One, by Layla']);
+    p.writer.keep('yours');
+    await p.writer.flush();
+    expect(said(p.server().sections.risks)).toEqual(['One, by Layla']);
+  });
+
+  it('asks about one section after another where the other changed two', async () => {
+    const p = plan({ risks: list('One'), success: list('Used') });
+    p.writer.write('risks', list('One, by Layla'));
+    p.writer.write('success', list('Used, by Layla'));
+    p.other('risks', list('One, by Hana'));
+    p.other('success', list('Used, by Hana'));
+    await p.writer.flush();
+    expect(p.writer.now().meanwhile).toMatchObject({ section: 'risks' });
+    p.writer.keep('theirs');
+    expect(p.writer.now().meanwhile).toMatchObject({ section: 'success' });
+    p.writer.keep('yours');
+    await p.writer.flush();
+    expect(p.writer.now()).toMatchObject({ meanwhile: null, saving: false });
+    expect(said(p.server().sections.risks)).toEqual(['One, by Hana']);
+    expect(said(p.server().sections.success)).toEqual(['Used, by Layla']);
+  });
+
+  it('doesn’t take its own save for someone else’s, however soon it is read back', async () => {
+    let done: (rowVersion: number) => void = () => undefined;
+    const saves: string[][] = [];
+    const writer = planWriter(
+      {
+        save: (_section, value) => {
+          saves.push(said(value)!);
+          return new Promise((resolve) => (done = resolve));
+        },
+        load: () => Promise.reject(new Error('not asked')),
+        changed: () => false,
+        onSaved: () => undefined,
+      },
+      5,
+    );
+    writer.read({ rowVersion: 1, sections: { risks: list('One') } });
+    writer.write('risks', list('One, two'));
+    const flushed = writer.flush();
+    await vi.waitFor(() => expect(saves).toHaveLength(1));
+    // The next letters come while the save is on its way, and the page is given that save before its answer.
+    writer.write('risks', list('One, two, three'));
+    writer.read({ rowVersion: 2, sections: { risks: list('One, two') } });
+    expect(writer.now().meanwhile).toBeNull();
+    done(2);
+    await vi.waitFor(() => expect(saves).toHaveLength(2));
+    done(3);
+    await flushed;
+    expect(saves).toEqual([['One, two'], ['One, two, three']]);
+    expect(writer.now()).toMatchObject({ meanwhile: null, saving: false });
+    expect(writer.waits()).toBe(false);
+  });
+
   it('keeps the words when a save fails, and tries again with the next letter', async () => {
     const p = plan({ risks: list('One') });
     let down = true;

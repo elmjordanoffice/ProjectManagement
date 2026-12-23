@@ -1,7 +1,8 @@
 /**
  * Keeps what is typed on a plan's sheet as it is typed: a section at a time, a moment after the last letter, one save
  * after another, each on the version the server has now. What someone else saved in another section goes through
- * unseen; in the same section both are kept until the person says which stands. No screen here, so it is tested alone.
+ * unseen; in the same section both are kept until the person says which stands, whether the page heard of the other's
+ * words before the save or because of it. No screen here, so it is tested alone.
  */
 import type { SectionValue } from '@almodeer/domain';
 
@@ -61,7 +62,8 @@ function said(value: SectionValue | undefined, typed: (words: string) => string)
     case 'list':
       return JSON.stringify(value.items.map((i) => [i.id, typed(i.text)]));
     case 'table':
-      return JSON.stringify(value.rows.map((r) => [r.id, Object.entries(r.cells).map(([key, cell]) => [key, typed(cell)])]));
+      // A cell that says nothing is the same as none, and the server gives a row's cells in an order of its own.
+      return JSON.stringify(value.rows.map((r) => [r.id, Object.keys(r.cells).sort().flatMap((key) => (typed(r.cells[key]!) ? [[key, typed(r.cells[key]!)]] : []))]));
     case 'matrix':
       return JSON.stringify([value.columns, value.rows.map((r) => [r.id, r.activity, r.cells])]);
   }
@@ -83,6 +85,8 @@ export function planWriter(saves: Saves, wait = WAIT) {
   let state: Written = { mine: {}, saving: false, failed: null, meanwhile: null };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | null = null;
+  /** What is on its way to the server. */
+  let sending: { section: string; value: SectionValue } | null = null;
   const listeners = new Set<() => void>();
 
   const set = (next: Partial<Written>) => {
@@ -91,7 +95,18 @@ export function planWriter(saves: Saves, wait = WAIT) {
   };
   const without = (section: string) => Object.fromEntries(Object.entries(state.mine).filter(([key]) => key !== section));
 
-  const next = () => [...from.keys()].find((key) => key !== state.meanwhile?.section);
+  /** What someone else made of a section after this person began writing in it, unless both wrote the same. */
+  function other(section: string): SectionValue | null {
+    const theirs = server?.sections[section];
+    return theirs && !sameWords(theirs, from.get(section)) && !sameWords(theirs, clean(state.mine[section]!)) ? theirs : null;
+  }
+  const waiting = () => Object.keys(state.mine).filter((section) => from.has(section));
+  /** The next section to save: this person's words may only replace the ones that they were written over. */
+  const next = () => waiting().find((section) => !other(section));
+  function clash(): Meanwhile | null {
+    const section = waiting().find(other);
+    return section === undefined ? null : { section, theirs: other(section)!, yours: clean(state.mine[section]!) };
+  }
 
   async function run(): Promise<void> {
     set({ saving: true, failed: null });
@@ -100,12 +115,14 @@ export function planWriter(saves: Saves, wait = WAIT) {
       const value = clean(state.mine[section]!);
       const was = from.get(section);
       from.delete(section);
+      sending = { section, value };
       try {
-        server = { rowVersion: await saves.save(section, value, server.rowVersion), sections: { ...server.sections, [section]: value } };
-        if (from.has(section)) from.set(section, value);
+        const rowVersion = await saves.save(section, value, server.rowVersion);
+        server = { rowVersion, sections: { ...server.sections, [section]: value } };
         tries = 0;
       } catch (error) {
         from.set(section, was);
+        sending = null;
         if (!saves.changed(error) || tries >= TRIES) {
           set({ saving: false, failed: error });
           return;
@@ -117,12 +134,11 @@ export function planWriter(saves: Saves, wait = WAIT) {
           set({ saving: false, failed: lost });
           return;
         }
-        const theirs = server.sections[section];
-        if (sameWords(theirs, clean(state.mine[section]!))) from.delete(section);
-        else if (theirs && !sameWords(theirs, was)) set({ meanwhile: { section, theirs, yours: value } });
+        if (sameWords(server.sections[section], clean(state.mine[section]!))) from.delete(section);
       }
+      sending = null;
     }
-    set({ saving: false });
+    set({ saving: false, meanwhile: clash() });
     saves.onSaved();
   }
 
@@ -155,9 +171,15 @@ export function planWriter(saves: Saves, wait = WAIT) {
         Object.entries(state.mine).filter(([key, value]) => from.has(key) || (sameWords(clean(value), given.sections[key]) && !sameLetters(value, given.sections[key]))),
       );
       if (Object.keys(mine).length !== Object.keys(state.mine).length) set({ mine });
+      // The page can hear of the other's words before it saves: they aren't replaced unseen then either.
+      if (running) return;
+      const { meanwhile } = state;
+      const now = clash();
+      if (now || meanwhile) set({ meanwhile: now });
+      if (meanwhile && !now) void flush();
     },
     write(section: string, value: SectionValue) {
-      const kept = server?.sections[section];
+      const kept = sending?.section === section ? sending.value : server?.sections[section];
       if (!from.has(section) && !sameWords(clean(value), kept)) from.set(section, kept);
       set({ mine: { ...state.mine, [section]: value } });
       clearTimeout(timer);
@@ -171,12 +193,13 @@ export function planWriter(saves: Saves, wait = WAIT) {
       const { section, theirs } = meanwhile;
       if (which === 'theirs') {
         from.delete(section);
-        set({ meanwhile: null, mine: without(section) });
+        set({ mine: without(section) });
+        set({ meanwhile: clash() });
         saves.onSaved();
         return;
       }
       from.set(section, theirs);
-      set({ meanwhile: null });
+      set({ meanwhile: clash() });
       void flush();
     },
     /** Something is typed that the server hasn't got. */
