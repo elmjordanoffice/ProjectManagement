@@ -6,7 +6,7 @@ import { monthKey, sizeIn, type WorkPlace, type WorkRoom } from './room';
 
 export interface RulerData {
   today: number;
-  /** The first day that can be given: tomorrow, unless it is said. The days before it still stand on the ruler. */
+  /** The first day that can be given: tomorrow, unless it is said. The ruler begins at today, or there where that is earlier. */
   first?: number;
   last: number;
   /** The day under the mark; null while none is given, and the ruler then rests with today at its start. */
@@ -70,7 +70,7 @@ export function layRuler(room: WorkRoom, data: RulerData): RulerLaid {
   const lines = k >= 1.5 && data.notes.length > 0 ? 2 : 1;
   const y = lines * s + 8 + 34;
   const reach = Math.ceil(middle / pitch) + 1;
-  const days = Array.from({ length: reach * 2 + 1 }, (_, i) => centre - reach + i).filter((day) => day >= data.today && day <= data.last && at(day) >= 1 && at(day) <= w - 1);
+  const days = Array.from({ length: reach * 2 + 1 }, (_, i) => centre - reach + i).filter((day) => day >= Math.min(data.today, data.first ?? data.today) && day <= data.last && at(day) >= 1 && at(day) <= w - 1);
   const shapes: Shape[] = [];
   const places: WorkPlace[] = [];
   const opens = weekStart(data.today, data.isOff);
