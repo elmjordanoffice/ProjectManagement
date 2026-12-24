@@ -255,8 +255,9 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
   await expect(item.getByText('The next check is on 10 March 2028')).toBeVisible();
   // A change is undone where it is said.
   await item.getByRole('button', { name: 'Change it' }).click();
-  await item.getByLabel('Title').fill('Getting hosting approved');
-  await item.getByRole('button', { name: 'Save' }).click();
+  const change = page.getByRole('dialog', { name: 'Change it' });
+  await change.getByLabel('Title').fill('Getting hosting approved');
+  await change.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog', { name: 'Getting hosting approved' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(item).toBeVisible();
