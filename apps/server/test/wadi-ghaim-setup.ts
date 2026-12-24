@@ -45,7 +45,7 @@ export async function playedWadiGhaim(opts: { ceremonies?: boolean; slow?: boole
   const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: '2026-12-31' });
   const pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
   const off: AiSetup = { available: false, reason: 'off', effort: 'high' };
-  let ai = off;
+  let ai: AiSetup = off;
   const built = createApp(env, pools, { ai: () => ai });
   const wg = await playWadiGhaim({ app: built.app, env });
   const slow = opts.slow ? await playWadiGhaim({ app: built.app, env, variant: 'slow' }) : null;
