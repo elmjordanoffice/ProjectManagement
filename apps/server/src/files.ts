@@ -6,9 +6,10 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { PlainError } from './plain';
 
-/** Something wrong with where files are kept that the person running this copy can fix, in plain words. */
-export class StorageError extends Error {}
+/** Something wrong with where files are kept. */
+export class StorageError extends PlainError {}
 
 export interface FileStore {
   put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }>;

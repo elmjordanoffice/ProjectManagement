@@ -1,18 +1,29 @@
 /**
- * The container's command (Dockerfile): prepares the database (deploy.ts), then starts the server
- * in this same process. The build puts this file next to the server bundle, with the migrations
- * beside it. NODE_ENV is decided first, as in index.ts.
+ * The container's command (Dockerfile). `node dist/start.js` prepares the database (deploy.ts) when it is
+ * given the owner's address, then runs the server in this same process. Given a word, it does one thing:
+ *
+ *   prepare                 makes the database ready for this version, and ends: once before several servers
+ *   serve                   runs a server, and leaves the database as it is
+ *   worker                  runs the background worker alone
+ *   copy-files <from> <to>  copies the uploaded files between `disk` and `s3`, and ends (fileStore.ts)
+ *
+ * The build puts this file next to the server bundle, with the migrations beside it. NODE_ENV is decided
+ * first, as in index.ts.
  */
 import './node-env';
 import { chownSync, mkdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { DeployError, prepareDatabase, startPlan } from './deploy';
+import { migrationsFolder } from './database';
+import { COMMANDS, DeployError, prepareDatabase, startPlan, type Command } from './deploy';
 import { loadEnv } from './env';
+import { copyFiles, diskStore, objectStore } from './fileStore';
+import { log } from './logger';
+import { orSayWhy } from './plain';
 
 /**
  * Started as root, the server runs as the image's service user (ALMODEER_SERVICE_USER) instead.
  * The file storage directory may be a disk the host mounts at start, owned by root, so it is made
- * and handed to that user first.
+ * and handed to that user first. Started as any other user, it stays that user, and the directory
+ * must be one that user may write to.
  */
 function becomeServiceUser(user: string | undefined, storageDir: string | undefined): void {
   if (!user || process.getuid?.() !== 0) return;
@@ -32,18 +43,50 @@ function becomeServiceUser(user: string | undefined, storageDir: string | undefi
   process.env.HOME = home;
 }
 
-try {
-  const plan = startPlan(process.env);
-  // The server's own checks of its settings, such as its refusals in production, before the database is touched.
-  loadEnv({ ...process.env, ...plan.serverEnv });
-  await prepareDatabase(plan, fileURLToPath(new URL('./migrations', import.meta.url)));
-  Object.assign(process.env, plan.serverEnv);
-  becomeServiceUser(process.env.ALMODEER_SERVICE_USER, process.env.FILE_STORAGE_DIR);
-} catch (error) {
-  if (!(error instanceof DeployError)) throw error;
-  process.stderr.write(`${error.message}\n`);
-  process.exit(1);
+const say = (words: string) => process.stdout.write(`${words}\n`);
+
+/** Copies every uploaded file from one place to the other. Safe to stop and to run again, also while people work: what is there already stays. */
+async function copy(from: string | undefined, to: string | undefined): Promise<void> {
+  const places = { disk: diskStore, s3: objectStore };
+  if (!from || !to || from === to || !(from in places) || !(to in places)) {
+    throw new DeployError('Say where the files are and where they go: copy-files disk s3, or copy-files s3 disk.');
+  }
+  const env = loadEnv({ ...process.env, FILE_STORAGE: 's3' });
+  const [source, target] = [places[from as keyof typeof places](env), places[to as keyof typeof places](env)];
+  await Promise.all([source.check(), target.check()]);
+  const done = await copyFiles(source, target, ({ copied, already }) => {
+    if ((copied + already) % 500 === 0) say(`${copied} files copied so far, ${already} were there already.`);
+  });
+  say(`${done.copied} files copied, ${done.already} were there already. None was removed from where it was.`);
+  if (done.unreadable.length > 0) {
+    throw new DeployError(`${done.unreadable.length} files could not be read and were not copied. They are damaged, or were kept with another FILE_ENCRYPTION_KEY:\n${done.unreadable.join('\n')}`);
+  }
 }
+
+const [word = 'start', ...rest] = process.argv.slice(2);
+
+await orSayWhy(async () => {
+  if (!COMMANDS.includes(word as Command)) throw new DeployError(`There is no command ${word}. The commands are ${COMMANDS.join(', ')}.`);
+  const command = word as Command;
+  const plan = startPlan(process.env, command);
+  if (command === 'worker') plan.serverEnv.ALMODEER_WORKER = 'only';
+  // The server's own checks of its settings, such as its refusals in production, before the database is touched.
+  if (command !== 'prepare') loadEnv({ ...process.env, ...plan.serverEnv });
+  if (plan.ownerUrl) await prepareDatabase({ ...plan, ownerUrl: plan.ownerUrl }, migrationsFolder);
+  if (command === 'prepare') {
+    log('info', 'start.prepared');
+    process.exit(0);
+  }
+  Object.assign(process.env, plan.serverEnv);
+  // The server has no use for the owner's address, and what it does not hold can't be taken from it.
+  delete process.env.DATABASE_OWNER_URL;
+  const env = loadEnv();
+  becomeServiceUser(process.env.ALMODEER_SERVICE_USER, env.FILE_STORAGE === 'disk' || command === 'copy-files' ? env.FILE_STORAGE_DIR : undefined);
+  if (command === 'copy-files') {
+    await copy(rest[0], rest[1]);
+    process.exit(0);
+  }
+});
 
 // Not a plain import: the server bundle is its own file, loaded once the database is ready.
 await import(new URL('./index.js', import.meta.url).href);

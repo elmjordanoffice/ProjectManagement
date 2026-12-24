@@ -1,4 +1,5 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import type { HttpBindings } from '@hono/node-server';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { trpcServer } from '@hono/trpc-server';
@@ -8,9 +9,11 @@ import { createDb, DEMO, sql, withContext } from '@almodeer/db';
 import { streamSSE } from 'hono/streaming';
 import { aiFromEnv, type AiSetup } from '@almodeer/ai';
 import { createAuth } from './auth';
-import type { Env } from './env';
-import type { FileStore } from './files';
+import { CLIENT_ADDRESS, clientAddress, proxiesFrom } from './clientAddress';
+import { signInWays, type Env } from './env';
+import type { ServerFileStore } from './files';
 import { fileStoreFrom } from './fileStore';
+import { Health, healthRoutes } from './health';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
 import { archiveRoutes } from './archive/routes';
@@ -44,7 +47,7 @@ const DEV_USERS = Object.values(DEMO.users).map((u) => ({ email: u.email, name: 
 export interface AppOptions {
   /** The AI provider; by default chosen from the AI_* environment settings. */
   ai?: () => AiSetup;
-  files?: FileStore;
+  files?: ServerFileStore;
   /** How often an open plan's stream beats, in milliseconds; tests make it short. */
   liveBeatMs?: number;
 }
@@ -58,7 +61,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const worker = new Worker(db, files, ai, () => env.ALMODEER_TODAY);
   const events = new PlanEvents(pools.app);
   const pdf = new PdfRenderer(env.CHROMIUM_PATH);
-  const app = new Hono();
+  const app = new Hono<{ Bindings: Partial<HttpBindings> }>();
 
   app.use(
     '*',
@@ -72,7 +75,8 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
         connectSrc: ["'self'"],
         frameAncestors: ["'none'"],
         baseUri: ["'self'"],
-        formAction: ["'self'", 'https://accounts.google.com', 'https://login.microsoftonline.com'],
+        // No form is ever sent to a sign-in provider: the page goes there by its address (lib/auth.ts in the app), so none is named here.
+        formAction: ["'self'"],
       },
       referrerPolicy: 'strict-origin-when-cross-origin',
     }),
@@ -82,23 +86,30 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER], exposeHeaders: ['content-disposition'] }));
   app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER] }));
 
-  app.get('/healthz', (c) => c.json({ ok: true }));
+  const health = new Health(pools.app);
+  app.route('/', healthRoutes(health));
 
   app.get('/api/config', (c) =>
     c.json({
-      providers: {
-        google: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET),
-        microsoft: Boolean(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET),
-      },
+      providers: signInWays(env),
       devSignIn: env.devSignIn,
       devUsers: env.devSignIn ? DEV_USERS : [],
     }),
   );
 
+  const proxies = proxiesFrom(env.TRUSTED_PROXIES)!;
+  /** The request with the address it comes from, for the sign-in limit and the session's record. */
+  const fromItsAddress = (c: Context<{ Bindings: Partial<HttpBindings> }>) => {
+    const headers = new Headers(c.req.raw.headers);
+    headers.delete(CLIENT_ADDRESS);
+    const address = clientAddress(c.env?.incoming?.socket.remoteAddress, headers.get('x-forwarded-for'), proxies);
+    if (address) headers.set(CLIENT_ADDRESS, address);
+    return new Request(c.req.raw, { headers });
+  };
   const userOf = async (headers: Headers) => (await auth.api.getSession({ headers }))?.user.id ?? null;
   const asksAgain = new SignedIn(userOf);
   app.on(['GET', 'POST'], '/api/auth/*', async (c) => {
-    const answer = await auth.handler(c.req.raw);
+    const answer = await auth.handler(fromItsAddress(c));
     // Signing in or out, or ending a session: whoever is asked about next is found out anew.
     if (c.req.method === 'POST') asksAgain.forget();
     return answer;
@@ -164,7 +175,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
         void stream.writeSSE({ event, data: JSON.stringify(data) });
       });
       stream.onAbort(unsubscribe);
-      await holdOpen(stream, sees, options.liveBeatMs);
+      await holdOpen(stream, sees, options.liveBeatMs, events.ended);
       unsubscribe();
     });
   });
@@ -207,5 +218,5 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     fetch: async (path) => app.fetch(new Request(`http://localhost${path}`)),
     secret: env.FILE_SIGNING_SECRET,
   });
-  return { app, auth, worker, events, pdf };
+  return { app, auth, worker, events, pdf, files, health };
 }

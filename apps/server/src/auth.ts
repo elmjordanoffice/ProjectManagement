@@ -1,4 +1,4 @@
-import { betterAuth, type BetterAuthPlugin } from 'better-auth';
+import { betterAuth, type BetterAuthOptions, type BetterAuthPlugin } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { createAuthEndpoint } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
@@ -7,8 +7,10 @@ import { z } from 'zod';
 import * as authSchema from '@almodeer/db/auth-schema';
 import { createAuthDb } from '@almodeer/db';
 import { uuidv7 } from '@almodeer/domain';
-import type { Env } from './env';
+import { CLIENT_ADDRESS } from './clientAddress';
+import { isNamed, type Env } from './env';
 import { log } from './logger';
+import { oidcPlugins } from './oidc';
 
 /**
  * Development sign-in: creates a session for an existing user by email, with no password.
@@ -72,6 +74,22 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     await authPool.query('select app.register_app_user($1, $2, $3, $4)', [user.id, user.email, user.name || user.email, user.emailVerified]);
   };
 
+  const invited = async (email: string) => (await authPool.query('select app.has_open_invitation($1) as yes', [email])).rows[0]?.yes === true;
+
+  /**
+   * Who may open an account while it is for invited people (ALMODEER_SIGN_UP). It is asked for every new
+   * account, whichever way it is opened, and never for someone who has one. An address counts only when the
+   * provider confirmed it, or anyone could open an account by typing an invited person's address into a
+   * provider of their own. The code comes back to the app's sign-in screen, which says it in words.
+   */
+  const validateUserInfo: NonNullable<BetterAuthOptions['user']>['validateUserInfo'] = async ({ user, source }) => {
+    if (source.action !== 'create-user') return;
+    if (!user.email || user.emailVerified !== true) return { error: 'email_not_confirmed' };
+    if (isNamed(env, user.email) || (await invited(user.email))) return;
+    log('info', 'sign_up.not_invited');
+    return { error: 'not_invited' };
+  };
+
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     basePath: '/api/auth',
@@ -83,6 +101,7 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     // address. No provider is trusted without that: a Microsoft directory can carry an address its
     // administrator typed in, and joining on it would hand over someone else's account.
     account: { accountLinking: { enabled: true, trustedProviders: [] } },
+    ...(env.ALMODEER_SIGN_UP === 'invited' ? { user: { validateUserInfo } } : {}),
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
     // A sign-in that fails after leaving for Google or Microsoft returns to the app's own sign-in
     // screen, which explains it in the person's language, never to the library's English error page.
@@ -90,8 +109,12 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     // Both follow the server's own reading of NODE_ENV (unset means production), not Better Auth's,
     // which treats an unset NODE_ENV as not production and would then drop the Secure flag and the
     // sign-in rate limit. A server reached over https always sets Secure cookies.
-    rateLimit: { enabled: env.NODE_ENV === 'production' },
+    // The count is kept in the database, so it holds over every server together and over a restart. Starting
+    // a sign-in only leads to the provider, which has limits of its own; an office behind one address starts many.
+    rateLimit: { enabled: env.NODE_ENV === 'production', storage: 'database', customRules: { '/sign-in/social': { window: 10, max: 30 } } },
     advanced: {
+      // Worked out by the server itself (clientAddress.ts), never read from what a request brought.
+      ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS] },
       database: { generateId: () => uuidv7() },
       cookiePrefix: 'almodeer',
       useSecureCookies: env.NODE_ENV === 'production' || new URL(env.BETTER_AUTH_URL).protocol === 'https:',
@@ -110,7 +133,7 @@ export function createAuth(env: Env, authPool: pg.Pool) {
         },
       },
     },
-    plugins: env.devSignIn ? [devSignIn()] : [],
+    plugins: [...oidcPlugins(env), ...(env.devSignIn ? [devSignIn()] : [])],
   });
 }
 
