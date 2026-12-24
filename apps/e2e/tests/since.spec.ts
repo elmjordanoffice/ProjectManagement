@@ -53,7 +53,7 @@ async function askOmar(browser: Browser) {
   await sheet.getByRole('group', { name: 'Who decides?' }).getByRole('button', { name: USERS.omar.name }).click();
   await expect(sheet.getByRole('group', { name: 'What is asked' }).getByRole('button', { name: /^Choose/ })).toHaveAttribute('aria-pressed', 'true');
   // The project manager's own press asks him: nothing of it reaches him before it.
-  await sheet.getByRole('button', { name: `Add it and ask ${USERS.omar.name}`, exact: true }).click();
+  await sheet.getByRole('button', { name: 'Add it and ask Omar', exact: true }).click();
   await expect(asked(page, QUESTION)).toBeVisible();
   await expect(main.getByText(`With ${USERS.omar.name}`, { exact: true })).toBeVisible();
   await expect(main.getByText(/^Your question, since /)).toBeVisible();
