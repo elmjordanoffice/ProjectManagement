@@ -81,6 +81,10 @@ describe('what the frame stands round', () => {
     expect(aroundOf({ ...at, project: null })).toEqual({ kind: 'organisation', name: 'Sarab Systems', count: null });
   });
 
+  it('says no number of projects when they couldn’t be read', () => {
+    expect(aroundOf({ ...at, inOrganisation: true, project: null, org: { ...org, projects: null } })).toEqual({ kind: 'organisation', name: 'Sarab Systems', count: null });
+  });
+
   it('is nothing until the projects are read, so no other name is shown first', () => {
     expect(aroundOf({ ...at, loading: true, project: null })).toBeNull();
   });

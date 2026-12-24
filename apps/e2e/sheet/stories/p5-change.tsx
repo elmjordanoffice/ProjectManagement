@@ -17,8 +17,8 @@ const facts = manager(() => ({ here: { space: 'plan', page: 'scope' } }));
 const none = async () => {};
 const edge = composeEdge(ITEMS, dates(), [TITLE], contract);
 const ASKERS = [
-  { id: 'faris', name: 'Faris Nasser', party: 'Al-Qamar Health Group' },
-  { id: 'layla', name: 'Layla Haddad', party: 'Rafid Digital' },
+  { id: 'faris', name: 'Faris Nasser', party: 'Al-Qamar Health Group', side: 'client' as const },
+  { id: 'layla', name: 'Layla Haddad', party: 'Rafid Digital', side: 'internal' as const },
 ];
 
 type Show = Partial<Omit<ChangeSeen, 'page'>> & { opens?: ChangeOpen };

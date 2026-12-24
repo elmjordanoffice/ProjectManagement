@@ -133,21 +133,54 @@ begin
 end $$;
 
 -- A draft composed before a change request went by its own number says the old one until it is composed again, and could be
--- approved so: its papers, and the names their files get in the package, take the number they carry now.
-select app.open_archive_writes();
-with now_called as (
-  select o.id, jsonb_agg(case when p.id is null then x.item
-      else x.item || jsonb_build_object('label', n.number, 'file', regexp_replace(x.item->>'file', '^CR-[0-9]+', 'CR-' || n.number)) end order by x.place) as items,
-    bool_or(n.number is distinct from x.item->>'label') filter (where p.id is not null) as differs
-  from outgoing o
-  cross join lateral jsonb_array_elements(o.content->'items') with ordinality as x(item, place)
-  left join outgoing p on x.item->>'type' = 'outgoing' and p.id::text = x.item->>'id' and p.project_id = o.project_id and p.kind = 'change_request'
-  left join lateral (select app.paper_number(p.kind, p.content, p.sequence)::text as number) n on true
-  where o.kind::text = 'closure_pack' and o.status = 'draft' and jsonb_typeof(o.content->'items') = 'array'
-  group by o.id)
-update outgoing o set content = jsonb_set(o.content, '{items}', c.items), updated_at = now(), version = o.version + 1
-from now_called c where c.id = o.id and c.differs;
-select app.close_archive_writes();
+-- approved so: its papers, the names their files get in the package, the change requests still open, and what Deputy's letter
+-- calls them take the number they carry now. What a manager wrote in the letter is theirs, and stays: the page says that the pack
+-- changed after it was written.
+do $$
+declare
+  pack record;
+  papers jsonb;
+  numbers jsonb;
+  v jsonb;
+  written text;
+begin
+  perform app.open_archive_writes();
+  for pack in select o.id, o.project_id, o.content from public.outgoing o where o.kind::text = 'closure_pack' and o.status = 'draft' loop
+    v := pack.content;
+    -- Each change request that the draft calls by another number than its own: by its id, and by the number it is called by.
+    select jsonb_object_agg(p.id::text, n.number), jsonb_object_agg(x.said, n.number) into papers, numbers
+    from (
+      select i->>'id' as id, i->>'label' as said from jsonb_array_elements(case when jsonb_typeof(v->'items') = 'array' then v->'items' else '[]' end) i where i->>'type' = 'outgoing'
+      union
+      select l->>'id', substring(l->>'text' from '^CR-([0-9]+): ') from jsonb_array_elements(case when jsonb_typeof(v->'open') = 'array' then v->'open' else '[]' end) l where l->>'type' = 'change') x
+    join public.outgoing p on p.id::text = x.id and p.project_id = pack.project_id and p.kind = 'change_request'
+    cross join lateral (select app.paper_number(p.kind, p.content, p.sequence)::text as number) n
+    where x.said <> n.number;
+    continue when papers is null;
+    if jsonb_typeof(v->'items') = 'array' then
+      v := jsonb_set(v, '{items}', (
+        select coalesce(jsonb_agg(case when i->>'type' = 'outgoing' and papers ? (i->>'id')
+            then i || jsonb_build_object('label', papers->(i->>'id'), 'file', regexp_replace(i->>'file', '^CR-[0-9]+', 'CR-' || (papers->>(i->>'id')))) else i end order by at), '[]')
+        from jsonb_array_elements(v->'items') with ordinality x(i, at)));
+    end if;
+    if jsonb_typeof(v->'open') = 'array' then
+      v := jsonb_set(v, '{open}', (
+        select coalesce(jsonb_agg(case when l->>'type' = 'change' and papers ? (l->>'id')
+            then l || jsonb_build_object('text', left(regexp_replace(l->>'text', '^CR-[0-9]+', 'CR-' || (papers->>(l->>'id'))), 500)) else l end order by at), '[]')
+        from jsonb_array_elements(v->'open') with ordinality x(l, at)));
+    end if;
+    for written in select k from jsonb_object_keys(case when jsonb_typeof(v->'letter') = 'object' then v->'letter' else '{}' end) k where jsonb_typeof(v->'letter'->k->'sentences') = 'array' loop
+      v := jsonb_set(v, array['letter', written, 'sentences'], (
+        select coalesce(jsonb_agg(case when s->>'origin' = 'deputy' then s || jsonb_build_object('text', left((
+              -- Cut at each number and joined again, so that a number just written is never read as an old one.
+              select string_agg(case when k = 1 then part else coalesce(numbers->>substring(part from '^[0-9]+'), substring(part from '^[0-9]+')) || regexp_replace(part, '^[0-9]+', '') end, 'CR-' order by k)
+              from regexp_split_to_table(s->>'text', 'CR-(?=[0-9])') with ordinality y(part, k)), 800)) else s end order by at), '[]')
+        from jsonb_array_elements(v->'letter'->written->'sentences') with ordinality x(s, at)));
+    end loop;
+    update public.outgoing o set content = v, updated_at = now(), version = o.version + 1 where o.id = pack.id;
+  end loop;
+  perform app.close_archive_writes();
+end $$;
 
 -- A function made without a word about it may be run by every role of the database. The app's role was given each of these by
 -- name, and it alone runs them.

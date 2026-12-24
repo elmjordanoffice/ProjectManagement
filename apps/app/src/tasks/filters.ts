@@ -54,6 +54,23 @@ export interface Filters {
   start?: Start | null;
 }
 
+/** What the filter offers, in the plan's own order: people are never ranked. */
+export interface FilterChoices {
+  people: { id: string; name: string }[];
+  parties: { id: string; name: string }[];
+  phases: { id: string; name: string }[];
+  myPersonId: string | null;
+}
+
+export function filterChoices(snapshot: Pick<PlanSnapshot, 'people' | 'parties' | 'tasks' | 'myPersonId'>): FilterChoices {
+  return {
+    people: snapshot.people.map((p) => ({ id: p.id, name: p.name })),
+    parties: snapshot.parties.map((p) => ({ id: p.id, name: p.name })),
+    phases: snapshot.tasks.filter((x) => x.parentId === null && x.summary).map((x) => ({ id: x.id, name: x.name })),
+    myPersonId: snapshot.myPersonId,
+  };
+}
+
 export const NO_FILTERS: Filters = { people: [], party: null, phase: null, status: null, due: null, switches: [], work: [], group: null, start: null };
 
 /** The address's parameters for a filter. `?filter=risk` opens what is late or at risk, the one set the badges count. */

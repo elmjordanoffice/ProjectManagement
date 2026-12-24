@@ -35,6 +35,7 @@ import { expectUpdated, requireManager, requireProjectManager } from '../access'
 import { orgProcedure, router } from '../trpc';
 import { citationsFor } from '../reading/shared';
 import { clauseOf, currentFacts, factById, loadDue, todayOf, type DueData, type LiveFact } from '../living/load';
+import { apart } from '../living/apart';
 import { prepare, refreshReviewEnds } from '../living/prepare';
 import { composeSlips } from '../decisions/slips';
 import { exactQuote, passageOf, storeQuote } from '../living/quotes';
@@ -438,7 +439,8 @@ export const datesRouter = router({
   /**
    * The step that runs on opening the Overview or Contract dates (docs/living-plans.md 5), which also
    * opens a slip decision for each commitment its owner says will miss (step 3b), and prepares each
-   * report due now that the worker's sweep has not (step 3c). Safe to repeat.
+   * report due now that the worker's sweep has not (step 3c). Each is held apart (living/apart.ts): one that fails keeps back
+   * none of the others. Safe to repeat.
    */
   prepare: orgProcedure.input(projectInput).mutation(async ({ ctx, input }) => {
     // The status pipeline records the project's status first, so a report prepared here carries exactly the status everyone sees.
@@ -447,8 +449,9 @@ export const datesRouter = router({
       await requireManager(tx, input.projectId);
       const prepared = await prepare(tx, input.projectId);
       // Reports due now that the worker's sweep has not prepared: the catch-up (step 3c).
-      const reports = await prepareDueReports(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai());
-      return { ...prepared, reports, slips: await composeSlips(tx, ctx.orgId, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY) };
+      const reports = await apart(tx, input.projectId, 'reports', (one) => prepareDueReports(one, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY, ctx.ai()));
+      const slips = await apart(tx, input.projectId, 'slips', (one) => composeSlips(one, ctx.orgId, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY));
+      return { ...prepared, reports: reports ?? 0, slips: slips ?? 0 };
     });
   }),
 });

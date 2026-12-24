@@ -67,7 +67,10 @@ export const organisationRouter = router({
     }),
   ),
 
-  /** Stops offering a template. Files already made with it, and the reports that name it, keep it. */
+  /**
+   * Stops offering a template. A report approved with it keeps it; what is scheduled with it, and a draft made with it, go on in
+   * Almodeer's own layout (migration 0180).
+   */
   removeTemplate: orgProcedure.input(z.object({ id: z.uuid(), version: z.number().int() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireOwnerOrAdmin(tx);

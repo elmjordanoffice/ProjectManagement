@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { interpolate, slipByDay, slipChanged, slipDated, slipMoves, slipSentences, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
+import { interpolate, slipBasis, slipByDay, slipChanged, slipDated, slipMoves, slipSentences, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
 import { corners, formOf } from '@almodeer/tokens';
 import { edge } from '../../kit/edge';
 import { heardAs } from '../../kit/Heard';
@@ -22,6 +22,8 @@ interface Option {
   name: string;
   /** The change leaves go-live's days as they are. */
   stays: boolean;
+  /** What it moves where go-live stays, for a line of its own: with what that rests on, unless nothing rests on anything else. */
+  moves: SlipBit[] | null;
   /** What a screen reader hears of it. */
   said: string;
   cell: (basis: Basis) => ReturnType<typeof slipChanged> | null;
@@ -45,13 +47,15 @@ export function useOptions({ today, milestones, lands, changes }: Pick<ChangesPr
       const stays = !!change && leavesGoLive(milestones, lands, change);
       const cell = (basis: Basis) => (gives[basis] ? slipChanged(at, due, change ? was[basis] : null, gives[basis]) : null);
       const told = slipTold(at, due, change ? was : null, gives);
-      const moves = change?.moves ? [interpolate(w.changes.movesSaid, change.moves)] : [];
+      const rests = (brief: boolean) => (bases.includes('pace') ? `${w.comma}${slipBasis(locale, ['plan'], brief)}` : '');
+      const moves = change?.moves ? [`${interpolate(w.changes.movesSaid, change.moves)}${rests(false)}`] : [];
       const name = change?.words ?? w.changes.asItIs;
       return {
         id: change?.id ?? null,
         change,
         name,
         stays,
+        moves: change?.moves ? [...slipMoves(locale, change.moves), { words: rests(true) }] : null,
         said: slipSentences([name, ...(stays ? [...moves, w.fixed] : told)]),
         cell,
         days: slipByDay(due.or ? '' : due.on, gives)
@@ -262,7 +266,7 @@ function Rows({ options, bases, at, radio, ends, under }: FormProps) {
                   <Name option={option} as="body" hovered={hovered} />
                   {ends ? null : option.stays ? (
                     <>
-                      {option.change?.moves ? <Bits as="note" strong="500" of={slipMoves(locale, option.change.moves)} /> : null}
+                      {option.moves ? <Bits as="note" strong="500" of={option.moves} /> : null}
                       <Words as="note" tone="mute">
                         {words.fixed}
                       </Words>

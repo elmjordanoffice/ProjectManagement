@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { partsWords } from '@almodeer/i18n';
-import { actionArrow, corners, litAction } from '@almodeer/tokens';
+import { actionArrow, corners, litAction, movement } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { ArrowRightIcon, CheckIcon } from '../../ui/icons';
 import { Spinner } from '../../ui/Spinner';
@@ -62,8 +63,35 @@ const patch = ({ soft, softHover, line }: Tiled, hovered: boolean): ViewStyle =>
 /** The lead tile's two buttons are this high, with room in the first for its arrow. */
 const LED = { height: 52, arrow: 38 } as const;
 
+/** An answer that comes sooner needs no sign that it is on its way. */
+const SPINS_AFTER = 500;
+
+/** Whether the first press is still being answered, and not at once. */
+function useSpins(waiting: boolean) {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const wait = setTimeout(() => setLong(true), SPINS_AFTER);
+    return () => {
+      clearTimeout(wait);
+      setLong(false);
+    };
+  }, [waiting]);
+  return waiting && long;
+}
+
+/** Between two things in a button. */
+const BETWEEN = 8;
+/**
+ * While a button waits, its spinner turns in the room at the button's own side, `apart` from the words, which give way a
+ * little so that both are in the middle. The button is as wide as it was, and what stands beside it doesn't move. In a button
+ * with an arrow it turns in the arrow's place.
+ */
+const TURNS = { small: { size: 11, apart: 4, gives: 6 }, other: { size: 14, apart: 6, gives: 7 } } as const;
+
 function Button({ look, children, wide = false, small = false, on, waiting = false, notYet, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
-  const { appearance, c, layout } = useLook();
+  const { appearance, c, layout, rtl, still } = useLook();
+  const spins = useSpins(waiting);
   const tile = useInTile();
   const led = tile?.tone === 'lead';
   // On a phone the lead tile's buttons are as wide as it is, under each other.
@@ -71,6 +99,9 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
   const beside = useContext(Beside);
   const why = useId();
   const node = usePlace<TargetNode>(landing);
+  const mark = look === 'go' ? actionArrow.mark : c.ink;
+  const turns = spins && !arrow ? TURNS[small ? 'small' : 'other'] : null;
+  const giveWay = turns ? { transform: [{ translateX: rtl ? -turns.gives : turns.gives }] } : null;
   const button = (
     <Target
       ref={node}
@@ -94,7 +125,7 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: arrow ? 'space-between' : 'center',
-          gap: arrow ? 14 : 8,
+          gap: arrow ? 14 : BETWEEN,
           alignSelf: across ? 'stretch' : beside ? 'auto' : 'flex-start',
           maxWidth: '100%',
           zIndex: 2,
@@ -102,13 +133,17 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
         look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges } : on ? { backgroundColor: c.ink } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill },
       ]}
     >
-      {waiting ? <Working colour={look === 'go' ? c.onAccent : c.ink} /> : null}
-      <Words as={small ? 'note' : 'body'} weight="600" tight={!small} align={arrow ? 'start' : 'center'} tone={look === 'go' ? 'onAccent' : on ? 'paper' : look === 'line' ? 'ink' : 'mute'} style={arrow && across ? { flex: 1 } : { flexShrink: 1 }}>
+      {turns ? (
+        <View style={[{ width: turns.size, flexShrink: 0, marginStart: -turns.size - turns.apart, marginEnd: turns.apart - BETWEEN }, giveWay]}>
+          <Spinner color={look === 'go' ? c.onAccent : c.ink} label={null} size={turns.size} />
+        </View>
+      ) : null}
+      <Words as={small ? 'note' : 'body'} weight="600" tight={!small} align={arrow ? 'start' : 'center'} tone={look === 'go' ? 'onAccent' : on ? 'paper' : look === 'line' ? 'ink' : 'mute'} style={arrow && across ? { flex: 1 } : [{ flexShrink: 1 }, giveWay, web({ transitionProperty: 'transform', transitionDuration: still ? '0ms' : `${movement.quick}ms` })]}>
         {children}
       </Words>
       {arrow ? (
         <View style={{ width: LED.arrow, height: LED.arrow, borderRadius: LED.arrow / 2, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: look === 'go' ? actionArrow.ground : tile?.softHover }}>
-          <Icon icon={ArrowRightIcon} weight="bold" directional size={16} color={look === 'go' ? actionArrow.mark : c.ink} />
+          {spins ? <Spinner color={mark} label={null} /> : <Icon icon={ArrowRightIcon} weight="bold" directional size={16} color={mark} />}
         </View>
       ) : null}
     </Target>
@@ -124,17 +159,18 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
   );
 }
 
-/** An answer that comes sooner needs no sign that it is on its way. */
-const SPINS_AFTER = 500;
+/** From before the words to past them, by its own width: the dark part is two fifths of the line. */
+const runs = (way: 1 | -1) => ({ from: { transform: [{ translateX: `${-100 * way}%` as const }] }, to: { transform: [{ translateX: `${250 * way}%` as const }] } });
+const RUNS = { ltr: runs(1), rtl: runs(-1) };
 
-/** Something is being done, and not at once. */
-function Working({ colour }: { colour: string }) {
-  const [long, setLong] = useState(false);
-  useEffect(() => {
-    const wait = setTimeout(() => setLong(true), SPINS_AFTER);
-    return () => clearTimeout(wait);
-  }, []);
-  return long ? <Spinner color={colour} label={null} /> : null;
+/** While a plain action waits, its line runs in the place where it stood: it has no room at its side for a spinner. Where less motion is asked for, a part of it is dark. */
+function RunningLine() {
+  const { c, dir, still } = useLook();
+  return (
+    <View aria-hidden style={{ position: 'absolute', start: 0, end: 0, bottom: -2, height: 2, overflow: 'hidden', backgroundColor: c.control }}>
+      <Animated.View style={[{ position: 'absolute', start: 0, width: '40%', height: 2, backgroundColor: c.ink }, still ? null : { animationName: RUNS[dir], animationDuration: 1100, animationIterationCount: 'infinite', animationTimingFunction: 'ease-in-out' }]} />
+    </View>
+  );
 }
 
 /** A plain action: ink words with a line under them. */
@@ -147,6 +183,7 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
   ends?: boolean;
 }) {
   const { c, rtl } = useLook();
+  const spins = useSpins(waiting);
   const beside = useContext(Beside);
   const node = usePlace<TargetNode>(landing, { leaves });
   return (
@@ -161,17 +198,12 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
       style={{ flexDirection: 'row', alignItems: 'center', justifyContent: ends || beside === 'end' ? 'flex-end' : beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
-        <>
-          {waiting ? <Working colour={c.ink} /> : null}
-          <Words
-            as={small ? 'note' : 'body'}
-            weight="600"
-            tight={!small}
-            style={[{ flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}
-          >
+        <View style={{ flexShrink: 1 }}>
+          <Words as={small ? 'note' : 'body'} weight="600" tight={!small} style={spins ? null : [{ textDecorationLine: 'underline', textDecorationColor: hovered ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: rtl ? '7px' : '5px' })]}>
             {children}
           </Words>
-        </>
+          {spins ? <RunningLine /> : null}
+        </View>
       )}
     </Target>
   );

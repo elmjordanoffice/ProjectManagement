@@ -15,6 +15,7 @@ import { AiError, draftReportWords, FIXTURE_MODEL, NO_USAGE, REPORT_PROMPT_VERSI
 import { reportAudience, reportDatesDue, type ReportAudience, type ReportKind } from '@almodeer/domain';
 import { reportKindName } from '@almodeer/i18n';
 import { recordAction, type Sent } from '../living/actions';
+import { apart } from '../living/apart';
 import { loadDue } from '../living/load';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import { languagesOf, type ReportContent, type Word, type Words } from './content';
@@ -77,10 +78,12 @@ async function readRule(tx: Tx, ruleId: string): Promise<RuleRow | undefined> {
   return (
     await tx.execute<RuleRow>(
       sql`select r.id, r.project_id, r.status::text, r.kind::text, r.version, r.language::text as language, r.audience_party_id, pa.kind::text as party_kind,
-                 r.communication_item_id, ci.report_kind::text as report_kind, ci.template_id, ci.language::text as item_language
+                 r.communication_item_id, ci.report_kind::text as report_kind, t.id as template_id, ci.language::text as item_language
           from due_rule r
           left join party pa on pa.id = r.audience_party_id
           left join communication_item ci on ci.id = r.communication_item_id
+          -- One no longer in use is left out rather than refused: the report is due whatever it is printed with.
+          left join report_template t on t.id = ci.template_id and t.status = 'active'
           where r.id = ${ruleId}`,
     )
   ).rows[0];
@@ -127,7 +130,7 @@ export async function runPrepareReport(db: Db, ai: AiSetup, job: ClaimedJob, tod
  * Preparing on open, the catch-up (section 12.9): when a manager opens the project, each report rule's
  * dates due now that have no report yet are prepared as that manager. The sweep normally prepared
  * them already, so this prepares nothing more; it reaches a date the sweep could not, such as a rule
- * whose confirming manager has left. Returns how many reports it prepared.
+ * whose confirming manager has left. One that can't be prepared keeps back no other. Returns how many reports it prepared.
  */
 export async function prepareDueReports(tx: Tx, projectId: string, userId: string, today: string | undefined, ai: AiSetup): Promise<number> {
   const due = await loadDue(tx, projectId, userId, today);
@@ -135,7 +138,7 @@ export async function prepareDueReports(tx: Tx, projectId: string, userId: strin
   for (const dueRule of due.rules.filter((r) => r.kind === 'report' && r.status === 'active')) {
     const rule = await readRule(tx, dueRule.id);
     if (!rule) continue;
-    for (const on of reportDatesDue(dueRule, due.ctx)) if (await prepareRuleDate(tx, rule, on, userId, today, ai)) prepared++;
+    for (const on of reportDatesDue(dueRule, due.ctx)) if (await apart(tx, projectId, 'report', (one) => prepareRuleDate(one, rule, on, userId, today, ai))) prepared++;
   }
   return prepared;
 }

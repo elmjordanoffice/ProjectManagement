@@ -21,6 +21,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { resolveFactLink, reviewDue, type DueRule, type FactLink, type OutgoingContent, type WorkCalendar } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
+import { apart } from './apart';
 import { currentFacts, linkFrom, projectCalendar, readRules, toDueRule, type LiveFact } from './load';
 import { composeFromAcceptance, recompose, type DraftRow, type PaymentProblem } from './payments';
 
@@ -192,7 +193,7 @@ export interface Prepared {
 
 export async function prepare(tx: Tx, projectId: string): Promise<Prepared> {
   const facts = await currentFacts(tx, projectId);
-  const refreshed = (await refreshLinks(tx, projectId, facts)) + (await refreshReviewEnds(tx, projectId));
+  const refreshed = ((await apart(tx, projectId, 'links', (one) => refreshLinks(one, projectId, facts))) ?? 0) + ((await apart(tx, projectId, 'review_ends', (one) => refreshReviewEnds(one, projectId))) ?? 0);
   const accepted = (
     await tx.execute<{ id: string }>(
       sql`select a.id from acceptance a
@@ -204,7 +205,8 @@ export async function prepare(tx: Tx, projectId: string): Promise<Prepared> {
   let composed = 0;
   const waiting: Prepared['waiting'] = [];
   for (const a of accepted) {
-    const outcome = await composeFromAcceptance(tx, a.id, facts);
+    const outcome = await apart(tx, projectId, 'payment_request', (one) => composeFromAcceptance(one, a.id, facts));
+    if (!outcome) continue;
     if (!outcome.ok) waiting.push({ acceptanceId: a.id, problem: outcome.problem });
     else if (outcome.id) composed++;
   }

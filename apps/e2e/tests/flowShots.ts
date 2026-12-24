@@ -1,14 +1,16 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { approachName, dayWords, flowOverTimeSoFar, flowOverTimeTitle, healthPageWords, itemAgeTitle, settingsPageWords, sprintPageWords } from '@almodeer/i18n';
 import { lastLookedAgo } from './database-clock';
-import { trpc, USERS } from './helpers';
+import { trpc, USERS, whole } from './helpers';
 import { DEMO_DAY, ensureJabalFlow, FLOW_MOVES, JABAL_SAHR, moveItem } from './jabal-sahr';
+import { DAY, fromFoot, like, localeOf, toTop, wordsOf } from './shot-page';
 import { moveDay } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of step 3f-b's continuous flow and converting (docs/delivery-and-agile.md
  * sections 14 and 15), on Jabal Sahr clinics booking as the journeys leave it on Wednesday 17 March
- * 2027: Run → Flow's Board, Flow over time and Item age; How the work runs with Convert; the Convert
- * preview; and, on Run → Tasks, the sprints kept read-only "From when the project worked in sprints",
+ * 2027: Run → Flow's board, what each column held and what has been in progress longest; the project's
+ * way of working and what changing it would move; and, on Run → Tasks, the sprints kept read-only "From when the project worked in sprints",
  * one of them opened. The project is made the first time a shot needs it. The views' states before
  * enough has moved are on two projects of their own, in continuous flow from the start.
  */
@@ -24,10 +26,42 @@ export interface FlowShot {
 }
 
 /** Brings a part of the page to the middle of the screen, so the shot shows it whole where it fits. */
-async function toCentre(page: Page, id: string) {
-  const target = page.getByTestId(id);
-  await expect(target).toBeVisible();
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+async function toCentre(part: Locator) {
+  await expect(part).toBeVisible();
+  await part.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+}
+
+/** Run → Flow with nothing on its way, and what the shot is of on it. */
+async function flow(page: Page, ar: boolean, shows: (main: Locator) => Locator) {
+  await whole(page, wordsOf(ar).m.flow.page);
+  await expect(shows(page.getByRole('main')).first()).toBeVisible();
+}
+
+/** The project's settings, with its way of working in the middle and the button that opens what changes it. */
+async function wayOfWorking(page: Page, ar: boolean): Promise<Locator> {
+  const { m, locale } = wordsOf(ar);
+  const { way } = settingsPageWords(locale);
+  await whole(page, m.settings.title);
+  const part = page.getByRole('main').getByRole('region', { name: way.title, exact: true });
+  await toCentre(part);
+  return part.getByRole('button', { name: `${way.change}: ${way.title}`, exact: true });
+}
+
+/** What would change the way the work runs, opened over the settings. */
+async function changeOpened(page: Page, ar: boolean): Promise<Locator> {
+  await (await wayOfWorking(page, ar)).click();
+  const panel = page.getByRole('dialog', { name: settingsPageWords(localeOf(ar)).way.title });
+  await expect(panel.getByRole('radio').first()).toBeVisible();
+  return panel;
+}
+
+/** What a sprint kept from before looks like in the list of tasks, at the middle of the picture. */
+async function keptSprints(page: Page, ar: boolean): Promise<Locator> {
+  await whole(page, wordsOf(ar).m.nav.tasks);
+  const kept = page.getByTestId('kept-sprints');
+  await expect(kept.getByRole('listitem').first()).toBeVisible();
+  await toCentre(kept);
+  return kept;
 }
 
 const project = (request: APIRequestContext) => ensureJabalFlow(request);
@@ -140,35 +174,71 @@ async function qamar(request: APIRequestContext): Promise<string> {
 const empty = (request: APIRequestContext) => flowProject(request, 'Jabal Sahr lab results', 'JSL', false);
 const early = (request: APIRequestContext) => flowProject(request, 'Jabal Sahr reminders', 'JSR', true);
 
+/** Why nothing is drawn yet, and how many working days hold a move so far. */
+async function notDrawn(page: Page, ar: boolean, days: number) {
+  const locale = localeOf(ar);
+  await flow(page, ar, (main) => main.getByRole('heading', { name: like(flowOverTimeTitle(locale, { drawn: false, growth: null })) }));
+  await expect(page.getByRole('main').getByText(like(flowOverTimeSoFar(locale, days)))).toBeVisible();
+}
+
+/** The releases beside the project's dates: each with its likely day, or that it is too early to say one. */
+async function releases(page: Page, ar: boolean, early: boolean) {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('main').getByTestId('loading')).toHaveCount(0);
+  const part = page.getByTestId('health-releases');
+  const tooEarly = part.getByText(healthPageWords(localeOf(ar)).releases.early);
+  await expect(part.getByRole('listitem').first()).toBeVisible();
+  await (early ? expect(tooEarly.first()).toBeVisible() : expect(tooEarly).toHaveCount(0));
+  await toTop(part);
+}
+
 export function flowShots(): FlowShot[] {
   return [
-    { name: 'flow-board', signedIn: true, as: 'layla', path: '/run/flow', project, ready: (p) => expect(p.getByTestId('flow-sentence')).toBeVisible() },
     {
-      // The chart itself, named by its title, not the first picture on the page.
+      name: 'flow-board',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow',
+      project,
+      ready: (p, ar) => flow(p, ar, (main) => main.getByRole('listitem')),
+    },
+    {
       name: 'flow-over-time',
       signedIn: true,
       as: 'layla',
       path: '/run/flow?view=over-time',
       project,
-      ready: async (p) => {
-        await expect(p.getByTestId('flow-over-time-title')).toBeVisible();
-        await expect(p.getByTestId('flow-over-time').getByRole('img').first()).toBeVisible();
-      },
+      ready: (p, ar) => flow(p, ar, (main) => main.getByRole('img', { name: like(wordsOf(ar).m.flow.overTime.textEquivalent) })),
     },
-    { name: 'flow-item-age', signedIn: true, as: 'layla', path: '/run/flow?view=age', project, ready: (p) => expect(p.getByTestId('item-age-title')).toBeVisible() },
-    { name: 'how-the-work-runs-convert', signedIn: true, as: 'layla', path: '/settings/project', project, ready: (p) => toCentre(p, 'convert-open') },
+    {
+      name: 'flow-item-age',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow?view=age',
+      project,
+      ready: (p, ar) => flow(p, ar, (main) => main.getByRole('list', { name: sprintPageWords(localeOf(ar), DAY).board.inProgress }).getByRole('listitem')),
+    },
+    {
+      name: 'how-the-work-runs-convert',
+      signedIn: true,
+      as: 'layla',
+      path: '/settings/project',
+      project,
+      ready: async (p, ar) => expect(await wayOfWorking(p, ar)).toBeVisible(),
+    },
     {
       name: 'convert-preview',
       signedIn: true,
       as: 'layla',
       path: '/settings/project',
       project,
-      ready: async (p) => {
-        await p.getByTestId('convert-open').click();
-        await expect(p.getByTestId('convert-preview')).toBeVisible();
+      ready: async (p, ar) => {
+        const panel = await changeOpened(p, ar);
+        await panel.getByRole('radio', { name: new RegExp(`^${approachName(localeOf(ar), 'step_by_step')}`) }).check();
+        await expect(panel.getByTestId('convert-preview')).toBeVisible();
       },
     },
-    { name: 'kept-sprints', signedIn: true, as: 'layla', path: '/run/tasks?view=list', project, ready: (p) => toCentre(p, 'kept-sprints') },
+    { name: 'kept-sprints', signedIn: true, as: 'layla', path: '/run/tasks?view=list', project, ready: async (p, ar) => void (await keptSprints(p, ar)) },
     {
       // One of the sprints kept, opened: what it planned and did, its review and its retrospective, read-only.
       name: 'kept-sprint-record',
@@ -176,19 +246,39 @@ export function flowShots(): FlowShot[] {
       as: 'layla',
       path: '/run/tasks?view=list',
       project,
-      ready: async (p, isAr) => {
-        await toCentre(p, 'kept-sprints');
-        await p.getByTestId('kept-sprints').getByText(isAr ? /^الدورة 1/ : /^Sprint 1/).first().click();
-        await expect(p.getByRole('dialog')).toBeVisible();
+      ready: async (p, ar) => {
+        await (await keptSprints(p, ar)).getByText(ar ? /^الدورة 1/ : /^Sprint 1/).first().click();
+        await expect(p.getByRole('dialog').getByTestId('kept-sprint-record')).toBeVisible();
       },
     },
     // The three views before anything has moved, on a project made in continuous flow: nothing on the board yet.
-    { name: 'flow-board-empty', signedIn: true, as: 'layla', path: '/run/flow', project: empty, ready: (p) => expect(p.getByTestId('flow-board-empty')).toBeVisible() },
-    { name: 'flow-over-time-empty', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project: empty, ready: (p) => expect(p.getByTestId('flow-over-time-title')).toBeVisible() },
-    { name: 'flow-item-age-empty', signedIn: true, as: 'layla', path: '/run/flow?view=age', project: empty, ready: (p) => expect(p.getByTestId('item-age-title')).toBeVisible() },
+    {
+      name: 'flow-board-empty',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow',
+      project: empty,
+      ready: (p, ar) => flow(p, ar, (main) => main.getByText(wordsOf(ar).m.flow.board.empty, { exact: true })),
+    },
+    { name: 'flow-over-time-empty', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project: empty, ready: (p, ar) => notDrawn(p, ar, 0) },
+    {
+      name: 'flow-item-age-empty',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow?view=age',
+      project: empty,
+      ready: (p, ar) => flow(p, ar, (main) => main.getByRole('heading', { name: like(itemAgeTitle(localeOf(ar), null)) })),
+    },
     // Two working days hold a move: too few for Flow over time to draw, and two items in progress for Item age.
-    { name: 'flow-over-time-early', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project: early, ready: (p) => expect(p.getByTestId('flow-over-time-title')).toBeVisible() },
-    { name: 'flow-item-age-early', signedIn: true, as: 'layla', path: '/run/flow?view=age', project: early, ready: (p) => expect(p.getByTestId('item-age-title')).toBeVisible() },
+    { name: 'flow-over-time-early', signedIn: true, as: 'layla', path: '/run/flow?view=over-time', project: early, ready: (p, ar) => notDrawn(p, ar, 2) },
+    {
+      name: 'flow-item-age-early',
+      signedIn: true,
+      as: 'layla',
+      path: '/run/flow?view=age',
+      project: early,
+      ready: (p, ar) => flow(p, ar, (main) => main.getByRole('list', { name: sprintPageWords(localeOf(ar), DAY).board.inProgress }).getByRole('listitem').nth(1)),
+    },
     // Eleven items finished: Item age's line for 85 of every 100, and one item past it, "Older than most".
     {
       name: 'flow-item-age-line',
@@ -196,14 +286,11 @@ export function flowShots(): FlowShot[] {
       as: 'layla',
       path: '/run/flow?view=age',
       project: history,
-      ready: async (p, isAr) => {
-        await expect(p.getByTestId('item-age-title')).toBeVisible();
-        await expect(p.getByTestId('item-age').getByText(isAr ? /أقدم من أغلب البنود/ : /Older than most/).first()).toBeVisible();
-      },
+      ready: (p, ar) => flow(p, ar, (main) => main.getByRole('listitem').filter({ hasText: wordsOf(ar).m.flow.age.older })),
     },
     // The forecast by the week (section 14.4): drawn with five weeks of finished items, and too early on Jabal Sahr clinics booking.
-    { name: 'flow-forecast', signedIn: true, as: 'layla', path: '/report/health', project: history, ready: (p) => toCentre(p, 'release-1') },
-    { name: 'flow-forecast-early', signedIn: true, as: 'layla', path: '/report/health', project, ready: (p) => toCentre(p, 'release-1') },
+    { name: 'flow-forecast', signedIn: true, as: 'layla', path: '/report/health?ring=schedule', project: history, ready: (p, ar) => releases(p, ar, false) },
+    { name: 'flow-forecast-early', signedIn: true, as: 'layla', path: '/report/health?ring=schedule', project, ready: (p, ar) => releases(p, ar, true) },
     // Converting a project run step by step to Mixed: the preview grouped by phase, once a phase is chosen.
     {
       name: 'convert-preview-mixed',
@@ -211,15 +298,14 @@ export function flowShots(): FlowShot[] {
       as: 'layla',
       path: '/settings/project',
       project: qamar,
-      ready: async (p, isAr) => {
-        await p.getByTestId('convert-open').click();
-        const sheet = p.getByRole('dialog');
-        await sheet.getByRole('radio', { name: isAr ? /^مختلط/ : /^Mixed/ }).check();
-        await sheet.getByRole('switch').nth(2).click();
+      ready: async (p, ar) => {
+        const panel = await changeOpened(p, ar);
+        await panel.getByRole('radio', { name: new RegExp(`^${approachName(localeOf(ar), 'mixed')}`) }).check();
+        await panel.getByRole('switch').nth(2).click();
         // The preview itself, from its answer to the first phase's rows.
-        const preview = sheet.getByTestId('convert-preview');
+        const preview = panel.getByTestId('convert-preview');
         await expect(preview).toBeVisible();
-        await preview.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+        await toTop(preview);
       },
     },
     {
@@ -234,13 +320,10 @@ export function flowShots(): FlowShot[] {
         await ensureJabalFlow(request);
         await lastLookedAgo(USERS.layla.email, '5 days', 'today', JABAL_SAHR.project);
       },
-      ready: async (p, isAr) => {
-        // Today keeps Since you last looked under "Show more".
-        await p.getByRole('button', { name: isAr ? 'عرض المزيد' : 'Show more' }).click();
-        const since = p.getByTestId('since-today');
-        const line = since.getByText(isAr ? /تغيّرت طريقة تحديد الحالة/ : /How the status is set changed/).first();
-        await expect(line).toBeVisible();
-        await since.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      ready: async (p, ar) => {
+        const { m, locale } = wordsOf(ar);
+        const panel = await fromFoot(p, ar, dayWords(locale, DAY).foot.since);
+        await expect(panel.getByText(like(m.agile.since.ruleChanged)).first()).toBeVisible();
       },
     },
   ];

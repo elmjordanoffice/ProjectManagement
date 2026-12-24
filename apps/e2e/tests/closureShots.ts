@@ -1,30 +1,30 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { archivePageWords, asLine, closurePaperWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
 import { approvedDaysAgo } from './database-clock';
-import { trpc, trpcStatus, USERS } from './helpers';
+import { drawn, trpc, trpcStatus, USERS, whole } from './helpers';
 import { EMPTY_PROJECT } from '../fixtures/second-project';
 import { makeJabalSahr } from './jabal-sahr';
 import { ensureKnowledge } from './knowledge-fixture';
+import { like, loads, localeOf, notLoaded, toTop, wordsOf } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
 import { moveDay } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of Phase 5a's closure pack (docs/closure-and-portfolio.md sections 3 and 4), on
  * Qamar lab results app as its fixture and its knowledge play it, on Wednesday 10 March 2027, Deputy answering
- * from the hand-written fixtures: the closure card on Report → Stages before any pack, loading, in error and on
- * a project owing no one a milestone; Pack 1 as a draft with the go-live photo picked and flagged, "What goes
- * in" with nothing in the archive, the pack loading and in error, the approve, register entries and letter
- * sheets; approved, with its export, package, link and "Mark as sent" sheets; sent, as Hana and as Salma with
- * her answer, an item changed and one gone, and the return sheet, the archive check listing it, the packs' list and the pack link opened with no account; returned on
- * 15 March 2027; and Pack 2 accepted in the app, with closing's handover met, and a stopped link. Each shot
- * brings the project to the state it needs, in this order, and leaves it for the next.
- *
- * After the screen review of 20 December 2026 it also pictures the states the matrix lacked: the card on a
- * project that owes no party a milestone (the empty project fixture, not a rewritten answer) and once a pack
- * exists; task files reading "Keep it in the archive first"; a newer version of a picked item; the letter
- * drafting, failed and edited; the document's payments, what is still open and the certificate; the package
- * refused for an item changed since approval; "Record the answer" and a pack signed on paper; Reports → Sent
- * and Documents → Outgoing listing the pack; the link page loading; the archive check's open links; Pack 2
- * prepared from Pack 1; and, last, the archived project, whose party reads nothing more while the link serves.
+ * from the hand-written fixtures. First Stages: what "Handover done" says of the pack before there is one, in
+ * error, and on a project that owes no party a milestone (the empty project fixture, not a rewritten answer).
+ * Pack 1 as a draft with the go-live photo picked and flagged; the files kept on tasks, which go with it once
+ * they are in Documents; a newer version of a file in it; a pack with nothing in it; the pack loading and in
+ * error; everything settled and nothing left but approving it; adding an entry of the registers; its opening
+ * words changed, written by Deputy, failed and edited. Approved, with how it is given beside it: its payments
+ * and its certificate, the downloads, a download refused for a file changed since, its links and how it was
+ * sent. Sent, as Hana with the answer on paper, on Stages, and as Salma with their answer, a file changed and
+ * one gone, and returning it; the archive check, the list of packs, Reports → Sent and Documents → Outgoing;
+ * its link opened with no account, on its way, and stopped. Returned on 15 March 2027; Pack 2 prepared from
+ * it, accepted in the app, then signed on paper, with closing's handover met. Last, the archived project,
+ * whose party reads nothing more while the link serves. Each shot brings the project to the state it needs,
+ * in this order, and leaves it for the next.
  */
 export interface ClosureShot {
   name: string;
@@ -186,14 +186,6 @@ async function answerWith(page: Page, procedure: string, json: unknown): Promise
  );
 }
 
-/** The document's part for `key` (payments, what is still open, the certificate), on a phone as the document's view. */
-const section = (key: string) => async (p: Page, ar: boolean) => {
-  await sentence(p);
-  const view = p.getByRole('radio', { name: ar ? 'المستند' : 'The document' });
-  if (await view.count()) await view.click();
-  await inView(p, p.getByTestId(`pack-section-${key}`));
-};
-
 /**
  * QLR archived, as Hana, for the last shots: its party reads nothing more, and a link made for Pack 2 before archiving
  * still serves. Made once in a run; a later shot reads what the first one made.
@@ -229,31 +221,100 @@ const stoppedLinkPath = async (request: APIRequestContext) => {
   return new URL(made.url).pathname;
 };
 
-const sentence = (p: Page) => expect(p.getByTestId('pack-sentence')).toBeVisible();
-/** The picture is of the screen as it shows, so what a shot is of is scrolled into view first. */
-const inView = async (p: Page, target: Locator) => {
-  await expect(target).toBeVisible();
-  await target.scrollIntoViewIfNeeded();
+const words = (ar: boolean) => closurePaperWords(localeOf(ar));
+const main = (p: Page) => p.getByRole('main');
+/** The sheet itself, whose name is in the language it is read in. */
+const paper = (p: Page, ar: boolean) => main(p).getByRole('article', { name: wordsOf(ar).m.closure.document.heading });
+/** What stands beside the sheet, or on a phone under the line it is about. */
+const beside = (p: Page, says: string) => main(p).getByText(like(says)).first();
+
+/** A pack's own page, whole: its sheet, with what the shot asks of the page at the top of the picture where it is of that. */
+const pack = (number: 1 | 2, shows?: (p: Page, ar: boolean) => Locator) => async (p: Page, ar: boolean) => {
+  await whole(p, number === 1 ? words(ar).name.one : interpolate(words(ar).name.many, { k: number }));
+  await expect(paper(p, ar)).toBeVisible();
+  if (shows) await expect(shows(p, ar)).toBeVisible();
 };
-const card = (p: Page) => inView(p, p.getByTestId('closure-card'));
+/** The same, with a part of its sheet at the top of the picture. */
+const section = (key: 'payments' | 'certificate') => async (p: Page, ar: boolean) => {
+  await pack(1)(p, ar);
+  const heading = paper(p, ar).getByRole('heading', { name: wordsOf(ar).m.closure.document.sections[key] });
+  await expect(heading).toBeVisible();
+  await toTop(heading);
+};
+/** The same, with what stands beside one of its lines at the top. */
+const noted = (says: (w: ReturnType<typeof words>) => string) => async (p: Page, ar: boolean) => {
+  await pack(1)(p, ar);
+  const note = beside(p, says(words(ar)));
+  await expect(note).toBeVisible();
+  await toTop(note);
+};
+/** The words the pack opens with, once their stale note is settled, as a manager does who keeps the words. */
+const opening = (says: (w: ReturnType<typeof words>) => string) => async (p: Page, ar: boolean) => {
+  await pack(1)(p, ar);
+  await main(p).getByRole('button', { name: words(ar).note.stale.keep, exact: true }).click();
+  await expect(beside(p, says(words(ar)))).toBeVisible();
+};
+/** Opens a panel of the pack's by its button, and gives it. */
+async function panel(p: Page, ar: boolean, button: string, title: string): Promise<Locator> {
+  await pack(1)(p, ar);
+  await main(p).getByRole('button', { name: button, exact: true }).first().click();
+  return opened(p, title);
+}
+/** The same for one that stands behind the pack's three dots. */
+async function fromDots(p: Page, ar: boolean, way: string, title: string): Promise<Locator> {
+  await pack(1)(p, ar);
+  await main(p).getByRole('button', { name: paperWords(localeOf(ar)).more, exact: true }).click();
+  await p.getByRole('menuitem', { name: way, exact: true }).click();
+  return opened(p, title);
+}
+async function opened(p: Page, title: string): Promise<Locator> {
+  const shown = p.getByRole('dialog', { name: title });
+  await expect(shown).toBeVisible();
+  await expect(shown.getByTestId('loading')).toHaveCount(0);
+  return shown;
+}
+/** "Download the pack", with the pack and all of its files chosen. */
+async function theWhole(p: Page, ar: boolean): Promise<Locator> {
+  const { download } = words(ar);
+  const shown = await panel(p, ar, download.go, download.title);
+  await shown.getByRole('radio', { name: download.kinds.all }).click();
+  await expect(shown.getByText(like(download.allNote))).toBeVisible();
+  return shown;
+}
+
+/** Stages, whole, with what "Handover done" says of the pack at the top of the picture. */
+const handover = (says: (p: Page, ar: boolean) => Locator) => async (p: Page, ar: boolean) => {
+  await whole(p, wordsOf(ar).m.nav.stages);
+  const said = says(p, ar).first();
+  await expect(said).toBeVisible({ timeout: 30_000 });
+  await toTop(said);
+};
+const prepare = (p: Page, ar: boolean) => main(p).getByRole('button', { name: new RegExp(`^${wordsOf(ar).m.closure.card.prepare}`) });
+
 const hold = (procedure: string) => async (p: Page) => {
   await p.route(new RegExp(`/trpc/[^?]*\\b${procedure.replace('.', '\\.')}\\b`), () => undefined);
 };
 /** Only this procedure's answer fails, even when the app asks for it in one request with others. */
 const failing = (procedure: string) => (p: Page) => failAnswer(p, procedure);
-const retry = (p: Page) => expect(p.getByRole('button', { name: /^(Try again|إعادة المحاولة)$/ }).first()).toBeVisible({ timeout: 30_000 });
-/** Opens a sheet by its button, on a phone from the navigation bar's main action where it is one. */
-const sheet = (en: string, ar: string) => async (p: Page, isAr: boolean) => {
-  await sentence(p);
-  await p.getByRole('button', { name: isAr ? ar : en }).first().click();
-  await expect(p.getByRole('dialog')).toBeVisible();
+
+/** The pack as its link opens it, with no account: when to answer by, and the sheet. */
+const link = async (p: Page, ar: boolean) => {
+  await expect(p.getByRole('heading', { level: 1, name: wordsOf(ar).m.closure.document.heading })).toBeVisible();
+  await expect(p.getByText(like(words(ar).open.title)).or(p.getByText(like(words(ar).open.was))).first()).toBeVisible();
+};
+/** The archive check, whole, with one of its lists at the top. */
+const checkList = (name: 'before' | 'links', says: 'pack' | 'until') => async (p: Page, ar: boolean) => {
+  const w = archivePageWords(localeOf(ar));
+  await whole(p, w.name);
+  const list = main(p).getByRole('list', { name: w[name], exact: true });
+  await expect(list.getByRole('listitem').filter({ has: p.getByText(like(w[says])) }).first()).toBeVisible();
+  await toTop(list);
 };
 
 export function closureShots(): ClosureShot[] {
   return [
-    // Before any pack: the card's answer and "Prepare the closure pack"; held back, failed, and on a project owing no one a milestone.
-    { name: 'closure-card', signedIn: true, as: 'hana', path: '/report/stages', project: at('none'), ready: card },
-    { name: 'closure-card-loading', signedIn: true, as: 'hana', path: '/report/stages', project: at('none'), before: hold('closurePack.card'), ready: card },
+    // Before any pack: what "Handover done" says of it, with the way to prepare one; its answer failed; and a project owing no one a milestone.
+    { name: 'closure-card', signedIn: true, as: 'hana', path: '/report/stages', project: at('none'), ready: handover(prepare) },
     {
       name: 'closure-card-error',
       signedIn: true,
@@ -261,35 +322,42 @@ export function closureShots(): ClosureShot[] {
       path: '/report/stages',
       project: at('none'),
       before: failing('closurePack.card'),
-      ready: async (p) => {
-        await retry(p);
-        await card(p);
+      ready: async (p, ar) => {
+        await whole(p, wordsOf(ar).m.nav.stages);
+        await notLoaded(main(p), ar);
+        await toTop(main(p).getByRole('alert').filter({ hasText: wordsOf(ar).m.common.errorTitle }));
       },
     },
-    // The empty project fixture owes no party a milestone, so the card says there is no one to hand over to, and Handover stays the manager's mark.
+    // The empty project fixture owes no party a milestone, so the check says there is no one to hand over to, and Handover stays the manager's mark.
     {
       name: 'closure-card-no-party',
       signedIn: true,
       as: 'layla',
       path: '/report/stages',
       project: noParty,
-      // The project is starting up, so its Closing stage is opened on the path first, where the card is.
+      // The project is starting up, so Closing is opened from the line of stages first, where the check is.
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? /^الإغلاق/ : /^Closing\b/ }).first().click();
-        await inView(p, p.getByText(ar ? /لا يُستحق لأي طرف مَعلَم/ : /No party is owed a milestone on this project/));
+        const { m } = wordsOf(ar);
+        await whole(p, m.nav.stages);
+        await main(p).getByRole('link', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
+        await handover(() => main(p).getByText(like(asLine(m.closure.card.noParty))))(p, ar);
       },
     },
-    // Pack 1, a draft with the go-live photo picked and flagged; its task files, a newer version, "What goes in" with nothing to hand over; loading; in error.
-    { name: 'pack-draft', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), ready: sentence },
+    // Pack 1, a draft with the go-live photo picked and flagged; its task files, a newer version, a pack with nothing in it; loading; in error.
+    { name: 'pack-draft', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), ready: pack(1, (p, ar) => beside(p, words(ar).note.yours)) },
     {
+      // The files kept on tasks, which go with a pack once they are in Documents.
       name: 'pack-keep-first',
       signedIn: true,
       as: 'hana',
       path: pagePath('draft'),
       project: at('draft'),
       ready: async (p, ar) => {
-        await sentence(p);
-        await inView(p, p.getByText(ar ? 'حفظه في الأرشيف أولًا' : 'Keep it in the archive first', { exact: true }).first());
+        const { files, menu } = words(ar);
+        const shown = await fromDots(p, ar, menu.add, files.title);
+        const kept = shown.getByRole('list', { name: files.kept, exact: true });
+        await expect(kept.getByRole('button', { name: new RegExp(`^${files.keep}`) }).first()).toBeVisible();
+        await toTop(kept);
       },
     },
     {
@@ -304,10 +372,7 @@ export function closureShots(): ClosureShot[] {
           const data = d as { offers: { title: string | null; picked: boolean; id: string }[] };
           return { ...data, offers: data.offers.map((o) => (o.picked && /guide/i.test(o.title ?? '') ? { ...o, version: 1, versions: 2, newestId: o.id } : o)) };
         }),
-      ready: async (p, ar) => {
-        await sentence(p);
-        await inView(p, p.getByText(ar ? /توجد نسخة أحدث/ : /A newer version exists/).first());
-      },
+      ready: noted((w) => w.note.newer.title),
     },
     {
       name: 'pack-items-empty',
@@ -315,14 +380,27 @@ export function closureShots(): ClosureShot[] {
       as: 'layla',
       path: async (request) => `/report/stages/closure/${(await emptyPack(request)).pack}`,
       project: async (request) => (await emptyPack(request)).qpp,
-      // Whatever an earlier shot of the whole matrix kept in QPP's archive, "What goes in" shows nothing offered.
+      // Whatever an earlier shot of the whole matrix kept in QPP's archive, nothing is offered here.
       before: (p) => rewriteAnswer(p, 'closurePack.offers', (d) => ({ ...(d as object), offers: [] })),
-      ready: (p, ar) => expect(p.getByTestId('pack-sentence')).toHaveText(ar ? /^(لا عنصر|لا شيء) يُسلَّم بعد/ : /^(No item|Nothing) to hand over yet/),
+      ready: pack(1, (p, ar) => beside(p, words(ar).empty.title)),
     },
-    { name: 'pack-loading', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), before: hold('closurePack.get'), ready: (p) => expect(p.getByTestId('pack-skeleton')).toBeVisible() },
-    { name: 'pack-error', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), before: failing('closurePack.get'), ready: retry },
-    { name: 'pack-approve-sheet', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), ready: sheet('Approve', 'اعتماد') },
-    // A register entry added to what is still open and handed on (the review of Phase 5, finding 8), from the document.
+    { name: 'pack-loading', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), before: hold('closurePack.get'), ready: (p) => loads(main(p)) },
+    { name: 'pack-error', signedIn: true, as: 'hana', path: pagePath('draft'), project: at('draft'), before: failing('closurePack.get'), ready: (p, ar) => notLoaded(main(p), ar) },
+    {
+      // Each thing to settle settled, as a manager who keeps the pack as it stands: nothing is left but approving it.
+      name: 'pack-to-approve',
+      signedIn: true,
+      as: 'hana',
+      path: pagePath('draft'),
+      project: at('draft'),
+      ready: async (p, ar) => {
+        const { go, note } = words(ar);
+        await pack(1)(p, ar);
+        for (const settles of [note.stale.keep, note.copy.without, note.new.send]) await main(p).getByRole('button', { name: settles, exact: true }).first().click();
+        await expect(p.getByRole('button', { name: go.approve, exact: true })).toBeVisible();
+      },
+    },
+    // A register entry added to what is still open and handed on (the review of Phase 5, finding 8).
     {
       name: 'pack-entries-sheet',
       signedIn: true,
@@ -330,11 +408,9 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('draft'),
       project: at('draft'),
       ready: async (p, ar) => {
-        const view = p.getByRole('radio', { name: ar ? 'المستند' : 'The document' });
-        await sentence(p);
-        if (await view.count()) await view.click();
-        await p.getByRole('button', { name: ar ? 'إضافة بند من السجلات' : 'Add an entry from the registers' }).first().click();
-        await expect(p.getByTestId('pack-entries')).toBeVisible();
+        const { entries, menu } = words(ar);
+        const shown = await fromDots(p, ar, menu.entry, entries.title);
+        await expect(shown.getByRole('listitem').first()).toBeVisible();
       },
     },
     {
@@ -344,14 +420,12 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('draft'),
       project: at('draft'),
       ready: async (p, ar) => {
-        // On a phone the document is the second view, where its letter is edited.
-        const view = p.getByRole('radio', { name: ar ? 'المستند' : 'The document' });
-        await sentence(p);
-        if (await view.count()) await view.click();
-        await sheet('Edit', 'تعديل')(p, ar);
+        const w = words(ar);
+        const shown = await panel(p, ar, w.note.change, w.words.title);
+        await expect(shown.getByRole('textbox').first()).toBeVisible();
       },
     },
-    // The letter while Deputy drafts it, when Deputy could not, and once Hana has edited it.
+    // Its opening words while Deputy writes them, when Deputy could not, and once Hana has changed them.
     {
       name: 'pack-letter-drafting',
       signedIn: true,
@@ -359,7 +433,7 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('draft'),
       project: at('draft'),
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: true, failed: false } })),
-      ready: section('summary'),
+      ready: pack(1, (p, ar) => beside(p, words(ar).note.writing)),
     },
     {
       name: 'pack-letter-failed',
@@ -368,16 +442,27 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('draft'),
       project: at('draft'),
       before: (p) => rewriteAnswer(p, 'closurePack.get', (d) => ({ ...(d as object), letter: { ...((d as { letter: object }).letter ?? {}), drafting: false, failed: true } })),
-      ready: section('summary'),
+      ready: opening((w) => w.note.failed),
     },
-    { name: 'pack-letter-edited', signedIn: true, as: 'hana', path: editedLetter, project: at('draft'), ready: section('summary') },
-    // Approved: the document with what the project manager does with it, its lower parts, and each of those sheets.
-    { name: 'pack-approved', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: sentence },
+    { name: 'pack-letter-edited', signedIn: true, as: 'hana', path: editedLetter, project: at('draft'), ready: opening((w) => `${w.note.byHand} ${w.note.changedBy}`) },
+    // Approved: the sheet with how it is given beside it, its lower parts, and each of the panels.
+    { name: 'pack-approved', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: pack(1, given) },
     { name: 'pack-document-payments', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: section('payments') },
     { name: 'pack-document-certificate', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: section('certificate') },
-    { name: 'pack-export-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: sheet('Export', 'تصدير') },
-    { name: 'pack-package-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: sheet('Download the package', 'تنزيل الملف المضغوط') },
-    // An item gone or changed since approval: the package (as export, the link and "Mark as sent") is refused, naming it.
+    {
+      name: 'pack-export-sheet',
+      signedIn: true,
+      as: 'hana',
+      path: pagePath('approved'),
+      project: at('approved'),
+      ready: async (p, ar) => {
+        const { download } = words(ar);
+        const shown = await panel(p, ar, download.go, download.title);
+        await expect(shown.getByRole('radio', { name: download.kinds.pdf })).toBeChecked();
+      },
+    },
+    { name: 'pack-package-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: async (p, ar) => void (await theWhole(p, ar)) },
+    // A file gone or changed since approval: the package (as the PDF, the link and "Mark as sent") is refused, naming it.
     {
       name: 'pack-item-changed',
       signedIn: true,
@@ -386,20 +471,49 @@ export function closureShots(): ClosureShot[] {
       project: at('approved'),
       before: (p) => answerWith(p, 'closurePack.requestPackage', { ok: false, problem: 'itemChanged', item: 'The results screen at the first clinic on go-live day.' }),
       ready: async (p, ar) => {
-        await sheet('Download the package', 'تنزيل الملف المضغوط')(p, ar);
-        await p.getByRole('dialog').getByRole('button', { name: ar ? 'تجهيز الملف المضغوط' : 'Build the package' }).click();
-        await expect(p.getByText(ar ? /تغيّر عنصر منذ اعتماد الحزمة/ : /An item changed since the pack was approved/).first()).toBeVisible();
+        const shown = await theWhole(p, ar);
+        await shown.getByRole('button', { name: words(ar).download.go, exact: true }).click();
+        await expect(shown.getByText(like(wordsOf(ar).m.closure.errors.itemChanged))).toBeVisible();
       },
     },
-    { name: 'pack-link-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: sheet('Make a link', 'إنشاء رابط') },
-    { name: 'pack-send-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: sheet('Mark as sent', 'تسجيلها مرسَلةً') },
-    // Sent: as Hana, with the answer recorded from paper, the card, as Salma with her answer, the return sheet, the archive check, the list,
+    { name: 'pack-link-sheet', signedIn: true, as: 'hana', path: pagePath('approved'), project: at('approved'), ready: async (p, ar) => void (await fromDots(p, ar, words(ar).menu.links, words(ar).links.title)) },
+    {
+      name: 'pack-send-sheet',
+      signedIn: true,
+      as: 'hana',
+      path: pagePath('approved'),
+      project: at('approved'),
+      ready: async (p, ar) => {
+        const { give, how } = words(ar);
+        const shown = await panel(p, ar, give.other, how.title);
+        await expect(shown.getByRole('checkbox').first()).toBeVisible();
+      },
+    },
+    // Sent: as Hana, with the answer recorded from paper, on Stages, as Salma with her answer, returning it, the archive check, the list,
     // Reports → Sent and Documents → Outgoing, and the link with no account, loading and opened, and the archive check's open link.
-    { name: 'pack-sent', signedIn: true, as: 'hana', path: pagePath('sent'), project: at('sent'), ready: sentence },
-    { name: 'pack-record-sheet', signedIn: true, as: 'hana', path: pagePath('sent'), project: at('sent'), ready: sheet('Record the answer', 'تسجيل الرد') },
-    { name: 'closure-card-pack', signedIn: true, as: 'hana', path: '/report/stages', project: at('sent'), ready: card },
-    { name: 'pack-party', signedIn: true, as: 'salma', path: pagePath('sent'), project: at('sent'), ready: (p) => expect(p.getByTestId('pack-answer')).toBeVisible() },
-    // An item changed since approval and one gone, as Salma reads them, each said in place of its download (the review of Phase 5, finding 16).
+    { name: 'pack-sent', signedIn: true, as: 'hana', path: pagePath('sent'), project: at('sent'), ready: pack(1, (p, ar) => headed(p, words(ar).has.title)) },
+    {
+      name: 'pack-record-sheet',
+      signedIn: true,
+      as: 'hana',
+      path: pagePath('sent'),
+      project: at('sent'),
+      ready: async (p, ar) => {
+        const { menu, record } = words(ar);
+        const shown = await panel(p, ar, menu.record, record.title);
+        await expect(shown.getByRole('button', { name: record.signed, exact: true })).toBeVisible();
+      },
+    },
+    {
+      name: 'closure-card-pack',
+      signedIn: true,
+      as: 'hana',
+      path: '/report/stages',
+      project: at('sent'),
+      ready: handover((p, ar) => main(p).getByText(like(wordsOf(ar).m.closure.packTitle))),
+    },
+    { name: 'pack-party', signedIn: true, as: 'salma', path: pagePath('sent'), project: at('sent'), ready: pack(1, asked) },
+    // A file changed since approval and one gone, as Salma reads them, each said in place of its download (the review of Phase 5, finding 16).
     {
       name: 'pack-party-item-errors',
       signedIn: true,
@@ -411,7 +525,13 @@ export function closureShots(): ClosureShot[] {
           const d = data as { items?: { state: string }[] };
           return d.items ? { ...d, items: d.items.map((i, k) => (k === 1 ? { ...i, state: 'changed' } : k === 2 ? { ...i, state: 'gone' } : i)) } : d;
         }),
-      ready: (p) => inView(p, p.getByTestId('pack-item-changed')),
+      ready: async (p, ar) => {
+        await pack(1, asked)(p, ar);
+        const changed = paper(p, ar).getByText(like(words(ar).open.changed)).first();
+        await expect(changed).toBeVisible();
+        await expect(paper(p, ar).getByText(like(words(ar).open.gone)).first()).toBeVisible();
+        await changed.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      },
     },
     {
       name: 'pack-return-sheet',
@@ -420,13 +540,28 @@ export function closureShots(): ClosureShot[] {
       path: pagePath('sent'),
       project: at('sent'),
       ready: async (p, ar) => {
-        await expect(p.getByTestId('pack-answer')).toBeVisible();
-        await p.getByRole('button', { name: ar ? 'إعادته مع ملاحظات' : 'Return it with comments' }).first().click();
-        await p.getByRole('dialog').getByRole('textbox').fill(ar ? 'لا توجد نسخة عربية من دليل المستخدم.' : 'The user guide has no Arabic edition.');
+        const { answer } = words(ar);
+        await pack(1, asked)(p, ar);
+        await main(p).getByRole('group', { name: answer.label }).getByRole('button', { name: answer.return, exact: true }).click();
+        const reason = main(p).getByRole('textbox', { name: answer.reason });
+        await reason.fill(ar ? 'لا توجد نسخة عربية من دليل المستخدم.' : 'The user guide has no Arabic edition.');
+        await expect(p.getByRole('button', { name: answer.returnGo, exact: true })).toBeEnabled();
+        await reason.evaluate((el) => el.scrollIntoView({ block: 'center' }));
       },
     },
-    { name: 'archive-check-packs', signedIn: true, as: 'hana', path: '/report/stages/archive', project: at('sent'), ready: (p) => inView(p, p.getByTestId('archive-packs')) },
-    { name: 'closure-list', signedIn: true, as: 'hana', path: '/report/stages/closure', project: at('sent'), ready: (p) => expect(p.getByRole('list').getByRole('link').first()).toBeVisible() },
+    { name: 'archive-check-packs', signedIn: true, as: 'hana', path: '/report/stages/archive', project: at('sent'), ready: checkList('before', 'pack') },
+    {
+      name: 'closure-list',
+      signedIn: true,
+      as: 'hana',
+      path: '/report/stages/closure',
+      project: at('sent'),
+      ready: async (p, ar) => {
+        const { all } = words(ar);
+        await whole(p, all.name);
+        await expect(main(p).getByRole('list', { name: all.name, exact: true }).getByRole('link').first()).toBeVisible();
+      },
+    },
     {
       name: 'reports-sent-pack',
       signedIn: true,
@@ -442,25 +577,27 @@ export function closureShots(): ClosureShot[] {
       as: 'hana',
       path: '/plan/documents?view=outgoing',
       project: at('sent'),
-      ready: (p) => inView(p, p.getByText(/Closure pack 1|حزمة الإغلاق 1/).first()),
+      ready: async (p) => {
+        const listed = p.getByText(/Closure pack 1|حزمة الإغلاق 1/).first();
+        await expect(listed).toBeVisible();
+        await listed.scrollIntoViewIfNeeded();
+      },
     },
-    { name: 'pack-link-loading', signedIn: false, path: linkPath, before: hold('closurePack.openLink'), ready: (p) => expect(p.getByRole('main')).toBeVisible() },
-    { name: 'pack-link-page', signedIn: false, path: linkPath, ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? /التسليم والقبول من/ : /Handover and acceptance from/ })).toBeVisible() },
+    { name: 'pack-link-loading', signedIn: false, path: linkPath, before: hold('closurePack.openLink'), ready: (p, ar) => expect(p.getByRole('progressbar', { name: wordsOf(ar).m.common.loading })).toBeVisible() },
+    { name: 'pack-link-page', signedIn: false, path: linkPath, ready: link },
+    // The pack's open link, listed with the report links that still open.
+    { name: 'archive-check-links', signedIn: true, as: 'hana', path: '/report/stages/archive', project: at('sent'), ready: checkList('links', 'until') },
+    // Returned on 15 March 2027, with "Prepare pack 2" its main action, and its approval on its own day.
+    { name: 'pack-returned', signedIn: true, as: 'hana', path: pagePath('returned'), project: at('returned'), ready: pack(1, (p, ar) => headed(p, words(ar).came.returned)) },
     {
-      name: 'archive-check-links',
-      signedIn: true,
-      as: 'hana',
-      path: '/report/stages/archive',
-      project: at('sent'),
-      // The pack's open link, listed with the report links under "Stop all links".
-      ready: (p, ar) => inView(p, p.getByText(ar ? /، حتى \d/ : /, until \d/).first()),
+      name: 'pack-link-stopped',
+      signedIn: false,
+      path: stoppedLinkPath,
+      ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: drawn(reportPaperWords(localeOf(ar)).open.gone) })).toBeVisible(),
     },
-    // Returned on 15 March 2027, with "Prepare a new pack from this one" its main action, and its approval on its own day.
-    { name: 'pack-returned', signedIn: true, as: 'hana', path: pagePath('returned'), project: at('returned'), ready: sentence },
-    { name: 'pack-link-stopped', signedIn: false, path: stoppedLinkPath, ready: (p) => expect(p.getByTestId('pack-link-unavailable')).toBeVisible() },
-    // Pack 2, prepared from Pack 1 as a draft; then accepted in the app by Salma, and closing's handover met on Report → Stages.
-    { name: 'pack-second-draft', signedIn: true, as: 'hana', path: pagePath('second'), project: at('second'), ready: sentence },
-    { name: 'pack-accepted', signedIn: true, as: 'hana', path: pagePath('accepted'), project: at('accepted'), ready: sentence },
+    // Pack 2, prepared from Pack 1 as a draft; then accepted in the app by Salma, and closing's handover met on Stages.
+    { name: 'pack-second-draft', signedIn: true, as: 'hana', path: pagePath('second'), project: at('second'), ready: pack(2, (p, ar) => beside(p, words(ar).note.from.title)) },
+    { name: 'pack-accepted', signedIn: true, as: 'hana', path: pagePath('accepted'), project: at('accepted'), ready: pack(2, (p, ar) => headed(p, words(ar).came.accepted)) },
     // Signed on paper, as the project manager records it, with its signed copy in the archive.
     {
       name: 'pack-signed',
@@ -473,7 +610,7 @@ export function closureShots(): ClosureShot[] {
           const data = d as { answer: { on: string } | null };
           return { ...data, state: 'signed', signedCopy: true, answer: { outcome: 'signed', on: data.answer?.on ?? '2027-03-15', by: 'Hana Aziz', via: 'paper', reason: null } };
         }),
-      ready: sentence,
+      ready: pack(2, (p, ar) => headed(p, words(ar).came.signed)),
     },
     {
       name: 'stages-handover-met',
@@ -481,7 +618,7 @@ export function closureShots(): ClosureShot[] {
       as: 'hana',
       path: '/report/stages',
       project: at('accepted'),
-      ready: (p, ar) => inView(p, p.getByText(ar ? /حزمة الإغلاق قُبلت في/ : /Closure pack accepted on 15 March 2027/)),
+      ready: handover((p, ar) => main(p).getByText(like(wordsOf(ar).m.readinessReasons.handover_met))),
     },
     // Last: QLR archived. Salma reads the pack no more; the pack link keeps serving until it expires or is stopped.
     {
@@ -489,8 +626,17 @@ export function closureShots(): ClosureShot[] {
       signedIn: true,
       as: 'salma',
       path: async (request) => `/report/stages/closure/${(await archivedQlr(request)).pack}`,
-      ready: (p) => expect(p.getByRole('main').first()).toBeVisible(),
+      ready: (p, ar) => expect(main(p).getByText(wordsOf(ar).m.common.notFound)).toBeVisible(),
     },
-    { name: 'pack-link-archived', signedIn: false, path: async (request) => (await archivedQlr(request)).link, ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? /التسليم والقبول من/ : /Handover and acceptance from/ })).toBeVisible() },
+    { name: 'pack-link-archived', signedIn: false, path: async (request) => (await archivedQlr(request)).link, ready: link },
   ];
+}
+
+/** What is asked or said first beside the sheet, by its heading. */
+const headed = (p: Page, says: string) => main(p).getByRole('heading', { name: like(says) }).first();
+function given(p: Page, ar: boolean): Locator {
+  return headed(p, words(ar).give.title);
+}
+function asked(p: Page, ar: boolean): Locator {
+  return headed(p, words(ar).answer.ask);
 }

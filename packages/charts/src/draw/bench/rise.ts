@@ -135,10 +135,12 @@ export function layRise(room: WorkRoom, { points, ahead, today, due }: RiseData,
     else unsaid.push('done');
   }
   if (likely) {
-    const over = size('scope', 70).width + 12;
+    // Past the scope's words and today's line, and before the milestone's where it is likely by then.
+    const over = Math.max(size('scope', 70).width + 12, today ? X(today) + 6 : 0);
     const wide = size('likely', 110).width;
-    const s = Math.min(Math.max(0, X(likely.day) - wide), width - wide);
-    if (s >= over) places.push({ key: 'likely', s, y: at(now!.scope) - small - 4, w: width });
+    const edge = due && likely.day <= due ? X(due) - 6 : width;
+    const s = Math.max(over, Math.min(X(likely.day), edge) - wide);
+    if (s + wide <= edge) places.push({ key: 'likely', s, y: at(now!.scope) - small - 4, w: width });
     else unsaid.push('likely');
   }
 

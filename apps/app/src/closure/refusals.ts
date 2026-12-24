@@ -32,6 +32,8 @@ export function usePackRefusal(party = ''): (error: unknown) => string | undefin
         return m.reports.errors.changedElsewhere;
       case 'alreadyAnswered':
         return w.alreadyAnswered;
+      case 'unknownItem':
+        return w.unknownItem;
       default:
         return undefined;
     }

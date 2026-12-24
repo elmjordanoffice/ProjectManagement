@@ -775,8 +775,9 @@ export const reportsRouter = router({
       const rows = (
         await tx.execute<{ id: string; communication_item_id: string | null; audience_party_id: string | null; language: string | null; every_n: number | null; every_unit: string | null; first_on: string | null; remind_days: number; version: number; report_kind: ReportKind | null; template_id: string | null }>(
           sql`select r.id, r.communication_item_id, r.audience_party_id, r.language::text as language, r.every_n, r.every_unit::text as every_unit, r.first_on::text, r.remind_days, r.version,
-                     ci.report_kind::text as report_kind, ci.template_id
+                     ci.report_kind::text as report_kind, t.id as template_id
               from due_rule r left join communication_item ci on ci.id = r.communication_item_id
+              left join report_template t on t.id = ci.template_id and t.status = 'active'
               where r.project_id = ${input.projectId} and r.kind = 'report' and r.status = 'active'`,
         )
       ).rows;

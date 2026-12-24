@@ -1,16 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { newProjectPageWords } from '@almodeer/i18n';
+import { newProjectPageWords, reportPaperWords, scheduleWords, sprintPageWords, taskPanelWords } from '@almodeer/i18n';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, projectButton, trpc, USERS } from './helpers';
+import { DEMO, projectButton, trpc, USERS, whole } from './helpers';
 import { confirmMilestones, WADI_CONTRACT_PATH } from './new-projects';
+import { exactly, show } from './plan-pages';
+import { DAY, localeOf, wordsOf } from './shot-page';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * Work in sprints in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 7.1, 17.1, 17.5 and 17.8),
  * for the screenshot matrix and the `agile-plan` journeys: Plan → Schedule with the lane of sprints and
  * Build as the block of its sprints, a phase's "Runs in sprints", "Add sprints until {date}" on a
- * project in Sprints, a new project's details filled from the contract, a client report's
- * flagged parts and the plan set's "Releases and sprints", on Wadi Ghaim refill app as its fixture leaves
+ * project in Sprints, a new project's details filled from the contract, what a client's
+ * report leaves out from the work in sprints and the plan set's "Releases and sprints", on Wadi Ghaim refill app as its fixture leaves
  * it on 10 March 2027. Deputy answers from the HAND-WRITTEN fixtures of fixtures/wadi-ghaim-reading.ts.
  */
 
@@ -98,6 +100,10 @@ export interface AgilePlanShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
+/** The row of the plan that Wadi Ghaim's sprints are the block of. */
+const buildId = async (request: APIRequestContext) =>
+  (await trpc<{ tasks: { id: string; name: string }[] }>(request, 'plan.get', { projectId: await ensureWadiGhaim(request) }, 'query')).tasks.find((task) => task.name === 'Build')!.id;
+
 export function agilePlanShots(): AgilePlanShot[] {
   const wadi = (request: APIRequestContext) => ensureWadiGhaim(request);
   return [
@@ -108,39 +114,41 @@ export function agilePlanShots(): AgilePlanShot[] {
       path: '/plan/schedule',
       project: wadi,
       ready: async (p, ar) => {
-        await expect(p.getByRole('heading', { level: 1, name: ar ? 'الجدول الزمني' : 'Schedule' })).toBeVisible();
-        if (phoneSized(p)) return toMiddle(p, p.getByRole('link', { name: ar ? /^الدورة 4 / : /^Sprint 4 / }).first());
-        // A tablet held upright opens on the outline; its switch shows the timeline with the lane.
-        const timeline = p.getByRole('radio', { name: ar ? 'المخطط الزمني' : 'Timeline', exact: true });
-        if ((await timeline.count()) > 0) await timeline.click();
-        await expect(p.getByRole('list', { name: ar ? 'الدورات' : 'Sprints', exact: true })).toBeVisible();
+        const w = scheduleWords(localeOf(ar), DAY);
+        await whole(p, wordsOf(ar).m.nav.plan);
+        if (phoneSized(p)) {
+          await show(p, w.byPhase);
+          return toMiddle(p, p.getByRole('main').getByRole('link', { name: ar ? /^الدورة\s4 / : /^Sprint\s4 / }).first());
+        }
+        await expect(p.getByRole('list', { name: w.sprints.lane, exact: true }).getByRole('link')).toHaveCount(10);
       },
     },
     {
-      // Build's task sheet: it runs in sprints, with its ten planned sprints.
+      // Build's own panel: it runs in sprints, with its ten planned sprints.
       name: 'phase-in-sprints',
       signedIn: true,
-      path: '/plan/schedule',
+      path: async (request) => `/plan/schedule?task=${await buildId(request)}`,
       project: wadi,
       ready: async (p, ar) => {
-        await expect(p.getByRole('heading', { level: 1, name: ar ? 'الجدول الزمني' : 'Schedule' })).toBeVisible();
-        const open = p.getByRole('button', { name: ar ? 'فتح: Build' : 'Open: Build' });
-        if ((await open.count()) > 0) await open.click();
-        else await p.getByRole('button', { name: /^Build/ }).first().click();
-        const part = p.getByRole('dialog', { name: 'Build' }).getByTestId('runs-in-sprints');
-        await toMiddle(p, part);
+        await whole(p, wordsOf(ar).m.nav.plan);
+        const panel = p.getByRole('dialog', { name: 'Build', exact: true });
+        const head = panel.getByRole('heading', { level: 3 }).getByRole('button', { name: new RegExp(`^${exactly(taskPanelWords(localeOf(ar), DAY).sprints.title)}`) });
+        await expect(head).toBeVisible();
+        if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+        await toMiddle(p, panel.getByTestId('runs-in-sprints'));
       },
     },
     {
-      // "Add sprints until {date}" on a project in Sprints, from planning the next sprint, with the day chosen
+      // "Add sprints until {date}" on a project in sprints, from planning the next sprint, with the day chosen
       // and the line above the button saying how many sprints it adds and where the first and last fall.
       name: 'add-sprints',
       signedIn: true,
       path: '/run/sprint/next',
       project: makeSprintsProject,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'إضافة دورات' : 'Add sprints' }).click();
-        const sheet = p.getByRole('dialog', { name: ar ? 'إضافة دورات' : 'Add sprints' });
+        const add = sprintPageWords(localeOf(ar), DAY).planning.none.add;
+        await p.getByRole('main').getByRole('button', { name: add, exact: true }).click();
+        const sheet = p.getByRole('dialog', { name: add });
         if (phoneSized(p)) {
           // On a phone the day is a button that opens the calendar: three months on, to 30 June 2027.
           await sheet.getByRole('button', { name: ar ? /^حتى/ : /^Until/ }).click();
@@ -167,7 +175,7 @@ export function agilePlanShots(): AgilePlanShot[] {
       ready: async (p, ar) => {
         await projectButton(p, 'Wadi Ghaim refill app').click();
         await p.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
-        const w = newProjectPageWords(ar ? 'ar' : 'en');
+        const w = newProjectPageWords(localeOf(ar));
         const chooser = p.waitForEvent('filechooser');
         await p.getByRole('button', { name: w.contract.choose }).click();
         await (await chooser).setFiles(WADI_CONTRACT_PATH);
@@ -175,12 +183,20 @@ export function agilePlanShots(): AgilePlanShot[] {
       },
     },
     {
-      // A client's report: the parts left out until the project manager adds them, each flagged.
+      // What a client's report can hold from the work in sprints, each part that is ours alone said to be.
       name: 'report-parts',
       signedIn: true,
       path: reportPath,
       project: wadi,
-      ready: async (p) => toMiddle(p, p.getByTestId('client-parts')),
+      ready: async (p, ar) => {
+        const { menu, add } = reportPaperWords(localeOf(ar));
+        await expect(p.getByRole('article').getByRole('heading').first()).toBeVisible();
+        await expect(p.getByRole('main').getByTestId('loading')).toHaveCount(0);
+        await p.getByRole('button', { name: menu.add, exact: true }).click();
+        const offered = p.getByRole('dialog', { name: add.title }).getByRole('list', { name: add.sprints, exact: true });
+        await expect(offered.getByText(add.aside).first()).toBeVisible();
+        await toMiddle(p, offered);
+      },
     },
     {
       // The plan set's Schedule on a Mixed project, with "Releases and sprints" composed from the records.
@@ -188,7 +204,8 @@ export function agilePlanShots(): AgilePlanShot[] {
       signedIn: true,
       path: '/plan/plans/schedule',
       project: releasePlan,
-      ready: async (p, ar) => toMiddle(p, p.getByRole('heading', { name: ar ? 'الإصدارات والدورات' : 'Releases and sprints' })),
+      // The plan keeps the language it is written in, and this one is written in English.
+      ready: (p) => toMiddle(p, p.getByRole('article').getByRole('heading', { name: 'Releases and sprints' })),
     },
   ];
 }

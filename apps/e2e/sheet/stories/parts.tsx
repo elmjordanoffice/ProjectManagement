@@ -163,6 +163,47 @@ function Lead() {
 
 /* ---------------------------------------------------------------- things to press */
 
+type Waiting = { waiting: boolean; onPress: () => void };
+
+/** Each kind of button with another beside it. Pressed, it waits for an answer that never comes. */
+function Waits() {
+  const say = useSay();
+  const [waits, setWaits] = useState<readonly string[]>([]);
+  const save = say('Save', 'حفظ');
+  const ask = say('Ask both for a date', 'سؤالهما عن موعد الإنجاز');
+  const kinds: Record<string, (to: Waiting) => ReactNode> = {
+    go: (to) => <Go {...to}>{save}</Go>,
+    goArrow: (to) => <Go arrow {...to}>{ask}</Go>,
+    goSmall: (to) => <Go small {...to}>{save}</Go>,
+    second: (to) => <Second {...to}>{ask}</Second>,
+    secondShort: (to) => <Second {...to}>{save}</Second>,
+    secondSmall: (to) => <Second small {...to}>{save}</Second>,
+    act: (to) => <Act {...to}>{ask}</Act>,
+    actSmall: (to) => <Act small {...to}>{save}</Act>,
+    goWide: (to) => <Go wide {...to}>{ask}</Go>,
+  };
+  return (
+    <Shelf name={say('pressed, and still being answered', 'بعد الضغط وقبل الرد')}>
+      {Object.entries(kinds).map(([kind, button]) => {
+        const pair = (
+          <>
+            {button({ waiting: waits.includes(kind), onPress: () => setWaits([...waits, kind]) })}
+            <Second onPress={nothing}>{say('Cancel', 'إلغاء')}</Second>
+          </>
+        );
+        return (
+          <View key={kind} testID={`waits:${kind}`} style={{ gap: 4 }}>
+            {kind === 'goWide' ? <View style={{ gap: 8, maxWidth: 338 }}>{pair}</View> : <Acts>{pair}</Acts>}
+            <Words as="note" tone="mute">
+              {say('What stands under it.', 'ما يقع تحته.')}
+            </Words>
+          </View>
+        );
+      })}
+    </Shelf>
+  );
+}
+
 function Buttons() {
   const say = useSay();
   const [step, setStep] = useState<MessageStep>('none');
@@ -185,6 +226,8 @@ function Buttons() {
         <Acts>
           <Go onPress={nothing} waiting>{say('Move 24 tasks', 'نقل 24 مهمة')}</Go>
           <Second onPress={nothing} waiting>{say('Save', 'حفظ')}</Second>
+          <Second small onPress={nothing} waiting>{say('Save', 'حفظ')}</Second>
+          <Act onPress={nothing} waiting>{say('Take it out', 'إزالته')}</Act>
         </Acts>
       </Shelf>
       <Shelf name={say('can’t be pressed yet, with its reason', 'لا يمكن ضغطه بعد، مع السبب')}>
@@ -922,6 +965,7 @@ export default {
   lead: Lead,
   forms: Forms,
   buttons: Buttons,
+  waits: Waits,
   sources: SourceStory,
   judging: Judging,
   fields: Fields,

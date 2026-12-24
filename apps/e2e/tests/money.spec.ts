@@ -205,6 +205,8 @@ async function answerIt(page: Page, words: string, option: RegExp, why: string):
 }
 
 test('R6: a client request read as a change, decided, approved, sent and signed; and the change log counting three', async ({ page }) => {
+  // Deputy reads three requests on the way.
+  test.setTimeout(180_000);
   await switchTo(page, 'hana', '/today');
   await openFromSidebar(page, 'Plan', 'Scope and quality');
   // What was asked is Scope and quality's Changes view; the page opens on its deliverables.

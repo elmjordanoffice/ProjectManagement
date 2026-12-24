@@ -15,6 +15,7 @@ import { isIsoDate } from './contract';
 import { FactLinkSchema } from './factLink';
 import { CostOrSavingSchema, type LessonScope } from './lessons';
 import { LEVELS, type Level, type RaciLetter } from './plans';
+import type { PartyKind } from './project';
 import { foldText } from './textFold';
 import { readRhythm, readTiming } from './timing';
 
@@ -630,6 +631,12 @@ export function toLookBackOn(decision: { status: DecisionStatus; lookBackOn: str
 
 export const CHANGE_ORIGINS = ['client', 'our_side'] as const;
 export type ChangeOrigin = (typeof CHANGE_ORIGINS)[number];
+
+/**
+ * Whose words are the client's request: a person of a party of kind client alone (docs/spaces-and-registers.md section 6.5).
+ * The change log, the day a request is answered by, its paper and the reports that count `client_requests` speak of the client.
+ */
+export const asksAsClient = (side: PartyKind | null): boolean => side === 'client';
 
 /** How a change request's number reads: CR1, CR2 … */
 export function changeLabel(number: number): string {
