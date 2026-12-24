@@ -143,7 +143,9 @@ describe('QPP played forward to Sunday 28 March 2027 (item 3)', () => {
     // Figures worked out again with the code that ships (docs/foresight.md section 14.4): no stretch finishes by the contract date.
     expect([chances.m, chances.fastest, chances.slowest, chances.slowestBeyond]).toEqual([0, '2028-02-01', '2029-02-08', false]);
     expect(chances.paces).toEqual({ lowest: 0.26, highest: 0.59, last: 0.4 });
-    expect(chances.critical).toEqual({ doneDays: 27, plannedDays: 45, value: 0.6 });
+    // The design document was done on Thursday, so the client's review and the environments are free only since this morning: the 20
+    // days the baseline planned for them by today aren't owed (E180).
+    expect(chances.critical).toEqual({ doneDays: 27, plannedDays: 25, value: 1 });
     expect(chancesLine('en', chances)).toBe(
       'If the rest went like each of the 8 four-week stretches so far, none would finish by the contract date, 31 August 2027; the slowest would finish on 8 February 2029.',
     );

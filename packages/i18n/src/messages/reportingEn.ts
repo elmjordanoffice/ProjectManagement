@@ -152,7 +152,7 @@ export const reportingEn = {
       likelyBody:
         'Since the baseline was saved on {baselineDate}, the work free to go ahead got {done} done, of the {planned} the baseline planned by today: a pace of {pace}. At that pace, the {remaining} working days left take {needed}.',
       closing:
-        'The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, because the first date already counts its delay.',
+        'The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, and work that no longer waits counts only from the day it could go ahead, because the first date already counts the delay before that.',
       basis: 'Worked out from the baseline saved on {baselineDate}, the Schedule as it is today, the progress recorded on each task, and the project calendar: {week}, {holidays}.',
       noHolidays: 'with no holidays entered',
       holidays: plural({ one: 'with 1 holiday entered', other: 'with {count} holidays entered' }),
