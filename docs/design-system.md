@@ -298,10 +298,9 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | `emphasised` | damping ratio 0.85 | 350 ms | Sheets and the command palette arriving; Deputy's panel |
 | `reveal` | timing, ease-out | 450 ms, staggered 45 ms per item (at most 8) | Cards rising 12 px and fading in when a screen opens |
 | `moves.ringFill` | as `standard` | 250 ms | A ring fills from the value the person last saw to the current one (section 14.5) |
-| `moves.markerSlide` | as `standard` | 250 ms | A marker slides along its track to the current place, such as the orange fill of a segmented control moving to the new choice |
 
 - Springs are defined by duration and damping ratio (Reanimated 4 supports both on native and web), so they can be interrupted and reversed mid-flight.
-- The moves are hooks in `apps/app/src/ui/motion.ts` (`useRingFill`, which the Today ring fills with, and `useMarkerSlide`), with their arithmetic in `moves.ts` and its tests. The third move the owner names, a card opening into its page, comes with the native app (`docs/redesign.md` section 6). Positions are measured on the screen, so a move starts from the side its segment is on in either language. On first sight a marker is drawn in its place, and a ring with no earlier value is drawn at its value without filling. When a marker's place is only laid out again, as when a label grows, it follows at once rather than sliding.
+- The moves are hooks in `apps/app/src/ui/motion.ts` (`useRingFill`, which the Today ring fills with), with their arithmetic in `moves.ts` and its tests. A card opening into its page, the other move the owner names, comes with the native app (`docs/redesign.md` section 6). A ring with no earlier value is drawn at its value without filling.
 - Sheets follow the finger when dragged and settle with the release velocity.
 - Things appear from their trigger, and go back the way they came: a menu grows from its button; the search from the top centre; a panel comes 28 points from the side of what was pressed. What was pressed stays lit meanwhile. A box and its words move and fade as one, at the box's final size; it is never seen empty or cut (`docs/architecture.md` section 7.6).
 
@@ -504,7 +503,6 @@ Every component has these states designed and tested where they apply: default, 
 | Icon button | quiet, filled | 44 touch / 32 pointer; always has an accessible name |
 | Text field and text area | default, filled, focus, error, disabled, read-only | Label above, help below, error replaces help with an icon and text |
 | Select and menu | popover menu, phone action sheet | Glass popover on the control layer; keyboard type-ahead |
-| Segmented control | 2 to 4 segments; default, hover, chosen, focus | A page's views (section 8) and the responsibility matrix's party switch (section 14.4). The chosen segment is an orange pill with a semibold ink label on the `fill` track, with no shadow; when the choice changes, the orange slides to the new segment (`moves.markerSlide`), or fades there under reduced motion. Hover shows the `surface` grey on the others. More than four choices become a menu |
 | Switch | on, off, disabled; compact in the sidebar | Text label always; the knob slides toward the end side in either language; the whole row is the control, 44 tall on phone and 36 on pointer |
 | Avatar | photo, initials, stone; stack with "+n" | Initials on the neutral fill, or white on the party's colour where people are shown by party (section 3.5); never a colour per person |
 | Status | stone + word | Green, amber, red and grey stones, by the one map of status colours (section 3.2); the word carries the meaning |

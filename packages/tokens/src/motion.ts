@@ -11,12 +11,10 @@ export const motion = {
   pressScale: 0.97,
   /**
    * The moves the redesign names (docs/redesign.md section 1). Under reduced motion each becomes
-   * `reducedFade`. The third, a card opening into its page, comes with the native app (section 6).
+   * `reducedFade`. Another, a card opening into its page, comes with the native app (section 6).
    */
   moves: {
     /** A ring fills from the value the person last saw (section 14.5). */
     ringFill: standard,
-    /** A marker slides along its track to the current place: the chosen segment, tab or page. */
-    markerSlide: standard,
   },
 } as const;
