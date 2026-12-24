@@ -169,6 +169,9 @@ export function loadEnv(source: Source = process.env): Env {
   if (parsed.FILE_STORAGE === 's3' && !(parsed.S3_BUCKET && (parsed.S3_REGION ?? given.AWS_REGION))) {
     throw new SettingError('FILE_STORAGE=s3 needs S3_BUCKET, the name of the bucket, and S3_REGION, its region.');
   }
+  if (parsed.S3_BUCKET && !given.FILE_STORAGE) {
+    throw new SettingError('S3_BUCKET is set, but FILE_STORAGE is not, so uploaded files would stay on this machine’s own disk. Set FILE_STORAGE=s3 to keep them in the bucket, or FILE_STORAGE=disk until they are moved there.');
+  }
   for (const names of PAIRS) {
     const missing = names.filter((name) => !parsed[name]);
     if (missing.length > 0 && missing.length < names.length) {

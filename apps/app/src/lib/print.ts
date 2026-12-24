@@ -42,6 +42,8 @@ export function printHtml(html: string, title: string): void {
     if (!win) return;
     // Some browsers return from print() before the page has gone to the printer, so the frame goes once printing is over.
     win.addEventListener('afterprint', () => frame.remove());
+    // Letters are asked for once the page is laid out, which nothing else makes certain here.
+    win.document.body.getBoundingClientRect();
     void win.document.fonts.ready.then(() => {
       win.focus();
       win.print();

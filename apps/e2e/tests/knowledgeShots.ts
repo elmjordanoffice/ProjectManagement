@@ -1,19 +1,20 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { confirmRegisters, DEMO, startRegisters, trpc, USERS } from './helpers';
+import { headlines, interpolate, knowledgePageWords, lessonPageWords, pluralise, riskPageWords, type HeadlineSaid } from '@almodeer/i18n';
+import { confirmRegisters, DEMO, startRegisters, trpc, USERS, whole } from './helpers';
 import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixture';
+import { anyCount, DAY, like, localeOf, todayReady, toTop, within, wordsOf } from './shot-page';
 
 /**
  * The screenshot matrix's shots of step 3h-b's lessons across the organisation and the Library
  * (docs/knowledge-and-archive.md sections 3 and 13 to 15), on Qamar lab results app as its fixture and
  * its knowledge leave it on Wednesday 10 March 2027, with the Qamar patient portal's registers confirmed
- * so lessons are offered to it: Knowledge's Lessons as Lina Farouk reads them, a lesson's page, the
- * Library, an item and the add form as Hana Aziz has them, Plan → Decisions and lessons → Lessons on
- * QLR with "Who may learn from it?", and on the Qamar patient portal From other projects and Today's
- * card. QLR and its knowledge are played the first time a shot needs them, after Knowledge with no
- * lesson shared yet. Then the states the review asked for: no lesson matching the filters, each Library
- * kind's list, the guide marked still right, From other projects with none (QLR) and with answers, the
- * new risk's sheet naming earlier lessons, the draft risk "Make it a risk" made, and a team member's
- * Today without the card.
+ * so lessons are offered to it: Knowledge before any lesson is shared, then as Lina Farouk reads it, a
+ * lesson's page, the Library, a word it doesn't have, one kind of thing at a time, one of them beside the page
+ * and adding a contact, as Hana Aziz has them; Plan → Decisions and lessons → Lessons on QLR, one of them open with
+ * who may learn from it, and From other projects with none (QLR). On the Qamar patient portal: From other projects,
+ * the lessons counted at the foot of Today, a new risk naming what an earlier project learned, and a team
+ * member's Today, which offers none; then the guide marked still right, and the offers answered, with the draft risk
+ * that "Make it a risk" made. QLR and its knowledge are played the first time a shot needs them.
  */
 export interface KnowledgeShot {
   name: string;
@@ -25,12 +26,25 @@ export interface KnowledgeShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-/** Brings a part of the page to the middle of the screen, so the shot shows it whole where it fits. */
-async function toCentre(page: Page, id: string) {
-  const target = page.getByTestId(id).first();
-  await expect(target).toBeVisible();
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+const main = (page: Page) => page.getByRole('main');
+const words = (ar: boolean) => knowledgePageWords(localeOf(ar));
+const lessonWords = (ar: boolean) => lessonPageWords(localeOf(ar), DAY);
+/** What Knowledge says first. */
+const says = (page: Page, of: (n: number) => HeadlineSaid) => expect(main(page).getByRole('heading', { level: 1, name: anyCount((n) => of(n).lines.join(' ')) })).toBeVisible();
+const at = (ar: boolean) => ({ locale: localeOf(ar), today: DAY });
+
+/** Knowledge, whole, with what past projects learned. */
+async function knowledge(page: Page, ar: boolean): Promise<void> {
+  await whole(page, wordsOf(ar).m.knowledge.title);
+  await says(page, (n) => headlines.knowledge.clear(at(ar), { n }));
 }
+/** The Library, which its own address brings the reader to. */
+async function library(page: Page, ar: boolean): Promise<void> {
+  await whole(page, wordsOf(ar).m.knowledge.title);
+  await toTop(main(page).getByRole('heading', { level: 2, name: words(ar).library.title }));
+}
+/** The view of Decisions and lessons that holds what a project learned, or what was offered to it. */
+const lessons = (page: Page, ar: boolean) => whole(page, wordsOf(ar).m.registerPages.pages.decisions);
 
 const qlr = (request: APIRequestContext) => ensureKnowledge(request);
 
@@ -84,18 +98,20 @@ async function checkedGuidePath(request: APIRequestContext): Promise<string> {
   return path;
 }
 
-/** Knowledge → Library with one kind chosen, its list brought into view. */
-function libraryKind(kind: 'guide' | 'term' | 'contact' | 'client_question' | 'template_file', en: string, ar: string): KnowledgeShot {
+/** Knowledge → Library with one kind chosen, its things under it. */
+function libraryKind(kind: 'guide' | 'term' | 'contact' | 'client_question' | 'template_file'): KnowledgeShot {
   return {
     name: `knowledge-library-${kind.replace('_', '-')}`,
     signedIn: true,
     as: 'hana',
     path: `/knowledge?view=library&kind=${kind}`,
     prepare: async (r) => void (await ensureKnowledge(r)),
-    ready: async (p, isAr) => {
-      const heading = p.getByRole('heading', { level: 2, name: isAr ? ar : en });
-      await expect(heading).toBeVisible();
-      await heading.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    ready: async (p, ar) => {
+      const { kinds } = wordsOf(ar).m.knowledge.library;
+      await library(p, ar);
+      await expect(main(p).getByRole('list', { name: kinds[kind], exact: true }).getByRole('listitem').first()).toBeVisible();
+      // Nothing of another kind stands beside them.
+      await expect(main(p).getByRole('list', { name: kinds[kind === 'term' ? 'guide' : 'term'], exact: true })).toHaveCount(0);
     },
   };
 }
@@ -108,9 +124,18 @@ async function l1Entry(request: APIRequestContext): Promise<string> {
 
 export function knowledgeShots(): KnowledgeShot[] {
   return [
-    // Before any project shares a lesson: Knowledge says none is shared yet and how one comes to be. First, before QLR's knowledge is played.
-    { name: 'knowledge-empty', signedIn: true, as: 'lina', path: '/knowledge', ready: (p, ar) => expect(p.getByText(ar ? 'لم يُشارَك أي درس مع المؤسسة بعد.' : 'No lesson shared with the organisation yet.')).toBeVisible() },
-    { name: 'knowledge-lessons', signedIn: true, as: 'lina', path: '/knowledge', prepare: async (r) => void (await ensureKnowledge(r)), ready: (p) => expect(p.getByTestId('knowledge-sentence')).toBeVisible() },
+    // Before any project shares a lesson: Knowledge says so, and how one comes to be. First, before QLR's knowledge is played.
+    {
+      name: 'knowledge-empty',
+      signedIn: true,
+      as: 'lina',
+      path: '/knowledge',
+      ready: async (p, ar) => {
+        await whole(p, wordsOf(ar).m.knowledge.title);
+        await expect(main(p).getByText(words(ar).first)).toBeVisible();
+      },
+    },
+    { name: 'knowledge-lessons', signedIn: true, as: 'lina', path: '/knowledge', prepare: async (r) => void (await ensureKnowledge(r)), ready: knowledge },
     {
       name: 'knowledge-filter-none',
       signedIn: true,
@@ -118,36 +143,65 @@ export function knowledgeShots(): KnowledgeShot[] {
       path: '/knowledge',
       prepare: async (r) => void (await ensureKnowledge(r)),
       ready: async (p, ar) => {
-        const field = p.getByRole('textbox', { name: ar ? 'بحث' : 'Search' }).last();
-        await field.fill('zebra crossing');
-        await field.press('Enter');
-        await expect(p.getByTestId('knowledge-filtered')).toHaveText(ar ? 'لا يطابق أي درس.' : 'No lesson matches.');
-        await p.getByTestId('knowledge-filtered').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        const { library: shelf, found } = words(ar);
+        await knowledge(p, ar);
+        await main(p).getByRole('searchbox', { name: shelf.find }).fill('zebra crossing');
+        await expect(main(p).getByRole('heading', { name: interpolate(found.none, { what: 'zebra crossing' }) })).toBeVisible();
       },
     },
-    { name: 'knowledge-lesson', signedIn: true, as: 'lina', path: lessonPath, ready: (p) => expect(p.getByTestId('lesson-source-closed')).toBeVisible() },
-    { name: 'knowledge-library', signedIn: true, as: 'hana', path: '/knowledge?view=library', prepare: async (r) => void (await ensureKnowledge(r)), ready: (p) => expect(p.getByTestId('library-sentence')).toBeVisible() },
-    { name: 'knowledge-library-item', signedIn: true, as: 'hana', path: guidePath, ready: (p) => expect(p.getByTestId('item-answer')).toBeVisible() },
+    {
+      // A lesson of a project the reader isn't on: what it cost and what to do next time, without who and where.
+      name: 'knowledge-lesson',
+      signedIn: true,
+      as: 'lina',
+      path: lessonPath,
+      ready: async (p, ar) => {
+        await whole(p, words(ar).lesson.name);
+        await expect(main(p).getByRole('heading', { level: 2, name: L1 })).toBeVisible();
+        await expect(main(p).getByTestId('lesson-source-closed')).toHaveText(words(ar).lesson.closed);
+      },
+    },
+    { name: 'knowledge-library', signedIn: true, as: 'hana', path: '/knowledge?view=library', prepare: async (r) => void (await ensureKnowledge(r)), ready: library },
+    {
+      // The guide that is due for a check, beside the page, with the question to the one who keeps it.
+      name: 'knowledge-library-item',
+      signedIn: true,
+      as: 'hana',
+      path: guidePath,
+      ready: async (p, ar) => {
+        const panel = p.getByRole('dialog', { name: GUIDE });
+        await expect(panel.getByRole('button', { name: words(ar).item.stillRight, exact: true })).toBeVisible();
+        await expect(panel.getByTestId('loading')).toHaveCount(0);
+      },
+    },
     {
       name: 'knowledge-library-new',
       signedIn: true,
       as: 'hana',
       path: '/knowledge/library/new?kind=contact',
       prepare: async (r) => void (await ensureKnowledge(r)),
-      ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? 'إضافة جهة اتصال' : 'Add a contact' })).toBeVisible(),
+      ready: async (p, ar) => {
+        const form = p.getByRole('dialog', { name: wordsOf(ar).m.knowledge.library.addKind.contact });
+        await expect(form.getByRole('textbox', { name: words(ar).add.ask })).toBeVisible();
+      },
     },
-    libraryKind('guide', 'Guides', 'الأدلة'),
-    libraryKind('term', 'Terms', 'المصطلحات'),
-    libraryKind('contact', 'Contacts', 'جهات الاتصال'),
-    libraryKind('client_question', 'Client questions', 'أسئلة العملاء'),
-    libraryKind('template_file', 'Template files', 'ملفات القوالب'),
+    libraryKind('guide'),
+    libraryKind('term'),
+    libraryKind('contact'),
+    libraryKind('client_question'),
+    libraryKind('template_file'),
     // After the shots of the guide due for a check: Hana marks it still right.
     {
       name: 'knowledge-library-checked',
       signedIn: true,
       as: 'hana',
       path: checkedGuidePath,
-      ready: (p, ar) => expect(p.getByText(ar ? /^تُحقّق منه في / : /^Checked on /)).toBeVisible(),
+      ready: async (p, ar) => {
+        const { checked, next, stillRight } = words(ar).item;
+        const panel = p.getByRole('dialog', { name: GUIDE });
+        await expect(panel.getByText(like(next)).or(panel.getByText(like(checked))).first()).toBeVisible();
+        await expect(panel.getByRole('button', { name: stillRight, exact: true })).toHaveCount(0);
+      },
     },
     {
       name: 'lessons-from-others-none',
@@ -155,7 +209,10 @@ export function knowledgeShots(): KnowledgeShot[] {
       as: 'hana',
       project: qlr,
       path: '/plan/decisions?view=from-others',
-      ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? /^لا درس يناسب/ : /^No lesson fits/ })).toBeVisible(),
+      ready: async (p, ar) => {
+        await lessons(p, ar);
+        await expect(main(p).getByText(lessonWords(ar).offered.none)).toBeVisible();
+      },
     },
     {
       name: 'lessons-register-scope',
@@ -163,7 +220,11 @@ export function knowledgeShots(): KnowledgeShot[] {
       as: 'hana',
       project: qlr,
       path: '/plan/decisions?view=lessons',
-      ready: (p, ar) => expect(p.getByText(ar ? 'مشارَك مع المؤسسة' : 'Shared with the organisation').first()).toBeVisible(),
+      ready: async (p, ar) => {
+        await lessons(p, ar);
+        const written = main(p).getByRole('list', { name: lessonWords(ar).written, exact: true });
+        await expect(written.getByText(within(wordsOf(ar).m.knowledge.scope.shared)).first()).toBeVisible();
+      },
     },
     {
       name: 'lesson-scope-sheet',
@@ -172,7 +233,9 @@ export function knowledgeShots(): KnowledgeShot[] {
       project: qlr,
       path: l1Entry,
       ready: async (p, ar) => {
-        await expect(p.getByRole('dialog', { name: L1 }).getByRole('group', { name: ar ? /^مَن/ : 'Who may learn from it?' })).toBeVisible();
+        const { scope } = wordsOf(ar).m.knowledge;
+        const who = p.getByRole('dialog', { name: L1 }).getByRole('group', { name: scope.question });
+        await expect(who.getByRole('button', { name: scope.organisation })).toHaveAttribute('aria-pressed', 'true');
       },
     },
     {
@@ -182,9 +245,28 @@ export function knowledgeShots(): KnowledgeShot[] {
       prepare: offered,
       path: '/plan/decisions?view=from-others',
       project: async () => DEMO.project,
-      ready: (p) => expect(p.getByRole('listitem').filter({ hasText: L1 })).toBeVisible(),
+      ready: async (p, ar) => {
+        await lessons(p, ar);
+        const fits = main(p).getByRole('list', { name: lessonWords(ar).offered.fits, exact: true });
+        await expect(fits.getByRole('listitem').filter({ hasText: L1 }).getByRole('button', { name: wordsOf(ar).m.knowledge.offers.answers.made_risk })).toBeVisible();
+      },
     },
-    { name: 'today-lesson-offer', signedIn: true, as: 'layla', prepare: offered, path: '/today', project: async () => DEMO.project, ready: (p) => toCentre(p, 'lesson-offer') },
+    {
+      // At the foot of Today, with whatever else has no day: how many lessons were offered, and the way to them.
+      name: 'today-lesson-offer',
+      signedIn: true,
+      as: 'layla',
+      prepare: offered,
+      path: '/today',
+      project: async () => DEMO.project,
+      ready: async (p, ar) => {
+        const { m, locale } = wordsOf(ar);
+        await todayReady(p, ar);
+        const waits = main(p).getByRole('link', { name: anyCount((n) => `${n} ${pluralise(locale, m.day.later.lessons, n)}`) });
+        await expect(waits).toBeVisible();
+        await waits.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      },
+    },
     {
       name: 'risk-earlier-lessons',
       signedIn: true,
@@ -193,10 +275,13 @@ export function knowledgeShots(): KnowledgeShot[] {
       path: '/plan/risks',
       project: async () => DEMO.project,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'إضافة خطر' : 'Add a risk' }).first().click();
-        const form = p.getByRole('dialog');
+        const w = riskPageWords(localeOf(ar), DAY);
+        await whole(p, w.title);
+        await p.getByRole('button', { name: w.add, exact: true }).first().click();
+        const form = p.getByRole('dialog', { name: w.panel.title.risk });
         await form.getByRole('textbox').first().fill('Hosting approval may come late');
-        await expect(form.getByTestId('earlier-lessons')).toBeVisible({ timeout: 15_000 });
+        // What an earlier project learned that fits it, and what that cost.
+        await expect(form.getByRole('listitem').filter({ hasText: L1 })).toBeVisible({ timeout: 15_000 });
       },
     },
     // A team member's Today: lessons are offered to the managers only, so Yousef has no card.
@@ -207,9 +292,9 @@ export function knowledgeShots(): KnowledgeShot[] {
       prepare: offered,
       path: '/today',
       project: async () => DEMO.project,
-      ready: async (p) => {
-        await expect(p.getByRole('heading', { level: 1 }).first()).toBeVisible();
-        await expect(p.getByTestId('lesson-offer')).toHaveCount(0);
+      ready: async (p, ar) => {
+        await whole(p, wordsOf(ar).m.nav.spaces.today);
+        await expect(main(p)).not.toContainText(ar ? /درس|دروس/ : /lesson/i);
       },
     },
   ];
@@ -228,7 +313,13 @@ export function answeredOfferShots(): KnowledgeShot[] {
       prepare: answered,
       path: '/plan/decisions?view=from-others',
       project: async () => DEMO.project,
-      ready: (p) => expect(p.getByRole('listitem').filter({ hasText: L1 })).toBeVisible(),
+      ready: async (p, ar) => {
+        const { answered: given } = wordsOf(ar).m.knowledge.offers;
+        await lessons(p, ar);
+        const past = main(p).getByRole('list', { name: lessonWords(ar).offered.answered, exact: true });
+        await expect(past.getByRole('listitem').filter({ hasText: L1 })).toContainText(given.made_risk);
+        await expect(past.getByRole('listitem').filter({ hasText: L2 })).toContainText(given.not_relevant);
+      },
     },
     {
       name: 'lesson-made-risk',
@@ -236,7 +327,12 @@ export function answeredOfferShots(): KnowledgeShot[] {
       as: 'layla',
       path: madeRiskPath,
       project: async () => DEMO.project,
-      ready: (p) => expect(p.getByRole('dialog').getByTestId('risk-origin')).toBeVisible(),
+      ready: async (p, ar) => {
+        const { record } = riskPageWords(localeOf(ar), DAY);
+        await expect(main(p).getByRole('heading', { name: L1 }).first()).toBeVisible();
+        await expect(main(p).getByText(like(record.lesson))).toBeVisible();
+        await expect(main(p).getByRole('link', { name: L1, exact: true })).toBeVisible();
+      },
     },
   ];
 }

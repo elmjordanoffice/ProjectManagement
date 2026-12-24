@@ -19,7 +19,7 @@ export type Tone =
 export interface TextProps extends Omit<RNTextProps, 'style'> {
   variant?: TextStyleName;
   tone?: Tone;
-  weight?: '400' | '500' | '600' | '700';
+  weight?: '400' | '500' | '600';
   /** The language of this text when it differs from the interface (a contract quote, a name). */
   lang?: Locale;
   /**
@@ -38,8 +38,6 @@ export interface TextProps extends Omit<RNTextProps, 'style'> {
   style?: StyleProp<RNTextStyle>;
   /** Heading level for screen readers (1 to 4). */
   level?: 1 | 2 | 3 | 4;
-  /** The brand face for display moments (sign-in, About, empty-state headlines). Latin only. */
-  display?: boolean;
 }
 
 export function Text({
@@ -52,7 +50,6 @@ export function Text({
   align = 'auto',
   style,
   level,
-  display,
   ...rest
 }: TextProps) {
   const t = useTheme();
@@ -93,7 +90,7 @@ export function Text({
           fontSize: metrics.fontSize,
           lineHeight: metrics.lineHeight,
           fontWeight,
-          fontFamily: familyFor(script, fontWeight, display ?? variant === 'display'),
+          fontFamily: familyFor(script, fontWeight),
           letterSpacing: metrics.tracking ? metrics.tracking * metrics.fontSize : 0,
           color,
           // Auto-direction text keeps the interface's alignment: an English name in an Arabic page still sits at the start.

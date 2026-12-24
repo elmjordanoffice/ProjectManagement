@@ -1,4 +1,4 @@
-import type { QualityStatus } from '@almodeer/domain';
+import type { PartyKind, QualityStatus } from '@almodeer/domain';
 import type { ChangeItem } from '../../money/data';
 import type { Check } from '../data';
 import type { ExportAsked } from '../ExportPanel';
@@ -62,4 +62,6 @@ export interface Asker {
   id: string;
   name: string;
   party: string | null;
+  /** Which side their party is on; null when it isn't known. */
+  side: PartyKind | null;
 }

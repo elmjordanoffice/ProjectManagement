@@ -160,6 +160,8 @@ describe('a server before its first request', () => {
     expect(words({ PORT: 'http' })).toMatch(/^PORT /);
     expect(words({ FILE_STORAGE: 'ftp' })).toBe('FILE_STORAGE must be disk or s3.');
     expect(words({ FILE_STORAGE: 's3' })).toMatch(/^FILE_STORAGE=s3 needs S3_BUCKET/);
+    expect(words({ S3_BUCKET: 'uploads', S3_REGION: 'eu-west-1' })).toMatch(/^S3_BUCKET is set, but FILE_STORAGE is not/);
+    expect(words({ S3_BUCKET: 'uploads', S3_REGION: 'eu-west-1', FILE_STORAGE: 'disk' })).toBe('nothing');
     expect(words({ GOOGLE_CLIENT_SECRET: '' })).toMatch(/^GOOGLE_CLIENT_ID is set, but GOOGLE_CLIENT_SECRET is not\./);
     expect(words({ OIDC_ISSUER: 'https://login.example.com' })).toMatch(/^OIDC_ISSUER is set, but OIDC_CLIENT_ID and OIDC_CLIENT_SECRET are not\./);
     expect(words({ TRUSTED_PROXIES: 'anyone' })).toMatch(/^TRUSTED_PROXIES must be addresses, ranges/);

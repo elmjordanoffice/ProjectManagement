@@ -91,7 +91,7 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
         w={w}
         open={filter}
         onClose={() => setFilter(false)}
-        choices={{ people: data.people.map((p) => ({ id: p.id, name: p.name, partyName: p.partyName })), parties: data.parties.map((p) => ({ id: p.id, name: p.name })), phases: plan.filter((t) => t.summary).map((t) => ({ id: t.id, name: t.name })), myPersonId: data.myPersonId }}
+        choices={{ people: data.people.map((p) => ({ id: p.id, name: p.name })), parties: data.parties.map((p) => ({ id: p.id, name: p.name })), phases: plan.filter((t) => t.summary).map((t) => ({ id: t.id, name: t.name })), myPersonId: data.myPersonId }}
         filters={filters}
         onChange={setFilters}
         saved={[]}

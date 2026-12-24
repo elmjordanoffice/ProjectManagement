@@ -78,6 +78,9 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
   const from = (of: readonly Offer[]) => lessonsFrom(locale, [...new Set(of.map((o) => o.projectName))], of.every((o) => o.why.some((r) => r.kind === 'client')));
   const line = waiting.length ? from(waiting) : used.length ? from(used) : !org.lessons.length ? w.first : offers && others ? w.clear : w.open;
   const manages = offers !== null;
+  const phone = layout === 'phone';
+  // A phone has the first lesson and its answer in sight, so where the lessons come from is said under them.
+  const below = phone && rows.length > 0;
 
   // A page that sends its reader to the Library brings them to it, and one that starts looking begins at the field.
   const sent = params.view === 'library';
@@ -110,20 +113,22 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
         looking ? null : (
           <>
             <LargeThing says={says} />
-            <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
-              {line}
-            </Words>
+            {below ? null : (
+              <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
+                {line}
+              </Words>
+            )}
             {!org.lessons.length && manages ? (
               <View style={{ marginTop: 20 }}>
                 <Acts>
-                  <Go wide={layout === 'phone'} href="/plan/decisions?view=lessons">
+                  <Go wide={phone} href="/plan/decisions?view=lessons">
                     {w.write}
                   </Go>
                 </Acts>
               </View>
             ) : null}
             {rows.length ? (
-              <View role="list" aria-label={says.lines.join(' ')} style={{ marginTop: layout === 'phone' ? 24 : 36 }}>
+              <View role="list" aria-label={says.lines.join(' ')} style={{ marginTop: phone ? 20 : 36 }}>
                 {rows.map((offer, i) => (
                   <OfferRow
                     key={offer.lessonId}
@@ -139,6 +144,7 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
                 ))}
               </View>
             ) : null}
+            {below ? <Words tone="mute">{line}</Words> : null}
           </>
         )
       }

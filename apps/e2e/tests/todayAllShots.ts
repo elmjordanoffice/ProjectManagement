@@ -1,16 +1,18 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { projectButton, USERS } from './helpers';
+import { allDayWords, headlines, mineDayWords } from '@almodeer/i18n';
+import { projectButton, projectsTile, USERS, whole } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
+import { anyCount, DAY, like, loads, localeOf, toTop, within, wordsOf } from './shot-page';
 import { rewriteAnswer } from './shot-states';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of one Today across a person's projects (docs/one-today.md section 11.3,
  * S1), on Wednesday 10 March 2027 with the Qamar patient portal, Wadi Ghaim refill app and Qamar lab
- * results app as `pnpm db:seed` leaves them: All my projects for Layla Haddad, with "Show more" open too,
- * Hana Aziz's mixed roles, Yousef Karim and Salma Rahman; Omar Saleh's short list with the questions
- * across his projects; the switcher with All my projects first; Yousef's check-in sheet in place; Plan's
- * home naming the project open; Lina Farouk's Today, unchanged with one project; and the designed states
+ * results app as `pnpm db:seed` leaves them: All my projects for Layla Haddad, with the whole list open too,
+ * Hana Aziz's mixed roles, Yousef Karim and Salma Rahman; Omar Saleh's, with the questions across his
+ * projects; the projects' menu with All my projects first; Yousef saying when his late work will be done, over the
+ * list; Plan's home naming the project open; Lina Farouk's Today, unchanged with one project; and the designed states
  * reached on the page's way to the server (shot-states.ts): loading, a project that did not load, and
  * nothing on any project.
  */
@@ -33,12 +35,14 @@ async function demo(request: APIRequestContext): Promise<void> {
   await ensureBenefits(request);
 }
 
-const sentence = (page: Page) => expect(page.getByTestId('today-sentence')).toBeVisible({ timeout: 30_000 });
+const main = (page: Page) => page.getByRole('main');
+const words = (ar: boolean) => allDayWords(localeOf(ar), DAY);
+const day = (ar: boolean) => ({ locale: localeOf(ar), today: DAY });
 
-/** Every project's lines have come, and the first card is drawn. */
-async function allReady(page: Page) {
-  await sentence(page);
-  await expect(page.getByTestId('your-projects').getByRole('listitem').first()).toBeVisible();
+/** What needs the person on every project has come, and where each of their projects is heading is drawn. */
+async function allReady(page: Page, ar: boolean) {
+  await whole(page, wordsOf(ar).m.todayAll.allProjects);
+  await expect(projectsTile(page, anyCount(words(ar).projectsOf)).getByRole('button').first()).toBeVisible({ timeout: 30_000 });
 }
 
 /** Holds back every answer of a route, so the page stays loading for its shot. */
@@ -47,25 +51,25 @@ const hold = (procedure: string) => async (page: Page) => {
 };
 
 /**
- * One project's lines fail every time, as a server that cannot be reached would fail them, the second
+ * What needs the person on one project fails every time, as a server that cannot be reached would fail them, the second
  * the page asks for; the others come as usual, so the row of the one that did not load says so beside
  * the others, and its retries fail too.
  */
 async function secondFails(page: Page): Promise<void> {
   let failing: string | null = null;
   await page.route(
-    (url) => url.pathname.includes('today.project'),
+    (url) => url.pathname.includes('matters.list'),
     async (route) => {
       const url = new URL(route.request().url());
       const procedures = decodeURIComponent(url.pathname).split('/trpc/')[1]!.split(',');
       const inputs = JSON.parse(url.searchParams.get('input') ?? '{}') as Record<string, { json?: { projectId?: string } }>;
       const projectOf = (i: number) => inputs[String(i)]?.json?.projectId ?? null;
-      const ours = procedures.flatMap((p, i) => (p === 'today.project' ? [i] : []));
+      const ours = procedures.flatMap((p, i) => (p === 'matters.list' ? [i] : []));
       if (failing === null && ours.length > 1) failing = projectOf(ours[1]!);
       const response = await route.fetch();
       const body = (await response.json()) as unknown;
-      const failed = { error: { json: { message: 'unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'today.project' } } } };
-      const fails = (i: number) => procedures[i] === 'today.project' && failing !== null && projectOf(i) === failing;
+      const failed = { error: { json: { message: 'unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'matters.list' } } } };
+      const fails = (i: number) => procedures[i] === 'matters.list' && failing !== null && projectOf(i) === failing;
       const json = Array.isArray(body) ? body.map((item, i) => (fails(i) ? failed : item)) : fails(0) ? failed : body;
       const headers = { ...response.headers() };
       delete headers['content-length'];
@@ -98,6 +102,7 @@ async function nothingToday(page: Page): Promise<void> {
       offers: null,
     };
   });
+  await rewriteAnswer(page, 'matters.list', (d) => ({ ...(d as object), matters: [], later: [], comingUp: [] }));
   await rewriteAnswer(page, 'today.archivedDue', () => []);
 }
 
@@ -105,55 +110,46 @@ export function todayAllShots(): TodayAllShot[] {
   return [
     { name: 'today-all', signedIn: true, path: '/today/all', prepare: demo, ready: allReady },
     {
+      // Everything that needs her, once the rest of the list is asked for.
       name: 'today-all-more',
       signedIn: true,
       path: '/today/all',
       prepare: demo,
       ready: async (p, ar) => {
-        await allReady(p);
-        await p.getByRole('button', { name: ar ? 'عرض المزيد' : 'Show more', exact: true }).click();
-        const more = p.getByTestId('all-more');
-        await expect(more).toBeVisible();
-        await more.evaluate((el) => {
-          (el as HTMLElement).style.scrollMarginTop = '96px';
-          el.scrollIntoView({ block: 'start' });
-        });
+        await allReady(p, ar);
+        const rest = main(p).getByRole('button', { name: anyCount(words(ar).moreThings) });
+        const list = main(p).getByRole('list', { name: ar ? /بحاجة إليك$/ : /more things? needs? you$/ });
+        await rest.click();
+        await expect(rest).toHaveCount(0);
+        await toTop(list);
       },
     },
     { name: 'today-all-hana', signedIn: true, as: 'hana', path: '/today/all', prepare: demo, ready: allReady },
     { name: 'today-all-yousef', signedIn: true, as: 'yousef', path: '/today/all', prepare: demo, ready: allReady },
     { name: 'today-all-salma', signedIn: true, as: 'salma', path: '/today/all', prepare: demo, ready: allReady },
-    {
-      name: 'today-all-sponsor',
-      signedIn: true,
-      as: 'omar',
-      path: '/sponsor',
-      prepare: demo,
-      ready: async (p) => {
-        await expect(p.getByTestId('sponsor-waiting')).toBeVisible({ timeout: 30_000 });
-      },
-    },
+    { name: 'today-all-sponsor', signedIn: true, as: 'omar', path: '/sponsor', prepare: demo, ready: allReady },
     {
       name: 'today-all-switcher',
       signedIn: true,
       path: '/today/all',
       prepare: demo,
       ready: async (p, ar) => {
-        await allReady(p);
-        await projectButton(p, ar ? 'كل مشاريعي' : 'All my projects').click();
-        await expect(p.getByRole('menuitemradio').first()).toBeVisible();
+        await allReady(p, ar);
+        await projectButton(p, wordsOf(ar).m.todayAll.allProjects).click();
+        await expect(p.getByRole('menuitemradio', { name: wordsOf(ar).m.todayAll.allProjects })).toHaveAttribute('aria-checked', 'true');
       },
     },
     {
+      // When his late work will be done, said over the list.
       name: 'today-all-check-in',
       signedIn: true,
       as: 'yousef',
       path: '/today/all',
       prepare: demo,
-      ready: async (p) => {
-        await allReady(p);
-        await p.getByTestId('all-yours').getByRole('button', { name: /^(Qamar patient portal|\u2068Qamar patient portal\u2069): .+, Write the solution design document$/ }).click();
-        await expect(p.getByRole('dialog')).toBeVisible();
+      ready: async (p, ar) => {
+        await allReady(p, ar);
+        await main(p).getByRole('button', { name: like(words(ar).aboutOf(mineDayWords(localeOf(ar), DAY).row.sayWhen, 'Write the solution design document')) }).first().click();
+        await expect(p.getByRole('dialog', { name: 'Write the solution design document' }).getByRole('radio').first()).toBeVisible();
       },
     },
     {
@@ -171,30 +167,23 @@ export function todayAllShots(): TodayAllShot[] {
       as: 'lina',
       path: '/',
       prepare: demo,
-      ready: async (p) => {
+      ready: async (p, ar) => {
         await expect(p).toHaveURL(/\/today$/);
-        await expect(p.getByTestId('next-step')).toBeVisible({ timeout: 30_000 });
+        await whole(p, wordsOf(ar).m.nav.spaces.today);
+        await expect(main(p).getByTestId(/^tile/).first()).toBeVisible();
       },
     },
+    { name: 'today-all-loading', signedIn: true, path: '/today/all', prepare: demo, before: hold('matters.list'), ready: (p) => loads(main(p)) },
     {
-      name: 'today-all-loading',
-      signedIn: true,
-      path: '/today/all',
-      prepare: demo,
-      before: hold('today.project'),
-      ready: async (p) => {
-        await expect(p.getByTestId('all-today')).toBeVisible({ timeout: 30_000 });
-        await expect(p.locator('[aria-busy="true"]').first()).toBeVisible();
-      },
-    },
-    {
+      // What needs her is counted on what was loaded, and the project that wasn't can be asked again in its row.
       name: 'today-all-failed',
       signedIn: true,
       path: '/today/all',
       prepare: demo,
       before: secondFails,
-      ready: async (p) => {
-        await expect(p.getByTestId('project-failed')).toBeVisible({ timeout: 30_000 });
+      ready: async (p, ar) => {
+        await allReady(p, ar);
+        await expect(main(p).getByText(within(headlines.all.partial(day(ar), { n: 2 }).lines[1]!)).first()).toBeVisible({ timeout: 30_000 });
       },
     },
     {
@@ -205,7 +194,8 @@ export function todayAllShots(): TodayAllShot[] {
       prepare: demo,
       before: nothingToday,
       ready: async (p, ar) => {
-        await expect(p.getByTestId('today-sentence')).toHaveText(ar ? 'لا شيء ينتظرك اليوم في أيٍّ من مشاريعك.' : 'Nothing needs you today on any of your projects.', { timeout: 30_000 });
+        await allReady(p, ar);
+        await expect(main(p).getByRole('heading', { level: 1 }).first()).toContainText(within(headlines.all.clear(day(ar)).lines[0]!));
       },
     },
   ];

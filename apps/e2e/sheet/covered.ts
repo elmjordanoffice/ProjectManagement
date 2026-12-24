@@ -4,12 +4,14 @@
  *
  *   node sheet/covered.ts                    every story, on a desktop and a phone
  *   node sheet/covered.ts p2-sprint chain    only the stories with one of these in their names
+ *   node sheet/covered.ts --part=1/4         one part of them, for machines that share it
  *
- * Two faults are named: a button or link with another one at its middle, and one whose cover, by which a whole row or card is
- * pressed, reaches past that row. Where a panel is open only what is in the panel is asked.
+ * Two faults are named: a button or link with something else at its middle, pressed itself or not, and one whose cover, by which
+ * a whole row or card is pressed, reaches past that row. Where a panel is open only what is in the panel is asked.
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
+import { shareOf } from './part.ts';
 import { atRest, openStory, steady, storyNames } from './picture.ts';
 
 const AT_ONCE = 3;
@@ -31,20 +33,22 @@ const faultsOf = (page: Page): Promise<string[]> =>
       if (past) faults.add(`the cover of "${said(el)}" reaches past its row`);
       el.scrollIntoView({ block: 'center', inline: 'center' });
       const { x, y, width, height } = el.getBoundingClientRect();
-      const over = document.elementFromPoint(x + width / 2, y + height / 2)?.closest(PRESSED);
-      if (over && !el.contains(over) && !over.contains(el)) faults.add(`"${said(over)}" lies over "${said(el)}"`);
+      const at = document.elementFromPoint(x + width / 2, y + height / 2);
+      const over = at?.closest(PRESSED);
+      if (!at || el.contains(at) || over?.contains(el)) continue;
+      faults.add(`"${said(over ?? at)}"${over ? '' : ', which is not pressed itself,'} lies over "${said(el)}"`);
     }
     return [...faults];
   });
 
 async function main() {
-  const asked = process.argv.slice(2);
+  const { named: asked, mine } = shareOf(process.argv.slice(2));
   const sheet = await buildSheet();
   const browser: Browser = await chromium.launch(steady);
   const said: string[] = [];
   let count = 0;
   try {
-    const stories = (await storyNames(browser, sheet)).filter((story) => !asked.length || asked.some((part) => story.includes(part)));
+    const stories = (await storyNames(browser, sheet)).filter((story) => !asked.length || asked.some((part) => story.includes(part))).filter((_, at) => mine(at));
     const jobs = stories.flatMap((story) => WIDTHS.map((width) => ({ story, width })));
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {

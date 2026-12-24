@@ -70,10 +70,10 @@ export function useReadingState() {
   return state;
 }
 
-/** The contract, when the person may read its text. */
+/** The contract, when the person may read its text: null where there is none, undefined until the documents are known. */
 export function useReadableContract() {
-  const documents = useDocuments();
-  return documents.data?.find((d) => d.kind === 'contract' && d.access === 'content') ?? null;
+  const { data } = useDocuments();
+  return data && (data.find((d) => d.kind === 'contract' && d.access === 'content') ?? null);
 }
 
 /** Everyone on the current project, by party, as the person may see them. */

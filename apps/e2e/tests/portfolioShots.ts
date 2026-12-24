@@ -1,6 +1,8 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { trpc, USERS } from './helpers';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { portfolioPageWords, slipWords } from '@almodeer/i18n';
+import { drawn, tile, trpc, USERS, whole } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
+import { like, loads, localeOf, notLoaded, tableOf, toTop, wordsOf } from './shot-page';
 import { failAnswer, rewriteAnswer } from './shot-states';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -8,18 +10,16 @@ import { ensureWadiGhaim } from './wadi-ghaim';
  * The screenshot matrix's shots of Phase 5c's portfolio (docs/closure-and-portfolio.md sections 3.5
  * and 6), as Noura Al-Faisal, the portfolio lead, on Wednesday 10 March 2027 with the Qamar patient
  * portal, Wadi Ghaim refill app and Qamar lab results app as `pnpm db:seed` leaves them, its benefits
- * included: Organisation → Projects with its sentence and finish against the contract date, filtered by
- * stage, its filter menu (the sheet on a phone), the export; a project's page, for the Qamar patient
- * portal and for Qamar lab results app, done after its contract date; and their designed states, reached
- * on the page's way to the server (shot-states.ts): loading, could not load, no project yet, a project
- * whose figures wait for a project manager, and one too early to forecast. Phase 5's join adds a
- * project's Closure and Benefits blocks: Qamar lab results app's in Closing, with no pack sent and with
- * one sent and awaiting its answer; the Qamar patient portal's with no benefit confirmed and with its
- * benefits not measured yet; and, once Qamar lab results app is archived, its benefits in the Archived
- * view and its page no longer in the portfolio (`portfolioArchivedShots`, taken after the archive's
- * shots). Phase 5's screen review adds the states it found missing: no project matching the filters, a
- * project manager refused the portfolio, a project's register counts, its blocks under "Show more", no
- * commitment yet, and a budget too early to forecast.
+ * included: Projects with what needs attention and where each project is heading, the same as a list and
+ * as the table of what stands open, filtered by stage, the filter, the export; a project's page, for the
+ * Qamar patient portal and for Qamar lab results app, done after its contract date; and their designed
+ * states, reached on the page's way to the server (shot-states.ts): loading, could not load, no project
+ * yet, no project matching the filter, someone the page isn't shared with, a project whose figures wait
+ * for a project manager or couldn't be worked out, and one too early to forecast. A project's page is
+ * long, so what stands further down it has shots of its own: closing it, its benefits, its registers,
+ * its commitments and its budget. Once Qamar lab results app is archived, it stands among the archived
+ * projects, and its page is no longer in the portfolio (`portfolioArchivedShots`, taken after the
+ * archive's shots).
  */
 export interface PortfolioShot {
   name: string;
@@ -69,15 +69,6 @@ type ProjectAnswer = { row: Row & { counts: Record<string, number>; benefits: { 
 const changeProject = (change: (row: ProjectAnswer['row']) => ProjectAnswer['row']) => (page: Page) =>
   rewriteAnswer(page, 'portfolio.project', (data) => ({ ...(data as ProjectAnswer), row: change((data as ProjectAnswer).row) }));
 
-/** The project's page, scrolled to one of its blocks, opening "Show more" first for one under it. */
-const block = (testId: string, more = false) => async (page: Page) => {
-  await expect(page.getByTestId('portfolio-project-sentence')).toBeVisible({ timeout: 30_000 });
-  if (more) await page.getByTestId('portfolio-more').click();
-  const shown = page.getByTestId(testId);
-  await expect(shown).toBeVisible();
-  await shown.scrollIntoViewIfNeeded();
-};
-
 /**
  * The Qamar patient portal's budget as it reads before work done gives a forecast at the rate so far: "Too early".
  * The forecast is a whole number the answer carries as a bigint, so its note in the answer's meta goes with it.
@@ -104,103 +95,125 @@ async function budgetTooEarly(page: Page): Promise<void> {
   );
 }
 
-const sentence = (page: Page) => expect(page.getByTestId('organisation-sentence')).toBeVisible({ timeout: 30_000 });
-const rows = (page: Page) => expect(page.getByTestId('finish-row').first()).toBeVisible({ timeout: 30_000 });
-const projectReady = (page: Page) => expect(page.getByTestId('portfolio-project-sentence')).toBeVisible({ timeout: 30_000 });
+const words = (ar: boolean) => portfolioPageWords(localeOf(ar));
+const main = (page: Page) => page.getByRole('main');
+
+/** Projects, whole: every project on one calendar, which a phone lists. */
+async function projects(page: Page, ar: boolean): Promise<void> {
+  await whole(page, words(ar).title);
+  await expect(ends(page, ar)).toBeVisible();
+}
+const ends = (page: Page, ar: boolean) => tile(page, words(ar).ends.title);
+
+/** One project, whole: where it is heading, with what the shot is of brought to the top of the picture. */
+async function project(page: Page, ar: boolean, name: string, part?: string | ((w: ReturnType<typeof words>) => string)): Promise<Locator> {
+  const w = words(ar);
+  await whole(page, name);
+  await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible();
+  if (!part) {
+    // Where it is heading is one tile, and a second beside it where that needs attention.
+    const heading = tile(page, w.ends.one).first();
+    await expect(heading).toBeVisible();
+    return heading;
+  }
+  const shown = tile(page, typeof part === 'string' ? part : part(w)).first();
+  await expect(shown).toBeVisible();
+  await toTop(shown);
+  return shown;
+}
+const QPP = 'Qamar patient portal';
+const QLR = 'Qamar lab results app';
+const WGR = 'Wadi Ghaim refill app';
+
+const oneProject = (code: string, name: string, shot: string, part?: Parameters<typeof project>[3], says?: (of: Locator, ar: boolean) => Promise<void>, before?: PortfolioShot['before']): PortfolioShot => ({
+  name: shot,
+  signedIn: true,
+  as: 'noura',
+  path: (request) => projectPath(request, code),
+  ...(before ? { before } : {}),
+  ready: async (p, ar) => {
+    const shown = await project(p, ar, name, part);
+    await says?.(shown, ar);
+  },
+});
+/** That a tile says something of the app's own. */
+const saying = (what: (ar: boolean) => string) => async (of: Locator, ar: boolean) => expect(of.getByText(what(ar), { exact: true }).first()).toBeVisible();
 
 export function portfolioShots(): PortfolioShot[] {
+  const lead = { signedIn: true, as: 'noura', path: '/organisation/projects', prepare: demo } as const;
+  const benefits = (ar: boolean) => wordsOf(ar).m.portfolio.project.benefits;
   return [
+    { name: 'portfolio', ...lead, ready: projects },
     {
-      name: 'portfolio',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
-      ready: async (p) => {
-        await sentence(p);
-        await rows(p);
+      // Further down: every project on one calendar, over what stands open in them.
+      name: 'portfolio-ends',
+      ...lead,
+      ready: async (p, ar) => {
+        await projects(p, ar);
+        await toTop(ends(p, ar));
+      },
+    },
+    {
+      // What stands open, project by project.
+      name: 'portfolio-open',
+      ...lead,
+      path: '/organisation/projects?view=open',
+      ready: async (p, ar) => {
+        await whole(p, words(ar).open.title);
+        await expect(tableOf(p, words(ar).open.title).getByText(QPP).first()).toBeVisible();
       },
     },
     {
       name: 'portfolio-filtered',
-      signedIn: true,
-      as: 'noura',
+      ...lead,
       path: '/organisation/projects?stage=closing',
-      prepare: demo,
       ready: async (p, ar) => {
-        await rows(p);
-        await expect(p.getByText(ar ? /^يظهر مشروع واحد من أصل/ : /^Showing 1 of \d+ projects\.$/).first()).toBeVisible();
+        await whole(p, words(ar).title);
+        await expect(tile(p, words(ar).ends.one)).toBeVisible();
+        await expect(main(p).getByText(QPP)).toHaveCount(0);
       },
     },
     {
+      // What the projects can be filtered by: a panel, and on a phone the one control over the page.
       name: 'portfolio-filter-menu',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
+      ...lead,
       ready: async (p, ar) => {
-        await rows(p);
-        const phone = (p.viewportSize()?.width ?? 0) < 600;
-        if (phone) {
-          await p.getByRole('button', { name: ar ? 'تصفية المشاريع' : 'Filter the projects' }).click();
-          await expect(p.getByRole('dialog', { name: ar ? 'تصفية المشاريع' : 'Filter the projects' })).toBeVisible();
-        } else {
-          await p.getByRole('group', { name: ar ? 'تصفية المشاريع' : 'Filter the projects' }).getByRole('button', { name: ar ? 'مرحلة الإدارة' : 'Management stage' }).click();
-          await expect(p.getByRole('menuitemradio').first()).toBeVisible();
-        }
+        await projects(p, ar);
+        await main(p)
+          .getByRole('button', { name: words(ar).filter.open, exact: true })
+          .or(main(p).getByRole('button', { name: /^(What is shown|ما يظهر): / }))
+          .click();
+        await expect(p.getByRole('dialog').getByRole('radio').first()).toBeVisible();
       },
     },
     {
       name: 'portfolio-export',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
+      ...lead,
       ready: async (p, ar) => {
-        await rows(p);
-        await p.getByRole('button', { name: ar ? 'تصدير المشاريع' : 'Export the projects' }).click();
-        await expect(p.getByRole('dialog', { name: ar ? 'تصدير المشاريع' : 'Export the projects' })).toBeVisible();
+        await projects(p, ar);
+        await main(p).getByRole('button', { name: words(ar).export, exact: true }).click();
+        await expect(p.getByRole('dialog', { name: wordsOf(ar).m.portfolio.export.title }).getByRole('group').first()).toBeVisible();
       },
     },
-    {
-      name: 'portfolio-loading',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
-      before: hold('portfolio.list'),
-      ready: (p) => expect(p.locator('[aria-busy="true"]').first()).toBeVisible(),
-    },
-    {
-      name: 'portfolio-error',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
-      before: (page) => failAnswer(page, 'portfolio.list'),
-      ready: (p, ar) => expect(p.getByText(ar ? 'تعذّر تحميل المشاريع.' : 'The projects couldn’t load.')).toBeVisible({ timeout: 30_000 }),
-    },
+    { name: 'portfolio-loading', ...lead, before: hold('portfolio.list'), ready: (p) => loads(main(p)) },
+    { name: 'portfolio-error', ...lead, before: (page) => failAnswer(page, 'portfolio.list'), ready: (p, ar) => notLoaded(main(p), ar) },
     {
       name: 'portfolio-empty',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
+      ...lead,
       before: (page) => rewriteAnswer(page, 'portfolio.list', (data) => ({ ...(data as List), rows: [], total: 0, options: { stages: [], clients: [], approaches: [] } })),
-      ready: (p, ar) => expect(p.getByText(ar ? 'تظهر المشاريع هنا حين يُنشأ مشروع.' : 'Projects show here once someone creates one.')).toBeVisible({ timeout: 30_000 }),
+      ready: async (p, ar) => {
+        await whole(p, words(ar).title);
+        await expect(main(p).getByText(words(ar).empty.says)).toBeVisible();
+      },
     },
     {
       name: 'portfolio-figures-failed',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
-      before: async (page) => {
-        await changeRow('WGR', failed)(page);
-      },
-      ready: async (p) => {
-        await rows(p);
-        await expect(p.getByTestId('portfolio-failed-WGR')).toBeVisible();
+      ...lead,
+      before: changeRow('WGR', failed),
+      ready: async (p, ar) => {
+        await projects(p, ar);
+        await expect(ends(p, ar).getByRole('alert')).toBeVisible();
+        await toTop(ends(p, ar));
       },
     },
     {
@@ -209,48 +222,32 @@ export function portfolioShots(): PortfolioShot[] {
       as: 'noura',
       path: (request) => projectPath(request, 'WGR'),
       before: (page) => rewriteAnswer(page, 'portfolio.project', (data) => ({ ...(data as { row: Row }), row: failed((data as { row: Row }).row) })),
-      ready: (p) => expect(p.getByTestId('portfolio-project-failed')).toBeVisible({ timeout: 30_000 }),
+      ready: async (p, ar) => {
+        await whole(p, WGR);
+        await expect(main(p).getByText(words(ar).one.failed)).toBeVisible();
+      },
     },
     {
       name: 'portfolio-waits',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
-      before: async (page) => {
-        await changeRow('WGR', waits)(page);
-      },
+      ...lead,
+      before: changeRow('WGR', waits),
       ready: async (p, ar) => {
-        await rows(p);
-        await expect(p.getByText(ar ? 'الأرقام بانتظار مدير مشروع.' : 'Figures wait for a project manager.').first()).toBeVisible();
+        await projects(p, ar);
+        await expect(main(p).getByText(drawn(words(ar).needs.noManager)).first()).toBeVisible();
       },
     },
     {
       name: 'portfolio-too-early',
-      signedIn: true,
-      as: 'noura',
-      path: '/organisation/projects',
-      prepare: demo,
+      ...lead,
       before: changeRow('WGR', tooEarly),
       ready: async (p, ar) => {
-        await rows(p);
-        await expect(p.getByText(ar ? 'من السابق لأوانه التوقّع' : 'Too early to forecast').first()).toBeVisible();
+        await projects(p, ar);
+        await expect(ends(p, ar).getByText(slipWords(localeOf(ar)).tooEarly).first()).toBeVisible();
+        await toTop(ends(p, ar));
       },
     },
-    {
-      name: 'portfolio-project',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QPP'),
-      ready: projectReady,
-    },
-    {
-      name: 'portfolio-project-done',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QLR'),
-      ready: projectReady,
-    },
+    oneProject('QPP', QPP, 'portfolio-project'),
+    oneProject('QLR', QLR, 'portfolio-project-done'),
     {
       name: 'portfolio-project-waits',
       signedIn: true,
@@ -258,38 +255,39 @@ export function portfolioShots(): PortfolioShot[] {
       path: (request) => projectPath(request, 'WGR'),
       before: (page) =>
         rewriteAnswer(page, 'portfolio.project', (data) => ({ ...(data as { row: Row }), row: waits((data as { row: Row }).row), budget: null, manager: null })),
-      ready: (p, ar) => expect(p.getByTestId('portfolio-project-sentence')).toHaveText(ar ? 'الأرقام بانتظار مدير مشروع.' : 'Figures wait for a project manager.', { timeout: 30_000 }),
+      ready: async (p, ar) => {
+        await whole(p, WGR);
+        await expect(main(p).getByText(drawn(words(ar).needs.noManager)).first()).toBeVisible();
+      },
     },
-    {
-      name: 'portfolio-project-loading',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QPP'),
-      before: hold('portfolio.project'),
-      ready: (p, ar) => expect(p.getByRole('button', { name: ar ? 'المشاريع' : 'Projects' }).or(p.locator('[aria-busy="true"]')).first()).toBeVisible(),
-    },
-    // Phase 5's join: a project's Closure and Benefits blocks.
-    {
-      name: 'portfolio-project-closure',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QLR'),
-      ready: block('portfolio-closure'),
-    },
+    { name: 'portfolio-project-loading', signedIn: true, as: 'noura', path: (request) => projectPath(request, 'QPP'), before: hold('portfolio.project'), ready: (p) => loads(main(p)) },
+    // Phase 5's join: how closing a project stands, and its benefits.
+    oneProject('QLR', QLR, 'portfolio-project-closure', undefined, async (heading, ar) => {
+      const closure = tile(heading.page(), wordsOf(ar).m.portfolio.project.closure.title);
+      await expect(closure).toBeVisible();
+      await toTop(closure);
+    }),
     {
       name: 'portfolio-project-pack-waiting',
       signedIn: true,
       as: 'noura',
       path: (request) => projectPath(request, 'QLR'),
       before: changeProject((row) => ({ ...row, counts: { ...row.counts, packsSent: 1, packsAnswered: 0, packsAccepted: 0 } })),
-      ready: block('portfolio-closure'),
+      ready: async (p, ar) => {
+        const { title, noneSent } = wordsOf(ar).m.portfolio.project.closure;
+        await project(p, ar, QLR, title);
+        await expect(tile(p, title).getByText(noneSent)).toHaveCount(0);
+      },
     },
     {
       name: 'portfolio-project-benefits-none',
       signedIn: true,
       as: 'noura',
       path: (request) => projectPath(request, 'QPP'),
-      ready: block('portfolio-benefits'),
+      ready: async (p, ar) => {
+        const { title, none } = benefits(ar);
+        await expect((await project(p, ar, QPP, title)).getByText(like(none.replace(/\.$/, '')))).toBeVisible();
+      },
     },
     {
       name: 'portfolio-project-benefits-not-started',
@@ -297,64 +295,39 @@ export function portfolioShots(): PortfolioShot[] {
       as: 'noura',
       path: (request) => projectPath(request, 'QPP'),
       before: changeProject((row) => ({ ...row, benefits: [{ key: 'not_started', count: 3 }] })),
-      ready: block('portfolio-benefits'),
+      ready: async (p, ar) => void (await project(p, ar, QPP, benefits(ar).title)),
     },
     // Phase 5's screen review: the states it found missing.
     {
       name: 'portfolio-no-match',
-      signedIn: true,
-      as: 'noura',
+      ...lead,
       path: '/organisation/projects?status=off_track',
-      prepare: demo,
-      ready: (p, ar) => expect(p.getByText(ar ? 'لا مشروع يطابق عوامل التصفية هذه.' : 'No project matches these filters.')).toBeVisible({ timeout: 30_000 }),
+      ready: async (p, ar) => {
+        await whole(p, words(ar).title);
+        await expect(main(p).getByRole('heading', { level: 1, name: words(ar).filter.none })).toBeVisible();
+      },
     },
     {
       name: 'portfolio-refused',
-      signedIn: true,
+      ...lead,
       as: 'layla',
-      path: '/organisation/projects',
-      prepare: demo,
-      ready: (p, ar) =>
-        expect(p.getByText(ar ? 'لا يفتح هذه الصفحة إلا مالكو المؤسسة ومسؤولوها وقادة المحافظ.' : 'Only the organisation’s owners, admins and portfolio leads open this page.')).toBeVisible({ timeout: 30_000 }),
+      ready: async (p, ar) => {
+        await whole(p, words(ar).title);
+        await expect(main(p).getByText(wordsOf(ar).m.common.notFound)).toBeVisible();
+      },
     },
-    {
-      name: 'portfolio-project-registers',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QLR'),
-      ready: block('portfolio-registers'),
-    },
-    {
-      name: 'portfolio-project-more',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QPP'),
-      ready: block('portfolio-ask', true),
-    },
-    {
-      name: 'portfolio-project-no-commitment',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QPP'),
-      before: changeProject((row) => ({ ...row, counts: { ...row.counts, commitmentsOpen: 0, commitmentsDone: 0, commitmentsOverdue: 0, commitmentsLandLate: 0, commitmentsBehind: 0 } })),
-      ready: block('portfolio-commitments'),
-    },
-    {
-      name: 'portfolio-project-budget-too-early',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QPP'),
-      before: budgetTooEarly,
-      ready: block('portfolio-budget', true),
-    },
-    {
-      name: 'portfolio-project-error',
-      signedIn: true,
-      as: 'noura',
-      path: (request) => projectPath(request, 'QPP'),
-      before: (page) => failAnswer(page, 'portfolio.project'),
-      ready: (p, ar) => expect(p.getByText(ar ? 'تعذّر تحميل هذا المشروع.' : 'This project couldn’t load.')).toBeVisible({ timeout: 30_000 }),
-    },
+    oneProject('QLR', QLR, 'portfolio-project-registers', (w) => w.one.registers.name),
+    oneProject('QPP', QPP, 'portfolio-project-more', (w) => w.one.stage.name),
+    oneProject(
+      'QPP',
+      QPP,
+      'portfolio-project-no-commitment',
+      (w) => w.open.late.name,
+      saying((ar) => words(ar).open.late.nothing),
+      changeProject((row) => ({ ...row, counts: { ...row.counts, commitmentsOpen: 0, commitmentsDone: 0, commitmentsOverdue: 0, commitmentsLandLate: 0, commitmentsBehind: 0 } })),
+    ),
+    oneProject('QPP', QPP, 'portfolio-project-budget-too-early', (w) => w.one.money.name, saying((ar) => words(ar).one.money.early), budgetTooEarly),
+    { name: 'portfolio-project-error', signedIn: true, as: 'noura', path: (request) => projectPath(request, 'QPP'), before: (page) => failAnswer(page, 'portfolio.project'), ready: (p, ar) => notLoaded(main(p), ar) },
   ];
 }
 
@@ -370,9 +343,9 @@ async function archivedQlr(request: APIRequestContext): Promise<string> {
 }
 
 /**
- * Taken after the archive's shots, which archive Qamar lab results app: the Archived view with its
- * benefits counted by state (Phase 5's join; docs/closure-and-portfolio.md section 6.6), and its page
- * no longer in the portfolio.
+ * Taken after the archive's shots, which archive Qamar lab results app: the archived projects, that one
+ * opened with its benefits counted by state (Phase 5's join; docs/closure-and-portfolio.md section 6.6),
+ * and its page no longer in the portfolio.
  */
 export function portfolioArchivedShots(): PortfolioShot[] {
   return [
@@ -384,14 +357,21 @@ export function portfolioArchivedShots(): PortfolioShot[] {
       prepare: async (request) => {
         await archivedQlr(request);
       },
-      ready: (p) => expect(p.getByTestId('archived-benefits').first()).toBeVisible({ timeout: 30_000 }),
+      ready: async (p, ar) => {
+        await whole(p, words(ar).title);
+        await tile(p, words(ar).archived.kept).getByRole('button', { name: new RegExp(QLR) }).click();
+        await expect(p.getByRole('dialog', { name: QLR }).getByText(ar ? /^3 منافع/ : /^3 benefits/)).toBeVisible();
+      },
     },
     {
       name: 'portfolio-project-not-found',
       signedIn: true,
       as: 'noura',
       path: async (request) => `/organisation/projects/${await archivedQlr(request)}`,
-      ready: (p, ar) => expect(p.getByText(ar ? 'هذا المشروع ليس من المشاريع الجارية. ربما أُرشف.' : 'This project is not among the projects in progress. It may have been archived.')).toBeVisible({ timeout: 30_000 }),
+      ready: async (p, ar) => {
+        await whole(p, words(ar).title);
+        await expect(main(p).getByText(wordsOf(ar).m.common.notFound)).toBeVisible();
+      },
     },
   ];
 }

@@ -1,10 +1,11 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, confirmFacts, confirmRegisters, ensureReading, startRegisters, trpc } from './helpers';
+import { DEMO, confirmFacts, confirmRegisters, ensureReading, startRegisters, trpc, whole } from './helpers';
+import { wordsOf } from './shot-page';
 
 /**
  * The screenshot matrix's shots of custom reports (docs/reports-and-sponsor.md section 12.11): the
- * Custom view asking in words, a result with its table and labelled bars, a refusal, and a saved
- * report. Deputy's answers are the HAND-WRITTEN fixtures in fixtures/demo-reports.ts. The risks are
+ * page of one's own reports asking in words, a result with its table and labelled bars, a refusal, what a
+ * report may count, and a kept report. Deputy's answers are the HAND-WRITTEN fixtures in fixtures/demo-reports.ts. The risks are
  * those Deputy's hand-written answer drafted, confirmed as the drafting journeys leave them.
  */
 export interface CustomReportShot {
@@ -15,8 +16,8 @@ export interface CustomReportShot {
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
 
-/** Report → Reports' Custom view. */
-const CUSTOM = '/report/reports?view=custom';
+/** The page of one's own reports, which the address of the view they were before still leads to. */
+const CUSTOM = '/report/reports/custom';
 const SAVED = 'Open risks by attention';
 
 /** The confirmed risks the saved report counts; each step is skipped once done. */
@@ -37,22 +38,21 @@ async function savedReport(request: APIRequestContext): Promise<string> {
   return (await trpc<{ id: string }>(request, 'customReports.save', { projectId: DEMO.project, name: SAVED, request: SAVED, query, actionId: null }, 'mutation')).id;
 }
 
-/** The view has drawn what it asks and what is saved, past its loading state. */
+/** The page has said what it asks for, with the reports kept before beside it. */
 async function ready(page: Page, ar: boolean) {
-  await expect(page.getByRole('heading', { level: 1, name: ar ? 'تقارير المشروع' : 'Reports' })).toBeVisible();
-  // The chosen view: its segment on wider screens, the views menu's button in a phone's navigation bar.
-  const custom = ar ? 'المخصّصة' : 'Custom';
-  await expect(page.getByRole('radio', { name: custom, checked: true }).or(page.getByRole('button', { name: custom, exact: true }))).toBeVisible();
-  await expect(page.getByRole('textbox', { name: ar ? 'طلب تقرير بالكلمات' : 'Ask in words' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: ar ? 'التقارير المحفوظة' : 'Saved reports' })).toBeVisible();
+  const { customReports: c } = wordsOf(ar).m;
+  await whole(page, c.title);
+  await expect(page.getByRole('textbox', { name: c.ask.label })).toBeVisible();
+  await expect(page.getByRole('heading', { name: c.saved.title, exact: true })).toBeVisible();
 }
 
 /** Asks in words, as the project manager does, and waits for what comes back. */
 async function asked(page: Page, ar: boolean, words: string) {
+  const { customReports: c } = wordsOf(ar).m;
   await ready(page, ar);
-  await page.getByRole('textbox', { name: ar ? 'طلب تقرير بالكلمات' : 'Ask in words' }).fill(words);
-  await page.getByRole('button', { name: ar ? 'سؤال النائب' : 'Ask Deputy', exact: true }).click();
-  await expect(page.getByText(ar ? 'يقرأ النائب سؤالك…' : 'Deputy is reading your question…')).toBeHidden({ timeout: 30_000 });
+  await page.getByRole('textbox', { name: c.ask.label }).fill(words);
+  await page.getByRole('button', { name: c.ask.button, exact: true }).click();
+  await expect(page.getByText(c.ask.working)).toBeHidden({ timeout: 30_000 });
 }
 
 export function customReportShots(): CustomReportShot[] {
@@ -77,6 +77,19 @@ export function customReportShots(): CustomReportShot[] {
       ready: async (p, ar) => {
         await asked(p, ar, 'Show each person’s overtime');
         await expect(p.getByTestId('custom-refusal')).toBeVisible();
+      },
+    },
+    {
+      // What a report may count, chosen one by one instead of asked for in words.
+      name: 'custom-report-choose',
+      signedIn: true,
+      path: CUSTOM,
+      prepare: risksConfirmed,
+      ready: async (p, ar) => {
+        const { customReports: c } = wordsOf(ar).m;
+        await ready(p, ar);
+        await p.getByRole('button', { name: c.ask.choose, exact: true }).click();
+        await expect(p.getByRole('dialog', { name: c.form.title }).getByRole('checkbox').first()).toBeVisible();
       },
     },
     {

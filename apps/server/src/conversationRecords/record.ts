@@ -18,7 +18,7 @@ import { requireManager } from '../access';
 import { addBacklogItem } from '../agile/addItem';
 import type { Reader } from '../conversation/reader';
 import { createDecision, decide, type Acting } from '../decisions/record';
-import { recordRequest } from '../decisions/requests';
+import { recordRequest, requireClientAsked } from '../decisions/requests';
 import { addTask, addTaskLink, requireOwedParty, taskFacts } from '../plan/addTask';
 import { addEntry } from '../registers/addEntry';
 import { recordViews, type RecordView } from './load';
@@ -64,7 +64,7 @@ export async function linkMessage(tx: Tx, who: Reader, input: About & Press & { 
 /** "Propose it": puts what a message says before the managers, as the sheet holds it. */
 export async function proposeRecord(tx: Tx, who: Reader, input: Press & { messageId: string; again: boolean; draft: RecordDraft }): Promise<{ id: string }> {
   const s = await sourceOf(tx, who, { messageId: input.messageId, proposalId: null });
-  requireAsked(s, input.draft);
+  await requireAsked(tx, who, s, input.draft);
   return (
     await tx.execute<{ id: string }>(
       sql`select app.propose_record(${who.projectId}, ${input.messageId}, ${input.draft.kind}, ${JSON.stringify(input.draft.fields)}::jsonb, ${input.pressId}, ${input.again}, ${input.mark}) as id`,
@@ -82,9 +82,10 @@ export async function undoRecord(tx: Tx, who: Reader, input: { proposalId: strin
 }
 
 /** A client request is the words of the client's person, and of the one who said them: a vendor's would stand in the change log as the client's (docs/conversation.md section 6.2). */
-function requireAsked(s: Source, draft: RecordDraft): void {
+async function requireAsked(tx: Tx, who: Reader, s: Source, draft: RecordDraft): Promise<void> {
   if (draft.kind !== 'request') return;
-  if (s.speaker?.side !== 'client' || s.speaker.id !== draft.fields.fromPersonId) throw refuse('notFromClient');
+  if (!s.speaker || s.speaker.id !== draft.fields.fromPersonId) throw refuse('notFromClient');
+  await requireClientAsked(tx, who.projectId, s.speaker.id);
 }
 
 /**
@@ -153,7 +154,7 @@ async function make(tx: Tx, who: Reader, act: Acting & { deputy: boolean }, s: S
       return (await addEntry(tx, act, { projectId, kind: draft.kind, entry, fields, tags: [], scope: 'project' })).id;
     }
     case 'request':
-      requireAsked(s, draft);
+      await requireAsked(tx, who, s, draft);
       return (await recordRequest(tx, act, { projectId, ...draft.fields, origin: 'client', language })).id;
   }
 }

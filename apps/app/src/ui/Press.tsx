@@ -54,8 +54,8 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
   };
   const { onKeyDown } = rest as { onKeyDown?: (e: KeyboardEvent & GestureResponderEvent) => void };
   const does = useNow((e: GestureResponderEvent) => {
-    if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
-    pressed.note(own, null, whereOf(e));
+    if (pressed.twice(own, whenOf(e), rest)) return e.preventDefault();
+    pressed.note(own, null, whereOf(e), rest);
     onPress?.(e);
   });
   const press = onPress && does;

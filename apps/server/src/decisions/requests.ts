@@ -7,7 +7,7 @@
  * to assess it by from the contract's rule for requests and opens its decision with the three options it words;
  * Deputy, when set up, is asked to read it against the contract.
  */
-import type { ChangeOrigin } from '@almodeer/domain';
+import { asksAsClient, type ChangeOrigin, type PartyKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { requireManager } from '../access';
@@ -28,8 +28,20 @@ export interface NewRequest {
   language: 'en' | 'ar';
 }
 
+/**
+ * A client's request names a person of the client's, or nobody (docs/spaces-and-registers.md section 6.5): the one check, for a
+ * request recorded or changed on the Changes page and for what is said in the conversation. Whoever isn't on the project is
+ * refused as a stranger to it is.
+ */
+export async function requireClientAsked(tx: Tx, projectId: string, personId: string | null): Promise<void> {
+  if (!personId) return;
+  const row = (await tx.execute<{ side: PartyKind }>(sql`select pa.kind::text as side from person pe join party pa on pa.id = pe.party_id where pe.id = ${personId} and pe.project_id = ${projectId}`)).rows[0];
+  if (!asksAsClient(row?.side ?? null)) throw bad('notFromClient');
+}
+
 export async function recordRequest(tx: Tx, who: Acting & { deputy: boolean }, input: NewRequest): Promise<{ id: string; number: number; assessBy: string | null }> {
   await requireManager(tx, input.projectId);
+  if (input.origin === 'client') await requireClientAsked(tx, input.projectId, input.fromPersonId);
   const today = await todayOf(tx, input.projectId, who.pinned);
   if (input.receivedOn > today) throw bad('dateInFuture');
   const assess = await assessmentFor(tx, input.projectId, input.receivedOn);
