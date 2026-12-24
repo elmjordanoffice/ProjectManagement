@@ -18,7 +18,7 @@ export interface MoneyLine {
 }
 
 export interface MoneyEnds {
-  /** What the work would cost if the rest is on budget, and at the cost so far: nothing while it is too early to say. */
+  /** What the work would cost if the rest is on budget, and if costs carry on: nothing while it is too early to say. */
   planMinor: bigint | null;
   paceMinor: bigint | null;
 }

@@ -5,7 +5,7 @@ import { useLook, Words } from '../kit';
 import type { BudgetSummary } from './contract';
 import { Bits } from './Bits';
 
-/** What the work cost beside what it is worth, each figure at its own bar, and how the project ends if the rest costs the same way. */
+/** What the work cost beside what it is worth, each figure at its own bar, and how the project ends if costs carry on. */
 export function Money({ at, budget: { forecast: f, money } }: { at: HealthAt; budget: BudgetSummary }) {
   const { locale } = useLook();
   const w = healthPageWords(locale).money;

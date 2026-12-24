@@ -41,7 +41,7 @@ describe('an area’s one reason', () => {
     expect(said(healthWhy(at('en'), finish, false))).toBe('99 days late at the pace so far');
     expect(red(healthWhy(at('en'), finish, false))).toBe('99 days late');
     expect(said(healthWhy(at('ar'), finish, false))).toBe('متأخر 99 يومًا بالوتيرة الحالية');
-    expect(said(healthWhy(at('en'), over, false))).toBe('SAR 308,654 over if the rest costs the same');
+    expect(said(healthWhy(at('en'), over, false))).toBe('SAR 308,654 over if costs carry on');
     expect(red(healthWhy(at('en'), over, false))).toBe('SAR 308,654 over');
   });
 

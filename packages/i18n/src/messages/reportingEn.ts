@@ -38,7 +38,7 @@ export const reportingEn = {
     two_dates: 'The contract gives two dates for it, and the earlier counts until one is kept.',
     duty_missed: '{duty} was due on {due} and is not marked done.',
     payment_overdue: '{payment}, {amount}, was due on {date} and is not marked paid.',
-    cost_forecast_over: 'At the rate so far the work would cost {forecast}, above the budget of {budget}, since {date}.',
+    cost_forecast_over: 'Since {date}, the work would cost {forecast} if costs carry on as they have so far, above the budget of {budget}.',
     owed_work_at_risk: plural({
       one: '1 commitment owed to another party or carrying a contract date has its owner’s latest answer at risk or will miss: {names}.',
       other: '{count} commitments owed to another party or carrying a contract date have their owner’s latest answer at risk or will miss: {names}.',
@@ -47,7 +47,7 @@ export const reportingEn = {
     named: '{task} ({owners})',
     /** A reason that had to hold, still counting on days it no longer holds (section 9.4). */
     likelyBack: 'The likely finish was after the contract date, {contract}, from {date}. It has been on or before it since {back}, and this stops counting from {clears} if that lasts.',
-    costBack: 'At the rate so far the work would have cost more than the budget from {date}. It has been within the budget since {back}, and this stops counting from {clears} if that lasts.',
+    costBack: 'From {date}, the work would have cost more than the budget if costs had carried on as they were. It has been within the budget since {back}, and this stops counting from {clears} if that lasts.',
     owedBack: 'Commitments owed to another party or carrying a contract date were reported at risk from {date}. None has been since {back}, and this stops counting from {clears} if that lasts.',
   },
   /** Where the sponsor's, the team's and observers' words differ from the managers' (section 9.2). */
@@ -59,7 +59,7 @@ export const reportingEn = {
     }),
     /** For readers outside app.budget_summary (team members, observers): no amount. */
     spent_over_budget: 'The costs entered are more than the whole budget.',
-    cost_forecast_over: 'At the rate so far the work would cost more than the budget, since {date}.',
+    cost_forecast_over: 'Since {date}, the work would cost more than the budget if costs carry on as they have so far.',
   },
   /** "How this status is set", the same on every screen (section 9.3). */
   rule: {
@@ -163,13 +163,13 @@ export const reportingEn = {
   },
   /** Budget spent against work done, and the forecast to completion (section 7). */
   budget: {
-    sentence: '{spent} spent for work worth {earned}. At the rate so far the work will cost {forecast}, against a budget of {budget}.',
+    sentence: '{spent} spent for work worth {earned}. If costs carry on as they have so far, the work will cost {forecast}, against a budget of {budget}.',
     sentenceAsBudgeted: '{spent} spent for work worth {earned}, against a budget of {budget}.',
     /** A forecast above the budget: likely, and not spent. Money spent past it reads the Budget page's own "Over budget by". */
     overBy: 'Likely to go over by {amount} at the pace so far',
     /** The forecast's answer alone, under the bars of Plan → Budget, whose title already gives what is spent and what the work done is worth. */
-    forecastOver: 'At the rate so far the work will cost {forecast}, {over} over the budget.',
-    forecastWithin: 'At the rate so far the work will cost {forecast}, within the budget of {budget}.',
+    forecastOver: 'If costs carry on as they have so far, the work will cost {forecast}, {over} over the budget.',
+    forecastWithin: 'If costs carry on as they have so far, the work will cost {forecast}, within the budget of {budget}.',
     asBudgeted: '{amount} if the rest goes as budgeted',
     /** {one} is one whole unit of the currency as an amount ("SAR 1.00"); in Arabic, the currency's word ("ريال"). */
     rate: '{one} of work has cost {rate}',
@@ -177,7 +177,7 @@ export const reportingEn = {
     noLinesManagers: 'Add budget lines, or import them from finance’s spreadsheet, to compare spending with work done.',
     noLinesSponsor: 'No budget has been entered yet.',
     noCosts: 'No costs entered yet.',
-    tooEarly: 'Too early to forecast at the rate so far: work done is below 5% of the budget.',
+    tooEarly: 'Too early to say what the work will cost: work done is below 5% of the budget.',
   },
   /** The seven health rings, for the managers only (section 5). */
   rings: {

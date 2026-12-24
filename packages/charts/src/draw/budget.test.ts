@@ -16,7 +16,7 @@ const LINES: BudgetCut[] = [
 const BUDGET = 3_600_000;
 const ENDS: BudgetEnds = { plan: 3_632_100, pace: 3_908_654 };
 
-const said = (piece: BudgetPiece) => (piece.is === 'line' ? (NAMES[piece.id] ?? 'A line of the budget') : { budget: 'The budget SAR 3.6M', plan: 'SAR 3.63M if the rest is on budget', pace: 'Over if the rest costs the same as so far', rest: 'Nine more' }[piece.is]);
+const said = (piece: BudgetPiece) => (piece.is === 'line' ? (NAMES[piece.id] ?? 'A line of the budget') : { budget: 'The budget SAR 3.6M', plan: 'SAR 3.63M if the rest is on budget', pace: 'Over if costs carry on', rest: 'Nine more' }[piece.is]);
 const penOf = (k: number): BudgetPen => ({
   width: (piece) => Math.ceil(estimateTextWidth(said(piece), 14 * k)),
   height: (piece, room) => Math.ceil(estimateTextWidth(said(piece), 14 * k) / room) * 20 * k,

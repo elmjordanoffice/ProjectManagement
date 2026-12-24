@@ -324,7 +324,7 @@ export const reportsAr: typeof reportsEn = {
     spent: 'المصروف',
     workDone: 'قيمة العمل المنجز',
     asBudgeted: 'إذا جرى الباقي وفق الميزانية',
-    forecast: 'بمعدل الإنفاق الحالي',
+    forecast: 'إذا استمرت التكاليف هكذا',
     costsTo: 'التكاليف مسجّلة حتى',
     workDoneCount: 'العمل المنجز',
     workNextCount: 'العمل المستحق تاليًا',
@@ -353,7 +353,7 @@ export const reportsAr: typeof reportsEn = {
     spent: 'أُنفق {amount}',
     earned: 'عمل قيمته {amount}',
     budget: 'الميزانية {amount}',
-    forecast: 'بمعدل الإنفاق الحالي: {amount}',
+    forecast: 'إذا استمرت التكاليف هكذا: {amount}',
   },
   titles: {
     dated: '{kind}، {date}',

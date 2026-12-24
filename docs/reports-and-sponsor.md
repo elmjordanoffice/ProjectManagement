@@ -362,15 +362,15 @@ Answers "Is spending matching progress?" for the internal cost budget (E8). Step
 
 Two figures, each from a stated assumption, as the finish forecast has:
 - **If the rest goes as budgeted** «إذا جرى الباقي وفق الميزانية»: spent, plus the budget not yet earned (budget minus work done).
-- **At the rate so far** «بمعدل الإنفاق الحالي»: spent, plus the budget not yet earned scaled by what each riyal of work has cost so far (spent divided by work done). When spending has bought more work than budgeted, the budget's own rate is used, so the forecast never assumes the rest will cost less than budgeted. This is **the forecast** the visual draws and the status rule reads.
+- **If costs carry on as they have so far** «إذا استمرت التكاليف على معدلها الحالي»: spent, plus the budget not yet earned scaled by what each riyal of work has cost so far (spent divided by work done). When spending has bought more work than budgeted, the budget's own rate is used, so the forecast never assumes the rest will cost less than budgeted. This is **the forecast** the visual draws and the status rule reads.
 
 In earned-value terms, these are the estimate at completion with the remaining work at budgeted rates, and with it at the cost performance so far. The interface uses the words above and never the abbreviations (`docs/spaces-and-registers.md` section 19).
 
 ### 7.3 What the reader sees
 
-- **The sentence:** "SAR {spent} spent for work worth SAR {earned}. At the rate so far the work will cost SAR {forecast}, against a budget of SAR {budget}." «أُنفق {spent} ريال مقابل عمل قيمته {earned} ريال. وبمعدل الإنفاق الحالي ستبلغ التكلفة {forecast} ريال، والميزانية {budget} ريال.»
+- **The sentence:** "SAR {spent} spent for work worth SAR {earned}. If costs carry on as they have so far, the work will cost SAR {forecast}, against a budget of SAR {budget}." «أُنفق {spent} ريال مقابل عمل قيمته {earned} ريال. وإذا استمرت التكاليف على معدلها الحالي فستبلغ التكلفة {forecast} ريال، والميزانية {budget} ريال.»
 - **The visual** is budget against work done (`docs/design-system.md` section 14.4): spent in ink, work done in `ink-muted`, the forecast as a dashed continuation of spending, the budget as the scale. The gap where spending runs ahead of work done is neutral and said in words; it turns amber only while the status rule counts a budget reason (section 9.2). The part of the forecast past the budget is red, with "Likely to go over by SAR {amount} at the pace so far" «يُرجَّح تجاوز الميزانية بمبلغ {amount} ريال بالوتيرة الحالية»: a forecast is not money spent. "Over budget by SAR {amount}" «تجاوز الميزانية بـ{amount} ريال» is said only when what is spent is above the budget. On Plan → Budget, while the forecast is over and no line is, the line that drives it most stands under it: "No line has spent more than its budget so far. {line} has spent SAR {amount} more than its work is worth." On desktop the two measures are lines over time, drawn from status snapshots once there are two on different days; until then desktop draws the two bars.
-- **On Plan → Budget,** whose title is step 3b's sentence of what is spent and what the work done is worth, the line under the bars gives the forecast's answer alone, so the two never repeat each other: "At the rate so far the work will cost SAR {forecast}, SAR {amount} over the budget." «بمعدل الإنفاق الحالي ستبلغ التكلفة {forecast} ريال، فتتجاوز الميزانية بمبلغ {amount} ريال.», or "…, within the budget of SAR {budget}." «…، في حدود الميزانية البالغة {budget} ريال.»
+- **On Plan → Budget,** whose title is step 3b's sentence of what is spent and what the work done is worth, the line under the bars gives the forecast's answer alone, so the two never repeat each other: "If costs carry on as they have so far, the work will cost SAR {forecast}, SAR {amount} over the budget." «إذا استمرت التكاليف على معدلها الحالي فستبلغ التكلفة {forecast} ريال، فتتجاوز الميزانية بمبلغ {amount} ريال.», or "…, within the budget of SAR {budget}." «…، في حدود الميزانية البالغة {budget} ريال.»
 - **The detail:** "SAR {as budgeted} if the rest goes as budgeted" «{as budgeted} ريال إذا جرى الباقي وفق الميزانية»; "SAR 1.00 of work has cost SAR {rate}" «كلّف كل ريال من العمل {rate} ريال»; "Costs entered up to {date}" «التكاليف مسجّلة حتى {date}».
 - **Amounts** appear exactly as elsewhere in the product (SAR 406,500.00), never shortened.
 
@@ -381,7 +381,7 @@ In earned-value terms, these are the estimate at completion with the remaining w
 | No budget line, for the managers | The empty state: "Add budget lines, or import them from finance's spreadsheet, to compare spending with work done." | «أضف بنود الميزانية، أو استوردها من جدول الإدارة المالية، لتقارن الإنفاق بالعمل المنجز.» |
 | No budget line, for the sponsor | "No budget has been entered yet." | «لم تُدخَل الميزانية بعد.» |
 | Lines but no cost | Work done alone: "No costs entered yet." | «لم تُسجَّل أي تكاليف بعد.» |
-| Work done below 5% of the budget | Spent, work done and the "as budgeted" figure, with "Too early to forecast at the rate so far: work done is below 5% of the budget." | «من السابق لأوانه التوقّع بمعدل الإنفاق الحالي: قيمة العمل المنجز أقل من 5% من الميزانية.» |
+| Work done below 5% of the budget | Spent, work done and the "as budgeted" figure, with "Too early to say what the work will cost: work done is below 5% of the budget." | «من السابق لأوانه توقّع التكلفة النهائية: قيمة العمل المنجز أقل من 5% من الميزانية.» |
 
 ### 7.5 The demo
 
@@ -391,7 +391,7 @@ From step 3b's seeded lines and costs (`docs/spaces-and-registers.md` section 18
 - if the rest goes as budgeted: SAR 3,632,100.00, which is SAR 32,100.00 over the budget;
 - at the rate so far: SAR 3,908,653.85, which is SAR 308,653.85 over the budget.
 
-Layla and Omar read: "SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00." The forecast past the budget is red, with "Likely to go over by SAR 308,653.85 at the pace so far". Plan → Budget adds "No line has spent more than its budget so far. Design has spent SAR 33,600.00 more than its work is worth."
+Layla and Omar read: "SAR 406,500.00 spent for work worth SAR 374,400.00. If costs carry on as they have so far, the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00." The forecast past the budget is red, with "Likely to go over by SAR 308,653.85 at the pace so far". Plan → Budget adds "No line has spent more than its budget so far. Design has spent SAR 33,600.00 more than its work is worth."
 
 After journey R5 imports SAR 64,000.00 on Build and integrate, spent is SAR 470,500.00 and the forecast at the rate so far becomes SAR 4,524,038.46.
 
@@ -469,7 +469,7 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 | `contract_date_missed`, any other task | {task} was due on {date} ({source}) and is not done. | كان موعد {task} في {date} ({source})، ولم يُنجَز بعد. |
 | `duty_missed` | {duty} was due on {date} (Clause {clause}) and is not marked done. | كان موعد {duty} في {date} (البند {clause})، ولم يُسجَّل منجزًا. |
 | `payment_overdue` | {payment request}, SAR {amount}, was due on {date} and is not marked paid. | كان سداد {payment request}، وقدره {amount} ريال، مستحقًا في {date}، ولم يُسجَّل مدفوعًا. |
-| `cost_forecast_over` | At the rate so far the work would cost SAR {forecast}, above the budget of SAR {budget}, since {date}. | منذ {date}، وبمعدل الإنفاق الحالي، تبلغ تكلفة العمل {forecast} ريال، فتتجاوز الميزانية البالغة {budget} ريال. |
+| `cost_forecast_over` | Since {date}, the work would cost SAR {forecast} if costs carry on as they have so far, above the budget of SAR {budget}. | منذ {date}، وإذا استمرت التكاليف على معدلها الحالي، تبلغ تكلفة العمل {forecast} ريال، فتتجاوز الميزانية البالغة {budget} ريال. |
 | `owed_work_at_risk` | {n} commitments owed to another party or carrying a contract date have their owner's latest answer at risk or will miss: {names, each with its owner}. | آخرُ تقدير للمسؤول «في خطر» أو «سيتأخر»: {n التزام} من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها ({names}). |
 
 **Where other readers' words differ.** Everyone else who reads the status (the sponsor, team members and observers) reads the same words, except:
@@ -479,7 +479,7 @@ The word always shows with its stone (`docs/design-system.md` section 3.2). The 
 | `payment_overdue` | A payment the client owes has been overdue since {date}. | على العميل دفعة فات موعد سدادها منذ {date}. |
 | `owed_work_at_risk` | {n} commitments owed to another party or carrying a contract date have been reported at risk for 5 working days or more. | في خطر منذ 5 أيام عمل أو أكثر، بحسب ما أُفيد: {n التزام} من الالتزامات المستحقة لطرف آخر أو التي يحدد العقد موعدها. |
 | `spent_over_budget`, for every reader outside `app.budget_summary` (team members, observers) | The costs entered are more than the whole budget. | تجاوزت التكاليف المسجّلة الميزانية كلها. |
-| `cost_forecast_over`, for the same readers | At the rate so far the work would cost more than the budget, since {date}. | منذ {date}، وبمعدل الإنفاق الحالي، تتجاوز تكلفة العمل الميزانية. |
+| `cost_forecast_over`, for the same readers | Since {date}, the work would cost more than the budget if costs carry on as they have so far. | منذ {date}، وإذا استمرت التكاليف على معدلها الحالي، تتجاوز تكلفة العمل الميزانية. |
 
 The two cost reasons carry their amounts only for readers of `app.budget_summary`, the managers and the sponsor. Every other reader gets the wording above, with no amount, and the server never sends them one (`docs/architecture.md` sections 3.9 and 4.1).
 

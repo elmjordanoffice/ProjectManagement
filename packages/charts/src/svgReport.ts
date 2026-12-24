@@ -136,7 +136,7 @@ export interface BudgetForecastWords {
   earned: string;
   /** "Budget SAR 3,600,000.00". */
   budget: string;
-  /** "At the rate so far: SAR 3,908,653.85"; null without a forecast. */
+  /** "If costs carry on: SAR 3,908,653.85"; null without a forecast. */
   forecast: string | null;
   /** "Likely to go over by SAR 308,653.85 at the pace so far", in red, when the forecast is past the budget, or "Over budget by" when the spending is. */
   over: string | null;

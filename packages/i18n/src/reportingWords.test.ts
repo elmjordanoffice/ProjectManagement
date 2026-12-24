@@ -103,10 +103,10 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(plain(reasonLines('ar', r.reasons[0]!, 'sponsor', { money: SAR })[0]!)).toBe('كان موعد Solution design accepted في 7 مارس 2027 (Annex B, M2)، ولم يُنجَز ولم يُقبَل بعد.');
     expect(r.building.flatMap((b) => reasonLines('en', b, 'manager', { money: SAR }))).toEqual([
       'The likely finish at the pace so far, 8 December 2027, has been after the contract date, 31 August 2027, since 10 March 2027.',
-      'At the rate so far the work would cost SAR 3,908,653.85, above the budget of SAR 3,600,000.00, since 10 March 2027.',
+      'Since 10 March 2027, the work would cost SAR 3,908,653.85 if costs carry on as they have so far, above the budget of SAR 3,600,000.00.',
     ]);
     // Team members and observers read the cost reason without an amount.
-    expect(reasonLines('en', r.building[1]!, 'other', { money: SAR })).toEqual(['At the rate so far the work would cost more than the budget, since 10 March 2027.']);
+    expect(reasonLines('en', r.building[1]!, 'other', { money: SAR })).toEqual(['Since 10 March 2027, the work would cost more than the budget if costs carry on as they have so far.']);
   });
 
   it('forecasts "Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan." (section 6.4)', async () => {
@@ -177,8 +177,8 @@ describe('the seeded patient portal on 10 March 2027', () => {
     const seed = await seedProject();
     const w = budgetWords('en', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor');
     expect(w).toEqual({
-      sentence: 'SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
-      forecastLine: 'At the rate so far the work will cost SAR 3,908,653.85, SAR 308,653.85 over the budget.',
+      sentence: 'SAR 406,500.00 spent for work worth SAR 374,400.00. If costs carry on as they have so far, the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
+      forecastLine: 'If costs carry on as they have so far, the work will cost SAR 3,908,653.85, SAR 308,653.85 over the budget.',
       overBy: 'Likely to go over by SAR 308,653.85 at the pace so far',
       asBudgeted: 'SAR 3,632,100.00 if the rest goes as budgeted',
       rate: 'SAR 1.00 of work has cost SAR 1.09',
@@ -186,7 +186,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     });
     expect(budgetWords('ar', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor').rate).toBe('كلّف كل ريال من العمل 1.09 ريال');
     expect(budgetWords('ar', budgetForecast({ ...seed.budget, digits: 2 }), SAR, 'sponsor').sentence).toBe(
-      'أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال. وبمعدل الإنفاق الحالي ستبلغ التكلفة 3,908,653.85 ريال، والميزانية 3,600,000.00 ريال.',
+      'أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال. وإذا استمرت التكاليف على معدلها الحالي فستبلغ التكلفة 3,908,653.85 ريال، والميزانية 3,600,000.00 ريال.',
     );
   });
 

@@ -192,7 +192,7 @@ export const healthDatesTitle = (at: HealthAt, n: number): string => counted(at,
 /** The heading over what the work cost: how much more than the work done was planned to. */
 export const healthMoneyTitle = (at: HealthAt, moreMinor: bigint): string => interpolate(healthPageWords(at.locale).money.title, { amount: slipSum(at.locale, moreMinor, at.money.digits, at.money.currency) });
 
-/** Where the budget ends if the rest costs the same way, over it in red. */
+/** Where the budget ends if costs carry on, over it in red. */
 export const healthMoneyEnds = (at: HealthAt, overMinor: bigint): SlipBit[] => around(healthPageWords(at.locale).money.ends, 'over', overSum(at, overMinor));
 
 /** The one act that helps a check most: "Check the first one". */

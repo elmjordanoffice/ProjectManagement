@@ -313,7 +313,7 @@ export const reportsEn = {
     spent: 'Spent',
     workDone: 'Work done',
     asBudgeted: 'If the rest goes as budgeted',
-    forecast: 'At the rate so far',
+    forecast: 'If costs carry on',
     costsTo: 'Costs entered up to',
     workDoneCount: 'Work finished',
     workNextCount: 'Work due next',
@@ -345,7 +345,7 @@ export const reportsEn = {
     spent: '{amount} spent',
     earned: '{amount} of work done',
     budget: 'Budget {amount}',
-    forecast: 'At the rate so far: {amount}',
+    forecast: 'If costs carry on: {amount}',
   },
   /** The report's title, as composed. */
   titles: {
