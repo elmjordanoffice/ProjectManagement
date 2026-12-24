@@ -73,7 +73,7 @@ function Desk({ page }: { page: BacklogPage }) {
   const [typing, setTyping] = useState(false);
   const area = useRef<ComponentRef<typeof View>>(null);
   const itemOpen = params.item ?? null;
-  const [said, hush] = useHeard(!itemOpen && !open);
+  const [said, hush] = useHeard(!itemOpen);
   const exports = useExport();
   const phone = layout === 'phone';
   const nothing = page.sentence.case === 'empty';

@@ -74,7 +74,7 @@ export function ItemRows({ items, page, label, column = false }: { items: readon
           </Words>
         ) : null;
         return (
-          <View key={item.id} role="listitem" style={[LEVEL, { borderTopWidth: i || column ? 1 : 0, borderColor: c.hair, paddingVertical: 10 }, wide ? { flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 56 } : { gap: 6 }]}>
+          <View key={item.id} role="listitem" style={[{ borderTopWidth: i || column ? 1 : 0, borderColor: c.hair, paddingVertical: 10 }, wide ? { flexDirection: 'row', alignItems: 'center', gap: 20, minHeight: 56 } : { gap: 6 }]}>
             <View style={wide ? { width: 172 } : null}>
               <SizeRow item={item} w={w} kept={!wide} />
             </View>
