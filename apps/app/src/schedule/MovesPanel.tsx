@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
-import { interpolate } from '@almodeer/i18n';
+import { interpolate, type ScheduleWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useMovingWorkList } from '../drawings';
 import { useLook } from '../kit/look';
 import { ListPanel } from '../kit/parts';
 import type { PlanSnapshot } from '../plan/data';
-import { day } from '../plan/format';
 import { movedIn } from '../plan/moved';
 import { useMoveGroups } from '../plan/moveGroups';
 import { initialsOf } from '../ui/initials';
@@ -14,8 +13,8 @@ import { rowsOf } from './work';
 type Preview = AppRouterOutputs['plan']['moveUnfinishedPreview'];
 
 /** What the move would do, by name: every task that moves and where it goes, the contract dates missed by it, and the work that a date of its own holds. */
-export function MovesPanel({ preview, snapshot, onOpen, onClose }: { preview: Preview; snapshot: PlanSnapshot; onOpen: (taskId: string) => void; onClose: () => void }) {
-  const { locale, m } = useLook();
+export function MovesPanel({ preview, snapshot, w, onOpen, onClose }: { preview: Preview; snapshot: PlanSnapshot; w: ScheduleWords; onOpen: (taskId: string) => void; onClose: () => void }) {
+  const { m } = useLook();
   const { today, planEnd } = preview;
   const rows = useMemo(() => rowsOf(snapshot), [snapshot]);
   const open = (id: string) => ({ onPress: () => onOpen(id) });
@@ -35,9 +34,9 @@ export function MovesPanel({ preview, snapshot, onOpen, onClose }: { preview: Pr
   const { before, following } = movedIn(preview);
   const { groups, note, ...list } = useMovingWorkList({ today, rows: before.map(rowOf), following: following.map(rowOf) });
   // How each of what was planned before today goes on; the rest only follow, which stands over them.
-  const how = new Map(before.map((x) => [x.taskId, interpolate({ starts: m.plan.moveStarts, resumes: m.plan.moveResumes, follows: m.plan.moveFollows }[x.how], { date: day(locale, preview.from) })]));
+  const how = new Map(before.map((x) => [x.taskId, interpolate({ starts: m.plan.moveStarts, resumes: m.plan.moveResumes, follows: m.plan.moveFollows }[x.how], { date: w.day(preview.from) })]));
   const told = groups.map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, note: [item.note, how.get(item.id)].filter(Boolean).join(' · ') || undefined })) }));
-  const more = useMoveGroups(preview, open);
-  const ends = planEnd.before === planEnd.after ? null : interpolate(m.plan.movePlanEnd, { before: day(locale, planEnd.before), after: day(locale, planEnd.after) });
+  const more = useMoveGroups(preview, open, w.day);
+  const ends = planEnd.before === planEnd.after ? null : interpolate(m.plan.movePlanEnd, { before: w.day(planEnd.before), after: w.day(planEnd.after) });
   return <ListPanel {...list} note={[note, ends].filter(Boolean).join(' ')} groups={[...told, ...more]} open onClose={onClose} />;
 }
