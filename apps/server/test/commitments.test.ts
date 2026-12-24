@@ -609,3 +609,74 @@ describe('an answer taken back', () => {
     await expect(api('yousef').commitments.takeBack.mutate({ projectId: P, checkinId })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
   });
 });
+
+describe('an answer given without a connection, which comes once the device has one again', () => {
+  const HOUR = 3_600_000;
+  const on = (name: string) => ({ projectId: P, taskId: task(name) });
+  /** What is recorded of a piece for one person, oldest first, with the day each was given. */
+  const recorded = async (name: string, who: string) =>
+    (await owner.query('select confidence, note, checked_on::text as day, expected_on::text as lands from commitment_checkin where task_id = $1 and person_id = $2 order by created_at', [task(name), person(who)])).rows as {
+      confidence: string;
+      note: string | null;
+      day: string;
+      lands: string | null;
+    }[];
+  const refusedAs = (why: string) => (e: unknown) => message(e) === why;
+
+  it('is recorded once, however often the device sends it for want of an answer, also twice at the same moment', async () => {
+    const [piece, yousef] = [on('Hypercare support'), person('Yousef')];
+    const before = (await recorded('Hypercare support', 'Yousef')).length;
+    const answer = { ...piece, personId: yousef, confidence: 'at_risk' as const, note: 'The test server is full.', waited: { by: DEMO.users.yousef.id, ms: HOUR, percent: 0 } };
+    const both = await Promise.all([api('yousef').commitments.checkIn.mutate(answer), api('yousef').commitments.checkIn.mutate(answer)]);
+    const third = await api('yousef').commitments.checkIn.mutate({ ...answer, waited: { ...answer.waited, ms: HOUR + 5000 } });
+    expect(new Set([...both, third].map((said) => said.checkinId)).size).toBe(1);
+    expect(await recorded('Hypercare support', 'Yousef')).toHaveLength(before + 1);
+    // The day it lands is another answer to the same question, and is sent the same way.
+    const lands = { ...piece, personId: yousef, expectedOn: '2027-09-01', waited: { by: DEMO.users.yousef.id, ms: 0, percent: 0 } };
+    const first = await api('yousef').commitments.expectLanding.mutate(lands);
+    expect(await api('yousef').commitments.expectLanding.mutate({ ...lands, waited: { ...lands.waited, ms: 2000 } })).toEqual(first);
+    expect((await recorded('Hypercare support', 'Yousef')).slice(before + 1)).toMatchObject([{ confidence: 'will_miss', lands: '2027-09-01' }]);
+  });
+
+  it('never goes over something newer: another answer, work that is done, or a share somebody has changed', async () => {
+    const [piece, yousef] = [on('Hypercare support'), person('Yousef')];
+    const waited = { by: DEMO.users.yousef.id, ms: HOUR, percent: 0 };
+    const before = await recorded('Hypercare support', 'Yousef');
+    // The last answer was recorded a moment ago, and this one is an hour old.
+    await expect(api('yousef').commitments.checkIn.mutate({ ...piece, personId: yousef, confidence: 'sure', waited })).rejects.toSatisfy(refusedAs('answeredSince'));
+    expect(await recorded('Hypercare support', 'Yousef')).toEqual(before);
+
+    const envs = { ...on('Set up development'), personId: person('Tariq') };
+    const { percentComplete, version } = (await api('layla').plan.get.query({ projectId: P })).tasks.find((t) => t.id === envs.taskId)!;
+    const told = { ...envs, confidence: 'likely' as const, percent: 90, waited: { by: DEMO.users.layla.id, ms: 0, percent: percentComplete } };
+    await expect(api('layla').commitments.checkIn.mutate({ ...told, waited: { ...told.waited, percent: percentComplete + 1 } })).rejects.toSatisfy(refusedAs('answeredSince'));
+    await api('layla').tasks.updateProgress.mutate({ taskId: envs.taskId, version, status: 'done' });
+    await expect(api('layla').commitments.checkIn.mutate({ ...told, percent: null })).rejects.toSatisfy(refusedAs('answeredSince'));
+  });
+
+  it('is its author’s alone: whoever signed in on the device since doesn’t send it as their own', async () => {
+    const envs = { ...on('Set up development'), personId: person('Tariq') };
+    // Hana may write down what Tariq said, and this was written down by Layla.
+    await expect(api('hana').commitments.checkIn.mutate({ ...envs, confidence: 'sure', waited: { by: DEMO.users.layla.id, ms: HOUR, percent: 0 } })).rejects.toSatisfy(refusedAs('otherAccount'));
+  });
+
+  it('is refused with the reason where the day it names has passed by now', async () => {
+    const waited = { by: DEMO.users.yousef.id, ms: 0, percent: 0 };
+    await expect(api('yousef').commitments.expectLanding.mutate({ ...on('Release for user acceptance testing'), personId: person('Yousef'), expectedOn: '2027-03-09', waited })).rejects.toSatisfy(refusedAs('expectedInPast'));
+  });
+
+  it('is recorded for the day it was given, where the project is', async () => {
+    const running = createApp(loadEnv({ ...baseEnv }), pools, { ai: () => ai });
+    try {
+      const m4 = { ...on('Release for user acceptance testing'), personId: person('Yousef') };
+      await owner.query('delete from commitment_checkin where task_id = $1', [m4.taskId]);
+      const zone = ((await owner.query('select time_zone from project where id = $1', [P])).rows[0] as { time_zone: string }).time_zone;
+      const day = (at: number) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
+      const givenAt = Date.now() - 50 * HOUR;
+      await clientFor(running.app, cookies.yousef).commitments.checkIn.mutate({ ...m4, confidence: 'sure', waited: { by: DEMO.users.yousef.id, ms: Date.now() - givenAt, percent: 0 } });
+      expect((await recorded('Release for user acceptance testing', 'Yousef')).map((c) => c.day)).toEqual([day(givenAt)]);
+    } finally {
+      await running.pdf.stop();
+    }
+  });
+});

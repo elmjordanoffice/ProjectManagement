@@ -52,6 +52,7 @@ import { plansAr } from './plansAr';
 import { readingAr } from './readingAr';
 import { shellAr } from './shellAr';
 import { troubleAr } from './troubleAr';
+import { waitingAr } from './waitingAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -2615,4 +2616,5 @@ export const ar: Messages = {
   contractPage: contractPageAr,
   openQuestion: questionAr,
   feel: feelAr,
+  waiting: waitingAr,
 };

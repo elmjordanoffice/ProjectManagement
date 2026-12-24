@@ -14,6 +14,7 @@ import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
 import { loadCommitments, myEvidence, projectToday } from '../commitments/load';
 import { partyCommitments, partyHead, partyTerms, saidBy } from '../commitments/party';
+import { given, waitedInput } from '../commitments/waited';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -47,7 +48,8 @@ export const commitmentsRouter = router({
   /**
    * A check-in: one tap of a confidence level, with a percent and a note when the owner gives them,
    * or a progress draft confirmed. Only the owner checks in, or a manager for an owner without an
-   * account (app.check_in). The check-in is dated with the project's today.
+   * account (app.check_in). The check-in is dated with the project's today; one that waited on the
+   * device for a connection, with the day it was given.
    */
   checkIn: orgProcedure
     .input(
@@ -59,16 +61,19 @@ export const commitmentsRouter = router({
         percent: z.number().int().min(0).max(100).nullable().optional(),
         note: z.string().trim().max(500).nullable().optional(),
         draftId: z.uuid().nullable().optional(),
+        waited: waitedInput.optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
         if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        const said = input.waited ? await given(tx, ctx.userId, { ...input, waited: input.waited, expectedOn: null }, today, ctx.config.ALMODEER_TODAY) : { on: today };
+        if ('checkinId' in said) return said;
         const row = (
           await tx.execute<{ checkin_id: string; task_version: number }>(
             sql`select checkin_id, task_version from app.check_in(${input.taskId}, ${input.personId}, ${input.confidence}::confidence,
-                  ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${today}::date)`,
+                  ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${said.on}::date)`,
           )
         ).rows[0]!;
         if (input.draftId) await recordEvent(tx, { type: 'progress_draft', id: input.draftId }, 'approved');
@@ -92,17 +97,20 @@ export const commitmentsRouter = router({
         note: z.string().trim().max(500).nullable().optional(),
         /** The progress draft this confirms, as a check-in does. */
         draftId: z.uuid().nullable().optional(),
+        waited: waitedInput.optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
         if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+        const said = input.waited ? await given(tx, ctx.userId, { ...input, waited: input.waited, confidence: 'will_miss' }, today, ctx.config.ALMODEER_TODAY) : { on: today };
+        if ('checkinId' in said) return said;
         if (input.expectedOn < today) throw new TRPCError({ code: 'BAD_REQUEST', message: 'expectedInPast' });
         const row = (
           await tx.execute<{ checkin_id: string; task_version: number }>(
             sql`select checkin_id, task_version from app.expect_landing(${input.taskId}, ${input.personId}, ${input.expectedOn}::date,
-                  ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${today}::date)`,
+                  ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${said.on}::date)`,
           )
         ).rows[0]!;
         if (input.draftId) await recordEvent(tx, { type: 'progress_draft', id: input.draftId }, 'approved');

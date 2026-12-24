@@ -15,6 +15,7 @@ import { deliveredOn, endedOn, lateParts } from '../schedule/work';
 import { useHere } from '../shell/usePlaces';
 import { OfferLine, useWhy, WhyField } from '../task/Offer';
 import { Question } from '../task/Question';
+import { Unsent } from '../task/Unsent';
 import { useAnswer } from '../task/useAnswer';
 import { TaskPageProvider, useTask, useTaskPage } from '../task/useTask';
 import type { Owner } from '../task/view';
@@ -214,6 +215,7 @@ function Day({ page, mine, told = false, earliest, waits, beside }: { page: Task
   };
   return (
     <View>
+      <Unsent answer={answer} />
       <Words weight="600" heading={3}>
         {l.land}
       </Words>

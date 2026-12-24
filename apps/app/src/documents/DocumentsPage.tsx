@@ -12,7 +12,7 @@ import { useStartReading } from '../contract/useContract';
 import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, useGrows, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
 import { DropPlace, FindBox, useSpots } from '../kit/sheet';
 import type { PickedFile } from '../lib/files';
-import { local } from '../lib/local';
+import { useKept } from '../lib/useKept';
 import { useTyped } from '../lib/typed';
 import { useLetter } from '../matters/letter';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -302,7 +302,8 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   const { spot, goTo } = useSpots();
   const find = useRef<ComponentRef<typeof TextInput>>(null);
   // How this person likes to see files is kept on this device. An address that asks for one way isn't.
-  const [as, setAs] = useState<'pages' | 'list'>(() => (list || local.get('documents.as') === 'list' ? 'list' : 'pages'));
+  const [last, keep] = useKept('documents.as', ['pages', 'list'], 'pages');
+  const [as, setAs] = useState(list ? 'list' : last);
   const { at, sent, put } = useAddress();
   const { order, only, narrow } = at;
   const [narrowing, setNarrowing] = useState(false);
@@ -315,7 +316,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   const choose = (to: 'pages' | 'list') => {
     setAs(to);
     put({ only: null });
-    local.set('documents.as', to === 'list' ? to : null);
+    keep(to);
   };
   const all = (id: string) => {
     put({ only: id });

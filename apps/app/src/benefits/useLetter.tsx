@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { Linking } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { MessageButton, MessagePanel, useLook, type Person } from '../kit';
-import { local } from '../lib/local';
+import { kept } from '../lib/kept';
+import { useKeptKey } from '../lib/useKept';
 
 interface Letter {
   subject: string;
@@ -16,16 +17,16 @@ interface Letter {
  */
 export function useLetter(key: string, name: string, to: Person, letter: Letter): { button: ReactNode; panel: ReactNode } {
   const { locale } = useLook();
-  const place = `letter:benefit:${key}`;
+  const place = useKeptKey(`letter.benefit.${key}`);
   const written = JSON.stringify([letter.subject, letter.body]);
   const [mine, setMine] = useState<(Letter & { from: string }) | null>(null);
-  const [sent, setSent] = useState(() => local.get(place));
+  const [sent, setSent] = useState(() => kept.get(place));
   const [open, setOpen] = useState(false);
   const [mailed, setMailed] = useState(false);
   const draft = mine?.from === written ? mine : null;
   const { subject, body } = draft ?? letter;
   const keep = (as: string | null) => {
-    local.set(place, as);
+    kept.set(place, as);
     setSent(as);
   };
   const read = () => {
