@@ -324,7 +324,7 @@ test('H8: a version whose upload was cut off is added with a second press, and o
   await expect(sheet.getByRole('alert')).toHaveCount(0);
   // It is still on its way, and Hana doesn't wait for it.
   await openSpace(page, 'Today');
-  // On All my projects, where Today opens for somebody on more than one project.
+  // All my projects: Hana is on two, and has chosen neither for Today on this device (docs/one-today.md section 4.2).
   await expect(page).toHaveURL(/\/today\/all$/);
   arrive();
   await expect(said(page, 'The new version is here')).toBeVisible();
