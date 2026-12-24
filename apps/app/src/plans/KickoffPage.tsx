@@ -315,6 +315,7 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
           }
           back={useBack()}
           language={language}
+          across={!isEmail}
           label={isEmail ? plansPageWords(locale).kickoff.email : plansPageWords(locale).kickoff.outline}
           above={
             phone ? (
@@ -363,22 +364,19 @@ function Written({ of, one, changes, which, readOnly, draft }: PaperOf & { draft
           {isEmail ? (
             <Letter desk={desk} inPlace={inPlace} onOpen={editable && !inPlace ? () => setOpen({ is: 'email' }) : undefined} marked={inWords(text)} notes={noteOf(inWords(text))} />
           ) : (
-            <>
-              <Part first>
-                <Letterhead from={org.name} project={project?.name ?? ''} />
-                <SheetTitle>{kickoffPageWords(language).outline.title}</SheetTitle>
-              </Part>
-              <Part>
-                <Slides
-                  desk={desk}
-                  inPlace={inPlace}
-                  onOpen={editable ? (id) => setOpen({ is: 'slide', id }) : undefined}
-                  marked={inWords(text)}
-                  // A value that stands on two slides is asked about beside the first.
-                  note={(slide) => noteOf(inWords(text).filter((v) => slidesOf(kept).find((s) => [s.title, ...s.points].some((p) => p.includes(v)))?.id === slide.id))}
-                />
-              </Part>
-            </>
+            <Slides
+              desk={desk}
+              from={org.name}
+              project={project?.name ?? ''}
+              inPlace={inPlace}
+              onOpen={editable ? (id) => setOpen({ is: 'slide', id }) : undefined}
+              marked={inWords(text)}
+              asks={(slide) => {
+                // A value that stands on two slides is asked about under the first.
+                const asked = inWords(text).filter((v) => slidesOf(kept).find((s) => [s.title, ...s.points].some((p) => p.includes(v)))?.id === slide.id);
+                return asked.length ? asked.map((value) => <Check key={value} value={value} />) : null;
+              }}
+            />
           )}
         </Paper>
         {open?.is === 'slide' ? <SlidePanel key={open.id} slide={open.id} desk={desk} why={changes.why} onClose={shut} /> : null}

@@ -22,6 +22,8 @@ const SHEET = 720;
 const INSIDE = { desktop: 72, tablet: 48, phone: 20 } as const;
 const NOTES = 300;
 const OUTLINE = 156;
+/** Sheets that lie beside each other are as wide together as this. */
+const ACROSS = 1120;
 /** Under this width of its content the page has no column of notes. */
 const WITH_NOTES = 1000;
 /** Under this width of the sheet its outline gives up its room, and the page shows it as a list that opens. */
@@ -58,6 +60,8 @@ export interface PaperProps {
   after?: boolean;
   /** The sheet is the pages of a file as they were stored, each with its own margins. */
   stored?: boolean;
+  /** Not one sheet but several beside each other, as slides are. Each brings its own ground, and they have the notes' room too, so `aside` stands over them. */
+  across?: boolean;
   /** Nothing else stands in the column, so it follows whoever reads down the sheet. */
   follows?: boolean;
   /** On a phone, what takes the tab bar's place: the one action, and Deputy. */
@@ -109,7 +113,7 @@ export function useSheet(): SheetPlace {
  * A page where a document is the thing. The sheet its reader gets lies on a quiet ground, starting where a brief's
  * large thing starts; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
  */
-export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside: says, after = false, stored = false, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, children }: PaperProps) {
+export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside: says, after = false, stored = false, across = false, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, children }: PaperProps) {
   const { c, columns, dir, layout, lift, locale, scale } = useLook();
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
@@ -123,14 +127,16 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
   const [covered, setCovered] = useState<Covered | null>(null);
   const phone = layout === 'phone';
   const inside = INSIDE[layout];
-  const beside = !phone && (!alone || !!says) && page.width >= WITH_NOTES;
+  const beside = !phone && !across && (!alone || !!says) && page.width >= WITH_NOTES;
   const aside = typeof says === 'function' ? says(beside) : says;
   /** Where the sheet starts in its column, under whatever stands over it. */
   const [from, setFrom] = useState(0);
   const outlined = !!outline && layout === 'desktop' && !large && page.width - (OUTLINE + 32) - (beside ? NOTES + 32 : 0) >= LEAST;
   const gap = outlined ? 32 : 44;
   const taken = (outlined ? OUTLINE + gap : 0) + (beside ? NOTES + gap : 0);
-  const sheet = layout === 'desktop' ? Math.min(SHEET, page.width - taken) : page.width + (phone ? columns.start + columns.end : 0);
+  const sheet = layout === 'desktop' ? Math.min(across ? ACROSS : SHEET, page.width - taken) : page.width + (phone ? columns.start + columns.end : 0);
+  /** What lies on the ground without a sheet of the page's own keeps only a phone's edges. */
+  const margin = stored || (across && !phone) ? 0 : inside;
 
   const put = useCallback((note: NotePlace) => {
     setNotes((was) => {
@@ -148,8 +154,8 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
     [],
   );
   const place = useMemo<SheetPlace>(
-    () => ({ words: sheet - (stored ? 0 : inside * 2), inside: stored ? 0 : inside, gap: beside ? gap : null, reader: locale, title: alone ? 1 : 2, put, drop, moved: settleNotes(Object.values(notes)), covered, cover }),
-    [sheet, inside, stored, beside, gap, locale, alone, put, drop, notes, covered, cover],
+    () => ({ words: sheet - margin * 2, inside: margin, gap: beside ? gap : null, reader: locale, title: alone ? 1 : 2, put, drop, moved: settleNotes(Object.values(notes)), covered, cover }),
+    [sheet, margin, beside, gap, locale, alone, put, drop, notes, covered, cover],
   );
   const speaks = language ?? locale;
   const over = typeof above === 'function' ? above(outlined) : above;
@@ -197,15 +203,16 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
                   {over ? <View style={phone ? { paddingTop: 4, paddingBottom: 16, paddingHorizontal: inside } : { marginBottom: 20 }}>{over}</View> : null}
                   {aside && !beside && !after ? <View style={phone ? { paddingTop: 12, paddingBottom: 28, paddingHorizontal: inside } : { marginBottom: 28 }}>{aside}</View> : null}
                   <Ground
-                    of={stored ? 'quiet' : 'raised'}
+                    of={stored || across ? 'quiet' : 'raised'}
                     onLayout={(e) => setFrom(e.nativeEvent.layout.y)}
                     role="article"
                     aria-label={label ?? name}
                     {...domProps({ lang: speaks, dir: speaks === 'ar' ? 'rtl' : 'ltr' })}
                     style={[
                       { direction: speaks === 'ar' ? 'rtl' : 'ltr' },
-                      stored ? null : { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64, paddingHorizontal: inside },
-                      phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: lift },
+                      { paddingHorizontal: margin },
+                      stored || across ? null : { paddingTop: phone ? 28 : 56, paddingBottom: phone ? 32 : 64 },
+                      across ? null : phone ? { borderTopWidth: over || (aside && !after) || alone ? 1 : 0, borderBottomWidth: 1, borderColor: c.hair } : stored ? null : { borderRadius: 4, boxShadow: lift },
                     ]}
                   >
                     <SheetContext.Provider value={place}>

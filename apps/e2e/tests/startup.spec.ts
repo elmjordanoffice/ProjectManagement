@@ -795,6 +795,8 @@ test('an outline the co-manager changes while the project manager edits it is no
   await setLanguage(page.request, 'en');
   await page.goto('/plan/plans/kickoff');
   await expect(heading(page, 'Kick-off')).toBeVisible();
+  // The demo's kick-off was held, so its slides are a record until someone asks to change them.
+  await fromMore(page, 'Change the slides');
   const title = page.getByRole('textbox', { name: 'Title of slide 1' });
   await expect(title).toBeEditable();
 

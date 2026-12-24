@@ -23,7 +23,7 @@ export interface TypedProps {
   as?: StyleName;
   weight?: StyleWeight;
   /** What this line is set in beside its style. */
-  style?: Pick<TextStyle, 'lineHeight'>;
+  style?: Pick<TextStyle, 'fontSize' | 'lineHeight' | 'letterSpacing'>;
   most: number;
   /** The key that the keyboard finds it by. */
   landing: string;

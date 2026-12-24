@@ -18,7 +18,7 @@ export const kickoffPageAr: typeof kickoffPageEn = {
   },
   drafting: { title: 'يكتبها النائب الآن', body: 'يمكنك مغادرة الصفحة.' },
   failed: { title: 'لم يُكمل النائب كتابتها', go: 'إعادة كتابتها' },
-  outline: { title: 'اجتماع الانطلاق', body: 'لا يراها هنا سوى مديري المشروع. وتُنسخ منها إلى شرائحك.', copy: 'نسخ الشرائح', slide: 'الشريحة {number}', heading: 'عنوان الشريحة {number}', point: 'الشريحة {number}، النقطة {point}', points: 'ما تقوله', perLine: 'نقطة في كل سطر، {most} على الأكثر.', begin: 'العنوان', write: 'كتابة نقطة', more: plural({ zero: 'لا نقاط أخرى', one: 'نقطة أخرى', two: 'نقطتان أخريان', few: '{count} نقاط أخرى', many: '{count} نقطة أخرى', other: '{count} نقطة أخرى' }), less: 'عرض أقل' },
+  outline: { body: 'لا يراها هنا سوى مديري المشروع. وتُنسخ منها إلى شرائحك.', copy: 'نسخ الشرائح', slide: 'الشريحة {number}', heading: 'عنوان الشريحة {number}', point: 'الشريحة {number}، النقطة {point}', points: 'ما تقوله', perLine: 'نقطة في كل سطر، {most} على الأكثر.', begin: 'العنوان', write: 'كتابة نقطة', full: 'أكثر مما تتسع له شريحة واحدة', more: plural({ zero: 'لا نقاط أخرى', one: 'نقطة أخرى', two: 'نقطتان أخريان', few: '{count} نقاط أخرى', many: '{count} نقطة أخرى', other: '{count} نقطة أخرى' }), less: 'عرض أقل' },
   email: {
     body: 'لا يُرسَل شيء من هنا تلقائيًا، وتصل الرسالة إلى العميل من بريدك.',
     opened: 'تُرسل من بريدك، ثم يُؤكَّد إرسالها هنا.',
