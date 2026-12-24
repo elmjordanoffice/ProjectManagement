@@ -1,0 +1,90 @@
+import { Stakeholders } from '@/stakeholders/StakeholdersPage';
+import TablePage from '@/stakeholders/TablePage';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import type { Reader } from '../answers/p3Decisions';
+import { finished } from '../answers/p3Risks';
+import { BAYAN, DATED, of, reads, REPORT, type State } from '../answers/p3Stakeholders';
+import { usePressed } from '../pressed';
+import { Refused, served, type Answers } from '../served';
+
+type Items = AppRouterOutputs['communication']['items'];
+type Rows = AppRouterOutputs['stakeholders']['list'];
+
+interface Of {
+  who?: Reader;
+  state?: State;
+  params?: Record<string, string>;
+  press?: readonly RegExp[];
+  over?: Answers;
+}
+const NONE: readonly RegExp[] = [];
+const page = ({ who = 'layla', state = 'started', params = {}, press = NONE, over }: Of = {}) =>
+  served({ at: '/plan/stakeholders', params, answers: { ...reads(who, state), ...over } }, function Page() {
+    usePressed(press);
+    return <Stakeholders />;
+  });
+const table = ({ who = 'layla', state = 'started', params = {}, over }: Of = {}) => served({ at: '/plan/stakeholders/table', params, answers: { ...reads(who, state), ...over } }, TablePage);
+
+const { 'stakeholders.list': rows, 'communication.items': items, 'gaps.list': gaps } = of('started');
+const salma = rows.rows.find((r) => r.person?.name === 'Salma Rahman')!;
+const yousef = rows.rows.find((r) => r.person?.name === 'Yousef Karim')!;
+const report = items.items.find((i) => i.id === REPORT)!;
+
+/** Bayan is told nothing, and somebody has said that nothing is needed. */
+const gap = gaps.open.find((g) => g.target.kind === 'party' && g.target.id === BAYAN)!;
+const dismissed: Answers = { 'gaps.list': { ...gaps, open: [], dismissed: [{ ...gap, reason: 'None needed', dismissedBy: 'Layla Haddad', dismissedOn: '2027-03-10' }] } };
+/** Everyone has a place, and every party is told something. */
+const levels = [
+  ['high', 'medium', 'manage_closely'],
+  ['low', 'high', 'keep_informed'],
+  ['high', 'low', 'keep_satisfied'],
+  ['low', 'low', 'watch'],
+] as const;
+const placed: Rows = { ...rows, drafts: [], rows: rows.rows.map((r, i) => (r.quarter ? r : { ...r, influence: levels[i % 4]![0], interest: levels[i % 4]![1], quarter: levels[i % 4]![2] })) };
+const everyone: Items = { ...items, items: [...items.items, { ...report, id: '01a2a6e6-0000-7000-8000-000000000011', what: 'Send the monthly hosting check', audiencePartyId: BAYAN, audiencePartyName: 'Bayan Hosting', frequency: 'Monthly' }] };
+const reached: Answers = { 'stakeholders.list': placed, 'communication.items': everyone, 'gaps.list': { ...gaps, open: [] }, ...DATED };
+/** Two messages the contract asks for, and one person, wait to be confirmed. */
+const drafts: Answers = {
+  'communication.items': {
+    ...items,
+    drafts: [
+      { ...report, id: '01a2a6e6-0000-7000-8000-000000000012', state: 'draft', what: 'Tell the clinics when the portal opens', audiencePartyId: null, audiencePartyName: null, audienceGroup: 'Clinic managers', frequency: null, owner: null, origin: 'deputy', why: 'The training plan says the clinics hear it two weeks before go-live.' },
+      { ...report, id: '01a2a6e6-0000-7000-8000-000000000013', state: 'draft', what: 'Send the Client the test results', frequency: 'Every week', owner: null, origin: 'contract', why: null },
+    ],
+  },
+};
+
+export default {
+  started: page(),
+  dated: page({ over: DATED }),
+  demo: page({ state: 'demo' }),
+  dismissed: page({ over: dismissed }),
+  dismissing: page({ press: [/^None needed|^لا حاجة إليها/] }),
+  reached: page({ over: reached }),
+  drafts: page({ over: drafts }),
+  map: page({ over: reached, press: [/^Show on the map$|^عرضها على الخريطة$/] }),
+  empty: page({ state: 'demo', over: { 'projects.people': { parties: [] }, 'gaps.list': { ...gaps, open: [] } } }),
+  finished: page({ over: finished }),
+  sponsor: page({ who: 'omar', state: 'omar' }),
+  member: page({ who: 'yousef', state: 'yousef' }),
+  loading: page({ over: { 'stakeholders.list': undefined } }),
+  failed: page({ over: { 'stakeholders.list': new Refused('INTERNAL_SERVER_ERROR') } }),
+  message: page({ params: { entry: REPORT } }),
+  messageDraft: page({ params: { entry: '01a2a6e6-0000-7000-8000-000000000012' }, over: drafts }),
+  planning: page({ press: [/^Plan a message|^تخطيط رسالة/] }),
+  planningMissing: page({ press: [/^Plan a message|^تخطيط رسالة/, /^Plan it$|^تخطيطها$/] }),
+  correcting: page({ params: { entry: REPORT }, press: [/^Correct it$|^تصحيح$/] }),
+  person: page({ params: { entry: salma.id } }),
+  personUnplaced: page({ params: { entry: yousef.id } }),
+  personSponsor: page({ who: 'omar', state: 'omar', params: { entry: salma.id } }),
+  personDraft: page({ params: { entry: rows.drafts[0]!.id } }),
+  placing: page({ press: [/^Yousef\sKarim, give them a place$|^\u2068?Yousef\sKarim\u2069?، تحديد الموقع$/] }),
+  adding: page({ press: [/^Add a person or group$|^إضافة شخص أو جهة$/] }),
+  assessing: page({ params: { entry: salma.id }, press: [/^Write it again$|^كتابته من جديد$/] }),
+  aside: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/] }),
+  table: table(),
+  tableMessages: table({ params: { view: 'messages' }, over: DATED }),
+  tableSponsor: table({ who: 'omar', state: 'omar' }),
+  tableMember: table({ who: 'yousef', state: 'yousef' }),
+  tableEmpty: table({ state: 'demo' }),
+};

@@ -575,8 +575,22 @@ export const headlines = {
     ),
     /** Every party has a planned message. */
     reached: fixed(['Every party has', 'a planned message'], ['لكل طرف', 'رسالة مخططة']),
+    /** Somebody said that a party needs none, and the rest have theirs. */
+    settled: fixed(['Everyone who needs', 'a message has one'], ['كل من يحتاج إلى رسالة', 'رسالته مخططة']),
+    /** Somebody said that no party needs one. */
+    unneeded: fixed(['No party needs', 'a message from us'], ['لا طرف يحتاج', 'إلى رسالة منّا']),
     /** Nobody recorded. */
     none: fixed(['No stakeholders yet'], ['لا أصحاب مصلحة', 'حتى الآن']),
+    /** For someone who reads the page without keeping it: who has a stake. */
+    people: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person has', 'people have'), 'a stake in this'],
+      ({ n }) => [counted(n, PERSON), n === 1 ? 'معني بالمشروع' : n === 2 ? 'معنيان بالمشروع' : 'معنيون بالمشروع'],
+    ),
+    /** The messages that name the reader. */
+    messages: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'message goes out', 'messages go out'), 'with your name'],
+      ({ n }) => [counted(n, ['رسالة واحدة', 'رسالتان', 'رسائل', 'رسالة', 'رسالة']), 'فيها اسمك'],
+    ),
   },
   /** One party: what each side owes the other. */
   party: {
@@ -819,6 +833,18 @@ export const headlines = {
     ),
     /** No lessons. */
     none: fixed(['No lessons yet'], ['لا دروس بعد']),
+    /** Lessons of the project's own wait to be confirmed. */
+    toConfirm: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), n === 1 ? 'waits to be confirmed' : 'wait to be confirmed'],
+      ({ n }) => [counted(n, LESSON), 'بانتظار التأكيد'],
+    ),
+    /** The project's own lessons, none of them waiting. */
+    kept: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from this project'],
+      ({ n }) => [counted(n, LESSON), 'من هذا المشروع'],
+    ),
+    /** None of the other projects' lessons fits this one. */
+    noFit: fixed(['No lesson fits', 'this project yet'], ['لا درس يناسب', 'هذا المشروع بعد']),
   },
   /** One lesson, by what it did last time. */
   lesson: {
@@ -833,18 +859,6 @@ export const headlines = {
     /** It has no sum, and how long it took is recorded. */
     took: form<{ weeks: number }>(
       ({ weeks }) => ['Last time this took', `${word(weeks)}${NB}${weeks === 1 ? 'week' : 'weeks'}`],
-    /** Lessons of the project's own wait to be confirmed. */
-    toConfirm: form<{ n: number }>(
-      ({ n }) => [atStart(n, 'lesson', 'lessons'), n === 1 ? 'waits to be confirmed' : 'wait to be confirmed'],
-      ({ n }) => [counted(n, LESSON), 'بانتظار التأكيد'],
-    ),
-    /** The project's own lessons, none of them waiting. */
-    kept: form<{ n: number }>(
-      ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from this project'],
-      ({ n }) => [counted(n, LESSON), 'من هذا المشروع'],
-    ),
-    /** None of the other projects' lessons fits this one. */
-    noFit: fixed(['No lesson fits', 'this project yet'], ['لا درس يناسب', 'هذا المشروع بعد']),
       ({ weeks }) => ['استغرق في المرة السابقة', spelt(weeks, ['أسبوعًا واحدًا', 'أسبوعين', 'أسابيع', 'أسبوعًا', 'أسبوع'])],
     ),
     /** Neither is recorded. */

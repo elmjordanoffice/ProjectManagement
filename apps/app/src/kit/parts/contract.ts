@@ -388,6 +388,8 @@ export interface RowProps {
   plain?: boolean;
   /** What is said about it under its name: one thing, `Facts` beside each other, or `Lines` one under the other. */
   note?: ReactNode;
+  /** What can be done about it without opening it, under its words: `Act`s. */
+  acts?: ReactNode;
   end?: ReactNode;
   open?: Press;
   /** A caret, only where it opens a page and nothing else says so. */
@@ -406,8 +408,6 @@ export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'>
   two?: boolean;
   /** Whose it is, first in its note. */
   who?: readonly Person[];
-  /** What can be done about it where it stands, on a line of its own under the note. */
-  acts?: ReactNode;
 }
 
 /** `CountRow`: undated work: a number, what it is, the way in. */

@@ -3,17 +3,13 @@ import { en } from '@almodeer/i18n';
 import { emptyFields, entryNeedsAttention, type RegisterKind } from '@almodeer/domain';
 import {
   checksBySubject,
-  datedMessages,
   deliverableSteps,
   mapRisks,
   matrixGaps,
   matrixRows,
-  messageLanes,
   risksInOrder,
-  stakeholderGroups,
-  unreachedParties,
 } from './compute';
-import type { Check, DeliverablesData, Entry, Item, Letter, StakeholderRow } from './data';
+import type { Check, DeliverablesData, Entry, Letter } from './data';
 import { dueWord, entryChangeLines, entryFlag, entryLine, personWord, writtenTitle } from './words';
 
 const W = { m: en, locale: 'en' as const };
@@ -176,94 +172,6 @@ describe('the responsibility matrix (section 6.1)', () => {
 
   it('builds the rows from the letters alone for someone who reads no contract fact', () => {
     expect(matrixRows(null, [letter('deliverable:design', 'Solution design document', layla, 'A')], onProject).map((r) => r.subject)).toEqual(['Solution design document']);
-  });
-});
-
-const stakeholder = (over: Partial<StakeholderRow> & { id: string }): StakeholderRow =>
-  ({
-    person: { id: `p-${over.id}`, name: over.id, onProject: true },
-    groupName: null,
-    partyId: 'client',
-    partyName: 'Qamar Health Cluster',
-    ourSide: false,
-    role: null,
-    influence: null,
-    interest: null,
-    quarter: null,
-    relationshipOwner: null,
-    state: 'confirmed',
-    origin: 'team',
-    why: null,
-    version: 1,
-    assessment: null,
-    ...over,
-  }) as StakeholderRow;
-
-describe('the stakeholder register (section 6.3)', () => {
-  const rows = [
-    stakeholder({ id: 'Salma Rahman', influence: 'high', interest: 'high', quarter: 'manage_closely', assessment: { id: 'a', attitude: 'supportive', engagementNow: 'medium', engagementWanted: 'high', needs: null, approach: null, assessedBy: 'Layla Haddad', assessedOn: '2027-03-01' } }),
-    stakeholder({ id: 'Khalid Mansour', influence: 'medium', interest: 'low', quarter: 'watch' }),
-    stakeholder({ id: 'Hana Aziz', ourSide: true, partyId: 'us', partyName: 'Sarab Systems' }),
-  ];
-
-  it('places the rated, names who to manage closely, and lists the rest as not on the map', () => {
-    const g = stakeholderGroups(rows, true);
-    expect(g.placed.map((s) => s.id)).toEqual(['Salma Rahman', 'Khalid Mansour']);
-    expect(g.closely.map((s) => s.id)).toEqual(['Salma Rahman']);
-    expect(g.notOnMap.map((s) => s.id)).toEqual(['Hana Aziz']);
-    expect(g.lessEngaged).toBe(1);
-  });
-
-  it('counts nobody less engaged for anyone but the managers, who alone read the assessments', () => {
-    expect(stakeholderGroups(rows, false).lessEngaged).toBeNull();
-  });
-});
-
-const item = (over: Partial<Item> & { id: string }): Item =>
-  ({
-    what: over.id,
-    audiencePartyId: null,
-    audiencePartyName: null,
-    audienceGroup: null,
-    purpose: null,
-    frequency: null,
-    channel: null,
-    owner: null,
-    named: [],
-    kind: null,
-    language: null,
-    obligation: null,
-    state: 'confirmed',
-    origin: 'manager',
-    why: null,
-    sharing: 'internal',
-    version: 1,
-    ...over,
-  }) as Item;
-
-describe('the communication plan (section 6.8)', () => {
-  const items = [
-    item({ id: 'report', audiencePartyId: 'client', audiencePartyName: 'Qamar Health Cluster' }),
-    item({ id: 'steering', audienceGroup: 'Sponsors on both sides' }),
-    item({ id: 'breach', audiencePartyId: 'client', audiencePartyName: 'Qamar Health Cluster' }),
-  ];
-  const parties = [
-    { id: 'us', name: 'Sarab Systems', ourSide: true },
-    { id: 'client', name: 'Qamar Health Cluster', ourSide: false },
-    { id: 'vendor', name: 'Bayan Hosting', ourSide: false },
-  ];
-
-  it('names each party other than our own that no message reaches', () => {
-    expect(unreachedParties(items, parties)).toEqual(['Bayan Hosting']);
-  });
-
-  it('orders the dated messages soonest first and lays them in lanes by audience', () => {
-    const dated = datedMessages(items, { report: { nextOn: '2027-03-11' }, steering: { nextOn: '2027-03-31' }, breach: { nextOn: null } });
-    expect(dated.map((d) => d.item.id)).toEqual(['report', 'steering']);
-    expect(messageLanes(dated)).toEqual([
-      { key: 'Qamar Health Cluster', marks: [{ id: 'report', on: '2027-03-11' }] },
-      { key: 'Sponsors on both sides', marks: [{ id: 'steering', on: '2027-03-31' }] },
-    ]);
   });
 });
 

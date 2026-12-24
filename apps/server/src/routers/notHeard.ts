@@ -29,6 +29,14 @@ export const notHeardRouter = router({
     }),
   ),
 
+  /** The last day anything was recorded from each party outside our own organisation: null where nothing ever was. */
+  lastWords: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      return { today: data.today, parties: [...data.lastWords].map(([id, on]) => ({ id, on })) };
+    }),
+  ),
+
   /** "We heard; nothing to record", with a short note, or "Not needed", with a reason. */
   answer: orgProcedure
     .input(keyInput.extend({ answer: z.enum(['heard', 'not_needed']), note: z.string().trim().min(1).max(500) }))

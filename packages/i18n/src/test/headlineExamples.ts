@@ -54,7 +54,7 @@ export const headlineExamples: Examples = {
   plans: { unapproved: [{ n: 7 }] },
   team: { empty: [{ n: 3 }], who: [{ people: 11, parties: 3 }] },
   duties: { lack: [{ n: 5 }] },
-  stakeholders: { unreached: [{ n: 2 }] },
+  stakeholders: { unreached: [{ n: 2 }], people: [{ n: 1 }, { n: 3 }, { n: 12 }], messages: [{ n: 1 }, { n: 2 }, { n: 4 }] },
   party: { both: [{ theirs: 2, ours: 7 }], ours: [{ ours: 7 }], theirs: [{ theirs: 2 }] },
   documents: { full: [{ n: 17 }], read: [{ n: 10 }] },
   stages: {

@@ -406,3 +406,29 @@ export interface RatingPickProps {
   /** Why both are needed, once one is missing. */
   error?: string | null;
 }
+
+/** `Silence`: a tick for each day since somebody's last word, up to today at the end of the room. */
+export interface SilenceProps {
+  days: number;
+  /** What a screen reader hears for it. */
+  said: string;
+  /** There is no column whose edge is today: the days start at the reading side, with a line of today after them. */
+  own?: boolean;
+}
+
+/** Someone with a place: 1 to 3 for how much they can move the project and how much they care about it. */
+export interface StandingOne {
+  id: string;
+  who: Person;
+  influence: 1 | 2 | 3;
+  interest: 1 | 2 | 3;
+  open: Press;
+}
+
+/** `Standing`: everybody by influence and interest, each part of it being one way to deal with someone. */
+export interface StandingProps {
+  said: string;
+  people: readonly StandingOne[];
+  /** The names of the four ways, and of what grows upwards and along. */
+  words: Record<'manage_closely' | 'keep_satisfied' | 'keep_informed' | 'watch' | 'influence' | 'interest', string>;
+}

@@ -59,6 +59,7 @@ export * from './runWords';
 export * from './decisionPageWords';
 export * from './lessonPageWords';
 export * from './riskPageWords';
+export * from './stakeholderPageWords';
 export * from './rehearsalPageWords';
 export * from './clausePlace';
 export * from './contractPageWords';

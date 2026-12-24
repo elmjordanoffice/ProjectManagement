@@ -1,0 +1,308 @@
+/**
+ * Plan → Stakeholders (docs/spaces-and-registers.md sections 6.3 and 6.8; docs/ui/pages/roles.md section 11): who is told
+ * what, how long each party has been silent and when they hear from us next; then how to deal with each person. The managers
+ * keep it. The sponsor reads who has a stake and what goes out, and a team member the messages that name them.
+ */
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import type { StakeholderPageWords } from '@almodeer/i18n';
+import { calendarOf } from '../commitments/page/useSayWhen';
+import { Countdown, Face } from '../drawings';
+import { Act, Acts, BackTo, Band, Brief, Facts, Heading, LargeThing, Loading, Nothing, NotLoaded, NotSaved, Row, Rows, useInFrame, useLanding, useLook, useTell, Words } from '../kit';
+import { own } from '../knowledge/words';
+import { usePlan } from '../plan/data';
+import { useRegisterReach, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
+import { ExportOf } from '../registers/log/ExportOf';
+import { viewsOffered } from '../registers/views';
+import { ScheduleRowSheet } from '../reports/ScheduleRowSheet';
+import { useSession } from '../state/session';
+import { useDid } from '../state/history';
+import { Icon } from '../ui/Icon';
+import { LockSimpleIcon } from '../ui/icons';
+import { MessageForm, OpenMessage } from './MessagePanels';
+import { AsidePanel } from './panelParts';
+import { People, personOf } from './People';
+import { OpenPerson, PersonForm, StandForm } from './PersonPanels';
+import { Told } from './Told';
+import { useStakeActs, useStakeholderWords, useStakes, type StakeActs, type StakesRead } from './useStakes';
+import { aheadOf, headlineFor, type Audience } from './view';
+import { audienceName, nameOf, oftenOf } from './words';
+
+export function Stakeholders() {
+  const { projectRole } = useSession();
+  const reach = useRegisterReach();
+  const { read, error, retry } = useStakes();
+  if (reach.data && !viewsOffered('stakeholders', projectRole, reach.data.views).length) return <Redirect href="/plan" />;
+  if (read) return <Loaded read={read} />;
+  return (
+    <Framed large={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />
+  );
+}
+
+function Framed({ large, locked, ends, children }: { large: ReactNode; locked?: ReactNode; ends?: 'quiet'; children?: ReactNode }) {
+  const { m } = useLook();
+  const back = { words: m.nav.spaces.plan, href: '/plan' };
+  const name = m.registerPages.pages.stakeholders;
+  useInFrame({ name, back });
+  return (
+    <Brief name={name} back={<BackTo {...back} />} end={locked} top={large} {...(ends ? { ends } : null)}>
+      {children}
+    </Brief>
+  );
+}
+
+/** What is open beside the page, over the record the address names. */
+type Beside =
+  | { what: 'plan'; to: string | null }
+  | { what: 'message'; of: Item }
+  | { what: 'add' }
+  | { what: 'place' | 'stand'; of: StakeholderRow }
+  | { what: 'aside'; table: 'stakeholder' | 'communication_item'; of: Item | StakeholderRow; name: string }
+  | { what: 'days'; of: Item }
+  | { what: 'export' };
+
+function Loaded({ read }: { read: StakesRead }) {
+  const { locale, m } = useLook();
+  const w = useStakeholderWords(read.today);
+  const router = useRouter();
+  const tell = useTell();
+  const land = useLanding();
+  const { entry } = useLocalSearchParams<{ entry?: string }>();
+  const acts = useStakeActs();
+  const [beside, setBeside] = useState<Beside | null>(null);
+  const answer = useNeeded(acts, w, (key) => land(`next:${key}`));
+  const { manages, edits, audiences, people, messages, drafts } = read;
+  const open = (id: string | undefined) => router.setParams({ entry: id });
+  const close = () => setBeside(null);
+  const says = headlineFor({ locale, today: read.today }, { manages, audiences, people: people.length, messages: messages.length });
+  const person = [...people, ...drafts.people].find((r) => r.id === entry) ?? null;
+  const message = person ? null : ([...messages, ...drafts.messages].find((i) => i.id === entry) ?? null);
+  const nothing = !audiences.length && !people.length && !drafts.people.length && !drafts.messages.length;
+  // A team member reads the messages that name them, and nobody's place.
+  const dealt = edits || people.length > 0;
+  const kept = (words: string) => () => (close(), tell(words));
+  return (
+    <>
+      <Framed large={<LargeThing says={says} level={1} />} locked={manages ? <ManagersOnly w={w} /> : null} {...(nothing || !dealt ? null : { ends: 'quiet' })}>
+        {nothing ? (
+          <Band>
+            <Nothing words={w.empty} {...(edits ? { start: { words: w.add, onPress: () => setBeside({ what: 'add' }) } } : null)} />
+          </Band>
+        ) : (
+          <>
+            {audiences.length ? (
+              <Band near>
+                {manages ? null : (
+                  <View style={{ marginBottom: 6 }}>
+                    <Heading>{people.length ? w.messages.all : w.messages.yours}</Heading>
+                  </View>
+                )}
+                <Told
+                  read={read}
+                  w={w}
+                  acts={{
+                    open: (item) => open(item.id),
+                    plan: (of) => setBeside({ what: 'plan', to: of.party?.id ?? null }),
+                    day: (of) => setBeside({ what: 'days', of }),
+                    unneeded: answer.unneeded,
+                    needed: answer.needed,
+                    busy: answer.busy,
+                    failed: answer.failed,
+                  }}
+                />
+                <View style={{ marginTop: 16 }}>
+                  <Acts>
+                    {edits ? (
+                      <Act small onPress={() => setBeside({ what: 'plan', to: null })}>
+                        {messages.length ? w.plan.another : w.plan.any}
+                      </Act>
+                    ) : null}
+                    {messages.length ? (
+                      <Act small href="/plan/stakeholders/table?view=messages">
+                        {w.communication}
+                      </Act>
+                    ) : null}
+                  </Acts>
+                </View>
+              </Band>
+            ) : null}
+            <Ahead read={read} w={w} />
+            {dealt ? (
+            <Band ground="quiet">
+              <View style={{ gap: 48 }}>
+                {edits ? <Drafts read={read} w={w} acts={acts} open={open} onAside={(aside) => setBeside({ what: 'aside', ...aside })} /> : null}
+                <People read={read} w={w} open={open} onPlace={(of) => setBeside({ what: 'place', of })} onAdd={() => setBeside({ what: 'add' })} onExport={() => setBeside({ what: 'export' })} />
+              </View>
+            </Band>
+            ) : null}
+          </>
+        )}
+      </Framed>
+      {person ? (
+        <OpenPerson
+          key={person.id}
+          of={person}
+          read={read}
+          w={w}
+          acts={acts}
+          onClose={() => open(undefined)}
+          onPlace={() => setBeside({ what: 'place', of: person })}
+          onAssess={() => setBeside({ what: 'stand', of: person })}
+          onAside={() => setBeside({ what: 'aside', table: 'stakeholder', of: person, name: nameOf(person) })}
+          onMessage={(item) => open(item.id)}
+        />
+      ) : null}
+      {message ? (
+        <OpenMessage
+          key={message.id}
+          of={message}
+          read={read}
+          w={w}
+          acts={acts}
+          onClose={() => open(undefined)}
+          onCorrect={() => setBeside({ what: 'message', of: message })}
+          onAside={() => setBeside({ what: 'aside', table: 'communication_item', of: message, name: message.what })}
+          onDay={() => setBeside({ what: 'days', of: message })}
+        />
+      ) : null}
+      {beside?.what === 'plan' ? <MessageForm of={null} to={beside.to} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.message.planned)} /> : null}
+      {beside?.what === 'message' ? <MessageForm of={beside.of} to={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
+      {beside?.what === 'add' ? <PersonForm of={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.person.added)} /> : null}
+      {beside?.what === 'place' ? <PersonForm of={beside.of} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
+      {beside?.what === 'stand' ? <StandForm of={beside.of} w={w} acts={acts} onClose={close} onDone={kept(w.person.assessed)} /> : null}
+      {beside?.what === 'aside' ? (
+        <AsidePanel
+          of={{ table: beside.table, id: beside.of.id, version: beside.of.version }}
+          name={beside.name}
+          w={w}
+          acts={acts}
+          onClose={close}
+          onDone={() => {
+            close();
+            tell(w.aside.done);
+            if (entry === beside.of.id) open(undefined);
+          }}
+        />
+      ) : null}
+      {beside?.what === 'days' ? <ScheduleRowSheet row={beside.of} onClose={close} /> : null}
+      <ExportOf open={beside?.what === 'export'} register="stakeholders" name={m.registerPages.names.stakeholders} onClose={close} />
+    </>
+  );
+}
+
+function ManagersOnly({ w }: { w: StakeholderPageWords }) {
+  const { c } = useLook();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Icon icon={LockSimpleIcon} size={16} color={c.mute} />
+      <Words as="note" tone="mute" piece>
+        {w.managersOnly}
+      </Words>
+    </View>
+  );
+}
+
+/** "None needed" in one press, with the words pressed as its reason, and the way back beside what took its place. */
+function useNeeded(acts: StakeActs, w: StakeholderPageWords, land: (key: string) => void) {
+  const { unneeded, needed } = acts;
+  const did = useDid();
+  const tell = useTell();
+  const off = (gap: OpenGap) => unneeded.mutateAsync({ gap, reason: w.plan.none });
+  const on = (gap: Pick<OpenGap, 'key'>) => needed.mutateAsync(gap);
+  const [last, setLast] = useState<string | null>(null);
+  const nothing = () => undefined;
+  return {
+    busy: unneeded.isPending || needed.isPending ? last : null,
+    failed: unneeded.error || needed.error ? { key: last ?? '', error: unneeded.error ?? needed.error } : null,
+    unneeded: (gap: OpenGap, name: string) => {
+      if (unneeded.isPending || needed.isPending) return;
+      const key = gap.target.kind === 'party' ? gap.target.id : gap.key;
+      setLast(key);
+      void off(gap).then(() => {
+        did(w.unneeded, () => on(gap), () => off(gap));
+        tell(`${w.unneeded}: ${name}`);
+        land(key);
+      }, nothing);
+    },
+    needed: ({ key, unneeded: gap }: Audience) => {
+      if (!gap || unneeded.isPending || needed.isPending) return;
+      setLast(key);
+      void on(gap).then(() => (tell(w.unplanned), land(key)), nothing);
+    },
+  };
+}
+
+/** The days ahead that have a message on them, on one line, once there is more than one. */
+function Ahead({ read, w }: { read: StakesRead; w: StakeholderPageWords }) {
+  const { locale } = useLook();
+  const plan = usePlan();
+  const days = aheadOf(read.messages, read.nextOf, read.today);
+  if (!days) return null;
+  const calendar = plan.data ? calendarOf(plan.data.calendar.workingWeekdays, plan.data.calendar.holidays) : { isWorkday: () => true };
+  const whom = (items: readonly Item[]) => [...new Set(items.map((i) => own(locale, audienceName(i) ?? i.what)))].join('\n');
+  return (
+    <Band>
+      <Heading>{w.ahead}</Heading>
+      <View style={{ marginTop: 16 }}>
+        <Countdown today={read.today} until={days.at(-1)!.on} calendar={calendar} notes={days.map(({ on, items }) => ({ on, words: whom(items) }))} />
+      </View>
+    </Band>
+  );
+}
+
+/** What was drafted from the contract or by Deputy and waits for a manager. */
+function Drafts({ read, w, acts, open, onAside }: { read: StakesRead; w: StakeholderPageWords; acts: StakeActs; open: (id: string) => void; onAside: (of: { table: 'stakeholder' | 'communication_item'; of: Item | StakeholderRow; name: string }) => void }) {
+  const { locale, m } = useLook();
+  const tell = useTell();
+  const { people, messages } = read.drafts;
+  const n = people.length + messages.length;
+  const { confirm, all } = acts;
+  if (!n) return null;
+  const from = (origin: string) => (origin === 'deputy' ? w.from.deputy : origin === 'contract' ? w.from.contract : w.from.other);
+  const row = (table: 'stakeholder' | 'communication_item', of: Item | StakeholderRow, name: string, note: string | null, face?: ReactNode) => (
+    <Row
+      key={of.id}
+      {...(face ? { face } : null)}
+      name={name}
+      note={<Facts of={[note, from(of.origin)]} />}
+      open={{ onPress: () => open(of.id) }}
+      acts={
+        <>
+          <Act small said={`${w.confirm}: ${name}`} waiting={confirm.isPending && confirm.variables.id === of.id} onPress={() => confirm.mutate({ table, id: of.id, version: of.version }, { onSuccess: () => tell(w.confirmed) })}>
+            {w.confirm}
+          </Act>
+          <Act small said={`${w.notThis}: ${name}`} onPress={() => onAside({ table, of, name })}>
+            {w.notThis}
+          </Act>
+        </>
+      }
+    />
+  );
+  const everything = () => all.mutate({ people, messages }, { onSuccess: () => tell(w.allConfirmedOf(n)) });
+  return (
+    <View style={{ maxWidth: 820 }}>
+      <Heading
+        end={
+          n > 1 ? (
+            <Act small waiting={all.isPending} onPress={everything}>
+              {w.confirmAllOf(n)}
+            </Act>
+          ) : undefined
+        }
+      >
+        {w.toConfirm}
+      </Heading>
+      <Rows label={w.toConfirm}>
+        {[
+          ...messages.map((i) => row('communication_item', i, i.what, [own(locale, audienceName(i) ?? ''), oftenOf(locale, m, i.frequency)].filter(Boolean).join(locale === 'ar' ? '، ' : ', ') || null)),
+          ...people.map((r) => {
+            const who = personOf(read, r);
+            return row('stakeholder', r, who.name, own(locale, r.partyName), <Face size="medium" initials={who.initials} side={who.side} />);
+          }),
+        ]}
+      </Rows>
+      {confirm.error || all.error ? <NotSaved error={confirm.error ?? all.error} why={w.changed} /> : null}
+    </View>
+  );
+}

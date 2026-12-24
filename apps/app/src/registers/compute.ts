@@ -1,12 +1,11 @@
 /**
  * What the register pages work out from the rows the server returned (docs/spaces-and-registers.md
  * sections 6 and 12): the risks on the map, the RAID log's parts, the matrix's rows and their gaps,
- * where stakeholders sit, the communication plan's lanes and who it misses, and each deliverable's
- * steps toward acceptance. Code computes every count and date here from confirmed rows; nothing here
+ * and each deliverable's steps toward acceptance. Code computes every count and date here from confirmed rows; nothing here
  * judges a person or ranks anyone.
  */
 import { accountability, isIncomplete, type Level, type RiskRating } from '@almodeer/domain';
-import type { Check, DeliverablesData, Entry, Item, Letter, Link, StakeholderRow } from './data';
+import type { Check, DeliverablesData, Entry, Letter, Link } from './data';
 
 const LEVEL_STEP: Record<Level, number> = { low: 1, medium: 2, high: 3 };
 /** A three-level rating as the step of the five-point scale that folds back into it on the phone's map. */
@@ -124,67 +123,6 @@ export function matrixRows(deliverables: DeliverablesData['deliverables'] | null
 /** The deliverable rows of the matrix that need one person accountable. */
 export function matrixGaps(rows: readonly MatrixRow[]): number {
   return rows.filter((r) => r.kind === 'deliverable' && r.gap !== null).length;
-}
-
-// The stakeholder register (section 6.3).
-
-export function stakeholderName(s: StakeholderRow): string {
-  return s.person?.name ?? s.groupName ?? '';
-}
-
-/** Whether an assessment says someone is less engaged than the project needs (the managers' alone). */
-export function lessEngaged(s: StakeholderRow): boolean {
-  const a = s.assessment;
-  if (!a || !a.engagementNow || !a.engagementWanted) return false;
-  return LEVEL_STEP[a.engagementNow] < LEVEL_STEP[a.engagementWanted];
-}
-
-/** The quarters in the order of what they ask: the people to manage closely first, those to watch last. */
-const QUARTER_ORDER = ['manage_closely', 'keep_satisfied', 'keep_informed', 'watch'] as const;
-
-export function stakeholderGroups(rows: readonly StakeholderRow[], manages: boolean) {
-  // Listed by need: Manage closely, then Keep satisfied, Keep informed and Watch, each in the register's order.
-  const rank = (s: StakeholderRow) => QUARTER_ORDER.indexOf(s.quarter as (typeof QUARTER_ORDER)[number]);
-  const placed = rows.filter((s) => s.quarter !== null).sort((a, b) => rank(a) - rank(b));
-  const closely = placed.filter((s) => s.quarter === 'manage_closely');
-  return {
-    placed,
-    closely,
-    // Listed under the map until rated: our side's people, whose ratings only the managers set and read, and anyone not yet rated.
-    notOnMap: rows.filter((s) => s.quarter === null),
-    lessEngaged: manages ? closely.filter(lessEngaged).length : null,
-  };
-}
-
-// The communication plan (section 6.8).
-
-export function audienceOf(i: Item): string {
-  return i.audiencePartyName ?? i.audienceGroup ?? '';
-}
-
-/** The parties on the project, other than our own, that no message's audience reaches. */
-export function unreachedParties(items: readonly Item[], parties: readonly { id: string; name: string; ourSide: boolean }[]): string[] {
-  const reached = new Set(items.map((i) => i.audiencePartyId).filter((x): x is string => !!x));
-  return parties.filter((p) => !p.ourSide && !reached.has(p.id)).map((p) => p.name);
-}
-
-/** The messages with a next date, soonest first. */
-export function datedMessages(items: readonly Item[], dates: Record<string, { nextOn: string | null }>): { item: Item; on: string }[] {
-  return items
-    .map((item) => ({ item, on: dates[item.id]?.nextOn ?? null }))
-    .filter((x): x is { item: Item; on: string } => x.on !== null)
-    .sort((a, b) => a.on.localeCompare(b.on));
-}
-
-/** The communication plan's lanes, one per audience in order of its first message, for the next eight weeks. */
-export function messageLanes(dated: readonly { item: Item; on: string }[]): { key: string; marks: { id: string; on: string }[] }[] {
-  const lanes: { key: string; marks: { id: string; on: string }[] }[] = [];
-  for (const d of dated) {
-    const key = audienceOf(d.item);
-    const lane = lanes.find((l) => l.key === key) ?? (lanes.push({ key, marks: [] }), lanes[lanes.length - 1]!);
-    lane.marks.push({ id: d.item.id, on: d.on });
-  }
-  return lanes;
 }
 
 // The quality and acceptance checklist (section 6.11).

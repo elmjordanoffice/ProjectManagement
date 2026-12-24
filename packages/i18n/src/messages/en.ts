@@ -2089,26 +2089,12 @@ export const en = {
       none: 'Nobody needs managing closely.',
       lessEngaged: plural({ one: '1 of them is less engaged than needed.', other: '{count} of them are less engaged than needed.' }),
       empty: 'Set influence and interest to place people on the map.',
-      noRows: 'No stakeholder is recorded yet.',
-      notOnMap: 'Not on the map',
-      notOnMapHow: 'Our side’s people, until a manager rates their influence and interest.',
       quarters: { manage_closely: 'Manage closely', keep_satisfied: 'Keep satisfied', keep_informed: 'Keep informed', watch: 'Watch' },
-      quarterCount: plural({ one: '{quarter}: 1 person', other: '{quarter}: {count} people' }),
       influence: 'Influence',
       interest: 'Interest',
-      lessEngagedMark: 'Less engaged than needed',
       person: '{name}, {quarter}',
-      group: 'Group',
       attitudes: { supportive: 'Supportive', neutral: 'Neutral', opposed: 'Opposed', unknown: 'Not known' },
-      assess: 'Assess',
-      assessTitle: 'Assessment of {name}',
-      assessed: 'Assessment saved.',
-      assessment: 'Assessment, for the managers only',
       assessedBy: '{name}, {date}',
-      noAssessment: 'Not assessed yet',
-      rate: 'Influence and interest',
-      rated: 'Saved.',
-      managersOnly: 'Internal: managers only',
     },
     /** Stakeholders → Communication plan (section 6.8). */
     communication: {
@@ -2126,14 +2112,9 @@ export const en = {
       /** With no next date worked out, the messages that go out on a rhythm. */
       regularTitle: plural({ one: '{what}, {rhythm}.', other: '{count} messages go out regularly, such as {what}, {rhythm}.' }),
       every: { day: plural({ one: 'every day', other: 'every {count} days' }), week: plural({ one: 'every week', other: 'every {count} weeks' }), month: plural({ one: 'every month', other: 'every {count} months' }) },
-      undated: 'Not dated yet',
-      /** Beside the lanes: the messages with neither a date nor a rhythm, such as a notice on an event. */
-      noDate: 'No date',
-      mark: '{what}, {audience}, {date}',
       kinds: { report: 'Report', meeting: 'Meeting', message: 'Message' },
       notice: 'Notice',
       languages: { en: 'English', ar: 'Arabic' },
-      noAudience: 'No audience yet',
     },
     /** Team and roles → Responsibilities (section 6.1). */
     matrix: {

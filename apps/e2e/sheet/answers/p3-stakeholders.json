@@ -1,0 +1,1158 @@
+{
+ "people": {
+  "parties": [
+   {
+    "id": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+    "name": "Sarab Systems",
+    "kind": "internal",
+    "people": [
+     {
+      "id": "01a2309e-8a01-7001-8001-0000000000d1",
+      "name": "Dana Yassin",
+      "roleTitle": "UX designer",
+      "email": "dana@sarab.example",
+      "hasAccount": false,
+      "projectRole": null
+     },
+     {
+      "id": "01a2309e-5e98-71ca-b43d-e4ff06202846",
+      "name": "Hana Aziz",
+      "roleTitle": "PMO analyst",
+      "email": "hana@sarab.example",
+      "hasAccount": true,
+      "projectRole": "co_manager"
+     },
+     {
+      "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+      "name": "Layla Haddad",
+      "roleTitle": "Project manager",
+      "email": "layla@sarab.example",
+      "hasAccount": true,
+      "projectRole": "manager"
+     },
+     {
+      "id": "01a2309e-8a01-7001-8001-0000000000d4",
+      "name": "Lina Farouk",
+      "roleTitle": "Test lead",
+      "email": "lina@sarab.example",
+      "hasAccount": false,
+      "projectRole": null
+     },
+     {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "roleTitle": "Delivery director",
+      "email": "omar@sarab.example",
+      "hasAccount": true,
+      "projectRole": "sponsor"
+     },
+     {
+      "id": "01a2309e-8a01-7001-8001-0000000000d3",
+      "name": "Sami Odeh",
+      "roleTitle": "Integration engineer",
+      "email": "sami@sarab.example",
+      "hasAccount": false,
+      "projectRole": null
+     },
+     {
+      "id": "01a2309e-8a01-7001-8001-0000000000d2",
+      "name": "Tariq Habib",
+      "roleTitle": "Software engineer",
+      "email": "tariq@sarab.example",
+      "hasAccount": false,
+      "projectRole": null
+     },
+     {
+      "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+      "name": "Yousef Karim",
+      "roleTitle": "Technical lead",
+      "email": "yousef@sarab.example",
+      "hasAccount": true,
+      "projectRole": "team"
+     }
+    ]
+   },
+   {
+    "id": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+    "name": "Qamar Health Cluster",
+    "kind": "client",
+    "people": [
+     {
+      "id": "01a2309e-6e38-7e29-bc90-5cc1f451188c",
+      "name": "Khalid Mansour",
+      "roleTitle": "Procurement manager",
+      "email": "khalid@qamar-health.example",
+      "hasAccount": false,
+      "projectRole": null
+     },
+     {
+      "id": "01a2309e-6a50-704d-afc7-e23dd2ef03bd",
+      "name": "Salma Rahman",
+      "roleTitle": "Director of digital health",
+      "email": "salma@qamar-health.example",
+      "hasAccount": true,
+      "projectRole": "client_rep"
+     }
+    ]
+   },
+   {
+    "id": "01a2309e-33a0-79e5-a2ca-a14df9f98f9f",
+    "name": "Bayan Hosting",
+    "kind": "vendor",
+    "people": [
+     {
+      "id": "01a2309e-7220-70b5-85f4-955e5c497728",
+      "name": "Rami Aoun",
+      "roleTitle": "Account manager",
+      "email": "rami@bayan-hosting.example",
+      "hasAccount": true,
+      "projectRole": "vendor_rep"
+     }
+    ]
+   }
+  ]
+ },
+ "demo": {
+  "stakeholders.list": {
+   "canManage": true,
+   "rows": [],
+   "drafts": []
+  },
+  "communication.items": {
+   "canManage": true,
+   "items": [],
+   "drafts": []
+  },
+  "registerPages.messageDates": {
+   "managed": true,
+   "today": "2027-03-10",
+   "dates": {},
+   "nextReport": null,
+   "obligations": []
+  },
+  "registerPages.reach": {
+   "views": {
+    "deliverables": true,
+    "benefits": true,
+    "risks": true,
+    "raid": true,
+    "issues": true,
+    "assumptions": true,
+    "dependencies": true,
+    "register": true,
+    "communication": true,
+    "lessons": true,
+    "responsibilities": true
+   }
+  },
+  "gaps.list": {
+   "today": "2027-03-10",
+   "currency": "SAR",
+   "minorDigits": 2,
+   "open": [
+    {
+     "register": "communication",
+     "subject": "party:01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "target": {
+      "kind": "party",
+      "id": "01a2309e-2fb8-726a-9fa9-80a6771b47b7"
+     },
+     "check": "party_not_reached",
+     "variant": null,
+     "params": {
+      "name": "Qamar Health Cluster"
+     },
+     "seen": "[\"01a2309e-2fb8-726a-9fa9-80a6771b47b7\"]",
+     "dismissible": true,
+     "fix": "audience",
+     "key": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "earlier": null
+    },
+    {
+     "register": "communication",
+     "subject": "party:01a2309e-33a0-79e5-a2ca-a14df9f98f9f",
+     "target": {
+      "kind": "party",
+      "id": "01a2309e-33a0-79e5-a2ca-a14df9f98f9f"
+     },
+     "check": "party_not_reached",
+     "variant": null,
+     "params": {
+      "name": "Bayan Hosting"
+     },
+     "seen": "[\"01a2309e-33a0-79e5-a2ca-a14df9f98f9f\"]",
+     "dismissible": true,
+     "fix": "audience",
+     "key": "01a2309e-33a0-79e5-a2ca-a14df9f98f9f",
+     "earlier": null
+    }
+   ],
+   "dismissed": []
+  }
+ },
+ "started": {
+  "stakeholders.list": {
+   "canManage": true,
+   "rows": [
+    {
+     "id": "01a2309f-bac7-7049-94f5-a34608bca814",
+     "person": {
+      "id": "01a2309e-7220-70b5-85f4-955e5c497728",
+      "name": "Rami Aoun",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-33a0-79e5-a2ca-a14df9f98f9f",
+     "partyName": "Bayan Hosting",
+     "ourSide": false,
+     "role": null,
+     "influence": "medium",
+     "interest": "high",
+     "quarter": "keep_informed",
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-ea4a-7b7a-8cc8-688069330363",
+     "person": {
+      "id": "01a2309e-6a50-704d-afc7-e23dd2ef03bd",
+      "name": "Salma Rahman",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "partyName": "Qamar Health Cluster",
+     "ourSide": false,
+     "role": null,
+     "influence": "high",
+     "interest": "high",
+     "quarter": "manage_closely",
+     "relationshipOwner": {
+      "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+      "name": "Layla Haddad",
+      "onProject": true
+     },
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": {
+      "id": "01a2309f-c25a-75f1-8a19-76f4e8dfa1fc",
+      "attitude": "supportive",
+      "engagementNow": "medium",
+      "engagementWanted": "high",
+      "needs": "Early sight of the design.",
+      "approach": "A short call before each review.",
+      "assessedBy": "Layla Haddad",
+      "assessedOn": "2027-03-10"
+     }
+    },
+    {
+     "id": "01a2309f-0cda-737e-b333-1c16b059e71b",
+     "person": {
+      "id": "01a2309e-6e38-7e29-bc90-5cc1f451188c",
+      "name": "Khalid Mansour",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "partyName": "Qamar Health Cluster",
+     "ourSide": false,
+     "role": null,
+     "influence": "medium",
+     "interest": "low",
+     "quarter": "watch",
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-b46b-7d8a-96b8-7453dbe38a72",
+     "person": {
+      "id": "01a2309e-8a01-7001-8001-0000000000d3",
+      "name": "Sami Odeh",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-e731-78df-8a6f-ec052b06bed6",
+     "person": {
+      "id": "01a2309e-8a01-7001-8001-0000000000d4",
+      "name": "Lina Farouk",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-01d5-7cc9-bc20-cfd3bd581939",
+     "person": {
+      "id": "01a2309e-5e98-71ca-b43d-e4ff06202846",
+      "name": "Hana Aziz",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-5ae8-74ba-9c1d-12ddde0a81a3",
+     "person": {
+      "id": "01a2309e-8a01-7001-8001-0000000000d1",
+      "name": "Dana Yassin",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-449c-7f33-959b-f11b1933f43f",
+     "person": {
+      "id": "01a2309e-8a01-7001-8001-0000000000d2",
+      "name": "Tariq Habib",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-4f72-727b-a82a-bd1899519e06",
+     "person": {
+      "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+      "name": "Yousef Karim",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-0b28-7c2b-abc3-fdd1758c2eea",
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": "high",
+     "interest": "medium",
+     "quarter": "keep_satisfied",
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 2,
+     "assessment": null
+    }
+   ],
+   "drafts": [
+    {
+     "id": "01a2309f-559d-733c-9020-b859cca25180",
+     "person": null,
+     "groupName": "Qamar’s clinic staff",
+     "partyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "partyName": "Qamar Health Cluster",
+     "ourSide": false,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "draft",
+     "origin": "manager",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    }
+   ]
+  },
+  "communication.items": {
+   "canManage": true,
+   "items": [
+    {
+     "id": "01a2309f-f935-7826-a186-f0e3699350be",
+     "what": "Send the Client a written progress report",
+     "audiencePartyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "audiencePartyName": "Qamar Health Cluster",
+     "audienceGroup": null,
+     "purpose": null,
+     "frequency": "Every two weeks",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-5e98-71ca-b43d-e4ff06202846",
+      "name": "Hana Aziz",
+      "onProject": true
+     },
+     "named": [],
+     "kind": "report",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    },
+    {
+     "id": "01a2309f-f088-72f7-bbe4-0d35d17abd7e",
+     "what": "Report progress to the steering committee",
+     "audiencePartyId": null,
+     "audiencePartyName": null,
+     "audienceGroup": "Sponsors on both sides",
+     "purpose": null,
+     "frequency": "Monthly",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+      "name": "Layla Haddad",
+      "onProject": true
+     },
+     "named": [],
+     "kind": "meeting",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    },
+    {
+     "id": "01a2309f-e418-7f70-9323-947169eae35c",
+     "what": "Team stand-up",
+     "audiencePartyId": null,
+     "audiencePartyName": null,
+     "audienceGroup": "Delivery team",
+     "purpose": null,
+     "frequency": "Daily",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+      "name": "Yousef Karim",
+      "onProject": true
+     },
+     "named": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d1",
+       "name": "Dana Yassin",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d2",
+       "name": "Tariq Habib",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d3",
+       "name": "Sami Odeh",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d4",
+       "name": "Lina Farouk",
+       "onProject": true
+      }
+     ],
+     "kind": "meeting",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    },
+    {
+     "id": "01a2309f-0ef5-71a4-90c7-74f340f9a425",
+     "what": "Notify the Client of any personal data breach",
+     "audiencePartyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "audiencePartyName": "Qamar Health Cluster",
+     "audienceGroup": null,
+     "purpose": null,
+     "frequency": "Within 24 hours of becoming aware of it",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+      "name": "Layla Haddad",
+      "onProject": true
+     },
+     "named": [],
+     "kind": "message",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    }
+   ],
+   "drafts": []
+  },
+  "registerPages.messageDates": {
+   "managed": true,
+   "today": "2027-03-10",
+   "dates": {
+    "01a2309f-f935-7826-a186-f0e3699350be": {
+     "nextOn": null,
+     "notice": false,
+     "obligationFactId": null
+    },
+    "01a2309f-f088-72f7-bbe4-0d35d17abd7e": {
+     "nextOn": null,
+     "notice": false,
+     "obligationFactId": null
+    },
+    "01a2309f-e418-7f70-9323-947169eae35c": {
+     "nextOn": null,
+     "notice": false,
+     "obligationFactId": null
+    },
+    "01a2309f-0ef5-71a4-90c7-74f340f9a425": {
+     "nextOn": null,
+     "notice": true,
+     "obligationFactId": null
+    }
+   },
+   "nextReport": null,
+   "obligations": [
+    {
+     "factId": "01a2a6be-f39b-76ee-805c-30409fd54b3e",
+     "label": "Name a project sponsor and a single point of contact",
+     "clause": "5.1"
+    },
+    {
+     "factId": "01a2a6be-f39f-798f-8df3-521be05ca34d",
+     "label": "Give access to test environments of the hospital information system",
+     "clause": "5.2"
+    },
+    {
+     "factId": "01a2a6be-f3a8-7dfa-a1e6-0eb5d2d08a58",
+     "label": "Provide anonymised test data for user acceptance testing",
+     "clause": "5.3"
+    },
+    {
+     "factId": "01a2a6be-f3ab-7d2f-a02e-540778bde67e",
+     "label": "Review each deliverable and accept it or list its defects in writing",
+     "clause": "7.1"
+    },
+    {
+     "factId": "01a2a6be-f3ad-71c3-b392-6e2c6b49d3d7",
+     "label": "Send the Client a written progress report",
+     "clause": "6.2"
+    },
+    {
+     "factId": "01a2a6be-f3af-78de-a194-14e2134db714",
+     "label": "Report progress to the steering committee",
+     "clause": "B.3"
+    },
+    {
+     "factId": "01a2a6be-f3b2-7f5a-af2f-207116e8e641",
+     "label": "Notify the Client of any personal data breach",
+     "clause": "11.3"
+    },
+    {
+     "factId": "01a2a6be-f3b4-7186-83de-57bc997a5e13",
+     "label": "Keep the other party's confidential information secret",
+     "clause": "13.1"
+    }
+   ]
+  },
+  "registerPages.reach": {
+   "views": {
+    "deliverables": true,
+    "benefits": true,
+    "risks": true,
+    "raid": true,
+    "issues": true,
+    "assumptions": true,
+    "dependencies": true,
+    "register": true,
+    "communication": true,
+    "lessons": true,
+    "responsibilities": true
+   }
+  },
+  "gaps.list": {
+   "today": "2027-03-10",
+   "currency": "SAR",
+   "minorDigits": 2,
+   "open": [
+    {
+     "register": "communication",
+     "subject": "party:01a2309e-33a0-79e5-a2ca-a14df9f98f9f",
+     "target": {
+      "kind": "party",
+      "id": "01a2309e-33a0-79e5-a2ca-a14df9f98f9f"
+     },
+     "check": "party_not_reached",
+     "variant": null,
+     "params": {
+      "name": "Bayan Hosting"
+     },
+     "seen": "[\"01a2309e-33a0-79e5-a2ca-a14df9f98f9f\"]",
+     "dismissible": true,
+     "fix": "audience",
+     "key": "01a2309e-33a0-79e5-a2ca-a14df9f98f9f",
+     "earlier": null
+    }
+   ],
+   "dismissed": []
+  }
+ },
+ "yousef": {
+  "stakeholders.list": {
+   "canManage": false,
+   "rows": [],
+   "drafts": []
+  },
+  "communication.items": {
+   "canManage": false,
+   "items": [
+    {
+     "id": "01a2309f-e418-7f70-9323-947169eae35c",
+     "what": "Team stand-up",
+     "audiencePartyId": null,
+     "audiencePartyName": null,
+     "audienceGroup": "Delivery team",
+     "purpose": null,
+     "frequency": "Daily",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+      "name": "Yousef Karim",
+      "onProject": true
+     },
+     "named": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d1",
+       "name": "Dana Yassin",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d2",
+       "name": "Tariq Habib",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d3",
+       "name": "Sami Odeh",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d4",
+       "name": "Lina Farouk",
+       "onProject": true
+      }
+     ],
+     "kind": "meeting",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    }
+   ],
+   "drafts": []
+  },
+  "registerPages.messageDates": {
+   "managed": false,
+   "today": null,
+   "dates": {},
+   "nextReport": null,
+   "obligations": []
+  },
+  "registerPages.reach": {
+   "views": {
+    "deliverables": true,
+    "benefits": false,
+    "risks": true,
+    "raid": true,
+    "issues": false,
+    "assumptions": false,
+    "dependencies": true,
+    "register": false,
+    "communication": true,
+    "lessons": true,
+    "responsibilities": true
+   }
+  }
+ },
+ "omar": {
+  "stakeholders.list": {
+   "canManage": false,
+   "rows": [
+    {
+     "id": "01a2309f-bac7-7049-94f5-a34608bca814",
+     "person": {
+      "id": "01a2309e-7220-70b5-85f4-955e5c497728",
+      "name": "Rami Aoun",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-33a0-79e5-a2ca-a14df9f98f9f",
+     "partyName": "Bayan Hosting",
+     "ourSide": false,
+     "role": null,
+     "influence": "medium",
+     "interest": "high",
+     "quarter": "keep_informed",
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-0cda-737e-b333-1c16b059e71b",
+     "person": {
+      "id": "01a2309e-6e38-7e29-bc90-5cc1f451188c",
+      "name": "Khalid Mansour",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "partyName": "Qamar Health Cluster",
+     "ourSide": false,
+     "role": null,
+     "influence": "medium",
+     "interest": "low",
+     "quarter": "watch",
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-ea4a-7b7a-8cc8-688069330363",
+     "person": {
+      "id": "01a2309e-6a50-704d-afc7-e23dd2ef03bd",
+      "name": "Salma Rahman",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "partyName": "Qamar Health Cluster",
+     "ourSide": false,
+     "role": null,
+     "influence": "high",
+     "interest": "high",
+     "quarter": "manage_closely",
+     "relationshipOwner": {
+      "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+      "name": "Layla Haddad",
+      "onProject": true
+     },
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-5ae8-74ba-9c1d-12ddde0a81a3",
+     "person": {
+      "id": "01a2309e-8a01-7001-8001-0000000000d1",
+      "name": "Dana Yassin",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-01d5-7cc9-bc20-cfd3bd581939",
+     "person": {
+      "id": "01a2309e-5e98-71ca-b43d-e4ff06202846",
+      "name": "Hana Aziz",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-e731-78df-8a6f-ec052b06bed6",
+     "person": {
+      "id": "01a2309e-8a01-7001-8001-0000000000d4",
+      "name": "Lina Farouk",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-0b28-7c2b-abc3-fdd1758c2eea",
+     "person": {
+      "id": "01a2309e-6668-7215-9cdb-07ca3604286e",
+      "name": "Omar Saleh",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 2,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-b46b-7d8a-96b8-7453dbe38a72",
+     "person": {
+      "id": "01a2309e-8a01-7001-8001-0000000000d3",
+      "name": "Sami Odeh",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-449c-7f33-959b-f11b1933f43f",
+     "person": {
+      "id": "01a2309e-8a01-7001-8001-0000000000d2",
+      "name": "Tariq Habib",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    },
+    {
+     "id": "01a2309f-4f72-727b-a82a-bd1899519e06",
+     "person": {
+      "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+      "name": "Yousef Karim",
+      "onProject": true
+     },
+     "groupName": null,
+     "partyId": "01a2309e-2bd0-72d9-a986-15099790d0c5",
+     "partyName": "Sarab Systems",
+     "ourSide": true,
+     "role": null,
+     "influence": null,
+     "interest": null,
+     "quarter": null,
+     "relationshipOwner": null,
+     "state": "confirmed",
+     "origin": "team",
+     "why": null,
+     "version": 1,
+     "assessment": null
+    }
+   ],
+   "drafts": []
+  },
+  "communication.items": {
+   "canManage": false,
+   "items": [
+    {
+     "id": "01a2309f-f935-7826-a186-f0e3699350be",
+     "what": "Send the Client a written progress report",
+     "audiencePartyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "audiencePartyName": "Qamar Health Cluster",
+     "audienceGroup": null,
+     "purpose": null,
+     "frequency": "Every two weeks",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-5e98-71ca-b43d-e4ff06202846",
+      "name": "Hana Aziz",
+      "onProject": true
+     },
+     "named": [],
+     "kind": "report",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    },
+    {
+     "id": "01a2309f-f088-72f7-bbe4-0d35d17abd7e",
+     "what": "Report progress to the steering committee",
+     "audiencePartyId": null,
+     "audiencePartyName": null,
+     "audienceGroup": "Sponsors on both sides",
+     "purpose": null,
+     "frequency": "Monthly",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+      "name": "Layla Haddad",
+      "onProject": true
+     },
+     "named": [],
+     "kind": "meeting",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    },
+    {
+     "id": "01a2309f-e418-7f70-9323-947169eae35c",
+     "what": "Team stand-up",
+     "audiencePartyId": null,
+     "audiencePartyName": null,
+     "audienceGroup": "Delivery team",
+     "purpose": null,
+     "frequency": "Daily",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+      "name": "Yousef Karim",
+      "onProject": true
+     },
+     "named": [
+      {
+       "id": "01a2309e-6280-73b2-b9a4-93c8d2112b07",
+       "name": "Yousef Karim",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d1",
+       "name": "Dana Yassin",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d2",
+       "name": "Tariq Habib",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d3",
+       "name": "Sami Odeh",
+       "onProject": true
+      },
+      {
+       "id": "01a2309e-8a01-7001-8001-0000000000d4",
+       "name": "Lina Farouk",
+       "onProject": true
+      }
+     ],
+     "kind": "meeting",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    },
+    {
+     "id": "01a2309f-0ef5-71a4-90c7-74f340f9a425",
+     "what": "Notify the Client of any personal data breach",
+     "audiencePartyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+     "audiencePartyName": "Qamar Health Cluster",
+     "audienceGroup": null,
+     "purpose": null,
+     "frequency": "Within 24 hours of becoming aware of it",
+     "channel": null,
+     "owner": {
+      "id": "01a2309e-5ab0-7a99-8926-695991c7e895",
+      "name": "Layla Haddad",
+      "onProject": true
+     },
+     "named": [],
+     "kind": "message",
+     "language": null,
+     "obligation": null,
+     "state": "confirmed",
+     "origin": "contract",
+     "why": null,
+     "sharing": "internal",
+     "version": 1
+    }
+   ],
+   "drafts": []
+  },
+  "registerPages.messageDates": {
+   "managed": false,
+   "today": null,
+   "dates": {},
+   "nextReport": null,
+   "obligations": []
+  },
+  "registerPages.reach": {
+   "views": {
+    "deliverables": true,
+    "benefits": true,
+    "risks": true,
+    "raid": true,
+    "issues": true,
+    "assumptions": true,
+    "dependencies": true,
+    "register": true,
+    "communication": true,
+    "lessons": true,
+    "responsibilities": true
+   }
+  }
+ }
+}

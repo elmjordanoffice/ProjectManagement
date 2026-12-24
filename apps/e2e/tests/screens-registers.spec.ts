@@ -189,6 +189,8 @@ async function switchTo(page: Page, who: keyof typeof USERS, path: string | null
   if (path !== null) await page.goto(path);
 }
 
+/** What Stakeholders opens on once Qamar has its report and Bayan nothing. */
+const UNREACHED = /^No message planned\s*for one party$/;
 /** The card whose title is the page's sentence. */
 const answer = (page: Page, sentence: string | RegExp) => page.getByRole('heading', { level: 2, name: sentence });
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -200,8 +202,6 @@ test('every register opens on its sentence and its visual, with its plain list, 
   test.setTimeout(180_000);
   await signInAs(page, USERS.layla.email, null);
   const pages: [string, string, string | null][] = [
-    ['/plan/stakeholders', '1 person to manage closely: Salma Rahman.', 'Salma Rahman'],
-    ['/plan/stakeholders?view=communication', 'Next: a report to Qamar Health Cluster on 11 March 2027.', T.report],
     // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.
     ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
     // The contract's two criteria name no deliverable, so they are said apart with their clauses.
@@ -215,9 +215,19 @@ test('every register opens on its sentence and its visual, with its plain list, 
     if (!path.includes('responsibilities')) await expect(page.locator(`[aria-label^="${sentence.replace(/"/g, '\\"')}"]`).first(), path).toBeVisible();
     if (first) await expect(row(page, first), path).toBeVisible();
   }
-  // The communication plan says what it holds and whom it misses under the next message.
-  await page.goto('/plan/stakeholders?view=communication');
-  await expect(page.getByText('3 regular messages and 1 notice; nothing reaches Bayan Hosting.')).toBeVisible();
+  await page.goto('/plan/decisions?view=lessons');
+  await expect(heading(page, /^Two lessons\s+from this project$|^2\slessons\s*from this project$/)).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Written down', exact: true }).getByRole('button', { name: T.lesson })).toBeVisible();
+  // Stakeholders opens on whom the communication plan misses, what each party hears and when, and how to deal with each person.
+  await page.goto('/plan/stakeholders');
+  await expect(heading(page, UNREACHED)).toBeVisible();
+  const told = (party: string) => page.getByRole('list', { name: 'What they are told', exact: true }).getByRole('listitem').filter({ has: page.getByRole('heading', { name: party }) });
+  await expect(told('Qamar Health Cluster').getByRole('button', { name: T.report })).toBeVisible();
+  await expect(told('Qamar Health Cluster').getByText('11 March', { exact: true })).toBeVisible();
+  await expect(told('Bayan Hosting').getByText('No message planned', { exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'How to deal with each person' }).getByRole('listitem').filter({ hasText: 'Salma Rahman' })).toContainText('Manage closely');
+  await page.goto('/plan/stakeholders/table?view=messages');
+  await expect(page.getByRole('table', { name: 'Messages' })).toContainText(T.standup);
 });
 
 /** How many entries the list holds and how many need attention, in its own line. */
@@ -373,6 +383,7 @@ test('an open issue is decided from its page: the decision opens on its page bes
   await listedEntry(page, T.booking).click();
   const decide = page.getByRole('main').getByRole('button', { name: 'Decide this issue', exact: true });
   await decide.click();
+  const main = page.getByRole('main');
   await expect(asked(page, T.booking)).toBeVisible();
   await expect(page).toHaveURL(/\/plan\/decisions\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').pop()!;
@@ -389,7 +400,6 @@ test('an open issue is decided from its page: the decision opens on its page bes
   await listedEntry(page, T.booking).click();
   await decide.click();
   await expect(page).toHaveURL(new RegExp(`/plan/decisions/${id}$`));
-  const main = page.getByRole('main');
   await expect(asked(page, T.booking)).toBeVisible();
 
   // A question that is still open can be deleted; the issue stays open in its log, to be decided when the managers choose.
@@ -425,8 +435,9 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   // The stakeholder register is never safe to share outside, so it offers no such choice.
   await page.goto('/plan/stakeholders');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Export: Stakeholder register' });
-  await expect(sheet.getByRole('switch', { name: 'Only entries safe to share outside' })).toHaveCount(0);
+  const sheet = page.getByRole('dialog', { name: 'Stakeholder register' });
+  await expect(sheet.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  await expect(sheet.getByText('Only entries safe to share outside')).toHaveCount(0);
   await page.keyboard.press('Escape');
   // Nor do the responsibility matrix and the quality checklist, whose rows nothing marks safe to share outside.
   for (const path of ['/plan/team?view=responsibilities', '/plan/scope']) {
@@ -479,10 +490,11 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   const omar = await planPages(all);
   expect(omar).toEqual(expect.arrayContaining(all));
   await page.goto('/plan/stakeholders');
-  await expect(answer(page, '1 person to manage closely: Salma Rahman.')).toBeVisible();
-  // No assessment and no rating of our side reaches the sponsor: Hana is listed off the map, unrated.
-  await expect(page.getByText('Internal: managers only')).toHaveCount(0);
-  await expect(row(page, 'Hana Aziz')).toBeVisible();
+  // No assessment and no rating of our side reaches the sponsor: Hana is listed without a place, and nobody's silence is counted.
+  const people = page.getByRole('list', { name: 'Who has a stake in it' });
+  await expect(people.getByRole('listitem').filter({ hasText: 'Salma Rahman' })).toContainText('Manage closely');
+  await expect(people.getByRole('listitem').filter({ hasText: 'Hana Aziz' })).toHaveText(/^HA\s*Hana\sAziz\s*PMO analyst$/);
+  for (const words of ['Managers only', 'Since their last word']) await expect(page.getByText(words), words).toHaveCount(0);
   await page.goto('/plan/risks?show=risks');
   await expect(inHand(page, '6 entries, 4 need attention')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
@@ -571,7 +583,7 @@ test('an entry’s page, the full table, the map and the panels pass the accessi
     if (m === ar) {
       expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
       await page.goto('/plan/stakeholders?view=communication');
-      await expect(page.getByText(`3 رسائل منتظمة وإشعار واحد، ولا يصل شيء منها إلى ${isolate('Bayan Hosting')}.`)).toBeVisible();
+      await expect(heading(page, /^لا رسالة مخططة\s*لطرف واحد$/)).toBeVisible();
     }
   });
 });

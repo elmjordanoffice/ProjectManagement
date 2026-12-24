@@ -102,6 +102,17 @@ describe('on 10 March 2027', () => {
     }
   });
 
+  it('says when each party outside our organisation last gave a word, to the managers alone', async () => {
+    const words = await l.api('layla').notHeard.lastWords.query({ projectId: P });
+    const kinds = new Map((await l.owner.query<{ id: string; kind: string }>('select id, kind::text as kind from party where project_id = $1', [P])).rows.map((r) => [r.id, r.kind]));
+    expect(words.parties.map((p) => [kinds.get(p.id), p.on])).toEqual(expect.arrayContaining([['client', '2027-02-17'], ['vendor', '2027-03-03']]));
+    expect(words.parties).toHaveLength(2);
+    for (const who of ['yousef', 'omar', 'salma', 'rami'] as const) {
+      const e = await l.api(who).notHeard.lastWords.query({ projectId: P }).catch((x: unknown) => x);
+      expect([who, code(e)]).toEqual([who, 'FORBIDDEN']);
+    }
+  });
+
   it('counts no party gone quiet in the stakeholders ring while the client can owe nothing yet', async () => {
     const health = await l.api('layla').status.health.query({ projectId: P });
     const check = health.rings.find((r) => r.domain === 'stakeholders')!.checks.find((c) => c.key === 'parties_quiet')!;

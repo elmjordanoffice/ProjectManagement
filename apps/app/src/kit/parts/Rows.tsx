@@ -120,12 +120,12 @@ export function Under({ note }: { note: ReactNode }) {
 const frame = (phone: boolean) => ({ minHeight: phone ? 52 : 50, paddingVertical: 10 });
 
 /** One record: its mark, its name with what is said of it, and what stands at its end. A stone and what is at the end stand on the name's own line, a face and the caret at the row's middle. */
-export function Row({ mark, face, name, plain = false, note, end, open, caret = false, here = false, landing }: RowProps) {
+export function Row({ mark, face, name, plain = false, note, acts, end, open, caret = false, here = false, landing }: RowProps) {
   const { c, layout, scale } = useLook();
   const stacked = useStacked();
   const gap = useContext(InPanel) ? 12 : 16;
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, frame(layout === 'phone')]}>
+    <View style={[{ flexDirection: 'row', alignItems: face && acts ? 'flex-start' : 'center', gap }, frame(layout === 'phone')]}>
       {face}
       <View style={[LEVEL, { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap }]}>
         {/* One column, whichever stone it is, so that every name starts at the same place. */}
@@ -133,6 +133,7 @@ export function Row({ mark, face, name, plain = false, note, end, open, caret = 
         <View style={[LEVEL, { flex: 1, minWidth: 0 }]}>
           <Name name={name} weight={plain ? '500' : '600'} open={open} here={here} landing={landing} />
           <Under note={note} />
+          <OnRow acts={acts} />
           {stacked ? <End under>{end}</End> : null}
         </View>
         {stacked ? null : <End>{end}</End>}
@@ -140,6 +141,15 @@ export function Row({ mark, face, name, plain = false, note, end, open, caret = 
       {caret ? <Icon icon={CaretRightIcon} weight="bold" directional size={14} color={c.mute} /> : null}
     </View>
   );
+}
+
+/** What is done about a row from the row itself. It stands over the row, which is itself pressed. */
+function OnRow({ acts }: Pick<RowProps, 'acts'>) {
+  return acts ? (
+    <View style={{ zIndex: 2 }}>
+      <Acts>{acts}</Acts>
+    </View>
+  ) : null;
 }
 
 /** What stands at a row's end, or under its words where the letters are large: words in the note's letters, or a part of its own. */
@@ -176,12 +186,7 @@ export function DatedRow({ when, today, two = false, who = [], name, note, acts,
         <View style={[LEVEL, { minWidth: 0 }, stacked ? null : { flex: 1 }]}>
           <Name name={name} weight="500" open={open} label={typeof name === 'string' ? `${name}${locale === 'ar' ? '، ' : ', '}${day}` : undefined} here={here} landing={landing} />
           <Under note={facts.length > 1 ? <Facts of={facts} /> : facts[0]} />
-          {/* Over the row, which is itself pressed. */}
-          {acts ? (
-            <View style={{ zIndex: 2 }}>
-              <Acts>{acts}</Acts>
-            </View>
-          ) : null}
+          <OnRow acts={acts} />
           {stacked ? <End under>{end}</End> : null}
         </View>
       </View>
