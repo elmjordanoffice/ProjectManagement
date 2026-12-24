@@ -19,14 +19,16 @@ export function useAsk({ matter, acts, visit, say, today, me }: { matter: LateMa
     visit.act(matter.key, async () => {
       const sent = await acts.ask(toAsk.map((t) => t.taskId));
       setAway(sent.notReached.length ? { taskIds: sent.notReached.map((n) => n.taskId), names: [...new Set(sent.notReached.flatMap((n) => n.owners.map((o) => o.name)))] } : null);
-      return sent.asked.length ? { words: say.asked(ownersOf(tasks.filter((t) => sent.asked.includes(t.taskId)))), undo: sent.undo } : null;
+      return sent.asked.length ? { words: say.asked(ownersOf(tasks.filter((t) => sent.asked.includes(t.taskId)))), undo: () => sent.undo().then(() => setAway(null)) } : null;
     });
-  const inPerson = () =>
-    visit.act(matter.key, async () => {
-      const { undo } = await acts.ask(away!.taskIds, true);
+  const inPerson = () => {
+    const them = away!;
+    return visit.act(matter.key, async () => {
+      const { undo } = await acts.ask(them.taskIds, true);
       setAway(null);
-      return { words: say.asked([...ownersOf(asked), ...away!.names]), undo };
+      return { words: say.asked([...ownersOf(asked), ...them.names]), undo: () => undo().then(() => setAway(them)) };
     });
+  };
 
   const yours = tasks.filter((t) => t.needsDay && mine(t));
   const unreached = away !== null && toAsk.some((t) => away.taskIds.includes(t.taskId)) ? away.names : null;
