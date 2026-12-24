@@ -121,7 +121,7 @@ describe('names inside a sentence (UX-49)', () => {
   it('sets an Arabic line’s quotation marks inside the name’s own direction where the name may wrap', () => {
     expect(quotedName('ar', 'Load the clinic list')).toBe(`${FSI}«Load the clinic list»${PDI}`);
     expect(quotedName('en', 'Load the clinic list')).toBe('Load the clinic list');
-    expect(interpolate(ar.sprints.close.choiceLabel, { name: quotedName('ar', 'Book a slot') })).toBe(`إلى أين ينتقل ${FSI}«Book a slot»${PDI}`);
+    expect(interpolate('إلى أين ينتقل {name}', { name: quotedName('ar', 'Book a slot') })).toBe(`إلى أين ينتقل ${FSI}«Book a slot»${PDI}`);
   });
 });
 

@@ -26,8 +26,8 @@ import { MEDIA_TYPES } from '../exports/links';
 import { signLink, verifyLink } from '../transfer/links';
 import type { ExportFetch } from '../archive/export';
 import { itemPdf, packFileName } from './jobs';
-import { packExportDoc } from './layout';
-import { packApprovalMatches, readPack, readSharedPacks } from './store';
+import { packExportDoc, type PackAnswered } from './layout';
+import { ownAnswer, packApprovalMatches, readPack, readSharedPacks, sharedAnswer } from './store';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
@@ -76,11 +76,10 @@ const ITEM_REFUSALS: Record<string, { status: 404 | 409 | 410; error: string }> 
 };
 
 /** The pack's own file: PDF printed by headless Chromium, or Word, one language or both side by side. */
-export async function renderPack(pdf: PdfRenderer, content: ClosurePackContent, format: PackFormat, language: PackLanguage): Promise<Uint8Array> {
-  if (format === 'docx') {
-    return new Uint8Array(language === 'both' ? await renderDocxPair(packExportDoc(content, 'en'), packExportDoc(content, 'ar')) : await renderDocx(packExportDoc(content, language)));
-  }
-  const html = language === 'both' ? renderHtmlPair(packExportDoc(content, 'en'), packExportDoc(content, 'ar')) : renderHtml(packExportDoc(content, language));
+export async function renderPack(pdf: PdfRenderer, content: ClosurePackContent, format: PackFormat, language: PackLanguage, answered: PackAnswered | null = null): Promise<Uint8Array> {
+  const doc = (l: Locale) => packExportDoc(content, l, answered);
+  if (format === 'docx') return new Uint8Array(language === 'both' ? await renderDocxPair(doc('en'), doc('ar')) : await renderDocx(doc(language)));
+  const html = language === 'both' ? renderHtmlPair(doc('en'), doc('ar')) : renderHtml(doc(language));
   return new Uint8Array(await pdf.render(html));
 }
 
@@ -120,18 +119,18 @@ export function closureRoutes({ env, db, files, pdf, fetch }: { env: Env; db: Db
         if (!packApprovalMatches(own)) return { error: 'approval_stale' as const };
         const changed = (await tx.execute<{ changed: string | null }>(sql`select app.pack_items_hold(${id}) as changed`)).rows[0]?.changed ?? null;
         if (changed) return { error: 'item_changed' as const, item: changed };
-        return { content: own.content, language: own.language, code: own.content.project.code };
+        return { content: own.content, language: own.language, code: own.content.project.code, answered: ownAnswer(own) };
       }
       const shared = (await readSharedPacks(tx, p, id))[0];
       if (!shared) return null;
-      return { content: shared.content, language: shared.language, code: shared.content.project.code };
+      return { content: shared.content, language: shared.language, code: shared.content.project.code, answered: await sharedAnswer(tx, shared) };
     });
     if (!found) return refuse(c, 404, 'not_found');
     if ('error' in found) return refuse(c, 409, found.error ?? 'approval_stale', 'item' in found ? { item: found.item } : {});
     if (!languagesFor(found.language).includes(l)) return refuse(c, 404, 'not_found');
     let bytes: Uint8Array;
     try {
-      bytes = await renderPack(pdf, found.content, f, l);
+      bytes = await renderPack(pdf, found.content, f, l, found.answered);
     } catch (error) {
       log('error', 'closure.export_failed', { format: f, error: error instanceof Error ? error.name : 'unknown' });
       return refuse(c, 500, 'export_failed');

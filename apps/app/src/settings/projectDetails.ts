@@ -1,15 +1,11 @@
-/**
- * Project settings (UX-59), the parts that can be checked on their own: who is offered the page,
- * how the working weekdays read, and whether the details form can be saved. Kept free of
- * components so the rules are tested without a screen.
- */
-import { runsProject, type DeliveryApproach, type ProjectRole } from '@almodeer/domain';
+/** A project's settings, the parts that can be checked without a screen: who is offered them, and how the working weekdays read. */
+import { runsProject, type ProjectRole } from '@almodeer/domain';
 import { interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import { joinList, weekdayName } from '../plan/format';
 
 /**
- * Who is offered Project settings: the project manager, who changes the details, and the
- * co-manager, who changes the working days. Anyone else has nothing to change there.
+ * Who is offered the project's settings in the switcher and the search: the project manager, who changes the details, and the
+ * co-manager, who changes the working days. Anyone else who reads the plan can read them.
  */
 export function offersProjectSettings(role: ProjectRole | null): boolean {
   return runsProject(role);
@@ -34,41 +30,4 @@ export function weekdaysLine(locale: Locale, m: Messages, weekdays: readonly num
   const from = starts[0] ?? sorted[0]!;
   const ordered = [...sorted.filter((d) => d >= from), ...sorted.filter((d) => d < from)];
   return joinList(locale, ordered.map((d) => weekdayName(locale, d)));
-}
-
-/** The first holiday on or after today, if any. Holidays are ISO dates. */
-export function nextHoliday(holidays: readonly string[], today: string): string | null {
-  return [...holidays].sort().find((d) => d >= today) ?? null;
-}
-
-export interface DetailsForm {
-  name: string;
-  client: string;
-  startsOn: string | null;
-  finishesOn: string | null;
-  approach: DeliveryApproach;
-}
-
-export type DetailsProblem = 'nameNeeded' | 'clientNeeded' | 'finishBeforeStart';
-
-/**
- * Why the details cannot be saved as they stand, as the database would refuse them: a name is
- * needed, a client that has a name keeps one, and the contract date is not before the start.
- */
-export function detailsProblem(form: DetailsForm, hadClient: boolean): DetailsProblem | null {
-  if (!form.name.trim()) return 'nameNeeded';
-  if (hadClient && !form.client.trim()) return 'clientNeeded';
-  if (form.startsOn && form.finishesOn && form.finishesOn < form.startsOn) return 'finishBeforeStart';
-  return null;
-}
-
-/** Whether the form differs from what is saved, ignoring spaces at either end of the words. */
-export function detailsChanged(form: DetailsForm, saved: DetailsForm): boolean {
-  return (
-    form.name.trim() !== saved.name.trim() ||
-    form.client.trim() !== saved.client.trim() ||
-    form.startsOn !== saved.startsOn ||
-    form.finishesOn !== saved.finishesOn ||
-    form.approach !== saved.approach
-  );
 }

@@ -8,10 +8,13 @@ const plain = (text: string) => text.replaceAll('\u00a0', ' ').replace(/[\u200e\
 
 describe('a decision', () => {
   it('says by when, and how far that is, before the day and after it', () => {
-    expect([plain(en.by('2027-03-15')), en.left(5)]).toEqual(['By 15 March', 'in 5 days']);
-    expect([plain(en.by(TODAY)), en.left(0)]).toEqual(['By 10 March', 'today']);
-    expect([plain(en.by('2027-03-08')), en.left(-2)]).toEqual(['Needed by 8 March', '2 days ago']);
-    expect([1, 2, 5, 14].map(ar.left)).toEqual(['بعد يوم واحد', 'بعد يومين', 'بعد 5 أيام', 'بعد 14 يومًا']);
+    const said = (words: typeof en, days: number | null) => {
+      const { figure, words: rest } = words.forDecision(days);
+      return plain([figure, rest].filter(Boolean).join(' '));
+    };
+    expect([TODAY, '2027-03-15', '2027-03-08'].map((on) => plain(en.by(on)))).toEqual(['By 10 March', 'By 15 March', 'Needed by 8 March']);
+    expect([5, 1, 0, -1, -4, null].map((days) => said(en, days))).toEqual(['5 days left for your decision', '1 day left for your decision', 'Your decision is needed today', '1 day since your decision was needed', '4 days since your decision was needed', 'A decision waits for you']);
+    expect([1, 2, 5, 14, 0, -4].map((days) => said(ar, days))).toEqual(['يوم واحد متبقٍّ لقرارك', 'يومان متبقيان لقرارك', '5 أيام متبقية لقرارك', '14 يومًا متبقيًا لقرارك', 'قرارك مطلوب اليوم', '4 أيام مضت على موعد قرارك']);
   });
 
   it('is sent to the manager by name, and in Arabic to the project’s management', () => {

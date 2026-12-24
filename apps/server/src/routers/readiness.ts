@@ -68,8 +68,10 @@ export const readinessRouter = router({
       // The registers' dates are read on the project's day, which tests and development pin.
       const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const row = (
-        await tx.execute<{ evidence: ReadinessEvidence | null; conflicts: number | null; phase: Stage; version: number; manages: boolean; approves: boolean }>(
-          sql`select app.readiness_evidence(p.id, ${today}::date) as evidence, app.open_date_conflicts(p.id) as conflicts, p.phase, p.version,
+        await tx.execute<{ evidence: ReadinessEvidence | null; conflicts: number | null; phase: Stage; version: number; manages: boolean; approves: boolean; begun: number }>(
+          // The stage is a manager's word (E167), so how much of the work has begun is read beside it.
+          sql`select (select count(*)::int from plan_task t where t.project_id = p.id and t.status <> 'not_started' and t.duration > 0 and not exists (select 1 from plan_task c where c.parent_id = t.id)) as begun,
+                     app.readiness_evidence(p.id, ${today}::date) as evidence, app.open_date_conflicts(p.id) as conflicts, p.phase, p.version,
                      app.manages_project(p.id) as manages, app.is_project_manager(p.id) as approves
               from project p where p.id = ${input.projectId}`,
         )
@@ -101,6 +103,7 @@ export const readinessRouter = router({
         monitoring: monitoringActive(row.phase),
         canMark: row.manages,
         canMove: row.approves,
+        begun: row.begun,
         lists,
         marks: marks.map((m) => ({ key: m.key, status: m.status, note: m.note, markedOn: projectDayOf(clock, m.marked_at), markedBy: m.marker })),
       };

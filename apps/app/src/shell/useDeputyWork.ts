@@ -18,14 +18,18 @@ import { useKickoff, usePlanList } from '../plans/data';
 import { useDraftingState } from '../registers/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
-import { deputyItems, narrowTo, planOnPage, waitingCount, type DeputyItem } from './deputyWork';
+import { deputyItems, entryDrafts, narrowTo, planOnPage, waitingCount, type DeputyItem } from './deputyWork';
 
 export interface DeputyWork {
-  /** The items for the page that is open, or all of them. */
+  /** Whether some of them are about the page that is open. */
+  onPage: boolean;
+  /** Those, or all of them where none is. */
   here: DeputyItem[];
-  /** The rest, offered behind "Show N more waiting elsewhere". */
+  /** The rest, after them. */
   elsewhere: DeputyItem[];
-  /** How many items wait for the person; the Deputy button shows it when it is above zero. */
+  /** How many drafts of entries wait: the panel reads and lists them one by one. */
+  entries: number;
+  /** How many things wait for the person, those drafts among them; the Deputy button shows it when it is above zero. */
   waiting: number;
 }
 
@@ -62,6 +66,7 @@ export function useDeputyWork(): DeputyWork {
       taskName: (id) => names.get(id),
     });
     const focus = { plan: planOnPage(pathname), task: sheet.openId ?? undefined };
-    return { ...narrowTo(items, focus), waiting: waitingCount(items) };
+    const entries = manages ? entryDrafts(registers?.drafts) : 0;
+    return { ...narrowTo(items, focus), entries, waiting: waitingCount(items, entries) };
   }, [t.m, t.locale, manages, seesPlan, plans.data, kickoff.data, briefs.data, drafts.data, registers, commitments.data, pathname, sheet.openId]);
 }

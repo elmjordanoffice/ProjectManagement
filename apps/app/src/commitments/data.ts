@@ -16,6 +16,8 @@ export type CommitmentPerson = CommitmentsData['people'][number];
 export type Chain = CommitmentsData['chains'][number];
 export type PartyData = AppRouterOutputs['commitments']['party'];
 export type PartyCommitment = PartyData['commitments'][number];
+/** What a client's or vendor's side owes, which alone comes with who has it, how far it is and what they said of it. */
+export type OwnCommitment = Extract<PartyCommitment, { relation: 'owes' }>;
 export type Draft = AppRouterOutputs['commitments']['drafts'][number];
 export type Brief = AppRouterOutputs['briefs']['get'];
 export type BriefItem = Brief['sections']['waiting'][number];

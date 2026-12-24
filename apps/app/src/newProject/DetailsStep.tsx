@@ -1,0 +1,131 @@
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { APPROACH_CHOICES } from '@almodeer/domain';
+import { approachName, formatDate, headlines, interpolate, pluralise, type Locale } from '@almodeer/i18n';
+import { WayPicture } from '../approach/WayPicture';
+import { Act, Choices, DayField, Field, Heading, LargeThing, useLook, usePage, Words } from '../kit';
+import type { Spots } from '../task/spots';
+import { ClauseLink } from './clause';
+import { BeingRead } from './ContractStep';
+import { aboutProblems, typed, type DetailKey, type NewProjectForm } from './form';
+import { useStart, type Start } from './start';
+
+/** Narrower than this, the fields stand one under the other. */
+const TOGETHER = 520;
+const GAP = 24;
+
+/** What a day's field shows: what was typed, or the day the contract gave. */
+const dayShown = (locale: Locale, form: NewProjectForm, key: 'startsOn' | 'finishesOn') => form.typedDays[key] ?? (form[key] ? formatDate(locale, form[key], 'long') : '');
+
+type Problems = ReturnType<typeof aboutProblems>;
+
+/** Why the details can't be left yet, and the field to go to. */
+export function detailsLack({ w, form, codes }: Start, locale: Locale): { why: string; at: string } | null {
+  const problems: Problems = aboutProblems(form, codes);
+  const first = (['name', 'code', 'startsOn', 'finishesOn'] as const).find((key) => problems[key]);
+  if (!first) return null;
+  const { needs } = w.details;
+  const why = problems.name ? needs.name : problems.code === 'codeNeeded' ? needs.code : pluralise(locale, needs.change, Object.keys(problems).length);
+  return { why, at: first };
+}
+
+/** The second step: what the project is called, who it is for, its two days, and how the work will run. */
+export function DetailsStep({ spot }: Pick<Spots, 'spot'>) {
+  const { locale, scale } = useLook();
+  const { width } = usePage();
+  const { w, setup, draft, form, codes, set } = useStart();
+  const [codeLeft, setCodeLeft] = useState(false);
+  const d = w.details;
+  const problems = aboutProblems(form, codes);
+  const three = width / scale >= TOGETHER;
+  const third = (width - GAP * 2) / 3;
+  const cell = (key: string, wide: boolean, children: ReactNode) => (
+    <View key={key} ref={spot(key)} style={{ width: three ? (wide ? third * 2 + GAP : third) : '100%' }}>
+      {children}
+    </View>
+  );
+  const from = (key: DetailKey) => (form.fromContract[key] ? <ClauseLink of={form.fromContract[key]} /> : null);
+  const change = (key: DetailKey) => (text: string) => set(typed(form, key, text));
+  const codeError = problems.code === 'codeTaken' ? interpolate(d.codeTaken, { code: form.code }) : problems.code === 'codeShort' && codeLeft ? d.code2to5 : null;
+  return (
+    <>
+      <LargeThing says={(form.files.length ? headlines.newProject.about : headlines.newProject.blank)({ locale, today: setup.today })} landing="step" />
+      {draft.reading === 'busy' ? (
+        <View style={{ marginTop: 20, gap: 4 }}>
+          <BeingRead />
+        </View>
+      ) : null}
+      <View style={{ marginTop: 28, flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP - 0.1, rowGap: 24 }}>
+        {cell('name', true, <Field label={d.name} beside={from('name')} value={form.name} onChange={change('name')} placeholder={d.nameHint} />)}
+        {cell(
+          'code',
+          false,
+          <Field
+            label={d.code}
+            value={form.code}
+            onChange={(text) => {
+              setCodeLeft(false);
+              set({ code: text.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5), codeTyped: true });
+            }}
+            onLeave={() => setCodeLeft(true)}
+            placeholder={d.codeHint}
+            help={form.name.trim() && !form.code ? d.code2to5 : d.codeHelp}
+            error={codeError}
+          />,
+        )}
+        {cell('client', false, <Field label={w.client} beside={from('client')} value={form.client} onChange={change('client')} />)}
+        {cell('startsOn', false, <DayField label={w.start} beside={from('startsOn')} value={dayShown(locale, form, 'startsOn')} onChange={change('startsOn')} />)}
+        {cell(
+          'finishesOn',
+          false,
+          <DayField label={w.finish} beside={from('finishesOn')} value={dayShown(locale, form, 'finishesOn')} onChange={change('finishesOn')} help={form.fromContract.finishesOn ? undefined : d.finishHelp} error={problems.finishesOn === 'finishBeforeStart' ? d.order : null} />,
+        )}
+      </View>
+      <Way />
+    </>
+  );
+}
+
+/** How the work will run: four ways, each drawn as it runs. It can wait. */
+function Way() {
+  const { locale } = useLook();
+  const { w, setup, draft, form, template, way, set } = useStart();
+  const d = w.details;
+  return (
+    <View style={{ marginTop: 40, gap: 14 }}>
+      <Heading size="name">{d.way}</Heading>
+      {draft.ways.length && !template ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, rowGap: 4, marginTop: -6 }}>
+          <Words as="note" tone="mute">
+            {d.clauses}
+          </Words>
+          {draft.ways.map((at) => (
+            <ClauseLink key={`${at.clause} ${at.quote}`} of={at} />
+          ))}
+        </View>
+      ) : null}
+      {template && way ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
+          <WayPicture of={way} />
+          <View style={{ flexShrink: 1 }}>
+            <Words weight="600">{approachName(locale, way)}</Words>
+            <Words as="note" tone="mute">
+              {interpolate(d.fromTemplate, { name: template.name })}
+            </Words>
+          </View>
+        </View>
+      ) : (
+        <>
+          <Choices label={d.way} across chosen={form.way} onChoose={(id) => set({ way: id })} choices={APPROACH_CHOICES.map((id) => ({ id, words: approachName(locale, id), note: d.ways[id], picture: <WayPicture of={id} /> }))} />
+          {way ? (
+            <Act onPress={() => set({ way: null })}>{d.later}</Act>
+          ) : (
+            <Words as="note" tone="mute">
+              {setup.deputy && form.files.length ? d.laterRead : d.laterPlain}
+            </Words>
+          )}
+        </>
+      )}
+    </View>
+  );
+}

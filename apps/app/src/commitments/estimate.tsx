@@ -7,20 +7,10 @@
  */
 import type { Delivered } from '@almodeer/domain';
 import { inProgressSince, type Locale, type Messages } from '@almodeer/i18n';
-import { useTheme } from '../theme/ThemeProvider';
-import { Status } from '../ui';
 import { dueParts } from '../plan/due';
 import type { DetailPart } from './DetailLine';
-import { estimateStatus, type Estimate } from './estimateWords';
 
 export { canCheckIn, estimateStatus, ownerSays, type Estimate } from './estimateWords';
-
-/** The status at the end of a commitment's row: kept, its expected date, or the owner's dated estimate. */
-export function EstimateStatus({ c }: { c: Estimate }) {
-  const t = useTheme();
-  const status = estimateStatus(t.locale, t.m, c);
-  return <Status tone={status.tone} label={status.label} />;
-}
 
 export { landsText, reasonText, troubleFlag, type Reasoned } from './estimateWords';
 

@@ -8,7 +8,7 @@ import { RecordSheet } from '../benefits/Sheets';
 import { briefTitle } from '../commitments/briefWords';
 import { usePeoplePrompts } from '../commitments/peoplePrompts';
 import { Face } from '../drawings';
-import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useLook, Words, type Did } from '../kit';
+import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useGrows, useLook, Words, type Did } from '../kit';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { AcceptSheet } from '../rituals/SprintToday';
@@ -17,9 +17,13 @@ import { lineWords, shownLines } from '../since/lines';
 import { faceOf, sideOf } from './faces';
 import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
+import { ChainPanel } from './manager/Late';
 import { promptWords } from './manager/prompts';
+import { WritePanel } from './manager/Questions';
 import { MovesPanel } from './manager/Replan';
+import { ComingPanel, PrivatePanel, SparePanel } from './manager/Rest';
 import { useSince } from './useSince';
+import { standing } from './visit';
 
 /** A form of its own over the page: the stand-up, finished work to accept, a benefit's value. */
 export function Forms({ over, onClose }: { over: Over | null; onClose: () => void }) {
@@ -37,11 +41,18 @@ export function Forms({ over, onClose }: { over: Over | null; onClose: () => voi
 
 /** Whatever stands open over the day, one at a time. */
 export function Panels() {
-  const { letter, over, pm, shut } = useDayPage();
+  const { letter, over, pm, shut, visit } = useDayPage();
+  const chain = visit.shown.find((matter) => matter.kind === 'chain');
+  const writes = over !== null && typeof over === 'object' && 'write' in over ? visit.questions.find((q) => q.key === over.write) : undefined;
   return (
     <>
       <LetterPanel letter={letter} open={over === 'message'} onClose={shut} />
       <MovesPanel />
+      {over === 'chain' && chain?.kind === 'chain' ? <ChainPanel matter={chain} /> : null}
+      {writes ? <WritePanel question={writes} /> : null}
+      {over === 'coming' ? <ComingPanel /> : null}
+      {over === 'spare' ? <SparePanel /> : null}
+      {over === 'private' ? <PrivatePanel /> : null}
       {over === 'people' && pm ? <PeoplePanel /> : null}
       {over === 'since' ? <SincePanel /> : null}
       {over === 'meeting' ? <MeetingPanel /> : null}
@@ -81,7 +92,7 @@ function PeoplePanel() {
   const qc = useQueryClient();
   const prompts = usePeoplePrompts();
   const [answered, setAnswered] = useState<Record<string, Did>>({});
-  // One that was answered stays where it was until the panel is left.
+  // One that was answered here stays where it was until the panel is left. One the list no longer holds for another reason goes.
   const [seen] = useState(() => new Map<string, (typeof prompts.list)[number]>());
   for (const prompt of prompts.list) seen.set(prompt.id, prompt);
   const answer = useMutation({
@@ -95,7 +106,7 @@ function PeoplePanel() {
   const work = day.work.data;
   const person = new Map(work?.people.map((p) => [p.id, p]));
   const task = new Map(work?.commitments.map((c) => [c.taskId, c.name]));
-  const list = [...seen.values()];
+  const list = standing(seen, prompts.list, (one) => one.id, (id) => answered[id] !== undefined);
   return (
     <Panel open onClose={shut} title={m.peoplePrompts.title}>
       <Words as="note" tone="mute">
@@ -174,6 +185,7 @@ function SincePanel() {
 export function SinceLines({ of: { list, first, follow, markAll }, label }: { of: ReturnType<typeof useSince>; label: string }) {
   const { locale, m } = useLook();
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const words = m.since;
   const view = list.data;
   const { shown, more } = shownLines(view?.lines ?? [], all);
@@ -193,7 +205,7 @@ export function SinceLines({ of: { list, first, follow, markAll }, label }: { of
       ) : (
         <Words>{first ? words.firstVisit : words.nothingNew}</Words>
       )}
-      {more ? <Act onPress={() => setAll(true)}>{words.showEarlier}</Act> : null}
+      {more ? <Act onPress={() => grows(() => setAll(true))}>{words.showEarlier}</Act> : null}
       {view && shown.length && view.earlier > 0 ? (
         <Words as="note" tone="mute">
           {earlierNotListedText(locale, view.earlier)}

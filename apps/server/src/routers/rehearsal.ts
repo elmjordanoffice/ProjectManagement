@@ -34,7 +34,7 @@ type RehearsalRow = {
 };
 type SignRow = { id: string; ref: string; key: SignKey; facts: RehearsalSign['facts']; sources: RehearsalSign['sources'] };
 type WayRow = { id: string; position: number; title: string; how: string; changes: { text: string; moves: string; refs: string[]; tryChange: TryChange | null }[]; signs: string[] };
-type AnswerRow = { way_id: string | null; sign_id: string | null; answer: Answer; reason: string | null; risk_id: string | null; scenario_id: string | null; name: string | null; answered_on: string };
+type AnswerRow = { way_id: string | null; sign_id: string | null; answer: Answer; reason: string | null; risk_id: string | null; scenario_id: string | null; name: string | null; answered_on: string; may_take_back: boolean };
 
 /** Whether the caller manages the project; everyone else is refused the room. */
 async function manages(tx: Tx, projectId: string): Promise<boolean> {
@@ -44,14 +44,15 @@ async function manages(tx: Tx, projectId: string): Promise<boolean> {
 /** The record a sign is about, so a sign that held at the last rehearsal and no longer holds can be named. */
 const identity = (s: Pick<RehearsalSign, 'key' | 'facts' | 'sources'>) => `${s.key}:${s.facts.taskIds?.[0] ?? s.facts.entryIds?.[0] ?? s.sources[0]?.id ?? ''}`;
 
-async function answersOf(tx: Tx, rehearsalId: string) {
+async function answersOf(tx: Tx, rehearsalId: string, today: string) {
   const rows = (
     await tx.execute<AnswerRow>(
-      sql`select a.way_id, a.sign_id, a.answer, a.reason, a.risk_id, a.scenario_id, u.name, a.answered_on::text
+      sql`select a.way_id, a.sign_id, a.answer, a.reason, a.risk_id, a.scenario_id, u.name, a.answered_on::text,
+                 app.may_take_back_rehearsal_answer(a.id, ${today}::date) as may_take_back
           from rehearsal_answer a left join app_user u on u.id = a.answered_by where a.rehearsal_id = ${rehearsalId}`,
     )
   ).rows;
-  const view = (a: AnswerRow) => ({ answer: a.answer, reason: a.reason, riskId: a.risk_id, scenarioId: a.scenario_id, by: a.name, on: a.answered_on });
+  const view = (a: AnswerRow) => ({ answer: a.answer, reason: a.reason, riskId: a.risk_id, scenarioId: a.scenario_id, by: a.name, on: a.answered_on, mayTakeBack: a.may_take_back });
   return {
     byWay: new Map(rows.filter((a) => a.way_id).map((a) => [a.way_id!, view(a)])),
     bySign: new Map(rows.filter((a) => a.sign_id).map((a) => [a.sign_id!, view(a)])),
@@ -63,10 +64,10 @@ async function signsOf(tx: Tx, rehearsalId: string): Promise<SignRow[]> {
 }
 
 /** One rehearsal as the managers read it: its signs in code's order, each with its fixed things to change; its ways in code's order, with the page of scenarios by its one name (`wayText`); every answer. */
-async function rehearsalView(tx: Tx, projectId: string, r: RehearsalRow, previous: RehearsalRow | null, latest: boolean) {
+async function rehearsalView(tx: Tx, projectId: string, r: RehearsalRow, previous: RehearsalRow | null, latest: boolean, today: string) {
   const signs = await signsOf(tx, r.id);
   const ways = (await tx.execute<WayRow>(sql`select id, position, title, how, changes, signs from rehearsal_way where rehearsal_id = ${r.id} order by position`)).rows;
-  const answers = await answersOf(tx, r.id);
+  const answers = await answersOf(tx, r.id, today);
   const held = new Set(signs.map(identity));
   const before = previous ? (await signsOf(tx, previous.id)).filter((s) => !held.has(identity(s))) : [];
   return {
@@ -140,30 +141,28 @@ export const rehearsalRouter = router({
   get: orgProcedure.input(projectInput.extend({ rehearsalId: z.uuid().nullable().default(null) })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const all = (
-        await tx.execute<RehearsalRow>(
+      const [{ rows: all }, phase, started, reading] = await Promise.all([
+        tx.execute<RehearsalRow>(
           sql`select ${rehearsalColumns} from rehearsal r left join app_user u on u.id = r.held_by where r.project_id = ${input.projectId} order by r.id desc`,
-        )
-      ).rows;
-      const stage = (await tx.execute<{ phase: RehearsalRow['stage'] }>(sql`select phase::text as phase from project where id = ${input.projectId}`)).rows[0]!.phase;
+        ),
+        tx.execute<{ phase: RehearsalRow['stage'] }>(sql`select phase::text as phase from project where id = ${input.projectId}`),
+        tx.execute<{ yes: boolean }>(sql`select app.work_started(${input.projectId}) as yes`),
+        // What a rehearsal reads, so the room says what it lacks before the first one (docs/foresight.md section 7.1).
+        tx.execute<{ contract: boolean; schedule: boolean }>(
+          sql`select exists (select 1 from source_document where project_id = ${input.projectId} and purpose = 'source' and kind = 'contract' and status not in ('refused', 'failed')) as contract,
+                     exists (select 1 from plan_task where project_id = ${input.projectId}) as schedule`,
+        ),
+      ]);
       const at = input.rehearsalId ? all.findIndex((r) => r.id === input.rehearsalId) : 0;
       if (input.rehearsalId && at < 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       const shown = all[at] ?? null;
-      const underWay = (await tx.execute<{ yes: boolean }>(sql`select app.work_started(${input.projectId}) as yes`)).rows[0]!.yes;
-      // What a rehearsal reads, so the room says what it lacks before the first one (docs/foresight.md section 7.1).
-      const reads = (
-        await tx.execute<{ contract: boolean; schedule: boolean }>(
-          sql`select exists (select 1 from source_document where project_id = ${input.projectId} and purpose = 'source' and kind = 'contract' and status not in ('refused', 'failed')) as contract,
-                     exists (select 1 from plan_task where project_id = ${input.projectId}) as schedule`,
-        )
-      ).rows[0]!;
       return {
         deputyOn: ctx.ai().available,
-        stage,
+        stage: phase.rows[0]!.phase,
         /** Past kickoff: the room is about the rest of the project. */
-        underWay,
-        reads,
-        rehearsal: shown ? await rehearsalView(tx, input.projectId, shown, all[at + 1] ?? null, at === 0) : null,
+        underWay: started.rows[0]!.yes,
+        reads: reading.rows[0]!,
+        rehearsal: shown ? await rehearsalView(tx, input.projectId, shown, all[at + 1] ?? null, at === 0, (await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY))!) : null,
         earlier: all.slice(1).map((r) => ({ id: r.id, heldOn: r.held_on, heldBy: r.held_by })),
       };
     }),
@@ -227,6 +226,24 @@ export const rehearsalRouter = router({
         return { riskId: made?.risk_id ?? null };
       }),
     ),
+
+  /**
+   * Takes an answer back on the day it was given, by whoever gave it, while nothing stands on it: what it replaced
+   * comes back, and the draft risk it made is set aside (app.take_back_rehearsal_answer).
+   */
+  takeBackAnswer: orgProcedure.input(z.object({ itemId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const item = (
+        await tx.execute<{ project_id: string }>(
+          sql`select project_id from rehearsal_way where id = ${input.itemId} union all select project_id from rehearsal_sign where id = ${input.itemId}`,
+        )
+      ).rows[0];
+      if (!item) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await requireManager(tx, item.project_id);
+      const today = await projectToday(tx, item.project_id, ctx.config.ALMODEER_TODAY);
+      await tx.execute(sql`select app.take_back_rehearsal_answer(${input.itemId}, ${today}::date)`);
+    }),
+  ),
 
   /**
    * Today's offer (section 7.5): to the managers, once in Starting up and once in Planning, before any

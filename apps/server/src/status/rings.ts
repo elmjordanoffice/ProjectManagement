@@ -18,6 +18,8 @@ import {
   stakeholderQuarter,
   inSprint,
   latestAnswers,
+  LOAD_WEEKS,
+  overCapacity,
   statesBefore,
   type AgileRingRecords,
   type RingRecords,
@@ -120,12 +122,12 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
 
   // Resources: people over capacity this week or next, counted, never named; and work with no one on it.
   const plan = await readPlan(tx, projectId, userId);
-  let overCapacity: number | null = null;
+  let over: number | null = null;
   let tasks: RingRecords['tasks'] = { count: 0, unassigned: [] };
   if (plan) {
     const { snapshot, calendar: planCalendar } = computePlan(plan, today);
-    const load = workload(snapshot, planCalendar, { from: today, weeks: 2 });
-    overCapacity = load.people.length === 0 ? null : load.people.filter((p) => p.cells.some((c) => c.assignedDays > c.capacityDays)).length;
+    const load = workload(snapshot, planCalendar, { from: today, weeks: LOAD_WEEKS });
+    over = load.people.length === 0 ? null : load.people.filter((p) => overCapacity(p.cells)).length;
     const unfinished = snapshot.tasks.filter((t) => !t.summary && t.status !== 'done');
     tasks = { count: unfinished.length, unassigned: unfinished.filter((t) => t.assignees.length === 0).map((t) => ({ id: t.id, name: t.name })) };
   }
@@ -165,11 +167,11 @@ export async function ringRecords(tx: Tx, projectId: string, userId: string, pin
     acceptances: acceptances.map((a) => ({ id: a.id, name: a.name, acceptedOn: a.accepted_on, paymentRequestSent: a.sent })),
     payments: evidence.payments.map((p) => ({ id: p.id, label: p.label, amountMinor: BigInt(p.amountMinor), dueOn: p.dueOn, paid: p.paid })),
     reports: { rules: reportRules, late: lateReports },
-    owedToClient: commitments.filter((c) => c.owedToPartyId !== null && clients.has(c.owedToPartyId)).map((c) => ({ taskId: c.taskId, name: c.name, late: c.overdue, reasons: c.reasons })),
+    owedToClient: commitments.filter((c) => c.owedToPartyId !== null && clients.has(c.owedToPartyId)).map((c) => ({ taskId: c.taskId, name: c.name, late: c.overdue, due: c.due, otherDue: c.otherDue, reasons: c.reasons })),
     communication: { items: communicationItems, unreached: gaps.parties.filter((p) => !p.ourSide && !gaps.reached.has(p.id)).map((p) => ({ id: p.id, name: p.name })) },
     engagement: { set: stakeholders.length, gaps: stakeholders.filter((s) => LEVEL[s.now!] < LEVEL[s.wanted!]).length },
     partiesQuiet: await partiesQuiet(tx, projectId, userId, pinned),
-    overCapacity,
+    overCapacity: over,
     tasks,
     accountability: {
       rows: raciRows.size,

@@ -1,3 +1,3 @@
-import CommitmentsScreen from '../../../src/commitments/CommitmentsScreen';
+import { CommitmentsPage } from '../../../src/commitments/page/CommitmentsPage';
 
-export default CommitmentsScreen;
+export default CommitmentsPage;

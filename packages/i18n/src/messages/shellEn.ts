@@ -4,7 +4,6 @@ export const shellEn = {
     appName: 'Almodeer',
     /** Under an empty date field: the forms it reads. */
     dateHint: 'For example 24 March 2027 or 2027-03-24',
-    tagline: 'Every project needs a manager.',
     cancel: 'Cancel',
     close: 'Close',
     /** How much of Deputy’s draft passed code’s checks (`keptDroppedText`): the second part only when something was dropped. */
@@ -30,23 +29,11 @@ export const shellEn = {
     notAllowed: 'Your role doesn’t allow this.',
     notFound: 'This isn’t here, or it isn’t shared with you.',
   },
-  /** An address that is no page of Almodeer. */
+  /** An address that is no page of Almodeer: what looks for it, and the pages this person had open last. */
   unknownPage: {
-    title: 'There is no page at this address',
-    body: 'The link may be old, or mistyped.',
-    open: 'Go to Today',
-  },
-  invitation: {
-    title: 'You’ve been invited',
-    toProject: '{name} invited you to {project} as {role}.',
-    toOrg: '{name} invited you to join {org}.',
-    accept: 'Accept invitation',
-    notFound: 'This invitation isn’t for this account, or it has expired or been withdrawn.',
-    unconfirmed: 'Your sign-in didn’t confirm that {email} is yours, so invitations sent to it can’t be opened. Ask the person who invited you to send the invitation to another address, one your Google or Microsoft sign-in confirms.',
-    staysGuest: 'You take part in this organisation for a client or vendor, so you can’t join it as a member. Ask {name} to invite you as a representative of your own organisation.',
-    /** An invitation that names no one here, has ended or was withdrawn: the page claims no invitation, and leads nowhere in particular. */
-    cannotOpen: 'This invitation can’t be opened',
-    toApp: 'Go to Almodeer',
+    search: 'Search for it',
+    were: 'Where you were',
+    today: 'Back to Today',
   },
   palette: {
     goTo: 'Go to',
@@ -69,26 +56,8 @@ export const shellEn = {
   /** The person's own settings, from the account menu (UX-59). */
   settings: {
     title: 'Settings',
-    /** The way to About from the person's own settings, beside what it says. */
-    aboutBody: 'What Almodeer is, what Deputy does for you, and what it never does.',
-    tagline: 'Your profile, language and appearance. They follow you to every project and device.',
-    taglineKeys: 'Your profile, language and appearance, and keyboard shortcuts. They follow you to every project and device.',
     paletteDetail: 'Profile, language, appearance and keyboard shortcuts',
     paletteDetailPhone: 'Profile, language and appearance',
-    profile: 'Profile',
-    profileBody: 'Your name is shown with your comments, approvals and invitations. Each project’s team list keeps the name its project manager entered.',
-    name: 'Name',
-    email: 'Email',
-    emailHelp: 'You sign in with this address.',
-    saveName: 'Save name',
-    nameSaved: 'Name saved.',
-    nameNeeded: 'Write your name.',
-    nameRefused: 'This name could not be used. Write it in up to 200 characters.',
-    look: 'Language and appearance',
-    lookBody: 'Saved to your account, so your other devices open the same way.',
-    shortcuts: 'Keyboard shortcuts',
-    shortcutsBody: 'Every shortcut on one sheet. Press ? anywhere to open it.',
-    showShortcuts: 'Show keyboard shortcuts',
   },
   shell: {
     collapseSidebar: 'Collapse sidebar',

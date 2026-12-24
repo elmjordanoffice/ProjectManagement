@@ -5,7 +5,7 @@
  */
 import { chainWords } from './chainWords';
 import { secondCount } from './counts';
-import { dayWords, firstName, type TwoLines } from './dayWords';
+import { dayWords, figured, firstName, type Figured, type TwoLines } from './dayWords';
 import { formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
@@ -48,6 +48,11 @@ export function mineDayWords(locale: Locale, today: string) {
     late: (days: number, milestone: boolean) => (milestone ? stands(days).words : workLate(days)),
     /** "Due 18 March", both dates while the contract holds two. */
     dueOn: (on: string, or: string | null) => dueLine(due(on, or)),
+    allDone: (n: number) => plural(w.lead.allDone, n, { count: secondCount(locale, n, 'feminine') }),
+    pastDate: (n: number): Figured => figured(locale, n, plural(w.lead.past, n)),
+    /** How many days are left for a piece they were asked about, or that may miss its day. */
+    left: (days: number, asked: boolean): Figured => (days > 0 ? figured(locale, days, plural(asked ? w.lead.leftAsked : w.lead.leftUnsure, days)) : { words: asked ? w.lead.askedToday : w.lead.unsureToday }),
+    about: (act: string, name: string) => interpolate(w.row.about, { act, name: isolateName(locale, name) }),
     lines: ({ one, two }: TwoLines, on?: string): HeadlineSaid => ({ lines: [one, on ? interpolate(two, { date: date(on) }) : two] }),
     /** Both dates while the contract holds two. */
     holds: (on: string, or: string | null) => interpolate(w.ask.holds, { date: due(on, or) }),
@@ -66,15 +71,13 @@ export function mineDayWords(locale: Locale, today: string) {
     has: (name: string | null, done: boolean) => (done ? to(name, w.told.knows, w.told.knowsManager) : to(name, w.told.has, w.told.hasManager)),
     /** What can start after it, and what else that waits for. */
     then: (others: readonly string[]) => (others.length === 0 ? w.told.then : interpolate(others.length === 1 ? w.told.thenOnce : w.told.thenOnceAll, { names: pieces(others) })),
-    once: (others: readonly string[]) => (others.length === 0 ? null : interpolate(others.length === 1 ? w.told.once : w.told.onceAll, { names: pieces(others) })),
     /** The same as a sentence of its own, naming what starts. */
     nextStarts: (name: string, others: readonly string[]) => interpolate(others.length === 0 ? w.told.next : others.length === 1 ? w.told.nextOnce : w.told.nextOnceAll, { name: pieces([name]), names: pieces(others) }),
     /** The same in two lines of a phone, where a day is being chosen: what waits before there is one, and how many more it waits for after. */
     waitsForIt: (name: string) => interpolate(m.feel.waitsForIt, { name: pieces([name]) }),
     nextStartsShort: (name: string, others: number) => (others === 0 ? interpolate(w.told.next, { name: pieces([name]) }) : plural(m.feel.startsWithMore, others, { name: pieces([name]) })),
-    waitOnIt: (n: number) => plural(w.behind.count, n),
-    /** "15 more" and "start after it, and 2 wait on this task alone". */
-    after: (n: number, alone: number) => ({ count: plural(w.behind.more, n), rest: [plural(w.behind.follows, n), alone > 0 ? plural(w.behind.alone, alone) : null].filter(Boolean).join(locale === 'ar' ? '، ' : ', ') }),
+    /** "19 commitments wait on your late task". The second count is a word, so two figures never compete. */
+    waitsOnYours: (held: number, late: number): Figured => figured(locale, held, plural(w.held.count, held, { on: plural(w.held.on, late, { count: secondCount(locale, late, 'feminine') }) })),
     allOf: (n: number) => plural(w.all, n),
     owedTo: (party: string, client: boolean) => (client && locale === 'ar' ? w.row.owedClient : interpolate(w.row.owed, { party: isolateName(locale, party) })),
     ends: (on: string) => interpolate(w.row.ends, { date: date(on) }),

@@ -1,0 +1,93 @@
+/**
+ * What is said in the place of a part of the app that a browser has to fetch and doesn't have: it is slow to come, it can't be
+ * reached, or a new version has taken its place. Each says which, with a way on, so nobody looks at an empty page or sheet.
+ */
+import { Component, useEffect, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useUnstableGlobalHref } from 'expo-router';
+import { Act, Acts } from '../kit/parts/Buttons';
+import { Loading, NotLoaded } from '../kit/parts/States';
+import { useLook } from '../kit/look';
+import { Words } from '../kit/Words';
+import { useWaited, Waited } from '../kit/longWait';
+import { lostBy, statusAt, type PartLost } from '../lib/part';
+import { loadAgain, renew, unkept } from '../lib/renew';
+import { Centered } from './Launch';
+
+/** From here on a wait is said in words. */
+const SLOW = 8000;
+
+function Said({ title, body, act, onPress }: { title: string; body: string; act: string; onPress: () => void }) {
+  return (
+    <View role="status" style={{ alignSelf: 'stretch', paddingVertical: 8 }}>
+      <Words weight="600">{title}</Words>
+      <Words as="note" tone="mute">
+        {body}
+      </Words>
+      <Acts>
+        <Act onPress={onPress}>{act}</Act>
+      </Acts>
+    </View>
+  );
+}
+
+/** The app is loaded again only by somebody who has read what that would lose. */
+function useBodyWith(body: string): string {
+  const { m } = useLook();
+  return unkept() ? `${body} ${m.feel.notKept}` : body;
+}
+
+const BLOCKS = [{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }] as const;
+
+/** A part that is on its way: blocks for as long as a wait usually is, and words once it is longer. */
+export function PartComing({ children = <Loading blocks={BLOCKS} /> }: { children?: ReactNode }) {
+  const { m } = useLook();
+  const slow = useWaited(SLOW);
+  const body = useBodyWith(m.feel.slowPartBody);
+  return (
+    <>
+      {slow ? <Said title={m.feel.slowPart} body={body} act={m.common.retry} onPress={() => loadAgain()} /> : null}
+      <Waited.Provider value>{children}</Waited.Provider>
+    </>
+  );
+}
+
+/** A part that didn't come. For a new version the app loads again by itself, at `address` where that opens what was pressed. */
+export function PartMissing({ lost, address, onRetry }: { lost: PartLost; address?: string; onRetry: () => void }) {
+  const { m } = useLook();
+  const gone = lost.why === 'gone';
+  const [stays, setStays] = useState(false);
+  useEffect(() => {
+    if (gone && !renew(address)) setStays(true);
+  }, [gone, address]);
+  const body = useBodyWith(m.feel.newVersionBody);
+  if (!gone) return <NotLoaded error={lost} onRetry={onRetry} />;
+  if (!stays) return <Loading blocks={BLOCKS} />;
+  return <Said title={m.feel.newVersion} body={body} act={m.feel.loadAgain} onPress={() => loadAgain(address)} />;
+}
+
+/** The same in the place of a page. The router knows where a press leads a moment before the browser's own address says so. */
+export function PageMissing(props: { lost: PartLost; onRetry: () => void }) {
+  return <PartMissing {...props} address={useUnstableGlobalHref()} />;
+}
+
+/** The app itself, before anything of it can be used: one of its first parts didn't come, or something in it broke. */
+export class Whole extends Component<{ children: ReactNode }, { broken: boolean; lost: PartLost | null }> {
+  state = { broken: false, lost: null as PartLost | null };
+
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+
+  componentDidCatch(error: unknown): void {
+    void lostBy(error).then((lost) => this.setState({ lost }));
+  }
+
+  render(): ReactNode {
+    const { broken, lost } = this.state;
+    if (!broken) return this.props.children;
+    // What failed to load is not asked for a second time by whoever draws it, so trying again is loading again, once that can work.
+    const again = () => void statusAt('/').then((status) => status === null || loadAgain());
+    return <Centered>{lost ? <PartMissing lost={lost} onRetry={again} /> : <Loading blocks={BLOCKS} />}</Centered>;
+  }
+}

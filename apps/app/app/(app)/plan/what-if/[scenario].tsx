@@ -1,3 +1,3 @@
-import ScenarioScreen from '../../../../src/whatIf/ScenarioScreen';
+import WhatIfScreen from '../../../../src/whatIf/WhatIfScreen';
 
-export default ScenarioScreen;
+export default WhatIfScreen;

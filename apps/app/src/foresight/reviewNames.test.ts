@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { reviewFactSentence, reviewOutcomeLine } from '@almodeer/i18n';
 import type { ReviewFact } from '@almodeer/domain';
-import { decisionName, milestoneInSentence, milestoneName, recordName } from './reviewNames';
+import { decisionName, milestoneName, recordName } from './reviewNames';
 
 const fact = (kind: ReviewFact['record']['kind'], name: string | null, signOn: string | null, eventOn: string): ReviewFact => ({ id: 'F1', kind: 'risk_before', record: { kind, id: 'x', name }, signOn, eventOn });
 
@@ -32,12 +32,5 @@ describe('a private review’s records with no name (docs/foresight.md section 9
     const f = { kind: 'low_checkin' as const, record: { kind: 'task' as const }, signOn: '2027-03-04', confidence: 'at_risk' as const, eventOn: '2027-03-10', followedBy: { name: null, on: '2027-03-06' } };
     expect(reviewFactSentence('en', f, false)).toContain('Decision of 6 March 2027');
     expect(reviewFactSentence('en', { ...f, followedBy: { name: 'Move the review', on: '2027-03-06' } }, false)).toContain('Move the review');
-  });
-});
-
-describe('the milestone inside a sentence', () => {
-  it('stays on one line in Arabic, never broken at its hyphen, and is left as it is in English', () => {
-    expect(milestoneInSentence('ar', { name: 'Project kick-off', on: '2027-01-21' })).toBe('Project\u00A0kick-\u2060off');
-    expect(milestoneInSentence('en', { name: 'Project kick-off', on: '2027-01-21' })).toBe('Project kick-off');
   });
 });

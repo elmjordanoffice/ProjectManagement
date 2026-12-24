@@ -12,3 +12,4 @@
 **/coverage
 **/*.tsbuildinfo
 docs/design-review
+**/backups

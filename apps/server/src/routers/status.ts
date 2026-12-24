@@ -5,7 +5,7 @@
  * here, or anywhere, takes a status, a reason or a finish: the only status ever recorded is the
  * rule's. The evidence it rests on stays on the server.
  */
-import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, weekStartOf, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
+import { ALL_DATES, budgetForecast, confidenceTrend, currencyDigits, finishOf, foreseeStatus, healthRingsWithSprints, occurrences, projectDayOf, STATUS_HOLDS, weekStartOf, type DeliveredTo, type ProjectStatus } from '@almodeer/domain';
 import { sql, withContext, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -175,7 +175,7 @@ export const statusRouter = router({
     await ctx.run((tx) => requireManager(tx, input.projectId));
     const run = await refreshStatus(ctx.db, ctx.orgId, ctx.userId, input.projectId, ctx.config.ALMODEER_TODAY);
     if (!run) return null;
-    const ahead = foreseeStatus({ day: run.day, evidence: run.read.evidence, previous: run.previous });
+    const ahead = foreseeStatus({ day: run.day, evidence: run.read.evidence, previous: run.previous }, STATUS_HOLDS.lookAhead, run.result);
     return ctx.run(async (tx) => {
       const worse: Ahead | null = ahead.worse ? { on: ahead.worse.on, status: ahead.worse.status, reasons: ahead.worse.reasons.map((r) => reasonView(r, 'manager')) } : null;
       const better: Omit<Ahead, 'reasons'> | null = ahead.better ? { on: ahead.better.on, status: ahead.better.status } : null;

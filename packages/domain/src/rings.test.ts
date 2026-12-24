@@ -123,9 +123,9 @@ describe('the health rings', () => {
       ...empty(),
       reports: { rules: 1, late: [{ id: 'r1', name: 'Client progress report', due: '2027-03-11' }] },
       owedToClient: [
-        { taskId: 't0', name: 'Go-live', late: false, reasons: ['lands_late'] },
-        { taskId: 't1', name: 'Solution design accepted', late: true, reasons: ['overdue'] },
-        { taskId: 't2', name: 'Integration complete', late: false, reasons: [] },
+        { taskId: 't0', name: 'Go-live', late: false, due: '2027-08-31', otherDue: null, reasons: ['lands_late'] },
+        { taskId: 't1', name: 'Solution design accepted', late: true, due: '2027-03-07', otherDue: null, reasons: ['overdue'] },
+        { taskId: 't2', name: 'Integration complete', late: false, due: '2027-04-30', otherDue: null, reasons: [] },
       ],
       communication: { items: 2, unreached: [{ id: 'v', name: 'Bayan Hosting' }] },
       engagement: { set: 2, gaps: 1 },
@@ -212,7 +212,7 @@ function seedRecords(seed: SeedProject): RingRecords {
     forecast,
     lines: seed.lines,
     budget: budgetForecast({ ...seed.budget, digits: 2 }),
-    owedToClient: commitments.filter((c) => c.owedToPartyId === SEED_IDS.clientParty && !c.kept).map((c) => ({ taskId: c.taskId, name: c.name, late: c.overdue, reasons: c.reasons })),
+    owedToClient: commitments.filter((c) => c.owedToPartyId === SEED_IDS.clientParty && !c.kept).map((c) => ({ taskId: c.taskId, name: c.name, late: c.overdue, due: c.due, otherDue: c.otherDue, reasons: c.reasons })),
     tasks: { count: plan.tasks.filter((t) => !parents.has(t.id) && t.status !== 'done').length, unassigned: plan.tasks.filter((t) => !parents.has(t.id) && t.status !== 'done' && assignees(t.id).length === 0).map((t) => ({ id: t.id, name: t.name })) },
   };
 }

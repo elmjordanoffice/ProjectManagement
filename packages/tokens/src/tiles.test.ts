@@ -57,8 +57,8 @@ describe.each(READERS)('the colours of tiles, %s, more contrast %s', (appearance
     });
   });
 
-  it('gives a fainter digit three to one or more where figures stand: on a plain tile and on the lead one', () => {
-    for (const tone of ['plain', 'lead'] as const) {
+  it('gives a fainter digit three to one or more where figures stand: on a tile of any tone', () => {
+    for (const tone of TONES) {
       const { fade } = tileColours(appearance, tone, firm);
       for (const ground of [toneGround(appearance, tone), tileColours(appearance).under]) if (tone === 'plain' || ground === toneGround(appearance, tone)) at('fade', fade, ground, LARGE);
     }

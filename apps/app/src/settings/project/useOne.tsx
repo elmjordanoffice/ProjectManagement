@@ -1,0 +1,40 @@
+import { useState, type ReactNode } from 'react';
+import { Done, useLanding } from '../../kit';
+import { useDid } from '../../state/history';
+
+export interface One {
+  /** The change that is open: one at a time over the whole page, so that one action is orange. */
+  at: string | null;
+  open: (at: string) => void;
+  leave: () => void;
+  /** Says what was changed in its place, with the way back where there is one, and closes the change. */
+  made: (at: string, words: string, again?: { undo: () => Promise<unknown>; redo: () => Promise<unknown> }) => void;
+  /** What was just changed there. */
+  said: (at: string) => ReactNode;
+}
+
+/** The changes of a project's settings that are looked at before they are made. */
+export function useOne(): One {
+  const did = useDid();
+  const land = useLanding();
+  const [at, setAt] = useState<string | null>(null);
+  const [last, setLast] = useState<{ at: string; words: string; undo?: () => void } | null>(null);
+  return {
+    at,
+    open: (to) => {
+      setLast(null);
+      setAt(to);
+    },
+    leave: () => setAt(null),
+    made: (where, words, again) => {
+      const undone = async () => {
+        await again?.undo();
+        setLast(null);
+      };
+      setAt(null);
+      setLast({ at: where, words, ...(again ? { undo: did(words, undone, again.redo) } : null) });
+      land(`${where} said`);
+    },
+    said: (where) => (last?.at === where ? <Done words={last.words} undo={last.undo} landing={`${where} said`} /> : null),
+  };
+}

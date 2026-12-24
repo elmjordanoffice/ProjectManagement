@@ -1,0 +1,23 @@
+/** An open question as its panel holds it, and as the server takes it. */
+import type { AppRouterInputs } from '@almodeer/server/router';
+import type { DecisionPage } from '../money/data';
+
+export interface QuestionDraft {
+  question: string;
+  context: string;
+  decideBy: string | null;
+  task: string | null;
+  involved: readonly string[];
+}
+
+type Of = Pick<DecisionPage['decision'], 'question' | 'context' | 'decideBy' | 'taskId'> & { involved: readonly { id: string }[] };
+
+export const questionDraftOf = (of: Of): QuestionDraft => ({ question: of.question, context: of.context ?? '', decideBy: of.decideBy, task: of.taskId, involved: of.involved.map((p) => p.id) });
+
+export const questionFrom = ({ question, context, decideBy, task, involved }: QuestionDraft): Omit<AppRouterInputs['decisions']['update'], 'id' | 'version'> => ({
+  question: question.trim(),
+  context: context.trim() || null,
+  decideBy,
+  taskId: task,
+  involved: [...involved],
+});

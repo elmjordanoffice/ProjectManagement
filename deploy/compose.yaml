@@ -1,0 +1,82 @@
+# Almodeer on one machine: PostgreSQL, the app, and Caddy in front, which gets the certificate for the
+# address by itself and renews it. docs/deploy.md has the steps. The settings are in .env beside this file,
+# which make-settings.sh writes and Git never keeps.
+name: almodeer
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: almodeer_owner
+      POSTGRES_DB: almodeer
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?run ./make-settings.sh first}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      # By the network's address, which opens only once a new database is made.
+      test: [CMD, pg_isready, --host, 127.0.0.1, --username, almodeer_owner, --dbname, almodeer]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    networks: [inside]
+
+  app:
+    image: ${ALMODEER_IMAGE:-almodeer}
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_OWNER_URL: postgres://almodeer_owner:${DATABASE_PASSWORD}@db:5432/almodeer
+      # Caddy, the one way in from outside, says where each request comes from.
+      TRUSTED_PROXIES: private
+    # Never root, and writing nowhere but to its files and /tmp.
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    volumes:
+      - files:/var/data
+    # Requests and work under way are given 20 seconds to finish.
+    stop_grace_period: 30s
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8787/readyz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    networks: [inside, outside]
+
+  front:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      ALMODEER_HOST: ${ALMODEER_HOST:?run ./make-settings.sh first}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificates: without them, a machine started often runs into the limits on new ones.
+      - certificates:/data
+      - caddy:/config
+    networks: [inside, outside]
+
+networks:
+  # The database can be reached from here alone, and reaches nothing itself.
+  inside:
+    internal: true
+  outside:
+
+volumes:
+  database:
+  files:
+  certificates:
+  caddy:

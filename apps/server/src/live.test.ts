@@ -333,4 +333,12 @@ describe('a browser’s stream', () => {
     // Every beat before the refusal said the stream was still there.
     expect(written).toEqual(Array.from({ length: 5 }, () => ': still here\n\n'));
   });
+
+  it('ends at once when the server is stopping, not at its next beat', async () => {
+    const hub = new PlanEvents({ on: () => undefined } as unknown as pg.Pool);
+    const stream = { aborted: false, closed: false, sleep: () => new Promise(() => undefined), write: () => Promise.reject(new Error('nothing is said after the end')) };
+    const held = holdOpen(stream, () => Promise.resolve(true), 60_000, hub.ended);
+    hub.endStreams();
+    await held;
+  });
 });

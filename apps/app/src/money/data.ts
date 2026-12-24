@@ -38,12 +38,14 @@ export function useBudget() {
   return useQuery(trpc.budget.page.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
 }
 
-/** The decisions the person may read; `enabled` for a role that may read some. */
+const readOnly = (log: DecisionLog): DecisionLog => ({ ...log, canManage: false, canDecide: false });
+
+/** The decisions the person may read; `enabled` for a role that may read some. On an archived project nobody changes one. */
 export function useDecisionLog(enabled = true) {
   const trpc = useTRPC();
   const { project, projectRole } = useSession();
   const reads = projectRole === 'manager' || projectRole === 'co_manager' || projectRole === 'team' || projectRole === 'sponsor';
-  return useQuery(trpc.decisions.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads && enabled }));
+  return useQuery(trpc.decisions.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && reads && enabled, select: project?.archivedOn ? readOnly : undefined }));
 }
 
 export function useChangeLog() {

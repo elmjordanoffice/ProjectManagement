@@ -5,7 +5,7 @@
  */
 import type { Delivered } from '@almodeer/domain';
 import { contractDateText, deliveredText, doneText, expectedText, formatNumber, interpolate, intlTag, pluralise, type DateLength, type Locale, type Messages } from '@almodeer/i18n';
-import { workloadRing, type MilestoneState, type StageState, type WorkCounts } from '@almodeer/charts';
+import { workloadRing, type MilestoneState } from '@almodeer/charts';
 import { day, days } from '../plan/format';
 
 export interface Words {
@@ -18,38 +18,6 @@ const n = (w: Words, value: number) => formatNumber(w.locale, value);
 export function todayRingWords(w: Words, handled: number, total: number): { value: string; name: string } {
   const params = { handled: n(w, handled), total: n(w, total) };
   return { value: interpolate(w.m.visuals.todayRing.value, params), name: interpolate(w.m.visuals.todayRing.name, params) };
-}
-
-export interface WorkBarWords {
-  done: string;
-  onTrack: string;
-  /** The late and the at-risk parts together: "5 late, 3 at risk". */
-  trouble: string;
-  late: string;
-  atRisk: string;
-  later: string | null;
-  /** "Done 4, on track 0, late 5, at risk 3. 16 start later." */
-  summary: string;
-}
-
-export function workBarWords(w: Words, counts: WorkCounts): WorkBarWords {
-  const v = w.m.visuals.workBar;
-  const later = counts.later ?? 0;
-  const main = interpolate(v.summary, {
-    done: n(w, counts.done),
-    onTrack: n(w, counts.onTrack),
-    late: n(w, counts.late),
-    atRisk: n(w, counts.atRisk),
-  });
-  return {
-    done: interpolate(v.done, { count: n(w, counts.done) }),
-    onTrack: interpolate(v.onTrack, { count: n(w, counts.onTrack) }),
-    trouble: interpolate(v.trouble, { late: n(w, counts.late), atRisk: n(w, counts.atRisk) }),
-    late: interpolate(v.latePart, { count: n(w, counts.late) }),
-    atRisk: interpolate(v.atRiskPart, { count: n(w, counts.atRisk) }),
-    later: later > 0 ? pluralise(w.locale, v.later, later) : null,
-    summary: later > 0 ? `${main} ${pluralise(w.locale, v.summaryLater, later)}` : main,
-  };
 }
 
 /** The dates of a milestone's row on a track that draws when things are expected (`expectedTrack` in src/plan/finishDates.ts). */
@@ -182,22 +150,6 @@ export function chainItemName(w: Words, item: { name: string; owner: string; dat
   if (!item.date) return interpolate(v.itemNoDate, { name: item.name, owner: item.owner });
   const template = item.told === 'late' ? v.itemLate : item.told === 'waiting' ? v.itemWaiting : v.item;
   return interpolate(template, { name: item.name, owner: item.owner, date: item.date });
-}
-
-/** "Stage 2 of 4, with Delivering next." `current` counts from 0. */
-export function lifecycleTitle(w: Words, current: number, names: readonly string[]): string {
-  const v = w.m.visuals.lifecycle;
-  const index = Math.min(Math.max(current, 0), names.length - 1);
-  const next = names[index + 1];
-  const params = { index: n(w, index + 1), total: n(w, names.length) };
-  return next ? interpolate(v.title, { ...params, next }) : interpolate(v.titleLast, params);
-}
-
-export function stageWords(w: Words, stage: { name: string; state: StageState; readiness?: string | null }): string {
-  const state = { done: w.m.stagesPage.done, current: w.m.stagesPage.now, ahead: w.m.stagesPage.ahead }[stage.state];
-  return stage.readiness
-    ? interpolate(w.m.visuals.lifecycle.stageReadiness, { stage: stage.name, state, readiness: stage.readiness })
-    : interpolate(w.m.visuals.lifecycle.stage, { stage: stage.name, state });
 }
 
 /** The words for a step of the risk map's scales: low, medium and high on 3 by 3, the step's number on 5 by 5. */

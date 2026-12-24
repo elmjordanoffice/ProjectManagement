@@ -21,10 +21,6 @@ export const archiveEn = {
     drafts: plural({ one: '1 draft', other: '{count} drafts' }),
     items: plural({ one: '1 item', other: '{count} items' }),
   },
-
-  views: { files: 'Files', reading: 'Contract reading', outgoing: 'Outgoing', sent: 'Sent' },
-  viewsLabel: 'What Documents shows',
-  question: 'Where is that file?',
   sentence: {
     /** For the managers. */
     waiting: '{files} in the archive; {waiting} wait for you.',
@@ -34,9 +30,6 @@ export const archiveEn = {
     readable: '{files} you can read; the latest added on {date}.',
     none: 'No file here yet.',
   },
-  waitsForYou: 'Waits for you',
-  groupsLabel: 'Group the files',
-  groups: { none: 'Newest first', kind: 'By kind', stage: 'By stage', month: 'By month' },
   kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files', conversation_files: 'In the conversation' },
   fileKinds: {
     deliverable: 'Deliverable',
@@ -60,22 +53,6 @@ export const archiveEn = {
     cancelled: 'Cancelled',
   },
   lifecycleLabel: 'Lifecycle',
-  showAll: 'Show all',
-  fullTable: 'The full table',
-  fullTableTitle: 'Every item in the archive',
-  filters: {
-    label: 'Filter the files',
-    tag: 'Tag',
-    anyTag: 'Any tag',
-    lifecycle: 'Lifecycle',
-    anyLifecycle: 'Any lifecycle',
-    addedBy: 'Added by',
-    anyone: 'Anyone',
-    words: 'Words',
-    wordsHint: 'Titles, descriptions, tags and file names',
-    clear: 'Clear the filters',
-    noMatch: 'No file matches these filters.',
-  },
   columns: {
     number: 'No.',
     title: 'Title',
@@ -90,10 +67,11 @@ export const archiveEn = {
     sha256: 'SHA-256',
     path: 'Where in the package',
   },
-  versionOf: 'Version {k} of {n}',
   sizeKb: '{size} KB',
   sizeMb: '{size} MB',
   outgoingLabels: { payment_request: 'Payment request {n}', change_request: 'CR-{n}', report: 'Report', minutes: 'Minutes', closure_pack: 'Closure pack {n}' },
+  /** At the head of a page that our organisation wrote. */
+  coverKinds: { plan: 'Plan', payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', closure_pack: 'Closure pack' },
 
   file: {
     question: 'Is this the right file, and the latest?',
@@ -226,6 +204,13 @@ export const archiveEn = {
       drafts_left: plural({ one: '1 draft was never confirmed. It stays a draft, read-only.', other: '{count} drafts were never confirmed. They stay as drafts, read-only.' }),
       items_open: plural({ one: '1 item is still open: hand it on before archiving.', other: '{count} items are still open: hand them on before archiving.' }),
     },
+    /** More than one of a kind that a line names when there is one. */
+    several: {
+      plan_not_approved: plural({ one: '1 plan was drafted and never approved.', other: '{count} plans were drafted and never approved.' }),
+      acceptance_missing: plural({ one: '1 milestone has no acceptance recorded.', other: '{count} milestones have no acceptance recorded.' }),
+      final_payment_unclaimed: plural({ one: '1 instalment was never requested.', other: '{count} instalments were never requested.' }),
+      signed_copy_missing: plural({ one: '1 document is signed, but its signed copy is not in the archive.', other: '{count} documents are signed, but their signed copies are not in the archive.' }),
+    },
     inPlace: {
       contract_missing: 'The contract is in the archive.',
       plan_not_approved: 'Every plan drafted was approved.',
@@ -283,6 +268,8 @@ export const archiveEn = {
     /** The banner's first words, in bold, kept on one line. */
     bannerReadOnly: 'Read-only.',
     banner: 'Archived on {date} · {name}.',
+    /** For a reader who isn't told by whom. */
+    bannerAlone: 'Archived on {date}.',
     /** A quiet link on an archived project's Today, to its Documents. */
     readArchive: 'Read the archive',
     today: 'This project was archived on {date}. Nothing here needs you.',
@@ -335,34 +322,21 @@ export const archiveEn = {
   },
 
   retention: {
-    settingsTitle: 'Keeping archived projects',
-    settingsNote: 'When an archived project passes this period, owners and admins are told. Nothing is deleted without an owner’s request.',
-    period: 'Keep archived projects for',
+    settingsNote: 'When an archived project passes this period, owners and administrators are told. Nothing is deleted without an owner’s request.',
     untilDeleted: 'Until deleted',
-    saved: 'Keeping period saved.',
-    activeView: 'In progress',
-    archivedView: 'Archived',
     viewsLabel: 'Which projects',
     question: 'Which archived projects need a decision?',
     sentence: plural({ one: '1 project archived, and it is past the keeping period.', other: '{count} projects archived; {past} past the keeping period.' }),
     sentenceNone: plural({ one: '1 project archived, and it is not past the keeping period.', other: '{count} projects archived; none past the keeping period.' }),
     /** With no keeping period set, no sentence speaks of one. */
     sentenceKept: plural({ one: '1 project archived, kept until an owner deletes it.', other: '{count} projects archived, each kept until an owner deletes it.' }),
-    keptFor: 'Archived projects are kept for {period}; owners and admins are told when one passes it.',
+    keptFor: 'Archived projects are kept for {period}; owners and administrators are told when one passes it.',
     keptUntilOwner: 'Archived projects are kept until an owner deletes them.',
     empty: 'No project is archived.',
     keepUntil: 'Kept until {date}',
     keptUntilDeleted: 'Kept until deleted',
     past: 'Past the keeping period',
     archivedOn: 'Archived on {date} by {name}',
-    trackLabel: 'From archiving to the end of the keeping period',
-    /** Under the track, at its start: the day it was archived. */
-    trackFrom: 'Archived {date}',
-    trackFromToday: 'Archived {date} · today',
-    /** Under the track, at its end. */
-    trackTo: 'Kept until {date}',
-    /** Under the track's end, once the keeping period has passed and the track runs on to today. */
-    trackToday: 'Today, {date}',
     today: 'Today',
     delete: 'Delete this project for good',
     deleteTitle: 'Delete {project} for good',
@@ -375,7 +349,6 @@ export const archiveEn = {
     requestedToast: 'Deletion asked for. It happens in 30 days unless an owner cancels it.',
     cancel: 'Cancel the deletion',
     cancelled: 'Deletion cancelled.',
-    ownersOnly: 'Only an owner asks for a project to be deleted.',
     restore: 'Restore',
     tombstones: 'Deleted projects',
     tombstone: '{name} ({code}): deleted on {date}, asked for by {by}; {files} and {records} went.',

@@ -49,17 +49,30 @@ export interface PinsLayout {
 const FIELD = 46;
 const HATCH = 4.6;
 const APART = 4;
+/** Between today's line and its word. */
+const BESIDE = 7;
 
 /** The later a day, the higher its pin, so that no line passes through another's words. */
 export function layPins({ today, pins, late = null }: PinsInput, { width, sizeOf, edge = 8 }: PinsRoom): PinsLayout {
   const days = [today, ...pins.map((pin) => pin.on)].map(dayNumber);
   const monthOf = (day: number) => dayNumber(`${isoOfDay(day).slice(0, 7)}-01`);
-  const first = monthOf(Math.min(...days));
   // To the end of the last day's month, and at least half a year, so that a near date isn't drawn as if it were far.
   const [, end = 0] = monthStarts(monthOf(Math.max(...days)) - 1, monthOf(Math.max(...days)) + 40);
-  const last = Math.max(end, first + 184);
-  const at = (day: number) => round(((day - first) / (last - first)) * width);
+  const axis = (first: number, last = Math.max(end, first + 184)) => ({ first, last, at: (day: number) => round(((day - first) / (last - first)) * width) });
   const size = (id: string) => sizeOf(id) ?? { width: 0, height: 0 };
+  const word = size('today');
+  // Today's word stands after its line, or before it where a day that is near would run its own line through it.
+  const afterFits = ({ at }: ReturnType<typeof axis>) => {
+    const now = at(dayNumber(today));
+    const to = now + BESIDE + word.width;
+    return to + edge <= width && !pins.some((pin) => at(dayNumber(pin.on)) > now && at(dayNumber(pin.on)) < to + APART);
+  };
+  const room = BESIDE + word.width + APART;
+  const near = axis(monthOf(Math.min(...days)));
+  // With no room on either side the drawing begins as many days sooner as the word is long.
+  const sooner = () => dayNumber(today) - Math.ceil((room * (near.last - dayNumber(today))) / (width - room));
+  const { first, last, at } = afterFits(near) || near.at(dayNumber(today)) >= room || width <= room * 2 ? near : axis(sooner(), near.last);
+  const after = afterFits({ first, last, at });
 
   const placed: PlacedPin[] = [];
   let lowest = 0;
@@ -75,10 +88,8 @@ export function layPins({ today, pins, late = null }: PinsInput, { width, sizeOf
     lowest = Math.max(lowest, y + own.height);
   }
 
-  const word = size('today');
   const now = at(dayNumber(today));
   const height = Math.ceil(lowest + Math.max(FIELD, word.height + 20));
-  const beside = now + 7 + word.width + edge <= width;
   const hatch: PinsLayout['hatch'] = [];
   if (late) {
     const [from, to] = [at(dayNumber(late[0])), at(dayNumber(late[1]))];
@@ -88,7 +99,7 @@ export function layPins({ today, pins, late = null }: PinsInput, { width, sizeOf
   return {
     height,
     months: monthStarts(first, last - 1).map(at),
-    today: { x: now, s: round(beside ? now + 7 : now - 7 - word.width), y: round(height - word.height - 8) },
+    today: { x: now, s: round(after ? now + BESIDE : now - BESIDE - word.width), y: round(height - word.height - 8) },
     pins: placed,
     hatch,
     hatchTop: round(lowest + APART),

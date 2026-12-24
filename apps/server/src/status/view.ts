@@ -10,8 +10,9 @@
  */
 import { countsForConfidence, currencyDigits, projectDayOf, shownStatus, STATUS_RULE, statusRuleFor, type AgileFinishForecast, type ShownStatus, type FinishChances, type FinishForecast, type ReleaseChances, type ProjectStatus, type StatusResult, type StatusReason, type StatusReasonView } from '@almodeer/domain';
 
-import { sql, withContext, type Db, type Tx } from '@almodeer/db';
+import { sql, type Db, type Tx } from '@almodeer/db';
 import { clockIn } from '../plan/clock';
+import { runAs } from '../today/shared';
 import { refreshStatus, type StatusRun } from './pipeline';
 
 /** How a reader reads the status: their words, and whether they read it in full. */
@@ -245,6 +246,6 @@ export async function composeStatus(tx: Tx, projectId: string, run: StatusRun | 
 /** Runs the pipeline for the reader, then composes what they read. */
 export async function readStatus(db: Db, ctx: { orgId: string; userId: string; pinned: string | undefined }, projectId: string, as?: 'sponsor'): Promise<{ view: StatusView | null; run: StatusRun | null }> {
   const run = await refreshStatus(db, ctx.orgId, ctx.userId, projectId, ctx.pinned);
-  const view = await withContext(db, { userId: ctx.userId, orgId: ctx.orgId }, (tx) => composeStatus(tx, projectId, run, ctx.pinned, as));
+  const view = await runAs({ db, userId: ctx.userId, orgId: ctx.orgId, pinned: ctx.pinned }, (tx) => composeStatus(tx, projectId, run, ctx.pinned, as));
   return { view, run };
 }

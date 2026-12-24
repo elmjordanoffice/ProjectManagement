@@ -5,7 +5,7 @@
  * whole minor units code computed, never from a floating-point number.
  */
 import type { OutgoingContent } from '@almodeer/domain';
-import { formatDate, formatMoneyMinor, interpolate, intlTag, isolate, messages, pluralise, type Locale } from '@almodeer/i18n';
+import { formatDate, formatMoneyMinor, interpolate, intlTag, isolate, messages, pluralise, sumWords, type Locale } from '@almodeer/i18n';
 import type { ExportBlock, ExportDoc } from '../exports/render';
 
 export interface QuoteView {
@@ -52,6 +52,28 @@ function percent(locale: Locale, value: number): string {
   return new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 4 }).format(value / 100);
 }
 
+/** Who a document is from and to, on which project, and how far it has come, which its details end with, for a page that sets them apart from its words. */
+export function headOf(src: Pick<OutgoingSource, 'project' | 'organisation' | 'client'>, doc: ExportDoc) {
+  return { from: src.organisation, to: src.client, project: src.project.name, status: doc.meta.at(-1)! };
+}
+
+function statusLine(src: Pick<OutgoingSource, 'status' | 'approvedBy' | 'approvedOn' | 'sentOn'>, language: Locale): string {
+  const m = messages(language).outgoingDoc;
+  const date = (iso: string) => formatDate(language, iso, 'long');
+  if (src.status === 'sent' && src.sentOn) return interpolate(m.sent, { date: date(src.sentOn) });
+  if (src.status === 'approved' && src.approvedOn) return interpolate(m.approved, { name: src.approvedBy ?? '', date: date(src.approvedOn) });
+  return m.draft;
+}
+
+/** What the request asks, in one sentence: how much, and by when. Its reader needs nothing else to act on it. */
+function asked({ content, dueOn, invoiceReceivedOn }: OutgoingSource, language: Locale): string {
+  const { sum, by, within, withinWorking } = messages(language).outgoingDoc.ask;
+  const amount = sumWords(language, content.amountMinor, content.basis.digits, content.basis.currency);
+  const how = { sum: interpolate(sum[content.vat.basis], { amount }) };
+  if (dueOn && invoiceReceivedOn) return interpolate(by, { ...how, date: formatDate(language, dueOn, 'long') });
+  return pluralise(language, content.due.unit === 'working_days' ? withinWorking : within, content.due.days, how);
+}
+
 export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc {
   const m = messages(language).outgoingDoc;
   const { content } = src;
@@ -79,6 +101,7 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
   const sections: ExportDoc['sections'] = [];
   if (content.event) {
     sections.push({
+      key: 'event',
       heading: m.event,
       blocks: [
         { type: 'paragraph', text: content.event.note || src.title, sources: null },
@@ -97,6 +120,7 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
           ? interpolate(m.acceptedInApp, { date: date(a.on), name: a.answeredBy })
           : interpolate(m.acceptedWith, { date: date(a.on), evidence: m.evidence[a.evidence] });
     sections.push({
+      key: 'milestone',
       heading: m.milestone,
       blocks: [
         ...(content.milestone ? [{ type: 'paragraph' as const, text: content.milestone.label, sources: null }] : []),
@@ -107,6 +131,7 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
   }
 
   sections.push({
+    key: 'basis',
     heading: m.basis,
     blocks: [
       ...quoted([...content.basis.instalmentCitationIds, content.basis.feeCitationId]),
@@ -126,6 +151,7 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
           : m.vatIncludedNoClause
         : m.vatNotStated;
   sections.push({
+    key: 'amount',
     heading: m.amount,
     blocks: [
       {
@@ -153,10 +179,11 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
     const template = due.unit === 'working_days' ? m.dueAfterReceiptWorking : m.dueAfterReceipt;
     when.push({ type: 'paragraph', text: pluralise(language, template, due.days, { client: src.client }), sources: null });
   }
-  sections.push({ heading: m.due, blocks: [...when, ...quoted(due.citationIds)] });
+  sections.push({ key: 'due', heading: m.due, blocks: [...when, ...quoted(due.citationIds)] });
 
-  if (content.note.trim()) sections.push({ heading: m.note, blocks: [{ type: 'paragraph', text: content.note.trim(), sources: null }] });
+  if (content.note.trim()) sections.push({ key: 'note', heading: m.note, blocks: [{ type: 'paragraph', text: content.note.trim(), sources: null }] });
   sections.push({
+    key: 'signature',
     heading: m.signature,
     blocks: [
       { type: 'note', text: m.notTaxInvoice },
@@ -167,20 +194,15 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
     ],
   });
 
-  const status =
-    src.status === 'sent' && src.sentOn
-      ? interpolate(m.sent, { date: date(src.sentOn) })
-      : src.status === 'approved' && src.approvedOn
-        ? interpolate(m.approved, { name: src.approvedBy ?? '', date: date(src.approvedOn) })
-        : m.draft;
   return {
     language,
     title: interpolate(m.paymentRequest, { number: src.sequence }),
+    lead: asked(src, language),
     meta: [
       `${m.project}: ${src.project.name} (${src.project.code})`,
       `${m.from}: ${src.organisation}`,
       `${m.to}: ${src.client}`,
-      status,
+      statusLine(src, language),
     ],
     sections,
     footer: messages(language).exports.preparedWith,
@@ -190,7 +212,7 @@ export function layoutOutgoing(src: OutgoingSource, language: Locale): ExportDoc
 
 /** The same document as plain text, for copying into an email the project manager sends themselves. */
 export function outgoingText(doc: ExportDoc): string {
-  const lines: string[] = [doc.title, ...doc.meta, ''];
+  const lines: string[] = [doc.title, ...(doc.lead ? ['', doc.lead, ''] : []), ...doc.meta, ''];
   for (const section of doc.sections) {
     lines.push(section.heading);
     for (const block of section.blocks) {

@@ -138,7 +138,7 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
       ['Book a slot', '2027-03-15', 2],
       ['Cancel a slot', '2027-03-16', 1],
     ]);
-    expect([c.age.finished, c.age.line]).toEqual([0, null]);
+    expect([c.age.finished, c.age.line, c.age.usual]).toEqual([0, null, null]);
   });
 
   it('is too early to forecast until four of the last six weeks hold a finished item, then gives each release its likely date', async () => {

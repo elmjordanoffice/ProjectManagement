@@ -8,8 +8,8 @@
  * hands it over in the engine's terms, and words the preview with the plan's names and stored fields.
  */
 import type { Tx } from '@almodeer/db';
-import { firstDayFrom, moveUnfinishedWork, type ConstraintType, type MoveFields as EngineFields } from '@almodeer/schedule';
-import { computePlan, moveInput, readPlan, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
+import { firstDayFrom, type ConstraintType, type MoveFields as EngineFields } from '@almodeer/schedule';
+import { computePlan, readPlan, todayIn, type PlanData, type PlanTaskView, type TaskRow } from './snapshot';
 
 /** The fields a move changes, as stored. */
 export interface MoveFields {
@@ -86,8 +86,7 @@ const withFields = (row: TaskRow, f: EngineFields): TaskRow => ({
 });
 
 export function planMoveUnfinished(data: PlanData, today: string): MovePreview {
-  const { snapshot: before } = computePlan(data, today);
-  const move = moveUnfinishedWork(moveInput(data, today));
+  const { snapshot: before, move } = computePlan(data, today);
   const original = new Map(data.tasks.map((t) => [t.id, t]));
   const changed = new Map(move.edits.map((e) => [e.taskId, withFields(original.get(e.taskId)!, e.after)]));
   const after = computePlan({ ...data, tasks: data.tasks.map((t) => changed.get(t.id) ?? t) }, today).snapshot;

@@ -1,5 +1,5 @@
 /**
- * The New project sheet's details from the contract (docs/delivery-and-agile.md sections 4.2 and 4.5):
+ * A new project's details from its contract (docs/delivery-and-agile.md sections 4.2 and 4.5):
  * the contract the sheet's first step holds is read for its second, as it is, holding nothing; the
  * name, client, start and contract date come from the reading's own facts, each only where its words
  * or date are in a quote checked word for word, with the clause it is quoted from. Deputy answers from
@@ -38,18 +38,23 @@ const read = (who: string, files: { bytes: Buffer; name: string; kind?: string }
 };
 const count = async () => (await h.owner.query('select (select count(*) from source_document)::int as docs, (select count(*) from contract_item)::int as facts, (select count(*) from project)::int as projects')).rows[0];
 
-describe('reading the contract for the sheet’s details (section 4.2)', () => {
+describe('reading the contract for a new project’s details (section 4.2)', () => {
   it('fills the name, client, start and contract date from the facts the reading quotes, each with its clause, and keeps nothing', async () => {
     const before = await count();
     const res = await read('layla');
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { details: Record<string, { value: string; clause: string | null; quote: string } | null> };
-    expect(body.details).toEqual({
+    type Clause = { clause: string | null; quote: string; text: string; document: string };
+    const body = (await res.json()) as { details: Record<string, Clause & { value: string }>; ways: Clause[] };
+    // Each comes with the whole clause that it is quoted from.
+    for (const { quote, text } of [...Object.values(body.details), ...body.ways]) expect(text).toContain(quote);
+    expect(Object.fromEntries(Object.entries(body.details).map(([key, { text: _whole, ...rest }]) => [key, rest]))).toEqual({
       name: { value: 'Wadi Ghaim refill app', clause: '1.1', quote: 'for the Wadi Ghaim refill app', document: 'wadi-ghaim-contract' },
       client: { value: 'Wadi Ghaim Pharmacies', clause: '1.1', quote: 'Wadi Ghaim Pharmacies ("the Customer")', document: 'wadi-ghaim-contract' },
       startsOn: { value: '2027-01-03', clause: '2.1', quote: 'The Agreement starts on 3 January 2027', document: 'wadi-ghaim-contract' },
       finishesOn: { value: '2027-07-29', clause: '3.4', quote: 'complete the rollout to every branch by 29 July 2027', document: 'wadi-ghaim-contract' },
     });
+    // The clauses that speak of how the work runs, the one that says the most of it first.
+    expect(body.ways.map(({ clause, quote }) => [clause, quote])).toEqual([['3.1', 'release'], ['3.2', 'release']]);
     // No file, document, fact or project is held: the contract is uploaded and read again once the project exists.
     expect(await count()).toEqual(before);
   });
@@ -109,7 +114,7 @@ describe('reading the contract for the sheet’s details (section 4.2)', () => {
     expect(items.find((i) => i.kind === 'agreement')?.needsConfirmation).toBe('date_not_in_quote');
     expect(detailsFrom(items, rendered, new Map([['d1', 'Agreement']]))).toEqual({
       name: null,
-      client: { value: 'Wadi Ghaim Pharmacies', clause: '1.1', quote: 'between Sarab Systems and Wadi Ghaim Pharmacies', document: 'Agreement' },
+      client: { value: 'Wadi Ghaim Pharmacies', clause: '1.1', quote: 'between Sarab Systems and Wadi Ghaim Pharmacies', text: documents[0]!.passages[0]!.text, document: 'Agreement' },
       startsOn: null,
       finishesOn: null,
     });

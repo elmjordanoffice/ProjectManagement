@@ -45,7 +45,8 @@ export const portfolioRouter = router({
     const reader: Reader = { db: ctx.db, orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY };
     const found = await readPortfolioProject(reader, input.projectId);
     if (!found) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-    return found;
+    // The project's own day, which its page counts from.
+    return { ...found, today: todayIn(found.row.timeZone, ctx.config.ALMODEER_TODAY) };
   }),
 
   exportLink: leaders.input(z.object({ format: z.enum(PORTFOLIO_EXPORT_FORMATS), language: z.enum(['en', 'ar']) })).mutation(({ ctx, input }) => ({

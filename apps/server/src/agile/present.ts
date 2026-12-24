@@ -6,7 +6,7 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { pointsOf, type ColumnCategory, type ItemKind } from '@almodeer/domain';
-import { addedAfterStart, currentSprint, sharedWith, type AgileData, type AnswerView, type ItemView, type SprintView } from './load';
+import { addedOn, currentSprint, sharedWith, type AgileData, type AnswerView, type ItemView, type SprintView } from './load';
 
 export interface SprintRef {
   id: string;
@@ -45,6 +45,8 @@ export interface ItemOut {
   /** The sprint whose close moved it on, by number. */
   carriedFrom: number | null;
   addedAfterStart: boolean;
+  /** The day it was added, when that was after the sprint had started. */
+  addedOn: string | null;
   stuck: boolean;
   criteria: string[];
   /** The Jira key it came in under, for those who read the plan: its row says "From Jira · WGA-6". */
@@ -81,6 +83,7 @@ export function presenter(data: AgileData, stuck: ReadonlySet<string>): (item: I
     const epic = item.epicId ? epics.get(item.epicId) : undefined;
     const answer = data.answers.get(item.id);
     const from = data.carriedFrom.get(item.id);
+    const added = active && item.sprintId === active.id ? addedOn(data, active, item.id) : null;
     return {
       id: item.id,
       kind: item.kind as ItemOut['kind'],
@@ -97,7 +100,8 @@ export function presenter(data: AgileData, stuck: ReadonlySet<string>): (item: I
       sharedWith: sharedWith(data, item).map((p) => parties.get(p) ?? ''),
       answer: answer ? { outcome: answer.outcome, reason: answer.reason, productOwner: answer.productOwner, recordedBy: answer.recordedBy, evidence: answer.evidence } : null,
       carriedFrom: from ? (sprints.get(from)?.number ?? null) : null,
-      addedAfterStart: !!active && item.sprintId === active.id && addedAfterStart(data, active, item.id),
+      addedAfterStart: added !== null,
+      addedOn: added,
       stuck: stuck.has(item.id),
       criteria: item.criteria,
       jiraKey: item.jiraKey,

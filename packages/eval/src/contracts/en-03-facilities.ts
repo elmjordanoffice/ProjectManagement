@@ -70,7 +70,7 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
-      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      // Who the contract is between (step 3f-a): the New project page fills its client from these.
       { kind: 'party', fields: { name: 'Rimal Health Cluster', side: 'client' }, cites: ['~This Agreement is made'] },
       { kind: 'party', fields: { name: 'Mursa Integrated Facility Services Company', side: 'supplier' }, cites: ['~This Agreement is made'] },
       { kind: 'scope', fields: { statement: 'Cleaning of all clinical and non-clinical areas of the Campus', boundary: 'included' }, cites: ['1.1'] },

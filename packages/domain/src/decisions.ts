@@ -36,6 +36,12 @@ export const RHYTHM_OPTIONS = ['keep_both', 'two_weekly', 'monthly'] as const;
 export const DATE_OPTIONS = ['first_date', 'second_date', 'confirm_date'] as const;
 
 /**
+ * A change of the contract's finish date that both sides agreed to: the date agreed, and the contract's own, which stays
+ * beside it. Their `words` hold each date as `date`, and `source` where the contract says it.
+ */
+export const AGREED_OPTIONS = ['agreed_date', 'contract_date'] as const;
+
+/**
  * What the project manager asks the sponsor (docs/reports-and-sponsor.md section 11.2): to decide
  * between the decision's own options, to approve, or to take on what is escalated to them.
  */
@@ -46,7 +52,7 @@ export type SponsorAsk = (typeof SPONSOR_ASKS)[number];
 export const ASK_CHOICES = { approve: ['approve', 'decline'], escalate: ['take_on', 'back_to_project'] } as const;
 
 /** Option ids code words, which the app and the exports show in the reader's language. */
-export const CODE_OPTION_IDS: readonly string[] = [...REQUEST_OPTIONS, ...SLIP_OPTIONS, ...RHYTHM_OPTIONS, ...DATE_OPTIONS, ...ASK_CHOICES.approve, ...ASK_CHOICES.escalate];
+export const CODE_OPTION_IDS: readonly string[] = [...REQUEST_OPTIONS, ...SLIP_OPTIONS, ...RHYTHM_OPTIONS, ...DATE_OPTIONS, ...AGREED_OPTIONS, ...ASK_CHOICES.approve, ...ASK_CHOICES.escalate];
 
 /**
  * The options a decision offers once addressed to the sponsor: its own for a question to decide, at
@@ -280,6 +286,42 @@ export function sponsorAsked(decisions: readonly { status: DecisionStatus; asked
   const asked = decisions.filter((d) => d.status === 'open').flatMap((d) => d.askedOf ?? []);
   if (asked.length === 0) return null;
   return { name: asked.every((a) => a.name === asked[0]!.name) ? asked[0]!.name : null, me: asked.every((a) => a.me) };
+}
+
+/** A row of the Schedule, as much of it as says what the work under a question leads to. */
+interface LeadsRow {
+  id: string;
+  parentId: string | null;
+  milestone: boolean;
+  /** The day it is held to, when it has one. */
+  due: string | null;
+}
+
+/**
+ * The first milestone with a date that waits for a piece of work, by the Schedule's links: what a decision about the work
+ * puts at stake. What waits for a phase waits for all the work in it, and a phase that waits holds back all its own. Of two as near, the one held to the earlier day.
+ */
+export function leadsTo<T extends LeadsRow>(id: string, rows: readonly T[], links: readonly { predecessorId: string; successorId: string }[]): T | null {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const after = new Map<string, string[]>();
+  const inside = new Map<string, string[]>();
+  const put = (into: Map<string, string[]>, key: string, value: string) => into.set(key, [...(into.get(key) ?? []), value]);
+  for (const l of links) put(after, l.predecessorId, l.successorId);
+  for (const r of rows) if (r.parentId) put(inside, r.parentId, r.id);
+  const whole = (x: string): string[] => [x, ...(inside.get(x) ?? []).flatMap(whole)];
+  const next = (from: string): string[] => {
+    const parent = byId.get(from)?.parentId;
+    return [...(after.get(from) ?? []), ...(parent ? next(parent) : [])];
+  };
+  const seen = new Set([id]);
+  let near = [id];
+  while (near.length) {
+    near = [...new Set(near.flatMap(next).flatMap(whole))].filter((x) => !seen.has(x));
+    for (const x of near) seen.add(x);
+    const dated = near.flatMap((x) => byId.get(x) ?? []).filter((r) => r.milestone && r.due !== null);
+    if (dated.length) return dated.reduce((a, b) => (b.due! < a.due! ? b : a));
+  }
+  return null;
 }
 
 /** The log's order: the open ones first, by the day to decide by and then by when they were raised, those with no day last; then the decided ones as they were raised. */

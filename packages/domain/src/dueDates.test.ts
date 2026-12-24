@@ -355,6 +355,7 @@ describe('the demo’s dates (docs/living-plans.md 4.6)', () => {
     expect(testData.occurrence).toMatchObject({ on: '2027-05-24', remindFrom: '2027-05-17', nonWorking: false });
     expect(weekdayOf('2027-05-24')).toBe(1); // Monday
     expect(testData.planTask).toEqual({ id: UAT, name: 'User acceptance testing', edge: 'start' });
+    expect(testData.standsFor).toBeNull();
     expect(testData.sourceLabel).toEqual({ kind: 'clause', clause: '5.3' });
     const moved = context({ tasks: new Map([[UAT, { name: 'User acceptance testing', start: '2027-06-14', finish: '2027-07-30' }]]) });
     expect(only(R.testData, moved)[0]!.on).toBe('2027-05-31');
@@ -542,6 +543,8 @@ describe('the states of a date as the weeks pass', () => {
 
     it('stands once, as the rule’s row, with the plan’s task to open from it', () => {
       expect(both(inPlan)).toEqual([['rule', 'coming_up', inPlan.id]]);
+      // What draws the plan's own milestones finds this one by the row it stands in.
+      expect(calendarView([R.release], [], context({ events: [], extra: [inPlan] })).groups.coming_up[0]!.standsFor).toEqual({ id: inPlan.id, name: inPlan.label });
       // Settled in the contract, and both dates still kept in the plan until the manager keeps one: the page says one thing.
       const kept = { ...inPlan, candidates: [{ date: '2027-06-15', clause: '4.3' }, { date: '2027-06-22', clause: 'B.2', document: 'Annex B' }] };
       const [row] = calendarView([R.release], [], context({ events: [], issues: [], extra: [kept] })).groups.coming_up;

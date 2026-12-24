@@ -1,6 +1,6 @@
 /**
  * Making the projects of step 3f-a's journeys and screenshots through the API, as the New project
- * sheet makes them (docs/delivery-and-agile.md section 4.2): Wadi Ghaim refill app and its copies,
+ * page makes them (docs/delivery-and-agile.md section 4.2): Wadi Ghaim refill app and its copies,
  * fictional and written by us, from the hand-written contract fixture. Deputy answers from the
  * hand-written fixtures of fixtures/wadi-ghaim-reading.ts.
  */

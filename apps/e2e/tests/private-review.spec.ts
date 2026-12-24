@@ -1,25 +1,33 @@
-import { expect, test } from '@playwright/test';
-import { DEMO, USERS, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus } from './helpers';
+import { en } from '@almodeer/i18n';
+import { expect, test, type Page } from '@playwright/test';
+import { DEMO, USERS, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
 import { moveDay } from './wadi-ghaim';
 
 /**
  * Journey F8, the private milestone review (docs/foresight.md section 1.2, items 26 to 31; section
- * 14.3). On 10 March 2027, Layla Haddad's Today leads, from under its lock, to "Your private review of Project
- * kick-off is ready. Only you can see it." and a second for Solution design accepted, whose date,
- * 7 March 2027, has passed with it not done. Layla opens the second: its sections are lists of records
- * with their dates, with no count, ratio or score; Layla writes a habit of their own and their own
- * words, and saves them; asks Deputy to suggest a habit, reads its hand-written suggestion with the facts
- * it rests on, and chooses it; and, on a 390-wide phone, pages through the review one section per
- * screen. Layla deletes the review of Project kick-off, and it is gone. Hana Aziz, the co-manager, has
- * no card, an empty list, no What Deputy did row of Layla's, and a refusal for Layla's review.
+ * 14.3). On 10 March 2027 what is private to Layla Haddad at the foot of Today opens a review of Solution
+ * design accepted, whose date, 7 March 2027, has passed with it not done, with another at its foot of
+ * Project kick-off, reached on 21 January, 4 days after its date. The review says when the first sign of each
+ * thing came against its own date, with no count of misses, ratio or score; Layla keeps their own words, a habit
+ * they write, and one that Deputy suggests, each as it is given and each to be undone; the drawing keeps to the
+ * width of a phone. Layla deletes the review of Project kick-off, and it is gone. Hana Aziz, the co-manager, has
+ * no way to one, a page that isn't theirs, no What Deputy did row of Layla's, and a refusal for Layla's review.
  */
 
-const KICKOFF = 'Your private review of Project kick-off is ready. Only you can see it.';
-const DESIGN = 'Your private review of Solution design accepted is ready. Only you can see it.';
+const DESIGN = 'Solution design accepted';
+const KICKOFF = 'Project kick-off';
+type Kept = { habitKey: string | null; habitOwn: string | null; ownWords: string | null };
+
+const reviewOf = async (page: Page, milestone: string): Promise<string> =>
+  (await trpc<{ id: string; milestone: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).find((r) => r.milestone === milestone)!.id;
+const kept = async (page: Page, id: string): Promise<Kept> => {
+  const { habitKey, habitOwn, ownWords } = await trpc<Kept>(page.request, 'privateReview.get', { id }, 'query');
+  return { habitKey, habitOwn, ownWords };
+};
 
 test.describe.configure({ mode: 'serial' });
 
-test('F8: Layla’s Today keeps the reviews under its lock and opens them, one for each milestone, and the review holds its lists', async ({ page }) => {
+test('F8: what is private to Layla opens the review that waits to be read, which says when the first sign of each thing came, and names nobody', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
   await moveDay(page.request, '2027-03-10');
@@ -29,55 +37,84 @@ test('F8: Layla’s Today keeps the reviews under its lock and opens them, one f
   const main = page.getByRole('main');
   await expect(main.getByRole('button', { name: 'Private to you', exact: true })).toBeVisible();
   await expect(main).not.toContainText(/private review/i);
-  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
-  await main.getByRole('link', { name: 'Private reviews', exact: true }).click();
-  await expect(page).toHaveURL(/\/today\/review$/);
-  await expect(page.getByText(KICKOFF)).toBeVisible();
-  await expect(page.getByText(DESIGN)).toBeVisible();
-  await page.getByRole('button', { name: 'Open your review: Solution design accepted', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Your private review' })).toBeVisible();
-  await expect(page.getByText('Only you can see this review.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('Solution design accepted was due on 7 March 2027 and is not done.');
-  for (const section of ['Caught early', 'Caught late', 'How your decisions turned out', 'One habit to work on', 'Your own words']) {
-    await expect(page.getByRole('heading', { name: section })).toBeVisible();
-  }
-  await expect(page.getByText('How do we run the client', { exact: false })).toBeVisible();
-  await expect(page.getByText(/\d+ of \d+|caught early: \d|%/)).toHaveCount(0);
-  // No export, print or share.
+  const own = await openPrivate(page);
+  // Opening Today prepared them, and the panel says how many are still to read.
+  await expect(own.getByText('2 to read', { exact: true })).toBeVisible();
+  await own.getByRole('link', { name: /^Private reviews/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/today/review/${await reviewOf(page, DESIGN)}$`));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(DESIGN);
+  await expect(page.getByRole('heading', { level: 2, name: /^It passed its date\s*3 days ago$/ })).toBeVisible();
+  await expect(main.getByText('Due 7 March, looking back to 21 January', { exact: true })).toBeVisible();
+  await expect(main.getByText('Only you can see this', { exact: true })).toBeVisible();
+  // One drawing of the first signs: a check-in of At risk 22 days after its date, and nothing for the other four, said once.
+  await expect(page.getByRole('heading', { level: 2, name: 'When the first sign came' })).toBeVisible();
+  await expect(main.getByRole('img', { name: /^When the first sign came\. UX design and clickable prototype, due 10 February: At risk, 4 March, 22 days after its date\./ })).toBeVisible();
+  await expect(main.getByText('No sign came for the other four.', { exact: true })).toBeVisible();
+  // Its foot: what was decided, and the other review, each a way on.
+  await expect(main.getByRole('listitem').filter({ hasText: 'How do we run the client' })).toContainText('Decided 24 February');
+  await expect(main.getByRole('listitem').filter({ hasText: KICKOFF })).toContainText('Reached 21 January, 4 days after its date');
+  // It names no one, scores nothing, and can't be exported, printed or shared.
+  for (const person of [USERS.hana, USERS.yousef, USERS.omar, USERS.salma]) await expect(main).not.toContainText(person.name);
+  await expect(main.getByText(/\d+ of \d+|\d%/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Export|Print|Share|Copy/ })).toHaveCount(0);
   await expectAccessible(page);
+  // It was read, so one is left to read.
+  await page.goto('/today');
+  await expect((await openPrivate(page)).getByText('1 to read', { exact: true })).toBeVisible();
 });
 
-test('F8: Layla writes a habit and their own words, and they are kept', async ({ page }) => {
+test('F8: Layla keeps their own words and a habit they write, each at once, and Undo takes either back', async ({ page }) => {
+  await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
-  const [design] = await trpc<{ id: string; milestone: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
-  await page.goto(`/today/review/${design!.id}`);
-  await page.getByRole('radio', { name: 'In your own words' }).click();
-  await page.getByRole('textbox', { name: 'In your own words' }).fill('Ask the client for its review dates in writing.');
-  await page.getByRole('textbox', { name: 'Your own words', exact: true }).fill('The design review started late because I waited for the full document.');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved')).toBeVisible();
-  const saved = await trpc<{ habitOwn: string | null; ownWords: string | null }>(page.request, 'privateReview.get', { id: design!.id }, 'query');
-  expect(saved).toMatchObject({ habitOwn: 'Ask the client for its review dates in writing.', ownWords: 'The design review started late because I waited for the full document.' });
+  const id = await reviewOf(page, DESIGN);
+  await page.goto(`/today/review/${id}`);
+  const main = page.getByRole('main');
+  const words = 'The design review started late because I waited for the full document.';
+  const field = main.getByRole('textbox', { name: 'What would you do differently?' });
+  // What is typed is still there after another page was opened over it.
+  await field.fill(words);
+  await main.getByRole('link', { name: 'Back to Today', exact: true }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goBack();
+  await expect(field).toHaveValue(words);
+  await main.getByRole('button', { name: 'Save your words', exact: true }).click();
+  await expect(main.getByText('Your words are saved', { exact: true })).toBeVisible();
+  expect(await kept(page, id)).toEqual({ habitKey: null, habitOwn: null, ownWords: words });
+  // A habit of the list is kept as it is chosen, and leaves the words alone.
+  await main.getByRole('radio', { name: /^Raise a client’s duty as a risk/ }).click();
+  await expect(main.getByText('Kept. It will stand at the top of your next review.', { exact: true })).toBeVisible();
+  await expect.poll(() => kept(page, id)).toEqual({ habitKey: 'raise_duty_as_risk', habitOwn: null, ownWords: words });
+  // One of their own takes its place.
+  await main.getByRole('radio', { name: 'One of your own', exact: true }).click();
+  await main.getByRole('textbox', { name: 'Your own habit' }).fill('Ask the client for its review dates in writing.');
+  await main.getByRole('button', { name: 'Keep this habit', exact: true }).click();
+  await expect.poll(() => kept(page, id)).toEqual({ habitKey: null, habitOwn: 'Ask the client for its review dates in writing.', ownWords: words });
+  await main.getByRole('button', { name: 'Choose none', exact: true }).click();
+  await expect.poll(() => kept(page, id)).toEqual({ habitKey: null, habitOwn: null, ownWords: words });
+  // Undo of the words, long after, takes back the words alone, and gives them back to the field.
+  await main.getByRole('button', { name: /^Undo/ }).click();
+  await expect.poll(() => kept(page, id)).toEqual({ habitKey: null, habitOwn: null, ownWords: null });
+  await expect(field).toHaveValue(words);
+  await main.getByRole('button', { name: 'Save your words', exact: true }).click();
+  await expect.poll(() => kept(page, id)).toEqual({ habitKey: null, habitOwn: null, ownWords: words });
 });
 
-test('F8: Suggest a habit asks Deputy once, shows its hand-written habit with the facts it rests on, and it is chosen like a habit of Layla’s own; What Deputy did shows it to Layla alone', async ({ page }) => {
+test('F8: Deputy suggests one habit when asked, hand-written, with why and what it rests on, and it is chosen like the others; What Deputy did shows it to Layla alone', async ({ page }) => {
+  await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
-  const design = (await trpc<{ id: string; milestone: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).find((r) => r.milestone === 'Solution design accepted')!;
-  await page.goto(`/today/review/${design.id}`);
+  const id = await reviewOf(page, DESIGN);
+  await page.goto(`/today/review/${id}`);
   const offer = page.getByTestId('habit-suggestion');
-  await expect(offer).toContainText('It reads only those facts, never your own words.');
-  await offer.getByRole('button', { name: 'Suggest a habit', exact: true }).click();
-  await expect(offer.getByText('Deputy suggests', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await offer.getByRole('button', { name: 'Suggest one more', exact: true }).click();
   const habit = 'Ask the client for word a week before each of their reviews ends.';
-  await expect(offer.getByText(habit)).toBeVisible();
-  // The records' names keep their own direction, so they are isolated in the sentence.
-  await expect(offer).toContainText(/From this review: \u2068?Client review of the design\u2069? · \u2068?Solution design accepted/);
+  const choice = page.getByRole('radio', { name: new RegExp(`^${habit.replace(/[.?]/g, '\\$&')}\\s*Suggested by Deputy`) });
+  await expect(choice).toBeVisible({ timeout: 30_000 });
+  await expect(choice).toContainText('Client review of the design');
+  await expect(choice).toContainText(DESIGN);
   await expect(offer.getByText('A demo suggestion, written by hand until Deputy is connected.')).toBeVisible();
-  await page.getByRole('radio', { name: new RegExp(`^${habit.replace(/[.?]/g, '\\$&')} Suggested by Deputy`) }).click();
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved')).toBeVisible();
-  expect(await trpc<{ habitOwn: string | null }>(page.request, 'privateReview.get', { id: design.id }, 'query')).toMatchObject({ habitOwn: habit });
+  await choice.click();
+  await expect(choice).toBeChecked();
+  await expect.poll(async () => (await kept(page, id)).habitOwn).toBe(habit);
   await expectAccessible(page);
   type Actions = { actions: { task: string; outcome: string | null; handWritten: boolean }[] };
   const mine = (await trpc<Actions>(page.request, 'deputy.actions', { projectId: DEMO.project }, 'query')).actions.filter((a) => a.task === 'suggest_habit');
@@ -86,60 +123,55 @@ test('F8: Suggest a habit asks Deputy once, shows its hand-written habit with th
   expect((await trpc<Actions>(page.request, 'deputy.actions', { projectId: DEMO.project }, 'query')).actions.filter((a) => a.task === 'suggest_habit')).toEqual([]);
 });
 
-test('F8: on a 390-wide phone the review is one section per screen, paged with Back and Next by keyboard, and says which section of how many', async ({ browser }) => {
+test('F8: on a 390-wide phone in Arabic the whole review reads down one page, and nothing on it is wider than the phone', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await ctx.newPage();
-  await presetLook(page, 'en', 'light');
+  await presetLook(page, 'ar', 'light');
   await signInAs(page, USERS.layla.email, null);
-  const design = (await trpc<{ id: string; milestone: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).find((r) => r.milestone === 'Solution design accepted')!;
-  await page.goto(`/today/review/${design.id}`);
-  const position = page.getByTestId('review-position');
-  await expect(position).toHaveText('Section 1 of 5');
-  await expect(page.getByRole('heading', { name: 'One habit to work on' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Caught late' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Back:/ })).toHaveCount(0);
-  // Next names the section it opens, and moves focus there, so a keyboard and a screen reader follow.
-  const next = page.getByRole('button', { name: 'Next: Caught early' });
-  await next.focus();
-  await page.keyboard.press('Enter');
-  await expect(position).toHaveText('Section 2 of 5');
-  await expect(page.getByRole('heading', { name: 'Caught early' })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Caught early');
-  await page.getByRole('button', { name: 'Next: Caught late' }).click();
-  await expect(position).toHaveText('Section 3 of 5');
-  await expect(page.getByText('Client review of the design')).toBeVisible();
-  await page.getByRole('button', { name: 'Back: Caught early' }).click();
-  await expect(position).toHaveText('Section 2 of 5');
-  for (const n of [3, 4, 5]) {
-    await page.getByRole('button', { name: /^Next:/ }).click();
-    await expect(position).toHaveText(`Section ${n} of 5`);
-  }
-  await expect(page.getByRole('heading', { name: 'Your own words' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Next:/ })).toHaveCount(0);
+  await setLanguage(page.request, 'ar');
+  await page.goto(`/today/review/${await reviewOf(page, DESIGN)}`);
+  const main = page.getByRole('main');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(DESIGN);
+  await expect(main.getByRole('heading', { level: 2, name: /^تجاوز موعده\s*قبل 3 أيام$/ })).toBeVisible();
+  await expect(main.getByText('لا يرى هذه المراجعة أحد غيرك', { exact: true })).toBeVisible();
+  for (const part of ['متى ظهرت أول إشارة', 'في المرة القادمة', 'نتائج قراراتك', 'مراجعاتك الأخرى']) await expect(main.getByRole('heading', { level: 2, name: part, exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await expectAccessible(page);
+  await setLanguage(page.request, 'en');
   await ctx.close();
 });
 
-test('F8: Hana sees no card and no review, and a direct call is refused', async ({ page }) => {
+test('F8: Hana has no way to a review, the page is not theirs, and a direct call is refused', async ({ page }) => {
+  await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
   const reviews = await trpc<{ id: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
   await signInAs(page, USERS.hana.email, '/today');
-  await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
-  await page.getByRole('main').getByRole('link', { name: 'Private reviews', exact: true }).click();
-  await expect(page).toHaveURL(/\/today\/review$/);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText(/Your private review of/)).toHaveCount(0);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('button', { name: 'Prepare another meeting', exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Private to you', exact: true })).toHaveCount(0);
+  await page.goto('/today/review');
+  await expect(page.getByRole('heading', { level: 1, name: en.common.notFound })).toBeVisible();
+  await expect(main).not.toContainText(DESIGN);
   expect(await trpc<unknown[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).toEqual([]);
+  expect(await trpc<unknown>(page.request, 'privateReview.next', { projectId: DEMO.project }, 'query')).toBeNull();
   for (const r of reviews) expect(await trpcStatus(page.request, 'privateReview.get', { id: r.id }, 'query')).toBe(404);
+  // A link to Layla's opens Hana's own Today, as an address that never was.
+  await page.goto(`/today/review/${reviews[0]!.id}`);
+  await expect(page).toHaveURL(/\/today$/);
 });
 
-test('F8: Layla deletes the review of Project kick-off, and it is gone', async ({ page }) => {
+test('F8: Layla deletes the review of Project kick-off, asked once, and it is gone', async ({ page }) => {
+  await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
-  const kickoff = (await trpc<{ id: string; milestone: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).find((r) => r.milestone === 'Project kick-off')!;
-  await page.goto(`/today/review/${kickoff.id}`);
-  await page.getByRole('button', { name: 'Delete this review' }).click();
+  const id = await reviewOf(page, KICKOFF);
+  await page.goto(`/today/review/${id}`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(KICKOFF);
+  await expect(page.getByRole('heading', { level: 2, name: /^It came\s*4 days late$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'More about this review', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Delete this review' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete this review', exact: true }).click();
+  const asks = page.getByRole('dialog', { name: /^Delete your review of .*Project kick-off/ });
+  await expect(asks).toContainText('It can’t be brought back');
+  await asks.getByRole('button', { name: 'Delete this review', exact: true }).click();
   await expect(page).toHaveURL(/\/today$/);
-  expect(await trpcStatus(page.request, 'privateReview.get', { id: kickoff.id }, 'query')).toBe(404);
+  expect(await trpcStatus(page.request, 'privateReview.get', { id }, 'query')).toBe(404);
 });

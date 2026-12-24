@@ -24,7 +24,6 @@ export const agileEn = {
     pointsOf: plural({ one: '1 point', other: '{count} points' }),
     sprintsOf: plural({ one: '1 sprint', other: '{count} sprints' }),
     answersOf: plural({ one: '1 answer', other: '{count} answers' }),
-    epicsOf: plural({ one: '1 epic', other: '{count} epics' }),
     /** As a subject: "2 working days to go". */
     workingDays: plural({ one: '1 working day', other: '{count} working days' }),
     weeks: plural({ one: '1 week', other: '{count} weeks' }),
@@ -36,22 +35,12 @@ export const agileEn = {
   sprintViews: { sprint: 'Sprint', board: 'Board', standup: 'Stand-up' },
 
   backlog: {
-    /** The Epics view's answer, over each epic's bar of done of all. */
-    epicsDone: '{done} of {total} are done.',
     question: 'What is next, and how much is left?',
-    /** "3 of 4 items are not done yet.", `total` a counted phrase of items. */
-    open: '{open} of {total} are not done yet.',
-    openWithRelease: '{open} of {total} are not done yet. {release} is likely done by {likely} at the pace so far.',
-    allDone: 'Every item in the backlog is done.',
-    emptyAdd: 'The backlog is empty. Add the first item.',
-    empty: 'The backlog is empty.',
-    groups: { notInSprint: 'Not in a sprint', done: 'Done' },
     shared: 'Shared with {party}',
     addStory: 'Add a story',
     addEpic: 'Add an epic',
     addRelease: 'Add a release',
     tieToMilestone: 'Tie to a milestone',
-    moves: { up: 'Move up', down: 'Move down', top: 'Move to the top', bottom: 'Move to the bottom' },
     noRelease: 'No release yet. A release groups items for a contract milestone.',
     /** Beside a release bar: "60 of 96 points", `scope` a counted phrase. */
     doneOf: '{done} of {scope}',
@@ -205,8 +194,6 @@ export const agileEn = {
   board: {
     columns: { to_do: 'To do', in_progress: 'In progress', in_review: 'In review', done: 'Done' },
     limit: { over: 'Over its limit: {count} of {limit}', at: 'At its limit: {count} of {limit}', under: '{count} of {limit}' },
-    /** The phone's column switch: "In review 3/3", under, at and over its limit. */
-    switch: { under: '{column} {count}/{limit}', at: '{column} {count}/{limit}', over: '{column} {count}/{limit}' },
     ask: '{column} already holds {limit}, its limit. Move it anyway?',
     moveIt: 'Move it',
     notNow: 'Not now',
@@ -219,9 +206,6 @@ export const agileEn = {
     doneAccepted: 'Done · Accepted by {name}',
     recordedAcceptance: 'Accepted by {name}, as recorded by {recorder}',
     waitsFor: 'Waits for {item}',
-    /** The board's answer, over its columns: "4 of 9 items are done. In review is over its limit: 4 of 3. 1 item is stuck." */
-    doneOf: '{done} of {total} are done.',
-    overLimit: '{column} is over its limit: {count} of {limit}.',
   },
 
   standup: {
@@ -323,25 +307,6 @@ export const agileEn = {
     },
     /** Block 2 of the sponsor's home, for a milestone a release delivers. */
     releaseMilestone: '{milestone} · {release}, {done} of {scope} · likely {likely} at the pace so far · due {due}',
-  },
-
-  rings: {
-    checks: {
-      releases_after_due: {
-        heading: plural({ one: '1 release likely after its milestone’s due date', other: '{count} releases likely after their milestone’s due date' }),
-        item: '{name}, likely {likely} at the pace so far, due {due}',
-        nothingDone: '{name}: the last three sprints finished nothing, due {due}',
-      },
-      items_unanswered: { heading: plural({ one: '1 done item the product owner has not answered', other: '{count} done items the product owner has not answered' }), item: '{name}' },
-      items_without_criteria: { heading: plural({ one: '1 item in the sprint with no acceptance criteria', other: '{count} items in the sprint with no acceptance criteria' }), item: '{name}' },
-      columns_over_limit: { heading: plural({ one: '1 board column over its limit', other: '{count} board columns over their limit' }), item: '{name}: {count} of {limit}' },
-      sprints_unrecorded: {
-        heading: plural({ one: '1 closed sprint with no review or retrospective', other: '{count} closed sprints with no review or retrospective' }),
-        review: 'Sprint {number}: no review',
-        retrospective: 'Sprint {number}: no retrospective',
-        both: 'Sprint {number}: no review or retrospective',
-      },
-    },
   },
 
   reports: {

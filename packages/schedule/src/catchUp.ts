@@ -32,6 +32,8 @@ export interface MoveInput {
   links: readonly LinkInput[];
   /** The project's today; progress is judged at its start. */
   today: string;
+  /** The same tasks and links already scheduled from the same start, on this day or another: their dates do not hang on the day, only their progress does. */
+  before?: ScheduleResult;
   /**
    * Tasks the move leaves where they are, whatever their progress: a phase that runs in sprints, once
    * its first sprint has started, is a time box the team fills, not unfinished work to move
@@ -56,7 +58,7 @@ export interface MoveResult {
   from: string;
   /** Unfinished tasks the plan has before today now: what the plan assumes catches up by itself. */
   plannedBeforeToday: number;
-  /** The plan as it is, scheduled at today. */
+  /** The plan as it is, scheduled at today, or as it was given. */
   before: ScheduleResult;
   /** The plan with the unfinished work moved, scheduled at today. */
   after: ScheduleResult;
@@ -86,14 +88,20 @@ export function firstDayFrom(calendar: Calendar, today: string): string {
 export function waitingOn(tasks: readonly MoveTaskInput[], links: readonly LinkInput[], order: ReadonlyMap<string, number>): Map<string, string[]> {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const parents = new Set(tasks.map((t) => t.parentId).filter((p): p is string => p !== null));
+  const into = new Map<string, LinkInput[]>();
+  for (const l of links) {
+    if (parents.has(l.predecessorId)) continue;
+    const before = into.get(l.successorId);
+    if (before) before.push(l);
+    else into.set(l.successorId, [l]);
+  }
   const out = new Map<string, string[]>();
   for (const t of tasks) {
     if (parents.has(t.id)) {
       out.set(t.id, []);
       continue;
     }
-    const waits = links
-      .filter((l) => l.successorId === t.id && !parents.has(l.predecessorId))
+    const waits = (into.get(t.id) ?? [])
       .filter((l) => {
         const before = byId.get(l.predecessorId);
         if (!before) return false;
@@ -114,7 +122,7 @@ const fieldsOf = (t: PlanTaskInput): MoveFields => ({ constraint: { ...t.constra
 export function moveUnfinishedWork(input: MoveInput): MoveResult {
   const { calendar, today } = input;
   const run = (tasks: readonly MoveTaskInput[]) => schedule({ projectStart: input.projectStart, calendar, statusDate: today, tasks, links: input.links });
-  const before = run(input.tasks);
+  const before = input.before ?? run(input.tasks);
   const from = firstDayFrom(calendar, today);
   const status = new Map(input.tasks.map((t) => [t.id, t.status]));
   const order = new Map(before.tasks.map((t, i) => [t.id, i]));

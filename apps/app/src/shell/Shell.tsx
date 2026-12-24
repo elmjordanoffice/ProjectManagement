@@ -2,7 +2,7 @@
  * The frame round every signed-in page (docs/ui/house-style.md section 11) with what this app puts in it: the person's spaces
  * and pages, their projects, their account, Deputy and search, and the sheets that open from anywhere.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import type { ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
@@ -10,28 +10,26 @@ import { Frame, NoConnection, opening, useLook, type KeptFold, type Opened, type
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
-import { RecordDecisionSheet } from '../money/RecordDecisionSheet';
-import { NewProjectSheet } from '../newProject/NewProjectSheet';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
-import { EntryForm } from '../registers/EntryForm';
 import { UndoProvider } from '../state/history';
 import { useSession } from '../state/session';
 import { ReadOnlyContext, isWeb } from '../ui';
-import { AboutSheet } from './About';
 import { Account } from './Account';
 import { Deputy } from './Deputy';
 import { PAGE_HREF, useInOrganisation } from './nav';
 import { PageHost } from './PageHost';
+import { AboutSheet, AddDecision, AddRisk, ShortcutsSheet, usePartsAhead } from './parts';
 import { Projects } from './Projects';
 import { Search } from './Search';
 import { ShellContext, useShell, type ShellControls } from './ShellContext';
-import { ShortcutsSheet } from './Shortcuts';
 import { usePagesAhead } from './ahead';
+import { SearchEverywhere } from './everywhere';
 import { useByPath } from './useByPath';
 import { useDeputyWork } from './useDeputyWork';
 import { useFrameFacts } from './useFrameFacts';
+import { useNoteVisits } from './useLastPages';
 
 const FOLD = 'sidebar';
 const PANEL = 'deputyPanel';
@@ -100,15 +98,17 @@ export function Shell({ children }: { children: ReactNode }) {
   const { project } = useSession();
   const inOrganisation = useInOrganisation();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [sheet, setSheet] = useState<'about' | 'shortcuts' | 'project' | 'risk' | 'decision' | null>(null);
+  const [sheet, setSheet] = useState<'about' | 'shortcuts' | 'risk' | 'decision' | null>(null);
   const shut = () => setSheet(null);
   const showHelp = useCallback(() => setSheet('shortcuts'), []);
+  // Search stands in the frame, which is inside what gives a page its way to it.
+  const search = useRef<() => void>(() => undefined);
   const controls = useMemo<ShellControls>(
     () => ({
       openAbout: () => setSheet('about'),
       openShortcuts: showHelp,
+      openSearch: () => search.current(),
       scrollPage: (y, animated = true) => scroller.current?.scrollTo({ y, animated }),
-      openNewProject: () => setSheet('project'),
     }),
     [showHelp],
   );
@@ -120,14 +120,13 @@ export function Shell({ children }: { children: ReactNode }) {
           <PlanActionsProvider>
             <PersonSheetProvider>
               <TaskSheetProvider>
-                <Framed scroller={scroller} onAdd={setSheet}>
+                <Framed scroller={scroller} search={search} onAdd={setSheet}>
                   {children}
                 </Framed>
                 <AboutSheet open={sheet === 'about'} onClose={shut} />
                 {sheet === 'shortcuts' ? <ShortcutsSheet open onClose={shut} /> : null}
-                <NewProjectSheet open={sheet === 'project'} onClose={shut} />
-                {sheet === 'risk' ? <EntryForm open kind="risk" onClose={shut} /> : null}
-                {sheet === 'decision' ? <RecordDecisionSheet open space="plan" onClose={shut} /> : null}
+                {sheet === 'risk' ? <AddRisk onClose={shut} /> : null}
+                {sheet === 'decision' ? <AddDecision space="plan" onClose={shut} /> : null}
                 <PersonSheetHost />
               </TaskSheetProvider>
             </PersonSheetProvider>
@@ -138,22 +137,23 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentRef<typeof ScrollView> | null }; onAdd: (what: 'risk' | 'decision') => void; children: ReactNode }) {
+function Framed({ scroller, search, onAdd, children }: { scroller: { current: ComponentRef<typeof ScrollView> | null }; search: RefObject<() => void>; onAdd: (what: 'risk' | 'decision') => void; children: ReactNode }) {
   const { layout } = useLook();
   const trpc = useTRPC();
   const online = useOnline();
   const pathname = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();
-  const { openAbout, openNewProject } = useShell();
+  const { openAbout } = useShell();
   const [fold, keepFold] = useKeptFold();
   const { over, deputy, open } = useStanding();
   const [question, setQuestion] = useState<string | null>(null);
+  const [sought, setSought] = useState<string | null>(null);
   const work = useDeputyWork();
   const facts = useFrameFacts(work.waiting);
   const byPath = useByPath();
   // From a phone's bar every space is one press away; beside a desktop's page, the pages of its own space are.
   const own = facts.spaces.find((space) => space.id === facts.here.space);
-  usePagesAhead(layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : own.groups.flat().flatMap(({ href }) => href ?? []));
+  usePagesAhead(layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : own.groups.flat().flatMap(({ href }) => href ?? []), usePartsAhead());
   const asks = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
 
   const beside = deputy && facts.deputy !== null && layout === 'desktop';
@@ -164,13 +164,26 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
   const openAnew = useCallback(
     (what: Opened) => {
       setQuestion(null);
+      setSought(null);
       open(what);
     },
     [open],
   );
+  useEffect(() => {
+    search.current = () => openAnew('search');
+  }, [search, openAnew]);
+  useNoteVisits();
   const ask = useCallback(
     (words: string) => {
       setQuestion(words);
+      open('search');
+    },
+    [open],
+  );
+  const everywhere = useCallback(
+    (words: string) => {
+      setQuestion(null);
+      setSought(words);
       open('search');
     },
     [open],
@@ -186,14 +199,16 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
       byPath={byPath}
       notice={online ? null : <NoConnection />}
       scroller={scroller}
-      projects={<Projects onNewProject={openNewProject} onClose={close} />}
+      projects={<Projects onClose={close} />}
       account={<Account onClose={close} />}
       deputy={<Deputy work={work} page={facts.here.page} onAsk={asks ? ask : null} onHow={openAbout} onClose={close} />}
-      search={<Search first={question} onAdd={onAdd} onClose={close} />}
+      search={<Search first={question} sought={sought} onAdd={onAdd} onClose={close} />}
     >
-      <PageHost scroller={scroller} beside={beside && !fills}>
-        {children}
-      </PageHost>
+      <SearchEverywhere.Provider value={everywhere}>
+        <PageHost scroller={scroller} beside={beside && !fills}>
+          {children}
+        </PageHost>
+      </SearchEverywhere.Provider>
     </Frame>
   );
 }

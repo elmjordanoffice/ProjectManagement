@@ -54,6 +54,10 @@ describe('asking whoever runs the project', () => {
 });
 
 it('says how long is left of a review, on its last day and after it', () => {
-  expect([11, 1, 0, -1, -3].map(en.left)).toEqual(['11 days left', '1 day left', 'today is the last day', 'the review ended yesterday', 'the review ended 3 days ago']);
-  expect([2, 0, -2].map(ar.left)).toEqual(['بقي يومان', 'اليوم هو الأخير', 'انتهت المراجعة قبل يومين']);
+  const said = (of: typeof en) => (days: number | null) => {
+    const { figure, words } = of.forAnswer(days);
+    return figure ? `${figure} ${words}` : words;
+  };
+  expect([11, 1, 0, -1, -3, null].map(said(en))).toEqual(['11 days left to answer', '1 day left to answer', 'Today is the last day to answer', '1 day since the review ended', '3 days since the review ended', 'A delivery waits for your answer']);
+  expect([11, 2, 1, 0, -2, -3, null].map(said(ar))).toEqual(['11 يومًا متبقيًا للرد', 'يومان متبقيان للرد', 'يوم واحد متبقٍّ للرد', 'اليوم آخر يوم للرد', 'مضى يومان على انتهاء المراجعة', '3 أيام مضت على انتهاء المراجعة', 'تسليم بانتظار ردك']);
 });

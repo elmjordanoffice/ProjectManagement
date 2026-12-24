@@ -7,41 +7,15 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { currencyDigits, DEFAULT_LESSON_SCOPE, minorToDecimal, toMinor, type CostKind, type CostOrSaving, type LessonScope } from '@almodeer/domain';
+import { DEFAULT_LESSON_SCOPE, type CostOrSaving, type LessonScope } from '@almodeer/domain';
 import { space } from '@almodeer/tokens';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useRefreshRegisters, type Entry } from '../registers/data';
-import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, RadioGroup, Segmented, Sheet, Tag, Text, TextField, useToast } from '../ui';
+import { costFromDraft, type CostDraft } from './costDraft';
 import { useRefreshKnowledge } from './data';
 import { costLines } from './words';
-
-type CostChoice = CostKind | 'none';
-
-/** The cost or saving as typed: its kind, the amount as decimal text in the project's currency, and how it was worked out. */
-export interface CostDraft {
-  kind: CostChoice;
-  amount: string;
-  how: string;
-}
-
-export function costDraftOf(cost: CostOrSaving | null | undefined): CostDraft {
-  if (!cost) return { kind: 'none', amount: '', how: '' };
-  return { kind: cost.kind, amount: minorToDecimal(BigInt(cost.amountMinor), currencyDigits(cost.currency)), how: cost.how ?? '' };
-}
-
-/** The cost or saving to save, or undefined while the amount typed is not one the currency holds. */
-export function costFromDraft(d: CostDraft, currency: string): CostOrSaving | null | undefined {
-  if (d.kind === 'none') return null;
-  try {
-    const minor = toMinor(d.amount.replace(/[,\s]/g, ''), currencyDigits(currency));
-    if (minor <= 0n) return undefined;
-    return { kind: d.kind, amountMinor: Number(minor), currency, how: d.how.trim() || null };
-  } catch {
-    return undefined;
-  }
-}
 
 export function CostFields({ value, onChange, currency, tried }: { value: CostDraft; onChange: (d: CostDraft) => void; currency: string; tried: boolean }) {
   const t = useTheme();
@@ -166,10 +140,4 @@ export function LessonScopeSheet({ entry, onClose }: { entry: Entry; onClose: ()
       />
     </Sheet>
   );
-}
-
-/** The project's currency, which a lesson's cost or saving is typed in. */
-export function useProjectCurrency(): string {
-  const { project } = useSession();
-  return project?.currency ?? 'SAR';
 }

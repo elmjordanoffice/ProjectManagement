@@ -139,7 +139,7 @@ export async function sourceFor(tx: Tx, row: OutgoingRow, today: string): Promis
 /** A sent document as a reader who is not a manager may read it: its quotes as clause numbers only. */
 export type SharedRow = {
   id: string;
-  kind: 'payment_request' | 'change_request';
+  kind: 'payment_request' | 'change_request' | 'word_request';
   sequence: number;
   title: string;
   language: 'en' | 'ar';

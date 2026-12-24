@@ -93,6 +93,13 @@ async function productOwnerIsClient(tx: Tx, data: AgileData): Promise<boolean> {
   return row?.client ?? false;
 }
 
+/** Whose answer finished work waits for, and what the reader may do about it: give it themselves, record what the client's product owner said, or neither. */
+export async function acceptanceOf(tx: Tx, data: AgileData): Promise<{ productOwner: { id: string; name: string } | null; can: 'answer' | 'record' | null }> {
+  const { productOwnerId: id } = data.setup;
+  const can = backlogCan(data, await productOwnerIsClient(tx, data));
+  return { productOwner: id ? { id, name: data.people.get(id) ?? '' } : null, can: can.accept ? 'answer' : can.recordAcceptance ? 'record' : null };
+}
+
 /**
  * The items listed in the same group as an item, as Plan → Backlog shows them, in the backlog's order:
  * the current sprint, the next one, "Not in a sprint" (which also lists the items of a sprint planned
@@ -114,8 +121,9 @@ const releaseRefOf = (r: AgileData['releases'][number]) => ({ id: r.id, number: 
 
 export const backlogRouter = router({
   /** Plan → Backlog for those who read the plan: the sentence, the release bars, the groups, the epics and the releases. */
-  page: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  page: orgProcedure.input(projectInput).query(({ ctx, input }) => {
+    const readAt = Date.now();
+    return ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const present = presenter(data, await stuckToday(tx, data));
       const items = backlogItems(data);
@@ -154,6 +162,7 @@ export const backlogRouter = router({
           };
         });
       return {
+        readAt,
         today: data.today,
         approach: data.approach,
         estimates: data.setup.estimates,
@@ -192,8 +201,8 @@ export const backlogRouter = router({
           )
         ).rows,
       };
-    }),
-  ),
+    });
+  }),
 
   /**
    * One item, for its sheet: its kind, epic, estimate, criteria, sprint, release, column and the product
@@ -284,18 +293,19 @@ export const backlogRouter = router({
   /**
    * Move up, down, to the top or to the bottom of the item's group, from its menu or the keyboard
    * (`move`), or to a place in its group by a drag on a pointer (`to`): one call, and nothing outside
-   * the items that change places moves.
+   * the items that change places moves. `at` is told once it is kept: a page read from then on (`readAt`) has it.
    */
-  move: orgProcedure.input(moveInput).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  move: orgProcedure.input(moveInput).mutation(async ({ ctx, input }) => {
+    const moved = await ctx.run(async (tx) => {
       const data = await loadAgile(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       forbidUnless(data.facts.runsSprints || (data.facts.productOwner && !data.facts.guest));
       const group = groupOf(data, input.taskId);
       const ids = input.move ? orderFor(group, input.taskId, input.move) : placeFor(group, input.taskId, input.to!);
       if (ids) await tx.execute(sql`select app.order_backlog(${input.projectId}, ${sql.param(ids)}::uuid[])`);
-      return { moved: ids !== null };
-    }),
-  ),
+      return ids !== null;
+    });
+    return { moved, at: Date.now() };
+  }),
 
   /** Shares an item, an epic or a release with a client or vendor party, once for what is added to it later. */
   share: orgProcedure
@@ -396,8 +406,9 @@ export const backlogRouter = router({
    * order, with their releases; estimates and the definition of done only for the client's product owner;
    * and the product owner's own requests with their state in words.
    */
-  shared: orgProcedure.input(projectInput).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  shared: orgProcedure.input(projectInput).query(({ ctx, input }) => {
+    const readAt = Date.now();
+    return ctx.run(async (tx) => {
       const f = await agileFacts(tx, input.projectId);
       requireSprints(f.works);
       if (!f.readingParty) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
@@ -428,6 +439,7 @@ export const backlogRouter = router({
       const party = (await tx.execute<{ name: string }>(sql`select name from party where id = ${f.readingParty}`)).rows[0]?.name ?? '';
       const estimates = setup?.estimates ?? null;
       return {
+        readAt,
         today: todayIn(f.timeZone, ctx.config.ALMODEER_TODAY),
         party,
         productOwner: f.productOwner,
@@ -465,15 +477,15 @@ export const backlogRouter = router({
         }),
         requests,
       };
-    }),
-  ),
+    });
+  }),
 
   /**
    * The client's product owner moves a shared item among the places the shared items hold, from the
    * row's menu (`move`) or by a drag to a place in its group (`to`); nothing not shared moves.
    */
-  moveShared: orgProcedure.input(moveInput).mutation(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  moveShared: orgProcedure.input(moveInput).mutation(async ({ ctx, input }) => {
+    const moved = await ctx.run(async (tx) => {
       const f = await agileFacts(tx, input.projectId);
       requireSprints(f.works);
       forbidUnless(!!f.readingParty && f.productOwner);
@@ -485,9 +497,10 @@ export const backlogRouter = router({
       const group = shared.filter((s) => (s.category === 'done') === (target.category === 'done')).map((s) => s.id);
       const ids = input.move ? orderFor(group, input.taskId, input.move) : placeFor(group, input.taskId, input.to!);
       if (ids) await tx.execute(sql`select app.order_shared(${input.projectId}, ${sql.param(ids)}::uuid[])`);
-      return { moved: ids !== null };
-    }),
-  ),
+      return ids !== null;
+    });
+    return { moved, at: Date.now() };
+  }),
 
   /**
    * The client's product owner asks for something new: a client request in the change log, with its

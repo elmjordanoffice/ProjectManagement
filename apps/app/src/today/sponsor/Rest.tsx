@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Slips, useSlipList } from '../../drawings';
-import { Act, Acts, Col, Cols, DatedRow, Facts, Heading, Lines, ListPanel, Row, Rows, useLook, usePage, Words } from '../../kit';
+import type { TileSize } from '@almodeer/tokens';
+import { landsWords } from '@almodeer/i18n';
+import { useSlipList } from '../../drawings';
+import { DatedRow, DayCards, Facts, Lines, ListPanel, Row, Rows, Tile, useLook, Words, type DayCardsProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { registerHref } from '../../registers/registerHref';
 import { lineWords } from '../../since/lines';
@@ -10,83 +10,31 @@ import type { SponsorHome } from '../../status/data';
 import { topRisks } from '../../status/words';
 import { useDayPage } from '../day';
 import { useSince } from '../useSince';
-import { useSponsorWords } from './Asks';
-import { everyDate, otherDates } from './sponsor';
+import { useSponsorWords } from './Decide';
+import { everyDate, nextDates, otherDates } from './sponsor';
 
-/** The dates the contract sets, beside what could move them and what changed since the last visit. */
-export function DatesAndRisks({ home }: { home: SponsorHome }) {
-  const { wide } = usePage();
-  const { layout, scale } = useLook();
+/** How many dates stand on the page; every other is in the list behind the arrow. */
+const DATES = 3;
+
+/** The dates the contract sets beside go-live, each with how it stands. */
+export function DatesTile({ home }: { home: SponsorHome }) {
+  const { locale } = useLook();
+  const { open, over, say: words, shut, today } = useDayPage();
   const say = useSponsorWords();
-  const dates = otherDates(home.milestones, say.dates.pace);
-  const risks = useRisks(home);
-  const news = useNews(home);
-  const { follow } = useSince(useDayPage());
-  const aside = risks.length > 0 || news.length > 0;
-  // Under the dates, there is room for the two of them side by side on a tablet.
-  const across = !wide && layout !== 'phone' && scale < 1.3 && risks.length > 0 && news.length > 0;
-  const share = across ? { flex: 1, minWidth: 0 } : undefined;
-  if (!dates.length && !aside) return null;
-  return (
-    <Cols>
-      {dates.length ? (
-        <Col of={aside ? 7 : 12}>
-          <Dates home={home} />
-        </Col>
-      ) : null}
-      {aside ? (
-        <Col of={dates.length ? 5 : 12}>
-          <View style={{ paddingStart: wide && dates.length ? 40 : 0, flexDirection: across ? 'row' : 'column', gap: layout === 'phone' ? 36 : 40 }}>
-            {risks.length ? (
-              <View style={share}>
-                <Risks of={risks} />
-              </View>
-            ) : null}
-            {news.length ? (
-              <View style={share}>
-                <News of={news} follow={follow} />
-              </View>
-            ) : null}
-          </View>
-        </Col>
-      ) : null}
-    </Cols>
-  );
-}
-
-/** The way to the whole of a list, under the part of it that stands on the page. */
-const Below = ({ children }: { children: ReactNode }) => (
-  <View style={{ marginTop: 6 }}>
-    <Acts>{children}</Acts>
-  </View>
-);
-
-function Dates({ home }: { home: SponsorHome }) {
-  const { open, over, shut, today } = useDayPage();
-  const say = useSponsorWords();
+  const lands = landsWords(locale, today);
   const dates = otherDates(home.milestones, say.dates.pace);
   const every = everyDate(home.milestones);
+  // Those that rest on the plan say so once, under the name; one that rests on the pace says it itself.
   const planned = dates.some((d) => d.lands && !d.note);
+  const cards = nextDates(dates, DATES).map((d): DayCardsProps['cards'][number] => {
+    const { words: stands, late } = lands.dateStands({ due: d.due, lands: d.lands, met: d.met, metOn: d.metOn, delivered: d.delivered });
+    return { id: d.id, on: d.due.on, tone: d.met || d.delivered ? 'agreed' : late ? 'late' : 'time', name: d.name, note: [d.due.or ? words.orOn(d.due.or) : null, stands, d.note].filter(Boolean).join('. ') };
+  });
   return (
-    <View role="region" aria-label={say.dates.title}>
-      <Heading>{say.dates.title}</Heading>
-      {planned ? (
-        <Words as="note" tone="mute" style={{ marginTop: 4 }}>
-          {say.dates.plan}
-        </Words>
-      ) : null}
-      <View style={{ marginTop: 14 }}>
-        <Slips today={today} label={say.dates.title} dates={dates} onList={() => open('dates')} />
-      </View>
-      {every && every.milestones.length > dates.length + 1 ? (
-        <Below>
-          <Act small onPress={() => open('dates')}>
-            {say.dates.all}
-          </Act>
-        </Below>
-      ) : null}
+    <Tile size="full" name={say.dates.title} under={planned ? say.dates.plan : undefined} open={every && every.milestones.length > cards.length ? { words: say.dates.all, onPress: () => open('dates') } : undefined}>
+      <DayCards cards={cards} none="" />
       {every ? <EveryDate of={every} today={today} open={over === 'dates'} onClose={shut} /> : null}
-    </View>
+    </Tile>
   );
 }
 
@@ -97,20 +45,19 @@ function EveryDate({ of, today, open, onClose }: { of: NonNullable<ReturnType<ty
 type Entry = ReturnType<typeof useRisks>[number];
 
 /** The confirmed risks that are open. Nothing can make a finished project worse. */
-function useRisks({ status }: SponsorHome) {
+export function useRisks(home: SponsorHome | undefined) {
   const { projectId } = useDayPage();
   const entries = useQuery(useTRPC().registers.entries.queryOptions({ projectId, view: 'risks' }));
-  return (status.shown === 'finished' ? [] : (entries.data?.entries ?? [])).filter((e) => e.kind === 'risk' && e.state === 'confirmed' && e.open);
+  return (!home || home.status.shown === 'finished' ? [] : (entries.data?.entries ?? [])).filter((e) => e.kind === 'risk' && e.state === 'confirmed' && e.open);
 }
 
 /** The three risks that matter most, each with what is planned for it, who looks after it and when it is looked at again. */
-function Risks({ of }: { of: readonly Entry[] }) {
+export function RisksTile({ of, size }: { of: readonly Entry[]; size: TileSize }) {
   const { go } = useDayPage();
   const say = useSponsorWords();
   const top = topRisks(of);
   return (
-    <View role="region" aria-label={say.worse.title}>
-      <Heading>{say.worse.title}</Heading>
+    <Tile size={size} name={say.worse.title} open={of.length > top.length ? { words: say.allRisks(of.length), ...go({ href: registerHref('risks') }) } : undefined}>
       <Rows>
         {top.map((risk) => {
           const planned = 'response' in risk.fields ? (risk.fields.response?.trim() ?? '') : '';
@@ -137,19 +84,12 @@ function Risks({ of }: { of: readonly Entry[] }) {
           );
         })}
       </Rows>
-      {of.length > top.length ? (
-        <Below>
-          <Act small {...go({ href: registerHref('risks') })}>
-            {say.allRisks(of.length)}
-          </Act>
-        </Below>
-      ) : null}
-    </View>
+    </Tile>
   );
 }
 
 /** What changed since their last visit. The managers' own visits aren't the sponsor's, so the preview has none. */
-export function useNews({ preview }: Pick<SponsorHome, 'preview'>) {
+export function useNews(preview: boolean) {
   const { list } = useSince(useDayPage());
   return preview ? [] : (list.data?.lines ?? []);
 }
@@ -158,23 +98,18 @@ export function useNews({ preview }: Pick<SponsorHome, 'preview'>) {
 const NEWS = 3;
 
 /** What changed since the sponsor last looked, the newest first. */
-function News({ of, follow }: { of: NonNullable<ReturnType<typeof useSince>['list']['data']>['lines']; follow: ReturnType<typeof useSince>['follow'] }) {
+export function NewsTile({ of, size }: { of: ReturnType<typeof useNews>; size: TileSize }) {
   const { locale } = useLook();
-  const { open, today } = useDayPage();
+  const page = useDayPage();
+  const { follow } = useSince(page);
   const say = useSponsorWords();
   return (
-    <View role="region" aria-label={say.since.title}>
-      <Heading>{say.since.title}</Heading>
+    <Tile size={size} name={say.since.title} open={{ words: say.since.all, onPress: () => page.open('since') }}>
       <Rows>
         {of.slice(0, NEWS).map((line) => (
-          <DatedRow key={line.id} when={{ on: line.overdueOn ?? line.day }} today={today} name={<Words weight="500">{lineWords(locale, line).text}</Words>} note={line.who} open={{ onPress: () => follow(line) }} />
+          <DatedRow key={line.id} when={{ on: line.overdueOn ?? line.day }} today={page.today} name={<Words weight="500">{lineWords(locale, line).text}</Words>} note={line.who} open={{ onPress: () => follow(line) }} />
         ))}
       </Rows>
-      <Below>
-        <Act small onPress={() => open('since')}>
-          {say.since.all}
-        </Act>
-      </Below>
-    </View>
+    </Tile>
   );
 }

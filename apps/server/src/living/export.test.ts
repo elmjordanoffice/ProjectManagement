@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { isolate } from '@almodeer/i18n';
 import type { ExportDoc } from '../exports/render';
-import { layoutOutgoing, type OutgoingSource, type QuoteView } from './export';
+import { layoutOutgoing, outgoingText, type OutgoingSource, type QuoteView } from './export';
 
 const ID = {
   task: '01a2309e-0000-7000-8000-000000000001',
@@ -106,6 +106,19 @@ describe('a payment request whose passages have no clause number', () => {
     expect(ar).toEqual(expect.arrayContaining(['البند 8.2: «\u206810% on signature\u2069»', 'البند 8.1: «\u2068The total fee is SAR 4,800,000, excluding VAT.\u2069»']));
     // An English request isolates the quote the same way, for a contract written in Arabic.
     expect(texts(layoutOutgoing(source(numbered), 'en'))).toContain('Clause 8.2: “\u206810% on signature\u2069”');
+  });
+
+  it('opens with what is asked: how much, and by when', () => {
+    const lead = (change: Partial<OutgoingSource>, language: 'en' | 'ar' = 'en', vat: 'excluded' | 'included' = 'excluded') => layoutOutgoing(source(unnumbered, change, vat), language).lead?.replaceAll('\u00a0', ' ');
+    expect(lead({})).toBe('Please pay SAR 1,440,000, excluding VAT, within 45 days of receiving the valid invoice.');
+    expect(lead({}, 'en', 'included')).toContain('SAR 1,440,000, including VAT,');
+    // Once the invoice has arrived, the day itself stands in the place of the days.
+    const due = { invoiceReceivedOn: '2027-03-10', dueOn: '2027-04-24' };
+    expect(lead(due)).toBe('Please pay SAR 1,440,000, excluding VAT, by 24 April 2027.');
+    expect(lead({}, 'ar')).toContain('خلال 45 يومًا من تسلّم الفاتورة الصحيحة.');
+    expect(lead(due, 'ar')).toContain('في موعد أقصاه 24 أبريل 2027.');
+    // The words to paste in an email open the same way.
+    expect(outgoingText(layoutOutgoing(source(unnumbered), 'en')).split('\n')[2]).toMatch(/^Please pay /);
   });
 
   it('titles the request «طلب دفعة» in Arabic, with Western digits', () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { down, across, spanBar } from '@almodeer/charts';
 import { formatPercent, isolate } from '@almodeer/i18n';
@@ -7,6 +7,7 @@ import { Diamond, Drawing, Face, Shapes, Stone, Stones, Tick, type Label } from 
 import { Band, Brief, Col, Cols, edge, Ground, Paper, Part, Target, useLook, Words, Workbench } from '@/kit';
 import { Icon } from '@/ui/Icon';
 import { CaretRightIcon } from '@/ui/icons';
+import { Press } from '@/ui/Press';
 import { page, Shelf, useSay, type Stories } from '../story';
 
 /** The base itself: every type style, colour and mark, the frame of a drawing, and the three page frames with real words in them. */
@@ -273,7 +274,7 @@ function PlanBrief() {
   const { layout } = useLook();
   const groups: [string, [string, string, boolean?][]][] = [
     [say('What we promised', 'ما التزمنا به'), [[say('Contract', 'العقد'), say('13 dates to set', '13 موعدًا ينتظر التحديد')], [say('Documents', 'المستندات'), say('Annex A is missing', 'الملحق A مفقود')]]],
-    [say('How we get there', 'كيف نصل إليه'), [[say('Schedule', 'الجدول الزمني'), say('28 tasks, 4 done, 5 past their planned finish', '28 مهمة: أُنجزت 4، و5 تجاوزت موعد انتهائها المخطط')], [say('Budget', 'الميزانية'), say('SAR 308,654 over, at the cost so far', 'تجاوز 308,654 ريالًا بمعدل الإنفاق الحالي')]]],
+    [say('How we get there', 'كيف نصل إليه'), [[say('Schedule', 'الجدول الزمني'), say('28 tasks, 4 done, 5 past their planned finish', '28 مهمة: أُنجزت 4، و5 تجاوزت موعد انتهائها المخطط')], [say('Budget', 'الميزانية'), say('SAR 308,654 over if costs carry on', 'تجاوز بمبلغ 308,654 ريالًا إذا استمرت التكاليف هكذا')]]],
     [say('What could change it', 'ما قد يغيّره'), [[say('Risks and issues', 'المخاطر والمشكلات'), say('5 of 6 need attention', '5 من 6 بحاجة إلى انتباه'), true]]],
   ];
   return (
@@ -468,6 +469,40 @@ function BarsAndLines() {
   );
 }
 
+/** Two controls whose words and whose errand change by themselves, as a space's tab does while its page opens. Each says beside it which of the two a press did. */
+function Changes() {
+  const say = useSay();
+  const [later, setLater] = useState(false);
+  const [did, setDid] = useState<Record<string, string>>({});
+  const now = later ? say('Go home', 'إلى الرئيسية') : say('Go back', 'رجوع');
+  useEffect(() => {
+    const change = () => setTimeout(() => setLater(true));
+    window.addEventListener('change-them', change);
+    return () => window.removeEventListener('change-them', change);
+  }, []);
+  const press = (which: string) => () => setDid((was) => ({ ...was, [which]: now }));
+  return (
+    <>
+      <Shelf name={say('in the new look', 'بالمظهر الجديد')}>
+        <Target testID="changes-target" to={{ onPress: press('target') }} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Words as="name">{now}</Words>
+        </Target>
+        <View testID="did-target">
+          <Words as="note">{did.target ?? ''}</Words>
+        </View>
+      </Shelf>
+      <Shelf name={say('in the look before it', 'بالمظهر السابق')}>
+        <Press testID="changes-press" onPress={press('press')} style={{ minHeight: 44, justifyContent: 'center' }}>
+          <Words as="name">{now}</Words>
+        </Press>
+        <View testID="did-press">
+          <Words as="note">{did.press ?? ''}</Words>
+        </View>
+      </Shelf>
+    </>
+  );
+}
+
 export default {
   type: Type,
   words: WordsStory,
@@ -476,6 +511,7 @@ export default {
   lines: BarsAndLines,
   frame: Frame,
   press: Presses,
+  changes: Changes,
   brief: page(PlanBrief),
   workbench: page(Bench),
   paper: page(Report),

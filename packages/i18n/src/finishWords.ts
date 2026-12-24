@@ -15,9 +15,9 @@ import { contractSource, noBreak } from './reportingWords';
 const words = (locale: Locale) => (locale === 'ar' ? finishAr : finishEn);
 
 /** How a date is written: in full, with a short month, or with a short month and no year where a line is narrow, never broken across two lines. */
-export type DateLength = 'long' | 'medium' | 'short';
+export type DateLength = 'long' | 'medium' | 'short' | 'dayMonth';
 
-const dateOf = (locale: Locale, on: string, style: DateLength | 'dayMonth'): string => (style === 'short' ? noBreak(formatDate(locale, on, 'short')) : formatDate(locale, on, style));
+const dateOf = (locale: Locale, on: string, style: DateLength): string => (style === 'short' ? noBreak(formatDate(locale, on, 'short')) : formatDate(locale, on, style));
 
 /** A finish date and how many calendar days it falls after the contract date. */
 interface DateForWords {

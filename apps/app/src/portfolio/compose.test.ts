@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { daysLate, endOf, lateWork, needsAttention, openThings, portfolioHeadline, projectHeadline, stonesOf, type Row } from './compose';
+
+const TODAY = '2027-03-10';
+const at = { locale: 'en', today: TODAY } as const;
+/** A headline as it is read: where its lines may not break is the page's concern. */
+const read = (lines: readonly string[]) => lines.join(' ').replace(/\u00a0/g, ' ');
+const counts = (over: Partial<NonNullable<Row['counts']>> = {}): Row['counts'] => ({
+  commitmentsOpen: 24,
+  commitmentsDone: 4,
+  commitmentsOverdue: 5,
+  commitmentsOverdueWaiting: 3,
+  commitmentsLandLate: 1,
+  commitmentsBehind: 2,
+  decisionsOpen: 2,
+  decisionsPastDecideBy: 0,
+  entriesConfirmed: 0,
+  lessonsConfirmed: 0,
+  readyNow: 1,
+  readyTotal: 5,
+  closureDone: 0,
+  closureTotal: 4,
+  packsSent: 0,
+  packsAnswered: 0,
+  packsAccepted: 0,
+  ...over,
+});
+const row = (over: Partial<Row> = {}): Row => ({
+  id: 'qamar',
+  name: 'Qamar patient portal',
+  client: 'Qamar Health Cluster',
+  stage: 'planning',
+  status: 'at_risk',
+  since: '2027-03-08',
+  startsOn: '2027-01-10',
+  contract: '2027-08-31',
+  likely: '2027-12-08',
+  doneOn: null,
+  needsManager: false,
+  figuresFailed: false,
+  counts: counts(),
+  benefits: [],
+  ...over,
+});
+const onTrack = row({ id: 'wadi', status: 'on_track', likely: '2027-07-15', contract: '2027-07-29', counts: counts({ commitmentsOverdue: 0, commitmentsOverdueWaiting: 0, commitmentsLandLate: 0, commitmentsBehind: 0, commitmentsOpen: 5, decisionsOpen: 0 }) });
+const live = row({ id: 'lab', status: 'on_track', since: '2026-11-04', contract: '2026-09-30', likely: '2026-10-28', doneOn: '2026-10-28' });
+const ends = { open: { href: '/organisation/projects/qamar' }, onAgain: () => {} };
+
+describe('what needs attention', () => {
+  it('is a project that is off track, at risk or managed by nobody', () => {
+    expect([row(), row({ status: 'off_track' }), row({ status: null, needsManager: true }), onTrack, live].map(needsAttention)).toEqual([true, true, true, false, false]);
+  });
+
+  it('is said over every project shown', () => {
+    const said = (rows: Row[]) => read(portfolioHeadline(at, rows).lines);
+    expect(said([row(), onTrack, live])).toBe('One project needs attention');
+    expect(said([row(), row({ id: 'off', status: 'off_track' })])).toBe('2 projects need attention');
+    expect(said([onTrack, live])).toBe('Every project is on track');
+    expect(said([live])).toBe('Every project has finished');
+    // One has no status yet, so nothing is claimed of it.
+    expect(said([onTrack, row({ status: null, since: null })])).toBe('No project needs attention');
+  });
+});
+
+describe('how late a project is likely to finish', () => {
+  it('counts the days after its contract date, and nothing once it is finished or delivered', () => {
+    expect(daysLate(row())).toBe(99);
+    expect([daysLate(onTrack), daysLate(live), daysLate(row({ contract: null })), daysLate(row({ deliveredOn: '2027-09-04' }))]).toEqual([null, null, null, null]);
+  });
+});
+
+describe('the commitments by their dates', () => {
+  it('adds the projects up, and leaves out those with no figures', () => {
+    const late = lateWork([row(), onTrack, row({ counts: null })]);
+    expect(late).toMatchObject({ late: 5, waiting: 3, risk: 3, open: 29, done: 8 });
+    expect(stonesOf(late).reduce((sum, { count }) => sum + count, 0)).toBe(late.open + late.done);
+  });
+
+  it('doesn’t say how many only wait while one project hasn’t counted them', () => {
+    expect(lateWork([row(), row({ counts: counts({ commitmentsOverdueWaiting: undefined }) })]).waiting).toBeNull();
+  });
+});
+
+describe('what stands open', () => {
+  it('names the projects that have it', () => {
+    const risky = row({ id: 'risky', counts: counts({ risksOpen: 4, risksNeedAttention: 2, decisionsOpen: 1, decisionsPastDecideBy: 1 }) });
+    const { decisions, risks } = openThings([row(), risky, onTrack]);
+    expect(decisions).toMatchObject({ open: 3, past: 1 });
+    expect(decisions.in.map(({ id }) => id)).toEqual(['qamar', 'risky']);
+    expect(risks).toMatchObject({ attention: 2, known: true });
+    expect(openThings([row()]).risks.known).toBe(false);
+  });
+});
+
+describe('one project', () => {
+  it('says how it stands and since when, or that it went live or was delivered', () => {
+    const said = (one: Row) => read(projectHeadline(at, one).lines);
+    expect(said(row())).toBe('At risk since 8 March');
+    expect(said(row({ status: 'off_track' }))).toBe('Off track since 8 March');
+    expect(said(live)).toBe('Live since 28 Oct 2026');
+    expect(said(row({ status: 'on_track', deliveredOn: '2027-03-05', deliveredTo: 'client' }))).toBe('Go-live delivered on 5 March');
+    expect(said(row({ status: null, since: null }))).toBe('No status yet');
+  });
+
+  it('is drawn with its days, and one nobody manages with neither a status nor a forecast', () => {
+    expect(endOf('en', TODAY, row(), ends)).toMatchObject({ status: { stone: 'risk', words: 'At risk' }, due: { on: '2027-08-31' }, lands: { plan: null, pace: '2027-12-08' }, met: false });
+    expect(endOf('en', TODAY, live, ends)).toMatchObject({ status: { stone: 'done' }, lands: null, met: true, metOn: '2026-10-28' });
+    expect(endOf('en', TODAY, row({ status: null, needsManager: true, counts: null }), ends)).toMatchObject({ status: null, note: 'Waits for a project manager', lands: null });
+  });
+
+  it('draws one that was delivered on that day, waiting for whoever is to accept it', () => {
+    expect(endOf('en', TODAY, row({ contract: '2027-03-01', deliveredOn: '2027-03-05', deliveredTo: 'client' }), ends)).toMatchObject({ lands: null, met: false, delivered: { on: '2027-03-05', daysAfter: 4, to: 'client' } });
+  });
+});

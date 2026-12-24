@@ -52,7 +52,7 @@ describe('configuration and sign-in', () => {
   it('reports which sign-in methods are available', async () => {
     const res = await app.fetch(new Request('http://localhost:8787/api/config'));
     const body = (await res.json()) as { providers: Record<string, boolean>; devSignIn: boolean; devUsers: unknown[] };
-    expect(body.providers).toEqual({ google: false, microsoft: false });
+    expect(body.providers).toEqual({ google: false, microsoft: false, oidc: null });
     expect(body.devSignIn).toBe(true);
     expect(body.devUsers.length).toBe(Object.keys(DEMO.users).length);
   });
@@ -266,6 +266,19 @@ describe('inviting a guest, end to end', () => {
     await expect(
       api.invitations.create.mutate({ email, orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep', partyId: DEMO.partyClient }),
     ).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+  });
+
+  it('an invitation counts as sent from the first time its link is copied, and only whoever may invite says so', async () => {
+    const api = client(await signIn(DEMO.users.layla.email));
+    const sent = async () => (await api.invitations.list.query({ projectId: DEMO.project })).find((i) => i.id === invitationId)!.handedOn;
+    expect(await sent()).toBeNull();
+    await expect(client(await signIn(DEMO.users.yousef.email)).invitations.handed.mutate({ id: invitationId })).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    expect(await sent()).toBeNull();
+    await api.invitations.handed.mutate({ id: invitationId });
+    const first = await sent();
+    expect(first).not.toBeNull();
+    await api.invitations.handed.mutate({ id: invitationId });
+    expect(await sent()).toEqual(first);
   });
 
   it('the invited person signs in, accepts, and sees only what a client representative sees', async () => {

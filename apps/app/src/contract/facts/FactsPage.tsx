@@ -1,0 +1,346 @@
+/**
+ * Plan → Documents → Facts (docs/ui/pages/paper.md section 6, "Moved or merged"): everything Deputy read in the project's
+ * files, to be checked by what it is, each fact beside the file's own words. Facts of a kind are confirmed together; one
+ * whose date or number isn't in its quote is looked at by itself. The managers' own page. What is still to settle stands
+ * on Contract, where this page leads once every fact is checked, and each fact beside its clause in the contract itself.
+ */
+import { useId, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { contractPageWords, contractPaperWords, factsPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
+import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, Unfolds, useInFrame, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
+import { usePlace } from '../../kit/parts/landing';
+import { useSpots } from '../../kit/sheet';
+import { useTRPC } from '../../lib/trpc';
+import { PAGE_HREF } from '../../shell/nav';
+import { useSession } from '../../state/session';
+import { ClauseSources } from '../clauses';
+import { isReading, stepWords } from '../reading';
+import { useContract, useStartReading, type ContractData } from '../useContract';
+import { byKind, lastChecked, leftOut, type Kind, type OfKind } from './byKind';
+import { ChangeFact, LeaveOut } from './FactPanels';
+import { KeptFact, OpenFact } from './FactRow';
+import { KindBoard } from './KindBoard';
+import { useFacts, type Fact, type Verdict } from './useFacts';
+
+/** What was still to settle and to ask stood here once. It stands on Contract now, and so do the links to it. */
+export default function FactsPage() {
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  return tab === 'issues' || tab === 'questions' ? <Redirect href={PAGE_HREF.contract} /> : <Facts />;
+}
+
+function Facts() {
+  const { locale, m } = useLook();
+  const { name } = factsPageWords(locale);
+  useInFrame({ name, back: { words: m.nav.documents, href: PAGE_HREF.documents } });
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const contract = useContract();
+  const { manages } = contract;
+  const items = useQuery(trpc.reading.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
+  if (!manages) return <Brief name={name} top={<NotShared back={{ words: m.nav.documents, href: PAGE_HREF.documents }} />} />;
+  const unread = items.isError && !items.data ? items : null;
+  const error = contract.failed?.error ?? unread?.error;
+  // One press asks again for everything that didn't come.
+  const retry = () => {
+    contract.failed?.retry();
+    void unread?.refetch();
+  };
+  if (error) return <Brief name={name} top={<NotLoaded error={error} onRetry={retry} />} />;
+  if (!contract.data || !items.data) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
+  if (!items.data.length) return <Unread name={name} data={contract.data} />;
+  return (
+    <ClauseSources>
+      <Checking name={name} data={contract.data} facts={items.data} />
+    </ClauseSources>
+  );
+}
+
+/** Nothing was read yet, or nothing was found: what would bring facts here, and the way to it. */
+function Unread({ name, data }: { name: string; data: ContractData }) {
+  const { locale, m } = useLook();
+  const w = contractPageWords(locale);
+  const { project } = useSession();
+  const reading = useStartReading();
+  const { run, ai, documents } = data.state;
+  const now = isReading(data.state);
+  const none = data.stage === 'none' && !documents.parsed && !now;
+  const stopped = run?.status === 'failed';
+  const said = none ? null : now ? w.reading : stopped ? w.readFailed : run ? factsPageWords(locale).none : ai.available ? w.notRead : m.reading.notConfigured;
+  const why = stopped && !now ? m.reading.errors[(run.errorCode ?? 'other') as keyof typeof m.reading.errors] : null;
+  return (
+    <Brief
+      name={name}
+      top={
+        <View style={{ gap: 24 }}>
+          {none ? <LargeThing says={headlines.contract.contract({ locale, today: data.dates.today })} /> : null}
+          {said ? (
+            <View aria-live="polite" style={{ gap: 8 }}>
+              <Words as="title" heading={1}>
+                {said}
+              </Words>
+              {why ? <Words tone="mute">{why}</Words> : null}
+            </View>
+          ) : null}
+          {project?.archivedOn || now ? null : (
+            <Acts>
+              {none ? (
+                <Go href={`${PAGE_HREF.documents}?add=contract`}>{w.add}</Go>
+              ) : (
+                <Go {...(ai.available ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>{!ai.available ? w.written.through : run ? w.readAgain : w.startReading}</Go>
+              )}
+            </Acts>
+          )}
+          {reading.error ? <NotSaved error={reading.error} /> : null}
+        </View>
+      }
+    />
+  );
+}
+
+function Checking({ name, data, facts }: { name: string; data: ContractData; facts: readonly Fact[] }) {
+  const { locale, layout } = useLook();
+  const w = factsPageWords(locale);
+  const paper = contractPaperWords(locale);
+  const { project } = useSession();
+  const { today } = data.dates;
+  const at = { locale, today };
+  const land = useLanding();
+  const tell = useTell();
+  const { spot, goTo } = useSpots();
+  const review = useFacts();
+  const kinds = byKind(facts);
+  const left = leftOut(facts);
+  const waits = kinds.reduce((n, k) => n + k.open.length, 0);
+  const first = kinds.find((k) => k.open.length);
+  const last = waits ? null : lastChecked(facts);
+  // Checking the facts settles none of the points the contract itself leaves open.
+  const points = waits ? 0 : data.questions.questions.length;
+  const [now, setNow] = useState<Record<string, string>>({});
+  const [panel, setPanel] = useState<{ is: 'change' | 'leave'; id: string } | null>(null);
+  const [shown, setShown] = useState<ReadonlySet<Kind>>(new Set());
+  const busy = isReading(data.state);
+  const rests = contractPageWords(locale).waitFacts;
+  const readOnly = !!project?.archivedOn;
+
+  const say = async (these: readonly Fact[], verdict: Verdict, words: string | null) => {
+    const kept: string[] = these.map((f) => f.id);
+    // What was said stands where the fact stood, so its words are there as soon as its state is.
+    setNow((was) => (words ? { ...was, ...Object.fromEntries(kept.map((id) => [id, words])) } : Object.fromEntries(Object.entries(was).filter(([id]) => !kept.includes(id)))));
+    const done = await review.say(these, verdict);
+    if (done) tell(words ?? w.told.opened);
+    return done;
+  };
+  const go = (kind: Kind) => {
+    goTo(kind);
+    land(`kind:${kind}`);
+  };
+  const confirmAll = async (of: OfKind) => {
+    if (!(await say(of.together, { action: 'confirm' }, paper.told.confirmed))) return;
+    // What is left of this kind is looked at by itself. Then the next kind that waits comes up under the reader's hand.
+    const alone = of.open.find((f) => f.needsConfirmation);
+    if (alone) return land(`fact:${alone.id}`);
+    const next = kinds.slice(kinds.findIndex((k) => k.kind === of.kind) + 1).find((k) => k.open.length);
+    if (next) go(next.kind);
+    else land(`kind:${of.kind}`);
+  };
+
+  const rowOf = (fact: Fact) => ({
+    fact,
+    today,
+    facts: review,
+    readOnly,
+    now: fact.reviewStatus === 'proposed' ? null : (now[fact.id] ?? null),
+    onConfirm: () => void say([fact], { action: 'confirm' }, paper.told.confirmed),
+    onReopen: () => void say([fact], { action: 'reopen' }, null),
+    onChange: () => setPanel({ is: 'change', id: fact.id }),
+    onLeave: () => setPanel({ is: 'leave', id: fact.id }),
+  });
+  const opened = panel ? facts.find((f) => f.id === panel.id) : undefined;
+  const shut = () => (setPanel(null), review.clear());
+  // The panel keeps the fact by itself; what it said stands on the page as its own.
+  const said = (words: string) => () => {
+    if (opened) setNow((was) => ({ ...was, [opened.id]: words }));
+    tell(words);
+    shut();
+  };
+
+  return (
+    <Brief
+      name={name}
+      ends="quiet"
+      top={
+        <>
+          <LargeThing says={waits ? headlines.contract.facts(at, { n: waits }) : headlines.contract.checked(at)} />
+          <View aria-live="polite" style={{ marginTop: 8, maxWidth: 640 }}>
+            {busy ? (
+              <Words tone="mute">{`${data.state.run ? stepWords(locale, data.state) : w.reading} ${data.state.stands ? w.again.keeps : rests}`}</Words>
+            ) : waits ? (
+              <Words tone="mute">{rests}</Words>
+            ) : last || points ? (
+              <Words tone="mute">{[last ? interpolate(w.checked, { date: slipDay(at, last) }) : null, points ? pluralise(locale, w.open, points) : null].filter(Boolean).join(' ')}</Words>
+            ) : null}
+          </View>
+          <View style={{ marginTop: layout === 'phone' ? 18 : 28 }}>
+            <KindBoard
+              kinds={kinds}
+              onOpen={(kind) => {
+                setShown((was) => new Set([...was, kind]));
+                go(kind);
+              }}
+            />
+          </View>
+          {first && !readOnly ? (
+            <View style={{ marginTop: layout === 'phone' ? 18 : 24 }}>
+              <Go wide={layout === 'phone'} onPress={() => go(first.kind)}>
+                {w.start[first.kind]}
+              </Go>
+            </View>
+          ) : points && !readOnly ? (
+            <View style={{ marginTop: layout === 'phone' ? 18 : 24 }}>
+              <Go wide={layout === 'phone'} href={PAGE_HREF.contract}>
+                {pluralise(locale, w.settle, points)}
+              </Go>
+            </View>
+          ) : null}
+        </>
+      }
+    >
+      <Band ground="quiet">
+        <View style={{ gap: layout === 'phone' ? 36 : 48 }}>
+          {kinds.map((of) => (
+            <View key={of.kind} ref={spot(of.kind)} role="region" aria-label={w.kinds[of.kind]}>
+              <Group
+                of={of}
+                rowOf={rowOf}
+                visited={now}
+                // Once everything is checked, there is nothing to keep out of the way of.
+                shown={!waits || shown.has(of.kind)}
+                fold={waits ? () => setShown((was) => new Set(was.has(of.kind) ? [...was].filter((k) => k !== of.kind) : [...was, of.kind])) : null}
+                busy={review.busy}
+                onAll={readOnly ? null : () => void confirmAll(of)}
+              />
+            </View>
+          ))}
+          {left.length ? (
+            <View>
+              <Heading>{w.left.title}</Heading>
+              <List>
+                {left.map((f) => (
+                  <KeptFact key={f.id} {...rowOf(f)} />
+                ))}
+              </List>
+            </View>
+          ) : null}
+          {busy || readOnly ? null : <Again data={data} />}
+        </View>
+      </Band>
+      {opened && panel?.is === 'change' ? <ChangeFact fact={opened} of={review} onClose={shut} onDone={said(paper.told.changed)} /> : null}
+      {opened && panel?.is === 'leave' ? <LeaveOut fact={opened} of={review} onClose={shut} onDone={said(paper.told.leftOut)} /> : null}
+    </Brief>
+  );
+}
+
+function List({ id, children }: { id?: string; children: readonly ReactNode[] }) {
+  const { c } = useLook();
+  return (
+    <View role="list" id={id} style={{ marginTop: 6 }}>
+      {children.map((row, i) => (
+        <View key={i} role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair }}>
+          {row}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The facts of a kind: those that wait beside their words, then the way to confirm them together, then what is confirmed. */
+function Group({ of, rowOf, visited, shown, fold, busy, onAll }: {
+  of: OfKind;
+  rowOf: (fact: Fact) => Parameters<typeof KeptFact>[0];
+  /** What was said on this visit, by fact. It stays where it stood. */
+  visited: Readonly<Record<string, string>>;
+  shown: boolean;
+  fold: (() => void) | null;
+  busy: readonly string[];
+  onAll: (() => void) | null;
+}) {
+  const { locale, layout } = useLook();
+  const w = factsPageWords(locale);
+  const { fact } = contractPaperWords(locale);
+  const list = useId();
+  const heading = usePlace<TextNode>(`kind:${of.kind}`);
+  // What was said on this visit stays in its place among those that wait.
+  const rows = of.all.filter((f) => f.reviewStatus === 'proposed' || visited[f.id]);
+  const kept = of.kept.filter((f) => !visited[f.id]);
+  return (
+    <View>
+      <Words as="title" heading={2} landing ref={heading}>
+        {w.kinds[of.kind]}
+      </Words>
+      {rows.length ? <List>{rows.map((f) => (f.reviewStatus === 'proposed' ? <OpenFact key={f.id} {...rowOf(f)} /> : <KeptFact key={f.id} {...rowOf(f)} />))}</List> : null}
+      {onAll && of.together.length > 1 ? (
+        <View style={{ marginTop: 14 }}>
+          <Second wide={layout === 'phone'} waiting={busy.length > 1 && of.together.some((f) => busy.includes(f.id))} landing={`all:${of.kind}`} onPress={onAll}>
+            {pluralise(locale, fact.confirmAll, of.together.length)}
+          </Second>
+        </View>
+      ) : null}
+      {kept.length ? (
+        <>
+          {fold ? (
+            <View style={{ marginTop: 4 }}>
+              <Act small opens={{ id: list, open: shown }} landing={`kept:${of.kind}`} onPress={fold}>
+                {shown ? w.hide : pluralise(locale, w.show, kept.length)}
+              </Act>
+            </View>
+          ) : null}
+          <Unfolds open={shown} id={list}>
+            <List>
+              {kept.map((f) => (
+                <KeptFact key={f.id} {...rowOf(f)} />
+              ))}
+            </List>
+          </Unfolds>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** When the files were read, and reading them once more: with the answers that were given since. */
+function Again({ data }: { data: ContractData }) {
+  const { locale, m } = useLook();
+  const w = factsPageWords(locale).again;
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const reading = useStartReading();
+  const questions = useQuery(trpc.reading.questions.queryOptions({ projectId: project!.id }));
+  const answered = questions.data?.some((q) => q.status === 'answered') ?? false;
+  const { run, ai, stopped } = data.state;
+  const { partly } = contractPageWords(locale);
+  if (!run) return null;
+  return (
+    <View>
+      <Heading>{w.title}</Heading>
+      <Words tone="mute" style={{ marginTop: 4, maxWidth: 640 }}>
+        {[interpolate(w.on, { date: slipDay({ locale, today: data.dates.today }, run.readOn) }), stopped ? (stopped === 'questions' ? partly.questions : partly.issues) : null, answered ? w.answers : null, w.keeps].filter(Boolean).join(' ')}
+      </Words>
+      {ai.available ? (
+        <View style={{ marginTop: 12 }}>
+          <Acts>
+            <Second waiting={reading.waiting} onPress={reading.start}>
+              {stopped ? partly.goOn : w.do}
+            </Second>
+          </Acts>
+        </View>
+      ) : (
+        <Words as="note" tone="mute" style={{ marginTop: 8 }}>
+          {m.reading.notConfigured}
+        </Words>
+      )}
+      {reading.error ? <NotSaved error={reading.error} /> : null}
+    </View>
+  );
+}

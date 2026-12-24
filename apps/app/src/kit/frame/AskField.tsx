@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { TextInput, View } from 'react-native';
 import { corner, corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
@@ -7,12 +7,15 @@ import { isWeb, web } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
 import { Target } from '../Target';
+import { useAskedField } from './asking';
 
 /** One field for a question. Its arrow is quiet until something is written. */
 export function AskField({ label, ask, onAsk }: { label: string; ask: string; onAsk: (question: string) => void }) {
   const { c, letters, rtl, focusRing, keyboard } = useLook();
   const [words, setWords] = useState('');
   const [on, setOn] = useState(false);
+  const field = useRef<ComponentRef<typeof TextInput>>(null);
+  useAskedField(field);
   const ready = words.trim().length > 0;
   const send = () => {
     if (!ready) return;
@@ -27,6 +30,7 @@ export function AskField({ label, ask, onAsk }: { label: string; ask: string; on
       ]}
     >
       <TextInput
+        ref={field}
         value={words}
         onChangeText={setWords}
         onFocus={() => setOn(true)}

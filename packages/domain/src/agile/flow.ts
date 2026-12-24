@@ -30,6 +30,8 @@ export const FLOW = {
   ageLineAfter: 10,
   /** …at the age by which this many of every 100 finished items were done. */
   ageLineShare: 85,
+  /** A card on the board says its age once it is past the age by which this many of them were. */
+  ageUsualShare: 50,
   /** The forecast averages the last six weeks… */
   forecastWeeks: 6,
   /** …once at least four of them hold a finished item. */
@@ -161,6 +163,8 @@ export interface ItemAges {
   finished: number;
   /** The age by which 85 of every 100 finished items were done, once ten have finished; null before. */
   line: number | null;
+  /** The age by which half of them were, from the same ten on: an item older than this is older than usual. */
+  usual: number | null;
 }
 
 /** Working days from one day to another, both counted. */
@@ -181,13 +185,15 @@ export function itemAges(rows: readonly ItemStateRow[], today: string, calendar:
     }
   }
   cycles.sort((a, b) => a - b);
-  const line = cycles.length >= FLOW.ageLineAfter ? cycles[Math.ceil((FLOW.ageLineShare / 100) * cycles.length) - 1]! : null;
+  const doneBy = (share: number) => (cycles.length >= FLOW.ageLineAfter ? cycles[Math.ceil((share / 100) * cycles.length) - 1]! : null);
+  const line = doneBy(FLOW.ageLineShare);
   return {
     items: ages
       .map((a) => ({ ...a, olderThanMost: line !== null && a.days > line }))
       .sort((a, b) => b.days - a.days || a.since.localeCompare(b.since) || a.itemId.localeCompare(b.itemId)),
     finished: cycles.length,
     line,
+    usual: doneBy(FLOW.ageUsualShare),
   };
 }
 

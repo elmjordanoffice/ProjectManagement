@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { web } from '../../ui/web';
 import type { Press } from '../hand';
 import { closing, ManyOn, MenuRow, MenuRule } from '../MenuRow';
 import type { TargetNode } from '../Target';
@@ -14,13 +15,13 @@ const stay = () => undefined;
  * Escape, Tab and a press elsewhere close it and give the keyboard back to its button. So does a press on one of them,
  * unless `many` can be on together: then it stays after one that is on or off, for the next.
  */
-export function Menu({ button, label, groups, many = false }: MenuProps) {
+export function Menu({ button, label, groups, many = false, inWords = false }: MenuProps) {
   const [open, setOpen] = useState(false);
   const from = useRef<TargetNode>(null);
   const shut = useCallback(() => setOpen(false), []);
   return (
     <ManyOn.Provider value={many}>
-      <View ref={from} style={{ alignSelf: 'flex-start' }}>
+      <View ref={from} style={inWords ? web({ display: 'inline' }) : { alignSelf: 'flex-start' }}>
         {button({ opens: { menu: true, open }, onPress: () => setOpen(!open) })}
       </View>
       {open ? (

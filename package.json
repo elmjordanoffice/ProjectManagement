@@ -16,6 +16,7 @@
     "dev:app": "pnpm --filter @almodeer/app web",
     "build:web": "pnpm --filter @almodeer/app build:web",
     "e2e": "pnpm --filter @almodeer/e2e test",
+    "walk": "pnpm --filter @almodeer/e2e walk",
     "eval": "pnpm --filter @almodeer/eval eval"
   },
   "devDependencies": {

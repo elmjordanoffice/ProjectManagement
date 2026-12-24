@@ -1,0 +1,356 @@
+/**
+ * What stands beside a draft pack, for its managers alone: who wrote its opening words, which files go with it, and what must be
+ * settled before it is approved. Only what waits for an answer is a card, and only that is counted.
+ */
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { dayNumber } from '@almodeer/charts';
+import { closurePaperWords, formatDate, formatNumber, interpolate, isolateName, personName, pluralise, type Locale } from '@almodeer/i18n';
+import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
+import { NoteCard } from '../../kit/sheet';
+import { useSaid } from '../../plan/said';
+import { useDid } from '../../state/history';
+import type { ManagerPack, PackOffer } from '../data';
+import { usePackRefusal } from '../refusals';
+import { itemName, lateBy, partOf, shortName, type OpenLine, type SheetItem } from './facts';
+import type { PartKey } from './PackSheet';
+import type { PackSteps } from './usePackSteps';
+
+export const OPENING = 'opening';
+const NEW = 'new';
+
+/** What must be settled before the pack is approved, in the sheet's own order. A decision holds for the pack as it stands, and is written into it when it is approved. */
+export function useToSettle(pack: ManagerPack, language: Locale) {
+  const [settled, setSettled] = useState<readonly string[]>([]);
+  const settle = (...keys: string[]) => setSettled((was) => [...was, ...keys]);
+  const draft = pack.state === 'draft' && pack.actions.edit;
+  const flagged = new Set(pack.flagged.map((f) => f.id));
+  const letter = pack.documents.find((d) => d.language === language)?.letter;
+  const stale = draft && pack.letter.deputy && !pack.letter.drafting && !!letter?.stale && !settled.includes(OPENING);
+  const news = draft ? pack.sheet.items.filter((i) => flagged.has(i.id) && !settled.includes(i.id)) : [];
+  const copies = draft ? pack.sheet.items.filter((i) => i.copyHeld === false && !settled.includes(`copy:${i.id}`)) : [];
+  const lines = draft ? partOf(pack.sheet.open).shown.filter((l) => l.flagged && !settled.includes(l.id)) : [];
+  // The new files are one question, asked at the first of them.
+  const first = news[0]?.id;
+  const files = pack.sheet.items.flatMap((i) => [...(i.id === first ? [NEW] : []), ...(copies.includes(i) ? [`copy:${i.id}`] : [])]);
+  const waits = [...(stale ? [OPENING] : []), ...files, ...lines.map((l) => `line:${l.id}`)];
+  return { waits, onlyFiles: waits.length === files.length, stale, news, copies, lines, settle };
+}
+export type ToSettle = ReturnType<typeof useToSettle>;
+
+/** Where the way through what must be settled leads for each: the part or the line it stands at. */
+export const spotOf = (settling: ToSettle, key: string): string => (key === NEW ? `file:${settling.news[0]?.id}` : key.startsWith('copy:') ? `file:${key.slice(5)}` : key);
+
+export interface DraftNotesProps {
+  pack: ManagerPack;
+  language: Locale;
+  steps: PackSteps;
+  settling: ToSettle;
+  offers: readonly PackOffer[] | null;
+  onWords: () => void;
+  onAdd: () => void;
+  onBy: () => void;
+  onCopy: (item: SheetItem) => void;
+}
+
+const Quiet = ({ children }: { children: ReactNode }) => (
+  <Words as="note" tone="mute">
+    {children}
+  </Words>
+);
+/** A note that is only worth knowing, and what it leads to. */
+function Plain({ title, body, go, to }: { title: string; body?: string; go?: string; to?: { onPress: () => void } | { href: string } }) {
+  return (
+    <View>
+      <Words as="note" weight="600">
+        {title}
+      </Words>
+      {body ? <Quiet>{body}</Quiet> : null}
+      {go && to ? (
+        <Acts>
+          <Act small {...to}>
+            {go}
+          </Act>
+        </Acts>
+      ) : null}
+    </View>
+  );
+}
+
+export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<PartKey | typeof OPENING, PartNote>>; file: (item: SheetItem) => LineNote | null; line: (line: OpenLine) => LineNote | null; gone: (part: 'payments' | 'open') => LineNote | null } {
+  const { pack, settling, offers, steps, onAdd, onBy } = props;
+  const { layout, locale, scale } = useLook();
+  const words = closurePaperWords(locale);
+  const w = words.note;
+  const party = isolateName(locale, pack.party);
+  const refused = usePackRefusal(pack.party);
+  if (!pack.actions.edit) return { parts: {}, file: () => null, line: () => null, gone: () => null };
+  const { sheet } = pack;
+  const taken = [...partOf(sheet.payments).out, ...partOf(sheet.open).out];
+  const out = (part: 'payments' | 'open') => taken.filter((l) => (sheet[part] ?? []).some((x) => x.id === l.id));
+  const rest = offers?.filter((o) => !o.picked).length ?? 0;
+  const late = sheet.milestones.some((m) => (lateBy(m) ?? 0) > 0);
+  const asked = partOf(sheet.payments).shown;
+  const unpaid = asked.find((p) => !p.paidOn);
+  const left = dayNumber(sheet.answerBy) - dayNumber(pack.today);
+  const failed = [steps.files, steps.newer].find((s) => s.error)?.error;
+  const parts: Partial<Record<PartKey | typeof OPENING, PartNote>> = {
+    [OPENING]: { asks: settling.stale, words: <Opening {...props} /> },
+    ...(late && rest ? { delivered: { words: <Plain title={w.late.title} body={w.late.body} go={w.late.go} to={{ onPress: onAdd }} /> } } : {}),
+    ...(offers
+      ? {
+          handed: {
+            words: (
+              <View>
+                {sheet.items.length || rest ? (
+                  <Plain
+                    title={sheet.items.length ? interpolate(w.files.some, { n: formatNumber(locale, sheet.items.length), all: formatNumber(locale, sheet.items.length + rest) }) : w.files.none}
+                    {...(sheet.items.length ? { body: layout === 'phone' || scale >= 1.5 ? w.files.tick : w.files.press } : {})}
+                    {...(rest ? { go: words.menu.add, to: { onPress: onAdd } } : {})}
+                  />
+                ) : (
+                  <Plain title={words.empty.title} body={words.empty.body} />
+                )}
+                {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
+              </View>
+            ),
+          },
+        }
+      : {}),
+    ...(unpaid || out('payments').length
+      ? {
+          payments: {
+            words: (
+              <View style={{ rowGap: 14 }}>
+                {unpaid ? <Plain title={asked.some((p) => p.paidOn) ? interpolate(w.payments.some, { what: lineName(locale, unpaid) }) : w.payments.title} body={w.payments.body} go={w.payments.go} to={{ href: `/plan/documents/outgoing/${unpaid.id}` }} /> : null}
+                <TakenOut lines={out('payments')} {...props} />
+              </View>
+            ),
+          },
+        }
+      : {}),
+    ...(out('open').length ? { open: { words: <TakenOut lines={out('open')} {...props} /> } } : {}),
+    certificate: { words: <Plain title={left > 0 ? pluralise(locale, w.days, left, { party }) : interpolate(w.today, { party })} go={w.date} to={{ onPress: onBy }} /> },
+  };
+  const file = (item: SheetItem): LineNote | null => {
+    const asks = settling.news[0]?.id === item.id || settling.copies.some((x) => x.id === item.id);
+    const newest = offers?.find((o) => o.picked && o.id === item.id)?.newestId ?? null;
+    if (!asks && !newest) return null;
+    return {
+      key: item.id,
+      asks,
+      words: (
+        <View style={{ rowGap: 16 }}>
+          {settling.news[0]?.id === item.id ? <News {...props} /> : null}
+          {settling.copies.some((x) => x.id === item.id) ? <Copy item={item} {...props} /> : null}
+          {newest ? <Newer item={item} newest={newest} {...props} /> : null}
+        </View>
+      ),
+    };
+  };
+  const line = (l: OpenLine): LineNote | null => (settling.lines.some((x) => x.id === l.id) ? { key: l.id, asks: true, words: <OursAlone line={l} {...props} /> } : null);
+  const gone = (part: 'payments' | 'open'): LineNote | null => (out(part).length ? { key: `gone:${part}`, words: <TakenOut whole lines={out(part)} {...props} /> } : null);
+  return { parts, file, line, gone };
+}
+
+/** What a line that can be taken out is called: a payment request by its number, anything else by its own words. */
+export const lineName = (locale: Locale, l: { number?: number; text?: string }): string => (l.number === undefined ? (l.text ?? '') : interpolate(closurePaperWords(locale).sheet.request, { n: formatNumber(locale, l.number) }));
+
+/** Puts a file or a line in the pack or takes it out, says it, and keeps the way back. */
+export function useInOrOut(steps: PackSteps) {
+  const { locale, m } = useLook();
+  const w = closurePaperWords(locale).told;
+  const did = useDid();
+  const say = useSaid();
+  const told = (name: string, adds: boolean, undo: () => Promise<void>, redo: () => Promise<void>) => {
+    const said = interpolate(adds ? w.in : w.out, { what: isolateName(locale, name) });
+    say.success(said, { label: m.plan.undo, run: did(said, undo, redo) });
+  };
+  return {
+    files: (items: readonly { type: SheetItem['type']; id: string }[], name: string, adds: boolean, done?: () => void) =>
+      steps.files.mutate({ items, adds }, { onSuccess: () => { told(name, adds, () => steps.later.files(items, !adds), () => steps.later.files(items, adds)); done?.(); } }),
+    line: (id: string, name: string, back: boolean) => steps.line.mutate({ id, back }, { onSuccess: () => told(name, back, () => steps.later.line(id, !back), () => steps.later.line(id, back)) }),
+  };
+}
+
+/** What was taken out of a part, by whom, and the way to put it back. */
+function TakenOut({ lines, whole = false, steps }: { lines: readonly { id: string; out: string | null; number?: number; text?: string }[]; whole?: boolean } & DraftNotesProps) {
+  const { locale } = useLook();
+  const words = closurePaperWords(locale);
+  const inOrOut = useInOrOut(steps);
+  const refused = usePackRefusal();
+  if (!lines.length) return null;
+  return (
+    <View style={{ rowGap: 10 }}>
+      {whole ? <Quiet>{words.note.gone}</Quiet> : null}
+      {lines.map((l) => {
+        const name = lineName(locale, l);
+        return (
+          <View key={l.id}>
+            <Words as="note" record>
+              {name}
+            </Words>
+            <Quiet>{interpolate(words.sheet.taken, { name: personName(locale, l.out ?? '') })}</Quiet>
+            <Acts>
+              <Act small waiting={steps.line.isPending && steps.line.variables?.id === l.id} said={interpolate(words.menu.back, { what: name })} onPress={() => inOrOut.line(l.id, name, true)}>
+                {words.note.putBack}
+              </Act>
+            </Acts>
+          </View>
+        );
+      })}
+      {steps.line.error ? <NotSaved error={steps.line.error} why={refused(steps.line.error)} /> : null}
+    </View>
+  );
+}
+
+/** Files the party never had: the pack shares them, and only on a manager's word. */
+function News({ pack, language, settling, steps }: DraftNotesProps) {
+  const { locale } = useLook();
+  const w = closurePaperWords(locale).note;
+  const land = useLanding();
+  const inOrOut = useInOrOut(steps);
+  const { news } = settling;
+  const names = news.map((i) => itemName(language, i, pack.covers[i.id]));
+  return (
+    <NoteCard id={NEW} title={pluralise(locale, w.new.title, news.length, { party: isolateName(locale, pack.party) })} body={w.new.body}>
+      {(news.length > 1 ? names : []).map((name) => (
+        <Words key={name} as="note" record style={{ marginBottom: 6 }}>
+          {name}
+        </Words>
+      ))}
+      <Acts>
+        <Second
+          small
+          onPress={() => {
+            land('approve');
+            settling.settle(...news.map((i) => i.id));
+          }}
+        >
+          {w.new.send}
+        </Second>
+        <Act small waiting={steps.files.isPending} onPress={() => inOrOut.files(news.map(({ type, id }) => ({ type, id })), names.join(locale === 'ar' ? '، ' : ', '), false)}>
+          {w.new.out}
+        </Act>
+      </Acts>
+    </NoteCard>
+  );
+}
+
+/** A paper that both sides signed, whose signed copy nobody has added. */
+function Copy({ item, settling, onCopy }: { item: SheetItem } & DraftNotesProps) {
+  const { locale } = useLook();
+  const w = closurePaperWords(locale).note.copy;
+  const land = useLanding();
+  const key = `copy:${item.id}`;
+  return (
+    <NoteCard id={key} title={interpolate(w.title, { name: isolateName(locale, shortName(locale, item)) })} body={interpolate(w.body, { date: formatDate(locale, item.datedOn, 'long') })}>
+      <Acts>
+        <Second small onPress={() => onCopy(item)}>
+          {w.add}
+        </Second>
+        <Act
+          small
+          onPress={() => {
+            land('approve');
+            settling.settle(key);
+          }}
+        >
+          {w.without}
+        </Act>
+      </Acts>
+    </NoteCard>
+  );
+}
+
+function Newer({ item, newest, pack, language, steps }: { item: SheetItem; newest: string } & DraftNotesProps) {
+  const { locale } = useLook();
+  const words = closurePaperWords(locale);
+  const tell = useTell();
+  return (
+    <Plain
+      title={interpolate(words.note.newer.title, { name: isolateName(locale, itemName(language, item, pack.covers[item.id])) })}
+      go={words.note.newer.go}
+      to={{ onPress: () => steps.newer.mutate({ itemId: item.id, newerId: newest }, { onSuccess: () => tell(words.told.newer) }) }}
+    />
+  );
+}
+
+/** An entry of the registers that nobody marked as safe to share outside. */
+function OursAlone({ line, settling, steps }: { line: OpenLine } & DraftNotesProps) {
+  const { locale } = useLook();
+  const w = closurePaperWords(locale).note;
+  const land = useLanding();
+  const inOrOut = useInOrOut(steps);
+  return (
+    <NoteCard id={`line:${line.id}`} title={w.entry.title} body={w.entry.body}>
+      <Acts>
+        <Second
+          small
+          onPress={() => {
+            land('approve');
+            settling.settle(line.id);
+          }}
+        >
+          {w.new.send}
+        </Second>
+        <Act small waiting={steps.line.isPending} onPress={() => inOrOut.line(line.id, line.text, false)}>
+          {w.takeOut}
+        </Act>
+      </Acts>
+    </NoteCard>
+  );
+}
+
+/** Who wrote the words the pack opens with, and what to do with them. */
+function Opening({ pack, language, steps: { write }, settling, onWords }: DraftNotesProps) {
+  const { locale } = useLook();
+  const words = closurePaperWords(locale);
+  const w = words.note;
+  const tell = useTell();
+  const refused = usePackRefusal(pack.party);
+  const { letter } = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
+  const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
+  if (pack.letter.drafting || write.isPending) return <Quiet>{w.writing}</Quiet>;
+  const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
+  if (settling.stale)
+    return (
+      <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
+        <Acts>
+          <Second small onPress={again}>
+            {w.again}
+          </Second>
+          <Act small onPress={() => settling.settle(OPENING)}>
+            {w.stale.keep}
+          </Act>
+          <Act small onPress={onWords} landing="words">
+            {w.change}
+          </Act>
+        </Acts>
+        {failed}
+      </NoteCard>
+    );
+  const { sentences } = letter;
+  const hand = sentences.filter((s) => s.origin === 'edited' || s.origin === 'added');
+  const by = hand.find((s) => s.by)?.by ?? null;
+  const code = sentences.every((s) => s.origin === 'code');
+  const wrote = letter.handWritten && !hand.length ? w.byHand : code ? w.code : by ? interpolate(sentences.some((s) => s.origin === 'deputy' || s.origin === 'edited') ? w.deputyPart : w.own, { name: personName(locale, by) }) : w.deputy;
+  return (
+    <View>
+      <Quiet>{wrote}</Quiet>
+      {letter.dropped > 0 ? <Quiet>{pluralise(locale, w.dropped, letter.dropped)}</Quiet> : null}
+      {pack.letter.failed ? <Quiet>{w.failed}</Quiet> : null}
+      <Acts>
+        <Act small onPress={onWords} landing="words">
+          {w.change}
+        </Act>
+        {pack.letter.deputy ? (
+          <Act small onPress={again}>
+            {code ? w.write : w.again}
+          </Act>
+        ) : null}
+      </Acts>
+      {failed}
+    </View>
+  );
+}

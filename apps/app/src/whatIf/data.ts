@@ -1,35 +1,38 @@
 /**
- * What if's reads (docs/foresight.md section 6), the managers' only: the list, a scenario
- * with the plan the app works it out on, the server's result for a control at rest, and comparing.
+ * What if's reads (docs/foresight.md section 6), the managers' only: every kept change with its dates, the plan the app
+ * works a change out on while a handle moves, one that was put in the plan as the record it is, and the server's answer
+ * once the handle rests.
  */
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { WhatIfBase, WhatIfChange } from '@almodeer/domain';
+import type { WhatIfChange } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import type { Messages, WhatIfPageWords } from '@almodeer/i18n';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useManagesProject } from '../money/data';
 import { useSession } from '../state/session';
-import type { useTheme } from '../theme/ThemeProvider';
 
-export type ScenarioPage = AppRouterOutputs['whatIf']['get'];
-export type ScenarioList = AppRouterOutputs['whatIf']['list'];
-export type Comparison = AppRouterOutputs['whatIf']['compare'];
+export type WhatIfDates = AppRouterOutputs['whatIf']['dates'];
+export type KeptChange = WhatIfDates['kept'][number];
+export type MovedChange = WhatIfDates['applied'][number];
+export type WhatIfPage = AppRouterOutputs['whatIf']['get'];
 
-/** How long a control rests before the server works the result out (section 6.5). */
-export const REST_MS = 400;
+/** How long a handle rests before the server works the answer out. */
+export const REST_MS = 180;
 
-export function useWhatIfList() {
+export function useWhatIfDates() {
   const trpc = useTRPC();
   const { project } = useSession();
   const manages = useManagesProject();
-  return useQuery(trpc.whatIf.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
+  return useQuery(trpc.whatIf.dates.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
 }
 
-export function useScenario(id: string | null) {
+/** The plan changes are worked out on; with an id, the record of one that was put in it as well. */
+export function useWhatIfPlan(id: string | null = null, enabled = true) {
   const trpc = useTRPC();
   const { project } = useSession();
   const manages = useManagesProject();
-  return useQuery(trpc.whatIf.get.queryOptions({ projectId: project?.id ?? '', id }, { enabled: !!project && manages }));
+  return useQuery(trpc.whatIf.get.queryOptions({ projectId: project?.id ?? '', id }, { enabled: enabled && !!project && manages }));
 }
 
 /** A value once it has stopped changing for REST_MS. */
@@ -43,30 +46,18 @@ function useRested<T>(value: T, key: string): T {
   return rested;
 }
 
-/**
- * The server's result for the changes once they rest; while a control moves, or before the server
- * answers, `data` is the last answer and `fresh` is false, so the app's own result shows.
- */
-export function useServerResult(changes: readonly WhatIfChange[], base: WhatIfBase, enabled: boolean) {
+/** The server's result for the changes once they rest: `fresh` is that result for these very changes, and nothing until it is there. */
+export function useServerResult(changes: readonly WhatIfChange[], enabled: boolean) {
   const trpc = useTRPC();
   const { project } = useSession();
-  const key = JSON.stringify([changes, base]);
-  const rested = useRested({ changes: [...changes], base }, key);
-  const restedKey = JSON.stringify([rested.changes, rested.base]);
-  const query = useQuery(
-    trpc.whatIf.workOut.queryOptions({ projectId: project?.id ?? '', changes: rested.changes, base: rested.base }, { enabled: enabled && !!project, placeholderData: keepPreviousData }),
-  );
-  return { data: query.data, fresh: restedKey === key && !query.isPlaceholderData && !query.isFetching && !!query.data };
+  const key = JSON.stringify(changes);
+  const rested = useRested([...changes], key);
+  const query = useQuery(trpc.whatIf.workOut.queryOptions({ projectId: project?.id ?? '', changes: rested, base: 'plan' }, { enabled: enabled && !!project, placeholderData: keepPreviousData }));
+  const same = JSON.stringify(rested) === key;
+  return { fresh: same && !query.isPlaceholderData ? query.data : undefined, failed: same && query.isError };
 }
 
-export function useCompare(ids: readonly string[]) {
-  const trpc = useTRPC();
-  const { project } = useSession();
-  const manages = useManagesProject();
-  return useQuery(trpc.whatIf.compare.queryOptions({ projectId: project?.id ?? '', ids: [...ids] }, { enabled: !!project && manages && ids.length > 0, retry: false }));
-}
-
-/** After a change: the list, every scenario, and the Schedule, which applying and undoing change. */
+/** After a change: what is kept, and the Schedule, which moving and undoing change. */
 export function useRefreshWhatIf() {
   const qc = useQueryClient();
   const trpc = useTRPC();
@@ -75,14 +66,10 @@ export function useRefreshWhatIf() {
   };
 }
 
-/**
- * What went wrong, in words: the server's refusal when it named one ("Compare up to three at a time."),
- * else what the page could not do (`fallback`, such as "This scenario could not be loaded."), else a
- * plain "Something went wrong".
- */
-export function whatIfErrorText(t: ReturnType<typeof useTheme>, error: unknown, fallback?: string): string {
+/** What went wrong in words: the server's refusal when it named one, else a plain "Something went wrong". */
+export function whatIfErrorText(m: Messages, w: Pick<WhatIfPageWords, 'gone'>, error: unknown): string {
   const code = errorCode(error);
-  const e = t.m.whatIf.errors;
-  if (code === 'notFound') return t.m.whatIf.page.notFound;
-  return code && code in e ? e[code as keyof typeof e] : (fallback ?? e.generic);
+  const e = m.whatIf.errors;
+  if (code === 'notFound') return w.gone;
+  return code && code in e ? e[code as keyof typeof e] : e.generic;
 }

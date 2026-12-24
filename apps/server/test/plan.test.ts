@@ -746,6 +746,20 @@ describe('live updates', () => {
     }
   });
 
+  it('asks a proxy in front to pass a stream on as it comes, and lets every browser go when the server stops', async () => {
+    const other = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools);
+    await as('yousef');
+    const res = await other.app.fetch(
+      new Request(`http://localhost:8787/api/projects/${DEMO.project}/events?org=${DEMO.org}`, { headers: { cookie: cookies.get(DEMO.users.yousef.email)! } }),
+    );
+    expect([res.headers.get('content-type'), res.headers.get('cache-control'), res.headers.get('x-accel-buffering')]).toEqual(['text/event-stream', 'no-cache, no-transform', 'no']);
+    const reader = res.body!.getReader();
+    await readUntil(reader, /event: presence/);
+    other.events.endStreams();
+    while (!(await reader.read()).done);
+    await other.events.stop();
+  });
+
   it('keeps a browser’s stream open through a database outage, so it hears about what it missed once the database is back', async () => {
     // A second server whose streams beat every 50 ms, so access checks fall inside the outage.
     const fast = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { liveBeatMs: 50 });

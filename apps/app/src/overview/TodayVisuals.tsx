@@ -1,27 +1,20 @@
 /**
- * The visuals under Today's cards, and the ones Plan's and Run's homes open with (docs/redesign.md
- * section 3): the work bar, the milestone track, the people who need the reader and the next thing
- * coming. Each sits on a card whose title states its answer, draws only what the reader already
- * reads, and opens what is behind it. A visual whose data the reader's role does not read is not
- * drawn at all.
+ * The visual Plan's home opens with (docs/redesign.md section 3), the milestone track, and the card that it and the
+ * other pages' visuals sit on: its title states the answer, and it draws only what the reader already reads. A visual
+ * whose data the reader's role does not read is not drawn at all.
  */
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
-import type { WorkPartKind } from '@almodeer/charts';
 import { space } from '@almodeer/tokens';
-import { useCommitments } from '../commitments/data';
-import { waitingOnMe } from '../commitments/waiting';
 import { usePlan } from '../plan/data';
 import { useFinish } from '../plan/finish';
 import { useTaskSheet } from '../plan/TaskSheet';
-import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, Skeleton, Text } from '../ui';
 import { ArrowRightIcon } from '../ui/icons';
-import { MilestoneTrack, WorkBar } from '../visuals';
+import { MilestoneTrack } from '../visuals';
 import { milestoneTrackEmpty } from '../visuals/names';
-import { clauseOf, runSentence, workSentence, trackMilestones, trackTitle, workState, type WorkState } from './answers';
+import { clauseOf, trackMilestones, trackTitle } from './answers';
 
 /** A visual on its card: the title that states its answer, the visual, and at most one link to the detail behind it. */
 export function VisualCard({
@@ -83,52 +76,6 @@ export function LoadingCard({ grow }: { grow?: boolean }) {
         <Skeleton height={44} />
       </View>
     </Card>
-  );
-}
-
-/**
- * The work bar's figures, from the commitments and the plan's start dates, for those who read both.
- * The sponsor counts the dated reasons only. 'loading' while either loads; null for a role that reads
- * neither, or when one failed to load.
- */
-export function useWork(): { state: WorkState; waiting: { personId: string; taskIds: string[] }[] } | null | 'loading' {
-  const { projectRole } = useSession();
-  const commitments = useCommitments();
-  const plan = usePlan();
-  const data = commitments.data;
-  const snapshot = plan.data;
-  return useMemo(() => {
-    if (!data || !snapshot) return commitments.isLoading || plan.isLoading ? 'loading' : null;
-    const state = workState(data.commitments, data.today, projectRole === 'sponsor');
-    return { state, waiting: waitingOnMe(data, state.troubleIds) };
-  }, [data, snapshot, commitments.isLoading, plan.isLoading, projectRole]);
-}
-
-/**
- * Where a part of the bar opens the commitments behind it: the list kept to that part by the same
- * rule the bar counts by (workPlace), so it holds exactly the commitments the part counts.
- */
-export function partList(...parts: WorkPartKind[]): Href {
-  return `/run/commitments?view=list&work=${parts.join(',')}`;
-}
-
-/**
- * The work bar, titled with how many of the commitments planned to have started are late and at risk: its answer on
- * Today. On Run's home (`answer`) its title is Run's sentence, which goes on to the people waiting on
- * the reader's own, so the space's answer is said once.
- */
-export function WorkCard({ grow, answer, since }: { grow?: boolean; answer?: boolean; since?: ReactNode }) {
-  const t = useTheme();
-  const router = useRouter();
-  const work = useWork();
-  if (work === 'loading') return <LoadingCard grow={grow} />;
-  if (!work) return null;
-  const { state } = work;
-  const title = answer ? runSentence(t.m, t.locale, state, work.waiting.length) : workSentence(t.m, t.locale, state);
-  return (
-    <VisualCard title={title} testID="work-card" grow={grow} moved={since}>
-      {state.started > 0 ? <WorkBar counts={state.counts} title={title} onPartPress={(kind) => router.push(partList(kind))} /> : null}
-    </VisualCard>
   );
 }
 

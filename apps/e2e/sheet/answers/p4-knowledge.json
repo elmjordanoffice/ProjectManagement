@@ -1,0 +1,407 @@
+{
+ "lessons": {
+  "today": "2027-03-10",
+  "counts": {
+   "lessons": 3,
+   "projects": 1,
+   "recent": 0
+  },
+  "stages": {
+   "initiating": 0,
+   "planning": 0,
+   "executing": 3,
+   "closing": 0
+  },
+  "filtered": false,
+  "lessons": [
+   {
+    "id": "01a2a6d1-e130-7355-815a-ad8098612685",
+    "projectId": "01a2a6d1-af52-7220-ad70-c770138dc28e",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "clients": [
+     "Qamar Health Cluster"
+    ],
+    "approach": "step_by_step",
+    "title": "Training clinic staff in groups of eight worked.",
+    "whatHappened": "Small groups needed fewer repeat sessions.",
+    "learned": "Groups of eight leave time for every person to try each step.",
+    "nextTime": "Plan training in groups of eight.",
+    "costOrSaving": {
+     "kind": "saving",
+     "amountMinor": 1800000,
+     "currency": "SAR",
+     "how": "six trainer days not needed"
+    },
+    "digits": 2,
+    "tags": [
+     "training"
+    ],
+    "recordedOn": "2026-11-25",
+    "stage": "executing"
+   },
+   {
+    "id": "01a2a6d1-e0f6-7f58-ac96-3dde61edb155",
+    "projectId": "01a2a6d1-af52-7220-ad70-c770138dc28e",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "clients": [
+     "Qamar Health Cluster"
+    ],
+    "approach": "step_by_step",
+    "title": "Arabic test scripts came late.",
+    "whatHappened": "Writing the Arabic test scripts after the English ones left two weeks of testing for Arabic.",
+    "learned": "Test scripts in both languages take as long to write as the English ones alone, twice over.",
+    "nextTime": "Write both together.",
+    "costOrSaving": null,
+    "digits": 2,
+    "tags": [
+     "testing",
+     "arabic"
+    ],
+    "recordedOn": "2026-11-24",
+    "stage": "executing"
+   },
+   {
+    "id": "01a2a6d1-e0ba-785d-a487-60a907d0bdcc",
+    "projectId": "01a2a6d1-af52-7220-ad70-c770138dc28e",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "clients": [
+     "Qamar Health Cluster"
+    ],
+    "approach": "step_by_step",
+    "title": "Hosting approval took seven weeks, not ten working days.",
+    "whatHappened": "Qamar Health Cluster approved the hosting environment seven weeks after our request, though clause 4.1 gives ten working days, and go-live moved to 28 October 2026.",
+    "learned": "Qamar's review starts only once the hosting form reaches its IT security office.",
+    "nextTime": "Send the hosting form to Qamar's IT security office in the first week, and log the approval as a dependency with its date.",
+    "costOrSaving": {
+     "kind": "cost",
+     "amountMinor": 6400000,
+     "currency": "SAR",
+     "how": "four weeks of the test environment and the team on standby"
+    },
+    "digits": 2,
+    "tags": [
+     "hosting",
+     "approvals"
+    ],
+    "recordedOn": "2026-11-23",
+    "stage": "executing"
+   }
+  ],
+  "choices": {
+   "tags": [
+    "approvals",
+    "arabic",
+    "hosting",
+    "testing",
+    "training"
+   ],
+   "clients": [
+    "Qamar Health Cluster"
+   ],
+   "approaches": [
+    "step_by_step"
+   ]
+  }
+ },
+ "offers": {
+  "canManage": true,
+  "offers": [
+   {
+    "lessonId": "01a2a6d1-e130-7355-815a-ad8098612685",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "title": "Training clinic staff in groups of eight worked.",
+    "whatHappened": "Small groups needed fewer repeat sessions.",
+    "nextTime": "Plan training in groups of eight.",
+    "tags": [
+     "training"
+    ],
+    "recordedOn": "2026-11-25",
+    "score": 3,
+    "why": [
+     {
+      "kind": "client",
+      "client": "Qamar Health Cluster"
+     },
+     {
+      "kind": "term",
+      "term": "training",
+      "record": {
+       "kind": "task",
+       "title": "Prepare the training materials"
+      }
+     }
+    ],
+    "answer": null,
+    "riskId": null,
+    "touches": []
+   },
+   {
+    "lessonId": "01a2a6d1-e0f6-7f58-ac96-3dde61edb155",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "title": "Arabic test scripts came late.",
+    "whatHappened": "Writing the Arabic test scripts after the English ones left two weeks of testing for Arabic.",
+    "nextTime": "Write both together.",
+    "tags": [
+     "testing",
+     "arabic"
+    ],
+    "recordedOn": "2026-11-24",
+    "score": 3,
+    "why": [
+     {
+      "kind": "client",
+      "client": "Qamar Health Cluster"
+     },
+     {
+      "kind": "term",
+      "term": "testing",
+      "record": {
+       "kind": "issue",
+       "title": "The client’s team can’t open the test site yet"
+      }
+     }
+    ],
+    "answer": null,
+    "riskId": null,
+    "touches": []
+   },
+   {
+    "lessonId": "01a2a6d1-e0ba-785d-a487-60a907d0bdcc",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "title": "Hosting approval took seven weeks, not ten working days.",
+    "whatHappened": "Qamar Health Cluster approved the hosting environment seven weeks after our request, though clause 4.1 gives ten working days, and go-live moved to 28 October 2026.",
+    "nextTime": "Send the hosting form to Qamar's IT security office in the first week, and log the approval as a dependency with its date.",
+    "tags": [
+     "hosting",
+     "approvals"
+    ],
+    "recordedOn": "2026-11-23",
+    "score": 2,
+    "why": [
+     {
+      "kind": "client",
+      "client": "Qamar Health Cluster"
+     }
+    ],
+    "answer": null,
+    "riskId": null,
+    "touches": []
+   }
+  ]
+ },
+ "library": {
+  "today": "2027-03-10",
+  "counts": {
+   "guide": 1,
+   "term": 2,
+   "contact": 1,
+   "client_question": 1,
+   "template_file": 1,
+   "due": 1
+  },
+  "items": [
+   {
+    "id": "01a2a6d2-1245-7c2e-b26e-d3ea9fe6e3d2",
+    "kind": "client_question",
+    "title": "Can patients see results before the doctor reviews them?",
+    "body": "No. Results are released after the doctor reviews them.",
+    "answer": "No. Results are released after the doctor reviews them.",
+    "fields": {
+     "client": "Qamar Health Cluster"
+    },
+    "tags": [
+     "results"
+    ],
+    "keeper": {
+     "id": "01a2309e-4340-703a-8742-2f677efec9a0",
+     "name": "Hana Aziz"
+    },
+    "reviewOn": "2027-12-01",
+    "lastCheckedOn": "2026-12-01",
+    "status": "published",
+    "due": false,
+    "asked": null,
+    "canEdit": false,
+    "version": 2
+   },
+   {
+    "id": "01a2a6d2-11fa-7f61-a4f9-d4a639a3584a",
+    "kind": "contact",
+    "title": "Khalid Mansour",
+    "body": "",
+    "answer": "Hosting and network access requests.",
+    "fields": {
+     "email": "khalid@qamar-health.example",
+     "phone": null,
+     "askAbout": "Hosting and network access requests.",
+     "roleTitle": "IT lead",
+     "organisation": "Qamar Health Cluster"
+    },
+    "tags": [
+     "hosting"
+    ],
+    "keeper": {
+     "id": "01a2309e-4340-703a-8742-2f677efec9a0",
+     "name": "Hana Aziz"
+    },
+    "reviewOn": "2027-12-01",
+    "lastCheckedOn": "2026-12-01",
+    "status": "published",
+    "due": false,
+    "asked": null,
+    "canEdit": false,
+    "version": 2
+   },
+   {
+    "id": "01a2a6d2-11d7-7674-9de9-93fe31400e24",
+    "kind": "guide",
+    "title": "Getting a hosting environment approved at Qamar Health Cluster",
+    "body": "Send the hosting form to Qamar's IT security office in the first week of the project, not to the project sponsor.\n\n# What the office needs\n- The hosting form, signed by our project manager\n- The network diagram of the environment\n- The name of the person who will hold the administrator account\n\n# After sending\n- Log the approval as a dependency with the date clause 4.1 gives\n- Ask the IT lead for the review date in writing",
+    "answer": "Send the hosting form to Qamar's IT security office in the first week of the project, not to the project sponsor.",
+    "fields": {},
+    "tags": [
+     "hosting",
+     "approvals"
+    ],
+    "keeper": {
+     "id": "01a2309e-4340-703a-8742-2f677efec9a0",
+     "name": "Hana Aziz"
+    },
+    "reviewOn": "2027-03-01",
+    "lastCheckedOn": null,
+    "status": "published",
+    "due": true,
+    "asked": null,
+    "canEdit": false,
+    "version": 1
+   },
+   {
+    "id": "01a2a6d2-1265-771a-be76-efa12d90b994",
+    "kind": "template_file",
+    "title": "Handover certificate",
+    "body": "The handover certificate form, filled by hand and signed by both sides at go-live.",
+    "answer": "The handover certificate form, filled by hand and signed by both sides at go-live.",
+    "fields": {
+     "fileName": "Handover certificate.docx",
+     "sizeBytes": 9753,
+     "contentType": "application/octet-stream"
+    },
+    "tags": [
+     "handover"
+    ],
+    "keeper": {
+     "id": "01a2309e-4340-703a-8742-2f677efec9a0",
+     "name": "Hana Aziz"
+    },
+    "reviewOn": null,
+    "lastCheckedOn": null,
+    "status": "published",
+    "due": false,
+    "asked": null,
+    "canEdit": false,
+    "version": 1
+   },
+   {
+    "id": "01a2a6d2-11f3-7e23-a037-548f842c5517",
+    "kind": "term",
+    "title": "Acceptance certificate",
+    "body": "The form the client signs to accept a delivery, which starts the final payment.",
+    "answer": "The form the client signs to accept a delivery, which starts the final payment.",
+    "fields": {
+     "arabic": "شهادة القبول",
+     "english": "Acceptance certificate"
+    },
+    "tags": [],
+    "keeper": {
+     "id": "01a2309e-4340-703a-8742-2f677efec9a0",
+     "name": "Hana Aziz"
+    },
+    "reviewOn": null,
+    "lastCheckedOn": null,
+    "status": "published",
+    "due": false,
+    "asked": null,
+    "canEdit": false,
+    "version": 1
+   },
+   {
+    "id": "01a2a6d2-11ea-73a3-952c-7400dd0ced2a",
+    "kind": "term",
+    "title": "Go-live",
+    "body": "The day the app is released to patients, after the client accepts the delivery.",
+    "answer": "The day the app is released to patients, after the client accepts the delivery.",
+    "fields": {
+     "arabic": "التشغيل",
+     "english": "Go-live"
+    },
+    "tags": [],
+    "keeper": {
+     "id": "01a2309e-4340-703a-8742-2f677efec9a0",
+     "name": "Hana Aziz"
+    },
+    "reviewOn": null,
+    "lastCheckedOn": null,
+    "status": "published",
+    "due": false,
+    "asked": null,
+    "canEdit": false,
+    "version": 1
+   }
+  ]
+ },
+ "keepers": [
+  {
+   "id": "01a2309e-3788-7cc6-8f83-57da7a016020",
+   "name": "Faris Nasser"
+  },
+  {
+   "id": "01a2309e-4340-703a-8742-2f677efec9a0",
+   "name": "Hana Aziz"
+  },
+  {
+   "id": "01a2309e-3f58-7912-b3c2-0ce960fb1f33",
+   "name": "Layla Haddad"
+  },
+  {
+   "id": "01a2309e-8a01-7001-8001-0000000000e2",
+   "name": "Lina Farouk"
+  },
+  {
+   "id": "01a2309e-56c8-7d17-82e3-98b52f1dd58c",
+   "name": "Maha Qasim"
+  },
+  {
+   "id": "01a2309e-3b70-721b-b23a-c67c6672df00",
+   "name": "Noura Al-Faisal"
+  },
+  {
+   "id": "01a2309e-4b10-7b4b-9ddc-35f76baa1834",
+   "name": "Omar Saleh"
+  },
+  {
+   "id": "01a2309e-4728-734b-bae4-a05df14be32e",
+   "name": "Yousef Karim"
+  }
+ ],
+ "linkable": {
+  "files": [
+   {
+    "id": "01a2309e-7608-7f97-b5f3-182256018489",
+    "title": "Services agreement: Qamar patient portal",
+    "project": "Qamar patient portal"
+   },
+   {
+    "id": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+    "title": "Annex B: delivery schedule",
+    "project": "Qamar patient portal"
+   }
+  ],
+  "count": 2
+ }
+}

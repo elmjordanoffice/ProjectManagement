@@ -114,7 +114,7 @@ function draftRule(input: RuleInput, facts: readonly LiveFact[], today: string):
 }
 
 /** The next three dates a rule gives from today; for a single date already past, that date, so the manager sees where it fell. */
-function preview(rule: Partial<DueRule>, ctx: DueContext): Occurrence[] {
+export function preview(rule: Partial<DueRule>, ctx: DueContext): Occurrence[] {
   if (!rule.mode) return [];
   const full: DueRule = {
     id: 'preview',
@@ -144,7 +144,7 @@ function preview(rule: Partial<DueRule>, ctx: DueContext): Occurrence[] {
 }
 
 /** The rule the closed grammar proposes for a confirmed obligation or deliverable, counting from the contract's other dated facts. */
-function proposalFor(due: Pick<DueData, 'facts'>, fact: LiveFact): RuleProposal {
+export function proposalFor(due: Pick<DueData, 'facts'>, fact: LiveFact): RuleProposal {
   const anchors = due.facts
     .filter((f) => f.id !== fact.id && (f.kind === 'milestone' || f.kind === 'deliverable'))
     .map((f) => ({ link: f.link, title: f.link.label, date: f.date }));
@@ -152,7 +152,7 @@ function proposalFor(due: Pick<DueData, 'facts'>, fact: LiveFact): RuleProposal 
 }
 
 /** A payment term that says how long there is to pay, and no share or amount. */
-const isPaymentPeriod = (f: LiveFact): boolean =>
+export const isPaymentPeriod = (f: LiveFact): boolean =>
   f.item.kind === 'payment_term' && f.item.fields.percentage === null && f.item.fields.amount === null && f.item.fields.daysToPay !== null;
 
 async function ruleProject(tx: Tx, ruleId: string): Promise<string> {

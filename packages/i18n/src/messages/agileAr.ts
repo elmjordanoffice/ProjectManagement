@@ -23,7 +23,6 @@ export const agileAr: typeof agileEn = {
     pointsOf: plural({ one: 'نقطة واحدة', two: 'نقطتين', few: '{count} نقاط', many: '{count} نقطة', other: '{count} نقطة' }),
     sprintsOf: plural({ one: 'دورة واحدة', two: 'دورتين', few: '{count} دورات', many: '{count} دورة', other: '{count} دورة' }),
     answersOf: plural({ one: 'إجابة واحدة', two: 'إجابتين', few: '{count} إجابات', many: '{count} إجابة', other: '{count} إجابة' }),
-    epicsOf: plural({ one: 'محور واحد', two: 'محورين', few: '{count} محاور', many: '{count} محورًا', other: '{count} محور' }),
     workingDays: plural({ one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
     weeks: plural({ one: 'أسبوع واحد', two: 'أسبوعان', few: '{count} أسابيع', many: '{count} أسبوعًا', other: '{count} أسبوع' }),
   },
@@ -33,20 +32,12 @@ export const agileAr: typeof agileEn = {
   sprintViews: { sprint: 'الدورة', board: 'اللوحة', standup: 'الوقفة اليومية' },
 
   backlog: {
-    epicsDone: 'أُنجز {done} من أصل {total}.',
     question: 'ما التالي، وكم تبقّى؟',
-    open: '{open} من أصل {total} لم تُنجَز بعد.',
-    openWithRelease: '{open} من أصل {total} لم تُنجَز بعد. ويُتوقَّع إنجاز «{release}» بحلول {likely} بالوتيرة الحالية.',
-    allDone: 'أُنجزت كل بنود قائمة العمل.',
-    emptyAdd: 'قائمة العمل فارغة. يمكنك إضافة أول بند.',
-    empty: 'قائمة العمل فارغة.',
-    groups: { notInSprint: 'خارج الدورات', done: 'المنجز' },
     shared: 'مُشارَك مع {party}',
     addStory: 'إضافة قصة',
     addEpic: 'إضافة محور',
     addRelease: 'إضافة إصدار',
     tieToMilestone: 'ربطه بمَعلَم',
-    moves: { up: 'نقل لأعلى', down: 'نقل لأسفل', top: 'نقل إلى الأعلى', bottom: 'نقل إلى الأسفل' },
     noRelease: 'لا إصدار بعد. يجمع الإصدار البنود التي يسلّمها مَعلَم في العقد.',
     doneOf: 'أُنجز {done} من {scope}',
     afterDue: 'يُرجَّح بعد موعده',
@@ -232,8 +223,6 @@ export const agileAr: typeof agileEn = {
   board: {
     columns: { to_do: 'المطلوب', in_progress: 'قيد التنفيذ', in_review: 'قيد المراجعة', done: 'المنجز' },
     limit: { over: 'فوق الحد: {count} من {limit}', at: 'عند الحد: {count} من {limit}', under: '{count} من {limit}' },
-    // A count against a limit reads as a count, never «1/3», which reads as a third (design system section 11.1).
-    switch: { under: '{column} · {count} من {limit}', at: '{column} · عند الحد: {count} من {limit}', over: '{column} · فوق الحد: {count} من {limit}' },
     ask: 'يضم «{column}» {limit}، وهو حدّه الأقصى. هل تنقله رغم ذلك؟',
     moveIt: 'نقل',
     notNow: 'ليس الآن',
@@ -246,8 +235,6 @@ export const agileAr: typeof agileEn = {
     doneAccepted: 'منجز · قُبل · {name}',
     recordedAcceptance: 'قُبل · {name}، بتسجيل {recorder}',
     waitsFor: 'بانتظار «{item}»',
-    doneOf: 'أُنجز {done} من أصل {total}.',
-    overLimit: '{column} فوق الحد: {count} من {limit}.',
   },
 
   standup: {
@@ -378,64 +365,6 @@ export const agileAr: typeof agileEn = {
       pace: 'تُقاس وتيرة العمل خطوة بخطوة حين يحين موعد ما يكفي منه.',
     },
     releaseMilestone: '{milestone} · {release}، أُنجز {done} من {scope} · المتوقَّع {likely} بالوتيرة الحالية · موعده {due}',
-  },
-
-  rings: {
-    checks: {
-      releases_after_due: {
-        heading: plural({
-          one: 'إصدارات يُرجَّح إنجازها بعد موعد مَعلَمها: إصدار واحد',
-          two: 'إصدارات يُرجَّح إنجازها بعد موعد مَعلَمها: إصداران',
-          few: 'إصدارات يُرجَّح إنجازها بعد موعد مَعلَمها: {count} إصدارات',
-          many: 'إصدارات يُرجَّح إنجازها بعد موعد مَعلَمها: {count} إصدارًا',
-          other: 'إصدارات يُرجَّح إنجازها بعد موعد مَعلَمها: {count} إصدار',
-        }),
-        item: '«{name}»، المتوقَّع {likely} بالوتيرة الحالية، وموعده {due}',
-        nothingDone: '«{name}»: لم تُنجز آخر ثلاث دورات شيئًا، وموعده {due}',
-      },
-      items_unanswered: {
-        heading: plural({
-          one: 'بنود منجزة لم يُجب عنها مالك المنتج: بند واحد',
-          two: 'بنود منجزة لم يُجب عنها مالك المنتج: بندان',
-          few: 'بنود منجزة لم يُجب عنها مالك المنتج: {count} بنود',
-          many: 'بنود منجزة لم يُجب عنها مالك المنتج: {count} بندًا',
-          other: 'بنود منجزة لم يُجب عنها مالك المنتج: {count} بند',
-        }),
-        item: '«{name}»',
-      },
-      items_without_criteria: {
-        heading: plural({
-          one: 'بنود في الدورة بلا معايير قبول: بند واحد',
-          two: 'بنود في الدورة بلا معايير قبول: بندان',
-          few: 'بنود في الدورة بلا معايير قبول: {count} بنود',
-          many: 'بنود في الدورة بلا معايير قبول: {count} بندًا',
-          other: 'بنود في الدورة بلا معايير قبول: {count} بند',
-        }),
-        item: '«{name}»',
-      },
-      columns_over_limit: {
-        heading: plural({
-          one: 'أعمدة في اللوحة فوق حدّها: عمود واحد',
-          two: 'أعمدة في اللوحة فوق حدّها: عمودان',
-          few: 'أعمدة في اللوحة فوق حدّها: {count} أعمدة',
-          many: 'أعمدة في اللوحة فوق حدّها: {count} عمودًا',
-          other: 'أعمدة في اللوحة فوق حدّها: {count} عمود',
-        }),
-        item: '«{name}»: {count} من {limit}',
-      },
-      sprints_unrecorded: {
-        heading: plural({
-          one: 'دورات مغلقة بلا مراجعة أو وقفة تحسين: دورة واحدة',
-          two: 'دورات مغلقة بلا مراجعة أو وقفة تحسين: دورتان',
-          few: 'دورات مغلقة بلا مراجعة أو وقفة تحسين: {count} دورات',
-          many: 'دورات مغلقة بلا مراجعة أو وقفة تحسين: {count} دورة',
-          other: 'دورات مغلقة بلا مراجعة أو وقفة تحسين: {count} دورة',
-        }),
-        review: 'الدورة {number}: بلا مراجعة',
-        retrospective: 'الدورة {number}: بلا وقفة تحسين',
-        both: 'الدورة {number}: بلا مراجعة أو وقفة تحسين',
-      },
-    },
   },
 
   reports: {

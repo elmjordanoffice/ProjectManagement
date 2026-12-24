@@ -1,3 +1,3 @@
-import { PrivateReviewsScreen } from '../../../../src/foresight/PrivateReviewScreen';
+import { ReviewsPage } from '../../../../src/foresight/review/ReviewPage';
 
-export default PrivateReviewsScreen;
+export default ReviewsPage;

@@ -1,3 +1,3 @@
-import { RunDecisionsScreen } from '../../../../src/money/DecisionLogScreen';
+import { RunDecisions } from '../../../../src/decisions/LogPage';
 
-export default RunDecisionsScreen;
+export default RunDecisions;

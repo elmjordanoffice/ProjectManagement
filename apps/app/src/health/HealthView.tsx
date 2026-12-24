@@ -1,0 +1,31 @@
+/**
+ * Project health (docs/ui/pages/roles.md section 16) as a page of tiles: the area that is worst off first, with the one
+ * thing that helps it most, then the next, then the other areas. Each says its one reason and counts its checks, and the
+ * arrow opens what stands behind it. It explains a project and decides nothing: no area sets the status. Managers only.
+ */
+import { healthHeadline, healthPageWords } from '@almodeer/i18n';
+import { GroupHeading, PageHead, TilePage, useLook, useTilesInFrame } from '../kit';
+import { AreaTile, LeadArea } from './AreaTile';
+import { areasOf, countAreas, healthAt, standsFirst } from './compose';
+import type { HealthActs, HealthSeen } from './contract';
+
+export function HealthView({ seen, acts }: { seen: HealthSeen; acts: HealthActs }) {
+  const { locale, m } = useLook();
+  const w = healthPageWords(locale);
+  const name = m.sponsor.report.pages.health;
+  useTilesInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
+  const at = healthAt(locale, seen);
+  const areas = areasOf(at, seen.rings);
+  const { lead, next, others } = standsFirst(at, areas, seen);
+  const each = { at, seen, acts };
+  return (
+    <TilePage head={<PageHead title={healthHeadline(at, countAreas(seen.rings)).lines.join(' ')} line={`${name}. ${w.only}`} />}>
+      {lead ? <LeadArea {...each} area={lead} size={next ? 'lead' : 'full'} /> : null}
+      {next ? <AreaTile {...each} area={next} size="beside" asks /> : null}
+      {lead ? <GroupHeading>{w.others}</GroupHeading> : null}
+      {others.map((area) => (
+        <AreaTile key={area.domain} {...each} area={area} size={lead ? 'third' : 'small'} />
+      ))}
+    </TilePage>
+  );
+}

@@ -1,0 +1,121 @@
+/**
+ * Uploaded files in object storage (s3.ts), for a host without a disk that lasts, or with more than one
+ * server. A file is encrypted before it leaves the server, exactly as on disk (Sealer in files.ts).
+ *
+ * Each time a file is stored it is written under a name of its own, `{organisation}/{hash}/{time}.bin`,
+ * and the older ones are then deleted. That is what keeps the promise of `remove` on every store: object
+ * stores can't move a file aside, and only some of them delete on a condition, but a removal that names
+ * the copies it has seen can never take one that is written meanwhile.
+ */
+import { randomBytes } from 'node:crypto';
+import { uuidv7 } from '@almodeer/domain';
+import { isFileKey, keyParts, Sealer, sha256, StorageError, type ServerFileStore } from './files';
+import { S3Error, type Listed, type S3 } from './s3';
+
+/** The time in a UUID version 7, in milliseconds. */
+const timeOf = (id: string) => parseInt(id.replace('-', '').slice(0, 12), 16);
+
+/** What to do about a store's refusal, by its code. The first line of the answer to "why won't it start". */
+const REFUSALS: Record<string, string> = {
+  NoSuchBucket: 'There is no bucket of the name in S3_BUCKET at this address. Make the bucket, or correct the name.',
+  InvalidAccessKeyId: 'The store does not know the key in AWS_ACCESS_KEY_ID.',
+  SignatureDoesNotMatch: 'The secret in AWS_SECRET_ACCESS_KEY does not belong to the key in AWS_ACCESS_KEY_ID, or S3_REGION is not the bucket’s region.',
+  AuthorizationHeaderMalformed: 'S3_REGION is not the region of the bucket.',
+  PermanentRedirect: 'S3_REGION is not the region of the bucket.',
+  IllegalLocationConstraintException: 'S3_REGION is not the region of the bucket.',
+  AccessDenied: 'The key, or the role this server runs with, may not use the bucket. It needs to list the bucket, and to read, write and delete what is in it (s3:ListBucket, s3:GetObject, s3:PutObject and s3:DeleteObject).',
+  ExpiredToken: 'The temporary credentials in AWS_SESSION_TOKEN have run out.',
+  RequestTimeTooSkewed: 'This server’s clock is wrong.',
+};
+
+export class ObjectStore implements ServerFileStore {
+  private readonly sealer: Sealer;
+
+  constructor(
+    private readonly s3: S3,
+    keyBase64: string,
+    /** Goes before every name in the bucket, with its slash, when the bucket holds other things too. */
+    private readonly prefix = '',
+  ) {
+    this.sealer = new Sealer(keyBase64);
+  }
+
+  private folder(key: string): string {
+    const { orgId, hash } = keyParts(key);
+    return `${this.prefix}${orgId}/${hash}/`;
+  }
+
+  /** The copies stored under a key, oldest first. There is one, but for the moment between storing a new one and deleting the old. */
+  private async copies(key: string): Promise<Listed[]> {
+    const found: Listed[] = [];
+    for await (const one of this.s3.list(this.folder(key))) found.push(one);
+    return found.sort((a, b) => (a.name < b.name ? -1 : 1));
+  }
+
+  async put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }> {
+    const hash = sha256(bytes);
+    const key = `${orgId}/${hash}`;
+    const name = `${this.folder(key)}${uuidv7()}.bin`;
+    await this.s3.put(name, this.sealer.seal(key, bytes));
+    // The new copy is whole and in its place. One that can't be tidied away now goes with the file, or at the next put.
+    await this.tidy(key, name).catch(() => undefined);
+    return { key, sha256: hash };
+  }
+
+  /** Deletes the copies older than `name`, never a newer one, so of two puts at once the later copy stays. */
+  private async tidy(key: string, name: string): Promise<void> {
+    for (const older of await this.copies(key)) if (older.name < name) await this.s3.delete(older.name);
+  }
+
+  async get(key: string): Promise<Uint8Array> {
+    // A copy can be replaced between being listed and being read; its successor is then listed.
+    for (let look = 0; look < 5; look++) {
+      const newest = (await this.copies(key)).at(-1);
+      if (!newest) break;
+      const data = await this.s3.get(newest.name);
+      if (data) return this.sealer.open(key, data);
+    }
+    throw new Error('No file is stored under this key');
+  }
+
+  async has(key: string): Promise<boolean> {
+    return (await this.copies(key)).length > 0;
+  }
+
+  async remove(key: string, untouchedSince?: Date): Promise<boolean> {
+    const copies = await this.copies(key);
+    if (untouchedSince) {
+      if (copies.length === 0) return false;
+      // By this server's clock or by the store's, which counts whole seconds, whichever is later.
+      const stored = Math.max(...copies.map((c) => Math.max(timeOf(c.name.slice(this.folder(key).length)), c.modified + 999)));
+      if (stored >= untouchedSince.getTime()) return false;
+    }
+    for (const copy of copies) await this.s3.delete(copy.name);
+    return true;
+  }
+
+  async check(): Promise<void> {
+    const name = `${this.prefix}check-${randomBytes(6).toString('hex')}`;
+    try {
+      await this.s3.put(name, Buffer.from('ok'));
+      for await (const _one of this.s3.list(name)) await this.s3.get(name);
+      await this.s3.delete(name);
+    } catch (error) {
+      if (!(error instanceof S3Error)) {
+        const cause = (error as { cause?: { code?: string } }).cause?.code ?? (error as Error).message;
+        throw new StorageError(`The object store for uploaded files can't be reached (${cause}). Check S3_ENDPOINT and S3_REGION, and that this server may reach the store.`);
+      }
+      throw new StorageError(`The object store for uploaded files refused this server (${error.status} ${error.code}). ${REFUSALS[error.code] ?? 'Check S3_BUCKET, S3_REGION, S3_ENDPOINT and the key.'}`);
+    }
+  }
+
+  async *keys(): AsyncIterable<string> {
+    let last = '';
+    for await (const { name } of this.s3.list(this.prefix)) {
+      const key = name.slice(this.prefix.length).split('/').slice(0, 2).join('/');
+      if (key === last || !isFileKey(key)) continue;
+      last = key;
+      yield key;
+    }
+  }
+}

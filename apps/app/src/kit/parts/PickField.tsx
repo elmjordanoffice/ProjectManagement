@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon } from '../../ui/icons';
@@ -10,6 +10,7 @@ import { closing, MenuRow, MenuRule } from '../MenuRow';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import type { PickFieldProps } from './contract';
+import { FactLine } from './Fact';
 import { Floating } from './Floating';
 import { firstStop, menuKey } from './keys';
 import { Warning } from './Warning';
@@ -18,7 +19,7 @@ import { Warning } from './Warning';
 const UNDER = 18;
 
 /** One of many: a field that opens the list of them, the keyboard on the one that holds. */
-export function PickField<Id extends string>({ label, groups, chosen, onChoose, none, help, error }: PickFieldProps<Id>) {
+export function PickField<Id extends string>({ label, groups, chosen, onChoose, none, help, error, fact = false }: PickFieldProps<Id>) {
   const { c, scale } = useLook();
   const [open, setOpen] = useState(false);
   const [width, setWidth] = useState(0);
@@ -27,29 +28,36 @@ export function PickField<Id extends string>({ label, groups, chosen, onChoose, 
   const close = useCallback(() => setOpen(false), []);
   const now = groups.flat().find(({ id }) => id === chosen);
   const words = now?.words ?? none ?? '';
+  const to = { onPress: () => setOpen(!open) };
+  const told = { 'aria-label': `${label}: ${words}`, 'aria-expanded': open, ...domProps({ 'aria-haspopup': 'menu', 'aria-describedby': help || error ? under : undefined }) };
+  const measured = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   return (
     <View style={{ alignSelf: 'stretch' }}>
-      <View aria-hidden style={{ marginBottom: 6 }}>
-        <Words as="note" weight="600">
-          {label}
-        </Words>
-      </View>
-      <Target
-        ref={from}
-        to={{ onPress: () => setOpen(!open) }}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        aria-label={`${label}: ${words}`}
-        aria-expanded={open}
-        {...domProps({ 'aria-haspopup': 'menu', 'aria-describedby': help || error ? under : undefined })}
-        style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: corners.field, backgroundColor: c.field }, error ? edge(c.late, 2) : edge(c.control)]}
-      >
-        <View aria-hidden style={{ flex: 1 }}>
-          <Words record={now?.record} tight tone={now ? 'ink' : 'mute'}>
-            {words}
-          </Words>
-        </View>
-        <Icon icon={CaretDownIcon} weight="bold" size={12 * Math.min(scale, 1.6)} color={c.ink} />
-      </Target>
+      {fact ? (
+        <FactLine node={from} label={label} words={words} record={now?.record} quiet={!now} icon={CaretDownIcon} to={to} {...told} />
+      ) : (
+        <>
+          <View aria-hidden style={{ marginBottom: 6 }}>
+            <Words as="note" weight="600">
+              {label}
+            </Words>
+          </View>
+          <Target
+            ref={from}
+            to={to}
+            onLayout={measured}
+            {...told}
+            style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: corners.field, backgroundColor: c.field }, error ? edge(c.late, 2) : edge(c.control)]}
+          >
+            <View aria-hidden style={{ flex: 1 }}>
+              <Words record={now?.record} tight tone={now ? 'ink' : 'mute'}>
+                {words}
+              </Words>
+            </View>
+            <Icon icon={CaretDownIcon} weight="bold" size={12 * Math.min(scale, 1.6)} color={c.ink} />
+          </Target>
+        </>
+      )}
       {error || help ? (
         <View id={under} role={error ? 'alert' : undefined} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 6 }}>
           {error ? <Warning beside="small" size={16} /> : null}

@@ -1,13 +1,26 @@
 /** The code of the pages, fetched once each, and what is on its way. Kept free of the browser and of React, so it can be tested. */
+import { PartLost } from '../lib/part';
 
-/** A press that has left and arrives nowhere, as one on the page that is open already, is over by then. */
+/** A press on the page that is open already leads nowhere, and is over by then. */
 const OVER = 1000;
+/** One that leads somewhere else is over when that page is there. A slow phone can take seconds to draw it; one that has not come by then won't. */
+const GIVEN_UP = 15_000;
+
+interface One {
+  is: 'coming' | 'there' | 'lost';
+  why?: PartLost;
+  done: Promise<void>;
+}
 
 export class Fetched {
-  private readonly pages = new Map<string, { is: 'coming' | 'there' | 'lost'; done: Promise<void> }>();
+  private readonly pages = new Map<string, One>();
   private readonly tells = new Set<() => void>();
   /** The press that hasn't arrived yet. */
-  private going: { page: string; waits: boolean } | null = null;
+  private going: { page: string; waits: boolean; gone: boolean } | null = null;
+  /** The page the last press left for. It may still open while a newer press waits, however long that takes. */
+  private led: string | null = null;
+  /** The page that is open. */
+  private open: string | null = null;
 
   constructor(private readonly code: (page: string) => Promise<unknown>) {}
 
@@ -18,6 +31,11 @@ export class Fetched {
   /** Its code is not here yet. One whose code couldn't be reached isn't coming: the page is opened and says itself what is wrong. */
   coming(page: string): boolean {
     return (this.pages.get(page)?.is ?? 'coming') === 'coming';
+  }
+
+  /** Why it couldn't be had. */
+  lost(page: string): PartLost | null {
+    return this.pages.get(page)?.why ?? null;
   }
 
   /** The page that a press is on its way to. */
@@ -32,12 +50,23 @@ export class Fetched {
     const known = this.pages.get(page);
     // What was lost is asked for again.
     if (known && known.is !== 'lost') return known.done;
-    const came = (is: 'there' | 'lost') => () => {
-      one.is = is;
-      this.tell();
+    const one: One = {
+      is: 'coming',
+      done: this.code(page).then(
+        () => {
+          one.is = 'there';
+          this.tell();
+        },
+        (error: unknown) => {
+          one.is = 'lost';
+          one.why = error instanceof PartLost ? error : new PartLost('ours', error);
+          this.tell();
+        },
+      ),
     };
-    const one: { is: 'coming' | 'there' | 'lost'; done: Promise<void> } = { is: 'coming', done: this.code(page).then(came('there'), came('lost')) };
     this.pages.set(page, one);
+    // One that is asked for again is on its way once more.
+    if (known) this.tell();
     return one.done;
   }
 
@@ -48,16 +77,26 @@ export class Fetched {
   go(page: string | null, leave: (ready: boolean) => void): void {
     this.stay();
     if (page === null) return leave(false);
-    const mine = { page, waits: !this.there(page) };
+    const mine = { page, waits: !this.there(page), gone: false };
     this.going = mine;
     this.tell();
     const now = () => {
       if (this.going !== mine) return;
-      setTimeout(() => this.going === mine && this.stay(), OVER);
+      mine.gone = true;
+      this.led = page;
+      setTimeout(() => this.going === mine && this.stay(), page === this.open ? OVER : GIVEN_UP);
       leave(this.there(page));
     };
     if (mine.waits) void this.fetch(page).then(now);
     else now();
+  }
+
+  /** A page is open. That ends the press on its way, unless it is only where the press before it led. */
+  arrive(page: string | null): void {
+    this.open = page;
+    if (page === null || page !== this.led) this.led = null;
+    else if (this.going && !this.going.gone) return;
+    this.stay();
   }
 
   /** The person is there, or went somewhere else meanwhile. */

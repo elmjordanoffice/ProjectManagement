@@ -1,36 +1,40 @@
-import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { formatDate } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { REVIEW_LONGER, WHAT_IF_NAMES } from '../fixtures/what-if';
 import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 
 /**
- * Journey F4, What if (docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3), on the Qamar
- * patient portal on Wednesday 10 March 2027, with the contract read and "About the contract" confirmed
- * and the dependency log confirmed from step 3b's drafts, as the journeys of steps 3a and 3b leave them:
+ * Journey F4, What if (docs/ui/pages/workbench.md section 7; docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3),
+ * on the Qamar patient portal on Wednesday 10 March 2027, with the contract read and "About the contract" confirmed and
+ * the dependency log confirmed from step 3b's drafts, as the journeys of steps 3a and 3b leave them:
  *
- * - Layla opens Schedule → More → "What if…" and makes "Hosting approved seven weeks late" with the
- *   client's written approval of the hosting company arriving on 3 May 2027; the result reads answer
- *   first, with each milestone, the commitments, the money and what else moves, and the plan's
- *   fingerprint is the same after as before.
- * - "Start the build while the design is reviewed" and "Holidays from 16 to 20 May 2027"; the holidays
- *   move Go-live, so the penalty's question is asked once and Go-live picked, and the penalty reads both ways.
- * - "Move Build secure messaging to after go-live" offers "Draft a change request", which drafts one and sends nothing.
- * - Compare: a fourth is refused; three side by side with the plan as it is, and the sentence names facts.
- * - Applying "Start the build while the design is reviewed", undo, and the apply refused after Hana changes Build appointment booking.
- * - An applied scenario removed from the list from its own page, its change kept in the Schedule.
- * - On a 390-wide phone, the slider moves Client review of the design from 10 to 15 working days and the
- *   pinned first sentence changes before it is let go; once it rests, the server's figures replace the
- *   app's and read the same; Compare is one card per scenario, swiped.
+ * - Layla opens it from the Schedule's days as they would be from today, and tries the client's written approval of the
+ *   hosting company arriving on 3 May 2027. The end date answers the question, and under the drawing stand each contract
+ *   date, the commitments, the money and what else moves. The plan's fingerprint is the same after as before.
+ * - "Start the build while the design is reviewed" and days off from 16 to 20 May 2027; the days off move Go-live, so the
+ *   penalty's question is asked once and Go-live picked, and the penalty reads both ways.
+ * - Moving Build secure messaging to after go-live is drafted as a change request, and nothing is sent.
+ * - Side by side: three beside the plan as it is; the server refuses a fourth.
+ * - Moving the overlap into the Schedule, undo, and the move refused after Hana changes Build appointment booking.
+ * - One that was moved is deleted, its change kept in the Schedule.
+ * - On a 390-wide phone the handle moves Client review of the design from 10 to 15 working days, and what it gives is on the
+ *   page before it is let go; once it rests, the server's figures read the same. Three fit beside each other.
  */
 test.describe.configure({ mode: 'serial' });
 
-const day = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'medium');
-/** A date as a sentence holds it: never broken across two lines. */
-const held = (iso: string) => day(iso).replace(/ /g, '\u00a0');
+/** Days from the project's own day, as its calendar counts them for who listens. */
+const fromToday = (iso: string) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse('2027-03-10T00:00:00Z')) / 86_400_000);
+/** The project's news, sent to every page that is open on it. */
+const EVENTS = /\/api\/projects\/[^/]+\/events/;
+const long = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'long');
 const ids: Partial<Record<keyof typeof WHAT_IF_NAMES, string>> = {};
+/** "Go-live" as the page writes it, kept whole on its line, and set apart from the words round it. */
+const GO_LIVE = 'Go-\u2060?live';
+/** Words with their spaces as the page holds them, some of which never break. */
+const words = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll('Go-live', `\u2068?${GO_LIVE}\u2069?`).replace(/ /g, '\\s'));
 
-async function open(browser: Browser, who: keyof typeof USERS, at: string, viewport = { width: 1440, height: 900 }): Promise<Page> {
+async function open(browser: Browser, who: keyof typeof USERS, at: string | null, viewport = { width: 1440, height: 900 }): Promise<Page> {
   const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', hasTouch: viewport.width < 600 });
   const page = await ctx.newPage();
   await presetLook(page, 'en', 'light');
@@ -41,6 +45,8 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, viewp
 type Snap = { tasks: { id: string; name: string; version: number; start: string; finish: string }[]; links: { id: string; predecessorId: string; successorId: string; type: string; version: number }[] };
 const planOf = (request: APIRequestContext) => trpc<Snap>(request, 'plan.get', { projectId: DEMO.project }, 'query');
 const fingerprint = (s: Snap) => JSON.stringify([s.tasks.map((t) => [t.id, t.version, t.start, t.finish]), s.links.map((l) => [l.id, l.version, l.type])]);
+type Kept = { kept: { id: string; name: string; version: number }[]; applied: { id: string }[] };
+const keptOf = (request: APIRequestContext) => trpc<Kept>(request, 'whatIf.dates', { projectId: DEMO.project }, 'query');
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(600_000);
@@ -54,260 +60,297 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-/** Adds a change of a kind from the "Add a change" sheet. */
-async function addChange(page: Page, kind: string) {
-  await page.getByRole('button', { name: 'Add a change' }).click();
-  await page.getByRole('dialog').getByRole('menuitem', { name: kind }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+const main = (page: Page) => page.getByRole('main');
+const panel = (page: Page, name?: string | RegExp) => page.getByRole('dialog', name === undefined ? {} : { name });
+/** The end date the change gives, as the page's answer says it. */
+const answer = (page: Page) => main(page).getByRole('heading', { level: 2, name: words('Go-live') }).first();
+/** The bar at the foot, which says that nothing of it is in the plan. */
+const act = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+
+/** Tries a change of a kind from "Try a change". */
+async function tryOne(page: Page, kind: string) {
+  await act(page, 'Try a change').click();
+  await panel(page, 'Try a change').getByRole('button', { name: new RegExp(`^${kind}`) }).click();
+  await expect(panel(page)).toHaveCount(0);
 }
 
-/** Picks a record by its name in one of the change's pickers. */
-async function pick(page: Page, label: string, name: string) {
-  await page.getByRole('button', { name: new RegExp(`^${label}`) }).last().click();
-  await page.getByRole('dialog').getByRole('menuitemradio', { name, exact: true }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+/** Presses a part of the sentence and chooses what it is from its list. */
+async function choose(page: Page, part: string, name: string | RegExp) {
+  await act(page, new RegExp(`^${part}: `)).click();
+  await panel(page).getByRole('button', { name }).first().click();
+  await expect(panel(page)).toHaveCount(0);
 }
 
-/** Waits until the server's figures have replaced the app's (the answer is no longer busy), and gives the first sentence. */
+/** Gives a slider the day or the figure it is to stand on, by its keys: by weeks first, then by days. */
+async function bring(slider: Locator, to: number) {
+  await slider.focus();
+  for (let left = 200; left; left--) {
+    const now = Number(await slider.getAttribute('aria-valuenow'));
+    if (now === to) return;
+    const far = Math.abs(to - now) >= 7;
+    await slider.press(to > now ? (far ? 'PageUp' : 'ArrowRight') : far ? 'PageDown' : 'ArrowLeft');
+  }
+  await expect(slider).toHaveAttribute('aria-valuenow', String(to));
+}
+
+/** Presses a day of the sentence and gives another on the panel's days. */
+async function giveDay(page: Page, part: string, iso: string) {
+  await act(page, new RegExp(`^${part}: `)).click();
+  await bring(panel(page).getByRole('slider'), fromToday(iso));
+  await panel(page).getByRole('button', { name: words(long(iso).replace(/ \d{4}$/, '')) }).last().click();
+  await expect(panel(page)).toHaveCount(0);
+}
+
+/** The end date's line as it stands, with what it was beside it. */
+const answerNow = (page: Page) =>
+  answer(page)
+    .locator('..')
+    .evaluate((line) => [...line.children].map((part) => part.textContent).join(' ').replace(/\s+/g, ' '));
+
+/** Waits until the server's own figures stand there, and gives the end date's line. */
 async function rested(page: Page): Promise<string> {
-  await expect(page.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
-  return (await page.getByTestId('scenario-sentence').first().textContent()) ?? '';
+  await expect(main(page).locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(answer(page)).toBeVisible();
+  return answerNow(page);
 }
 
-/** Types a date into a change's date field, as a pointer's date picker takes it, and leaves the field. */
-async function typeDate(page: Page, label: string, iso: string) {
-  const field = page.getByRole('textbox', { name: label, exact: true });
-  await field.fill(iso);
-  await field.press('Enter');
-}
-
-/** "Go-live" as a sentence holds it: kept whole on its line, never broken at its hyphen. */
-const GO_LIVE = 'Go-\u2060live';
-
-async function save(page: Page, name: keyof typeof WHAT_IF_NAMES) {
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Scenario saved.')).toBeVisible();
+/** Keeps what is open and gives it the name the journeys know it by. */
+async function keep(page: Page, name: keyof typeof WHAT_IF_NAMES) {
+  await act(page, 'Keep it').click();
   await expect(page).toHaveURL(/\/plan\/what-if\/[0-9a-f-]{36}$/);
   ids[name] = page.url().split('/').at(-1)!;
+  await act(page, 'More').click();
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await panel(page, 'Rename this change').getByRole('textbox', { name: 'Name' }).fill(WHAT_IF_NAMES[name]);
+  await panel(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Changes kept' }).getByRole('link', { name: WHAT_IF_NAMES[name] })).toBeVisible();
 }
 
-test('F4a: What if changes nothing until applied: "Hosting approved seven weeks late"', async ({ browser }) => {
+test('F4a: What if changes nothing until it is moved: the hosting approval seven weeks late', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/schedule');
   const before = fingerprint(await planOf(page.request));
   // Offered where the days stand as they would be from today, beside the move they rest on.
   await page.getByRole('button', { name: 'From today', exact: true }).click();
-  await page.getByRole('main').getByText('Try something else', { exact: true }).click();
+  await main(page).getByText('Try something else', { exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
-  // The plan as it is finishes on the one date every page gives, with what it rests on.
-  await expect(page.getByTestId('what-if-answer')).toHaveText(
-    `No scenario kept yet. The plan as it is finishes \u2068${GO_LIVE}\u2069 on ${day('2027-09-26')} if the rest goes to plan.`,
-  );
+  // Nothing is kept yet, so it asks what might change, from this plan's own work.
+  await expect(page.getByRole('heading', { name: 'Nothing kept yet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /hosting company.* arrives two weeks late\?$/ })).toBeVisible();
   await expectAccessible(page);
 
-  // With none kept, "New scenario" sits under the empty state's words.
-  await page.getByRole('button', { name: 'New scenario' }).first().click();
-  // With no change yet, nothing is worked out: the page asks for one.
-  await expect(page.getByTestId('scenario-empty')).toHaveText('Add a change to see what moves.');
-  await expect(page.getByTestId('key-date')).toHaveCount(0);
-  await page.getByLabel('Name').fill(WHAT_IF_NAMES.hosting);
-  await addChange(page, 'A dependency arrives on a date');
-  await typeDate(page, 'Arrives on', '2027-05-03');
-  const sentence = await rested(page);
-  expect(sentence).toContain(`${GO_LIVE}\u2069 on ${held('2027-09-26')} if the rest goes to plan, the same day as the plan as it is; 24 commitments land after their due dates.`);
-  // The key date drawn against the contract date: the plan as it is and the scenario.
-  await expect(page.getByTestId('key-date-row')).toHaveCount(2);
-  // The result, answer first: the key date, each contract milestone against its date and clause, the commitments, the money and what else moves.
-  await expect(page.getByTestId('key-date')).toContainText(`Due ${day('2027-08-31')} (Clause 4.4)`);
-  // The forecast's chances for the scenario: QPP has five of the eight four-week stretches they need.
-  await expect(page.getByTestId('scenario-chances')).toHaveText('Too early for chances: they need eight four-week stretches of work, and this project has 5.');
-  // Every date the contract sets on open work, whether a milestone or a task, beside Go-live's above: the six that Health counts.
-  await expect(page.getByTestId('milestone')).toHaveCount(5);
-  await expect(page.getByTestId('milestone').first()).toContainText('Solution design accepted');
+  await tryOne(page, 'A dependency arrives on a date');
+  await choose(page, 'What arrives', /hosting company/);
+  await giveDay(page, 'When it arrives', '2027-05-03');
+  // The answer first: the end date with its forecast, and what that is by the contract. It is the plan's own day.
+  expect(await rested(page)).toMatch(words('Go-live stays on 26 September, 26 days late'));
+  // Why it stays, as the plan works it out.
+  await expect(main(page).getByText('One task moves, within the room it has before that date.')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'If the rest goes to plan' })).toBeChecked();
+  await expect(main(page).getByText(/^24\sof\s\d+\scommitments\sland\safter\stheir\sdates/)).toBeVisible();
+  // Every date the contract sets on open work, each with how far it lands from its day: the six that Health counts.
+  const dates = page.getByRole('list', { name: 'Contract date' }).getByRole('listitem');
+  await expect(dates).toHaveCount(6);
+  await expect(dates.first()).toContainText('Solution design accepted');
+  await expect(dates.filter({ hasText: new RegExp(GO_LIVE) })).toContainText(/26\sSep.*26\sdays\slate/);
+  // What would wait for it, with the day it would start.
+  await expect(main(page)).toContainText(/Production environment ready/);
+  // Not in the plan, for as long as it isn't.
+  await expect(main(page).getByText('Not in the plan', { exact: true })).toBeVisible();
+
+  // The forecast's chances stand with the forecast they are of: the project has five of the eight four-week stretches they need.
+  await page.getByRole('radio', { name: 'At the pace so far' }).click();
+  expect(await rested(page)).toMatch(words('Go-live stays on 8 December'));
+  await expect(main(page).getByText('Too early for chances: they need eight four-week stretches of work, and this project has 5.')).toBeVisible();
+  await page.getByRole('radio', { name: 'If the rest goes to plan' }).click();
+
   // Three of the five instalments have no milestone or no share of the fee to compare, so the page doesn't say that none moves.
-  await expect(page.getByTestId('payments-note').first()).toHaveText('No payment that could be compared moves.');
-  await expect(page.getByTestId('payments-note').last()).toHaveText(
-    '3 instalments could not be compared, because the plan has no milestone for them or the contract gives no share of the fee: \u2068Signature\u2069, \u2068Acceptance of the solution design document\u2069, \u2068End of the warranty period\u2069.',
-  );
-  // A short name in a sentence is held on one line: its spaces do not break.
-  await expect(page.getByText(/hosting company.*Production\senvironment\sready.* starts /)).toContainText(`starts ${day('2027-05-03')}`);
+  await act(page, 'See the money').click();
+  const money = panel(page, 'Money');
+  await expect(money.getByText('No payment that could be compared moves.')).toBeVisible();
+  await expect(money.getByText(/^3\sinstalments\scould\snot\sbe\scompared.*Signature.*Acceptance of the solution design document.*End of the warranty period/)).toBeVisible();
   await expectAccessible(page);
-  await save(page, 'hosting');
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+  await expectAccessible(page);
+  await keep(page, 'hosting');
   // Nothing in the plan changed.
   expect(fingerprint(await planOf(page.request))).toBe(before);
   await page.context().close();
 });
 
-test('F4b: two more options, and the penalty read both ways once its date is named', async ({ browser }) => {
-  const page = await open(browser, 'layla', '/plan/what-if/new');
-  await page.getByLabel('Name').fill(WHAT_IF_NAMES.overlap);
-  await addChange(page, 'Run two tasks side by side');
-  await pick(page, 'Link', 'Solution design accepted → Build appointment booking');
-  await pick(page, 'Start when', 'UX design and clickable prototype');
-  expect(await rested(page)).toContain(`on ${held('2027-08-31')} if the rest goes to plan, 26 days earlier than the plan as it is; 21 commitments land after their due dates.`);
-  await expect(page.getByTestId('payment')).toHaveCount(2);
-  await expect(page.getByTestId('payment').last()).toContainText('Go-live (Clause 8.2): SAR 1,440,000.00');
-  await expect(page.getByTestId('payment').last()).toContainText(`Invoiced when \u2068${GO_LIVE}\u2069 is done: ${day('2027-08-31')} · due by ${day('2027-10-15')}`);
-  await expect(page.getByTestId('payment').last()).toContainText('Due 45 days after the invoice arrives (Clause 8.3).');
-  await save(page, 'overlap');
+test('F4b: two more changes, and the penalty read both ways once its date is named', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/what-if');
+  await tryOne(page, 'Run two tasks side by side');
+  await choose(page, 'Which task', /Build appointment booking/);
+  await choose(page, 'Which task it starts beside', /UX design and clickable prototype/);
+  await act(page, /^How much is done: /).click();
+  await page.getByRole('menuitemradio', { name: /^50%/ }).click();
+  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date was 26 September'));
+  await expect(main(page).getByText(/^21\sof\s\d+\scommitments\sland\safter\stheir\sdates.*was\s24/)).toBeVisible();
+  await act(page, 'See the money').click();
+  const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
+  await expect(payments).toHaveCount(2);
+  await expect(payments.last()).toContainText(/Go-live \(Clause\s8\.2\): SAR\s1,440,000\.00/);
+  await expect(payments.last()).toContainText(/Invoiced when .*live.* is done: 31\sAug\s2027 · due by 15\sOct\s2027/);
+  await expect(payments.last()).toContainText(/Due 45\s(calendar\s)?days after the invoice arrives \(Clause\s8\.3\)\./);
+  await page.keyboard.press('Escape');
+  await keep(page, 'overlap');
 
-  await page.goto('/plan/what-if/new');
-  await page.getByLabel('Name').fill(WHAT_IF_NAMES.holidays);
-  await addChange(page, 'Days off');
-  await typeDate(page, 'From', '2027-05-16');
-  await typeDate(page, 'To', '2027-05-20');
-  expect(await rested(page)).toContain(`on ${held('2027-10-03')} if the rest goes to plan, 7 days later than the plan as it is`);
+  await tryOne(page, 'Days off');
+  await giveDay(page, 'The first day off', '2027-05-16');
+  await giveDay(page, 'The last day off', '2027-05-20');
+  expect(await rested(page)).toMatch(words('Go-live moves to 3 October, 33 days late was 26 September'));
   // Go-live moves, so the question is asked, once.
-  const question = page.getByTestId('penalty-question');
-  await expect(question).toContainText('Which date does the delay penalty count from?');
+  await expect(main(page).getByText(/the penalty needs the date it counts from/)).toBeVisible();
+  await act(page, 'See the money').click();
+  const money = panel(page, 'Money');
+  await expect(money.getByText('Which date does the delay penalty count from?', { exact: true })).toBeVisible();
   await expectAccessible(page);
-  await question.getByRole('radio', { name: /^Go-live/ }).click();
-  await question.getByRole('button', { name: 'Count from this date' }).click();
-  await expect(page.getByText(`Kept: the penalty counts from \u2068${GO_LIVE}\u2069, ${day('2027-08-31')}.`)).toBeVisible();
-  const penalty = page.getByTestId('penalty');
+  await money.getByRole('radio', { name: words('Go-live') }).click();
+  await money.getByRole('button', { name: 'Count from this date' }).click();
   // The terms once, then each date read both ways.
-  await expect(penalty).toContainText(`If the delay is ours: SAR 24,000.00 for each full week (Clause 9.1), at most SAR 480,000.00 (Clause 9.2), counted from \u2068${GO_LIVE}\u2069, due ${day('2027-08-31')}.`);
-  await expect(penalty).toContainText('Whether a delay is ours is for the contract and the parties to settle.');
+  await expect(money.getByText(/^If the delay is ours: SAR\s24,000\.00 for each full week \(Clause\s9\.1\), at most SAR\s480,000\.00 \(Clause\s9\.2\), counted from .*live.*, due 31\sAug\s2027\./)).toBeVisible();
+  await expect(money).toContainText('Whether a delay is ours is for the contract and the parties to settle.');
   // At the plan as it is, likely 8 December 2027: 14 weeks and 1 day after 31 August 2027; and 26 September 2027, 26 days after.
-  const rows = penalty.getByTestId('penalty-table').getByRole('row');
-  await expect(rows.filter({ hasText: `As it is: ${day('2027-12-08')}` })).toContainText('SAR 336,000.00');
-  await expect(rows.filter({ hasText: `As it is: ${day('2027-12-08')}` })).toContainText('SAR 360,000.00');
-  await expect(rows.filter({ hasText: `As it is: ${day('2027-09-26')}` })).toContainText('SAR 72,000.00');
-  await expect(rows.filter({ hasText: `As it is: ${day('2027-09-26')}` })).toContainText('SAR 96,000.00');
-  await save(page, 'holidays');
-  await expect(page.getByTestId('penalty-question')).toHaveCount(0);
+  const row = (text: RegExp) => money.getByRole('row').filter({ hasText: text });
+  await expect(row(/As it is: 8\sDec\s2027/)).toContainText(/SAR\s336,000\.00.*SAR\s360,000\.00/);
+  await expect(row(/As it is: 26\sSep\s2027/)).toContainText(/SAR\s72,000\.00.*SAR\s96,000\.00/);
+  await page.keyboard.press('Escape');
+  await expect(main(page).getByText(/the penalty needs the date it counts from/)).toHaveCount(0);
+  await keep(page, 'holidays');
   await page.context().close();
 });
 
-test('F4c: moving work after go-live drafts a change request and applies nothing', async ({ browser }) => {
-  const page = await open(browser, 'layla', '/plan/what-if/new');
-  await page.getByLabel('Name').fill(WHAT_IF_NAMES.messaging);
-  await addChange(page, 'Move work after go-live');
-  await pick(page, 'Task', 'Build secure messaging');
+test('F4c: moving work after go-live drafts a change request and moves nothing', async ({ browser }) => {
+  const page = await open(browser, 'layla', '/plan/what-if');
+  await tryOne(page, 'Move work after go-live');
+  await choose(page, 'Which task', /^Build secure messaging/);
   await rested(page);
-  await save(page, 'messaging');
-  await expect(page.getByText('Moving work after go-live changes the scope, so it never applies to the Schedule.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Apply to the Schedule' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Draft a change request' }).click();
-  await expect(page.getByText('Change request drafted. Nothing is sent.')).toBeVisible();
+  await keep(page, 'messaging');
+  await expect(main(page).getByText('Moving work after go-live changes the scope.', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Move \d+ tasks?$|^Put it in the plan$/ })).toHaveCount(0);
+  const before = fingerprint(await planOf(page.request));
+  await act(page, 'Draft a change request').click();
   await expect(page).toHaveURL(/\/plan\/scope\/changes\//);
   await expect(page.getByText(/Move Build secure messaging to after go-live: .*Build secure messaging.* moves after go-live\./).first()).toBeVisible();
-  const messaging = await trpc<{ scenario: { version: number } }>(page.request, 'whatIf.get', { projectId: DEMO.project, id: ids.messaging }, 'query');
-  const refused = await trpcRefusal(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: ids.messaging, version: messaging.scenario.version }, 'mutation');
-  expect(refused).toEqual({ status: 400, message: 'nothingToApply' });
+  expect(fingerprint(await planOf(page.request))).toBe(before);
+  const { version } = (await keptOf(page.request)).kept.find((k) => k.id === ids.messaging)!;
+  expect(await trpcRefusal(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: ids.messaging, version }, 'mutation')).toEqual({ status: 400, message: 'nothingToApply' });
   await page.context().close();
 });
 
-test('F4d: up to three compared with the plan as it is; a fourth refused', async ({ browser }) => {
+test('F4d: up to three beside the plan as it is; a fourth refused', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/what-if');
-  await expect(page.getByTestId('what-if-answer')).toContainText('4 scenarios kept. The plan as it is finishes');
-  for (const name of Object.values(WHAT_IF_NAMES)) await page.getByRole('checkbox', { name: `Choose ${name} to compare` }).click();
-  await expect(page.getByTestId('compare-refused')).toHaveText('Compare up to three at a time.');
-  await expect(page.getByRole('button', { name: 'Compare 4' })).toBeDisabled();
+  await expect(page.getByText('4 changes kept')).toBeVisible();
+  await page.getByRole('radio', { name: 'Side by side' }).or(page.getByRole('button', { name: 'Side by side' })).first().click();
+  await expect(page).toHaveURL(/\/plan\/what-if\/compare/);
+  // The first three stand there, and the fourth is named, with the way to change which are shown.
+  const names = Object.values(WHAT_IF_NAMES);
+  await expect(main(page)).toContainText('Kept but not shown');
   expect(await trpcRefusal(page.request, 'whatIf.compare', { projectId: DEMO.project, ids: Object.values(ids) }, 'query')).toEqual({ status: 400, message: 'compareThree' });
-  await page.getByRole('checkbox', { name: `Choose ${WHAT_IF_NAMES.messaging} to compare` }).click();
-  await page.getByRole('button', { name: 'Compare 3' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Compare' })).toBeVisible();
-  await expect(page.getByTestId('compare-column')).toHaveCount(4);
-  await expect(page.getByTestId('compare-column').first()).toContainText('The plan as it is');
-  await expect(page.getByTestId('compare-sentence')).toHaveText(
-    `If the rest goes to plan, “\u2068${WHAT_IF_NAMES.overlap}\u2069” finishes \u2068${GO_LIVE}\u2069 first, on ${day('2027-08-31')}, and keeps the most commitments on their dates.`,
-  );
-  // Every option's key date drawn against the contract date, the plan as it is first.
-  await expect(page.getByTestId('key-date-row')).toHaveCount(4);
+  await page.goto(`/plan/what-if/compare?ids=${[ids.hosting, ids.overlap, ids.holidays].join(',')}`);
+  await expect(main(page).getByText('The plan as it is', { exact: true }).first()).toBeVisible();
+  for (const name of names.filter((n) => n !== WHAT_IF_NAMES.messaging)) await expect(main(page).getByRole('link', { name: `Open ${name}` }).or(main(page).getByRole('button', { name: `Open ${name}` }))).toBeVisible();
+  // Each one's end date against the contract's, the plan as it is first, and nothing is called the best.
+  await expect(main(page)).toContainText(/26\sSep[\s\S]*26\sSep[\s\S]*31\sAug[\s\S]*3\sOct/);
+  await expect(main(page)).not.toContainText(/best|winner/i);
+  // The bar moves the one that is chosen, by its name.
+  await expect(main(page).getByText(WHAT_IF_NAMES.hosting).last()).toBeVisible();
+  await expect(main(page).getByText(/Not in the plan/).last()).toBeVisible();
   await expectAccessible(page);
   await page.context().close();
 });
 
-test('F4e: applying as one change, undo, and the apply refused once Hana changed a task it touches', async ({ browser }) => {
+test('F4e: moving it into the Schedule as one change, undo, and the move refused once Hana changed a task it touches', async ({ browser }) => {
   const page = await open(browser, 'layla', `/plan/what-if/${ids.overlap}`);
-  await page.getByRole('button', { name: 'Apply to the Schedule' }).click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByTestId('apply-task').first()).toBeVisible();
-  await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.getByText('Applied to the Schedule.')).toBeVisible();
-  // Applied, it is a record of what was applied, frozen then: who and when at the top with Undo, its change in words, nothing to edit.
-  await expect(page.getByTestId('applied-banner')).toContainText(`Applied to the Schedule on ${day('2027-03-10')} · Layla Haddad.`);
-  await expect(page.getByTestId('applied-change')).toContainText('Build appointment booking');
-  await expect(page.getByTestId('applied-change')).toContainText('UX design and clickable prototype');
-  await expect(page.getByTestId('applied-change')).toContainText('is 50% done');
-  await expect(page.getByLabel('Name')).toHaveCount(0);
+  await rested(page);
+  const before = await planOf(page.request);
+  await act(page, 'Move 14 tasks').click();
+  await expect(page.getByText('14 tasks moved in the Schedule')).toBeVisible();
+  await expect(page.getByText(/^Moved on 10\sMarch, Layla\sHaddad$/)).toBeVisible();
+  // It is a record now, frozen as it was worked out: its change is read, with no handle and no part to press.
   await expect(page.getByRole('slider')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Add a change' })).toHaveCount(0);
-  // Its result is the one worked out when it was applied, not against the plan it changed.
-  await expect(page.getByTestId('scenario-sentence').first()).toContainText(`on ${day('2027-08-31')} if the rest goes to plan, 26 days earlier than the plan as it is`);
+  await expect(act(page, /^How much is done: /)).toHaveCount(0);
+  await expect(page.getByRole('group', { name: /^Start Build appointment booking once UX design and clickable prototype is 50% done$/ })).toBeVisible();
+  await expect(main(page).getByText('As worked out when it was moved, on the plan as it was then.')).toBeVisible();
+  // Its result is the one worked out when it was moved, not against the plan it changed.
+  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date was 26 September'));
+  await expectAccessible(page);
   const after = await planOf(page.request);
   const booking = after.tasks.find((t) => t.name === 'Build appointment booking')!;
   const ux = after.tasks.find((t) => t.name === 'UX design and clickable prototype')!;
   expect(after.links.filter((l) => l.successorId === booking.id).map((l) => [l.predecessorId, l.type])).toEqual([[ux.id, 'SS']]);
-  // Undo on the scenario puts every task back.
-  await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
-  await expect(page.getByText('Every task is back as it was.')).toBeVisible();
+  // Undo puts every task back, and it can be moved again.
+  await act(page, 'Undo').first().click();
+  await expect(act(page, 'Move 14 tasks')).toBeVisible();
   const back = await planOf(page.request);
   expect(back.links.filter((l) => l.successorId === booking.id).map((l) => l.type)).toEqual(['FS']);
+  expect(back.tasks.map((t) => [t.id, t.start, t.finish])).toEqual(before.tasks.map((t) => [t.id, t.start, t.finish]));
 
-  // Undone, it offers no Apply until it is worked out again; then Hana changes Build appointment booking before Layla applies it.
-  await expect(page.getByTestId('stale-banner')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Apply to the Schedule' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Work it out again' }).click();
-  await expect(page.getByText('Scenario saved.')).toBeVisible();
-  // Worked out again on the plan as it is now, it offers Apply once more.
-  await expect(page.getByRole('button', { name: 'Apply to the Schedule' })).toBeVisible();
+  // Hana changes Build appointment booking while Layla's page can't hear of it; the move is refused, and says who changed what.
+  await page.route(EVENTS, (route) => route.abort());
+  await page.reload();
+  await expect(act(page, 'Move 14 tasks')).toBeVisible();
   const hana = await browser.newContext();
   const hanaPage = await hana.newPage();
   await signInAs(hanaPage, USERS.hana.email, null);
   const task = (await planOf(hanaPage.request)).tasks.find((t) => t.name === 'Build appointment booking')!;
   await trpc(hanaPage.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: 32 }, 'mutation');
   await hana.close();
-  await page.getByRole('button', { name: 'Apply to the Schedule' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.getByTestId('apply-refused')).toHaveText('Since this was worked out, Hana Aziz changed \u2068Build appointment booking\u2069. Work it out again before applying.');
+  await act(page, 'Move 14 tasks').click();
+  await expect(main(page).getByText(/^Since this was worked out, Hana\sAziz changed .*Build\sappointment\sbooking.*\. Work it out again first/)).toBeVisible();
+  // The page says that the Schedule has changed, and offers only to work it out again.
+  await page.reload();
+  await expect(main(page).getByText(/The Schedule has changed since 10\sMarch\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Move \d+ tasks?$/ })).toHaveCount(0);
+  await act(page, 'Work it out again').click();
+  await expect(page.getByRole('button', { name: /^Move \d+ tasks?$/ })).toBeVisible();
   await page.context().close();
 });
 
-test('F4f: on a 390-wide phone the slider moves the pinned sentence before it is let go, and Compare is swiped', async ({ browser }) => {
-  const page = await open(browser, 'layla', '/plan/what-if/new', { width: 390, height: 844 });
-  await page.getByLabel('Name').fill('Client review takes longer');
-  await addChange(page, 'A task takes longer or shorter');
-  await pick(page, 'Task', REVIEW_LONGER.task);
-  const sentence = page.getByTestId('scenario-sentence').first();
+test('F4f: on a 390-wide phone the answer follows the handle before it is let go, and three fit beside each other', async ({ browser }) => {
+  const plan = await open(browser, 'layla', null);
+  const review = (await planOf(plan.request)).tasks.find((t) => t.name === REVIEW_LONGER.task)!;
+  await plan.context().close();
+  const page = await open(browser, 'layla', `/plan/what-if/new?change=duration&task=${review.id}`, { width: 390, height: 844 });
+  await rested(page);
+  const slider = page.getByRole('slider');
+  await bring(slider, REVIEW_LONGER.from);
   const first = await rested(page);
-  expect(first).toContain('the same day as the plan as it is');
-  const slider = page.getByTestId('days-0');
-  await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.from));
-  const box = (await slider.boundingBox())!;
-  const max = Number(await slider.getAttribute('aria-valuemax'));
-  const min = Number(await slider.getAttribute('aria-valuemin'));
-  const x = (v: number) => box.x + ((v - min) / (max - min)) * box.width;
-  await page.mouse.move(x(REVIEW_LONGER.from), box.y + box.height / 2);
+  expect(first).toMatch(words('Go-live stays on 26 September, 26 days late'));
+  const track = (await slider.boundingBox())!;
+  const at = Number(await slider.getAttribute('aria-valuenow'));
+  // A press beside the handle brings it there, so the pointer's place and the days it gives are read from the page.
+  const y = track.y + track.height / 2;
+  let x = track.x + track.width * 0.1;
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x(REVIEW_LONGER.to) + 1, box.y + box.height / 2, { steps: 8 });
-  // Before the slider is let go, the app has worked the first sentence out from the plan it holds.
+  while (Number(await slider.getAttribute('aria-valuenow')) !== REVIEW_LONGER.to && x < track.x + track.width) await page.mouse.move((x += 3), y);
+  expect(at).toBe(REVIEW_LONGER.from);
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
-  await expect(sentence).not.toHaveText(first);
-  const live = (await sentence.textContent()) ?? '';
+  // Still held: the answer has changed already, worked out on the phone.
+  await expect(answer(page)).not.toHaveText(words('Go-live stays on 26 September, 26 days late'));
+  const live = await answerNow(page);
   await page.mouse.up();
-  // Once it rests, the server's figures replace the app's, and read the same.
   expect(await rested(page)).toBe(live);
+  // The same by the two buttons under it.
+  await page.getByRole('button', { name: 'A little less' }).click();
+  await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to - 1));
   await expectAccessible(page);
   await page.context().close();
 
   const phone = await open(browser, 'layla', `/plan/what-if/compare?ids=${[ids.hosting, ids.overlap, ids.holidays].join(',')}`, { width: 390, height: 844 });
-  await expect(phone.getByTestId('compare-place')).toHaveText('1 of 4');
-  const cards = phone.getByTestId('compare-column');
-  await expect(cards.first()).toContainText('The plan as it is');
-  // Next and Previous beside the swipe (WCAG 2.5.7), and the swipe itself.
-  await expect(phone.getByRole('button', { name: 'Previous scenario' })).toBeDisabled();
-  await phone.getByRole('button', { name: 'Next scenario' }).click();
-  await expect(phone.getByTestId('compare-place')).toHaveText('2 of 4');
-  await cards.nth(2).scrollIntoViewIfNeeded();
-  await expect(phone.getByTestId('compare-place')).toHaveText(/[23] of 4/);
-  await expect(cards.nth(2)).toContainText(day('2027-08-31'));
+  await expect(main(phone).getByText('The plan as it is', { exact: true }).first()).toBeVisible();
+  await expect(main(phone)).toContainText(/31\sAug/);
+  await expect(main(phone)).toContainText(/3\sOct/);
+  // Nothing is cut off at the phone's edge.
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await expectAccessible(phone);
   await phone.context().close();
 });
 
-test('F4g: an applied scenario is removed from the list from its page, and what it applied stays in the Schedule', async ({ browser }) => {
+test('F4g: one that was moved is deleted, and what it moved stays in the Schedule', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/what-if');
   const task = (await planOf(page.request)).tasks.find((t) => t.name === 'Write the operations handbook')!;
   const made = await trpc<{ id: string; version: number }>(
@@ -318,13 +361,13 @@ test('F4g: an applied scenario is removed from the list from its page, and what 
   );
   expect(await trpc(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: made.id, version: made.version }, 'mutation')).toEqual({ ok: true, tasks: 1 });
   await page.goto(`/plan/what-if/${made.id}`);
-  await page.getByRole('button', { name: 'Remove from the list' }).click();
-  await page.getByRole('menuitem', { name: 'Remove from the list' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('What it applied stays in the Schedule and the project’s history; What if… can no longer undo it.');
+  await expect(page.getByRole('navigation', { name: 'Changes kept' }).getByRole('link', { name: 'A longer handbook' })).toBeVisible();
+  await act(page, 'More').click();
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  const asked = panel(page, /^Delete .*A longer handbook/);
+  await expect(asked).toContainText('What it moved stays in the Schedule and in the project’s history. What if… can no longer undo it.');
   await expectAccessible(page);
-  await dialog.getByRole('button', { name: 'Remove from the list', exact: true }).click();
-  await expect(page.getByText('Scenario removed.')).toBeVisible();
+  await asked.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/what-if$/);
   await expect(page.getByRole('link', { name: 'A longer handbook' })).toHaveCount(0);
   const after = (await planOf(page.request)).tasks.find((t) => t.id === task.id)!;

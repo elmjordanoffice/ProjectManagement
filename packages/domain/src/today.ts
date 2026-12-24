@@ -148,14 +148,14 @@ export interface TodayCommitment {
   lateBy: number;
   /** Why it is late or at risk, the most serious first; for a guest's commitment, overdue alone, and only when it can start. */
   reasons: RiskReason[];
-  /** It cannot start until earlier work is done, and nothing is asked of its owner until it can (`troubleOf`; for a guest, `partyWaitOf`). */
+  /** It cannot start until earlier work is done, and nothing is asked of its owner until it can (`troubleOf`; for a guest, `betweenSides`). */
   heldUp: boolean;
   /**
-   * The pieces that hold it up, with their owners' names and how late each is. For a guest, the rows of
-   * their own page alone, without owners.
+   * The pieces that hold it up, with their owners' names and how late each is. For a guest, their own
+   * side's alone, without owners.
    */
   heldUpBy: TodayCause[];
-  /** For a guest: something else before it is late, which their page words as "the project team". */
+  /** For a guest: work of ours comes before it, which their page words as "the project team", whether or not it is late. */
   forProjectTeam: boolean;
   /** How many people wait on it, for a guest those of their own side alone. Never who. */
   waiting: number;

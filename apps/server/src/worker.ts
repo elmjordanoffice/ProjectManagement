@@ -49,6 +49,9 @@ export interface ArchiveTools {
 export class Worker {
   private running = false;
   private current: Promise<unknown> = Promise.resolve();
+  /** The job under way. */
+  private job: ClaimedJob | null = null;
+  /** Set while it waits for something to do. */
   private timer: NodeJS.Timeout | null = null;
   private sweepTimer: NodeJS.Timeout | null = null;
   private sweeping: Promise<unknown> = Promise.resolve();
@@ -231,6 +234,7 @@ export class Worker {
   async runOnce(): Promise<boolean> {
     const job = (await this.db.execute<ClaimedJob>(sql`select * from app.claim_job(${this.leaseSeconds})`)).rows[0];
     if (!job) return false;
+    this.job = job;
     const heartbeat = setInterval(() => {
       this.renew(job).catch(() => log('warn', 'job.renew_failed', { kind: job.kind, job: job.id }));
     }, (this.leaseSeconds * 1000) / 4);
@@ -242,6 +246,7 @@ export class Worker {
       outcome = job.attempts < MAX_ATTEMPTS ? { outcome: 'retry', error: 'internal', delaySeconds: backoff(job.attempts) } : { outcome: 'failed', error: 'internal' };
     } finally {
       clearInterval(heartbeat);
+      this.job = null;
     }
     // A worker whose lease ran out, and whose job another worker took, leaves the job to that worker.
     if (outcome.outcome === 'lost' || !(await this.renew(job))) {
@@ -277,24 +282,54 @@ export class Worker {
     };
     sweep();
     this.sweepTimer = setInterval(sweep, SWEEP_MS);
-    const tick = () => {
-      if (!this.running) return;
-      this.current = this.runOnce().then(
-        (ran) => {
-          if (this.running) this.timer = setTimeout(tick, ran ? 0 : IDLE_MS);
-        },
-        () => {
-          if (this.running) this.timer = setTimeout(tick, IDLE_MS);
-        },
-      );
-    };
-    tick();
+    this.tick();
   }
 
-  async stop(): Promise<void> {
+  private readonly tick = (): void => {
+    this.timer = null;
+    if (!this.running) return;
+    const again = (ms: number) => {
+      if (this.running) this.timer = setTimeout(this.tick, ms);
+    };
+    this.current = this.runOnce().then(
+      (ran) => again(ran || this.nudged() ? 0 : IDLE_MS),
+      () => again(IDLE_MS),
+    );
+  };
+
+  /** Something may have been queued just now: a worker that waits looks at once, and one that is looking looks once more. */
+  nudge(): void {
+    if (!this.running) return;
+    if (!this.timer) {
+      this.asked = true;
+      return;
+    }
+    clearTimeout(this.timer);
+    this.tick();
+  }
+
+  private asked = false;
+  private nudged(): boolean {
+    const was = this.asked;
+    this.asked = false;
+    return was;
+  }
+
+  /**
+   * Takes no more jobs and waits for the one under way. One still running after `limitMs`, as a long reading
+   * is, goes back in the queue for another worker at once, which would otherwise wait for its lease to run
+   * out. The process must end right after, because the job is not interrupted here.
+   */
+  async stop(limitMs?: number): Promise<void> {
     this.running = false;
     if (this.timer) clearTimeout(this.timer);
     if (this.sweepTimer) clearInterval(this.sweepTimer);
-    await Promise.all([this.current, this.sweeping]);
+    const finished = Promise.all([this.current, this.sweeping]).then(() => true);
+    if (limitMs === undefined) return void (await finished);
+    if (await Promise.race([finished, new Promise<false>((resolve) => setTimeout(() => resolve(false), limitMs))])) return;
+    const job = this.job;
+    if (!job) return;
+    await this.db.execute(sql`select app.finish_job(${job.id}, ${job.attempts}, 'retry', 'stopped', 0)`).catch(() => undefined);
+    log('info', 'job.handed_back', { kind: job.kind, job: job.id });
   }
 }

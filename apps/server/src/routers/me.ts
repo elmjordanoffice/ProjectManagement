@@ -55,8 +55,15 @@ export const meRouter = router({
       let state = await load(tx);
       if (!state.user) return null;
       if (state.organisations.length === 0 && state.pending.length === 0) {
-        await tx.execute(sql`select app.create_organisation(${state.user.name}, 'personal')`);
+        // A first page asks more than once at the same moment, and another tab may too. They take turns on the
+        // person's own row, and whoever comes second finds the organisation the first one made.
+        await tx.execute(sql`select 1 from app_user where id = app.user_id() for update`);
         state = await load(tx);
+        if (!state.user) return null;
+        if (state.organisations.length === 0) {
+          await tx.execute(sql`select app.create_organisation(${state.user.name}, 'personal')`);
+          state = await load(tx);
+        }
       }
       const { user, organisations, pending } = state;
       return user ? { user, organisations, pending } : null;

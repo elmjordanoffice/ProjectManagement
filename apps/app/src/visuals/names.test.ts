@@ -6,7 +6,6 @@ import {
   chainItemName,
   clock,
   isOver,
-  lifecycleTitle,
   milestoneExpected,
   milestoneName,
   milestoneRow,
@@ -19,13 +18,11 @@ import {
   riskStep,
   riskSummary,
   stackWindow,
-  stageWords,
   thumbnailName,
   timeBlockName,
   todayRingWords,
   weekday,
   weekLoad,
-  workBarWords,
 } from './names';
 
 const EN = { m: en, locale: 'en' as const };
@@ -36,25 +33,6 @@ describe('the Today ring’s words', () => {
   it('states how many are handled, in both languages', () => {
     expect(todayRingWords(EN, 3, 7)).toEqual({ value: '3 of 7', name: '3 of 7 handled today' });
     expect(todayRingWords(AR, 3, 7)).toEqual({ value: '3 من 7', name: 'أُنجز اليوم 3 من 7' });
-  });
-});
-
-describe('the work bar’s words', () => {
-  const demo = { done: 4, onTrack: 0, late: 5, atRisk: 3, later: 16 };
-
-  it('reads the demo as the design system words it', () => {
-    const words = workBarWords(EN, demo);
-    expect(words.summary).toBe('Done 4, on track 0, late 5, at risk 3. 16 start later.');
-    expect([words.done, words.onTrack, words.trouble, words.later]).toEqual(['Done 4', 'On track 0', '5 late, 3 at risk', '16 start later']);
-    expect(workBarWords(AR, demo).summary).toBe('أُنجز 4، وفي موعدها 0، وفات موعد 5، وفي خطر 3. و16 تبدأ لاحقًا.');
-    expect(workBarWords(AR, demo).trouble).toBe('فات موعد 5، في خطر 3');
-  });
-
-  it('leaves out what starts later when nothing does, and picks the plural for one', () => {
-    expect(workBarWords(EN, { ...demo, later: 0 }).later).toBeNull();
-    expect(workBarWords(EN, { ...demo, later: 0 }).summary.endsWith('at risk 3.')).toBe(true);
-    expect(workBarWords(EN, { ...demo, later: 1 }).later).toBe('1 starts later');
-    expect(workBarWords(AR, { ...demo, later: 2 }).later).toBe('اثنان يبدآن لاحقًا');
   });
 });
 
@@ -172,15 +150,6 @@ describe('chains, stages, risks, documents and time', () => {
     expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun', date: '10 Mar', told: 'late' })).toBe('Data migration, Rami Aoun, 10 Mar: late');
     expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun', date: '10 Mar', told: 'waiting' })).toBe('Data migration, Rami Aoun, 10 Mar: waiting');
     expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun' })).toBe('Data migration, Rami Aoun');
-  });
-
-  it('titles the lifecycle track with the stage and the next one', () => {
-    const names = ['Starting up', 'Planning', 'Delivering', 'Closing'];
-    expect(lifecycleTitle(EN, 1, names)).toBe('Stage 2 of 4, with Delivering next.');
-    expect(lifecycleTitle(EN, 3, names)).toBe('Stage 4 of 4, the last.');
-    expect(lifecycleTitle(AR, 0, ['الانطلاق', 'التخطيط', 'التسليم', 'الإغلاق'])).toBe('المرحلة 1 من 4، وتليها مرحلة التخطيط.');
-    expect(stageWords(EN, { name: 'Planning', state: 'current', readiness: '3 of 5 ready' })).toBe('Planning: Now, 3 of 5 ready');
-    expect(stageWords(EN, { name: 'Closing', state: 'ahead' })).toBe('Closing: Ahead');
   });
 
   it('names a risk cell with its count and the word that needs attention, with Arabic plurals', () => {

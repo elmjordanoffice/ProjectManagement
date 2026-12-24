@@ -14,7 +14,7 @@
  * not changed and it is no longer offered), and the logo is removed. A replaced or removed logo file
  * is kept, because an approved report's content names the logo it was approved with.
  */
-import { approachOf, dayOnCalendar, invitationExpiry, ORG_ROLES, uuidv7, type DeliveryApproach, type OrgRole, type ProjectRole } from '@almodeer/domain';
+import { approachOf, dayOnCalendar, invitationExpiry, ORG_ROLES, templateHolds, uuidv7, type DeliveryApproach, type OrgRole, type ProjectRole } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
@@ -118,6 +118,8 @@ export const organisationRouter = router({
               where org_id = app.org_id() and project_id is null and accepted_at is null and revoked_at is null and expires_at > now() order by created_at`,
         )
       ).rows;
+      const realToday = todayIn('UTC');
+      const today = todayIn('UTC', ctx.config.ALMODEER_TODAY);
       const person = (r: (typeof rows)[number]) => ({
         userId: r.user_id,
         name: r.name,
@@ -134,7 +136,13 @@ export const organisationRouter = router({
         myRole: ctx.orgRole,
         members: rows.filter((r) => r.role !== 'guest').map(person),
         guests: rows.filter((r) => r.role === 'guest').map(person),
-        invitations: pending.map((i) => ({ id: i.id, email: i.email, role: i.org_role, expiresAt: new Date(i.expires_at), link: `${ctx.config.APP_ORIGIN}/invite/${i.id}` })),
+        invitations: pending.map((i) => ({
+          id: i.id,
+          email: i.email,
+          role: i.org_role,
+          worksUntil: dayOnCalendar(new Date(i.expires_at).toISOString().slice(0, 10), realToday, today),
+          link: `${ctx.config.APP_ORIGIN}/invite/${i.id}`,
+        })),
       };
     }),
   ),
@@ -151,9 +159,10 @@ export const organisationRouter = router({
                                            and accepted_at is null and revoked_at is null and expires_at > now()`);
         if (open.rows.length > 0) throw new TRPCError({ code: 'CONFLICT', message: 'alreadyInvited' });
         const id = uuidv7();
+        const expires = invitationExpiry().toISOString();
         await tx.execute(sql`insert into invitation (id, org_id, email, org_role, invited_by, expires_at)
-                             values (${id}, app.org_id(), ${input.email}, ${input.role}, app.user_id(), ${invitationExpiry().toISOString()})`);
-        return { id, link: `${ctx.config.APP_ORIGIN}/invite/${id}` };
+                             values (${id}, app.org_id(), ${input.email}, ${input.role}, app.user_id(), ${expires})`);
+        return { id, link: `${ctx.config.APP_ORIGIN}/invite/${id}`, worksUntil: dayOnCalendar(expires.slice(0, 10), todayIn('UTC'), todayIn('UTC', ctx.config.ALMODEER_TODAY)) };
       }),
     ),
 
@@ -187,7 +196,8 @@ export const organisationRouter = router({
 
   /**
    * Organisation → Templates → Projects, for owners and admins: the organisation's project templates,
-   * active and retired, with who made each and from which project. They are saved from the project.
+   * active and retired, with who made each, from which project, and what it holds: never a date or a person,
+   * for a template has none. They are saved from the project.
    */
   projectTemplates: orgProcedure.query(({ ctx }) =>
     ctx.run(async (tx) => {
@@ -195,8 +205,10 @@ export const organisationRouter = router({
       const templates = (
         await tx.execute<{
           id: string; name: string; line: string | null; approach: DeliveryApproach; status: 'active' | 'retired'; made_at: Date; made_by: string | null;
-          made_from: string | null; rows: number; cadence: 'sprints' | 'flow' | null;
-        }>(sql`select t.id, t.name, t.line, t.approach, t.setup->>'cadence' as cadence, t.status, t.made_at, u.name as made_by, p.name as made_from, jsonb_array_length(t.outline) as rows
+          made_from: string | null; cadence: 'sprints' | 'flow' | null; sprint_weeks: number | null; done_lines: string[] | null;
+          outline: { name: string; level: number; kind: 'task' | 'epic'; duration: number }[]; links: number;
+        }>(sql`select t.id, t.name, t.line, t.approach, t.setup->>'cadence' as cadence, (t.setup->>'sprintWeeks')::integer as sprint_weeks, t.setup->'definitionOfDone' as done_lines,
+                      t.status, t.made_at, u.name as made_by, p.name as made_from, t.outline, jsonb_array_length(t.links) as links
                from project_template t left join app_user u on u.id = t.made_by left join project p on p.id = t.made_from
                where t.org_id = app.org_id() order by t.status, t.name, t.id`)
       ).rows;
@@ -212,7 +224,7 @@ export const organisationRouter = router({
           madeBy: t.made_by ?? '',
           madeFrom: t.made_from,
           madeOn: dayOnCalendar(new Date(t.made_at).toISOString().slice(0, 10), realToday, today),
-          rows: t.rows,
+          holds: { ...templateHolds(t.outline), links: t.links, sprintWeeks: t.sprint_weeks, doneLines: t.done_lines ?? [] },
         })),
       };
     }),

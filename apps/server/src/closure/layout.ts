@@ -50,6 +50,64 @@ export interface PackDocView {
   certificate: { text: string; answerBy: string; forParty: string; handedFor: string; manager: string | null; fields: string[] };
 }
 
+/** How a pack was answered, as its certificate and its file say it. */
+export interface PackAnswered {
+  outcome: 'signed' | 'declined';
+  via: 'app' | 'paper' | null;
+  on: string;
+  /** Who accepted it in the app, and their role. On paper the signature says who. */
+  by: string | null;
+  role: string | null;
+  /** The exceptions of an acceptance, or the reason of a return. */
+  reason: string | null;
+}
+
+/**
+ * The pack as the page draws it: the same records that `PackDocView` says in lines, whole. Whoever is outside gets no more than
+ * those lines say: nothing that was taken out, nor by whom, and not which of the files they had not seen before.
+ */
+export interface PackSheetOf {
+  number: number;
+  from: string;
+  to: string;
+  project: string;
+  agreement: string | null;
+  preparedOn: string;
+  preparedBy: string;
+  manager: { name: string; role: string | null } | null;
+  answerBy: string;
+  milestones: ClosurePackContent['milestones'];
+  items: (Pick<ClosurePackContent['items'][number], 'type' | 'id' | 'title' | 'description' | 'kind' | 'label' | 'version' | 'versions' | 'lifecycle' | 'datedOn' | 'flagged'> & { copyHeld: boolean | null })[];
+  /** None where every line of the part was taken out, so the pack has no such part. `out`: who took the line out. */
+  payments: (Omit<ClosurePackContent['payments'][number], 'percentage' | 'clause'> & { percentage: number | null; clause: string | null; out: string | null })[] | null;
+  open: (ClosurePackContent['open'][number] & { out: string | null })[] | null;
+}
+
+export function packSheet(content: ClosurePackContent, { outside }: { outside: boolean }): PackSheetOf {
+  const gone = new Map(content.removed.map((r) => [r.id, r.by]));
+  const kept = <T extends { id: string }>(lines: readonly T[]) => {
+    const all = lines.map((l) => ({ ...l, out: gone.get(l.id) ?? null }));
+    if (!outside) return all;
+    const left = all.filter((l) => l.out === null);
+    return all.length > 0 && left.length === 0 ? null : left;
+  };
+  return {
+    number: content.number,
+    from: content.organisation,
+    to: content.party.name,
+    project: content.project.name,
+    agreement: content.agreement,
+    preparedOn: content.preparedOn,
+    preparedBy: content.preparedBy,
+    manager: content.manager === null ? null : { name: content.manager, role: content.managerRole ?? null },
+    answerBy: content.answerBy,
+    milestones: content.milestones,
+    items: content.items.map(({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged, copyHeld }) => ({ type, id, title, description, kind, label, version, versions, lifecycle, datedOn, flagged: !outside && flagged, copyHeld: copyHeld ?? null })),
+    payments: kept(content.payments.map((x) => ({ ...x, percentage: x.percentage ?? null, clause: x.clause ?? null }))),
+    open: kept(content.open)?.map((l) => ({ ...l, flagged: !outside && l.flagged })) ?? null,
+  };
+}
+
 const date = (locale: Locale, d: string) => formatDate(locale, d, 'long');
 
 /** The pack's document in one language. `outside` leaves out what only the managers see: removed lines and who wrote the letter. */
@@ -111,8 +169,8 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
     ],
     sections: (opts.outside ? inPack : SECTIONS).map((key) => ({
       key,
-      // Numbered as the party's copy numbers them; one that is not in it has no number.
-      heading: takenOut.has(key) ? w.sections[key] : `${formatNumber(locale, inPack.indexOf(key) + 1)}. ${w.sections[key]}`,
+      // Numbered as the party's copy numbers them, from what was delivered on; one that is not in it has no number.
+      heading: key === 'summary' || takenOut.has(key) ? w.sections[key] : `${formatNumber(locale, inPack.indexOf(key))}. ${w.sections[key]}`,
       takenOut: takenOut.has(key),
       lines: key === 'delivered' ? delivered : key === 'handed' ? handed : key === 'payments' ? payments : key === 'open' ? open : [],
       empty:
@@ -143,11 +201,33 @@ export function layoutPack(content: ClosurePackContent, locale: Locale, opts: { 
   return view;
 }
 
-/** The pack as a file in one language: PDF or Word, through the exports' own renderer. */
-export function packExportDoc(content: ClosurePackContent, locale: Locale): ExportDoc {
+/** A line of the certificate to sign on, or what is written on it. */
+const lineOf = (name: string, value: string | null | undefined) => (value ? `${name}: ${value}` : name);
+
+function certificateBlocks(content: ClosurePackContent, locale: Locale, view: PackDocView, answered: PackAnswered | null): ExportBlock[] {
+  const w = messages(locale).closure.document;
+  const accepted = answered?.outcome === 'signed' ? answered : null;
+  const inApp = accepted?.via === 'app';
+  const said = accepted ? interpolate(w.signedOff[inApp ? 'app' : 'paper'], { date: date(locale, accepted.on) }) : null;
+  const theirs = inApp ? [lineOf(w.name, accepted.by), lineOf(w.role, accepted.role), lineOf(w.accepted, said)] : accepted ? [lineOf(w.signature, said)] : [w.name, w.role, w.signature, w.date];
+  const ours = [lineOf(w.name, content.manager), lineOf(w.role, content.manager && (content.managerRole ?? messages(locale).projectRoles.manager)), ...(accepted ? [] : [w.signature, w.date])];
+  return [
+    { type: 'paragraph', text: view.certificate.text, sources: null },
+    ...(accepted ? [{ type: 'paragraph' as const, text: lineOf(w.exceptions, accepted.reason ?? w.noExceptions), sources: null }] : [{ type: 'paragraph' as const, text: view.certificate.answerBy, sources: null }]),
+    {
+      type: 'signatures',
+      parties: [
+        { heading: view.certificate.forParty, lines: accepted ? theirs : [w.exceptions, ...theirs] },
+        { heading: view.certificate.handedFor, lines: ours },
+      ],
+    },
+  ];
+}
+
+/** The pack as a file in one language: PDF or Word, through the exports' own renderer. Once it was accepted, its certificate says so. */
+export function packExportDoc(content: ClosurePackContent, locale: Locale, answered: PackAnswered | null = null): ExportDoc {
   const view = layoutPack(content, locale, { outside: true, draft: false });
   const m = messages(locale);
-  const w = m.closure.document;
   const cols = m.closure.package.columns;
   const section = (key: PackSectionKey) => view.sections.find((s) => s.key === key);
   const list = (key: PackSectionKey): ExportBlock[] => {
@@ -180,17 +260,7 @@ export function packExportDoc(content: ClosurePackContent, locale: Locale): Expo
     handed: items,
     payments: list('payments'),
     open: list('open'),
-    certificate: [
-      { type: 'paragraph', text: view.certificate.answerBy, sources: null },
-      { type: 'paragraph', text: view.certificate.text, sources: null },
-      {
-        type: 'signatures',
-        parties: [
-          { heading: view.certificate.forParty, lines: [w.exceptions, w.name, w.role, w.signature, w.date] },
-          { heading: view.certificate.handedFor, lines: [view.certificate.manager ? `${w.name}: ${view.certificate.manager}` : w.name, w.signature, w.date] },
-        ],
-      },
-    ],
+    certificate: certificateBlocks(content, locale, view, answered),
   };
   return {
     language: locale,

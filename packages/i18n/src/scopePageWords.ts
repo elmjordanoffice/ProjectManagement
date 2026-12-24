@@ -1,0 +1,148 @@
+/**
+ * The sentences of Scope and quality (docs/ui/pages/roles.md section 18) and of a client request, from what code read and
+ * counted. A name inside one keeps its own direction.
+ */
+import { secondCount } from './counts';
+import { interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
+import { headlines, type HeadlineAt, type HeadlineSaid } from './headlines';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
+import { isolateName, joinList } from './names';
+import { slipDay, slipLateness, type SlipReader } from './slipWords';
+
+export const scopePageWords = (locale: Locale): typeof en.scopePage => (locale === 'ar' ? ar : en).scopePage;
+
+const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A count said as a word up to nine: "Link these two", "Five milestones linked". */
+export const scopeCount = (locale: Locale, plural: Plural, n: number, gender: 'masculine' | 'feminine' = 'masculine'): string => {
+  // Ten is said as a word where the noun before it is, «المعالم العشرة».
+  const ten = locale === 'ar' && n === 10 ? { masculine: 'عشرة', feminine: 'عشر' }[gender] : null;
+  return opening(pluralise(locale, plural, n, { word: ten ?? secondCount(locale, n, gender) }));
+};
+
+/** What somebody wrote, in the marks of the language it is in. */
+export function inMarks(text: string): string {
+  const [opening, closing] = /^[^\p{L}]*\p{Script=Arabic}/u.test(text) ? ['«', '»'] : ['“', '”'];
+  return `${opening}${text}${closing}`;
+}
+
+/** What stands before a clause named inside a sentence, and after it. */
+export function aroundClause(sentence: string): [before: string, after: string] {
+  const [before = '', after = ''] = sentence.split('{clause}');
+  return [before, after];
+}
+
+/** "10 working days". */
+export const scopeWithin = (locale: Locale, { n, unit }: { n: number; unit: keyof typeof en.scopePage.within }): string => pluralise(locale, scopePageWords(locale).within[unit], n);
+
+/** Of the quotes Deputy relies on, how many are in the contract word for word: "3 quotes match the contract, 1 left out". */
+export function quotesMatched(locale: Locale, kept: number, dropped: number): string {
+  const { quotes, quotesOut } = scopePageWords(locale).change;
+  const matched = pluralise(locale, quotes, kept);
+  return dropped > 0 ? pluralise(locale, quotesOut, dropped, { quotes: matched }) : matched;
+}
+
+/** The page's large thing over its deliverables. */
+export function scopeHeadline(at: HeadlineAt, of: { total: number; lacking: number; excused: number; accepted: number; found: number }): HeadlineSaid {
+  if (of.total === 0) return of.found ? headlines.scope.found(at, { n: of.found }) : headlines.scope.none(at);
+  if (of.lacking) return headlines.scope.lack(at, { n: of.lacking });
+  if (of.accepted) return headlines.scope.accepted(at, { n: of.accepted });
+  return of.excused ? headlines.scope.enough(at) : headlines.scope.clear(at);
+}
+
+/** The page's large thing over what the client asked to change. */
+export function changesHeadline(at: HeadlineAt, of: { total: number; waiting: number }): HeadlineSaid {
+  if (of.total === 0) return headlines.changes.none(at);
+  return of.waiting ? headlines.changes.answer(at, { n: of.waiting }) : headlines.changes.clear(at);
+}
+
+/** Where a request stands. */
+export type ChangeStanding =
+  | { is: 'yours'; by: string | null; daysLeft: { n: number; unit: 'working_days' | 'calendar_days' } | null }
+  | { is: 'past'; days: number; by: string }
+  | { is: 'today' | 'client' | 'draft' | 'ready' | 'approved' | 'sent' | 'inScope' }
+  | { is: 'signed' | 'declined' | 'withdrawn'; on: string };
+
+function changeHeadline(at: HeadlineAt, of: ChangeStanding): HeadlineSaid {
+  const { change } = headlines;
+  switch (of.is) {
+    case 'yours':
+      return of.by ? change.yours(at, { by: of.by }) : change.undated(at);
+    case 'past':
+      return change.past(at, { n: of.days });
+    case 'signed':
+    case 'declined':
+    case 'withdrawn':
+      return change[of.is](at, { on: of.on });
+    default:
+      return change[of.is](at);
+  }
+}
+
+/** The line under a request on its own page: "Your answer by 24 March, 10 working days left", or how late it is, or how far it has come. */
+export function changeStands(at: HeadlineAt, of: ChangeStanding): { words: string; late: boolean; more: string | null } {
+  const w = scopePageWords(at.locale).change;
+  const more = of.is === 'yours' && of.daysLeft ? pluralise(at.locale, w.left[of.daysLeft.unit], of.daysLeft.n) : of.is === 'past' ? interpolate(w.due, { day: slipDay(at, of.by) }) : null;
+  return { words: changeHeadline(at, of).lines.join(' '), late: of.is === 'past', more: more && `${at.locale === 'ar' ? '، ' : ', '}${more}` };
+}
+
+/** The offer of the contract's own test: before it is used, and after. */
+export function offerTitle(locale: Locale, names: readonly string[], used: boolean): string {
+  const w = scopePageWords(locale).offer;
+  if (names.length === 1) return opening(interpolate(used ? w.usedOne : w.one, { name: isolateName(locale, names[0]!) }));
+  return scopeCount(locale, used ? w.usedMore : w.more, names.length);
+}
+
+export function offerDone(locale: Locale, names: readonly string[]): string {
+  const w = scopePageWords(locale).offer;
+  return names.length === 1 ? interpolate(w.setOne, { name: isolateName(locale, names[0]!) }) : scopeCount(locale, w.set, names.length);
+}
+
+/** The words on the button, then what it is used for, since a number alone says it only to who sees the rows. */
+export function offerSaid(locale: Locale, names: readonly string[]): string {
+  const { use, useSaid } = scopePageWords(locale).offer;
+  return interpolate(useSaid, { use: scopeCount(locale, use, names.length), names: joinList(locale, names.map((name) => isolateName(locale, name))) });
+}
+
+/** How a deliverable stands to its acceptance, once one of its four steps has begun. */
+export interface DeliverableStanding {
+  checks: number;
+  passed: number;
+  failed: number;
+  settled: boolean;
+  deliveredOn: string | null;
+  reviewEnds: string | null;
+  acceptedOn: string | null;
+  bySilence: boolean;
+  /** The client listed its defects. */
+  returned: boolean;
+  /** Checks not passed though it was accepted, while nobody has said that this is fine. */
+  openWhenAccepted: number;
+}
+
+export function deliverableStands(at: SlipReader, of: DeliverableStanding): string {
+  const { locale } = at;
+  const w = scopePageWords(locale).state;
+  const day = (on: string) => slipDay(at, on, true);
+  if (of.acceptedOn) return of.openWhenAccepted ? pluralise(locale, w.openChecks, of.openWhenAccepted) : interpolate(of.bySilence ? w.silence : w.accepted, { day: day(of.acceptedOn) });
+  if (of.returned) return w.returned;
+  if (of.deliveredOn) return of.reviewEnds ? interpolate(w.answerBy, { day: day(of.deliveredOn), by: day(of.reviewEnds) }) : interpolate(w.delivered, { day: day(of.deliveredOn) });
+  if (of.failed) return pluralise(locale, w.failed, of.failed);
+  if (of.settled) return pluralise(locale, w.passed, of.checks);
+  return of.passed ? pluralise(locale, w.checks, of.checks, { passed: of.passed }) : w.criteria;
+}
+
+/** A share of the fee, as exact as the contract gives it: "20%", "12.5%". */
+export const feeShare = (locale: Locale, share: number): string => new Intl.NumberFormat(intlTag(locale), { style: 'percent', maximumFractionDigits: 2 }).format(share / 100);
+
+/** The day a request is to be weighed by, and how that day was counted; or by how much it has passed. */
+export function weighBy(at: SlipReader, of: { by: string; receivedOn: string; within: { n: number; unit: keyof typeof en.scopePage.within } | null }): { words: string; day: string; late: string | null; counted: string | null } {
+  const { locale, today } = at;
+  const w = scopePageWords(locale).weigh;
+  const day = slipDay(at, of.by);
+  if (of.by < today) return { words: w.byLate, day, late: slipLateness(locale, daysPast(of.by, today)), counted: null };
+  return { words: w.by, day, late: null, counted: of.within ? interpolate(of.receivedOn === today ? w.fromToday : w.from, { days: scopeWithin(locale, of.within) }) : null };
+}
+
+export const daysPast = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);

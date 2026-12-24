@@ -1,18 +1,15 @@
 /**
- * The New project sheet's form (docs/delivery-and-agile.md section 4.2), kept free of components so
- * it can be checked on its own: what each step asks, what is chosen by default, what stops a step
- * from going on, and what is sent to create the project.
+ * A new project as it is filled in (docs/delivery-and-agile.md section 4.2), kept free of components so that it can be
+ * checked on its own: what is known, what the contract gave, what stops a step from going on, and what is sent to create it.
  */
-import { BUILT_IN_TEMPLATES, projectCodeFrom, templateApproach, type ApproachChoice, type BuiltInTemplate, type ProjectRole } from '@almodeer/domain';
+import { projectCodeFrom, type ApproachChoice, type ProjectRole } from '@almodeer/domain';
+import { parseDay } from '../lib/dates';
 
-/** The roles the third step offers: anyone but a second project manager, and no vendor, whose party is added on Team afterwards (section 4.5). */
+/** The roles a person can be added with: anyone but a second project manager, and no vendor, whose party is added on Team afterwards (section 4.5). */
 export const PERSON_ROLES = ['co_manager', 'team', 'sponsor', 'client_rep', 'observer'] as const satisfies readonly ProjectRole[];
 export type PersonRole = (typeof PERSON_ROLES)[number];
 
-/** How the work will run, as step 2 offers it: an approach, or "Decide after the contract is read". */
-export type ApproachPick = ApproachChoice | 'later';
-
-/** One of the organisation's templates, as the sheet lists it. */
+/** One of the organisation's templates, as the page lists it. */
 export interface OrgTemplate {
   id: string;
   name: string;
@@ -35,58 +32,63 @@ export interface FileRow<F> {
   kind: 'contract' | 'annex';
 }
 
-/** The details the reading of the contract can fill in step 2 (section 4.2). */
+/** The details the reading of the contract can fill in (section 4.2). */
 export const DETAIL_KEYS = ['name', 'client', 'startsOn', 'finishesOn'] as const;
 export type DetailKey = (typeof DETAIL_KEYS)[number];
+export type DayKey = 'startsOn' | 'finishesOn';
 
-/** One detail as the reading holds it: its value, and the clause and words of the contract it is quoted from. */
-export interface ContractDetail {
-  value: string;
+/** Words of the contract: the clause they stand in, whole, and the part of it that is quoted. */
+export interface ContractClause {
   clause: string | null;
   quote: string;
+  text: string;
   document: string;
+}
+
+/** One detail as the reading holds it: its value, and the words it is quoted from. */
+export interface ContractDetail extends ContractClause {
+  value: string;
 }
 
 export type ContractDetails = Record<DetailKey, ContractDetail | null>;
 
 export interface NewProjectForm<F = unknown> {
-  /** A built-in template's key, or one of the organisation's templates by id. */
-  template: string;
+  /** One of the organisation's templates, by id. */
+  template: string | null;
   files: FileRow<F>[];
   name: string;
   client: string;
   ourParty: string;
   startsOn: string | null;
   finishesOn: string | null;
+  /** What was typed for a day, until the page is done with it: it may be no day yet. */
+  typedDays: Partial<Record<DayKey, string>>;
   code: string;
   /** Once the person types a code, the name no longer makes it. */
   codeTyped: boolean;
-  approach: ApproachPick | null;
-  /** Once the person picks how the work will run, the template and the contract no longer pick it. */
-  approachPicked: boolean;
-  /** Null for the person creating it; otherwise the member an owner or admin names. */
+  /** Null until the person chooses, which can wait: the contract is read first, and Deputy suggests. */
+  way: ApproachChoice | null;
+  /** Null for the person creating it; otherwise the member an owner or administrator names. */
   managerId: string | null;
   people: PersonRow[];
   clientPart: 'our_side' | 'with_client';
-  /** The details the reading filled, with their clause and quote, until the person changes them: marked "From the contract". */
+  /** The details the reading filled, with the words they stand on, until the person changes them. */
   fromContract: Partial<Record<DetailKey, ContractDetail>>;
 }
 
-export const isBuiltIn = (template: string): template is BuiltInTemplate => (BUILT_IN_TEMPLATES as readonly string[]).includes(template);
-
 export function emptyForm<F>(ourParty: string): NewProjectForm<F> {
   return {
-    template: 'blank',
+    template: null,
     files: [],
     name: '',
     client: '',
     ourParty,
     startsOn: null,
     finishesOn: null,
+    typedDays: {},
     code: '',
     codeTyped: false,
-    approach: null,
-    approachPicked: false,
+    way: null,
     managerId: null,
     people: [],
     clientPart: 'our_side',
@@ -94,87 +96,74 @@ export function emptyForm<F>(ourParty: string): NewProjectForm<F> {
   };
 }
 
-/** The organisation's template the form starts from, if it is one. */
-export const orgTemplateOf = (form: Pick<NewProjectForm, 'template'>, templates: readonly OrgTemplate[]) => templates.find((t) => t.id === form.template) ?? null;
-
-/**
- * The approaches step 2 offers. "Decide after the contract is read" is offered when a contract was
- * added and Deputy is on, because the suggestion comes from the reading. A project made from one of
- * the organisation's templates runs as the template does, so nothing is offered: the template sets it.
- */
-export function offeredApproaches(form: Pick<NewProjectForm, 'template' | 'files'>, deputy: boolean, templates: readonly OrgTemplate[]): ApproachPick[] {
-  if (orgTemplateOf(form, templates)) return [];
-  const later = deputy && form.files.length > 0;
-  return ['step_by_step', 'sprints', 'mixed', 'flow', ...(later ? (['later'] as const) : [])];
+/** Whether anything is here that would be missed. */
+export function isBegun(form: NewProjectForm, ourParty: string): boolean {
+  return JSON.stringify(form) !== JSON.stringify(emptyForm(ourParty));
 }
 
-/**
- * What step 2 chooses by default (section 4.2): "Decide after the contract is read" when a contract
- * was added and Deputy is on; otherwise the template's approach; Blank chooses nothing.
- */
-export function defaultApproach(form: Pick<NewProjectForm, 'template' | 'files'>, deputy: boolean, templates: readonly OrgTemplate[]): ApproachPick | null {
-  const own = orgTemplateOf(form, templates);
-  if (own) return own.approach;
-  if (deputy && form.files.length > 0) return 'later';
-  return isBuiltIn(form.template) ? templateApproach(form.template) : null;
-}
+/** The organisation's template the project starts from, if it is one that is still offered. */
+export const templateOf = (form: Pick<NewProjectForm, 'template'>, templates: readonly OrgTemplate[]) => templates.find((t) => t.id === form.template) ?? null;
 
-/** Applies a change, keeping the defaults in step: the code follows the name until typed, and the approach follows the template and the contract until picked. */
-export function update<F>(form: NewProjectForm<F>, patch: Partial<NewProjectForm<F>>, ctx: { deputy: boolean; templates: readonly OrgTemplate[]; codes: ReadonlySet<string> }): NewProjectForm<F> {
+/** How the work will run: as the template does, where there is one, or as the person chose. Null while it waits. */
+export const wayOf = (form: Pick<NewProjectForm, 'template' | 'way'>, templates: readonly OrgTemplate[]): ApproachChoice | null => templateOf(form, templates)?.approach ?? form.way;
+
+/** Applies a change. The short code follows the name until one is typed. */
+export function update<F>(form: NewProjectForm<F>, patch: Partial<NewProjectForm<F>>, codes: ReadonlySet<string>): NewProjectForm<F> {
   const next = { ...form, ...patch };
-  if (!next.codeTyped) next.code = projectCodeFrom(next.name, ctx.codes) ?? '';
-  const offered = offeredApproaches(next, ctx.deputy, ctx.templates);
-  if (!next.approachPicked || (next.approach !== null && offered.length > 0 && !offered.includes(next.approach))) {
-    next.approach = defaultApproach(next, ctx.deputy, ctx.templates);
-    next.approachPicked = false;
-  }
+  if (!next.codeTyped) next.code = projectCodeFrom(next.name, codes) ?? '';
   return next;
 }
 
+const isDay = (key: DetailKey): key is DayKey => key === 'startsOn' || key === 'finishesOn';
+const isEmpty = (form: NewProjectForm, key: DetailKey) => (isDay(key) ? form[key] === null && !form.typedDays[key]?.trim() : form[key].trim() === '');
+
 /**
- * The reading's details put into step 2 (section 4.2): a field the person has not typed in takes the
- * reading's value, marked "From the contract" with its clause; a field the person typed in keeps what
- * they typed, as the sheet promises. Nothing the reading does not hold is filled.
+ * The reading's details put in: one the person has typed nothing for takes the reading's value, with the words it stands on;
+ * what the person typed stays theirs. Nothing the reading does not hold is filled.
  */
-export function fillFromContract<F>(form: NewProjectForm<F>, details: ContractDetails, ctx: Parameters<typeof update>[2]): NewProjectForm<F> {
+export function fillFromContract<F>(form: NewProjectForm<F>, details: ContractDetails, codes: ReadonlySet<string>): NewProjectForm<F> {
   const patch: Partial<NewProjectForm<F>> = {};
   const marks: Partial<Record<DetailKey, ContractDetail>> = { ...form.fromContract };
   for (const key of DETAIL_KEYS) {
     const found = details[key];
-    const empty = key === 'startsOn' || key === 'finishesOn' ? form[key] === null : form[key].trim() === '';
-    if (!found || !empty) continue;
+    if (!found || !isEmpty(form, key)) continue;
     patch[key] = found.value;
     marks[key] = found;
   }
-  return Object.keys(patch).length === 0 ? form : update(form, { ...patch, fromContract: marks }, ctx);
+  return Object.keys(patch).length === 0 ? form : update(form, { ...patch, fromContract: marks }, codes);
 }
 
-/** A change the person makes to a detail: it becomes theirs, and no longer reads "From the contract". */
-export function typedDetail<F>(form: NewProjectForm<F>, key: DetailKey): Pick<NewProjectForm<F>, 'fromContract'> {
-  const { [key]: _gone, ...rest } = form.fromContract;
-  return { fromContract: rest };
+/** What the person writes in a detail: it is theirs from then on, and no longer the contract's. */
+export function typed<F>(form: NewProjectForm<F>, key: DetailKey, text: string): Partial<NewProjectForm<F>> {
+  const { [key]: _gone, ...fromContract } = form.fromContract;
+  return isDay(key) ? { [key]: parseDay(text), typedDays: { ...form.typedDays, [key]: text }, fromContract } : { [key]: text, fromContract };
 }
 
-/** Whether the work will run in sprints, so step 3 asks whether the client takes part. */
-export const runsInSprints = (form: Pick<NewProjectForm, 'approach'>) => form.approach === 'sprints' || form.approach === 'mixed';
+/** Whether the work will run in sprints, so the client can take part in them. */
+export const runsInSprints = (way: ApproachChoice | null) => way === 'sprints' || way === 'mixed';
 
-export type AboutProblem = 'nameNeeded' | 'codeNeeded' | 'finishBeforeStart' | 'approachNeeded';
+export type AboutProblem = 'nameNeeded' | 'codeNeeded' | 'codeShort' | 'codeTaken' | 'dayUnread' | 'finishBeforeStart';
 
-/** What stops step 2 from going on, field by field. */
-export function aboutProblems(form: NewProjectForm): Partial<Record<'name' | 'code' | 'finishesOn' | 'approach', AboutProblem>> {
-  const problems: Partial<Record<'name' | 'code' | 'finishesOn' | 'approach', AboutProblem>> = {};
+/** What the details still lack, field by field. */
+export function aboutProblems(form: NewProjectForm, codes: ReadonlySet<string>): Partial<Record<'name' | 'code' | DayKey, AboutProblem>> {
+  const problems: ReturnType<typeof aboutProblems> = {};
   if (!form.name.trim()) problems.name = 'nameNeeded';
-  if (!/^[A-Z]{2,5}$/.test(form.code)) problems.code = 'codeNeeded';
+  if (!form.code) problems.code = 'codeNeeded';
+  else if (!/^[A-Z]{2,5}$/.test(form.code)) problems.code = 'codeShort';
+  else if (codes.has(form.code)) problems.code = 'codeTaken';
+  for (const key of ['startsOn', 'finishesOn'] as const) if (form[key] === null && form.typedDays[key]?.trim()) problems[key] = 'dayUnread';
   if (form.startsOn && form.finishesOn && form.finishesOn < form.startsOn) problems.finishesOn = 'finishBeforeStart';
-  if (form.approach === null) problems.approach = 'approachNeeded';
   return problems;
 }
+
+/** A person's side: the client's representatives are the client's, and everyone else is ours. */
+export const sideOfRole = (role: PersonRole): 'ours' | 'theirs' => (role === 'client_rep' ? 'theirs' : 'ours');
 
 export type PersonProblem = 'personNeedsName' | 'emailInvalid' | 'duplicateEmail' | 'clientNeeded';
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-/** What stops step 3, person by person: a name, a valid email when given, one person per email, and a client for its representatives. */
+/** What is wrong with a person of the list: a name, an address that is one and is theirs alone, and a client for its representatives. */
 export function peopleProblems(form: NewProjectForm, me: { email: string }): Record<string, PersonProblem> {
   const problems: Record<string, PersonProblem> = {};
   const seen = new Set([me.email.toLowerCase()]);
@@ -189,9 +178,13 @@ export function peopleProblems(form: NewProjectForm, me: { email: string }): Rec
   return problems;
 }
 
-/** What is sent to create the project. People are sent only when the person creating it manages it: someone else named adds their own team. */
-export function createInput(form: NewProjectForm, language: 'en' | 'ar') {
-  const own = form.managerId === null;
+/**
+ * What is sent to create the project. A way of working is one of the built-in templates too, which brings its sprints, its
+ * board and its first line of what done means. People are sent only when the person creating it manages it: someone else named
+ * adds their own team.
+ */
+export function createInput(form: NewProjectForm, templates: readonly OrgTemplate[], language: 'en' | 'ar') {
+  const way = wayOf(form, templates);
   return {
     name: form.name.trim(),
     code: form.code,
@@ -199,13 +192,11 @@ export function createInput(form: NewProjectForm, language: 'en' | 'ar') {
     ourParty: form.ourParty.trim() || null,
     startsOn: form.startsOn,
     finishesOn: form.finishesOn,
-    template: form.template,
-    approach: form.approach ?? 'step_by_step',
+    template: templateOf(form, templates)?.id ?? form.way ?? 'blank',
+    approach: way ?? ('later' as const),
     managerId: form.managerId,
-    clientPart: runsInSprints(form) ? form.clientPart : ('our_side' as const),
-    people: own
-      ? form.people.map((p) => ({ name: p.name.trim(), email: p.email.trim().toLowerCase() || null, roleTitle: p.roleTitle.trim() || null, role: p.role }))
-      : [],
+    clientPart: runsInSprints(way) ? form.clientPart : ('our_side' as const),
+    people: form.managerId === null ? form.people.map((p) => ({ name: p.name.trim(), email: p.email.trim().toLowerCase() || null, roleTitle: p.roleTitle.trim() || null, role: p.role })) : [],
     language,
   };
 }

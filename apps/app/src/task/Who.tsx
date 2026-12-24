@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { corners } from '@almodeer/tokens';
-import { Act, Acts, Field, Filter } from '../kit/parts';
+import { Act, Acts, Field, Filter, useGrows } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { heardAs } from '../kit/Heard';
@@ -29,6 +29,7 @@ export function Who() {
   const trpc = useTRPC();
   const actions = usePlanActions();
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const [query, setQuery] = useState('');
   const can = canEdit && !task.summary;
   const busy = useQuery(trpc.plan.busy.queryOptions({ taskId: task.id }, { enabled: can }));
@@ -71,7 +72,7 @@ export function Who() {
           {all && !found.length ? <Words tone="mute">{w.fill(w.order.unfound, { query: query.trim() })}</Words> : null}
           {!all && others.length > FACES ? (
             <Acts>
-              <Act small onPress={() => setAll(true)}>
+              <Act small onPress={() => grows(() => setAll(true))}>
                 {s.add}
               </Act>
             </Acts>

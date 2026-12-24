@@ -101,6 +101,8 @@ export interface PortfolioRow {
   since: string | null;
   /** "Last changed": the project's day the status was worked out for, and the moment it was recorded. */
   updated: { on: string; at: string } | null;
+  /** The project's own first day, where someone has set it. */
+  startsOn: string | null;
   contract: string | null;
   likely: string | null;
   /** The day the milestone carrying the contract date was done; null while it is not. */
@@ -137,6 +139,7 @@ type ProjectRow = {
   approach: DeliveryApproach;
   chosen_at: Date | null;
   cadence: 'sprints' | 'flow' | null;
+  starts_on: string | null;
   finishes_on: string | null;
   time_zone: string;
   client: string | null;
@@ -147,7 +150,7 @@ type ProjectRow = {
 async function activeProjects(tx: Tx): Promise<ProjectRow[]> {
   return (
     await tx.execute<ProjectRow>(
-      sql`select p.id, p.name, p.code, p.identity, p.phase, p.approach, p.approach_chosen_at as chosen_at, app.work_cadence(p.id) as cadence, p.finishes_on::text, p.time_zone,
+      sql`select p.id, p.name, p.code, p.identity, p.phase, p.approach, p.approach_chosen_at as chosen_at, app.work_cadence(p.id) as cadence, p.starts_on::text, p.finishes_on::text, p.time_zone,
                  (select pa.name from party pa where pa.project_id = p.id and pa.kind = 'client' order by pa.created_at limit 1) as client,
                  exists (select 1 from project_member pm where pm.project_id = p.id and pm.role = 'manager') as managed
           from project p where p.org_id = app.org_id() and p.archived_at is null order by p.name, p.id`,
@@ -223,6 +226,7 @@ async function rowOf(reader: Reader, p: ProjectRow, benefits: ReadonlyMap<string
         status: status?.status ?? null,
         since: status?.since ?? null,
         updated: status?.updated ?? null,
+        startsOn: p.starts_on,
         contract: p.finishes_on,
         likely,
         doneOn: figures?.key_done_on ?? null,

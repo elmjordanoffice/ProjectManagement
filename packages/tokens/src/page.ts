@@ -19,10 +19,16 @@ export const columns: Record<Frame, { start: number; end: number; gutter: number
   phone: { start: 20, end: 20, gutter: 16, max: 1560 },
 };
 
-/** The width a page's content gets in a window. */
-export function contentWidth(width: number, railed = false): number {
-  const c = columns[frameOf(width, railed)];
-  return Math.min(width - c.start - c.end, c.max);
+/** The same for a page with none of the bars round it: signing in, and starting a project. */
+export const aloneColumns: Record<LayoutClass, (typeof columns)[Frame]> = {
+  desktop: { start: 40, end: 40, gutter: 24, max: 1120 },
+  tablet: { start: 32, end: 32, gutter: 24, max: 1120 },
+  phone: { start: 20, end: 20, gutter: 16, max: 1120 },
+};
+
+/** The width a page's content gets in a window, between the columns it stands in. */
+export function contentWidth(width: number, { start, end, max }: (typeof columns)[Frame] = columns[frameOf(width)]): number {
+  return Math.min(width - start - end, max);
 }
 
 /** A page is arranged in two or three columns from this width of its own content, in one below. Divide the width by the text's scale first. */

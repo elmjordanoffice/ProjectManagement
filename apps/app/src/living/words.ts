@@ -36,14 +36,6 @@ export function workingDaysWords(locale: Locale, m: Messages, weekdays: readonly
   return listOf(locale, days.map((d) => weekdayName(locale, d)), 'conjunction');
 }
 
-/** The header line: "Working days: Sunday to Thursday. Holidays entered on the plan's calendar: none." */
-export function calendarLine(locale: Locale, m: Messages, weekdays: readonly number[], holidays: number): string {
-  return interpolate(m.dates.calendarLine, {
-    days: workingDaysWords(locale, m, weekdays),
-    holidays: holidays === 0 ? m.dates.holidaysNone : new Intl.NumberFormat(intlTag(locale)).format(holidays),
-  });
-}
-
 /** "6.2 and B.3", "15 June 2027 or 22 June 2027": a list joined as the language joins one. */
 export function listOf(locale: Locale, items: readonly string[], type: 'conjunction' | 'disjunction'): string {
   if (typeof Intl.ListFormat === 'function') return new Intl.ListFormat(intlTag(locale), { style: 'long', type }).format([...items]);
@@ -147,40 +139,6 @@ export function rowTitle(m: Messages, row: Pick<CalendarRow, 'label' | 'source' 
   return row.label;
 }
 
-/**
- * What the clause of a row not sorted yet reads as, by the grammar the rule sheet proposes with: "The clause
- * reads as 24 February 2027, already passed. Not confirmed." It is a reading, and dates nothing.
- */
-export function readsAs(locale: Locale, m: Messages, o: Pick<Occurrence, 'on' | 'candidates' | 'nonWorking'>, today: string): string | null {
-  if (!o.on) return null;
-  const date = o.candidates && o.candidates.length > 1 ? occurrenceWords(locale, m, o)! : longDay(locale, o.on);
-  return interpolate(o.on < today ? m.dates.readsPassed : m.dates.reads, { date });
-}
-
-/**
- * What a row's date line says, and the rule beneath it when there is one. A dated row shows its date.
- * Under "When it happens", a review window or a payment due date whose event is recorded shows the
- * date it gives, with its rule as the second line; a rule still waiting for its event, and a duty
- * with no date, show the rule as a sentence. A row not sorted yet says why it has no date, and what its
- * clause reads as (`reading`) when it reads as one.
- */
-export function rowWhen(
-  locale: Locale,
-  m: Messages,
-  row: Pick<CalendarRow, 'group' | 'needs' | 'rule' | 'occurrence'>,
-  tasks: ReadonlyMap<string, string> = new Map(),
-  reading: string | null = null,
-): { when: string; rule: string | null } {
-  if (row.group === 'needs_a_date') return { when: row.needs ? m.dates.needs[row.needs] : m.dates.needs.rule, rule: reading };
-  const dated = row.occurrence ? occurrenceWords(locale, m, row.occurrence) : null;
-  const sentence = row.rule ? ruleWords(locale, m, row.rule, tasks) : null;
-  // Beside "Done" or "Delivered", the contract's date is said to be the date it was due, never read as the day it was done.
-  if (dated && (row.occurrence?.mark || row.occurrence?.delivered)) return { when: interpolate(m.dates.dueWas, { date: dated }), rule: sentence };
-  if (row.group === 'when_it_happens' && dated) return { when: dated, rule: sentence };
-  if (row.group === 'when_it_happens' || row.group === 'always') return { when: sentence ?? m.dates.words.always, rule: null };
-  return { when: dated ?? m.dates.words.missing, rule: null };
-}
-
 /** What a marked row says of itself: "Done 28 October 2026", "Done" with no day recorded, or "Not needed". */
 export function markWords(locale: Locale, m: Messages, mark: NonNullable<Occurrence['mark']>): string {
   return mark.status === 'done' ? doneText(locale, mark.on) : m.dates.marked[mark.status];
@@ -190,21 +148,6 @@ export function markWords(locale: Locale, m: Messages, mark: NonNullable<Occurre
 export function stateWords(locale: Locale, m: Messages, o: Pick<Occurrence, 'mark' | 'delivered'>): string | null {
   if (o.mark) return markWords(locale, m, o.mark);
   return o.delivered ? deliveredText(locale, o.delivered) : null;
-}
-
-/**
- * What a row says about its reminder: none for a date that fell before its rule was confirmed, and a
- * warning for one that passed unmarked. A rule set to remind no days ahead says nothing more. A
- * payment due date or a plan milestone has no rule of its own; it takes the default reminder, and its
- * row says when that starts, as every row under "Later" does.
- */
-export function reminderWords(locale: Locale, m: Messages, row: Pick<CalendarRow, 'rule' | 'occurrence'>): { text: string; late?: boolean } | null {
-  const o = row.occurrence;
-  if (!o || o.mark || o.delivered) return null;
-  if (o.state === 'earlier') return { text: m.dates.noReminder };
-  if (o.state === 'passed') return { text: m.dates.passed, late: true };
-  if (o.remindFrom && (!row.rule || row.rule.remindDays > 0)) return { text: interpolate(m.dates.reminderFrom, { date: fullDay(locale, o.remindFrom) }) };
-  return null;
 }
 
 /** "March 2027": the heading of a month under "Later". */

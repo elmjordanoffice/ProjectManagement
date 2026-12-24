@@ -1,3 +1,5 @@
-import CompareScreen from '../../../../src/whatIf/CompareScreen';
+import WhatIfScreen from '../../../../src/whatIf/WhatIfScreen';
 
-export default CompareScreen;
+export default function WhatIfSideBySide() {
+  return <WhatIfScreen view="side" />;
+}

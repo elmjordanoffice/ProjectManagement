@@ -6,11 +6,11 @@
  */
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import type { ApproachChoice } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { managesRegisters } from '../registers/views';
+import { EVERY_LESSON } from './place';
 
 export type OrgLessons = AppRouterOutputs['lessons']['organisation'];
 export type OrgLesson = OrgLessons['lessons'][number];
@@ -25,17 +25,10 @@ export function useReadsKnowledge(): boolean {
   return orgRole !== null && orgRole !== 'guest';
 }
 
-export interface LessonFilters {
-  words: string | null;
-  tag: string | null;
-  client: string | null;
-  approach: ApproachChoice | null;
-}
-
-export function useOrgLessons(filters: LessonFilters) {
+export function useOrgLessons() {
   const trpc = useTRPC();
   const reads = useReadsKnowledge();
-  return useQuery(trpc.lessons.organisation.queryOptions(filters, { enabled: reads, placeholderData: (previous) => previous }));
+  return useQuery(trpc.lessons.organisation.queryOptions(EVERY_LESSON, { enabled: reads }));
 }
 
 export function useOrgLesson(lessonId: string | null) {
