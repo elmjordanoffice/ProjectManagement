@@ -264,7 +264,11 @@ export const scopePageEn = {
     more: plural({ one: '1 more clause on the scope', other: '{count} more clauses on the scope' }),
     fewer: 'Fewer',
     deputy: 'What Deputy makes of it',
+    readWhy: 'Why',
     relies: 'It relies on',
+    /** Of the quotes Deputy relies on: how many are in the contract word for word, and how many were not and are left out. */
+    quotes: plural({ one: '1 quote matches the contract', other: '{count} quotes match the contract' }),
+    quotesOut: plural({ one: '{quotes}, 1 left out', other: '{quotes}, {count} left out' }),
     agreed: 'How a change is agreed',
     askAgain: 'Ask Deputy to read it again',
     answer: 'Your answer',

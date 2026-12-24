@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aroundClause, changeHeadline, changesHeadline, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
+import { aroundClause, changeHeadline, changesHeadline, deliverableStands, feeShare, inMarks, offerDone, offerSaid, offerTitle, quotesMatched, scopeCount, scopeHeadline, scopePageWords, scopeWithin, weighBy, type DeliverableStanding } from './scopePageWords';
 
 const TODAY = '2027-03-10';
 const plain = (text: string) => text.replaceAll('\u00a0', ' ').replace(/[\u2066-\u2069]/g, '');
@@ -82,6 +82,13 @@ describe('the words of a request', () => {
     expect(weighBy(EN, { by: '2027-03-22', receivedOn: '2027-03-08', within: null }).counted).toBeNull();
     const past = weighBy(EN, { by: '2027-03-07', receivedOn: '2027-02-21', within });
     expect([past.words, plain(past.late ?? ''), past.counted]).toEqual(['It was to be weighed by {day}, {late}', '3 days late', null]);
+  });
+
+  it('say how many of the quotes Deputy relies on are in the contract', () => {
+    expect(quotesMatched('en', 3, 1)).toBe('3 quotes match the contract, 1 left out');
+    expect(quotesMatched('en', 1, 0)).toBe('1 quote matches the contract');
+    expect(quotesMatched('ar', 3, 1)).toBe('3 اقتباسات تطابق العقد، واستُبعد واحد');
+    expect(quotesMatched('ar', 2, 2)).toBe('اقتباسان يطابقان العقد، واستُبعد اثنان');
   });
 
   it('name where one stands on its own page', () => {

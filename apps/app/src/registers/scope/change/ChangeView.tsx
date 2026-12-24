@@ -49,8 +49,8 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
   const assessing = request.status === 'assessing';
   // What Deputy makes of it helps the answer, so it comes before one; until it has read it, the answer comes first.
   const readFirst = assessing && !!page.reading;
-  const deputy = <Reading page={page} readOnly={readOnly} onAsk={acts.askDeputy} />;
   const phone = layout === 'phone';
+  const deputy = <Reading page={page} readOnly={readOnly} folds={phone && assessing} onAsk={acts.askDeputy} />;
   const at = { locale, today };
   const close = () => setOpen(null);
   const come = [
@@ -65,23 +65,25 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
         top={
           <>
             <LargeThing says={changeHeadline(at, standingOf(page))} />
-            <View style={{ marginTop: phone ? 20 : 28, gap: 6, maxWidth: 760 }}>
+            <View style={{ marginTop: phone ? 16 : 28, gap: phone ? 2 : 6, maxWidth: 760 }}>
               <Words as="name" heading={2} record="whole">
                 {inMarks(request.request)}
               </Words>
-              <Words as="note" tone="mute">
-                {come.filter(Boolean).join(' · ')}
-              </Words>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18 }}>
+                <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
+                  {come.filter(Boolean).join(' · ')}
+                </Words>
+                {assessing && !readOnly ? (
+                  <Act small onPress={() => setOpen('words')}>
+                    {w.ask.words}
+                  </Act>
+                ) : null}
+              </View>
               {assessing ? <WeighBy request={request} edge={edge} today={today} onDay={readOnly || request.assessRule ? undefined : () => setOpen('day')} /> : null}
-              {assessing && !readOnly ? (
-                <Act small onPress={() => setOpen('words')}>
-                  {w.ask.words}
-                </Act>
-              ) : null}
             </View>
-            <View style={{ marginTop: phone ? 26 : 36 }}>
+            <View style={{ marginTop: phone ? 16 : 36 }}>
               <Two apart={44}>
-                <View style={{ gap: phone ? 28 : 36 }}>
+                <View style={{ gap: phone ? (assessing ? 14 : 28) : 36 }}>
                   {said}
                   {document || request.status === 'drafted' ? <PaperStands seen={seen} acts={acts} onOpen={setOpen} tell={tell} /> : null}
                   {readFirst ? deputy : null}

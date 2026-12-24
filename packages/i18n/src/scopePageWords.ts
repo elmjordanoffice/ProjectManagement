@@ -36,6 +36,13 @@ export function aroundClause(sentence: string): [before: string, after: string] 
 /** "10 working days". */
 export const scopeWithin = (locale: Locale, { n, unit }: { n: number; unit: keyof typeof en.scopePage.within }): string => pluralise(locale, scopePageWords(locale).within[unit], n);
 
+/** Of the quotes Deputy relies on, how many are in the contract word for word: "3 quotes match the contract, 1 left out". */
+export function quotesMatched(locale: Locale, kept: number, dropped: number): string {
+  const { quotes, quotesOut } = scopePageWords(locale).change;
+  const matched = pluralise(locale, quotes, kept);
+  return dropped > 0 ? pluralise(locale, quotesOut, dropped, { quotes: matched }) : matched;
+}
+
 /** The page's large thing over its deliverables. */
 export function scopeHeadline(at: HeadlineAt, of: { total: number; lacking: number; excused: number; accepted: number; found: number }): HeadlineSaid {
   if (of.total === 0) return of.found ? headlines.scope.found(at, { n: of.found }) : headlines.scope.none(at);
