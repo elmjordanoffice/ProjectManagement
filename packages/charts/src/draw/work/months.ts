@@ -30,6 +30,10 @@ export interface MonthsLaid {
 const ORDER = ['done', 'late', 'risk', 'open'] as const;
 
 const EACH = 24;
+/** The room of a stone with what parts it from its number and from the next one, at the size it is drawn in. */
+const STONE = 26;
+/** How far such a stone may give way before the row does. */
+const SMALLEST = 0.7;
 
 export function layMonths(room: WorkRoom, { today, items, contract, monthName }: MonthsData): MonthsLaid {
   const { width, scale: k, small, note } = room;
@@ -52,22 +56,28 @@ export function layMonths(room: WorkRoom, { today, items, contract, monthName }:
   const step = Math.min(EACH * k, (width - nameW - 8) / full);
 
   if (full > most.stones || (rows ? step < 17 : width / items.length < 15)) {
-    const line = Math.max(34 * k, note + 12);
-    const col = Math.min(96 * k, (width - nameW) / ORDER.length);
+    const number = estimateTextWidth(String(Math.max(...groups.flatMap((g) => ORDER.map((state) => g.items.filter((x) => x.state === state).length)))), 16 * k);
+    // The stones give way to the numbers, down to a size. Where that isn't enough, in large letters on a phone, each month's numbers stand under its name.
+    const under = (width - nameW) / ORDER.length < STONE * SMALLEST * k + number;
+    const from = under ? 0 : nameW;
+    const col = Math.min(96 * k, (width - from) / ORDER.length);
+    const s = Math.min(k, (col - number) / STONE);
+    const line = Math.max(34 * k, note + 12) + (under ? note : 0);
     let y = 4;
     for (const g of groups) {
       const middle = y + note / 2;
-      places.push({ key: `name:${g.month}`, s: 0, y: middle, w: nameW, mid: true });
+      const counted = middle + (under ? note : 0);
+      places.push({ key: `name:${g.month}`, s: 0, y: middle, w: under ? width : nameW, mid: true });
       ORDER.forEach((state, i) => {
         if (!g.items.some((x) => x.state === state)) return;
-        const x = nameW + i * col + 10;
-        shapes.push(stone(state, x, middle + marks.stone.flat[1] * 0.6 * k, k));
-        places.push({ key: `count:${g.month}:${state}`, s: x + 14 * k, y: middle, w: col - 26 * k, mid: true });
+        const x = from + i * col + 10 * s;
+        shapes.push(stone(state, x, counted + marks.stone.flat[1] * 0.6 * s, s));
+        places.push({ key: `count:${g.month}:${state}`, s: x + 14 * s, y: counted, w: col - 24 * s, mid: true });
       });
       if (g.month === today.slice(0, 7)) shapes.push({ d: down(nameW - 8, middle - note / 2, middle + note / 2), ...now });
       y += line;
     }
-    return { height: y - (line - note) + 4, shapes, places };
+    return { height: y - (line - note * (under ? 2 : 1)) + 4, shapes, places };
   }
 
   if (rows) {
