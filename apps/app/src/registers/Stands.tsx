@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import { correctionWords } from '@almodeer/i18n';
 import { Act, useLook, Words } from '../kit';
-import type { Correction } from './useCorrection';
+import { errorCode } from '../lib/trpc';
+import { useCorrection, type Correction } from './useCorrection';
 
 /** What a panel calls each of its fields, and what the record says there now, in words; null for nothing. */
 export type Named<D extends object> = Record<keyof D, { label: string; said: string | null }>;
@@ -37,3 +38,18 @@ export function useStands<D extends object>(correction: Correction<D>, named: Na
 }
 
 export type Stands<D extends object> = ReturnType<typeof useStands<D>>;
+
+/** Both at once, for a panel that writes over one record: what is written, and what stands under it where somebody else changed that. */
+export function useWrittenOver<D extends object>(version: number, now: D, named: Named<D>) {
+  const correction = useCorrection(version, now);
+  return {
+    ...correction,
+    ...useStands(correction, named),
+    /** For a change that the server refused: where somebody else's came first, the person is told what it was. */
+    failed: (error: unknown) => {
+      if (errorCode(error) === 'changedElsewhere') correction.refused();
+    },
+  };
+}
+
+export type WrittenOver<D extends object> = ReturnType<typeof useWrittenOver<D>>;

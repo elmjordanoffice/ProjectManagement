@@ -3,23 +3,27 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, STAGES, type SettableLifecycle, type Stage } from '@almodeer/domain';
-import { documentsPageWords, filePageWords, interpolate, isolateName } from '@almodeer/i18n';
+import { documentsPageWords, filePageWords, interpolate, isolate, isolateName, joinList, slipDay } from '@almodeer/i18n';
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh, type ArchiveFile } from '../../archive/data';
 import { Acts, Choices, DayField, Field, Go, NotSaved, Panel, PickField, useLanding, useLook, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
 import { pickDocument, type PickedFile } from '../../lib/files';
+import { useWrittenOver, type WrittenOver } from '../../registers/Stands';
+import { useProject } from '../../screens/hooks';
 import { dropped } from '../AddPanel';
 import { ROLES, StateChoice, TagsField, Ticks, useKeptFields, WordsField, type Role } from '../FileFields';
+import { alike, detailsOf, type FileChange, type FileDetails } from './change';
 import type { Seer } from './seers';
 import { SeerFace } from './SeerFace';
-import { detailsOf, type FileChange, type FileSteps } from './useFileSteps';
+import type { FileSteps } from './useFileSteps';
 
-interface Change {
+interface Change<D extends object> {
   title: string;
   steps: FileSteps;
-  /** What is chosen now, and what stood before; nothing while they are the same. */
-  to: FileChange | null;
-  was: FileChange | null;
+  /** What is chosen, over what the file says now. */
+  form: WrittenOver<D>;
+  /** What a change is once it is sent, from all of it and from the part that is new. */
+  as: (all: D, part: Partial<D>) => FileChange | null;
   go: string;
   said: string;
   /** What is missing before it can be kept. */
@@ -28,8 +32,13 @@ interface Change {
   children: ReactNode;
 }
 
-function ChangePanel({ title, steps, to, was, go, said, needs = null, onClose, children }: Change) {
+function ChangePanel<D extends object>({ title, steps, form, as, go, said, needs = null, onClose, children }: Change<D>) {
   const { locale } = useLook();
+  const part = form.changed;
+  const before = Object.fromEntries(Object.keys(part).map((key) => [key, form.stands[key as keyof D]])) as Partial<D>;
+  const to = Object.keys(part).length ? as(form.draft, part) : null;
+  const save = () =>
+    to && steps.mutate({ to, was: as(form.stands, before), version: form.version, said }, { onSuccess: onClose, onError: form.failed });
   return (
     <Panel
       open
@@ -38,7 +47,7 @@ function ChangePanel({ title, steps, to, was, go, said, needs = null, onClose, c
       title={title}
       foot={
         <Acts>
-          <Go waiting={steps.isPending} notYet={needs ?? (to ? null : filePageWords(locale).same)} onPress={() => to && steps.mutate({ to, was, said }, { onSuccess: onClose })}>
+          <Go waiting={steps.isPending} notYet={needs ?? (to ? null : filePageWords(locale).same)} onPress={save}>
             {go}
           </Go>
         </Acts>
@@ -46,7 +55,7 @@ function ChangePanel({ title, steps, to, was, go, said, needs = null, onClose, c
     >
       <View style={{ gap: 24 }}>
         {children}
-        {steps.error ? <NotSaved error={steps.error} /> : null}
+        {steps.error ? <NotSaved error={steps.error} why={form.why} /> : null}
       </View>
     </Panel>
   );
@@ -58,20 +67,25 @@ interface Of {
   onClose: () => void;
 }
 
-const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+const isRole = (id: string): id is Role => (ROLES as readonly string[]).includes(id);
 
 export function SeersPanel({ f, seers, steps, onClose }: Of & { seers: readonly Seer[] }) {
   const { locale } = useLook();
   const w = filePageWords(locale).who;
   const before = f.sharing ?? { roles: [], parties: [] };
-  const [on, setOn] = useState<readonly string[]>([...before.roles, ...before.parties]);
-  const isRole = (id: string): id is Role => (ROLES as readonly string[]).includes(id);
-  const now = { is: 'sharing' as const, roles: on.filter(isRole), parties: on.filter((id) => !isRole(id)) };
-  const changed = !same(now.roles, before.roles) || !same(now.parties, before.parties);
+  const sees = [...before.roles, ...before.parties].sort();
+  const names = seers.flatMap((s) => (sees.includes(s.id) ? [s.name] : []));
+  const form = useWrittenOver(f.version, { sees }, { sees: { label: w.title, said: names.length ? joinList(locale, names) : null } });
+  const on = form.draft.sees;
   return (
-    <ChangePanel title={w.title} steps={steps} to={changed ? now : null} was={{ is: 'sharing', roles: before.roles.filter(isRole), parties: before.parties }} go={w.save} said={w.saved} onClose={onClose}>
+    <ChangePanel title={w.title} steps={steps} form={form} as={(all) => ({ is: 'sharing', roles: all.sees.filter(isRole), parties: all.sees.filter((id) => !isRole(id)) })} go={w.save} said={w.saved} onClose={onClose}>
       <View>
-        <Ticks label={w.title} of={seers.map((s) => ({ id: s.id, words: s.name, record: s.record, face: <SeerFace of={s} />, note: s.note, on: on.includes(s.id) }))} onFlip={(id) => setOn(on.includes(id) ? on.filter((x) => x !== id) : [...on, id])} />
+        <Ticks
+          label={w.title}
+          of={seers.map((s) => ({ id: s.id, words: s.name, record: s.record, face: <SeerFace of={s} />, note: s.note, on: on.includes(s.id) }))}
+          onFlip={(id) => form.set({ sees: (on.includes(id) ? on.filter((x) => x !== id) : [...on, id]).sort() })}
+        />
+        {form.under('sees')}
         <Words as="note" tone="mute" style={{ marginTop: 14 }}>
           {w.lose}
         </Words>
@@ -83,23 +97,25 @@ export function SeersPanel({ f, seers, steps, onClose }: Of & { seers: readonly 
 export function WordsPanel({ f, steps, onClose }: Of) {
   const { locale } = useLook();
   const w = filePageWords(locale).what;
-  const before = detailsOf(f);
-  const form = useKeptFields(before.kind, { description: before.description ?? '' });
-  const said = form.of.description.trim() || null;
+  const add = documentsPageWords(locale).add;
+  const form = useWrittenOver(f.version, { description: f.description ?? '' }, { description: { label: add.lines, said: f.description } });
   // A scan and a picture are found by these words alone, so they are never left without them.
   const needed = f.textState === 'scan' || f.textState === 'image';
   return (
     <ChangePanel
       title={w.title}
       steps={steps}
-      to={said === before.description ? null : { ...before, description: said }}
-      was={before}
+      form={form}
+      as={({ description }) => ({ is: 'details', description: description.trim() || null })}
       go={w.saveWords}
       said={w.savedWords}
-      needs={needed && !said ? documentsPageWords(locale).add.linesFirst : null}
+      needs={needed && !form.draft.description.trim() ? add.linesFirst : null}
       onClose={onClose}
     >
-      <WordsField form={form} needed={needed} />
+      <View>
+        <WordsField form={{ of: form.draft, put: form.set }} needed={needed} now={form.help('description')} />
+        {form.under('description', true)}
+      </View>
     </ChangePanel>
   );
 }
@@ -107,10 +123,14 @@ export function WordsPanel({ f, steps, onClose }: Of) {
 export function TagsPanel({ f, tags, steps, onClose }: Of & { tags: { project: string[]; organisation: string[] } }) {
   const { locale } = useLook();
   const w = filePageWords(locale).what;
-  const form = useKeptFields('other', { tags: f.tags });
+  const form = useWrittenOver(f.version, { tags: f.tags }, { tags: { label: w.tags, said: f.tags.length ? joinList(locale, f.tags.map((tag) => isolate(tag))) : null } });
   return (
-    <ChangePanel title={w.tags} steps={steps} to={same(form.of.tags, f.tags) ? null : { is: 'tags', tags: form.of.tags }} was={{ is: 'tags', tags: f.tags }} go={w.saveTags} said={w.savedTags} onClose={onClose}>
-      <TagsField form={form} tags={tags} />
+    <ChangePanel title={w.tags} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: all.tags })} go={w.saveTags} said={w.savedTags} onClose={onClose}>
+      <View>
+        {/* The same tags in another order are no change. */}
+        <TagsField form={{ of: form.draft, put: (some) => form.set({ tags: alike(some.tags, f.tags) ? f.tags : some.tags }) }} tags={tags} />
+        {form.under('tags')}
+      </View>
     </ChangePanel>
   );
 }
@@ -118,25 +138,51 @@ export function TagsPanel({ f, tags, steps, onClose }: Of & { tags: { project: s
 /** Its name, what kind of file it is, the date it carries and the stage of the project it belongs to. */
 export function DetailsPanel({ f, steps, onClose }: Of) {
   const { locale } = useLook();
+  const today = useProject().data?.today;
   const page = documentsPageWords(locale);
   const w = filePageWords(locale).details;
-  const before = detailsOf(f);
-  const [now, setNow] = useState(before);
-  const put = (some: Partial<typeof before>) => setNow({ ...now, ...some });
+  const { description: _description, ...before } = detailsOf(f);
+  const form = useWrittenOver<Omit<FileDetails, 'description'>>(f.version, before, {
+    title: { label: page.add.name, said: f.title },
+    kind: { label: page.add.what, said: page.what[before.kind] },
+    datedOn: { label: w.date, said: f.datedOn && today ? slipDay({ locale, today }, f.datedOn) : f.datedOn },
+    stage: { label: w.stage, said: page.stages[before.stage] },
+  });
+  const { draft: now, set } = form;
   const title = now.title.trim();
-  const changed = title !== before.title || now.kind !== before.kind || now.datedOn !== before.datedOn || now.stage !== before.stage;
   // A signed copy stays one, and nothing else becomes one: it is added beside the paper it is a copy of.
   const kinds = ARCHIVE_FILE_KINDS.filter((k) => (k === 'signed_copy') === (before.kind === 'signed_copy'));
   return (
-    <ChangePanel title={w.title} steps={steps} to={changed ? { ...now, title } : null} was={before} go={w.save} said={interpolate(w.saved, { name: isolateName(locale, title) })} needs={title ? null : page.add.named} onClose={onClose}>
-      <Field label={page.add.name} value={now.title} onChange={(v) => put({ title: v.slice(0, 200) })} />
-      {kinds.length > 1 ? <PickField label={page.add.what} groups={[kinds.map((id) => ({ id, words: page.what[id] }))]} chosen={now.kind} onChoose={(kind) => put({ kind })} /> : null}
-      <DayField label={w.date} value={now.datedOn ?? ''} onChange={(v) => put({ datedOn: v || null })} />
+    <ChangePanel
+      title={w.title}
+      steps={steps}
+      form={form}
+      as={(_all, part) => ({ is: 'details', ...part, ...(part.title === undefined ? null : { title: part.title.trim() }) })}
+      go={w.save}
+      said={interpolate(w.saved, { name: isolateName(locale, title) })}
+      needs={title ? null : page.add.named}
+      onClose={onClose}
+    >
+      <View>
+        <Field label={page.add.name} help={form.help('title')} value={now.title} onChange={(v) => set({ title: v.slice(0, 200) })} />
+        {form.under('title', true)}
+      </View>
+      {kinds.length > 1 ? (
+        <View>
+          <PickField label={page.add.what} groups={[kinds.map((id) => ({ id, words: page.what[id] }))]} chosen={now.kind} onChoose={(kind) => set({ kind })} />
+          {form.under('kind')}
+        </View>
+      ) : null}
+      <View>
+        <DayField label={w.date} value={now.datedOn ?? ''} onChange={(v) => set({ datedOn: v || null })} />
+        {form.under('datedOn')}
+      </View>
       <View style={{ gap: 8 }}>
         <Words as="note" weight="600">
           {w.stage}
         </Words>
-        <Choices<Stage> label={w.stage} choices={STAGES.map((id) => ({ id, words: page.stages[id] }))} chosen={now.stage} onChoose={(stage) => put({ stage })} />
+        <Choices<Stage> label={w.stage} choices={STAGES.map((id) => ({ id, words: page.stages[id] }))} chosen={now.stage} onChoose={(stage) => set({ stage })} />
+        {form.under('stage')}
       </View>
     </ChangePanel>
   );
@@ -147,21 +193,25 @@ export function StatePanel({ f, steps, onClose }: Of) {
   const page = documentsPageWords(locale);
   const w = filePageWords(locale).state;
   const before = (FILE_LIFECYCLES_SET as readonly string[]).includes(f.lifecycle) ? (f.lifecycle as SettableLifecycle) : null;
-  const [now, setNow] = useState(before);
+  const form = useWrittenOver<{ state: SettableLifecycle | null }>(f.version, { state: before }, { state: { label: w.title, said: page.state[f.lifecycle] } });
+  const { state } = form.draft;
   return (
     <ChangePanel
       title={w.title}
       steps={steps}
-      to={now && now !== before ? { is: 'state', lifecycle: now } : null}
-      was={before && { is: 'state', lifecycle: before }}
+      form={form}
+      as={(all) => all.state && { is: 'state', lifecycle: all.state }}
       go={w.save}
-      said={now ? interpolate(w.saved, { name: isolateName(locale, f.title), state: page.state[now] }) : ''}
+      said={state ? interpolate(w.saved, { name: isolateName(locale, f.title), state: page.state[state] }) : ''}
       onClose={onClose}
     >
       <Words as="note" tone="mute">
         {w.note}
       </Words>
-      <Choices label={w.title} choices={FILE_LIFECYCLES_SET.map((id) => ({ id, words: page.state[id] }))} chosen={now} onChoose={setNow} />
+      <View>
+        <Choices label={w.title} choices={FILE_LIFECYCLES_SET.map((id) => ({ id, words: page.state[id] }))} chosen={state} onChoose={(to) => form.set({ state: to })} />
+        {form.under('state')}
+      </View>
     </ChangePanel>
   );
 }
