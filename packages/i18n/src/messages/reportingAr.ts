@@ -171,7 +171,6 @@ export const reportingAr: typeof reportingEn = {
     domains: { governance: 'الحوكمة', scope: 'النطاق', schedule: 'الجدول الزمني', finance: 'المالية', stakeholders: 'أصحاب المصلحة', resources: 'الموارد', risk: 'المخاطر' },
   },
   trend: {
-    title: 'الالتزامات التي يقول المسؤولون عنها إنها في خطر أو ستتأخر، أسبوعًا بأسبوع',
     tooFew: 'لا تكفي التقديرات بعد لإظهار اتجاه: {checkins} على مدى {weeks}.',
     checkins: plural({
       one: 'تقدير واحد',

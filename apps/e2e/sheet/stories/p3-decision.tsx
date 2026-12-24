@@ -22,6 +22,16 @@ const more = /^More$|^المزيد$/;
 const task = 'Client review of the design';
 const LONG = 'Whether the integration with the hospital information system and the national appointments exchange is built by one team over two sprints or by the vendor’s own engineers under the framework agreement';
 
+/** What was said about it before, in the server's shape. */
+const thread = {
+  canWrite: true,
+  comments: [
+    { id: 'c1', authorName: 'Yousef Karim', mine: false, body: 'One team over two sprints keeps the vendor out of the patient record.', on: '2027-03-08', replyTo: null },
+    { id: 'c2', authorName: 'Hana Aziz', mine: false, body: 'The framework agreement ends in June, so their engineers may not be there for the tests.', on: '2027-03-09', replyTo: null },
+    { id: 'c3', authorName: 'Layla Haddad', mine: true, body: 'I’ll ask them this week.', on: '2027-03-09', replyTo: 'c2' },
+  ],
+};
+
 /** Somebody else moves the day and asks Hana as well, while the question is changed. */
 const meanwhile = (): Answers => {
   const of = decisionOf('mine', 'layla');
@@ -46,6 +56,7 @@ export default {
   notSent: page('asked', { who: 'omar', over: { 'sponsor.answer': new Refused('INTERNAL_SERVER_ERROR') }, press: [/^Approve|^الموافقة/] }),
   /** The project manager decides it. */
   own: page('mine'),
+  discussed: page('mine', { over: { 'comments.list': thread } }),
   hosting: page('hosting'),
   chosen: page('hosting', { press: [/^Ask Qamar|^Take/] }),
   noOptions: page('noOptions'),

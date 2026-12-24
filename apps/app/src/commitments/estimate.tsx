@@ -7,8 +7,7 @@
  */
 import type { Delivered } from '@almodeer/domain';
 import { inProgressSince, type Locale, type Messages } from '@almodeer/i18n';
-import { dueParts } from '../plan/due';
-import type { DetailPart } from './DetailLine';
+import { dueParts, type DetailPart } from '../plan/due';
 
 export { canCheckIn, estimateStatus, ownerSays, type Estimate } from './estimateWords';
 

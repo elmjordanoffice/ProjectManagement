@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { commitmentPageWords, interpolate } from '@almodeer/i18n';
-import { Loading, Nothing, NotLoaded, Panel, useInFrame, useLook, useTell, Workbench } from '../../kit';
+import { Loading, Nothing, NotLoaded, useInFrame, useLook, useTell, Workbench } from '../../kit';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { useTRPC } from '../../lib/trpc';
@@ -12,19 +12,18 @@ import { usePlan, usePlanLive, useSeesPlan, type PlanSnapshot } from '../../plan
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui/initials';
-import { useManages } from '../../status/data';
-import { ProjectTrend } from '../../status/Trend';
+import { useManages, useTrend } from '../../status/data';
 import { letGo } from '../../task/drafts';
 import { activeCount, filterChoices, filterFacts, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
 import { useFilters } from '../../tasks/useFilters';
-import { useRefreshCommitments } from '../CheckIn';
-import { lowersConfidence, useCommitments, usePartyCommitments, type CommitmentsData, type OwnCommitment, type PartyData } from '../data';
+import { lowersConfidence, useCommitments, usePartyCommitments, useRefreshCommitments, type CommitmentsData, type OwnCommitment, type PartyData } from '../data';
 import { CommitmentsView, VIEWS, type CommitmentsTab } from './CommitmentsView';
 import { FilterPanel } from './FilterPanel';
 import { PartyView } from './PartyView';
 import { Say } from './Say';
 import { helpNote, SayHow } from './SayHow';
 import { landNote, SayWhen } from './SayWhen';
+import { TrendPanel, type TrendPanelProps } from './TrendPanel';
 import { useAsks } from './useAsks';
 import { calendarOf, lastDay, useSayWhen } from './useSayWhen';
 import { piecesOf, SHOWN, type Shown } from './view';
@@ -174,13 +173,15 @@ function Loaded({ data, plan }: { data: CommitmentsData; plan: PlanSnapshot }) {
     >
       <FilterPanel w={w} open={filtering} onClose={() => setFiltering(false)} choices={filterChoices(plan)} filters={filters} onChange={state.set} saved={state.saved} onSave={state.save} onRemove={state.remove} />
       {say.panel}
-      {trend ? (
-        <Panel open onClose={() => setTrend(false)} title={w.tools.trend}>
-          <ProjectTrend />
-        </Panel>
-      ) : null}
+      {trend ? <Trend w={w} onClose={() => setTrend(false)} /> : null}
     </CommitmentsView>
   );
+}
+
+/** Read when it is opened, and not before. */
+function Trend({ w, onClose }: Pick<TrendPanelProps, 'w' | 'onClose'>) {
+  const { data, error, refetch } = useTrend();
+  return <TrendPanel w={w} read={{ data, error, refetch: () => void refetch() }} onClose={onClose} />;
 }
 
 function Party() {

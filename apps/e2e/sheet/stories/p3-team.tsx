@@ -48,6 +48,8 @@ const unsettled: Answers = {
   'gaps.list': { ...gaps, open: gaps.open.filter((g) => ['Training materials', 'Operations handbook'].includes(String(g.params['name']))) },
 };
 const drafts: Answers = { ...nobodyYet, 'matrix.letters': { ...letters.layla, letters: [], drafts: letters.layla.letters.slice(0, 6).map((l) => ({ ...l, state: 'draft' as const })) } };
+/** A letter on something that is no longer in the contract: it is read, and can't be opened. */
+const gone: Answers = { 'matrix.letters': { ...letters.layla, letters: letters.layla.letters.map((l) => (l.subject === 'Training materials' ? { ...l, subjectKey: 'deliverable:gone', subject: 'Printed user guides' } : l)) } };
 const training = /^Training materials/;
 
 export default {
@@ -86,6 +88,7 @@ export default {
   dutiesSponsor: duties({ who: 'omar' }),
 
   table: table(),
+  tableGone: table({ over: gone }),
   tableStart: table({ over: nobodyYet }),
   tableMember: table({ who: 'yousef' }),
   tableClient: table({ who: 'salma' }),

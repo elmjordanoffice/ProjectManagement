@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { en } from '@almodeer/i18n';
+import { ar, en } from '@almodeer/i18n';
 import { emptyFields, entryNeedsAttention, type RegisterKind } from '@almodeer/domain';
 import { checksBySubject, deliverableSteps, risksInOrder } from './compute';
 import type { Check, DeliverablesData, Entry } from './data';
-import { entryChangeLines, personWord } from './words';
+import { entryChangeLines, personWord, rowChangeLines } from './words';
 
 const W = { m: en, locale: 'en' as const };
 const yousef = { id: 'p-yousef', name: 'Yousef Karim', onProject: true };
@@ -155,5 +155,32 @@ describe('a proposed change, beside the entry as it reads now (docs/spaces-and-r
       { key: 'fields.onPartyId', label: 'On which party', now: 'Qamar Health Cluster', proposed: 'None' },
       { key: 'fields.direction', label: 'Direction', now: 'We wait on them', proposed: 'They wait on us' },
     ]);
+  });
+
+  it('names who a change is to, and never calls someone who has left nobody', () => {
+    expect(entryChangeLines(W, approval, { owner_person_id: 'p-gone' }, names)).toEqual([{ key: 'owner_person_id', label: 'Owner', now: 'No owner', proposed: 'No longer on the project' }]);
+  });
+
+  const A = { m: ar, locale: 'ar' as const };
+
+  it('words a letter of the responsibilities with what it means, in both languages', () => {
+    const letter = { now: { letter: 'C' }, changes: { letter: 'R' } };
+    expect(rowChangeLines(W, letter, names)).toEqual([{ key: 'letter', label: null, now: 'C, Is asked', proposed: 'R, Does the work' }]);
+    expect(rowChangeLines(A, letter, names)).toEqual([{ key: 'letter', label: null, now: 'C، يُستشار', proposed: 'R، المنفّذ' }]);
+  });
+
+  it('names the fields and the people of a stakeholder and of a message, with who it is for on one line', () => {
+    const person = { now: { role: null, influence: 'medium', interest: 'low', relationship_owner_id: null }, changes: { influence: 'high', relationship_owner_id: 'p-layla' } };
+    expect(rowChangeLines(W, person, names)).toEqual([
+      { key: 'influence', label: 'Influence', now: 'Medium', proposed: 'High' },
+      { key: 'relationship_owner_id', label: 'Relationship owner', now: 'None', proposed: 'Layla Haddad' },
+    ]);
+    const message = { now: { what: 'Weekly report', audience_party_id: null, audience_group: 'Clinic staff', owner_person_id: null, frequency: 'Weekly' }, changes: { audience_party_id: 'party-qamar', audience_group: null, owner_person_id: 'p-layla', frequency: 'Weekly' } };
+    expect(rowChangeLines(W, message, names)).toEqual([
+      { key: 'audience', label: 'Audience', now: 'Clinic staff', proposed: 'Qamar Health Cluster' },
+      { key: 'owner_person_id', label: 'Owner', now: 'No owner', proposed: 'Layla Haddad' },
+    ]);
+    // No column's own name is ever read, in either language.
+    for (const w of [W, A]) for (const line of [...rowChangeLines(w, person, names), ...rowChangeLines(w, message, names)]) expect(`${line.label} ${line.now} ${line.proposed}`).not.toMatch(/_|null|undefined/);
   });
 });

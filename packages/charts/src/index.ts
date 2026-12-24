@@ -16,7 +16,7 @@ export { assignLanes, dayWindow, groupByDay, layoutTimeBlocks } from './timeBloc
 export type { DayWindow, PlacedBlock, TimeBlocksLayout, TimeEvent } from './timeBlocks';
 export { chainLevels, layoutChain, longestChain } from './chain';
 export type { ChainLayout, ChainLinkInput, PlacedChainLink, PlacedChainNode } from './chain';
-export { foldLevel, layoutRiskMap, listBeside, riskGridFor, spreadMarkers } from './riskMap';
+export { foldLevel, layoutRiskMap, spreadMarkers } from './riskMap';
 export type { RiskCell, RiskInput, RiskMapLayout, RiskMarker, RiskScale } from './riskMap';
 export { layoutPeople, orderPeople } from './people';
 export type { PeopleLayout, PersonInput, PlacedPerson } from './people';
@@ -36,8 +36,8 @@ export { benefitLinksSvg, dateDotsSvg, lanesSvg, partsBarsSvg, riskMapSvg, stake
 export type { SvgVisual } from './svg';
 export { layoutBudgetChart, layoutLineBars } from './budget';
 export type { BudgetBarsLayout, BudgetChartLayout, BudgetLabel, ForecastBar, LineBar, LineBarInput, LineBarsLayout, MoneyBar } from './budget';
-export { layoutFinishForecast, layoutTrend, likelyRadius } from './forecast';
-export type { FinishForecastInput, FinishForecastLayout, ForecastState, TrendLayout } from './forecast';
+export { layoutFinishForecast, likelyRadius } from './forecast';
+export type { FinishForecastInput, FinishForecastLayout, ForecastState } from './forecast';
 export { budgetForecastSvg, finishForecastSvg, milestoneTrackSvg, wrapWords } from './svgReport';
 export type { BudgetForecastWords, FinishForecastWords, TrackMilestoneInput } from './svgReport';
 export { DATE_DOT, layoutDateLine } from './dateLine';

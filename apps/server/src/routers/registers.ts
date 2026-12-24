@@ -76,23 +76,33 @@ async function rewritten(tx: Tx, row: EntryRow, { version, entry: e, fields, sta
   return { version: await expectUpdated(tx, rows, 'register_entry', row.id) };
 }
 
-/** How a proposal's row reads now, for the managers' list. */
-async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; subject_id: string }[]): Promise<Map<string, { label: string; version: number }>> {
-  const out = new Map<string, { label: string; version: number }>();
+type Subject = Pick<ProposalView, 'now'> & { label: string; version: number };
+
+/** How a proposal's row reads now, for the managers' list: its name and, but for an entry, the columns a change can be to (app.proposable_columns). */
+async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; subject_id: string }[]): Promise<Map<string, Subject>> {
+  const out = new Map<string, Subject>();
   const ids = (table: RegisterTable) => proposals.filter((p) => p.subject_table === table).map((p) => p.subject_id);
   const queries: Record<RegisterTable, ReturnType<typeof sql>> = {
-    register_entry: sql`select id, title as label, version from register_entry where id = any(${sql.param(ids('register_entry'))}::uuid[])`,
-    stakeholder: sql`select s.id, coalesce(pe.name, s.group_name) as label, s.version from stakeholder s left join person pe on pe.id = s.person_id
+    register_entry: sql`select id, title as label, version, null as now from register_entry where id = any(${sql.param(ids('register_entry'))}::uuid[])`,
+    stakeholder: sql`select s.id, coalesce(pe.name, s.group_name) as label, s.version,
+                       jsonb_build_object('role', s.role, 'influence', s.influence, 'interest', s.interest, 'relationship_owner_id', s.relationship_owner_id) as now
+                     from stakeholder s left join person pe on pe.id = s.person_id
                      where s.id = any(${sql.param(ids('stakeholder'))}::uuid[])`,
-    raci_assignment: sql`select r.id, coalesce(r.deliverable_fact_label, t.name, r.activity) || ' · ' || pe.name as label, r.version
+    raci_assignment: sql`select r.id, coalesce(r.deliverable_fact_label, t.name, r.activity) || ' · ' || pe.name as label, r.version, jsonb_build_object('letter', r.letter) as now
                          from raci_assignment r join person pe on pe.id = r.person_id left join plan_task t on t.id = r.task_id
                          where r.id = any(${sql.param(ids('raci_assignment'))}::uuid[])`,
-    communication_item: sql`select id, what as label, version from communication_item where id = any(${sql.param(ids('communication_item'))}::uuid[])`,
-    quality_check: sql`select id, check_text as label, version from quality_check where id = any(${sql.param(ids('quality_check'))}::uuid[])`,
+    communication_item: sql`select id, what as label, version,
+                              jsonb_build_object('what', what, 'audience_party_id', audience_party_id, 'audience_group', audience_group, 'purpose', purpose, 'frequency', frequency,
+                                'channel', channel, 'owner_person_id', owner_person_id, 'named_person_ids', named_person_ids, 'kind', kind, 'language', language) as now
+                            from communication_item where id = any(${sql.param(ids('communication_item'))}::uuid[])`,
+    quality_check: sql`select id, check_text as label, version,
+                         jsonb_build_object('check_text', check_text, 'status', status, 'evidence_acceptance_id', evidence_acceptance_id, 'evidence_document_id', evidence_document_id,
+                           'evidence_note', evidence_note, 'checked_on', checked_on) as now
+                       from quality_check where id = any(${sql.param(ids('quality_check'))}::uuid[])`,
   };
   for (const table of REGISTER_TABLES) {
     if (ids(table).length === 0) continue;
-    for (const r of (await tx.execute<{ id: string; label: string; version: number }>(queries[table])).rows) out.set(r.id, { label: r.label, version: r.version });
+    for (const { id, ...subject } of (await tx.execute<Subject & { id: string }>(queries[table])).rows) out.set(id, subject);
   }
   return out;
 }
@@ -420,6 +430,7 @@ export const registersRouter = router({
           readVersion: r.read_version,
           outOfDate: subject?.version !== r.read_version,
           action: r.action,
+          now: subject?.now ?? null,
           changes: r.changes,
           reason: r.reason,
           refs: r.refs,

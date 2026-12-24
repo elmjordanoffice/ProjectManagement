@@ -6,6 +6,7 @@ import { PartyView } from '@/commitments/page/PartyView';
 import { Say } from '@/commitments/page/Say';
 import { SayHow } from '@/commitments/page/SayHow';
 import { SayWhen } from '@/commitments/page/SayWhen';
+import { TrendPanel, type TrendPanelProps } from '@/commitments/page/TrendPanel';
 import { piecesOf, standing, type Shown } from '@/commitments/page/view';
 import type { OwnCommitment, PartyData } from '@/commitments/data';
 import { oweRows } from '@/commitments/party';
@@ -33,9 +34,10 @@ interface At extends PlanAs {
   filtering?: boolean;
   exportFailed?: string;
   exporting?: boolean;
+  trend?: TrendPanelProps['read'];
 }
 
-function Commitments({ view: first = 'people', who: whom, show: kind = 'all', manages = true, dated = false, asked = false, saying = undefined, filtering = false, exportFailed, exporting = false, ...as }: At) {
+function Commitments({ view: first = 'people', who: whom, show: kind = 'all', manages = true, dated = false, asked = false, saying = undefined, filtering = false, exportFailed, exporting = false, trend, ...as }: At) {
   const { locale } = useLook();
   const w = commitmentPageWords(locale, TODAY);
   const data = commitmentsOf(as);
@@ -99,12 +101,21 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
         onSave={() => undefined}
         onRemove={() => undefined}
       />
+      {trend ? <TrendPanel w={w} read={trend} onClose={() => undefined} /> : null}
     </CommitmentsView>
   );
 }
 
 const here = { space: 'run', page: 'commitments' } as const;
 const at = (as: At = {}, reader: 'manager' | 'team' | 'sponsor' = 'manager') => inFrame({ here, reader }, <Commitments {...as} />);
+
+/** The weeks from the first check-in to this one, with how many commitments their owners said were at risk or would miss at the end of each. */
+const weeks = (...counts: number[]): TrendPanelProps['read'] => {
+  const points = counts.map((count, i) => ({ weekOf: new Date(Date.UTC(2027, 2, 7 - 7 * (counts.length - 1 - i))).toISOString().slice(0, 10), count }));
+  return { data: { today: TODAY, checkins: 5 + counts.length, weeks: counts.length, enough: true, points }, error: null, refetch: () => undefined };
+};
+const unread = (error: Error | null): TrendPanelProps['read'] => ({ data: undefined, error, refetch: () => undefined });
+const tooFew = (checkins: number, of: number): TrendPanelProps['read'] => ({ data: { today: TODAY, checkins, weeks: of, enough: false, points: [] }, error: null, refetch: () => undefined });
 
 /** What Salma reads of the same plan: her side's own in the order the server sends it, what she can act on first, and the project team by no name. */
 const PARTY: PartyData = {
@@ -202,6 +213,15 @@ const stories: Stories = {
   sponsorList: at({ reader: 'omar', manages: false, dated: true, view: 'list' }, 'sponsor'),
   exporting: at({ exporting: true }),
   exportFailed: at({ view: 'list', exportFailed: 'The spreadsheet could not be made. Try again.' }),
+  trend: at({ trend: weeks(0, 0, 1, 3) }),
+  /** A year of a large project's weeks: only the counts and the days that have room are written. */
+  trendLong: at({ trend: weeks(...Array.from({ length: 52 }, (_, i) => [0, 2, 2, 5, 9, 9, 12, 7, 4, 4, 11, 3, 3][i % 13]!)) }),
+  trendSteady: at({ trend: weeks(2, 2, 2) }),
+  trendNone: at({ trend: weeks(1, 2, 0) }),
+  trendFew: at({ trend: tooFew(5, 2) }),
+  trendEmpty: at({ trend: tooFew(0, 0) }),
+  trendLoading: at({ trend: unread(null) }),
+  trendFailed: at({ trend: unread(new Error('no answer')) }),
   client: party(<Party />),
   clientDelivered: party(<Party rows={[owed('10', 'Solution design accepted', '2027-03-07', { delivered: { on: '2027-03-10', daysAfter: null, answerBy: '2027-03-24' } }), ...SALMA.filter((r) => r.taskId !== '10' && r.taskId !== '9')]} />),
   /** Their own side's milestone, which our side counts as delivered and which they weren't asked about: nothing is said, and nothing is asked. */

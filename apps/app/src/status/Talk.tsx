@@ -1,14 +1,21 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { commentMeta, commentReaders, interpolate } from '@almodeer/i18n';
-import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLook, Words } from '../kit';
+import { commentMeta, commentReaders, interpolate, type CommentSubject } from '@almodeer/i18n';
+import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLanding, useLook, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useDraft } from '../task/drafts';
-import type { CommentTarget } from './Comments';
 import { useComments, useRefreshStatus } from './data';
 
 const MAX = 2000;
+
+export interface CommentTarget {
+  projectId: string;
+  subjectType: 'status_snapshot' | 'register_entry' | 'decision' | 'report';
+  subjectId: string;
+  /** What the box says about who reads it. */
+  readers: CommentSubject;
+}
 
 /** What was said about a status or a decision, oldest first, and a place to say more. The box names who can read it, and nothing is sent anywhere. */
 export function Talk({ target }: { target: CommentTarget }) {
@@ -20,6 +27,13 @@ export function Talk({ target }: { target: CommentTarget }) {
   const thread = useComments(subject);
   const [body, setBody] = useDraft(`${target.subjectId} comment`);
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
+  const box = `comment ${target.subjectId}`;
+  const land = useLanding();
+  /** The box is under everything that was said, so whoever answers one of them is taken to it. */
+  const answer = (to: typeof replyTo) => {
+    setReplyTo(to);
+    land(box);
+  };
   const add = useMutation({
     mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }),
     meta: { saysWhy: true },
@@ -34,7 +48,7 @@ export function Talk({ target }: { target: CommentTarget }) {
   const { canWrite, comments } = thread.data;
   const byId = new Map(comments.map((x) => [x.id, x]));
   return (
-    <View style={{ gap: 20 }}>
+    <View testID="comment-thread" style={{ gap: 20 }}>
       {comments.length ? (
         <View role="list" aria-label={w.heading} style={{ gap: 18 }}>
           {comments.map((x) => {
@@ -46,7 +60,7 @@ export function Talk({ target }: { target: CommentTarget }) {
                   {[commentMeta(locale, x), parent ? interpolate(w.replyingTo, { name: parent.authorName }) : null].filter(Boolean).join(' · ')}
                 </Words>
                 {canWrite && !x.mine ? (
-                  <Act small onPress={() => setReplyTo({ id: x.id, name: x.authorName })} said={interpolate(w.replyLabel, { name: x.authorName })}>
+                  <Act small onPress={() => answer({ id: x.id, name: x.authorName })} said={interpolate(w.replyLabel, { name: x.authorName })}>
                     {w.reply}
                   </Act>
                 ) : null}
@@ -59,13 +73,13 @@ export function Talk({ target }: { target: CommentTarget }) {
       )}
       {canWrite ? (
         <View style={{ gap: 12 }}>
-          <Field label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => setBody(words.slice(0, MAX))} />
+          <Field landing={box} label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => setBody(words.slice(0, MAX))} />
           <Acts>
-            <Second onPress={() => (body.trim() ? add.mutate() : undefined)} waiting={add.isPending}>
+            <Second onPress={() => add.mutate()} waiting={add.isPending} notYet={body.trim() ? null : replyTo ? w.replyFirst : w.first} missing={() => land(box)}>
               {replyTo ? w.reply : w.add}
             </Second>
             {replyTo ? (
-              <Act small onPress={() => setReplyTo(null)}>
+              <Act small onPress={() => answer(null)}>
                 {w.cancelReply}
               </Act>
             ) : null}
