@@ -4,10 +4,10 @@ import type { PersistedClient, Persister } from '@tanstack/react-query-persist-c
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { onChangeEnded } from './heard';
-import { forgetDrafts, takeDrafts } from '../task/drafts';
+import { forgetDrafts, setAside, takeDrafts } from '../task/drafts';
 import { forgetAllButWaiting, forgetKept, forgetOthers } from './kept';
 import { kv } from './kv';
-import { cacheOwner, setCacheOwner, watchOwner } from './owner';
+import { cacheOwner, sessionEnded, setCacheOwner, setSessionEnded, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
 import { rereadAfterConflict, rereadMatters } from './reread';
 import { httpStatus, setRequestOrg } from './trpc';
@@ -158,10 +158,12 @@ export function onLeft(leave: () => void): () => void {
 /** Forgets what this tab holds in memory, and says whether it held anybody's pages. What the device keeps is not touched. */
 function forgetHere(): boolean {
   const held = holder !== null;
+  // Words that are written wait for whoever's session ran out, and go with whoever signed out.
+  if (holder !== null && sessionEnded()) setAside(holder);
+  else if (!sessionEnded()) forgetDrafts();
   holder = null;
   answersOrg = null;
   queryClient.clear();
-  forgetDrafts();
   return held;
 }
 const leaveNow = () => leaving.forEach((leave) => leave());
@@ -179,7 +181,8 @@ watchOwner(() => {
  * has then been told. Where they didn't sign out themselves, what the server hasn't heard of yet waits for them (`task/waiting.ts`).
  */
 export async function clearLocalData({ signedOut = false } = {}): Promise<boolean> {
-  // First, so that no tab writes the copy again from here on.
+  setSessionEnded(!signedOut && (sessionEnded() || cacheOwner() !== null));
+  // Before the rest, so that no tab writes the copy again from here on.
   setCacheOwner(null);
   const held = forgetHere();
   // The project they were in, the views they saved, the letters they were writing: everything here that was theirs.
@@ -210,9 +213,10 @@ export function actIn(orgId: string): void {
 /**
  * Answers kept on this device belong to the account that fetched them. When a different account
  * is now signed in (a sign-in link opened on a shared computer, say), everything but the account
- * itself is forgotten before any page shows, so no one sees what was kept for someone else.
+ * itself is forgotten before any page shows, so no one sees what was kept for someone else. `after`: this tab stood on the page
+ * of somebody else, whose session ran out.
  */
-export async function keepFor(userId: string): Promise<void> {
+export async function keepFor(userId: string): Promise<{ after: boolean }> {
   const owner = cacheOwner();
   if (owner !== null && owner !== userId) {
     queryClient.removeQueries({ predicate: (q) => !isAccount(q) });
@@ -223,7 +227,8 @@ export async function keepFor(userId: string): Promise<void> {
   forgetOthers(userId);
   holder = userId;
   setCacheOwner(userId);
-  takeDrafts(userId);
+  setSessionEnded(false);
+  return { after: takeDrafts(userId) };
 }
 
 export function useOnline(): boolean {

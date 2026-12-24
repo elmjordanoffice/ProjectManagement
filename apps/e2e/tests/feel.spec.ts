@@ -21,7 +21,7 @@ const keptCopy = (page: Page) =>
 
 /** What this device still keeps of whoever used it: nothing may be left but the few names that say nothing of anybody (`STAYS` in lib/local.ts). */
 const leftOver = (page: Page) => page.evaluate((stays) => Object.keys(localStorage).filter((key) => !stays.includes(key.replace(/^almodeer\./, ''))), STAYS);
-const STAYS = ['locale', 'appearance', 'sidebar', 'deputyPanel', 'letters', 'lastWayIn', 'justSignedIn', 'signOutOwed'];
+const STAYS = ['locale', 'appearance', 'sidebar', 'deputyPanel', 'letters', 'lastWayIn', 'justSignedIn', 'signOutOwed', 'sessionEnded'];
 
 /** Today is there: its largest words are what needs the reader, so its name is the tab's. */
 async function onToday(page: Page) {
@@ -163,6 +163,37 @@ test.describe('an answer given without a connection', () => {
     await page.context().setOffline(false);
     await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
   });
+});
+
+test('a session that ran out says so at sign-in, and gives the page and the words back to the same person alone', async ({ page }) => {
+  await page.clock.install();
+  await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+  const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
+  const address = `/run/tasks?view=list&task=${tasks.find((t) => t.name === HANDBOOK)!.id}`;
+  const words = 'Dana has the files';
+  const comment = page.getByRole('dialog', { name: HANDBOOK }).getByRole('textbox', { name: 'Write a comment' });
+  const runsOut = async () => {
+    await comment.fill(words);
+    await page.context().clearCookies();
+    await page.clock.fastForward(60_000);
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.getByText('Your session ended. Sign in to carry on from the same page.')).toBeVisible();
+    await expect(page.getByText('Qamar patient portal')).toHaveCount(0);
+    expect(await leftOver(page)).toEqual([]);
+  };
+  await page.goto(address);
+  await runsOut();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: /^Layla Haddad/ }).click();
+  await expect(comment).toHaveValue(words);
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(address);
+
+  await runsOut();
+  await page.getByRole('button', { name: /^Yousef Karim/ }).click();
+  await onToday(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goto(address);
+  await expect(comment).toHaveValue('');
 });
 
 test('a tab stays on the project it was opened on when another tab chooses another one, and a tab opened after that begins there', async ({ page, context }) => {

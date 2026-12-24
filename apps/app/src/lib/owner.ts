@@ -11,6 +11,12 @@ export const cacheOwner = (): string | null => local.get(NAME);
 
 export const setCacheOwner = (userId: string | null): void => local.set(NAME, userId);
 
+const ENDED = 'sessionEnded';
+
+/** Whether whoever was here last didn't sign out: their session ran out. */
+export const sessionEnded = (): boolean => local.get(ENDED) !== null;
+export const setSessionEnded = (ended: boolean): void => local.set(ENDED, ended ? '1' : null);
+
 /** Calls `look` whenever another tab may have changed whose pages are kept. The phone apps have no other tabs, and no such events. */
 export function watchOwner(look: () => void): void {
   if (typeof addEventListener === 'undefined') return;
