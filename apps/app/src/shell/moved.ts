@@ -5,7 +5,7 @@
  * the router so the whole table can be checked on its own.
  */
 import type { ProjectRole } from '@almodeer/domain';
-import { PAGE_HREF } from './navOrder';
+import { PAGE_HREF, SPACE_HOME } from './navOrder';
 
 export type Query = Record<string, string | string[] | undefined>;
 
@@ -21,7 +21,7 @@ const MOVED: readonly (readonly [string, string])[] = [
 ];
 
 /** The redesign's phone homes, /space/plan and the like, before each space had its own address. */
-const OLD_SPACE_HOMES: Record<string, string> = { today: PAGE_HREF.today, plan: '/plan', run: '/run', report: PAGE_HREF.stages };
+const OLD_SPACE_HOMES: Record<string, string | undefined> = { ...SPACE_HOME, today: PAGE_HREF.today };
 
 /** The query string for the parameters given, in their order; a parameter given twice keeps both. */
 export function queryString(query: Query, drop: readonly string[] = []): string {

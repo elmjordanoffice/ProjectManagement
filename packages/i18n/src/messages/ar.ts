@@ -41,6 +41,7 @@ import { organisationPageAr } from './organisationPageAr';
 import { portfolioPageAr } from './portfolioPageAr';
 import { newProjectPageAr } from './newProjectPageAr';
 import { settingsPageAr } from './settingsPageAr';
+import { signInAr } from './signInAr';
 import { feelAr } from './feelAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
@@ -150,22 +151,7 @@ export const ar: Messages = {
     answer: 'إجابة',
     other: 'مستند',
   },
-  signIn: {
-    title: 'تسجيل الدخول إلى «المدير»',
-    body: 'استخدم حساب العمل.',
-    google: 'المتابعة بحساب Google',
-    microsoft: 'المتابعة بحساب Microsoft',
-    notConfigured: 'لم يُفعَّل تسجيل الدخول عبر {provider} على هذا الخادم بعد. تواصل مع مسؤول النظام.',
-    devTitle: 'تسجيل الدخول للتطوير',
-    devBody: 'على خوادم التطوير فقط. سجّل الدخول باسم أحد أفراد المؤسسة التجريبية.',
-    devOther: 'عنوان بريد آخر',
-    devOtherHelp: 'يحصل العنوان الجديد على حساب، كما يحدث عند أول تسجيل دخول عبر Google أو Microsoft.',
-    devGo: 'تسجيل الدخول',
-    invited: 'لديك دعوة. سجّل الدخول بالبريد الإلكتروني الذي أُرسلت إليه.',
-    failed: 'تعذّر تسجيل الدخول. حاول مرة أخرى.',
-    cancelled: 'أُلغي تسجيل الدخول. اختر حسابًا للمتابعة.',
-    notLinked: 'لهذا البريد الإلكتروني حساب هنا أُنشئ بطريقة دخول أخرى. سجّل الدخول بالطريقة التي استخدمتها من قبل.',
-  },
+  signIn: signInAr,
   overview: {
     guestWaitsForOne: '«{name}» ينتظر عملًا واحدًا من فريق المشروع: {pieces}.',
     guestWaitsForTwo: '«{name}» ينتظر عملين من فريق المشروع: {pieces}.',

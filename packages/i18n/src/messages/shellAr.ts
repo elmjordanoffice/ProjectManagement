@@ -5,7 +5,6 @@ export const shellAr: typeof shellEn = {
   common: {
     appName: 'المدير',
     dateHint: 'مثلًا: 24 مارس 2027 أو \u20662027-03-24\u2069',
-    tagline: 'كل مشروع يحتاج مديرًا.',
     cancel: 'إلغاء',
     close: 'إغلاق',
     kept: 'أُبقي {kept}',
@@ -29,9 +28,9 @@ export const shellAr: typeof shellEn = {
     notFound: 'هذا العنصر غير موجود، أو لم يُشارَك معك.',
   },
   unknownPage: {
-    title: 'لا توجد صفحة على هذا العنوان',
-    body: 'ربما كان الرابط قديمًا، أو فيه خطأ.',
-    open: 'الانتقال إلى اليوم',
+    search: 'البحث عنها',
+    were: 'آخر ما فُتح',
+    today: 'العودة إلى «اليوم»',
   },
   invitation: {
     title: 'لديك دعوة',

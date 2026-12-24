@@ -2,7 +2,7 @@
  * The frame round every signed-in page (docs/ui/house-style.md section 11) with what this app puts in it: the person's spaces
  * and pages, their projects, their account, Deputy and search, and the sheets that open from anywhere.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import type { ScrollView } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
@@ -31,6 +31,7 @@ import { usePagesAhead } from './ahead';
 import { useByPath } from './useByPath';
 import { useDeputyWork } from './useDeputyWork';
 import { useFrameFacts } from './useFrameFacts';
+import { useNoteVisits } from './useLastPages';
 
 const FOLD = 'sidebar';
 const PANEL = 'deputyPanel';
@@ -102,10 +103,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState<'about' | 'shortcuts' | 'risk' | 'decision' | null>(null);
   const shut = () => setSheet(null);
   const showHelp = useCallback(() => setSheet('shortcuts'), []);
+  // Search stands in the frame, which is inside what gives a page its way to it.
+  const search = useRef<() => void>(() => undefined);
   const controls = useMemo<ShellControls>(
     () => ({
       openAbout: () => setSheet('about'),
       openShortcuts: showHelp,
+      openSearch: () => search.current(),
       scrollPage: (y, animated = true) => scroller.current?.scrollTo({ y, animated }),
     }),
     [showHelp],
@@ -118,7 +122,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <PlanActionsProvider>
             <PersonSheetProvider>
               <TaskSheetProvider>
-                <Framed scroller={scroller} onAdd={setSheet}>
+                <Framed scroller={scroller} search={search} onAdd={setSheet}>
                   {children}
                 </Framed>
                 <AboutSheet open={sheet === 'about'} onClose={shut} />
@@ -135,7 +139,7 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentRef<typeof ScrollView> | null }; onAdd: (what: 'risk' | 'decision') => void; children: ReactNode }) {
+function Framed({ scroller, search, onAdd, children }: { scroller: { current: ComponentRef<typeof ScrollView> | null }; search: RefObject<() => void>; onAdd: (what: 'risk' | 'decision') => void; children: ReactNode }) {
   const { layout } = useLook();
   const trpc = useTRPC();
   const online = useOnline();
@@ -165,6 +169,10 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
     },
     [open],
   );
+  useEffect(() => {
+    search.current = () => openAnew('search');
+  }, [search, openAnew]);
+  useNoteVisits();
   const ask = useCallback(
     (words: string) => {
       setQuestion(words);

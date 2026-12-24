@@ -4,6 +4,7 @@ export interface ShellControls {
   openAbout: () => void;
   /** The keyboard shortcuts sheet (UX-34). */
   openShortcuts: () => void;
+  openSearch: () => void;
   /** Scrolls the page to this offset from its top: the phone's outline opening on today's work (UX-09). */
   scrollPage: (y: number, animated?: boolean) => void;
 }
@@ -11,6 +12,7 @@ export interface ShellControls {
 export const ShellContext = createContext<ShellControls>({
   openAbout: () => undefined,
   openShortcuts: () => undefined,
+  openSearch: () => undefined,
   scrollPage: () => undefined,
 });
 

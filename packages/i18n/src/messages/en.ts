@@ -47,6 +47,7 @@ import { organisationPageEn } from './organisationPageEn';
 import { portfolioPageEn } from './portfolioPageEn';
 import { newProjectPageEn } from './newProjectPageEn';
 import { settingsPageEn } from './settingsPageEn';
+import { signInEn } from './signInEn';
 import { feelEn } from './feelEn';
 
 const plural = (p: Plural): Plural => p;
@@ -140,22 +141,7 @@ export const en = {
     answer: 'Answer',
     other: 'Document',
   },
-  signIn: {
-    title: 'Sign in to Almodeer',
-    body: 'Use your work account.',
-    google: 'Continue with Google',
-    microsoft: 'Continue with Microsoft',
-    notConfigured: '{provider} sign-in isn’t set up on this server yet. Ask your administrator.',
-    devTitle: 'Development sign-in',
-    devBody: 'Development servers only. Sign in as someone from the demo organisation.',
-    devOther: 'Another email address',
-    devOtherHelp: 'A new address gets an account, as a first sign-in with Google or Microsoft would.',
-    devGo: 'Sign in',
-    invited: 'You’ve been invited. Sign in with the email address the invitation was sent to.',
-    failed: 'Sign-in didn’t work. Try again.',
-    cancelled: 'Sign-in was cancelled. Choose an account to continue.',
-    notLinked: 'This email address already has an account here, opened with a different sign-in. Sign in the way you did before.',
-  },
+  signIn: signInEn,
   overview: {
     /**
      * Their side's work that earlier work holds up: what it waits for, by the names their own page already

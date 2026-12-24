@@ -12,8 +12,11 @@ import { line } from './plan-pages';
 test('signs in from the sign-in screen: a manager lands on Today', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in/);
-  await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
-  await page.getByRole('button', { name: new RegExp(`^${USERS.layla.name}`) }).click();
+  await expect(page).toHaveTitle('Sign in to Almodeer');
+  await expect(page.getByRole('heading', { level: 1, name: 'Every project needs a manager' })).toBeVisible();
+  // The people of the demo organisation stand folded: they are for those who build the app.
+  await page.getByRole('button', { name: 'Development sign-in' }).click();
+  await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
   await expectPage(page, 'Today');
   await expect(page).toHaveURL(/\/today/);
   await expect(todayLink(mainNav(page))).toHaveAttribute('aria-current', 'page');
@@ -74,10 +77,19 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   }
 });
 
+test('a link opened by somebody who isn’t signed in leads to its page after they are', async ({ page }) => {
+  await page.goto('/plan/schedule?filter=late');
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
+  await page.getByRole('button', { name: 'Development sign-in' }).click();
+  await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
+  await expectPage(page, 'Schedule');
+  await expect(page).toHaveURL(/\/plan\/schedule\?filter=late$/);
+});
+
 test('says plainly when Google or Microsoft sign-in is not set up', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByRole('button', { name: 'Continue with Google' }).click();
-  await expect(page.getByRole('alert')).toHaveText(/Google sign-in isn’t set up on this server yet/);
+  await expect(page.getByRole('alert')).toHaveText('Google sign-in isn’t set up on this server yet. Ask your administrator.');
 });
 
 test('switches language and appearance in Settings, and remembers both on the account', async ({ page, browser }) => {
@@ -253,7 +265,7 @@ test('an organisation owner without a project role lands on the portfolio, and s
   await expectPage(page, 'Today');
   // The owner reads neither the plan nor the commitments, so the page is how the project stands, since when, and whom to ask.
   await expect(heading(page, 'At risk since 8 March')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link', { name: 'Stage: Starting up', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Management stage: Starting up', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Who to ask' }).getByText(USERS.layla.name, { exact: true })).toBeVisible();
   // Nothing on the project needs them, so nothing is counted and nothing is there to answer.
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
@@ -529,6 +541,7 @@ test('every old address opens its page’s new home and keeps its parameters', a
     ['/stages', '/report/stages', 'Stages'],
     ['/space/plan', '/plan', 'Plan'],
     ['/space/run', '/run', 'Run'],
+    ['/space/report', '/report', 'Report'],
   ];
   // Every address the page passes through: a page may tidy its address once it has used a parameter
   // (Team opens the invitation sheet and drops `invite`), so the new home is looked for among them.

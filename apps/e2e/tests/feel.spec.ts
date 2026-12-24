@@ -46,9 +46,9 @@ test.describe('signing out', () => {
     await expect.poll(() => keptCopy(other), { timeout: 15_000 }).toContain('Qamar patient portal');
 
     await signOut(page);
-    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     // Nobody touches the other tab.
-    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     await expect(other).toHaveURL(/\/sign-in$/);
     // The copy is written up to a second after an answer changes, so it is given longer than that to come back.
     await other.waitForTimeout(2500);
@@ -56,7 +56,7 @@ test.describe('signing out', () => {
     expect(await leftOver(other)).toEqual([]);
     // Back shows nothing of theirs either.
     await other.goBack();
-    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     await expect(other.getByText('Qamar patient portal')).toHaveCount(0);
   });
 
@@ -72,11 +72,11 @@ test.describe('signing out', () => {
     await expectAccessible(page);
 
     await context.setOffline(false);
-    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     // The session is gone from the server too, not only from this device.
     await expect.poll(async () => (await page.request.get('/api/auth/get-session')).json()).toBeNull();
     await page.goto('/today');
-    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
   });
 });
 

@@ -53,8 +53,8 @@ export function Across({ children, onLayout }: { children: ReactNode; onLayout?:
 }
 
 export interface BriefProps {
-  /** The page's name, or a greeting. */
-  name: string;
+  /** The page's name, or a greeting. A page that has none says so with its large thing. */
+  name?: string;
   /** What stands beside the name, quieter: the date. */
   beside?: string;
   /** One of the four spaces' own pages. On a phone the tab bar already says where the reader is, so the line is left out. */
@@ -110,14 +110,14 @@ export function Brief({ name, beside, home = false, back, end, top, children, st
   );
 }
 
-type LineProps = Pick<BriefProps, 'beside' | 'back' | 'end'> & { name: string | undefined };
+type LineProps = Pick<BriefProps, 'name' | 'beside' | 'back' | 'end'>;
 
 /** One height whatever stands in it, so the large thing starts at the same place on every page. */
 function Masthead({ name, beside, back, end }: LineProps) {
   return (
     <View style={{ minHeight: 76, paddingTop: 32, marginBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
       {back}
-      <Words weight="600">{name}</Words>
+      {name ? <Words weight="600">{name}</Words> : null}
       {beside ? <Words tone="mute">{beside}</Words> : null}
       {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 }}>{end}</View> : null}
     </View>

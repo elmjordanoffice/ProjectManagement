@@ -4,7 +4,6 @@ export const shellEn = {
     appName: 'Almodeer',
     /** Under an empty date field: the forms it reads. */
     dateHint: 'For example 24 March 2027 or 2027-03-24',
-    tagline: 'Every project needs a manager.',
     cancel: 'Cancel',
     close: 'Close',
     /** How much of Deputy’s draft passed code’s checks (`keptDroppedText`): the second part only when something was dropped. */
@@ -30,11 +29,11 @@ export const shellEn = {
     notAllowed: 'Your role doesn’t allow this.',
     notFound: 'This isn’t here, or it isn’t shared with you.',
   },
-  /** An address that is no page of Almodeer. */
+  /** An address that is no page of Almodeer: what looks for it, and the pages this person had open last. */
   unknownPage: {
-    title: 'There is no page at this address',
-    body: 'The link may be old, or mistyped.',
-    open: 'Go to Today',
+    search: 'Search for it',
+    were: 'Where you were',
+    today: 'Back to Today',
   },
   invitation: {
     title: 'You’ve been invited',

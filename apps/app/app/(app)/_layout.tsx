@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Redirect, Slot, useRouter } from 'expo-router';
+import { Redirect, Slot, usePathname, useRouter } from 'expo-router';
+import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { signOutOwed } from '../../src/lib/auth';
 import { InstantProvider } from '../../src/lib/instant/Provider';
@@ -10,7 +11,8 @@ import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
 import { SessionProvider } from '../../src/state/session';
 import { useTheme } from '../../src/theme/ThemeProvider';
-import { ErrorState, Text, isWeb } from '../../src/ui';
+import { NotLoaded, Words } from '../../src/kit';
+import { isWeb } from '../../src/ui';
 
 /**
  * Nobody is signed in here any more: to sign-in. A browser loads the app anew for it, so that nothing they had open or half
@@ -28,22 +30,27 @@ function Left() {
   if (online) return <Launch />;
   return (
     <Centered>
-      <Text variant="body" role="status">
-        {m.feel.signOutOwed}
-      </Text>
+      <View role="status">
+        <Words>{m.feel.signOutOwed}</Words>
+      </View>
     </Centered>
   );
 }
 
-/** The server knows of no session. A tab that held nobody's pages goes to sign-in as it is; one that did hears `onLeft`. */
+/**
+ * The server knows of no session. A tab that held nobody's pages goes to sign-in, and from there to the page its address
+ * names; one that did hears `onLeft`.
+ */
 function NotSignedIn() {
   const router = useRouter();
+  const pathname = usePathname();
+  const [next] = useState(() => (isWeb ? window.location.pathname + window.location.search : pathname));
   useEffect(() => {
     setRequestOrg(null);
     void clearLocalData().then((held) => {
-      if (!held) router.replace('/sign-in');
+      if (!held) router.replace(next === '/' ? '/sign-in' : { pathname: '/sign-in', params: { next } });
     });
-  }, [router]);
+  }, [router, next]);
   return <Launch />;
 }
 
@@ -76,7 +83,7 @@ export default function SignedInLayout() {
   if (me.error && (!confirmed || !me.data)) {
     return (
       <Centered>
-        <ErrorState onRetry={() => void me.refetch()} detail={me.error.message} />
+        <NotLoaded error={me.error} onRetry={() => void me.refetch()} />
       </Centered>
     );
   }

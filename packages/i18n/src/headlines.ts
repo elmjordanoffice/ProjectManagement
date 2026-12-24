@@ -116,7 +116,7 @@ const large = (locale: Locale, sum: HeadlineSum) => {
 /** A form that always reads the same. */
 const fixed =
   (en: Lines, ar: Lines) =>
-  ({ locale }: HeadlineAt): HeadlineSaid => ({ lines: locale === 'ar' ? ar : en });
+  ({ locale }: { locale: Locale; today?: string }): HeadlineSaid => ({ lines: locale === 'ar' ? ar : en });
 
 /** A form with values to fill it, and what else it says by them. */
 const form =

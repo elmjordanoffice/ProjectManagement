@@ -7,6 +7,7 @@ import { signOutOnServer } from '../lib/auth';
 import { local } from '../lib/local';
 import { actIn, clearLocalData } from '../lib/query';
 import { setRequestOrg, useTRPC } from '../lib/trpc';
+import { justSignedIn } from '../lib/wayIn';
 import { Launch } from '../shell/Launch';
 import { landingFor, todayHref, type TodayFacts, type TodayScope } from '../shell/navOrder';
 import { useTheme } from '../theme/ThemeProvider';
@@ -46,11 +47,6 @@ export interface Session {
 }
 
 const SessionContext = createContext<Session | null>(null);
-
-/** Marks that the person has just signed in, so the language and appearance they chose are kept. */
-export function markJustSignedIn(): void {
-  local.set('justSignedIn', '1');
-}
 
 /** How long signing out waits for the server. After that it is finished later (`lib/auth.ts`), and this device forgets the person all the same. */
 const SIGN_OUT_MS = 3000;
@@ -105,8 +101,7 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   useEffect(() => {
     if (synced.current || !me.user) return;
     synced.current = true;
-    if (local.get('justSignedIn')) {
-      local.set('justSignedIn', null);
+    if (justSignedIn()) {
       savePrefs.mutate({ locale: theme.locale, appearance: theme.appearancePref });
     } else {
       if (me.user.locale !== theme.locale) theme.setLocale(me.user.locale);

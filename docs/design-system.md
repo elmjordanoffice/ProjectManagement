@@ -452,6 +452,13 @@ Starting a project, signing in and an invitation are pages with none of the bars
 - **The one action is held at the foot**, over a fade so that no line is cut through. It follows the words where the letters are at 200% and while a phone's keys are up, so it never covers what is being written.
 - A step more begins at the top of the page, with the keyboard on its large words.
 
+### 8.4.2 Signing in, and what stands in place of a page
+
+- **Sign-in** (`apps/app/src/signIn`) says one thing, "Every project needs a manager", and offers the two ways in under it, of equal weight, so neither is orange. The one last used on this device stands first and says so; a way counts as used only once the sign-in worked (`lib/wayIn.ts`). What went wrong opens under the ways in, so the headline never moves. Beside it from a width of 1,000, and under it on a narrower one, stands one small drawing of what the app does, marked as an example. The development people stand folded.
+- **A link opened by somebody who isn't signed in** leads to its page once they are. After signing out, sign-in keeps no address, since the next person at the device may be another.
+- **An address that is no page** (`shell/Nowhere.tsx`) stays inside the app: "This page doesn't exist", a search for it, and up to three pages the person had open last in this project, from what the navigation offers them now (`shell/lastPages.ts`; kept on the device under the person and forgotten when they sign out). With none kept, one way back to Today.
+- **A page that isn't theirs, or is gone**, gets one sentence and one way back, which never says whether it exists.
+
 ### 8.5 Until step 3b: pages in each role's order
 
 The spaces arrive with step 3b. Until then the app shows the pages built in the UX pass, in one list per role, as below, in place of the spaces, the sub-page row and the tab bar of sections 8.2 and 8.3.

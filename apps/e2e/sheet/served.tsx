@@ -59,10 +59,12 @@ interface Place {
   /** The page's own address, and what stands in it. */
   at: string;
   params?: Record<string, string>;
+  /** It is opened by somebody the app doesn't know: signing in, or a link for people without an account. */
+  outside?: boolean;
   answers: Answers;
 }
 
-function Served({ at, params, answers, children }: Place & { children: ReactNode }) {
+function Served({ at, params, outside = false, answers, children }: Place & { children: ReactNode }) {
   const [client] = useState(() => {
     standAt(at, params);
     Object.assign(globalThis, { EventSource: Silent });
@@ -74,11 +76,15 @@ function Served({ at, params, answers, children }: Place & { children: ReactNode
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={client} queryClient={queryClient}>
         <ToastProvider>
-          <SessionProvider me={{ ...me, user: { ...me.user, locale: local.get('locale') === 'ar' ? 'ar' : 'en', appearance: local.get('appearance') === 'dark' ? 'dark' : 'light' } }}>
-            <InstantProvider>
-              <Shell>{children}</Shell>
-            </InstantProvider>
-          </SessionProvider>
+          {outside ? (
+            children
+          ) : (
+            <SessionProvider me={{ ...me, user: { ...me.user, locale: local.get('locale') === 'ar' ? 'ar' : 'en', appearance: local.get('appearance') === 'dark' ? 'dark' : 'light' } }}>
+              <InstantProvider>
+                <Shell>{children}</Shell>
+              </InstantProvider>
+            </SessionProvider>
+          )}
         </ToastProvider>
       </TRPCProvider>
     </QueryClientProvider>

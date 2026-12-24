@@ -59,6 +59,7 @@ export * from './organisationPageWords';
 export * from './portfolioPageWords';
 export * from './newProjectPageWords';
 export * from './settingsPageWords';
+export * from './signInWords';
 export * from './scopePageWords';
 export * from './benefitPageWords';
 export * from './stagesPageWords';

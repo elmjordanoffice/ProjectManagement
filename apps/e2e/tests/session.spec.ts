@@ -241,15 +241,15 @@ test('a Google or Microsoft sign-in that is cancelled or fails comes back to the
   await presetLook(page, 'ar', 'light');
   // Where Better Auth sends someone who cancels on Google's consent screen (apps/server/test/auth.test.ts).
   await page.goto('/sign-in?error=access_denied');
-  await expect(page.getByRole('alert')).toHaveText('أُلغي تسجيل الدخول. اختر حسابًا للمتابعة.');
+  await expect(page.getByRole('alert')).toHaveText('أُلغي تسجيل الدخول. يمكن اختيار حساب للمتابعة.');
   // The library's own error page leads to the same screen.
   await page.goto('/api/auth/error?error=state_mismatch');
   await expect(page).toHaveURL(/\/sign-in\?error=state_mismatch/);
-  await expect(page.getByRole('alert')).toHaveText('تعذّر تسجيل الدخول. حاول مرة أخرى.');
+  await expect(page.getByRole('alert')).toHaveText('تعذّر تسجيل الدخول. يمكن اختيار حساب وإعادة المحاولة.');
   // A sign-in on an address that already has an account, opened another way, is joined to it only
   // when both confirmed the address; the person is sent back to the way they signed in before.
   await page.goto('/sign-in?error=account_not_linked');
-  await expect(page.getByRole('alert')).toHaveText('لهذا البريد الإلكتروني حساب هنا أُنشئ بطريقة دخول أخرى. سجّل الدخول بالطريقة التي استخدمتها من قبل.');
+  await expect(page.getByRole('alert')).toHaveText('لهذا العنوان حساب هنا أُنشئ بطريقة دخول أخرى. يكون الدخول إليه بالطريقة نفسها كما في السابق.');
 });
 
 test('the account menu holds the appearance and the language, Settings and signing out; Settings holds them too', async ({ page, browser }) => {
