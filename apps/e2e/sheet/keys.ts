@@ -810,6 +810,33 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a delivery: what the client began to answer is back when it is opened again, and isn’t offered once it was taken back and delivered again',
+    story: 'typed/delivery',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const open = () => page.getByRole('button', { name: pick(lang, 'Give your answer', 'تقديم الرد') }).click();
+      const wrong = panel.getByRole('button', { name: pick(lang, 'List what is wrong', 'ذكر العيوب') });
+      const field = panel.getByRole('textbox', { name: pick(lang, 'What is wrong with it?', 'ما العيوب فيه؟') });
+      const said = panel.getByText(pick(lang, 'You wrote this earlier. It hasn’t been sent yet.', 'هذا ما كتبته من قبل، ولم يُرسل بعد.'));
+      const words = 'The third page names the wrong clinic';
+      await open();
+      await wrong.click();
+      await field.fill(words);
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await open();
+      await said.waitFor();
+      if ((await wrong.getAttribute('aria-pressed')) !== 'true' || (await field.inputValue()) !== words) return 'opened again, it doesn’t hold the answer that was begun';
+      if ((await focused(page)).tag === 'TEXTAREA') return 'the keyboard went into the field by itself';
+      await panel.getByRole('button', { name: pick(lang, 'Send your list', 'إرسال القائمة') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Send your list', 'إرسال القائمة') }).waitFor({ state: 'hidden' });
+      if ((await wrong.getAttribute('aria-pressed')) === 'true' || (await said.count())) return 'the answer is offered on the next delivery';
+      const left = await page.evaluate((words) => Object.keys(localStorage).filter((key) => localStorage.getItem(key)!.includes(words)), words);
+      return left.length ? `the device still holds it, in ${left.join(', ')}` : null;
+    },
+  },
+  {
     name: 'a new task: what was typed and chosen is back when the panel is opened again, also after it was refused, and can be cleared',
     story: 'typed/newTask',
     width: 390,

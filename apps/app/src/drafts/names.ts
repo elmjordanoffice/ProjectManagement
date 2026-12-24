@@ -58,6 +58,8 @@ export const DRAFTS = {
   /** The sponsor's answer to what they were asked, on their Today and on the decision's page. */
   sponsorAnswer: inProject,
   clientAnswer: inProject,
+  /** The client's answer to a delivery, on their Today: accepted or not, and the words that go with it. */
+  deliveryAnswer: inProject,
   factChange: inProject,
   factAside: inProject,
   contractTerms: inProject,
