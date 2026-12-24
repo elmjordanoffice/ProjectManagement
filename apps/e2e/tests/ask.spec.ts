@@ -79,7 +79,9 @@ test('H17: Hana asks across all her projects and reads each sentence over the qu
   // The clause opens the agreement at clause 4.1, the quoted words marked.
   await answer.getByRole('link', { name: /^Quoted from Clause 4\.1/ }).click();
   await expect(page).toHaveURL(/\/plan\/documents\/.+passage=.+quote=approve/);
-  await expect(page.locator('[id^="passage-"]').filter({ hasText: 'The Customer shall approve the hosting environment' }).locator('text=approve the hosting environment within ten working days').first()).toBeVisible();
+  const clause = page.getByText(/^The Customer shall approve the hosting environment/);
+  await expect(clause).toBeInViewport();
+  await expect.poll(async () => (await clause.locator('[role="mark"]').allTextContents()).join('').replace(/\s/g, ' ')).toBe('approve the hosting environment within ten working days');
 
   // In Arabic, the answer is in Arabic, citing the English clause.
   const again = await ask(page, Q3, 'All my projects');
