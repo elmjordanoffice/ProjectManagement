@@ -1,7 +1,6 @@
 /** What every part of the Conversation page shares: what is held of the channel, and what a press in it does. */
 import { createContext, useCallback, useContext, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
 import { uuidv7, type RecordDraft } from '@almodeer/domain';
 import type { TalkWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
@@ -73,7 +72,6 @@ export interface Acts {
   pin: (said: Said) => Promise<void>;
   gotIt: (said: Said) => Promise<void>;
   endAnnouncement: (said: Said) => Promise<void>;
-  copy: (said: Said) => Promise<void>;
   /** Downloads a file. */
   save: (fileId: string) => Promise<void>;
   deputyReads: (reads: boolean) => Promise<void>;
@@ -219,11 +217,6 @@ export function useActs(projectId: string, w: TalkWords, channel: Channel): Acts
       run(said.id, async () => {
         await client.conversation.endAnnouncement.mutate({ messageId: said.id });
         await news();
-      }),
-    copy: (said) =>
-      run(said.id, async () => {
-        await Clipboard.setStringAsync(`${window.location.origin}/run/conversation?message=${said.id}`);
-        say.success(w.copied);
       }),
     save: (fileId) => run(fileId, () => client.conversation.fileLink.mutate({ fileId, save: true }).then(({ url }) => openFileLink(url))),
     deputyReads: (reads) =>

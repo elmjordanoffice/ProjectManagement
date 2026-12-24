@@ -54,14 +54,16 @@ export function ColumnsPanel({ page }: { page: Work }) {
       fills
       foot={
         changed.length ? (
-          <Go wide waiting={save.busy} notYet={valid ? null : w.columns.limitError} onPress={saveAll}>
-            {w.columns.save}
-          </Go>
+          <>
+            {save.why ? <NotSaved why={save.why} /> : null}
+            <Go wide waiting={save.busy} notYet={valid ? null : w.columns.limitError} onPress={saveAll}>
+              {w.columns.save}
+            </Go>
+          </>
         ) : undefined
       }
     >
       <View style={{ gap: 20 }}>
-        {save.why ? <NotSaved why={save.why} /> : null}
         {columns.map((c) => {
           const usual = c.preset ? w.column({ name: null, preset: c.preset }) : null;
           const named = w.column(c);

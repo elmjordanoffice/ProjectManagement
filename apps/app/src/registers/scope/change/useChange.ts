@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
 import type { Locale } from '@almodeer/i18n';
 import { useArchiveItems } from '../../../archive/data';
 import { WORKING_POLL_MS } from '../../../commitments/data';
@@ -80,10 +79,7 @@ export function useChange(id: string, enabled: boolean): { seen: ChangeSeen | nu
       sent: ({ on, share }) => after(changes.markSent.mutate({ ...paper(), sentOn: on, share: [...share] })),
       ended: ({ outcome, on }) => after(changes.outcome.mutate({ ...paper(), outcome, on })),
       file: ({ format, language: of }) => changes.documentLink.mutate({ id: document!.id, format: format === 'pdf' ? 'pdf' : 'docx', language: of }),
-      copy: async () => {
-        const { text } = await changes.documentText.mutate({ id: document!.id, language });
-        await Clipboard.setStringAsync(text);
-      },
+      text: async () => (await changes.documentText.mutate({ id: document!.id, language })).text,
       read: setAsked,
     },
   };

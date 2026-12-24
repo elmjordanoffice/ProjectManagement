@@ -103,16 +103,18 @@ function SavePanel({ project, onClose, onSaved }: { project: Project; onClose: (
       onClose={onClose}
       title={w.save}
       foot={
-        <Go waiting={busy} notYet={name.trim() ? null : w.needed} onPress={() => save(keep)}>
-          {w.save}
-        </Go>
+        <>
+          {error ? <NotSaved error={error} why={errorCode(error) === 'notAllowed' ? m.projectSettings.templateManagersOnly : undefined} /> : null}
+          <Go waiting={busy} notYet={name.trim() ? null : w.needed} onPress={() => save(keep)}>
+            {w.save}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 20 }}>
         <Words tone="mute">{said.saveBody}</Words>
         <Field label={said.name} value={name} onChange={(words) => setName(words.slice(0, 80))} focused />
         <Field label={said.line} kind="lines" value={line} onChange={(words) => setLine(words.slice(0, 300))} />
-        {error ? <NotSaved error={error} why={errorCode(error) === 'notAllowed' ? m.projectSettings.templateManagersOnly : undefined} /> : null}
       </View>
     </Panel>
   );

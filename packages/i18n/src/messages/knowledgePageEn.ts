@@ -62,7 +62,6 @@ export const knowledgePageEn = {
     writeTo: 'Write to {name}',
     address: 'Copy the address',
     copied: 'Copied',
-    notCopied: 'It couldn’t be copied',
     empty: 'Nothing in it yet. What is kept here once serves every project.',
     waits: { guide: 'How we do something', term: 'A word, in both languages', template_file: 'Filled by hand' },
     file: { docx: 'Word file', xlsx: 'Excel file', pptx: 'PowerPoint file', pdf: 'PDF file', other: 'File' },
