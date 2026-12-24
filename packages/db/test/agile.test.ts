@@ -1178,6 +1178,19 @@ describe('the stand-up (section 10.1, decision D6)', () => {
       await expect(make(I.hours)).rejects.toThrow(/only the managers and the team lead/);
     });
   });
+
+  it('an item that two of its owners call stuck on one day becomes one issue, and one more on a day after', async () => {
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      const make = (of: string, on: string) => q("select app.stuck_to_issue($1, $2, 'The opening hours are held up', $3) as id", [of, I.hours, on]);
+      await q('insert into task_assignment (id, org_id, project_id, task_id, person_id) values (app.uuidv7(), $1, $2, $3, $4)', [DEMO.org, WG.project, I.hours, P.dana]);
+      const said = async (on: string) => (await answer(q, P.dana, null, [{ taskId: I.hours, line: 'No hours yet.' }], on))[0]!.answer_id as string;
+      const second = await said(TODAY);
+      const first = (await make(WG.answers.sami!, TODAY))[0]!.id as string;
+      await expect(guarded(q)("select app.stuck_to_issue($1, $2, 'Held up again', $3) as id", [second, I.hours, TODAY])).rejects.toThrow(/alreadyBecame/);
+      const next = await said('2027-03-11');
+      expect((await make(next, '2027-03-11'))[0]!.id).not.toBe(first);
+    });
+  });
 });
 
 describe('reviews and retrospectives (sections 10.2 and 10.3, decision E55)', () => {

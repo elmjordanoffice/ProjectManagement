@@ -225,7 +225,37 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
     const { content } = (await owner.query('select content from outgoing where id = $1', [weekly])).rows[0];
     expect([content.items, content.releases, content.parts]).toEqual([undefined, undefined, undefined]);
     await expect(api('layla').reports.approve.mutate({ id: weekly, version: again.version, includeOnPurpose: false })).resolves.toMatchObject({ version: expect.any(Number) });
+  });
+
+  it('keeps of a sprint the items that stood in it between its start and its close, and the answers on what was done in it', async () => {
+    const booking = await taskId(J, 'Open booking to patients');
+    await convert(J, 'mixed', [booking]);
+    const sprint = (await owner.query("select id, number, version, starts_on::text, ends_on::text from sprint where project_id = $1 and state = 'planned' order by starts_on limit 1", [J])).rows[0];
+    const version = async (id: string) => (await owner.query('select version from plan_task where id = $1', [id])).rows[0].version as number;
+    const plan = async (id: string, sprintId: string | null) => api('layla').backlog.plan.mutate({ projectId: J, taskId: id, version: await version(id), sprintId });
+    const [done, movedOn, takenOut] = await Promise.all(['Remind patients by message', 'Cancel a booking', 'Pay a deposit'].map(async (name) => (await api('layla').backlog.add.mutate({ projectId: J, kind: 'story', name, parentId: booking, criteria: [] })).id));
+    for (const id of [done!, movedOn!, takenOut!]) await plan(id, sprint.id);
+    // Planned and taken out again before the sprint started: it was never in it.
+    await plan(takenOut!, null);
+    day(sprint.starts_on);
+    await api('layla').sprints.start.mutate({ projectId: J, sprintId: sprint.id, version: (await owner.query('select version from sprint where id = $1', [sprint.id])).rows[0].version });
+    const column = (await owner.query("select id from board_column where project_id = $1 and category = 'done'", [J])).rows[0].id as string;
+    await api('layla').sprints.moveItem.mutate({ projectId: J, taskId: done!, version: await version(done!), columnId: column });
+    day(sprint.ends_on);
+    await api('layla').sprints.close.mutate({ projectId: J, sprintId: sprint.id, version: (await owner.query('select version from sprint where id = $1', [sprint.id])).rows[0].version, choices: { [movedOn!]: 'backlog' }, next: null });
+    // The one that moved on is done and accepted later, which is no answer on this sprint.
+    for (const id of [done!, movedOn!]) {
+      await owner.query(
+        "insert into item_acceptance (id, org_id, project_id, task_id, outcome, product_owner_id, recorded_by, evidence, on_day) values (gen_random_uuid(), $1, $2, $3, 'accepted', $4, $5, 'email', $6)",
+        [DEMO.org, J, id, JABAL_SAHR.personLayla, DEMO.users.layla.id, sprint.ends_on],
+      );
+    }
+    await convert(J, 'step_by_step');
+    const kept = (await api('layla').flow.keptSprints.query({ projectId: J })).sprints.find((s) => s.number === sprint.number)!;
     day('2027-03-10');
+    // The story of Sprint 4, done then, came with the conversion.
+    expect(kept.items.map((i) => [i.name, i.done])).toEqual([['Book an evening slot', true], ['Remind patients by message', true], ['Cancel a booking', false]]);
+    expect(kept).toMatchObject({ state: 'closed', planned: 3, done: 2, accepted: 1, returned: 0 });
   });
 });
 
