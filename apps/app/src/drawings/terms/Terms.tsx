@@ -1,9 +1,10 @@
-import { useCallback, useMemo } from 'react';
-import { View } from 'react-native';
+import { useCallback, useMemo, type ReactNode } from 'react';
+import { View, type ViewStyle } from 'react-native';
 import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
 import { contractPageWords, formatDate, interpolate, ofHundred, pluralise, slipDue, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
+import { useSourceLine } from '../../kit/parts/Source';
 import { Words } from '../../kit/Words';
 import { Drawing, type Label } from '../Drawing';
 import { Shapes } from '../Shapes';
@@ -19,6 +20,8 @@ export interface TermsDate {
   delivered?: boolean;
   /** Said after a met date in the place of "done": what became of the share it releases. */
   after?: string | null;
+  /** Its day is marked as one that opens the contract's own words (`onDate`). */
+  proven?: boolean;
 }
 
 /** A share of the fee, and the date that releases it: null where the contract gives it no day. */
@@ -41,6 +44,9 @@ export interface TermsProps {
   /** In the contract's own order. */
   shares: readonly TermsShare[];
 }
+
+/** What is pressed over a date: it takes the place it is given, and says the date itself. */
+export type OnDate = (date: TermsDate, place: ViewStyle) => ReactNode;
 
 type Piece = { is: 'name' | 'foot'; i: number } | { is: 'month'; on: number };
 
@@ -82,7 +88,7 @@ function termsSaid(locale: Locale, { today, dates, shares }: TermsProps): string
  * releases it (docs/ui/pages/roles.md section 17). With no room for the names beside each other the bar stands alone,
  * and its shares are named in rows under it, each with its day.
  */
-export function Terms(props: TermsProps) {
+export function Terms({ onDate, ...props }: TermsProps & { onDate?: OnDate }) {
   const key = JSON.stringify([props.today, props.dates, props.shares]);
   const facts = useMemo(() => {
     const [today, dates, shares] = JSON.parse(key) as [Day, TermsDate[], TermsShare[]];
@@ -112,13 +118,19 @@ export function Terms(props: TermsProps) {
   return (
     <View onLayout={onLayout}>
       {laid === null ? null : laid.narrow ? (
-        <Standing of={facts} said={said} />
+        <Standing of={facts} said={said} onDate={onDate} />
       ) : (
-        <Drawing said={said} draw={() => ({ height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: labelsOf(laid, laid.of, scale) })} />
+        <Drawing said={said} draw={() => ({ height: laid.height, under: <Shapes of={laid.under} />, over: <Shapes of={laid.over} />, labels: labelsOf(laid, laid.of, scale), press: onDate ? laid.names.map((name) => <Spot key={laid.of.dates[name.i]!.id} at={name} date={laid.of.dates[name.i]!} onDate={onDate} />) : null })} />
       )}
       {unseen}
     </View>
   );
+}
+
+/** The whole of a date's words is pressed: each stands in a step of its own. */
+function Spot({ at, date, onDate }: { at: TermsDrawn['names'][number]; date: TermsDate; onDate: OnDate }) {
+  const { scale } = useLook();
+  return onDate(date, { position: 'absolute', start: at.end ? at.s - at.w : at.s, top: at.y - 2, width: at.w, height: 24 * scale });
 }
 
 function labelsOf(laid: TermsDrawn, facts: TermsProps, scale: number): Label[] {
@@ -158,6 +170,7 @@ function Today() {
 function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
   const { locale } = useLook();
   const w = contractPageWords(locale).dates;
+  const line = useSourceLine();
   if (piece.is === 'month') {
     return (
       <Words as="small" tone="mute" piece>
@@ -176,7 +189,9 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
   const late = lateOf(date, of.today);
   return (
     <Words as="note" weight="500" piece>
-      <Words weight="600">{slipDue({ locale, today: of.today }, date.due, true)}</Words>
+      <Words weight="600" style={date.proven ? line : null}>
+        {slipDue({ locale, today: of.today }, date.due, true)}
+      </Words>
       {` ${onFlag(date.name)}`}
       {late > 0 ? (
         <>
@@ -198,10 +213,11 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
 }
 
 /** The bar alone, and its shares in rows under it: the share, what releases it, and the day that does. */
-function Standing({ of, said }: { of: TermsProps; said: string }) {
+function Standing({ of, said, onDate }: { of: TermsProps; said: string; onDate: OnDate | undefined }) {
   const { locale, scale } = useLook();
   const facts = factsOf(of);
   const w = contractPageWords(locale).dates;
+  const line = useSourceLine();
   return (
     <View style={{ rowGap: 16 }}>
       {of.shares.length ? <Drawing said={said} draw={({ width }) => ({ height: 32, under: <Shapes of={feeBar(facts, width, 1, 30).shapes} />, labels: [] })} /> : null}
@@ -222,19 +238,22 @@ function Standing({ of, said }: { of: TermsProps; said: string }) {
                     {share.after ?? date?.after ?? w.done}
                   </Words>
                 ) : date ? (
-                  <Words as="note" tone="mute">
-                    <Words>{slipDue({ locale, today: of.today }, date.due, true)}</Words>
-                    {late > 0 ? (
-                      <>
-                        {' · '}
-                        <Words weight="600" tone="lateInk">
-                          {pluralise(locale, w.late, late)}
-                        </Words>
-                      </>
-                    ) : date.delivered ? (
-                      ` · ${w.delivered}`
-                    ) : null}
-                  </Words>
+                  <View style={{ flexShrink: 1 }}>
+                    <Words as="note" tone="mute">
+                      <Words style={date.proven ? line : null}>{slipDue({ locale, today: of.today }, date.due, true)}</Words>
+                      {late > 0 ? (
+                        <>
+                          {' · '}
+                          <Words weight="600" tone="lateInk">
+                            {pluralise(locale, w.late, late)}
+                          </Words>
+                        </>
+                      ) : date.delivered ? (
+                        ` · ${w.delivered}`
+                      ) : null}
+                    </Words>
+                    {onDate?.(date, { position: 'absolute', top: -12, bottom: -12, start: -6, end: -6 })}
+                  </View>
                 ) : (
                   <Words as="note" tone="mute">
                     {share.after ?? w.noDate}

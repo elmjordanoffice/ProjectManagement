@@ -29,6 +29,7 @@ export const documentsPageAr: typeof documentsPageEn = {
     signed: 'إضافة النسخة الموقَّعة',
     contract: 'إضافة العقد',
     read: 'تكليف النائب بقراءتها',
+    follow: 'مواعيد العقد حتى الآن',
     why: 'ذكر سبب غيابها',
     file: 'إضافة ملف',
     export: 'تنزيل كل الملفات',
@@ -143,5 +144,5 @@ export const documentsPageAr: typeof documentsPageEn = {
     tooLarge: 'حجم الملفات أكبر من نسخة واحدة',
     lost: 'لم يصل الملف. تجوز المحاولة مرة أخرى.',
   },
-  first: { choose: 'اختيار ملف العقد', tap: 'اختيار ملف العقد أو تصويره', drop: 'أو إفلاته هنا', kinds: 'ملف PDF أو Word أو نسخة ممسوحة', another: 'إضافة ملف آخر' },
+  first: { choose: 'اختيار ملف العقد', tap: 'اختيار ملف العقد أو تصويره', drop: 'أو إفلاته هنا', kinds: 'ملف PDF أو Word. النسخة الممسوحة تُحفظ ولا تُقرأ.', another: 'إضافة ملف آخر' },
 };

@@ -281,6 +281,31 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'contract: each date that is answered brings the next one and puts the keyboard on its title, and the last says what was kept',
+    story: 'p4-contract/noReader',
+    width: 1440,
+    run: async (page, lang) => {
+      await listen(page);
+      await page.getByRole('button', { name: pick(lang, 'Go through the dates', 'مراجعة المواعيد') }).click();
+      const panel = page.getByRole('dialog');
+      const title = () => panel.locator('h1, h2, [role=heading]').first().textContent();
+      await panel.getByRole('radio', { name: pick(lang, 'A milestone', 'مَعلَم') }).click();
+      const seen = new Set<string>();
+      for (let i = 0; i < 10; i++) {
+        const now = asWritten((await title()) ?? '');
+        if (seen.has(now)) return `"${now}" was asked twice`;
+        seen.add(now);
+        await panel.getByRole('button', { name: i ? pick(lang, 'Not one of ours', 'لا يخص المشروع') : pick(lang, 'Keep this date', 'الاحتفاظ بهذا الموعد') }).click();
+        if (i < 9) await page.waitForFunction((was) => !document.querySelector('[role=dialog]')?.textContent?.includes(was), pick(lang, `Date ${i + 1} of 10`, `الموعد ${i + 1} من 10`), { timeout: 3000 });
+        const on = await focused(page);
+        if (i < 9 && !(await panel.evaluate((el) => el.contains(document.activeElement)))) return `after the date ${i + 1} the keyboard is outside, on ${on.tag} "${on.name}"`;
+      }
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      const told = await heard(page);
+      return told.includes(pick(lang, '1 date kept', 'حُفظ موعد واحد')) ? null : `what was kept isn’t told: ${told || 'silence'}`;
+    },
+  },
+  {
     name: 'search: what an answer says is told, and none of its buttons',
     story: 'frame/search-answer',
     width: 1440,

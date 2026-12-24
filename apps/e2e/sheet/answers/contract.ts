@@ -3,6 +3,7 @@ import type { AppRouterOutputs } from '@almodeer/server/router';
 import captured from '../answers/contract.json';
 import set from '../answers/contractConfirmed.json';
 import rules from '../answers/contractRules.json';
+import written from '../answers/contractWritten.json';
 import type { Answers } from '../served';
 
 /** Once every fact of its contract was checked. */
@@ -11,6 +12,7 @@ export interface Said {
   'projects.document': AppRouterOutputs['projects']['document'];
   'projects.documents': AppRouterOutputs['projects']['documents'];
   'reading.state': AppRouterOutputs['reading']['state'];
+  'reading.written': AppRouterOutputs['reading']['written'];
   'reading.items': AppRouterOutputs['reading']['items'];
   'reading.findings': AppRouterOutputs['reading']['findings'];
   'reading.questions': AppRouterOutputs['reading']['questions'];
@@ -26,12 +28,16 @@ const reading = {
   'dates.preview': rules['dates.preview'],
   'dates.fromClause': ({ quote }: { quote: string }) => ({ quote, reading: { proposal: { mode: 'on_event', event: 'change_request', offset: { n: 10, unit: 'working_days', direction: 'after' } }, unread: [], conflict: null } }),
 };
-export const said = { ...captured, ...reading } as unknown as Said & Answers;
+export const said = { ...captured, ...reading, 'reading.written': written, 'reading.state': { ...captured['reading.state'], stands: true, stopped: null } } as unknown as Said & Answers;
 
 export const project = said['projects.list'][0]!;
 export const as = (over: Partial<typeof project>) => ({ 'projects.list': [{ ...project, ...over }] });
 export const state = said['reading.state'];
 export const counts = state.counts!;
+/** Before its first reading has finished: nothing has come of it yet. */
+export const noneRead: Said['reading.state'] = { ...state, stands: false, run: null, counts: null };
+export const noDeputy = { available: false as const, reason: 'no_key' as const };
+export const days = said['reading.written'];
 export const view = said['contractPage.view'];
 export const dates = said['dates.view'];
 export const setup = said['contract.setup'];

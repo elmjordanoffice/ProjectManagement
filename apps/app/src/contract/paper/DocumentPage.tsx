@@ -26,7 +26,7 @@ import { useFacts } from '../facts/useFacts';
 import { ClauseSources } from '../clauses';
 import { useAnswering } from '../Points';
 import { quotedIn } from '../quoted';
-import { useRefreshContract } from '../useContract';
+import { useStartReading } from '../useContract';
 import { isOpen, opensWith, partsOf, placeOf, type BesideClause, type Fact, type PaperDocument, type Passage } from './beside';
 import { BesideLine, ClauseCard, pointsHere, type CardOf } from './ClauseCard';
 import { KeepInstead } from './KeepInstead';
@@ -462,16 +462,13 @@ function FindTool({ label, onPress }: { label: string; onPress: () => void }) {
 
 /** Deputy hasn't read it, or stopped: the one action is to have it read. */
 function StartReading({ data, readOnly, kind }: { data: ReturnType<typeof useBeside>['data']; readOnly: boolean; kind: PaperDocument['kind'] }) {
-  const { locale, layout, m } = useLook();
+  const { locale, layout } = useLook();
   const w = contractPageWords(locale);
-  const trpc = useTRPC();
-  const refresh = useRefreshContract();
-  const { project } = useSession();
-  const start = useMutation(trpc.reading.start.mutationOptions({ onSettled: () => refresh() }));
+  const reading = useStartReading();
   if (!data || readOnly || kind !== 'contract' || (data.stage !== 'unread' && data.stage !== 'failed')) return null;
   return (
-    <Go wide={layout === 'phone'} waiting={start.isPending} notYet={data.state.ai.available ? null : m.reading.notConfigured} onPress={() => start.mutate({ projectId: project!.id })}>
-      {data.stage === 'failed' ? w.readAgain : w.startReading}
+    <Go wide={layout === 'phone'} {...(data.state.ai.available ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>
+      {!data.state.ai.available ? w.written.through : data.stage === 'failed' ? w.readAgain : w.startReading}
     </Go>
   );
 }

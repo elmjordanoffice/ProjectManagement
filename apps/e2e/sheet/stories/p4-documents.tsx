@@ -43,7 +43,7 @@ const sent = {
 /** Nothing has been read yet, and the contract already names a file that isn't here. */
 const unread = {
   'projects.documents': portal['projects.documents'].map((d) => ({ ...d, readOn: null, facts: { total: 0, confirmed: 0 } })),
-  'reading.state': { ...portal['reading.state'], run: null, counts: null },
+  'reading.state': { ...portal['reading.state'], stands: false, stopped: null, run: null, counts: null },
 } satisfies Over;
 
 export default {
@@ -56,9 +56,11 @@ export default {
   /** Every named file is here. */
   here: page(portal, { 'contractPage.missing': [] }),
   unread: page(portal, unread),
+  /** Nobody to read them with. */
+  noReader: page(portal, { ...unread, 'contractPage.missing': [], 'reading.state': { ...unread['reading.state'], ai: { available: false as const, reason: 'no_key' as const } } }),
   /** Deputy has started on them. */
   begun: page(portal, { ...unread, 'reading.state': { ...unread['reading.state'], run: { ...portal['reading.state'].run!, status: 'running' as const } } }),
-  reading: page(portal, { 'contractPage.missing': [], 'projects.documents': portal['projects.documents'].map((d) => ({ ...d, status: 'parsing' as const, readOn: null, facts: { total: 0, confirmed: 0 } })) }),
+  reading: page(portal, { 'contractPage.missing': [], 'reading.state': { ...unread['reading.state'], documents: { parsed: 0, pending: 2 } }, 'projects.documents': portal['projects.documents'].map((d) => ({ ...d, status: 'parsing' as const, readOn: null, facts: { total: 0, confirmed: 0 } })) }),
   /** A project's first day. */
   first: page(portal, { 'archive.items': none, 'projects.documents': [], 'contractPage.missing': [] }),
   firstReader: page(portal, { 'archive.items': { ...none, manages: false }, 'projects.documents': [], ...as(portal, { myRole: 'team' }) }),

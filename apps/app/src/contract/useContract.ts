@@ -4,7 +4,7 @@
  * the promises nobody has dated. No date is worked out here, and none is counted.
  */
 import { useEffect, useMemo, useRef } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { freshen } from '../lib/freshen';
 import { useTRPC } from '../lib/trpc';
@@ -12,25 +12,11 @@ import { useDatesView, useManages } from '../living/data';
 import { useDocuments } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { citedAt, type ClauseAt } from './clauses';
+import { isReading, stageOf } from './reading';
 
 export type ContractView = AppRouterOutputs['contractPage']['view'];
 export type ContractShare = ContractView['shares'][number];
 export type UndatedPromise = ContractView['undated'][number];
-export type ReadingState = AppRouterOutputs['reading']['state'];
-
-/** Where the contract stands: whether there is one, whether its reading is finished, and whether its facts were checked. */
-export type ContractStage = 'none' | 'unread' | 'reading' | 'failed' | 'facts' | 'read';
-
-export function stageOf(state: ReadingState, hasContract: boolean): ContractStage {
-  if (!hasContract) return 'none';
-  const { run, counts, documents } = state;
-  const checked = (counts?.confirmed ?? 0) + (counts?.corrected ?? 0);
-  if (run?.status === 'queued' || run?.status === 'running' || documents.pending > 0) return 'reading';
-  if ((counts?.proposed ?? 0) > 0) return 'facts';
-  if (checked > 0) return 'read';
-  if (run?.status === 'failed') return 'failed';
-  return run ? 'read' : 'unread';
-}
 
 /** The clauses that a confirmed fact stands on, by the fact's id, in reading order. */
 export type FactClauses = (factId: string, clause?: string | null) => ClauseAt | null;
@@ -43,7 +29,7 @@ export function useContract() {
   const on = { enabled: !!project && manages };
   const documents = useDocuments();
   const state = useQuery(
-    trpc.reading.state.queryOptions({ projectId }, { ...on, refetchInterval: (q) => (['queued', 'running'].includes(q.state.data?.run?.status ?? '') || (q.state.data?.documents.pending ?? 0) > 0 ? 2500 : false) }),
+    trpc.reading.state.queryOptions({ projectId }, { ...on, refetchInterval: (q) => (q.state.data && isReading(q.state.data) ? 1500 : false) }),
   );
   const dates = useDatesView();
   const view = useQuery(trpc.contractPage.view.queryOptions({ projectId }, on));
@@ -52,14 +38,15 @@ export function useContract() {
   const proposal = useQuery(trpc.contract.propose.queryOptions({ projectId }, { enabled: on.enabled && !!setup.data && !setup.data.setup }));
   const items = useQuery(trpc.reading.items.queryOptions({ projectId }, on));
 
-  // Once Deputy has read it, everything that rests on the reading is asked again.
+  // With each step of the reading, everything that rests on it is asked again.
   const refresh = useRefreshContract();
-  const status = state.data?.run?.status ?? null;
-  const before = useRef(status);
+  // How far it is: its words are out of the files, a step is done, or all of it is.
+  const far = state.data ? `${isReading(state.data)} ${state.data.documents.pending} ${state.data.run?.step ?? ''}` : null;
+  const before = useRef(far);
   useEffect(() => {
     const was = before.current;
-    before.current = status;
-    if ((was === 'queued' || was === 'running') && status !== 'queued' && status !== 'running') void refresh();
+    before.current = far;
+    if (was && was !== far) void refresh();
   });
 
   const clauses = useMemo<FactClauses>(() => {
@@ -92,6 +79,15 @@ export function useContract() {
       : null,
     clauses,
   };
+}
+
+/** Has Deputy read the files, or go on from where it stopped: the server knows which of the two it is. */
+export function useStartReading() {
+  const trpc = useTRPC();
+  const refresh = useRefreshContract();
+  const { project } = useSession();
+  const start = useMutation(trpc.reading.start.mutationOptions({ onSettled: () => refresh() }));
+  return { start: () => start.mutate({ projectId: project!.id }), waiting: start.isPending, error: start.error };
 }
 
 /** A point of the contract that was settled: what it was, what was said, and when. */

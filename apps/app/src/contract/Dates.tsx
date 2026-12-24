@@ -2,7 +2,7 @@
  * The contract's dates, every one of them: the drawing as a list, with the shares of the fee, the rules that run from an
  * event and those that hold always, and each date's own panel, where it is marked, changed or taken off the calendar.
  */
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import { Pairs } from './Pairs';
 import { useRefusal } from './RulePanel';
 import { milestoneOf } from './terms';
 import { useRefreshContract, type ContractShare, type FactClauses } from './useContract';
+import type { provenBy } from './written';
 
 type Item = ListPanelProps['groups'][number]['items'][number];
 
@@ -110,7 +111,7 @@ export function DatesList({ view, shares, readOnly, onRow, onShare, onPut, onClo
 }
 
 /** One date: what is known of it, and what can be done with it. */
-export function DatePanel({ row, view, clauses, readOnly, onEdit, onClose }: { row: CalendarRowView; view: DatesView; clauses: FactClauses; readOnly: boolean; onEdit: () => void; onClose: () => void }) {
+export function DatePanel({ row, view, clauses, proofs, readOnly, onEdit, onClose }: { row: CalendarRowView; view: DatesView; clauses: FactClauses; /** Where the contract itself writes its day, or both of them. */ proofs: ReturnType<typeof provenBy>; readOnly: boolean; onEdit: () => void; onClose: () => void }) {
   const { m, locale } = useLook();
   const words = contractPageWords(locale);
   const w = words.day;
@@ -147,7 +148,15 @@ export function DatePanel({ row, view, clauses, readOnly, onEdit, onClose }: { r
     },
   });
   const source: ReactNode =
-    row.sourceLabel.kind === 'written' ? (
+    proofs.length && row.source === 'plan' ? (
+      proofs.map(({ on, at: place }, i) => (
+        <Fragment key={on}>
+          {i ? ', ' : null}
+          {proofs.length > 1 ? formatDate(locale, on, 'medium') : null}
+          <Clause at={place} first={proofs.length < 2} />
+        </Fragment>
+      ))
+    ) : row.sourceLabel.kind === 'written' ? (
       clauseLabel(locale, row.sourceLabel.source)
     ) : row.sourceLabel.kind === 'manager' ? (
       interpolate(m.dates.source.manager, { name: isolate(row.sourceLabel.personName) })

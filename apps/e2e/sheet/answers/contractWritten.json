@@ -1,0 +1,252 @@
+{
+ "days": [
+  {
+   "on": "2026-12-01",
+   "places": [
+    {
+     "passageId": "01a2309e-7608-7c97-98f3-025726c18e30",
+     "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+     "documentTitle": "Services agreement: Qamar patient portal",
+     "language": "en",
+     "clauseRef": null,
+     "sentence": "This Services Agreement is made on 1 December 2026 between Qamar Health Cluster (\"the Client\") and Sarab Systems (\"the Supplier\") for the",
+     "cut": [
+      false,
+      true
+     ],
+     "start": 0,
+     "day": [
+      35,
+      50
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-01-10",
+   "places": [
+    {
+     "passageId": "01a2309e-7608-7c75-8019-672249e488a0",
+     "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+     "documentTitle": "Services agreement: Qamar patient portal",
+     "language": "en",
+     "clauseRef": "3.1",
+     "sentence": "This Agreement starts on 10 January 2027 (\"the Start Date\") and ends twelve (12) months after Go-live, at the end of the warranty period.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 0,
+     "day": [
+      25,
+      40
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-01-17",
+   "places": [
+    {
+     "passageId": "01a2309e-79f0-738e-bf29-7119fe9fbdd1",
+     "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+     "documentTitle": "Annex B: delivery schedule",
+     "language": "en",
+     "clauseRef": "B.1",
+     "sentence": "M1 Project kick-off: 17 January 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 0,
+     "day": [
+      21,
+      36
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-03-07",
+   "places": [
+    {
+     "passageId": "01a2309e-79f0-738e-bf29-7119fe9fbdd1",
+     "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+     "documentTitle": "Annex B: delivery schedule",
+     "language": "en",
+     "clauseRef": "B.1",
+     "sentence": "M2 Solution design document accepted: 7 March 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 38,
+     "day": [
+      38,
+      50
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-04-30",
+   "places": [
+    {
+     "passageId": "01a2309e-79f0-738e-bf29-7119fe9fbdd1",
+     "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+     "documentTitle": "Annex B: delivery schedule",
+     "language": "en",
+     "clauseRef": "B.1",
+     "sentence": "M3 Integration with the hospital information system complete: 30 April 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 90,
+     "day": [
+      62,
+      75
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-05-15",
+   "places": [
+    {
+     "passageId": "01a2309e-79f0-748c-b48c-94af4f4ab954",
+     "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+     "documentTitle": "Annex B: delivery schedule",
+     "language": "en",
+     "clauseRef": "B.5",
+     "sentence": "The hosting subcontractor shall have the production environment ready by 15 May 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 0,
+     "day": [
+      73,
+      84
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-06-15",
+   "places": [
+    {
+     "passageId": "01a2309e-7608-7970-92cb-af803a636027",
+     "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+     "documentTitle": "Services agreement: Qamar patient portal",
+     "language": "en",
+     "clauseRef": "4.3",
+     "sentence": "The release for user acceptance testing is due on 15 June 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 0,
+     "day": [
+      50,
+      62
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-06-22",
+   "places": [
+    {
+     "passageId": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+     "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+     "documentTitle": "Annex B: delivery schedule",
+     "language": "en",
+     "clauseRef": "B.2",
+     "sentence": "M4 Release for user acceptance testing: 22 June 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 0,
+     "day": [
+      40,
+      52
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-08-03",
+   "places": [
+    {
+     "passageId": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+     "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+     "documentTitle": "Annex B: delivery schedule",
+     "language": "en",
+     "clauseRef": "B.2",
+     "sentence": "M5 User acceptance testing complete: 3 August 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 54,
+     "day": [
+      37,
+      50
+     ]
+    }
+   ],
+   "said": null
+  },
+  {
+   "on": "2027-08-31",
+   "places": [
+    {
+     "passageId": "01a2309e-7608-76bb-84b9-8e83f3f26eb2",
+     "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+     "documentTitle": "Services agreement: Qamar patient portal",
+     "language": "en",
+     "clauseRef": "4.4",
+     "sentence": "Go-live shall take place no later than 31 August 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 0,
+     "day": [
+      39,
+      53
+     ]
+    },
+    {
+     "passageId": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+     "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+     "documentTitle": "Annex B: delivery schedule",
+     "language": "en",
+     "clauseRef": "B.2",
+     "sentence": "M6 Go-live: 31 August 2027.",
+     "cut": [
+      false,
+      false
+     ],
+     "start": 106,
+     "day": [
+      12,
+      26
+     ]
+    }
+   ],
+   "said": null
+  }
+ ],
+ "hijri": []
+}

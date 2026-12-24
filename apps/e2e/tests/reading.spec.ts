@@ -28,6 +28,21 @@ async function fileRow(page: Page, name: string | RegExp) {
   return page.getByRole('table').getByRole('row').filter({ hasText: name });
 }
 
+test('before anybody has read the contract, its page answers with the dates it writes, each with its clause', async ({ page }) => {
+  await signInAs(page, USERS.layla.email);
+  await setLanguage(page.request, 'en');
+  await page.goto('/plan/contract');
+  await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
+  await expect(page.getByText(/^The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
+  const goLive = page.getByRole('listitem').filter({ hasText: /Go-live shall take place no later than 31\sAugust\s2027/ });
+  await goLive.getByRole('button', { name: 'Clause 4.4', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Clause 4.4' }).getByRole('link', { name: 'Read it in the document' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Show all 10' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: /This Services Agreement is made on 1\sDecember\s2026/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Have Deputy read it' })).toBeVisible();
+});
+
 test('the project manager asks Deputy to read the documents and reviews what it read', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
@@ -237,7 +252,7 @@ test('a scanned PDF is refused, and says why', async ({ page }) => {
   // Why is on its own page.
   await row.getByRole('link').click();
   await expect(page.getByRole('heading', { name: 'Its words can’t be read' })).toBeVisible();
-  await expect(page.getByText(/This is a scanned or image-only file/)).toBeVisible();
+  await expect(page.getByText(/This file is pictures of pages, so its words can’t be read\./)).toBeVisible();
 });
 
 test('only the project manager and co-manager see Deputy’s reading', async ({ page }) => {

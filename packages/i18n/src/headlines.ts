@@ -332,6 +332,21 @@ export const headlines = {
     /** Nothing is open. */
     clear: fixed(['Nothing is open', 'in the contract'], ['لا مسائل معلّقة', 'في العقد']),
     contract: noContract,
+    /** The dates it writes, found in its own words before anybody has read it. */
+    names: form<{ n: number }>(
+      ({ n }) => ['The contract names', n === 1 ? 'one date' : `${formatNumber('en', n)}${NB}dates`],
+      ({ n }) => ['يذكر العقد', counted(n, ['موعدًا واحدًا', 'موعدين', 'مواعيد', 'موعدًا', 'موعد'])],
+    ),
+    /** Deputy stopped after it had found the facts, which are kept. */
+    partly: form<{ n: number }>(
+      ({ n }) => ['Deputy stopped', `and kept ${inLine(n, 'fact', 'facts')}`],
+      ({ n }) => ['توقفت القراءة', `وحُفظت ${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])}`],
+    ),
+    /** A person kept its dates by hand, and nobody has read the rest of it. */
+    byHand: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'date kept', 'dates kept'), 'from the contract'],
+      ({ n }) => [counted(n, ['موعد واحد محفوظ', 'موعدان محفوظان', 'مواعيد محفوظة', 'موعدًا محفوظًا', 'موعد محفوظ']), 'من العقد'],
+    ),
     /** Every fact read from the files was confirmed or left out. */
     checked: fixed(['Every fact', 'is checked'], ['كل المعلومات', 'رُوجعت']),
     /** Every question the contract leaves has its answer. */
@@ -557,6 +572,8 @@ export const headlines = {
     ),
     /** Every named file is here. */
     here: fixed(['No file the contract', 'names is missing'], ['كل ملف يذكره العقد', 'موجود هنا']),
+    /** Their words are being taken out, or Deputy is reading them, for the first time: nothing is known yet of what is missing. */
+    reading: fixed(['The files are', 'being read'], ['قراءة الملفات', 'جارية الآن']),
     /** Files wait to be read. */
     read: form<{ n: number }>(
       ({ n }) => [atStart(n, 'file to read', 'files to read')],

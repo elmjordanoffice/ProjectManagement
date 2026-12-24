@@ -25,7 +25,7 @@ export const headlineExamples: Examples = {
   report: { sees: [{ status: 'risk' }, { status: 'off' }] },
   rehearsal: { ways: [{ n: 4 }] },
   risks: { over: [{ n: 3 }], left: [{ n: 5 }], many: [{ n: 5 }] },
-  contract: { facts: [{ n: 33 }], ask: [{ n: 3 }], settle: [{ n: 4 }] },
+  contract: { facts: [{ n: 33 }], ask: [{ n: 3 }], settle: [{ n: 4 }], names: [{ n: 10 }], partly: [{ n: 33 }], byHand: [{ n: 4 }] },
   scope: { lack: [{ n: 5 }], accepted: [{ n: 2 }], found: [{ n: 5 }] },
   changes: { answer: [{ n: 1 }] },
   budget: { over: [{ sum: sar(3_908_654), by: sar(308_654) }], inside: [{ sum: sar(3_540_000), by: sar(60_000) }, { sum: sar(840_000), by: sar(9_500) }], unspent: [{ sum: sar(3_600_000) }] },

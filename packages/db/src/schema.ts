@@ -372,6 +372,8 @@ export const extractionRun = pgTable('extraction_run', {
   cacheReadTokens: integer('cache_read_tokens').notNull().default(0),
   cacheWriteTokens: integer('cache_write_tokens').notNull().default(0),
   errorCode: text('error_code'),
+  /** The reading of the same files that stopped partway, which this one goes on from. */
+  continues: uuid('continues'),
   requestedBy: uuid('requested_by').notNull(),
   startedAt: ts('started_at'),
   finishedAt: ts('finished_at'),

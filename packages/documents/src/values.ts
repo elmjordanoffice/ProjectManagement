@@ -93,28 +93,38 @@ const MONTH_DAY = new RegExp(`(?<![\\p{L}\\p{M}])(${PARTIAL_MONTH_NAMES})\\.?\\s
 /** A text as the date patterns read it: Arabic presentation forms as plain letters, Eastern Arabic digits as ASCII, one space between words. */
 const datePlain = (text: string) => asciiDigits(text.normalize('NFKC')).replace(/\s+/g, ' ');
 
-/** Where the Gregorian dates of a plain text stand, and the dates written without a year outside them, as "MM-DD". */
-function dateSpans(plain: string): { spans: [number, number][]; dayMonths: { at: [number, number]; value: string }[] } {
-  const spans: [number, number][] = [];
+/** Where something stands in a text, from its first letter to just after its last. */
+type Span = [number, number];
+
+/**
+ * Where the dates of a plain text stand: the Gregorian ones with their value, the ones marked Hijri, and the dates
+ * written without a year outside the Gregorian ones, as "MM-DD".
+ */
+function dateSpans(plain: string): { spans: Span[]; whole: { at: Span; value: string }[]; marked: Span[]; dayMonths: { at: Span; value: string }[] } {
+  const whole: { at: Span; value: string }[] = [];
+  const marked: Span[] = [];
   const hijri = (m: RegExpMatchArray) => HIJRI_MARK.test(plain.slice(m.index! + m[0].length));
   const full = (m: RegExpMatchArray, v: string | null) => {
-    if (v && !hijri(m)) spans.push([m.index!, m.index! + m[0].length]);
+    const at: Span = [m.index!, m.index! + m[0].length];
+    if (v && hijri(m)) marked.push(at);
+    else if (v) whole.push({ at, value: v });
   };
   for (const m of plain.matchAll(DAY_MONTH_YEAR)) full(m, iso(Number(m[3]), MONTHS[m[2]!.toLowerCase()]!, Number(m[1])));
   for (const m of plain.matchAll(MONTH_DAY_YEAR)) full(m, iso(Number(m[3]), MONTHS[m[1]!.toLowerCase()]!, Number(m[2])));
   for (const m of plain.matchAll(ISO)) full(m, iso(Number(m[1]), Number(m[2]), Number(m[3])));
   for (const m of plain.matchAll(NUMERIC_DMY)) full(m, iso(Number(m[3]), Number(m[2]), Number(m[1])));
+  const spans = whole.map((d) => d.at);
   const inFull = (from: number, to: number) => spans.some(([a, b]) => from < b && to > a);
-  const dayMonths: { at: [number, number]; value: string }[] = [];
+  const dayMonths: { at: Span; value: string }[] = [];
   const partial = (m: RegExpMatchArray, month: string, day: string) => {
-    const at: [number, number] = [m.index!, m.index! + m[0].length];
+    const at: Span = [m.index!, m.index! + m[0].length];
     // A leap year, so 29 February is a day and month like any other.
     const valid = iso(2000, MONTHS[month.toLowerCase()]!, Number(day));
     if (valid && !inFull(at[0], at[1]) && !hijri(m)) dayMonths.push({ at, value: valid.slice(5) });
   };
   for (const m of plain.matchAll(DAY_MONTH)) partial(m, m[2]!, m[1]!);
   for (const m of plain.matchAll(MONTH_DAY)) partial(m, m[1]!, m[2]!);
-  return { spans, dayMonths };
+  return { spans, whole, marked, dayMonths };
 }
 
 /**
@@ -146,4 +156,74 @@ export function numbersOutsideDates(text: string): Set<string> {
 export function dateAppears(value: string, texts: string[]): boolean {
   if (Number(value.slice(0, 4)) < EARLIEST_GREGORIAN_YEAR) return false;
   return texts.some((t) => datesIn(t).has(value));
+}
+
+/** The Hijri months, as contracts write them in either language. */
+const HIJRI_MONTHS = [
+  'محرم', 'صفر', 'ربيع الأول', 'ربيع الاول', 'ربيع الآخر', 'ربيع الثاني', 'جمادى الأولى', 'جمادى الآخرة', 'جمادى الثانية', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذي القعدة', 'ذو الحجة', 'ذي الحجة',
+  'Muharram', 'Safar', 'Rabi al-Awwal', 'Rabi al-Thani', 'Jumada al-Ula', 'Jumada al-Akhirah', 'Rajab', 'Shaaban', 'Shaban', 'Ramadan', 'Shawwal', 'Dhu al-Qadah', 'Dhu al-Hijjah',
+]
+  .sort((a, b) => b.length - a.length)
+  .join('|');
+const HIJRI_DATE = new RegExp(`\\d{1,2}\\s+(?:من\\s+)?(?:${HIJRI_MONTHS}),?\\s+\\d{4}`, 'giu');
+
+/** A date as a document writes it, with the words around it that say what it is for. */
+export interface WrittenDate {
+  /** The day, or null for a Hijri date, which is never converted. */
+  on: string | null;
+  /** Its sentence in the text, from its first letter to just after its last. */
+  start: number;
+  end: number;
+  /** The date itself in the text. */
+  at: Span;
+  /** Whether words of its sentence were left out before it, and after it. */
+  cut: [boolean, boolean];
+}
+
+/** Longer than this, a sentence is cut to the words around its date. */
+const LONGEST_SENTENCE = 140;
+/** Where one sentence ends and the next begins. A point after a shortened word ("No. 5", "Art. 3", "Co. Ltd") or a letter ends none. */
+const SENTENCE_END = /\n+|[؛;؟?!]\s+|(?<!(?<![\p{L}\p{M}\d])(?:\p{L}|Nos?|Art|Co|Ltd|Inc|Mrs?|Ms|Dr|St|cl|art|no|approx))\.\s+/gu;
+
+/** The sentence that holds a span, without the space around it, cut between words where it is long. */
+function sentenceAt(text: string, [from, to]: Span): Pick<WrittenDate, 'start' | 'end' | 'cut'> {
+  let start = 0;
+  let end = text.length;
+  for (const m of text.matchAll(SENTENCE_END)) {
+    // A stop belongs to the sentence it ends, a line's end to none.
+    const stop = m[0].startsWith('\n') ? m.index : m.index + 1;
+    if (stop <= from) start = m.index + m[0].length;
+    else if (m.index >= to) {
+      end = stop;
+      break;
+    }
+  }
+  const cut: [boolean, boolean] = [false, false];
+  if (end - start > LONGEST_SENTENCE) {
+    const spare = Math.max(0, LONGEST_SENTENCE - (to - from));
+    // What a date is for mostly stands before it, so most of the room goes there; room left over goes to the other side.
+    const after = Math.min(end - to, Math.max(Math.floor(spare / 3), spare - (from - start)));
+    const before = Math.min(from - start, spare - after);
+    const space = (at: number, back: boolean) => (back ? text.lastIndexOf(' ', at) : text.indexOf(' ', at));
+    if (from - before > start) [start, cut[0]] = [Math.min(from, space(from - before, false) + 1), true];
+    if (to + after < end) [end, cut[1]] = [Math.max(to, space(to + after, true)), true];
+  }
+  while (start < from && /\s/.test(text[start]!)) start++;
+  while (end > to && /\s/.test(text[end - 1]!)) end--;
+  return { start, end, cut };
+}
+
+/**
+ * Every date written whole in a text as the parsers store it (`cleanText`), in the order they stand, each with its
+ * sentence: what a contract says of its own days before anybody has read it.
+ */
+export function writtenDates(text: string): WrittenDate[] {
+  const plain = asciiDigits(text);
+  const { whole, marked } = dateSpans(plain);
+  const old = whole.filter((d) => Number(d.value.slice(0, 4)) < EARLIEST_GREGORIAN_YEAR);
+  const named = [...plain.matchAll(HIJRI_DATE)].map((m): Span => [m.index, m.index + m[0].length]);
+  const hijri = [...marked, ...old.map((d) => d.at), ...named].sort((a, b) => a[0] - b[0]).filter((at, i, all) => !all.slice(0, i).some(([a, b]) => at[0] < b && at[1] > a));
+  return [...whole.filter((d) => !old.includes(d)).map((d) => ({ on: d.value as string | null, at: d.at })), ...hijri.map((at) => ({ on: null, at }))]
+    .sort((a, b) => a.at[0] - b.at[0])
+    .map(({ on, at }) => ({ on, at, ...sentenceAt(text, at) }));
 }

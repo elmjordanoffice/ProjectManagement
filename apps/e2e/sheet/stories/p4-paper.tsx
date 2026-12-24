@@ -1,6 +1,6 @@
 import { DocumentPage } from '@/contract/paper/DocumentPage';
 import annex from '../answers/annex.json';
-import { as, closed, confirmed, counts, said, state, type Said } from '../answers/contract';
+import { as, closed, confirmed, counts, noneRead, said, state, type Said } from '../answers/contract';
 import { Refused, served, type Answers } from '../served';
 
 type Over = { [K in keyof Said]?: Said[K] | Refused | undefined } & Answers;
@@ -51,8 +51,8 @@ export default {
   settled: page({ ...closed, ...confirmed }),
   annex: page({ 'projects.document': annex as unknown as Said['projects.document'] }),
   arabic: page(inArabic),
-  reading: page({ ...unread, 'reading.state': { ...state, run: { ...state.run!, status: 'running', step: 'extract' }, counts: null } }),
-  unread: page({ ...unread, 'reading.state': { ...state, run: null, counts: null } }),
+  reading: page({ ...unread, 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'extract' } } }),
+  unread: page({ ...unread, 'reading.state': noneRead }),
   /** The file itself is kept beside its words. */
   word: page(of({ hasFile: true, word: true })),
   preparing: page(of({ status: 'parsing', passages: [] })),

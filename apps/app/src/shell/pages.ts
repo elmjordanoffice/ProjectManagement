@@ -27,6 +27,19 @@ const manages = ({ role }: Reader) => managesRegisters(role);
 /** The plan is read by whoever is in the project's work. */
 const plan = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.plan.get.queryOptions({ projectId })] : []);
 const commitments = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.commitments.list.queryOptions({ projectId })] : []);
+/** What the project's papers were read for: how far the reading is, and what is still open in it. */
+const read = (t: Trpc, projectId: string) => [t.reading.state.queryOptions({ projectId }), t.matters.questions.queryOptions({ projectId })];
+/** The contract speaks with its own dates and with the facts that were checked. */
+const contract = (t: Trpc, reader: Reader) => {
+  if (!manages(reader)) return [];
+  const { projectId } = reader;
+  return [t.projects.documents.queryOptions({ projectId }), ...read(t, projectId), t.dates.view.queryOptions({ projectId }), t.contractPage.view.queryOptions({ projectId }), t.contract.setup.queryOptions({ projectId }), t.reading.written.queryOptions({ projectId })];
+};
+/** Each file as its own first page; and for those who add files, what the contract names that isn't here. */
+const documents = (t: Trpc, reader: Reader) => {
+  const { projectId } = reader;
+  return [t.projects.documents.queryOptions({ projectId }), t.archive.items.queryOptions({ projectId }), t.shelf.covers.queryOptions({ projectId }), ...(manages(reader) ? [...read(t, projectId), t.contractPage.missing.queryOptions({ projectId })] : [])];
+};
 const decisions = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.decisions.list.queryOptions({ projectId })] : []);
 
 export const PAGES: Readonly<Record<string, PageNeeds>> = {
@@ -38,7 +51,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/sponsor': { code: () => import('../../app/(app)/sponsor'), asks: (t, { projectId }) => [t.sponsor.home.queryOptions({ projectId })] },
 
   '/plan': { code: () => import('../../app/(app)/plan/index') },
-  '/plan/contract': { code: () => import('../../app/(app)/plan/contract'), asks: (t, reader) => (manages(reader) ? [t.dates.view.queryOptions({ projectId: reader.projectId })] : []) },
+  '/plan/contract': { code: () => import('../../app/(app)/plan/contract'), asks: contract },
   '/plan/scope': { code: () => import('../../app/(app)/plan/scope') },
   '/plan/scope/benefits/[id]': { code: () => import('../../app/(app)/plan/scope/benefits/[id]') },
   '/plan/scope/benefits/import': { code: () => import('../../app/(app)/plan/scope/benefits/import') },
@@ -46,8 +59,8 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/plan/plans': { code: () => import('../../app/(app)/plan/plans/index'), asks: (t, { projectId }) => [t.plans.list.queryOptions({ projectId })] },
   '/plan/plans/[kind]': { code: () => import('../../app/(app)/plan/plans/[kind]') },
   '/plan/plans/kickoff': { code: () => import('../../app/(app)/plan/plans/kickoff') },
-  '/plan/documents': { code: () => import('../../app/(app)/plan/documents/index'), asks: (t, { projectId }) => [t.projects.documents.queryOptions({ projectId })] },
-  '/plan/documents/all': { code: () => import('../../app/(app)/plan/documents/all') },
+  '/plan/documents': { code: () => import('../../app/(app)/plan/documents/index'), asks: documents },
+  '/plan/documents/all': { code: () => import('../../app/(app)/plan/documents/all'), asks: documents },
   '/plan/documents/review': { code: () => import('../../app/(app)/plan/documents/review') },
   '/plan/documents/[documentId]': { code: () => import('../../app/(app)/plan/documents/[documentId]') },
   '/plan/documents/outgoing/[id]': { code: () => import('../../app/(app)/plan/documents/outgoing/[id]') },

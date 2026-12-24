@@ -14,7 +14,7 @@ export const customReportsAr: typeof customReportsEn = {
   introReader: 'تقارير حفظتها إدارة المشروع، ويعرض كلٌّ منها ما يحقّ لك الاطلاع عليه.',
   notYours: 'هذه التقارير لفريقنا في المشروع.',
   ask: {
-    title: 'اسأل بكلماتك',
+    title: 'السؤال بكلماتك',
     label: 'طلب تقرير بالكلمات',
     placeholder: 'اعرض التأخير حسب المورّد هذا الربع',
     button: 'طلب التقرير',

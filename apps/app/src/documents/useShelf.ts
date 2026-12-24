@@ -29,6 +29,7 @@ export type Asks =
   | { is: 'unread'; files: readonly Held[] }
   | { is: 'unsigned'; file: Held; code: string }
   | { is: 'full'; n: number }
+  | { is: 'reading' }
   | { is: 'here' };
 
 export interface Shelved {
@@ -111,7 +112,9 @@ export function useShelf() {
                 ? { is: 'unread', files: toRead }
                 : closing
                   ? { is: 'full', n: files.length }
-                  : { is: 'here' };
+                  : (running || waiting) && !state.data?.stands
+                    ? { is: 'reading' }
+                    : { is: 'here' };
     const pack = packs.data?.packs[0];
     const facts = documents.data.reduce((n, d) => ({ total: n.total + d.facts.total, confirmed: n.confirmed + d.facts.confirmed }), { total: 0, confirmed: 0 });
     const counts = state.data?.counts;

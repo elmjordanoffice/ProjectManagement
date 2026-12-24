@@ -1,5 +1,5 @@
 import FactsPage from '@/contract/facts/FactsPage';
-import { as, counts, said, state, type Said } from '../answers/contract';
+import { as, counts, noDeputy, noneRead, said, state, type Said } from '../answers/contract';
 import { Refused, served, type Answers } from '../served';
 
 type Facts = Said['reading.items'];
@@ -42,12 +42,16 @@ export default {
   many: page(read(many)),
   /** Answers were given, and Deputy reads the files once more. */
   again: page({ ...read(some), ...read(some, { run: { ...state.run!, status: 'running', step: 'extract' } }) }),
-  unread: page({ 'reading.items': [], 'reading.state': { ...state, run: null, counts: null } }),
-  noReader: page({ 'reading.items': [], 'reading.state': { ...state, ai: { available: false, reason: 'no_key' }, run: null, counts: null } }),
-  reading: page({ 'reading.items': [], 'reading.state': { ...state, run: { ...state.run!, status: 'running', step: 'extract' }, counts: null } }),
-  stopped: page({ 'reading.items': [], 'reading.state': { ...state, run: { ...state.run!, status: 'failed', errorCode: 'unavailable' }, counts: null } }),
+  unread: page({ 'reading.items': [], 'reading.state': noneRead }),
+  noReader: page({ 'reading.items': [], 'reading.state': { ...noneRead, ai: noDeputy } }),
+  reading: page({ 'reading.items': [], 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'extract' } } }),
+  /** They can be checked while the rest of the first reading goes on. */
+  found: page(read(all, { stands: false, run: { ...state.run!, status: 'running', step: 'issues' } })),
+  /** It stopped after them, and goes on from there. */
+  partly: page(read(some, { stopped: 'issues', run: { ...state.run!, step: 'issues', errorCode: 'unavailable' } })),
+  stopped: page({ 'reading.items': [], 'reading.state': { ...noneRead, run: { ...state.run!, status: 'failed', errorCode: 'unavailable' } } }),
   nothing: page({ 'reading.items': [], 'reading.state': { ...state, counts: { ...counts, proposed: 0, confirmed: 0 } } }),
-  none: page({ 'projects.documents': [], 'reading.items': [], 'reading.state': { ...state, run: null, counts: null, documents: { parsed: 0, pending: 0 } } }),
+  none: page({ 'projects.documents': [], 'reading.items': [], 'reading.state': { ...noneRead, documents: { parsed: 0, pending: 0 } } }),
   archived: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }), ...read(some) }),
   notShared: page(as({ myRole: 'team' })),
   loading: page({ 'reading.items': undefined }),

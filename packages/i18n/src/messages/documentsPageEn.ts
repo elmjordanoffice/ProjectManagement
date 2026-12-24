@@ -30,6 +30,7 @@ export const documentsPageEn = {
     signed: 'Add the signed copy',
     contract: 'Add the contract',
     read: 'Have Deputy read them',
+    follow: 'The contract’s dates so far',
     why: 'Say why it isn’t here',
     file: 'Add a file',
     export: 'Download every file',
@@ -150,5 +151,5 @@ export const documentsPageEn = {
     tooLarge: 'The files are too large for one copy',
     lost: 'The file didn’t come. Try again.',
   },
-  first: { choose: 'Choose the contract', tap: 'Choose or scan the contract', drop: 'or drop it here', kinds: 'PDF, Word or a scan', another: 'Add another file' },
+  first: { choose: 'Choose the contract', tap: 'Choose or scan the contract', drop: 'or drop it here', kinds: 'PDF or Word. A scan is kept, but not read.', another: 'Add another file' },
 };

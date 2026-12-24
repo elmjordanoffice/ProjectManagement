@@ -1,5 +1,5 @@
 import ContractPage from '@/contract/ContractPage';
-import { as, closed, confirmed, counts, dates, said, setup, state, view, type Said } from '../answers/contract';
+import { as, closed, confirmed, counts, dates, days, noDeputy, noneRead, said, setup, state, view, type Said } from '../answers/contract';
 import { Refused, served, type Answers } from '../served';
 
 const page = (over: { [K in keyof Said]?: Said[K] | Refused | undefined } & Answers = {}) => served({ at: '/plan/contract', answers: { ...said, ...over } }, ContractPage);
@@ -44,15 +44,36 @@ export default {
   many: page(many),
   /** A milestone delivered and waiting for its party is neither late nor done. */
   delivered: page({ ...closed, ...confirmed, ...delivered }),
-  none: page({ 'projects.documents': [], 'reading.state': { ...state, run: null, counts: null } }),
-  unread: page({ 'reading.state': { ...state, run: null, counts: null } }),
+  none: page({ 'projects.documents': [], 'reading.state': noneRead }),
+  /** Nobody has read it, and it speaks with its own dates. */
+  unread: page({ 'reading.state': noneRead }),
   /** What the contract gives for the four is still on its way, or didn't come: nothing stands where it can be confirmed. */
   asking: page({ 'contract.propose': undefined }),
   notAsked: page({ 'contract.propose': new Refused('INTERNAL_SERVER_ERROR', 500) }),
-  /** This server has nobody to read with. */
-  noReader: page({ 'reading.state': { ...state, ai: { available: false, reason: 'no_key' }, run: null, counts: null } }),
-  reading: page({ 'reading.state': { ...state, run: { ...state.run!, status: 'running', step: 'extract' }, counts: null } }),
-  stopped: page({ 'reading.state': { ...state, run: { ...state.run!, status: 'failed', errorCode: 'provider_error' }, counts: null } }),
+  /** Nobody to read with: its dates are gone through by hand. */
+  noReader: page({ 'reading.state': { ...noneRead, ai: noDeputy } }),
+  /** Some of them were kept, and nobody has looked for what the contract leaves out. */
+  byHand: page({
+    'reading.findings': [],
+    'reading.questions': [],
+    'matters.questions': closed['matters.questions'],
+    'reading.state': { ...noneRead, ai: noDeputy, counts: { ...counts, proposed: 0, confirmed: 4, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0 } },
+    'reading.written': { ...days, days: days.days.map((d, i) => (i < 4 ? { ...d, said: 'kept' as const } : d)) },
+  }),
+  /** The file has just come: its words are being taken out of it, then its dates stand while Deputy looks for the rest. */
+  arriving: page({ 'reading.state': { ...noneRead, documents: { parsed: 0, pending: 1 } }, 'reading.written': { days: [], hijri: [] } }),
+  reading: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'extract' } } }),
+  /** Its facts are found and can be checked, while the rest of the reading goes on. */
+  found: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'issues' }, counts: { ...counts, proposed: 33, confirmed: 0, findingsOpen: 0, questionsOpen: 0 } } }),
+  asks: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'questions' }, counts: { ...counts, proposed: 33, confirmed: 0, findingsOpen: 4, questionsOpen: 0 } } }),
+  stopped: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'failed', step: 'extract', errorCode: 'unavailable' } } }),
+  /** It stopped after its facts were found: they are kept, and it goes on from there. */
+  partly: page({ ...closed, 'reading.state': { ...state, stopped: 'issues', run: { ...state.run!, step: 'issues', errorCode: 'unavailable' }, counts: { ...counts, proposed: 33, confirmed: 0, findingsOpen: 0, questionsOpen: 0 } } }),
+  partlyChecked: page({ ...closed, ...confirmed, 'reading.state': { ...state, stopped: 'questions', run: { ...state.run!, step: 'questions', errorCode: 'refused' } } }),
+  /** A second reading takes nothing away while it runs. */
+  again: page({ 'reading.state': { ...state, run: { ...state.run!, status: 'running', step: 'extract' } } }),
+  /** Dates in the Hijri calendar are said and never converted. */
+  hijri: page({ 'reading.state': noneRead, 'reading.written': { days: days.days.slice(0, 5), hijri: days.days.slice(5, 7).flatMap((d) => d.places.slice(0, 1)) } }),
   facts: page({ 'reading.state': { ...state, counts: { ...counts, proposed: 33, confirmed: 0 } } }),
   /** The co-manager settles points, and only reads what the project manager confirms. */
   coManager: page({ ...as({ myRole: 'co_manager' }), 'contract.setup': { ...setup, canConfirm: false }, 'dates.view': { ...dates, isProjectManager: false } }),

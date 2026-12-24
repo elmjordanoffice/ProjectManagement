@@ -6,17 +6,17 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { View, type TextInput } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { useMutation } from '@tanstack/react-query';
-import { clauseLabel, contractPaperWords, documentsPageWords, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
+import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
 import { Clause, ClauseSources } from '../contract/clauses';
-import { useRefreshContract } from '../contract/useContract';
+import { useStartReading } from '../contract/useContract';
 import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
 import { DropPlace, FindBox, useSpots } from '../kit/sheet';
 import type { PickedFile } from '../lib/files';
 import { local } from '../lib/local';
-import { useTRPC } from '../lib/trpc';
+import { useTyped } from '../lib/typed';
 import { useLetter } from '../matters/letter';
 import { useTaskSheet } from '../plan/TaskSheet';
+import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { initialsOf } from '../ui';
 import { DotsThreeIcon, DownloadSimpleIcon, PlusIcon } from '../ui/icons';
@@ -27,9 +27,10 @@ import { Found } from './Found';
 import { KeepTaskFile } from './KeepTaskFile';
 import { List } from './List';
 import { Newest, Shelves, SmallShelf } from './Shelf';
-import { isNarrowed, narrowed, WHOLE, type Held, type Narrowing, type Order } from './held';
+import { isNarrowed, narrowed, WHOLE, type Held, type Order } from './held';
 import { SignedPanel, WhyPanel } from './SignedPanel';
 import { Pages, Readout, useGaps, useRoomBeside, type Gap } from './Top';
+import { useAddress } from './useAddress';
 import { useShelf, type MissingFile, type Shelved } from './useShelf';
 
 type Open = { is: 'add'; adding: Adding; first?: PickedFile | null } | { is: 'signed' | 'why' | 'export' } | { is: 'keep'; file: Held };
@@ -59,7 +60,7 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
   const task = useTaskSheet();
-  const params = useLocalSearchParams<{ add?: string; view?: string }>();
+  const params = useLocalSearchParams<{ add?: string }>();
   const [open, setOpen] = useState<Open | null>(null);
   const shut = () => setOpen(null);
   const [added, setAdded] = useState<Added | null>(null);
@@ -145,7 +146,7 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
     >
       {rest ? (
         <Band ground="quiet">
-          <Rest data={data} small={small} sees={sees} gaps={gaps} list={list} view={params.view} open={opens} files={data.files} beside={contracts} onAdd={add ? () => add({ is: 'other' }) : null} onExport={takeAll} />
+          <Rest data={data} small={small} sees={sees} gaps={gaps} list={list} open={opens} files={data.files} beside={contracts} onAdd={add ? () => add({ is: 'other' }) : null} onExport={takeAll} />
         </Band>
       ) : null}
 
@@ -172,12 +173,9 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
   const { locale, layout, scale, m } = useLook();
   const room = useRoomBeside(pages.length + gaps.length);
   const w = documentsPageWords(locale);
-  const trpc = useTRPC();
-  const refresh = useRefreshContract();
-  const { project } = useSession();
   const phone = layout === 'phone';
   const { asks } = data;
-  const start = useMutation(trpc.reading.start.mutationOptions({ onSettled: () => refresh() }));
+  const reading = useStartReading();
   const at = { locale, today: data.today };
   const h = headlines.documents;
   const says: Headline = {
@@ -188,6 +186,7 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
     unread: () => h.read(at, { n: asks.is === 'unread' ? asks.files.length : 0 }),
     unsigned: () => h.unsigned(at),
     full: () => h.full(at, { n: asks.is === 'full' ? asks.n : 0 }),
+    reading: () => h.reading(at),
     here: () => h.here(at),
   }[asks.is]();
   const arrived = added ? interpolate(added.read ? w.line.arrived : w.line.arrivedKept, { file: isolate(added.name) }) : null;
@@ -196,9 +195,10 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
     open: sees ? null : w.line.open,
     contract: w.line.noContract,
     missing: asks.is === 'missing' ? missingLine(locale, asks.files.map((f) => f.name)) : null,
-    unread: w.line.unread,
+    unread: data.canRead ? w.line.unread : m.reading.notConfigured,
     unsigned: asks.is === 'unsigned' ? interpolate(w.line.unsigned, { name: isolate(asks.code) }) : null,
     full: null,
+    reading: w.line.reading,
     here: data.reading ? w.line.reading : w.line.here,
   }[asks.is];
   const one = asks.is === 'missing' && asks.files.length === 1 ? asks.files[0]! : null;
@@ -226,16 +226,21 @@ function Said({ data, manages, sees, added, pages, gaps, readout, onOpen }: {
         {w.go.contract}
       </Go>
     ) : asks.is === 'unread' ? (
-      <Go wide={phone} waiting={start.isPending} notYet={data.canRead ? null : m.reading.notConfigured} onPress={() => start.mutate({ projectId: project!.id })}>
-        {w.go.read}
+      // Without Deputy, the contract's own dates can still be gone through.
+      <Go wide={phone} {...(data.canRead ? { waiting: reading.waiting, onPress: reading.start } : { href: PAGE_HREF.contract })}>
+        {data.canRead ? w.go.read : contractPageWords(locale).written.through}
       </Go>
+    ) : asks.is === 'reading' ? (
+      <Act small={phone} href={PAGE_HREF.contract}>
+        {w.go.follow}
+      </Act>
     ) : null;
   const actions =
     manages && (main || added) ? (
       <View key="acts" style={{ marginTop: phone ? 18 : 24, gap: 12 }}>
         {added ? <Done words={interpolate(w.go.added, { file: isolate(added.name) })} landing="add" /> : null}
         {main ? phone ? <View style={{ gap: 8 }}>{main}</View> : <Acts>{main}</Acts> : null}
-        {start.error ? <NotSaved error={start.error} /> : null}
+        {reading.error ? <NotSaved error={reading.error} /> : null}
       </View>
     ) : null;
   const beside = readout && readout.rows.length ? readout : null;
@@ -276,14 +281,13 @@ function AskForIt({ file, data }: { file: MissingFile; data: Shelved }) {
 }
 
 /** Every other file, on its shelf or as a list, with a way to find one by its name or its words. */
-function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd, onExport }: {
+function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExport }: {
   data: Shelved;
   small: boolean;
   sees: boolean;
   gaps: readonly Gap[];
   /** Its address asks for the list. */
   list: boolean;
-  view: string | undefined;
   open: (f: Held) => Press | null;
   files: readonly Held[];
   /** What already stands under the large thing. */
@@ -299,28 +303,26 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
   const find = useRef<ComponentRef<typeof TextInput>>(null);
   // How this person likes to see files is kept on this device. An address that asks for one way isn't.
   const [as, setAs] = useState<'pages' | 'list'>(() => (list || local.get('documents.as') === 'list' ? 'list' : 'pages'));
-  const [order, setOrder] = useState<Order>('kind');
-  const [narrow, setNarrow] = useState<Narrowing>(WHOLE);
+  const { at, sent, put } = useAddress();
+  const { order, only, narrow } = at;
   const [narrowing, setNarrowing] = useState(false);
-  const sent = view === 'outgoing' || view === 'sent';
-  const [only, setOnly] = useState<string | null>(sent ? 'outgoing' : null);
-  const [words, setWords] = useState('');
+  const [words, setWords] = useTyped();
   const [whole, setWhole] = useState(false);
   const looking = words.trim().length > 1;
   const left = narrowed(files, narrow);
   const held = only === null ? left : left.filter((f) => (only === 'outgoing' ? f.item.type === 'outgoing' : order === 'stage' ? f.item.stage === only : f.shelf === only));
   const choose = (to: 'pages' | 'list') => {
     setAs(to);
-    setOnly(null);
+    put({ only: null });
     local.set('documents.as', to === 'list' ? to : null);
   };
   const all = (id: string) => {
-    setOnly(id);
+    put({ only: id });
     land('files');
     requestAnimationFrame(() => goTo('files', true));
   };
   const every = () => {
-    setOnly(null);
+    put({ only: null });
     if (only) land(`all:${only}`);
   };
   // A page that sends its reader to what waits to go out brings them to it.
@@ -333,9 +335,8 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
   const names: Record<string, string> = { ...w.kinds, ...w.stages };
   const isWhole = !isNarrowed(narrow);
   const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: order };
-  const put = (to: Order) => {
-    setOrder(to);
-    setOnly(null);
+  const sort = (to: Order) => {
+    put({ order: to, only: null });
     setWhole(false);
   };
   const pagesOrList = phone ? null : <Filter small label={w.as.label} kinds={(['pages', 'list'] as const).map((id) => ({ id, words: w.as[id] }))} chosen={as} onChoose={choose} />;
@@ -363,12 +364,12 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
           {small || (only !== null && phone) ? null : phone ? (
             <View style={{ marginTop: 6 }}>
               <Stuck>
-                <Showing groups={[{ ...orders, onChoose: (id) => put(id as Order) }]} more={{ words: w.filter.open, on: Object.values(narrow).filter(Boolean).length, onPress: () => setNarrowing(true) }} />
+                <Showing groups={[{ ...orders, onChoose: (id) => sort(id as Order) }]} more={{ words: w.filter.open, on: Object.values(narrow).filter(Boolean).length, onPress: () => setNarrowing(true) }} />
               </Stuck>
             </View>
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 24, rowGap: 4, marginTop: 22 }}>
-              <View style={{ flexShrink: 1 }}>{listed ? null : <Filter small {...orders} onChoose={put} />}</View>
+              <View style={{ flexShrink: 1 }}>{listed ? null : <Filter small {...orders} onChoose={sort} />}</View>
               {pagesOrList}
             </View>
           )}
@@ -376,7 +377,7 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
             <View style={{ marginTop: 32, gap: 8 }}>
               <Words tone="mute">{isWhole ? (sent && sees ? w.shelf.nothingSent : w.nothing) : w.filter.none}</Words>
               <Acts>
-                <Act small onPress={() => (setNarrow(WHOLE), setOnly(null))}>
+                <Act small onPress={() => put({ narrow: WHOLE, only: null })}>
                   {w.filter.clear}
                 </Act>
               </Acts>
@@ -412,7 +413,7 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
           </Acts>
         </View>
       ) : null}
-      {narrowing ? <FilterPanel files={files} now={narrow} onNarrow={(to) => (setNarrow(to), setNarrowing(false))} onClose={() => setNarrowing(false)} /> : null}
+      {narrowing ? <FilterPanel files={files} now={narrow} onNarrow={(to) => (put({ narrow: to }), setNarrowing(false))} onClose={() => setNarrowing(false)} /> : null}
     </View>
   );
 }

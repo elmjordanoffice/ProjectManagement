@@ -82,6 +82,12 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   app.use('/api/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER], exposeHeaders: ['content-disposition'] }));
   app.use('/trpc/*', cors({ origin: env.APP_ORIGIN, credentials: true, allowHeaders: ['content-type', ORG_HEADER] }));
 
+  // What a request queues, a file to read above all, is taken up at once and not at the worker's next look.
+  app.use('*', async (c, next) => {
+    await next();
+    if (c.req.method === 'POST') worker.nudge();
+  });
+
   app.get('/healthz', (c) => c.json({ ok: true }));
 
   app.get('/api/config', (c) =>
