@@ -77,15 +77,16 @@ export function createAuth(env: Env, authPool: pg.Pool) {
   const invited = async (email: string) => (await authPool.query('select app.has_open_invitation($1) as yes', [email])).rows[0]?.yes === true;
 
   /**
-   * Who may open an account while it is for invited people (ALMODEER_SIGN_UP). It is asked for every new
-   * account, whichever way it is opened, and never for someone who has one. An address counts only when the
-   * provider confirmed it, or anyone could open an account by typing an invited person's address into a
-   * provider of their own. The code comes back to the app's sign-in screen, which says it in words.
+   * Who may open an account. It is asked for every new account, whichever way it is opened, and never for
+   * someone who has one. Whatever the settings say, the provider must have confirmed the address: otherwise
+   * whoever types somebody else's into a provider of their own holds the account on it, and its owner is kept
+   * out. While accounts are for invited people (ALMODEER_SIGN_UP), the address must also be named or invited.
+   * The code comes back to the app's sign-in screen, which says it in words.
    */
   const validateUserInfo: NonNullable<BetterAuthOptions['user']>['validateUserInfo'] = async ({ user, source }) => {
     if (source.action !== 'create-user') return;
     if (!user.email || user.emailVerified !== true) return { error: 'email_not_confirmed' };
-    if (isNamed(env, user.email) || (await invited(user.email))) return;
+    if (env.ALMODEER_SIGN_UP === 'anyone' || isNamed(env, user.email) || (await invited(user.email))) return;
     log('info', 'sign_up.not_invited');
     return { error: 'not_invited' };
   };
@@ -101,7 +102,7 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     // address. No provider is trusted without that: a Microsoft directory can carry an address its
     // administrator typed in, and joining on it would hand over someone else's account.
     account: { accountLinking: { enabled: true, trustedProviders: [] } },
-    ...(env.ALMODEER_SIGN_UP === 'invited' ? { user: { validateUserInfo } } : {}),
+    user: { validateUserInfo },
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
     // A sign-in that fails after leaving for Google or Microsoft returns to the app's own sign-in
     // screen, which explains it in the person's language, never to the library's English error page.
