@@ -53,6 +53,24 @@ describe('the plan set at a glance', { timeout: 120_000 }, () => {
     expect(kickoff.visible && kickoff.started).toEqual({ on: '2027-01-21' });
   });
 
+  it('says nothing of a kick-off that is still ahead, though other work has started', async () => {
+    const started = async () => {
+      const kickoff = await l.api('layla').kickoff.state.query({ projectId: P });
+      return kickoff.visible && kickoff.started;
+    };
+    const named = (name: string) => l.owner.query<{ id: string; name: string }>('select id, name from plan_task where project_id = $1 and duration = 0 and name = $2', [P, name]).then((r) => r.rows[0]!);
+    const call = (id: string, name: string) => l.owner.query('update plan_task set name = $2 where id = $1', [id, name]);
+    const [held, ahead] = [await named('Project kick-off'), await named('Go-live')];
+    await call(held.id, 'Contract signed');
+    // The Schedule has no kick-off of its own: the work has started, on no day the page could give for one.
+    expect(await started()).toEqual({ on: null });
+    await call(ahead.id, 'Kick-off');
+    expect(await started()).toBeNull();
+    await call(ahead.id, ahead.name);
+    await call(held.id, held.name);
+    expect(await started()).toEqual({ on: '2027-01-21' });
+  });
+
   it('says a hand-written version is hand-written, to everyone who reads it', async () => {
     const charter = (await plan('layla', 'charter')).version!;
     expect(charter.handWritten).toBe(true);
