@@ -4,6 +4,7 @@
  * round, and never while something is written that would be lost: the words are kept over it where they are drafts.
  */
 import { holdDrafts, isDraft } from '../task/drafts';
+import { changesGoing } from './heard';
 import { cacheOwner } from './owner';
 
 const DID = 'almodeer.renewed';
@@ -44,9 +45,9 @@ export function loadAgain(address?: string): void {
   else window.location.assign(address);
 }
 
-/** Loads the app again for its new version, and says whether it does: not if it just did, and not over words that would be lost. */
+/** Loads the app again for its new version, and says whether it does: not if it just did, and not over words or a change that would be lost. */
 export function renew(address?: string): boolean {
-  if (Date.now() - lastTime() < REST || unkept() || !holdDrafts(cacheOwner())) return false;
+  if (Date.now() - lastTime() < REST || changesGoing() || unkept() || !holdDrafts(cacheOwner())) return false;
   try {
     sessionStorage.setItem(DID, String(Date.now()));
   } catch {

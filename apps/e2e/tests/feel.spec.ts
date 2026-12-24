@@ -1086,6 +1086,35 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Ask Dana');
   });
 
+  test('because a new version has replaced it: a change that is on its way has its answer before the app loads again', async ({ page }) => {
+    let replaced = true;
+    let asked = 0;
+    await page.route(COMMITMENTS, (route) => {
+      asked += 1;
+      return replaced ? gone(route) : route.continue();
+    });
+    await openList(page);
+    const save = await held(page, 'tasks.updateProgress');
+    const again = loads(page);
+    page.on('framenavigated', () => (replaced = again.length === 0));
+    await circle(page, HANDBOOK).click();
+    await expect.poll(() => save.sent).toBe(1);
+    await openFromSidebar(page, 'Run', 'Commitments');
+    // Asked for twice, and once more to learn that it is gone.
+    await expect.poll(() => asked).toBeGreaterThanOrEqual(3);
+    await page.waitForTimeout(1000);
+    expect(again).toEqual([]);
+    save.open();
+    await expect.poll(() => again.length, { timeout: 5000 }).toBe(1);
+    expect(save.answered).toBe(1);
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    await openList(page);
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    // Left as it was.
+    await circle(page, HANDBOOK).click();
+    await expect.poll(() => save.answered).toBe(2);
+  });
+
   test('and still doesn’t after that: it says there is a new version, and leaves loading it again to the person', async ({ page }) => {
     await page.route(COMMITMENTS, gone);
     await signInAs(page, USERS.layla.email, LIST);
