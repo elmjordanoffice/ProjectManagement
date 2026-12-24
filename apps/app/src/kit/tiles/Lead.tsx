@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
@@ -7,6 +8,7 @@ import { Face } from '../../drawings/marks';
 import { domProps } from '../../ui/web';
 import { useGround } from '../Ground';
 import { useLook } from '../look';
+import { Facts } from '../parts/Rows';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
@@ -78,17 +80,21 @@ function Late({ row: { who, name, days, late, note, since, open }, wide }: { row
         <Words weight="600" record tight>
           {name}
         </Words>
-        <Words as="note" tone="mute">
-          {/* The name stands by itself, so one in the other language keeps its place beside the face, and its comma after it. */}
-          {note ?? personName(locale, who.name)}
-          {wide || !late ? null : locale === 'ar' ? '، ' : ', '}
-          {wide || !late ? null : (
-            <Words weight="600" tone="lateInk" piece>
-              {late}
-            </Words>
-          )}
-          {since ? ` · ${since}` : null}
-        </Words>
+        <Facts
+          of={[
+            <Fragment key="who">
+              {/* The name stands by itself, so one in the other language keeps its place beside the face, and its comma after it. */}
+              {note ?? personName(locale, who.name)}
+              {wide || !late ? null : locale === 'ar' ? '، ' : ', '}
+              {wide || !late ? null : (
+                <Words weight="600" tone="lateInk" piece>
+                  {late}
+                </Words>
+              )}
+            </Fragment>,
+            since,
+          ]}
+        />
       </View>
       {wide && late ? <DayTicks days={days} /> : null}
       {wide && late ? (

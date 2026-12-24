@@ -42,8 +42,8 @@ export const dayAr = {
     inPerson: 'تأكيد السؤال مباشرة',
     askedInPerson: 'وُجّه السؤال مباشرة اليوم إلى {names}',
     yours: 'تحديد موعد إنجاز ما عليك',
-    stands: 'وُجّه السؤال إلى {names} في {date}',
-    gives: 'الموعد حسب تقدير {name}: {date}',
+    askedOn: 'طُلب الموعد في {date}',
+    expected: 'المتوقع {date}',
     open: plural({ one: 'فتح المهمة', two: 'فتح المهمتين', other: 'فتح المهام' }),
   },
   questions: {

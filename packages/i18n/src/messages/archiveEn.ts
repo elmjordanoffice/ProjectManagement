@@ -174,7 +174,6 @@ export const archiveEn = {
 
   signedCopy: {
     action: 'Attach the signed copy',
-    attached: 'Signed copy',
     open: 'Open the signed copy',
   },
 
