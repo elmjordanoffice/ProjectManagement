@@ -72,6 +72,12 @@ export function tiedEntries(e: Entry, log: Log): Entry[] {
   return log.entries.filter((x) => x.id !== e.id && (linked.has(x.id) || asked.has(x.id) || tasksOf(x, log.links).some((t) => tasks.has(t.id))));
 }
 
+/** Which of two entries came of the other, said from the page of the first: a risk that happened became an issue. */
+export function cameOf(e: Pick<Entry, 'id'>, other: Pick<Entry, 'id'>, links: readonly Link[]): 'became' | 'came' | null {
+  const became = (from: string, to: string) => links.some((l) => l.relation === 'became' && l.from.id === from && l.to.id === to);
+  return became(e.id, other.id) ? 'became' : became(other.id, e.id) ? 'came' : null;
+}
+
 export interface EntryDate {
   on: string | null;
   for: DateIsFor;

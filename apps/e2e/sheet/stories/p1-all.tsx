@@ -7,6 +7,7 @@ import mine from '../answers/p1-mine.json';
 import sponsors from '../answers/p1-sponsor.json';
 import today from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
+import { afterAsking } from './p1Asks';
 
 type List = AppRouterOutputs['matters']['list'];
 type Finishes = AppRouterOutputs['status']['finishes'];
@@ -70,16 +71,19 @@ const news = {
 /** What the page asks as the day goes: what was asked, answered or put off is gone the next time it is read. */
 function living(start: Record<string, List>): Answers {
   const open = new Map(Object.entries(start).map(([id, list]) => [id, list.matters]));
+  let asked: readonly string[] = [];
   const keep = (projectId: string, still: (m: Matter) => boolean) => open.set(projectId, open.get(projectId)!.filter(still));
   return {
     'matters.list': ({ projectId }: { projectId: string }) => ({ ...start[projectId]!, matters: open.get(projectId)! }),
     'notHeard.askForDate': ({ projectId, taskIds }: { projectId: string; taskIds: string[] }) => {
-      keep(projectId, (m) => !('tasks' in m && m.tasks.every((t) => taskIds.includes(t.taskId) || !t.needsDay)));
+      asked = [...asked, ...taskIds];
+      open.set(projectId, afterAsking(open.get(projectId)!, asked, start[projectId]!.today));
       return { asked: taskIds, answerIds: taskIds, notReached: [], yours: [] };
     },
-    'notHeard.takeBack': ({ projectId }: { projectId: string }) => {
-      open.set(projectId, start[projectId]!.matters);
-      return { ok: true };
+    'notHeard.takeBack': ({ projectId, answerIds }: { projectId: string; answerIds: string[] }) => {
+      asked = asked.filter((id) => !answerIds.includes(id));
+      open.set(projectId, afterAsking(start[projectId]!.matters, asked, start[projectId]!.today));
+      return { takenBack: answerIds };
     },
     'matters.putOff': ({ projectId, parts, until }: { projectId: string; parts: string[]; until: string | null }) => {
       if (until) keep(projectId, (m) => !m.parts.every((p) => parts.includes(p)));
@@ -106,7 +110,7 @@ const manager = (over: Answers = {}, start = lists) =>
 const emptied = (said: Record<string, List>) => Object.fromEntries(Object.entries(said).map(([id, list]) => [id, { ...list, matters: [] }]));
 const quiet = { [QAMAR]: digest(layla, QAMAR), [WADI]: digest(layla, WADI) };
 
-const asked: Record<string, List> = { ...lists, [QAMAR]: { ...qamar, matters: qamar.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks, { ...m.tasks[0]!, taskId: 'x1', name: 'Agree the wording of the consent form with the client’s legal office', daysLate: 72, owners: [{ name: 'Sami Odeh', side: 'internal' as const }] }, { ...m.tasks[0]!, taskId: 'x2', name: 'Name the hospital’s test users', daysLate: 6, owners: [] }] } : m)) } };
+const asked: Record<string, List> = { ...lists, [QAMAR]: { ...qamar, matters: qamar.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: [...m.tasks, { ...m.tasks[0]!, taskId: 'x1', name: 'Agree the wording of the consent form with the client’s legal office', daysLate: 72, owners: [{ name: 'Sami Odeh', side: 'internal' as const }], reached: [] }, { ...m.tasks[0]!, taskId: 'x2', name: 'Name the hospital’s test users', daysLate: 6, owners: [], reached: [] }] } : m)) } };
 
 const again = (projectId: string, name: string): Said['projects.list'][number] => ({ ...layla['projects.list'][1]!, id: projectId, name });
 const MORE = ['Buraydah clinics rollout', 'Pharmacy stock control', 'Patient transport booking', 'Laboratory courier tracking'].map((name, i) => again(`more${i}`, name));

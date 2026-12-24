@@ -151,6 +151,7 @@ export const archiveEn = {
       unreadable: 'The file can’t be opened. Check it opens on your computer, then add it again.',
       password: 'The file is locked with a password. Add a copy without one.',
       project_archived: 'This project is archived. Restore it before adding files.',
+      already_replaced: 'Someone has added a newer version of this file meanwhile. Add yours to that one.',
       tooManyTags: 'A file holds at most 10 tags.',
       duplicateTag: 'That tag is already on this file.',
       tagTooLong: 'A tag is at most 40 characters.',
@@ -174,7 +175,6 @@ export const archiveEn = {
 
   signedCopy: {
     action: 'Attach the signed copy',
-    attached: 'Signed copy',
     open: 'Open the signed copy',
   },
 

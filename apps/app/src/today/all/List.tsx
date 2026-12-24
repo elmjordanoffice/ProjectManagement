@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { Matter, OpenQuestion, ProjectRole } from '@almodeer/domain';
 import { interpolate, mineDayWords, slipLateness } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, Words, type Did, type LeadLineProps, type Press } from '../../kit';
+import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, Words, type LeadLineProps, type Press, type SecondProps } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import type { Over } from '../day';
 import { useDayActs } from '../dayData';
@@ -71,16 +71,10 @@ function LateFirst({ matter, project, visit, at, me }: MatterOf & { matter: Late
   return (
     <>
       <LeadLine {...lineOf(matter, at, 0)} />
-      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), open: opens.task(t.taskId) }))} />
-      {late.under}
-      <LeadFoot>
-        {late.said ? (
-          <Done {...late.said} landing={matter.key} />
-        ) : late.act ? (
-          <Go arrow {...late.act.to} wide={phone} landing={matter.key}>
-            {late.act.words}
-          </Go>
-        ) : null}
+      <LateRows rows={tasks.slice(0, PROVED).map((t) => ({ id: t.taskId, who: faceOf(t.owners[0], me), name: t.name, days: t.daysLate, late: slipLateness(locale, t.daysLate), since: say.known(t), open: opens.task(t.taskId) }))} />
+      {late.failed}
+      <LeadFoot done={late.said && { ...late.said, landing: matter.key }} apart={late.apart}>
+        {late.said ? null : <Go arrow {...late.act} wide={phone} />}
         <Second {...(tasks.length === 1 ? opens.task(tasks[0]!.taskId) : opens.href(`${PAGE_HREF.commitments}?view=list&filter=risk`))} wide={phone}>
           {say.openTasks(tasks.length)}
         </Second>
@@ -231,11 +225,11 @@ function LateRow(of: MatterOf & { matter: LateMatter }) {
   const { matter, at } = of;
   const { all } = at;
   const { locale } = useLook();
-  const { said, act, under } = useLate(of);
+  const { said, saidOf, act, apart, failed } = useLate(of);
   const { name } = rowSaid(matter, at);
   const { tasks } = matter;
   const late = tasks.slice(0, PROVED).map((t) => ({ words: t.owners[0] ? all.lateOf(t.owners[0].name, t.daysLate) : slipLateness(locale, t.daysLate) }));
-  const notes: RowNote[] = said ? [{ words: all.askedOf(tasks.length) }] : [...late, ...(tasks.length > late.length ? [{ words: all.moreOf(tasks.length - late.length) }] : [])];
+  const notes: RowNote[] = said ? [{ words: all.askedOf(saidOf) }] : [...late, ...(tasks.length > late.length ? [{ words: all.moreOf(tasks.length - late.length) }] : [])];
   return (
     <Laid
       of={of}
@@ -244,15 +238,23 @@ function LateRow(of: MatterOf & { matter: LateMatter }) {
       acts={
         said ? (
           <Done {...said} landing={matter.key} />
-        ) : act ? (
+        ) : (
           <Acts>
-            <Act small {...act.to} landing={matter.key} said={all.aboutOf(act.words, name)}>
-              {act.words}
-            </Act>
+            <Act small {...act} said={all.aboutOf(act.children, name)} />
           </Acts>
-        ) : null
+        )
       }
-      under={under}
+      under={
+        <>
+          {apart ? (
+            <Acts>
+              <Words as="note">{apart.note}</Words>
+              {apart.act ? <Act small {...apart.act} leaves /> : null}
+            </Acts>
+          ) : null}
+          {failed}
+        </>
+      }
     />
   );
 }
@@ -273,30 +275,15 @@ function useMatter({ matter, project, visit, at, open }: MatterOf) {
   return { said, waiting, ways, ...visit.of(matter.key) };
 }
 
-/** Asking whoever has late work for a date, or giving one for the reader's own, and who couldn't be reached. */
-function useLate({ matter, project, visit, at, me }: Pick<MatterOf, 'project' | 'visit' | 'at' | 'me'> & { matter: LateMatter }): { said: Did | null; act: { words: string; to: Press } | null; under: ReactNode } {
+/** Asking whoever has late work for a date, or giving one for the reader's own, and who is left to be asked in person. */
+function useLate({ matter, project, visit, at, me }: Pick<MatterOf, 'project' | 'visit' | 'at' | 'me'> & { matter: LateMatter }) {
   const { say } = at;
   const acts = useDayActs(project.id, at.today);
   const opens = useOpens()(project.id);
-  const { ask, error, inPerson, toAsk, names, said, unreached, yours } = useAsk({ matter, acts, visit, say, today: at.today, me });
-  const task = yours[0] ?? matter.tasks[0]!;
-  return {
-    said,
-    act: toAsk.length ? { words: say.askFor(names), to: { onPress: () => void ask() } } : { words: yours.length ? say.ask.yours : say.openTasks(1), to: opens.task(task.taskId) },
-    under: (
-      <>
-        {unreached ? (
-          <Acts>
-            <Words as="note">{say.noAccount(unreached)}</Words>
-            <Act small onPress={() => void inPerson()}>
-              {say.ask.inPerson}
-            </Act>
-          </Acts>
-        ) : null}
-        {error ? <NotSaved error={error} /> : null}
-      </>
-    ),
-  };
+  const { ask, error, ...asked } = useAsk({ matter, acts, visit, say, today: at.today, me });
+  const task = asked.yours[0] ?? matter.tasks[0]!;
+  const act: SecondProps = ask ?? { children: asked.yours.length ? say.ask.yours : say.openTasks(1), landing: matter.key, ...opens.task(task.taskId) };
+  return { ...asked, act, failed: error ? <NotSaved error={error} /> : null };
 }
 
 /** What is said of a matter, as its row takes it: facts beside each other. */

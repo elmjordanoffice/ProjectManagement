@@ -1,3 +1,4 @@
+import { Children, Fragment } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
@@ -7,6 +8,8 @@ import { Face } from '../../drawings/marks';
 import { domProps } from '../../ui/web';
 import { useGround } from '../Ground';
 import { useLook } from '../look';
+import { Act, Acts, Done } from '../parts/Buttons';
+import { Facts } from '../parts/Rows';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { LateRow, LeadFootProps, LeadLineProps } from './contract';
@@ -78,17 +81,21 @@ function Late({ row: { who, name, days, late, note, since, open }, wide }: { row
         <Words weight="600" record tight>
           {name}
         </Words>
-        <Words as="note" tone="mute">
-          {/* The name stands by itself, so one in the other language keeps its place beside the face, and its comma after it. */}
-          {note ?? personName(locale, who.name)}
-          {wide || !late ? null : locale === 'ar' ? '، ' : ', '}
-          {wide || !late ? null : (
-            <Words weight="600" tone="lateInk" piece>
-              {late}
-            </Words>
-          )}
-          {since ? ` · ${since}` : null}
-        </Words>
+        <Facts
+          of={[
+            <Fragment key="who">
+              {/* The name stands by itself, so one in the other language keeps its place beside the face, and its comma after it. */}
+              {note ?? personName(locale, who.name)}
+              {wide || !late ? null : locale === 'ar' ? '، ' : ', '}
+              {wide || !late ? null : (
+                <Words weight="600" tone="lateInk" piece>
+                  {late}
+                </Words>
+              )}
+            </Fragment>,
+            since,
+          ]}
+        />
       </View>
       {wide && late ? <DayTicks days={days} /> : null}
       {wide && late ? (
@@ -124,10 +131,25 @@ function DayTicks({ days }: { days: number }) {
 }
 
 /** The lead tile's action, whole and early: on a phone it stands before the line of who waits, or the tab bar would cover it. */
-export function LeadFoot({ children, behind }: LeadFootProps) {
+export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   const { layout } = useLook();
   const phone = layout === 'phone';
-  const acts = <View style={phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>{children}</View>;
+  const acts = (
+    <View style={{ gap: 4 }}>
+      {done ? <Done {...done} /> : null}
+      {apart ? (
+        <Acts>
+          <Words as="note" tone="mute">
+            {apart.note}
+          </Words>
+          {apart.act ? <Act small {...apart.act} leaves /> : null}
+        </Acts>
+      ) : null}
+      {Children.toArray(children).length ? (
+        <View style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, done || apart ? { marginTop: 8 } : null]}>{children}</View>
+      ) : null}
+    </View>
+  );
   return (
     <View style={{ marginTop: 'auto', paddingTop: phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
       {phone ? acts : null}

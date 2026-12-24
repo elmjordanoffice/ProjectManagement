@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Redirect, Slot, usePathname, useRouter } from 'expo-router';
+import { Navigator, Redirect, Slot, usePathname, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { signOutOwed } from '../../src/lib/auth';
@@ -94,9 +94,12 @@ export default function SignedInLayout() {
   return (
     <SessionProvider me={me.data}>
       <InstantProvider>
-        <Shell>
-          <Slot />
-        </Shell>
+        {/* The router stands round the frame: a page is left out while its code isn't here, and which page is open must not go with it. */}
+        <Navigator>
+          <Shell>
+            <Slot />
+          </Shell>
+        </Navigator>
       </InstantProvider>
     </SessionProvider>
   );

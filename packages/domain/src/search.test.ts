@@ -15,6 +15,11 @@ describe('search matching', () => {
     expect(textMatches('تصميم', 'كتابة وثيقة التَّصميم')).toBe(true);
   });
 
+  it('finds a name that was copied from a page, with what the page put into its line', () => {
+    expect(textMatches('Go-\u2060live', 'Go-live')).toBe(true);
+    expect(textMatches('\u2068CR-\u20601\u2069', 'CR-1: Show results in Arabic first')).toBe(true);
+  });
+
   it('matches everything when nothing is typed, and nothing in empty text', () => {
     expect(textMatches('  ', 'anything')).toBe(true);
     expect(textMatches('risk', null, undefined, '')).toBe(false);

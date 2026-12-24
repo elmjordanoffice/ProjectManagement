@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc, leads, darkTile } from './helpers';
+import { DEMO, USERS, drawn, heading, presetLook, setLanguage, signInAs, trpc, leads, darkTile } from './helpers';
 import { chosenBar, closePanel, fact, line, openMore, panelOf, show, shownBy, told, unfold } from './plan-pages';
 
 /**
@@ -54,16 +54,16 @@ test.describe('on a phone', () => {
     await expect(item(page, SDD)).toBeInViewport();
     // By date, what is late stands first and what is done stands behind its number at the foot.
     await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText('Late');
-    await expect(item(page, 'Project kick-off')).toHaveCount(0);
+    await expect(item(page, drawn('Project kick-off'))).toHaveCount(0);
 
     // By phase, Start-up is finished: it reads as one line, and its tasks are folded away until it is opened.
     await show(page, 'By phase');
-    const startUp = page.getByRole('button', { name: /^Start-up Done / });
+    const startUp = page.getByRole('button', { name: /^Start-\u2060?up Done / });
     await expect(startUp).toBeVisible();
     await expect(startUp).not.toHaveAttribute('aria-expanded', 'true');
-    await expect(item(page, 'Project kick-off')).toHaveCount(0);
+    await expect(item(page, drawn('Project kick-off'))).toHaveCount(0);
     await startUp.click();
-    await expect(item(page, 'Project kick-off')).toBeVisible();
+    await expect(item(page, drawn('Project kick-off'))).toBeVisible();
     await expect(startUp).toHaveAttribute('aria-expanded', 'true');
 
     // The way in from Today opens at today's work again, whatever was left folded or scrolled.

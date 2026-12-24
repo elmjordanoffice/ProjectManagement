@@ -4,18 +4,17 @@
  * project's own. On an Arabic page a Latin name never stands inside an address to the reader: the greeting goes without
  * it, and the client is «العميل».
  */
+import { askDateWords } from './askDateWords';
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale } from './format';
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { isolateName, joinList, names, personName } from './names';
+import { firstName, isolateName, joinList, names, personName } from './names';
 
 const NB = '\u00a0';
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
 const inOwnLetters = (locale: Locale, name: string) => locale === 'en' || ARABIC_LETTER.test(name);
-/** "Salma" of "Salma Rahman". */
-export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
 
 export interface TwoLines {
   one: string;
@@ -35,7 +34,7 @@ export function dayWords(locale: Locale, today: string) {
   const messages = locale === 'ar' ? ar : en;
   const w = messages.day;
   const date = (on: string) => formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'long').replaceAll(' ', NB);
-  const whose = (list: readonly string[]) => names(locale, list);
+  const { askedOn: askedBefore, ...asks } = askDateWords(locale);
   /** A company as a sentence names it. An Arabic one says «العميل» where the name is in Latin letters. */
   const party = (name: string | null, client: boolean) => (name !== null && (inOwnLetters(locale, name) || !client) ? isolateName(locale, name) : w.client);
   const plural = (forms: Parameters<typeof pluralise>[1], n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
@@ -56,14 +55,12 @@ export function dayWords(locale: Locale, today: string) {
     },
     /** "Wednesday 10 March", «الأربعاء 10 مارس». */
     day: (on: string) => `${new Intl.DateTimeFormat(intlTag(locale), { weekday: 'long', timeZone: 'UTC' }).format(new Date(on))} ${date(on)}`,
-    askFor: (people: readonly string[]) =>
-      people.length === 2 ? w.ask.both : people.length === 1 ? interpolate(w.ask.one, { names: personName(locale, firstName(people[0]!)) }) : interpolate(w.ask.all, { count: String(people.length) }),
+    /** Asking whoever has late work for a date. */
+    ...asks,
     askNote: (people: number) => (people === 2 ? w.ask.questionBoth : w.ask.question),
-    asked: (people: readonly string[]) => interpolate(w.ask.asked, { names: whose(people.map(firstName)) }),
-    askedInPerson: (people: readonly string[]) => interpolate(w.ask.askedInPerson, { names: whose(people.map(firstName)) }),
-    noAccount: (people: readonly string[]) => interpolate(w.ask.noAccount, { names: whose(people) }),
-    stands: (people: readonly string[], on: string) => interpolate(w.ask.stands, { names: whose(people), date: date(on) }),
-    gives: (name: string, on: string) => interpolate(w.ask.gives, { name: personName(locale, name), date: date(on) }),
+    /** What is known of late work, beside whoever has it: the day they gave, or that they were asked for one before today. */
+    known: ({ expectedOn, askedOn }: { expectedOn: string | null; askedOn: string | null }): string | undefined =>
+      expectedOn ? interpolate(w.ask.expected, { date: date(expectedOn) }) : askedOn && askedOn < today ? askedBefore(date(askedOn)) : undefined,
     openTasks: (n: number) => plural(w.ask.open, n),
     /** What was last recorded from another company. It follows the answers given on the page. */
     heard: ({ on, party: who, client, short }: { on: string | null; party: string; client: boolean; short?: boolean }) =>

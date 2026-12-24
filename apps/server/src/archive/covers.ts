@@ -219,7 +219,7 @@ async function ofOutgoing(tx: Tx, projectId: string, from: string, rows: readonl
   const found = (
     await tx.execute<Omit<SentRow, 'on'>>(
       who.manages
-        ? sql`select id, kind::text as kind, sequence, title, language::text as language, content from outgoing where id = any(${ids}::uuid[])`
+        ? sql`select id, kind::text as kind, app.paper_number(kind, content, sequence) as sequence, title, language::text as language, content from outgoing where id = any(${ids}::uuid[])`
         : sql`select id, kind::text as kind, sequence, title, language::text as language, content from app.shared_outgoing(${projectId}) where id = any(${ids}::uuid[])`,
     )
   ).rows;

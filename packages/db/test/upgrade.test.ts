@@ -8,6 +8,10 @@
  * And upgrading a database at step 3h, which may hold an archived project, to Phase 4: migration 0100's
  * backfill writes the archived project's progress history under archiving's own grant, the project stays
  * read-only after it, and work already under way gets no actual start it never had.
+ *
+ * And upgrading a database at Phase 5, whose archived projects hold invitations: migrations 0141 and 0150 write
+ * to them under that same grant, and pass over the guests invited without a party before every guest needed one.
+ * Migration 0175 opens the decision that a request made from a sprint's review was left without, there too.
  */
 import { mkdtemp, readFile, readdir, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,6 +20,8 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../src/migrate';
+import { REQUEST_OPTIONS } from '@almodeer/domain';
+import { messages, type Locale } from '../../i18n/src';
 import { env, roleUrl } from '../scripts/env';
 import { TEST_DB } from './harness';
 
@@ -25,6 +31,9 @@ const FRESH = `${TEST_DB}_fresh`;
 /** A database at step 3h, as deployed before Phase 4: everything up to 0099. */
 const STEP_3H = `${TEST_DB}_3h`;
 const at3h = (file: string) => file < '0100';
+/** A database at Phase 5, as deployed before the new look: everything up to 0111. */
+const PHASE_5 = `${TEST_DB}_p5`;
+const atPhase5 = (file: string) => file < '0112';
 /** The migrations of step 3f-a as deployed: everything up to 0079, without step 3f-b's 0055 and 0060. */
 const deployed = (file: string) => file <= '0079' && !file.startsWith('0055_') && !file.startsWith('0060_');
 
@@ -81,6 +90,7 @@ afterAll(async () => {
     await c.query(`drop database if exists ${UPGRADED} with (force)`);
     await c.query(`drop database if exists ${FRESH} with (force)`);
     await c.query(`drop database if exists ${STEP_3H} with (force)`);
+    await c.query(`drop database if exists ${PHASE_5} with (force)`);
   });
 });
 
@@ -205,5 +215,84 @@ describe('upgrading a database at step 3h to Phase 4 (migrations 0100 to 0105)',
       await c.query('commit');
       expect((await c.query('select actual_start_on::text as s, actual_finish_on::text as f from plan_task where id = $1', [ids.underWay])).rows[0]).toEqual({ s: null, f: '2027-06-08' });
     }, STEP_3H);
+  }, 180_000);
+});
+
+describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwards)', () => {
+  const ids = {
+    org: '01a2309f-0000-7000-8000-0000000005a1',
+    user: '01a2309f-0000-7000-8000-0000000005a2',
+    archived: '01a2309f-0000-7000-8000-0000000005b1',
+    running: '01a2309f-0000-7000-8000-0000000005c1',
+  };
+
+  it('passes over the invitations of an archived project and of guests without a party, and opens the decision of each request left without one', async () => {
+    await remake(PHASE_5);
+    const files = (await readdir(MIGRATIONS)).filter((f) => f.endsWith('.sql'));
+    const before = await mkdtemp(path.join(tmpdir(), 'almodeer-p5-'));
+    for (const f of files.filter(atPhase5)) await symlink(path.join(MIGRATIONS, f), path.join(before, f));
+    await migrate(roleUrl('owner', PHASE_5), before);
+
+    // On each project: a colleague who accepted, a guest without a party who accepted, and one whose invitation is still open.
+    const invited = ['colleague', 'accepted-guest', 'open-guest'] as const;
+    await admin(async (c) => {
+      await c.query("set session_replication_role = 'replica'");
+      await c.query("insert into organisation (id, name, kind) values ($1, 'Upgrade Co', 'company')", [ids.org]);
+      await c.query("insert into app_user (id, email, name) values ($1, 'pm@upgrade.example', 'Upgrade PM')", [ids.user]);
+      for (const [project, code] of [[ids.archived, 'ARC'], [ids.running, 'RUN']] as const) {
+        await c.query("insert into project (id, org_id, name, code, starts_on, finishes_on, progress_kept_from) values ($1, $2, $3, $3, '2027-01-03', '2027-12-30', '2027-01-03')", [project, ids.org, code]);
+        for (const who of invited) {
+          await c.query(
+            `insert into invitation (id, org_id, email, org_role, project_id, project_role, invited_by, expires_at, created_at, accepted_at, accepted_by)
+             values (gen_random_uuid(), $1, $2, $3::org_role, $4, $5::project_role, $6, now() + interval '7 days', '2027-02-01', $7, $8)`,
+            [ids.org, `${who}-${code.toLowerCase()}@upgrade.example`, who === 'colleague' ? 'member' : 'guest', project, who === 'colleague' ? 'team' : 'observer', ids.user, who === 'open-guest' ? null : '2027-02-02', who === 'open-guest' ? null : ids.user],
+          );
+        }
+        // A request made from a sprint's review, and one that was answered. The running project's contract is in Arabic.
+        for (const [number, request] of [[1, 'Left without one'], [2, 'Answered']] as const) {
+          await c.query(
+            `insert into change_request (id, org_id, project_id, number, origin, request, received_on, created_by) values (gen_random_uuid(), $1, $2, $3, 'client', $4, '2027-02-25', $5)`,
+            [ids.org, project, number, request, ids.user],
+          );
+        }
+        await c.query(
+          `insert into decision (id, org_id, project_id, kind, question, change_request_id, options, raised_on, status, chosen_option, reason, evidence, decided_by, decided_on, decided_at, created_by)
+           select gen_random_uuid(), org_id, project_id, 'request', request, id, '[]', received_on, 'decided', 'in_scope', 'It is.', '{}', created_by, received_on, now(), created_by
+           from change_request where project_id = $1 and request = 'Answered'`,
+          [project],
+        );
+      }
+      await c.query(
+        `insert into source_document (id, org_id, project_id, kind, title, language, status, uploaded_by) values (gen_random_uuid(), $1, $2, 'contract', 'العقد', 'ar', 'uploaded', $3)`,
+        [ids.org, ids.running, ids.user],
+      );
+      await c.query("set session_replication_role = 'origin'");
+      await c.query("update project set archived_at = now(), archived_on = '2027-03-01', archived_by = $2 where id = $1", [ids.archived, ids.user]);
+    }, PHASE_5);
+
+    expect(await migrate(roleUrl('owner', PHASE_5))).toEqual(files.filter((f) => !atPhase5(f)).sort());
+
+    await admin(async (c) => {
+      const rows = (await c.query('select email, handed_on is not null as sent, revoked_at is not null as withdrawn from invitation')).rows;
+      // A colleague's invitation counts as sent; an open one of a guest without a party stops working; an accepted one stays as it was.
+      const after = { 'accepted-guest': { sent: false, withdrawn: false }, colleague: { sent: true, withdrawn: false }, 'open-guest': { sent: false, withdrawn: true } };
+      expect(Object.fromEntries(rows.map(({ email, ...rest }) => [email, rest]))).toEqual(
+        Object.fromEntries(invited.flatMap((who) => ['arc', 'run'].map((code) => [`${who}-${code}@upgrade.example`, after[who]]))),
+      );
+      // The request left without a decision has one to be answered by, worded as code words it, with no date; the answered one keeps its own.
+      const opened = (
+        await c.query(
+          `select p.code, r.request, d.status, d.question, d.options, d.decide_by, d.raised_on::text, d.created_by from change_request r join project p on p.id = r.project_id
+           left join decision d on d.change_request_id = r.id order by p.code, r.number`,
+        )
+      ).rows;
+      const options = (locale: Locale) => REQUEST_OPTIONS.map((id) => ({ id, ...messages(locale).money.options[id], origin: 'code' }));
+      const left = { request: 'Left without one', status: 'open', question: 'Left without one', decide_by: null, raised_on: '2027-02-25', created_by: ids.user };
+      const answered = expect.objectContaining({ request: 'Answered', status: 'decided' });
+      expect(opened).toEqual([{ code: 'ARC', ...left, options: options('en') }, answered, { code: 'RUN', ...left, options: options('ar') }, answered]);
+      // The grant is closed again: the archived project is read-only.
+      expect((await c.query('select count(*)::int as n from archive_write_grant')).rows[0].n).toBe(0);
+      await expect(c.query('update invitation set revoked_at = now() where project_id = $1', [ids.archived])).rejects.toThrow(/projectArchived/);
+    }, PHASE_5);
   }, 180_000);
 });

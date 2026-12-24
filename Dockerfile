@@ -14,7 +14,8 @@ RUN pnpm fetch
 COPY . .
 RUN pnpm install --offline --frozen-lockfile
 # The web app calls the API at its own address, so EXPO_PUBLIC_API_URL stays unset.
-RUN pnpm --filter @almodeer/server build && pnpm build:web
+# Expo's tool would tell its makers that it was run; a build here tells nobody.
+RUN pnpm --filter @almodeer/server build && EXPO_NO_TELEMETRY=1 pnpm build:web
 # The hand-written AI answers of the demo copy (render.yaml, AI_PROVIDER=fixture) go into an image only
 # when it is built with ALMODEER_DEMO_ANSWERS=1. A real image does not hold them, and production refuses them.
 ARG ALMODEER_DEMO_ANSWERS=0

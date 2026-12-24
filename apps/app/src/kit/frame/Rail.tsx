@@ -20,11 +20,14 @@ import { Tab } from './Tabs';
 import { Tile } from './Tile';
 
 /** How wide the rail is. */
-export const RAIL = 84;
+export const RAIL = 92;
 
+/** A place on it, and the most it grows to with its name. */
+const PLACE = 86;
+const WIDEST = RAIL - 2;
 const NAME_LINE = 17;
-/** The rail is narrow, and its longest name, Knowledge, has to stay inside it. */
-const RAIL_GROWS = 1.15;
+/** The rail is narrow, and its longest name, Organisation, has to stay inside its place. */
+const RAIL_GROWS = 1.1;
 
 /** The rail: all a tablet has, and what the sidebar folds to. It shows no forecast, and no project's name while one project is open. */
 export function Rail({ facts, opened, onOpen, onUnfold, shared = false, lit = false }: RailProps) {
@@ -35,7 +38,7 @@ export function Rail({ facts, opened, onOpen, onUnfold, shared = false, lit = fa
   const and = locale === 'ar' ? '، ' : ', ';
   return (
     <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" stands={lit ? undefined : 'beside'} radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: RAIL }}>
-      <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', gap: 4, paddingVertical: 10, paddingHorizontal: 8 }}>
+      <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', gap: 4, paddingVertical: 10 }}>
         <Target
           ref={projects}
           to={{ onPress: () => onOpen(opened === 'projects' ? null : 'projects') }}
@@ -81,8 +84,9 @@ export function Rail({ facts, opened, onOpen, onUnfold, shared = false, lit = fa
 }
 
 function Place({ to, ...rest }: { to: string; words: string; icon: IconComponent; on: boolean; current: 'page' | 'true' | undefined; count?: number }) {
-  const { c } = useLook();
-  return <Tab {...rest} to={{ href: to }} line={NAME_LINE} grows={RAIL_GROWS} countTop={5} ring="inside" bar="side" style={(hovered) => ({ width: 68, minHeight: 58, gap: 3, borderRadius: 22, backgroundColor: hovered ? c.hover : undefined })} />;
+  const { c, scale } = useLook();
+  const width = Math.min(Math.max(PLACE, Math.round(PLACE * scale)), WIDEST);
+  return <Tab {...rest} to={{ href: to }} close line={NAME_LINE} grows={RAIL_GROWS} countTop={5} ring="inside" bar="side" style={(hovered) => ({ width, minHeight: 58, gap: 3, borderRadius: 22, backgroundColor: hovered ? c.hover : undefined })} />;
 }
 
 function Tool({ icon, label, keys, directional, popup, expanded, onPress, ref }: { icon: IconComponent; label: string; keys: string; directional?: boolean; popup?: 'dialog'; expanded: boolean; onPress: () => void; ref?: ReturnType<typeof useOpener> }) {
@@ -110,7 +114,7 @@ function Tool({ icon, label, keys, directional, popup, expanded, onPress, ref }:
 function Whose({ name, said }: { name: string; said: string }) {
   const { c } = useLook();
   return (
-    <View style={{ width: 68, marginTop: 6, marginBottom: 4, paddingTop: 8, borderTopWidth: 1, borderColor: c.hair }}>
+    <View style={{ width: PLACE, marginTop: 6, marginBottom: 4, paddingTop: 8, borderTopWidth: 1, borderColor: c.hair }}>
       <Heard>{said}</Heard>
       <Words record as="small" tone="mute" align="center" grows={RAIL_GROWS} style={web({ hyphens: 'auto' })}>
         {name}

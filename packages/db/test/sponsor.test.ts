@@ -176,8 +176,6 @@ const WRITES = new Set([
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
-  // The new pages: a manager takes back the day they asked for, the same day. It returns the work's ids and refuses everyone else (matters.test.ts).
-  'take_back_ask',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
   'take_back_rehearsal_answer', 'may_take_back_rehearsal_answer',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the
@@ -256,8 +254,12 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     is_project_manager: one('select app.is_project_manager($1) as r', [project]),
     manages_document_project: each('select app.manages_document_project($1) as r', docs),
     manages_project: one('select app.manages_project($1) as r', [project]),
+    // The names of the migration files the database has had, for the server's own check that it is ready (0166): never a row of anyone's.
+    migrations_applied: one('select * from app.migrations_applied() as name'),
     my_org_ids: one('select * from app.my_org_ids()'),
     my_party_acceptances: one('select * from app.my_party_acceptances($1)', [project]),
+    // The number a paper carries, worked out from what it is given: it reads no table (migration 0173).
+    paper_number: one('select app.paper_number($1, $2, 1) as r', ['change_request', JSON.stringify({ request: { number: 3 } })]),
     my_party_commitments: one('select * from app.my_party_commitments($1)', [project]),
     my_party_deadlines: one('select * from app.my_party_deadlines($1)', [project]),
     my_party_delivered: one('select * from app.my_party_delivered($1)', [project]),

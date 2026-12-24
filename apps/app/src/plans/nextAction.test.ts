@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanItem } from './data';
-import { nextOf, planAction, waitsOnYou } from './nextAction';
+import { firstFact, nextOf, planAction, waitsOnYou } from './nextAction';
 
 type Review = { status: string; open: number; stale: boolean } | null;
 const item = (kind: string, extra: { current?: string | null; review?: Review; draftRun?: string; approvedOn?: string } = {}) =>
@@ -50,5 +50,21 @@ describe('whose turn it is', () => {
   });
   it('is nobody’s while Deputy works, or once every plan is approved', () => {
     expect(of(item('charter', { draftRun: 'running' }), item('risks', { review: { status: 'running', open: 0, stale: false } }), item('scope', { current: 'approved', approvedOn: '2027-02-01' }))).toBeNull();
+  });
+});
+
+describe('what comes before the first plan', () => {
+  const from = { contract: true, deputy: true, toCheck: 0, dates: null };
+  it('is the contract, then what was read in it', () => {
+    expect(firstFact({ ...from, contract: false, deputy: false })).toBe('contract');
+    expect(firstFact(from)).toBe('check');
+  });
+  it('is the contract’s own dates without Deputy, unless something it read earlier still waits', () => {
+    expect(firstFact({ ...from, deputy: false, dates: 4 })).toBe('dates');
+    expect(firstFact({ ...from, deputy: false })).toBe('dates');
+    expect(firstFact({ ...from, deputy: false, dates: 4, toCheck: 2 })).toBe('check');
+  });
+  it('is nothing the app can offer where the contract has no date left either', () => {
+    expect(firstFact({ ...from, deputy: false, dates: 0 })).toBe('nothing');
   });
 });

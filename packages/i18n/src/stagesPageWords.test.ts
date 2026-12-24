@@ -4,7 +4,7 @@ import { asLine, markLine, readinessName, readinessReason, stageNote, stageSaid,
 const LOCALES = ['en', 'ar'] as const;
 /** As it is read, without the marks that keep a date or a name in one piece. */
 const read = (words: string) => words.replace(/\u00a0/g, ' ').replace(/[\u2060\u2066-\u2069]/g, '');
-const both = (say: (locale: (typeof LOCALES)[number]) => string) => LOCALES.map((locale) => read(say(locale)));
+const both = (say: (locale: (typeof LOCALES)[number]) => string | null) => LOCALES.map((locale) => read(say(locale) ?? ''));
 const TODAY = '2027-03-10';
 const item = (reason: string, more: Partial<CheckSaid> = {}): CheckSaid => ({ key: 'k', reason, count: null, plan: null, ...more });
 

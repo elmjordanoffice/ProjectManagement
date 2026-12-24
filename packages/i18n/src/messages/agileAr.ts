@@ -134,8 +134,6 @@ export const agileAr: typeof agileEn = {
   },
 
   velocity: {
-    name: 'المنجز في كل دورة',
-    help: 'السرعة بكلمات بسيطة: ما أنجزه الفريق في كل دورة.',
     title: 'أنجزت آخر ثلاث دورات {a} و{b} و{c}، بمتوسط {average}.',
     tooFew: plural({
       one: 'أُغلقت دورة واحدة. ويحتاج المتوسط إلى ثلاث.',
@@ -151,7 +149,6 @@ export const agileAr: typeof agileEn = {
   release: {
     name: 'الإصدار {number}',
     question: 'هل يكتمل الإصدار، ومتى؟',
-    progress: 'تقدّم الإصدار',
     title: {
       before: 'يُتوقَّع إنجاز «{release}» بحلول {likely} بالوتيرة الحالية، قبل موعده {due}.',
       on: 'يُتوقَّع إنجاز «{release}» بحلول {likely} بالوتيرة الحالية، وهو موعده.',

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { dayNumber, milestoneLine } from '@almodeer/charts';
+import { milestoneLine } from '@almodeer/charts/draw/milestoneLine';
+import { dayNumber } from '@almodeer/charts/time';
 import type { Day } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { Words } from '../../kit/Words';

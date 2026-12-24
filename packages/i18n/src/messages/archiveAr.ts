@@ -148,6 +148,7 @@ export const archiveAr: typeof archiveEn = {
       unreadable: 'تعذّر فتح الملف. تمكن إضافته من جديد إن كان يُفتح على جهازك.',
       password: 'الملف مقفل بكلمة مرور. تلزم نسخة دونها.',
       project_archived: 'هذا المشروع مؤرشف. استعده قبل إضافة الملفات.',
+      already_replaced: 'أُضيفت في الأثناء نسخة أحدث من هذا الملف. تمكن إضافة نسختك إليها.',
       tooManyTags: 'يحمل الملف 10 وسوم على الأكثر.',
       duplicateTag: 'هذا الوسم موجود على الملف من قبل.',
       tagTooLong: 'لا يتجاوز الوسم 40 حرفًا.',
@@ -171,7 +172,6 @@ export const archiveAr: typeof archiveEn = {
 
   signedCopy: {
     action: 'إرفاق النسخة الموقَّعة',
-    attached: 'النسخة الموقَّعة',
     open: 'فتح النسخة الموقَّعة',
   },
 

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, expectPage, presetLook, searchField, signInAs, USERS } from './helpers';
 import { ensureAskProject } from './ask-project';
 import { onProject } from './new-projects';
 
@@ -12,7 +12,8 @@ import { onProject } from './new-projects';
  * (apps/e2e/fixtures/demo-ask.ts). With Deputy off, no "Ask" is offered and search works as before:
  * the end-to-end server always runs with its fixtures, so apps/server/test/ask.test.ts proves that part.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const Q1 = 'How long did Qamar take to approve hosting?';
 const Q3 = 'كم يوم عمل لدى قمر لإعادة شهادة القبول الموقَّعة؟';
@@ -79,7 +80,9 @@ test('H17: Hana asks across all her projects and reads each sentence over the qu
   // The clause opens the agreement at clause 4.1, the quoted words marked.
   await answer.getByRole('link', { name: /^Quoted from Clause 4\.1/ }).click();
   await expect(page).toHaveURL(/\/plan\/documents\/.+passage=.+quote=approve/);
-  await expect(page.locator('[id^="passage-"]').filter({ hasText: 'The Customer shall approve the hosting environment' }).locator('text=approve the hosting environment within ten working days').first()).toBeVisible();
+  const clause = page.getByText(/^The Customer shall approve the hosting environment/);
+  await expect(clause).toBeInViewport();
+  await expect.poll(async () => (await clause.locator('[role="mark"]').allTextContents()).join('').replace(/\s/g, ' ')).toBe('approve the hosting environment within ten working days');
 
   // In Arabic, the answer is in Arabic, citing the English clause.
   const again = await ask(page, Q3, 'All my projects');
@@ -101,7 +104,7 @@ test('H18: nothing found reads plainly over the results of the search Ask ran, a
   const dropped = await ask(page, Q5, 'All my projects');
   await expect(dropped.getByText('Clause 4.3 has the Supplier deliver the lab results app to Qamar’s patients by 30 September 2026.')).toBeVisible();
   await expect(page.getByText(/Kept 1, dropped 1/)).toBeVisible();
-  await expect(dropped.getByText('The go-live was then due by 30 October 2026.')).toHaveCount(0);
+  await expect(dropped.getByText(drawn('The go-live was then due by 30 October 2026.'))).toHaveCount(0);
   await page.context().close();
 });
 

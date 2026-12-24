@@ -6,10 +6,15 @@ import type { ComponentProps, ReactNode } from 'react';
 import { View } from 'react-native';
 import type { ReportAudience } from '@almodeer/domain';
 import { ar, en, interpolate, isolateName, reportPaperWords, type Locale } from '@almodeer/i18n';
-import { Milestones } from '../../drawings';
-import { Part, useLook, Words, type PartNote } from '../../kit';
+import { Milestones } from '../../drawings/terms/Milestones';
+import { useLook } from '../../kit/look';
+import { Part, type PartNote } from '../../kit/Paper';
+import { Words } from '../../kit/Words';
 import { Noted, useSheet } from '../../kit/Paper';
-import { Dotted, LaidPart, Letterhead, SheetFoot, SheetLead, SheetTitle, type Spots } from '../../kit/sheet';
+import { Dotted } from '../../kit/sheet/Dotted';
+import { LaidPart, Letterhead, SheetFoot, SheetLead } from '../../kit/sheet/Laid';
+import { SheetTitle } from '../../kit/sheet/Sheet';
+import type { Spots } from '../../kit/sheet/spots';
 import { ReportChart } from './Chart';
 import { arranged, onLine, type Piece, type SheetLine, type SheetOf, type SheetPart } from './parts';
 

@@ -208,7 +208,7 @@ function DoneRow({ page, item, first }: { page: Work; item: BoardItem; first: bo
   const { w, flow } = page;
   const accepted = item.answer?.outcome === 'accepted';
   return (
-    <View role="listitem" {...(item.movable ? mark({ card: item.id, flat: '' }) : {})} style={[LEVEL, { borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 10, gap: 4 }]}>
+    <View role="listitem" {...(item.movable ? mark({ card: item.id, flat: '' }) : {})} style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 10, gap: 4 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, paddingEnd: item.movable ? 44 : 0 }}>
         <SizeRow item={item} w={w} flow={flow} />
         {accepted ? (

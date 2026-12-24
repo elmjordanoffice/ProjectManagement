@@ -2,7 +2,12 @@ import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, type Href } from 'expo-router';
 import { headlines, signInWords } from '@almodeer/i18n';
-import { Act, Ground, LargeThing, Loading, NotLoaded, useLook, Words } from '../kit';
+import { Ground } from '../kit/Ground';
+import { useLook } from '../kit/look';
+import { Act, Acts } from '../kit/parts/Buttons';
+import { LargeThing } from '../kit/parts/LargeThing';
+import { Loading, NotLoaded } from '../kit/parts/States';
+import { Words } from '../kit/Words';
 import { Logo } from '../shell/Logo';
 import { useTheme } from '../theme/ThemeProvider';
 import { domProps, useDocumentTitle, web } from '../ui/web';
@@ -18,8 +23,8 @@ const BESIDE = 1000;
 const AIR = 0.18;
 
 /**
- * Sign-in: what the app is for in one line, and the two ways in. The large thing has one place in every state: what went
- * wrong and the list for development stand under the ways in, and push nothing up.
+ * Sign-in: what the app is for in one line, and the ways in. The large thing has one place in every state: what went wrong
+ * and the list for development stand under the ways in, and push nothing up. Where that list is the only way in, it is open.
  */
 export function SignInPage() {
   const { c, dir, layout, locale, scale, window } = useLook();
@@ -27,7 +32,10 @@ export function SignInPage() {
   const w = signInWords(locale);
   const { next, config, signedIn, wrong, going, withAccount, asPerson } = useSignIn();
   useDocumentTitle(w.title);
-  const noWay = !!config.data && !Object.values(config.data.providers).some(Boolean);
+  const accountWrong = wrong && wrong.why !== 'dev' ? wrong.why : null;
+  const noAccount = !!config.data && !Object.values(config.data.providers).some(Boolean);
+  const demo = !!config.data?.devSignIn;
+  const says = next.startsWith('/invite/') ? w.invited : !noAccount ? w.work : demo ? w.noWay.demo : null;
   if (signedIn) return <Redirect href={next as Href} />;
 
   const phone = layout === 'phone';
@@ -40,16 +48,28 @@ export function SignInPage() {
         <Top />
         <View role="main" {...domProps({ id: 'main' })} style={{ maxWidth: 560 * scale, marginTop: phone ? 28 : Math.max(48, Math.round(window.height * AIR)) }}>
           <LargeThing says={headlines.signIn.always({ locale })} />
-          <Words tone="mute" style={{ marginTop: phone ? 10 : 14 }}>
-            {noWay ? [w.noWay.what, config.data?.devSignIn ? null : w.noWay.next].filter(Boolean).join(' ') : next.startsWith('/invite/') ? w.invited : w.work}
-          </Words>
-          <View style={{ marginTop: phone ? 24 : 28, gap: 16, maxWidth: 440 * scale }}>
-            {config.isPending ? <Loading blocks={[{ kind: 'drawing', height: 52 }, { kind: 'drawing', height: 52 }]} /> : config.isError ? <NotLoaded error={config.error} onRetry={() => void config.refetch()} /> : noWay ? null : <WaysIn has={config.data.providers} going={going} onChoose={(way) => void withAccount(way)} />}
-            {wrong && wrong.why !== 'dev' ? <WhatWentWrong why={wrong.why} /> : null}
-          </View>
+          {says ? (
+            <Words tone="mute" style={{ marginTop: phone ? 10 : 14 }}>
+              {says}
+            </Words>
+          ) : null}
+          {noAccount && demo && !accountWrong ? null : (
+            <View style={{ marginTop: phone ? 24 : 28, gap: 16, maxWidth: 440 * scale }}>
+              {config.isPending ? (
+                <Loading blocks={[{ kind: 'drawing', height: 52 }, { kind: 'drawing', height: 52 }]} />
+              ) : config.isError ? (
+                <NotLoaded error={config.error} onRetry={() => void config.refetch()} />
+              ) : !noAccount ? (
+                <WaysIn has={config.data.providers} going={going} onChoose={(way) => void withAccount(way)} />
+              ) : demo ? null : (
+                <NoWayIn asking={config.isFetching} onAgain={() => void config.refetch()} />
+              )}
+              {accountWrong ? <WhatWentWrong why={accountWrong} /> : null}
+            </View>
+          )}
           {config.data?.devSignIn ? (
-            <View style={{ marginTop: phone ? 12 : 40 }}>
-              <Development people={config.data.devUsers} going={going} wrong={wrong} onChoose={(email) => void asPerson(email)} />
+            <View style={{ marginTop: noAccount ? (phone ? 16 : 20) : phone ? 12 : 40 }}>
+              <Development people={config.data.devUsers} only={noAccount} going={going} wrong={wrong} onChoose={(email) => void asPerson(email)} />
             </View>
           ) : null}
         </View>
@@ -72,6 +92,25 @@ export function SignInPage() {
         {beside ? <View style={[{ height: window.height, justifyContent: 'center', paddingHorizontal: side }, web({ position: 'sticky', top: 0 })]}>{example}</View> : example}
       </Ground>
     </ScrollView>
+  );
+}
+
+/** Nobody can come in yet, and who can change that. It stands where the ways in would. */
+function NoWayIn({ asking, onAgain }: { asking: boolean; onAgain: () => void }) {
+  const { locale } = useLook();
+  const { title, body, again } = signInWords(locale).noWay;
+  return (
+    <View>
+      <Words weight="600">{title}</Words>
+      <Words as="note" tone="mute">
+        {body}
+      </Words>
+      <Acts>
+        <Act waiting={asking} onPress={onAgain}>
+          {again}
+        </Act>
+      </Acts>
+    </View>
   );
 }
 

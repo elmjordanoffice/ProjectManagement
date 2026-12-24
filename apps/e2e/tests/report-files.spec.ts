@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { interpolate, isolate, isolateName, reportPaperWords } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
-import { DEMO, USERS, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
 import { ANNEX, TEMPLATE, approveOnPage, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
@@ -23,7 +23,8 @@ import { ANNEX, TEMPLATE, approveOnPage, fromMore, markSentOnPage, prepareOnPage
  * It runs after reports.spec.ts on the reports' own database (playwright.config.ts), whose accessibility
  * checks leave accounts in Arabic and dark: each journey here sets English and light first.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const LOOKS = [
   { locale: 'en', appearance: 'light' },
@@ -160,15 +161,15 @@ test('C4: Maha Qasim, who holds no project role, uploads the logo and both templ
     await choose(page, adding.getByRole('button', { name: 'Choose the file' }), file);
   };
   await add('sarab-report.docx');
-  await expect(page.getByText('“sarab-report” is ready to use.')).toBeVisible();
+  await expect(page.getByText(drawn('“sarab-report” is ready to use.'))).toBeVisible();
   await add('sarab-steering.pptx');
-  await expect(page.getByText('“sarab-steering” is ready to use.')).toBeVisible();
+  await expect(page.getByText(drawn('“sarab-steering” is ready to use.'))).toBeVisible();
   const templates = sheet.getByRole('list', { name: 'Word and PowerPoint' });
-  await expect(templates.getByRole('listitem').filter({ hasText: 'sarab-report' })).toContainText('English');
+  await expect(templates.getByRole('listitem').filter({ hasText: drawn('sarab-report') })).toContainText('English');
   // Each opens on the fields it fills.
   for (const [name, fields] of [
-    ['sarab-report', ['{{org.logo}}', '{{report.title}}', '{{status.sentence}}', '{{risks.top}}', '{{chart.forecast}}']],
-    ['sarab-steering', ['{{chart.milestones}}', '{{decisions}}', '{{budget.forecast}}']],
+    [drawn('sarab-report'), ['{{org.logo}}', '{{report.title}}', '{{status.sentence}}', '{{risks.top}}', '{{chart.forecast}}']],
+    [drawn('sarab-steering'), ['{{chart.milestones}}', '{{decisions}}', '{{budget.forecast}}']],
   ] as const) {
     await templates.getByRole('button', { name }).click();
     const one = page.getByRole('dialog', { name });

@@ -59,6 +59,7 @@ export function KickoffPage({ email = false }: { /** The address opens the email
     if (!state) return <NotLoaded error={read.error} onRetry={() => void read.refetch()} />;
     if (!state.visible) return <NotShared back={back} />;
     if (held) return <NotHere words={held} known={w.record.none.both} />;
+    if (!state.ai.available) return <NotHere words={w.off} />;
     return <NotHere words={w.needs.words} start={project?.archivedOn ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
   };
   return <Brief name={w.name} back={<BackTo {...back} />} top={says()} />;

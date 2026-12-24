@@ -1,8 +1,9 @@
-import type { Matter } from '@almodeer/domain';
+import type { Matter, MatterTask } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import Today from '../../../app/app/(app)/today/index';
 import captured from '../answers/p1-today.json';
 import { Refused, served, type Answers } from '../served';
+import { afterAsking } from './p1Asks';
 
 type Matters = AppRouterOutputs['matters']['list'];
 type Status = NonNullable<AppRouterOutputs['status']['read']>;
@@ -21,25 +22,21 @@ const landing = (today: string, over: Partial<NonNullable<Status['forecast']>>):
 /** The day as it goes: what is asked, answered or put off leaves the list the next time it is read. */
 function living(start: Matters): Answers {
   let open = start.matters;
+  let asked: readonly string[] = [];
   const settle = (gone: (m: Matter) => boolean) => {
     open = open.filter((m) => !gone(m));
   };
   return {
     'matters.list': () => ({ ...start, matters: open }),
-    'notHeard.askForDate': ({ taskIds, inPerson }: { taskIds: string[]; inPerson: boolean }) => {
-      const reached = inPerson ? taskIds : taskIds.slice(0, 1);
-      const away = taskIds.filter((id) => !reached.includes(id));
-      const tasks = open.flatMap((m) => (m.kind === 'chain' ? m.tasks : []));
-      open = open.flatMap((m): Matter[] => {
-        if (m.kind !== 'chain') return [m];
-        const left = m.tasks.map((t) => (reached.includes(t.taskId) ? { ...t, askedOn: start.today, needsDay: false } : t));
-        return left.some((t) => t.needsDay) ? [{ ...m, tasks: left }] : [];
-      });
-      return { asked: reached, answerIds: reached, notReached: tasks.filter((t) => away.includes(t.taskId)).map((t) => ({ taskId: t.taskId, name: t.name, owners: t.owners.map((o) => ({ name: o.name, ours: true })) })), yours: [] };
+    'notHeard.askForDate': ({ taskIds }: { taskIds: string[] }) => {
+      asked = [...asked, ...taskIds];
+      open = afterAsking(open, asked, start.today);
+      return { asked: taskIds, answerIds: taskIds, notReached: [], yours: [] };
     },
-    'notHeard.takeBack': () => {
-      open = start.matters;
-      return { ok: true };
+    'notHeard.takeBack': ({ answerIds }: { answerIds: string[] }) => {
+      asked = asked.filter((id) => !answerIds.includes(id));
+      open = afterAsking(start.matters, asked, start.today);
+      return { takenBack: answerIds };
     },
     'matters.putOff': ({ parts, until }: { parts: string[]; until: string | null }) => {
       open = until ? open.filter((m) => !m.parts.every((p) => parts.includes(p))) : start.matters.filter((m) => open.includes(m) || m.parts.some((p) => parts.includes(p)));
@@ -111,7 +108,7 @@ const one = <K extends Matter['kind']>(kind: K, key: string, state: Matter['stat
 /** Every matter with no drawing of its own, with nothing late that holds work up. */
 const asides: Matter[] = [
   one('delivery', 'delivery:1', 'late', '2027-03-08', { delivery: { id: '1', taskId: named('Client review of the design').taskId, taskName: 'Solution design document', round: 2, deliveredOn: '2027-02-22', reviewDue: '2027-03-08' } }),
-  one('will_miss', 'will_miss:1', 'open', '2027-03-21', { tasks: [{ taskId: named('Build secure messaging').taskId, name: LONG, due: '2027-03-21', otherDue: null, daysLate: 0, percent: 20, owners: [{ name: 'Sami Odeh', side: 'internal' }], askedOn: null, expectedOn: '2027-03-29', needsDay: false }], decisionId: null }),
+  one('will_miss', 'will_miss:1', 'open', '2027-03-21', { tasks: [{ taskId: named('Build secure messaging').taskId, name: LONG, due: '2027-03-21', otherDue: null, daysLate: 0, percent: 20, owners: [{ name: 'Sami Odeh', side: 'internal' }], reached: [], askedOn: null, expectedOn: '2027-03-29', needsDay: false }], decisionId: null }),
   one('sponsor', 'sponsor:1', 'late', '2027-03-09', { decision: { decisionId: '1', question: 'Add a second developer to the integration for eight weeks.', decideBy: '2027-03-09' } }),
   one('request', 'request:1', 'open', '2027-03-20', { request: { changeId: '1', title: 'Add family accounts to the portal', assessBy: '2027-03-20' } }),
   one('entry', 'entry:1', 'late', '2027-03-04', { entry: { entryId: '1', kind: 'risk', label: 'R4', title: 'The client’s identity service may not be ready for the first release', dueOn: '2027-03-04' } }),
@@ -144,8 +141,14 @@ const flowing: Answers = {
   'flow.startRetrospective': { number: 2 },
 };
 
+/** The two late tasks, with what is known of the first of them. */
+const first = (known: Partial<MatterTask>): Matters => ({ ...matters, matters: matters.matters.map((m) => (m.kind === 'chain' ? { ...m, tasks: m.tasks.map((t, i) => (i ? t : { ...t, ...known })) } : m)) });
+
 export default {
   trouble: page(living(matters)),
+  /** Yousef gave a day two days ago, or was asked for one and hasn't answered: it stands beside his name, and Dana is left, whom the app can't ask. */
+  given: page(living(first({ expectedOn: '2027-03-24', needsDay: false }))),
+  waiting: page(living(first({ askedOn: '2027-03-08', needsDay: false }))),
   good: page(good),
   clear: page(on('2027-04-18', quiet)),
   /** A quiet day has the time for what has no date: after what is under way, or alone where nothing is. */

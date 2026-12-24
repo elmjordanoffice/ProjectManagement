@@ -1,7 +1,7 @@
 import { ar, en, sprintPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, expectAccessible, heading, leads, mainNav, presetLook, projectButton, projectsTile, signInAs, tile, trpc, trpcStatus } from './helpers';
+import { USERS, drawn, expectAccessible, heading, leads, mainNav, presetLook, projectButton, projectsTile, signInAs, tile, trpc, trpcStatus } from './helpers';
 import { listed, spaced } from './agile-pages';
 import { onProject } from './new-projects';
 import { playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -63,8 +63,8 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(listed(yousef, 'Points left').filter({ hasText: 'left' }).first()).toBeVisible();
   // The four done items wait for the product owner, and on the board the bug says that it came in after the start.
   await expect(main.getByRole('heading', { name: '4 wait to be accepted' })).toBeVisible();
-  await yousef.getByRole('radio', { name: 'Board', exact: true }).click();
-  await expect(main.getByRole('listitem').filter({ hasText: /added\s3\sMarch/ })).toHaveCount(1);
+  await yousef.getByRole('button', { name: 'Board', exact: true }).click();
+  await expect(main.getByRole('listitem').filter({ hasText: /added\s3\sMar/ })).toHaveCount(1);
   await yousef.context().close();
 
   // Project health: each release against its milestone, and the done per sprint its date rests on.
@@ -81,11 +81,14 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(finish).toContainText(/15\s+July/);
   // Done per sprint and the release's own drawing, with how its forecast is worked out in plain words, stand on Backlog and on the release.
   await layla.goto('/plan/backlog?view=releases');
-  await expect(layla.getByTestId('velocity-title')).toHaveText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
+  await expect(layla.getByTestId('velocity').getByRole('img', { name: spaced('The last three sprints finished 13, 18 and 17 points: 16 on average.') })).toBeVisible();
   await layla.goto('/plan/backlog/releases/1');
-  await expect(layla.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
-  await expect(layla.getByText('60 of 96 points are done. It was planned for 8 April 2027.')).toBeVisible();
-  await layla.getByTestId('release-1').getByRole('button', { name: 'How this forecast is worked out' }).click();
+  const rise = layla.getByTestId('release-days');
+  await expect(rise.getByRole('img', { name: spaced('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.') })).toBeVisible();
+  const facts = layla.getByRole('list', { name: 'Release 1' }).getByRole('listitem');
+  await expect(facts.filter({ hasText: /^Done/ })).toContainText(spaced('60 of 96 points'));
+  await expect(facts.filter({ hasText: /^Planned for/ })).toContainText(/8\sApril/);
+  await rise.getByRole('button', { name: 'How this is worked out', exact: true }).click();
   await expect(layla.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   const forManager = await trpc<{ status: string }>(layla.request, 'status.read', { projectId: project }, 'query');
@@ -112,24 +115,24 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
 test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records three answers as told, and the summary names nobody missing', async ({ browser }) => {
   // The stand-up is what Lina's own Today leads with, and the one thing the navigation counts. It is answered over the page.
   const lina = await open(browser, 'lina', '/today');
-  await expect(leads(lina, 'Your stand-up for today')).toBeVisible();
+  await expect(leads(lina, drawn('Your stand-up for today'))).toBeVisible();
   await expect(mainNav(lina).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   // Nothing is late a day before Sprint 4 ends, and the project's button reads as the Schedule does.
   await expect(lina.getByRole('main')).not.toContainText(/late/i);
   await expect(projectButton(lina, 'Wadi Ghaim refill app')).toHaveAccessibleName(/29\sJul in the contract, 15\sJul /);
-  await lina.getByRole('button', { name: 'Answer the stand-up', exact: true }).click();
+  await lina.getByRole('button', { name: drawn('Answer the stand-up'), exact: true }).click();
   const card = lina.getByRole('dialog', { name: 'Your stand-up for today' });
   // Every item of Lina's in Sprint 4 is done, so the card asks only for the line for the day.
   await expect(card.getByText('Your items in this sprint are done.')).toBeVisible();
   await expect(card.getByRole('radiogroup')).toHaveCount(0);
   await card.getByRole('textbox', { name: 'What I will work on today' }).fill('Checking the expired prescriptions fix on older phones.');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(lina.getByText('Your stand-up is saved. You can change it until the day ends.')).toBeVisible();
+  await expect(lina.getByText(drawn('Your stand-up is saved. You can change it until the day ends.'))).toBeVisible();
   // It needs nothing more, and can be changed until the day ends.
   await expect(card).toHaveCount(0);
   await expect(heading(lina, 'All your tasks are done')).toBeVisible();
   await expect(mainNav(lina).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
-  await expect(lina.getByRole('button', { name: 'Change your stand-up answer', exact: true })).toBeVisible();
+  await expect(lina.getByRole('button', { name: drawn('Change your stand-up answer'), exact: true })).toBeVisible();
   await lina.context().close();
 
   // Yousef, the team lead, writes down Tariq's answer and Sami's, Sami's with an item stuck.
@@ -165,7 +168,7 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await heard('All 4 answers are in');
   await expect(main.getByText(spaced('1 item is stuck'))).toBeVisible();
   // For somebody who has no account, how sure they are is pressed for them, saved at once, and taken back.
-  const branch = listed(yousef, 'For someone who told you').filter({ hasText: 'Choose a branch for pick-up' });
+  const branch = listed(yousef, 'For someone who told you').filter({ hasText: drawn('Choose a branch for pick-up') });
   await branch.getByRole('radio', { name: 'At risk' }).or(branch.getByRole('button', { name: 'At risk' })).first().click();
   await expect(branch.getByText('As Tariq told you, today')).toBeVisible();
   await branch.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -195,7 +198,7 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   await expect(reem.getByRole('button', { name: 'Open the sprint' })).toHaveCount(0);
   await reem.getByRole('button', { name: 'Look at them', exact: true }).click();
   const sheet = reem.getByRole('dialog', { name: 'Waiting for your acceptance' });
-  const returned = 'Pay on pick-up or online';
+  const returned = drawn('Pay on pick-up or online');
   for (const [n, accepted] of ['See when a refill is ready', 'The refill list shows expired prescriptions'].entries()) {
     await sheet.getByRole('listitem').filter({ hasText: accepted }).getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(reem.getByText('Accepted.', { exact: true }).first()).toBeVisible();
@@ -236,7 +239,7 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Sprint 3's retrospective: no note carries a name; Yousef's own read "Yours".
   await yousef.goto('/run/sprint/3/retrospective');
   await expect(yousef.getByRole('heading', { level: 1, name: 'Sprint 3 retrospective' })).toBeVisible();
-  await expect(yousef.getByRole('list', { name: 'Last time’s tries' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not made a task/]);
+  await expect(yousef.getByRole('list', { name: 'Last time’s tries' }).getByRole('listitem')).toHaveText([/Show the pharmacists each story before the review\..*Not\smade\sa\stask/]);
   for (const list of ['helped', 'held_back', 'try']) await expect(yousef.getByTestId(`retro-${list}`).getByRole('listitem')).toHaveCount(1);
   await expect(yousef.getByTestId('retro-no-name')).toHaveText('Notes carry no name. Only you see which are yours.');
   const tryNote = yousef.getByTestId('retro-try').getByRole('listitem').filter({ hasText: 'Agree the branch list with Wadi Ghaim before planning.' });
@@ -258,15 +261,15 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   await expect(heldBack).toContainText('A draft lesson');
   // A note is one line that opens when it is pressed; Enter adds it, the next can be typed, and Escape puts the line back.
   const helped = yousef.getByTestId('retro-helped');
-  await helped.getByRole('button', { name: 'Add to “What helped”', exact: true }).click();
-  const typed = helped.getByRole('textbox', { name: 'Add to “What helped”' });
+  await helped.getByRole('button', { name: 'Add a note to “What helped”', exact: true }).click();
+  const typed = helped.getByRole('textbox', { name: 'Add a note to “What helped”' });
   await typed.fill('Trying each story on a phone.');
   await typed.press('Enter');
   await expect(helped.getByRole('listitem').filter({ hasText: 'Trying each story on a phone.' }).getByText('Yours')).toBeVisible();
   await expect(typed).toHaveValue('');
   await typed.press('Escape');
   await expect(typed).toHaveCount(0);
-  await expect(helped.getByRole('button', { name: 'Add to “What helped”', exact: true })).toBeFocused();
+  await expect(helped.getByRole('button', { name: 'Add a note to “What helped”', exact: true })).toBeFocused();
   await yousef.context().close();
 
   // Lina sees her own note as hers, and nobody's name on any note.
@@ -278,7 +281,7 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
 
 test('the stand-up fits a phone, its line and Save within it', async ({ browser }) => {
   const lina = await open(browser, 'lina', '/today', { phone: true });
-  await lina.getByRole('button', { name: 'Change your stand-up answer', exact: true }).click();
+  await lina.getByRole('button', { name: drawn('Change your stand-up answer'), exact: true }).click();
   const card = lina.getByTestId('standup-card');
   await expect(card.getByRole('textbox', { name: 'What I will work on today' })).toHaveValue('Checking the expired prescriptions fix on older phones.');
   await expect(card.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 0 });
@@ -296,7 +299,7 @@ for (const locale of ['en', 'ar'] as const) {
           who: 'lina',
           at: '/today',
           ready: async (p) => {
-            await p.getByRole('button', { name: m.day.foot.standup, exact: true }).click();
+            await p.getByRole('button', { name: drawn(m.day.foot.standup), exact: true }).click();
             await expect(p.getByTestId('standup-card')).toBeVisible();
           },
         },
@@ -310,7 +313,8 @@ for (const locale of ['en', 'ar'] as const) {
         const page = await open(browser, shown.who, shown.at, { locale, appearance });
         await shown.ready(page);
         await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
-        await expect(page.getByText(m.rituals.charts.loading)).toHaveCount(0);
+        // Nothing on the page is still on its way.
+        await expect(page.getByTestId('loading').or(page.getByRole('main').locator('[aria-busy="true"]'))).toHaveCount(0);
         await expectAccessible(page);
         await page.context().close();
       }

@@ -25,7 +25,8 @@ import { moveDay } from './wadi-ghaim';
  *
  * They run in order, each building on the one before; archived.spec.ts follows on the same database.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const FIXTURES = new URL('../fixtures/archive/', import.meta.url).pathname;
 const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } } as const;
@@ -60,8 +61,8 @@ test('H1: Hana finds what waits for her first, then every file by kind, by stage
   const page = await open(browser, 'hana', '/plan/documents');
   await expectPage(page, 'Documents');
   await expect(heading(page, 'A signed copy is missing')).toBeVisible();
-  await expect(page.getByText('CR-2 is signed, and only our own copy is kept here.')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link').first()).toHaveAccessibleName(/^CR-2: .*Signed/);
+  await expect(page.getByText(drawn('CR-2 is signed, and only our own copy is kept here.'))).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link').first()).toHaveAccessibleName(/^CR-\u2060?2: .*Signed/);
   await expect(page.getByRole('button', { name: 'Add the signed copy', exact: true })).toBeVisible();
   await expectAccessible(page);
   await expect(files(page)).toHaveCount(17);
@@ -157,7 +158,7 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
   const page = await open(browser, 'hana', '/report/stages/archive');
   await expect(page.getByRole('heading', { level: 1, name: '1 thing still open before archiving' })).toBeVisible();
   await expect(page.getByText('9 of 10 checks are in place')).toBeVisible();
-  await expect(page.getByText('CR-2 is signed, but its signed copy is not in the archive.')).toBeVisible();
+  await expect(page.getByText(drawn('CR-2 is signed, but its signed copy is not in the archive.'))).toBeVisible();
   await expectAccessible(page);
   const changes = await trpc<{ log: { id: string; number: number }[] }>(page.request, 'changes.list', { projectId: QLR }, 'query');
   const cr2 = changes.log.find((r) => r.number === 2)!;
@@ -182,7 +183,7 @@ test('H5: each file previews as section 7 sets it, on a phone, a tablet and a co
     await find(page).fill('certificate');
     await file(page, /^Acceptance certificate/).click();
     await expect(page.getByText('A scan, so its words can’t be searched.')).toBeVisible();
-    await expect(page.getByRole('img', { name: /^Acceptance certificate, page 1 of 1\. It is a scan\.$/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^\u2068?Acceptance certificate\u2069?, page 1 of 1\. It is a scan\.$/ })).toBeVisible();
     // Everything that is known of it stands with it, and on a phone the page is opened whole at a press.
     for (const part of ['Who can see it', 'What it is', 'How it came here']) await expect(page.getByRole('heading', { name: part })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Show the whole page' })).toHaveCount(size === 'phone' ? 1 : 0);

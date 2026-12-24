@@ -10,6 +10,7 @@
  * in working days on the project's own calendar, all the same way: a silence of N working days or more
  * (the last word on or before the day N working days back), and a date due within N working days.
  */
+import { canBeAsked } from './commitments';
 import type { WorkCalendar } from './workCalendar';
 
 export const NOT_HEARD_KINDS = ['commitment', 'party', 'review', 'reply', 'dependency', 'duty', 'risk'] as const;
@@ -196,7 +197,7 @@ export function notHeardLines(input: NotHeardInput): NotHeardResult {
     if (c.due > dueSoon) continue;
     const lastWord = c.lastCheckin ?? (c.start <= today ? c.start : null);
     if (lastWord === null || lastWord > silentCommitment) continue;
-    const ours = c.owners.filter((o) => o.ourSide && o.hasAccount && o.personId !== input.readerPersonId);
+    const ours = c.owners.filter((o) => canBeAsked({ ours: o.ourSide, account: o.hasAccount }) && o.personId !== input.readerPersonId);
     const party = named(c.partyId);
     raw.push({
       ...blank,

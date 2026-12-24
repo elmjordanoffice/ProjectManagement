@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmRegisters, DEMO, expectAccessible, expectPage, heading, openSlip, presetLook, signInAs, spareOnToday, startRegisters, trpc, trpcStatus, USERS } from './helpers';
+import { confirmRegisters, DEMO, drawn, expectAccessible, expectPage, heading, openSlip, presetLook, signInAs, spareOnToday, startRegisters, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixture';
 
@@ -24,7 +24,8 @@ import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixtur
  * Library, its add form, From other projects, and Today with a lesson offered. They run in order, on one
  * database.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 let qlr = '';
 
@@ -226,7 +227,7 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
     const chooser = p.waitForEvent('filechooser');
     await p.getByRole('button', { name: /^Choose a file/ }).click();
     await (await chooser).setFiles({ name: 'Training sign-in sheet.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('sign-in sheet') });
-    await expect(p.getByText('Training sign-in sheet.docx')).toBeVisible();
+    await expect(p.getByText(drawn('Training sign-in sheet.docx'))).toBeVisible();
     // It is named after its file until somebody names it.
     await expect(p.getByLabel('Title')).toHaveValue('Training sign-in sheet');
     await p.getByLabel('What it is for').fill('The sheet each trainee signs at a training session.');

@@ -90,6 +90,7 @@ export function pathOfMine(work: Work, late: readonly Commitment[], from: PathFr
     daysLate: calendarDaysBetween(c.due, work.today),
     percent: c.percentComplete,
     owners: [...c.owners].sort((a, b) => Number(b.personId === work.myPersonId) - Number(a.personId === work.myPersonId)).flatMap((o) => (people.has(o.personId) ? [{ name: people.get(o.personId)!.name, side: sideOf(people.get(o.personId)!.partyKind) }] : [])),
+    reached: [],
     askedOn: null,
     expectedOn: null,
     needsDay: false,

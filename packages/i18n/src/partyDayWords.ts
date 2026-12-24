@@ -5,11 +5,11 @@
  */
 import { chainWords } from './chainWords';
 import { ARABIC, secondCount } from './counts';
-import { dayWords, figured, firstName, type Figured } from './dayWords';
+import { dayWords, figured, type Figured } from './dayWords';
 import { formatNumber, formatPercent, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { isolateName, personName } from './names';
+import { firstName, isolateName, personName } from './names';
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
 

@@ -79,17 +79,23 @@ describe('what Not heard yet reads, from the catalogue', () => {
     expect(rows.every((r) => r.schema === 'public')).toBe(true);
   });
 
-  it('calls no function but the managers’ check, which reads project roles only', async () => {
+  it('calls two functions of ours: the managers’ check, which reads project roles only, and a paper’s number, which reads nothing', async () => {
     const rows = await owner.as(null, null, (q) =>
       q(
-        `select distinct p.oid::regprocedure::text as fn, p.prosrc as src
+        `select distinct p.oid::regprocedure::text as fn, p.prosrc as src, p.provolatile::text as reads
          from pg_depend d join pg_proc p on p.oid = d.refobjid
          where d.classid = 'pg_proc'::regclass and d.objid = 'app.not_heard(uuid)'::regprocedure and d.refclassid = 'pg_proc'::regclass
-           and p.pronamespace = 'app'::regnamespace`,
+           and p.pronamespace = 'app'::regnamespace
+         order by 1`,
       ),
     );
-    expect(rows.map((r) => r.fn)).toEqual(['app.manages_project(uuid)']);
-    for (const table of NEVER) expect(String(rows[0]!.src)).not.toMatch(new RegExp(`\\b${table}\\b`));
+    // The number is worked out from what the row itself holds (0173): immutable, and no table in its words.
+    expect(rows.map((r) => [r.fn, r.reads])).toEqual([
+      ['app.manages_project(uuid)', 's'],
+      ['app.paper_number(outgoing_kind,jsonb,integer)', 'i'],
+    ]);
+    expect(String(rows[1]!.src)).not.toMatch(/\b(from|join)\b/i);
+    for (const { src } of rows) for (const table of NEVER) expect(String(src)).not.toMatch(new RegExp(`\\b${table}\\b`));
   });
 
   it('gives no row about a person: its kinds are records, and no row counts anything by person', async () => {
@@ -169,7 +175,7 @@ describe('who reads it', () => {
       await pinDay(q, '2027-03-24');
       const key = `commitment:${planId('sdd')}`;
       const heard = async () => (await q("select app.answer_not_heard($1, $2, 'heard', null, null, 'meeting') as id", [P, key]))[0]!.id as string;
-      const back = (id: string) => q('select app.take_back_not_heard($1)', [id]);
+      const back = (...ids: string[]) => q('select app.take_back_not_heard($1::uuid[]) as id', [ids]);
       const first = await heard();
       for (const who of [U.yousef, U.salma, U.noura]) {
         await actAs(q, who.id);
@@ -191,6 +197,42 @@ describe('who reads it', () => {
       await q("select * from app.check_in($1, $2, 'likely', 70::smallint, null, null, '2027-03-24'::date)", [planId('sdd'), PEOPLE.yousef]);
       await actAs(q, U.layla.id);
       await expect(back(asked)).rejects.toThrow(/nothing stands on it/);
+      // Of several, the one that was answered stays and the others go.
+      const second = await heard();
+      expect(await back(asked, second)).toEqual([{ id: second }]);
+      expect(await q('select id from not_heard_answer')).toEqual([{ id: asked }]);
+      // The organisation's audit log keeps who took back what, since the row that said it is gone.
+      await actAs(q, U.maha.id);
+      expect(await q("select actor_user_id, subject_id, details from audit_event where action = 'not_heard.take_back' order by id")).toEqual(
+        [first, second].map((id) => ({ actor_user_id: U.layla.id, subject_id: id, details: { line: key, answer: 'heard' } })),
+      );
+    });
+  });
+
+  it('is passed over where it is already gone, and the others of the press still go', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await pinDay(q, '2027-03-24');
+      const line = (task: string) => `commitment:${planId(task)}`;
+      const heard = async (task: string) => (await q("select app.answer_not_heard($1, $2, 'heard', null, null, 'meeting') as id", [P, line(task)]))[0]!.id as string;
+      const back = (...ids: string[]) => q('select app.take_back_not_heard($1::uuid[]) as id', [ids]);
+      const one = await heard('sdd');
+      const other = await heard('ux');
+      expect(await back(one)).toEqual([{ id: one }]);
+      expect(await back(one, other)).toEqual([{ id: other }]);
+      expect(await q('select id from not_heard_answer')).toEqual([]);
+      // With all of them gone there is nothing to take back.
+      await expect(back(one, other)).rejects.toThrow(/answer not found/);
+      // One that is there and can't go back says so, whatever is gone beside it, and somebody else's is still refused.
+      const [early, late] = [await heard('sdd'), await heard('sdd')].sort() as [string, string];
+      await expect(back(one, early)).rejects.toThrow(/nothing stands on it/);
+      await actAs(q, U.hana.id);
+      await expect(back(one, late)).rejects.toThrow(/only its author/);
+      await actAs(q, U.maha.id);
+      expect(await q("select subject_id, details from audit_event where action = 'not_heard.take_back' order by id")).toEqual([
+        { subject_id: one, details: { line: line('sdd'), answer: 'heard' } },
+        { subject_id: other, details: { line: line('ux'), answer: 'heard' } },
+      ]);
     });
   });
 });

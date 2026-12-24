@@ -4,7 +4,6 @@ import type { TableRow, TableSection } from '@almodeer/domain';
 import { isolateName } from '@almodeer/i18n';
 import { Noted, useLook, Words } from '../../kit';
 import { useSheet } from '../../kit/Paper';
-import { unbroken } from '../../kit/sheet';
 import { Unwritten } from './Lines';
 import { useSectionNotes } from './onSheet';
 
@@ -27,7 +26,7 @@ export function PeoplePart({ value }: { value: TableSection }) {
   const across = layout === 'phone' ? 1 : Math.min(3, by.size, Math.max(1, Math.floor((room + 24) / (COLUMN * scale + 24))));
   const wide = across === 1 ? undefined : (room - 24 * (across - 1)) / across;
   // A person's work and their role on the project are two parts of one line.
-  const role = (words: string) => unbroken(words).split(' · ').map((part, i) => isolateName(locale, i && /^[A-Z][a-z]/.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part)).join(locale === 'ar' ? '، ' : ', ');
+  const role = (words: string) => words.split(' · ').map((part, i) => isolateName(locale, i && /^[A-Z][a-z]/.test(part) ? part.charAt(0).toLowerCase() + part.slice(1) : part)).join(locale === 'ar' ? '، ' : ', ');
   return (
     <Noted notes={rest}>
       <View style={{ flexDirection: across === 1 ? 'column' : 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 20 }}>

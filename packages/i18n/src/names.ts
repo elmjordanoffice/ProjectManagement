@@ -8,6 +8,9 @@ const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const LTR_LETTER = /[A-Za-z\u00C0-\u024F]/;
 const NBSP = '\u00A0';
 
+/** "Salma" of "Salma Rahman". */
+export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
+
 /**
  * Keeps a name's own direction apart from the sentence around it where the two differ: an English
  * name on an Arabic page, or an Arabic name on an English one (UX-49). A name in the page's own

@@ -46,6 +46,8 @@ export default {
   read: page(),
   /** Reached from the name of a clause on another page. */
   arrived: page({}, { passage: clause.id, quote: 'shall not exceed 10% of the total fee' }),
+  /** The words quoted run into those of a fact. */
+  across: page({}, { passage: clause.id, quote: 'under this clause shall not exceed 10%' }),
   /** Nobody has checked what was read. */
   check: page(proposed),
   settled: page({ ...closed, ...confirmed }),

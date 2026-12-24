@@ -1,7 +1,9 @@
 import { View } from 'react-native';
 import { signInWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
-import { Ground, useLook, Words } from '../kit';
+import { Ground } from '../kit/Ground';
+import { useLook } from '../kit/look';
+import { Words } from '../kit/Words';
 import { Warning } from '../kit/parts/Warning';
 import type { Wrong } from './useSignIn';
 

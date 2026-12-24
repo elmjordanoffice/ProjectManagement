@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { doTo, listed, more, moveTo, opens, pull, rowsIn, said, spaced } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -70,7 +70,7 @@ test('the screens of work in sprints pass the accessibility checks in both langu
         await expect(p.getByTestId('backlog-list')).toBeVisible();
         await opens(p, BRANCH).click();
         await expect(p.getByRole('dialog', { name: BRANCH })).toBeVisible();
-        await expect(p.getByRole('dialog', { name: BRANCH }).getByRole('heading', { name: 'Estimate' })).toBeVisible();
+        await expect(p.getByRole('dialog', { name: BRANCH }).getByRole('heading', { name: /^(Estimate|التقدير)$/ })).toBeVisible();
       },
     },
     { who: 'layla', at: '/plan/backlog/releases/1', ready: (p) => expect(p.getByTestId('release-days')).toBeVisible() },
@@ -78,7 +78,7 @@ test('the screens of work in sprints pass the accessibility checks in both langu
     { who: 'yousef', at: '/run/sprint', ready: (p) => expect(p.getByText(REORDER, { exact: true }).first()).toBeVisible() },
     { who: 'yousef', at: '/run/sprint/next', ready: (p) => expect(p.getByTestId('planning-summary')).toBeVisible() },
     { who: 'yousef', at: '/run/sprint/3', ready: (p) => expect(p.getByText(PIPELINE).or(p.getByRole('main').getByRole('listitem').first()).first()).toBeVisible() },
-    { who: 'reem', at: '/plan/backlog', ready: (p) => expect(p.getByText(BRANCH, { exact: true })).toBeVisible() },
+    { who: 'reem', at: '/plan/backlog', ready: (p) => expect(p.getByText(drawn(BRANCH), { exact: true })).toBeVisible() },
   ];
   for (const look of [['en', 'light'], ['ar', 'dark'], ['en', 'dark'], ['ar', 'light']] as const) {
     for (const s of screens) {
@@ -91,7 +91,7 @@ test('the screens of work in sprints pass the accessibility checks in both langu
 });
 
 /** The names a region lists, in order, as journeys.spec.ts reads them: a badge adds nothing to a name. */
-async function namesIn(region: Locator, role: 'link' | 'button' | 'radio'): Promise<string[]> {
+async function namesIn(region: Locator, role: 'link' | 'button'): Promise<string[]> {
   await expect(region.getByRole(role).first()).toBeVisible();
   return [...(await region.ariaSnapshot()).matchAll(new RegExp(`- ${role} "([^"]+)"`, 'g'))].map((m) => m[1]!);
 }
@@ -150,7 +150,7 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
     if (row.views.length) {
       await page.goto('/run/sprint');
       await expect(page.getByRole('heading', { level: 1, name: 'Sprint 4' }), row.who).toBeVisible();
-      expect(await namesIn(page.getByRole('radiogroup', { name: 'How to see it' }), 'radio'), `${row.who}: views`).toEqual(row.views);
+      expect(await namesIn(page.getByRole('group', { name: 'How to see it' }), 'button'), `${row.who}: views`).toEqual(row.views.map((view) => drawn(view)));
     }
     await page.context().close();
   }
@@ -178,8 +178,8 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
   expect(agileIn(await namesIn(phone.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
   await mainNav(phone).getByRole('link', { name: 'Run', exact: true }).click();
   await phone.getByRole('main').getByRole('link', { name: 'Open Sprint', exact: true }).click();
-  await expect(phone.getByRole('radio', { name: 'Stand-up' })).toHaveCount(0);
-  await expect(phone.getByRole('radio', { name: 'Board' })).toBeVisible();
+  await expect(phone.getByRole('button', { name: drawn('Stand-up') })).toHaveCount(0);
+  await expect(phone.getByRole('button', { name: 'Board' })).toBeVisible();
   await phone.context().close();
 });
 
@@ -203,7 +203,7 @@ test('on a touch screen, the small controls of work in sprints take a fingertip:
     // The small text buttons: a card's own menu, what done means, and the review's details.
     const board = await open(browser, 'yousef', '/run/sprint?view=board', device);
     await fits(board.getByRole('main').getByRole('button', { name: 'More', exact: true }));
-    if (device.phone) await board.getByRole('radio', { name: /^Done/ }).click();
+    if (device.phone) await board.getByRole('group', { name: 'Column' }).getByRole('button', { name: /^Done/ }).click();
     await fits(board.getByRole('button', { name: `Move ${REORDER}`, exact: true }));
     await fits(board.getByRole('button', { name: 'What done means', exact: true }));
     await board.context().close();
@@ -311,7 +311,7 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
   await openFromSidebar(reem, 'Plan', 'Backlog');
   await expect(heading(reem, 'Backlog')).toBeVisible();
   await expect(reem.getByText('What Wadi Ghaim Pharmacies sees')).toBeVisible();
-  await expect(reem.getByText(BRANCH, { exact: true })).toBeVisible();
+  await expect(reem.getByText(drawn(BRANCH), { exact: true })).toBeVisible();
   await expect(reem.getByText(PIPELINE, { exact: true })).toHaveCount(0);
   await expect(reem.getByText('Branch stock of each medicine', { exact: true })).toHaveCount(0);
   const shared = rowsIn(reem, 'In order');
@@ -407,16 +407,23 @@ test('F9: the board’s limits warn and never refuse', async ({ browser }) => {
   await openFromSidebar(page, 'Run', 'Sprint');
   // It opens on the board, with how much is done over it, and how much of the sprint is left.
   const main = page.getByRole('main');
-  await expect(main.getByText(spaced('12 of 21 points done'))).toBeVisible();
-  await expect(main.getByText(spaced('28 February to 11 March, 2 working days to go')).or(main.getByText(spaced('28 Feb to 11 Mar, 2 working days to go'))).first()).toBeVisible();
+  await expect(main.getByText(spaced('12 of 21 points done, 2 working days to go'))).toBeVisible();
+  await expect(main.getByText(spaced('28 Feb to 11 Mar'))).toBeVisible();
   // The burndown: what is left, how far that is from a steady pace, and what came in after the start.
-  const views = page.getByRole('radiogroup', { name: 'How to see it' });
-  await views.getByRole('radio', { name: 'Burndown', exact: true }).click();
+  const views = page.getByRole('group', { name: 'How to see it' });
+  await views.getByRole('button', { name: 'Burndown', exact: true }).click();
   await expect(page.getByRole('img', { name: /9\spoints/ }).first()).toBeVisible();
   await expect(main.getByText(spaced('9 left'))).toBeVisible();
   await expect(main.getByText(spaced('5 points behind a steady pace'))).toBeVisible();
   await expect(main.getByText(spaced('2 added'))).toBeVisible();
-  await views.getByRole('radio', { name: 'Board', exact: true }).click();
+  await views.getByRole('button', { name: 'Board', exact: true }).click();
+  // A press anywhere on a row of Done opens that row's own item.
+  const paid = page.getByRole('region', { name: 'Done', exact: true }).getByRole('listitem').filter({ hasText: drawn('Pay on pick-up or online') });
+  await paid.click({ position: { x: 20, y: 12 } });
+  const own = page.getByRole('dialog', { name: 'Pay on pick-up or online' });
+  await expect(own).toBeVisible();
+  await own.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await expect(own).toHaveCount(0);
   const review = page.getByRole('region', { name: 'In review', exact: true });
   await expect(review.getByText(spaced('1 of 3 allowed'))).toBeVisible();
   await moveTo(page, BRANCH, 'In review');
@@ -437,11 +444,11 @@ test('F9: the board’s limits warn and never refuse', async ({ browser }) => {
   await expect(review.getByText(spaced('3 of 3, its limit'))).toBeVisible();
   await moveTo(page, REORDER, 'In review');
   await moveAnyway();
-  await views.getByRole('radio', { name: 'Burndown', exact: true }).click();
+  await views.getByRole('button', { name: 'Burndown', exact: true }).click();
   await expect(main.getByText(spaced('14 left'))).toBeVisible();
 
   // Columns and limits: a column added after In progress, then removed, and a column holding items removed only with a column of their kind for them.
-  await views.getByRole('radio', { name: 'Board', exact: true }).click();
+  await views.getByRole('button', { name: 'Board', exact: true }).click();
   await more(page, 'Columns and limits');
   const columns = page.getByRole('dialog', { name: 'Columns and limits' });
   await columns.getByRole('button', { name: 'Add a column', exact: true }).click();
@@ -470,7 +477,7 @@ test('F9: the board’s limits warn and never refuse', async ({ browser }) => {
 
   // On a phone, one column at a time from a switch that carries each count.
   const phone = await open(browser, 'yousef', '/run/sprint', { phone: true });
-  await phone.getByRole('radio', { name: /^In review\b.*4/ }).click();
+  await phone.getByRole('group', { name: 'Column' }).getByRole('button', { name: /^In review\b.*4/ }).click();
   await expect(phone.getByText(spaced('4, over its limit of 3'))).toBeVisible();
   await expect(phone.getByText(REORDER, { exact: true })).toBeVisible();
   await phone.context().close();
@@ -510,7 +517,7 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
     await expect(sheet.getByRole('heading', { name: spaced('The 4 left open go to Sprint 5') })).toBeVisible();
     const going = sheet.getByRole('list', { name: 'Still open' }).getByRole('listitem');
     await expect(going).toHaveCount(4);
-    for (const name of [BRANCH, HOURS, REORDER, 'Pharmacist approves or queries a refill']) await expect(going.filter({ hasText: name })).toContainText(spaced('Goes to Sprint 5'));
+    for (const name of [BRANCH, HOURS, REORDER, 'Pharmacist approves or queries a refill']) await expect(going.filter({ hasText: drawn(name) })).toContainText(spaced('Goes to Sprint 5'));
     // Yousef sends the opening hours back to the backlog, to wait for the branches' hours from Wadi Ghaim.
     await sheet.getByRole('button', { name: `Send back to the backlog: ${HOURS}`, exact: true }).click();
     await expect(going.filter({ hasText: HOURS })).toContainText('Goes back to the backlog');
@@ -525,7 +532,7 @@ test('F11: closing Sprint 4 on Thursday 11 March 2027: closing comes prepared, a
 
     // The backlog: the carried items in Sprint 5, each marked, and the opening hours back in "Not in a sprint".
     await page.goto('/plan/backlog');
-    await expect(rowsIn(page, 'Sprint 5').filter({ hasText: BRANCH })).toContainText(spaced('from Sprint 4'));
+    await expect(rowsIn(page, 'Sprint 5').filter({ hasText: drawn(BRANCH) })).toContainText(spaced('from Sprint 4'));
     await expect(rowsIn(page, 'Not in a sprint').filter({ hasText: HOURS })).toContainText(spaced('from Sprint 4'));
     await page.context().close();
   } finally {

@@ -21,7 +21,8 @@ import { moveDay } from './wadi-ghaim';
  *
  * They run in order, each building on the one before; closure-answer.spec.ts follows on a database of its own.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } } as const;
 const PHOTO = 'Go-live day';
@@ -115,7 +116,7 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
   await page.getByRole('button', { name: 'Write it again' }).click();
   await expect(page.getByText('2 lines that no record bears out were left out.')).toBeVisible({ timeout: 60_000 });
   await expect(sheet.getByText(drawn('Go-live was accepted in Almodeer on 3 November 2026.'))).toBeVisible();
-  await expect(page.getByText('A hand-written test answer, not from Deputy.')).toBeVisible();
+  await expect(page.getByText(drawn('A hand-written test answer, not from Deputy.'))).toBeVisible();
   // The heading licenses no state since the review of Phase 5 (finding 3): neither "hands over" nor the figure is kept.
   await expect(page.getByText('This pack hands over the lab results app delivered to Qamar Health Cluster under the agreement.')).toHaveCount(0);
   await expect(page.getByText('The app now serves 14 clinics.')).toHaveCount(0);

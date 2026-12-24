@@ -3,6 +3,7 @@
  * list by cause and each party's own. A commitment is masculine in Arabic, so it is «متأخر». Where a piece lands is
  * never said as a date alone: the page gives what it rests on once, under the view that uses it.
  */
+import { askDateWords } from './askDateWords';
 import { formatDate, formatNumber, formatPercent, interpolate, pluralise, textDirection, type Locale, type Plural } from './format';
 import { deliveredText, type DeliveredForWords } from './finishWords';
 import { isolateName, joinList, names, personName } from './names';
@@ -22,10 +23,6 @@ const words = {
     neededFirst: 'Needed first',
     waitsForThis: 'Waits for this',
     heldUpBy: 'Held up by {what}',
-    ask: 'Ask {name} for a date',
-    asking: 'Ask for a date',
-    asked: { today: 'Asked today', on: 'Asked on {date}' },
-    unreached: { ours: '{names} can’t be reached in the app, so ask in person.', others: '{names} works for another company, so ask in person or by email.', did: 'I’ve asked in person' },
     nobody: 'No one has it yet',
     giveIt: 'Give it to someone',
     say: 'Say when it will land',
@@ -88,10 +85,6 @@ const words = {
     neededFirst: 'يلزم أولًا',
     waitsForThis: 'ينتظر هذا',
     heldUpBy: 'سبب التعطّل: {what}',
-    ask: 'طلب موعد من {name}',
-    asking: 'طلب موعد',
-    asked: { today: 'طُلب الموعد اليوم', on: 'طُلب الموعد في {date}' },
-    unreached: { ours: 'لا يصل طلب من التطبيق إلى {names}، فالطلب وجهًا لوجه أقرب.', others: 'يعمل {names} في جهة أخرى، فالطلب وجهًا لوجه أو بالبريد.', did: 'طلبتُ الموعد وجهًا لوجه' },
     nobody: 'بلا مسؤول بعد',
     giveIt: 'إسناده إلى أحد',
     say: 'تسجيل موعد الإنجاز',
@@ -162,6 +155,7 @@ const atWordsEnd = (name: string) => (name.length <= NAME_IN_LINE ? name : `${na
 
 export function commitmentPageWords(locale: Locale, today: string) {
   const w = words[locale];
+  const asks = askDateWords(locale);
   const near = (on: string) => on.slice(0, 4) === today.slice(0, 4);
   const day = (on: string) => formatDate(locale, on, near(on) ? 'short' : 'medium');
   const longDay = (on: string) => formatDate(locale, on, near(on) ? 'dayMonth' : 'long');
@@ -205,7 +199,8 @@ export function commitmentPageWords(locale: Locale, today: string) {
     /** "Delivered on 10 Mar, 3 days after its date, waiting for the client". */
     delivered: (d: DeliveredHere) => deliveredText(locale, d, { party: d.party, length: near(d.on) ? 'short' : 'medium' }),
     lateBy: (days: number) => slipLateness(locale, days),
-    askedOn: (on: string) => (on === today ? w.asked.today : interpolate(w.asked.on, { date: day(on) })),
+    ...asks,
+    askedOn: (on: string) => asks.askedOn(on === today ? null : day(on)),
     percentDone: (percent: number) => interpolate(w.done, { percent: formatPercent(locale, percent / 100) }),
     /** "24 open: 5 late, 3 at risk". */
     counted: ({ open, late, risk }: { open: number; late: number; risk: number }) => {

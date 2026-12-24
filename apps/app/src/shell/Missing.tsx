@@ -10,12 +10,15 @@ import { Loading, NotLoaded } from '../kit/parts/States';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useWaited, Waited } from '../kit/longWait';
+import { changesAnswered } from '../lib/heard';
 import { lostBy, statusAt, type PartLost } from '../lib/part';
 import { loadAgain, renew, unkept } from '../lib/renew';
 import { Centered } from './Launch';
 
 /** From here on a wait is said in words. */
 const SLOW = 8000;
+/** A new version waits this long for the answers to changes that are on their way. */
+const ANSWERS = 5000;
 
 function Said({ title, body, act, onPress }: { title: string; body: string; act: string; onPress: () => void }) {
   return (
@@ -58,7 +61,15 @@ export function PartMissing({ lost, address, onRetry }: { lost: PartLost; addres
   const gone = lost.why === 'gone';
   const [stays, setStays] = useState(false);
   useEffect(() => {
-    if (gone && !renew(address)) setStays(true);
+    if (!gone) return;
+    let here = true;
+    // What was pressed just before has its answer first, or loading the app again could cut it off without a word.
+    void changesAnswered(ANSWERS).then(() => {
+      if (here && !renew(address)) setStays(true);
+    });
+    return () => {
+      here = false;
+    };
   }, [gone, address]);
   const body = useBodyWith(m.feel.newVersionBody);
   if (!gone) return <NotLoaded error={lost} onRetry={onRetry} />;

@@ -11,12 +11,13 @@
  * - the party's reader is told an item changed, is gone or cannot be printed, each apart;
  * - no new link on an archived project.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { unzipSync } from 'fflate';
 import { createDb, createPool, DEMO } from '@almodeer/db';
-import { LocalEncryptedStore } from '../src/files';
+import { FileGone, LocalEncryptedStore } from '../src/files';
 import { runPackExport } from '../src/closure/jobs';
 import { signLink as signExportScope } from '../src/exports/links';
+import { S3Error } from '../src/s3';
 import { baseEnv, code, message } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
 
@@ -270,6 +271,16 @@ describe('the party’s reader and an item (review finding 16)', () => {
     } finally {
       await p.owner.query('update source_document set sha256 = $2, file_key = $3 where id = $1', [p.qlr.files.photo, row.sha256, row.file_key]);
     }
+    expect((await fetchPath(photo.url)).status).toBe(200);
+    // Kept, but no longer where files are kept; then there, while that place doesn't answer for a moment.
+    const store = vi.spyOn(p.built.files, 'get');
+    store.mockRejectedValueOnce(new FileGone());
+    let res = await fetchPath(photo.url);
+    expect([res.status, await res.json()]).toEqual([410, { error: 'item_gone' }]);
+    store.mockRejectedValueOnce(new S3Error(503, 'SlowDown'));
+    res = await fetchPath(photo.url);
+    expect([res.status, await res.json()]).toEqual([503, { error: 'try_again' }]);
+    store.mockRestore();
     expect((await fetchPath(photo.url)).status).toBe(200);
     // The project manager who approved it, whose copy a plan version or a sent document is printed as, has left the project.
     const printed = v.items.find((i) => i.type === 'outgoing')!;

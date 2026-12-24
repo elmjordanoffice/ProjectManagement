@@ -3,12 +3,12 @@
  * sponsorDayAr.ts. On an Arabic page a decision goes to «إدارة المشروع» where the manager's name is in Latin letters.
  */
 import { secondCount } from './counts';
-import { dayWords, figured, firstName, type Figured } from './dayWords';
+import { dayWords, figured, type Figured } from './dayWords';
 import { formatNumber, interpolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { codeOptionText } from './moneyWords';
-import { isolateName, personName } from './names';
+import { firstName, isolateName, personName } from './names';
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;
 

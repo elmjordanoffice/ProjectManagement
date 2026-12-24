@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type APIRequestContext, type Download, type Page } from '@playwright/test';
 import { SERVER_ENV } from '../server-env';
-import { DEMO, confirmFacts, confirmRegisters, ensureReading, startRegisters, trpc } from './helpers';
+import { DEMO, confirmFacts, confirmRegisters, drawn, ensureReading, startRegisters, trpc } from './helpers';
 
 /**
  * What the report journeys share (docs/reports-and-sponsor.md section 18.3): the project set up as
@@ -84,7 +84,7 @@ export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audi
   await page.goto('/report/reports');
   await page.getByRole('button', { name: /^Prepare (a report|it now|another)$/ }).first().click();
   const panel = page.getByRole('dialog', { name: 'A new report' });
-  await panel.getByRole('radio', { name: new RegExp(`^${KIND_NAMES[kind]}`) }).click();
+  await panel.getByRole('radio', { name: new RegExp(`^${drawn(KIND_NAMES[kind])}`) }).click();
   if (choice.audience) await panel.getByRole('radiogroup', { name: 'For whom' }).getByRole('radio', { name: choice.audience, exact: true }).click();
   if (choice.languages) await panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: choice.languages }).click();
   await panel.getByRole('button', { name: 'Prepare the report' }).click();

@@ -5,7 +5,7 @@ import { CONVERSATION_RECORD_REFUSALS, CONVERSATION_REFUSALS, type OrgRole } fro
 import type { AiSetup } from '@almodeer/ai';
 import type { Env } from './env';
 import type { FileStore } from './files';
-import { log } from './logger';
+import { fault, log } from './logger';
 import { afterChange, projectsTouched } from './status/afterChange';
 import { runAs, sharedLoad } from './today/shared';
 
@@ -193,6 +193,9 @@ const t = initTRPC.context<Context>().create({
   // Stack traces go into error responses only in development and tests. tRPC's own default adds
   // them whenever NODE_ENV is not 'production', so a server started without it would send them.
   isDev: process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test',
+  // A fault of ours goes to the browser as one word, which the app says in the person's language. What the
+  // database or a library said of it can hold the values it was given.
+  errorFormatter: ({ shape, error }) => (error.code === 'INTERNAL_SERVER_ERROR' ? { ...shape, message: 'internal' } : shape),
 });
 
 const errors = t.middleware(async ({ next, path }) => {
@@ -200,7 +203,7 @@ const errors = t.middleware(async ({ next, path }) => {
   if (!result.ok) {
     const mapped = fromDatabase(result.error.cause);
     if (mapped) return { ...result, error: mapped };
-    if (result.error.code === 'INTERNAL_SERVER_ERROR') log('error', 'api.error', { path });
+    if (result.error.code === 'INTERNAL_SERVER_ERROR') log('error', 'api.error', { path, ...fault(result.error.cause) });
   }
   return result;
 });

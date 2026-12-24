@@ -17,6 +17,17 @@ if (process.env.NODE_ENV === 'production') {
 }
 if (!/^[a-z_][a-z0-9_]*$/.test(database)) throw new Error('Invalid database name');
 
+/**
+ * Waits a moment for connections that are closing. A pool says it has ended before its connections have, and one cut off
+ * then is an error that a test run stops for. Whoever still holds one after two seconds is cut off.
+ */
+async function connectionsGone(admin: pg.Client, name: string): Promise<void> {
+  for (const until = Date.now() + 2_000; Date.now() < until; await new Promise((resolve) => setTimeout(resolve, 20))) {
+    const open = await admin.query("select 1 from pg_stat_activity where datname = $1 and backend_type = 'client backend' limit 1", [name]);
+    if (open.rowCount === 0) return;
+  }
+}
+
 export async function setup(name: string, fresh: boolean): Promise<void> {
   const admin = new pg.Client({ connectionString: env.superuserUrl });
   await admin.connect();
@@ -28,7 +39,10 @@ export async function setup(name: string, fresh: boolean): Promise<void> {
         await admin.query(`create role ${r} login password '${r}' nobypassrls`);
       }
     }
-    if (fresh) await admin.query(`drop database if exists ${name} with (force)`);
+    if (fresh) {
+      await connectionsGone(admin, name);
+      await admin.query(`drop database if exists ${name} with (force)`);
+    }
     const db = await admin.query('select 1 from pg_database where datname = $1', [name]);
     if (db.rowCount === 0) await admin.query(`create database ${name} owner almodeer_owner`);
   } finally {

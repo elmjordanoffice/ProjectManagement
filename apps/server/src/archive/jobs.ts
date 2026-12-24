@@ -60,14 +60,13 @@ export async function runThumbnail(db: Db, files: FileStore, preview: PreviewDra
   if (doc.content_type !== 'application/pdf' && doc.content_type !== 'image/png' && doc.content_type !== 'image/jpeg') return DONE;
   const bytes = await files.get(doc.file_key);
   let thumbnail: Buffer;
-  const pages: string[] = [];
+  let drawn: Buffer[] = [];
   try {
     if (doc.content_type === 'application/pdf') {
       // Drawn once: the pages the preview shows, the first of them reduced for the grid.
-      const drawn = await preview.pdfPages(bytes, MAX_PREVIEW_PAGES, 1.6);
-      const first = drawn.pages[0];
+      drawn = (await preview.pdfPages(bytes, MAX_PREVIEW_PAGES, 1.6)).pages;
+      const first = drawn[0];
       if (!first) return { outcome: 'failed', error: 'preview.failed' };
-      for (const page of drawn.pages) pages.push((await files.put(doc.org_id, page)).key);
       // The top of the first page, where a document's title is.
       thumbnail = await preview.picture(first, 'image/png', 320, 240, 'top');
     } else {
@@ -78,6 +77,9 @@ export async function runThumbnail(db: Db, files: FileStore, preview: PreviewDra
     log('warn', 'archive.preview_failed', { job: job.id, error: error instanceof PreviewError ? error.code : error instanceof Error ? error.name : 'unknown' });
     return { outcome: 'failed', error: 'preview.failed' };
   }
+  // Outside the try: a store of files that doesn't answer now is asked again later, as any job that fails is.
+  const pages: string[] = [];
+  for (const page of drawn) pages.push((await files.put(doc.org_id, page)).key);
   const key = (await files.put(doc.org_id, thumbnail)).key;
   await withContext(db, asJob(job), (tx) => tx.execute(sql`select app.set_file_thumbnail(${job.subject_id}, ${key}, ${sql.param(pages)}::text[])`));
   return DONE;

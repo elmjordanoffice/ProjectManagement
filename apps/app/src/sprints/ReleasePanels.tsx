@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { markDeliveredText, releaseLeftText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
-import { Choices, DayField, Field, Go, NotSaved, Panel, PickField } from '../kit/parts';
+import { Choices, DayField, Field, Go, NotSaved, Panel, PickField, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -17,8 +17,10 @@ export interface ReleaseFields {
   id: string;
   number: number;
   name: string | null;
-  milestone: { id: string } | null;
+  milestone: { id: string; name: string } | null;
   plannedOn: string | null;
+  /** Its milestone was delivered with it, so it stands. */
+  deliveredOn: string | null;
   version: number;
 }
 
@@ -53,7 +55,11 @@ export function ReleasePanel({ w, milestones, release, nextNumber, onClose }: { 
     >
       <View style={{ gap: 18 }}>
         <Field label={one.name} help={w.fill(one.nameHelp, { number: w.n(number) })} value={name} onChange={(v) => setName(v.slice(0, 80))} focused />
-        {milestones.length ? (
+        {release?.deliveredOn ? (
+          <Rows label={one.facts.milestone}>
+            <Row plain name={<>{one.facts.milestone}</>} end={release.milestone ? w.own(release.milestone.name) : one.noMilestone} />
+          </Rows>
+        ) : milestones.length ? (
           <PickField
             label={one.milestone}
             groups={[milestones.map((m) => ({ id: m.id, words: m.due ? `${w.own(m.name)}${w.comma}${w.day(m.due)}` : m.name, record: !m.due })), [{ id: 'none', words: one.noMilestone }]]}

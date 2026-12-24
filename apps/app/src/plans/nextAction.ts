@@ -45,3 +45,13 @@ export function nextOf<T extends { action: PlanAction }>(plans: readonly T[]): T
   const turn = TURNS.find((key) => plans.some((p) => p.action.key === key));
   return plans.find((p) => p.action.key === turn) ?? null;
 }
+
+/** What a project with no confirmed fact waits for before a plan can be written: the contract, a look at what was read, or, without Deputy, a date confirmed by hand. */
+export type FirstFact = 'contract' | 'check' | 'dates' | 'nothing';
+
+/** `dates` counts the contract's own that nobody has gone through; null while they aren't known. */
+export function firstFact(of: { contract: boolean; deputy: boolean; toCheck: number; dates: number | null }): FirstFact {
+  if (!of.contract) return 'contract';
+  if (of.deputy || of.toCheck > 0) return 'check';
+  return of.dates === 0 ? 'nothing' : 'dates';
+}

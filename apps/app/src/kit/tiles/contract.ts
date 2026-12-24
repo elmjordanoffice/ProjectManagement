@@ -2,6 +2,7 @@ import type { ComponentRef, ReactNode, Ref } from 'react';
 import type { ScrollView } from 'react-native';
 import type { TileSize, TileTone } from '@almodeer/tokens';
 import type { Day, Did, Person, Press, Span, Way } from '../hand';
+import type { ActProps, DoneProps } from '../parts/contract';
 
 /** The parts of a page of tiles (docs/design-system.md section 15). Every word comes from the page, already in the reader's language. */
 
@@ -111,6 +112,10 @@ export interface LeadFootProps {
   children: ReactNode;
   /** One line of faces with the sentence that says who they are, or a sentence alone. */
   behind?: { people?: readonly Person[]; more?: number; words: string };
+  /** What the action did, on a line of its own over what else there is to press, so that its words can grow and move nothing. */
+  done?: DoneProps | null;
+  /** Whoever the action doesn't reach, in a line of its own after what it did, and what can still be done about them. */
+  apart?: { note: string; act?: ActProps & { waiting?: boolean } };
 }
 
 /** `TileActs`: a tile's own actions at its foot: a `Second`, and a `Third` to put it off. */

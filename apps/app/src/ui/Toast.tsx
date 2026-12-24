@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { holdHyphens } from '@almodeer/i18n';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
 import { Grown } from '../kit/frame/Grown';
 import { useStack } from '../kit/frame/useStack';
@@ -144,7 +145,7 @@ function ToastView({ item, onDone }: { item: ToastItem; onDone: () => void }) {
     >
       {item.tone === 'asked' ? null : <Icon icon={item.tone === 'success' ? CheckIcon : WarningIcon} size={18} color={t.c.onButton} />}
       <Text variant="body" tone="onButton" style={{ flexShrink: 1 }}>
-        {item.message}
+        {holdHyphens(item.message)}
       </Text>
       {item.action ? (
         <Press

@@ -11,6 +11,9 @@ import { heldBackBy, isAtRisk, isLateOrAtRisk, nextStepsTo, troubleOf, type Deli
 export const CONFIDENCE_LEVELS = ['sure', 'likely', 'at_risk', 'will_miss'] as const;
 export type Confidence = (typeof CONFIDENCE_LEVELS)[number];
 
+/** Whether the app can ask someone when their work will be done: only one of ours, and only with an account to read it on. Anybody else is asked in person. */
+export const canBeAsked = ({ ours, account }: { ours: boolean; account: boolean }): boolean => ours && account;
+
 /** Who a meeting brief is for. */
 export const MEETING_WITH = ['client', 'sponsor', 'team', 'vendor'] as const;
 export type MeetingWith = (typeof MEETING_WITH)[number];
