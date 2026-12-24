@@ -23,15 +23,7 @@ export const flowEn = {
   question: 'Is work piling up anywhere?',
 
   board: {
-    inProgress: plural({ one: '1 item is in progress.', other: '{count} items are in progress.' }),
-    nothingInProgress: 'Nothing is in progress.',
-    doneRecently: plural({ zero: 'Nothing was done in the last two weeks.', one: '1 item was done in the last two weeks.', other: '{count} items were done in the last two weeks.' }),
     empty: 'Nothing is on the board yet. Items added to the backlog show here.',
-    toBacklog: 'Go to the backlog',
-    noLimit: 'No limit',
-    noLimitSet: 'No limit: set one in Board settings',
-    showsDone: 'The board shows every item not done, and the items done in the last two weeks.',
-    move: 'Move to {column}',
   },
 
   overTime: {
@@ -51,7 +43,6 @@ export const flowEn = {
     title: '{name} has been in progress for {days}, the longest.',
     none: 'Nothing is in progress.',
     noneBody: 'Items show here, oldest first, once they move into a column of work in progress.',
-    value: '{days} · {column}',
     older: 'Older than most',
     line: '85 of 100 finished items took {days} or less.',
     /** At the line itself, short. */

@@ -17,7 +17,7 @@ import { LEVEL, MoveButton } from '../tasks/pieces';
 import { useCardDrag } from '../tasks/useCardDrag';
 import { Measured } from '../ui/Measured';
 import { web } from '../ui/web';
-import { AcceptBox, NameOf, OwnersOf, SaidOf, SizeRow } from './pieces';
+import { AcceptBox, AgeOf, EmptySeat, NameOf, OwnersOf, SaidOf, SizeRow } from './pieces';
 import type { BoardItem, Column, Work } from './useWork';
 
 /** A column shows this many before it asks. */
@@ -94,6 +94,8 @@ function InBoard({ page, column, thin = false, style }: { page: Work; column: Co
   const { limit, count } = column;
   const done = column.category === 'done';
   const over = limit !== null && count > limit;
+  // A flow without any limit is asked once for its first, where the work is; the rest are set with it.
+  const unlimited = page.columns.some((x) => x.limit !== null) ? undefined : page.columns.find((x) => x.category === 'in_progress');
   return (
     <View role="region" aria-label={w.column(column)} {...mark({ column: column.id })} style={[style, { minHeight: 160 }]}>
       <View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 8, minHeight: 48, backgroundColor: c.paper }, web({ position: 'sticky', top: -4, zIndex: 3 })]}>
@@ -115,7 +117,7 @@ function InBoard({ page, column, thin = false, style }: { page: Work; column: Co
               {w.board.means}
             </Act>
           </View>
-        ) : flow && limit === null && !done && !thin && board.can.columns ? (
+        ) : flow && column === unlimited && board.can.columns ? (
           <View style={{ marginStart: 'auto' }}>
             <Act small landing="columns" onPress={() => setOpen({ kind: 'columns' })}>
               {w.board.limit}
@@ -171,22 +173,25 @@ function InColumn({ page, column }: { page: Work; column: Column }) {
 
 function Card({ page, item }: { page: Work; item: BoardItem }) {
   const { lift } = useLook();
-  const { w } = page;
+  const { w, flow } = page;
   const returned = item.answer?.outcome === 'returned' ? item.answer.reason : null;
   return (
     <Ground of="raised" role="listitem" {...mark(item.movable ? { card: item.id } : { card: '' })} style={{ borderRadius: corners.card, boxShadow: lift, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 12, gap: 8 }}>
-      <View style={{ paddingEnd: item.movable ? 32 : 0 }}>
-        <SizeRow item={item} w={w} />
+      <View style={[LEVEL, { paddingEnd: item.movable ? 32 : 0, gap: 8 }]}>
+        <SizeRow item={item} w={w} flow={flow} />
+        <NameOf item={item} page={page} large />
       </View>
-      <NameOf item={item} page={page} large />
       {returned ? (
         <Words as="note" tone="riskInk">
           {w.fill(w.board.returned, { reason: w.own(returned) })}
         </Words>
       ) : null}
-      <View style={[LEVEL, { minHeight: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12, rowGap: 6 }]}>
-        <OwnersOf names={item.owners} page={page} />
-        <SaidOf item={item} page={page} />
+      <View style={[LEVEL, { minHeight: 32, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6 }]}>
+        {item.owners.length ? <OwnersOf names={item.owners} page={page} /> : <EmptySeat item={item} w={page.w} onGive={page.gives ? () => page.setOpen({ kind: 'give', item }) : undefined} />}
+        <View style={{ flexShrink: 1, marginStart: 'auto', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 14 }}>
+          <SaidOf item={item} page={page} />
+          <AgeOf item={item} page={page} />
+        </View>
       </View>
       {item.movable ? (
         <View style={{ position: 'absolute', top: 4, end: 4, zIndex: 2 }}>
@@ -200,12 +205,12 @@ function Card({ page, item }: { page: Work; item: BoardItem }) {
 /** What is done: no card, a line between one and the next. */
 function DoneRow({ page, item, first }: { page: Work; item: BoardItem; first: boolean }) {
   const { c } = useLook();
-  const { w } = page;
+  const { w, flow } = page;
   const accepted = item.answer?.outcome === 'accepted';
   return (
     <View role="listitem" {...(item.movable ? mark({ card: item.id, flat: '' }) : {})} style={[LEVEL, { borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 10, gap: 4 }]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, paddingEnd: item.movable ? 44 : 0 }}>
-        <SizeRow item={item} w={w} />
+        <SizeRow item={item} w={w} flow={flow} />
         {accepted ? (
           <Words as="small" tone="mute" piece>
             {w.board.accepted}

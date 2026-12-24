@@ -8,8 +8,10 @@ import { sprintPageWords, taskPanelWords, type CountUnitWord, type SprintPageWor
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useCommitments } from '../commitments/data';
 import type { Side } from '../drawings/marks';
+import type { FlowChartsPage } from '../flow/data';
 import { useLook } from '../kit/look';
 import { flowColumn, sprintColumn } from '../lib/instant/kinds/column';
+import { useManagesProject } from '../money/data';
 import { useSaid } from '../plan/said';
 import { useInstant } from '../state/history';
 import { useSession } from '../state/session';
@@ -86,19 +88,21 @@ export type Save = ReturnType<typeof useSave>;
 
 export type Open =
   | { kind: 'full'; item: BoardItem; to: Column }
-  | { kind: 'answers' | 'means' | 'columns' | 'close' | 'cancel' | 'past' | 'retrospectives' }
+  | { kind: 'give'; item: BoardItem }
+  | { kind: 'answers' | 'owner' | 'means' | 'columns' | 'close' | 'cancel' | 'past' | 'retrospectives' }
   | { kind: 'add'; bug: boolean }
   | null;
 
-export function useWork(board: Board, { flow, unit }: { flow: boolean; unit: CountUnitWord }) {
+export function useWork(board: Board, { flow, unit, ages }: { flow: boolean; unit: CountUnitWord; /** How long what is in progress has been, where the work is in flow. */ ages?: FlowChartsPage['age'] | undefined }) {
   const { m, layout } = useLook();
-  const { project } = useSession();
+  const { project, projectRole } = useSession();
   const router = useRouter();
   const params = useLocalSearchParams<{ item?: string }>();
   const w = useSprintWords(board.today);
   const voices = useVoices(board.today);
   const instant = useInstant();
   const say = useSaid();
+  const gives = useManagesProject();
   const [open, setOpen] = useState<Open>(null);
   const { columns } = board;
   const items = useMemo(() => columns.flatMap((c) => c.items), [columns]);
@@ -134,6 +138,11 @@ export function useWork(board: Board, { flow, unit }: { flow: boolean; unit: Cou
     shown,
     pick,
     voices,
+    ages,
+    /** Whether the reader may give an item to someone. */
+    gives,
+    /** Whether the reader may name the product owner. */
+    names: projectRole === 'manager',
     say,
     move,
     put,

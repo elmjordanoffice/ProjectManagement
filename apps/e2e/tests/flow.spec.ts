@@ -84,14 +84,37 @@ test('F17: over six working days of moves, Flow over time draws, Item age lists 
   }
   await setup.context().close();
 
-  const page = await open(browser, 'layla', '/run/flow?view=over-time');
-  await expect(page.getByRole('heading', { level: 2, name: /has grown from \d+ to \d+\sitems? in two weeks\.$/ })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('img').first()).toBeVisible();
+  // What nobody has yet is an empty circle, and pressing it gives the item to someone.
+  const page = await open(browser, 'layla', '/run/flow');
+  await page.getByRole('button', { name: 'Give to someone: Book a slot', exact: true }).click();
+  const give = page.getByRole('dialog', { name: 'Give this to someone' });
+  await give.getByRole('radio', { name: new RegExp(`^${USERS.layla.name}`) }).click();
+  await give.getByRole('button', { name: /^Give to / }).click();
+  await expect(give).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Give to someone: Book a slot', exact: true })).toHaveCount(0);
+
+  // What is finished waits for a product owner: where the board says there is none, the project manager names one, and can take it back.
+  const main = page.getByRole('main');
+  await expect(main.getByText('1 waits to be accepted')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Accept or return', exact: true })).toBeVisible();
+  await main.getByRole('button', { name: 'Name the product owner', exact: true }).click();
+  const naming = page.getByRole('dialog', { name: 'Name the product owner' });
+  await naming.getByRole('radio', { name: USERS.layla.name, exact: true }).click();
+  await naming.getByRole('button', { name: `Name ${USERS.layla.name.split(' ')[0]!}`, exact: true }).click();
+  await expect(naming).toBeHidden();
+  await expect(main.getByText('You are the product owner')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Name the product owner', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect(main.getByText('No product owner is named yet')).toBeVisible();
+
+  await page.goto('/run/flow?view=over-time');
+  await expect(page.getByRole('heading', { level: 2, name: 'What each column held, day by day' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^In the last .+On the last day: .*In progress \d/ })).toBeVisible();
   await expectAccessible(page);
 
   await page.goto('/run/flow?view=age');
   const age = page.getByRole('main');
-  await expect(page.getByRole('heading', { level: 2, name: / has been in progress for .+, the longest\.$/ })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'In progress, the longest first' }).getByRole('listitem').first()).toContainText(/\d\sworking days/);
   // Every item in progress, by item and never by person.
   for (const name of ['Load the clinic list', 'List the doctors', 'Book a slot', 'Cancel a slot']) await expect(page.getByRole('button', { name: new RegExp(name) }).first()).toBeVisible();
   await expect(age.getByText(USERS.layla.name)).toHaveCount(0);

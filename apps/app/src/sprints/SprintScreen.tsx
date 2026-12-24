@@ -25,8 +25,10 @@ import { Strip } from './Bricks';
 import { ClosePanel } from './ClosePanel';
 import { ColumnsPanel } from './ColumnsPanel';
 import { useBacklog, useBoard, useSprint, type BoardPage, type SprintPage } from './data';
+import { GivePanel } from './GivePanel';
 import { ItemPanel } from './ItemPanel';
 import { barsOf, LeftView, Records } from './LeftView';
+import { OwnerPanel } from './OwnerPanel';
 import { AddItemPanel, AnswersPanel, CancelPanel, FullPanel, MeansPanel, PastPanel, PastRows } from './Panels';
 import { PastDrawing, useTall } from './Points';
 import { StandupView } from './StandupView';
@@ -205,7 +207,9 @@ export function WorkPanels({ page }: { page: Work }) {
   return (
     <>
       {open?.kind === 'full' ? <FullPanel page={page} item={open.item} to={open.to} /> : null}
+      {open?.kind === 'give' ? <GivePanel items={[open.item]} projectId={page.projectId} w={page.w} onClose={page.close} /> : null}
       {open?.kind === 'answers' ? <AnswersPanel page={page} /> : null}
+      {open?.kind === 'owner' ? <OwnerPanel projectId={page.projectId} w={page.w} onClose={page.close} /> : null}
       {open?.kind === 'means' ? <MeansPanel page={page} /> : null}
       {open?.kind === 'columns' ? <ColumnsPanel page={page} /> : null}
     </>

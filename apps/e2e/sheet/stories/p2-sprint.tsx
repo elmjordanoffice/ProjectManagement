@@ -95,6 +95,27 @@ const flow = (view: string | undefined, over: Answers = {}, press?: readonly Nam
     ),
   );
 
+/** Enough is done to say what is usual: half within three days, most within five. One is a bug, one is stuck, and one waits in review. */
+const aged: Answers = (() => {
+  const board = flowing['flow.board'];
+  const { age } = flowing['flow.charts'];
+  const days = [12, 5, 4, 2];
+  const review = board.columns.find((c) => c.category === 'in_progress' && !c.items.length)!;
+  const doing = board.columns[1]!;
+  const items = doing.items.map((i) => (i.id === age.items[1]!.itemId ? { ...i, kind: 'bug' as const, estimate: 3, stuck: true } : i));
+  const held = items.filter((i) => i.id === age.items[0]!.itemId).map((i) => ({ ...i, columnId: review.id }));
+  return {
+    'flow.board': { ...board, columns: board.columns.map((c) => (c.id === doing.id ? { ...c, limit: 2, items: items.filter((i) => i.id !== held[0]!.id), count: 3, holds: 3 } : c.id === review.id ? { ...c, items: held, count: 1, holds: 1 } : c)) },
+    'flow.charts': { ...flowing['flow.charts'], age: { finished: 14, line: 5, usual: 3, items: age.items.map((i, at) => ({ ...i, days: days[at]!, columnId: at ? i.columnId : review.id, olderThanMost: days[at]! > 5 })) } },
+  };
+})();
+
+/** Who may be named the product owner, as the project manager is offered them. */
+const naming = {
+  setup: { cadence: 'flow', sprintWeeks: 2, estimates: 'items', clientPart: 'with_client', productOwner: null, teamLead: null, definitionOfDone: [], version: 1, fromTemplate: false },
+  candidates: { productOwner: [['a', 'Hana Aziz'], ['b', 'Layla Haddad'], ['c', 'Salma Rahman'], ['d', 'Yousef Karim']].map(([id, name]) => ({ id: id!, name: name!, client: id === 'c' })), teamLead: [] },
+} satisfies Pick<Out['approach']['get'], 'setup' | 'candidates'>;
+
 const [en, ar] = [sprintPageWords('en', today), sprintPageWords('ar', today)];
 const its = (of: (w: SprintPageWords) => string): Name => [bare(of(en)), bare(of(ar))];
 const MORE = its((w) => w.more);
@@ -149,6 +170,12 @@ const stories: Stories = {
   past: past(),
   cancelled: past({ 'sprints.one': { ...base['sprints.one'], sprint: { ...base['sprints.one'].sprint, state: 'cancelled', cancelReason: 'The client asked to stop until the new licence is signed.' } } }),
   flow: flow(undefined),
+  flowOld: flow(undefined, aged),
+  flowOldAge: flow('age', aged),
+  flowGive: flow(undefined, {}, [its((w) => `${w.give.go}: ${flowing['flow.board'].columns[1]!.items[0]!.name}`)]),
+  flowOwner: flow(undefined, { ...aged, 'approach.get': naming }, [its((w) => w.waiting.name)]),
+  flowTeam: flow(undefined, { ...aged, 'projects.list': flowing['projects.list'].filter((p) => p.code === 'JSB').map((p) => ({ ...p, myRole: 'team' as const })) }),
+  flowNoAge: flow('age', { 'flow.charts': { ...flowing['flow.charts'], age: { finished: 0, line: null, usual: null, items: [] } } }),
   flowOver: flow('over-time'),
   flowAge: flow('age'),
   flowStandup: flow('standup'),

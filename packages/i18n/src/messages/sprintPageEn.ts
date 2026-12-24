@@ -33,6 +33,28 @@ export const sprintPageEn = {
     save: 'Save',
   },
 
+  /** A review and a retrospective as records. */
+  ritual: {
+    on: 'Held on {date}',
+    by: 'Recorded by {name}',
+    will: 'To be recorded as held on {date}',
+    took: plural({ one: '1 person took part', other: '{count} people took part' }),
+    details: 'Details',
+    accepted: 'Accepted by {name}',
+    told: 'As recorded by {name}',
+    returned: 'Returned: {reason}',
+    waiting: 'Waiting for {name}',
+    record: plural({ one: 'Record {name}’s answer', other: 'Record {name}’s answers' }),
+    which: 'Which items',
+    whichNeeded: 'Choose an item',
+    take: 'Take in {name}',
+    leave: 'Leave out {name}',
+    recorded: plural({ one: 'The answer is recorded.', other: '{count} answers are recorded.' }),
+    later: 'What is said in the room is written here once the review is recorded.',
+    line: 'Add a line',
+    note: 'Add a note',
+  },
+
   menu: {
     add: 'Add an item',
     addBug: 'Add a bug',
@@ -51,6 +73,7 @@ export const sprintPageEn = {
     empty: { not_started: 'Nothing left to start', in_progress: 'Nothing here', done: 'Nothing done yet' },
     means: 'What done means',
     limit: 'Set a limit',
+    old: '{days}, older than most',
     from: 'from {sprint}',
     added: 'added {date}',
     moved: 'Moved to {column}: {name}',
@@ -102,7 +125,9 @@ export const sprintPageEn = {
     accepted: 'Accepted: {name}',
     returned: 'Returned: {name}',
     none: 'Every finished item has its answer.',
+    name: 'Name the product owner',
   },
+  owner: { go: 'Name {name}', needed: 'Choose a person', named: '{name} is the product owner now', client: 'For the client' },
 
   left: {
     title: { points: 'Points left', items: 'Items left' },

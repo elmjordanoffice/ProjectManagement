@@ -1,8 +1,7 @@
 /** Work in flow, seen two more ways: whether it is piling up anywhere, and what has been in progress too long. Items, never people. */
 import { View } from 'react-native';
 import { layPiles } from '@almodeer/charts';
-import { flowOverTimeRows, flowOverTimeSoFar, flowOverTimeText, flowOverTimeTitle, itemAgeLine, itemAgeRows, itemAgeTitle, itemAgeValue } from '@almodeer/i18n';
-import { corners } from '@almodeer/tokens';
+import { countPhrase, flowOverTimeRows, flowOverTimeSoFar, flowOverTimeText, flowOverTimeTitle, itemAgeLine, itemAgeLineLabel, itemAgeRows, itemAgeTitle } from '@almodeer/i18n';
 import { Drawing } from '../drawings/Drawing';
 import { placed, useWorkRoom } from '../drawings/chain/shared';
 import { Shapes } from '../drawings/Shapes';
@@ -29,13 +28,14 @@ const nameOf = (data: FlowChartsPage, w: Page['w']) => (id: string | null) => {
   return column ? w.column(column) : '';
 };
 
-function Answer({ children, note }: { children: string; note?: string }) {
+/** Why there is no drawing yet, and what brings it. */
+function NotYet({ children, note }: { children: string; note: string }) {
   return (
-    <View style={{ gap: 4, maxWidth: 760 }}>
-      <Words as="title" heading={2}>
+    <View style={{ gap: 4, maxWidth: 640 }}>
+      <Words weight="600" heading={2}>
         {children}
       </Words>
-      {note ? <Words tone="mute">{note}</Words> : null}
+      <Words tone="mute">{note}</Words>
     </View>
   );
 }
@@ -47,8 +47,7 @@ export function OverTime({ page, data }: { page: Page; data: FlowChartsPage }) {
   const tall = useTall();
   const { overTime: o } = data;
   const name = nameOf(data, w);
-  const title = flowOverTimeTitle(locale, { drawn: o.drawn, growth: o.growth ? { column: name(o.growth.columnId), from: o.growth.from, to: o.growth.to } : null });
-  if (!o.drawn) return <Answer note={flowOverTimeSoFar(locale, o.moveDays)}>{title}</Answer>;
+  if (!o.drawn) return <NotYet note={flowOverTimeSoFar(locale, o.moveDays)}>{flowOverTimeTitle(locale, { drawn: false, growth: null })}</NotYet>;
   const parts = (counts: readonly number[]) => o.columns.map((c, i) => ({ column: name(c.id), count: counts[i] ?? 0 }));
   const last = o.days.at(-1);
   const words = (key: string) => {
@@ -66,86 +65,135 @@ export function OverTime({ page, data }: { page: Page; data: FlowChartsPage }) {
     );
   };
   return (
-    <View style={{ gap: 26 }}>
-      <Answer>{title}</Answer>
-      <Drawn
-        name={w.board.perDay}
-        rows={flowOverTimeRows(locale, o.days.map((d) => ({ day: d.day, parts: parts(d.counts) })))}
-        under={
-          <Words as="note" tone="mute">
-            {w.flow.overTime.help}
-          </Words>
-        }
-      >
-        <Drawing
-          said={last ? flowOverTimeText(locale, o.weeks, parts(last.counts)) : title}
-          draw={(room) => {
-            const laid = layPiles(roomOf(room), { columns: o.columns, days: o.days, emphasis: o.growth?.columnId ?? null, since: o.since, today: data.today }, tall);
-            return { height: laid.height, under: <Shapes of={laid.shapes} />, labels: placed(laid.places, words, (key) => !key.startsWith('pile:')) };
-          }}
-        />
-      </Drawn>
-    </View>
+    <Drawn name={w.board.perDay} rows={flowOverTimeRows(locale, o.days.map((d) => ({ day: d.day, parts: parts(d.counts) })))}>
+      <Drawing
+        said={last ? flowOverTimeText(locale, o.weeks, parts(last.counts)) : w.board.perDay}
+        draw={(room) => {
+          const laid = layPiles(roomOf(room), { columns: o.columns, days: o.days, emphasis: o.growth?.columnId ?? null, since: o.since, today: data.today }, tall);
+          return { height: laid.height, under: <Shapes of={laid.shapes} />, labels: placed(laid.places, words, (key) => !key.startsWith('pile:')) };
+        }}
+      />
+    </Drawn>
   );
 }
 
-const BAR = 10;
+const BAR = 12;
+/** A name's column before its bar, and its days' after it. */
+const NAME = 260;
+const SAID = 250;
 
-/** One row for each item in progress, the longest first: its bar is its working days, and what is past the line of most finished items is amber and said. */
+/**
+ * One row for each item in progress, the longest first: its bar is its working days. The line is the age by which 85 of
+ * every 100 finished items were done; what is past it is amber, and said.
+ */
 export function Age({ page, data }: { page: Page; data: FlowChartsPage }) {
   const { w } = page;
-  const { locale } = useLook();
+  const { c, locale, layout, scale } = useLook();
   const { age } = data;
   const name = nameOf(data, w);
-  const oldest = age.items[0];
-  const title = itemAgeTitle(locale, oldest ? { name: oldest.name, days: oldest.days } : null);
-  if (!oldest) return <Answer note={w.flow.age.noneBody}>{title}</Answer>;
-  const most = Math.max(1, age.line ?? 0, ...age.items.map((i) => i.days));
+  if (!age.items.length) return <NotYet note={w.flow.age.noneBody}>{itemAgeTitle(locale, null)}</NotYet>;
+  const { line } = age;
+  const most = Math.max(1, line ?? 0, ...age.items.map((i) => i.days));
+  const wide = layout === 'desktop' && scale < 1.5;
+  const share: Share = (days) => `${(days / most) * 100}%`;
+  // Which column it is in is said only where they are in more than one.
+  const apart = new Set(age.items.map((i) => i.columnId)).size > 1;
+  const ends = line !== null && line / most > 0.5;
   return (
-    <View style={{ gap: 26 }}>
-      <Answer note={itemAgeLine(locale, age.line, age.finished)}>{title}</Answer>
-      <Drawn
-        name={w.board.inProgress}
-        rows={itemAgeRows(locale, age.items.map((i) => ({ name: i.name, days: i.days, column: name(i.columnId), olderThanMost: i.olderThanMost })))}
-        under={
-          <Words as="note" tone="mute">
-            {w.flow.age.help}
-          </Words>
-        }
-      >
-        <View role="list" aria-label={w.board.inProgress} style={{ gap: 4, maxWidth: 760 }}>
+    <Drawn
+      name={w.board.inProgress}
+      rows={itemAgeRows(locale, age.items.map((i) => ({ name: i.name, days: i.days, column: name(i.columnId), olderThanMost: i.olderThanMost })))}
+      under={
+        wide && line !== null ? undefined : (
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+            {line === null ? null : <View aria-hidden style={{ width: 2, alignSelf: 'stretch', backgroundColor: c.control }} />}
+            <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
+              {itemAgeLine(locale, line, age.finished)}
+            </Words>
+          </View>
+        )
+      }
+    >
+      <View>
+        {wide && line !== null ? (
+          <View style={{ paddingStart: NAME, paddingEnd: SAID, paddingBottom: 4 }}>
+            {/* The words end at the line where it is past the middle, and begin at it before that. */}
+            <View style={ends ? { width: share(line), alignItems: 'flex-end', paddingEnd: 8 } : { marginStart: share(line), paddingStart: 8 }}>
+              <Words as="small" tone="mute" piece>
+                {itemAgeLineLabel(locale, line)}
+              </Words>
+            </View>
+          </View>
+        ) : null}
+        <View role="list" aria-label={w.board.inProgress}>
           {age.items.map((item) => (
-            <AgeRow key={item.itemId} page={page} item={item} most={most} line={age.line} said={itemAgeValue(locale, item.days, name(item.columnId))} older={w.flow.age.older} />
+            <AgeRow key={item.itemId} page={page} item={item} line={line} share={share} column={apart ? name(item.columnId) : null} wide={wide} />
           ))}
+          {wide && line !== null ? (
+            <View aria-hidden style={{ position: 'absolute', top: -22, bottom: 0, start: NAME, end: SAID, pointerEvents: 'none' }}>
+              <View style={{ position: 'absolute', top: 0, bottom: 0, start: share(line), width: 2, backgroundColor: c.control }} />
+            </View>
+          ) : null}
         </View>
-      </Drawn>
-    </View>
+      </View>
+    </Drawn>
   );
 }
 
-function AgeRow({ page, item, most, line, said, older }: { page: Page; item: FlowChartsPage['age']['items'][number]; most: number; line: number | null; said: string; older: string }) {
-  const { c } = useLook();
+type Share = (days: number) => `${number}%`;
+
+function AgeRow({ page, item, line, share, column, wide }: { page: Page; item: FlowChartsPage['age']['items'][number]; line: number | null; share: Share; column: string | null; wide: boolean }) {
+  const { c, locale } = useLook();
+  const { older } = page.w.flow.age;
   const place = usePlace<TargetNode>(`item:${item.itemId}`);
-  const share = (days: number) => `${(days / most) * 100}%` as const;
   const past = item.olderThanMost && line !== null;
+  const days = countPhrase(locale, 'workingDays', item.days);
+  const said = (
+    <Words as="note" tone={past ? 'riskInk' : 'mute'} weight={past ? '600' : '400'} style={wide ? { width: SAID, paddingStart: 20 } : null}>
+      {past ? `${days} · ${older}` : days}
+    </Words>
+  );
+  const bar = (
+    <View aria-hidden style={[{ height: BAR + 8, justifyContent: 'center' }, wide ? { flex: 1 } : null]}>
+      <View style={{ flexDirection: 'row' }}>
+        <View style={{ width: share(past ? line : item.days), minWidth: BAR, height: BAR, borderRadius: BAR / 2, backgroundColor: c.ink }} />
+        {past ? <View style={{ width: share(item.days - line), height: BAR, paddingStart: 4 }}><View style={{ flex: 1, borderRadius: BAR / 2, backgroundColor: c.risk }} /></View> : null}
+      </View>
+      {wide || line === null ? null : <View style={{ position: 'absolute', top: 0, bottom: 0, start: share(line), width: 2, backgroundColor: c.control }} />}
+    </View>
+  );
   return (
     <View role="listitem">
-      <Target ref={place} to={{ onPress: () => page.openItem(item.itemId) }} style={({ hovered }) => ({ gap: 6, paddingVertical: 10, paddingHorizontal: 10, marginHorizontal: -10, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 16 }}>
-          <Words record="whole" weight="600" tight style={{ flexShrink: 1 }}>
-            {item.name}
-          </Words>
-          <Words as="note" tone={past ? 'riskInk' : 'mute'} weight={past ? '600' : '400'}>
-            {past ? `${said} · ${older}` : said}
-          </Words>
-        </View>
-        <View aria-hidden style={{ height: BAR + 6, justifyContent: 'center' }}>
-          <View style={{ flexDirection: 'row', height: BAR, gap: past ? 2 : 0 }}>
-            <View style={{ width: share(past ? line : item.days), minWidth: BAR, borderRadius: BAR / 2, backgroundColor: c.ink }} />
-            {past ? <View style={{ width: share(item.days - line), borderRadius: BAR / 2, backgroundColor: c.risk }} /> : null}
-          </View>
-          {line === null ? null : <View style={{ position: 'absolute', top: 0, bottom: 0, start: share(line), width: 2, backgroundColor: c.control }} />}
-        </View>
+      <Target ref={place} to={{ onPress: () => page.openItem(item.itemId) }} style={wide ? { flexDirection: 'row', alignItems: 'center', minHeight: 52 } : { gap: 4, paddingVertical: 12 }}>
+        {({ hovered }) => {
+          const named = (
+            <View style={wide ? { width: NAME, paddingEnd: 20, paddingVertical: 6 } : { flexShrink: 1 }}>
+              <Words record="whole" weight="500" tight style={hovered ? { textDecorationLine: 'underline' } : null}>
+                {item.name}
+              </Words>
+              {column ? (
+                <Words as="small" tone="mute">
+                  {column}
+                </Words>
+              ) : null}
+            </View>
+          );
+          return wide ? (
+            <>
+              {named}
+              {bar}
+              {said}
+            </>
+          ) : (
+            <>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 14 }}>
+                {named}
+                {said}
+              </View>
+              {bar}
+            </>
+          );
+        }}
       </Target>
     </View>
   );

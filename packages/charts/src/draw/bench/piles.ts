@@ -30,8 +30,10 @@ export function layPiles(room: WorkRoom, data: PilesData, tall: number): PilesLa
   const at = layoutFlowOverTime({ ...data, days, width, drawing, dir: 'ltr', height: tall, labelWidth: names, labelHeight: note });
   const floor = at.plot.y + at.plot.height;
   const shapes: Shape[] = [{ d: across(at.plot.x, at.plot.x + at.plot.width, floor + 0.75), line: 'control', width: 1.5 }];
+  // Today comes down to its own bar, so what the bar holds is read whole.
+  const top = Math.min(floor, ...(at.bars.at(-1)?.parts.map((part) => part.y) ?? []));
+  if (at.today) shapes.push({ d: down(at.today.x, 0, top - 2), line: 'today', width: 2 });
   for (const bar of at.bars) for (const part of bar.parts) shapes.push({ d: box(bar.x, part.y, at.barWidth, Math.max(1, part.height), Math.min(2, part.height / 2)), fill: part.role === 'ink' ? 'ink' : 'control' });
-  if (at.today) shapes.push({ d: down(at.today.x, 0, floor), line: 'today', width: 2 });
   const last = at.bars.at(-1);
   const beside = last ? last.x + at.barWidth + 10 : 0;
   return {

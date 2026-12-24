@@ -7,7 +7,7 @@
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import type { AgileNav, FlowView as FlowViewKey } from '@almodeer/domain';
-import { flowBoardSentence, flowRetrospectiveDueText, flowRetrospectiveName } from '@almodeer/i18n';
+import { flowRetrospectiveDueText, flowRetrospectiveName } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Filter, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Nothing, Panel, Row, Rows, Tool } from '../kit/parts';
@@ -27,7 +27,7 @@ import { WorkPanels } from '../sprints/SprintScreen';
 import { StandupView } from '../sprints/StandupView';
 import { useSave, useWork, type Work } from '../sprints/useWork';
 import { ClockCounterClockwiseIcon, DotsThreeIcon, KanbanIcon, PlusIcon } from '../ui/icons';
-import { useFlowBoard, useFlowRetrospectives, useRefreshFlow, type FlowBoardPage } from './data';
+import { useFlowBoard, useFlowCharts, useFlowRetrospectives, useRefreshFlow, type FlowBoardPage } from './data';
 import { FlowView } from './FlowViews';
 
 type Way = FlowViewKey | 'standup';
@@ -54,9 +54,10 @@ export default function FlowScreen() {
 }
 
 function Desk({ board, offer }: { board: FlowBoardPage; offer: NonNullable<AgileNav['flow']> }) {
-  const page = useWork(board, { flow: true, unit: 'items' });
+  const charts = useFlowCharts();
+  const page = useWork(board, { flow: true, unit: 'items', ages: charts.data?.age });
   const { w, phone, columns, shown, items, open, setOpen, close } = page;
-  const { locale, m } = useLook();
+  const { m } = useLook();
   const router = useRouter();
   const params = useLocalSearchParams<{ view?: string }>();
   const backlog = useBacklog();
@@ -74,12 +75,7 @@ function Desk({ board, offer }: { board: FlowBoardPage; offer: NonNullable<Agile
     ],
     ...(offer.retrospective ? [[{ words: w.menu.retrospectives, icon: ClockCounterClockwiseIcon, onPress: () => setOpen({ kind: 'retrospectives' as const }) }]] : []),
   ].filter((group) => group.length);
-  const over = (
-    <View style={{ gap: 14 }}>
-      <Words tone="mute">{flowBoardSentence(locale, { inProgress: board.inProgress, doneRecently: board.doneRecently })}</Words>
-      {phone ? <Filter small label={w.board.column} kinds={columns.filter((c) => c.items.length).map((c) => ({ id: c.id, words: w.column(c), count: c.category === 'done' ? c.items.length : c.count }))} chosen={shown?.id ?? ''} onChoose={page.pick} /> : null}
-    </View>
-  );
+  const over = phone ? <Filter small label={w.board.column} kinds={columns.filter((c) => c.items.length).map((c) => ({ id: c.id, words: w.column(c), count: c.category === 'done' ? c.items.length : c.count }))} chosen={shown?.id ?? ''} onChoose={page.pick} /> : null;
   return (
     <Workbench
       name={m.flow.page}

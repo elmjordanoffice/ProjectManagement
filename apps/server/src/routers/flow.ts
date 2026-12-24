@@ -101,6 +101,7 @@ export const flowRouter = router({
         age: {
           finished: ages.finished,
           line: ages.line,
+          usual: ages.usual,
           // An item's name is read from the plan the reader reads; bars are items, never people.
           items: ages.items.map((a) => ({ ...a, name: items.get(a.itemId)?.name ?? '' })),
         },

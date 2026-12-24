@@ -33,6 +33,27 @@ export const sprintPageAr: typeof sprintPageEn = {
     save: 'حفظ',
   },
 
+  ritual: {
+    on: 'عُقدت في {date}',
+    by: 'بتسجيل {name}',
+    will: 'تُسجَّل بتاريخ {date}',
+    took: plural({ one: 'شارك شخص واحد', two: 'شارك شخصان', few: 'شارك {count} أشخاص', many: 'شارك {count} شخصًا', other: 'شارك {count} شخص' }),
+    details: 'التفاصيل',
+    accepted: 'قُبل · {name}',
+    told: 'بتسجيل {name}',
+    returned: 'أُعيد: {reason}',
+    waiting: 'بانتظار {name}',
+    record: plural({ one: 'تسجيل إجابات {name}', two: 'تسجيل إجابات {name}', few: 'تسجيل إجابات {name}', many: 'تسجيل إجابات {name}', other: 'تسجيل إجابات {name}' }),
+    which: 'البنود',
+    whichNeeded: 'اختر بندًا',
+    take: 'إدراج {name}',
+    leave: 'استبعاد {name}',
+    recorded: plural({ one: 'سُجّلت الإجابة.', two: 'سُجّلت إجابتان.', few: 'سُجّلت {count} إجابات.', many: 'سُجّلت {count} إجابة.', other: 'سُجّلت {count} إجابة.' }),
+    later: 'يُكتب هنا ما يُقال في المراجعة بعد تسجيلها.',
+    line: 'إضافة سطر',
+    note: 'إضافة ملاحظة',
+  },
+
   menu: {
     add: 'إضافة بند',
     addBug: 'إضافة عطل',
@@ -51,6 +72,7 @@ export const sprintPageAr: typeof sprintPageEn = {
     empty: { not_started: 'لا شيء بانتظار البدء', in_progress: 'لا شيء هنا', done: 'لم يُنجز شيء بعد' },
     means: 'تعريف الإنجاز',
     limit: 'تحديد حد أقصى',
+    old: '{days}، أقدم من أغلب البنود',
     from: 'من {sprint}',
     added: 'أُضيف في {date}',
     moved: 'نُقل إلى {column}: {name}',
@@ -101,7 +123,9 @@ export const sprintPageAr: typeof sprintPageEn = {
     accepted: 'قُبل: {name}',
     returned: 'أُعيد: {name}',
     none: 'لكل بند منجز ردّه.',
+    name: 'تسمية مالك المنتج',
   },
+  owner: { go: 'تسمية {name}', needed: 'اختر شخصًا', named: 'مالك المنتج الآن: {name}', client: 'من جهة العميل' },
 
   left: {
     title: { points: 'النقاط المتبقية', items: 'البنود المتبقية' },

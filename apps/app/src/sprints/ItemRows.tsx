@@ -20,24 +20,31 @@ import { Kept } from './pieces';
 /** How many of a group stand there before it asks. */
 const LONG = 60;
 
-/** A group's own line: it folds, says how much is in it, and stays at the head of the window while its rows go by. */
-export function GroupHead({ id, name, record = false, note, folded, onFold, end }: { id: string; name: string; /** A person gave it its name. */ record?: boolean; note?: ReactNode; folded: boolean; onFold: () => void; end?: ReactNode }) {
+/** A group's own line: it folds, says how much is in it, and stays at the head of the window while its rows go by. One that holds nothing is this line alone. */
+export function GroupHead({ id, name, record = false, note, folded = false, onFold, end }: { id: string; name: string; /** A person gave it its name. */ record?: boolean; note?: ReactNode; folded?: boolean; /** Left out where it holds nothing to fold. */ onFold?: () => void; end?: ReactNode }) {
   const { c, layout, scale } = useLook();
   const place = usePlace<TargetNode>(`group:${id}`);
   const stays = layout !== 'phone' && scale < 1.6;
+  const said = (hovered = false) => (
+    <Words weight="600" record={record || undefined} tight style={[{ flexShrink: 1 }, hovered ? { textDecorationLine: 'underline' } : null]}>
+      {name}
+    </Words>
+  );
   return (
     <View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 12, minHeight: 52, backgroundColor: c.paper, borderBottomWidth: 1, borderColor: c.planned }, stays ? web({ position: 'sticky', top: 0, zIndex: 3 }) : null]}>
       <View role="heading" aria-level={2} style={{ flexShrink: 1 }}>
-        <Target ref={place} to={{ onPress: onFold }} ring="inside" aria-expanded={!folded} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-          {({ hovered }) => (
-            <>
-              <Icon icon={folded ? CaretRightIcon : CaretDownIcon} weight="bold" directional={folded} size={12} color={c.mute} />
-              <Words weight="600" record={record || undefined} tight style={[{ flexShrink: 1 }, hovered ? { textDecorationLine: 'underline' } : null]}>
-                {name}
-              </Words>
-            </>
-          )}
-        </Target>
+        {onFold ? (
+          <Target ref={place} to={{ onPress: onFold }} ring="inside" aria-expanded={!folded} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+            {({ hovered }) => (
+              <>
+                <Icon icon={folded ? CaretRightIcon : CaretDownIcon} weight="bold" directional={folded} size={12} color={c.mute} />
+                {said(hovered)}
+              </>
+            )}
+          </Target>
+        ) : (
+          said()
+        )}
       </View>
       {typeof note === 'string' ? (
         <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
@@ -178,6 +185,27 @@ export function Chooses({ on, label, onPress }: { on: boolean; label: string; on
   return (
     <View {...mark({ more: '', part: 'add' })} style={{ marginEnd: -2 }}>
       <Tool icon={on ? CheckIcon : PlusIcon} label={label} on={on} onPress={onPress} />
+    </View>
+  );
+}
+
+/** The items a panel acts on: each may be left out of it, and put back. */
+export function WhichItems({ items, without, onWithout, label, add, leave, w }: { items: readonly { id: string; name: string; estimate: number | null }[]; without: ReadonlySet<string>; onWithout: (without: ReadonlySet<string>) => void; label: string; add: string; leave: string; w: SprintPageWords }) {
+  const { c } = useLook();
+  return (
+    <View role="list" aria-label={label}>
+      {items.map(({ id, name, estimate }) => {
+        const out = without.has(id);
+        return (
+          <View key={id} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, borderBottomWidth: 1, borderColor: c.hair }}>
+            <PointSquare points={estimate} w={w} />
+            <Words as="note" weight="500" record="whole" tone={out ? 'mute' : 'ink'} style={{ flex: 1, minWidth: 0, paddingVertical: 8 }}>
+              {name}
+            </Words>
+            {items.length > 1 ? <Chooses on={!out} label={w.named(out ? add : leave, name)} onPress={() => onWithout(new Set(out ? [...without].filter((x) => x !== id) : [...without, id]))} /> : null}
+          </View>
+        );
+      })}
     </View>
   );
 }

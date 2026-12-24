@@ -10,11 +10,11 @@ import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePlan } from '../plan/data';
 import { useSaid } from '../plan/said';
 import { sprintsErrorText, useRefreshSprints, type BacklogItem } from './data';
-import { Chooses, PointSquare } from './ItemRows';
+import { WhichItems } from './ItemRows';
 import { useSave } from './useWork';
 
 export function GivePanel({ items, projectId, w, onClose }: { items: readonly Pick<BacklogItem, 'id' | 'name' | 'estimate'>[]; projectId: string; w: SprintPageWords; onClose: () => void }) {
-  const { c, m } = useLook();
+  const { m } = useLook();
   const client = useTRPCClient();
   const trpc = useTRPC();
   const queries = useQueryClient();
@@ -64,23 +64,7 @@ export function GivePanel({ items, projectId, w, onClose }: { items: readonly Pi
     >
       <View style={{ gap: 26 }}>
         {save.error ? <NotSaved error={save.error} why={save.why} /> : null}
-        <View role="list" aria-label={g.items}>
-          {items.map((item) => (
-            <View key={item.id} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, borderBottomWidth: 1, borderColor: c.hair }}>
-              <PointSquare points={item.estimate} w={w} />
-              <Words as="note" weight="500" record="whole" tone={left.has(item.id) ? 'mute' : 'ink'} style={{ flex: 1, minWidth: 0, paddingVertical: 8 }}>
-                {item.name}
-              </Words>
-              {items.length > 1 ? (
-                <Chooses
-                  on={!left.has(item.id)}
-                  label={w.named(left.has(item.id) ? g.add : g.leave, item.name)}
-                  onPress={() => setLeft((was) => new Set(was.has(item.id) ? [...was].filter((id) => id !== item.id) : [...was, item.id]))}
-                />
-              ) : null}
-            </View>
-          ))}
-        </View>
+        <WhichItems items={items} without={left} onWithout={setLeft} label={g.items} add={g.add} leave={g.leave} w={w} />
         <View style={{ gap: 10 }}>
           <Words weight="600" heading={3}>
             {g.who}

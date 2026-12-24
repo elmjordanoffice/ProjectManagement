@@ -1,6 +1,7 @@
 /** The parts an item is drawn with on the board, in the lists and in the stand-up. */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { countPhrase } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Face, Stone } from '../drawings/marks';
 import { Ground } from '../kit/Ground';
@@ -10,16 +11,16 @@ import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { LEVEL } from '../tasks/pieces';
-import { initialsOf } from '../ui';
+import { initialsOf, Tooltip } from '../ui';
 import { Icon } from '../ui/Icon';
 import { ArrowClockwiseIcon, PlusIcon } from '../ui/icons';
 import { Bricks } from './Bricks';
-import type { Item, Work } from './useWork';
+import type { BoardItem, Item, Work } from './useWork';
 
 type Sized = Pick<Item, 'estimate' | 'status' | 'kind' | 'carriedFrom' | 'addedOn'>;
 
 /** Where it came from, in small words: another sprint, or a day after this one had started. */
-export function Kept({ item, w }: { item: Pick<Sized, 'kind' | 'carriedFrom' | 'addedOn'>; w: Work['w'] }) {
+export function Kept({ item, w, flow = false }: { item: Pick<Sized, 'kind' | 'carriedFrom' | 'addedOn'>; w: Work['w']; /** Work in flow is made of tasks, so there a task isn't said to be one. */ flow?: boolean }) {
   const { c } = useLook();
   const words = (text: string, icon?: ReactNode) => (
     <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -31,22 +32,25 @@ export function Kept({ item, w }: { item: Pick<Sized, 'kind' | 'carriedFrom' | '
   );
   return (
     <>
-      {item.kind === 'story' ? null : words(w.kinds[item.kind])}
+      {item.kind === 'story' || (flow && item.kind === 'task') ? null : words(w.kinds[item.kind])}
       {item.carriedFrom === null ? null : words(w.of(w.board.from, { number: item.carriedFrom, name: null }), <Icon icon={ArrowClockwiseIcon} weight="bold" directional size={12} color={c.mute} />)}
       {item.addedOn ? words(w.fill(w.board.added, { date: w.day(item.addedOn) }), <Icon icon={PlusIcon} weight="bold" size={11} color={c.mute} />) : null}
     </>
   );
 }
 
-/** Its points as bricks with their figure, and where it came from. */
-export function SizeRow({ item, w, kept = true }: { item: Sized; w: Work['w']; kept?: boolean }) {
+/** Its points as bricks with their figure, and where it came from. In flow an item needs no estimate, so only one that has it says it. */
+export function SizeRow({ item, w, kept = true, flow = false }: { item: Sized; w: Work['w']; kept?: boolean; flow?: boolean }) {
+  if (flow && item.estimate === null && item.kind !== 'bug') return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2, minHeight: 20 }}>
       <Bricks points={item.estimate} done={item.status === 'done'} />
-      <Words as="small" tone="mute" piece>
-        {item.estimate === null ? w.board.noEstimate : w.size('points', item.estimate)}
-      </Words>
-      {kept ? <Kept item={item} w={w} /> : null}
+      {flow && item.estimate === null ? null : (
+        <Words as="small" tone="mute" piece>
+          {item.estimate === null ? w.board.noEstimate : w.size('points', item.estimate)}
+        </Words>
+      )}
+      {kept ? <Kept item={item} w={w} flow={flow} /> : null}
     </View>
   );
 }
@@ -61,6 +65,59 @@ export function OwnersOf({ names, page, small = false }: { names: readonly strin
       </View>
       <Words as={small ? 'small' : 'note'} tone={names.length ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
         {names.length ? w.names(names) : w.board.nobody}
+      </Words>
+    </View>
+  );
+}
+
+const SEAT = 32;
+
+/** The place of an item nobody has: an empty circle, and who runs the plan presses it to give the item to someone. */
+export function EmptySeat({ item, w, onGive }: { item: Pick<BoardItem, 'id' | 'name'>; w: Work['w']; /** For who may give it to someone. */ onGive?: (() => void) | undefined }) {
+  const { c, touch } = useLook();
+  const place = usePlace<TargetNode>(onGive ? `give:${item.id}` : undefined);
+  const circle = (ink: string, plus: boolean) => (
+    <View style={{ width: SEAT, height: SEAT, borderRadius: SEAT / 2, borderWidth: 1.5, borderStyle: 'dashed', borderColor: ink, alignItems: 'center', justifyContent: 'center' }}>{plus ? <Icon icon={PlusIcon} weight="bold" size={13} color={ink} /> : null}</View>
+  );
+  if (!onGive)
+    return (
+      <View role="img" aria-label={w.board.nobody}>
+        {circle(c.planned, false)}
+      </View>
+    );
+  const room = ((touch ? 44 : SEAT) - SEAT) / 2;
+  return (
+    <View style={{ zIndex: 2, margin: -room }}>
+      <Target ref={place} to={{ onPress: onGive }} aria-label={`${w.give.go}: ${item.name}`} style={{ padding: room }}>
+        {({ hovered, focused }) => (
+          <>
+            {circle(hovered ? c.ink : c.control, true)}
+            <Tooltip label={w.give.go} show={hovered || focused} />
+          </>
+        )}
+      </Target>
+    </View>
+  );
+}
+
+/** How long it has been in progress, said once that is longer than usual, and marked past the age by which most were done, with why. */
+export function AgeOf({ item, page }: { item: Pick<BoardItem, 'id'>; page: Pick<Work, 'w' | 'ages'> }) {
+  const { locale } = useLook();
+  const { w, ages } = page;
+  const age = ages?.items.find((i) => i.itemId === item.id);
+  if (!age || !ages || ages.usual === null || age.days <= ages.usual) return null;
+  const days = countPhrase(locale, 'workingDays', age.days);
+  if (!age.olderThanMost)
+    return (
+      <Words as="note" tone="mute" piece>
+        {days}
+      </Words>
+    );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 }}>
+      <Stone state="risk" />
+      <Words as="note" tone="riskInk" weight="600" balance style={{ flexShrink: 1 }}>
+        {w.fill(w.board.old, { days })}
       </Words>
     </View>
   );
@@ -103,6 +160,7 @@ export function AcceptBox({ page, low = false }: { page: Work; /** It stands in 
   const { productOwner, can } = board.acceptance;
   if (!waiting.length) return null;
   const me = can === 'answer';
+  const names = page.names && !productOwner;
   return (
     <Ground of="quiet" style={{ borderRadius: corners.field, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', flexWrap: low ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 12, rowGap: 4 }}>
       <Face {...(productOwner ? { initials: initialsOf(productOwner.name), side: page.voices.side(productOwner.name) } : {})} size="small" />
@@ -114,11 +172,18 @@ export function AcceptBox({ page, low = false }: { page: Work; /** It stands in 
           {productOwner ? (me ? w.waiting.you : w.person(w.waiting.who, productOwner.name)) : w.waiting.nobody}
         </Words>
       </View>
-      {can ? (
-        <View style={low ? { width: '100%', paddingStart: 44 } : null}>
-          <Act small landing="answers" onPress={() => setOpen({ kind: 'answers' })}>
-            {me || !productOwner ? w.waiting.answer : w.first(w.waiting.record, productOwner.name)}
-          </Act>
+      {can || names ? (
+        <View style={[{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 }, low ? { width: '100%', paddingStart: 44 } : null]}>
+          {names ? (
+            <Act small landing="owner" onPress={() => setOpen({ kind: 'owner' })}>
+              {w.waiting.name}
+            </Act>
+          ) : null}
+          {can ? (
+            <Act small landing="answers" onPress={() => setOpen({ kind: 'answers' })}>
+              {me || !productOwner ? w.waiting.answer : w.first(w.waiting.record, productOwner.name)}
+            </Act>
+          ) : null}
         </View>
       ) : null}
     </Ground>

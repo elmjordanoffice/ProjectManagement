@@ -6,7 +6,7 @@
  * Release 1's 60 of 96 points, likely done by 22 April 2027 at the pace so far, and Release 2's 3 June 2027.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { burndownTitle, burndownUnderLine, comingOverText, en, releaseLeftText, releaseName, releaseTitle, velocityTitle } from '@almodeer/i18n';
+import { burndownTitle, burndownUnderLine, comingOverText, releaseLeftText, releaseName, releaseTitle, velocityTitle } from '@almodeer/i18n';
 import { playedWadiGhaim, type Played } from './wadi-ghaim-setup';
 
 let t: Played;
@@ -131,7 +131,7 @@ describe('the fixture as played to 10 March 2027', () => {
       ['Pick-up and payment', 10, 25, 1],
       ['Branch tools', 0, 60, 2],
     ]);
-    expect(en.agile.backlog.openWithRelease).toContain('{release} is likely done by {likely}');
+    expect(page.releases.map((r) => r.forecast.likely)).toEqual(['2027-04-22', '2027-06-03']);
   });
 
   it('gives an epic on the Schedule the share its backlog has, with its items in no sprint counted and said (decision E48)', async () => {

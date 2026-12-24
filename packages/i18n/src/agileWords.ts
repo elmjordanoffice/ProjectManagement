@@ -93,43 +93,6 @@ export function releaseName(locale: Locale, n: number): string {
 // The backlog
 // ---------------------------------------------------------------------------------------------
 
-/** The parts of Plan → Backlog's sentence its words read (packages/domain `BacklogSentence`). */
-export type BacklogSentenceForWords = { case: 'empty' } | { case: 'all_done' } | { case: 'open'; open: number; total: number; release: { name: string; likely: string } | null };
-
-/** "3 of 4 items are not done yet. Release 1 is likely done by 22 April 2027 at the pace so far." */
-export function backlogSentenceText(locale: Locale, s: BacklogSentenceForWords, canAdd: boolean): string {
-  const w = words(locale).backlog;
-  if (s.case === 'empty') return canAdd ? w.emptyAdd : w.empty;
-  if (s.case === 'all_done') return w.allDone;
-  const params = { open: number(locale, s.open), total: countPhrase(locale, 'items', s.total, 'of') };
-  return s.release ? interpolate(w.openWithRelease, { ...params, release: own(locale, s.release.name), likely: longDate(locale, s.release.likely) }) : interpolate(w.open, params);
-}
-
-/** The Epics view's answer (section 6.2), over each epic's bar: "1 of 3 epics are done." */
-export function epicsSentenceText(locale: Locale, e: { total: number; done: number }): string {
-  return interpolate(words(locale).backlog.epicsDone, { done: number(locale, e.done), total: pluralise(locale, words(locale).phrases.epicsOf, e.total) });
-}
-
-/**
- * The board's answer (section 9.3), over its columns: how much of the sprint is done, a column over
- * its limit, and what is stuck. "4 of 9 items are done. In review is over its limit: 4 of 3. 1 item is
- * stuck." With no item: "No item in this sprint yet."
- */
-export function boardSentenceText(
-  locale: Locale,
-  b: { total: number; done: number; stuck: number; over: { column: string; count: number; limit: number } | null },
-  flow = false,
-): string {
-  const w = words(locale);
-  // Continuous flow's board sits under Run → Flow's own answer, which says what is in progress and done:
-  // the board adds only a column over its limit and what is stuck, or nothing (section 14.1).
-  if (!flow && b.total === 0) return w.burndown.noItems;
-  const parts = flow ? [] : [interpolate(w.board.doneOf, { done: number(locale, b.done), total: countPhrase(locale, 'items', b.total, 'of') })];
-  if (b.over) parts.push(interpolate(w.board.overLimit, { column: b.over.column, count: number(locale, b.over.count), limit: number(locale, b.over.limit) }));
-  if (b.stuck > 0) parts.push(pluralise(locale, w.standup.summary.stuck, b.stuck));
-  return parts.join(' ');
-}
-
 /**
  * The Releases view's answer (section 8.4): every release not yet delivered in one sentence, the first
  * against its milestone's due date, those after it by their likely dates, "At the pace so far, Release 1 is
