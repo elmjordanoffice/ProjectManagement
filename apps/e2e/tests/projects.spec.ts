@@ -127,11 +127,14 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await expect(card.getByText(drawn('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).'))).toBeVisible();
   await expect(card.getByText('It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).')).toBeVisible();
   await expect(card.getByText(/^Test text: what Deputy would suggest here was written by hand/)).toBeVisible();
-  // Each clause opens its passage, the quote marked.
-  await card.getByRole('button', { name: 'Clause 3.4 of wadi-ghaim-contract' }).click();
-  const passage = page.getByRole('dialog', { name: 'Clause 3.4 of wadi-ghaim-contract' });
+  // Each clause that a sentence names opens its passage from there, the quote marked and the document named. It isn't named a second time.
+  await expect(card.getByRole('button', { name: /^Clause / })).toHaveText(['Clause 3.1', '3.2', '3.4']);
+  await card.getByRole('button', { name: 'Clause 3.4', exact: true }).click();
+  const passage = page.getByRole('dialog', { name: 'Clause 3.4', exact: true });
+  await expect(passage).toContainText('wadi-ghaim-contract');
   await expect(passage.getByText('complete the rollout to every branch by 29 July 2027', { exact: true })).toBeVisible();
-  await passage.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(passage).toHaveCount(0);
   // Until it is chosen the project reads as Step by step: no Backlog, no Sprint.
   await page.goto('/plan');
   await expectPage(page, 'Plan');

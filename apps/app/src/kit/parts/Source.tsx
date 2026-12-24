@@ -34,16 +34,22 @@ export function useSourceLine(): TextStyle {
 }
 
 /** Where the words just before it stand, a press away from the document's own. It stands inside a sentence. */
-export function SourceLink({ source, after, short }: SourceLinkProps & { /** What it shows in a margin, where its place says the rest: "4.3". */ short?: string | undefined }) {
+export function SourceLink({ source, after, short, named }: SourceLinkProps & {
+  /** What it shows in a margin, where its place says the rest: "4.3". */
+  short?: string | undefined;
+  /** The words by which a sentence names it itself: "3.2" of "Clauses 3.2 and 3.4". They are what is pressed, and it isn't named again. */
+  named?: string | undefined;
+}) {
   const { node, open, turn, opened } = useCardOf(source);
   const line = useSourceLine();
+  const shown = named ?? short ?? source.label;
   const link = (
     <Target
       ref={node}
       to={{ onPress: turn }}
       aria-expanded={open}
       hitSlop={{ top: 13, bottom: 13 }}
-      {...domProps({ 'aria-haspopup': 'dialog', ...(short ? { 'aria-label': source.label } : {}) })}
+      {...domProps({ 'aria-haspopup': 'dialog', ...(shown === source.label ? {} : { 'aria-label': source.label }) })}
       // Above the row it may stand in, which is pressed as a whole.
       style={{ borderRadius: 6, zIndex: 2 }}
     >
@@ -51,8 +57,8 @@ export function SourceLink({ source, after, short }: SourceLinkProps & { /** Wha
         <>
           {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
           <View style={{ position: 'absolute', top: -13, bottom: -13, start: -4, end: -4 }} />
-          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={line}>
-            {short ?? source.label}
+          <Words as={named ? 'body' : 'small'} tone={hovered || named ? 'ink' : 'mute'} piece style={line}>
+            {shown}
           </Words>
         </>
       )}
