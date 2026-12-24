@@ -1,11 +1,21 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { Face } from '../../drawings';
-import { Menu, Target, useLook, Words, type Person } from '../../kit';
+import { Loading, Menu, NotLoaded, Target, useLook, Words, type Person } from '../../kit';
 import { pressedIn } from '../../kit/parts/Buttons';
+import { usePeople } from '../../screens/hooks';
 import { Icon } from '../../ui';
 import { CheckIcon, PlusIcon } from '../../ui/icons';
+
+type Parties = NonNullable<ReturnType<typeof usePeople>['data']>['parties'];
+
+/** What is chosen from the people of the project, once they are there. Until then it says that they are on their way, or that they didn't load, and never offers an empty choice. */
+export function OfPeople({ children }: { children: (parties: Parties) => ReactNode }) {
+  const people = usePeople();
+  if (people.data) return children(people.data.parties);
+  return people.error ? <NotLoaded error={people.error} onRetry={() => void people.refetch()} /> : <Loading blocks={[{ kind: 'drawing', height: 84 }]} />;
+}
 
 export interface Pickable extends Person {
   id: string;

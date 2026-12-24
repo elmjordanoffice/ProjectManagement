@@ -7,7 +7,7 @@ import { finishOf } from '../health/compose';
 import type { HealthSeen } from '../health/contract';
 import { Dated } from '../health/Finish';
 import { Bits } from '../health/Bits';
-import { LeadFoot, LeadLine, Third, Tile, TileActs, useLook, Words } from '../kit';
+import { Act, LeadFoot, LeadLine, Third, Tile, TileActs, useLook, Words } from '../kit';
 import type { StatusView } from '../status/data';
 import { HowWeKnow } from '../status/HowWeKnow';
 import { landedSaid, landsSaid, type Budget } from './compose';
@@ -36,7 +36,10 @@ export function Against({ status, lanes, budget, sums, talk = true, children }: 
   const phone = layout === 'phone';
   const landed = landedSaid({ locale, today }, status.forecast);
   const line = landed ?? (lanes.length ? (phone ? landsSaid(locale, lanes) : null) : w.undated);
-  const how = <Third onPress={() => setOpen(true)}>{sponsorDayWords(locale, today).status.how}</Third>;
+  // Alone in its row it is underlined words, which start on the tile's edge as everything over them does.
+  const alone = !children || (phone && lanes.length > 0);
+  const How = alone ? Act : Third;
+  const how = <How onPress={() => setOpen(true)}>{sponsorDayWords(locale, today).status.how}</How>;
   const drawn = lanes.length ? (
     <View style={{ marginTop: line ? 18 : 0 }}>
       <Post lanes={lanes} />

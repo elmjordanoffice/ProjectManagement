@@ -24,7 +24,7 @@ import { useSession } from '../state/session';
 import { useAbout, Way } from '../team/Crew';
 import { InvitationPanel } from '../team/InvitationPanel';
 import { InvitePanel } from '../team/InvitePanel';
-import { faceOf, mailTo, sideWords, useTeam, useTeamWords, type TeamRead } from '../team/useTeam';
+import { faceOf, mailTo, sideWords, useTeam, useTeamWords, type TeamMissed, type TeamRead } from '../team/useTeam';
 import { inOrder, speaksFor, type Member, type Party } from '../team/view';
 import { openOf } from '../today/call/useCall';
 import { useClientLetter } from '../today/letter';
@@ -47,7 +47,7 @@ function Framed({ name, beside, end, top, children }: { name: string; beside?: s
   const back = { words: m.team.title, href: TEAM };
   useInFrame({ name, back, shared: true });
   return (
-    <Brief name={name} beside={beside} back={<BackTo {...back} />} end={end} top={top} {...(children ? { ends: 'quiet' as const } : null)}>
+    <Brief name={name} beside={beside} back={<BackTo {...back} />} end={end} top={top}>
       {children}
     </Brief>
   );
@@ -56,7 +56,7 @@ function Framed({ name, beside, end, top, children }: { name: string; beside?: s
 function Theirs() {
   const { locale, m } = useLook();
   const { partyId } = useLocalSearchParams<{ partyId: string }>();
-  const { read, error, retry } = useTeam({ ahead: false });
+  const { read, missing, error, retry } = useTeam({ ahead: false });
   const project = useProject();
   const plan = usePlan();
   const owed = useCommitments();
@@ -82,7 +82,7 @@ function Theirs() {
       />
     );
   const heard = words.data ? w.quietOf(words.data.parties.find((p) => p.id === party.id)?.on ?? null) : null;
-  return <Shown party={party} read={read} w={w} from={project.data.startsOn ?? null} heard={heard} call={call.data ?? null} owed={{ data: owed.data, tasks: plan.data.tasks }} />;
+  return <Shown party={party} read={read} missing={missing.invitations} w={w} from={project.data.startsOn ?? null} heard={heard} call={call.data ?? null} owed={{ data: owed.data, tasks: plan.data.tasks }} />;
 }
 
 type Beside = { what: 'list' } | { what: 'letter' } | { what: 'invite'; of: Member } | { what: 'invitation'; id: string };
@@ -90,6 +90,8 @@ type Beside = { what: 'list' } | { what: 'letter' } | { what: 'invite'; of: Memb
 interface ShownProps {
   party: Party;
   read: TeamRead;
+  /** The invitations, where they couldn't be read. */
+  missing: TeamMissed['invitations'];
   w: PartyPageWords;
   /** The project's first day. */
   from: string | null;
@@ -100,7 +102,7 @@ interface ShownProps {
   owed: { data: Parameters<typeof piecesOf>[0]; tasks: Parameters<typeof piecesOf>[1] };
 }
 
-function Shown({ party, read, w, from, heard, call, owed: { data, tasks } }: ShownProps) {
+function Shown({ party, read, missing, w, from, heard, call, owed: { data, tasks } }: ShownProps) {
   const { layout, locale } = useLook();
   const { today, manages } = read;
   const tw = useTeamWords(today);
@@ -146,7 +148,7 @@ function Shown({ party, read, w, from, heard, call, owed: { data, tasks } }: Sho
         <Band ground="quiet">
           <Cols apart={44}>
             <Col of={7} narrow={7} air={manages}>
-              <People party={party} read={read} w={w} tw={tw} onInvite={(of) => setBeside({ what: 'invite', of })} onInvitation={(id) => setBeside({ what: 'invitation', id })} />
+              <People party={party} read={read} missing={missing} w={w} tw={tw} onInvite={(of) => setBeside({ what: 'invite', of })} onInvitation={(id) => setBeside({ what: 'invitation', id })} />
             </Col>
             {manages ? (
               <Col of={5} narrow={5}>
@@ -158,7 +160,7 @@ function Shown({ party, read, w, from, heard, call, owed: { data, tasks } }: Sho
       </Framed>
       <ListPanel open={beside?.what === 'list'} onClose={close} title={party.name} groups={listed(pieces, w, (due) => slipDue({ locale, today }, due, true), task.open)} />
       {beside?.what === 'invite' ? <InvitePanel parties={read.parties} start={beside.of} w={tw} onClose={close} onMade={(id) => setBeside({ what: 'invitation', id })} /> : null}
-      {beside?.what === 'invitation' ? <InvitationPanel of={read.invitations.find((i) => i.id === beside.id) ?? null} read={read} w={tw} onClose={close} /> : null}
+      {beside?.what === 'invitation' ? <InvitationPanel of={read.invitations?.find((i) => i.id === beside.id) ?? null} read={read} w={tw} onClose={close} /> : null}
     </>
   );
 }
@@ -251,7 +253,7 @@ function Asking({ call, name, wide, open, onOpen, onClose }: { call: CallBrief; 
   );
 }
 
-function People({ party, read, w, tw, onInvite, onInvitation }: { party: Party; read: TeamRead; w: PartyPageWords; tw: TeamPageWords; onInvite: (of: Member) => void; onInvitation: (id: string) => void }) {
+function People({ party, read, missing, w, tw, onInvite, onInvitation }: Pick<ShownProps, 'party' | 'read' | 'missing'> & { w: PartyPageWords; tw: TeamPageWords; onInvite: (of: Member) => void; onInvitation: (id: string) => void }) {
   const person = usePersonSheet();
   const about = useAbout(read, tw);
   const people = inOrder(party.people);
@@ -275,6 +277,8 @@ function People({ party, read, w, tw, onInvite, onInvitation }: { party: Party; 
       ) : (
         <Words tone="mute">{tw.nobody}</Words>
       )}
+      {/* Whether they can sign in stands beside each name, and that alone is what didn't come. */}
+      {missing && people.some((one) => !one.hasAccount) ? <NotLoaded error={missing.error} onRetry={missing.retry} /> : null}
     </View>
   );
 }

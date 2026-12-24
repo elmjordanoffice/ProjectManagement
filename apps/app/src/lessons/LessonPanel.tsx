@@ -11,7 +11,7 @@ import { useSaid } from '../plan/said';
 import { useEntry, type Entry } from '../registers/data';
 import { Drafted } from '../registers/log/Part';
 import { ownersOf } from '../registers/log/pick';
-import { WhoPick } from '../registers/log/WhoPick';
+import { OfPeople, WhoPick } from '../registers/log/WhoPick';
 import { useStands } from '../registers/Stands';
 import { useCorrection } from '../registers/useCorrection';
 import { usePeople } from '../screens/hooks';
@@ -435,8 +435,14 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
               </View>
               <View>
                 <Label>{p.owner}</Label>
-                <WhoPick label={p.owner} people={ownersOf(people.data?.parties ?? [])} chosen={draft.owner} onChoose={(owner) => set({ owner })} others={p.others} />
-                {stands.under('owner')}
+                <OfPeople>
+                  {(parties) => (
+                    <>
+                      <WhoPick label={p.owner} people={ownersOf(parties)} chosen={draft.owner} onChoose={(owner) => set({ owner })} others={p.others} />
+                      {stands.under('owner')}
+                    </>
+                  )}
+                </OfPeople>
               </View>
               {lines('about', p.about, 4000)}
             </View>

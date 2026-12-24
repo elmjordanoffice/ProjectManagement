@@ -1,4 +1,4 @@
-import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
+import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planHomeWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, sponsorDayWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1095,7 +1095,12 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.getByTestId('health-early')).toBeVisible();
         await check(page);
         await page.goto('/report');
-        await expect(heading(page, m.nav.spaces.report)).toBeVisible();
+        await expectPage(page, m.nav.spaces.report);
+        await check(page);
+        // The chances are told with the rest of how the page knows what it says.
+        const { how } = sponsorDayWords(locale, '2027-03-10').status;
+        await page.getByRole('main').getByRole('button', { name: how, exact: true }).click();
+        await expect(page.getByRole('dialog', { name: how })).toBeVisible();
         await check(page);
       });
 

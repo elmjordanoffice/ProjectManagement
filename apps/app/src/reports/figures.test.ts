@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { ar, en } from '@almodeer/i18n';
 import { amountInput, figureInputOf, flaggedList, readFigureInput, sourceTarget } from './figures';
 
 describe('a figure a manager changes by hand (section 12.4)', () => {

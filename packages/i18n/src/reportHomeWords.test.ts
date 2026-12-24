@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aheadSaid, asksTitle, noStatusSaid, seenSaid, type ChangeAhead } from './reportHomeWords';
+import { aheadSaid, asksTitle, givenSaid, noStatusSaid, seenSaid, type ChangeAhead } from './reportHomeWords';
 
 const EN = { locale: 'en', today: '2027-03-10' } as const;
 const AR = { locale: 'ar', today: '2027-03-10' } as const;
@@ -33,6 +33,19 @@ describe('the line under what the sponsor sees', () => {
     expect(plain(noStatusSaid('en', 'Omar Saleh', { drawn: true }))).toBe('There is no status for Omar Saleh to see yet. Money and work join the line below once there is a Schedule and a budget.');
     expect(noStatusSaid('en', null, { drawn: false })).toBe('There is no status yet.');
     expect(plain(noStatusSaid('ar', 'Omar Saleh', { drawn: false }))).toBe('لا حالة تظهر لـOmar Saleh بعد.');
+  });
+});
+
+describe('the reports that were sent to the reader', () => {
+  it('say when the latest came and to whom, since the page’s own line has counted them', () => {
+    const of = { count: 5, party: 'Qamar Health Cluster', on: '2027-03-10' };
+    expect(plain(givenSaid(EN, of))).toBe('The latest was given to Qamar Health Cluster on 10 March.');
+    // The party's name is one unit, never broken across lines.
+    expect(givenSaid(EN, of)).toContain('Qamar\u00a0Health\u00a0Cluster');
+    expect(plain(givenSaid(EN, { ...of, count: 1 }))).toBe('It was given to Qamar Health Cluster on 10 March.');
+    expect(plain(givenSaid(EN, { ...of, party: null }))).toBe('The latest was given on 10 March.');
+    expect(plain(givenSaid(AR, of))).toBe('سُلِّم أحدثها إلى Qamar Health Cluster في 10 مارس.');
+    expect(plain(givenSaid(AR, { ...of, count: 2, party: null }))).toBe('سُلِّم أحدثهما في 10 مارس.');
   });
 });
 

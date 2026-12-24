@@ -61,7 +61,10 @@ describe('a milestone the contract gives two dates', () => {
       expect(after.counts).toEqual({ late: before.counts.late + 1, missed: before.counts.missed + 1 });
       const client = (await p.api('salma').commitments.party.query({ projectId: p.ids.qpp })).commitments.find((c) => c.taskId === before.task.id)!;
       expect(client).toMatchObject({ due: '2027-03-05', otherDue: '2027-04-30', agreed: false });
-      expect((await clientReport()).filter((l) => l.startsWith('Integration complete') && l.includes('Late.'))).toEqual([
+      // The client's report names both dates and, like every page of theirs, doesn't say that our work is late.
+      const report = await clientReport();
+      expect(report.filter((l) => l.includes('Late.'))).toEqual([]);
+      expect(report.filter((l) => l.startsWith('Integration complete'))).toEqual([
         expect.stringContaining('due 5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3); the contract gives two dates'),
         expect.stringContaining('due 5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3); the contract gives two dates'),
       ]);
