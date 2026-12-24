@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
+import { WADI_CONTRACT_PATH } from './new-projects';
 import { DEMO, USERS, expectPage, heading, leads, openFromSidebar, openPrivate, presetLook, projectButton, searchField, signInAs, trpc } from './helpers';
 
 /**
@@ -229,6 +230,70 @@ test('two tabs of one browser stay in different organisations without undoing ea
   await expect(other.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(projectButton(other, 'Personal')).toBeVisible();
   expect(await other.evaluate(() => (window as unknown as { sawCompany: boolean }).sawCompany)).toBe(false);
+});
+
+test('a project that is still being made when another organisation is opened belongs to the one it was begun in, and what is said of it leads back there', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const email = 'nura.haddadin@example.test';
+  await personInTwoOrganisations(browser, email);
+  await signInAs(page, email, '/');
+  await expectPage(page, 'Today');
+  const { organisations } = await trpc<{ organisations: { id: string; kind: string }[] }>(page.request, 'me.get', undefined, 'query');
+  const own = organisations.find((o) => o.kind === 'personal')!.id;
+  const choose = async (from: string, item: string) => {
+    await projectButton(page, from).click();
+    await page.getByRole('menuitem', { name: item }).click();
+  };
+  // Asked for in their own organisation, a project is made only once this lets it.
+  let make = () => {};
+  await page.route('**/trpc/newProject.create**', async (route) => {
+    await new Promise<void>((done) => (make = done));
+    await route.continue();
+  });
+  const sent: (string | undefined)[] = [];
+  await page.route('**/api/projects/*/documents', (route) => {
+    sent.push(route.request().headers()['x-almodeer-org']);
+    return sent.length === 1 ? route.abort() : route.continue();
+  });
+  const start = async (name: string, code: string) => {
+    await page.getByRole('textbox', { name: 'Name' }).fill(name);
+    await page.getByRole('textbox', { name: 'Short code' }).fill(code);
+    await page.getByRole('button', { name: 'Go on to people' }).click();
+    const asked = page.waitForRequest('**/trpc/newProject.create**');
+    await page.getByRole('button', { name: 'Start the project' }).click();
+    await asked;
+    await page.getByRole('button', { name: 'Close, and keep what is here' }).click();
+    await choose('Personal', 'Sarab Systems');
+    await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
+    make();
+  };
+
+  // One with a contract, which is lost on its way.
+  await choose('Qamar patient portal', 'Personal');
+  await choose('Personal', 'New project');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose the contract' }).click();
+  await (await chooser).setFiles(WADI_CONTRACT_PATH);
+  await expect(heading(page, 'Check the name and the dates')).toBeVisible({ timeout: 30_000 });
+  await start('Pharmacy kiosks', 'PHK');
+  await expect(page.getByText(/^\u2068?Pharmacy kiosks\u2069? has started without /)).toBeVisible();
+  await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
+  expect(sent).toEqual([own]);
+  await page.getByRole('button', { name: 'See what’s left' }).click();
+  await expect(heading(page, 'Your project is ready')).toBeVisible();
+  const left = page.getByRole('main').getByRole('alert');
+  await left.getByRole('button', { name: 'Try again' }).click();
+  await expect(left).toHaveCount(0);
+  expect(sent).toEqual([own, own]);
+
+  // One without, which opens from where it is said.
+  await page.goto('/projects/new');
+  await page.getByRole('button', { name: 'Start without a contract' }).click();
+  await start('Delivery vans', 'DLV');
+  await expect(page.getByText(/^\u2068?Delivery vans\u2069? has started$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Open the project' }).click();
+  await expect(projectButton(page, 'Delivery vans')).toBeVisible();
+  await expectPage(page, 'Today');
 });
 
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {
