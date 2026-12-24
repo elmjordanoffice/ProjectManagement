@@ -357,6 +357,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     shared_releases: one('select * from app.shared_releases($1)', [WG.project]),
     shared_setup: one('select * from app.shared_setup($1)', [WG.project]),
     my_requests: one('select * from app.my_requests($1)', [WG.project]),
+    // The rule that dates a client's request, for whoever records one: the managers and the client's product owner. No row for the sponsor.
+    request_rule: one('select * from app.request_rule($1)', [WG.project]),
     standup_summary: each('select * from app.standup_summary($1, $2)', Object.values(WG.sprints), [TODAY]),
     my_retro_notes: one('select app.my_retro_notes($1) as r', [WG.retrospective]),
     jira_item: each('select * from app.jira_item($1)', wgTasks),

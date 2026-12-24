@@ -6,6 +6,7 @@
  * seeded status, as `pnpm db:seed` records it.
  */
 import pg from 'pg';
+import type { AiSetup } from '@almodeer/ai';
 import { createPool, DEMO } from '@almodeer/db';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, OBSERVER } from '../../../packages/db/test/registers-fixture';
@@ -30,6 +31,8 @@ export interface Played {
   api: (who: Who) => ReturnType<typeof client>;
   /** Moves the pinned day, as the database's clock moves in the journeys. */
   day: (on: string) => void;
+  /** Sets Deputy up, or turns it off again: it is off while Wadi Ghaim is played. */
+  deputy: (setup: AiSetup | null) => void;
   close: () => Promise<void>;
 }
 
@@ -41,7 +44,9 @@ export async function playedWadiGhaim(opts: { ceremonies?: boolean; slow?: boole
   if (opts.seededStatus) await recordSeededStatus(roleUrl('owner', TEST_DB));
   const env = loadEnv({ ...baseEnv, ALMODEER_TODAY: '2026-12-31' });
   const pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
-  const built = createApp(env, pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
+  const off: AiSetup = { available: false, reason: 'off', effort: 'high' };
+  let ai = off;
+  const built = createApp(env, pools, { ai: () => ai });
   const wg = await playWadiGhaim({ app: built.app, env });
   const slow = opts.slow ? await playWadiGhaim({ app: built.app, env, variant: 'slow' }) : null;
   env.ALMODEER_TODAY = WG_TODAY;
@@ -76,6 +81,9 @@ export async function playedWadiGhaim(opts: { ceremonies?: boolean; slow?: boole
     api: (who) => client(built.app, cookies.get(who)!),
     day: (on) => {
       env.ALMODEER_TODAY = on;
+    },
+    deputy: (setup) => {
+      ai = setup ?? off;
     },
     close: async () => {
       await built.pdf.stop();

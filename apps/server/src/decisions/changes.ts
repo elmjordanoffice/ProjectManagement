@@ -17,6 +17,7 @@ import {
   type ChangeOrigin,
   type ChangeStatus,
   type DecisionOption,
+  type DueUnit,
   type OutgoingOutcome,
   type OutgoingStatus,
   type PersonRef,
@@ -26,7 +27,7 @@ import { formatDate, interpolate, isolate, messages, type Locale } from '@almode
 import { TRPCError } from '@trpc/server';
 import type { ExportBlock, ExportDoc } from '../exports/render';
 import type { QuoteView } from '../living/export';
-import { loadDue } from '../living/load';
+import { projectCalendar } from '../living/load';
 import { approvalDay } from '../living/outgoing';
 import { calendarOf } from '../plan/snapshot';
 import { personRef } from '../registers/load';
@@ -181,13 +182,15 @@ export function requestOptions(language: Locale): DecisionOption[] {
 /**
  * When a request must be assessed: the date the contract's rule for requests gives from the day it
  * was received (clause 10.1 in the demo, ten working days), or none when no confirmed rule runs from
- * a request, and the manager enters one.
+ * a request, and the manager enters one. The one calculation of it, for a request a manager records and
+ * for one the client's product owner sends, who reads no rule: `app.request_rule` gives both what it needs.
  */
-export async function assessmentFor(tx: Tx, projectId: string, userId: string, pinned: string | undefined, receivedOn: string): Promise<{ on: string; ruleId: string } | null> {
-  const due = await loadDue(tx, projectId, userId, pinned);
-  const rule = due.rules.find((r) => r.status === 'active' && r.mode === 'on_event' && r.event === 'request' && r.offset && r.offset.unit !== 'hours');
-  if (!rule?.offset) return null;
-  return { on: addOffset(receivedOn, rule.offset, due.ctx.calendar), ruleId: rule.id };
+export async function assessmentFor(tx: Tx, projectId: string, receivedOn: string): Promise<{ on: string; ruleId: string } | null> {
+  const rule = (
+    await tx.execute<{ rule_id: string; offset_n: number; offset_unit: DueUnit; offset_direction: 'before' | 'after' }>(sql`select * from app.request_rule(${projectId})`)
+  ).rows[0];
+  if (!rule) return null;
+  return { on: addOffset(receivedOn, { n: rule.offset_n, unit: rule.offset_unit, direction: rule.offset_direction }, await projectCalendar(tx, projectId)), ruleId: rule.rule_id };
 }
 
 /** The approved scope plan's text on how changes are agreed, to stand in when Deputy cited no clause on it. */

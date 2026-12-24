@@ -1061,12 +1061,12 @@ describe('the client in agile work (section 13, decision D11)', () => {
     await app.as(U.reem.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const ask = 'Show the pharmacist’s name on the refill.';
-      const request = (await q('select app.client_request($1, $2, $3) as id', [WG.project, ask, TODAY]))[0]!.id as string;
+      const request = (await q('select app.client_request($1, $2, $3, null, null) as id', [WG.project, ask, TODAY]))[0]!.id as string;
       expect(await q('select number, request, state from app.my_requests($1)', [WG.project])).toEqual([{ number: 1, request: ask, state: 'looking' }]);
       expect(await count(q, 'select count(*) as n from change_request')).toBe(0);
       for (const id of [U.rami.id, U.lina.id, U.layla.id]) {
         await actAs(q, id);
-        await expect(q("select app.client_request($1, 'More.', $2)", [WG.project, TODAY])).rejects.toThrow(/product owner asks/);
+        await expect(q("select app.client_request($1, 'More.', $2, null, null)", [WG.project, TODAY])).rejects.toThrow(/product owner asks/);
       }
       await actAs(q, U.layla.id);
       expect((await q('select origin, from_person_id, created_by from change_request where id = $1', [request]))[0]).toEqual({ origin: 'client', from_person_id: P.reem, created_by: U.reem.id });
@@ -1281,7 +1281,7 @@ describe('how agile work joins the rest (section 17)', () => {
     const lines = (id: string) => app.as(id, DEMO.org, (q) => q('select subject_type, subject_id, action, actor_name, events from app.changes_since($1, null)', [WG.project]));
     await app.as(U.reem.id, DEMO.org, async (q) => {
       await q('select app.order_shared($1, $2)', [WG.project, [I.pay, I.ready]]);
-      await q("select app.client_request($1, 'A loyalty card.', $2)", [WG.project, TODAY]);
+      await q("select app.client_request($1, 'A loyalty card.', $2, null, null)", [WG.project, TODAY]);
       const mine = await q('select subject_type, action from app.changes_since($1, null)', [WG.project]);
       expect(mine).toEqual(expect.arrayContaining([
         { subject_type: 'backlog_share', action: 'backlog_share.share' },

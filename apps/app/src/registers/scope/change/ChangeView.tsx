@@ -52,7 +52,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
   const phone = layout === 'phone';
   const deputy = <Reading page={page} readOnly={readOnly} folds={assessing} onAsk={acts.askDeputy} />;
   const stands = changeStands({ locale, today }, standingOf(page));
-  // The contract gives it no day, and nobody has set one.
+  // It came with no day from the contract, and nobody has set one.
   const undated = assessing && !request.assessBy;
   const at = { locale, today };
   const close = () => setOpen(null);
@@ -85,7 +85,7 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
                 ) : null}
               </Beside>
               {undated ? (
-                <Beside words={w.weigh.noRule}>
+                <Beside words={edge.within ? w.weigh.noDay : w.weigh.noRule}>
                   {readOnly ? null : (
                     <Act small onPress={() => setOpen('day')}>
                       {w.weigh.set}
