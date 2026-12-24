@@ -27,7 +27,7 @@ export function Subject({ words }: { words: string }) {
           {words}
         </Words>
       </View>
-      {cut || open ? (
+      {phone && (cut || open) ? (
         <Act small opens={{ id: ID, open }} onPress={turn}>
           {open ? m.feel.showLess : m.feel.showAll}
         </Act>
