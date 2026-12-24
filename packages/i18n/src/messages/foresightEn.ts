@@ -16,7 +16,7 @@ export const foresightEn = {
     /** The project the line is read on is not among them, so each says "other". */
     projects: plural({ one: '1 other finished {approach} project', other: '{count} other finished {approach} projects' }),
     days: plural({ one: '1 day', other: '{count} days' }),
-    daysOfWork: plural({ one: '1 day of work', other: '{count} days of work' }),
+    daysOwed: plural({ one: '1 day of work owed', other: '{count} days of work owed' }),
   },
   approach: { step_by_step: 'step-by-step', sprints: 'sprints', mixed: 'mixed', flow: 'continuous flow' },
   /** The same, after "run": "no other finished project run in sprints". */
@@ -81,7 +81,7 @@ export const foresightEn = {
     row: '{from} to {to}: {share}; it gives {date}.',
     rowTooEarly: '{from} to {to}: {share}.',
     /** A stretch's pace in plain words: the work done of the work owed, and how much in every 100. */
-    share: '{done} of the {planned} owed got done, {per100} in every 100',
+    share: '{done} of the {planned} got done, {per100} in every 100',
     dates: '{from} to {to}',
     beyond: 'Beyond {date}',
     more: 'and {n} more',

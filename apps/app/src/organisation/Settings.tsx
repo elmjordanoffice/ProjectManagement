@@ -77,7 +77,7 @@ function Name({ saved }: { saved: General }) {
   const leave = () => {
     if (!name || name === saved.name) return;
     const was = saved.name;
-    keep('name', w.name, () => change({ name }).then(() => setTyped(null)), () => change({ name: was }));
+    keep('name', w.name, () => change({ name }).then(() => setTyped((now) => (now?.trim() === name ? null : now))), () => change({ name: was }));
   };
   return (
     <Section name={w.name} note={w.nameNote}>

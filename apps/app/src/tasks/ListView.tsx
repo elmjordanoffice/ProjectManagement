@@ -57,8 +57,17 @@ function shapeOf(room: number, scale: number, w: TasksPage['w']): Shape | null {
   return of(false, { state: 252, due: 130, person: 188, waits: 230, name: 220 }) ?? of(true, { state: 232, due: 100, person: 96, waits: 0, name: 180 });
 }
 
-/** Every piece by its phase. Each phase says how it stands; those that are over, or still ahead, are folded. */
-export function ListView({ page, after }: { page: TasksPage; after: ReactNode }) {
+/** Every piece by its phase. Each phase says how it stands; those that are over, or still ahead, are folded. A phone's list and a wide one are two, each with its own keys and presses, so that both still work after a tablet is turned. */
+export function ListView(props: ListProps) {
+  return <List key={props.page.phone ? 'phone' : 'wide'} {...props} />;
+}
+
+interface ListProps {
+  page: TasksPage;
+  after: ReactNode;
+}
+
+function List({ page, after }: ListProps) {
   const { phone, groups, choose, canEdit } = page;
   const { c, scale } = useLook();
   const [room, setRoom] = useState(0);

@@ -118,7 +118,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 |---|---|---|---|
 | Forecast card, chances | How sure can we be about the finish? | If the rest went like each of the {k} four-week stretches so far, {m} would finish by the contract date, {contract}, and the slowest on {slowest}. | لو سار باقي العمل كما سارت كل واحدة من فترات الأسابيع الأربعة حتى الآن، وعددها {k}، لانتهى بحلول موعد العقد {contract} في {m} منها، ولانتهى في أبطئها يوم {slowest}. |
 | What if…, the list | Which options have we tried? | {n} scenarios kept. The plan as it is finishes Go-live on {date} if the rest goes to plan. | في القائمة {n سيناريو}. تُنهي الخطة كما هي «Go-live» في {date} إذا سار باقي العمل وفق الخطة. |
-| A scenario | What happens if…? | {key} on {date} {if the rest goes to plan / at the pace so far}, {d} days {later/earlier} than the plan as it is; {c} commitments land after their due dates. | «{key}» في {date} {إذا سار باقي العمل وفق الخطة / بالوتيرة الحالية}، أي {بعد/قبل} الخطة كما هي بـ{d يوم}؛ و {c التزامًا} تقع بعد مواعيد استحقاقها. |
+| A scenario | What happens if…? | {key} on {date} {if the rest goes to plan / at the pace so far}, {d} days {later/earlier} than the plan as it is; {c} commitments land after their due dates. | «{key}» في {date} {إذا سار باقي العمل وفق الخطة / بالوتيرة الحالية}، أي {بعد/قبل} الخطة كما هي بـ{d يوم}؛ و{c التزامًا} تقع بعد مواعيد استحقاقها. |
 | Compare | Which option costs least in dates, money and commitments? | If the rest goes to plan, “{best-dated scenario}” finishes {key} first, on {date}; “{other}” keeps the most commitments on their dates. | إذا سار باقي العمل وفق الخطة، فالأسرع إنهاءً لـ«{key}» هو «{scenario}» في {date}؛ ويُبقي «{other}» أكثر الالتزامات في مواعيدها. |
 | Rehearsal room | How could this project fail, and what would we change? | {n} ways this project could fail, the closest first. | {n طريقة} قد يُخفق بها هذا المشروع، الأقرب أولًا. |
 | Not heard yet | What should we have heard by now? | How long the client has been silent, where all that is due is theirs; else how many answers are due; "No word is overdue" when none is | «لا خبر من العميل منذ 21 يومًا»، «4 ردود بانتظار وصولها»، «لا خبر متأخر اليوم» |
@@ -126,7 +126,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 
 The comparison's sentence names what each scenario is best at, in dates and in commitments kept, and never says which to choose (principle 3).
 
-As built after the screen review: in Arabic «و» stands apart before Latin text and digits («و 24 التزامًا», `detachWaw`), as `joinList` writes it, and a short name such as «Go-live» never breaks at its hyphen or spaces (`wholeName`); the counts agree in the plural («التزامًا تقع بعد مواعيد استحقاقها»). The list's sentence names the plan as it is's basis beside the Schedule's own date, because the two differ (section 6.1).
+As built after the screen review: in Arabic «و» is joined to a figure («و24 التزامًا») and stands apart before a bare name in Latin letters («و Annex B», `detachWaw`), as `joinList` writes it, and a short name such as «Go-live» never breaks at its hyphen or spaces (`wholeName`); the counts agree in the plural («التزامًا تقع بعد مواعيد استحقاقها»). The list's sentence names the plan as it is's basis beside the Schedule's own date, because the two differ (section 6.1).
 
 ### 3.3 By role
 
@@ -207,7 +207,7 @@ English:
 > **The critical path's own pace** since the baseline: {cp} days done in every 100 planned, against {pace} for all work free to go ahead.
 
 Arabic:
-> **{k فترة} من أربعة أسابيع.** منذ بدء أول مهمة في خط الأساس يوم {date}، تنتهي كل أسبوع فترة عمل من أربعة أسابيع. وفي كل فترة أُنجز من العمل المتاح للتنفيذ جزءٌ مما كان مستحقًا منه، وهذه وتيرتها. وتراوحت بين {lowest} و {highest} من كل 100 يوم عمل مستحق، وكانت في الأسابيع الأربعة الأخيرة {last} من كل 100.
+> **{k فترة} من أربعة أسابيع.** منذ بدء أول مهمة في خط الأساس يوم {date}، تنتهي كل أسبوع فترة عمل من أربعة أسابيع. وفي كل فترة أُنجز من العمل المتاح للتنفيذ جزءٌ مما كان مستحقًا منه، وهذه وتيرتها. وتراوحت بين {lowest} و{highest} من كل 100 يوم عمل مستحق، وكانت في الأسابيع الأربعة الأخيرة {last} من كل 100.
 > **إعادة كل فترة.** لكل فترة، يُعاد تشغيل باقي الجدول الزمني بوتيرة تلك الفترة، مع الإبقاء على الروابط وأيام عمل المشروع، ويُقرأ متى ينتهي «{key}». وينتهي بحلول موعد العقد في {m} من أصل {k}. (بلا أيٍّ منها: «ولا ينتهي بحلول موعد العقد في أيٍّ من الفترات الـ{k}.»؛ وبها جميعًا: «وينتهي بحلول موعد العقد في الفترات الـ{k} جميعًا.»)
 > لا تُستخدم تقديرات المسؤولين، كي لا يؤدي قول «في خطر» إلى تغيير هذه المواعيد أبدًا. وتُستبعد كل فترة كان المستحق فيها أقل من 5 أيام عمل. وتبيّن الفرص كيف يسير باقي العمل إن سار كما سارت الأسابيع الماضية؛ ولا ترى ما لم يحدث بعد، مثل طلب تغيير، أو عطلات غير مدخلة في التقويم، أو مغادرة أحد أعضاء الفريق.
 > **وتيرة المسار الحرج نفسه** منذ خط الأساس: {cp} من كل 100 يوم عمل مخطط، مقابل {pace} لكل العمل المتاح للتنفيذ.

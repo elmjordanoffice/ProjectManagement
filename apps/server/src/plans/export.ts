@@ -59,7 +59,7 @@ export interface ExportSource {
 /** A plan's name as the document and its file give it. */
 export const planTitle = (m: ReturnType<typeof messages>, kind: PlanKind, releasePlan: boolean | undefined) => (kind === 'schedule' && releasePlan ? m.agilePlan.plan.releasePlan : m.planKinds[kind]);
 
-const sourcesOf = (refs: readonly PlanRef[]) => (refs.length > 0 ? refs.map((r) => r.label).join('; ') : null);
+const sourcesOf = (language: Locale, refs: readonly PlanRef[]) => (refs.length > 0 ? refs.map((r) => r.label).join(language === 'ar' ? '؛ ' : '; ') : null);
 
 export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
   const m = messages(language);
@@ -78,11 +78,11 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
     switch (value.block) {
       case 'text': {
         const paragraphs = value.text.split(/\n+/).map((p) => p.trim()).filter(Boolean);
-        blocks = paragraphs.length === 0 ? [empty] : paragraphs.map((text, i) => ({ type: 'paragraph', text, sources: i === paragraphs.length - 1 ? sourcesOf(value.refs) : null }));
+        blocks = paragraphs.length === 0 ? [empty] : paragraphs.map((text, i) => ({ type: 'paragraph', text, sources: i === paragraphs.length - 1 ? sourcesOf(language, value.refs) : null }));
         break;
       }
       case 'list':
-        blocks = value.items.length === 0 ? [empty] : [{ type: 'list', items: value.items.map((item) => ({ text: item.text, sources: sourcesOf(item.refs) })) }];
+        blocks = value.items.length === 0 ? [empty] : [{ type: 'list', items: value.items.map((item) => ({ text: item.text, sources: sourcesOf(language, item.refs) })) }];
         break;
       case 'table': {
         if (value.rows.length === 0 || def.block !== 'table') {
@@ -98,7 +98,7 @@ export function layoutPlan(src: ExportSource, language: Locale): ExportDoc {
             rows: value.rows.map((r) => {
               const marked = (column: string) => (src.marks ?? []).filter((x) => x.section === def.key && x.entryId === r.id && x.column === column);
               const cells = def.columns.map((c) => planCellText(language, cell(c.type, r.cells[c.key] ?? ''), marked(c.key)));
-              return withSources ? [...cells, sourcesOf(r.refs) ?? ''] : cells;
+              return withSources ? [...cells, sourcesOf(language, r.refs) ?? ''] : cells;
             }),
           },
         ];

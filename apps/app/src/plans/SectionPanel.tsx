@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { isIsoDate, LIMITS, type ColumnDef, type EntryCheck, type EntryOrigin, type ListItem, type PlanRef, type SectionValue, type TableRow } from '@almodeer/domain';
-import { formatDate, interpolate, planPageWords } from '@almodeer/i18n';
+import { formatDate, interpolate, planPageWords, type Locale } from '@almodeer/i18n';
 import { Act, Acts, ChangedMeanwhile, DayField, Field, NotSaved, Panel, Second, useLanding, useLook, Words } from '../kit';
 import { parseDay } from '../lib/dates';
 import { Named } from '../documents/FileFields';
@@ -89,14 +89,14 @@ export function SectionPanel({ open: { part, entryId = null, column }, title, wh
 }
 
 /** Of two people's words for a section, the lines that differ. */
-function lines(value: SectionValue): string[] {
+function lines(locale: Locale, value: SectionValue): string[] {
   switch (value.block) {
     case 'text':
       return [value.text];
     case 'list':
       return value.items.map((i) => i.text);
     case 'table':
-      return value.rows.map((r) => Object.values(r.cells).filter(Boolean).join(', '));
+      return value.rows.map((r) => Object.values(r.cells).filter(Boolean).join(locale === 'ar' ? '، ' : ', '));
     case 'matrix':
       return value.rows.map((r) => r.activity);
   }
@@ -106,7 +106,7 @@ function lines(value: SectionValue): string[] {
 export function BothStand({ of: { written: { meanwhile }, keep }, section, title }: { of: Pick<Desk, 'written' | 'keep'>; section: string; title: string }) {
   const { locale } = useLook();
   if (meanwhile?.section !== section) return null;
-  const [theirs, yours] = [lines(meanwhile.theirs), lines(meanwhile.yours)];
+  const [theirs, yours] = [lines(locale, meanwhile.theirs), lines(locale, meanwhile.yours)];
   const own = (of: string[], other: string[]) => of.filter((l) => !other.includes(l)).join('\n') || planPageWords(locale).sheet.empty;
   return (
     <View style={{ marginBottom: 16, rowGap: 8 }}>

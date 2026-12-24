@@ -154,7 +154,7 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(forecastSentence('en', f, 'other')).toBe('Likely to finish on 8 December 2027 at the pace so far, 99 days after the contract date, 31 August 2027 (Clause 4.4).');
     expect(forecastSentence('en', { ...f, likely: '2027-08-30', against: { side: 'before', days: -1, workingDays: 1 } }, 'other')).toBe('Likely to finish on 30 August 2027 at the pace so far, 1 day before the contract date, 31 August 2027 (Clause 4.4).');
     expect(plain(forecastSentence('ar', f, 'other'))).toBe('موعد الانتهاء المتوقَّع 8 ديسمبر 2027 بالوتيرة الحالية، أي بعد موعد العقد 31 أغسطس 2027 (البند 4.4) بـ99 يومًا.');
-    expect(plain(forecastSentence('ar', { ...f, against: { side: 'after', days: 2, workingDays: 2 } }, 'other'))).toContain('بـيومين.');
+    expect(plain(forecastSentence('ar', { ...f, against: { side: 'after', days: 2, workingDays: 2 } }, 'other'))).toContain(' بيومين.');
   });
 
   it('says "working days" of amounts of work and of a reason that must hold, never of how late something is', () => {
@@ -211,7 +211,7 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
   it('reads "From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done."', () => {
     const ahead = foreseeStatus({ day: '2027-03-10', evidence: jabalSahr(), previous: null });
     expect(warningLine('en', ahead.worse!, 'Omar Saleh', { money: SAR })).toBe('From Monday 15 March 2027, Omar Saleh will see At risk unless Clinic list loaded is done.');
-    expect(plain(warningLine('ar', ahead.worse!, 'عمر صالح', { money: SAR }))).toBe('اعتبارًا من الاثنين 15 مارس 2027، ستظهر لـعمر صالح الحالة «معرّض للخطر» ما لم يُنجَزْ Clinic list loaded.');
+    expect(plain(warningLine('ar', ahead.worse!, 'عمر صالح', { money: SAR }))).toBe('اعتبارًا من الاثنين 15 مارس 2027، ستظهر لعمر صالح الحالة «معرّض للخطر» ما لم يُنجَزْ Clinic list loaded.');
     expect(warningLine('en', ahead.worse!, null, { money: SAR })).toBe('From Monday 15 March 2027, the project will be At risk unless Clinic list loaded is done.');
   });
 
@@ -242,7 +242,7 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
       'From Monday 15 March 2027, Omar Saleh will see At risk unless A is done or accepted, B is done and Payment request 1 is marked paid.',
     );
     expect(plain(warningLine('ar', { on: '2027-03-15', status: 'at_risk', reasons }, 'عمر صالح', { money: SAR }))).toBe(
-      'اعتبارًا من الاثنين 15 مارس 2027، ستظهر لـعمر صالح الحالة «معرّض للخطر» ما لم يُنجَزْ A أو يُقبَلْ ويُنجَزْ B ويُسجَّلْ Payment request 1 مدفوعًا.',
+      'اعتبارًا من الاثنين 15 مارس 2027، ستظهر لعمر صالح الحالة «معرّض للخطر» ما لم يُنجَزْ A أو يُقبَلْ ويُنجَزْ B ويُسجَّلْ Payment request 1 مدفوعًا.',
     );
     expect(betterLine('en', { on: '2027-04-04', status: 'on_track' }, 'Omar Saleh')).toBe('From Sunday 4 April 2027, Omar Saleh will see On track.');
     expect(weekdayDate('ar', '2027-03-24')).toBe('الأربعاء 24 مارس 2027');

@@ -4,7 +4,7 @@
  * before the project is archived, and what is in place. Once everything is kept, archiving is the page's action. An archived
  * project says since when, and is restored from here.
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { archiveCheckLine, archivePageWords, documentsPageWords, formatNumber, interpolate, isolate, packTitle, pluralise, slipDay, thingsSaidOnToday } from '@almodeer/i18n';
@@ -12,7 +12,7 @@ import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useGrows, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useInFrame, useLanding, useLook, useRest, useTell, Words } from '../../kit';
 import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
@@ -119,7 +119,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     several ? (
       <View key="led" ref={spot(LED)}>
         <Heading landing={LED}>{several}</Heading>
-        <Named ways={led} label={several} press={press} />
+        <Named ways={led} label={several} place={LED} press={press} />
       </View>
     ) : null,
     others.length ? (
@@ -236,8 +236,8 @@ function Came({ of }: { of: CheckLine }) {
 
 type PressOf = (to: WayTo) => { href: string } | { onPress: () => void };
 
-/** The papers a check names, each a row that opens what settles it. A signed copy is added from its row: the paper itself is here already. */
-function Named({ ways, label, press }: { ways: readonly WayTo[]; label: string; press: PressOf }) {
+/** The papers a check names, each a row that opens what settles it, and a `place` to land on. A signed copy is added from its row: the paper itself is here already. */
+function Named({ ways, label, place, press }: { ways: readonly WayTo[]; label: string; place: string; press: PressOf }) {
   const { locale } = useLook();
   const w = archivePageWords(locale).ways;
   return (
@@ -248,6 +248,7 @@ function Named({ ways, label, press }: { ways: readonly WayTo[]; label: string; 
           <Row
             key={to.key}
             plain
+            landing={place + to.key}
             name={name}
             acts={
               <Act small said={to.words} {...press(to)}>
@@ -256,7 +257,7 @@ function Named({ ways, label, press }: { ways: readonly WayTo[]; label: string; 
             }
           />
         ) : (
-          <Row key={to.key} plain name={name} open={press(to)} caret />
+          <Row key={to.key} plain landing={place + to.key} name={name} open={press(to)} caret />
         );
       })}
     </Rows>
@@ -268,7 +269,8 @@ function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonl
   const { locale } = useLook();
   const w = archivePageWords(locale);
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
+  const id = useId();
   const words = archiveCheckLine(locale, of);
   const shown = all ? ways : ways.slice(0, NAMED);
   const several = ways.length > 1;
@@ -276,7 +278,7 @@ function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonl
     <View style={{ paddingVertical: 12, gap: 4 }}>
       <Words weight="600">{words}</Words>
       <Came of={of} />
-      {several ? <Named ways={shown} label={words} press={press} /> : null}
+      {several ? <Named ways={shown} label={words} place={id} press={press} /> : null}
       <Acts>
         {several
           ? null
@@ -286,7 +288,7 @@ function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonl
               </Act>
             ))}
         {ways.length > shown.length ? (
-          <Act small onPress={() => grows(() => setAll(true))}>
+          <Act small onPress={() => rest(id + ways[shown.length]!.key, () => setAll(true))}>
             {pluralise(locale, w.ways.more, ways.length - shown.length)}
           </Act>
         ) : null}

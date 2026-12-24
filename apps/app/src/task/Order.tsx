@@ -9,18 +9,18 @@ import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
+import { useToldChange } from '../drawings/told';
 import { usePlanActions } from '../plan/actions';
 import type { PlanLink } from '../plan/data';
 import { parseLag } from '../plan/format';
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
+import { tasksFound } from './find';
 import { RootRows, useRoots } from './Lead';
 import { Block, Fold, Heading, Said } from './parts';
 import { useSpots } from './spots';
 import { useTaskPage } from './useTask';
 
 const KINDS = ['FS', 'SS', 'FF', 'SF'] as const;
-/** The tasks a search shows at once. */
-const FOUND = 8;
 
 /** What it starts after and what follows it. */
 export function OrderFold({ first = false }: { first?: boolean }) {
@@ -182,8 +182,9 @@ export function AddLink() {
   const o = w.order;
   const seen = () => backToOrder(go);
   const taken = new Set([task.id, ...snapshot.links.flatMap((l) => (way === 'before' ? (l.successorId === task.id ? [l.predecessorId] : []) : l.predecessorId === task.id ? [l.successorId] : []))]);
-  const asked = query.trim().toLowerCase();
-  const found = snapshot.tasks.filter((t) => !t.summary && !taken.has(t.id) && (!asked || String(t.row) === asked || t.name.toLowerCase().includes(asked))).slice(0, FOUND);
+  const { found, first } = tasksFound(snapshot.tasks.filter((t) => !t.summary && !taken.has(t.id)), query);
+  const none = found.length ? null : w.fill(o.unfound, { query: query.trim() });
+  useToldChange(none ?? (first ? w.named(o.enterSaid, first.name, { row: w.number(first.row) }) : ''));
   const add = async (id: string) => {
     const made = await change('order', () => actions.addLink(way === 'before' ? { predecessorId: id, successorId: task.id } : { predecessorId: task.id, successorId: id }));
     if (made) seen();
@@ -192,24 +193,29 @@ export function AddLink() {
     <>
       <Answers label={o.which} answers={[{ id: 'before', words: o.addBefore }, { id: 'after', words: o.addAfter }]} chosen={way} onAnswer={setWay} />
       <Block gap={18}>
-        <Field label={o.find} placeholder={o.find} unlabelled kind="search" value={query} onChange={setQuery} onSubmit={() => found[0] && void add(found[0].id)} />
+        <Field label={o.find} placeholder={o.find} unlabelled kind="search" value={query} onChange={setQuery} onSubmit={() => first && void add(first.id)} />
       </Block>
       <Said at="order" />
       <View role="list" aria-label={o.find} style={{ marginTop: 8 }}>
         {found.map((t, i) => (
           <View key={t.id} role="listitem" style={{ borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
-            <Target to={{ onPress: () => void add(t.id) }} style={({ hovered }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined })}>
+            <Target to={{ onPress: () => void add(t.id) }} style={({ hovered }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered || t === first ? c.hover : undefined })}>
               <Stone state={stoneFor(t.id)} />
               <Words tight record style={{ flex: 1 }}>
                 {t.name}
               </Words>
+              {t === first ? (
+                <Words as="note" weight="600" piece>
+                  {o.enter}
+                </Words>
+              ) : null}
               <Words as="note" tone="mute" figures>
                 {w.number(t.row)}
               </Words>
             </Target>
           </View>
         ))}
-        {found.length ? null : <Words tone="mute">{w.fill(o.unfound, { query: query.trim() })}</Words>}
+        {none ? <Words tone="mute">{none}</Words> : null}
       </View>
     </>
   );

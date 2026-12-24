@@ -1,5 +1,5 @@
 /** The backlog in its order: what stands in the sprint that runs and in the next one, what is in none, and what is done. */
-import { useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useMemo, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import type { BacklogMove } from '@almodeer/domain';
@@ -20,12 +20,14 @@ import { CardStyle } from '../tasks/CardStyle';
 import { useCardDrag } from '../tasks/useCardDrag';
 import { initialsOf } from '../ui';
 import { DotsThreeIcon } from '../ui/icons';
-import type { BacklogItem, BacklogPage } from './data';
+import { sprintsErrorText, type BacklogItem, type BacklogPage } from './data';
 import { GroupHead, ItemLine, Some } from './ItemRows';
 import { EmptySeat } from './pieces';
+import { RefusedLines } from './RefusedLines';
 import { ReleaseBars, UnderBar } from './ReleaseBars';
 import { TypedItems } from './TypedItems';
 import { useLineKeys } from './useLineKeys';
+import { useTypedLines } from './useTypedLines';
 import { useVoices } from './useWork';
 import { answerText, movesAt, releaseLabel } from './words';
 
@@ -62,7 +64,8 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   const { can, groups, sentence, releases } = page;
   const b = w.backlog;
   const [turned, setTurned] = useState<Record<string, boolean>>({});
-  const list = useRef<ComponentRef<typeof View>>(null);
+  const lines = useTypedLines((error) => sprintsErrorText({ m }, error));
+  const [list, setList] = useState<ComponentRef<typeof View> | null>(null);
   const wide = layout === 'desktop' && scale < 1.4;
   const adds = can.add.length > 0;
   const bug = can.add.length === 1;
@@ -188,7 +191,12 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
     );
   };
 
-  const typed = typing ? <TypedItems page={page} w={w} projectId={projectId} onClose={() => onTyping(false)} onWhole={onWhole} /> : null;
+  const typed = (
+    <>
+      <RefusedLines lines={lines} w={w} />
+      {typing ? <TypedItems typed={lines} page={page} w={w} projectId={projectId} onClose={() => onTyping(false)} onWhole={onWhole} /> : null}
+    </>
+  );
   return (
     <View style={{ gap: 26 }}>
       <RowStyle hover={c.hover} />
@@ -207,7 +215,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
           ) : null}
         </View>
       ) : null}
-      <View ref={list} testID="backlog-list">
+      <View ref={setList} testID="backlog-list">
         {all.map((group) => {
           const folded = turned[group.id] ?? group.id === 'done';
           const { current, next } = groups;

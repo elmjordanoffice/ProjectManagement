@@ -57,14 +57,16 @@ export function useScopeActs(): ScopeActs {
   const gaps = useGaps();
   const projectId = project?.id ?? '';
   const { quality, registers } = client;
+  /** Read again after a refusal too: what was refused may have been changed by somebody else. */
   const after = async (step: Promise<unknown>) => {
-    await step;
-    await refresh();
+    await step.finally(refresh);
   };
   const add = (deliverableId: string, check: string, criterionFactId: string | null) => quality.add.mutate({ projectId, subject: { kind: 'deliverable', factId: deliverableId }, check: check.slice(0, 600), criterionFactId });
   const taking = (added: readonly { id: string; version: number }[]): Back => () =>
     after(Promise.all(added.map(({ id, version }) => registers.setAside.mutate({ table: 'quality_check', id, version, reason: scopePageWords(locale).offer.takenBack }))));
-  const linkTo = (factId: string, id: string) => registers.link.mutate({ projectId, from: { type: 'deliverable', factId }, to: { type: 'plan_task', id }, relation: 'related' });
+  /** `instead`: the tie that it takes the place of. */
+  const linkTo = (factId: string, id: string, instead?: string | null) =>
+    registers.link.mutate({ projectId, from: { type: 'deliverable', factId }, to: { type: 'plan_task', id }, relation: 'related', instead: instead ?? undefined });
   const unlinking = (made: readonly { id: string }[]): Back => () => after(Promise.all(made.map(({ id }) => registers.unlink.mutate({ linkId: id }))));
   const CHECK = { criteria: 'deliverable_without_criteria', openChecks: 'accepted_with_open_checks' } as const;
   const gapOf = (list: 'open' | 'dismissed', kind: 'criteria' | 'openChecks', key: string) =>
@@ -80,17 +82,13 @@ export function useScopeActs(): ScopeActs {
       return unlinking(made);
     },
     link: async ({ id, work }, workId) => {
-      if (work?.linkId) await registers.unlink.mutate({ linkId: work.linkId });
-      const made = await linkTo(id, workId);
-      await refresh();
-      return unlinking([made]);
+      const made = await linkTo(id, workId, work?.linkId).finally(refresh);
+      return work?.linkId ? () => after(linkTo(id, work.id, made.id)) : unlinking([made]);
     },
     unlink: async ({ id, work }) => {
-      if (work?.linkId) await registers.unlink.mutate({ linkId: work.linkId });
-      await refresh();
+      if (work?.linkId) await after(registers.unlink.mutate({ linkId: work.linkId }));
       return async () => {
-        if (work) await linkTo(id, work.id);
-        await refresh();
+        if (work) await after(linkTo(id, work.id));
       };
     },
     addCheck: async ({ deliverableId, words, testId }) => {

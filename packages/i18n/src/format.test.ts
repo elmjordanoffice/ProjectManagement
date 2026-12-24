@@ -63,6 +63,17 @@ describe('formatting', () => {
     expect(interpolate('Ask how “{task}” is going', { task: 'Build' })).toBe('Ask how “Build” is going');
     expect(interpolate('«{missing}»', {})).toBe('«{missing}»');
   });
+
+  it('joins «ب» and «ل» to an Arabic word that comes in, and keeps their stroke before a figure, a quotation and a Latin name', () => {
+    const by = (days: string) => interpolate('بعد موعده بـ{days}.', { days });
+    expect(['يوم واحد', 'يومين', '3 أيام'].map(by)).toEqual(['بعد موعده بيوم واحد.', 'بعد موعده بيومين.', 'بعد موعده بـ3 أيام.']);
+    const seenBy = (party: string) => interpolate('يظهر لـ{party}', { party });
+    expect(['وزارة الصحة', 'الوزارة', 'اللجنة', 'التزام واحد', isolate('عمر صالح')].map(seenBy)).toEqual(['يظهر لوزارة الصحة', 'يظهر للوزارة', 'يظهر للجنة', 'يظهر لالتزام واحد', 'يظهر لعمر صالح']);
+    expect([isolate('Qamar Health'), 'Qamar', isolate('فريق Qamar')].map(seenBy)).toEqual([`يظهر لـ${isolate('Qamar Health')}`, 'يظهر لـQamar', `يظهر لـ${isolate('فريق Qamar')}`]);
+    // «الـ» is the article before a figure, whatever comes in.
+    expect(interpolate('الملفات الـ{count} كلها', { count: '12' })).toBe('الملفات الـ12 كلها');
+    expect(interpolate('لـ{missing}', {})).toBe('لـ{missing}');
+  });
 });
 
 describe('amounts without their currency', () => {

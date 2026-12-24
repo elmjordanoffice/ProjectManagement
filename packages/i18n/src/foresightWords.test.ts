@@ -74,6 +74,17 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
     expect(rows.rows[0]!.date).toBe('3 February 2028');
   });
 
+  it('counts the days owed in Arabic in the form that each count asks for', () => {
+    const owed = (plannedDays: number) => stretchRows('ar', chances({ stretches: [{ ...stretch('2027-03-25', '2028-02-03'), doneDays: 1, plannedDays }] })).rows[0]!.share;
+    expect([1, 2, 3, 40, 100].map((n) => owed(n).replace(/،.*/, ''))).toEqual([
+      'أُنجز 1 من أصل يوم عمل واحد مستحق',
+      'أُنجز 1 من أصل يومَي عمل مستحقَّين',
+      'أُنجز 1 من أصل 3 أيام عمل مستحقة',
+      'أُنجز 1 من أصل 40 يوم عمل مستحقًا',
+      'أُنجز 1 من أصل 100 يوم عمل مستحق',
+    ]);
+  });
+
   it('says "none" or "all" by the contract date, never "0 of 8" or "8 of 8"', () => {
     const late = [stretch('2027-03-25', '2028-02-03'), stretch('2027-03-18', '2028-01-20')];
     expect(chancesMethod('en', chances({ m: 0, k: 2, stretches: late }), 'Go-live', 'manager')!.replayBody).toMatch(/None of the 2 finishes by the contract date\.$/);
@@ -126,7 +137,7 @@ describe('the outside view (section 5.6)', () => {
   it('says too few below three, and gives counts and a range from three', () => {
     expect(outsideLine('en', { approach: 'step_by_step', n: 1 })).toBe('Too few finished projects to compare with: 3 are needed, and the organisation has 1 other finished project run step by step.');
     expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toBe("Of our 3 other finished step-by-step projects, 3 finished after their first baseline's date, by 13 to 45 days.");
-    expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toContain('بفارق بين 13 و 45 يومًا');
+    expect(outsideLine('ar', { approach: 'step_by_step', n: 3, late: 3, min: 13, max: 45 })).toContain('بفارق بين 13 و45 يومًا');
     expect(outsideLine('en', { approach: 'step_by_step', n: 3, late: 1, min: 34, max: 34 })).toBe("Of our 3 other finished step-by-step projects, 1 finished after their first baseline's date, by 34 days.");
   });
 

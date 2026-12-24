@@ -15,7 +15,6 @@ import {
   approachPassages,
   BUILT_IN_TEMPLATES,
   TEMPLATE_SETTINGS,
-  type BuiltInTemplate,
   type DeliveryApproach,
   type DocumentKind,
   type PartyKind,

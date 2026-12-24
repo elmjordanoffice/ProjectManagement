@@ -155,7 +155,7 @@ export function composePlan(kind: PlanKind, brief: PlanningBrief, words: Compose
     facts(brief, 'deliverable').map((d) => {
       const criteria = withAcceptance ? criteriaFor(brief, d.fields.title) : [];
       const cells: Record<string, string> = { deliverable: d.fields.title, due: d.fields.dueDate ?? d.fields.dueRule ?? '' };
-      if (withAcceptance) cells.acceptance = criteria.map((c) => c.fields.criterion).join('; ');
+      if (withAcceptance) cells.acceptance = criteria.map((c) => c.fields.criterion).join(brief.language === 'ar' ? '؛ ' : '; ');
       return row(newId(), cells, 'contract', [factRef(d), ...criteria.map(factRef)]);
     });
 

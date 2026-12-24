@@ -214,6 +214,8 @@ describe('the post, said', () => {
   it('counts riyals as Arabic does, and keeps the percent sign on the figure’s right', () => {
     expect([slipSum('ar', '500', 2, 'SAR'), slipSum('ar', '1100', 2, 'SAR'), slipSum('ar', '6000000', 2, 'SAR'), slipSum('ar', '1000', 2, 'USD')].map(seen)).toEqual(['5 ريالات', '11 ريالًا', '60,000 ريال', '10 USD']);
     expect([slipShare('ar', 0.253), slipShare('en', 0.998)]).toEqual(['\u206625%\u2069', '99%']);
+    // Nor what is under a limit up to the limit: a sentence that waits for 5% would say that it is at 5%.
+    expect([0.0499, 0.045, 0.05, 0.051].map((share) => slipShare('en', share, 0.05))).toEqual(['4%', '4%', '5%', '5%']);
   });
 
   it('names what it measures', () => {

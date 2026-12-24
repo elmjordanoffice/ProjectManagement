@@ -4,7 +4,7 @@ import { giveSaid } from '@/sprints/HoldBox';
 import PlanningScreen from '@/sprints/PlanningScreen';
 import captured from '../answers/sprint.json';
 import { bare, Pressed, type Name } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { keeping, Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
 type Out = AppRouterOutputs;
@@ -80,6 +80,14 @@ const reads: Answers = {
 };
 const none = { plan: false, start: false, close: false, cancel: false, moveAny: false, columns: false, phases: false };
 
+/** The goal as the server keeps it, and the same where a colleague writes one while the person does. */
+const goals = { own: keeping(five), elsewhere: keeping(five, { goal: 'Pick up a refill without waiting at the counter.' }) };
+const written = (goal: (typeof goals)['own']) =>
+  page({
+    'sprints.planning': () => ({ ...planning, sprint: goal.now() }),
+    'sprints.setGoal': (to: { version: number; goal: string | null }) => goal.change(to.version, { goal: to.goal }),
+  });
+
 const stories: Stories = {
   open: page(),
   chosen: page(chosen),
@@ -91,6 +99,8 @@ const stories: Stories = {
   long: page({ 'sprints.planning': { ...planning, backlog: [{ ...CARD, name: LONG, epic: { ...CARD.epic!, name: LONG } }, ...planning.backlog.slice(1)], stillOpen: planning.stillOpen.map((i, at) => (at ? i : { ...i, name: LONG, owners: ['Mohammed Abdulrahman Al-Ghamdi'] })) } }),
   many: page({ 'sprints.planning': { ...planning, backlog: [...planning.backlog, ...many] } }),
   menu: page({}, { press: [MORE] }),
+  goal: written(goals.own),
+  goalElsewhere: written(goals.elsewhere),
   estimate: page({}, { press: [[`${bare(en.named(en.planning.estimate, PIPELINE.name))}: ${bare(en.board.noEstimate)}`, `${bare(ar.named(ar.planning.estimate, PIPELINE.name))}: ${bare(ar.board.noEstimate)}`]] }),
   inside: page(chosen, { press: [its((w) => [w.of(w.planning.inside, five), w.fill(w.planning.room, { amount: w.whole('points', 1) }), w.fill(w.planning.chosen, { n: w.n(6) })].join(w.comma))] }),
   give: page(chosen, { press: [its((w) => giveSaid(w, held))] }),

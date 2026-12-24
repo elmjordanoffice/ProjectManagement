@@ -11,6 +11,7 @@ import { useSaid } from '../plan/said';
 import { useSession } from '../state/session';
 import { readContract, type NewProjectSetup } from './data';
 import { draftKey, draftOf, emptyDraft, keepDraft, read, stop, useDraftOf, type Draft, type File, type Form, type Step } from './draft';
+import { goingOf, keepGoing, useGoing, type Going } from './going';
 import { isBegun, runsInSprints, templateOf, update, wayOf, type OrgTemplate, type PersonRow } from './form';
 
 export interface Start {
@@ -18,7 +19,9 @@ export interface Start {
   setup: NewProjectSetup;
   draft: Draft;
   form: Form;
-  /** Codes no new project can take. */
+  /** How starting it stands, once it was asked for. */
+  going: Going | undefined;
+  /** Codes no new project can take: those of the projects this person sees, and those the server refused. */
   codes: ReadonlySet<string>;
   /** The organisation's template it starts from. */
   template: OrgTemplate | null;
@@ -55,24 +58,31 @@ let made = 0;
 /** A key for a row that has no id yet. */
 export const nextKey = () => `new-${++made}`;
 
-/** The person's own draft of a project in the organisation that is open. */
-export function useOwnDraft(setup: NewProjectSetup): { key: string; draft: Draft } {
-  const { org, me } = useSession();
-  const key = draftKey(org.id, me.user.id);
-  const kept = useDraftOf(key);
-  const empty = useMemo(() => emptyDraft(setup.organisation), [setup.organisation]);
-  return { key, draft: kept ?? empty };
-}
+/** The draft as it was sent, once its project exists and what follows it is still on its way. */
+const sentOf = (key: string): Draft | null => {
+  const going = goingOf(key);
+  return going?.state === 'going' && !draftOf(key) ? going.draft : null;
+};
 
-export function StartProvider({ setup, codes, children }: { setup: NewProjectSetup; codes: ReadonlySet<string>; children: ReactNode }) {
+export function StartProvider({ setup, children }: { setup: NewProjectSetup; children: ReactNode }) {
   const { locale, m } = useLook();
   const say = useSaid();
-  const { key, draft } = useOwnDraft(setup);
-  const { form } = draft;
+  const { org, me } = useSession();
+  // The person's own draft of a project in the organisation that is open.
+  const key = draftKey(org.id, me.user.id);
+  const kept = useDraftOf(key);
+  const going = useGoing(key);
+  const empty = useMemo(() => emptyDraft(setup.organisation), [setup.organisation]);
+  const draft = kept ?? (going?.state === 'going' ? going.draft : empty);
+  const { form, taken } = draft;
+  const codes = useMemo(() => new Set([...setup.codes, ...taken]), [setup.codes, taken]);
   const w = newProjectPageWords(locale);
 
   const now = () => draftOf(key) ?? emptyDraft(setup.organisation);
-  const set = (patch: Partial<Form>) => keepDraft(key, { ...now(), form: update(now().form, patch, codes) });
+  // What was sent is no longer filled in: only its steps can be looked at again.
+  const set = (patch: Partial<Form>) => {
+    if (!sentOf(key)) keepDraft(key, { ...now(), form: update(now().form, patch, codes) });
+  };
   const readAgain = () => read(key, codes, readContract);
   const files = (next: File[]) => {
     set({ files: next });
@@ -89,13 +99,18 @@ export function StartProvider({ setup, codes, children }: { setup: NewProjectSet
     setup,
     draft,
     form,
+    going,
     codes,
     template: templateOf(form, setup.templates),
     way,
     sprints: runsInSprints(way),
     unread: form.files.find((f) => f.kind === 'contract' && draft.refused[f.key]) ?? null,
     set,
-    go: (step) => keepDraft(key, { ...now(), step }),
+    go: (step) => {
+      const sent = sentOf(key);
+      if (sent) keepGoing(key, { state: 'going', draft: { ...sent, step } });
+      else keepDraft(key, { ...now(), step });
+    },
     add,
     choose: (instead) => void pickDocument().then((file) => file && add([file], instead)),
     drop: (file) => files(now().form.files.filter((f) => f.key !== file.key)),

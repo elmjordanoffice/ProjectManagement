@@ -29,19 +29,33 @@ export class Refused {
   ) {}
 }
 
+/** A record as the server keeps it: it takes a change at the version it stands at and no other. `theirs` is what a colleague changes in it just before the person's first change arrives. */
+export function keeping<D extends object>(first: D & { version: number }, theirs?: Partial<D>) {
+  let [now, coming] = [first, theirs];
+  return {
+    now: () => now,
+    change: (version: number, part: Partial<D>) => {
+      if (coming) [now, coming] = [{ ...now, ...coming, version: now.version + 1 }, undefined];
+      if (version !== now.version) return new Refused('changedElsewhere', 409);
+      now = { ...now, ...part, version: now.version + 1 };
+      return {};
+    },
+  };
+}
+
 /** The server's part, played by the answers: each call finds its own by the procedure's name, as the app's own link asks it. */
 const answered = (answers: Answers) =>
   httpLink<AppRouter>({
     url: 'http://sheet/trpc',
     transformer: superjson,
-    fetch: (url, asked) => {
+    fetch: async (url, asked) => {
       const { pathname, searchParams } = new URL(String(url));
       const name = pathname.slice('/trpc/'.length);
       const answer = answers[name];
       if (answer === undefined && asked?.method !== 'POST') return new Promise<never>(() => undefined);
-      const say = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+      const say = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
       const input = superjson.parse(String((asked?.method === 'POST' ? asked.body : searchParams.get('input')) ?? '{"json":null}'));
-      const given = typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : answer;
+      const given = await (typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : answer);
       if (given instanceof Refused) return say(given.status, { error: superjson.serialize({ message: given.code, code: -32600, data: { code: given.code, httpStatus: given.status, path: name } }) });
       return say(200, { result: { data: superjson.serialize(given === undefined ? {} : given) } });
     },
