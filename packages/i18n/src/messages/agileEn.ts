@@ -212,13 +212,8 @@ export const agileEn = {
     stuck: 'Stuck',
     stuckPrompt: 'What holds it up?',
     today: 'What I will work on today',
-    todayLine: 'Today: {line}',
     save: 'Save',
     thanks: 'Thank you for saying so early. It reaches {lead}, the team lead.',
-    recordFor: 'Record an answer for {name}',
-    asTold: 'as told to {lead}',
-    makeIssue: 'Make it an issue',
-    issueTitle: '{item} is held up',
     summary: {
       /** Before any answer is in, with no word on what is stuck, which only answers can say. */
       noneIn: plural({ one: 'No answer is in yet. 1 answer is still to come.', other: 'No answer is in yet. {count} answers are still to come.' }),

@@ -241,13 +241,8 @@ export const agileAr: typeof agileEn = {
     stuck: 'متعثّر',
     stuckPrompt: 'ما الذي يعيقه؟',
     today: 'ما سأعمل عليه اليوم',
-    todayLine: 'اليوم: {line}',
     save: 'حفظ',
     thanks: 'شكرًا لقولك ذلك مبكرًا. يصل ذلك إلى {lead}، قائد الفريق.',
-    recordFor: 'تسجيل إجابة {name}',
-    asTold: 'كما نُقل إلى {lead}',
-    makeIssue: 'تحويله إلى مشكلة',
-    issueTitle: '«{item}» متعثّر',
     summary: {
       noneIn: plural({
         one: 'لم تصل الإجابة بعد.',
