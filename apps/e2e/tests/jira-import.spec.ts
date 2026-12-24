@@ -263,7 +263,9 @@ test.describe('F14 and F15', () => {
 
     // One undo takes the import back out.
     await page.getByTestId('jira-banner').getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByText('The import is undone.')).toBeVisible();
+    // Seen on the page, and told to who listens.
+    await expect(page.getByRole('region', { name: 'Backlog' }).getByText('The import is undone.')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'The import is undone.' })).toHaveCount(1);
     expect((await importedFrom(page)).items).toEqual([]);
 
     // Importing again brings them back; importing once more adds nothing.
