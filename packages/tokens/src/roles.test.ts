@@ -7,27 +7,27 @@ import { focusWidth, roles, rolesFor, type Role, type Roles } from './roles';
 const WORDS = 4.5;
 const MARK = 3;
 const LEAST: [Role, number, number, number][] = [
-  ['ink', WORDS, 15.46, 14.38],
-  ['mute', WORDS, 5.5, 6.09],
-  ['planned', MARK, 3.33, 4.27],
-  ['control', MARK, 3.33, 4.8],
-  ['late', MARK, 4.4, 5.1],
-  ['lateInk', WORDS, 5.81, 6.18],
-  ['riskEdge', MARK, 4.47, 7.11],
-  ['riskInk', WORDS, 6.2, 8.4],
-  ['today', WORDS, 5.11, 5.53],
-  ['focus', MARK, 4.31, 5.53],
-  ['accentInk', WORDS, 5.4, 6.04],
-  ['faceClient', MARK, 5.27, 3.27],
-  ['faceVendor', MARK, 5.03, 3.14],
+  ['ink', WORDS, 14.93, 13.88],
+  ['mute', WORDS, 5.78, 6.48],
+  ['planned', MARK, 3.21, 4.27],
+  ['control', MARK, 3.21, 4.8],
+  ['late', MARK, 4.34, 4.49],
+  ['lateInk', WORDS, 5.96, 6.72],
+  ['riskEdge', MARK, 4.32, 7.22],
+  ['riskInk', WORDS, 5.99, 8.74],
+  ['today', WORDS, 4.94, 5.38],
+  ['focus', MARK, 4.17, 5.53],
+  ['accentInk', WORDS, 5.22, 6.04],
+  ['faceClient', MARK, 5.09, 5.1],
+  ['faceVendor', MARK, 4.86, 5.47],
 ];
 /** Words on a fill, with their numbers in light and dark. */
 const ON_FILL: [Role, Role, number, number][] = [
-  ['onAccent', 'accent', 5.53, 6.49],
-  ['onAccent', 'accentHover', 4.85, 7.48],
-  ['onFaceUs', 'faceUs', 13.28, 10.07],
-  ['onFace', 'faceClient', 5.74, 4.78],
-  ['onFace', 'faceVendor', 5.47, 4.99],
+  ['onAccent', 'accent', 5.53, 5.53],
+  ['onAccent', 'accentHover', 4.85, 4.85],
+  ['onFaceUs', 'faceUs', 13.28, 10.96],
+  ['onFace', 'faceClient', 5.74, 6.05],
+  ['onFace', 'faceVendor', 5.47, 6.5],
 ];
 
 const grounds = (c: Roles) => [c.paper, c.quiet, c.raised];

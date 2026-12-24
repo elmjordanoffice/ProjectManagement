@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import { View } from 'react-native';
-import { brand, litAction, radius, space } from '@almodeer/tokens';
+import { brand, crimson, litAction, radius, space } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
 import { Icon, type IconComponent } from './Icon';
 import { Press, type PressProps, type PressRef } from './Press';
@@ -47,7 +47,7 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
       fg: t.c.ink,
     },
     quiet: { bg: 'transparent', bgHover: t.c.surface, fg: t.c.link },
-    destructive: { bg: brand.red, bgHover: '#B8232F', fg: brand.white },
+    destructive: { bg: t.c.red, bgHover: crimson.light.words, fg: brand.white },
     chosen: { bg: t.c.button, bgHover: t.c.button, fg: t.c.onButton },
     inverse: {
       bg: t.c.onButton,
@@ -83,7 +83,7 @@ export const Button = forwardRef<PressRef, ButtonProps>(function Button(
           gap: space[2],
           alignSelf: block ? 'stretch' : 'flex-start',
           backgroundColor: hovered || pressed ? fill.bgHover : fill.bg,
-          ...(lit ? { backgroundImage: hovered || pressed ? litAction.held : litAction.ground, boxShadow: litAction.edges } : null),
+          ...(lit ? { backgroundImage: hovered || pressed ? litAction[t.appearance].held : litAction[t.appearance].ground, boxShadow: litAction[t.appearance].edges } : null),
         },
       ]}
     >

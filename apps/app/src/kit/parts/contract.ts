@@ -56,6 +56,8 @@ export type SecondProps = Press & {
   landing?: string;
 };
 export type GoProps = SecondProps & {
+  /** On a tile: a round dark arrow at its end, for the action a page leads with. */
+  arrow?: boolean;
   /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
   notYet?: string | null;
 };

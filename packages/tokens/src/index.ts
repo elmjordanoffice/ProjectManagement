@@ -8,3 +8,4 @@ export * from './roles';
 export * from './styles';
 export * from './page';
 export * from './glass';
+export * from './tiles';

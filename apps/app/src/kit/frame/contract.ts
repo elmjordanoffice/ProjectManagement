@@ -63,6 +63,8 @@ export interface InFrame {
   shared?: boolean;
   /** The page starts on the grey, so a phone's bar does too. */
   quiet?: boolean;
+  /** It is a page of tiles, whose light is behind the bars as well. */
+  lit?: boolean;
   /** A paper: on a phone it is a page of its own, with a bar and a foot of its own in the place of the frame's. */
   alone?: boolean;
 }
@@ -114,6 +116,8 @@ export interface RailProps extends FrameActions {
   facts: FrameFacts;
   /** The page is read beside someone else, so a screen reader doesn't say the project's dates either. */
   shared?: boolean;
+  /** Over a page of tiles it is lit from behind, as the sidebar is. */
+  lit?: boolean;
   onUnfold?: () => void;
 }
 export interface PageBarProps extends FrameActions {

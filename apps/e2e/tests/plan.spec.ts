@@ -1168,7 +1168,7 @@ test('on a phone the outline keeps red for trouble: a critical task that is not 
   // critical path, so its bar is ink-muted, the colour of work still to do, and nothing in its row is red.
   const critical = await fills('Build test results and prescription renewals');
   expect(critical).toContain('rgb(99, 99, 102)');
-  expect(critical).not.toContain('rgb(217, 45, 58)');
+  expect(critical).not.toContain('rgb(219, 31, 69)');
   // A late task still says so in red, with its status dot.
-  expect(await fills(SDD)).toContain('rgb(217, 45, 58)');
+  expect(await fills(SDD)).toContain('rgb(219, 31, 69)');
 });

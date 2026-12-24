@@ -50,6 +50,7 @@ export * from './mineDayWords';
 export * from './partyDayWords';
 export * from './sponsorDayWords';
 export * from './frameWords';
+export * from './tileWords';
 export * from './planWords';
 export * from './conversationWords';
 export * from './conversationRecordWords';
