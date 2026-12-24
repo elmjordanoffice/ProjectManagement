@@ -131,10 +131,15 @@ export function useSettledPoints(): SettledPoint[] {
 
 export type ContractData = NonNullable<ReturnType<typeof useContract>['data']>;
 
-/** Everything the page reads, asked again after something was answered, dated or confirmed on it. */
+/**
+ * Everything that rests on the contract, asked again after something was answered, dated or confirmed. Who waits for it waits
+ * only for what these pages show; the rest of the app follows by itself, so a panel never stays open for another page's list.
+ */
 export function useRefreshContract(): () => Promise<unknown> {
   const qc = useQueryClient();
   const trpc = useTRPC();
-  return () =>
-    freshen(qc, [trpc.contractPage.pathFilter(), trpc.dates.pathFilter(), trpc.contract.pathFilter(), trpc.reading.pathFilter(), trpc.matters.pathFilter(), trpc.plan.pathFilter(), trpc.outgoing.pathFilter(), trpc.acceptance.pathFilter(), trpc.readiness.pathFilter()]);
+  return async () => {
+    await freshen(qc, [trpc.contractPage.pathFilter(), trpc.dates.pathFilter(), trpc.contract.pathFilter(), trpc.reading.pathFilter(), trpc.matters.questions.pathFilter()]);
+    void freshen(qc, [trpc.matters.pathFilter(), trpc.plan.pathFilter(), trpc.outgoing.pathFilter(), trpc.acceptance.pathFilter(), trpc.readiness.pathFilter()]);
+  };
 }

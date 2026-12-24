@@ -97,7 +97,7 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
   );
   if (!notYet) return button;
   return (
-    <View style={wide ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6 }}>
+    <View style={wide ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, maxWidth: '100%' }}>
       {button}
       <Words as="note" tone="mute" id={why} align={wide ? 'center' : 'start'} style={{ flexShrink: 1 }}>
         {notYet}

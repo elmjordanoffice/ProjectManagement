@@ -39,7 +39,7 @@ export const factsPageAr: typeof factsPageEn = {
   confirm: 'تأكيد: {fact}',
   look: 'مراجعتها من جديد',
   read: 'قراءتها في المستند',
-  left: { title: 'ما استُبعد', back: 'استعادتها', backSaid: 'استعادة: {fact}' },
+  left: { title: 'ما استُبعد', back: 'استعادتها', backSaid: 'استعادتها: {fact}' },
   told: { opened: 'عادت تنتظر المراجعة' },
   again: {
     title: 'القراءة',

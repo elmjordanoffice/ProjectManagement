@@ -102,7 +102,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, onA
     },
     onSuccess: async (added) => {
       if (!added) return;
-      await Promise.all([refresh(), qc.invalidateQueries(trpc.reading.pathFilter()), qc.invalidateQueries(trpc.contractPage.pathFilter()), qc.invalidateQueries(trpc.shelf.pathFilter()), qc.invalidateQueries(trpc.matters.pathFilter())]);
+      await Promise.all([refresh(), qc.invalidateQueries(trpc.reading.pathFilter()), qc.invalidateQueries(trpc.contractPage.pathFilter()), qc.invalidateQueries(trpc.shelf.pathFilter())]);
       tell(interpolate(w.go.added, { file: isolate(added.name) }));
       onAdded(added);
     },
