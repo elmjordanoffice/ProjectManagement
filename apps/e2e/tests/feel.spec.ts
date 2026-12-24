@@ -1118,7 +1118,7 @@ test.describe('a page that is there before it is asked for', () => {
     await expect(shape).toBeVisible();
     come();
     await expect(page).toHaveURL(/\/run$/);
-    await expect(page.getByRole('list', { name: 'Pages in Run' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Open Commitments', exact: true })).toBeVisible();
     await expect(shape).toHaveCount(0);
   });
 });
@@ -1346,9 +1346,10 @@ test.describe('a part of the app that the browser doesn’t have', () => {
   test('because the line is slow: the way back after the browser has loaded the app again leads to the page before, as soon as it is there', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/run/commitments');
     await expect(heading(page, 'Commitments')).toBeVisible();
-    await openFromSidebar(page, 'Plan', 'Documents');
-    const documents = page.getByRole('main').getByRole('searchbox', { name: 'Find a file' });
-    await expect(documents).toBeVisible();
+    // One press away: a page of another space has that space's own page between the two.
+    await openFromSidebar(page, 'Run', 'Tasks');
+    const tasks = heading(page, 'Tasks');
+    await expect(tasks).toBeVisible();
     let come = () => {};
     const slow = new Promise<void>((resolve) => (come = resolve));
     await page.route(COMMITMENTS, async (route) => {
@@ -1356,14 +1357,14 @@ test.describe('a part of the app that the browser doesn’t have', () => {
       await route.continue();
     });
     await page.reload();
-    await expect(documents).toBeVisible();
+    await expect(tasks).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('main').getByLabel('Loading').first()).toBeVisible();
     await expect(page).toHaveURL(/\/run\/commitments$/);
     come();
     await expect(heading(page, 'Commitments')).toBeVisible();
     await page.goForward();
-    await expect(documents).toBeVisible();
+    await expect(tasks).toBeVisible();
   });
 
   for (const [lang, w] of [
@@ -1468,8 +1469,8 @@ test.describe('a part of the app that the browser doesn’t have', () => {
 test.describe('what is filled in wrongly', () => {
   test.afterEach(({ page }) => setLanguage(page.request, 'en'));
   for (const [lang, w] of [
-    ['en', { invite: 'Invite someone', create: 'Create invitation', wrong: 'Enter an email address, like name@company.com.' }],
-    ['ar', { invite: 'دعوة شخص', create: 'إنشاء الدعوة', wrong: 'أدخل بريدًا إلكترونيًا مثل name@company.com.' }],
+    ['en', { invite: 'Invite someone', create: 'Make the invitation', wrong: 'Write an email address, like name@company.example.' }],
+    ['ar', { invite: 'دعوة شخص', create: 'إنشاء الدعوة', wrong: 'يلزم بريد إلكتروني صحيح، مثل name@company.example.' }],
   ] as const)
     test(`is told in the app’s own words, ${lang}`, async ({ page }) => {
       await signInAs(page, USERS.layla.email, null);
