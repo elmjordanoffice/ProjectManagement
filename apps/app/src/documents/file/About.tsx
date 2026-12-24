@@ -196,7 +196,7 @@ function HowItCame({ f, today, onVersion }: { f: ArchiveFile; today: string; onV
   );
 }
 
-export function About({ f, seers, today, two, onChange, onTask }: { f: ArchiveFile; seers: readonly Seer[] | null; today: string; /** In two columns, where it stands under the pages on a tablet. */ two: boolean; onChange: ((what: Changing) => void) | null; onTask: (id: string) => void }) {
+export function About({ f, seers, noSeers, today, two, onChange, onTask }: { f: ArchiveFile; seers: readonly Seer[] | null; /** What stands in their place while they are read, or where they couldn't be. */ noSeers: ReactNode; today: string; /** In two columns, where it stands under the pages on a tablet. */ two: boolean; onChange: ((what: Changing) => void) | null; onTask: (id: string) => void }) {
   const { locale } = useLook();
   const w = filePageWords(locale).used;
   const day = (on: string) => slipDay({ locale, today }, on);
@@ -209,7 +209,13 @@ export function About({ f, seers, today, two, onChange, onTask }: { f: ArchiveFi
   ];
   const on = (what: Changing) => (onChange ? () => onChange(what) : null);
   const parts = [
-    seers ? <WhoSees key="who" seers={seers} onChange={on('seers')} /> : null,
+    seers ? (
+      <WhoSees key="who" seers={seers} onChange={on('seers')} />
+    ) : noSeers ? (
+      <Known key="who" title={filePageWords(locale).who.title}>
+        {noSeers}
+      </Known>
+    ) : null,
     <WhatItIs key="what" f={f} today={today} onWords={on('words')} onTags={on('tags')} />,
     used.length ? <WhereUsed key="used" of={used} /> : null,
     <HowItCame key="came" f={f} today={today} onVersion={newest ? on('version') : null} />,

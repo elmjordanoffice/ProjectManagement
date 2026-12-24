@@ -53,6 +53,7 @@ import { settingsPageEn } from './settingsPageEn';
 import { signInEn } from './signInEn';
 import { feelEn } from './feelEn';
 import { waitingEn } from './waitingEn';
+import { keysEn } from './keysEn';
 
 const plural = (p: Plural): Plural => p;
 
@@ -2159,6 +2160,7 @@ export const en = {
   openQuestion: questionEn,
   feel: feelEn,
   waiting: waitingEn,
+  keys: keysEn,
 };
 
 export type Messages = typeof en;

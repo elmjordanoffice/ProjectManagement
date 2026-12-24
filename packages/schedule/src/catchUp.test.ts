@@ -11,8 +11,8 @@ function task(id: string, duration: number, extra: Partial<MoveTaskInput> = {}):
   return { id, parentId: null, order: 0, duration, mode: 'auto', constraint: { type: 'ASAP', date: null }, percentComplete: 0, status: 'not_started', ...extra };
 }
 
-function link(predecessorId: string, successorId: string, type: LinkType = 'FS'): LinkInput {
-  return { id: `${predecessorId}>${successorId}`, predecessorId, successorId, type, lag: { value: 0, unit: 'd' } };
+function link(predecessorId: string, successorId: string, type: LinkType = 'FS', lag = 0): LinkInput {
+  return { id: `${predecessorId}>${successorId}`, predecessorId, successorId, type, lag: { value: lag, unit: 'd' } };
 }
 
 // Sunday 3 January 2027 starts the plan; today is Wednesday 13 January, the eighth working day.
@@ -72,6 +72,102 @@ describe('moving unfinished work to after today', () => {
     const links = [link('a', 'c', 'FS'), link('a', 'd', 'SS'), link('b', 'd', 'FF')];
     const waits = waitingOn(tasks, links, new Map(tasks.map((t, i) => [t.id, i])));
     expect(Object.fromEntries(waits)).toEqual({ a: [], b: [], c: ['a'], d: [] });
+  });
+});
+
+describe('work under way that its links put later (E180)', () => {
+  const done = (percentComplete: number): Partial<MoveTaskInput> => ({ percentComplete, status: percentComplete === 100 ? 'done' : 'in_progress' });
+  const MONDAY = '2027-04-12';
+  const at = (result: ReturnType<typeof move>, id: string) => {
+    const t = result.after.tasks.find((x) => x.id === id)!;
+    return { start: t.start, finish: t.finish, duration: t.duration };
+  };
+
+  it('a 15-day task begun in January, whose start a late milestone puts on 13 April, has its 5 days left to do and not 58', () => {
+    // Planned from 27 January, 69% done, with 53 working days gone by 12 April. The milestone it starts with is late and moves to today.
+    const result = move(
+      [task('gate', 0, { mode: 'manual', start: '2027-01-26', status: 'in_progress' }), task('build', 15, done(69)), task('live', 1)],
+      [link('gate', 'build', 'SS'), link('build', 'live')],
+      MONDAY,
+    );
+    expect(result.before.tasks.find((t) => t.id === 'build')).toMatchObject({ start: '2027-01-27', finish: '2027-02-16' });
+    // It ran to 1 July: the 53 days gone were counted again from 13 April.
+    expect(at(result, 'build')).toEqual({ start: '2027-04-13', finish: '2027-04-19', duration: 5 });
+    expect(at(result, 'live').finish).toBe('2027-04-20');
+    expect(result.edits.find((e) => e.taskId === 'build')).toMatchObject({ how: 'resumes', before: { duration: 15 }, after: { duration: 5, constraint: { type: 'ASAP', date: null } } });
+  });
+
+  it('what is left of work begun before what it waits for was done starts after that, with the length that was left', () => {
+    // The second task is half done; the first takes three days from today, 13 January.
+    const result = move([task('a', 3), task('b', 4, done(50)), task('c', 2)], [link('a', 'b'), link('b', 'c')]);
+    expect(at(result, 'a').finish).toBe('2027-01-17');
+    expect(at(result, 'b')).toEqual({ start: '2027-01-18', finish: '2027-01-19', duration: 2 });
+    expect(at(result, 'c').start).toBe('2027-01-20');
+  });
+
+  it('keeps the days it stood still where a lead puts it between its planned start and today', () => {
+    // It may start three working days before the first ends, on Thursday 14 January, so on Monday 11 January. Two days are left from today.
+    const result = move([task('a', 2), task('b', 4, done(50))], [link('a', 'b', 'FS', -4)]);
+    expect(at(result, 'a').finish).toBe('2027-01-14');
+    expect(at(result, 'b')).toEqual({ start: '2027-01-11', finish: '2027-01-14', duration: 4 });
+  });
+
+  it('is never longer than its own days and the days it stood still, where it has to finish with something much later', () => {
+    // Planned from 7 January, four working days before today, with three of its days done: it stood still for one. One day is left.
+    const result = move([task('a', 8), task('b', 4, done(90))], [link('a', 'b', 'FF')]);
+    expect(at(result, 'a')).toMatchObject({ start: TODAY, finish: '2027-01-24' });
+    expect(at(result, 'b')).toEqual({ start: '2027-01-18', finish: '2027-01-24', duration: 5 });
+  });
+
+  it('holds its planned start where a longer task that finishes with another would start before it', () => {
+    // The second is planned from 6 to 7 January to finish with the first; what is left of both runs from today.
+    const tasks = [task('a', 5, done(100)), task('b', 2, done(50))];
+    const result = move(tasks, [link('a', 'b', 'FF')]);
+    expect(result.before.tasks.find((t) => t.id === 'b')!.start).toBe('2027-01-06');
+    expect(at(result, 'b')).toEqual({ start: '2027-01-06', finish: TODAY, duration: 6 });
+    expect(result.edits).toMatchObject([{ taskId: 'b', how: 'resumes', after: { constraint: { type: 'SNET', date: '2027-01-06' } } }]);
+  });
+
+  it('done work stays where the plan has it when what it was linked to moves, and makes nothing critical for it', () => {
+    const result = move([task('a', 3), task('b', 15, done(100)), task('c', 10)], [link('a', 'b'), link('b', 'c')], MONDAY);
+    expect(at(result, 'b')).toEqual({ start: '2027-01-06', finish: '2027-01-26', duration: 15 });
+    // The work after it waits for nothing, so it can start today: it waited for the 15 days to be done again.
+    expect(at(result, 'c').start).toBe(MONDAY);
+    expect(result.moved.map((m) => m.taskId)).toEqual(['a', 'c']);
+    expect(result.edits.find((e) => e.taskId === 'b')).toMatchObject({ how: 'stays', before: { constraint: { type: 'ASAP' } }, after: { duration: 15, constraint: { type: 'MSO', date: '2027-01-06' } } });
+    // Nor does it hold the first back: that has until the last of the three ends.
+    expect(result.after.tasks.find((t) => t.id === 'a')).toMatchObject({ critical: false, totalSlack: 7 });
+  });
+
+  it('leaves work under way that must finish on a day that has passed as it is, and lists it', () => {
+    const tasks = [task('a', 3, { ...done(50), constraint: { type: 'MFO', date: '2027-01-07' } }), task('b', 3, { ...done(50), constraint: { type: 'FNLT', date: '2027-01-07' } })];
+    const result = move(tasks);
+    expect(result.edits).toEqual([]);
+    expect(result.kept).toEqual([
+      { taskId: 'a', constraint: 'MFO' },
+      { taskId: 'b', constraint: 'FNLT' },
+    ]);
+    expect(result.after).toEqual(result.before);
+  });
+
+  it('a milestone said to be under way moves to today as a milestone', () => {
+    const result = move([task('gate', 0, done(1)), task('a', 2)], [link('gate', 'a')]);
+    expect(result.edits).toMatchObject([{ taskId: 'gate', how: 'starts', after: { duration: 0, constraint: { type: 'SNET', date: TODAY } } }]);
+    expect(at(result, 'gate')).toEqual({ start: TODAY, finish: TODAY, duration: 0 });
+  });
+
+  it('moved once, it has nothing left to move, and undone it holds what it held', () => {
+    const tasks = [task('a', 3), task('b', 4, done(50)), task('c', 15, done(100)), task('d', 2)];
+    const links = [link('a', 'b'), link('b', 'c'), link('c', 'd'), link('a', 'd', 'FF')];
+    const result = move(tasks, links);
+    const again = move(result.tasks, links);
+    expect(again.edits).toEqual([]);
+    expect(again.after).toEqual(result.after);
+    const undone = result.tasks.map((t) => {
+      const edit = result.edits.find((e) => e.taskId === t.id);
+      return edit ? { ...t, ...edit.before, start: edit.before.start ?? undefined } : t;
+    });
+    expect(move(undone, links).before).toEqual(result.before);
   });
 });
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { Text, View, type TextStyle, type ViewStyle } from 'react-native';
-import { isolate, partsWords } from '@almodeer/i18n';
+import { isolate, keepTogether, partsWords } from '@almodeer/i18n';
 import { domProps, isWeb, web } from '../../ui/web';
 import type { Source } from '../hand';
 import { useLook } from '../look';
@@ -147,7 +147,7 @@ export function Quote({ of, source }: QuoteProps) {
   );
 }
 
-/** A document speaks its own language whatever the reader's: its letters, its direction and its marks. It still starts at the reading side. */
+/** A document speaks its own language whatever the reader's: its letters, its direction and its marks. It still starts at the reading side, and holds together what a sheet of it does. */
 function Said({ of, marked = false, after }: { of: Quoted; marked?: boolean; after?: ReactNode }) {
   const { c, rtl, letters } = useLook();
   const { language } = of;
@@ -159,7 +159,7 @@ function Said({ of, marked = false, after }: { of: Quoted; marked?: boolean; aft
       style={[letters('body', { script: language }), { color: marked ? c.mute : c.ink, textAlign: rtl ? 'right' : 'left', writingDirection: own }]}
     >
       {opening}
-      {of.before}
+      {keepTogether(of.before)}
       <Text
         style={[
           { fontFamily: letters('body', { script: language, weight: '600' }).fontFamily, color: c.ink },
@@ -167,9 +167,9 @@ function Said({ of, marked = false, after }: { of: Quoted; marked?: boolean; aft
           marked ? null : web({ textDecorationThickness: '2px', textUnderlineOffset: '4px' }),
         ]}
       >
-        {of.key}
+        {keepTogether(of.key)}
       </Text>
-      {of.after}
+      {keepTogether(of.after)}
       {closing}
       {after ? ' ' : null}
       {after}

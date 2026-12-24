@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { authClient, devSignIn, fetchServerConfig, settleSignOut } from '../lib/auth';
+import { sessionEnded } from '../lib/owner';
 import { clearLocalData } from '../lib/query';
 import { signingIn, type WayIn } from '../lib/wayIn';
 
@@ -29,6 +30,7 @@ export function useSignIn() {
   const config = useQuery({ queryKey: ['serverConfig'], queryFn: fetchServerConfig, staleTime: 60_000 });
   // The check answers "no session" without an error, and a sign-out that is still owed is finished before it.
   const session = useQuery({ queryKey: ['session'], queryFn: () => settleSignOut().then(() => authClient.getSession()), retry: false, gcTime: 0 });
+  const [ended] = useState(sessionEnded);
   const [wrong, setWrong] = useState<Wrong | null>(() => (error ? cameBack(error) : null));
   /** The way that was pressed, or the address of the person that was chosen. */
   const [going, setGoing] = useState<string | null>(null);
@@ -67,5 +69,5 @@ export function useSignIn() {
     }
   };
 
-  return { next, config, signedIn: !!session.data?.data?.user, wrong, going, withAccount, asPerson };
+  return { next, ended, config, signedIn: !!session.data?.data?.user, wrong, going, withAccount, asPerson };
 }

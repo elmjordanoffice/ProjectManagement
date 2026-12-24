@@ -16,6 +16,9 @@ const PART: Partial<Record<Party['kind'], ProjectRole>> = { client: 'client_rep'
 /** What is asked most comes first. */
 const ORDER: readonly ProjectRole[] = ['team', 'co_manager', 'sponsor', 'client_rep', 'vendor_rep', 'observer', 'manager'];
 
+/** What a face with a name and a part beside it needs. With less, what stands at the row's end goes under them. */
+const NAMED = 160;
+
 const onlyOne = (of: readonly Party[]): Party | null => (of.length === 1 ? of[0]! : null);
 
 /**
@@ -23,7 +26,7 @@ const onlyOne = (of: readonly Party[]): Party | null => (of.length === 1 ? of[0]
  * reaches anyone unless a person hands it on.
  */
 export function InvitePanel({ parties, start, w, onClose, onMade }: { parties: readonly Party[]; /** Somebody the project already names. */ start: Member | null; w: TeamPageWords; onClose: () => void; onMade: (id: string) => void }) {
-  const { m } = useLook();
+  const { m, scale } = useLook();
   const { orgRole, projectRole, project, me } = useSession();
   const a = w.asking;
   const [who, setWho] = useState(start);
@@ -72,13 +75,15 @@ export function InvitePanel({ parties, start, w, onClose, onMade }: { parties: r
     >
       <View style={{ gap: 24, paddingBottom: 12 }}>
         {who && home ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Face {...faceOf(who, home.kind, me.user.email)} size="large" />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Words as="name" heading={3} record>
-                {who.name}
-              </Words>
-              <Facts of={rolesOf(m, who)} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: NAMED * scale, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+              <Face {...faceOf(who, home.kind, me.user.email)} size="large" />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Words as="name" heading={3} record>
+                  {who.name}
+                </Words>
+                <Facts of={rolesOf(m, who)} />
+              </View>
             </View>
             <Act small onPress={() => (setWho(null), setEmail(''), setRole(null), make.reset())}>
               {a.else}

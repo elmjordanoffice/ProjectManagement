@@ -8,8 +8,9 @@ import type { Stories, Story } from '../story';
 
 type Plan = AppRouterOutputs['plan']['get'];
 /** What the demo project's server said on 10 March 2027. */
-const said = captured as unknown as { 'plan.get': Plan; 'projects.list': AppRouterOutputs['projects']['list'] } & Answers;
+const said = captured as unknown as { 'me.get': NonNullable<AppRouterOutputs['me']['get']>; 'plan.get': Plan; 'projects.list': AppRouterOutputs['projects']['list'] } & Answers;
 const plan = said['plan.get'];
+const me = said['me.get'];
 
 /** What a control is called. Its words keep some of their spaces from breaking, and hold their bolder width unseen. */
 const bare = (words: string) => words.replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
@@ -124,6 +125,7 @@ const stories: Stories = {
   shift: page({ press: [...CHOSEN, its((w) => w.bulk.shift)] }),
   remove: page({ press: [...CHOSEN, its((w) => w.bulk.delete)] }),
   keys: page({ press: [MORE, its((w) => w.shortcuts)] }),
+  keysQuiet: page({ over: { 'me.get': { ...me, user: { ...me.user, oneKeyShortcuts: false } } }, press: [MORE, its((w) => w.shortcuts)] }),
   days: page({ press: [MORE, its((w) => w.workingDays)] }),
   export: page({ press: [MORE, its((w) => w.export)] }),
   import: page({ press: [MORE, its((w) => w.import)] }),

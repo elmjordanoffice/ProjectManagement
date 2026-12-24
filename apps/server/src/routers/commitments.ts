@@ -14,7 +14,7 @@ import { orgProcedure, router } from '../trpc';
 import { recordEvent } from '../living/actions';
 import { loadCommitments, myEvidence, projectToday } from '../commitments/load';
 import { partyCommitments, partyHead, partyTerms, saidBy } from '../commitments/party';
-import { given, waitedInput } from '../commitments/waited';
+import { given, keepGiven, waitedInput } from '../commitments/waited';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -76,6 +76,7 @@ export const commitmentsRouter = router({
                   ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${said.on}::date)`,
           )
         ).rows[0]!;
+        if ('at' in said) await keepGiven(tx, row.checkin_id, said.at);
         if (input.draftId) await recordEvent(tx, { type: 'progress_draft', id: input.draftId }, 'approved');
         return { checkinId: row.checkin_id, taskVersion: row.task_version };
       }),
@@ -113,6 +114,7 @@ export const commitmentsRouter = router({
                   ${input.percent ?? null}::smallint, ${input.note || null}, ${input.draftId ?? null}::uuid, ${said.on}::date)`,
           )
         ).rows[0]!;
+        if ('at' in said) await keepGiven(tx, row.checkin_id, said.at);
         if (input.draftId) await recordEvent(tx, { type: 'progress_draft', id: input.draftId }, 'approved');
         return { checkinId: row.checkin_id, taskVersion: row.task_version };
       }),

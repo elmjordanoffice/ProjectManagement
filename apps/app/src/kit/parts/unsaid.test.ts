@@ -27,7 +27,6 @@ const ELSEWHERE: Record<string, string> = {
 
 /** What may fail without a word of its own, and why. */
 const QUIET: Record<string, string> = {
-  'registers/log/TablePage.tsx changes.confirmAll': 'it is being given its words',
   'since/MovedPanel.tsx openLine': 'the page it leads to opens all the same, and the line is there again',
   'since/SinceList.tsx openLine': 'the page it leads to opens all the same, and the line is there again',
   'since/SinceList.tsx markAll': 'the lines are there again',

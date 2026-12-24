@@ -30,12 +30,12 @@ export function SignInPage() {
   const { c, dir, layout, locale, scale, window } = useLook();
   const { top, bottom } = useSafeAreaInsets();
   const w = signInWords(locale);
-  const { next, config, signedIn, wrong, going, withAccount, asPerson } = useSignIn();
+  const { next, ended, config, signedIn, wrong, going, withAccount, asPerson } = useSignIn();
   useDocumentTitle(w.title);
   const accountWrong = wrong && wrong.why !== 'dev' ? wrong.why : null;
   const noAccount = !!config.data && !Object.values(config.data.providers).some(Boolean);
   const demo = !!config.data?.devSignIn;
-  const says = next.startsWith('/invite/') ? w.invited : !noAccount ? w.work : demo ? w.noWay.demo : null;
+  const says = next.startsWith('/invite/') ? w.invited : ended && next !== '/' ? w.ended : !noAccount ? w.work : demo ? w.noWay.demo : null;
   if (signedIn) return <Redirect href={next as Href} />;
 
   const phone = layout === 'phone';

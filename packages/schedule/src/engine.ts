@@ -28,7 +28,8 @@
  *   `link_conflict`. Manual tasks keep the person's start and are never moved; links they break
  *   are reported too, and they still drive their successors.
  * - Backward pass from the project finish F (the latest leaf finish): late dates flow back
- *   through every link; SNLT, FNLT, MSO, MFO and deadlines cap late finish.
+ *   through every link; SNLT, FNLT, MSO, MFO and deadlines cap late finish. Work that is done can't
+ *   miss a date any more, so neither its date rule nor a link it broke makes anything critical.
  * - ALAP tasks then slide later by their free slack, latest tasks first, so no other task moves.
  * - Slack is measured from where a task actually sits: total slack = late start − scheduled
  *   start, free slack = room before a successor or the project finish moves. That is the early
@@ -64,6 +65,10 @@ export interface Boundaries {
   earlyFinish: number;
   lateStart: number;
   lateFinish: number;
+  /** The earliest its finish-to-start and start-to-start links and the project start let it start, before any date of its own. */
+  linkedStart: number;
+  /** The earliest its finish-to-finish and start-to-finish links let it finish; null where it has none. */
+  linkedFinish: number | null;
 }
 
 /** Rounds halves away from zero, so a lead rounds the same way as the matching lag. */
@@ -138,6 +143,7 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
   const duration = new Array<number>(n).fill(0);
   const milestone = new Array<boolean>(n).fill(false);
   const manual = new Array<boolean>(n).fill(false);
+  const done = new Array<boolean>(n).fill(false);
   const kind = new Array<ConstraintType>(n).fill('ASAP');
   const constraintStart = new Array<number>(n).fill(0);
   const constraintFinish = new Array<number>(n).fill(0);
@@ -159,6 +165,7 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
     duration[i] = task.duration;
     milestone[i] = task.duration === 0;
     manual[i] = task.mode === 'manual';
+    done[i] = task.percentComplete >= 100;
     if (task.deadline) deadline[i] = finishAt(task.deadline);
     const { type, date } = task.constraint;
     if (DATED.has(type)) {
@@ -218,6 +225,10 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
   // Per milestone: true when its early point is a start of day (see the model above).
   const atStartOfDay = new Array<boolean>(n).fill(false);
   const conflicts: string[][] = Array.from({ length: n }, () => []);
+  const linkedStart = new Array<number>(n).fill(projectStart);
+  const linkedFinish = new Array<number | null>(n).fill(null);
+  /** Links that work now done went ahead of: they hold back nothing any more. */
+  const overtaken = new Set<number>();
   /** The earliest start the link allows its successor. */
   const required = (k: number) => {
     const edge = edges[k]!;
@@ -241,15 +252,23 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
   for (const v of leaves) {
     const task = tasks[v]!;
     const d = duration[v]!;
+    for (const k of incoming[v]!) {
+      const { type } = edges[k]!;
+      if (type === 'FS' || type === 'SS') linkedStart[v] = Math.max(linkedStart[v]!, required(k));
+      else linkedFinish[v] = Math.max(linkedFinish[v] ?? -Infinity, required(k) + d);
+    }
     let start: number;
     if (manual[v]) {
       start = task.start ? startAt(task.start, milestone[v]!) : projectStart;
     } else {
-      let earliest = projectStart;
-      for (const k of incoming[v]!) earliest = Math.max(earliest, required(k));
+      const earliest = Math.max(linkedStart[v]!, (linkedFinish[v] ?? -Infinity) - d);
       start = constrainStart(kind[v]!, earliest, constraintStart[v]!, constraintFinish[v]! - d);
     }
-    for (const k of incoming[v]!) if (required(k) > start) conflicts[v]!.push(edges[k]!.id);
+    for (const k of incoming[v]!) {
+      if (required(k) <= start) continue;
+      conflicts[v]!.push(edges[k]!.id);
+      if (done[v]) overtaken.add(k);
+    }
     if (milestone[v]) {
       // A manual milestone shows its own date, an end of day; without one it sits on the project start.
       atStartOfDay[v] = manual[v]
@@ -272,6 +291,7 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
     // Nothing may finish after the project, even a task whose successors are only start-linked.
     let late = projectFinish;
     for (const k of outgoing[v]!) {
+      if (overtaken.has(k)) continue;
       const edge = edges[k]!;
       const w = edge.to;
       switch (edge.type) {
@@ -289,7 +309,7 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
           break;
       }
     }
-    if (!manual[v]) {
+    if (!manual[v] && !done[v]) {
       const type = kind[v];
       if (type === 'SNLT' || type === 'MSO') late = Math.min(late, constraintStart[v]! + d);
       if (type === 'FNLT' || type === 'MFO') late = Math.min(late, constraintFinish[v]!);
@@ -307,6 +327,7 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
   const freeSlack = (v: number) => {
     let free = projectFinish - end[v]!;
     for (const k of outgoing[v]!) {
+      if (overtaken.has(k)) continue;
       const edge = edges[k]!;
       const w = edge.to;
       const room =
@@ -459,6 +480,8 @@ export function scheduleWithBoundaries(input: ScheduleInput): { result: Schedule
       earlyFinish: ef[v]!,
       lateStart: ls[v]!,
       lateFinish: lf[v]!,
+      linkedStart: linkedStart[v]!,
+      linkedFinish: linkedFinish[v]!,
     });
   }
 

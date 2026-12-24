@@ -48,6 +48,43 @@ function keptCopy(page: Page): Promise<string> {
   );
 }
 
+/**
+ * Puts a list of no projects, read this very moment, into the offline copy. The app itself doesn't keep an empty one any more
+ * (`shouldPersist` in apps/app/src/lib/query.ts), and a copy that an earlier version wrote may still hold one. It is written from
+ * a page of the same address that runs none of the app, which would write its own over it.
+ */
+async function keepNoProjects(page: Page): Promise<void> {
+  const quiet = '**/nothing-runs-here';
+  await page.route(quiet, (route) => route.fulfill({ contentType: 'text/html', body: '<title>Nothing</title>' }));
+  await page.goto('/nothing-runs-here');
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('almodeer', 1);
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const change = req.result.transaction('kv', 'readwrite');
+          const kv = change.objectStore('kv');
+          const get = kv.get('almodeer.cache');
+          get.onsuccess = () => {
+            const copy = JSON.parse(String(get.result));
+            const queryKey = [['projects', 'list'], { type: 'query' }];
+            copy.json.clientState.queries.push({
+              queryKey,
+              queryHash: JSON.stringify(queryKey),
+              dehydratedAt: Date.now(),
+              state: { data: [], dataUpdateCount: 1, dataUpdatedAt: Date.now(), error: null, errorUpdateCount: 0, errorUpdatedAt: 0, fetchFailureCount: 0, fetchFailureReason: null, fetchMeta: null, isInvalidated: false, status: 'success', fetchStatus: 'idle' },
+            });
+            kv.put(JSON.stringify(copy), 'almodeer.cache');
+          };
+          change.oncomplete = () => (req.result.close(), resolve());
+          change.onerror = () => reject(change.error);
+        };
+      }),
+  );
+  await page.unroute(quiet);
+}
+
 test('someone who joins a company from their personal organisation lands in it, and switches between the two', async ({ page, browser }) => {
   const email = 'noor.hamdan@example.test';
   await signInAs(page, email, '/');
@@ -57,10 +94,13 @@ test('someone who joins a company from their personal organisation lands in it, 
   await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(page).toHaveURL(/\/organisation\/projects$/);
 
-  // The app keeps the personal organisation's empty project list. They open the invitation link at
-  // once, while that list is still fresh, and accept.
-  await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"projects","list"');
+  // The app keeps what it read of the personal organisation, but not that there is no project in it. A copy that still says so,
+  // and is as fresh as can be, is there when they open the invitation link and accept: it must hide nothing.
+  await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"me","get"');
+  expect(await keptCopy(page)).not.toContain('"projects","list"');
   const link = await invite(browser, email);
+  await keepNoProjects(page);
+  expect(await keptCopy(page)).toContain('"projects","list"');
   await page.goto(link);
   await page.getByRole('button', { name: 'Join the project' }).click();
   // A team member lands on Today in the project they just joined, not on an empty organisation.
