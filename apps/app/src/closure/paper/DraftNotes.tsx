@@ -5,8 +5,8 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber } from '@almodeer/charts';
-import { closurePaperWords, formatDate, formatNumber, interpolate, isolateName, personName, pluralise, type Locale } from '@almodeer/i18n';
-import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
+import { closurePaperWords, deputyDoneWords, formatDate, formatNumber, interpolate, isolateName, personName, pluralise, type Locale } from '@almodeer/i18n';
+import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
@@ -86,6 +86,8 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
   const w = words.note;
   const party = isolateName(locale, pack.party);
   const refused = usePackRefusal(pack.party);
+  const done = deputyDoneWords(locale).pack;
+  useEnded(pack.letter.drafting, pack.letter.failed ? done.failed : done.done);
   if (!pack.actions.edit) return { parts: {}, file: () => null, line: () => null, gone: () => null };
   const { sheet } = pack;
   const taken = [...partOf(sheet.payments).out, ...partOf(sheet.open).out];
@@ -96,6 +98,11 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
   const unpaid = asked.find((p) => !p.paidOn);
   const left = dayNumber(sheet.answerBy) - dayNumber(pack.today);
   const failed = [steps.files, steps.newer].find((s) => s.error)?.error;
+  const problem = failed ? <NotSaved error={failed} why={refused(failed)} /> : null;
+  const { line: put } = steps;
+  // A line left out from its part's own menu. One that has a card is said there.
+  const stays = (lines: readonly { id: string }[]) => (put.error && !put.variables.back && lines.some((l) => l.id === put.variables.id) && !settling.lines.some((l) => l.id === put.variables.id) ? <NotSaved error={put.error} why={refused(put.error)} /> : null);
+  const [payment, entry] = [stays(asked), stays(partOf(sheet.open).shown)];
   const parts: Partial<Record<PartKey | typeof OPENING, PartNote>> = {
     [OPENING]: { asks: settling.stale, words: <Opening {...props} /> },
     ...(late && rest ? { delivered: { words: <Plain title={w.late.title} body={w.late.body} go={w.late.go} to={{ onPress: onAdd }} /> } } : {}),
@@ -113,19 +120,29 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
                 ) : (
                   <Plain title={words.empty.title} body={words.empty.body} />
                 )}
-                {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
+                {problem}
               </View>
             ),
           },
         }
-      : offersLost
-        ? { handed: { words: offersLost } }
+      : offersLost || problem
+        ? {
+            handed: {
+              words: (
+                <View style={{ rowGap: 14 }}>
+                  {problem}
+                  {offersLost}
+                </View>
+              ),
+            },
+          }
         : {}),
-    ...(unpaid || out('payments').length
+    ...(unpaid || payment || out('payments').length
       ? {
           payments: {
             words: (
               <View style={{ rowGap: 14 }}>
+                {payment}
                 {unpaid ? <Plain title={asked.some((p) => p.paidOn) ? interpolate(w.payments.some, { what: lineName(locale, unpaid) }) : w.payments.title} body={w.payments.body} go={w.payments.go} to={{ href: `/plan/documents/outgoing/${unpaid.id}` }} /> : null}
                 <TakenOut lines={out('payments')} {...props} />
               </View>
@@ -133,7 +150,18 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
           },
         }
       : {}),
-    ...(out('open').length ? { open: { words: <TakenOut lines={out('open')} {...props} /> } } : {}),
+    ...(entry || out('open').length
+      ? {
+          open: {
+            words: (
+              <View style={{ rowGap: 14 }}>
+                {entry}
+                <TakenOut lines={out('open')} {...props} />
+              </View>
+            ),
+          },
+        }
+      : {}),
     certificate: { words: <Plain title={left > 0 ? pluralise(locale, w.days, left, { party }) : interpolate(w.today, { party })} go={w.date} to={{ onPress: onBy }} /> },
   };
   const file = (item: SheetItem): LineNote | null => {
@@ -183,6 +211,7 @@ function TakenOut({ lines, whole = false, steps }: { lines: readonly { id: strin
   const words = closurePaperWords(locale);
   const inOrOut = useInOrOut(steps);
   const refused = usePackRefusal();
+  const { line: put } = steps;
   if (!lines.length) return null;
   return (
     <View style={{ rowGap: 10 }}>
@@ -203,7 +232,7 @@ function TakenOut({ lines, whole = false, steps }: { lines: readonly { id: strin
           </View>
         );
       })}
-      {steps.line.error ? <NotSaved error={steps.line.error} why={refused(steps.line.error)} /> : null}
+      {put.error && put.variables.back && lines.some((l) => l.id === put.variables.id) ? <NotSaved error={put.error} why={refused(put.error)} /> : null}
     </View>
   );
 }
@@ -286,6 +315,7 @@ function OursAlone({ line, settling, steps }: { line: OpenLine } & DraftNotesPro
   const w = closurePaperWords(locale).note;
   const land = useLanding();
   const inOrOut = useInOrOut(steps);
+  const refused = usePackRefusal();
   return (
     <NoteCard id={`line:${line.id}`} title={w.entry.title} body={w.entry.body}>
       <Acts>
@@ -302,6 +332,7 @@ function OursAlone({ line, settling, steps }: { line: OpenLine } & DraftNotesPro
           {w.takeOut}
         </Act>
       </Acts>
+      {steps.line.error && steps.line.variables.id === line.id ? <NotSaved error={steps.line.error} why={refused(steps.line.error)} /> : null}
     </NoteCard>
   );
 }
@@ -316,10 +347,12 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
   const { letter } = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
   const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
   if (pack.letter.drafting || write.isPending) return <Quiet>{w.writing}</Quiet>;
+  const unwritten = pack.letter.failed ? <Quiet>{w.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
+        {unwritten}
         <Acts>
           <Second small onPress={again}>
             {w.again}
@@ -343,7 +376,7 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
     <View>
       <Quiet>{wrote}</Quiet>
       {letter.dropped > 0 ? <Quiet>{pluralise(locale, w.dropped, letter.dropped)}</Quiet> : null}
-      {pack.letter.failed ? <Quiet>{w.failed}</Quiet> : null}
+      {unwritten}
       <Acts>
         <Act small onPress={onWords} landing="words">
           {w.change}

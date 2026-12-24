@@ -37,7 +37,7 @@ export function TabBar({ facts, opened, onOpen, scroller, small = false, onUnfol
           return (
             <Tab
               key={space.id}
-              to={!on && space.last ? space.last : { href: space.href, onPress: top ? () => scroller.current?.scrollTo({ y: 0, animated: !still }) : undefined }}
+              to={!on && space.last ? space.last : { href: space.href, before: top ? () => scroller.current?.scrollTo({ y: 0, animated: !still }) : undefined }}
               words={space.words}
               icon={space.icon}
               on={on}

@@ -42,6 +42,7 @@ export const scopePageAr: typeof scopePageEn = {
     from: { deputy: 'صاغه النائب', code: 'مأخوذ من العقد' },
     confirmed: { zero: 'لم يُؤكَّد أي فحص', one: 'أُكّد فحص واحد', two: 'أُكّد فحصان', few: 'أُكّدت {count} فحوص', many: 'أُكّد {count} فحصًا', other: 'أُكّد {count} فحص' },
     setAside: 'استبعاد',
+    asideDone: 'استُبعد',
   },
   notBegun: 'المعايير، والفحوص، والتسليم، والقبول: لم تبدأ أي من الخطوات الأربع لأي مُخرَج.',
   board: {

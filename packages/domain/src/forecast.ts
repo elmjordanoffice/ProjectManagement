@@ -6,7 +6,8 @@
  * 1. If the rest goes to plan: the Schedule as "Move unfinished work to after today" would set it
  *    (UX-40, `moveUnfinishedWork`), in memory. The key date's finish there is the earliest date.
  * 2. The pace so far: of the work free to go ahead (done, under way, or waiting for nothing
- *    unfinished), the days of work done against the days of work the baseline planned by today.
+ *    unfinished), the days of work done against the days of work the baseline planned by today,
+ *    counting none from before the task was free: the first step counts that delay (E180).
  * 3. At the pace so far: the working days left to the earliest date, divided by the pace and rounded
  *    up, counted from the working day after today, give the likely date.
  * 4. The latest date is the likely date in this first version: nothing yet measures how much the
@@ -69,6 +70,13 @@ export interface ScheduleTaskEvidence {
    * forecast reads it in place of a forecast (case `finished`).
    */
   finishedOn?: string | null;
+  /** The day work on it began: its progress first rose from nothing. Null or absent while it hasn't, or where no day is recorded. */
+  startedOn?: string | null;
+  /**
+   * The day it came to count as done, there only where that isn't `finishedOn`: a milestone delivered on one day counts once its
+   * party accepted it or a manager marked it (E164), and what waits for it is free to go ahead from then. Null where none is recorded.
+   */
+  countedDoneOn?: string | null;
   /** The day its party accepted it, or it counted as accepted: a later day of its own, said beside the day it was done and never counted as our lateness. */
   acceptedOn?: string | null;
   /** The day it was delivered, while it waits for its party (`isDelivered` in trouble.ts): it is not done, and no reason counts its date as missed. */
@@ -201,9 +209,39 @@ export function keyTaskOf(evidence: Pick<ScheduleEvidence, 'tasks' | 'finishesOn
 }
 
 /**
+ * The working days a task has been free to go ahead by the start of today (E180, docs/reports-and-sponsor.md section 6.1): those since
+ * the last thing it waited for was done, or since it was begun where that came first. A task that waits for nothing always was. The
+ * links are those of `waitingOn`: a finish-to-start one waits for the work before to be done, a start-to-start one for it to begin.
+ *
+ * Where no day is recorded for what it waited for, work not begun counts no day: nothing says how long it has been free, and it is
+ * never blamed for that. Work that was under way when its record began (an import, a conversion) counts as it was planned.
+ */
+function freeDaysOf(evidence: ScheduleEvidence, today: string, calendar: Calendar): (task: ScheduleTaskEvidence) => number {
+  const byId = new Map(evidence.tasks.map((t) => [t.id, t]));
+  const parents = new Set(evidence.tasks.map((t) => t.parentId));
+  // The day itself is not one of them: the plan starts work on the working day after what it waits for, too.
+  const since = (day: string) => Math.max(0, calendar.workdaysBetween(calendar.nextWorkday(day), today));
+  const letGo = new Map<string, (string | null)[]>();
+  for (const l of evidence.links) {
+    const before = byId.get(l.predecessorId);
+    if (!before || parents.has(before.id) || (l.type !== 'FS' && l.type !== 'SS')) continue;
+    const doneOn = before.status !== 'done' ? null : before.countedDoneOn !== undefined ? before.countedDoneOn : (before.finishedOn ?? null);
+    letGo.set(l.successorId, [...(letGo.get(l.successorId) ?? []), l.type === 'SS' ? (before.startedOn ?? doneOn) : doneOn]);
+  }
+  return (task) => {
+    const begun = task.startedOn ? since(task.startedOn) : null;
+    const underWayBefore = begun === null && task.percentComplete > 0;
+    const freed = (letGo.get(task.id) ?? []).map((day) => (day ? since(day) : underWayBefore ? Infinity : 0));
+    return Math.max(begun ?? 0, Math.min(Infinity, ...freed));
+  };
+}
+
+/**
  * The pace so far over the work free to go ahead, in hundredths of a day of work done and whole days
  * of work planned (each task's percent complete times its duration, against the baseline's plan at
- * the start of today). Tasks added after the baseline have no planned work and are left out. `counts`,
+ * the start of today, or the days it has been free to go ahead when those are fewer). The limit holds
+ * for work under way and done too, or starting or finishing what was just freed would lower the pace.
+ * Tasks added after the baseline have no planned work and are left out. `counts`,
  * when given, keeps the tasks the pace is measured over: on a Mixed project, the step-by-step tasks
  * only (docs/delivery-and-agile.md section 17.3).
  */
@@ -214,6 +252,7 @@ export function paceSoFar(evidence: ScheduleEvidence, moved: MoveResult, today: 
   const waits = waitingOn(moved.tasks, moveInputOf(evidence, today, calendar).links, order);
   const leaves = moved.before.tasks.filter((t) => !t.summary && counts(t.id));
   const byId = new Map(evidence.tasks.map((t) => [t.id, t]));
+  const freeDays = freeDaysOf(evidence, today, calendar);
   let doneHundredths = 0;
   let plannedDays = 0;
   for (const leaf of leaves) {
@@ -223,7 +262,7 @@ export function paceSoFar(evidence: ScheduleEvidence, moved: MoveResult, today: 
     if (!span || !free) continue;
     doneHundredths += Math.round(task.percentComplete) * task.duration;
     // plannedPercentAt gives whole working days of the baseline's span as a percent; back to days, exactly.
-    plannedDays += Math.round((plannedPercentAt(span, today, calendar) * span.duration) / 100);
+    plannedDays += Math.min(Math.round((plannedPercentAt(span, today, calendar) * span.duration) / 100), freeDays(task));
   }
   return { doneHundredths, plannedDays };
 }

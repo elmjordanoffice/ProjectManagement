@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { clausePlace, documentsPageWords, isolate, pluralise, saysLine } from '@almodeer/i18n';
-import { Act, Acts, Loading, NotLoaded, useLook, Words, type Press } from '../kit';
+import { Act, Acts, Loading, NotLoaded, useFound, useLook, Words, type Press } from '../kit';
 import { Speaks } from '../kit/look';
 import { Cover, FiledRow, placesOf } from '../kit/sheet';
 import { clauseHref } from '../contract/clauses';
@@ -46,13 +46,20 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
   const byName = named(files, term);
   const places = said.reduce((n, h) => n + placesOf(h.text, term).length, 0);
   const none = !search.isFetching && !said.length && !wrote.length && !byName.length;
+  const titles = {
+    said: said.length ? saysLine(locale, term, new Set(said.map((h) => h.file.id)).size, places, said.every((h) => h.file.item.type === 'source')) : null,
+    wrote: wrote.length ? pluralise(locale, w.found.records, wrote.length, { word: isolate(term) }) : null,
+    named: byName.length ? pluralise(locale, w.found.named, byName.length, { word: isolate(term) }) : null,
+  };
+  const nothing = w.found.none.replace('{word}', isolate(term));
+  useFound(term, search.isFetching || search.isError ? null : Object.values(titles).filter(Boolean).join('. ') || nothing, '');
   const row = (key: string, i: number, body: React.ReactNode) => (
     <View key={key} role="listitem" style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
       {body}
     </View>
   );
-  const part = (title: string, rows: React.ReactNode[]) =>
-    rows.length ? (
+  const part = (title: string | null, rows: React.ReactNode[]) =>
+    title ? (
       <View>
         <Words as="name" heading={2} style={{ marginBottom: 2 }}>
           {title}
@@ -62,9 +69,9 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
     ) : null;
   const cover = (f: Held) => () => <Cover {...of.cover(f)} photo={f.photo} width={56} />;
   return (
-    <View aria-live="polite" aria-busy={search.isFetching} style={{ marginTop: 28, gap: 32 }}>
+    <View aria-busy={search.isFetching} style={{ marginTop: 28, gap: 32 }}>
       {part(
-        saysLine(locale, term, new Set(said.map((h) => h.file.id)).size, places, said.every((h) => h.file.item.type === 'source')),
+        titles.said,
         said.map((h, i) =>
           row(
             h.id,
@@ -77,7 +84,7 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
         ),
       )}
       {part(
-        pluralise(locale, w.found.records, wrote.length, { word: isolate(term) }),
+        titles.wrote,
         wrote.map((h, i) =>
           row(
             h.id,
@@ -89,11 +96,11 @@ export function Found({ words, of, files, open, onClear }: { words: string; of: 
         ),
       )}
       {part(
-        pluralise(locale, w.found.named, byName.length, { word: isolate(term) }),
+        titles.named,
         byName.map((f, i) => row(f.id, i, <FiledRow cover={cover(f)} name={f.name} record={f.record} notes={[f.what]} to={open(f)} />)),
       )}
       {search.isError && !search.data ? <NotLoaded error={search.error} onRetry={() => void search.refetch()} /> : null}
-      {!none || search.isError ? null : <Words as="name" heading={2}>{w.found.none.replace('{word}', isolate(term))}</Words>}
+      {!none || search.isError ? null : <Words as="name" heading={2}>{nothing}</Words>}
       {search.isFetching && !said.length && !wrote.length && !byName.length ? <Loading blocks={[{ kind: 'rows', count: 3 }]} /> : null}
       <Acts>
         {everywhere ? <Act onPress={() => everywhere(typed)}>{w.found.every}</Act> : null}

@@ -71,8 +71,11 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
     },
     meta: { saysWhy: true },
   });
-  const working = ask.isPending || answer.data?.state === 'working';
+  const waits = askId !== null && (!answer.data || answer.data.state === 'working');
+  const working = ask.isPending || (waits && !answer.isError);
   const failed = !working && (answer.data?.state === 'failed' || !!ask.error);
+  // The question was taken, and what became of it couldn't be read.
+  const lost = waits && !working && !failed;
   const words = request.trim();
   const send = () => words && !working && ask.mutate(words);
   const choose = () => setOpen('form');
@@ -104,6 +107,8 @@ function Builder({ catalogue }: { catalogue: Catalogue }) {
           <View role="alert" style={{ marginTop: 12 }}>
             <Words>{c.ask.failed}</Words>
           </View>
+        ) : lost ? (
+          <NotLoaded error={answer.error} onRetry={() => void answer.refetch()} />
         ) : null}
       </Tile>
       {refused ? <Refusal refusals={answered.refusals as RefusalForWords[]} outdated={false} onChange={choose} /> : null}

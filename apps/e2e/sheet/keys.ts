@@ -646,6 +646,60 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'table: everything that waits is confirmed at its own head, which says there what stopped it',
+    story: 'p3-register/unconfirmed',
+    width: 1440,
+    run: async (page, lang) => {
+      const head = page.locator('main [role=rowheader]', { hasText: pick(lang, 'To confirm', 'بانتظار التأكيد') });
+      const all = head.getByRole('button', { name: pick(lang, 'Confirm all', 'تأكيد') });
+      await all.focus();
+      await page.keyboard.press('Enter');
+      const why = head.getByRole('alert');
+      await why.waitFor({ timeout: 3000 }).catch(() => undefined);
+      if (!(await why.count())) return 'nothing says that it was refused';
+      return (await focused(page)).name === asWritten((await all.textContent()) ?? '') ? null : `the keyboard is on "${(await focused(page)).name}"`;
+    },
+  },
+  {
+    name: 'table: a row that opens nothing is gone past with the arrows and is no button',
+    story: 'p3-team/tableGone',
+    width: 1440,
+    run: async (page) => {
+      const table = page.getByRole('table');
+      const row = table.locator('[data-row]', { hasText: 'Printed user guides' });
+      if (await table.getByRole('button', { name: 'Printed user guides' }).count()) return 'it is offered as a button';
+      const at = await row.getAttribute('data-row');
+      await table.locator('[data-row]').first().focus();
+      const names = await table.locator('[data-row]').evaluateAll((all) => all.map((one) => one.getAttribute('data-row')));
+      for (const [i, id] of names.entries()) {
+        const on = await page.evaluate(() => document.activeElement?.getAttribute('data-row'));
+        if (on !== id) return `the arrow came to "${on}" and not to "${id}"`;
+        if (i < names.length - 1) await page.keyboard.press('ArrowDown');
+      }
+      return names.indexOf(at) >= 0 ? null : 'the row isn’t there';
+    },
+  },
+  {
+    name: 'comments: Reply takes the keyboard to where it is written, and a press with nothing written does too',
+    story: 'p3-decision/discussed',
+    width: 390,
+    run: async (page, lang) => {
+      const thread = page.getByTestId('comment-thread');
+      const press = async (name: string) => {
+        await thread.getByRole('button', { name, exact: true }).focus();
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(100);
+        return focused(page);
+      };
+      const reply = pick(lang, 'Your reply to Hana Aziz', 'ردّك على Hana Aziz');
+      const bare = (on: { name: string }) => asWritten(on.name).replace(/[\u2066-\u2069]/g, '');
+      const first = await press(reply);
+      if (first.tag !== 'TEXTAREA' || bare(first) !== reply) return `Reply leaves the keyboard on "${first.name}"`;
+      const again = await press(pick(lang, 'Reply', 'ردّ'));
+      return again.tag === 'TEXTAREA' ? null : `the button with nothing to send leaves it on "${again.name}"`;
+    },
+  },
+  {
     name: 'table: its rows are one stop, the arrows go from row to row and along one to what can be changed, and Escape back to its name',
     story: RISKS,
     width: 1440,
@@ -1104,7 +1158,12 @@ async function main() {
   try {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word))).filter((_, at) => mine(at))) {
       for (const lang of ['en', 'ar'] as const) {
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
+        if (page instanceof Error) {
+          // What is wrong in one story is said, and the others are still asked.
+          done([`${check.name} (${lang}): ${page.message.split('\n')[0]!}`]);
+          continue;
+        }
         page.setDefaultTimeout(5000);
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         done(wrong ? [`${check.name} (${lang}): ${wrong}`] : []);

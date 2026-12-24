@@ -22,6 +22,15 @@ export function waitingParts(page: ManagerPage): string[] {
   return page.doc.sections.flatMap((s) => (s.key && waits.has(s.key) ? [s.key] : []));
 }
 
+/** What became of what a part was written from. */
+function stateAt(page: ManagerPage, key: string): 'gone' | 'changed' | null {
+  const states = page.sources.filter((s) => s.under === key).map((s) => s.state);
+  return (['gone', 'changed'] as const).find((state) => states.includes(state)) ?? null;
+}
+
+/** Whether a card offers to compose it again, and says how that went. */
+export const offersAgain = (page: ManagerPage): boolean => page.sources.some((s) => stateAt(page, s.under) === 'changed');
+
 export function useDraftNotes({ page, steps, isManager, manager, readOnly }: { page: ManagerPage; steps: Steps; isManager: boolean; manager: string | null; readOnly: boolean }): (key: string) => PartNote | undefined {
   const { locale } = useLook();
   const w = outgoingPageWords(locale).note;
@@ -29,9 +38,9 @@ export function useDraftNotes({ page, steps, isManager, manager, readOnly }: { p
   if (page.status !== 'draft' || readOnly) return () => undefined;
   const from = page.doc.sections.find((s) => s.key === 'basis' || s.key === 'milestone')?.key;
   return (key) => {
-    const states = page.sources.filter((s) => s.under === key).map((s) => s.state);
-    if (states.includes('gone')) return { asks: true, words: <Gone id={key} /> };
-    if (states.includes('changed')) return { asks: true, words: <Changed id={key} steps={steps} /> };
+    const state = stateAt(page, key);
+    if (state === 'gone') return { asks: true, words: <Gone id={key} /> };
+    if (state === 'changed') return { asks: true, words: <Changed id={key} steps={steps} /> };
     if (key === 'amount' && page.methodChoice) return { asks: true, words: <TwoSums choice={page.methodChoice} steps={steps} isManager={isManager} manager={manager} /> };
     if (key === from)
       return {
@@ -43,7 +52,7 @@ export function useDraftNotes({ page, steps, isManager, manager, readOnly }: { p
       };
     // A note stands in the request itself, so the way to change it is beside it. Until there is one, the way to add it is beside the end.
     if (key === (page.note ? 'note' : 'signature')) {
-      const line = <OwnNote page={page} steps={steps} onWrite={() => setWriting(true)} />;
+      const line = <OwnNote page={page} steps={steps} writing={writing} onWrite={() => setWriting(true)} />;
       const form = <NoteForm page={page} steps={steps} onDone={() => setWriting(false)} />;
       return { words: <InPlace open={writing} form={form} line={line} />, ...(writing ? { over: form } : {}) };
     }
@@ -72,24 +81,17 @@ function Card({ id, title, body, children }: { id: string; title: string; body: 
   );
 }
 
-function Changed({ id, steps: { again, problem, why } }: { id: string; steps: Steps }) {
+function Changed({ id, steps: { again, why } }: { id: string; steps: Steps }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
   return (
     <Card id={id} title={w.note.changed.title} body={w.note.changed.body}>
       <Acts>
-        <Second small waiting={again.isPending} onPress={() => again.mutate(undefined, { onSuccess: (ok) => ok && tell(w.told.again) })}>
+        <Second small waiting={again.isPending} onPress={() => again.mutate(undefined, { onSuccess: () => tell(w.told.again) })}>
           {w.note.changed.go}
         </Second>
       </Acts>
-      {problem ? (
-        <View role="alert" style={{ marginTop: 8 }}>
-          <Words as="note" weight="600">
-            {problem}
-          </Words>
-        </View>
-      ) : null}
       {again.error ? <NotSaved error={again.error} why={why(again.error)} /> : null}
     </Card>
   );
@@ -127,12 +129,12 @@ function TwoSums({ choice, steps: { edit, why }, isManager, manager }: { choice:
           onAnswer={(method) => edit.mutate({ method })}
         />
       ) : null}
-      {edit.error ? <NotSaved error={edit.error} why={why(edit.error)} /> : null}
+      {edit.error && edit.variables.method ? <NotSaved error={edit.error} why={why(edit.error)} /> : null}
     </Card>
   );
 }
 
-function OwnNote({ page, steps: { edit }, onWrite }: { page: ManagerPage; steps: Steps; onWrite: () => void }) {
+function OwnNote({ page, steps: { edit, why }, writing, onWrite }: { page: ManagerPage; steps: Steps; writing: boolean; onWrite: () => void }) {
   const { letters, locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
@@ -161,6 +163,8 @@ function OwnNote({ page, steps: { edit }, onWrite }: { page: ManagerPage; steps:
           </Act>
         ) : null}
       </Acts>
+      {/* While it is being written, the form says what became of it. */}
+      {edit.error && edit.variables.note === '' && !writing ? <NotSaved error={edit.error} why={why(edit.error)} /> : null}
     </View>
   );
 }
@@ -179,8 +183,7 @@ function NoteForm({ page, steps: { edit, why }, onDone }: { page: ManagerPage; s
     edit.mutate(
       { note: words.trim() },
       {
-        onSuccess: (ok) => {
-          if (!ok) return;
+        onSuccess: () => {
           tell(words.trim() ? w.told.saved : w.told.out);
           done();
         },

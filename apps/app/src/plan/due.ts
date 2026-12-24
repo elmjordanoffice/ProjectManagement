@@ -10,9 +10,11 @@
 import type { Delivered } from '@almodeer/domain';
 import { contractDateText, deliveredText, doneText, interpolate, type Locale, type Messages } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
-import type { DetailPart } from '../commitments/DetailLine';
 import type { PlanSnapshot, PlanTask } from './data';
 import { day, durationToFinish } from './format';
+
+/** One of a row's details; `late` marks the one that says what is wrong. */
+export type DetailPart = string | { text: string; late: boolean } | null | false | undefined;
 
 type Words = { due: string; planned: string; plannedOnly: string; wasPlanned: string; wasPlannedOnly: string };
 

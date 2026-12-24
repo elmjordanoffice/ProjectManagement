@@ -60,6 +60,7 @@ export const sponsorEn = {
     label: 'A note beside the status',
     readers: 'The co-manager, the team, the sponsor and observers on this project can read this.',
     write: 'Add the note',
+    added: 'Note added',
     tooLong: 'A note holds up to 500 characters.',
   },
   /** Comments on a subject (section 11.2). */
@@ -70,10 +71,14 @@ export const sponsorEn = {
     none: 'No comment yet.',
     label: 'Your comment',
     add: 'Comment',
+    added: 'Comment added',
     reply: 'Reply',
     replyLabel: 'Your reply to {name}',
     replyingTo: 'Replying to {name}',
     cancelReply: 'Cancel the reply',
+    /** Beside the button while nothing is written. */
+    first: 'Write your comment first.',
+    replyFirst: 'Write your reply first.',
     meta: '{name}, {date}',
     readers: {
       status: 'The project manager, the co-manager, the team and the sponsor can read this.',
@@ -102,11 +107,16 @@ export const sponsorEn = {
     down: plural({ one: 'Owners say 1 commitment is at risk or will miss, fewer than last week.', other: 'Owners say {count} commitments are at risk or will miss, fewer than last week.' }),
     same: plural({ one: 'Owners say 1 commitment is at risk or will miss, as many as last week.', other: 'Owners say {count} commitments are at risk or will miss, as many as last week.' }),
     none: 'No owner says that a commitment is at risk or will miss, this week or last week.',
-    point: plural({ one: 'Week of {date}: 1 at risk or will miss, its owner says', other: 'Week of {date}: {count} at risk or will miss, their owners say' }),
-    summary: 'One point a week, from the week of {first} to this week.',
-  },
-  /** The drawing of the project's confidence. */
-  visuals: {
-    today: 'Today',
+    /** None now; the count is last week's. */
+    gone: plural({ one: 'No owner says that a commitment is at risk or will miss. Last week 1 was.', other: 'No owner says that a commitment is at risk or will miss. Last week {count} were.' }),
+    /** The drawing as it is heard: each count with the week it begins in. */
+    heard: 'By week: {counts}.',
+    from: plural({ other: '{count} from the week of {date}' }),
+    noneFrom: 'none from the week of {date}',
+    now: plural({ other: '{count} this week' }),
+    noneNow: 'none this week',
+    thisWeek: 'This week',
+    /** Under how few check-ins there are, while there is nothing to draw. */
+    starts: 'The weeks are drawn once there are check-ins in three of them.',
   },
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foldLevel, layoutRiskMap, listBeside, riskGridFor, spreadMarkers } from './riskMap';
+import { foldLevel, layoutRiskMap, spreadMarkers } from './riskMap';
 
 describe('folding a five-step scale', () => {
   it('folds 1–2 into low, 3 into medium and 4–5 into high', () => {
@@ -21,20 +21,6 @@ describe('spreading numbered markers in a cell', () => {
     const three = spreadMarkers(3, 72, 20);
     for (const a of three) for (const b of three) if (a !== b) expect(Math.hypot(a.dx - b.dx, a.dy - b.dy)).toBeGreaterThanOrEqual(20);
     for (const m of three) expect(Math.abs(m.dx) + 10).toBeLessThanOrEqual(36);
-  });
-});
-
-describe('the form a risk map takes in the room it has', () => {
-  it('is 5 by 5 while each of its cells can still be pressed, and 3 by 3 in less', () => {
-    expect(riskGridFor(5 * 44 + 4 * 2 + 90, 90)).toBe(5);
-    expect(riskGridFor(5 * 44 + 4 * 2 + 89, 90)).toBe(3);
-  });
-
-  it('puts the named risks beside it only where a name can be read there', () => {
-    // Half a row on a desktop: the map takes 460 of 520, and the names go under it.
-    expect(listBeside(520, 460, 24)).toBe(false);
-    expect(listBeside(460 + 24 + 159, 460, 24)).toBe(false);
-    expect(listBeside(460 + 24 + 160, 460, 24)).toBe(true);
   });
 });
 

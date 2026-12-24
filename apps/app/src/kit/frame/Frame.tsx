@@ -188,7 +188,7 @@ function SkipLink() {
   if (!isWeb) return null;
   return (
     <Target
-      to={{ href: '#main', onPress: () => document.getElementById('main')?.focus() }}
+      to={{ href: '#main', before: () => document.getElementById('main')?.focus() }}
       onFocus={() => setOn(true)}
       onBlur={() => setOn(false)}
       style={{ position: 'absolute', zIndex: 40, top: 12, start: 12, minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: corners.choice, backgroundColor: c.raised, boxShadow: float, opacity: on ? 1 : 0, transform: [{ translateY: on ? 0 : -80 }] }}

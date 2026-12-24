@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { useRouter, type Href } from 'expo-router';
 import type { TileSize } from '@almodeer/tokens';
 import type { Matter } from '@almodeer/domain';
-import { CardStack, NotSaved, Tile, useLook, type Press, type StackCard } from '../../kit';
+import { CardStack, NotSaved, Tile, useFollow, useLook, type StackCard } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { asideOf, isAside } from '../aside';
 import { useDayPage, useSays } from '../day';
@@ -13,17 +12,15 @@ interface Stacked extends Omit<StackCard, 'answers'> {
   answers: { id: string; words: string; press: () => void }[];
 }
 
-const pressed = (to: Press): void => to.onPress?.();
-
 function useCard(): (matter: Matter) => Stacked {
   const { locale, m } = useLook();
-  const router = useRouter();
+  const press = useFollow();
   const { acts, go, open, say, today, visit } = useDayPage();
   const says = useSays();
   return (matter) => {
     const heading = spoken(says(matter));
     const later = matter.parts.length ? [{ id: 'later', words: say.notNow.act, press: () => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) })) }] : [];
-    const to = (words: string, href: string) => ({ id: 'open', words, press: () => router.push(href as Href) });
+    const to = (words: string, href: string) => ({ id: 'open', words, press: () => press(go({ href })) });
     if (matter.kind === 'look_back') {
       const { decisionId, question } = matter.decision;
       return { id: matter.key, words: question, note: heading, answers: [to(say.matter.openDecision, `/run/decisions/${decisionId}`), ...later] };
@@ -39,7 +36,7 @@ function useCard(): (matter: Matter) => Stacked {
       words: about ?? heading,
       note: [...(about ? [heading] : []), ...(reminded ? [reminded.words] : note.map((n) => n.words))].join('. '),
       answers: [
-        ...does.slice(0, 1).map(({ words: does, opens }) => ({ id: 'open', words: does, press: () => ('form' in opens ? open(opens.form === 'value' ? { value: opens.benefitId } : opens.form) : pressed(go(opens))) })),
+        ...does.slice(0, 1).map(({ words: does, opens }) => ({ id: 'open', words: does, press: () => ('form' in opens ? open(opens.form === 'value' ? { value: opens.benefitId } : opens.form) : press(go(opens))) })),
         ...(remind && !reminded ? [{ id: 'remind', words: say.matter.remind, press: () => void visit.act(`${matter.key}:reminded`, async () => ({ words: say.matter.reminded, still: true, undo: await acts.remind(remind) })) }] : []),
         ...later,
       ],

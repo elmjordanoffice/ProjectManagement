@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLook } from '../kit/look';
-import { Act, Field, useGrows, useLanding, usePlace } from '../kit/parts';
+import { Act, Field, useGrows, useLanding, usePlace, useTell } from '../kit/parts';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { useRefreshSprints } from '../sprints/data';
@@ -26,6 +26,7 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
   const refresh = useRefreshSprints();
   const grows = useGrows();
   const land = useLanding();
+  const tell = useTell();
   const place = `typed:${label}`;
   const [open, setOpen] = useState(false);
   const [line, setLine] = useState('');
@@ -36,7 +37,7 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
     const next = line.trim();
     if (!next) return;
     setLine('');
-    lines.put(next, () => add(next).then(refresh));
+    lines.put(next, () => add(next).then(() => (tell(records.added), refresh())));
   };
   const close = () =>
     grows(() => {

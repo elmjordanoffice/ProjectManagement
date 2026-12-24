@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { commentReaders, milestonesTitle, noteMeta, riskLines, sponsorFinishLine, sponsorStatusSentence, trendTitle } from './sponsorWords';
+import { commentReaders, milestonesTitle, noteMeta, riskLines, sponsorFinishLine, sponsorStatusSentence, trendHeard, trendTitle } from './sponsorWords';
 import { updatedLine, type ForecastForWords } from './reportingWords';
 
 describe('the sponsor’s list of projects', () => {
@@ -132,5 +132,13 @@ describe('the sponsor’s home', () => {
     expect(trendTitle('ar', [{ count: 3 }, { count: 1 }])).toBe('التزام واحد يقول المسؤولون عنه إنه في خطر أو سيتأخر، أقل من الأسبوع الماضي.');
     expect(trendTitle('ar', [{ count: 1 }, { count: 4 }])).toBe('4 التزامات يقول المسؤولون عنها إنها في خطر أو ستتأخر، أكثر من الأسبوع الماضي.');
     expect(trendTitle('en', [{ count: 0 }, { count: 0 }])).toBe('No owner says that a commitment is at risk or will miss, this week or last week.');
+    expect(trendTitle('en', [{ count: 2 }, { count: 0 }])).toBe('No owner says that a commitment is at risk or will miss. Last week 2 were.');
+    expect(trendTitle('ar', [{ count: 2 }, { count: 0 }])).toBe('لا التزام يقول المسؤولون عنه إنه في خطر أو سيتأخر، وكان في الأسبوع الماضي التزامان.');
+  });
+
+  it('the trend is heard as each count and the week it begins in, once', () => {
+    const points = [['2027-02-14', 0], ['2027-02-21', 0], ['2027-02-28', 1], ['2027-03-07', 3]].map(([weekOf, count]) => ({ weekOf: String(weekOf), count: Number(count) }));
+    expect(trendHeard('en', points, [0, 2, 3])).toBe('By week: none from the week of 14 February 2027, 1 from the week of 28 February 2027 and 3 this week.');
+    expect(trendHeard('ar', points, [0, 2, 3])).toBe('بالأسابيع: لا التزام من أسبوع 14 فبراير 2027، التزام واحد من أسبوع 28 فبراير 2027 و3 التزامات هذا الأسبوع.');
   });
 });

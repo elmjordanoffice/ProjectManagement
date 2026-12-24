@@ -4,6 +4,7 @@ import type { ExportAsked } from '../registers/ExportPanel';
 import type { KeptKey } from '../lib/local';
 import type { ClauseAt } from '../registers/clauseAt';
 import type { Back, Keep } from '../registers/useSaid';
+import type { Asked } from '../ui/untilHere';
 import type { BenefitItem, BenefitPage, ImportPreview, ImportsData } from './data';
 import type { Kind } from './recording';
 
@@ -88,6 +89,8 @@ export interface BenefitSeen extends Omit<BenefitPage, 'benefit'> {
   benefit: BenefitRow;
   /** Its record in the register: its description, who else is named, and its words to change. */
   entry: Entry | null;
+  /** The record couldn't be read, so nothing of the benefit's words can be changed yet. */
+  entryLost?: Asked | null;
   /** Where its words are written. */
   written: readonly ClauseAt[];
   owner: Answerer | null;
