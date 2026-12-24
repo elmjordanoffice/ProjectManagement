@@ -245,6 +245,8 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **Words in a drawing** never lie on each other, and a window pulled quickly to a new width shows what one opened there shows. `pnpm words` in `apps/e2e` reads where every word stands in every drawing of dates, people and work, and in every part of a tile (section 15): from 1240 to 320 wide, in both languages, at the usual text and at twice it, then after quick pulls across the edges between a phone, a tablet and a desktop.
 
+**What opens and goes** is stepped frame by frame by `pnpm smooth` in `apps/e2e` (section 7).
+
 **By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes. It also finds the first action of every page of tiles on a phone whose browser takes the most of its window (section 15.1, rule 7).
 
 **Nothing lies in a pane but plain patches:** the place you are in, a field, and what is under a pointer.
@@ -307,6 +309,7 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | A panel on a computer or a tablet | 380 ms | 300 ms | 28 points and from 97% of its size; all there by 45% of the way, gone by 70% |
 | A phone's sheet | 440 ms | 360 ms, or as fast as the finger | From below, whole; what is behind it dims with it |
 | A menu, the search, a source's card | 300 ms | 220 ms | From 94% of its size, from its button's corner |
+| A message | 360 ms | 280 ms | 16 points up, from under its place |
 | A fold in a list or a card | 320 ms | 260 ms | What is under it moves out of its way; what opens fades in from 6 points above |
 
 - Skeletons pulse gently (opacity 0.6 ↔ 1, 1.2 s); with reduced motion they are still.

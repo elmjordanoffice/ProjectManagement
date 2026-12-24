@@ -26,12 +26,14 @@ import { progress as progressKind } from '../lib/instant/kinds/progress';
 import { taskDates } from '../lib/instant/kinds/taskDates';
 import { useChanges } from '../lib/instant/Provider';
 import type { Ref, UndoStep } from '../lib/instant/undo';
+import { vibrate } from '../kit/vibrate';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { UndoRefused, useInstant, useSteps } from '../state/history';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { calendarOf, recordedProgress, refreshFromPlan, type PlanLink, type PlanSnapshot, type PlanTask } from './data';
 import { readPredecessors } from './format';
+import { meets } from './recorded';
 import { outdentKeepsRows, sequenceLinks, shiftedStarts, tasksIn, topMost } from './selection';
 import type { ImportPlan } from './transferFiles';
 import { useSaid } from './said';
@@ -634,7 +636,11 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
         return ok !== null;
       },
 
-      setProgress: (task, change) => ({ undo: instant(progressKind, { taskId: task.id, ...change }, task.version).undo }),
+      setProgress: (task, change) => {
+        const { undo, done } = instant(progressKind, { taskId: task.id, ...change }, task.version);
+        if (meets(task, change)) void done.then(({ standing }) => standing === 'saved' && vibrate('met'));
+        return { undo };
+      },
 
       setDates: (task, { start, duration }) => {
         const { undo, done, stands } = instant(taskDates, { taskId: task.id, ...(start === undefined ? {} : { start }), ...(duration === undefined ? {} : { duration }) }, task.version);
@@ -793,6 +799,7 @@ export function PlanActionsProvider({ children }: { children: ReactNode }) {
             ),
         );
         if (!done) return false;
+        if (tasks.some((x) => meets(x, { status }))) vibrate('met');
         say(pluralise(t.locale, t.m.plan.bulk.statusSet, tasks.length, { status: t.m.plan.bulk.statuses[status] }), done.id);
         return true;
       },

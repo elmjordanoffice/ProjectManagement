@@ -33,7 +33,7 @@ export const progress: Kind<ProgressInput, AppRouterOutputs['tasks']['updateProg
     const task = plan.tasks.find((t) => t.id === taskId);
     return task ? { version: task.version, set: recordedProgress(task) } : null;
   },
-  send: (client, input, version) => client.tasks.updateProgress.mutate({ ...input, version }),
+  send: (client, input, version, how) => client.tasks.updateProgress.mutate({ ...input, version }, how),
   reached: ({ version }) => version,
   back: (plan, { taskId }) => {
     const task = plan.tasks.find((t) => t.id === taskId);
