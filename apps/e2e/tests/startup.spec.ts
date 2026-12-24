@@ -119,7 +119,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(page.getByText('The registers are started. Deputy is drafting the rest.')).toBeVisible();
   await expect(things.getByText('Deputy is drafting the registers')).toHaveCount(0, { timeout: 60_000 });
   await expect(things.getByTestId('kept-dropped-assumption')).toContainText('Kept 4, dropped 1');
-  await expect(things.getByTestId('kept-dropped-assumption')).toContainText(drawn('Hand-written test answer'));
+  await expect(things.getByTestId('kept-dropped-assumption')).toContainText(/Hand-\u2060?written test answer/);
   const waiting = things.getByRole('list', { name: /drafts to confirm$/ });
   await expect(waiting.getByRole('link', { name: /^Assumptions .*4 drafts to confirm$/ })).toBeVisible();
   await expect(waiting.getByRole('link', { name: /^Risks .*5 drafts to confirm$/ })).toBeVisible();
