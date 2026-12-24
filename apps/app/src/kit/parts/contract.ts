@@ -40,6 +40,8 @@ export interface HeadingProps {
   size?: 'title' | 'name';
   end?: ReactNode;
   id?: string;
+  /** The place `useLanding` leads to, for a press elsewhere that opens this part. */
+  landing?: string;
 }
 
 /** `useTell`: the one live line. It says what changed once the page has settled, in the reader's language unless the words are in another. */

@@ -29,7 +29,17 @@ export const archivePageEn = {
     lessons: 'Open the lessons',
     open: 'Open {name}',
     more: plural({ one: '1 more', other: '{count} more' }),
+    /** To where each is named, from the sentence that counts them. */
+    which: plural({ one: 'See which', other: 'See which {count}' }),
   },
+  /** What a check that names several papers is called over them. */
+  several: {
+    plan_not_approved: 'Plans never approved',
+    acceptance_missing: 'Milestones with no acceptance',
+    signed_copy_missing: 'Signed copies to add',
+    outgoing_unsent: 'Documents never sent',
+    items_open: 'Items to hand on',
+  } as Partial<Record<string, string>>,
   answer: 'Answer with a reason',
   answerSaid: 'Answer with a reason: {check}',
   answered: 'Answered by {name}: {reason}',
