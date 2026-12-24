@@ -7,9 +7,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { CONVERSATION_LIMITS, type MessageFileKind } from '@almodeer/domain';
-import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
-import { orgHeaders } from '../lib/trpc';
+import { sendForm } from '../lib/send';
 import { draftAt, writeDraft } from '../task/drafts';
 import type { Named } from './naming';
 
@@ -82,9 +81,8 @@ export async function upload(projectId: string, channelId: string | null, picked
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   if (channelId) form.append('channel', channelId);
   try {
-    const response = await fetch(`${API_URL}/api/projects/${projectId}/conversation/files`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
-    const body = (await response.json().catch(() => ({}))) as Partial<Attached> & { error?: string };
-    if (response.ok && body.id && body.channelId && body.name && body.kind) return { ok: true, file: { id: body.id, channelId: body.channelId, name: body.name, size: body.size ?? 0, kind: body.kind } };
+    const { ok, body } = await sendForm<Attached>(`/api/projects/${projectId}/conversation/files`, form);
+    if (ok && body.id && body.channelId && body.name && body.kind) return { ok: true, file: { id: body.id, channelId: body.channelId, name: body.name, size: body.size ?? 0, kind: body.kind } };
     return { ok: false, why: body.error === 'too_large' ? 'tooLarge' : body.error === 'no_file' ? 'empty' : 'failed' };
   } catch {
     return { ok: false, why: 'failed' };

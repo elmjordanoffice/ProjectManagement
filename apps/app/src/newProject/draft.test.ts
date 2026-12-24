@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PickedFile } from '../lib/files';
+import { held } from '../lib/renew';
 import type { ReadContract } from './data';
 import { draftOf, emptyDraft, keepDraft, read, stop, type Draft, type File } from './draft';
 import type { ContractDetail } from './form';
@@ -23,6 +24,15 @@ const waiting = () => {
 
 describe('a project being started', () => {
   afterEach(() => keepDraft(KEY, null));
+
+  it('keeps the app from loading itself again over it, once anything of it is filled in', () => {
+    keepDraft(KEY, emptyDraft('Sarab Systems'));
+    expect(held()).toBe(false);
+    begin();
+    expect(held()).toBe(true);
+    keepDraft(KEY, null);
+    expect(held()).toBe(false);
+  });
 
   it('is read on while its page is closed, and opens at what was found', async () => {
     begin();

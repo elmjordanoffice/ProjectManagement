@@ -20,13 +20,15 @@ function tab() {
       vi.stubGlobal('document', { addEventListener: (_: string, on: typeof typing) => (typing = on) });
       vi.stubGlobal('window', { location: { reload: () => went.push('here'), assign: (address: string) => went.push(address) } });
       vi.doMock('./owner', () => ({ cacheOwner: () => owner }));
-      const { renew, loadAgain, unkept } = await import('./renew');
+      const { renew, loadAgain, unkept, held, holds } = await import('./renew');
       const drafts = await import('../task/drafts');
       return {
         went,
         renew,
         loadAgain,
         unkept,
+        held,
+        holds,
         drafts,
         type(words: string) {
           const field = new Field(words);
@@ -85,6 +87,39 @@ describe('loading the app again', () => {
     answer(new Response(JSON.stringify([{ result: { data: { json: null } } }]), { headers: { 'content-type': 'application/json' } }));
     await sent;
     expect(page.renew()).toBe(true);
+  });
+
+  it('waits for a file that is going up, to the end of the answer', async () => {
+    const page = await tab().page('layla');
+    let answer: (response: Response) => void = () => undefined;
+    let stored: (body: { id: string }) => void = () => undefined;
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+    const { sendForm } = await import('./send');
+    const sent = sendForm<{ id: string }>('/api/projects/1/documents', new FormData());
+    expect(page.renew()).toBe(false);
+    answer({ ok: true, json: () => new Promise((resolve) => (stored = resolve)) } as unknown as Response);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(page.renew()).toBe(false);
+    stored({ id: 'd' });
+    expect(await sent).toEqual({ ok: true, body: { id: 'd' } });
+    expect(page.renew()).toBe(true);
+  });
+
+  it('comes after a file that could not be sent', async () => {
+    const page = await tab().page('layla');
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+    const { sendForm } = await import('./send');
+    await expect(sendForm('/api/projects/1/documents', new FormData())).rejects.toThrow('Failed to fetch');
+    expect(page.renew()).toBe(true);
+  });
+
+  it('is left to the person while a part of the app holds what was filled in and is kept nowhere', async () => {
+    const page = await tab().page('layla');
+    let filled = true;
+    page.holds(() => filled);
+    expect([page.held(), page.renew()]).toEqual([true, false]);
+    filled = false;
+    expect([page.held(), page.renew()]).toEqual([false, true]);
   });
 
   it('is left to the person where the browser keeps nothing', async () => {

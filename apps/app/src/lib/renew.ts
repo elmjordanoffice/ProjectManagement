@@ -29,6 +29,14 @@ export function unkept(): boolean {
   return [...typed].some(({ value }) => value.trim() !== '' && !isDraft(value));
 }
 
+const parts = new Set<() => boolean>();
+/** For a part of the app that holds in this tab's memory alone what a person filled in: `something` says whether it holds any now. */
+export function holds(something: () => boolean): void {
+  parts.add(something);
+}
+/** Whether loading the app again would lose something of that kind, on whichever page the person is. */
+export const held = (): boolean => [...parts].some((something) => something());
+
 const lastTime = (): number => {
   try {
     return Number(sessionStorage.getItem(DID) ?? 0);
@@ -47,7 +55,7 @@ export function loadAgain(address?: string): void {
 
 /** Loads the app again for its new version, and says whether it does: not if it just did, and not over words or a change that would be lost. */
 export function renew(address?: string): boolean {
-  if (Date.now() - lastTime() < REST || changesGoing() || unkept() || !holdDrafts(cacheOwner())) return false;
+  if (Date.now() - lastTime() < REST || changesGoing() || held() || unkept() || !holdDrafts(cacheOwner())) return false;
   try {
     sessionStorage.setItem(DID, String(Date.now()));
   } catch {
