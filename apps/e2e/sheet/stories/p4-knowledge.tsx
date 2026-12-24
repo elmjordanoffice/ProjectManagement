@@ -71,6 +71,10 @@ export default {
   asked: page(...item('guide', { asked: { by: 'Layla Haddad', byMe: true, on: '2027-03-09' } })),
   keeper: page(...item('guide', { canEdit: true, keeper }, LINKS)),
   keeperAsked: page(...item('client_question', { canEdit: true, keeper, asked: { by: 'Omar Saleh', byMe: false, on: '2027-03-08' } })),
+  /** Whoever kept it has left: a member is told who can hand it on, and an owner hands it on. */
+  keeperLeft: page(...item('guide', { keeperLeft: true })),
+  keeperLeftOwner: page(...item('guide', { canEdit: true, keeperLeft: true })),
+  keeperLeftDue: page(...item('client_question', { canEdit: true, keeperLeft: true, due: true, asked: { by: 'Omar Saleh', byMe: false, on: '2027-03-08' } })),
   contact: page(...item('contact')),
   question: page(...item('client_question', { canEdit: true, keeper })),
   changedMeanwhile: page(...changedMeanwhile()),

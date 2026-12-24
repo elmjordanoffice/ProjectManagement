@@ -31,8 +31,12 @@ export const DRAFTS = {
   draftWords: inProject,
   request: inProject,
   requestReason: inProject,
+  /** The words of a change request's own paper. */
+  changePaper: inProject,
   excuse: inProject,
   agreedChange: inProject,
+  /** What a benefit is, and how it is measured: by the benefit and which of the two. */
+  benefit: inProject,
   benefitReason: inProject,
   /** A value of a benefit that is being recorded or corrected. */
   benefitValue: inProject,
@@ -65,6 +69,10 @@ export const DRAFTS = {
   reportFigure: inProject,
   savedReport: inProject,
   reportQuery: inProject,
+  /** When the reports of one line of the communication plan are due. */
+  reportDays: inProject,
+  /** What is written on a paper that goes out: by the paper and what of it. */
+  paper: inProject,
   /** What is said of a file: by the file and what of it. */
   file: inProject,
   budgetLine: inProject,

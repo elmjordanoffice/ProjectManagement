@@ -123,9 +123,9 @@ function useCommonActs() {
     after,
     record,
     reopen,
-    change: (entry: Entry, input: BenefitInput) =>
+    change: (entry: Entry, input: BenefitInput, version: number) =>
       // How it is measured is written among its fields, and stays as it is.
-      after(registers.correct.mutate({ entryId: entry.id, version: entry.version, entry: entryOf(input, entry), fields: { ...entry.fields, ...fieldsOf(input) }, status: entry.status, closedOn: null })),
+      after(registers.correct.mutate({ entryId: entry.id, version, entry: entryOf(input, entry), fields: { ...entry.fields, ...fieldsOf(input) }, status: entry.status, closedOn: null })),
     setAside: ({ id, version }: Pick<Entry, 'id' | 'version'>, why: string | null) => after(registers.setAside.mutate({ table: 'register_entry', id, version, reason: why })),
     excuse: async ({ key }: Pick<OpenGap, 'key'>, reason: string) => {
       await after(gaps.dismiss.mutate({ projectId, items: [{ check: LACKS, key }], reason: reason.slice(0, ENTRY_LIMITS.reason) }));

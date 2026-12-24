@@ -1098,7 +1098,9 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
   await panel.getByRole('button', { name: 'Count it as accepted' }).click();
   const counting = panelOf(page, 'From which day does it count as accepted?');
   const day = counting.getByRole('textbox', { name: 'The day' });
-  await expect(counting.getByText(/^This is your decision as the project manager\. The day is after 31\sJanuary, and not after today\.$/m)).toBeVisible();
+  // Delivered on Sunday 17 January, the client has ten working days to answer (clause 7.1), and the tenth is Sunday 31 January.
+  // The sentence stands on a line of its own under the example of a date.
+  await expect(counting.getByText(/\nThis is your decision as the project manager\. The day is after 31\sJanuary, and not after today\.$/)).toBeVisible();
   await day.fill('2027-01-31');
   await expect(counting.getByText(en.contractErrors.reviewNotEnded)).toBeVisible();
   const count = counting.getByRole('button', { name: 'Count it as accepted' });

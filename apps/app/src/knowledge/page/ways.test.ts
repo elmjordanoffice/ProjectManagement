@@ -11,7 +11,7 @@ const lesson = (of: Partial<OrgLesson>): OrgLesson => ({
   whatHappened: 'It was late.', learned: null, nextTime: null, costOrSaving: null, digits: 2, tags: ['hosting'], recordedOn: '2026-11-23', stage: 'executing', ...of,
 });
 const item = (of: Partial<LibraryItem>): LibraryItem => ({
-  id: '9', kind: 'guide', title: 'Getting a hosting environment approved', body: 'Send the form.', answer: 'Send the form.', fields: {}, tags: ['hosting', 'approvals'], keeper: { id: 'h', name: 'Hana Aziz' },
+  id: '9', kind: 'guide', title: 'Getting a hosting environment approved', body: 'Send the form.', answer: 'Send the form.', fields: {}, tags: ['hosting', 'approvals'], keeper: { id: 'h', name: 'Hana Aziz' }, keeperLeft: false,
   reviewOn: null, lastCheckedOn: null, status: 'published', due: false, asked: null, canEdit: false, version: 1, ...of,
 });
 

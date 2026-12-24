@@ -263,6 +263,8 @@ export const archiveEn = {
     noGuests: 'No one’s access ended at archiving.',
     manager: 'The project manager',
     managerHint: 'Chosen from the people on our side of the project. You are not added to it.',
+    /** Where nobody of our side is left on it. */
+    managerJoins: 'Nobody on our side is left on the project, so choose any member of the organisation. Whoever you choose joins it as its manager.',
     confirm: 'Restore',
     restored: 'Restored. The management stage is Closing, and the project can be changed again.',
   },

@@ -169,8 +169,8 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
       {open?.is === 'measure' ? (
         <MeasurePanel
           seen={seen}
-          onSave={async (change) => {
-            if (Object.keys(change).length) await acts.setMeasure(benefit, change);
+          onSave={async (change, version) => {
+            if (Object.keys(change).length) await acts.setMeasure({ id: benefit.id, version }, change);
             done(w.measure.form.done);
           }}
           onClose={close}
@@ -180,8 +180,8 @@ export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
         <FormPanel
           entry={entry}
           answerers={seen.answerers}
-          onSave={async (input) => {
-            await acts.change(entry, input);
+          onSave={async (input, version) => {
+            await acts.change(entry, input, version);
             done(w.form.changed);
           }}
           onClose={close}

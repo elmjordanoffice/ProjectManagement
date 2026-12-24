@@ -39,7 +39,8 @@ export interface ChangeActs {
   toBacklog: () => Promise<void>;
   /** Writes the change request again after it was cancelled. */
   compose: () => Promise<void>;
-  write: (input: { change: string; effects: RequestDocument['effects'] }) => Promise<void>;
+  /** The words of the change request, over the version of it that the person saw last. */
+  write: (version: number, input: { change: string; effects: RequestDocument['effects'] }) => Promise<void>;
   approve: () => Promise<void>;
   reopen: () => Promise<void>;
   cancel: () => Promise<void>;

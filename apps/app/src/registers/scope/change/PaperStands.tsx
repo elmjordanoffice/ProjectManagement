@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { interpolate, joinList, scopePageWords, slipDay } from '@almodeer/i18n';
-import { Act, Acts, Answers, Field, Go, Heading, Menu, Panel, useCopy, useLook, Words } from '../../../kit';
+import { Brought } from '../../../drafts/Brought';
+import { Act, Acts, Answers, Field, Go, Heading, Menu, NotSaved, Panel, useCopy, useLook, Words } from '../../../kit';
 import { DayField } from '../../../kit/parts/DayField';
 import { parseDay } from '../../../lib/dates';
 import { useSaving } from '../../../lib/useSaving';
+import { whyNot } from '../../../money/why';
 import { ExportPanel } from '../../ExportPanel';
 import { Refused } from '../../Refused';
+import { useWrittenOver } from '../../Stands';
 import { Ticks } from '../Ticks';
 import type { ChangeActs, ChangeSeen, Ending, RequestDocument, SharedWith } from './contract';
 
@@ -123,7 +126,7 @@ export function usePaperPanels({ seen, acts, open, onOpen, tell, attach }: { see
   };
   switch (open) {
     case 'write':
-      return <WritePanel of={document} onSave={async (input) => (await acts.write(input), done(w.written))} onClose={onClose} />;
+      return <WritePanel of={document} onSave={async (version, input) => (await acts.write(version, input), done(w.written))} onClose={onClose} />;
     case 'sent':
       return <SentPanel from={document.approvedOn} today={today} onSave={async (input) => (await acts.sent(input), done(m.outgoing.sentSaved))} onClose={onClose} />;
     case 'ended':
@@ -139,15 +142,46 @@ export function usePaperPanels({ seen, acts, open, onOpen, tell, attach }: { see
 
 const LONGEST = { change: 4000, effect: 2000 };
 
+/** What is written of it, each part in a field of its own. */
+interface Paper {
+  change: string;
+  scope: string;
+  dates: string;
+  fee: string;
+}
+
 /** What a change request must say before it goes: the change, and what it does to the scope, the dates and the fee. */
 function WritePanel({ of, onSave, onClose }: { of: RequestDocument; onSave: ChangeActs['write']; onClose: () => void }) {
   const { locale, m } = useLook();
   const w = scopePageWords(locale).change;
   const c = m.money.changes;
-  const [change, setChange] = useState(of.change);
-  const [effects, setEffects] = useState(of.effects);
+  const now: Paper = { change: of.change, ...of.effects };
+  const form = useWrittenOver<Paper>('changePaper', of.id, of.version, now, {
+    change: { label: c.changeField, said: now.change || null },
+    scope: { label: c.scopeField, said: now.scope || null },
+    dates: { label: c.datesField, said: now.dates || null },
+    fee: { label: c.feeField, said: now.fee || null },
+  });
   const { busy, error, save } = useSaving();
-  const effect = (key: keyof typeof effects) => ({ value: effects[key], onChange: (words: string) => setEffects({ ...effects, [key]: words.slice(0, LONGEST.effect) }) });
+  const field = (key: keyof Paper, label: string, most: number, more: { help?: string; lines?: boolean } = {}) => {
+    const help = form.help(key) ?? more.help;
+    return (
+      <View>
+        <Field label={label} value={form.draft[key]} onChange={(words) => form.set({ [key]: words.slice(0, most) })} {...(help ? { help } : {})} {...(more.lines ? { kind: 'lines' as const } : {})} />
+        {form.under(key, true)}
+      </View>
+    );
+  };
+  const keep = async () => {
+    const { change, scope, dates, fee } = form.draft;
+    try {
+      await onSave(form.version, { change: change.trim(), effects: { scope: scope.trim(), dates: dates.trim(), fee: fee.trim() } });
+      form.done();
+    } catch (refused) {
+      form.failed(refused);
+      throw refused;
+    }
+  };
   return (
     <Panel
       open
@@ -156,18 +190,19 @@ function WritePanel({ of, onSave, onClose }: { of: RequestDocument; onSave: Chan
       title={w.paper}
       foot={
         <>
-          {error ? <Refused error={error} /> : null}
-          <Go wide waiting={busy} onPress={() => save(() => onSave({ change: change.trim(), effects: { scope: effects.scope.trim(), dates: effects.dates.trim(), fee: effects.fee.trim() } }))}>
+          {error ? <NotSaved error={error} why={form.why ?? whyNot(m, error)} /> : null}
+          <Go wide waiting={busy} onPress={() => save(keep)}>
             {w.keep}
           </Go>
         </>
       }
     >
       <View style={{ gap: 22 }}>
-        <Field label={c.changeField} kind="lines" help={c.changeHelp} value={change} onChange={(words) => setChange(words.slice(0, LONGEST.change))} />
-        <Field label={c.scopeField} kind="lines" {...effect('scope')} />
-        <Field label={c.datesField} kind="lines" {...effect('dates')} />
-        <Field label={c.feeField} help={c.feeHelp} {...effect('fee')} />
+        <Brought of={form} changed={form.clashes.length > 0} />
+        {field('change', c.changeField, LONGEST.change, { help: c.changeHelp, lines: true })}
+        {field('scope', c.scopeField, LONGEST.effect, { lines: true })}
+        {field('dates', c.datesField, LONGEST.effect, { lines: true })}
+        {field('fee', c.feeField, LONGEST.effect, { help: c.feeHelp })}
       </View>
     </Panel>
   );

@@ -13,6 +13,7 @@ import { Act, Acts, Choices, Field, Go, Lands, NotSaved, Panel, PickField, useLa
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, uploadDocument, type PickedFile } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
+import { useGoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { KindField, Named, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
 import { tagsOf, tagWaits } from './tags';
@@ -33,6 +34,14 @@ const nameFrom = (file: string) => (file.split(/[\\/]/).pop() ?? file).replace(/
 
 /** A file that a browser let go on the page, as the chooser gives it. */
 export const dropped = (file: File): PickedFile => ({ name: file.name, size: file.size, file, uri: '', mimeType: file.type || null });
+
+/** Why a file wasn't added. `again`: it can be tried as it is. */
+interface Refusal {
+  words: string;
+  open?: string;
+  needsWords?: boolean;
+  again?: boolean;
+}
 
 export interface AddPanelProps {
   adding: Adding;
@@ -68,7 +77,8 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const { title: name, read, as: kind, datedOn, tags: chosen, tag, roles, parties: readers } = form.of;
   // What was typed under "More" is seen when it is back.
   const [more, setMore] = useState(() => [datedOn, tag].some((typed) => typed.trim() !== '') || [chosen, roles, readers].some((all) => all.length > 0));
-  const [refused, setRefused] = useState<{ words: string; open?: string; needsWords?: boolean; again?: boolean } | null>(null);
+  const [refused, setRefused] = useState<Refusal | null>(null);
+  const atPress = useGoOn();
   const readable = !file || WORDED.test(file.name);
   // Only words can be read, so a picture is kept whatever was chosen.
   const reads = adding.is === 'contract' || (readable && read === 'yes');
@@ -89,6 +99,8 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const send = useMutation({
     mutationFn: async (): Promise<Added | null> => {
       if (!file || !project) return null;
+      const goOn = atPress();
+      const refuse = (why: Refusal) => (goOn(() => setRefused(why), why.words, 'error'), null);
       // Pressed again after an upload that was cut off: what was said of that one is over.
       setRefused((was) => (was?.again ? null : was));
       const title = adding.is === 'named' ? adding.file : adding.is === 'contract' ? '' : name.trim();
@@ -98,21 +110,23 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
         const r = await uploadDocument(project.id, file, adding.is === 'contract' ? 'contract' : adding.is === 'named' ? 'annex' : kind, title, { read: true });
         if (r.ok) return added(r.id);
         const errors = { no_file: m.upload.noFile, too_large: m.upload.tooLarge, unsupported: m.upload.unsupported, duplicate: m.upload.duplicate, not_allowed: m.common.notAllowed, failed: m.upload.failed };
-        setRefused({ words: errors[r.error], again: r.error === 'failed', ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
-        return null;
+        return refuse({ words: errors[r.error], again: r.error === 'failed', ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
       }
       const { of, day } = form;
       const about = needsWords || of.description ? { description: of.description } : {};
       const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: day ?? null, tags: tagsOf(of), roles: of.roles, parties: of.parties, ...about });
       if (r.ok) return added(r.id);
-      setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
-      return null;
+      return refuse({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
     },
-    onSuccess: async (added) => {
+    onMutate: atPress,
+    onSuccess: async (added, _given, goOn) => {
       if (!added) return;
       await Promise.all([refresh(), qc.invalidateQueries(trpc.reading.pathFilter()), qc.invalidateQueries(trpc.contractPage.pathFilter()), qc.invalidateQueries(trpc.shelf.pathFilter())]);
-      tell(interpolate(w.go.added, { file: isolate(added.name) }));
-      onAdded(added);
+      const words = interpolate(w.go.added, { file: isolate(added.name) });
+      goOn(() => {
+        tell(words);
+        onAdded(added);
+      }, words);
     },
   });
 

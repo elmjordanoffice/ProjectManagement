@@ -46,6 +46,7 @@ type ItemRow = {
   tags: string[];
   keeper_id: string;
   keeper_name: string;
+  keeper_left: boolean;
   review_on: string | null;
   last_checked_on: string | null;
   status: KnowledgeStatus;
@@ -56,7 +57,8 @@ type ItemRow = {
   check_asked_at: string | null;
 };
 
-const ITEM_COLUMNS = sql`k.id, k.kind, k.title, k.body, k.fields, k.tags, k.keeper_id, u.name as keeper_name, k.review_on::text, k.last_checked_on::text,
+const ITEM_COLUMNS = sql`k.id, k.kind, k.title, k.body, k.fields, k.tags, k.keeper_id, u.name as keeper_name,
+  not exists (select 1 from membership m where m.org_id = k.org_id and m.user_id = k.keeper_id and m.role <> 'guest') as keeper_left, k.review_on::text, k.last_checked_on::text,
   k.status, k.updated_at, k.version, k.check_asked_by, (select a.name from app_user a where a.id = k.check_asked_by) as check_asked_by_name, k.check_asked_at::text`;
 
 /** What an item answers first with: a guide's first paragraph, a term's meaning, what to ask a contact about, a client question's answer, a template file's description. */
@@ -87,6 +89,8 @@ function itemView(r: ItemRow, today: string, pinned: string | undefined, me: { u
     fields: r.kind === 'template_file' ? fields : r.fields,
     tags: r.tags,
     keeper: { id: r.keeper_id, name: r.keeper_name },
+    /** They are no member any more: it can still be changed by an owner or admin, who hands it on, and nobody can be asked about it. */
+    keeperLeft: r.keeper_left,
     reviewOn: r.review_on,
     lastCheckedOn: r.last_checked_on,
     status: r.status,
@@ -197,7 +201,7 @@ export const knowledgeRouter = router({
     }),
   ),
 
-  /** "Ask Hana to check it": any member asks an item's keeper to look at it; `on: false` takes the ask back. */
+  /** "Ask Hana to check it": any member asks an item's keeper to look at it, unless the keeper has left; `on: false` takes the ask back. */
   askKeeper: orgProcedure.input(z.object({ id: z.uuid(), on: z.boolean() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       requireMember(ctx.orgRole);

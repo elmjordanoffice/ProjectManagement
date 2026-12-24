@@ -2,7 +2,8 @@
  * What a person wrote stays under their name once they are gone (migration 0186, docs/delivery-and-agile.md section 4.7): who was in
  * the organisation, or on a project, is kept as their membership or their role ends, and their name is read from then on by whoever
  * could read it before, and by nobody else. Whoever is removed reads nothing, and a deleted project, organisation or person leaves nothing.
- * And an archived project, read-only as it is, doesn't keep a person in the organisation, nor an invitation to it open.
+ * And an archived project, read-only as it is, doesn't keep a person in the organisation, nor an invitation to it open, and can be
+ * restored once nobody of our side is left on it (migration 0190).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AUDITED } from '../seed/demo';
@@ -198,6 +199,8 @@ describe('a member who is on an archived project', () => {
 
   /** Invited to the project while it ran: one who hasn't answered, one whose days ran out, and one to the organisation alone. */
   const invited = { open: '01a230a0-0000-7000-8000-00000186aa01', ended: '01a230a0-0000-7000-8000-00000186aa02', organisation: '01a230a0-0000-7000-8000-00000186aa03' };
+  /** One of our people on the project's list, not yet linked to who signs in. */
+  const LISTED = '01a230a0-0000-7000-8000-00000190cc01';
   const NEW = { id: '01a230a0-0000-7000-8000-00000186bb01', email: 'dana.new@qamar-health.example' };
 
   beforeAll(async () => {
@@ -257,6 +260,57 @@ describe('a member who is on an archived project', () => {
     });
     await app.as(U.omar.id, DEMO.org, async (q) => expect((await q('select app.project_role($1) as r', [P]))[0]!.r).toBe('manager'));
     await app.as(U.layla.id, DEMO.org, async (q) => expect((await q('select app.project_role($1) as r', [P]))[0]!.r).toBeNull());
+  });
+
+  it('is restored by an owner or admin where nobody of our side is left on it: whoever is named, themselves or another member, joins it as its manager', async () => {
+    await owner.as(null, null, async (q) => {
+      const may = async (who: string) => {
+        await actAs(q, who, DEMO.org);
+        return (await q('select user_id, joins from app.restore_managers($1)', [P])).map((r) => [nameOf(r.user_id as string), r.joins]);
+      };
+      const restore = (manager: string | null) => attempt(q, "select app.restore_project($1, 'Warranty fix for the results screen.', '{}'::uuid[], $2)", [P, manager]);
+      const members = async () =>
+        (await q("select m.user_id from membership m join app_user u on u.id = m.user_id where m.org_id = $1 and m.role <> 'guest' order by u.name", [DEMO.org])).map((r) => r.user_id as string);
+
+      await actAs(q, (await q("select user_id from project_member where project_id = $1 and role = 'manager'", [P]))[0]!.user_id as string, DEMO.org);
+      await q("select app.archive_project($1, 'Closed early for the test.', '{}'::jsonb)", [P]);
+      const ours = (await q("select user_id from project_member where project_id = $1 and access_ended_at is null order by role = 'manager' desc", [P])).map((r) => r.user_id as string);
+      // While somebody of our side is on it, they alone are named, and nobody joins.
+      expect(new Set((await may(U.faris.id)).map(([name]) => name))).toEqual(new Set(ours.map(nameOf)));
+      expect((await may(U.faris.id)).some(([, joins]) => joins)).toBe(false);
+      expect(await restore(U.faris.id)).toBe('managerNotOnProject');
+
+      for (const gone of ours) await q('select app.remove_member($1)', [gone]);
+      const left = await members();
+      for (const who of [U.faris.id, U.maha.id]) expect(await may(who)).toEqual(left.map((id) => [nameOf(id), true]));
+      expect(left).toEqual(expect.arrayContaining([U.faris.id, U.maha.id]));
+      for (const who of [U.noura.id, U.salma.id, OTHER.pm.id]) expect(await may(who)).toEqual([]);
+
+      await actAs(q, U.maha.id, DEMO.org);
+      expect(await restore(null)).toBe('managerNeeded');
+      for (const nobody of [U.salma.id, OTHER.pm.id, ours[0]!]) expect([nobody, await restore(nobody)]).toEqual([nobody, 'managerNotOnProject']);
+      // Somebody of our side already listed under their address, and not yet as the person who signs in, is that person.
+      await q('select app.open_archive_writes()');
+      await q('insert into person (id, org_id, project_id, party_id, name, email) values ($1, $2, $3, $4, $5, upper($6))', [LISTED, DEMO.org, P, DEMO.partyUs, U.noura.name, U.noura.email]);
+      await q('select app.close_archive_writes()');
+      const people = async () => Number((await q('select count(*) as n from person where project_id = $1', [P]))[0]!.n);
+      const before = await people();
+      for (const [named, person] of [[U.maha.id, null], [U.noura.id, LISTED]] as const) {
+        await q('savepoint named');
+        expect([named, await restore(named)]).toEqual([named, null]);
+        const [member] = await q('select pm.role, pm.party_id, pm.access_ended_at, pm.person_id, pe.user_id from project_member pm join person pe on pe.id = pm.person_id where pm.project_id = $1 and pm.user_id = $2', [P, named]);
+        expect(member).toMatchObject({ role: 'manager', party_id: DEMO.partyUs, access_ended_at: null, user_id: named, ...(person ? { person_id: person } : {}) });
+        expect(await people()).toBe(before + (person ? 0 : 1));
+        expect(await q("select user_id from project_member where project_id = $1 and role = 'manager'", [P])).toEqual([{ user_id: named }]);
+        const lines = await q("select action, actor_user_id, details from audit_event where project_id = $1 and action in ('project_member.insert', 'project.restore') order by at desc, id desc limit 2", [P]);
+        expect(lines.map((r) => [r.action, r.actor_user_id, r.details]).sort()).toEqual([
+          ['project.restore', U.maha.id, { guests: 0, named_manager: true, manager_joined: true }],
+          ['project_member.insert', U.maha.id, { user_id: named, role: 'manager' }],
+        ]);
+        expect(await q('select * from archive_write_grant')).toEqual([]);
+        await q('rollback to savepoint named');
+      }
+    });
   });
 
   it('takes its open invitations with it, each with its line in the audit trail, tells whoever was invited and nobody else, and a restore brings none back', async () => {
