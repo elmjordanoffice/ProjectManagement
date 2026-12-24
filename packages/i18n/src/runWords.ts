@@ -162,7 +162,7 @@ export function runWords(locale: Locale, today: string) {
     seeAllOf: (n: number) => of(w.seeAll, n),
     orOn: (on: string) => interpolate(w.or, { date: day(on) }),
     /** The work planned to have started, as a figure with its words, and each way it stands with how much of it. */
-    startedParts: (c: RunCounts): { count: number; words: string; parts: { id: keyof RunCounts; is?: 'done' | 'late' | 'risk'; name: string; amount: string; share: number }[] } => {
+    startedParts: (c: RunCounts): { count: number; words: string; parts: { id: keyof RunCounts; is?: 'done' | 'late' | 'risk'; name: string; amount: string; share: number }[]; none: string } => {
       const all = c.done + c.onTrack + c.late + c.risk + c.held;
       const parts = [
         { id: 'done' as const, is: 'done' as const },
