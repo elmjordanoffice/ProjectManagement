@@ -156,7 +156,7 @@ test('PF2: on a phone, each project with its dates in words, and the project’s
   await expect(page).toHaveURL(/\/organisation\/projects$/);
   await expect(rows(page).first()).toHaveAccessibleName(spaced('8 December 99 days late at the pace so far, In the contract: 31 August'), { timeout: 30_000 });
   await expectAccessible(page);
-  await page.getByRole('main').getByRole('link', { name: 'See Qamar patient portal' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'See this project: Qamar patient portal' }).click();
   await expect(page.getByRole('main').getByText('of 24 open commitments are past their dates')).toBeVisible({ timeout: 30_000 });
   await expectAccessible(page);
   await page.context().close();

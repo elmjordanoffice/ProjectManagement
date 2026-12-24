@@ -92,5 +92,12 @@ export function stageSaid(locale: Locale, stage: { name: string; is: 'now' | 'pa
   return [stage.name, stage.checks ? readyOf(locale, stage.checks) : null, stands].filter(Boolean).join(locale === 'ar' ? '، ' : ', ');
 }
 
+/** Under a stage's name where they stand in a column: "5 of 5 ready, passed". The one the project is in shows that itself. */
+export function stageNote(locale: Locale, { is, checks }: { is: 'now' | 'passed' | 'ahead' | 'along'; checks: { ready: number; total: number } | null }): string | null {
+  if (!checks) return null;
+  const ready = readyOf(locale, checks);
+  return is === 'passed' ? `${ready}${locale === 'ar' ? '،' : ','} ${stagesPageWords(locale).path.passed}` : ready;
+}
+
 /** The way on from a list with checks still open: "Start Planning with these open". */
 export const startWithOpen = (locale: Locale, stage: StageKey, open: number): string => pluralise(locale, stagesPageWords(locale).startOpen, open, { stage: messages(locale).stages[stage] });

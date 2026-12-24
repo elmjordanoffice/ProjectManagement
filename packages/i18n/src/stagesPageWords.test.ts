@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asLine, markLine, readinessName, readinessReason, stageSaid, stagesHeadline, stageStands, startWithOpen, type CheckSaid } from './stagesPageWords';
+import { asLine, markLine, readinessName, readinessReason, stageNote, stageSaid, stagesHeadline, stageStands, startWithOpen, type CheckSaid } from './stagesPageWords';
 
 const LOCALES = ['en', 'ar'] as const;
 /** As it is read, without the marks that keep a date or a name in one piece. */
@@ -69,6 +69,8 @@ describe('the path and the way on', () => {
     expect(both((l) => stageSaid(l, { name: l === 'en' ? 'Starting up' : 'الانطلاق', is: 'now', checks: { ready: 2, total: 5 } }))).toEqual(['Starting up, 2 of 5 ready, the management stage now', 'الانطلاق، 2 من 5 جاهزة، مرحلة الإدارة الآن']);
     expect(stageSaid('en', { name: 'Closing', is: 'ahead', checks: null })).toBe('Closing');
     expect(stageSaid('en', { name: 'Starting up', is: 'passed', checks: null })).toBe('Starting up, passed');
+    expect(both((l) => stageNote(l, { is: 'passed', checks: { ready: 5, total: 5 } }))).toEqual(['5 of 5 ready, passed', '5 من 5 جاهزة، مرحلة سابقة']);
+    expect([stageNote('en', { is: 'now', checks: { ready: 2, total: 5 } }), stageNote('en', { is: 'ahead', checks: null })]).toEqual(['2 of 5 ready', null]);
   });
 
   it('says how much stays open when the project moves on', () => {
