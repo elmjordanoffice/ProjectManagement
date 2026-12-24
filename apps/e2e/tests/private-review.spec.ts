@@ -38,7 +38,7 @@ test('F8: Layla’s Today keeps the reviews under its lock and opens them, one f
   await page.getByRole('link', { name: DESIGN }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Your private review' })).toBeVisible();
   await expect(page.getByText('Only you can see this review.', { exact: false })).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('Solution design accepted was due on 7 March 2027 and is not done.');
+  await expect(main.getByRole('status')).toContainText('Solution design accepted was due on 7 March 2027 and is not done.');
   for (const section of ['Caught early', 'Caught late', 'How your decisions turned out', 'One habit to work on', 'Your own words']) {
     await expect(page.getByRole('heading', { name: section })).toBeVisible();
   }

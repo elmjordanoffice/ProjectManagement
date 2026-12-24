@@ -72,6 +72,7 @@ async function taskId(layla: Page, name: string): Promise<string> {
 
 test('T2: “Not this week” lets Yousef’s late work go from what needs him until Layla asks about it, and Omar’s question until Layla reminds him', async ({ browser }) => {
   const layla = await open(browser, 'layla', '/today/all');
+  await allReady(layla);
   const sdd = 'Write the solution design document';
   const yousef = await open(browser, 'yousef', '/today');
   const own = yousef.getByRole('main');
