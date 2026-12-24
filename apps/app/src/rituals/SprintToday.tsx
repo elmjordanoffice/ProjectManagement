@@ -39,8 +39,11 @@ function AcceptSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
     onSuccess: async (_d, v) => {
       await refresh();
       await waiting.refetch();
-      setReturning(null);
-      setReason('');
+      // An acceptance may still be coming in while the next item is being returned: its form stays.
+      if (v.outcome === 'returned') {
+        setReturning(null);
+        setReason('');
+      }
       toast.success(v.outcome === 'accepted' ? t.m.rituals.today.accepted : t.m.rituals.today.returned);
     },
     onError: (e) => toast.error(ritualsErrorText(t.m, e)),
