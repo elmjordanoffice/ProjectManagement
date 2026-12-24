@@ -6,17 +6,20 @@ import { Tooltip } from '../../ui/Tooltip';
 import { domProps } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
-import { Target } from '../Target';
+import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import { pressedIn } from './Buttons';
 import type { DropProps, EitherProps, FootBarProps, ToolProps } from './contract';
+import { usePlace } from './landing';
 
 /** A tool of one shape, 40 to a pointer and 44 to a finger, whatever the window's width. Pointed at or reached by a key, it says its name and its keys. */
-export function Tool({ icon, label, onPress, directional = false, off = false, on, keys, opens }: ToolProps) {
+export function Tool({ icon, label, onPress, directional = false, off = false, on, keys, opens, landing }: ToolProps) {
   const { c, touch } = useLook();
+  const place = usePlace<TargetNode>(landing);
   const size = touch ? 44 : 40;
   return (
     <Target
+      ref={place}
       to={{ onPress: off ? () => undefined : onPress }}
       off={off}
       aria-label={label}
@@ -36,12 +39,12 @@ export function Tool({ icon, label, onPress, directional = false, off = false, o
 }
 
 /** Words that open a menu under themselves. */
-export function Drop({ children, icon, label, opens, onPress }: DropProps) {
+export function Drop({ children, icon, label, said, opens, onPress }: DropProps) {
   const { c, touch } = useLook();
   return (
     <Target
       to={{ onPress }}
-      aria-label={label ? `${label}: ${children}` : undefined}
+      aria-label={said ?? (label ? `${label}: ${children}` : undefined)}
       aria-expanded={opens.open}
       {...domProps({ 'aria-haspopup': 'menu' })}
       style={({ hovered }) => ({

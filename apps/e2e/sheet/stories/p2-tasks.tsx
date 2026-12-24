@@ -1,10 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
 import { tasksWords, type TasksWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import TasksScreen from '@/tasks/TasksScreen';
 import project from '../answers/schedule.json';
 import task from '../answers/task.json';
 import captured from '../answers/tasks.json';
+import { bare, Pressed, type Name } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
@@ -95,38 +95,6 @@ const many: Plan = {
 const empty: Plan = { ...plan, tasks: [], links: [], criticalPath: [], keyDate: null, counts: { ...plan.counts, tasks: 0, late: 0, behind: 0, critical: 0, done: 0 }, baseline: null };
 
 /* ---- what is pressed ---- */
-
-const bare = (words: string) =>
-  words
-    .replace(/[\u2066-\u2069]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-const called = (el: HTMLElement) => {
-  const own = el.cloneNode(true) as HTMLElement;
-  for (const unheard of own.querySelectorAll('[aria-hidden="true"]')) unheard.remove();
-  return bare(el.getAttribute('aria-label') ?? own.textContent ?? '');
-};
-type Name = readonly [en: string, ar: string];
-
-/** Presses what a person would press, one after the other, so that the picture shows what comes of it. */
-function Pressed({ each, children }: { each: readonly Name[]; children: ReactNode }) {
-  useEffect(() => {
-    let left = [...each];
-    let tries = 0;
-    const wait = setInterval(() => {
-      const next = left[0];
-      const at =
-        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], a')].find((el) => next.some((name) => called(el) === name || (el.role?.startsWith('menuitem') && called(el).startsWith(name))));
-      if (at) {
-        at.click();
-        left = left.slice(1);
-      }
-      if (!left.length || ++tries > 40) clearInterval(wait);
-    }, 60);
-    return () => clearInterval(wait);
-  }, [each]);
-  return children;
-}
 
 const [en, ar] = [tasksWords('en', today), tasksWords('ar', today)];
 const its = (of: (w: TasksWords) => string): Name => [bare(of(en)), bare(of(ar))];

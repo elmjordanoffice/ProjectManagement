@@ -243,6 +243,7 @@ export interface ToolProps {
   /** Its keys, as `aria-keyshortcuts` has them: "Control+Z". */
   keys?: string;
   opens?: { menu: true; open: boolean };
+  landing?: string;
 }
 
 /** `Drop`: words that open a menu under themselves, for `Menu`'s button. */
@@ -251,6 +252,8 @@ export interface DropProps {
   icon?: IconComponent;
   /** What a screen reader hears before the words: what is chosen here. */
   label?: string;
+  /** Or all it hears, where the words come first. */
+  said?: string;
   opens: { menu: true; open: boolean };
   onPress: () => void;
 }
