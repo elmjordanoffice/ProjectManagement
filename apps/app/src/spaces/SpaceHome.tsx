@@ -7,14 +7,16 @@
  */
 import { View } from 'react-native';
 import { Redirect, type Href } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { interpolate } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
+import { radius, space } from '@almodeer/tokens';
 import { usePartyCommitments } from '../commitments/data';
 import { guestPlanSentence, ownedPlanSentence, teamPlanSentence } from '../overview/answers';
 import { LoadingCard, TrackCard } from '../overview/TodayVisuals';
+import { useTRPC } from '../lib/trpc';
 import { usePlan, useSeesPlan } from '../plan/data';
 import { useFinish } from '../plan/finish';
-import { PlanThings } from '../registers/PlanThings';
+import { PlanThings, usePlanThingsComing } from '../registers/PlanThings';
 import { usePrepareRegisters } from '../registers/data';
 import { usePeople, useProject } from '../screens/hooks';
 import { MovedLine } from '../since/MovedLine';
@@ -78,6 +80,20 @@ function PlanAnswer() {
   return <TrackCard answer={sentence ?? undefined} since={project ? <MovedLine projectId={project.id} space="plan" /> : undefined} />;
 }
 
+/** Whether what stands over the rows is still on its way. What can't be read holds nothing up. */
+function useHomeComing(): boolean {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const sees = useSeesPlan();
+  const sentence = usePlanSentence();
+  const things = usePlanThingsComing();
+  const moved = useQuery(trpc.since.list.queryOptions({ projectId: project?.id ?? '', space: 'plan' }, { enabled: !!project && sees }));
+  return sentence === undefined || things || moved.isLoading;
+}
+
+/** About how high a page's row is, so the place of the rows is kept. */
+const ROW = 52;
+
 function Home({ item }: { item: SpaceItem }) {
   const t = useTheme();
   const { projectRole } = useSession();
@@ -85,6 +101,18 @@ function Home({ item }: { item: SpaceItem }) {
   // Opening Plan keeps the registers current, for the managers (docs/spaces-and-registers.md section 8).
   usePrepareRegisters();
   const label = item.label(t.m);
+  const coming = useHomeComing();
+  // The rows stand under all of it, so they are drawn once it is there: a row that can be pressed never moves away from the press.
+  if (coming)
+    return (
+      <View aria-busy>
+        <PageHeader title={label} />
+        <View style={{ gap: space[4] }}>
+          <LoadingCard />
+          <Skeleton height={item.pages.length * ROW} round={radius.m} />
+        </View>
+      </View>
+    );
   return (
     <View>
       <PageHeader title={label} />

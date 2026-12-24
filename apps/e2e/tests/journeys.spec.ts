@@ -498,13 +498,47 @@ test('on a tablet, the rail offers each role its spaces, and every page of a spa
       if (HOMES[who].includes(space)) {
         await homeOffers(page, who, space);
         const last = homePages(who, space).at(-1)!;
-        await homeList(page, space).getByRole('link', { name: last, exact: true }).click();
+        await homeLink(page, space, last).click();
         await expectPage(page, last, `${who}: ${last}`);
         // The rail holds the spaces alone, and still says which of them the page is in.
         expect(await navNames(page), `${who}: ${last}`).toEqual([...names, ...knowledge(who)]);
         await expect(mainNav(page).getByRole('link', { name: space, exact: true })).toHaveAttribute('aria-current', 'true');
       }
     }
+  }
+});
+
+test('on Plan’s home a row that can be pressed never moves away from the press, however late what stands over it arrives', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  for (const who of ['omar', 'layla'] as const) {
+    await signInFresh(page, who);
+    await expectPage(page, 'Today', who);
+    // Each answer the home asks for arrives at a time of its own. A page fetches its questions together, so they are sent apart.
+    const slow = { 'plan.get': 300, 'since.list': 900, 'status.read': 600, 'gaps.list': 1200 } as const;
+    await page.route(
+      (url) => url.pathname.startsWith('/trpc/'),
+      async (route) => {
+        const wait = Object.entries(slow).find(([name]) => route.request().url().includes(name))?.[1] ?? 0;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        await route.continue();
+      },
+    );
+    await page.reload();
+    await openSpace(page, 'Plan');
+    const last = homeLink(page, 'Plan', homePages(who, 'Plan').at(-1)!);
+    await expect(last, who).toBeVisible();
+    const first = await last.evaluate((el) => el.getBoundingClientRect().top);
+    const moved = await last.evaluate(async (el, from) => {
+      const until = performance.now() + 2500;
+      while (performance.now() < until) {
+        await new Promise(requestAnimationFrame);
+        const top = el.getBoundingClientRect().top;
+        if (!el.isConnected || Math.abs(top - from) > 1) return el.isConnected ? top - from : null;
+      }
+      return 0;
+    }, first);
+    expect(moved, `${who}: how far the row moved`).toBe(0);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   }
 });
 

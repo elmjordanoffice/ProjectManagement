@@ -32,6 +32,16 @@ const commitments = (t: Trpc, { projectId, role }: Reader) => {
 };
 const log = (t: Trpc, reader: Reader) => (manages(reader) ? [t.registers.entries.queryOptions({ projectId: reader.projectId, view: 'raid' }), t.registerPages.links.queryOptions({ projectId: reader.projectId })] : []);
 const room = (t: Trpc, reader: Reader) => (manages(reader) ? [t.rehearsal.get.queryOptions({ projectId: reader.projectId, rehearsalId: null })] : []);
+/** What stands over the rows of Plan's home, which wait for it. */
+const planHome = (t: Trpc, reader: Reader) => {
+  const of = { projectId: reader.projectId };
+  if (reader.role === 'client_rep' || reader.role === 'vendor_rep') return [t.commitments.party.queryOptions(of)];
+  return [
+    t.projects.people.queryOptions(of),
+    ...(plan(t, reader).length ? [t.plan.get.queryOptions(of), t.status.read.queryOptions(of), t.since.list.queryOptions({ ...of, space: 'plan' })] : [t.projects.get.queryOptions(of)]),
+    ...(manages(reader) ? [t.drafting.state.queryOptions(of), t.gaps.list.queryOptions(of), t.registers.proposals.queryOptions(of), t.dates.comingUp.queryOptions(of)] : []),
+  ];
+};
 const decisions = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.decisions.list.queryOptions({ projectId })] : []);
 
 export const PAGES: Readonly<Record<string, PageNeeds>> = {
@@ -42,7 +52,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/today/review/[id]': { code: () => import('../../app/(app)/today/review/[id]') },
   '/sponsor': { code: () => import('../../app/(app)/sponsor'), asks: (t, { projectId }) => [t.sponsor.home.queryOptions({ projectId })] },
 
-  '/plan': { code: () => import('../../app/(app)/plan/index') },
+  '/plan': { code: () => import('../../app/(app)/plan/index'), asks: planHome },
   '/plan/contract': { code: () => import('../../app/(app)/plan/contract'), asks: (t, reader) => (manages(reader) ? [t.dates.view.queryOptions({ projectId: reader.projectId })] : []) },
   '/plan/scope': { code: () => import('../../app/(app)/plan/scope') },
   '/plan/scope/benefits/[id]': { code: () => import('../../app/(app)/plan/scope/benefits/[id]') },
