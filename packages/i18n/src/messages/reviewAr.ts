@@ -11,7 +11,7 @@ export const reviewAr: typeof reviewEn = {
   reached: 'أُنجز في {date}',
   since: 'والمراجعة منذ {date}',
   closing: 'إغلاق المشروع',
-  archived: 'المشروع في الأرشيف. تبقى مراجعتك لك، قراءةً أو حذفًا.',
+  archived: 'المشروع في الأرشيف. تبقى مراجعتك لك، تعديلًا أو حذفًا.',
   own: {
     label: 'ما الذي يحسن تغييره في المرة القادمة؟',
     help: 'لا يقرأ النائب هذه الكلمات أبدًا.',
@@ -61,6 +61,7 @@ export const reviewAr: typeof reviewEn = {
     nothing: 'لا شيء منذ ذلك الحين يتصل بها.',
     from: 'من {name}',
     fromMany: 'مستمدة من',
+    andMore: plural({ one: 'وواحد آخر', two: 'واثنان آخران', other: 'و{count} غيرها' }),
     own: 'عادة بكلماتك',
     label: 'عادتك',
     hint: 'ما الذي سيتغيّر في المرة القادمة؟',

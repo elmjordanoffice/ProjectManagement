@@ -10,7 +10,7 @@ export const reviewEn = {
   reached: 'Reached {date}',
   since: 'looking back to {date}',
   closing: 'The project’s close',
-  archived: 'The project is archived. Your review stays yours to read or delete.',
+  archived: 'The project is archived. Your review stays yours to change or delete.',
   own: {
     label: 'What would you do differently?',
     help: 'Deputy never reads these words.',
@@ -54,6 +54,7 @@ export const reviewEn = {
     nothing: 'Nothing since then bears on it.',
     from: 'From {name}',
     fromMany: 'From these',
+    andMore: plural({ one: 'and {count} more', other: 'and {count} more' }),
     own: 'One of your own',
     label: 'Your own habit',
     hint: 'What you will do next time',

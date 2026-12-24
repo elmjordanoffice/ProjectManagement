@@ -21,6 +21,9 @@ interface Turn {
   on: string;
 }
 
+/** How many of the records a habit is drawn from are named, where there are many. */
+const NAMED = 3;
+
 export function reviewPageWords(locale: Locale, today: string) {
   const w: typeof reviewEn = locale === 'ar' ? reviewAr : reviewEn;
   const { confidence } = locale === 'ar' ? ar : en;
@@ -50,7 +53,13 @@ export function reviewPageWords(locale: Locale, today: string) {
     heldOn: (on: string) => interpolate(w.held.on, { date: date(on) }),
     /** A habit of the fixed list, as something to choose rather than a sentence. */
     habit: (key: string) => habitWords(locale, key).replace(/\.$/, ''),
-    fromOne: (name: string) => interpolate(w.next.from, { name: isolateName(locale, name) }),
+    /** The records a habit is drawn from: one on its line, or several under each other, the first few of many. */
+    drawnFrom: (names: readonly string[]): string | undefined => {
+      if (!names.length) return undefined;
+      if (names.length === 1) return interpolate(w.next.from, { name: isolateName(locale, names[0]!) });
+      const shown = names.length > NAMED + 1 ? names.slice(0, NAMED) : names;
+      return [w.next.fromMany, ...shown, ...(shown.length < names.length ? [plural(w.next.andMore, names.length - shown.length)] : [])].join('\n');
+    },
     decided: (d: { decidedOn: string; lookBackOn: string | null; outcome: string | null; outcomeOn: string | null }) => {
       const on = date(d.decidedOn);
       if (d.outcomeOn) return d.outcome ? interpolate(w.decisions.outcome, { date: on, outcome: d.outcome }) : interpolate(w.decisions.unnamed, { date: on, on: date(d.outcomeOn) });

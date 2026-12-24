@@ -39,7 +39,14 @@ describe('the words of a private review', () => {
 
   it('offers a habit without the stop of a sentence, and a record by its own name', () => {
     expect(en.habit('ask_before_review_ends')).toBe('Ask for word a week before a review period ends');
-    expect(bare(en.fromOne('Client review of the design'))).toBe('From Client review of the design');
+    expect(bare(en.drawnFrom(['Client review of the design'])!)).toBe('From Client review of the design');
+  });
+
+  it('names the records a habit is drawn from, and counts the rest of many', () => {
+    expect(en.drawnFrom([])).toBeUndefined();
+    expect(en.drawnFrom(['A', 'B', 'C', 'D'])).toBe('From these\nA\nB\nC\nD');
+    expect(en.drawnFrom(['A', 'B', 'C', 'D', 'E'])).toBe('From these\nA\nB\nC\nand 2 more');
+    expect(ar.drawnFrom(['A', 'B', 'C', 'D', 'E'])).toBe('مستمدة من\nA\nB\nC\nواثنان آخران');
   });
 
   it('says when a decision is to be looked back on, or how it turned out', () => {

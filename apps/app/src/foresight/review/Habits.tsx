@@ -12,9 +12,6 @@ import type { Keep } from './useKeep';
 
 const isHabit = (key: string): key is HabitKey => (HABIT_KEYS as readonly string[]).includes(key);
 
-/** The records a habit is drawn from: one on its line, or several under each other. */
-const drawnFrom = (w: ReviewPageWords, names: readonly string[]) => (names.length === 1 ? w.fromOne(names[0]!) : names.length ? [w.next.fromMany, ...names].join('\n') : undefined);
-
 /** One habit to take from it, or none. What was chosen last time is said first, with what has come since that bears on it. */
 export function Habits({ review, w, keeping: { keep, going, refused } }: { review: PrivateReview; w: ReviewPageWords; keeping: Keep }) {
   const { layout, locale } = useLook();
@@ -83,8 +80,8 @@ export function Habits({ review, w, keeping: { keep, going, refused } }: { revie
             chosen={chosen}
             onChoose={choose}
             choices={[
-              ...offered.map((key) => ({ id: key as string, words: w.habit(key), note: drawnFrom(w, habitRecords(facts, key).map((f) => numberedName(locale, f))) })),
-              ...(ready ? [{ id: 'suggested', words: ready, note: [w.next.by, suggestion?.reasoning && isolateName(locale, suggestion.reasoning), drawnFrom(w, names)].filter(Boolean).join('\n') }] : []),
+              ...offered.map((key) => ({ id: key as string, words: w.habit(key), note: w.drawnFrom(habitRecords(facts, key).map((f) => numberedName(locale, f))) })),
+              ...(ready ? [{ id: 'suggested', words: ready, note: [w.next.by, suggestion?.reasoning && isolateName(locale, suggestion.reasoning), w.drawnFrom(names)].filter(Boolean).join('\n') }] : []),
               { id: 'own', words: w.next.own },
             ]}
           />
