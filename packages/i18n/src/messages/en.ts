@@ -155,13 +155,9 @@ export const en = {
     guestAgreed: '{name} was first agreed for {date}.',
     guestNoDate: '{name} is next on your side’s list.',
     /**
-     * Their side's work that earlier work holds up: what it waits for, by the names their own page already
-     * lists, and that nothing is asked of them. Never that it is late.
+     * Their side's work that can't start yet: their own earlier pieces by name and how many deliveries of ours come
+     * first, and that nothing is asked of them. Never that it is late, nor that ours are.
      */
-    guestWaitsForOne: '{name} waits for one piece from the project team: {pieces}.',
-    guestWaitsForTwo: '{name} waits for two pieces from the project team: {pieces}.',
-    guestWaitsForMany: plural({ other: '{name} waits for {count} pieces from the project team: {pieces}.' }),
-    /** Where some of the pieces are their own side's, or are not on their page: "the project team" stands for those in the list. */
     guestWaitsFor: '{name} waits for {pieces}.',
     guestNothingYet: 'Nothing is needed from you yet.',
     guestOpen: 'Open Commitments',
@@ -458,14 +454,13 @@ export const en = {
     waitedOnBy: 'Waited on by {names}',
     nobodyWaits: 'Nobody waits on them through the plan.',
     waitsOnNobody: 'Waits on nobody.',
-    partySubtitle: 'What your side owes the project team, what is owed to your side, and what your people wait on.',
-    partyGroups: { owes: 'What your side owes', owed: 'What is owed to your side', waits_on: 'What your people wait on' },
-    partyEmptyTitle: 'Nothing between your side and the team yet',
+    partyGroups: { owes: 'What your side owes', owed: 'What is owed to your side' },
     partyEmptyBody: 'Commitments your people owe, or that are owed to your organisation, appear here.',
     /** How the commitments on a client's or vendor's page wait on one another; only rows on their page are named. */
-    linkWaitsOn: 'Waits on: {items}',
-    linkWaitsOnYours: 'Waits on your {items}',
+    linkWaitsOnYours: 'After your part: {items}',
+    /** What comes after their own piece: held up by it once it is late, and only waiting its turn before that. */
     linkHoldsUp: 'Holds up: {items}',
+    linkWaitsForThis: 'Waits for this: {items}',
     linkOverdue: '{name} (late)',
     linkDue: '{name} (due {date})',
     linkDelivered: '{name} (delivered on {date})',
@@ -476,7 +471,6 @@ export const en = {
     partyNothing: {
       owes: 'Nothing is owed by {party} in the plan yet.',
       owed: 'Nothing is owed to {party} in the plan yet.',
-      waits_on: 'Nothing in the plan is holding up {party} yet.',
     },
     /** Beside something owed to a client or vendor that nobody is assigned to. */
     noOneOwns: 'No one owns it yet',

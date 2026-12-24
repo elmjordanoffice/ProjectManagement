@@ -8,7 +8,8 @@ import { Say } from '@/commitments/page/Say';
 import { SayHow } from '@/commitments/page/SayHow';
 import { SayWhen } from '@/commitments/page/SayWhen';
 import { piecesOf, standing, type Shown } from '@/commitments/page/view';
-import type { PartyData } from '@/commitments/data';
+import type { OwnCommitment, PartyData } from '@/commitments/data';
+import { oweRows } from '@/commitments/party';
 import { Loading, Nothing, NotLoaded, useLook, Workbench } from '@/kit';
 import { NO_FILTERS, type Filters } from '@/tasks/filters';
 import { useSay, type Stories } from '../story';
@@ -110,34 +111,39 @@ const PARTY: PartyData = {
   today: TODAY,
   myPersonId: 'salma',
   partyName: 'Qamar Health Cluster',
+  teamName: 'Sarab Systems',
   managerName: 'Layla Haddad',
   calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: [] },
-  links: [
-    { predecessorId: '9', successorId: '10' },
-    { predecessorId: '7', successorId: '9' },
-  ],
+  links: [{ predecessorId: '9', successorId: '10' }],
   commitments: [],
 };
 type PartyRow = PartyData['commitments'][number];
-const row = (taskId: string, name: string, relation: PartyRow['relation'], due: string, more: Partial<PartyRow> = {}): PartyRow => ({
-  taskId, name, relation, due, agreed: false, otherDue: null, percentComplete: 0, kept: false, doneOn: null, overdue: false, waitsToStart: false, heldUpBy: [], forProjectTeam: false, waiting: [], teamWaits: true,
-  owners: relation === 'owes' ? [{ personId: 'salma', name: 'Salma Rahman', partyName: 'Qamar Health Cluster', confidence: null, checkedOn: null, expectedOn: null, stale: false, note: null }] : [],
+const promised = (taskId: string, name: string, due: string) => ({ taskId, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, waiting: [] });
+const owes = (taskId: string, name: string, due: string, more: Partial<OwnCommitment> = {}): OwnCommitment => ({
+  ...promised(taskId, name, due),
+  relation: 'owes',
+  percentComplete: 0,
+  overdue: false,
+  waitsToStart: false,
+  needs: 0,
+  heldUpBy: [],
+  teamWaits: true,
+  owners: [{ personId: 'salma', name: 'Salma Rahman', partyName: 'Qamar Health Cluster', confidence: null, checkedOn: null, expectedOn: null, stale: false, note: null }],
   ...more,
 });
-const team = (name: string): PartyRow['owners'] => [{ personId: name, name, partyName: 'Sarab Systems', confidence: null, checkedOn: null, expectedOn: null, stale: false, note: null }];
+const owed = (taskId: string, name: string, due: string, more: Partial<Extract<PartyRow, { relation: 'owed' }>> = {}): PartyRow => ({ ...promised(taskId, name, due), relation: 'owed', needsYou: false, ...more });
 const SALMA: PartyRow[] = [
-  row('9', 'Client review of the design', 'owes', '2027-02-28', { agreed: true, waitsToStart: true, heldUpBy: [{ taskId: '7', name: 'Write the solution design document', daysLate: 24 }] }),
-  row('21', 'Anonymised test data from the client', 'owes', '2027-05-23', { agreed: true }),
-  row('35', 'Name the test environment’s approver', 'owes', '2027-03-01', { overdue: true }),
-  row('10', 'Solution design accepted', 'owed', '2027-03-07', { owners: team('Layla Haddad'), overdue: true }),
-  row('17', 'Integration complete', 'owed', '2027-04-30', { owners: team('Yousef Karim') }),
-  row('7', 'Write the solution design document', 'waits_on', '2027-02-14', { agreed: true, percentComplete: 60, owners: team('Yousef Karim'), overdue: true, teamWaits: false, waiting: [{ personId: 'salma', name: 'Salma Rahman' }] }),
+  owes('9', 'Client review of the design', '2027-02-28', { agreed: true, waitsToStart: true, needs: 2 }),
+  owes('21', 'Anonymised test data from the client', '2027-05-23', { agreed: true }),
+  owes('35', 'Name the test environment’s approver', '2027-03-01', { overdue: true }),
+  owed('10', 'Solution design accepted', '2027-03-07', { needsYou: true }),
+  owed('17', 'Integration complete', '2027-04-30'),
 ];
 
 function Party({ rows = SALMA, saying }: { rows?: PartyRow[]; saying?: string }) {
   const { locale } = useLook();
   const w = commitmentPageWords(locale, TODAY);
-  const [open, setOpen] = useState(rows.find((r) => r.taskId === saying) ?? null);
+  const [open, setOpen] = useState(oweRows(rows).find((r) => r.taskId === saying) ?? null);
   const close = () => setOpen(null);
   return (
     <PartyView w={w} side="client" data={{ ...PARTY, commitments: rows }} said={new Map()} onSay={setOpen} onExport={() => undefined} exporting={false} exportFailed={null}>
@@ -197,9 +203,9 @@ const stories: Stories = {
   exporting: at({ exporting: true }),
   exportFailed: at({ view: 'list', exportFailed: 'The spreadsheet could not be made. Try again.' }),
   client: party(<Party />),
-  clientDelivered: party(<Party rows={[row('10', 'Solution design accepted', 'owed', '2027-03-07', { owners: team('Layla Haddad'), delivered: { on: '2027-03-10', daysAfter: 3, answerBy: '2027-03-24' } }), ...SALMA.filter((r) => r.taskId !== '10' && r.taskId !== '7' && r.taskId !== '9')]} />),
+  clientDelivered: party(<Party rows={[owed('10', 'Solution design accepted', '2027-03-07', { delivered: { on: '2027-03-10', daysAfter: null, answerBy: '2027-03-24' } }), ...SALMA.filter((r) => r.taskId !== '10' && r.taskId !== '9')]} />),
   /** Their own side's milestone, which our side counts as delivered and which they weren't asked about: nothing is said, and nothing is asked. */
-  clientOwn: party(<Party rows={SALMA.map((r) => (r.taskId === '35' ? { ...r, overdue: false, delivered: { on: null, daysAfter: null, answerBy: null } } : r))} />),
+  clientOwn: party(<Party rows={SALMA.map((r) => (r.relation === 'owes' && r.taskId === '35' ? { ...r, overdue: false, delivered: { on: null, daysAfter: null, answerBy: null } } : r))} />),
   clientHow: party(<Party saying="21" />),
   clientWhen: party(<Party saying="35" />),
   clientEmpty: party(<Party rows={[]} />),

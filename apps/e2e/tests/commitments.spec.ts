@@ -16,7 +16,10 @@ const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
 /** What Salma's side reads of their review while our two late designs stand before it: nothing is asked of them. */
-const REVIEW_WAITS = `${REVIEW} waits for two pieces from the project team: ${UX} and ${SDD}. Nothing is needed from you yet.`;
+const WAITS_FOR_US = 'aits for two deliveries from the project team. Nothing is needed from you yet.';
+/** On the piece's own row, and in a sentence that names it. */
+const ROW_WAITS = `W${WAITS_FOR_US}`;
+const REVIEW_WAITS = `${REVIEW} w${WAITS_FOR_US}`;
 const HAND_WRITTEN = 'Test text: what Deputy would suggest here was written by hand for the demo.';
 
 type Prompts = { visible: boolean; prompts: { id: string; personId: string; kind: string }[] };
@@ -200,8 +203,8 @@ test('a client representative sees the commitments between their side and ours, 
   // The team's own chains and the people map are not theirs to see.
   await expect(page.getByRole('button', { name: 'Holding others up' })).toHaveCount(0);
 
-  // Their review is past its due date, but it waits for our late designs: it says so, calls nothing overdue and asks nothing.
-  await expect(review.getByText(REVIEW_WAITS)).toBeVisible();
+  // Their review is past its date, but it waits for two pieces of ours: it says how many, not which nor that they are late, and asks nothing.
+  await expect(review.getByText(ROW_WAITS)).toBeVisible();
   await expect(review.getByText(/ days? late$/)).toHaveCount(0);
   await expect(review.getByRole('button')).toHaveCount(0);
   const when = page.getByRole('dialog', { name: 'When will it land?' });
@@ -365,39 +368,43 @@ test('a co-manager sees their own commitments on the Overview, one tap from thei
   await expect(panel.getByRole('button', { name: 'Later commitments (2)' })).toBeVisible();
 });
 
-test('a client sees how their commitments and ours wait on one another, with both sides of the delay', async ({ page }) => {
+test('a client sees how their commitments and ours wait on one another, and never that something of ours is late', async ({ page }) => {
   await signInAs(page, USERS.salma.email, '/run/commitments');
   const owes = page.getByRole('list', { name: 'What your side owes' });
   const review = owes.getByRole('listitem').filter({ hasText: REVIEW });
-  // Their review waits on our late design work, and holds up the milestone owed to them.
-  await expect(review.getByText(REVIEW_WAITS)).toBeVisible();
-  await expect(review.getByText(/^Holds up: Solution design accepted/)).toBeVisible();
+  // Their review waits for our design work, and the milestone owed to them comes after it, with the contract's date.
+  await expect(review.getByText(ROW_WAITS)).toBeVisible();
+  await expect(review.getByText(/^Waits for this: Solution design accepted \(due 7\s+Mar\)$/)).toBeVisible();
   // What is owed to them names the review as theirs, and says that it waits for us first, so our milestone is not put down to them.
   const owed = page.getByRole('list', { name: 'What is owed to your side' }).getByRole('listitem').filter({ hasText: 'Solution design accepted' });
-  await expect(owed.getByText(`Waits on your ${REVIEW} (it waits for the project team first)`, { exact: true })).toBeVisible();
+  await expect(owed.getByText(`After your part: ${REVIEW} (it waits for the project team first)`, { exact: true })).toBeVisible();
+  await expect(owed.getByText(/^Due 7\s+Mar$/)).toBeVisible();
+  // Two design pieces of ours and that milestone are past their dates: the page names neither piece, nor a person of ours, and calls nothing late.
+  const main = page.getByRole('main');
+  await expect(main).not.toContainText(/\blate\b|past its date|overdue/i);
+  for (const ours of [UX, SDD, 'Layla Haddad', 'Yousef Karim', 'Dana Yassin']) await expect(main).not.toContainText(ours);
   // Our people wait on it, and she reads that the project team does, never who (E165).
   await expect(review.getByText('The project team waits on it.', { exact: true })).toBeVisible();
   await expect(review.getByText(/Waiting on it|Sami Odeh|Tariq Habib/)).toHaveCount(0);
 });
 
-test('a vendor’s page shows all three groups, and says so when one is empty', async ({ page }) => {
+test('a vendor’s page shows both groups, and says so when one is empty', async ({ page }) => {
   await signInAs(page, USERS.rami.email, '/run/commitments');
   await expect(heading(page, 'Commitments')).toBeVisible();
-  for (const group of ['What your side owes', 'What is owed to your side', 'What your people wait on']) {
+  for (const group of ['What your side owes', 'What is owed to your side']) {
     await expect(page.getByRole('heading', { name: group })).toBeVisible();
   }
   await expect(page.getByText('Nothing is owed to Bayan Hosting in the plan yet.')).toBeVisible();
-  // The hosting they owe waits on our integration work, which is on their page and named there; the late work before it
-  // is not on their page, so it is only the project team's, and nothing is asked of them.
+  // The hosting they owe waits for one piece of ours: they read that it does, and neither which it is nor how it stands.
   const hosting = page.getByRole('list', { name: 'What your side owes' }).getByRole('listitem').filter({ hasText: 'Production environment ready' });
-  await expect(hosting.getByText('Production environment ready waits for the project team. Nothing is needed from you yet.')).toBeVisible();
-  await expect(hosting.getByText(/^Waits on: Integrate with the hospital information system/)).toBeVisible();
+  await expect(hosting.getByText('Waits for one delivery from the project team. Nothing is needed from you yet.')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText('Integrate with the hospital information system');
 });
 
 test('a client lands on what their side owes most urgently, checks in right there, and sees both sides’ counts', async ({ page }) => {
   await signInAs(page, USERS.salma.email);
   await expect(heading(page, 'Today')).toBeVisible();
-  // Their review waits for our late designs, so it is told as waiting; the next step is what they can do now.
+  // Their review waits for work of ours, so it is told as waiting; the next step is what they can do now.
   await expect(page.getByText(REVIEW_WAITS)).toBeVisible();
   await expect(page.getByText(/^Anonymised test data from the client was first agreed for \d+ \w+ 2027\./)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open Commitments' })).toBeVisible();

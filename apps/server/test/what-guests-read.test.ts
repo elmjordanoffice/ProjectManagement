@@ -1,0 +1,178 @@
+/**
+ * What reaches the browser of a client, a vendor and an observer (docs/prd.md section 3.2): a client or a vendor is
+ * told what they wait for and the contract's date, and never that something of ours is late, which of our work stands
+ * behind it or whose it is; an observer reads no commitment. Every route that answers for a project is asked as each of
+ * them, so a page added later is asked too. The demo is on 10 March 2027, with our two designs and the acceptance that
+ * waits for them past their dates.
+ */
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createPool, DEMO } from '@almodeer/db';
+import { readXlsx } from '@almodeer/documents';
+import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
+import { roleUrl } from '../../../packages/db/scripts/env';
+import { createApp } from '../src/app';
+import { loadEnv } from '../src/env';
+import { appRouter } from '../src/router';
+import { baseEnv, client as clientFor, code, signIn } from './helpers';
+
+const TODAY = '2027-03-10';
+const P = DEMO.project;
+const WHO = ['layla', 'salma', 'rami', 'faris'] as const;
+type Who = (typeof WHO)[number];
+let pools: { app: pg.Pool; auth: pg.Pool };
+let built: ReturnType<typeof createApp>;
+let owner: pg.Client;
+const cookies = {} as Record<Who, string>;
+const api = (who: Who) => clientFor(built.app, cookies[who]);
+
+interface Piece {
+  id: string;
+  name: string;
+  late: boolean;
+  /** The parties whose people have it. */
+  by: (string | null)[];
+  to: string | null;
+}
+let pieces: Piece[];
+const parties = {} as Record<'salma' | 'rami', string>;
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  pools = { app: createPool(baseEnv.DATABASE_URL), auth: createPool(baseEnv.AUTH_DATABASE_URL) };
+  built = createApp(loadEnv({ ...baseEnv, ALMODEER_TODAY: TODAY }), pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
+  owner = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
+  await owner.connect();
+  await owner.query('delete from job where org_id = $1', [DEMO.org]);
+  for (const who of WHO) cookies[who] = await signIn(built.app, DEMO.users[who].email);
+  const list = await api('layla').commitments.list.query({ projectId: P });
+  const partyOf = new Map(list.people.map((p) => [p.id, p.partyId]));
+  pieces = list.commitments.map((c) => ({ id: c.taskId, name: c.name, late: c.overdue, by: c.owners.map((o) => partyOf.get(o.personId) ?? null), to: c.owedToPartyId }));
+  for (const who of ['salma', 'rami'] as const) parties[who] = partyOf.get(DEMO.people[who])!;
+}, 90_000);
+
+afterAll(async () => {
+  await built?.pdf.stop();
+  await owner?.end();
+  await pools?.app.end();
+  await pools?.auth.end();
+});
+
+/** What every route that takes a project answers this person, by the route's name; one that refuses them has none. */
+async function everythingFor(who: Who): Promise<Map<string, unknown>> {
+  const routes = Object.entries((appRouter as unknown as { _def: { procedures: Record<string, { _def: { type: string } }> } })._def.procedures).filter(([, r]) => r._def.type === 'query');
+  expect(routes.length).toBeGreaterThan(100);
+  const told = new Map<string, unknown>();
+  const ask = async (name: string, input: Record<string, unknown>, as = name) => {
+    const [router, route] = name.split('.') as [string, string];
+    try {
+      told.set(as, await (api(who) as unknown as Record<string, Record<string, { query: (input: unknown) => Promise<unknown> }>>)[router]![route]!.query(input));
+    } catch (e) {
+      expect([as, code(e)]).not.toEqual([as, 'INTERNAL_SERVER_ERROR']);
+    }
+  };
+  for (const [name] of routes) await ask(name, { projectId: P });
+  for (const space of ['today', 'plan', 'run'] as const) await ask('since.list', { projectId: P, space }, `since.list ${space}`);
+  // The words of our two late designs and of who has them.
+  for (const query of ['design', 'prototype', 'Yousef', 'Dana']) {
+    await ask('search.find', { projectId: P, query, browse: [] }, `search.find ${query}`);
+    // The documents shared with them say "Go-live" and "Project kick-off" themselves.
+    const found = told.get(`search.find ${query}`) as { hits: { kind: string }[] };
+    told.set(`search.find ${query}`, found.hits.filter((h) => h.kind !== 'passage' && h.kind !== 'document'));
+  }
+  return told;
+}
+
+/** Where a value says that one of `ours` is late: by a mark, by how many days, or as what holds something up. */
+function saysLate(value: unknown, ours: ReadonlySet<string>, at = ''): string[] {
+  if (Array.isArray(value)) return value.flatMap((v, i) => saysLate(v, ours, `${at}[${i}]`));
+  if (value === null || typeof value !== 'object') return [];
+  const o = value as Record<string, unknown>;
+  const it = [o.taskId, o.id].some((id) => typeof id === 'string' && ours.has(id));
+  const late = o.overdue === true || o.late === true || [o.lateBy, o.daysLate, o.daysAfter].some((n) => typeof n === 'number' && n > 0);
+  return [...(it && late ? [`${at}: ${JSON.stringify(o).slice(0, 160)}`] : []), ...Object.entries(o).flatMap(([k, v]) => saysLate(v, ours, `${at}.${k}`))];
+}
+
+async function spreadsheet(who: Who): Promise<string[][]> {
+  const { url } = await api(who).transfer.commitmentsExportLink.mutate({ projectId: P, language: 'en' });
+  const res = await built.app.fetch(new Request(new URL(url, baseEnv.APP_ORIGIN), { headers: { cookie: cookies[who] } }));
+  expect(res.status).toBe(200);
+  const read = readXlsx(new Uint8Array(await res.arrayBuffer()));
+  if (!read.ok) throw new Error(read.reason);
+  return read.sheets[0]!.rows.map((r) => r.map((c) => JSON.stringify(c.value ?? '')));
+}
+
+describe('a client and a vendor', () => {
+  it.each(['salma', 'rami'] as const)('%s is never told that something of ours is late, nor which of our work theirs waits for', async (who) => {
+    const theirs = (p: Piece) => p.by.includes(parties[who]);
+    const ours = pieces.filter((p) => !theirs(p));
+    const unnamed = ours.filter((p) => p.to !== parties[who]).map((p) => p.name);
+    /** Which of our own names stand in a text, once the names they may read are out of it: "User acceptance testing" is inside "User acceptance testing complete". */
+    const namesIn = (value: unknown) => {
+      const text = pieces.filter((p) => !unnamed.includes(p.name)).reduce((left, p) => left.replaceAll(p.name, ''), JSON.stringify(value));
+      return unnamed.filter((name) => text.includes(name));
+    };
+    // The demo has both: late work of ours that is owed to nobody, and for the client a late milestone that is owed to them.
+    expect(ours.filter((p) => p.late && unnamed.includes(p.name)).map((p) => p.name)).toEqual(expect.arrayContaining(['Write the solution design document', 'UX design and clickable prototype']));
+
+    const told = await everythingFor(who);
+    expect([...told.keys()]).toEqual(expect.arrayContaining(['commitments.party', 'commitments.between', 'today.project', 'matters.list', 'since.list today', 'search.find design']));
+    expect([...told].flatMap(([route, answer]) => namesIn(answer).map((name) => `${route}: ${name}`))).toEqual([]);
+    const ids = new Set(ours.map((p) => p.id));
+    expect([...told].flatMap(([route, answer]) => saysLate(answer, ids, route))).toEqual([]);
+
+    const sheet = await spreadsheet(who);
+    expect(namesIn(sheet)).toEqual([]);
+    for (const row of sheet.filter((r) => ours.some((p) => r[0] === JSON.stringify(p.name)))) expect(row).not.toContain('"Late"');
+  });
+
+  it('are told what they wait for, how much of it is ours and the contract’s date', async () => {
+    const { commitments } = await api('salma').commitments.party.query({ projectId: P });
+    const accepted = commitments.find((c) => c.name === 'Solution design accepted')!;
+    expect(accepted).toMatchObject({ relation: 'owed', due: '2027-03-07', agreed: false, kept: false, needsYou: true });
+    const review = commitments.find((c) => c.name === 'Client review of the design')!;
+    expect(review).toMatchObject({ relation: 'owes', due: '2027-02-28', overdue: false, waitsToStart: true, needs: 2, heldUpBy: [] });
+    const vendor = await api('rami').commitments.party.query({ projectId: P });
+    expect(vendor.commitments).toEqual([expect.objectContaining({ name: 'Production environment ready', relation: 'owes', needs: 1 })]);
+  });
+
+  it('hear of a change to their own work, and of none to ours', async () => {
+    await api('salma').since.list.query({ projectId: P, space: 'today' });
+    await owner.query("update last_seen set seen_at = now() - interval '1 day' where project_id = $1", [P]);
+    const plan = await api('layla').plan.get.query({ projectId: P });
+    for (const name of ['UX design and clickable prototype', 'Anonymised test data from the client']) {
+      const t = plan.tasks.find((x) => x.name === name)!;
+      await api('layla').plan.updateTask.mutate({ taskId: t.id, version: t.version, deadline: '2027-05-02', deadlineSource: 'Clause 4.2' });
+    }
+    const { lines } = await api('salma').since.list.query({ projectId: P, space: 'today' });
+    expect(lines.filter((l) => l.kind === 'task_changed').map((l) => l.task)).toEqual(['Anonymised test data from the client']);
+  });
+});
+
+describe('an observer', () => {
+  /** Faris, who has no role on the project, looks on: as one of our own members, or as a guest who comes from the client. */
+  async function looksOn<T>(orgRole: 'member' | 'guest', read: () => Promise<T>): Promise<T> {
+    const before = (await owner.query<{ role: string }>('select role from membership where org_id = $1 and user_id = $2', [DEMO.org, DEMO.users.faris.id])).rows[0]!.role;
+    try {
+      await owner.query('update membership set role = $3 where org_id = $1 and user_id = $2', [DEMO.org, DEMO.users.faris.id, orgRole]);
+      await owner.query("insert into project_member (id, org_id, project_id, user_id, role, party_id) values (app.uuidv7(), $1, $2, $3, 'observer', $4)", [DEMO.org, P, DEMO.users.faris.id, DEMO.partyClient]);
+      return await read();
+    } finally {
+      await owner.query('delete from project_member where project_id = $1 and user_id = $2', [P, DEMO.users.faris.id]);
+      await owner.query('update membership set role = $3 where org_id = $1 and user_id = $2', [DEMO.org, DEMO.users.faris.id, before]);
+    }
+  }
+
+  it.each(['member', 'guest'] as const)('who is a %s of the organisation reads no commitment', async (orgRole) => {
+    await looksOn(orgRole, async () => {
+      const told = await everythingFor('faris');
+      expect([...told.keys()]).toEqual(expect.arrayContaining(['commitments.party', 'commitments.between', 'projects.get']));
+      const named = [...told].flatMap(([route, answer]) => pieces.filter((p) => JSON.stringify(answer).includes(p.name)).map((p) => ({ route, name: p.name })));
+      // The status is read by our own observer in the sponsor's words, which name the milestone a date rests on; a guest reads none.
+      const status = ['status.read', 'status.finishes', 'today.project'];
+      expect(named.filter((n) => orgRole === 'guest' || !status.includes(n.route))).toEqual([]);
+      expect(told.get('commitments.party')).toMatchObject({ commitments: [], links: [] });
+      expect(told.get('commitments.between')).toMatchObject({ youOwe: [], youAreOwed: [], terms: [] });
+    });
+  });
+});

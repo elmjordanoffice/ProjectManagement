@@ -6,7 +6,7 @@
  */
 import { sql } from '@almodeer/db';
 import { FIXTURE_MODEL } from '@almodeer/ai';
-import { betweenSides, blockedChains, CONFIDENCE_LEVELS, peopleLinks, whatMattersNow } from '@almodeer/domain';
+import { blockedChains, CONFIDENCE_LEVELS, peopleLinks, whatMattersNow } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { expectUpdated } from '../access';
@@ -193,15 +193,14 @@ export const commitmentsRouter = router({
   ),
 
   /**
-   * For a client or vendor representative: what their people owe us, what is owed to their party,
-   * and what their people wait on (app.my_party_commitments). Our side's confidence is not shown.
-   * The links are only those between these rows (app.my_party_links), so a guest learns how their
-   * own commitments wait on one another and nothing more of the plan. A commitment that cannot start
-   * yet is never late to them: it names the rows of their own page it waits for (`heldUpBy`), and says
-   * only that the project team holds it up for anything else (`forProjectTeam`). Who waits on a row is
-   * named only where they are of the reader's own side; for anyone else it says that the project team
-   * waits (`teamWaits`; E165). A milestone delivered and waiting for their answer is not late (`delivered`;
-   * E168). The party's name lets the page say plainly when one of the three groups is empty.
+   * For a client or vendor representative: what their people owe us and what is owed to their party
+   * (`partyCommitments`, which keeps back which of our work stands before theirs, whose it is and that it is late).
+   * The links are only those between these rows, so a guest learns how their own commitments and what they are owed
+   * wait on one another and nothing more of the plan. A commitment of theirs that cannot start yet is never late to
+   * them: it says how many pieces of the project team's come first (`needs`) and names their own side's (`heldUpBy`).
+   * Who waits on a row is named only where they are of the reader's own side; for anyone else it says that the project
+   * team waits (`teamWaits`; E165). A milestone delivered and waiting for their answer says so (`delivered`; E168). The
+   * two parties' names let the page say plainly when one of the groups is empty, and between whom the promises are.
    */
   party: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -213,25 +212,11 @@ export const commitmentsRouter = router({
         today,
         ...(await partyHead(tx, input.projectId)),
         links,
-        commitments: rows.map((r) => ({
-          taskId: r.taskId,
-          name: r.name,
-          due: r.due,
-          agreed: r.agreed,
-          otherDue: r.otherDue,
-          percentComplete: r.percent,
-          kept: r.kept,
-          doneOn: r.doneOn,
-          ...(r.delivered ? { delivered: r.delivered } : {}),
-          overdue: r.overdue,
-          waitsToStart: r.waitsToStart,
-          heldUpBy: r.heldUpBy,
-          forProjectTeam: r.forProjectTeam,
-          relation: r.relation,
-          owners: said(r),
-          waiting: r.waiting,
-          teamWaits: r.teamWaits,
-        })),
+        commitments: rows.map((r) => {
+          if (r.relation === 'owed') return r;
+          const { percent, version: _version, ...theirs } = r;
+          return { ...theirs, percentComplete: percent, owners: said(r) };
+        }),
       };
     }),
   ),
@@ -240,22 +225,28 @@ export const commitmentsRouter = router({
    * What a client's or vendor's side and ours owe each other, for their own Today
    * (docs/ui/pages/roles.md section 3): what they owe, with how many pieces of our work come first; what
    * they are owed, as it was promised; and what the contract gives them, in the clauses they may read. It
-   * names nothing of our side's work, whose it is or how late: `betweenSides` leaves it out here, on the
+   * names nothing of our side's work, whose it is or how late: `partyCommitments` leaves it out here, on the
    * server, and not on the page.
    */
   between: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const today = await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       if (!today) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
-      const { rows, links } = await partyCommitments(tx, input.projectId, today);
+      const { rows } = await partyCommitments(tx, input.projectId, today);
       const said = await saidBy(tx, input.projectId, rows);
-      const { youOwe, youAreOwed } = betweenSides(rows, links);
-      const row = new Map(rows.map((r) => [r.taskId, r]));
       return {
         today,
         ...(await partyHead(tx, input.projectId)),
-        youOwe: youOwe.map((r) => ({ ...r, percentComplete: row.get(r.taskId)!.percent, version: row.get(r.taskId)!.version, owners: said(row.get(r.taskId)!) })),
-        youAreOwed,
+        youOwe: rows.flatMap((r) => {
+          if (r.relation !== 'owes') return [];
+          const { relation: _relation, percent, waiting: _waiting, teamWaits: _teamWaits, ...piece } = r;
+          return [{ ...piece, percentComplete: percent, owners: said(r) }];
+        }),
+        youAreOwed: rows.flatMap((r) => {
+          if (r.relation !== 'owed') return [];
+          const { relation: _relation, waiting: _waiting, ...piece } = r;
+          return [piece];
+        }),
         terms: await partyTerms(tx, input.projectId),
       };
     }),

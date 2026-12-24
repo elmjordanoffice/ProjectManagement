@@ -488,9 +488,12 @@ describe('exporting commitments', () => {
       for (const x of party.commitments) {
         const row = rows.find((r) => r[0] === x.name)!;
         expect(row[4] ?? '').toBe(x.due === null ? '' : x.agreed ? 'the date first agreed' : 'the date in the contract');
-        expect(row[6]).toBe(x.kept ? 'Done' : x.overdue ? 'Late' : x.waitsToStart ? 'Waiting' : 'Open');
+        const own = x.relation === 'owes' ? x : null;
+        expect(row[6]).toBe(x.kept ? 'Done' : own?.overdue ? 'Late' : own?.waitsToStart ? 'Waiting' : 'Open');
         expect(row[7] ?? null).toEqual(x.doneOn && { date: x.doneOn });
-        expect(row[11] ?? '').toMatch(x.kept || !x.waitsToStart ? /^$/ : /^Waits for /);
+        expect(row[11] ?? '').toMatch(own?.waitsToStart ? /^Waits for / : /^$/);
+        // What is owed to them comes from the project team, by no name of ours and with no measure of how far it is.
+        if (!own) expect([row[2], row[5] ?? '']).toEqual(['The project team', '']);
       }
     }
     // The testing release has two dates in the contract, and the client's page and file hold both.
@@ -499,9 +502,10 @@ describe('exporting commitments', () => {
     expect((await rowsOf('salma')).find((r) => r[0] === release.name)![3]).toBe('Due 15 June or 22 June 2027; the contract gives two dates');
     const review = (await rowsOf('salma')).find((r) => r[0] === 'Client review of the design')!;
     // Who waits on it is the project team, and not which of our people (E165).
-    expect(review.slice(6, 7).concat(review.slice(11, 13))).toEqual(['Waiting', 'Waits for UX design and clickable prototype and Write the solution design document', 'The project team']);
-    // What we owe them is past its date even while it waits: the design milestone waits for their review, which waits for our designs.
-    expect((await rowsOf('salma')).find((r) => r[0] === 'Solution design accepted')![6]).toBe('Late');
+    expect(review.slice(6, 7).concat(review.slice(11, 13))).toEqual(['Waiting', 'Waits for the project team', 'The project team']);
+    // What we owe them is never said to be late: its date is there to read.
+    const accepted = (await rowsOf('salma')).find((r) => r[0] === 'Solution design accepted')!;
+    expect([accepted[3], accepted[6]]).toEqual([{ date: '2027-03-07' }, 'Open']);
     const team = await api('layla').commitments.list.query({ projectId: P });
     const salma = (await rowsOf('salma')).slice(1).map((r) => r[0]);
     expect(salma.length).toBeLessThan(team.commitments.length);

@@ -13,7 +13,7 @@ import type { TodayDelivery } from '@almodeer/domain';
 import { CheckIn } from '../commitments/CheckIn';
 import { useCommitments, useDrafts, usePartyCommitments } from '../commitments/data';
 import { reasonText } from '../commitments/estimateWords';
-import { heldUp, waitingSentence } from '../commitments/party';
+import { heldUp, oweRows, waitingSentence } from '../commitments/party';
 import { DeliveryAnswerSheet } from '../living/WaitingForAnswer';
 import { StandupCard } from '../rituals/Standup';
 import { PAGE_HREF } from '../shell/navOrder';
@@ -99,7 +99,7 @@ function GuestCheckIn({ taskId, onSaved }: { taskId: string; onSaved: () => void
   const { project } = useSession();
   const party = usePartyCommitments(true);
   const data = party.data;
-  const c = data?.commitments.find((x) => x.taskId === taskId);
+  const c = data && oweRows(data.commitments).find((x) => x.taskId === taskId);
   const me = data?.myPersonId ?? null;
   const owner = c?.owners.find((o) => o.personId === me);
   useHandled(!!data && owner?.checkedOn === data.today, onSaved);
@@ -120,7 +120,7 @@ function GuestCheckIn({ taskId, onSaved }: { taskId: string; onSaved: () => void
         confidence: owner.confidence,
         checkedOn: owner.checkedOn,
         overdue: c.overdue,
-        waitsFor: heldUp(c, data.today) ? waitingSentence(t.m, t.locale, c, data.commitments) : null,
+        waitsFor: heldUp(c, data.today) ? waitingSentence(t.m, t.locale, c) : null,
         expectedOn: owner.expectedOn,
         today: data.today,
         self: true,

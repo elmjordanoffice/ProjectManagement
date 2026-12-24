@@ -11,14 +11,14 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Badge, Card, ErrorState, Icon, ListRow, Skeleton, Text } from '../ui';
 import { ArrowRightIcon } from '../ui/icons';
 import { CheckIn } from './CheckIn';
-import { usePartyCommitments, type PartyCommitment } from './data';
-import { heldUp, mostUrgent, urgentSentence, waitingSentence } from './party';
+import { usePartyCommitments, type OwnCommitment } from './data';
+import { heldUp, mostUrgent, oweRows, urgentSentence, waitingSentence } from './party';
 import { countOf } from '../plan/format';
 
 export interface GuestHome {
   query: ReturnType<typeof usePartyCommitments>;
   /** The most urgent open commitment the person's side owes, if any. */
-  urgent: PartyCommitment | null;
+  urgent: OwnCommitment | null;
   /** The Next step's sentence for it. */
   why: string | null;
 }
@@ -28,7 +28,7 @@ export function useGuestHome(enabled: boolean): GuestHome {
   const query = usePartyCommitments(enabled);
   const data = query.data;
   const urgent = data ? mostUrgent(data.commitments, data.myPersonId) : null;
-  return { query, urgent, why: data && urgent ? urgentSentence(t.m, t.locale, urgent, data.today, data.commitments) : null };
+  return { query, urgent, why: data && urgent ? urgentSentence(t.m, t.locale, urgent, data.today) : null };
 }
 
 /** The check-in on the Next step, when it is the person's own, and the two sides' open commitments. */
@@ -55,11 +55,11 @@ export function GuestSections({ home }: { home: GuestHome }) {
   }
   const mine = urgent && data.myPersonId ? urgent.owners.find((o) => o.personId === data.myPersonId) : undefined;
   // Their side's work that earlier work holds up says what it waits for, unless the Next step above already says it.
-  const waiting = data.commitments.filter((c) => c.relation === 'owes' && c.taskId !== urgent?.taskId && heldUp(c, data.today));
+  const waiting = oweRows(data.commitments).filter((c) => c.taskId !== urgent?.taskId && heldUp(c, data.today));
   const open = (relation: 'owes' | 'owed') => data.commitments.filter((c) => c.relation === relation && !c.kept);
   const row = (relation: 'owes' | 'owed') => {
     const rows = open(relation);
-    const late = rows.filter((c) => c.overdue).length;
+    const late = oweRows(rows).filter((c) => c.overdue).length;
     const label = t.m.commitments.partyGroups[relation];
     const subtitle = [pluralise(t.locale, t.m.commitments.owes, rows.length), late > 0 ? countOf(t.locale, { of: t.m.overview.guestPastDate, ofTwo: t.m.overview.guestPastDateOfTwo }, late, rows.length) : null]
       .filter(Boolean)
@@ -122,7 +122,7 @@ export function GuestSections({ home }: { home: GuestHome }) {
         </View>
         {waiting.map((c) => (
           <Text key={c.taskId} variant="footnote" tone="muted" autoDirection style={{ padding: space[2] }}>
-            {waitingSentence(t.m, t.locale, c, data.commitments)}
+            {waitingSentence(t.m, t.locale, c)}
           </Text>
         ))}
       </Card>

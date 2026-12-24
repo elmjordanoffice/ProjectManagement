@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { ar, en, finishBasis, interpolate, isolate, piecesText, pluralise, type Locale } from '@almodeer/i18n';
+import { ar, comesFirstText, commitmentPageWords, en, finishBasis, interpolate, isolate, pluralise, type Locale } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, confirmRegisters, DEMO, ensureReading, expectAccessible, planTasks, presetLook, showMore, signInAs, startRegisters, trpc, USERS } from './helpers';
+import { confirmFacts, confirmRegisters, DEMO, drawn, ensureReading, expectAccessible, planTasks, presetLook, showMore, signInAs, startRegisters, trpc, USERS } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
@@ -14,7 +14,7 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
  * - TA1: when Go-live will happen, in both languages: 26 September "if the rest goes to plan" and never the
  *   untouched plan's 22 August, which only the move sheet names; a finished project says the day it was done.
  * - TA2: how much is late and at risk: 5 and 3 on Today, Run, Commitments and Tasks, and one's own on My tasks.
- * - TA3: a client's piece that waits for our late work is never the client's to answer for, until it can start.
+ * - TA3: a client's piece that waits for our work is never the client's to answer for, until it can start, and nothing of ours is said to be late.
  * - TA4: a date gone by stands under "Passed and not marked", never under "Coming up".
  * - TA5: the drawings that lost what they say: the risk names, the folded sidebar's current place, the project's colour, an
  *   Arabic line's names and the full table's headings.
@@ -322,22 +322,26 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
       const page = await open(browser, 'salma', '/today', { size, locale });
       const main = page.getByRole('main');
       await expect(main).toContainText(waiting);
-      // One thing is past its date, and it is ours: Solution design accepted, counted under what is owed to their side.
-      const ours = `${pluralise(locale, m.commitments.owes, 7)} · ${pluralise(locale, m.overview.guestPastDate, 1)}`;
-      await expect(main).toContainText(ours);
-      const theirs = (await main.innerText()).replace(ours, '');
-      for (const words of refused[locale]) expect(theirs, `${locale} ${size}`).not.toContain(words);
+      // One thing is past its date, and it is ours: Solution design accepted. Their page never says so of ours.
+      await expect(main).toContainText(pluralise(locale, m.commitments.owes, 7));
+      const said = await main.innerText();
+      for (const words of refused[locale]) expect(said, `${locale} ${size}`).not.toContain(words);
+      for (const name of [PROTOTYPE, DESIGN]) expect(said, `${locale} ${size}`).not.toContain(name);
       // No place in the navigation carries a number: the only figures there are the contract's date, over the places.
       const places = page.getByRole('navigation').filter({ visible: true }).first().getByRole('link');
       await expect(places.first()).toBeVisible();
       expect((await places.allInnerTexts()).join(' '), `${locale} ${size}`).not.toMatch(/\d/);
       await page.goto('/run/commitments');
       const owes = page.getByRole('list', { name: m.commitments.partyGroups.owes });
-      await expect(owes).toContainText(unmarked(waiting));
-      // Their own rows carry no Late tag and ask for no date; what their piece holds up, our milestone, is named as late.
-      await expect(owes.getByText(m.commitments.overdue, { exact: true })).toHaveCount(0);
-      await expect(owes, `${locale} ${size}`).not.toContainText(m.commitments.whenLand);
-      await expect(owes).toContainText(unmarked(interpolate(m.commitments.linkHoldsUp, { items: interpolate(m.commitments.linkOverdue, { name: own(locale, 'Solution design accepted') }) })));
+      await expect(owes).toContainText(drawn(interpolate(commitmentPageWords(locale, '2027-03-10').waitsOnAlone, { what: comesFirstText(locale, [], 2) })));
+      await expect(owes).toContainText(unmarked(m.overview.guestNothingYet));
+      // Nothing on the page is late and nothing asks for a date; what comes after their piece, our milestone, is named with the contract's date.
+      const all = page.getByRole('main');
+      await expect(all.getByText(m.commitments.overdue, { exact: true })).toHaveCount(0);
+      await expect(all, `${locale} ${size}`).not.toContainText(m.commitments.whenLand);
+      const promised = interpolate(m.commitments.linkDue, { name: 'Solution design accepted', date: locale === 'en' ? '7 Mar' : '7 مارس' });
+      await expect(owes).toContainText(unmarked(interpolate(m.commitments.linkWaitsForThis, { items: promised })));
+      for (const name of [PROTOTYPE, DESIGN]) await expect(all, `${locale} ${size}`).not.toContainText(name);
       await page.context().close();
     }
   }
@@ -358,7 +362,7 @@ test('TA3: a client’s piece that waits for our late work asks nothing of the c
   await expect(salma.getByRole('list', { name: en.commitments.partyGroups.owes })).toContainText('28 Feb');
 });
 
-/** "Client review of the design waits for two pieces from the project team: … and …." */
+/** "Client review of the design waits for two deliveries from the project team." */
 function waitsSentence(locale: Locale): string {
-  return interpolate(WORDS[locale].overview.guestWaitsForTwo, { name: REVIEW, pieces: piecesText(locale, [PROTOTYPE, DESIGN]) });
+  return interpolate(WORDS[locale].overview.guestWaitsFor, { name: REVIEW, pieces: comesFirstText(locale, [], 2) });
 }

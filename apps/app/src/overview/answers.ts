@@ -12,6 +12,7 @@ import { briefTitle } from '../commitments/briefWords';
 import type { BriefListItem, Commitment, CommitmentsData, PartyData } from '../commitments/data';
 import type { DecisionRow } from '../commitments/decisions';
 import { owedTo, type OwedTask } from '../commitments/owed';
+import { oweRows } from '../commitments/party';
 import type { CalendarRowView, DatesView } from '../living/data';
 import { rowTitle } from '../living/words';
 import type { DecisionItem } from '../money/data';
@@ -201,10 +202,10 @@ export function teamItems(m: Messages, data: Pick<CommitmentsData, 'commitments'
 /**
  * A client's or vendor's items: each delivery waiting for their answer, and each of their side's
  * late commitments until someone on their side records a check-in on it today. One that waits for earlier
- * work is not late to them (`partyWaitOf`), so nothing is asked of them.
+ * work is not late to them (`betweenSides`), so nothing is asked of them.
  */
 export function guestItems(m: Messages, party: Pick<PartyData, 'commitments' | 'today'>, deliveries: readonly { id: string; taskName: string }[]): TodayItem[] {
-  const owed = party.commitments.filter((c) => c.relation === 'owes' && !c.kept && c.overdue && !c.owners.some((o) => o.checkedOn === party.today));
+  const owed = oweRows(party.commitments).filter((c) => !c.kept && c.overdue && !c.owners.some((o) => o.checkedOn === party.today));
   return [
     ...deliveries.map((d) => ({ key: `delivery:${d.id}`, label: d.taskName, detail: m.acceptance.client.title, target: { seek: WAITING_ID } })),
     ...owed.map((c) => ({ key: `commitment:${c.taskId}`, label: c.name, detail: m.riskReasons.overdue, target: { href: '/run/commitments' } })),
@@ -347,19 +348,18 @@ export function nextTitle(m: Messages, locale: Locale, next: Dated | undefined, 
 }
 
 /** Plan's sentence for a client's or vendor's representative, who reads no Schedule: how many of the commitments between their side and ours are still open. */
-export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<PartyData, 'commitments' | 'partyName' | 'today'>): string | null {
+export function guestPlanSentence(m: Messages, locale: Locale, party: Pick<PartyData, 'commitments' | 'partyName' | 'teamName' | 'today'>): string | null {
   const s = m.spaceHomes;
-  const between = party.commitments.filter((c) => c.relation === 'owes' || c.relation === 'owed');
-  const us = between.find((c) => c.relation === 'owed')?.owners[0]?.partyName;
-  if (!party.partyName || !us) return null;
-  const sides = joinList(locale, [isolate(locale, party.partyName), isolate(locale, us)]);
+  const between = party.commitments;
+  if (!party.partyName || !party.teamName || between.length === 0) return null;
+  const sides = joinList(locale, [isolate(locale, party.partyName), isolate(locale, party.teamName)]);
   const open = between.filter((c) => !c.kept);
   if (open.length === 0) return interpolate(s.planGuestDone, { sides });
   const count = pluralise(locale, open.length === 1 ? s.planGuestOne : s.planGuest, between.length, { open: formatNumber(locale, open.length), sides });
   const dated = open.filter((c): c is typeof c & { due: string } => !!c.due).sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
   const date = (c: (typeof dated)[number]) => dueDayText(locale, c.due, c.otherDue);
-  // First what has passed its date and is not done; their own work that waits for ours is not among it (`overdue`).
-  const passed = dated.filter((c) => c.overdue);
+  // First what they owe that has passed its date: neither their work that waits for ours, nor anything of ours, is said to be late.
+  const passed = dated.filter((c) => c.relation === 'owes' && c.overdue);
   const first = passed[0];
   const late = first
     ? pluralise(locale, s.planGuestPassed, passed.length, { name: first.name, when: interpolate(first.agreed ? s.planGuestWasAgreed : s.planGuestWasDue, { date: date(first) }) })

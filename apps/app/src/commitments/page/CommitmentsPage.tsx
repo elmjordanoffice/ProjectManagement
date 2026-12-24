@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
+import { calendarDaysBetween } from '@almodeer/domain';
 import { commitmentPageWords, interpolate } from '@almodeer/i18n';
 import { Loading, Nothing, NotLoaded, Panel, useInFrame, useLook, useTell, Workbench } from '../../kit';
 import { openFileLink } from '../../lib/files';
@@ -17,8 +18,7 @@ import { filterChoices } from '../../tasks/FilterBar';
 import { activeCount, filterFacts, keeps, NO_FILTERS, type Filters } from '../../tasks/filters';
 import { useFilters } from '../../tasks/useFilters';
 import { useRefreshCommitments } from '../CheckIn';
-import { lowersConfidence, useCommitments, usePartyCommitments, type CommitmentsData, type PartyCommitment, type PartyData } from '../data';
-import { daysBetween } from '../party';
+import { lowersConfidence, useCommitments, usePartyCommitments, type CommitmentsData, type OwnCommitment, type PartyData } from '../data';
 import { CommitmentsView, VIEWS, type CommitmentsTab } from './CommitmentsView';
 import { FilterPanel } from './FilterPanel';
 import { PartyView } from './PartyView';
@@ -210,7 +210,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
   const { project, projectRole } = useSession();
   const w = commitmentPageWords(locale, data.today);
   const saving = useExport();
-  const [asked, setAsked] = useState<PartyCommitment | null>(null);
+  const [asked, setAsked] = useState<OwnCommitment | null>(null);
   const [said, setSaid] = useState<ReadonlyMap<string, string>>(new Map());
   const mine = asked?.owners.find((o) => o.personId === data.myPersonId);
   const done = async (id: string, words: string) => {
@@ -249,7 +249,7 @@ function PartyLoaded({ data }: { data: PartyData }) {
       />
       <SayWhen
         w={w}
-        about={asked && mine && asked.overdue ? { id: asked.taskId, name: asked.name, who: { name: mine.name, initials: initialsOf(mine.name), side: 'you' }, state: asked.due ? <Say of={[{ words: w.lateBy(daysBetween(asked.due, data.today)), tone: 'late', strong: true }]} /> : null, first: null, expected: mine.expectedOn, percent: asked.percentComplete } : null}
+        about={asked && mine && asked.overdue ? { id: asked.taskId, name: asked.name, who: { name: mine.name, initials: initialsOf(mine.name), side: 'you' }, state: asked.due ? <Say of={[{ words: w.lateBy(calendarDaysBetween(asked.due, data.today)), tone: 'late', strong: true }]} /> : null, first: null, expected: mine.expectedOn, percent: asked.percentComplete } : null}
         today={data.today}
         last={lastDay(data.today)}
         calendar={calendarOf(data.calendar.workingWeekdays, data.calendar.holidays)}
