@@ -54,7 +54,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
         </View>
       ) : null}
       {narrow ? (
-        <View role="list">
+        <View role="list" aria-label={only?.name ?? w.as.list}>
           {gaps.map((g, i) => (
             <Line key={g.key} first={!i} role="listitem">
               <FiledRow cover={(on) => <NoCover width={40} strong={on} />} name={g.words} notes={[w.page.missing]} to={g.onPress ? { onPress: g.onPress } : null} />
