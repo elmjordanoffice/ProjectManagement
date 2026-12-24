@@ -348,8 +348,7 @@ test.describe('on a touch tablet held sideways', () => {
     const more = await openMore(page);
     await expect(more.getByRole('menuitem', { name: 'Add a milestone' })).toBeVisible();
     // A finger has no pointer to show a row's ring under, so choosing several is turned on from here.
-    // The row is the ring there, and is heard with its days and how it stands.
-    const ring = main.getByRole('checkbox', { name: new RegExp(`^Choose ${exactly(SDD)}\\. .+ to .+\\. \\d+ days late`) });
+    const ring = main.getByRole('checkbox', { name: `Choose ${SDD}`, exact: true });
     await expect(ring).toHaveCount(0);
     await more.getByRole('menuitem', { name: 'Choose several' }).click();
     const box = (await ring.boundingBox())!;

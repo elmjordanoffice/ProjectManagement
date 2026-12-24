@@ -269,10 +269,18 @@ export const tasksRouter = router({
     }),
   ),
 
+  /** Its author can put it back for a day (`putBackComment`); to everybody else it is gone. */
   deleteComment: orgProcedure.input(z.object({ commentId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
-      const rows = (await tx.execute(sql`delete from task_comment where id = ${input.commentId} returning id`)).rows;
-      if (!rows[0]) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
+      await tx.execute(sql`select app.remove_line('comment', ${input.commentId})`);
+      return { ok: true as const };
+    }),
+  ),
+
+  /** Puts back a comment its author removed, as it was: its files, the people it names and its day. */
+  putBackComment: orgProcedure.input(z.object({ commentId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await tx.execute(sql`select app.put_line_back(${input.commentId})`);
       return { ok: true as const };
     }),
   ),

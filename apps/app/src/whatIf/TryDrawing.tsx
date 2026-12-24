@@ -90,21 +90,27 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
         said={lineOf(locale, w, worked.change, plan)}
         draw={(room) => {
           const laid = layTry(roomOf(room), { ...tried, nameWidth: (day) => wide(month(day)) });
+          const handles = tried.holds.map((hold) => {
+            const at = laid.holds.find(({ id }) => id === hold.id)!;
+            const value = valueOf(change, hold, plan);
+            return { hold, at, value, x: at.from + knobAt(hold, at, value) };
+          });
           return {
             height: laid.height,
             under: <Shapes of={laid.under} />,
             over: <Shapes of={laid.over} />,
             labels: placed(laid.places, words),
-            press: tried.holds.map((hold) => (
+            press: handles.map(({ hold, at, value, x }) => (
               <Handle
                 key={hold.id}
                 hold={hold}
-                at={laid.holds.find(({ id }) => id === hold.id)!}
-                value={valueOf(change, hold, plan)}
+                at={at}
+                own={ownOf(x, at, handles.flatMap((other) => (other.hold.row === hold.row && other.hold.id !== hold.id ? [other.x] : [])))}
+                value={value}
                 label={handleOf(about, change, hold.id)}
-                heard={(value) => standsAt(about, change, hold.id, value).heard}
+                heard={(to) => standsAt(about, change, hold.id, to).heard}
                 onHold={(on) => setStill(on ? { from: tried.from, to: tried.to } : null)}
-                onChange={(value) => give(hold, value)}
+                onChange={(to) => give(hold, to)}
                 onRest={onRest}
               />
             )),
@@ -171,9 +177,33 @@ function RowWords({ row, w, plan, worked: { change, result } }: { row: string; w
   return <Two w={w} name={task.name} strong={w.span(t.start, t.finish)} quiet={same ? undefined : w.wasSpan(t.asIsStart, t.asIsFinish)} />;
 }
 
+type Laid = TryLayout['holds'][number];
+interface Stretch {
+  from: number;
+  to: number;
+}
+
+const wideOf = ({ from, to }: Laid) => Math.max(1, to - from);
+
+/** Where a handle stands on its stretch. */
+function knobAt(hold: Held, at: Laid, value: number): number {
+  const x = ((hold.placeOf(value) - (hold.placeOf(hold.value) - hold.at) - hold.from) / (hold.to - hold.from || 1)) * wideOf(at);
+  return Math.min(wideOf(at), Math.max(0, x));
+}
+
+/** What is pressed for a handle: its stretch and what a finger needs around it. Two on one line share it at the middle between them, so neither lies over the other. */
+function ownOf(x: number, at: Laid, others: readonly number[]): Stretch {
+  const middles = others.map((other) => ({ before: other < x, at: (other + x) / 2 }));
+  return {
+    from: Math.max(at.from - REACH / 2, ...middles.flatMap((middle) => (middle.before ? [middle.at] : []))),
+    to: Math.min(at.from + wideOf(at) + REACH / 2, ...middles.flatMap((middle) => (middle.before ? [] : [middle.at]))),
+  };
+}
+
 interface HandleProps {
   hold: Held;
-  at: TryLayout['holds'][number];
+  at: Laid;
+  own: Stretch;
   value: number;
   label: string;
   heard: (value: number) => string;
@@ -183,21 +213,20 @@ interface HandleProps {
 }
 
 /** A round handle on its own stretch of the drawing: pulled, pressed where it should go, or moved with the keys. */
-function Handle({ hold, at, value, label, heard, onHold, onChange, onRest }: HandleProps) {
+function Handle({ hold, at, own, value, label, heard, onHold, onChange, onRest }: HandleProps) {
   const { c, rtl, focusRing, keyboard } = useLook();
   const [on, setOn] = useState(false);
   const [held, setHeld] = useState(false);
-  const wide = Math.max(1, at.to - at.from);
+  const wide = wideOf(at);
   const span = hold.to - hold.from || 1;
-  const xOf = (of: number) => ((hold.placeOf(of) - (hold.placeOf(hold.value) - hold.at) - hold.from) / span) * wide;
-  const knob = Math.min(wide, Math.max(0, xOf(value)));
+  const knob = knobAt(hold, at, value);
   const give = (to: number) => {
     const next = clamped(hold, Math.round(to));
     if (next !== value) onChange(next);
   };
-  const live = useRef({ wide, span, rtl, hold, knob, give, onHold, onRest });
+  const live = useRef({ wide, span, rtl, hold, knob, at, own, give, onHold, onRest });
   useLayoutEffect(() => {
-    live.current = { wide, span, rtl, hold, knob, give, onHold, onRest };
+    live.current = { wide, span, rtl, hold, knob, at, own, give, onHold, onRest };
   });
   const [hand] = useState(() => {
     let from = 0;
@@ -218,8 +247,8 @@ function Handle({ hold, at, value, label, heard, onHold, onChange, onRest }: Han
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => !moved,
       onPanResponderGrant: (e) => {
-        const { rtl: turned, wide: w, knob: k, onHold: hold1 } = live.current;
-        const x = (turned ? w + REACH - e.nativeEvent.locationX : e.nativeEvent.locationX) - REACH / 2;
+        const { rtl: turned, knob: k, at: line, own: part, onHold: hold1 } = live.current;
+        const x = part.from - line.from + (turned ? part.to - part.from - e.nativeEvent.locationX : e.nativeEvent.locationX);
         // On the handle it stays where it is; beside it, it goes there.
         from = Math.abs(x - k) <= KNOB / 2 + 4 ? k : x;
         moved = false;
@@ -263,12 +292,12 @@ function Handle({ hold, at, value, label, heard, onHold, onChange, onRest }: Han
       onFocus={() => setOn(true)}
       onBlur={() => setOn(false)}
       {...({ onKeyDown, ...hand.panHandlers } as object)}
-      style={[{ position: 'absolute', top: at.y - REACH / 2, start: at.from - REACH / 2, width: wide + REACH, height: REACH }, web({ cursor: held ? 'grabbing' : 'grab', touchAction: 'pan-y', userSelect: 'none', outlineStyle: 'none' })]}
+      style={[{ position: 'absolute', top: at.y - REACH / 2, start: own.from, width: own.to - own.from, height: REACH }, web({ cursor: held ? 'grabbing' : 'grab', touchAction: 'pan-y', userSelect: 'none', outlineStyle: 'none' })]}
     >
       <View
         pointerEvents="none"
         style={[
-          { position: 'absolute', top: (REACH - KNOB) / 2, start: (REACH - KNOB) / 2 + knob, width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 1.75, borderColor: c.ink, backgroundColor: c.raised, boxShadow: held ? '0 3px 10px rgba(0,0,0,0.24)' : '0 1px 4px rgba(0,0,0,0.16)' },
+          { position: 'absolute', top: (REACH - KNOB) / 2, start: at.from + knob - own.from - KNOB / 2, width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 1.75, borderColor: c.ink, backgroundColor: c.raised, boxShadow: held ? '0 3px 10px rgba(0,0,0,0.24)' : '0 1px 4px rgba(0,0,0,0.16)' },
           on && keyboard ? web({ outlineStyle: 'solid', outlineWidth: focusRing, outlineColor: c.focus, outlineOffset: 3 }) : null,
         ]}
       />
