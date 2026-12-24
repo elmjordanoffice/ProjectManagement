@@ -6,10 +6,10 @@
 import { Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { API_URL } from '../lib/config';
 import type { PickedFile } from '../lib/files';
 import { saveErrorText } from '../lib/readErrorText';
-import { errorCode, orgHeaders, useTRPC } from '../lib/trpc';
+import { sendForm } from '../lib/send';
+import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import type { useTheme } from '../theme/ThemeProvider';
 
@@ -91,9 +91,8 @@ export async function readFinanceFile(projectId: string, picked: PickedFile): Pr
   if (Platform.OS === 'web' && picked.file) form.append('file', picked.file, picked.name);
   else form.append('file', { uri: picked.uri, name: picked.name, type: picked.mimeType ?? 'application/octet-stream' } as unknown as Blob);
   try {
-    const response = await fetch(`${API_URL}/api/projects/${projectId}/budget/import`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders() });
-    const body = (await response.json().catch(() => ({}))) as { error?: string } & Partial<Extract<FinanceRead, { ok: true }>>;
-    if (response.ok && body.file && body.headings && body.mapping) return { ok: true, file: body.file, headings: body.headings, mapping: body.mapping };
+    const { ok, body } = await sendForm<Extract<FinanceRead, { ok: true }>>(`/api/projects/${projectId}/budget/import`, form);
+    if (ok && body.file && body.headings && body.mapping) return { ok: true, file: body.file, headings: body.headings, mapping: body.mapping };
     if (body.error === 'too_large') return { ok: false, error: 'tooLarge' };
     const known = ['unreadable', 'noRows', 'tooMany'] as const;
     return { ok: false, error: known.find((k) => k === body.error) ?? 'failed' };

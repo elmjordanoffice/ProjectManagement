@@ -9,15 +9,19 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { DUE_EVENTS, itemTitle, SIDES, type AnyItem, type DueRule, type DueRuleSource, type DueUnit } from '@almodeer/domain';
 import { contractPageWords, inMarks, interpolate, pluralise } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, Answers, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Quote, Stepper, useLook, useTell, Words } from '../kit';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import type { Proposal } from '../living/data';
 import { formFromRule, previewFromForm, ruleFromForm, type AnchorKind, type RuleForm, type RuleInput, type RuleProblem } from '../living/rules';
 import { occurrenceWords } from '../living/words';
 import { usePlan } from '../plan/data';
+import { useWrittenOver, type WrittenOver } from '../registers/Stands';
 import { useSession } from '../state/session';
 import { untilHere } from '../ui/untilHere';
 import { citedAt, clauseSource } from './clauses';
+import { useConfirmed } from './confirmed';
+import { useRuleNamed } from './ruleNamed';
 import { useRefreshContract } from './useContract';
 import { quotedIn } from './quoted';
 
@@ -73,6 +77,9 @@ interface EditorProps {
   /** The proposal didn't come, so there is nothing to confirm. */
   failed?: boolean;
   base: { source: DueRuleSource; factId: string | null };
+  /** What a new rule is for. */
+  about: string;
+  /** The rule that is there, as it stands now. */
   ruleId?: string | undefined;
   version?: number | undefined;
   citation?: { passageId: string; quote: string };
@@ -84,7 +91,10 @@ interface EditorProps {
   onClose: () => void;
 }
 
-function RuleEditor({ title, initial, pending, failed = false, base, ruleId, version, citation, top, anchorMatched = false, back, onClose }: EditorProps) {
+/** Until code has read the clause. */
+const UNREAD = formFromRule({});
+
+function RuleEditor({ title, initial, pending, failed = false, base, about, ruleId, version = 0, citation, top, anchorMatched = false, back, onClose }: EditorProps) {
   const { m, locale } = useLook();
   const r = m.dates.rule;
   const client = useTRPCClient();
@@ -92,19 +102,21 @@ function RuleEditor({ title, initial, pending, failed = false, base, ruleId, ver
   const refusal = useRefusal();
   const tell = useTell();
   const { project } = useSession();
-  const [form, setForm] = useState<RuleForm | null>(initial);
-  if (form === null && initial !== null) setForm(initial);
+  const now = initial ?? UNREAD;
+  const form = useWrittenOver('dueRule', initial ? (ruleId ?? about) : 'unread', initial ? version : 0, now, useRuleNamed(now));
   const [problem, setProblem] = useState<RuleProblem | null>(null);
   const save = useMutation({
     mutationFn: async () => {
-      if (!form) return null;
-      const made = ruleFromForm(form, base);
+      const made = ruleFromForm(form.draft, base);
       if (!made.ok) {
         setProblem(made.problem);
         return null;
       }
-      return client.dates.save.mutate({ projectId: project!.id, id: ruleId, version, rule: made.rule, citation });
+      const saved = await client.dates.save.mutate({ projectId: project!.id, ...(ruleId ? { id: ruleId, version: form.version } : {}), rule: made.rule, citation });
+      form.done();
+      return saved;
     },
+    onError: form.failed,
     onSuccess: async (saved) => {
       if (!saved) return;
       await refresh();
@@ -118,46 +130,41 @@ function RuleEditor({ title, initial, pending, failed = false, base, ruleId, ver
       fills
       onClose={onClose}
       title={title}
-      foot={failed && !form ? undefined : (
+      foot={failed && !initial ? undefined : (
         <>
           <Acts>
-            <Go waiting={save.isPending} notYet={form ? null : contractPageWords(locale).readingClause} onPress={() => save.mutate()}>
+            <Go waiting={save.isPending} notYet={initial ? null : contractPageWords(locale).readingClause} onPress={() => save.mutate()}>
               {r.save}
             </Go>
             {back ? <Act onPress={back.onPress}>{back.words}</Act> : null}
           </Acts>
-          {save.error ? <NotSaved error={save.error} why={refusal(save.error)} /> : null}
+          {save.error ? <NotSaved error={save.error} why={form.why ?? refusal(save.error)} /> : null}
         </>
       )}
     >
       <View style={{ gap: 20 }}>
         {top}
-        {form && initial ? (
-          <RuleFields
-            form={form}
-            set={(patch) => {
-              setProblem(null);
-              setForm((was) => (was ? { ...was, ...patch } : was));
-            }}
-            problem={problem}
-            initial={initial}
-            base={base}
-            title={title}
-            anchorMatched={anchorMatched}
-          />
+        {initial ? (
+          <>
+            <Brought of={form} changed={form.clashes.length > 0} />
+            <RuleFields
+              of={form}
+              set={(patch) => {
+                setProblem(null);
+                form.set(patch);
+              }}
+              problem={problem}
+              base={base}
+              title={title}
+              anchorMatched={anchorMatched}
+            />
+          </>
         ) : (
           pending
         )}
       </View>
     </Panel>
   );
-}
-
-/** The confirmed facts, which a promise can count from. */
-function useConfirmed() {
-  const trpc = useTRPC();
-  const { project } = useSession();
-  return useQuery(trpc.reading.items.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project, select: (items) => items.filter((i) => i.reviewStatus === 'confirmed' || i.reviewStatus === 'corrected') }));
 }
 
 /** The plan's work in its own order, each piece under its phase. */
@@ -170,7 +177,7 @@ const underPhases = (tasks: readonly { id: string; name: string; wbs: string }[]
   return [...phases.values()];
 };
 
-function RuleFields({ form, set, problem, initial, base, title, anchorMatched }: { form: RuleForm; set: (patch: Partial<RuleForm>) => void; problem: RuleProblem | null; initial: RuleForm; base: EditorProps['base']; title: string; anchorMatched: boolean }) {
+function RuleFields({ of: { draft: form, stands, under }, set, problem, base, title, anchorMatched }: { of: WrittenOver<RuleForm>; set: (patch: Partial<RuleForm>) => void; problem: RuleProblem | null; base: EditorProps['base']; title: string; anchorMatched: boolean }) {
   const { m, locale } = useLook();
   const r = m.dates.rule;
   const { pick } = contractPageWords(locale);
@@ -185,28 +192,29 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
   const dateOf = (fields: AnyItem['fields']) => ('date' in fields ? fields.date : 'dueDate' in fields ? fields.dueDate : null);
   const fromDate = from ? dateOf(from.fields as AnyItem['fields']) : null;
   const units = (of: readonly DueUnit[]) => of.map((id) => ({ id, words: r.units[id] }));
+  /** Under a field, what stands there now where somebody else changed it too. */
+  const at = (key: keyof RuleForm, field: ReactNode) => (
+    <View>
+      {field}
+      {under(key)}
+    </View>
+  );
 
   return (
     <>
-      <Field label={r.label} value={form.label} onChange={(label) => set({ label: label.slice(0, 200) })} error={error('label')} />
-      <Ask label={r.owedBy} answers={SIDES.map((id) => ({ id, words: r.sides[id] }))} chosen={form.owedBy} onAnswer={(owedBy) => set({ owedBy })} error={error('owedBy')} />
-      <Ask
-        label={r.mode}
-        answers={MODES.map((id) => ({ id, words: r.modes[id] }))}
-        chosen={form.mode}
-        onAnswer={(mode) => set({ mode, unit: mode !== 'on_event' && form.unit === 'hours' ? null : form.unit })}
-        error={error('mode')}
-      />
+      {at('label', <Field label={r.label} value={form.label} onChange={(label) => set({ label: label.slice(0, 200) })} error={error('label')} />)}
+      {at('owedBy', <Ask label={r.owedBy} answers={SIDES.map((id) => ({ id, words: r.sides[id] }))} chosen={form.owedBy} onAnswer={(owedBy) => set({ owedBy })} error={error('owedBy')} />)}
+      {at('mode', <Ask label={r.mode} answers={MODES.map((id) => ({ id, words: r.modes[id] }))} chosen={form.mode} onAnswer={(mode) => set({ mode, unit: mode !== 'on_event' && form.unit === 'hours' ? null : form.unit })} error={error('mode')} />)}
       {form.mode === 'once' ? (
         <>
-          <Field label={r.offset} kind="number" value={form.offsetN} onChange={(offsetN) => set({ offsetN })} help={r.offsetOnDay} error={error('offset', 'hours')} />
-          <Ask label={r.unit} answers={units(ONCE_UNITS)} chosen={form.unit} onAnswer={(unit) => set({ unit })} error={error('unit')} />
-          <Ask label={r.direction} answers={(['before', 'after'] as const).map((id) => ({ id, words: r.directions[id] }))} chosen={form.direction} onAnswer={(direction) => set({ direction })} error={error('direction')} />
-          <Ask label={r.anchor} answers={ANCHOR_KINDS.map((id) => ({ id, words: r.anchorKinds[id] }))} chosen={form.anchorKind} onAnswer={(anchorKind) => set({ anchorKind })} error={error('anchor')} />
+          {at('offsetN', <Field label={r.offset} kind="number" value={form.offsetN} onChange={(offsetN) => set({ offsetN })} help={r.offsetOnDay} error={error('offset', 'hours')} />)}
+          {at('unit', <Ask label={r.unit} answers={units(ONCE_UNITS)} chosen={form.unit} onAnswer={(unit) => set({ unit })} error={error('unit')} />)}
+          {at('direction', <Ask label={r.direction} answers={(['before', 'after'] as const).map((id) => ({ id, words: r.directions[id] }))} chosen={form.direction} onAnswer={(direction) => set({ direction })} error={error('direction')} />)}
+          {at('anchorKind', <Ask label={r.anchor} answers={ANCHOR_KINDS.map((id) => ({ id, words: r.anchorKinds[id] }))} chosen={form.anchorKind} onAnswer={(anchorKind) => set({ anchorKind })} error={error('anchor')} />)}
           {form.anchorKind === 'fact'
             ? (untilHere(items) ??
               (anchors.length ? (
-                <PickField
+                at('anchorFactId', <PickField
                   label={r.anchorFact}
                   groups={[anchors.map(named)]}
                   chosen={form.anchorFactId}
@@ -214,10 +222,10 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
                   onChoose={(anchorFactId) => set({ anchorFactId })}
                   help={
                     from
-                      ? [fromDate ? interpolate(r.factDate, { date: occurrenceWords(locale, m, { on: fromDate, candidates: null, nonWorking: false }) ?? fromDate }) : r.factNoDate, anchorMatched && form.anchorFactId === initial.anchorFactId ? r.anchorMatched : null].filter(Boolean).join('. ')
+                      ? [fromDate ? interpolate(r.factDate, { date: occurrenceWords(locale, m, { on: fromDate, candidates: null, nonWorking: false }) ?? fromDate }) : r.factNoDate, anchorMatched && form.anchorFactId === stands.anchorFactId ? r.anchorMatched : null].filter(Boolean).join('. ')
                       : undefined
                   }
-                />
+                />)
               ) : (
                 <Words as="note" tone="mute">
                   {r.noAnchorFacts}
@@ -227,36 +235,36 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
           {form.anchorKind === 'task_start' || form.anchorKind === 'task_finish'
             ? (untilHere(plan) ??
               (work.length ? (
-                <PickField label={r.anchorTask} groups={work} chosen={form.anchorTaskId} none={pick.task} onChoose={(anchorTaskId) => set({ anchorTaskId })} />
+                at('anchorTaskId', <PickField label={r.anchorTask} groups={work} chosen={form.anchorTaskId} none={pick.task} onChoose={(anchorTaskId) => set({ anchorTaskId })} />)
               ) : (
                 <Words as="note" tone="mute">
                   {pick.noTasks}
                 </Words>
               )))
             : null}
-          {form.anchorKind === 'date' ? <DayField label={r.anchorOn} value={form.anchorOn} onChange={(anchorOn) => set({ anchorOn })} error={error('anchorDate')} /> : null}
+          {form.anchorKind === 'date' ? at('anchorOn', <DayField label={r.anchorOn} value={form.anchorOn} onChange={(anchorOn) => set({ anchorOn })} error={error('anchorDate')} />) : null}
         </>
       ) : null}
       {form.mode === 'repeats' ? (
         <>
-          <Field label={r.every} kind="number" value={form.everyN} onChange={(everyN) => set({ everyN })} error={error('every')} />
-          <Ask label={r.unit} answers={(['weeks', 'months'] as const).map((id) => ({ id, words: r.everyUnits[id] }))} chosen={form.everyUnit} onAnswer={(everyUnit) => set({ everyUnit })} error={error('everyUnit')} />
-          <DayField label={r.firstOn} value={form.firstOn} onChange={(firstOn) => set({ firstOn })} error={error('firstOn')} />
-          <DayField label={r.untilOn} value={form.untilOn} onChange={(untilOn) => set({ untilOn })} error={error('untilOn')} />
+          {at('everyN', <Field label={r.every} kind="number" value={form.everyN} onChange={(everyN) => set({ everyN })} error={error('every')} />)}
+          {at('everyUnit', <Ask label={r.unit} answers={(['weeks', 'months'] as const).map((id) => ({ id, words: r.everyUnits[id] }))} chosen={form.everyUnit} onAnswer={(everyUnit) => set({ everyUnit })} error={error('everyUnit')} />)}
+          {at('firstOn', <DayField label={r.firstOn} value={form.firstOn} onChange={(firstOn) => set({ firstOn })} error={error('firstOn')} />)}
+          {at('untilOn', <DayField label={r.untilOn} value={form.untilOn} onChange={(untilOn) => set({ untilOn })} error={error('untilOn')} />)}
         </>
       ) : null}
       {form.mode === 'on_event' ? (
         <>
-          <PickField label={r.event} groups={[DUE_EVENTS.map((id) => ({ id, words: r.events[id] }))]} chosen={form.event} none={pick.event} onChoose={(event) => set({ event })} error={error('event')} />
-          <Field label={r.offset} kind="number" value={form.offsetN} onChange={(offsetN) => set({ offsetN })} error={error('offset')} />
-          <PickField label={r.unit} groups={[units(EVENT_UNITS)]} chosen={form.unit} none={pick.unit} onChoose={(unit) => set({ unit })} error={error('unit')} />
+          {at('event', <PickField label={r.event} groups={[DUE_EVENTS.map((id) => ({ id, words: r.events[id] }))]} chosen={form.event} none={pick.event} onChoose={(event) => set({ event })} error={error('event')} />)}
+          {at('offsetN', <Field label={r.offset} kind="number" value={form.offsetN} onChange={(offsetN) => set({ offsetN })} error={error('offset')} />)}
+          {at('unit', <PickField label={r.unit} groups={[units(EVENT_UNITS)]} chosen={form.unit} none={pick.unit} onChoose={(unit) => set({ unit })} error={error('unit')} />)}
           {form.event === 'delivery' ? (
-            <Ask label={r.silence} answers={(['nothing', 'deemed_accepted'] as const).map((id) => ({ id, words: r.silenceOptions[id] }))} chosen={form.onSilence} onAnswer={(onSilence) => set({ onSilence })} />
+            at('onSilence', <Ask label={r.silence} answers={(['nothing', 'deemed_accepted'] as const).map((id) => ({ id, words: r.silenceOptions[id] }))} chosen={form.onSilence} onAnswer={(onSilence) => set({ onSilence })} />)
           ) : null}
           {form.event === 'delivery' && form.onSilence === 'deemed_accepted'
             ? (untilHere(items) ??
               (criteria.length ? (
-                <PickField label={r.silenceClause} groups={[criteria.map(named)]} chosen={form.silenceFactId} none={pick.clause} onChoose={(silenceFactId) => set({ silenceFactId })} help={r.silenceClauseHint} error={error('silenceClause')} />
+                at('silenceFactId', <PickField label={r.silenceClause} groups={[criteria.map(named)]} chosen={form.silenceFactId} none={pick.clause} onChoose={(silenceFactId) => set({ silenceFactId })} help={r.silenceClauseHint} error={error('silenceClause')} />)
               ) : (
                 <Words as="note" tone="mute">
                   {r.noSilenceClauses}
@@ -266,7 +274,7 @@ function RuleFields({ form, set, problem, initial, base, title, anchorMatched }:
         </>
       ) : null}
       {form.mode && form.mode !== 'ongoing' ? (
-        <Stepper label={r.remind} value={form.remindDays} from={0} to={REMIND} sayOf={(n) => (n === 0 ? r.remindOnDay : pluralise(locale, r.remindDays, n))} onChange={(remindDays) => set({ remindDays })} />
+        at('remindDays', <Stepper label={r.remind} value={form.remindDays} from={0} to={REMIND} sayOf={(n) => (n === 0 ? r.remindOnDay : pluralise(locale, r.remindDays, n))} onChange={(remindDays) => set({ remindDays })} />)
       ) : null}
       <NextDates form={form} base={base} title={title} />
     </>
@@ -384,6 +392,7 @@ export function FactRulePanel({ factId, label, ruleId, version, existing, onClos
       pending={proposal.isError ? <NotLoaded error={proposal.error} onRetry={() => void proposal.refetch()} /> : <Loading blocks={[{ kind: 'rows', count: 5 }]} />}
       failed={proposal.isError}
       base={{ source: 'fact', factId }}
+      about={`fact ${factId}`}
       ruleId={ruleId}
       version={version}
       anchorMatched={!!p && !existing && p.proposal.anchorMatched === 'exact_title'}
@@ -397,7 +406,7 @@ export function FactRulePanel({ factId, label, ruleId, version, existing, onClos
 export function EditRulePanel({ rule, version, onClose }: { rule: DueRule; version: number; onClose: () => void }) {
   const { m } = useLook();
   if (rule.source === 'fact' && rule.fact) return <FactRulePanel factId={rule.fact.id} label={rule.label} ruleId={rule.id} version={version} existing={rule} onClose={onClose} />;
-  return <RuleEditor title={interpolate(m.dates.rule.editTitle, { label: rule.label })} initial={formFromRule(rule, rule.label)} base={{ source: rule.source, factId: null }} ruleId={rule.id} version={version} onClose={onClose} />;
+  return <RuleEditor title={interpolate(m.dates.rule.editTitle, { label: rule.label })} initial={formFromRule(rule, rule.label)} base={{ source: rule.source, factId: null }} about={rule.id} ruleId={rule.id} version={version} onClose={onClose} />;
 }
 
 /** The fields of a rule read from a sentence that a manager chose in a clause. */
@@ -407,6 +416,7 @@ export function ClauseRuleEditor({
   top,
   reading,
   passageId,
+  about,
   back,
   onClose,
 }: {
@@ -415,6 +425,8 @@ export function ClauseRuleEditor({
   top: ReactNode;
   reading: { proposal: Proposal['proposal']['rule']; unread: readonly string[]; conflict: Proposal['proposal']['conflict'] };
   passageId: string;
+  /** The sentence, by its place in its clause. */
+  about: string;
   back: { words: string; onPress: () => void };
   onClose: () => void;
 }) {
@@ -424,6 +436,7 @@ export function ClauseRuleEditor({
       title={title}
       initial={formFromRule({ mode, offset, every, event })}
       base={{ source: 'clause', factId: null }}
+      about={about}
       citation={{ passageId, quote }}
       top={
         <View style={{ gap: 12 }}>

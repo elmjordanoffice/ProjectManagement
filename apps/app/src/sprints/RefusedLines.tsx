@@ -1,13 +1,14 @@
 /** Typed lines that weren't saved, each as it was written with why, and the two ways on. */
 import { View } from 'react-native';
-import type { SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { Act, Acts, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import type { TypedLines } from './useTypedLines';
+import { useSprintWords } from './useWork';
 
-export function RefusedLines({ lines: { refused, again, drop }, w }: { lines: TypedLines; w: SprintPageWords }) {
+export function RefusedLines({ lines: { refused, again, drop } }: { lines: TypedLines }) {
   const { layout } = useLook();
+  const w = useSprintWords('');
   const { records } = w;
   const small = layout !== 'phone';
   if (!refused.length) return null;
@@ -18,7 +19,7 @@ export function RefusedLines({ lines: { refused, again, drop }, w }: { lines: Ty
           <Words record="whole" balance={false}>
             {line}
           </Words>
-          <NotSaved why={why!} />
+          <NotSaved why={why && why !== 'closed' ? why.words : records.closed} />
           <Acts>
             <Act small={small} said={`${records.again}: ${w.own(line)}`} onPress={() => again(id)}>
               {records.again}

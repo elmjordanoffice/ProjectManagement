@@ -7,9 +7,11 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { contractPageWords, interpolate, ofHundred, questionWords, type QuestionAnswer } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Answers, Field, Go, NotSaved, Panel, Second, useLook, usePage, useTell, Words } from '../kit';
 import { errorCode, useTRPC } from '../lib/trpc';
-import { answering, type AskedQuestion } from '../matters/questions';
+import { answering, NO_WORDS, type AskedQuestion } from '../matters/questions';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { Clause, type ClauseAt } from './clauses';
@@ -28,7 +30,7 @@ interface Settled {
 export interface Answered {
   /** The open points with those settled on this visit, each where it stood. */
   points: { asked: AskedQuestion; settled: Settled | null }[];
-  answer: (asked: AskedQuestion, given: { words: string; on?: string | undefined; open?: boolean | undefined; fromClient: boolean }) => void;
+  answer: (asked: AskedQuestion, given: { words: string; on?: string | undefined; open?: boolean | undefined; fromClient: boolean; /** Called once the server has it. */ sent?: (() => void) | undefined }) => void;
   saving: string | null;
   failed: { key: string; error: unknown } | null;
 }
@@ -51,10 +53,10 @@ export function useAnswering(asked: readonly AskedQuestion[]): Answered {
     points,
     saving: save.isPending && save.variables ? save.variables.key : null,
     failed,
-    answer: (one, { words, ...given }) => {
+    answer: (one, { words, sent, ...given }) => {
       setFailed(null);
       const at = points.findIndex((p) => p.asked.key === one.key);
-      save.mutate(answering(project!.id, one, { answer: words, ...given }), {
+      const asked = save.mutateAsync(answering(project!.id, one, { answer: words, ...given }), {
         onSuccess: async () => {
           setKept((was) => ({ ...was, [one.key]: { asked: one, at, words, open: given.open ?? false } }));
           tell(given.open ? questionWords(locale).notYetRecorded : questionWords(locale).recorded);
@@ -62,6 +64,7 @@ export function useAnswering(asked: readonly AskedQuestion[]): Answered {
         },
         onError: (error) => setFailed({ key: one.key, error }),
       });
+      void asked.then(sent, () => undefined);
     },
   };
 }
@@ -201,7 +204,7 @@ export function AnswerWays({ point, of, readOnly, small = false, beside }: {
       {ways}
       {failed ? <NotSaved error={failed} why={errorCode(failed) === 'changedElsewhere' ? contractPageWords(locale).answeredElsewhere : undefined} /> : null}
       {/* Recorded, it is done with: the point says the answer in its place. */}
-      {writing && !settled ? <WriteAnswer asked={asked} saving={saving} failed={failed} onClose={() => setWriting(false)} onRecord={(words, fromClient) => record({ words, fromClient })} /> : null}
+      {writing && !settled ? <WriteAnswer asked={asked} saving={saving} failed={failed} onClose={() => setWriting(false)} onRecord={(words, fromClient, sent) => record({ words, fromClient, sent })} /> : null}
     </>
   );
 }
@@ -238,11 +241,11 @@ export function Point({ point, of, shares, clauses, readOnly, last, level = 2 }:
 }
 
 /** An answer in the person's own words, or the client's. */
-export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { asked: AskedQuestion; saving: boolean; failed: unknown; onClose: () => void; onRecord: (words: string, fromClient: boolean) => void }) {
+export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { asked: AskedQuestion; saving: boolean; failed: unknown; onClose: () => void; onRecord: (words: string, fromClient: boolean, sent: () => void) => void }) {
   const { locale } = useLook();
   const w = questionWords(locale);
-  const [words, setWords] = useState('');
-  const [from, setFrom] = useState<'client' | 'us' | null>(null);
+  const form = useForm('clientAnswer', asked.key, NO_WORDS);
+  const { words, from } = form.written;
   return (
     <Panel
       open
@@ -253,7 +256,7 @@ export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { aske
         <>
           {failed ? <NotSaved error={failed} /> : null}
           <Acts>
-            <Go waiting={saving} notYet={words.trim() && from ? null : w.needs} onPress={() => onRecord(words.trim(), from === 'client')}>
+            <Go waiting={saving} notYet={words.trim() && from ? null : w.needs} onPress={() => onRecord(words.trim(), from === 'client', form.letGo)}>
               {w.record}
             </Go>
           </Acts>
@@ -264,7 +267,8 @@ export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { aske
         <Words record="whole" weight="600">
           {asked.says.title}
         </Words>
-        <Field label={w.field} help={w.fieldHelp} kind="lines" value={words} onChange={setWords} focused />
+        <Brought of={form} />
+        <Field label={w.field} help={w.fieldHelp} kind="lines" value={words} onChange={(next) => form.set({ words: next })} focused />
         <View style={{ gap: 8 }}>
           <Words as="note" weight="600">
             {w.fromClient.label}
@@ -276,7 +280,7 @@ export function WriteAnswer({ asked, saving, failed, onClose, onRecord }: { aske
               { id: 'us', words: w.fromClient.us },
             ]}
             chosen={from}
-            onAnswer={setFrom}
+            onAnswer={(next) => form.set({ from: next })}
           />
         </View>
       </View>

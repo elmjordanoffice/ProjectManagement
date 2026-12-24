@@ -1,15 +1,16 @@
-import { MutationCache, QueryClient, onlineManager, type Query } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, onlineManager, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
+import { forgetDrafts } from '../drafts/store';
 import { onChangeEnded } from './heard';
-import { forgetDrafts, takeDrafts } from '../task/drafts';
-import { forgetAllButWaiting, forgetKept, forgetOthers } from './kept';
+import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept';
 import { kv } from './kv';
 import { cacheOwner, leftByAnother, sessionEnded, setCacheOwner, setLeftBy, setSessionEnded, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
-import { rereadAfterConflict, rereadMatters } from './reread';
+import { rereadAfterConflict, rereadMatters, staysRead } from './reread';
+import { tab } from './tab';
 import { httpStatus, setRequestOrg } from './trpc';
 
 /** Told when a save got no answer: the toasts say so, whatever the page that made it says itself. */
@@ -30,6 +31,7 @@ export const asksForFile = { saysWhy: true } as const;
 const SETTLES_MS = 5_000;
 
 export const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: staysRead }),
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {
       if (faultOf(error) === 'unreachable' && !mutation.meta?.saysWhy) unanswered.forEach((tell) => tell(error));
@@ -127,10 +129,14 @@ const NEVER_KEPT: ReadonlySet<unknown> = new Set(['session', 'serverConfig', 'pr
 /** That the person has no project: one may be made for them or shared with them before they come back, and a page opened by its link would send them away until the server said so. */
 const sentAway = ({ queryKey: [root], state: { data } }: Query) => Array.isArray(root) && root.join('.') === 'projects.list' && Array.isArray(data) && data.length === 0;
 
+/** Asked with what somebody is writing, at every letter: the draft alone holds their words, and goes when it is sent (`drafts/`). */
+const ASKED_BY_WORDS: ReadonlySet<string> = new Set(['lessons.forRisk', 'conversation.recordable']);
+const byWords = ({ queryKey: [root] }: Query) => Array.isArray(root) && ASKED_BY_WORDS.has(root.join('.'));
+
 /** Only project answers are kept for offline reading. A question to the server names its router first in its key. */
 export function shouldPersist(query: Query): boolean {
   const root = query.queryKey[0];
-  return query.state.status === 'success' && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query);
+  return query.state.status === 'success' && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query) && !byWords(query);
 }
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
@@ -174,12 +180,13 @@ watchOwner(() => {
   forgetHere();
   // What this tab still wrote under their name while the other one was forgetting it.
   forgetAllButWaiting();
+  tab.forget();
   leaveNow();
 });
 
 /**
  * Forgets the person on this device, in every tab (`lib/owner.ts`), and says whether this one held their pages: whoever shows them
- * has then been told. Where they didn't sign out themselves, what the server hasn't heard of yet waits for them (`task/waiting.ts`).
+ * has then been told. Where they didn't sign out themselves, what the server hasn't heard of yet waits for them (`task/waiting.ts`, `drafts/`).
  */
 export async function clearLocalData({ signedOut = false } = {}): Promise<boolean> {
   setSessionEnded(!signedOut && (sessionEnded() || cacheOwner() !== null));
@@ -187,8 +194,10 @@ export async function clearLocalData({ signedOut = false } = {}): Promise<boolea
   setCacheOwner(null);
   const held = forgetHere();
   // The project they were in, the views they saved, the letters they were writing: everything here that was theirs.
-  if (signedOut) forgetKept();
-  else forgetAllButWaiting();
+  if (signedOut) {
+    forgetKept();
+    tab.forget();
+  } else forgetAllButWaiting();
   if (persister) await persister.removeClient();
   // Only now: whoever leaves loads the app anew, which would cut short what is still being taken away.
   if (held) leaveNow();
@@ -226,10 +235,10 @@ export async function keepFor(userId: string): Promise<{ after: boolean }> {
   }
   // Whoever was signed in here before and never signed out, and what an earlier version kept without a name.
   forgetOthers(userId);
+  tab.forget((key) => isKeptFor(userId, key));
   holder = userId;
   setCacheOwner(userId);
   setSessionEnded(false);
-  takeDrafts(userId);
   return { after: leftByAnother(userId) };
 }
 

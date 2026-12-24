@@ -68,6 +68,7 @@ export function FromClausePanel({ onClose }: { onClose: () => void }) {
         title={c.title}
         quote={read.quote}
         passageId={passage.id}
+        about={`clause ${passage.id} ${sentencesOf(passage.text).indexOf(sentence ?? '')}`}
         reading={read.reading}
         top={
           <View>

@@ -1,8 +1,9 @@
 /** Adding or changing a release, and marking it delivered: the delivery of its milestone, which the client then accepts like any other. */
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { markDeliveredText, releaseLeftText, type SprintPageWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
 import { Choices, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -34,7 +35,7 @@ export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClo
   const save = useSave();
   const { one, addRelease } = w.backlog;
   // What somebody else changes meanwhile stays, and stands under what the person wrote over it.
-  const correction = useCorrection(release?.version ?? 0, { name: release?.name ?? '', milestone: release?.milestone?.id ?? 'none', planned: release?.plannedOn ?? '' });
+  const correction = useCorrection('release', release?.id ?? null, release?.version ?? 0, { name: release?.name ?? '', milestone: release?.milestone?.id ?? 'none', planned: release?.plannedOn ?? '' });
   const { draft, set, stands: now } = correction;
   const { name, milestone, planned } = draft;
   const stands = useStands(correction, {
@@ -48,7 +49,7 @@ export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClo
   const label = releaseLabel(locale, { number, name: name.trim() || null });
   const keep = () => {
     const fields = { projectId: project!.id, name: name.trim() || null, milestoneId: milestone === 'none' ? null : milestone, plannedOn: day };
-    save.run(() => (release ? client.releases.update.mutate({ ...fields, releaseId: release.id, version: correction.version }) : client.releases.create.mutate(fields)), w.fill(release ? one.saved : one.added, { release: label }), onClose, correction.refused);
+    save.run(() => (release ? client.releases.update.mutate({ ...fields, releaseId: release.id, version: correction.version }) : client.releases.create.mutate(fields)), w.fill(release ? one.saved : one.added, { release: label }), () => (correction.done(), onClose()), correction.refused);
   };
   return (
     <Panel
@@ -66,6 +67,7 @@ export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClo
       }
     >
       <View style={{ gap: 18 }}>
+        <Brought of={correction} changed={correction.clashes.length > 0} />
         <View>
           <Field label={one.name} help={stands.help('name') ?? w.fill(one.nameHelp, { number: w.n(number) })} value={name} onChange={(v) => set({ name: v.slice(0, 80) })} focused />
           {stands.under('name', true)}
@@ -107,8 +109,8 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
   const { release, today } = page;
   const { one } = w.backlog;
   const sheet = useQuery(trpc.releases.deliverSheet.queryOptions({ projectId: project!.id, releaseId: release.id }));
-  const [on, setOn] = useState(today);
-  const [chosen, setChosen] = useState<string | null>(null);
+  const form = useForm('release', `${release.id} delivered`, { on: today, chosen: null as string | null });
+  const { on, chosen } = form.written;
   const day = parseDay(on);
   const wrong = on.trim() !== '' && (day === null || day > today) ? one.onError : null;
   // While the sheet is on its way the release's own page says who is owed it, and nothing says that nobody is.
@@ -121,7 +123,7 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
     save.run(
       () => client.releases.deliver.mutate({ projectId: project!.id, releaseId: release.id, version: release.version, deliveredOn: day!, reviewRuleId: ruleOf(delivery, chosen) }),
       w.fill(one.marked, { release: releaseLabel(locale, release) }),
-      onClose,
+      () => (form.letGo(), onClose()),
     );
   return (
     <Panel
@@ -139,20 +141,21 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
       }
     >
       <View style={{ gap: 18 }}>
+        <Brought of={form} />
         {party && release.milestone ? <Words>{w.fill(one.to, { milestone: w.own(release.milestone.name), party: w.own(party) })}</Words> : sheet.data && !party ? <Words>{one.toNobody}</Words> : null}
         {left ? (
           <Words weight="600" piece={false}>
             {left}
           </Words>
         ) : null}
-        <DayField label={one.on} value={on} onChange={setOn} error={wrong} />
+        <DayField label={one.on} value={on} onChange={(v) => form.set({ on: v })} error={wrong} />
         {sheet.data ? (
           rules.length ? (
             <View style={{ gap: 10 }}>
               <Words as="note" weight="600" hidden>
                 {one.review}
               </Words>
-              <Choices label={one.review} choices={[...rules.map((r) => ({ id: r.id, words: r.label })), { id: NO_REVIEW, words: one.noReview }]} chosen={chosen} onChoose={setChosen} />
+              <Choices label={one.review} choices={[...rules.map((r) => ({ id: r.id, words: r.label })), { id: NO_REVIEW, words: one.noReview }]} chosen={chosen} onChoose={(id) => form.set({ chosen: id })} />
             </View>
           ) : null
         ) : sheet.isError ? (

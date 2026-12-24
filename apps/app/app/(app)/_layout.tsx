@@ -11,24 +11,25 @@ import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
 import { withOverPage } from '../../src/plan/overPage';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
+import { InItsProject } from '../../src/state/InItsProject';
 import { SessionProvider } from '../../src/state/session';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { NotLoaded, Words } from '../../src/kit';
 import { isWeb } from '../../src/ui';
 
-/** Where this tab stands, as an address to come back to. */
-const addressHere = (pathname: string) => (isWeb ? window.location.pathname + window.location.search : pathname);
+/** Where this tab stands, as an address to come back to, with the task that is open over the page. */
+const addressHere = (pathname: string) => withOverPage(isWeb ? window.location.pathname + window.location.search : pathname);
 
 /**
  * Nobody is signed in here any more: to sign-in, and from there back to this page, and the task open over it, where their session ran out. A browser loads
  * the app anew for it, so that nothing they had open is left in this tab's memory. Without a connection it can't: the words
- * stand in place of their pages until it can.
+ * stand in place of their pages until it can. `from`: where it stood, if its pages went before this was drawn.
  */
-function Left() {
+function Left({ from }: { from: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   // Whoever signed out leaves nothing of where they were.
-  const [next] = useState(() => (sessionEnded() ? withOverPage(addressHere(pathname)) : '/'));
+  const [next] = useState(() => (sessionEnded() ? (from ?? addressHere(pathname)) : '/'));
   const online = useOnline();
   const { m } = useTheme();
   useEffect(() => {
@@ -49,18 +50,20 @@ function Left() {
 
 /**
  * The server knows of no session. A tab that held nobody's pages goes to sign-in, and from there to the page its address
- * names; one that did hears `onLeft`.
+ * names; one that did hears `onLeft`. The pages go as this is drawn, and the router's address with them, so where it stood is
+ * read at once (`onStood`).
  */
-function NotSignedIn() {
+function NotSignedIn({ onStood }: { onStood: (address: string) => void }) {
   const router = useRouter();
   const pathname = usePathname();
   const [next] = useState(() => addressHere(pathname));
   useEffect(() => {
+    onStood(next);
     setRequestOrg(null);
     void clearLocalData().then((held) => {
       if (!held) router.replace(next === '/' ? '/sign-in' : { pathname: '/sign-in', params: { next } });
     });
-  }, [router, next]);
+  }, [router, next, onStood]);
   return <Launch />;
 }
 
@@ -90,10 +93,11 @@ export default function SignedInLayout() {
   }, [userId, confirmed, holder, router]);
   const [left, setLeft] = useState(false);
   useEffect(() => onLeft(() => setLeft(true)), []);
+  const [stood, setStood] = useState<string | null>(null);
 
-  if (owed || left) return <Left />;
+  if (owed || left) return <Left from={stood} />;
   if (me.isPending) return <Launch />;
-  if (me.error && httpStatus(me.error) === 401) return <NotSignedIn />;
+  if (me.error && httpStatus(me.error) === 401) return <NotSignedIn onStood={setStood} />;
   if (me.error && (!confirmed || !me.data)) {
     return (
       <Centered>
@@ -110,9 +114,7 @@ export default function SignedInLayout() {
       <InstantProvider>
         {/* The router stands round the frame: a page is left out while its code isn't here, and which page is open must not go with it. */}
         <Navigator>
-          <Shell>
-            <Slot />
-          </Shell>
+          <InItsProject page={<Slot />}>{(page) => <Shell>{page}</Shell>}</InItsProject>
         </Navigator>
       </InstantProvider>
     </SessionProvider>

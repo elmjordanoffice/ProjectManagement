@@ -1,0 +1,117 @@
+/**
+ * Everything that is written in the app and not yet sent, by its kind: what it belongs to, and whether this device may keep
+ * it. A draft is named by the person, the organisation, the project, its kind and the record it is about, so it is never
+ * offered to somebody else, in another project, or for another record.
+ */
+import { DRAFT, keptKey } from '../lib/kept';
+import type { KeptKey } from '../lib/local';
+
+const inProject = { of: 'project', on: 'device' } as const;
+const inOrganisation = { of: 'organisation', on: 'device' } as const;
+/**
+ * Never written on the device: a person's private review, how sure somebody is of their work, and the words that go with that.
+ * It stays in the tab's memory, so it is there again when a panel is, and gone when the app is loaded again.
+ */
+const inMemory = { of: 'project', on: 'memory' } as const;
+
+export const DRAFTS = {
+  /** A task's own. */
+  comment: inProject,
+  taskName: inProject,
+  taskNote: inProject,
+  /** What was said about anything else, under its record. */
+  thread: inProject,
+  message: inProject,
+  outbox: inProject,
+  entry: inProject,
+  entryAside: inProject,
+  lesson: inProject,
+  plannedMessage: inProject,
+  stakeholder: inProject,
+  draftWords: inProject,
+  request: inProject,
+  requestReason: inProject,
+  excuse: inProject,
+  agreedChange: inProject,
+  benefitReason: inProject,
+  /** A value of a benefit that is being recorded or corrected. */
+  benefitValue: inProject,
+  /** The dates and words of a milestone's delivery and the client's answer, by which of the two is written. */
+  delivery: inProject,
+  /** When a sprint's review was held, who took part and what comes next. */
+  reviewRecord: inProject,
+  /** What an item of a sprint is returned with, and what was answered for the client. */
+  itemAnswer: inProject,
+  /** Why a check of a stage is ready or left out. */
+  stageCheck: inProject,
+  /** Why a check of the archive stays open, and the words a project is archived or restored with. */
+  archiveReason: inProject,
+  /** The answer to a way to fail, by the way or the sign it is given to. */
+  wayAnswer: inProject,
+  entryNote: inProject,
+  question: inProject,
+  decisionReason: inProject,
+  decisionOption: inProject,
+  decisionOutcome: inProject,
+  /** The sponsor's answer to what they were asked, on their Today and on the decision's page. */
+  sponsorAnswer: inProject,
+  clientAnswer: inProject,
+  factChange: inProject,
+  factAside: inProject,
+  contractTerms: inProject,
+  packAnswer: inProject,
+  packWords: inProject,
+  reportWords: inProject,
+  reportFigure: inProject,
+  savedReport: inProject,
+  reportQuery: inProject,
+  /** What is said of a file: by the file and what of it. */
+  file: inProject,
+  budgetLine: inProject,
+  cost: inProject,
+  sprintItem: inProject,
+  sprintGoal: inProject,
+  boardColumns: inProject,
+  release: inProject,
+  /** What of a plan or a kick-off paper isn't with the server, by its kind. */
+  planWords: inProject,
+  kickoffWords: inProject,
+  statusNote: inProject,
+  /** The rule that dates a promise, by the rule, or by the fact or the clause that a new one is for. */
+  dueRule: inProject,
+  /** What fills a gap of a plan or answers a point of the second opinion in the plan's own words, by the point's card. */
+  planPoint: inProject,
+  /** The day an answer to a pack is asked by. */
+  answerBy: inProject,
+  /** Lines typed one after another, by what they are added to: the next one, and those that are on their way or were refused. */
+  typedLine: inProject,
+  libraryItem: inOrganisation,
+  /** Why an archived project of the organisation's is brought back, from the page of all of them. */
+  restoreReason: inOrganisation,
+  review: inMemory,
+  habit: inMemory,
+  checkIn: inMemory,
+  landing: inMemory,
+} as const;
+
+export type DraftKind = keyof typeof DRAFTS;
+
+/** Who writes, and where. */
+export interface Whose {
+  person: string;
+  organisation: string;
+  project: string | null;
+}
+
+/** The record of something that has none yet. */
+export const NEW = 'new';
+
+/** What a draft is called. One that the device may not keep, or that is nobody's, has a name that isn't one of the device's. */
+export type DraftName = KeptKey | `memory.${string}`;
+export function draftName(kind: DraftKind, record: string, whose: Whose | null): DraftName {
+  const { of, on } = DRAFTS[kind];
+  const name = `${DRAFT}.${kind}.${record}`;
+  if (!whose) return `memory.${name}`;
+  const where = `${whose.organisation}.${of === 'project' ? (whose.project ?? 'none') : 'all'}`;
+  return on === 'device' ? keptKey(whose.person, where, name) : `memory.${whose.person}.${where}.${name}`;
+}

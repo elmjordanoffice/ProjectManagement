@@ -9,7 +9,8 @@ import type { FigureValue } from '../figures';
 type Client = ReturnType<typeof useTRPCClient>;
 export type BlockKey = LaidBlock['key'];
 export type SprintPart = ManagedReport['parts']['added'][number];
-type Words = Omit<Parameters<Client['reports']['editWords']['mutate']>[0], 'id' | 'version'>;
+/** With the version whose words they were written over. */
+type Words = Omit<Parameters<Client['reports']['editWords']['mutate']>[0], 'id'>;
 export type Recipient = Parameters<Client['reportDelivery']['markSent']['mutate']>[0]['recipients'][number];
 
 /** Something added to the report, or taken out of it. */

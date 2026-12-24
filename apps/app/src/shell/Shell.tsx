@@ -25,7 +25,7 @@ import { PageHost } from './PageHost';
 import { AboutPanel, AddDecision, AddRisk, ShortcutsPanel, usePartsAhead } from './parts';
 import { Projects } from './Projects';
 import { Search } from './Search';
-import { ShellContext, useShell, type ShellControls } from './ShellContext';
+import { ShellContext, type ShellControls } from './ShellContext';
 import { usePagesAhead } from './ahead';
 import { SearchEverywhere } from './everywhere';
 import { useByPath } from './useByPath';
@@ -97,19 +97,24 @@ function useEscape(on: boolean, close: () => void): void {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
+  const { m } = useLook();
   const { me, project } = useSession();
   const inOrganisation = useInOrganisation();
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [sheet, setSheet] = useState<'about' | 'shortcuts' | 'risk' | 'decision' | null>(null);
+  const [sheet, setSheet] = useState<'about' | 'how' | 'shortcuts' | 'risk' | 'decision' | null>(null);
   const shut = () => setSheet(null);
   const showHelp = useCallback(() => setSheet('shortcuts'), []);
-  // Search stands in the frame, which is inside what gives a page its way to it.
-  const search = useRef<() => void>(() => undefined);
+  // Search and Deputy stand in the frame, which is inside what gives a page its way to them.
+  const frame = useRef<(what: Opened) => void>(() => undefined);
+  const toDeputy = () => {
+    shut();
+    frame.current('deputy');
+  };
   const controls = useMemo<ShellControls>(
     () => ({
       openAbout: () => setSheet('about'),
       openShortcuts: showHelp,
-      openSearch: () => search.current(),
+      openSearch: () => frame.current('search'),
       scrollPage: (y, animated = true) => scroller.current?.scrollTo({ y, animated }),
     }),
     [showHelp],
@@ -122,10 +127,11 @@ export function Shell({ children }: { children: ReactNode }) {
           <PlanActionsProvider>
             <PersonSheetProvider>
               <TaskSheetProvider>
-                <Framed scroller={scroller} search={search} onAdd={setSheet}>
+                <Framed scroller={scroller} frame={frame} onAdd={setSheet} onHow={() => setSheet('how')}>
                   {children}
                 </Framed>
-                <AboutPanel open={sheet === 'about'} onClose={shut} />
+                {/* Asked for in Deputy's panel it takes that one's place, and leads back to it. */}
+                <AboutPanel open={sheet === 'about' || sheet === 'how'} back={sheet === 'how' ? { words: m.deputy.title, onPress: toDeputy } : undefined} onClose={shut} />
                 {sheet === 'shortcuts' ? <ShortcutsPanel open onClose={shut} /> : null}
                 {sheet === 'risk' ? <AddRisk onClose={shut} /> : null}
                 {sheet === 'decision' ? <AddDecision space="plan" onClose={shut} /> : null}
@@ -140,13 +146,12 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function Framed({ scroller, search, onAdd, children }: { scroller: { current: ComponentRef<typeof ScrollView> | null }; search: RefObject<() => void>; onAdd: (what: 'risk' | 'decision') => void; children: ReactNode }) {
+function Framed({ scroller, frame, onAdd, onHow, children }: { scroller: { current: ComponentRef<typeof ScrollView> | null }; frame: RefObject<(what: Opened) => void>; onAdd: (what: 'risk' | 'decision') => void; onHow: () => void; children: ReactNode }) {
   const { layout } = useLook();
   const trpc = useTRPC();
   const online = useOnline();
   const pathname = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();
-  const { openAbout } = useShell();
   const [fold, keepFold] = useKeptFold();
   const { over, deputy, open } = useStanding();
   const [question, setQuestion] = useState<string | null>(null);
@@ -173,8 +178,8 @@ function Framed({ scroller, search, onAdd, children }: { scroller: { current: Co
     [open],
   );
   useEffect(() => {
-    search.current = () => openAnew('search');
-  }, [search, openAnew]);
+    frame.current = openAnew;
+  }, [frame, openAnew]);
   useNoteVisits();
   const ask = useCallback(
     (words: string) => {
@@ -204,7 +209,7 @@ function Framed({ scroller, search, onAdd, children }: { scroller: { current: Co
       scroller={scroller}
       projects={<Projects onClose={close} />}
       account={<Account onClose={close} />}
-      deputy={<Deputy work={work} page={facts.here.page} onAsk={asks ? ask : null} onHow={openAbout} onClose={close} />}
+      deputy={<Deputy work={work} page={facts.here.page} onAsk={asks ? ask : null} onHow={onHow} onClose={close} />}
       search={<Search first={question} sought={sought} onAdd={onAdd} onClose={close} />}
     >
       <SearchEverywhere.Provider value={everywhere}>

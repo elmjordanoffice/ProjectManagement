@@ -576,6 +576,49 @@ test('a rule sheet opens at once and stays the same sheet when code’s proposal
   await expect(sheet).toBeHidden();
 });
 
+test('a rule that somebody else changed while it is being changed here is shown as it stands, and is written over only after that', async ({ page }) => {
+  type Rule = { id: string; label: string; remindDays: number; owedBy: string; fact: { id: string } };
+  type View = { groups: Record<string, { rule: Rule | null }[]>; versions: Record<string, number> };
+  await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
+  const stands = async () => {
+    const view = await trpc<View>(page.request, 'dates.view', { projectId: DEMO.project }, 'query');
+    const rule = Object.values(view.groups).flat().find((r) => r.rule?.label === REPORT)!.rule!;
+    return { rule, version: view.versions[rule.id]! };
+  };
+  const elsewhere = async (change: Partial<Rule>) => {
+    const { rule, version } = await stands();
+    await trpc(page.request, 'dates.save', { projectId: DEMO.project, id: rule.id, version, rule: { ...rule, factId: rule.fact.id, silenceFactId: null, ...change } }, 'mutation');
+  };
+  const { remindDays, owedBy } = (await stands()).rule;
+  const [theirs, mine] = [remindDays + 4, remindDays + 1];
+  await (await openDate(page, 'Coming up', REPORT)).getByRole('button', { name: 'Change the rule' }).click();
+  const sheet = page.getByRole('dialog', { name: `Change the rule for “${REPORT}”` });
+  await sheet.getByRole('button', { name: 'Reminder: higher' }).click();
+  await expect(sheet.getByText(`Starts ${mine} working days before`)).toBeVisible();
+  await elsewhere({ remindDays: theirs });
+  const confirm = sheet.getByRole('button', { name: 'Confirm the rule' });
+  await confirm.click();
+  await expect(sheet.getByRole('alert')).toContainText('Someone changed “Reminder” while you were writing.');
+  await expect(sheet.getByText(`Now: Starts ${theirs} working days before`, { exact: true })).toBeVisible();
+  expect((await stands()).rule.remindDays).toBe(theirs);
+  await confirm.click();
+  await expect(sheet).toBeHidden();
+  expect((await stands()).rule.remindDays).toBe(mine);
+
+  // What the person here didn't touch is kept as somebody else left it, and theirs is taken with one press.
+  await (await openDate(page, 'Coming up', REPORT)).getByRole('button', { name: 'Change the rule' }).click();
+  await sheet.getByRole('button', { name: 'Reminder: higher' }).click();
+  await elsewhere({ remindDays, owedBy: 'both' });
+  await confirm.click();
+  await expect(sheet.getByRole('alert')).toContainText('Someone changed “Reminder” while you were writing.');
+  await expect(sheet.getByRole('group', { name: 'Who owes it' }).getByRole('button', { name: 'Both sides' })).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: 'Use what stands now: Reminder' }).click();
+  await confirm.click();
+  await expect(sheet).toBeHidden();
+  expect((await stands()).rule).toMatchObject({ remindDays, owedBy: 'both' });
+  await elsewhere({ owedBy });
+});
+
 test('J2: the client accepts a delivery in Almodeer, and the project manager approves, downloads and marks sent the request it releases', async ({ page, browser }) => {
   test.setTimeout(480_000);
   // The design document is written.

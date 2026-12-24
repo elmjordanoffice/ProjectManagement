@@ -7,11 +7,14 @@ import { TextInput, View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { interpolate, joinList, personName, planPageWords, pluralise, slipDay } from '@almodeer/i18n';
 import { clauseSource } from '../contract/clauses';
+import { Brought } from '../drafts/Brought';
+import { useDraft } from '../drafts/useDraft';
 import { Act, Acts, Done, Field, NotSaved, Second, SourceLink, Unfolds, useLook, Words, type TextNode } from '../kit';
 import { Speaks } from '../kit/look';
 import { useSheet } from '../kit/Paper';
 import { usePlace } from '../kit/parts/landing';
 import { registerHref } from '../registers/registerHref';
+import { useWrittenOver } from '../registers/Stands';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { DeputyStone } from '../ui/DeputyStone';
@@ -153,8 +156,9 @@ function Open(props: PointNoteProps) {
     </Act>
   );
   if (!first) return null;
-  if (form === 'no') return <Refuse card={card} title={title} points={points} busy={busy} notSaved={notSaved} onBack={() => setForm(null)} />;
-  if (form === 'write') return <Write card={card} title={title} desk={desk} points={points} busy={busy} notSaved={notSaved} onBack={() => setForm(null)} />;
+  const about = `${kind} ${card.id}`;
+  if (form === 'no') return <Refuse card={card} about={about} title={title} points={points} busy={busy} notSaved={notSaved} onBack={() => setForm(null)} />;
+  if (form === 'write') return <Write card={card} about={about} title={title} desk={desk} points={points} busy={busy} notSaved={notSaved} onBack={() => setForm(null)} />;
 
   const { why: reason, usually, fix, unverified, words } = first;
   const more = reason || usually ? (
@@ -347,6 +351,8 @@ function Blank({ ref, value, onChange, onSubmit, label, described }: { ref: Ref<
 
 interface FormProps {
   card: PointCard;
+  /** The point, by its plan and its card, for what is written about it. */
+  about: string;
   title: string;
   points: Points;
   busy: boolean;
@@ -356,19 +362,25 @@ interface FormProps {
 }
 
 /** Why it doesn't apply, typed in the card's own place. */
-function Refuse({ card, title, points, busy, notSaved, onBack }: FormProps) {
+function Refuse({ card, about, title, points, busy, notSaved, onBack }: FormProps) {
   const { locale, m } = useLook();
   const w = planPageWords(locale).point.refuse;
-  const [reason, setReason] = useState('');
+  const draft = useDraft('planPoint', `${about} no`, '');
+  const reason = draft.written;
   const [asked, setAsked] = useState(false);
+  const save = async () => {
+    if (!reason.trim()) return setAsked(true);
+    if (await points.refuse(card, reason.trim())) draft.letGo();
+  };
   return (
     <View>
       <NoteName id={card.id}>{title}</NoteName>
       <View style={{ marginTop: 10 }}>
-        <Field label={card.asks === 'date' ? w.stays : w.label} kind="lines" focused value={reason} onChange={(said) => setReason(said.slice(0, REASON))} help={w.help} error={asked && !reason.trim() ? m.secondOpinion.reasonRequired : null} />
+        <Brought of={draft} />
+        <Field label={card.asks === 'date' ? w.stays : w.label} kind="lines" focused value={reason} onChange={(said) => draft.write(said.slice(0, REASON))} help={w.help} error={asked && !reason.trim() ? m.secondOpinion.reasonRequired : null} />
       </View>
       <Ways>
-        <Second small waiting={busy} onPress={() => (reason.trim() ? void points.refuse(card, reason.trim()) : setAsked(true))}>
+        <Second small waiting={busy} onPress={() => void save()}>
           {w.keep}
         </Second>
         <Act small onPress={onBack}>
@@ -381,30 +393,41 @@ function Refuse({ card, title, points, busy, notSaved, onBack }: FormProps) {
 }
 
 /** The plan's own words, changed or added to on the card, where Deputy says what is missing and has no words for it. */
-function Write({ card, title, desk, points, busy, notSaved, onBack }: FormProps & { desk: Desk }) {
+function Write({ card, about, title, desk, points, busy, notSaved, onBack }: FormProps & { desk: Desk }) {
   const { locale } = useLook();
   const w = planPageWords(locale).point;
   const value = desk.content.sections[card.section];
   const was = value?.block === 'text' ? value.text : value?.block === 'list' ? (value.items.find((i) => i.id === card.entryId)?.text ?? null) : null;
-  const [words, setWords] = useState(was ?? '');
-  const most = value?.block === 'text' ? LIMITS.text : LIMITS.item;
   const { title: section } = sectionWordsIn(locale, desk.page.kind, card.section);
+  const label = interpolate(w.writeIn, { section });
+  const form = useWrittenOver('planPoint', about, desk.version.rowVersion, { words: was ?? '' }, { words: { label: section, said: was } });
+  const { words } = form.draft;
+  const most = value?.block === 'text' ? LIMITS.text : LIMITS.item;
   const same = words.trim() === (was ?? '').trim();
+  const save = async () => {
+    // Where they are in the plan already and only the answer wasn't kept, the answer is given once more.
+    if ((same && !notSaved) || !words.trim()) return onBack();
+    // What somebody else wrote there is shown before it is written over.
+    if (form.version < desk.version.rowVersion) return form.refused();
+    if (await (was === null ? points.add(card, words.trim()) : points.change(card, words.trim()))) form.done();
+  };
   return (
     <View>
       <NoteName id={card.id}>{title}</NoteName>
       <View style={{ marginTop: 10 }}>
-        <Field label={interpolate(w.writeIn, { section })} kind="lines" focused value={words} onChange={(said) => setWords(said.slice(0, most))} help={card.points[0]?.fix ?? undefined} />
+        <Brought of={form} changed={form.clashes.length > 0} />
+        <Field label={label} kind="lines" focused value={words} onChange={(said) => form.set({ words: said.slice(0, most) })} help={card.points[0]?.fix ?? undefined} />
+        {form.under('words')}
       </View>
       <Ways>
-        <Second small waiting={busy} onPress={() => (same || !words.trim() ? onBack() : void (was === null ? points.add(card, words.trim()) : points.change(card, words.trim())))}>
+        <Second small waiting={busy} onPress={() => void save()}>
           {was === null ? w.add : w.keep}
         </Second>
         <Act small onPress={onBack}>
           {w.refuse.back}
         </Act>
       </Ways>
-      {notSaved}
+      {notSaved ?? (form.why ? <NotSaved error={null} why={form.why} /> : null)}
     </View>
   );
 }
