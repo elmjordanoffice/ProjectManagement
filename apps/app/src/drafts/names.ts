@@ -67,6 +67,8 @@ export const DRAFTS = {
   reportFigure: inProject,
   savedReport: inProject,
   reportQuery: inProject,
+  /** What is written on a paper that goes out: by the paper and what of it. */
+  paper: inProject,
   /** What is said of a file: by the file and what of it. */
   file: inProject,
   budgetLine: inProject,
