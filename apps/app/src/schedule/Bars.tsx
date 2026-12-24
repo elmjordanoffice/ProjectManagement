@@ -36,6 +36,8 @@ export interface Move {
   closeFirst: string[];
   waiting: boolean;
   go: () => void;
+  /** Opens all of it by name. Null where nothing moves, is missed or is held. */
+  see: (() => void) | null;
 }
 
 const LAND = 'schedule-move';
@@ -77,6 +79,11 @@ export function MoveBar({ landing, move, w, whatIf }: { landing: Landing | null;
       acts={
         move ? (
           <>
+            {move.see ? (
+              <Act onPress={move.see} landing="schedule-moves">
+                {w.foot.see}
+              </Act>
+            ) : null}
             {whatIf ? <Act href={whatIf}>{w.foot.whatIf}</Act> : null}
             {move.count ? (
               <Go onPress={move.go} waiting={move.waiting} landing={LAND}>
@@ -112,10 +119,19 @@ export function PhoneAnswer({ landing, move, w, whatIf }: { landing: Landing | n
           </Words>
         </View>
       ) : null}
-      {whatIf && move ? (
-        <Act small href={whatIf}>
-          {w.foot.whatIf}
-        </Act>
+      {move ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 18 }}>
+          {move.see ? (
+            <Act small onPress={move.see} landing="schedule-moves">
+              {w.foot.see}
+            </Act>
+          ) : null}
+          {whatIf ? (
+            <Act small href={whatIf}>
+              {w.foot.whatIf}
+            </Act>
+          ) : null}
+        </View>
       ) : null}
     </View>
   );

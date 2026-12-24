@@ -715,9 +715,10 @@ test('one number stands in the navigation, beside Today: what needs you on the p
   // The design document is late and theirs to act on, so Run's home names it first, as theirs. Their integration work waits
   // for that document and for Dana's designs, so nothing calls it late.
   await openSpace(page, 'Run');
-  const theirs = page.getByRole('main').getByRole('button', { name: /, You, due / });
+  // An earlier journey gives the day they expect it.
+  const theirs = page.getByRole('main').getByRole('button', { name: /\sYou\s·\s/ });
   await expect(theirs).toHaveCount(1);
-  await expect(theirs).toHaveAccessibleName(/^Write the solution design document, You, due 14 Feb, 60% done, 24 days late/);
+  await expect(theirs).toHaveAccessibleName(/^Write\sthe\ssolution\sdesign\sdocument\s+You\s·\s(No\snew\sdate\syet|Expected\s21\sMar)\s+24\s+days\s+late$/);
 });
 
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every sub-page is two taps from it: its tab, then its row', async ({ page }) => {

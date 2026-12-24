@@ -262,7 +262,7 @@ describe('what the portfolio’s functions read, from the catalogue', () => {
     });
     // What recording reads in turn: the role checks, the check, the project's organisation and the row it replaces.
     expect([...sources.keys()].sort()).toEqual(
-      ['can_see_project', 'leads_organisation', 'manages_project', 'org_id', 'org_role', 'portfolio_figure_keys', 'project_role', 'record_portfolio_figures', 'user_id', 'uuidv7', 'valid_portfolio_figures'].sort(),
+      ['leads_organisation', 'manages_project', 'org_id', 'org_role', 'portfolio_figure_keys', 'project_role', 'record_portfolio_figures', 'user_id', 'uuidv7', 'valid_portfolio_figures'].sort(),
     );
     for (const [name, src] of sources) for (const table of NEVER) expect([name, table, new RegExp(`\\b${table}\\b`).test(src)]).toEqual([name, table, false]);
   });

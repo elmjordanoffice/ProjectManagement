@@ -5,7 +5,7 @@
 import { sql, type Db } from '@almodeer/db';
 import type { AiSetup } from '@almodeer/ai';
 import type { FileStore } from './files';
-import { log } from './logger';
+import { fault, log } from './logger';
 import { MAX_ATTEMPTS, backoff, failRun, markParseFailed, runParse, runReading, type ClaimedJob, type JobOutcome } from './pipeline';
 import { failPlanRun, runPlanJob } from './plans/jobs';
 import { failDailyJob, runDailyJob } from './commitments/jobs';
@@ -242,7 +242,7 @@ export class Worker {
     try {
       outcome = await this.run(job);
     } catch (error) {
-      log('error', 'job.error', { kind: job.kind, job: job.id, error: error instanceof Error ? error.name : 'unknown' });
+      log('error', 'job.error', { kind: job.kind, job: job.id, ...fault(error) });
       outcome = job.attempts < MAX_ATTEMPTS ? { outcome: 'retry', error: 'internal', delaySeconds: backoff(job.attempts) } : { outcome: 'failed', error: 'internal' };
     } finally {
       clearInterval(heartbeat);

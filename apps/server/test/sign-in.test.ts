@@ -88,12 +88,15 @@ describe('sign-in with a provider the settings name', () => {
     expect((await who(app, again.cookie)).user.id).toBe(me.user.id);
   });
 
-  it('counts an address as confirmed only when the provider says so', async () => {
+  it('opens no account on an address the provider has not confirmed, even where anyone may open one', async () => {
     const app = copy(everyone);
     for (const [sub, email_verified] of [['one', undefined], ['two', false], ['three', 'false']] as const) {
-      expect((await comeIn(app, { sub, email: `${sub}@unsure.example`, email_verified, name: sub })).cookie).not.toBeNull();
-      expect(await accounts(`${sub}@unsure.example`)).toEqual([{ email_verified: false }]);
+      expect(await comeIn(app, { sub, email: `${sub}@unsure.example`, email_verified, name: sub })).toEqual(refused('email_not_confirmed'));
+      expect(await accounts(`${sub}@unsure.example`)).toEqual([]);
     }
+    // Whoever the address belongs to is not kept out by somebody who tried it first.
+    const { cookie } = await comeIn(app, { sub: 'the-owner', email: 'two@unsure.example', email_verified: true, name: 'Two' });
+    expect((await who(app, cookie)).user).toMatchObject({ email: 'two@unsure.example', emailVerified: true });
     // Someone else's account is not joined on an address nobody confirmed.
     expect(await comeIn(app, { sub: 'thief', email: DEMO.users.layla.email, name: 'Not Layla' })).toEqual(refused('account_not_linked'));
   });

@@ -61,7 +61,11 @@ export function useReadingState() {
       void qc.invalidateQueries(trpc.matters.questions.queryFilter());
       void qc.invalidateQueries(trpc.contractPage.pathFilter());
     }
-    if (before.pending > 0 && pending < before.pending) void qc.invalidateQueries(trpc.projects.documents.queryFilter());
+    if (before.pending > 0 && pending < before.pending) {
+      void qc.invalidateQueries(trpc.projects.documents.queryFilter());
+      // The dates it writes are there as soon as its words are.
+      void qc.invalidateQueries(trpc.reading.written.queryFilter());
+    }
   }, [status, pending, qc, trpc]);
   return state;
 }

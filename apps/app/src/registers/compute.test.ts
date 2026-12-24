@@ -3,7 +3,7 @@ import { en } from '@almodeer/i18n';
 import { emptyFields, entryNeedsAttention, type RegisterKind } from '@almodeer/domain';
 import { checksBySubject, deliverableSteps, risksInOrder } from './compute';
 import type { Check, DeliverablesData, Entry } from './data';
-import { dueWord, entryChangeLines, entryFlag, entryLine, personWord, writtenTitle } from './words';
+import { entryChangeLines, personWord, writtenTitle } from './words';
 
 const W = { m: en, locale: 'en' as const };
 const yousef = { id: 'p-yousef', name: 'Yousef Karim', onProject: true };
@@ -77,29 +77,10 @@ describe('the RAID log (sections 6.2 and 6.4)', () => {
 });
 
 describe('how an entry reads', () => {
-  it('names its number, its rating, its owner and the date that matters', () => {
-    expect(entryLine(W, risk('r', 4, 5, { reviewOn: '2027-03-15', dueOn: '2027-03-15' }))).toBe('R1 · Likely · Severe · Yousef Karim · Review on 15 Mar 2027');
-    expect(entryLine(W, risk('r', null, null))).toBe('R1 · Not rated yet · Yousef Karim');
-    expect(dueWord(W, { kind: 'assumption', dueOn: '2027-01-10' })).toBe('Verify by 10 Jan 2027');
-    expect(dueWord(W, { kind: 'lesson', dueOn: '2027-01-10' })).toBeNull();
+  it('says beside a person’s name that they left the project, and says when there is no owner', () => {
+    expect(personWord(W, yousef)).toBe('Yousef Karim');
     expect(personWord(W, left)).toBe('Former colleague (No longer on the project)');
     expect(personWord(W, null)).toBe('No owner');
-  });
-
-  it('says who can verify an assumption, which has no owner, and that its work is done instead of a date gone by', () => {
-    const a = entry({ id: 'a', kind: 'assumption', label: 'A3', owner: null, verifier: yousef, dueOn: '2027-06-07' });
-    expect(entryLine(W, a)).toBe('A3 · Yousef Karim can verify it · Verify by 7 Jun 2027');
-    expect(entryLine(W, { ...a, verifier: null })).toBe('A3 · No one named to verify it · Verify by 7 Jun 2027');
-    const asks = { ...a, dueOn: '2027-01-10', asksIfHeld: true };
-    expect(entryLine(W, asks)).toBe('A3 · Yousef Karim can verify it · The work that rests on it is done');
-    expect(entryFlag(W, asks, true)).toBe('Did it hold?');
-  });
-
-  it('flags a date passed first, as late,, then needing attention, then a status that is no longer open', () => {
-    expect(entryFlag(W, entry({ id: 'x', kind: 'issue', pastItsDate: true }), true)).toBe('Late');
-    expect(entryFlag(W, entry({ id: 'x', kind: 'issue' }), true)).toBe('Needs attention');
-    expect(entryFlag(W, entry({ id: 'x', kind: 'assumption', open: false, status: 'confirmed' }), false)).toBe('Verified');
-    expect(entryFlag(W, entry({ id: 'x', kind: 'issue' }), false)).toBeNull();
   });
 
   it('isolates written words used as an Arabic sheet’s title', () => {

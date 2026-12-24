@@ -342,6 +342,12 @@ function expectedDates({ task: t, dates: d }: ReturnType<typeof milestonesOf>[nu
   return figures;
 }
 
+/**
+ * A client is never told that work of ours is late, on their page or in a report (docs/commitments.md): they get the date
+ * the contract gives and the day it was delivered or done. The managers read beside the draft when it is now expected.
+ */
+const tellsOursLate = (req: ComposeRequest) => req.audience !== 'client';
+
 /** The milestone rows of a report: done in its period, then the next two open, for a client only those owed to its party. */
 function milestoneRows(s: ReportSources, req: ComposeRequest, f: Figures): ContentRow[] {
   const all = milestonesOf(s).filter((m) => req.audience !== 'client' || m.task.owedToPartyId === req.partyId);
@@ -362,7 +368,7 @@ function milestoneRows(s: ReportSources, req: ComposeRequest, f: Figures): Conte
       ...delivered.tags,
       m.dates.done ? 'done' : null,
       m.accepted ? (deemed.has(m.task.id) ? 'deemed' : 'accepted') : null,
-      m.dates.late ? 'late' : null,
+      m.dates.late && tellsOursLate(req) ? 'late' : null,
     ].filter((x): x is string => x !== null);
     return { id: m.task.id, name: m.task.name, figures, tags, source: m.dates.source, ...(otherSource !== undefined ? { otherSource } : {}) };
   });
@@ -552,6 +558,7 @@ function owed(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Fig
     .filter((d) => d.kind === 'duty' && d.state !== 'marked' && d.on <= until && (side === 'we' ? d.owedBy === 'supplier' || d.owedBy === 'both' : d.owedBy === 'client' || d.owedBy === 'both'))
     .sort((a, b) => a.on.localeCompare(b.on))
     .filter((d) => d.on < s.today || (!next.has(d.ruleId) && next.add(d.ruleId)));
+  const late = side === 'they' || tellsOursLate(req) ? ['late'] : [];
   const rows: (ContentRow & { on: string; past: boolean })[] = [
     ...tasks.map((t) => {
       const on = t.due!;
@@ -571,7 +578,7 @@ function owed(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Fig
         const theirs = t.waitingOn.filter((id) => req.audience !== 'client' || (s.ownerParties.get(id) ?? []).some((p) => counted(p)));
         return { ...row, tags: [...agreed, 'waits', ...(theirs.length < t.waitingOn.length ? ['waits_for_team'] : [])], waitsFor: theirs.map((id) => names.get(id) ?? '').filter((n) => n !== '') };
       }
-      return { ...row, tags: [...agreed, 'late'] };
+      return { ...row, tags: [...agreed, ...late] };
     }),
     ...dates.map((d) => ({
       id: d.ruleId,
@@ -579,7 +586,7 @@ function owed(s: ReportSources, req: ComposeRequest, side: 'we' | 'they', f: Fig
       on: d.on,
       past: d.on < s.today,
       figures: { due: f.add(`${side === 'we' ? 'we_owe' : 'you_owe'}.${keyPart(d.ruleId)}_${d.on.replace(/-/g, '')}`, `${d.label}: due`, 'date', { measure: 'contract_date', ruleId: d.ruleId, on: d.on }, d.on) },
-      tags: d.on < s.today ? ['late'] : [],
+      tags: d.on < s.today ? late : [],
       source: d.clause,
     })),
   ];

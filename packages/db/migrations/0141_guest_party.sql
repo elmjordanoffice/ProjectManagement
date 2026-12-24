@@ -7,8 +7,11 @@
 -- invitation asked for, is never put on our side for want of one.
 
 -- Open invitations of that kind stop working; the inviter sends a new one that names the party.
+-- One on an archived project, which is read-only, is written under archiving's own grant.
+select app.open_archive_writes();
 update invitation set revoked_at = now()
 where org_role = 'guest' and party_id is null and accepted_at is null and revoked_at is null;
+select app.close_archive_writes();
 
 -- Not checked against the invitations already accepted or withdrawn, which nothing changes again.
 alter table invitation add constraint invitation_guest_party check (org_role <> 'guest' or party_id is not null) not valid;
