@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { closurePaperWords, formatNumber, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { BackTo, Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
 import type { MenuWay } from '../../kit/parts/contract';
@@ -17,7 +17,7 @@ import { useArchiveItems } from '../../archive/data';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { errorCode } from '../../lib/trpc';
-import { ApproveGo } from '../../links/ApproveGo';
+import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { copied, type Made } from '../../links/giving';
 import { InLanguage } from '../../links/InLanguage';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
@@ -54,7 +54,7 @@ export function PackPage({ id }: { id: string }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
         </Paper>
       );
-    return <Brief name={name} top={errorCode(read.error) === 'notFound' ? <NotHere back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotHere back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const languages = pack.documents.map((d) => d.language as Locale);
   const language = languages.find((l) => l === (chosen ?? locale)) ?? languages[0]!;
@@ -276,7 +276,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
             : []),
           ...(empty && pack.actions.approve ? [{ words: words.go.approve, onPress: approve }] : []),
           ...(draft || pack.state === 'cancelled' ? [] : [{ words: words.menu.links, onPress: () => setOpen({ is: 'links' }) }]),
-          ...(pack.actions.reopen ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(words.told.reopened) }) }] : []),
+          ...(pack.actions.reopen ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: ({ composed }) => tell(composed ? words.told.reopened : words.told.reopenedAsItWas) }) }] : []),
         ],
         pack.actions.cancel ? [{ words: words.menu.cancel, onPress: () => setOpen({ is: 'cancel' }) }] : [],
       ]}
@@ -378,12 +378,13 @@ function ReturnedFor({ number }: { number: number }) {
   );
 }
 
-/** At the head of a draft's column: whose the notes are. */
+/** At the head of a draft's column: what approving does, and whose the notes are. */
 function Beside({ pack, failed }: { pack: ManagerPack; failed: unknown }) {
   const { locale } = useLook();
   const refused = usePackRefusal(pack.party);
   return (
-    <View>
+    <View style={{ gap: 8 }}>
+      {pack.actions.approve ? <SendsNothing /> : null}
       <Words as="note" tone="mute">
         {interpolate(closurePaperWords(locale).note.yours, { party: isolateName(locale, pack.party) })}
       </Words>

@@ -24,7 +24,7 @@ Everything a copy of Almodeer is told from outside, as environment variables. `d
 | `ALMODEER_AUTH_DB_PASSWORD` | The same for `almodeer_auth`, which signs people in. `openssl rand -hex 32` | With `DATABASE_OWNER_URL` | Give both addresses below instead. |
 | `DATABASE_URL` | The address `almodeer_app` signs in with, where someone else made the two users, or for `serve` and `worker` without the owner's address. | Instead of the two passwords | Worked out from the owner's address and the password. |
 | `AUTH_DATABASE_URL` | The address `almodeer_auth` signs in with. | With `DATABASE_URL` | As above. |
-| `DATABASE_CA_CERT` | The certificate authority of the database, as text (new lines may be written `\n`), when it is not one every computer knows. A managed database offers it for download. | When the connection is encrypted and the server says it does not know the certificate | Only authorities every computer knows are believed. |
+| `DATABASE_CA_CERT` | The certificate authority of the database, as text (new lines may be written `\n`), when it is not one every computer knows. A managed database offers it for download; on AWS take your region's, since the one for all regions is too long for a setting. | When the connection is encrypted and the server says it does not know the certificate | Only authorities every computer knows are believed. |
 | `DATABASE_CA_FILE` | The same, as a file the server can read. | Instead of `DATABASE_CA_CERT` | As above. |
 
 ## Sign-in
@@ -51,7 +51,7 @@ Files are encrypted before they are stored, wherever that is.
 | `FILE_ENCRYPTION_KEY` | The key the files are encrypted with. `openssl rand -base64 32` | Yes, or the next one | The server does not start. **Lose it and every uploaded file is lost.** Keep a copy apart from the backups. |
 | `FILE_ENCRYPTION_SECRET` | At least 32 random characters the key is worked out from, for a host that makes secrets itself. | Instead of the key | |
 | `FILE_SIGNING_SECRET` | Signs the download links, which work for five minutes. `openssl rand -hex 32` | Yes | The server does not start. |
-| `FILE_STORAGE` | `disk`, a folder on a disk that lasts, or `s3`, storage that speaks the S3 interface. | No | `disk` |
+| `FILE_STORAGE` | `disk`, a folder on a disk that lasts, or `s3`, storage that speaks the S3 interface. | With a bucket | `disk`. With `S3_BUCKET` set, the server does not start until this says which. |
 | `FILE_STORAGE_DIR` | The folder. In the image it is `/var/data/files`: mount a disk that lasts at `/var/data`. | No | The image's own |
 | `S3_BUCKET` | The bucket's name. | With `s3` | The server does not start. |
 | `S3_REGION` | The bucket's region. A store without regions says what to put here, often `auto` or `us-east-1`. | With `s3` | `AWS_REGION`, which AWS sets in a container. |
@@ -67,8 +67,8 @@ Everything but Deputy works without these. A project's reading, drafts, suggesti
 
 | Setting | What it is | Needed | Without it |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | The key to the AI provider. | For Deputy | Deputy is off, and the pages say so. |
-| `AI_MODEL` | The model's id, from the provider's current list. | For Deputy | Deputy is off. The code names no model. |
+| `ANTHROPIC_API_KEY` | A key from Anthropic, the AI provider, [made for one workspace](https://platform.claude.com/docs/en/get-api-key). It is shown once. | For Deputy | Deputy is off, and the pages say so. |
+| `AI_MODEL` | The model's id, from [Anthropic's current list](https://platform.claude.com/docs/en/models/overview). | For Deputy | Deputy is off. The code names no model. |
 | `AI_PROVIDER` | `anthropic`, or `off` to keep Deputy off though there is a key. | No | `anthropic` |
 | `AI_EFFORT` | How much work the model puts into reading: `low`, `medium`, `high`, `xhigh` or `max`. | No | `high` |
 | `ALMODEER_DEPUTY_WAIT_MINUTES` | How long a message in a project's conversation waits before Deputy reads it, 0 to 60. | No | 5 |

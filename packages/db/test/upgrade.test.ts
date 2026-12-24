@@ -226,6 +226,8 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
     archived: '01a2309f-0000-7000-8000-0000000005b1',
     running: '01a2309f-0000-7000-8000-0000000005c1',
   };
+  /** A report template replaced twice, the ones that took its place, and one that was removed. */
+  const templates = { old: '01a2309f-0000-7000-8000-0000000005d1', between: '01a2309f-0000-7000-8000-0000000005d2', now: '01a2309f-0000-7000-8000-0000000005d3', removed: '01a2309f-0000-7000-8000-0000000005d4' };
 
   it('passes over the invitations of an archived project and of guests without a party, opens the decision of each request left without one, and names a draft pack’s papers by their number now', async () => {
     await remake(PHASE_5);
@@ -240,6 +242,19 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
       await c.query("set session_replication_role = 'replica'");
       await c.query("insert into organisation (id, name, kind) values ($1, 'Upgrade Co', 'company')", [ids.org]);
       await c.query("insert into app_user (id, email, name) values ($1, 'pm@upgrade.example', 'Upgrade PM')", [ids.user]);
+      // Replacing one retired it and stored the next in one transaction, whose moment both carry.
+      for (const [id, status, uploaded, touched] of [
+        [templates.old, 'retired', '2027-01-04 09:00:00.123456+00', '2027-02-04 09:00:00.234567+00'],
+        [templates.between, 'retired', '2027-02-04 09:00:00.234567+00', '2027-02-08 09:00:00.345678+00'],
+        [templates.now, 'active', '2027-02-08 09:00:00.345678+00', '2027-02-08 09:00:00.345678+00'],
+        [templates.removed, 'retired', '2027-01-04 10:00:00+00', '2027-02-09 09:00:00+00'],
+      ] as const) {
+        await c.query(
+          `insert into report_template (id, org_id, name, file_key, sha256, file_type, fields, language, status, uploaded_by, uploaded_at, updated_at)
+           values ($1, $2, 'Report', 'templates/report', repeat('1', 64), 'docx', '{project.name}', 'en', $3, $4, $5, $6)`,
+          [id, ids.org, status, ids.user, uploaded, touched],
+        );
+      }
       for (const [project, code] of [[ids.archived, 'ARC'], [ids.running, 'RUN']] as const) {
         await c.query("insert into project (id, org_id, name, code, starts_on, finishes_on, progress_kept_from) values ($1, $2, $3, $3, '2027-01-03', '2027-12-30', '2027-01-03')", [project, ids.org, code]);
         for (const who of invited) {
@@ -262,21 +277,43 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
            from change_request where project_id = $1 and request = 'Answered'`,
           [project],
         );
+        // Rows scheduled with a retired template, and reports made with one: drafts, and one approved with it.
+        for (const [what, template, status] of [['Followed', templates.old, 'draft'], ['Left', templates.removed, 'draft'], ['Approved', templates.old, 'approved']] as const) {
+          await c.query(
+            `insert into communication_item (id, org_id, project_id, what, kind, report_kind, template_id, origin, created_by) values (gen_random_uuid(), $1, $2, $3, 'report', 'monthly', $4, 'manager', $5)`,
+            [ids.org, project, what, status === 'draft' ? template : null, ids.user],
+          );
+          const report = crypto.randomUUID();
+          await c.query(
+            `insert into outgoing (id, org_id, project_id, kind, sequence, title, language, content, content_hash, status, approved_by, approved_at, created_by)
+             values ($1, $2, $3, 'report', (select count(*) + 1 from outgoing where project_id = $3 and kind = 'report'), $4, 'en', '{"kind": "report"}', repeat('0', 64), $5::outgoing_status, case when $5 = 'approved' then $6::uuid end, case when $5 = 'approved' then now() end, $6)`,
+            [report, ids.org, project, what, status, ids.user],
+          );
+          await c.query("insert into report (outgoing_id, org_id, project_id, kind, audience, template_id) values ($1, $2, $3, 'monthly', 'sponsor', $4)", [report, ids.org, project, template]);
+        }
         // The paper of request 32, the 27th of its kind here, in a closure pack still a draft and in one approved, both composed when its count named it.
         const [paper, party] = [crypto.randomUUID(), crypto.randomUUID()];
         await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'The client', 'client')", [party, ids.org, project]);
         const guide = { type: 'file', id: crypto.randomUUID(), kind: 'deliverable', label: null, file: 'User guide.pdf' };
+        const kiosk = { type: 'outgoing', id: paper, kind: 'change_request', label: '27', file: 'CR-27 A kiosk.pdf' };
+        // Request 41, the 32nd of its kind: the number that the first paper takes is the one this goes by until then.
+        const later = crypto.randomUUID();
+        const said = (origin: string, text: string) => ({ text, refs: [], origin, by: origin === 'edited' ? 'Upgrade PM' : null });
+        const open = [{ type: 'commitment', id: crypto.randomUUID(), text: 'CR-27: a commitment’s own words', on: null }, { type: 'change', id: later, text: 'CR-32: A second kiosk', on: '2027-02-26' }];
+        const letter = { en: { sentences: [said('deputy', 'CR-27 was signed and CR-32 is still open.'), said('edited', 'CR-27 was signed in February.')] }, ar: { sentences: [said('deputy', 'وُقّع CR-27، وما زال CR-32 مفتوحًا.')] } };
         for (const [id, kind, sequence, status, content] of [
           [paper, 'change_request', 27, 'draft', { request: { number: 32 } }],
-          [crypto.randomUUID(), 'closure_pack', 1, 'draft', { items: [guide, { type: 'outgoing', id: paper, kind: 'change_request', label: '27', file: 'CR-27 A kiosk.pdf' }] }],
-          [crypto.randomUUID(), 'closure_pack', 2, 'approved', { items: [{ type: 'outgoing', id: paper, kind: 'change_request', label: '27', file: 'CR-27 A kiosk.pdf' }] }],
+          [later, 'change_request', 32, 'draft', { request: { number: 41 } }],
+          [crypto.randomUUID(), 'closure_pack', 1, 'draft', { items: [guide, kiosk], open, letter }],
+          [crypto.randomUUID(), 'closure_pack', 2, 'approved', { items: [kiosk], open, letter }],
         ] as const) {
           await c.query(
             `insert into outgoing (id, org_id, project_id, kind, sequence, title, language, content, content_hash, status, approved_by, approved_at, created_by, to_party_id, change_request_id, decision_id)
              values ($1, $2, $3, $4::outgoing_kind, $5, 'A paper', 'en', $6, repeat('0', 64), $7::outgoing_status, case when $7 = 'approved' then $8::uuid end, case when $7 = 'approved' then now() end, $8, $9,
-               (select r.id from change_request r where $4 = 'change_request' and r.project_id = $3 and r.request = 'Answered'),
-               (select d.id from decision d where $4 = 'change_request' and d.project_id = $3 and d.question = 'Answered'))`,
-            [id, ids.org, project, kind, sequence, JSON.stringify(content), status, ids.user, party],
+               coalesce($10::uuid, (select r.id from change_request r where $4 = 'change_request' and r.project_id = $3 and r.request = 'Answered')),
+               coalesce($10::uuid, (select d.id from decision d where $4 = 'change_request' and d.project_id = $3 and d.question = 'Answered')))`,
+            // The second paper's request is of no matter here, so it names one that isn't.
+            [id, ids.org, project, kind, sequence, JSON.stringify(content), status, ids.user, party, id === later ? crypto.randomUUID() : null],
           );
         }
       }
@@ -311,16 +348,36 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
       // The draft names the paper of request 32 so, in the order it had; the approved one keeps the words it was approved with.
       const packs = (
         await c.query(
-          `select p.code, o.version, jsonb_path_query_array(o.content, '$.items[*].label') as labels, jsonb_path_query_array(o.content, '$.items[*].file') as files
+          `select p.code, o.version, jsonb_path_query_array(o.content, '$.items[*].label') as labels, jsonb_path_query_array(o.content, '$.items[*].file') as files,
+             jsonb_path_query_array(o.content, '$.open[*].text') as open, jsonb_path_query_array(o.content, '$.letter.*.sentences[*].text') as letter
            from outgoing o join project p on p.id = o.project_id where o.kind = 'closure_pack' order by p.code, o.sequence`,
         )
       ).rows;
-      const kept = { version: 1, labels: ['27'], files: ['CR-27 A kiosk.pdf'] };
-      const named = { version: 2, labels: [null, '32'], files: ['User guide.pdf', 'CR-32 A kiosk.pdf'] };
+      const [mine, typed] = ['CR-27: a commitment’s own words', 'CR-27 was signed in February.'];
+      const kept = { version: 1, labels: ['27'], files: ['CR-27 A kiosk.pdf'], open: [mine, 'CR-32: A second kiosk'], letter: ['وُقّع CR-27، وما زال CR-32 مفتوحًا.', 'CR-27 was signed and CR-32 is still open.', typed] };
+      // Deputy's letter calls them so too, each once; the sentence that a manager wrote stays as it was written.
+      const named = {
+        version: 2, labels: [null, '32'], files: ['User guide.pdf', 'CR-32 A kiosk.pdf'], open: [mine, 'CR-41: A second kiosk'],
+        letter: ['وُقّع CR-32، وما زال CR-41 مفتوحًا.', 'CR-32 was signed and CR-41 is still open.', typed],
+      };
       expect(packs).toEqual([{ code: 'ARC', ...named }, { code: 'ARC', ...kept }, { code: 'RUN', ...named }, { code: 'RUN', ...kept }]);
       // The grant is closed again: the archived project is read-only.
       expect((await c.query('select count(*)::int as n from archive_write_grant')).rows[0].n).toBe(0);
       await expect(c.query('update invitation set revoked_at = now() where project_id = $1', [ids.archived])).rejects.toThrow(/projectArchived/);
     }, PHASE_5);
   }, 180_000);
+
+  it('gives the rows and the draft reports that still hold a retired report template the one that took its place, or none, and an approved one keeps its own', async () => {
+    await admin(async (c) => {
+      const held = (
+        await c.query(
+          `select p.code, i.what, i.template_id as item, r.template_id as report from project p join communication_item i on i.project_id = p.id
+             join outgoing o on o.project_id = p.id and o.title = i.what join report r on r.outgoing_id = o.id
+           order by p.code, i.what`,
+        )
+      ).rows;
+      const each = [{ what: 'Approved', item: null, report: templates.old }, { what: 'Followed', item: templates.now, report: templates.now }, { what: 'Left', item: null, report: null }];
+      expect(held).toEqual(['ARC', 'RUN'].flatMap((code) => each.map((x) => ({ code, ...x }))));
+    }, PHASE_5);
+  });
 });

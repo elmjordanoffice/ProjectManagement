@@ -12,7 +12,7 @@
  * What a press takes away must leave the keyboard on what took its place, Space must do what Enter does wherever a
  * button, a choice or a menu's row is pressed, and what changes must be told. The run fails where any of it is not so.
  */
-import { chromium, type Browser, type Page } from '@playwright/test';
+import { chromium, type Browser, type Locator, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
 import { shareOf } from './part.ts';
@@ -110,6 +110,22 @@ async function firstAction(page: Page): Promise<string | null> {
   if (!found) return 'the page has no orange action, or the window no tab bar';
   if (found.bottom > found.tabs) return `the action ends at ${Math.round(found.bottom)}, and the tab bar starts at ${Math.round(found.tabs)}`;
   return found.whole ? null : 'something lies over the action';
+}
+
+/** Presses something that opens a panel as a hand does, which holds the button down for a moment. */
+async function pressedUnder(page: Page, what: Locator): Promise<string | null> {
+  await what.scrollIntoViewIfNeeded();
+  const at = (await what.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(120);
+  const now = (await what.boundingBox())!;
+  await page.mouse.up();
+  if (Math.abs(now.y - at.y) > 1) return `it moved by ${Math.round(now.y - at.y)} under the press`;
+  return page.getByRole('dialog').waitFor({ timeout: 3000 }).then(
+    () => null,
+    () => 'the press opened nothing',
+  );
 }
 
 const FOLD = '[aria-keyshortcuts*="Backslash"]';
@@ -458,10 +474,27 @@ const checks: Check[] = [
       await page.locator('[data-line] [data-row]').first().focus();
       await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
       const cell = page.locator('[data-line]').first().locator('[data-cell]').first();
-      for (const [key, holds] of [['Delete', ''], ['r', 'R'], ['c', 'C'], ['Delete', '']] as const) {
+      const held = () =>
+        cell.evaluate((el) => {
+          const heard = el.cloneNode(true) as HTMLElement;
+          const hidden = heard.querySelectorAll('[aria-hidden=true]');
+          const drawn = [...hidden].map((part) => part.textContent ?? '').join('');
+          for (const part of hidden) part.remove();
+          return { drawn: drawn.trim(), heard: (heard.textContent ?? '').trim() };
+        });
+      const none = pick(lang, 'nothing yet', 'لا شيء بعد');
+      const parts = [
+        ['Delete', '', none],
+        ['r', 'R', pick(lang, 'R, Does the work', 'R، المنفّذ')],
+        ['c', 'C', pick(lang, 'C, Is asked', 'C، يُستشار')],
+        ['Delete', '', none],
+      ] as const;
+      for (const [key, drawn, heard] of parts) {
         await page.keyboard.press(key);
         await page.waitForTimeout(80);
-        if (((await cell.textContent()) ?? '').trim() !== holds) return `after ${key} the cell holds "${await cell.textContent()}"`;
+        const now = await held();
+        if (now.drawn !== drawn) return `after ${key} the cell shows "${now.drawn}"`;
+        if (!asWritten(now.heard).endsWith(heard)) return `after ${key} the cell is heard as "${now.heard}"`;
       }
       return null;
     },
@@ -510,6 +543,38 @@ const checks: Check[] = [
       await panel.waitFor({ state: 'detached', timeout: 3000 });
       const told = await heard(page);
       return told.includes(pick(lang, '1 date kept', 'حُفظ موعد واحد')) ? null : `what was kept isn’t told: ${told || 'silence'}`;
+    },
+  },
+  {
+    name: 'plan: a press on what stands under a line that was emptied lands there, and the line goes after it',
+    story: 'p4-plan/ready',
+    width: 1440,
+    run: async (page) => {
+      const lines = page.getByRole('main').getByRole('textbox');
+      const count = await lines.count();
+      await lines.nth(2).fill('');
+      const wrong = await pressedUnder(page, page.getByRole('main').getByRole('button', { name: /2\.3/ }).first());
+      if (wrong) return wrong;
+      await page.waitForTimeout(100);
+      const left = await lines.count();
+      return left === count - 1 ? null : `of ${count} lines ${left} are left`;
+    },
+  },
+  {
+    name: 'slides: a press on what stands under a full one that is written on lands there, and the slide shuts after it',
+    story: 'p4-kickoff/long',
+    width: 1440,
+    run: async (page) => {
+      const slide = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('textbox') }).filter({ has: page.getByRole('list') }).nth(1);
+      const tall = () => slide.evaluate((el) => el.getBoundingClientRect().height);
+      const shut = await tall();
+      await slide.getByRole('textbox').nth(1).focus();
+      const open = await tall();
+      if (open <= shut) return `it is ${open} tall while it is written on, and ${shut} before`;
+      const wrong = await pressedUnder(page, slide.getByRole('button', { name: /2\.1/ }).first());
+      if (wrong) return wrong;
+      await page.waitForTimeout(100);
+      return (await tall()) === shut ? null : `it stays ${await tall()} tall`;
     },
   },
   {

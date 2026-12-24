@@ -26,7 +26,7 @@ export interface SlipDate {
 /** One plan: where each open date lands, and where the dates with a lane of their own do. */
 export interface SlipSet {
   open: readonly SlipLanding[];
-  apart: readonly (number | null)[];
+  apart: readonly SlipLanding[];
 }
 
 export interface SlipFacts {
@@ -61,8 +61,8 @@ export type SlipPiece =
   | { is: 'brief'; on: number; of: readonly SlipOf[] }
   /** Where the plan as it is lands, beside its trace. */
   | { is: 'old'; on: number }
-  /** A date with a lane of its own: its name, its landing, its date and the room before go-live. `stands`: a line for each. */
-  | { is: 'apart'; i: number; on: number | null; before: number | null; stands: boolean }
+  /** A date with a lane of its own: its name, its landing, its date and the room before go-live. `rests`: what its landing rests on, where that isn't what go-live's own rests on. `stands`: a line for each. */
+  | { is: 'apart'; i: number; on: number | null; rests: 'plan' | null; before: number | null; stands: boolean }
   /** Standing up: a contract date that has been met, one that was missed, and a row. */
   | { is: 'met'; i: number }
   | { is: 'missed'; i: number }
@@ -111,9 +111,20 @@ const same = (a: number | null, b: number | null) => {
   return a === b || (a !== null && b !== null && Math.abs(a - b) < SAME);
 };
 
+/** Where a date with a lane of its own lands: at the pace so far, as the line over it does, or if the rest goes to plan where that is all that is known. */
+const laneOn = ([plan, pace]: SlipLanding = [null, null]): number | null => pace ?? plan;
+
+/** The same with its room before go-live, counted between two landings that rest on one thing. */
+export function slipLane(set: SlipSet, i: number): { on: number | null; rests: 'plan' | null; before: number | null } {
+  const [plan, pace] = set.apart[i] ?? [null, null];
+  const go = set.open.at(-1) ?? [null, null];
+  const [on, live] = pace === null ? [plan, go[0]] : [pace, go[1]];
+  return { on, rests: on !== null && pace === null && go[1] !== null ? 'plan' : null, before: on !== null && live !== null ? live - on : null };
+}
+
 /** The dates of a set in one row of numbers, as they travel from one plan to another: each landing's two, then the lanes'. */
 export function slipDays(set: SlipSet): (number | null)[] {
-  return [...set.open.flatMap(([plan, pace]) => [plan, pace]), ...set.apart];
+  return [...set.open.flatMap(([plan, pace]) => [plan, pace]), ...set.apart.map((lands) => laneOn(lands))];
 }
 
 /** The dates on their way between two plans. A date that only one of them has is there at once. */
@@ -432,7 +443,7 @@ export function lying(facts: SlipFacts, room: SlipRoom, pen: SlipPen): Lying {
   const live = goLiveOf(facts);
   const wide = formOf('slip', width, k) === 2;
   const own = facts.live ? { last: facts.live.on, late: Math.max(0, facts.live.on - live.on), early: Math.max(0, live.on - facts.live.on) } : reach(open, sets);
-  const last = Math.max(own.last, live.on, facts.today, ...apart.map((date) => date.on), ...sets.flatMap((set) => set.apart.filter((on) => on !== null)));
+  const last = Math.max(own.last, live.on, facts.today, ...apart.map((date) => date.on), ...sets.flatMap((set) => set.apart.map((lands) => laneOn(lands)).filter((on) => on !== null)));
   // A date the contract gives may lie before the day the project began.
   const from = Math.min(facts.start, facts.today, ...facts.met, ...open.map((date) => date.on), ...apart.map((date) => date.on));
   const to = last + 2;
@@ -488,12 +499,11 @@ export function lying(facts: SlipFacts, room: SlipRoom, pen: SlipPen): Lying {
 
 /** The words of a lane: after its landing, or before its date where the edge is too near. */
 function laneWords(frame: Pick<Lying, 'x0' | 'from' | 'per' | 'width' | 'apart'>, facts: SlipFacts, set: SlipSet, i: number): { piece: SlipPiece; s: number; w: number; a: 'start' | 'end' } {
-  const on = set.apart[i] ?? null;
+  const lands = slipLane(set, i);
   // A place it has left has its own diamond, which the words clear too.
-  const right = alongAt(frame, Math.max(frame.apart[i]!, on ?? 0, facts.sets[0]!.apart[i] ?? 0)) + BESIDE;
+  const right = alongAt(frame, Math.max(frame.apart[i]!, lands.on ?? 0, laneOn(facts.sets[0]!.apart[i]) ?? 0)) + BESIDE;
   const left = alongAt(frame, frame.apart[i]!) - BESIDE;
-  const go = set.open.at(-1)?.[0] ?? null;
-  const piece: SlipPiece = { is: 'apart', i, on, before: on !== null && go !== null ? go - on : null, stands: false };
+  const piece: SlipPiece = { is: 'apart', i, ...lands, stands: false };
   return frame.width - right >= 200 || frame.width - right >= left ? { piece, s: right, w: frame.width - right, a: 'start' } : { piece, s: left, w: left, a: 'end' };
 }
 
@@ -600,7 +610,7 @@ export function lyingStill(frame: Lying, facts: SlipFacts, shown: number, pen: S
     const { plan, pace } = lyingPoints(frame, slipDays(facts.sets[shown]!));
     if ([...lyingLandings(frame, plan, pace), ...frame.posts].every((mark) => apartBy(mark, left) >= ONE)) over.push(...diamond('left', left.x, left.y, { r: 6 }));
   }
-  facts.apart.forEach((date, i) => over.push(...laneStill(date, base.apart[i] ?? null, facts.sets[shown]!.apart[i] ?? null, at, frame.lanes[i]!)));
+  facts.apart.forEach((date, i) => over.push(...laneStill(date, laneOn(base.apart[i]), laneOn(facts.sets[shown]!.apart[i]), at, frame.lanes[i]!)));
   return { under, over };
 }
 
@@ -963,10 +973,7 @@ export interface RoomRows extends Pick<Standing, 'width' | 'height' | 'x0' | 'pe
   skip: number;
 }
 
-const roomPiece = (facts: SlipFacts, set: SlipSet, i: number): SlipPiece => {
-  const [on, go] = [set.apart[i] ?? null, set.open.at(-1)?.[0] ?? null];
-  return { is: 'apart', i, on, before: on !== null && go !== null ? go - on : null, stands: true };
-};
+const roomPiece = (set: SlipSet, i: number): SlipPiece => ({ is: 'apart', i, ...slipLane(set, i), stands: true });
 
 export function roomRows(facts: SlipFacts, room: SlipRoom, pen: SlipPen): RoomRows {
   const { textWidth, ...columns } = columnsOf(facts, room);
@@ -974,7 +981,7 @@ export function roomRows(facts: SlipFacts, room: SlipRoom, pen: SlipPen): RoomRo
   let y = half;
   const rows = facts.apart.map((_, i) => {
     const place = y;
-    y += Math.max(...facts.sets.map((set) => pen.height(roomPiece(facts, set, i), textWidth))) + 17;
+    y += Math.max(...facts.sets.map((set) => pen.height(roomPiece(set, i), textWidth))) + 17;
     return place;
   });
   return { width: room.width, scale: room.scale, ...columns, textWidth, rows, height: Math.max(0, y - half - 17), apart: facts.apart.map((date) => date.on), skip: facts.open.length * 2 };
@@ -997,12 +1004,12 @@ export function roomMarks(frame: RoomRows, days: readonly (number | null)[]): Sl
 
 export function roomStill(frame: RoomRows, facts: SlipFacts, shown: number): Shape[] {
   return facts.apart.flatMap((date, i) => {
-    return laneStill(date, facts.sets[0]!.apart[i] ?? null, facts.sets[shown]!.apart[i] ?? null, (day) => asideAt(frame, day - date.on), frame.rows[i]!);
+    return laneStill(date, laneOn(facts.sets[0]!.apart[i]), laneOn(facts.sets[shown]!.apart[i]), (day) => asideAt(frame, day - date.on), frame.rows[i]!);
   });
 }
 
 export const roomWords = (frame: RoomRows, facts: SlipFacts, told: number): SlipLabel[] =>
-  frame.rows.map((y, i) => ({ key: `apart:${i}`, piece: roomPiece(facts, facts.sets[told]!, i), s: frame.tx, y: y - (NAME * frame.scale) / 2, w: frame.textWidth }));
+  frame.rows.map((y, i) => ({ key: `apart:${i}`, piece: roomPiece(facts.sets[told]!, i), s: frame.tx, y: y - (NAME * frame.scale) / 2, w: frame.textWidth }));
 
 /* ------------------------------------------------------------------------------------------------ go-live, flat */
 

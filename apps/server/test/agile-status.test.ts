@@ -360,3 +360,46 @@ describe('the budget joins work in sprints (section 17.9)', () => {
     expect(qamar.earnedMinor).toBe(qamarTotals.rows[0].earned);
   });
 });
+
+describe('a report composed again holds the items it shows now (section 17.5)', () => {
+  const draftOf = async (id: string) => (await t.owner.query<{ version: number; content: { items: string[]; releases: string[]; blocks: { key: string; rows?: { id: string; name: string }[] }[] } }>('select version, content from outgoing where id = $1', [id])).rows[0]!;
+  const again = async (id: string) => {
+    await api('layla').reports.composeAgain.mutate({ id, version: (await draftOf(id)).version });
+    const { version, content } = await draftOf(id);
+    return { version, items: content.items, shown: content.blocks.find((b) => b.key === 'sprints')?.rows ?? [] };
+  };
+  const approve = async (id: string) => api('layla').reports.approve.mutate({ id, version: (await draftOf(id)).version, includeOnPurpose: false });
+
+  it('so that one no longer shared with the client is refused, though it was shared when the report was composed again', async () => {
+    const share = (await api('layla').backlog.page.query({ projectId: wg.project })).shares.find((s) => s.partyId === wg.partyClient && s.subject === 'release')!;
+    const giveBack = () => api('layla').backlog.share.mutate({ projectId: wg.project, partyId: share.partyId, subject: 'release', id: share.subjectId });
+    await api('layla').backlog.unshare.mutate({ projectId: wg.project, shareId: share.id });
+    const { id } = await api('layla').reports.create.mutate({ projectId: wg.project, kind: 'client_progress', partyId: wg.partyClient, language: 'en' });
+    const without = (await draftOf(id)).content.items;
+    const shared = await giveBack();
+    try {
+      const { items, shown } = await again(id);
+      expect(shown.length).toBeGreaterThan(without.length);
+      expect([...items].sort()).toEqual(shown.map((r) => r.id).sort());
+      await api('layla').backlog.unshare.mutate({ projectId: wg.project, shareId: shared.id });
+      await expect(approve(id)).rejects.toThrow('notForAudience');
+      expect((await again(id)).items).toEqual(without);
+      await expect(approve(id)).resolves.toMatchObject({ version: expect.any(Number) });
+    } finally {
+      if (!(await api('layla').backlog.page.query({ projectId: wg.project })).shares.some((s) => s.partyId === share.partyId && s.subjectId === share.subjectId)) await giveBack();
+    }
+  });
+
+  it('so that one deleted since is refused by name until it is composed again, and approved after', async () => {
+    const { id } = await api('layla').reports.create.mutate({ projectId: wg.project, kind: 'weekly_status', language: 'en' });
+    const item = (await t.owner.query<{ id: string; version: number }>("select id, version from plan_task where id = any($1::uuid[]) and status <> 'done' order by name limit 1", [(await draftOf(id)).content.items])).rows[0]!;
+    const { trashId } = await api('layla').plan.deleteTasks.mutate({ projectId: wg.project, tasks: [{ taskId: item.id, version: item.version }] });
+    try {
+      await expect(approve(id)).rejects.toThrow('unknownItem');
+      expect((await again(id)).items).not.toContain(item.id);
+      await expect(approve(id)).resolves.toMatchObject({ version: expect.any(Number) });
+    } finally {
+      await api('layla').plan.restoreTasks.mutate({ trashId });
+    }
+  });
+});

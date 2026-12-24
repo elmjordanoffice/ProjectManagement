@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, presetLook, signInAs, tile, USERS } from './helpers';
+import { DEMO, presetLook, setLanguage, signInAs, tile, USERS } from './helpers';
 
 /**
  * The stage a project is in is what its manager set, and every page that prints it prints the same one, as the management
@@ -16,6 +16,16 @@ async function open(browser: Browser, who: keyof typeof USERS, at: string, local
   await signInAs(page, USERS[who].email, at);
   return page;
 }
+
+// Signing in keeps the language of the page on the account, and the journeys after these read English.
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  for (const who of ['layla', 'maha', 'salma', 'noura'] as const) {
+    await signInAs(page, USERS[who].email, null);
+    await setLanguage(page.request, 'en');
+  }
+  await page.close();
+});
 
 for (const locale of ['en', 'ar'] as const) {
   test(`every page that prints the stage prints the same one, in ${locale === 'en' ? 'English' : 'Arabic'}`, async ({ browser }) => {

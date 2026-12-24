@@ -73,7 +73,7 @@ const PARTIES = { internal: 'Sarab Systems', client: 'Qamar Health Cluster', ven
 
 type Who = (typeof PEOPLE)[number][0];
 
-const CHECKINS: readonly CheckinInput[] = (
+export const CHECKINS: readonly CheckinInput[] = (
   [
     [7, 'yousef', 'likely', '2027-03-02', null, null],
     [8, 'dana', 'at_risk', '2027-03-04', 'The booking flow needs another round with the clinicians.', 'Layla Haddad'],

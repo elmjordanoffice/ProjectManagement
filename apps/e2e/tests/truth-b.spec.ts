@@ -342,8 +342,12 @@ test('the Library in Arabic: a term has one name in the list, on its page and in
   await expect(terms.getByText('التشغيل', { exact: true })).toBeVisible();
   await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(0);
   await terms.getByText('التشغيل', { exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'التشغيل', exact: true }).getByRole('heading', { name: 'التشغيل', exact: true })).toBeVisible();
-  await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(0);
+  const term = page.getByRole('dialog', { name: 'التشغيل', exact: true });
+  await expect(term.getByRole('heading', { name: 'التشغيل', exact: true })).toBeVisible();
+  // The English word stands once, said to be the English one; the Arabic one is the title and isn't repeated.
+  await expect(page.getByText(drawn('Go-live'), { exact: true })).toHaveCount(1);
+  await expect(term.getByText('بالإنجليزية', { exact: true })).toBeVisible();
+  await expect(term.getByText('بالعربية', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Control+k');
   await page.getByRole('dialog').getByRole('combobox').fill('التشغيل');
   await expect(page.getByRole('option').filter({ hasText: 'مصطلح' })).toHaveText(/^التشغيل/);

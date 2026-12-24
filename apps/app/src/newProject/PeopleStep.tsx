@@ -4,6 +4,7 @@ import { headlines, interpolate, isolate, personName } from '@almodeer/i18n';
 import type { MatterPerson } from '@almodeer/domain';
 import { Face } from '../drawings';
 import { Act, Acts, Field, Heading, LargeThing, Menu, Row, Rows, Toggle, useLook, Words } from '../kit';
+import { LEVEL } from '../kit/parts/Buttons';
 import { Warning } from '../kit/parts/Warning';
 import { useSession } from '../state/session';
 import { faceOf } from '../today/faces';
@@ -166,8 +167,8 @@ function PersonLine({ person, problem, onOpen }: { person: PersonRow; problem: s
       name={name}
       open={{ onPress: onOpen }}
       note={
-        <View style={{ gap: 2 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }}>
+        <View style={[LEVEL, { gap: 2 }]}>
+          <View style={[LEVEL, { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 2 }]}>
             <Word said={interpolate(w.people.role, { name })} groups={[PERSON_ROLES.map((to) => ({ words: m.projectRoles[to], note: m.projectRoleHints[to], on: to === person.role, onPress: () => role(to) }))]}>
               {m.projectRoles[person.role]}
             </Word>

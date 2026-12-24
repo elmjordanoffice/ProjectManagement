@@ -56,6 +56,9 @@ async function addPerson(page: Page, side: string, person: { name: string; email
   await expect(panel).toHaveCount(0);
 }
 
+/** The first line of a clause's passage: the clause, and the document it stands in. */
+const standsIn = (clause: string) => new RegExp(`^Clause\\s${clause.replace('.', '\\.')} · \u2068?wadi-\u2060?ghaim-\u2060?contract`);
+
 const step = (page: Page, says: string) => page.getByRole('heading', { level: 1, name: says });
 
 test.beforeAll(() => {
@@ -126,12 +129,12 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await expect(card.getByText('Deputy suggests: Mixed.')).toBeVisible();
   await expect(card.getByText(drawn('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).'))).toBeVisible();
   await expect(card.getByText('It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).')).toBeVisible();
-  await expect(card.getByText(/^Test text: what Deputy would suggest here was written by hand/)).toBeVisible();
-  // Each clause that a sentence names opens its passage from there, the quote marked and the document named. It isn't named a second time.
+  await expect(card.getByText(/Hand-\u2060?written test answer$/)).toBeVisible();
+  // Each clause that a sentence names opens its passage from there, with the document it stands in, the quote marked. It isn't named a second time.
   await expect(card.getByRole('button', { name: /^Clause / })).toHaveText(['Clause 3.1', '3.2', '3.4']);
   await card.getByRole('button', { name: 'Clause 3.4', exact: true }).click();
-  const passage = page.getByRole('dialog', { name: 'Clause 3.4', exact: true });
-  await expect(passage).toContainText('wadi-ghaim-contract');
+  const passage = page.getByRole('dialog', { name: 'Clause 3.4' });
+  await expect(passage.getByText(standsIn('3.4'))).toBeVisible();
   await expect(passage.getByText('complete the rollout to every branch by 29 July 2027', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(passage).toHaveCount(0);
@@ -212,7 +215,9 @@ test('F2: before the contract is read, as with Deputy off, the card lists the pa
   await expect(card.getByText(/^Deputy suggests/)).toHaveCount(0);
   await expect(card.getByText('Suggested', { exact: true })).toHaveCount(0);
   await chips.filter({ hasText: 'Clause 5.1' }).click();
-  await expect(page.getByRole('dialog', { name: 'Clause 5.1 of wadi-ghaim-contract' }).getByText('The Customer shall name its product owner within five working days of the start.')).toBeVisible();
+  const passage = page.getByRole('dialog', { name: 'Clause 5.1' });
+  await expect(passage.getByText(standsIn('5.1'))).toBeVisible();
+  await expect(passage.getByText('The Customer shall name its product owner within five working days of the start.')).toBeVisible();
   await page.context().close();
 });
 
@@ -284,8 +289,8 @@ test('F4: Faris reaches the Organisation area from the project’s menu; Noura i
   await faris.getByRole('menuitem', { name: 'Sarab Systems' }).click();
   await expect(faris).toHaveURL(/\/organisation\/members$/);
   await expectPage(faris, 'Members');
-  await expect(faris.getByRole('list', { name: '8 members' }).getByRole('listitem')).toHaveCount(8);
-  await expect(faris.getByRole('list', { name: '3 guests' }).getByRole('listitem')).toHaveCount(3);
+  await expect(faris.getByRole('region', { name: '8 members' }).getByRole('list', { name: 'Members' }).getByRole('listitem')).toHaveCount(8);
+  await expect(faris.getByRole('region', { name: '3 guests' }).getByRole('list', { name: 'Guests' }).getByRole('listitem')).toHaveCount(3);
   // Outside any project, the area is the current place: no project's Today, Plan or Report, no Deputy, and the organisation named at the head.
   const main = faris.getByRole('navigation', { name: 'Main navigation' });
   await expect(main.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');

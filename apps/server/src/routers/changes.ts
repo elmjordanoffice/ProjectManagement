@@ -36,7 +36,7 @@ import {
   type ChangeDocRow,
 } from '../decisions/changes';
 import { queueDecisionJob } from '../decisions/jobs';
-import { recordRequest } from '../decisions/requests';
+import { recordRequest, requireClientAsked } from '../decisions/requests';
 import { optionsOf, optionView, readDecisions, readingOf, type DecisionRow } from '../decisions/load';
 import { REGISTER_FORMATS, signRegisterLink } from '../money/links';
 import { draftMomentLessons } from '../knowledge/moments';
@@ -230,6 +230,8 @@ export const changesRouter = router({
           )
         ).rows;
         const version = await expectUpdated(tx, rows, 'change_request', row.id);
+        // One recorded before this was asked of it keeps whom it names, for as long as nobody changes that.
+        if (row.origin === 'client' && input.fromPersonId !== row.from_person_id) await requireClientAsked(tx, row.project_id, input.fromPersonId);
         // Decided while this was being saved: nothing of the edit is kept, so the log and the decision never hold different words.
         const kept = await tx.execute(sql`update decision set question = ${input.request.slice(0, 500)}, decide_by = ${assessBy} where id = ${latest.id} and status = 'open' returning id`);
         if (!kept.rows.length) throw bad('alreadyDecided');

@@ -14,11 +14,12 @@ import { NO_FILTERS, type Filters } from '@/tasks/filters';
 import { useSay, type Stories } from '../story';
 import { useAsksOf } from './p3Asks';
 import { inFrame } from './p3Frame';
-import { commitmentsOf, CONTRACT, LINKS, planOf, TODAY, type PlanAs } from './p3Records';
+import { CHECKINS, commitmentsOf, CONTRACT, LINKS, planOf, TODAY, type PlanAs } from './p3Records';
 
 /** Commitments, as each person who reads it finds it. The records are the demo project's. */
 
 const LONG = 'Write the solution design document with the interface specification of the national appointments exchange and the data dictionary of the hospital information system';
+const LONG_SAID = 'The booking flow needs another round with the clinicians, and the two hospitals read the calendar of the national appointments exchange in different ways, so neither the times nor the names of the clinics agree yet.';
 const calendar = { isWorkday: (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() < 5 };
 
 interface At extends PlanAs {
@@ -91,7 +92,7 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
         w={w}
         open={filter}
         onClose={() => setFilter(false)}
-        choices={{ people: data.people.map((p) => ({ id: p.id, name: p.name, partyName: p.partyName })), parties: data.parties.map((p) => ({ id: p.id, name: p.name })), phases: plan.filter((t) => t.summary).map((t) => ({ id: t.id, name: t.name })), myPersonId: data.myPersonId, nobody: false, status: false, group: false }}
+        choices={{ people: data.people.map((p) => ({ id: p.id, name: p.name })), parties: data.parties.map((p) => ({ id: p.id, name: p.name })), phases: plan.filter((t) => t.summary).map((t) => ({ id: t.id, name: t.name })), myPersonId: data.myPersonId }}
         filters={filters}
         onChange={setFilters}
         saved={[]}
@@ -194,7 +195,7 @@ const stories: Stories = {
   parties: at({ view: 'parties' }),
   finished: at({ view: 'list', finished: true }),
   long: at({ who: 'yousef', long: LONG }),
-  longHolding: at({ view: 'chains', long: LONG }),
+  longHolding: at({ view: 'chains', long: LONG, checkins: CHECKINS.map((said) => (said.note ? { ...said, note: LONG_SAID } : said)) }),
   member: at({ reader: 'yousef', manages: false }, 'team'),
   memberHolding: at({ reader: 'yousef', manages: false, view: 'chains' }, 'team'),
   sponsor: at({ reader: 'omar', manages: false, dated: true }, 'sponsor'),

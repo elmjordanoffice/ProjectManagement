@@ -25,6 +25,8 @@ export interface Session {
   setOrg: (id: string) => void;
   projects: ProjectSummary[];
   projectsLoading: boolean;
+  /** The projects couldn't be read, with why and the way to read them again. Until then nobody knows whether the person has any: `projects` is empty, which says nothing. */
+  projectsFailed: { error: unknown; retry: () => void } | null;
   project: ProjectSummary | null;
   projectRole: ProjectRole | null;
   /**
@@ -137,6 +139,9 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
   const [chosenProjects, setChosenProjects] = useState<Record<string, string>>({});
   const projectsQuery = useQuery(trpc.projects.list.queryOptions());
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
+  const { refetch } = projectsQuery;
+  const failure = projectsQuery.data ? null : projectsQuery.error;
+  const projectsFailed = useMemo(() => failure && { error: failure, retry: () => void refetch() }, [failure, refetch]);
   const storedProject = chosenProjects[org.id] ?? local.get(`project:${org.id}`);
   const project = projects.find((p) => p.id === storedProject) ?? projects[0] ?? null;
   const held = useMemo(() => {
@@ -189,6 +194,7 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
       setOrg,
       projects,
       projectsLoading: projectsQuery.isPending,
+      projectsFailed,
       project,
       projectRole: project?.myRole ?? null,
       setProject,
@@ -198,7 +204,7 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
       chooseAllProjects,
       signOut: endSession,
     }),
-    [me, org, setOrg, projects, projectsQuery.isPending, project, setProject, held, todayScope, facts, chooseAllProjects],
+    [me, org, setOrg, projects, projectsQuery.isPending, projectsFailed, project, setProject, held, todayScope, facts, chooseAllProjects],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

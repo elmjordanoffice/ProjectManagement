@@ -76,7 +76,8 @@ export const closurePaperEn = {
   },
   told: {
     approved: 'Approved. It can’t change now.',
-    reopened: 'It’s a draft again',
+    reopened: 'It’s a draft again, put together from today’s records',
+    reopenedAsItWas: 'It’s a draft again, as it was approved. It couldn’t be put together again.',
     fresh: 'Put together again from the records',
     saved: 'Saved',
     out: 'Left out: {what}',
@@ -143,7 +144,7 @@ export const closurePaperEn = {
   /** Once it is approved. */
   give: {
     title: 'Give it to {party}',
-    fixed: 'It can’t change now. Almodeer sends nothing itself.',
+    fixed: 'It can’t change now, unless it is reopened.',
     link: 'Copy the link',
     linkAgain: 'Copy the link again',
     copied: 'Link copied',

@@ -184,6 +184,8 @@ describe('taking an answer back', () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const [first] = await checkIn(q, 'sdd', P.yousef, 'likely');
+      // Both are given in one transaction here, so one moment: their ids tell which is later, by the millisecond they were made in.
+      await q('select pg_sleep(0.002)');
       const [second] = await checkIn(q, 'sdd', P.yousef, 'at_risk');
       await expect(takeBack(q, first!.checkin_id)).rejects.toThrow(/while nothing stands on it/);
       await expect(takeBack(q, second!.checkin_id, '2027-03-11')).rejects.toThrow(/on its own day/);

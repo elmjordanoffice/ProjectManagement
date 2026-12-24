@@ -13,7 +13,7 @@ import { ObjectStandIn } from '../../server/test/objectStandIn';
 import { OidcStandIn, type Person } from '../../server/test/oidcStandIn';
 import { inside, makeVolume, postgres, removeAll, runOnce, Running, type Settings } from './containers';
 import { certificate, Front } from './front';
-import { CONTRACT, FIRST, GUEST, OWNER, SECOND, sha256, STRANGER, Visitor, type Report } from './people';
+import { CONTRACT, FIRST, GUEST, HELPER, OWNER, SECOND, sha256, STRANGER, Visitor, type Report } from './people';
 
 const ORGANISATION = 'Home Projects';
 const PROJECT = 'Clinic portal';
@@ -78,6 +78,8 @@ for (const { name, managed } of [
     const made = {} as { first: Visitor; second: Visitor; project: string; document: string; report: Report };
     const volume = `${tag}-files`;
     let started = 0;
+    /** What every server and worker that stopped had logged. */
+    const logged: string[] = [];
 
     const options = (): Omit<Parameters<typeof Running.start>[1], 'settings'> => (managed ? { user: '10001:10001' } : { volume });
     const server = () => Running.start(`${tag}-server-${++started}`, { settings: managed ? { ...settings, ALMODEER_WORKER: '0' } : { ...settings, ...owner }, ...options(), command: managed ? ['serve'] : [] });
@@ -86,6 +88,7 @@ for (const { name, managed } of [
       for (const { code, ms, logs } of await Promise.all([...servers, ...(worker ? [worker] : [])].map((s) => s.stop()))) {
         expect(code, logs).toBe(0);
         expect(ms).toBeLessThan(25_000);
+        logged.push(logs);
       }
     };
 
@@ -237,6 +240,7 @@ for (const { name, managed } of [
         await people;
         expect(code, logs).toBe(0);
         expect(ms).toBeLessThan(25_000);
+        logged.push(logs);
         expect(statuses.length).toBeGreaterThan(10);
         expect(new Set(statuses)).toEqual(new Set([200]));
         servers = [one, await server()];
@@ -246,6 +250,7 @@ for (const { name, managed } of [
       test('the worker alone does the background work, and what waits is done when it is back', async () => {
         const stopped = await worker!.stop();
         expect(stopped.code, stopped.logs).toBe(0);
+        logged.push(stopped.logs);
         const project = await made.first.newProject('Second portal', 'SP');
         const reading = made.first.addContract(project);
         await new Promise((resolve) => setTimeout(resolve, 5_000));
@@ -294,7 +299,20 @@ for (const { name, managed } of [
       await stillThere();
     });
 
-    test('in a browser: someone of the named domain begins from nothing and invites a colleague', async ({ browser }) => {
+    test('what nobody foresaw is answered by a word and logged by its code, and no log holds what people wrote', async () => {
+      const { status, words } = await made.first.breaks('Zanzibar');
+      expect([status, words]).toEqual([500, expect.stringContaining('"message":"internal"')]);
+      expect(words).not.toMatch(/Zanzibar|Failed query/);
+      const all = [...logged, ...(await Promise.all([...servers, ...(worker ? [worker] : [])].map((s) => s.logs())))].join('\n');
+      expect(all).toMatch(/"event":"api\.error","path":"organisation\.updateGeneral","error":"error","code":"22021"/);
+      for (const said of ['Zanzibar', ORGANISATION, PROJECT, 'Qamar', 'contract.docx', ...[FIRST, SECOND, STRANGER].flatMap((p) => [p.name!, p.email!])]) expect(all).not.toContain(said);
+      // Every line is an event of the server's own logger, but for what the PDF reader says as it is loaded: it
+      // can't draw here, and nobody asks it to.
+      const loading = /Warning: Cannot load "@napi-rs\/canvas"[^\n]*\n(Require stack:\n- [^\n]*\n)?|Warning: Cannot polyfill `\w+`[^\n]*\n/g;
+      for (const line of all.replace(loading, '').split('\n').filter(Boolean)) expect(line).toMatch(/^\{"at":"[^"]+","level":"(info|warn|error)","event":"[\w.]+"/);
+    });
+
+    test('in a browser: someone of the named domain begins from nothing, starts the plans from the contract and invites a colleague', async ({ browser }) => {
       const shot = async (page: Page, n: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${managed ? 's3' : 'disk'}-${n}.png` })));
       const wrong: string[] = [];
       const open = async () => {
@@ -305,68 +323,149 @@ for (const { name, managed } of [
         return page;
       };
       const page = await open();
+      const main = page.getByRole('main');
+      const says = (on: Page, name: string) => expect(on.getByRole('heading', { name, exact: true }).first()).toBeVisible();
       await page.goto(origin);
+      await expect(page.getByRole('button', { name: /^Continue with/ })).toBeVisible();
       await shot(page, '1-sign-in');
       await signIn(page, provider, OWNER);
       // An owner with no project lands where the first one starts, and so does any page that only a project fills.
-      const start = page.getByRole('button', { name: 'New project' }).first();
+      const start = main.getByRole('link', { name: 'New project' }).or(main.getByRole('button', { name: 'New project' })).first();
       await expect(page).toHaveURL(`${origin}/organisation/projects`);
       await expect(start).toBeVisible();
       await shot(page, '2-first');
+      // The next of that domain, on a phone and in Arabic, begins from the same page.
+      const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ar-SA' })).newPage();
+      await phone.goto(origin);
+      provider.person = HELPER;
+      await phone.getByRole('button', { name: /^المتابعة عبر/ }).click();
+      await expect(phone).toHaveURL(`${origin}/organisation/projects`);
+      const begin = phone.getByRole('main').getByRole('link', { name: 'مشروع جديد', exact: true });
+      await expect(begin).toBeInViewport({ ratio: 1 });
+      await expect(phone.locator('html')).toHaveAttribute('dir', 'rtl');
+      await shot(phone, '2-phone');
+      await begin.click();
+      await expect(phone).toHaveURL(`${origin}/projects/new`);
+      await says(phone, 'البداية من العقد');
+      await shot(phone, '2-phone-new');
+      // The same person at another computer, who has no project yet there either.
+      const elsewhere = await open();
+      await elsewhere.goto(origin);
+      await signIn(elsewhere, provider, OWNER);
+      await expect(elsewhere).toHaveURL(`${origin}/organisation/projects`);
       await page.goto(`${origin}/plan/team`);
+      await expect(page).toHaveURL(`${origin}/organisation/projects`);
       await expect(start).toBeVisible();
 
       await page.goto(`${origin}/organisation/settings`);
-      const general = page.getByTestId('organisation-settings-form');
-      await general.getByRole('textbox', { name: 'Name' }).fill('Office');
-      await general.getByRole('button', { name: 'Save' }).click();
-      await expect(page.getByText('Saved.')).toBeVisible();
+      const name = main.getByRole('textbox', { name: 'Name' });
+      await name.fill('Office');
+      await name.press('Enter');
+      await expect(main.getByText('Saved', { exact: true })).toBeVisible();
       await shot(page, '3-named');
 
       await page.goto(origin);
       await start.click();
-      const sheet = page.getByRole('dialog', { name: 'New project' });
-      await sheet.getByRole('radio', { name: /^Step by step/ }).click();
+      await says(page, 'Start with the contract');
       const chooser = page.waitForEvent('filechooser');
-      await sheet.getByRole('button', { name: 'Add the contract and its annexes' }).click();
+      await page.getByRole('button', { name: 'Choose the contract' }).click();
       await (await chooser).setFiles(CONTRACT);
-      await expect(sheet.getByText('qamar-lab-contract.docx')).toBeVisible();
+      await expect(page.getByText('Deputy is off, so you type the details.')).toBeVisible();
       await shot(page, '4-new-project');
-      await sheet.getByRole('button', { name: 'Next' }).click();
-      await sheet.getByRole('textbox', { name: 'Name' }).fill('Lab move');
-      await sheet.getByRole('textbox', { name: 'Client' }).fill('Qamar Health Cluster');
+      await page.getByRole('button', { name: 'Go on to the details' }).click();
+      await says(page, 'Check the name and the dates');
+      await page.getByRole('textbox', { name: 'Name' }).fill('Lab move');
+      await page.getByRole('textbox', { name: 'Client' }).fill('Qamar Health Cluster');
       await shot(page, '5-details');
-      await sheet.getByRole('button', { name: 'Next' }).click();
-      await sheet.getByRole('button', { name: 'Create the project' }).click();
-      await expect(page).toHaveURL(/\/plan\/documents$/);
+      await page.getByRole('button', { name: 'Go on to people' }).click();
+      await says(page, 'Who is on it?');
+      await page.getByRole('button', { name: 'Start the project' }).click();
+      await says(page, 'Your project is ready');
+      await page.goto(`${origin}/plan/documents`);
       await expect(page.getByText('qamar-lab-contract', { exact: false }).first()).toBeVisible();
       await shot(page, '6-documents');
+      // What that computer kept from before the project doesn't send them away from it.
+      await elsewhere.goto(`${origin}/plan/documents`);
+      await expect(elsewhere.getByText('qamar-lab-contract', { exact: false }).first()).toBeVisible();
+
+      // Without Deputy the contract's own dates still lead to its plans, and nothing offered on the way only fails.
+      await page.goto(`${origin}/plan/plans`);
+      await page.getByRole('link', { name: 'Go to the contract’s dates' }).click();
+      await expect(page).toHaveURL(`${origin}/plan/contract`);
+      await page.getByRole('button', { name: 'Go through the dates' }).click();
+      const date = page.getByRole('dialog', { name: 'What is due on 30 September?' });
+      await date.getByRole('radio', { name: 'A milestone' }).click();
+      await date.getByRole('button', { name: 'Keep this date' }).click();
+      await expect(date).toBeHidden();
+      await page.keyboard.press('Escape');
+      await says(page, 'One date kept from the contract');
+      await shot(page, '7-dates');
+      await page.goto(`${origin}/plan/plans`);
+      await page.getByRole('button', { name: 'Start them from the contract' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Start them from the contract' }).click();
+      await says(page, '7 plans are not approved yet');
+      await shot(page, '8-plans');
+      // The first plan is checked by rules alone where Deputy is off, and the others still wait.
+      const unchecked = main.getByText('No second opinion yet', { exact: true });
+      await expect(unchecked.first()).toBeVisible();
+      const waiting = await unchecked.count();
+      await page.getByRole('button', { name: 'Check it for gaps' }).click();
+      await expect(unchecked).toHaveCount(waiting - 1, { timeout: 60_000 });
+      await shot(page, '8-checked');
 
       await page.goto(`${origin}/plan/team`);
       await page.getByRole('button', { name: 'Invite someone' }).first().click();
       const invite = page.getByRole('dialog', { name: 'Invite someone' });
-      await invite.getByRole('textbox', { name: 'Email' }).fill(GUEST.email!);
-      await invite.getByRole('radio', { name: /^Co-manager/ }).click();
-      await shot(page, '7-invite');
-      await invite.getByRole('button', { name: 'Create invitation' }).click();
-      await expect(page.getByRole('heading', { name: 'Invitation ready' })).toBeVisible();
+      await invite.getByRole('textbox', { name: 'Work email' }).fill(GUEST.email!);
+      await invite.getByRole('radio', { name: /^Co-\u2060?manager/ }).click();
+      await shot(page, '9-invite');
+      await invite.getByRole('button', { name: 'Make the invitation' }).click();
       const link = (await page.getByText(/\/invite\//).textContent())!.trim();
 
       const guest = await open();
       await guest.goto(link);
       await signIn(guest, provider, GUEST);
-      await guest.getByRole('button', { name: 'Accept invitation' }).click();
+      await says(guest, 'You’re invited to a project');
+      await guest.getByRole('button', { name: 'Join the project' }).click();
       await expect(guest).toHaveURL(/\/today/);
       await expect(guest.getByText('Lab move').first()).toBeVisible();
-      await shot(guest, '8-colleague');
+      await says(guest, 'Nothing needs you today');
+      await shot(guest, '10-colleague');
+
+      // Documents that can't be read are never taken for a project without a contract.
+      const unread = await (await browser.newContext()).newPage();
+      await unread.route(/projects\.documents/, async (r) => {
+        const asked = new URL(r.request().url()).pathname.split('/').pop()!.split(',');
+        const answered = await r.fetch();
+        const answers = (await answered.json()) as unknown[];
+        answers[asked.indexOf('projects.documents')] = { error: { json: { message: 'internal', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500 } } } };
+        await r.fulfill({ response: answered, json: answers });
+      });
+      await unread.goto(origin);
+      await signIn(unread, provider, GUEST);
+      await says(unread, 'Nothing needs you today');
+      await expect(unread.getByText(/No\s+contract/)).toHaveCount(0);
+
+      // While the list of projects can't be read, nobody is told that they have none: the page says so and reads it again.
+      const cut = await (await browser.newContext()).newPage();
+      await cut.route(/projects\.list/, (r) => r.fulfill({ status: 503, body: '' }));
+      await cut.goto(origin);
+      await signIn(cut, provider, GUEST);
+      const again = cut.getByRole('alert').getByRole('button', { name: 'Try again' });
+      await expect(again).toBeVisible();
+      await expect(cut.getByText('No projects yet')).toHaveCount(0);
+      await shot(cut, '11-no-list');
+      await cut.unroute(/projects\.list/);
+      await again.click();
+      await says(cut, 'Nothing needs you today');
 
       const stranger = await open();
       await stranger.goto(origin);
       await signIn(stranger, provider, STRANGER);
       await expect(stranger.getByText(/Almodeer is open to invited people here/)).toBeVisible();
-      await shot(stranger, '9-stranger');
+      await shot(stranger, '12-stranger');
       expect(wrong).toEqual([]);
-      for (const p of [page, guest, stranger]) await p.context().close();
+      for (const p of [page, phone, elsewhere, guest, unread, cut, stranger]) await p.context().close();
     });
   });
 }

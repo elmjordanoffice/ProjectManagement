@@ -241,6 +241,46 @@ describe('approval, export and the package (gate items 5 and 6)', () => {
     expect([after.state, after.approvedOn, after.approvedBy, after.actions.markSent, after.actions.edit]).toEqual(['approved', '2027-03-10', 'Hana Aziz', true, false]);
   });
 
+  it('composes a pack approved while a paper went by another number again as it is reopened, and keeps what a manager wrote and included', async () => {
+    const root = new pg.Client({ connectionString: env.superuserUrl.replace(/\/[^/]*$/, `/${TEST_DB}`) });
+    const contentNow = async () => ClosurePackContent.parse((await p.owner.query('select content from outgoing where id = $1', [pack])).rows[0].content);
+    const was = await contentNow();
+    // As an approved pack from before a change request went by its own number holds it: nobody changes an approved one, so the test's superuser does.
+    const paper = was.items.find((i) => i.kind === 'change_request' && i.label === '2')!;
+    const arabic = { ...was.letter.ar!, sentences: [{ text: 'وُقّع CR-27.', refs: ['H2'], origin: 'deputy' as const, by: null }] };
+    const before = { ...was, items: was.items.map((i) => (i.id === paper.id ? { ...i, label: '27', file: i.file.replace('CR-2', 'CR-27') } : i)), letter: { ...was.letter, ar: arabic } };
+    await root.connect();
+    try {
+      await root.query("set session_replication_role = 'replica'");
+      await root.query('update outgoing set content = $2 where id = $1', [pack, JSON.stringify(before)]);
+    } finally {
+      await root.end();
+    }
+    const reopen = async () => p.api('hana').closurePack.reopen.mutate({ id: pack, version: (await managerView()).version });
+    const approve = async () => p.api('hana').closurePack.approve.mutate({ id: pack, version: (await managerView()).version, includeOnPurpose: true });
+    const reopened = await reopen();
+    const now = await contentNow();
+    expect(now.items).toEqual(was.items);
+    expect(now.includedOnPurpose).toEqual(was.includedOnPurpose);
+    expect([now.letter.en, now.letter.ar!.sentences.map((s) => s.text)]).toEqual([was.letter.en, ['وُقّع CR-2.']]);
+    expect(reopened).toMatchObject({ composed: true });
+    expect(await approve()).toMatchObject({ ok: true });
+  });
+
+  it('reopens a pack that can’t be composed again as it was approved, and says so', async () => {
+    const held = async () => (await p.owner.query('select status::text as status, content from outgoing where id = $1', [pack])).rows[0];
+    const { content } = await held();
+    const { version } = await managerView();
+    await p.owner.query('alter function app.pack_items(uuid) rename to pack_items_away');
+    try {
+      expect(await p.api('hana').closurePack.reopen.mutate({ id: pack, version })).toEqual({ version: version + 1, composed: false });
+    } finally {
+      await p.owner.query('alter function app.pack_items_away(uuid) rename to pack_items');
+    }
+    expect(await held()).toEqual({ status: 'draft', content });
+    expect(await p.api('hana').closurePack.approve.mutate({ id: pack, version: version + 1, includeOnPurpose: true })).toMatchObject({ ok: true });
+  });
+
   it('exports the pack as PDF in English, Arabic and both side by side, and as Word', async () => {
     for (const [format, language] of [['pdf', 'en'], ['pdf', 'ar'], ['pdf', 'both'], ['docx', 'en']] as const) {
       const link = await p.api('hana').closurePack.exportLink.mutate({ id: pack, format, language });

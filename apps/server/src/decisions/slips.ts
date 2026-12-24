@@ -11,6 +11,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { codeOptionText, type Locale } from '@almodeer/i18n';
 import { SLIP_OPTIONS, type DecisionOption } from '@almodeer/domain';
 import { loadCommitments } from '../commitments/load';
+import { apart } from '../living/apart';
 
 /** The three options of a slip, worded by code; their stored words are only a fallback, as the app words them in each reader's language. */
 export function slipOptions(language: Locale): DecisionOption[] {
@@ -61,14 +62,18 @@ export async function composeSlips(tx: Tx, orgId: string, projectId: string, use
       )
     ).rows.map((r) => r.id),
   );
+  let opened = 0;
   for (const { c, latest } of toOpen) {
-    await tx.execute(
-      sql`insert into decision (id, org_id, project_id, kind, question, task_id, checkin_id, involved_person_ids, options, raised_on, created_by)
-          values (app.uuidv7(), ${orgId}, ${projectId}, 'slip', ${c.name.slice(0, 500)}, ${c.taskId}, ${latest.id}, ${sql.param(sponsors.has(latest.personId) ? [] : [latest.personId])}::uuid[],
-                  ${JSON.stringify(slipOptions(language))}::jsonb, ${data.snapshot.today}, app.user_id())`,
+    const made = await apart(tx, projectId, 'slip', (one) =>
+      one.execute(
+        sql`insert into decision (id, org_id, project_id, kind, question, task_id, checkin_id, involved_person_ids, options, raised_on, created_by)
+            values (app.uuidv7(), ${orgId}, ${projectId}, 'slip', ${c.name.slice(0, 500)}, ${c.taskId}, ${latest.id}, ${sql.param(sponsors.has(latest.personId) ? [] : [latest.personId])}::uuid[],
+                    ${JSON.stringify(slipOptions(language))}::jsonb, ${data.snapshot.today}, app.user_id())`,
+      ),
     );
+    if (made) opened++;
   }
-  return toOpen.length;
+  return opened;
 }
 
 /** What code reads beside a slip: who said it will miss and when, who waits on it, the critical path, and its deadline with where it comes from. */

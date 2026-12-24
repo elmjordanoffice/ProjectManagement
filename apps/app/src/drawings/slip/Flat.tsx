@@ -2,7 +2,7 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useDerivedValue } from 'react-native-reanimated';
 import {
-  flatMarks, flatSlip, flatStill, flatWords, noMarks, roomMarks, roomRows, roomStill, roomWords, SLIP_LAYERS, slipBetween,
+  flatMarks, flatSlip, flatStill, flatWords, noMarks, roomMarks, roomRows, roomStill, roomWords, SLIP_LAYERS, slipBetween, slipLane,
   type SlipLabel, type SlipLayers, type SlipMarks, type SlipPiece,
 } from '@almodeer/charts';
 import { goLiveSaid, slipRoomSaid } from '@almodeer/i18n';
@@ -93,11 +93,9 @@ export function RoomLine(props: RoomLineProps) {
   const hand = useSlip(props);
   const { at, apart, shown, facts } = hand;
   if (apart.length === 0) return null;
-  const { apart: lands, open } = facts.sets[shown]!;
-  const live = open.at(-1)?.[0] ?? null;
   const said = apart.map(({ name }, i) => {
-    const on = lands[i] ?? null;
-    return slipRoomSaid(at.locale, name, on === null || live === null ? null : live - on, on !== (facts.sets[0]!.apart[i] ?? null));
+    const [is, was] = [slipLane(facts.sets[shown]!, i), slipLane(facts.sets[0]!, i)];
+    return slipRoomSaid(at.locale, name, is.before, is.on !== was.on);
   });
   return <Bent hand={hand} said={said.join(' ')} form={ROOM} />;
 }

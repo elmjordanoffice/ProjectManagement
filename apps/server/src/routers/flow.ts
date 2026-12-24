@@ -156,14 +156,23 @@ export const flowRouter = router({
                       (select c.on_day from approach_change c where c.project_id = s.project_id and c.converted_at = s.cancelled_at limit 1)::text as cancelled_on, s.cancelled_at
                from sprint s where s.project_id = ${input.projectId} order by s.starts_on, s.number`)
       ).rows;
-      // The items each sprint that started held, each as it last stood in the sprint: done in it or not.
+      // The items that stood in each sprint between its start and its close, each as it last stood there: done in it or not. One
+      // planned into a sprint and out again before it started was never in it, and what happened to one after the close, or in the
+      // conversion that ended the sprint, is no part of it. With each, whether the product owner's last answer on it counts here:
+      // on one done in the sprint, or a return given while it ran, as the sprint's review counts them.
       const held = (
-        await tx.execute<{ sprint_id: string; task_id: string; name: string; done: boolean }>(
-          sql`select h.sprint_id, h.task_id, t.name, h.status = 'done' as done
-              from (select distinct on (s.sprint_id, s.task_id) s.sprint_id, s.task_id, s.status from item_state s
-                    where s.project_id = ${input.projectId} and s.sprint_id is not null order by s.sprint_id, s.task_id, s.at desc, s.id desc) h
-              join plan_task t on t.id = h.task_id
-              order by h.status = 'done' desc, t.name, t.id`,
+        await tx.execute<{ sprint_id: string; task_id: string; name: string; done: boolean; answer: 'accepted' | 'returned' | null }>(
+          sql`with stood as (select i.task_id, i.sprint_id, i.status, i.at, i.id, lead(i.at) over (partition by i.task_id order by i.at, i.id) as until
+                             from item_state i where i.project_id = ${input.projectId}),
+                   held as (select distinct on (s.id, i.task_id) s.id as sprint_id, i.task_id, i.status = 'done' as done, s.started_at, coalesce(s.closed_at, s.cancelled_at, 'infinity') as ended
+                            from sprint s join stood i on i.sprint_id = s.id
+                            where s.project_id = ${input.projectId} and s.started_at is not null
+                              and i.at < coalesce(s.closed_at, s.cancelled_at, 'infinity') and (i.until is null or i.until > s.started_at)
+                            order by s.id, i.task_id, i.at desc, i.id desc),
+                   last as (select distinct on (a.task_id) a.task_id, a.outcome, a.at from item_acceptance a where a.project_id = ${input.projectId} order by a.task_id, a.at desc, a.id desc)
+              select h.sprint_id, h.task_id, t.name, h.done, case when h.done or (l.outcome = 'returned' and l.at >= h.started_at and l.at < h.ended) then l.outcome end as answer
+              from held h join plan_task t on t.id = h.task_id left join last l on l.task_id = h.task_id
+              order by h.done desc, t.name, t.id`,
         )
       ).rows;
       const reviews = (
@@ -184,22 +193,13 @@ export const flowRouter = router({
             )
           ).rows
         : [];
-      // The product owner's last answer on each item that was in each sprint, by the item's history.
-      const answers = (
-        await tx.execute<{ sprint_id: string; accepted: number; returned: number }>(
-          sql`with held as (select distinct s.sprint_id, s.task_id from item_state s where s.project_id = ${input.projectId} and s.sprint_id is not null),
-                   last as (select distinct on (a.task_id) a.task_id, a.outcome from item_acceptance a where a.project_id = ${input.projectId} order by a.task_id, a.at desc, a.id desc)
-              select h.sprint_id, (count(*) filter (where l.outcome = 'accepted'))::int as accepted, (count(*) filter (where l.outcome = 'returned'))::int as returned
-              from held h join last l on l.task_id = h.task_id group by h.sprint_id`,
-        )
-      ).rows;
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         sprints: sprints.map((s) => {
           const points = (s.planned_unestimated ?? 0) === 0 && (s.done_unestimated ?? 0) === 0 && s.planned_points !== null && s.planned_items !== 0;
           const review = reviews.find((r) => r.sprint_id === s.id) ?? null;
           const retro = retros.find((r) => r.sprint_id === s.id) ?? null;
-          const a = answers.find((x) => x.sprint_id === s.id);
+          const items = held.filter((h) => h.sprint_id === s.id);
           return {
             id: s.id,
             number: s.number,
@@ -214,9 +214,9 @@ export const flowRouter = router({
             cancelReason: s.cancel_reason,
             started: s.started,
             cancelledOn: keptDay(clock, s.cancelled_on, s.cancelled_at),
-            items: s.started ? held.filter((h) => h.sprint_id === s.id).map((h) => ({ id: h.task_id, name: h.name, done: h.done })) : [],
-            accepted: a?.accepted ?? 0,
-            returned: a?.returned ?? 0,
+            items: items.map((h) => ({ id: h.task_id, name: h.name, done: h.done })),
+            accepted: items.filter((h) => h.answer === 'accepted').length,
+            returned: items.filter((h) => h.answer === 'returned').length,
             review: review ? { heldOn: review.held_on, feedback: review.lines } : null,
             retrospective: retro ? { heldOn: retro.held_on, notes: notes.filter((n) => n.retrospective_id === retro.id).map((n) => ({ list: n.list, text: n.body })) } : null,
           };
