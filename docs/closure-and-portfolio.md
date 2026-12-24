@@ -238,7 +238,7 @@ Code composes the pack's document from records, in six sections, each line numbe
 - **The managers remove a line** of sections 4 and 5 with "Remove from the pack"; the history copy keeps it marked "Removed by {name}", as reports do. Sections 2 and 6 cannot be cut. When they take out every line of a section, the party's copy has no such section, and the ones after it are numbered on, so nothing says that something was taken out; the managers read "Every line here was taken out, so this section is not in the pack." «أُزيلت بنود هذا القسم كلها، ولذلك لا يرد في الحزمة.» "Nothing is still open" and "No payment request was sent" are said only when the records hold none. Code's own letter asks for the certificate "at the end", which holds whatever its number is.
 - **No quote** from the contract sits in the pack's content; clause numbers do, as in step 3a. Quotes are the managers'.
 - **Languages:** English, Arabic or both side by side, as reports (`outgoing.language`, `both` widened to this kind). Each paragraph and cell takes its direction from its own text.
-- **"Compose again"** «إعادة التجميع», while a draft, brings every line up to date and keeps the picks and every hand edit, as reports.
+- **"Compose again"** «إعادة التجميع», while a draft, brings every line up to date and keeps the picks and every hand edit, as reports. Reopening an approved pack does the same, so a draft always says what the records say now. A letter of Deputy's is kept with each change request under the number its line carries now; the sentences a manager wrote stay as they wrote them, and a letter written from other lines is marked "The pack changed after this was written".
 
 ### 4.4 Approval
 

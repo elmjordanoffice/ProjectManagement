@@ -76,7 +76,8 @@ export const closurePaperAr: typeof closurePaperEn = {
   },
   told: {
     approved: 'اعتُمدت، ولا تتغيّر بعد الآن.',
-    reopened: 'عادت مسودة',
+    reopened: 'عادت مسودة، مجمَّعة من سجلات اليوم',
+    reopenedAsItWas: 'عادت مسودة كما اعتُمدت، وتعذّرت إعادة تجميعها.',
     fresh: 'جُمِّعت من السجلات من جديد',
     saved: 'حُفظ',
     out: 'استُبعد: {what}',

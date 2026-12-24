@@ -149,19 +149,9 @@ export function agilePlanShots(): AgilePlanShot[] {
         const add = sprintPageWords(localeOf(ar), DAY).planning.none.add;
         await p.getByRole('main').getByRole('button', { name: add, exact: true }).click();
         const sheet = p.getByRole('dialog', { name: add });
-        if (phoneSized(p)) {
-          // On a phone the day is a button that opens the calendar: three months on, to 30 June 2027.
-          await sheet.getByRole('button', { name: ar ? /^حتى/ : /^Until/ }).click();
-          const calendar = p.getByRole('dialog', { name: ar ? 'حتى' : 'Until' });
-          for (let i = 0; i < 3; i++) await calendar.getByRole('button', { name: ar ? 'الشهر التالي' : 'Next month' }).click();
-          await calendar.getByRole('button', { name: ar ? /30 يونيو 2027/ : /30 June 2027/ }).click();
-          await calendar.getByRole('button', { name: ar ? 'اختيار' : 'Choose', exact: true }).click();
-          await expect(calendar).toHaveCount(0);
-        } else {
-          const until = sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' });
-          await until.fill('2027-06-30');
-          await until.blur();
-        }
+        const until = sheet.getByRole('textbox', { name: ar ? 'حتى' : 'Until' });
+        await until.fill('2027-06-30');
+        await until.blur();
         await expect(sheet.getByTestId('add-sprints-preview')).toBeVisible();
         await expect(sheet.getByRole('button', { name: ar ? /^إضافة دورات حتى / : /^Add sprints until / })).toBeEnabled();
       },

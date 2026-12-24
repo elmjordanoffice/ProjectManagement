@@ -61,7 +61,7 @@ export function Given(props: GivenProps) {
         <Note>{pack.actions.reopen ? w.give.stale.body : w.give.stale.other}</Note>
         {pack.actions.reopen ? (
           <View style={{ marginTop: 12 }}>
-            <Go waiting={steps.reopen.isPending} onPress={() => steps.reopen.mutate(undefined, { onSuccess: () => tell(w.told.reopened) })}>
+            <Go waiting={steps.reopen.isPending} onPress={() => steps.reopen.mutate(undefined, { onSuccess: ({ composed }) => tell(composed ? w.told.reopened : w.told.reopenedAsItWas) })}>
               {w.give.stale.go}
             </Go>
             {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={refused(steps.reopen.error)} /> : null}

@@ -57,7 +57,7 @@ function Held({ data, rituals, open }: { data: NonNullable<ReturnType<typeof use
   const most = size ? Math.max(1, size.added.reduce((sum, { amount }) => sum + amount, size.start), ...size.remaining) : 1;
   const stands = sprint.state === 'cancelled' ? w.fill(w.one.cancelled, { reason: w.own(sprint.cancelReason ?? '') }) : sprint.state === 'planned' ? w.one.planned : burndown?.scope != null && burndown.done != null ? w.doneOf(w.one.closed, burndown.unit, burndown.done, burndown.scope) : null;
   return (
-    <View style={{ gap: 36, paddingTop: 8, maxWidth: 1080 }}>
+    <View style={{ gap: 36, paddingTop: 8, maxWidth: 1104 }}>
       <View style={{ gap: 4 }}>
         {stands ? (
           <Words as="title" heading={2}>

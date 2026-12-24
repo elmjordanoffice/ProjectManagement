@@ -130,9 +130,10 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await expect(card.getByText(drawn('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).'))).toBeVisible();
   await expect(card.getByText('It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).')).toBeVisible();
   await expect(card.getByText(/Hand-\u2060?written test answer$/)).toBeVisible();
-  // Each clause opens its passage, with the document it stands in, the quote marked.
+  // Each clause that a sentence names opens its passage from there, with the document it stands in, the quote marked. It isn't named a second time.
+  await expect(card.getByRole('button', { name: /^Clause / })).toHaveText(['Clause 3.1', '3.2', '3.4']);
   await card.getByRole('button', { name: 'Clause 3.4', exact: true }).click();
-  const passage = page.getByRole('dialog', { name: 'Clause 3.4' });
+  const passage = page.getByRole('dialog', { name: 'Clause 3.4', exact: true });
   await expect(passage.getByText(standsIn('3.4'))).toBeVisible();
   await expect(passage.getByText('complete the rollout to every branch by 29 July 2027', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');

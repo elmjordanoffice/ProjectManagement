@@ -27,6 +27,7 @@ export function open(tracks: Record<string, Stories>): void {
   // A story of a whole page has a session, and one that has just begun keeps the language and the look it was opened in.
   local.set('justSignedIn', 'yes');
   document.documentElement.style.fontSize = `${view.text}%`;
+  document.documentElement.dataset.covers = JSON.stringify(Object.keys(story.covers ?? {}));
   addEventListener('hashchange', () => location.reload());
   show(() => (
     <SafeAreaProvider>

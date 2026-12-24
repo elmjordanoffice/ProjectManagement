@@ -40,7 +40,7 @@ const course = (): Answers => {
     'closurePack.get': () => ({ ...at }),
     'closurePack.setItems': ({ items }: { items: { id: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, items: at.sheet.items.filter((i) => items.some((x) => x.id === i.id)) } }),
     'closurePack.approve': () => to(approved),
-    'closurePack.reopen': () => to(draft),
+    'closurePack.reopen': () => ({ ...to(draft), composed: true }),
     'closurePack.cancel': () => to({ ...draft, state: 'cancelled', actions: nothing }),
     'closurePack.makeLink': { ok: true, linkId: 'l1', url: `https://almodeer.example/p/${'k'.repeat(43)}`, expiresOn: '2027-04-09' },
     'closurePack.exportLink': { ok: true, url: '#' },

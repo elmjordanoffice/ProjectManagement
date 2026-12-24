@@ -276,7 +276,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
             : []),
           ...(empty && pack.actions.approve ? [{ words: words.go.approve, onPress: approve }] : []),
           ...(draft || pack.state === 'cancelled' ? [] : [{ words: words.menu.links, onPress: () => setOpen({ is: 'links' }) }]),
-          ...(pack.actions.reopen ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(words.told.reopened) }) }] : []),
+          ...(pack.actions.reopen ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: ({ composed }) => tell(composed ? words.told.reopened : words.told.reopenedAsItWas) }) }] : []),
         ],
         pack.actions.cancel ? [{ words: words.menu.cancel, onPress: () => setOpen({ is: 'cancel' }) }] : [],
       ]}

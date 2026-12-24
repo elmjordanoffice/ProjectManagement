@@ -190,6 +190,9 @@ test('C3: the PDF side by side and the Word file, the pack with its files, and t
   await before.getByRole('button', { name: /^Stop/ }).click();
   await expect(before.getByText(/^Stopped/)).toBeVisible();
   await reader.reload();
-  await expect(reader.getByText(/Ask Sarab Systems for a new one/)).toBeVisible();
+  // It says that the link was ended and who to ask, and is no page that didn't load, which would offer to try again.
+  await expect(reader.getByRole('heading', { level: 1, name: 'This link no longer opens' })).toBeVisible();
+  await expect(reader.getByText('Ask Sarab Systems for a new one.', { exact: true })).toBeVisible();
+  await expect(reader.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   await anon.close();
 });
