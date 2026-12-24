@@ -226,6 +226,8 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
     archived: '01a2309f-0000-7000-8000-0000000005b1',
     running: '01a2309f-0000-7000-8000-0000000005c1',
   };
+  /** A report template replaced twice, the ones that took its place, and one that was removed. */
+  const templates = { old: '01a2309f-0000-7000-8000-0000000005d1', between: '01a2309f-0000-7000-8000-0000000005d2', now: '01a2309f-0000-7000-8000-0000000005d3', removed: '01a2309f-0000-7000-8000-0000000005d4' };
 
   it('passes over the invitations of an archived project and of guests without a party, opens the decision of each request left without one, and names a draft pack’s papers by their number now', async () => {
     await remake(PHASE_5);
@@ -240,6 +242,19 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
       await c.query("set session_replication_role = 'replica'");
       await c.query("insert into organisation (id, name, kind) values ($1, 'Upgrade Co', 'company')", [ids.org]);
       await c.query("insert into app_user (id, email, name) values ($1, 'pm@upgrade.example', 'Upgrade PM')", [ids.user]);
+      // Replacing one retired it and stored the next in one transaction, whose moment both carry.
+      for (const [id, status, uploaded, touched] of [
+        [templates.old, 'retired', '2027-01-04 09:00:00.123456+00', '2027-02-04 09:00:00.234567+00'],
+        [templates.between, 'retired', '2027-02-04 09:00:00.234567+00', '2027-02-08 09:00:00.345678+00'],
+        [templates.now, 'active', '2027-02-08 09:00:00.345678+00', '2027-02-08 09:00:00.345678+00'],
+        [templates.removed, 'retired', '2027-01-04 10:00:00+00', '2027-02-09 09:00:00+00'],
+      ] as const) {
+        await c.query(
+          `insert into report_template (id, org_id, name, file_key, sha256, file_type, fields, language, status, uploaded_by, uploaded_at, updated_at)
+           values ($1, $2, 'Report', 'templates/report', repeat('1', 64), 'docx', '{project.name}', 'en', $3, $4, $5, $6)`,
+          [id, ids.org, status, ids.user, uploaded, touched],
+        );
+      }
       for (const [project, code] of [[ids.archived, 'ARC'], [ids.running, 'RUN']] as const) {
         await c.query("insert into project (id, org_id, name, code, starts_on, finishes_on, progress_kept_from) values ($1, $2, $3, $3, '2027-01-03', '2027-12-30', '2027-01-03')", [project, ids.org, code]);
         for (const who of invited) {
@@ -262,6 +277,20 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
            from change_request where project_id = $1 and request = 'Answered'`,
           [project],
         );
+        // Rows scheduled with a retired template, and reports made with one: drafts, and one approved with it.
+        for (const [what, template, status] of [['Followed', templates.old, 'draft'], ['Left', templates.removed, 'draft'], ['Approved', templates.old, 'approved']] as const) {
+          await c.query(
+            `insert into communication_item (id, org_id, project_id, what, kind, report_kind, template_id, origin, created_by) values (gen_random_uuid(), $1, $2, $3, 'report', 'monthly', $4, 'manager', $5)`,
+            [ids.org, project, what, status === 'draft' ? template : null, ids.user],
+          );
+          const report = crypto.randomUUID();
+          await c.query(
+            `insert into outgoing (id, org_id, project_id, kind, sequence, title, language, content, content_hash, status, approved_by, approved_at, created_by)
+             values ($1, $2, $3, 'report', (select count(*) + 1 from outgoing where project_id = $3 and kind = 'report'), $4, 'en', '{"kind": "report"}', repeat('0', 64), $5::outgoing_status, case when $5 = 'approved' then $6::uuid end, case when $5 = 'approved' then now() end, $6)`,
+            [report, ids.org, project, what, status, ids.user],
+          );
+          await c.query("insert into report (outgoing_id, org_id, project_id, kind, audience, template_id) values ($1, $2, $3, 'monthly', 'sponsor', $4)", [report, ids.org, project, template]);
+        }
         // The paper of request 32, the 27th of its kind here, in a closure pack still a draft and in one approved, both composed when its count named it.
         const [paper, party] = [crypto.randomUUID(), crypto.randomUUID()];
         await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'The client', 'client')", [party, ids.org, project]);
@@ -324,3 +353,17 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
     }, PHASE_5);
   }, 180_000);
 });
+
+  it('gives the rows and the draft reports that still hold a retired report template the one that took its place, or none, and an approved one keeps its own', async () => {
+    await admin(async (c) => {
+      const held = (
+        await c.query(
+          `select p.code, i.what, i.template_id as item, r.template_id as report from project p join communication_item i on i.project_id = p.id
+             join outgoing o on o.project_id = p.id and o.title = i.what join report r on r.outgoing_id = o.id
+           order by p.code, i.what`,
+        )
+      ).rows;
+      const each = [{ what: 'Approved', item: null, report: templates.old }, { what: 'Followed', item: templates.now, report: templates.now }, { what: 'Left', item: null, report: null }];
+      expect(held).toEqual(['ARC', 'RUN'].flatMap((code) => each.map((x) => ({ code, ...x }))));
+    }, PHASE_5);
+  });

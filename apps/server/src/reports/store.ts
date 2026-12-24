@@ -10,7 +10,7 @@
 import { TRPCError } from '@trpc/server';
 import type { ReportAudience, ReportKind } from '@almodeer/domain';
 import { sql, type Tx } from '@almodeer/db';
-import { composeReport, defaultBlocks, periodFor, type ComposeRequest } from './compose';
+import { composeReport, defaultBlocks, periodFor, type ComposeRequest, type Composition } from './compose';
 import { computedOnly, parseContent, type ContentBlockKey, type FigureSource, type FigureSpec, type FigureUnit, type FigureValue, type ReportContent } from './content';
 import { freezeContent } from './frozen';
 import { reportTitle, type FigureRow } from './layout';
@@ -222,6 +222,17 @@ export async function createReport(tx: Tx, userId: string, pinnedToday: string |
 }
 
 /**
+ * A draft's content composed again: the blocks, the entries, and the items and releases of the sprints with them, which approval
+ * checks (docs/delivery-and-agile.md section 17.5), so they are always those that the blocks show. Work that no longer runs in
+ * sprints leaves none.
+ */
+function composedAgain(was: ReportContent, sources: ReportSources, composition: Composition, parts: NonNullable<ReportContent['parts']>): ReportContent {
+  const agile = sources.agile ? { items: composition.items, releases: composition.releases, ...(parts.length > 0 ? { parts } : {}) } : {};
+  const { items: _items, releases: _releases, parts: _parts, ...kept } = was;
+  return { ...kept, ...agile, composedOn: sources.today, blocks: composition.blocks, entries: composition.entries };
+}
+
+/**
  * "Compose again" (section 12.3): every computed value is brought up to date, each hand edit kept,
  * the blocks the managers added or removed kept as they left them, and the entries they added kept.
  */
@@ -233,7 +244,7 @@ export async function composeAgain(tx: Tx, userId: string, pinnedToday: string |
   const added = c.entries.filter((e) => !composedEntries.has(e));
   const composition = composeReport(sources, requestOf(report, c.blocks.map((b) => b.key), added));
   const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);
-  return writeContent(tx, report.id, version, { ...c, composedOn: sources.today, blocks: composition.blocks, entries: composition.entries }, rows);
+  return writeContent(tx, report.id, version, composedAgain(c, sources, composition, c.parts ?? []), rows);
 }
 
 /** The saved custom reports a report holds as its `custom` block, in order. */
@@ -262,15 +273,7 @@ export async function recompose(
   const parts = change.parts ?? report.content.parts ?? [];
   const composition = composeReport(sources, { ...requestOf(report, change.blocks, change.addedEntries, custom), parts });
   const rows = await writeFigures(tx, { id: report.id, projectId: report.project_id }, composition.figures);
-  const agile = sources.agile ? { items: composition.items, releases: composition.releases, ...(parts.length > 0 ? { parts } : {}) } : {};
-  const { items: _items, releases: _releases, parts: _parts, ...kept } = report.content;
-  return writeContent(
-    tx,
-    report.id,
-    version,
-    { ...kept, ...agile, composedOn: sources.today, blocks: composition.blocks, entries: composition.entries, removed: change.removed, includedOnPurpose: change.includedOnPurpose },
-    rows,
-  );
+  return writeContent(tx, report.id, version, { ...composedAgain(report.content, sources, composition, parts), removed: change.removed, includedOnPurpose: change.includedOnPurpose }, rows);
 }
 
 /**

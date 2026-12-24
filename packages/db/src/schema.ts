@@ -1410,6 +1410,8 @@ export const reportTemplate = pgTable('report_template', {
   usedFor: text('used_for').notNull().default('report').$type<'report' | 'minutes'>(),
   language: documentLanguage('language').notNull(),
   status: text('status').notNull().default('active').$type<'active' | 'retired'>(),
+  /** On one retired, the template that took its place; null when it was removed. */
+  replacedBy: uuid('replaced_by'),
   uploadedBy: uuid('uploaded_by').notNull(),
   uploadedAt: ts('uploaded_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
