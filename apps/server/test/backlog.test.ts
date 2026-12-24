@@ -219,17 +219,74 @@ describe('the client’s product owner (journey F8)', () => {
     const decision = (await t.owner.query('select options from decision where change_request_id = $1', [sent.id])).rows;
     expect(decision).toHaveLength(1);
     expect((decision[0].options as { id: string }[]).map((o) => o.id)).toEqual(['in_scope', 'change', 'ask_client']);
-    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${sent.id}, ${options}::jsonb)`)).toMatch(/decisionOpen/);
-    expect(await as(DEMO.users.layla.id, sql`select app.open_client_decision(${sent.id}, ${options}::jsonb)`)).toMatch(/request not found/);
+    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${sent.id}, ${options}::jsonb, false)`)).toMatch(/decisionOpen/);
+    expect(await as(DEMO.users.layla.id, sql`select app.open_client_decision(${sent.id}, ${options}::jsonb, false)`)).toMatch(/request not found/);
     const other = (
       await withContext(db, { userId: DEMO.users.reem.id, orgId: DEMO.org }, (tx) =>
-        tx.execute<{ id: string }>(sql`select app.client_request(${t.wg.project}, 'Show the branch on the receipt', '2027-03-10') as id`),
+        tx.execute<{ id: string }>(sql`select app.client_request(${t.wg.project}, 'Show the branch on the receipt', '2027-03-10', null, null) as id`),
       )
     ).rows[0]!.id;
     const two = JSON.stringify(requestOptions('en').slice(0, 2));
-    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${other}, ${two}::jsonb)`)).toMatch(/request options/);
+    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${other}, ${two}::jsonb, false)`)).toMatch(/request options/);
     const worded = JSON.stringify(requestOptions('en').map((o) => ({ ...o, origin: 'manager' })));
-    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${other}, ${worded}::jsonb)`)).toMatch(/request options/);
+    expect(await as(DEMO.users.reem.id, sql`select app.open_client_decision(${other}, ${worded}::jsonb, false)`)).toMatch(/request options/);
+  });
+
+  it('dates what Reem asks for by the contract’s own time to answer, for the managers alone', async () => {
+    const ask = (text: string) => t.api('reem').backlog.ask.mutate({ projectId: t.wg.project, text, language: 'en' });
+    // No rule of the contract runs from a request yet, so there is no day to give: the manager enters one.
+    const undated = await ask('Read the dose out loud');
+    expect((await t.api('layla').changes.get.query({ projectId: t.wg.project, id: undated.id })).request).toMatchObject({ receivedOn: '2027-03-10', assessBy: null, assessRule: null });
+    const rule = await t.api('layla').dates.save.mutate({
+      projectId: t.wg.project,
+      rule: {
+        mode: 'on_event', label: 'Answer a request', owedBy: 'supplier', source: 'manager', factId: null, anchor: null, offset: { n: 5, unit: 'working_days', direction: 'after' },
+        every: null, firstOn: null, untilOn: null, event: 'request', onSilence: 'nothing', silenceFactId: null, remindDays: 2,
+      },
+    });
+    const dated = await ask('Warn me when two medicines clash');
+
+    // The day comes from the one calculation: the same as of a request Hana records that day.
+    const recorded = await t.api('hana').changes.record.mutate({ projectId: t.wg.project, request: 'By phone: a shorter form', receivedOn: '2027-03-10', fromPersonId: null, origin: 'client', language: 'en' });
+    expect(recorded.assessBy).toBe('2027-03-17');
+    const change = await t.api('layla').changes.get.query({ projectId: t.wg.project, id: dated.id });
+    expect(change.request).toMatchObject({ receivedOn: '2027-03-10', assessBy: '2027-03-17', assessRule: { id: rule.id, label: 'Answer a request' }, from: { name: 'Reem Khatib' } });
+    expect(change.decisions.find((d) => d.id === change.currentDecisionId)).toMatchObject({ decideBy: '2027-03-17' });
+
+    // Reem reads that she asked, and nothing of the rule, the date or the decision.
+    expect(dated).toEqual({ id: dated.id });
+    const mine = (await t.api('reem').backlog.shared.query({ projectId: t.wg.project })).requests.find((r) => r.id === dated.id)!;
+    expect(mine).toEqual({ id: dated.id, number: expect.any(Number), request: 'Warn me when two medicines clash', received_on: '2027-03-10', state: 'looking' });
+    await expect(t.api('reem').changes.get.query({ projectId: t.wg.project, id: dated.id })).rejects.toSatisfy(refused);
+    await expect(t.api('reem').dates.view.query({ projectId: t.wg.project })).rejects.toSatisfy(refused);
+    const db = createDb(t.pools.app);
+    const asWho = (who: string, statement: ReturnType<typeof sql>) => withContext(db, { userId: who, orgId: DEMO.org }, async (tx) => (await tx.execute(statement)).rows);
+    for (const table of ['change_request', 'decision', 'due_rule']) expect(await asWho(DEMO.users.reem.id, sql`select id from ${sql.raw(table)}`), table).toEqual([]);
+    // The rule a request is dated by reaches whoever may ask or record one, and nobody else.
+    const five = [{ rule_id: rule.id, offset_n: 5, offset_unit: 'working_days', offset_direction: 'after' }];
+    for (const who of ['reem', 'layla', 'hana'] as const) expect(await asWho(DEMO.users[who].id, sql`select * from app.request_rule(${t.wg.project})`), who).toEqual(five);
+    for (const who of ['yousef', 'lina', 'omar', 'salma', 'rami', 'maha'] as const) expect(await asWho(DEMO.users[who].id, sql`select * from app.request_rule(${t.wg.project})`), who).toEqual([]);
+  });
+
+  it('asks Deputy to read what Reem asks for, once the contract has been read, as the project manager and never as Reem', async () => {
+    const ask = (text: string) => t.api('reem').backlog.ask.mutate({ projectId: t.wg.project, text, language: 'ar' });
+    const readings = async () => (await t.owner.query("select d.change_request_id, j.requested_by, j.payload from job j join decision d on d.id = j.subject_id where j.kind = 'check_request'")).rows;
+    t.deputy({ available: true, provider: { name: 'none', model: 'none', complete: () => Promise.reject(new Error('nothing is asked here')) }, effort: 'high' });
+    await ask('Show the price before I confirm');
+    // The contract hasn't been read, so there is nothing for Deputy to read a request against.
+    expect(await readings()).toEqual([]);
+    await t.owner.query(
+      "insert into extraction_run (id, org_id, project_id, document_ids, language, status, step, requested_by, started_at, finished_at) values (gen_random_uuid(), $1, $2, array[gen_random_uuid()], 'en', 'succeeded', 'done', $3, now(), now())",
+      [DEMO.org, t.wg.project, DEMO.users.layla.id],
+    );
+    const read = await ask('Keep my last five orders');
+    t.deputy(null);
+    await ask('Remember my branch');
+    // Asked once, in the language Layla reads whatever language it was asked in, and not at all where Deputy isn't set up.
+    expect(await readings()).toEqual([{ change_request_id: read.id, requested_by: DEMO.users.layla.id, payload: { language: 'en' } }]);
+    const seen = (table: string) =>
+      withContext(createDb(t.pools.app), { userId: DEMO.users.reem.id, orgId: DEMO.org }, async (tx) => (await tx.execute(sql`select * from ${sql.raw(table)}`)).rows);
+    for (const table of ['job', 'extraction_run']) expect(await seen(table), table).toEqual([]);
   });
 
   it('returns nothing to Reem of a stand-up, a retrospective, a comment or an unshared item, and nothing at all to Salma Rahman', async () => {

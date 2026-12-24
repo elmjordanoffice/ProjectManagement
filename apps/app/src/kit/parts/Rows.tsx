@@ -10,15 +10,9 @@ import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words, type TextNode, type WordsProps } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RestsOnProps, RowProps, RowsProps, StonesKeyProps, StonesRowProps, SumProps } from './contract';
-import { Acts, AtEnd, InPanel } from './Buttons';
+import { Acts, AtEnd, InPanel, LEVEL } from './Buttons';
 import { usePlace } from './landing';
 import { Unfolds } from './Unfolds';
-
-/**
- * What stands between a row and its link: it holds nothing of its own up, so the link's whole-row target covers all of it
- * and what is pressed by itself in the row stands above that.
- */
-const LEVEL = [{ position: 'static' as const }, web({ zIndex: 'auto' })];
 
 /** Rows under each other. Only a line parts them. */
 export function Rows({ label, children }: RowsProps) {

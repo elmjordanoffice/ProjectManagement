@@ -1,4 +1,5 @@
 /** The files the page is about, each as its own first page on one foot, and beside them what was read from them or what closing still asks. */
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { clauseLabel, documentsPageWords, interpolate, pluralise, slipDay } from '@almodeer/i18n';
 import { CountRow, Heading, Rows, useLook, usePage, type Press } from '../kit';
@@ -30,7 +31,7 @@ export interface Gap {
   onPress: (() => void) | null;
 }
 
-export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly Held[]; gaps: readonly Gap[]; end?: React.ReactNode }) {
+export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly Held[]; gaps: readonly Gap[]; end?: ReactNode }) {
   const { layout, locale, scale } = useLook();
   const { width } = usePage();
   const w = documentsPageWords(locale);
@@ -68,8 +69,8 @@ export function Pages({ of, files, gaps, end }: { of: Shelved; files: readonly H
   );
 }
 
-/** Two counts, each the way to what it counts. */
-export function Readout({ title, rows, width }: { title: string; rows: readonly { count: number; words: string; open: Press }[]; /** Beside the pages; without it, under them. */ width?: number }) {
+/** Two or three counts, each the way to what it counts. */
+export function Readout({ title, rows, lost, width }: { title: string; rows: readonly { count: number; words: string; open: Press }[]; /** That one of them didn't come. */ lost?: ReactNode; /** Beside the pages; without it, under them. */ width?: number }) {
   return (
     <View style={width ? { width, marginStart: 'auto', alignSelf: 'flex-end', paddingBottom: 52 } : { maxWidth: 560, marginTop: 28 }}>
       <Heading size="name">{title}</Heading>
@@ -79,6 +80,7 @@ export function Readout({ title, rows, width }: { title: string; rows: readonly 
             <CountRow key={r.words} {...r} />
           ))}
         </Rows>
+        {lost}
       </View>
     </View>
   );

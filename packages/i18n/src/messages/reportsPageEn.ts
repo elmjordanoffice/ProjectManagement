@@ -72,7 +72,7 @@ export const reportsPageEn = {
     confirm: 'Keep these days',
     confirmSaid: 'Keep the days of: {what}',
     kept: 'Its reports are prepared again.',
-    none: 'The communication plan names no report.',
+    none: 'No report is in the communication plan yet.',
     plan: 'Open the communication plan',
   },
   /** The days of reports: what went, what is missing, what comes. */
@@ -111,9 +111,7 @@ export const reportsPageEn = {
     by: 'Kept by {name}',
   },
   reader: {
-    latest: 'The latest one',
     earlier: 'Earlier ones',
-    noEarlier: 'There are no earlier ones.',
     empty: 'The project’s reports come here once they have been sent to you.',
   },
   groups: { out: 'What went out, and what comes', time: 'When you have time' },

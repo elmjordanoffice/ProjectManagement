@@ -1,9 +1,0 @@
-/* The app's own fonts, straight from its packages (no copy). */
-@font-face{font-family:Inter;font-weight:400;src:url("../../../apps/app/node_modules/@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf")}
-@font-face{font-family:"IBM Plex Sans Arabic";font-weight:400;src:url("../../../apps/app/node_modules/@expo-google-fonts/ibm-plex-sans-arabic/400Regular/IBMPlexSansArabic_400Regular.ttf")}
-@font-face{font-family:Inter;font-weight:500;src:url("../../../apps/app/node_modules/@expo-google-fonts/inter/500Medium/Inter_500Medium.ttf")}
-@font-face{font-family:"IBM Plex Sans Arabic";font-weight:500;src:url("../../../apps/app/node_modules/@expo-google-fonts/ibm-plex-sans-arabic/500Medium/IBMPlexSansArabic_500Medium.ttf")}
-@font-face{font-family:Inter;font-weight:600;src:url("../../../apps/app/node_modules/@expo-google-fonts/inter/600SemiBold/Inter_600SemiBold.ttf")}
-@font-face{font-family:"IBM Plex Sans Arabic";font-weight:600;src:url("../../../apps/app/node_modules/@expo-google-fonts/ibm-plex-sans-arabic/600SemiBold/IBMPlexSansArabic_600SemiBold.ttf")}
-@font-face{font-family:Inter;font-weight:700;src:url("../../../apps/app/node_modules/@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf")}
-@font-face{font-family:"IBM Plex Sans Arabic";font-weight:700;src:url("../../../apps/app/node_modules/@expo-google-fonts/ibm-plex-sans-arabic/700Bold/IBMPlexSansArabic_700Bold.ttf")}

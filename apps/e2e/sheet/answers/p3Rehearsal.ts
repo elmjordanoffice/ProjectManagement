@@ -10,7 +10,7 @@ type Rehearsal = NonNullable<Room['rehearsal']>;
 type Answer = NonNullable<Rehearsal['ways'][number]['answer']>;
 
 export const rehearsal = rehearsed['rehearsal.get'] as unknown as Rehearsal;
-const room: Room = { deputyOn: true, stage: 'initiating', underWay: false, reads: { contract: true, schedule: true }, rehearsal, earlier: [{ id: '01a2a2dc-0000-7000-8000-000000000001', heldOn: '2027-03-03', heldBy: 'Layla Haddad' }, { id: '01a2a2dc-0000-7000-8000-000000000002', heldOn: '2026-12-14', heldBy: 'Hana Aziz' }] } as Room;
+const room: Room = { deputyOn: true, stage: 'initiating', underWay: false, reads: { contract: 'ready', schedule: true }, rehearsal, earlier: [{ id: '01a2a2dc-0000-7000-8000-000000000001', heldOn: '2027-03-03', heldBy: 'Layla Haddad' }, { id: '01a2a2dc-0000-7000-8000-000000000002', heldOn: '2026-12-14', heldBy: 'Hana Aziz' }] } as Room;
 const roomWith = (over: Partial<Rehearsal>, more: Partial<Room> = {}): Answers => ({ 'rehearsal.get': { ...room, ...more, rehearsal: { ...rehearsal, ...over } } });
 
 const by = { by: 'Layla Haddad', on: '2027-03-10', reason: null, riskId: null, scenarioId: null, mayTakeBack: true } as const;

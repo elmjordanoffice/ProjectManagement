@@ -45,6 +45,7 @@ import { conversationRecordsEn } from './conversationRecordsEn';
 import { contractPageEn } from './contractPageEn';
 import { questionEn } from './questionEn';
 import { healthPageEn } from './healthPageEn';
+import { reportHomeEn } from './reportHomeEn';
 import { organisationPageEn } from './organisationPageEn';
 import { portfolioPageEn } from './portfolioPageEn';
 import { newProjectPageEn } from './newProjectPageEn';
@@ -2227,6 +2228,7 @@ export const en = {
   exportPanel: exportPanelEn,
   budgetPage: budgetPageEn,
   healthPage: healthPageEn,
+  reportHome: reportHomeEn,
   organisationPage: organisationPageEn,
   portfolioPage: portfolioPageEn,
   newProjectPage: newProjectPageEn,

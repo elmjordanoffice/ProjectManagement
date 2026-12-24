@@ -9,6 +9,8 @@ export const kickoffPageEn = {
   /** Neither can be written before the charter is approved. */
   needs: { words: 'Deputy writes the slides and the first email from the approved charter. Nobody has approved it yet.', go: 'Open the charter' },
   off: 'Deputy isn’t set up here, so nobody writes these for you.',
+  /** Without Deputy they are written elsewhere, and kept here. */
+  elsewhere: { words: 'Slides and an email written elsewhere can be kept with the documents.', go: 'Add a file' },
   none: {
     outline: 'What each slide of the first meeting says, from the approved charter.',
     email: 'It introduces the team, proposes the meeting and asks what only the client can settle.',
@@ -38,6 +40,8 @@ export const kickoffPageEn = {
     sentOn: 'Sent on {date}. It stays as the client got it.',
     slides: 'Change the slides',
     none: { outline: 'No slides were written here for the kick-off.', email: 'No email was written here for the kick-off.', both: 'Nothing was written here for the kick-off.' },
+    /** What can still be done after it. */
+    minutes: { words: 'What was agreed there can still be kept: its minutes go with the documents.', read: 'What was agreed there can still be kept: Deputy reads the dates and the promises out of its minutes.', go: 'Add its minutes' },
   },
   stands: 'What it stands on',
   check: { title: 'Check {value}', body: 'Neither the confirmed facts nor the charter gives it.' },

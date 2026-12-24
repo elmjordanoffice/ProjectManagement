@@ -14,7 +14,7 @@ import { Words, type TextNode } from '../Words';
 import type { AnswerPillsProps, CardStackProps, StackCard } from './contract';
 import { useTiled } from './look';
 import { turned } from './stackOrder';
-import { useTileRoom } from './Tile';
+import { useBeside, useTileRoom } from './Tile';
 
 /** How far a card behind stands under the one before it, and how much of its foot is hidden. What shows of it is 46. */
 const OVER = 17;
@@ -146,29 +146,29 @@ function Comes({ still, children }: { still: boolean; children: ReactNode }) {
 /** A question's answers, on the tile itself. A press answers. */
 export function AnswerPills(props: AnswerPillsProps) {
   const { soft, softHover } = useTiled();
+  const beside = useBeside();
   return (
-    <View style={{ marginTop: 'auto', paddingTop: 20 }}>
+    <View style={{ marginTop: 'auto', paddingTop: beside ? 0 : 20 }}>
       <Pills {...props} ground={soft} held={softHover} />
     </View>
   );
 }
 
-function Pills({ answers, onAnswer, landing, inLine = false, ground, held }: AnswerPillsProps & { ground: string; held: string }) {
+function Pills({ answers, onAnswer, landing, ground, held }: AnswerPillsProps & { ground: string; held: string }) {
   const { scale } = useLook();
   const room = useTileRoom();
-  const oneLine = inLine && room.width / scale >= 110 * answers.length;
   // Two long answers side by side in a narrow tile would each break over three lines.
   const each = room.width / scale < 240 ? '100%' : '40%';
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {answers.map((answer) => (
-        <Pill key={answer.id} words={answer.words} onPress={() => onAnswer(answer.id)} landing={landing} ground={ground} held={held} style={oneLine ? null : { flexBasis: each, flexGrow: 1 }} />
+        <Pill key={answer.id} words={answer.words} onPress={() => onAnswer(answer.id)} landing={landing} ground={ground} held={held} basis={each} />
       ))}
     </View>
   );
 }
 
-function Pill({ words, onPress, landing, ground, held, style }: { words: string; onPress: () => void; landing: string | undefined; ground: string; held: string; style: { flexBasis: '100%' | '40%'; flexGrow: number } | null }) {
+function Pill({ words, onPress, landing, ground, held, basis }: { words: string; onPress: () => void; landing: string | undefined; ground: string; held: string; basis: '100%' | '40%' }) {
   const { line } = useTiled();
   const node = usePlace<TargetNode>(landing, { leaves: true });
   return (
@@ -176,9 +176,9 @@ function Pill({ words, onPress, landing, ground, held, style }: { words: string;
       ref={node}
       to={{ onPress }}
       gives
-      style={({ hovered }) => [{ minHeight: style ? 48 : 44, paddingHorizontal: style ? 10 : 18, paddingVertical: 8, borderRadius: 24, ...corner, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? held : ground }, line ? edge(line) : null, style]}
+      style={({ hovered }) => [{ flexBasis: basis, flexGrow: 1, minHeight: 48, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 24, ...corner, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? held : ground }, line ? edge(line) : null]}
     >
-      <Words as={style ? 'body' : 'note'} weight="600" align="center" balance>
+      <Words weight="600" align="center" balance>
         {words}
       </Words>
     </Target>

@@ -7,7 +7,8 @@
  * 2. Each release's likely date (releaseForecast.ts): a milestone a release delivers is expected no
  *    earlier than that date, as a "start no earlier than".
  * 3. A phase that runs in sprints lasts at least until the latest likely date of the releases whose
- *    items it holds, so the work after it moves with it.
+ *    items it holds, so the work after it moves with it. A release delivered with work still open holds
+ *    its phase as before: delivering it moves its milestone, and never the finish, earlier.
  * 4. The step-by-step pace, measured over the step-by-step tasks only: each unfinished step-by-step
  *    task's remaining days are divided by it and rounded up, and the engine runs again. Stretching the
  *    whole span, as step 3c does for Step by step, would count the sprints' delay twice.
@@ -150,19 +151,23 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
 
   // Step 2: the releases, from the points done per sprint, or in continuous flow from the items finished per week (section 14.4).
   const forecastItems = workItems.map((i) => ({ id: i.id, releaseId: i.releaseId, estimateTenths: i.estimateTenths, done: i.done }));
-  const releases: ReleaseForecast[] =
+  const forecast = (list: AgileEvidence['releases']): ReleaseForecast[] =>
     agile.cadence === 'flow'
-      ? flowReleaseForecasts({ today, releases: agile.releases, items: forecastItems, finished: new Map((agile.finished ?? []).map((f) => [f.id, f.on])), calendar })
-      : releaseForecasts({ today, releases: agile.releases, items: forecastItems, sprints: agile.sprints, estimates: agile.estimates, sprintWeeks: agile.sprintWeeks, calendar });
-  const releasesMeasured = releases.some((r) => r.case === 'forecast' || r.case === 'nothing_done');
-  const open = releases.filter((r) => r.case !== 'delivered');
+      ? flowReleaseForecasts({ today, releases: list, items: forecastItems, finished: new Map((agile.finished ?? []).map((f) => [f.id, f.on])), calendar })
+      : releaseForecasts({ today, releases: list, items: forecastItems, sprints: agile.sprints, estimates: agile.estimates, sprintWeeks: agile.sprintWeeks, calendar });
+  const releases = forecast(agile.releases);
+  // Delivering a release does none of the work left open in it, or in those before it: that work is done on the day it would be
+  // done had the release not been delivered, and holds its phase until then. The milestone is delivered, so nothing holds it.
+  const delivered = new Set(releases.filter((r) => r.case === 'delivered').map((r) => r.releaseId));
+  const working = forecast(agile.releases.map((r) => ({ ...r, deliveredOn: null }))).filter((r) => !delivered.has(r.releaseId) || r.leftWithBefore > 0);
+  const releasesMeasured = working.some((r) => r.case === 'forecast' || r.case === 'nothing_done');
   const datedBy = (pick: (r: ReleaseForecast) => string | null) => {
     const milestoneHolds = new Map<string, string>();
     const phaseUntil = new Map<string, string>();
-    for (const r of open) {
+    for (const r of working) {
       const date = pick(r);
       if (!date) continue;
-      if (r.milestoneId) milestoneHolds.set(r.milestoneId, date);
+      if (r.milestoneId && !delivered.has(r.releaseId)) milestoneHolds.set(r.milestoneId, date);
       for (const p of new Set(workItems.filter((i) => i.releaseId === r.releaseId).map((i) => phaseOf(i.id)))) {
         if (p && (phaseUntil.get(p) ?? '') < date) phaseUntil.set(p, date);
       }
@@ -192,7 +197,7 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
   const paceTooSlow = paceFigures !== null && stepPace !== null && paceFigures.doneHundredths * minPlanned < paceFigures.plannedDays * 100 * minDone;
 
   const tooEarly: AgileForecast['tooEarly'] = [];
-  if (!releasesMeasured && open.length > 0) tooEarly.push('releases');
+  if (!releasesMeasured && working.length > 0) tooEarly.push('releases');
   if (stepWork && !stepPace) tooEarly.push('pace');
 
   const key = keyTaskOf(evidence, { after: earliestResult });
@@ -229,7 +234,7 @@ export function likelySchedule(evidence: ScheduleEvidence, agile: AgileEvidence,
   const schedules = { expected: { before: moved.before, after: expectedResult }, earliest: earliestResult, inSprints: prepared.dated.map((d) => ({ id: d.id, start: d.start, finish: d.finish })) };
   if (!earliestResult.tasks.some((t) => !t.summary)) return { forecast: { ...base, earliest: null, remaining: null }, ...schedules, likely: null };
 
-  const nothingDone = open.some((r) => r.case === 'nothing_done' && r.leftWithBefore > 0);
+  const nothingDone = working.some((r) => r.case === 'nothing_done' && r.leftWithBefore > 0);
   if (nothingDone || paceTooSlow) {
     return { forecast: { ...base, case: 'too_slow', against: contract ? { side: 'after', days: null, workingDays: null } : null, agile: agileOf(expectedResult) }, ...schedules, likely: null };
   }

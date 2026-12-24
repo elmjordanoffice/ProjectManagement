@@ -220,7 +220,7 @@ export const changesRouter = router({
         if (latest?.status !== 'open') throw bad('alreadyDecided');
         const today = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
         if (input.receivedOn > today) throw bad('dateInFuture');
-        const assess = row.assess_rule_id || !row.assess_by ? await assessmentFor(tx, row.project_id, ctx.userId, ctx.config.ALMODEER_TODAY, input.receivedOn) : null;
+        const assess = row.assess_rule_id || !row.assess_by ? await assessmentFor(tx, row.project_id, input.receivedOn) : null;
         const assessBy = assess ? assess.on : row.assess_by;
         const rows = (
           await tx.execute<{ version: number }>(

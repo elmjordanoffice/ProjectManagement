@@ -16,6 +16,8 @@ export const archivePageEn = {
   stages: 'Open Stages',
   others: 'Also open',
   inPlace: 'In place',
+  /** Over the checks that had nothing of their kind to look at. */
+  nothing: 'Nothing to check',
   left: 'Left open',
   /** Ways to what settles a check. */
   ways: {

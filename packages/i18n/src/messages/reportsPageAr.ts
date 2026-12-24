@@ -62,7 +62,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     confirm: 'الإبقاء على المواعيد',
     confirmSaid: 'الإبقاء على مواعيد: {what}',
     kept: 'عادت تقاريرها تُعَدّ في مواعيدها.',
-    none: 'لا تذكر خطة التواصل أي تقرير.',
+    none: 'لا تقرير في خطة التواصل بعد.',
     plan: 'فتح خطة التواصل',
   },
   days: {
@@ -100,9 +100,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     by: 'من حفظ {name}',
   },
   reader: {
-    latest: 'أحدثها',
     earlier: 'ما سبقه',
-    noEarlier: 'لا تقارير سابقة.',
     empty: 'تظهر هنا تقارير المشروع بعد إرسالها إليك.',
   },
   groups: { out: 'ما سُلِّم، وما يأتي', time: 'عند اتساع الوقت' },

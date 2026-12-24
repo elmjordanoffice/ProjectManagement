@@ -152,6 +152,22 @@ describe('importing from Jira (section 16.3)', () => {
     });
   });
 
+  it('puts what is done into a delivered release, and refuses an item that isn’t: what a release delivered is settled', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const into = (row: 1 | 2) => {
+        const p = payload(COLUMNS);
+        return JSON.stringify({ ...p, releases: [], rows: p.rows.map((r, n) => ({ ...r, madeRelease: null, ...(n === row ? { release: WG.releases.r1 } : {}) })) });
+      };
+      const bring = (what: string) => q('select app.apply_jira_import($1, $2, $3) as id', [WG.project, what, TODAY]);
+      const r1 = (await q('select version from release where id = $1', [WG.releases.r1]))[0]!.version;
+      await q('select app.mark_release_delivered($1, $2, $3, null, $4)', [WG.releases.r1, r1, TODAY, '2027-03-24']);
+      await expect(bring(into(2))).rejects.toThrow(/alreadyDelivered/);
+      await bring(into(1));
+      expect((await q("select release_id from plan_task where project_id = $1 and external_key = 'JRA-2'", [WG.project]))[0]!.release_id).toBe(WG.releases.r1);
+    });
+  });
+
   it('admits the managers only; everyone else is refused, by a direct call as well', async () => {
     for (const [who, id] of EVERYONE) {
       if (MANAGERS.includes(id)) continue;

@@ -55,6 +55,14 @@ export function useHealth(enabled = true) {
   return useQuery(trpc.status.health.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages && enabled }));
 }
 
+/** The change in the status that is coming, for the managers. */
+export function useWarning() {
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const manages = useManages();
+  return useQuery(trpc.status.warning.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
+}
+
 export function useTrend() {
   const trpc = useTRPC();
   const { project } = useSession();

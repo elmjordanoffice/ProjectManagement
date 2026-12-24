@@ -4,12 +4,13 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { markDeliveredText, releaseLeftText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
-import { Choices, DayField, Field, Go, NotSaved, Panel, PickField, Row, Rows } from '../kit/parts';
+import { Choices, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
 import type { ReleasePage } from './data';
+import { deliveryOf, NO_REVIEW, ruleOf } from './deliver';
 import { useSave } from './useWork';
 import { releaseLabel } from './words';
 
@@ -84,16 +85,18 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
   const { one } = w.backlog;
   const sheet = useQuery(trpc.releases.deliverSheet.queryOptions({ projectId: project!.id, releaseId: release.id }));
   const [on, setOn] = useState(today);
-  const [rule, setRule] = useState('none');
+  const [chosen, setChosen] = useState<string | null>(null);
   const day = parseDay(on);
   const wrong = on.trim() !== '' && (day === null || day > today) ? one.onError : null;
-  const party = sheet.data?.owedToParty ?? release.milestone?.owedToParty ?? null;
-  const rules = sheet.data?.rules ?? [];
+  // While the sheet is on its way the release's own page says who is owed it, and nothing says that nobody is.
+  const party = sheet.data ? sheet.data.owedToParty : (release.milestone?.owedToParty ?? null);
+  const delivery = deliveryOf({ sheet: sheet.data, failed: sheet.isError, day, today, chosen });
+  const { rules, waits } = delivery;
   const left = releaseLeftText(locale, page.left);
   const title = markDeliveredText(locale, release.number);
   const deliver = () =>
     save.run(
-      () => client.releases.deliver.mutate({ projectId: project!.id, releaseId: release.id, version: release.version, deliveredOn: day!, reviewRuleId: rule === 'none' ? null : rule }),
+      () => client.releases.deliver.mutate({ projectId: project!.id, releaseId: release.id, version: release.version, deliveredOn: day!, reviewRuleId: ruleOf(delivery, chosen) }),
       w.fill(one.marked, { release: releaseLabel(locale, release) }),
       onClose,
     );
@@ -104,20 +107,33 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
       title={title}
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={day && !wrong ? null : one.on} onPress={deliver}>
+        <Go wide waiting={save.busy} notYet={waits && { rules: one.rulesComing, rulesFailed: one.rulesFailed, day: one.on, review: one.chooseReview }[waits]} onPress={deliver}>
           {title}
         </Go>
       }
     >
       <View style={{ gap: 18 }}>
-        <Words>{party && release.milestone ? w.fill(one.to, { milestone: w.own(release.milestone.name), party: w.own(party) }) : one.toNobody}</Words>
+        {party && release.milestone ? <Words>{w.fill(one.to, { milestone: w.own(release.milestone.name), party: w.own(party) })}</Words> : sheet.data && !party ? <Words>{one.toNobody}</Words> : null}
         {left ? (
           <Words weight="600" piece={false}>
             {left}
           </Words>
         ) : null}
         <DayField label={one.on} value={on} onChange={setOn} error={wrong} />
-        {rules.length ? <Choices label={one.review} choices={[...rules.map((r) => ({ id: r.id, words: r.label })), { id: 'none', words: one.noReview }]} chosen={rule} onChoose={setRule} /> : null}
+        {sheet.data ? (
+          rules.length ? (
+            <View style={{ gap: 10 }}>
+              <Words as="note" weight="600" hidden>
+                {one.review}
+              </Words>
+              <Choices label={one.review} choices={[...rules.map((r) => ({ id: r.id, words: r.label })), { id: NO_REVIEW, words: one.noReview }]} chosen={chosen} onChoose={setChosen} />
+            </View>
+          ) : null
+        ) : sheet.isError ? (
+          <NotLoaded error={sheet.error} onRetry={() => void sheet.refetch()} />
+        ) : (
+          <Loading blocks={[{ kind: 'rows', count: 2 }]} />
+        )}
         {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>

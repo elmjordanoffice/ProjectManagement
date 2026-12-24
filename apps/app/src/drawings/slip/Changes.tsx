@@ -29,7 +29,7 @@ interface Option {
 }
 
 /** The plan as it is and every change beside it, in one shape for the three forms. */
-function useOptions({ today, milestones, lands, changes }: ChangesProps): { options: Option[]; bases: Basis[] } {
+export function useOptions({ today, milestones, lands, changes }: Pick<ChangesProps, 'today' | 'milestones' | 'lands' | 'changes'>): { options: Option[]; bases: Basis[] } {
   const { locale } = useLook();
   return useMemo(() => {
     const at: SlipReader = { locale, today };
@@ -66,7 +66,7 @@ const HEADINGS = 148;
 const GAP = 8;
 /** Below this a column can't hold "Production environment ready" or a sum of days on two lines. */
 const COLUMN = 164;
-const DATES = 160;
+export const DATES = 160;
 
 /**
  * The changes side by side: a table where each has a column, a list with both days at its end, or a list with them under
@@ -132,7 +132,7 @@ function Name({ option, as, hovered = false }: { option: Option; as: 'note' | 'b
 }
 
 /** What a change did leads, because the days it starts from are already on the page: then the day it gives, and how that stands to the contract. */
-function Day({ says }: { says: ReturnType<typeof slipChanged> }) {
+export function Day({ says }: { says: ReturnType<typeof slipChanged> }) {
   const { moved, date, against } = says;
   return (
     <>
@@ -148,7 +148,7 @@ function Day({ says }: { says: ReturnType<typeof slipChanged> }) {
 }
 
 /** Where go-live stays, what does move leads in its neighbours' weight, and go-live is said last. */
-function Stays({ moves }: { moves: Change['moves'] }) {
+export function Stays({ moves }: { moves: Change['moves'] }) {
   const { locale } = useLook();
   return (
     <>

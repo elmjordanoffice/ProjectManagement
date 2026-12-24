@@ -5,8 +5,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { PLAN_REGISTER } from '@almodeer/domain';
-import { headlines, interpolate, kickoffHeld, kickoffPageWords, kickoffStands, personName, planLacks, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
+import { isRegisterPlan, PLAN_REGISTER } from '@almodeer/domain';
+import { headlines, interpolate, kickoffHeld, kickoffPageWords, kickoffStands, personName, planLacks, planPageWords, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, Words, type Headline } from '../kit';
 import { Cover, coverHeight, Filed, FiledRow, NoCover, type CoverOf } from '../kit/sheet';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -15,7 +15,8 @@ import { registerHref } from '../registers/registerHref';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { runErrorText, type KickoffDrafts } from './data';
-import { waitsOnYou } from './nextAction';
+import { FirstFactGo, goesOn } from './FirstFact';
+import { nothingIn, waitsOnYou } from './nextAction';
 import { usePlansPage, usePlanWork, type Plan, type Plans } from './usePlansPage';
 import { WritePlans } from './WritePlans';
 
@@ -46,7 +47,6 @@ function Shown({ name, data }: { name: string; data: Plans }) {
   return (
     <Brief
       name={name}
-      ends={under ? 'quiet' : 'paper'}
       top={
         <>
           <LargeThing says={headlineOf(data, at)} />
@@ -69,9 +69,6 @@ function Shown({ name, data }: { name: string; data: Plans }) {
     </Brief>
   );
 }
-
-/** Where the first fact comes from. */
-const FIRST_FACT = { contract: `${PAGE_HREF.documents}?add=contract`, check: `${PAGE_HREF.documents}/review`, dates: PAGE_HREF.contract } as const;
 
 const written = (data: Plans) => data.plans.length - data.missing.length;
 
@@ -108,11 +105,13 @@ function useLine(data: Plans): string | null {
         return [planLacks(locale, next.of.gaps), interpolate(data.deputy ? w.ask : w.askAlone, plan)].filter(Boolean).join(' ');
       case 'askAgain':
         return interpolate(w.askAgain, plan);
+      case 'empty':
+        return interpolate(w.empty, plan);
       default:
         return interpolate(w.approve, plan);
     }
   }
-  if (!written(data)) return !data.facts ? w.first[data.first] : data.deputy ? pluralise(locale, w.write, data.facts) : w.writeAlone;
+  if (!written(data)) return data.first ? `${w.from} ${w.first[data.first]}` : data.deputy ? pluralise(locale, w.write, data.facts) : w.writeAlone;
   const read = data.plans.find((p) => p.action.key === 'reviewing');
   if (read) return interpolate(w.reading, { plan: read.named });
   const other = data.plans.find((p) => p.action.key === 'approveOther');
@@ -142,12 +141,7 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
   const none = !written(data);
   const go = (): ReactNode => {
     if (none) {
-      if (!data.facts)
-        return data.first === 'nothing' ? null : (
-          <Go wide={wide} href={FIRST_FACT[data.first]}>
-            {w.first[data.first]}
-          </Go>
-        );
+      if (data.first) return goesOn(data.first) ? <FirstFactGo is={data.first} wide={wide} /> : null;
       return (
         <Go wide={wide} landing="write" onPress={() => onWrite(missing, false)}>
           {data.deputy ? w.write : w.writeAlone}
@@ -176,6 +170,12 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
             {pluralise(locale, w.answer, next.action.count)}
           </Go>
         );
+      case 'empty':
+        return isRegisterPlan(next.of.kind) ? (
+          <Go wide={wide} href={registerHref(PLAN_REGISTER[next.of.kind])}>
+            {planPageWords(locale).register.go}
+          </Go>
+        ) : null;
       default:
         return (
           <Go wide={wide} href={open}>
@@ -271,7 +271,7 @@ function Papers({ data }: { data: Plans }) {
 /** A plan's first page as it reads now. One that isn't written is the shape of a page, and nothing on it. */
 function PlanCover({ plan, width, on }: { plan: Plan; width: number; on: boolean }) {
   const { locale } = useLook();
-  return plan.of.current ? <Cover of={plan.cover ?? { language: locale, lines: [{ as: 'title', text: plan.name }] }} width={width} /> : <NoCover width={width} strong={on} />;
+  return plan.of.current && !nothingIn(plan.of) ? <Cover of={plan.cover ?? { language: locale, lines: [{ as: 'title', text: plan.name }] }} width={width} /> : <NoCover width={width} strong={on} />;
 }
 
 /** The same as rows, on a phone and in large letters. */

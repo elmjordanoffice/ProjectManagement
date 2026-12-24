@@ -9,17 +9,41 @@ import { usePartyWords, type PartyReads } from './usePartyDay';
 
 const FEW = 4;
 
-/** The documents that were shared with the reader, beside who to ask. A part with nothing in it isn't there. */
-export function Around({ reads }: { reads: Pick<PartyReads, 'papers' | 'people'> }) {
+type Reads = Pick<PartyReads, 'papers' | 'people'>;
+
+/** One they know of without being given it to read isn't shared with them. */
+const papersOf = ({ papers }: Reads) => (papers.data ?? []).filter((d) => d.access === 'content');
+
+function usePeople({ people }: Reads) {
+  const { me } = useDayPage();
+  return whoToAsk(people.data?.parties ?? []).filter((p) => p.name !== me);
+}
+
+/** Which of the two there is: a part with nothing in it isn't there. */
+export function useAround(reads: Reads): { papers: boolean; people: boolean } {
+  const people = usePeople(reads);
+  return { papers: papersOf(reads).length > 0 || reads.papers.isError || reads.papers.isPending, people: people.length > 0 || reads.people.isError || reads.people.isPending };
+}
+
+/** The documents that were shared with the reader, beside who to ask, unless one of them has its place already. */
+export function Around({ reads, placed }: { reads: Reads; placed?: 'papers' | 'people' | null }) {
+  const there = useAround(reads);
+  const [papers, people] = [there.papers && placed !== 'papers', there.people && placed !== 'people'];
+  const size: TileSize = papers && people ? 'half' : 'full';
+  return (
+    <>
+      {papers ? <PapersTile reads={reads} size={size} /> : null}
+      {people ? <PeopleTile reads={reads} size={size} /> : null}
+    </>
+  );
+}
+
+export function PapersTile({ reads, size }: { reads: Reads; size: TileSize }) {
   const { m } = useLook();
-  const { go, me } = useDayPage();
+  const { go } = useDayPage();
   const say = usePartyWords();
-  // One they know of without being given it to read isn't shared with them.
-  const papers = (reads.papers.data ?? []).filter((d) => d.access === 'content');
-  const people = whoToAsk(reads.people.data?.parties ?? []).filter((p) => p.name !== me);
-  const [papersThere, peopleThere] = [papers.length > 0 || reads.papers.isError || reads.papers.isPending, people.length > 0 || reads.people.isError || reads.people.isPending];
-  const size: TileSize = papersThere && peopleThere ? 'half' : 'full';
-  const shared = papersThere ? (
+  const papers = papersOf(reads);
+  return (
     <Tile size={size} name={say.papers.title} open={papers.length > FEW ? { words: say.papersAll(papers.length), ...go({ href: '/plan/documents' }) } : undefined}>
       <View style={{ marginTop: 4 }}>
         {reads.papers.isPending ? (
@@ -35,8 +59,14 @@ export function Around({ reads }: { reads: Pick<PartyReads, 'papers' | 'people'>
         )}
       </View>
     </Tile>
-  ) : null;
-  const asked = peopleThere ? (
+  );
+}
+
+export function PeopleTile({ reads, size }: { reads: Reads; size: TileSize }) {
+  const { me } = useDayPage();
+  const say = usePartyWords();
+  const people = usePeople(reads);
+  return (
     <Tile size={size} name={say.people.title}>
       <View style={{ marginTop: 4 }}>
         {reads.people.isPending ? (
@@ -64,11 +94,5 @@ export function Around({ reads }: { reads: Pick<PartyReads, 'papers' | 'people'>
         )}
       </View>
     </Tile>
-  ) : null;
-  return (
-    <>
-      {shared}
-      {asked}
-    </>
   );
 }

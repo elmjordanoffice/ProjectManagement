@@ -11,11 +11,40 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Each job is one question, and they run beside each other: one that fails hides nothing the others have to say.
 jobs:
   check:
-    name: Lint, types, tests and browser journeys
+    name: Lint, types and unit tests
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Types
+        if: always()
+        run: pnpm typecheck
+
+      - name: Unit tests
+        if: always()
+        run: pnpm exec vitest run --project unit
+
+      # A group of browser tests that no job runs would never fail.
+      - name: Every group of browser tests has a job
+        if: always()
+        run: node apps/e2e/groups.ts
+
+  database:
+    name: Database and server tests (${{ matrix.part }} of 4)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:16
@@ -33,47 +62,125 @@ jobs:
       PG_HOST: localhost:5432
     steps:
       - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: pnpm
+          browser: 'true'
 
-      - name: Install
-        run: pnpm install --frozen-lockfile
+      - name: Database and server tests, tenant isolation among them
+        run: pnpm exec vitest run --project db --shard=${{ matrix.part }}/4
 
-      - name: Lint
-        run: pnpm lint
-
-      - name: Types
-        run: pnpm typecheck
-
-      # The browser comes first: the server's PDF export tests print through Chromium.
-      - name: Install the browser
-        run: pnpm --filter @almodeer/e2e exec playwright install --with-deps chromium
-
-      - name: Unit and database tests (including tenant isolation)
-        run: pnpm test
+  web:
+    name: The web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
 
       - name: Build the web app
         run: pnpm build:web
 
-      # Journeys and accessibility, then the visual regression on a freshly seeded database. The
-      # visual project gives Chromium only the fonts the app bundles (apps/e2e/fonts/fonts.conf),
-      # so its pictures match the ones committed in apps/e2e/tests/visual.spec.ts-snapshots/.
-      - name: Browser journeys, accessibility and visual regression
-        run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: apps/app/dist/
+          include-hidden-files: true
+          retention-days: 3
+
+  # Every group makes a database of its own, so each has a machine to itself. Within a group the files build on each other
+  # and run in the order of apps/e2e/playwright.config.ts. The visual group gives Chromium only the fonts the app bundles
+  # (apps/e2e/fonts/fonts.conf), so its pictures match the ones committed in apps/e2e/tests/visual.spec.ts-snapshots/.
+  browser:
+    name: Browser, ${{ matrix.group.name }}
+    needs: web
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - { name: journeys, run: --project=journeys }
+          - { name: accessibility in light, run: '--project=accessibility --grep ", light"' }
+          - { name: accessibility in dark, run: '--project=accessibility --grep-invert ", light"' }
+          - { name: sponsor and projects, run: --project=sponsor --project=projects }
+          - { name: reports, run: --project=reports }
+          - { name: sprints, run: --project=sprints }
+          - { name: Jira import, run: --project=sprints-b }
+          - { name: flow, run: --project=flow }
+          - { name: archive, run: --project=archive }
+          - { name: knowledge, run: --project=knowledge }
+          - { name: foresight, run: --project=foresight }
+          - { name: rehearsal and private review, run: --project=foresight-b }
+          - { name: portfolio and benefits, run: --project=portfolio --project=benefits }
+          - { name: closure pack, run: --project=closure }
+          - { name: Today across projects, run: --project=today-all }
+          - { name: one answer on every page, run: --project=truth-a --project=truth-b }
+          - { name: conversation, run: --project=conversation }
+          - { name: how it feels, run: --project=feel }
+          - { name: pictures, run: --project=visual }
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PG_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/postgres
+      PG_HOST: localhost:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: apps/app/dist/
+
+      - name: Run
+        run: pnpm --filter @almodeer/e2e exec playwright test ${{ matrix.group.run }} --trace off
 
       # A failed picture comparison leaves the expected, actual and difference images here.
       - name: Keep the browser test results
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-test-results
+          name: browser-${{ matrix.group.name }}
           path: apps/e2e/test-results/
           retention-days: 14
+
+  # Every page as it is drawn from sample data, in both languages, light and dark, on a phone and a desktop.
+  pages:
+    name: Pages, ${{ matrix.check }}
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [covered, contrast, words, names, keys, smooth]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          browser: 'true'
+
+      - name: Check
+        run: pnpm --filter @almodeer/e2e ${{ matrix.check }}
+
+  evaluations:
+    name: Deputy's evaluations (recorded responses)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
 
       # Replays recorded model responses. It fails until recordings exist: they are made by a live
       # run with ANTHROPIC_API_KEY (pnpm --filter @almodeer/eval eval:record), then committed.
@@ -88,6 +195,7 @@ jobs:
       # hand-written stand-ins until a live run records the model's (pnpm --filter @almodeer/eval ask:record,
       # with ANTHROPIC_API_KEY and AI_MODEL). A change to its prompt or schema fails here until then.
       - name: Ask evaluation (recorded responses)
+        if: always()
         run: pnpm --filter @almodeer/eval ask
 
       # The rehearsal's and "Suggest a habit"'s evaluation sets (docs/foresight.md section 13.3) replay
@@ -95,14 +203,17 @@ jobs:
       # also do. Hand-written stand-ins until a live run records the model's (rehearsal:record, habit:record,
       # with ANTHROPIC_API_KEY and AI_MODEL). A change to either prompt or schema fails here until then.
       - name: Rehearsal evaluation (recorded responses)
+        if: always()
         run: pnpm --filter @almodeer/eval rehearsal
 
       - name: Suggest a habit evaluation (recorded responses)
+        if: always()
         run: pnpm --filter @almodeer/eval habit
 
       # The project conversation's set (docs/conversation.md section 12.4), guarded the same way
       # (conversation:record).
       - name: Project conversation evaluation (recorded responses)
+        if: always()
         run: pnpm --filter @almodeer/eval conversation
 
   # The image every host runs (docs/deploy.md): built on both kinds of processor, then walked in production
@@ -118,15 +229,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup
         with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
+          browser: 'true'
 
       # An S3 server that is not ours, beside the stand-in the tests bring. Its keys are the test's alone.
       - name: Uploaded files in a real S3-compatible server
@@ -145,9 +250,6 @@ jobs:
 
       - name: Build the image
         run: docker build --tag almodeer .
-
-      - name: Install the browser
-        run: pnpm --filter @almodeer/e2e exec playwright install --with-deps chromium
 
       - name: The production walk
         run: pnpm walk

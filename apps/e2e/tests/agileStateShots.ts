@@ -235,7 +235,7 @@ async function standupAnswered(request: APIRequestContext): Promise<string> {
     if (mine && !mine.answer) {
       const bug = mine.items.find((i) => !i.done)!;
       await trpc(request, 'commitments.checkIn', { projectId: id, taskId: bug.id, personId: mine.personId, confidence: 'at_risk' }, 'mutation');
-      await trpc(request, 'standup.answer', { projectId: id, sprintId: mine.sprint.id, personId: null, todayLine: 'Testing the fix on an older phone.', stuck: [{ taskId: bug.id, line: 'Waiting for an older test phone from the client.' }] }, 'mutation');
+      await trpc(request, 'standup.answer', { projectId: id, sprintId: mine.sprint.id, personId: null, todayLine: 'Testing the fix on an older phone.', stuck: [{ taskId: bug.id, line: 'Waiting for an older test phone from the client.' }], version: null }, 'mutation');
     }
     await signIn(request, 'yousef');
     const team = await trpc<Team>(request, 'standup.team', { projectId: id }, 'query');
@@ -245,7 +245,7 @@ async function standupAnswered(request: APIRequestContext): Promise<string> {
     ] as const) {
       const p = team.people.find((x) => x.name === name)!;
       for (const it of p.items.filter((i) => !i.done)) await trpc(request, 'commitments.checkIn', { projectId: id, taskId: it.id, personId: p.id, confidence: 'likely' }, 'mutation');
-      await trpc(request, 'standup.answer', { projectId: id, sprintId: team.sprint!.id, personId: p.id, todayLine: line, stuck: [] }, 'mutation');
+      await trpc(request, 'standup.answer', { projectId: id, sprintId: team.sprint!.id, personId: p.id, todayLine: line, stuck: [], version: null }, 'mutation');
     }
     await signIn(request, 'layla');
   })();

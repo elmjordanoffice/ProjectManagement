@@ -242,6 +242,17 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await expect(large(page, 'A rehearsal needs a plan first')).toBeVisible();
   await expect(page.getByText(/This project has no contract and no Schedule yet/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Add the contract', exact: true })).toHaveAttribute('href', '/plan/contract');
+  const reads = page.getByRole('list', { name: 'What it reads' }).getByRole('listitem');
+  await expect(reads).toHaveText([/^The contract\s*None yet$/, /^The Schedule\s*None yet$/, /^Risks and issues\s*Nothing recorded yet$/]);
+  // A page this short ends in its last band's ground, down to the foot of the window.
+  const groundAt = (y: number) =>
+    page.evaluate((at) => {
+      const grounds = document.elementsFromPoint(innerWidth - 8, at).map((el) => getComputedStyle(el).backgroundColor);
+      return grounds.find((ground) => ground !== 'rgba(0, 0, 0, 0)');
+    }, y);
+  const { height } = page.viewportSize()!;
+  expect(await groundAt(height - 4)).toBe(await groundAt((await reads.last().boundingBox())!.y));
+  expect(await groundAt(height - 4)).not.toBe(await groundAt((await page.getByRole('button', { name: 'Rehearse the project', exact: true }).boundingBox())!.y));
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Rehearse the project', exact: true }).click();
   // A blank project holds no sign; the rehearsal is held all the same.

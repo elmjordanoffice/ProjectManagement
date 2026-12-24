@@ -1,6 +1,0 @@
-.orgs{display:grid;grid-template-columns:repeat(3,1fr);gap:20px 24px} .orgs li{margin-top:8px} html[data-size=phone] .orgs{grid-template-columns:1fr}
-.edr+.edr{margin-top:14px}
-.hd0{display:flex;gap:8px;align-items:flex-start} .hd0>:first-child{flex:none;margin-top:3px} html[lang=ar] .hd0>:first-child{margin-top:5px}
-/* The line to write on is as wide as a figure; the place to press is 44 square around it. */
-.blank0{width:max(44px,2.75em);height:max(44px,2.75em);margin:-10px -4px;border:0;border-radius:0;background:linear-gradient(var(--ink),var(--ink)) no-repeat center calc(50% + .7em)/2.125em 1.5px;text-align:center;font:inherit;font-weight:600;padding:0;color:inherit}
-.doc .part{position:relative} .doc :is(li,p){position:relative}

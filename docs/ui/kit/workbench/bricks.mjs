@@ -1,7 +1,0 @@
-/** Points drawn as bricks, one a point. A run is one item. Solid is done, an outline is in the sprint and not done yet. A click on a run is a click on its card. */
-import { env, L, points } from './points.mjs';
-const B = 12; const G = 2;
-const brick = (x, y, w, h, full) => (full ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="var(--ink)"/>` : `<rect x="${x + 0.75}" y="${y + 0.75}" width="${w - 1.5}" height="${h - 1.5}" rx="2.4" fill="none" stroke="var(--control)" stroke-width="1.5"/>`);
-export const run = (n, full, { w = B, h = 12 } = {}) => { const W = n * (w + G) - G; return `<svg class="run${env.rtl ? ' turned' : ''}" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" aria-hidden="true">${Array.from({ length: n }, (_, i) => brick(i * (w + G), 0, w, h, full)).join('')}</svg>`; };
-/** The whole sprint in one strip: every item a run, the finished ones first. */
-export const strip = (items, room) => { const total = items.reduce((a, i) => a + i.points, 0); const gap = 8; const w = Math.min(18, (room - gap * (items.length - 1) - G * (total - items.length)) / total); return `<div class="stripb" role="img" aria-label="${L(`${items.filter((i) => i.done).reduce((a, i) => a + i.points, 0)} of ${points(total)} done`, `أُنجزت ${items.filter((i) => i.done).reduce((a, i) => a + i.points, 0)} من ${points(total)}`)}">${items.map((i) => run(i.points, i.done, { w, h: 14 })).join('')}</div>`; };

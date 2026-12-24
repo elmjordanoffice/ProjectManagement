@@ -13,7 +13,8 @@
  *   one, nothing is imported.
  * - The last sprint is the issue's latest; every item lands in the backlog, outside any sprint, and
  *   keeps its Jira sprints in its history.
- * - A fix version becomes the release of its name, a release made for it, or none, as the manager chose.
+ * - A fix version becomes the release of its name, a release made for it, or none, as the manager chose. What a
+ *   release delivered is settled, so an item that isn't done comes in without a release that is delivered.
  * - Story points are kept as given from 0 to 100 with one decimal; any other value is left out and listed.
  * - Jira's rank orders the backlog's items when given; otherwise the file's order does.
  * - An assignee is found among the project's people by name or email, as the Microsoft Project import
@@ -58,7 +59,7 @@ export interface JiraProject {
   /** On a Mixed project, the first phase that runs in sprints, where what has no parent goes. */
   sprintPhaseId: string | null;
   columns: { id: string; name: string | null; preset: 'to_do' | 'in_progress' | 'in_review' | 'done' | null; category: ColumnCategory }[];
-  releases: { id: string; number: number; name: string | null }[];
+  releases: { id: string; number: number; name: string | null; delivered: boolean }[];
   people: { id: string; name: string; email: string | null }[];
   /** The rows an earlier import brought in, by their key. */
   keys: Map<string, { id: string; kind: 'epic' | 'story' | 'bug' | 'task' }>;
@@ -97,6 +98,8 @@ export interface JiraWarnings {
   parentsMissing: number;
   /** Items with more than one fix version: the first is kept. */
   moreVersions: number;
+  /** Items not done that come in without the release of their fix version, which is delivered, by that release. */
+  delivered: { releaseId: string; items: number }[];
   /** Dates that could not be read, with one of them as written. */
   unreadableDates: number;
   unreadableExample: string | null;
@@ -188,7 +191,7 @@ export function planJiraImport(file: JiraFile, project: JiraProject, choices: Ji
   const byKey = new Map(incoming.map((i) => [i.key, i]));
   // Jira's numbers of every issue in the file, those already here included, so a parent named by its number is found either way.
   const keyOfId = new Map(file.issues.filter((i) => i.id).map((i) => [i.id!, i.key]));
-  const warnings: JiraWarnings = { estimates: [], otherLinks: [], linksMissing: 0, linksEpics: 0, linksLooping: 0, parentsMissing: 0, moreVersions: 0, unreadableDates: 0, unreadableExample: null };
+  const warnings: JiraWarnings = { estimates: [], otherLinks: [], linksMissing: 0, linksEpics: 0, linksLooping: 0, parentsMissing: 0, moreVersions: 0, delivered: [], unreadableDates: 0, unreadableExample: null };
   const unreadable = (text: string) => {
     warnings.unreadableDates++;
     warnings.unreadableExample ??= text;
@@ -326,6 +329,7 @@ export function planJiraImport(file: JiraFile, project: JiraProject, choices: Ji
   const undecidedTypes = new Set<string>();
   const undecidedStatuses = new Set<string>();
   const undecidedVersions = new Set<string>();
+  const settled = new Map(project.releases.filter((r) => r.delivered).map((r) => [r.id, 0]));
   const rows: JiraRow[] = [];
   let dueDates = 0;
   for (const p of order) {
@@ -342,6 +346,9 @@ export function planJiraImport(file: JiraFile, project: JiraProject, choices: Ji
     }
     const version = p.item ? releaseFor(i.fixVersions[0]) : { release: null, madeRelease: null, decided: true };
     if (!version.decided) undecidedVersions.add(i.fixVersions[0]!);
+    // An item whose status waits for its column isn't counted: it may yet be one that is done.
+    const without = column !== null && category !== 'done' && version.release !== null && settled.has(version.release);
+    if (without) settled.set(version.release!, settled.get(version.release!)! + 1);
     const person = p.kind === 'epic' ? null : personFor(i);
     let doneOn: string | null = null;
     if (p.kind !== 'epic' && category === 'done' && i.resolved) {
@@ -370,7 +377,7 @@ export function planJiraImport(file: JiraFile, project: JiraProject, choices: Ji
       people: person ? [person.id] : [],
       parentRow: parent && 'issue' in parent ? rowOf.get(parent.issue.key)! : null,
       parentTask: parent && 'task' in parent ? parent.task : parent === null && p.kind !== null ? project.sprintPhaseId : null,
-      release: version.release,
+      release: without ? null : version.release,
       madeRelease: version.madeRelease,
       sprints: i.sprints,
       doneOn,
@@ -406,6 +413,7 @@ export function planJiraImport(file: JiraFile, project: JiraProject, choices: Ji
       }
     }
   }
+  warnings.delivered = [...settled].filter(([, items]) => items > 0).map(([releaseId, items]) => ({ releaseId, items }));
   warnings.otherLinks = [...others].map(([type, seen]) => ({ type, count: seen.size }));
 
   const kinds = { epics: 0, stories: 0, bugs: 0, tasks: 0, subtasks: 0, others: 0 };

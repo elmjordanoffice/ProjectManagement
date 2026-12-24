@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { requireManager } from '../access';
 import { projectToday } from '../commitments/load';
 import { orgProcedure, router } from '../trpc';
-import { currentSigns } from '../rehearsal/load';
+import { contractFor, currentSigns } from '../rehearsal/load';
 import { queueRehearsal } from '../rehearsal/jobs';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -141,17 +141,15 @@ export const rehearsalRouter = router({
   get: orgProcedure.input(projectInput.extend({ rehearsalId: z.uuid().nullable().default(null) })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const [{ rows: all }, phase, started, reading] = await Promise.all([
+      const [{ rows: all }, phase, started, contract, tasks] = await Promise.all([
         tx.execute<RehearsalRow>(
           sql`select ${rehearsalColumns} from rehearsal r left join app_user u on u.id = r.held_by where r.project_id = ${input.projectId} order by r.id desc`,
         ),
         tx.execute<{ phase: RehearsalRow['stage'] }>(sql`select phase::text as phase from project where id = ${input.projectId}`),
         tx.execute<{ yes: boolean }>(sql`select app.work_started(${input.projectId}) as yes`),
         // What a rehearsal reads, so the room says what it lacks before the first one (docs/foresight.md section 7.1).
-        tx.execute<{ contract: boolean; schedule: boolean }>(
-          sql`select exists (select 1 from source_document where project_id = ${input.projectId} and purpose = 'source' and kind = 'contract' and status not in ('refused', 'failed')) as contract,
-                     exists (select 1 from plan_task where project_id = ${input.projectId}) as schedule`,
-        ),
+        contractFor(tx, input.projectId),
+        tx.execute<{ any: boolean }>(sql`select exists (select 1 from plan_task where project_id = ${input.projectId}) as any`),
       ]);
       const at = input.rehearsalId ? all.findIndex((r) => r.id === input.rehearsalId) : 0;
       if (input.rehearsalId && at < 0) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
@@ -161,7 +159,7 @@ export const rehearsalRouter = router({
         stage: phase.rows[0]!.phase,
         /** Past kickoff: the room is about the rest of the project. */
         underWay: started.rows[0]!.yes,
-        reads: reading.rows[0]!,
+        reads: { contract, schedule: tasks.rows[0]!.any },
         rehearsal: shown ? await rehearsalView(tx, input.projectId, shown, all[at + 1] ?? null, at === 0, (await projectToday(tx, input.projectId, ctx.config.ALMODEER_TODAY))!) : null,
         earlier: all.slice(1).map((r) => ({ id: r.id, heldOn: r.held_on, heldBy: r.held_by })),
       };

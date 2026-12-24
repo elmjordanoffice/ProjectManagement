@@ -15,8 +15,8 @@ import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { KindField, Named, ReaderFields, StateFields, TagsField, useKeptFields, WordsField } from './FileFields';
 
-/** What is being added: the contract, a file it names, or something else. */
-export type Adding = { is: 'contract' } | { is: 'named'; file: string } | { is: 'other' };
+/** What is being added: the contract, a file it names, or something else, which may be known to be a meeting's minutes. */
+export type Adding = { is: 'contract' } | { is: 'named'; file: string } | { is: 'other'; kind?: 'minutes' };
 export interface Added {
   id: string;
   name: string;
@@ -40,13 +40,17 @@ export interface AddPanelProps {
   tags: { project: string[]; organisation: string[] };
   /** Whether the project has its contract: until then what is read is most likely that. */
   hasContract: boolean;
+  /** Deputy is set up here. Without it the app copies out the dates that a file writes, and nothing else. */
+  deputy: boolean;
   onAdded: (added: Added) => void;
   onClose: () => void;
 }
 
-export function AddPanel({ adding, first = null, parties, tags, hasContract, onAdded, onClose }: AddPanelProps) {
+export function AddPanel({ adding, first = null, parties, tags, hasContract, deputy, onAdded, onClose }: AddPanelProps) {
   const { locale, m, layout } = useLook();
   const w = documentsPageWords(locale);
+  const { alone } = w.add;
+  const asks = deputy ? { read: w.add.read, note: adding.is === 'named' ? w.add.readAnnex : w.add.readAny, only: w.add.readOnly, contract: w.add.contract, yes: w.add.yes, no: w.add.no } : { ...alone, note: alone.any, no: w.add.no };
   const trpc = useTRPC();
   const qc = useQueryClient();
   const tell = useTell();
@@ -57,14 +61,14 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, onA
   const [file, setFile] = useState<PickedFile | null>(first);
   const [name, setName] = useState(first && adding.is === 'other' ? nameFrom(first.name) : '');
   const [given, setGiven] = useState(name);
-  const [read, setRead] = useState<'yes' | 'no' | null>(adding.is === 'other' ? null : 'yes');
-  const [kind, setKind] = useState<(typeof READ_KINDS)[number]>('annex');
+  const [read, setRead] = useState<'yes' | 'no' | null>(adding.is === 'other' && !adding.kind ? null : 'yes');
+  const [kind, setKind] = useState<(typeof READ_KINDS)[number]>((adding.is === 'other' && adding.kind) || 'annex');
   const [more, setMore] = useState(false);
   const grows = useGrows();
   const form = useKeptFields('correspondence');
   const [refused, setRefused] = useState<{ words: string; open?: string; needsWords?: boolean } | null>(null);
   const readable = !file || WORDED.test(file.name);
-  // Deputy reads only words, so a picture is kept whatever was chosen.
+  // Only words can be read, so a picture is kept whatever was chosen.
   const reads = adding.is === 'contract' || (readable && read === 'yes');
   const picture = !!file && PICTURE.test(file.name);
   const needsWords = !reads && (picture || !!refused?.needsWords);
@@ -127,7 +131,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, onA
       title={title}
       foot={
         <Acts>
-          <Go waiting={send.isPending} notYet={adding.is === 'other' && file && read === null && readable ? w.add.read : wait} onPress={() => send.mutate()}>
+          <Go waiting={send.isPending} notYet={adding.is === 'other' && file && read === null && readable ? asks.read : wait} onPress={() => send.mutate()}>
             {w.add.go}
           </Go>
         </Acts>
@@ -155,18 +159,18 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, onA
         ) : null}
         {adding.is === 'contract' ? (
           <Words as="note" tone="mute">
-            {w.add.contract}
+            {asks.contract}
           </Words>
         ) : null}
         {adding.is === 'other' ? <Field label={w.add.name} value={name} onChange={(v) => setName(v.slice(0, 200))} /> : null}
         {adding.is !== 'contract' ? (
           readable ? (
-            <Named title={w.add.read} note={named ? w.add.readAnnex : w.add.readAny}>
-              <Choices label={w.add.read} choices={(['yes', 'no'] as const).map((id) => ({ id, words: w.add[id] }))} chosen={read} onChoose={setRead} />
+            <Named title={asks.read} note={asks.note}>
+              <Choices label={asks.read} choices={(['yes', 'no'] as const).map((id) => ({ id, words: asks[id] }))} chosen={read} onChoose={setRead} />
             </Named>
           ) : (
             <Words as="note" tone="mute">
-              {w.add.readOnly}
+              {asks.only}
             </Words>
           )
         ) : null}
