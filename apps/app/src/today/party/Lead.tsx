@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween } from '@almodeer/domain';
-import { headlines, slipDay } from '@almodeer/i18n';
+import { headlines, isolateName, slipDay } from '@almodeer/i18n';
 import { Stone, Steps } from '../../drawings';
 import { Done, Facts, FigureLine, LateRows, LeadFoot, LeadLine, PinGrid, Row, Second, Tile, TileActs, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -152,17 +152,37 @@ export function FirstTile({ next, size }: { next: Owe; size: TileSize }) {
   );
 }
 
+/** What the reader last said of a piece, as facts; null where they haven't said a thing. */
+function useLastSaid(c: Owe) {
+  const { between } = usePartySides();
+  const say = usePartyWords();
+  const word = lastWord(between, c);
+  return word?.checkedOn ? say.last({ percent: c.percentComplete, level: word.confidence, on: word.checkedOn, day: word.expectedOn }) : null;
+}
+
+/** What they last said of a piece that can't start yet, where the contract's days aren't known: it can still be said again. */
+export function SaidTile({ next, size }: { next: Owe; size: TileSize }) {
+  const { locale } = useLook();
+  const say = usePartyWords();
+  const said = useLastSaid(next);
+  const piece = isolateName(locale, next.name);
+  return (
+    <Tile size={size} name={said ? say.time.last : piece} under={said ? piece : undefined}>
+      {said ? <Facts of={said} /> : <Words tone="mute">{say.mine(next.due, next.agreed)}</Words>}
+      <Give c={next} words={said ? say.time.change : say.time.say} />
+    </Tile>
+  );
+}
+
 /** The next thing they owe: the days until it, what they last said of it, and the way to say it again. */
 export function NextTile({ next, size }: { next: Owe; size: TileSize }) {
   const { locale } = useLook();
   const { say: words, today } = useDayPage();
-  const { between } = usePartySides();
   const say = usePartyWords();
   const mine = useMineWords();
   const on = dayOf(next, today);
   const days = calendarDaysBetween(today, on);
-  const word = lastWord(between, next);
-  const said = word?.checkedOn ? say.last({ percent: next.percentComplete, level: word.confidence, on: word.checkedOn, day: word.expectedOn }) : null;
+  const said = useLastSaid(next);
   return (
     <Tile size={size} name={mine.parts.nextDate}>
       {days > 0 ? (
