@@ -1,5 +1,5 @@
 /** Better Auth's tables, in the `auth` schema. Only the sign-in service's database role can reach them. */
-import { boolean, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 const auth = pgSchema('auth');
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
@@ -48,4 +48,12 @@ export const verification = auth.table('verification', {
   expiresAt: ts('expires_at').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** How often an address has asked to sign in lately, shared by every server (migration 0166). */
+export const rateLimit = auth.table('rate_limit', {
+  id: uuid('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
 });

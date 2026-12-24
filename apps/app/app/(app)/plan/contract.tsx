@@ -1,3 +1,3 @@
-import ContractScreen from '../../../src/living/ContractScreen';
+import ContractPage from '../../../src/contract/ContractPage';
 
-export default ContractScreen;
+export default ContractPage;

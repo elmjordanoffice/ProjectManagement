@@ -1,0 +1,105 @@
+/**
+ * What the portfolio's pages say, worked out of the counts and dates the server gives the organisation's leaders
+ * (docs/ui/pages/roles.md sections 5 and 6). Nothing here is a person's: the counts are of projects and their work.
+ */
+import { calendarDaysBetween, datedCommitments, deliveredOf, portfolioStatus, type ShownStatus } from '@almodeer/domain';
+import { headlines, landsWords, portfolioPageWords, projectStatusWord, type HeadlineAt, type HeadlineSaid, type Locale } from '@almodeer/i18n';
+import type { ProjectEnd } from '../drawings/chain/contract';
+import type { Press } from '../kit/hand';
+import type { PartState } from '../kit/tiles/contract';
+import { stateStone } from '../shell/frameFacts';
+import type { PortfolioRow } from './data';
+
+export type Row = Pick<PortfolioRow, 'id' | 'name' | 'client' | 'stage' | 'status' | 'since' | 'startsOn' | 'contract' | 'likely' | 'doneOn' | 'deliveredOn' | 'deliveredTo' | 'needsManager' | 'figuresFailed' | 'counts' | 'benefits'>;
+
+/** Off track, at risk, or with nobody to manage it: what the page puts first. The rows come worst first already. */
+export const needsAttention = (row: Pick<Row, 'status' | 'needsManager'>): boolean => row.status === 'off_track' || row.status === 'at_risk' || row.needsManager;
+
+/** How many days after its contract date a project is likely to finish; null once it is finished or delivered, and by its date. */
+export function daysLate({ contract, likely, doneOn, deliveredOn }: Pick<Row, 'contract' | 'likely' | 'doneOn' | 'deliveredOn'>): number | null {
+  if (doneOn || deliveredOn || !contract || !likely) return null;
+  const days = calendarDaysBetween(contract, likely);
+  return days > 0 ? days : null;
+}
+
+/** The page's one line, of the projects that are shown. */
+export function portfolioHeadline(at: HeadlineAt, rows: readonly Row[]): HeadlineSaid {
+  const n = rows.filter(needsAttention).length;
+  if (n) return headlines.portfolio.risk(at, { n });
+  const shown = rows.map(portfolioStatus);
+  const all = (is: ShownStatus) => shown.every((status) => status === is);
+  if (all('finished')) return headlines.portfolio.done(at);
+  return shown.every((status) => status === 'on_track' || status === 'finished') ? headlines.portfolio.all(at) : headlines.portfolio.calm(at);
+}
+
+/** One project's one line: how it stands, and since when. */
+export function projectHeadline(at: HeadlineAt, row: Row): HeadlineSaid {
+  const { project } = headlines;
+  if (row.status && row.since && row.status !== 'on_track') return project.status(at, { status: row.status === 'off_track' ? 'off' : 'risk', on: row.since });
+  if (row.doneOn) return project.live(at, { on: row.doneOn });
+  if (row.deliveredOn) return project.delivered(at, { on: row.deliveredOn });
+  return row.status && row.since ? project.track(at, { on: row.since }) : project.none(at);
+}
+
+export interface Late {
+  late: number;
+  /** Of them, those that only wait for earlier work; null where that wasn't counted. */
+  waiting: number | null;
+  risk: number;
+  onTime: number;
+  done: number;
+  open: number;
+}
+
+/** The commitments by their dates, over the projects whose figures are there. */
+export function lateWork(rows: readonly Pick<Row, 'counts'>[]): Late {
+  const all = rows.flatMap(({ counts }) => (counts ? [datedCommitments(counts)] : []));
+  const sum = (of: (one: (typeof all)[number]) => number) => all.reduce((total, one) => total + of(one), 0);
+  return {
+    late: sum((one) => one.late),
+    waiting: all.some((one) => one.late > 0 && one.lateWaiting === null) ? null : sum((one) => one.lateWaiting ?? 0),
+    risk: sum((one) => one.atRisk),
+    onTime: sum((one) => one.onTime),
+    done: sum((one) => one.done),
+    open: sum((one) => one.open),
+  };
+}
+
+/** A stone for each commitment, the worst first. */
+export const stonesOf = ({ late, risk, done, onTime }: Late): { is: PartState; count: number }[] => [
+  { is: 'late', count: late },
+  { is: 'risk', count: risk },
+  { is: 'done', count: done },
+  { is: 'due', count: onTime },
+];
+
+/** The decisions and risks that are open over the projects shown, and in which of them. */
+export function openThings(rows: readonly Row[]): { decisions: { open: number; past: number; in: Row[] }; risks: { attention: number; known: boolean; in: Row[] } } {
+  const having = (of: (row: Row) => number | undefined) => rows.filter((row) => (of(row) ?? 0) > 0);
+  const sum = (of: (row: Row) => number | undefined) => rows.reduce((total, row) => total + (of(row) ?? 0), 0);
+  return {
+    decisions: { open: sum((r) => r.counts?.decisionsOpen), past: sum((r) => r.counts?.decisionsPastDecideBy), in: having((r) => r.counts?.decisionsOpen) },
+    risks: { attention: sum((r) => r.counts?.risksNeedAttention), known: rows.some((r) => r.counts?.risksOpen !== undefined), in: having((r) => r.counts?.risksNeedAttention) },
+  };
+}
+
+/** A project on the calendar they share. Its finish stands with its days, and one nobody manages says that in place of a status. */
+export function endOf(locale: Locale, today: string, row: Row, more: { open: Press; onAgain: () => void; note?: string | null }): ProjectEnd {
+  const shown = portfolioStatus(row);
+  const met = row.doneOn !== null;
+  const delivered = met || !row.deliveredOn ? null : deliveredOf({ status: 'not_started', deliveredOn: row.deliveredOn, deliveredTo: row.deliveredTo, dates: row.contract ? [row.contract] : [] });
+  return {
+    id: row.id,
+    name: row.name,
+    status: shown && row.status ? { stone: stateStone(shown), words: shown === 'finished' ? landsWords(locale, today).wentLive : projectStatusWord(locale, shown) } : null,
+    note: row.needsManager ? portfolioPageWords(locale).needs.noManager : (more.note ?? null),
+    start: row.startsOn,
+    due: row.contract ? { on: row.contract } : null,
+    delivered,
+    lands: met || delivered || row.needsManager ? null : { plan: null, pace: row.likely },
+    met,
+    metOn: row.doneOn,
+    open: more.open,
+    ...(row.figuresFailed ? { lost: { onAgain: more.onAgain } } : {}),
+  };
+}

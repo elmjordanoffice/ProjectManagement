@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { callDayWords, dayWords, headlines, isolate, personName } from '@almodeer/i18n';
 import type { CallAnswer, CallBrief as Call } from '@almodeer/domain';
-import { BackTo, Band, Brief, Col, Cols, LargeThing, Loading, Locked, MessageButton, NotLoaded, NotShared, Pile, useInFrame, useLook, usePage, Words, type Way } from '../../kit';
+import { BackTo, Band, Brief, Col, Cols, LargeThing, Loading, Locked, MessageButton, NotLoaded, Pile, useInFrame, useLook, usePage, Words, type Way } from '../../kit';
 import { Quiet } from '../../kit/look';
 import { isManagerRole } from '../../commitments/data';
+import { NoPage } from '../../shell/NoPage';
 import { useSession, type ProjectSummary } from '../../state/session';
 import { lookFamily } from '../../theme/fonts';
 import { DayProvider, useDayPage } from '../day';
@@ -40,8 +41,7 @@ export function CallBrief() {
 /** The same words to whoever it isn't for, as for a page that isn't there. */
 export function NotYours({ name }: { name: string }) {
   const back = useToToday();
-  useInFrame({ name, back: { words: back.words, href: back.href! } });
-  return <Brief name={name} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
+  return <NoPage name={name} back={{ words: back.words, href: back.href! }} />;
 }
 
 function ForManagers({ project }: { project: ProjectSummary }) {

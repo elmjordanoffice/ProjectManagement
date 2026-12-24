@@ -134,6 +134,29 @@ describe('rehearsing QPP with Deputy (gate items 15 to 17)', () => {
     expect((await s.owner.query('select title from register_entry where id = $1', [fromSign.riskId])).rows[0]!.title).toMatch(/^Clause 4\.3 and Annex B, M4 give Release for user acceptance testing two dates/);
   });
 
+  it('gives an answer back to whoever gave it, the same day: what it replaced returns, and the draft risk it made is set aside', async () => {
+    const [design, , testing] = (await room()).ways;
+    const back = (who: 'layla' | 'hana' | 'yousef' | 'omar' | 'salma' | 'rami', itemId: string) => s.api(who).rehearsal.takeBackAnswer.mutate({ itemId }).catch((e: unknown) => `${code(e)} ${message(e)}`);
+    const state = async (risk: string | null) => (await s.owner.query<{ state: string }>('select state from register_entry where id = $1', [risk])).rows[0]?.state;
+    // Hana's is hers, and Layla's is Layla's; those who don't manage the project don't learn that there is one.
+    expect([design!.answer?.mayTakeBack, testing!.answer?.mayTakeBack]).toEqual([true, false]);
+    expect(await back('layla', testing!.id)).toBe('BAD_REQUEST noLongerValid');
+    for (const who of ['yousef', 'omar', 'salma', 'rami'] as const) expect([who, await back(who, design!.id)]).toEqual([who, 'NOT_FOUND notFound']);
+    // Layla answers over Hana, and takes that back: Hana's answer stands again as she gave it.
+    await layla().rehearsal.answer.mutate({ itemId: testing!.id, answer: 'risk', language: 'en' });
+    const over = (await room()).ways[2]!.answer!;
+    expect(over).toMatchObject({ answer: 'risk', by: 'Layla Haddad', mayTakeBack: true });
+    await layla().rehearsal.takeBackAnswer.mutate({ itemId: testing!.id });
+    expect((await room()).ways[2]!.answer).toEqual(testing!.answer);
+    expect(await state(over.riskId)).toBe('set_aside');
+    // Once the draft was changed or confirmed it stands on its own, and so does the answer that made it.
+    const { riskId } = design!.answer!;
+    await s.owner.query("update register_entry set title = title || '.' where id = $1", [riskId]);
+    expect((await room()).ways[0]!.answer!.mayTakeBack).toBe(false);
+    expect(await back('layla', design!.id)).toBe('BAD_REQUEST noLongerValid');
+    expect(await state(riskId)).toBe('draft');
+  });
+
   it('keeps the scenario "Try it in What if…" opened once a manager saves it, and the answer when the scenario is removed', async () => {
     const hosting = (await room()).ways[1]!;
     expect(hosting.answer).toMatchObject({ answer: 'tried', scenarioId: null });

@@ -1,3 +1,3 @@
-import RisksScreen from '../../../src/registers/RisksScreen';
+import { RisksPage } from '../../../src/registers/log/RisksPage';
 
-export default RisksScreen;
+export default RisksPage;

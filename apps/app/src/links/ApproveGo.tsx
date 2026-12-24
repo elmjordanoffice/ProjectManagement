@@ -1,0 +1,44 @@
+import { View } from 'react-native';
+import { Go, NotSaved, useLook, Words, type Press } from '../kit';
+import { OnFoot } from '../kit/sheet';
+
+interface ApproveGoProps {
+  /** Who approves it, in words, where the reader may not. */
+  waits: string | null;
+  /** What must be settled first: how much of it, and the way to the first. */
+  settle: { words: string; to: Press } | null;
+  /** Said beside it while Deputy still writes: what would be approved isn't there to read yet. */
+  writing: string | null;
+  words: { approve: string; approving: string };
+  approve: { isPending: boolean; error: unknown };
+  why: (error: unknown) => string | undefined;
+  onApprove: () => void;
+}
+
+/** The one action of a draft: what must be settled first, one after the other, and then approving it. */
+export function ApproveGo({ waits, settle, writing, words, approve, why, onApprove }: ApproveGoProps) {
+  const wide = useLook().layout === 'phone';
+  if (waits) {
+    const said = (
+      <Words as="note" tone="mute">
+        {waits}
+      </Words>
+    );
+    return wide ? <OnFoot>{said}</OnFoot> : said;
+  }
+  if (settle)
+    return (
+      <Go wide={wide} landing="approve" {...settle.to}>
+        {settle.words}
+      </Go>
+    );
+  const failed = approve.error ? <NotSaved error={approve.error} why={why(approve.error)} /> : null;
+  return (
+    <View style={wide ? { rowGap: 10 } : { flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: 14 }}>
+      {failed && wide ? <OnFoot message>{failed}</OnFoot> : failed}
+      <Go wide={wide} landing="approve" waiting={approve.isPending} notYet={writing} onPress={onApprove}>
+        {approve.isPending ? words.approving : words.approve}
+      </Go>
+    </View>
+  );
+}

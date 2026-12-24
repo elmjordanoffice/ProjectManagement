@@ -1,0 +1,50 @@
+import type { Locale } from '@almodeer/i18n';
+import type { ChangePage } from '../../../money/data';
+import type { ExportAsked } from '../../ExportPanel';
+import type { Asker, RequestInput } from '../contract';
+import type { ScopeEdge } from '../compose';
+
+/** One request as its page is handed it, so that it can be looked at without a server. */
+
+export type RequestDocument = NonNullable<ChangePage['document']>;
+export type RequestDecision = ChangePage['decisions'][number];
+
+export interface ChangeSeen {
+  page: ChangePage;
+  /** The project is archived: everything is read and nothing changed. */
+  readOnly: boolean;
+  /** What a request is weighed against: the paper that is missing, and the clauses a request follows. */
+  edge: ScopeEdge;
+  askers: readonly Asker[];
+  /** The language its change request is shown in. */
+  language: Locale;
+  /** Where the work runs in sprints: whether an accepted request can join the backlog, or the item that it became. */
+  backlog: { canAdd: boolean; added: { id: string; name: string } | null } | null;
+  /** The signed copy that is kept beside its change request, and whether one can be added. */
+  signed: { fileId: string | null; canAttach: boolean };
+}
+
+export type SharedWith = 'team' | 'sponsor' | 'observer';
+export type Ending = 'signed' | 'declined' | 'withdrawn';
+
+/** What its buttons do. Each is done when it resolves, with the page read again. */
+export interface ChangeActs {
+  reword: (input: Omit<RequestInput, 'origin'>) => Promise<void>;
+  setAssessBy: (day: string) => Promise<void>;
+  askDeputy: () => Promise<void>;
+  answer: (optionId: string, reason: string) => Promise<void>;
+  /** The client answered: another answer takes the place of this one. */
+  answerAgain: () => Promise<void>;
+  toBacklog: () => Promise<void>;
+  /** Writes the change request again after it was cancelled. */
+  compose: () => Promise<void>;
+  write: (input: { change: string; effects: RequestDocument['effects'] }) => Promise<void>;
+  approve: () => Promise<void>;
+  reopen: () => Promise<void>;
+  cancel: () => Promise<void>;
+  sent: (input: { on: string; share: readonly SharedWith[] }) => Promise<void>;
+  ended: (input: { outcome: Ending; on: string }) => Promise<void>;
+  file: (asked: ExportAsked) => Promise<{ url: string }>;
+  copy: () => Promise<void>;
+  read: (language: Locale) => void;
+}

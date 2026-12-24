@@ -25,21 +25,22 @@ interface Form<T> {
 
 /** A part of the slip line by itself. It bends with the whole one, by the same clock. */
 function Bent<T extends { height: number }>({ hand, said, form }: { hand: SlipHand; said: string; form: Form<T> }): ReactNode {
-  const { days, shown, key, plans } = hand;
-  const { from, to, along, clock, told } = useBend(days, shown);
+  const { key, plans } = hand;
   const lay = useCallback(
     (room: PenRoom, pen: Pen<SlipPiece>) => {
       const frame = form.lay(hand, room, pen);
-      return { frame, words: plans.map((_, plan) => form.words(frame, hand, plan, pen)) };
+      return { of: hand, frame, words: plans.map((_, plan) => form.words(frame, hand, plan, pen)) };
     },
     [form, hand, plans],
   );
   const write = useCallback((piece: SlipPiece) => <SlipWords piece={piece} of={hand} />, [hand]);
   const { onLayout, laid, unseen } = useLaid(lay, write, key);
+  const drawn = laid?.of ?? hand;
+  const { from, to, along, clock, told } = useBend(drawn.days, drawn.shown);
   const frame = laid?.frame ?? null;
   const marksOf = form.marks;
   const marks = useDerivedValue(() => (frame ? marksOf(frame, slipBetween(from.get(), to.get(), along.get())) : noMarks()));
-  const still = useMemo(() => (frame ? form.still(frame, hand) : null), [form, frame, hand]);
+  const still = useMemo(() => (frame ? form.still(frame, drawn) : null), [form, frame, drawn]);
   return (
     <View onLayout={onLayout}>
       <ClockProvider value={clock}>
@@ -56,7 +57,7 @@ function Bent<T extends { height: number }>({ hand, said, form }: { hand: SlipHa
                 <Travelling marks={marks} of={SLIP_LAYERS.lands} />
               </>
             ) : null,
-            labels: laid ? laid.words[told]!.map((label) => labelled(hand, label)) : [],
+            labels: laid ? laid.words[told]!.map((label) => labelled(drawn, label)) : [],
           })}
         />
       </ClockProvider>

@@ -1,6 +1,6 @@
-import { AccountSettings } from '../../../src/settings/AccountSettings';
+import { Settings } from '../../../src/settings/SettingsPage';
 
-/** The person's own Settings, from the account menu. */
+/** The person's own settings, from the account menu. */
 export default function SettingsRoute() {
-  return <AccountSettings />;
+  return <Settings view="yours" />;
 }

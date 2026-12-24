@@ -14,7 +14,7 @@
  * a read with nothing changed since the row was recorded schedules nothing and writes nothing.
  */
 import { createHash } from 'node:crypto';
-import { assessAgileReadiness, assessReadiness, buildCommitments, portfolioFigures, type ReadinessEvidence, type ReadinessMarkStatus, type Stage } from '@almodeer/domain';
+import { assessAgileReadiness, assessReadiness, buildCommitments, portfolioFigures, PORTFOLIO_FIGURE_KEYS, type ReadinessEvidence, type ReadinessMarkStatus, type Stage } from '@almodeer/domain';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { commitmentTasks, flowCommitmentTasks } from '../commitments/load';
 import { computePlan, readPlan, todayIn } from '../plan/snapshot';
@@ -78,6 +78,8 @@ async function readSources(tx: Tx, projectId: string, managerId: string, day: st
   ).rows;
   const read = {
     day,
+    // What is counted: figures recorded before a count was added are worked out again.
+    counted: PORTFOLIO_FIGURE_KEYS,
     plan,
     // Kept by milestone in the plan, a map, which this digest would not read.
     delivered: plan ? [...plan.delivered] : null,

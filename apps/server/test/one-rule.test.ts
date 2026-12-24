@@ -1,6 +1,6 @@
 /**
  * One rule for what is late, met and done (docs/architecture.md section 3.19): the Schedule, the commitments, the
- * contract's calendar, the sponsor's home, a report and the client's own page say the same of a milestone, on the
+ * contract's calendar, the sponsor's home, a report and the client's own page, which never says late, say the same of a milestone, on the
  * seed's projects as they are played, with the day pinned to Wednesday 10 March 2027.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ beforeAll(async () => {
 }, 900_000);
 afterAll(async () => p?.close());
 
-/** What each page says of one milestone of the patient portal. */
+/** What each page says of one milestone of the patient portal. The client is told when it is due and when it was done, and never that it is late. */
 async function everyPage(name: string) {
   const projectId = p.ids.qpp;
   const layla = p.api('layla');
@@ -25,7 +25,8 @@ async function everyPage(name: string) {
   const sponsor = (await p.api('omar').sponsor.home.query({ projectId })).milestones.find((m) => m.name === name)!;
   const client = (await p.api('salma').commitments.party.query({ projectId })).commitments.find((c) => c.taskId === task.id)!;
   return {
-    late: [task.late, team.tasks.find((t) => t.id === task.id)!.late, commitment.overdue, row.group === 'passed', sponsor.late, client.overdue],
+    late: [task.late, team.tasks.find((t) => t.id === task.id)!.late, commitment.overdue, row.group === 'passed', sponsor.late],
+    clientSaysLate: 'overdue' in client,
     done: [task.status === 'done', team.tasks.find((t) => t.id === task.id)!.status === 'done', commitment.kept, sponsor.done, client.kept],
     doneOn: [task.doneOn, commitment.doneOn, row.occurrence?.mark?.on ?? null, sponsor.doneOn, client.doneOn],
     due: [task.due, commitment.due, row.occurrence?.on, sponsor.due, client.due],
@@ -50,11 +51,12 @@ describe('a milestone the contract gives two dates', () => {
   it('is late on every page once the earlier has passed, though the earlier was entered second', async () => {
     const layla = p.api('layla');
     const before = await everyPage('Integration complete');
-    expect(before.late).toEqual([false, false, false, false, false, false]);
+    expect(before.late).toEqual([false, false, false, false, false]);
     const { version } = await layla.plan.updateTask.mutate({ taskId: before.task.id, version: before.task.version, altDeadline: { date: '2027-03-05', source: 'Clause 4.2' } });
     try {
       const after = await everyPage('Integration complete');
-      expect(after.late).toEqual([true, true, true, true, true, true]);
+      expect(after.late).toEqual([true, true, true, true, true]);
+      expect(after.clientSaysLate).toBe(false);
       expect(after.due).toEqual(Array(5).fill('2027-03-05'));
       expect(after.counts).toEqual({ late: before.counts.late + 1, missed: before.counts.missed + 1 });
       const client = (await p.api('salma').commitments.party.query({ projectId: p.ids.qpp })).commitments.find((c) => c.taskId === before.task.id)!;
@@ -74,15 +76,16 @@ describe('a milestone its party has accepted', () => {
     const layla = p.api('layla');
     const name = 'Solution design accepted';
     const open = await everyPage(name);
-    // Due 7 March and not done: late for the team and the sponsor, and for the client, whom we owe it.
-    expect(open.late).toEqual([true, true, true, true, true, true]);
+    // Due 7 March and not done: late for the team and the sponsor, and the client, whom we owe it, reads its date alone.
+    expect(open.late).toEqual([true, true, true, true, true]);
+    expect(open.clientSaysLate).toBe(false);
     expect(open.done).toEqual([false, false, false, false, false]);
     const { id, version } = await layla.acceptance.deliver.mutate({ taskId: open.task.id, deliveredOn: '2027-03-08', reviewRuleId: null, payFactId: null });
     expect((await everyPage(name)).done).toEqual([false, false, false, false, false]);
     await layla.acceptance.record.mutate({ id, version, answer: { kind: 'accepted', on: '2027-03-09', evidence: 'signed_form', note: null } });
     const met = await everyPage(name);
     expect(met.done).toEqual([true, true, true, true, true]);
-    expect(met.late).toEqual([false, false, false, false, false, false]);
+    expect(met.late).toEqual([false, false, false, false, false]);
     // Accepted the day after: that day is the client's, said beside it, and never when we were done (E164).
     expect(met.doneOn).toEqual(Array(5).fill('2027-03-08'));
     expect(met.counts).toEqual({ late: open.counts.late - 1, missed: open.counts.missed - 1 });

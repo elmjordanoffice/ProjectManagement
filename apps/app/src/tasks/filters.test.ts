@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { WORK_PARTS } from '@almodeer/charts';
 import type { Commitment } from '../commitments/data';
 import type { PlanSnapshot } from '../plan/data';
-import { workState } from '../overview/answers';
 import { visibleRows } from '../plan/visibleRows';
 import {
   activeCount,
@@ -198,7 +197,8 @@ describe('a part of the work bar opening the commitments list', () => {
 
   it('keeps exactly the commitments the part counts, for everyone and for the sponsor', () => {
     for (const dated of [false, true]) {
-      const counts = workState(commitments, today, dated).counts;
+      // The sponsor reads no owner's mark (will miss, at risk): those two count by their dates, on track.
+      const counts = dated ? { done: 4, onTrack: 4, late: 5, atRisk: 4 } : { done: 4, onTrack: 2, late: 5, atRisk: 6 };
       const facts = filterFacts(snapshot, new Set(), { today, dated });
       for (const part of WORK_PARTS) {
         const shown = commitments.filter((c) => keeps(facts.commitment(c), with_({ work: [part] }), today, week));
@@ -207,9 +207,6 @@ describe('a part of the work bar opening the commitments list', () => {
       const stuck = commitments.filter((c) => keeps(facts.commitment(c), with_({ work: ['late', 'atRisk'] }), today, week));
       expect(stuck.length).toBe(counts.late + counts.atRisk);
     }
-    expect(workState(commitments, today).counts).toEqual({ done: 4, onTrack: 2, late: 5, atRisk: 6, later: 3 });
-    // The sponsor reads no owner's mark (will miss, at risk): those two count by their dates, on track.
-    expect(workState(commitments, today, true).counts).toEqual({ done: 4, onTrack: 4, late: 5, atRisk: 4, later: 3 });
   });
 
   it('keeps no task that is not a commitment, and nothing that starts later', () => {

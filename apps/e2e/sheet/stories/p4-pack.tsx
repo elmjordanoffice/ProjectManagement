@@ -1,0 +1,112 @@
+import { PackLink } from '@/closure/paper/PackLink';
+import { PackPage } from '@/closure/paper/PackPage';
+import { PacksPage } from '@/closure/paper/PacksPage';
+import { pack, project, type Managed, type Shared } from '../answers/pack';
+import { as } from '../answers/reports';
+import { Refused, served, type Answers } from '../served';
+
+const { draft, approved, sent, accepted, toAnswer, answered } = pack;
+const page = (answers: Answers) => served({ at: '/report/stages/closure/c1', params: { id: 'c1' }, answers: { ...project, ...answers } }, () => <PackPage id="c1" />);
+const got = <P extends Managed | Shared>(of: P, over: Partial<P> = {}): Answers => ({ 'closurePack.get': { ...of, ...over } });
+const long = 'Nobody has trained the night staff of the second building yet, and the Arabic guide still lacks its last chapter.';
+const packs = (of: unknown, who: Answers = {}) => served({ at: '/report/stages/closure', answers: { ...project, ...who, 'closurePack.list': of } }, () => <PacksPage />);
+const packed = (number: number, state: Managed['state']) => ({ ...pack.list.packs[0]!, id: `c${number}`, number, state, reason: state === 'returned' ? long : null, outcomeOn: state === 'returned' ? '2027-03-08' : null, sentOn: state === 'draft' ? null : '2027-03-05' });
+const link = (answers: Answers) => served({ at: '/p/token', params: { token: 'token' }, outside: true, answers }, () => <PackLink token="token" />);
+const client = as({ myRole: 'client_rep' });
+const nothing = Object.fromEntries(Object.keys(draft.actions).map((k) => [k, false])) as Managed['actions'];
+const [guide, extra] = pack.offers.offers.filter((o) => !o.picked);
+/** Files that the client hasn't had, among the ones that go. */
+const added = [guide, extra].flatMap((o) => (o ? [{ ...draft.sheet.items[0]!, type: o.packType, id: o.id, title: o.title ?? '', kind: o.subKind ?? '', label: o.label, lifecycle: o.lifecycle, datedOn: o.datedOn, copyHeld: null } as Managed['sheet']['items'][number]] : []));
+const withNew: Partial<Managed> = { sheet: { ...draft.sheet, items: [...added, ...draft.sheet.items] }, covers: { ...draft.covers, ...pack.shelf }, flagged: added.map((i) => ({ id: i.id, kind: 'item', title: i.title })) as Managed['flagged'] };
+const stale = { documents: draft.documents.map((d) => ({ ...d, letter: { ...d.letter, handWritten: false, stale: true } })) } as Partial<Managed>;
+const line = (id: string, type: 'commitment' | 'change' | 'duty' | 'entry', text: string, on: string | null, flagged = false, out: string | null = null) => ({ id, type, text, on, flagged, out });
+const open = [
+  line('l1', 'commitment', 'Move the archive of old results to the new storage', '2027-04-15'),
+  line('l2', 'change', 'Change request 3: send results by text message', '2027-02-20'),
+  line('l3', 'duty', 'Keep a support line open on working days', '2027-10-28'),
+  line('l4', 'entry', 'Hosting approval took seven weeks, not ten working days.', null, true),
+] as unknown as Managed['sheet']['open'];
+const [payment, second] = draft.sheet.payments!;
+const [golive] = draft.sheet.milestones;
+
+/** The whole course of one pack: what is pressed is kept, as the server would. */
+const course = (): Answers => {
+  let at: Managed = draft;
+  const to = (next: Managed) => {
+    at = next;
+    return { ok: true, version: next.version };
+  };
+  return {
+    'closurePack.get': () => ({ ...at }),
+    'closurePack.setItems': ({ items }: { items: { id: string }[] }) => to({ ...at, version: at.version + 1, sheet: { ...at.sheet, items: at.sheet.items.filter((i) => items.some((x) => x.id === i.id)) } }),
+    'closurePack.approve': () => to(approved),
+    'closurePack.reopen': () => to(draft),
+    'closurePack.cancel': () => to({ ...draft, state: 'cancelled', actions: nothing }),
+    'closurePack.makeLink': { ok: true, linkId: 'l1', url: `https://almodeer.example/p/${'k'.repeat(43)}`, expiresOn: '2027-04-09' },
+    'closurePack.exportLink': { ok: true, url: '#' },
+    'closurePack.markSent': () => to(sent),
+    'closurePack.recordAnswer': () => to(accepted),
+  };
+};
+/** The client's representative answers it on the page. */
+const answers = (): Answers => {
+  let at: Shared = toAnswer;
+  return {
+    ...client,
+    'closurePack.get': () => ({ ...at }),
+    'closurePack.answer': ({ accept, reason }: { accept: boolean; reason: string | null }) => {
+      at = accept ? { ...answered, answer: { ...answered.answer!, reason } } : { ...toAnswer, state: 'returned', canAnswer: false, answer: { ...answered.answer!, outcome: 'declined', reason } };
+      return { ok: true };
+    },
+  };
+};
+
+export default {
+  draft: page(got(draft)),
+  /** Pressing goes all the way: settle, approve, take it, mark it as sent. */
+  course: page(course()),
+  /** Files the client never had, words written before the pack changed, and one of our own lessons under what is open. */
+  settle: page(got(draft, { ...withNew, ...stale, sheet: { ...withNew.sheet!, open }, flagged: [...withNew.flagged!, { id: 'l4', kind: 'entry', title: '' }] as Managed['flagged'] })),
+  /** Work, a request, a duty and an entry are open still; one payment came in, and one line was taken out. */
+  open: page(got(draft, { sheet: { ...draft.sheet, open: [...open!.slice(0, 3), line('l5', 'commitment', 'Hand over the spare reader', '2027-05-01', false, 'Hana Aziz')] as unknown as Managed['sheet']['open'], payments: [{ ...payment!, paidOn: '2026-04-12' }, second!] } })),
+  /** Every line of the payments was taken out. */
+  gone: page(got(draft, { sheet: { ...draft.sheet, payments: draft.sheet.payments!.map((p) => ({ ...p, out: 'Hana Aziz' })) } })),
+  /** Three milestones: on time, late by longer than days can be shown for, and one that isn't delivered. */
+  three: page(got(draft, { sheet: { ...draft.sheet, milestones: [{ ...golive!, id: 'm1', name: 'Design accepted', dueOn: '2026-05-01', doneOn: '2026-05-01', acceptance: { how: 'deemed', on: '2026-05-15', by: null, clause: '4.2' } }, { ...golive!, id: 'm2', dueOn: '2026-07-01', doneOn: '2026-10-28' }, { ...golive!, id: 'm3', name: 'Second building', done: false, doneOn: null, acceptance: { how: 'none', on: null, by: null, clause: null } }] as Managed['sheet']['milestones'] } })),
+  writing: page(got(draft, { letter: { deputy: true, drafting: true, failed: false } })),
+  off: page(got(draft, { letter: { deputy: false, drafting: false, failed: false } })),
+  empty: page({ ...got(draft, { sheet: { ...draft.sheet, items: [] }, covers: {} }), 'closurePack.offers': { ...pack.offers, offers: [] } }),
+  coManager: page({ ...as({ myRole: 'co_manager' }), ...got(draft, { actions: { ...nothing, edit: true } }) }),
+  approved: page(got(approved)),
+  approvedCo: page({ ...as({ myRole: 'co_manager' }), ...got(approved, { actions: nothing }) }),
+  stale: page(got(approved, { actions: { ...approved.actions, export: false, link: false, markSent: false } })),
+  sent: page({ ...got(sent), 'closurePack.links': pack.links }),
+  accepted: page(got(accepted)),
+  acceptedWith: page(got(accepted, { answer: { ...accepted.answer!, reason: long } })),
+  /** It came back on paper, and nobody has added the signed copy yet. */
+  signed: page(got(accepted, { state: 'signed', answer: { ...accepted.answer!, via: 'paper', by: null, role: null } as Managed['answer'], actions: { ...accepted.actions, attachCopy: true } })),
+  returned: page(got(accepted, { state: 'returned', answer: { ...accepted.answer!, outcome: 'declined', reason: long } as Managed['answer'], actions: { ...accepted.actions, prepareFrom: true } })),
+  /** The next pack, made from the one that came back, says what that was returned for. */
+  again: page({ ...got(draft, { number: 2, preparedFrom: 1 } as Partial<Managed>), 'closurePack.list': { ...pack.list, packs: [packed(2, 'draft'), packed(1, 'returned')] } }),
+  list: packs({ ...pack.list, parties: [...pack.list.parties, { id: 'p2', name: 'Masar Hosting' }], packs: [packed(3, 'sent'), packed(2, 'draft'), packed(1, 'returned')] }),
+  listDone: packs(pack.list),
+  listNone: packs({ ...pack.list, packs: [] }),
+  listShared: packs({ view: 'shared', parties: [], packs: [] }, client),
+  cancelled: page(got(draft, { state: 'cancelled', actions: nothing })),
+  archived: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }), ...got(sent, { archived: true, actions: { ...nothing, export: true } }) }),
+  /** Whoever answers it, and what they get once they did. */
+  toAnswer: page(answers()),
+  answered: page({ ...client, ...got(answered) }),
+  returnedReader: page({ ...client, ...got(answered, { state: 'returned', answer: { ...answered.answer!, outcome: 'declined', reason: long } as Shared['answer'] }) }),
+  /** Whoever it was shared with reads it, and answers nothing. */
+  sponsor: page({ ...as({ myRole: 'sponsor' }), ...got(toAnswer, { canAnswer: false, isParty: false, me: null }) }),
+  /** A file changed since, and another is gone. */
+  changed: page({ ...client, ...got(toAnswer, { items: toAnswer.items.map((i, n) => (n === 1 ? { ...i, state: 'changed' } : n === 4 ? { ...i, state: 'gone' } : i)) as Shared['items'] }) }),
+  link: link({ 'closurePack.openLink': pack.link, 'closurePack.linkFile': { url: '#' } }),
+  /** The day it asked for an answer by has passed. */
+  linkLate: link({ 'closurePack.openLink': { ...pack.link, today: '2027-04-02' } as typeof pack.link }),
+  linkGone: link({ 'closurePack.openLink': { available: false, organisation: 'Sarab Systems' } }),
+  loading: page({}),
+  notShared: page({ ...client, 'closurePack.get': new Refused('notFound', 404) }),
+  failed: page({ 'closurePack.get': new Refused('INTERNAL_SERVER_ERROR') }),
+};

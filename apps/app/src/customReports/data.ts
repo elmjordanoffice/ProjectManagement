@@ -8,7 +8,11 @@ import type { ProjectRole } from '@almodeer/domain';
 import type { ReportQueryDraft } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
+import { CUSTOM_PAGE } from '../reports/page/hrefs';
 import { useSession } from '../state/session';
+
+/** Where a kept report opens. */
+export const savedReportHref = (id: string) => `${CUSTOM_PAGE}/${id}`;
 
 export type SavedList = AppRouterOutputs['customReports']['saved'];
 export type SavedReport = SavedList['reports'][number];

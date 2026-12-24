@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router';
 import { aboutPassedDate, groupGaps, inRegister, type GapGroup, type GapRegister } from '@almodeer/domain';
 import { formatDate, formatNumber, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
+import { Unfolds } from '../kit/parts';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Divider, Icon, Press, Sheet, Skeleton, Text, TextField, useToast } from '../ui';
@@ -176,25 +177,23 @@ function OpenRow({ group, money, onDismiss, onFix, ownPage }: { group: GapGroup<
           {g.pastDate}
         </Text>
       ) : null}
-      {expanded && !single ? (
-        <View role="list" style={{ gap: space[2], paddingStart: space[3] }}>
-          {group.items.map((i) => (
-            <View role="listitem" key={i.key} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text variant="footnote" autoDirection>
-                  {gapLine(t.m, t.locale, i, money)}
+      <Unfolds open={expanded && !single} role="list" style={{ gap: space[2], paddingStart: space[3] }}>
+        {group.items.map((i) => (
+          <View role="listitem" key={i.key} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text variant="footnote" autoDirection>
+                {gapLine(t.m, t.locale, i, money)}
+              </Text>
+              {i.earlier ? (
+                <Text variant="caption" tone="muted" autoDirection>
+                  {interpolate(g.earlier, { name: i.earlier.by, date: formatDate(t.locale, i.earlier.on), reason: i.earlier.reason })}
                 </Text>
-                {i.earlier ? (
-                  <Text variant="caption" tone="muted" autoDirection>
-                    {interpolate(g.earlier, { name: i.earlier.by, date: formatDate(t.locale, i.earlier.on), reason: i.earlier.reason })}
-                  </Text>
-                ) : null}
-              </View>
-              <FixButton line={gapLine(t.m, t.locale, i, money)} onPress={() => onFix(i)} />
+              ) : null}
             </View>
-          ))}
-        </View>
-      ) : null}
+            <FixButton line={gapLine(t.m, t.locale, i, money)} onPress={() => onFix(i)} />
+          </View>
+        ))}
+      </Unfolds>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
         {/* On the register's own page the group opens here, each entry with its own fix: the page's address would lead nowhere. */}
         {single ? (
@@ -334,16 +333,14 @@ export function GapCheckList({ register, limit, showDismissed = true, onFix }: {
               {`${g.dismissedTitle} · ${formatNumber(t.locale, dismissed.length)}`}
             </Text>
           )}
-          {dismissedOpen ? (
-            <View role="list" aria-label={g.dismissedTitle}>
-              {dismissed.map((item, i) => (
-                <View key={`${item.check}-${item.key}`} role="listitem">
-                  {i > 0 ? <Divider /> : null}
-                  <DismissedRow item={item} money={money} />
-                </View>
-              ))}
-            </View>
-          ) : null}
+          <Unfolds open={dismissedOpen} role="list" aria-label={g.dismissedTitle}>
+            {dismissed.map((item, i) => (
+              <View key={`${item.check}-${item.key}`} role="listitem">
+                {i > 0 ? <Divider /> : null}
+                <DismissedRow item={item} money={money} />
+              </View>
+            ))}
+          </Unfolds>
         </View>
       ) : null}
       <DismissSheet group={dismissing} money={money} onClose={() => setDismissing(null)} />

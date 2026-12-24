@@ -1,0 +1,102 @@
+import { View } from 'react-native';
+import { SHARINGS, type MeasureField } from '@almodeer/domain';
+import { benefitName, benefitOften, benefitPlain, benefitPageWords, formatNumber, interpolate, isolateName, slipDay, type SlipReader } from '@almodeer/i18n';
+import type { ReactNode } from 'react';
+import { Lines, Row, Rows, Second, Tile, TileActs, Words } from '../kit';
+import { useStacked } from '../kit/parts/Rows';
+import { Clause } from '../registers/clauses';
+import { settingsOf } from './compose';
+import type { BenefitSeen } from './contract';
+
+/** How a benefit is measured, and who said so. */
+export function Measured({ seen: { benefit, measureSet, archivedOn }, at, onChange }: { seen: BenefitSeen; at: SlipReader; onChange: (() => void) | undefined }) {
+  const { locale } = at;
+  const { measure: w, written } = benefitPageWords(locale);
+  const stacked = useStacked();
+  const { measure, start, startedOn } = benefit;
+  const { usual, apart } = settingsOf(measureSet);
+  const setAt = ({ on, by }: { on: string; by: string | null }, says = w.setOn) => [interpolate(says, { date: slipDay(at, on) }), by && isolateName(locale, by)].filter(Boolean).join(' · ');
+  const again = (field: MeasureField) => apart.find((one) => one.field === field);
+  // The target and the decimals are read on the drawing; they stand here too once someone set them again.
+  const facts: { name: string; field: MeasureField; says: string | null | undefined }[] = [
+    { name: w.counted, field: 'unit', says: measure.unit },
+    { name: w.better, field: 'better', says: measure.better && w.ways[measure.better] },
+    { name: w.from, field: 'valuesFrom', says: measure.valuesFrom },
+    { name: w.every, field: again('measureFrom') ? 'measureFrom' : 'every', says: benefitOften(at, measure.every, start, startedOn) },
+    { name: written.target, field: 'targetValue', says: again('targetValue') && measure.targetValue !== undefined ? benefitPlain(locale, measure.targetValue, measure) : null },
+    { name: w.form.decimals, field: 'decimals', says: again('decimals') && measure.decimals !== undefined ? formatNumber(locale, measure.decimals) : null },
+  ];
+  const told = facts.filter(({ says }) => says);
+  return (
+    <Tile name={w.title}>
+      <View style={{ marginTop: 4, gap: 14 }}>
+        {told.length ? (
+          <Rows label={w.title}>
+            {told.map(({ name, field, says }) => {
+              const by = again(field);
+              return <Row key={field} plain name={<>{name}</>} note={by ? setAt(by) : undefined} end={<Words as="note" record="whole" align={stacked ? 'start' : 'end'}>{says}</Words>} />;
+            })}
+          </Rows>
+        ) : null}
+        {benefit.measureReady ? null : <Words tone="mute">{w.notSet}</Words>}
+        {usual ? (
+          <Words as="note" tone="mute">
+            {setAt(usual, apart.length ? w.restSet : w.setOn)}
+          </Words>
+        ) : null}
+        {archivedOn ? (
+          <Words as="note" tone="mute">
+            {w.frozen}
+          </Words>
+        ) : null}
+      </View>
+      {onChange ? (
+        <TileActs>
+          <Second onPress={onChange}>{told.length ? w.change : w.set}</Second>
+        </TileActs>
+      ) : null}
+    </Tile>
+  );
+}
+
+/** The benefit in the words somebody wrote or the contract holds, with the clause that says so. */
+export function Written({ seen: { benefit, entry, written, manages }, at, children }: { seen: BenefitSeen; at: SlipReader; /** What its words still lack. */ children: ReactNode }) {
+  const { locale } = at;
+  const { written: w, form } = benefitPageWords(locale);
+  const { words, targetDate, sharing, refs } = benefit;
+  const said = [
+    { name: w.target, words: words.target },
+    { name: w.starting, words: words.startingValue },
+    { name: w.by, words: targetDate && slipDay(at, targetDate) },
+  ].filter((one) => one.words);
+  if (!said.length && !entry?.description && !manages) return null;
+  return (
+    <Tile name={w.title}>
+      <View style={{ marginTop: 6, gap: 14 }}>
+        {entry?.description ? <Words record="whole">{entry.description}</Words> : null}
+        {said.map((one) => (
+          <View key={one.name}>
+            <Words as="note" tone="mute">
+              {one.name}
+            </Words>
+            <Words record="whole">{benefitName(one.words!)}</Words>
+          </View>
+        ))}
+        {written.length ? (
+          <Words as="note">
+            {written.map((clause, i) => (
+              <Clause key={`${clause.passageId}:${i}`} at={clause} first={i === 0} />
+            ))}
+          </Words>
+        ) : null}
+        {refs.length ? <Lines of={refs.map((name) => isolateName(locale, name))} /> : null}
+        {manages ? (
+          <Words as="note" tone="mute">
+            {`${form.sharing}: ${sharing === SHARINGS[0] ? form.inside : form.outside}`}
+          </Words>
+        ) : null}
+        {children}
+      </View>
+    </Tile>
+  );
+}

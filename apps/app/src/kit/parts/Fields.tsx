@@ -23,7 +23,7 @@ const KINDS: Record<NonNullable<FieldProps['kind']>, TextInputProps> = {
 };
 
 /** Something to write in: its label over it, and under it help, or what is wrong and how to put it right. What was typed always stays. */
-export function Field({ label, value, onChange, onSubmit, kind = 'text', placeholder, help, error, end, unlabelled = false, focused = false, onLeave }: FieldProps) {
+export function Field({ label, beside, value, onChange, onSubmit, kind = 'text', low = false, placeholder, help, error, end, unlabelled = false, focused = false, onLeave, grows = false }: FieldProps) {
   const { c, dir, rtl, focusRing, letters, scale } = useLook();
   const [on, setOn] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -32,6 +32,7 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
   // A figure and an address read from the left in both languages; other words by the language they are typed in.
   const ltr = kind === 'number' || kind === 'email' || kind === 'password' || (value !== '' && textDirection(value, dir) === 'ltr');
   const lines = kind === 'lines';
+  const wraps = lines || grows;
   const text = letters('body');
   // Words that are already there are gone on with, as on a phone: a browser puts the caret before them.
   const goesOn = focused && lines;
@@ -43,11 +44,14 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
   return (
     <View style={{ alignSelf: 'stretch' }}>
       {unlabelled ? null : (
-        // A press on the label goes to the field. A screen reader hears it as the field's own name.
-        <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()} style={{ marginBottom: 6 }}>
-          <Words as="note" weight="600">
-            {label}
-          </Words>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8, marginBottom: 6 }}>
+          {/* A press on the label goes to the field. A screen reader hears it as the field's own name. */}
+          <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={() => input.current?.focus()}>
+            <Words as="note" weight="600">
+              {label}
+            </Words>
+          </View>
+          {beside}
         </View>
       )}
       <View
@@ -60,9 +64,12 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
         <TextInput
           ref={input}
           value={value}
-          onChangeText={onChange}
+          onChangeText={grows ? (words) => onChange(words.replace(/\s*\n\s*/g, ' ')) : onChange}
           onSubmitEditing={onSubmit}
-          submitBehavior={lines ? 'newline' : 'submit'}
+          submitBehavior={lines ? 'newline' : grows ? 'blurAndSubmit' : 'submit'}
+          blurOnSubmit={grows || undefined}
+          multiline={grows}
+          rows={grows ? 1 : undefined}
           enterKeyHint={!lines && onSubmit ? 'done' : undefined}
           autoFocus={focused}
           onFocus={() => setOn(true)}
@@ -76,12 +83,13 @@ export function Field({ label, value, onChange, onSubmit, kind = 'text', placeho
           aria-label={label}
           accessibilityHint={[unit ? (end as string) : null, error ?? help].filter(Boolean).join('. ') || undefined}
           {...KINDS[kind]}
+          numberOfLines={lines && low ? 1 : undefined}
           {...domProps({ 'aria-describedby': [unit, error || help ? under : null].filter(Boolean).join(' ') || undefined, 'aria-invalid': error ? true : undefined, dir: ltr ? 'ltr' : dir })}
           style={[
             text,
-            { flex: 1, minWidth: 0, color: c.ink, paddingVertical: lines ? 12 : 0, textAlign: rtl ? 'right' : 'left', writingDirection: ltr ? 'ltr' : dir, fontVariant: kind === 'number' ? ['tabular-nums'] : undefined },
-            lines ? { minHeight: text.lineHeight * 3 + 24, textAlignVertical: 'top' } : { minHeight: 48 },
-            web({ outlineStyle: 'none', resize: 'none', fieldSizing: lines ? 'content' : undefined }),
+            { flex: 1, minWidth: 0, color: c.ink, paddingVertical: wraps ? 12 : 0, textAlign: rtl ? 'right' : 'left', writingDirection: ltr ? 'ltr' : dir, fontVariant: kind === 'number' ? ['tabular-nums'] : undefined },
+            lines ? { minHeight: text.lineHeight * (low ? 1 : 3) + 24, textAlignVertical: 'top' } : { minHeight: 48 },
+            web({ outlineStyle: 'none', resize: 'none', fieldSizing: wraps ? 'content' : undefined }),
           ]}
         />
         {unit ? (

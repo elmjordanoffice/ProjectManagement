@@ -14,12 +14,12 @@ import { Digits } from './Figure';
 import { useTileRoom } from './Tile';
 
 /** The lead tile's figure and the sentence it begins. It is the tile's heading, read as one: "19 commitments wait on two late tasks". */
-export function LeadLine({ figure, words }: LeadLineProps) {
+export function LeadLine({ figure, unit, words }: LeadLineProps) {
   const { layout, scale } = useLook();
   const room = useTileRoom();
   const phone = layout === 'phone';
-  // Larger words than the line beside the figure can hold go under it.
-  const under = !!figure && room.width / Math.min(scale, FIGURE_GROWS * 1.2) < 270;
+  // Larger words than the line beside the figure can hold go under it, as a sum's do.
+  const under = !!figure && (!!unit || room.width / Math.min(scale, FIGURE_GROWS * 1.2) < 270);
   return (
     <View
       role="heading"
@@ -27,10 +27,22 @@ export function LeadLine({ figure, words }: LeadLineProps) {
       {...domProps({ 'aria-level': 2 })}
       style={{ flexDirection: under ? 'column' : 'row', alignItems: under ? 'flex-start' : 'center', columnGap: phone ? 14 : 18, rowGap: 8 }}
     >
-      {figure ? <Digits size="lead">{figure}</Digits> : null}
-      <Words as="lead" weight="500" balance style={{ flexShrink: 1, maxWidth: figure ? 290 * Math.max(1, scale) : 560 }}>
+      {figure && unit ? <LeadSum value={figure} unit={unit} /> : figure ? <Digits size="lead">{figure}</Digits> : null}
+      <Words as="lead" weight="500" balance style={{ flexShrink: 1, maxWidth: figure && !unit ? 290 * Math.max(1, scale) : 560 }}>
         {words}
       </Words>
+    </View>
+  );
+}
+
+/** The currency stands small at the sum's start. Both are in the heading's one sentence, so neither is heard apart. */
+function LeadSum({ value, unit }: { value: string; unit: string }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', columnGap: 10, maxWidth: '100%' }}>
+      <Words weight="500" tone="mute" style={{ marginTop: 6 }}>
+        {unit}
+      </Words>
+      <Digits size="lead">{value}</Digits>
     </View>
   );
 }
@@ -56,7 +68,7 @@ export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   );
 }
 
-function Late({ row: { who, name, days, late, note, open }, wide }: { row: LateRow; wide: boolean }) {
+function Late({ row: { who, name, days, late, note, since, open }, wide }: { row: LateRow; wide: boolean }) {
   const { layout, locale } = useLook();
   const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: layout === 'phone' ? 9 : 13 } as const;
   const inside = (
@@ -75,6 +87,7 @@ function Late({ row: { who, name, days, late, note, open }, wide }: { row: LateR
               {late}
             </Words>
           )}
+          {since ? ` · ${since}` : null}
         </Words>
       </View>
       {wide && late ? <DayTicks days={days} /> : null}
@@ -126,11 +139,17 @@ export function LeadFoot({ children, behind }: LeadFootProps) {
 
 const OVER = 5;
 
-function Behind({ people, more, words }: NonNullable<LeadFootProps['behind']>) {
+function Behind({ people = [], more, words }: NonNullable<LeadFootProps['behind']>) {
   const { c, letters } = useLook();
   const ground = useGround();
   // The line of the tile's own colour that keeps two faces apart where one stands over the other.
   const apart = { borderRadius: 20, boxShadow: `0px 0px 0px 2px ${ground}` } as const;
+  if (!people.length && !more)
+    return (
+      <Words tone="mute" balance>
+        {words}
+      </Words>
+    );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View aria-hidden style={{ flexDirection: 'row' }}>

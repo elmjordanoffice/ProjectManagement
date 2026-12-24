@@ -48,53 +48,56 @@ test('the project manager opens Project settings from the project’s name, chan
     await page.getByRole('button', { name: /^Qamar patient portal/ }).click();
     await page.getByRole('menuitem', { name: 'Settings of this project' }).click();
     await expect(page).toHaveURL(/\/settings\/project$/);
-    await expect(heading(page, 'Project settings')).toBeVisible();
-    await expect(page).toHaveTitle('Project settings · Qamar patient portal · Almodeer');
+    await expect(heading(page, 'Settings')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Whose settings' }).getByRole('button', { name: 'Qamar patient portal' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page).toHaveTitle('Settings · Qamar patient portal · Almodeer');
 
-    const details = page.getByTestId('settings-details');
-    const name = details.getByRole('textbox', { name: 'Project name' });
+    const details = page.getByRole('region', { name: 'Details' });
+    const name = details.getByRole('textbox', { name: 'Name' });
     await expect(name).toHaveValue('Qamar patient portal');
     await expect(details.getByRole('textbox', { name: 'Client' })).toHaveValue('Qamar Health Cluster');
-    // How the work runs has its own card in place of the approach field: the project reads as Step by step (docs/delivery-and-agile.md section 3.3).
-    const approach = page.getByTestId('settings-how-the-work-runs');
+    // Until a way of working is chosen the project reads as Step by step (docs/delivery-and-agile.md section 3.3).
+    const approach = page.getByRole('region', { name: 'Way of working' });
     await expect(approach.getByText('Step by step', { exact: true })).toBeVisible();
     await expect(approach.getByText(/Not chosen yet, so the project reads as Step by step\./)).toBeVisible();
-    const save = details.getByRole('button', { name: 'Save details' });
-    // Nothing changed yet, so there is nothing to save.
-    await expect(save).toBeDisabled();
 
-    // A client's name can be changed, never removed: the form says so before the server would.
-    await details.getByRole('textbox', { name: 'Client' }).fill('');
-    await save.click();
-    await expect(details.getByText('The client needs a name. It can be changed, not removed.')).toBeVisible();
-    await details.getByRole('textbox', { name: 'Client' }).fill('Qamar Health Cluster');
+    // A client's name can be changed, never removed: the field says so before the server would.
+    const client = details.getByRole('textbox', { name: 'Client' });
+    await client.fill('');
+    await expect(details.getByText('The client needs a name. Until then it is still Qamar Health Cluster.')).toBeVisible();
+    await client.fill('Qamar Health Cluster');
 
-    // Changing the working days here first does not get in the way of saving the details after.
+    // There is no Save: a name is kept as its field is left, and says so under it, with the way back.
     await name.fill('Qamar patient portal, phase one');
-    const days = page.getByTestId('settings-working-days');
-    await expect(days.getByText('Sunday to Thursday')).toBeVisible();
-    await days.getByRole('button', { name: 'Change working days' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Working days' });
-    const holidays = sheet.getByRole('textbox', { name: 'Holidays' });
-    await holidays.fill([...calendar.holidays, '2027-09-23'].join('\n'));
-    await sheet.getByRole('button', { name: 'Save working days' }).click();
-    await expect(sheet).toHaveCount(0);
-    await expect(days.getByText(/holidays?, next on /)).toBeVisible();
-    // What was typed is still there.
-    await expect(name).toHaveValue('Qamar patient portal, phase one');
-    await save.click();
-    await expect(page.getByText('Project details saved.')).toBeVisible();
+    await name.press('Tab');
+    await expect(details.getByText('Saved', { exact: true })).toBeVisible();
     // The name above the page, the page's title and the server all have the new name.
     await expect(projectButton(page, 'Qamar patient portal, phase one')).toBeVisible();
-    await expect(page).toHaveTitle('Project settings · Qamar patient portal, phase one · Almodeer');
-    await expect(name).toHaveValue('Qamar patient portal, phase one');
-    await expect(save).toBeDisabled();
-    const saved = await trpc<{ name: string }>(page.request, 'projects.get', { projectId: DEMO.project }, 'query');
-    expect(saved.name).toBe('Qamar patient portal, phase one');
+    await expect(page).toHaveTitle('Settings · Qamar patient portal, phase one · Almodeer');
+    const called = async () => (await trpc<{ name: string }>(page.request, 'projects.get', { projectId: DEMO.project }, 'query')).name;
+    expect(await called()).toBe('Qamar patient portal, phase one');
+    await details.getByRole('button', { name: /^Undo/ }).click();
+    await expect(name).toHaveValue('Qamar patient portal');
+    await expect.poll(called).toBe('Qamar patient portal');
+
+    // A holiday says what it moves before anything is saved, and can be undone.
+    const days = page.getByRole('region', { name: 'Working days' });
+    await expect(days.getByRole('button', { name: 'Thursday' })).toHaveAttribute('aria-pressed', 'true');
+    await days.getByRole('button', { name: 'Add a holiday' }).click();
+    const holiday = days.getByRole('group', { name: 'Add a holiday' });
+    await holiday.getByRole('textbox', { name: 'First day off' }).fill('23 March 2027');
+    await expect(holiday.getByText('What it moves')).toBeVisible();
+    const kept = async () => (await calendarOf(page.request)).holidays;
+    expect(await kept()).toEqual(calendar.holidays);
+    await holiday.getByRole('button', { name: 'Add the holiday' }).click();
+    await expect(days.getByText('The holiday is added')).toBeVisible();
+    expect(await kept()).toContain('2027-03-23');
+    await days.getByRole('button', { name: /^Undo/ }).click();
+    await expect.poll(kept).toEqual(calendar.holidays);
 
     // Deputy's authority is shown, not chosen.
-    const deputy = page.getByTestId('settings-deputy');
-    await expect(deputy.getByText('Suggest only (the default)')).toBeVisible();
+    const deputy = page.getByRole('region', { name: 'What Deputy may do' });
+    await expect(deputy.getByText('Suggest only', { exact: true })).toBeVisible();
     await expect(deputy.getByRole('radio')).toHaveCount(0);
     await noSeriousViolations(page);
   } finally {
@@ -115,20 +118,20 @@ test('search finds Project settings and Settings, the one way to language and ap
   await expect(page.getByRole('option', { name: /^Settings/ })).toBeVisible();
   await searchField(page).fill('working days');
   await page.getByRole('option', { name: /^Project settings/ }).click();
-  await expect(heading(page, 'Project settings')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Working days' })).toBeVisible();
 });
 
 test('the co-manager reads the details and changes the working days; a team member is not offered Project settings', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/today');
   await expect(page.getByRole('button', { name: /^Qamar patient portal/ })).toBeVisible();
   await page.goto('/settings/project');
-  await expect(heading(page, 'Project settings')).toBeVisible();
-  const details = page.getByTestId('settings-details');
+  await expect(heading(page, 'Settings')).toBeVisible();
+  const details = page.getByRole('region', { name: 'Details' });
   await expect(details.getByText('Qamar Health Cluster')).toBeVisible();
   await expect(details.getByRole('textbox')).toHaveCount(0);
-  await expect(details.getByRole('button', { name: 'Save details' })).toHaveCount(0);
-  await expect(details.getByText('Only the project manager changes the project’s details.')).toBeVisible();
-  await expect(page.getByTestId('settings-working-days').getByRole('button', { name: 'Change working days' })).toBeVisible();
+  await expect(details.getByText('Only the project manager changes them.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Dates' }).getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Working days' }).getByRole('button', { name: 'Add a holiday' })).toBeVisible();
   // The server refuses the co-manager too, so the page offering nothing is the truth.
   const { version } = await trpc<{ version: number }>(page.request, 'projects.get', { projectId: DEMO.project }, 'query');
   const refused = await page.request.post('/trpc/projects.updateDetails', {
@@ -158,8 +161,8 @@ test('on a phone the project’s name over Today’s title opens Project setting
   await signInAs(page, USERS.layla.email, '/today');
   await page.getByRole('button', { name: /^Qamar patient portal/ }).click();
   await page.getByRole('menuitem', { name: 'Settings of this project' }).click();
-  await expect(heading(page, 'Project settings')).toBeVisible();
-  await expect(page.getByTestId('settings-details').getByRole('textbox', { name: 'Project name' })).toBeVisible();
+  await expect(heading(page, 'Settings')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Details' }).getByRole('textbox', { name: 'Name' })).toBeVisible();
 });
 
 test('Settings opens from the account menu: the person changes their name, and finds the keyboard shortcuts', async ({ page, browser }) => {
@@ -178,18 +181,17 @@ test('Settings opens from the account menu: the person changes their name, and f
   const name = page.getByRole('textbox', { name: 'Name' });
   await expect(name).toHaveValue('Settings Name');
   await name.fill('   ');
-  await page.getByRole('button', { name: 'Save name' }).click();
-  await expect(page.getByText('Write your name.')).toBeVisible();
+  await expect(page.getByText('Write your name. Until then it is still Settings Name.')).toBeVisible();
   await name.fill('Noor Al-Harbi');
-  await page.getByRole('button', { name: 'Save name' }).click();
-  await expect(page.getByText('Name saved.')).toBeVisible();
+  await name.press('Tab');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Noor Al-Harbi/ })).toBeVisible();
   const me = await trpc<{ user: { name: string } }>(page.request, 'me.get', undefined, 'query');
   expect(me.user.name).toBe('Noor Al-Harbi');
 
   await expect(page.getByRole('radiogroup', { name: 'Language' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Appearance' })).toBeVisible();
-  await page.getByRole('button', { name: 'Show keyboard shortcuts' }).click();
+  await page.getByRole('button', { name: 'Every shortcut' }).click();
   await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
   await page.keyboard.press('Escape');
   await noSeriousViolations(page);

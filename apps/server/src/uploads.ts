@@ -81,7 +81,7 @@ export function fileRoutes({ env, db, files, session, orgHeader }: Deps) {
 
       const fileName = (file.name || 'document').split(/[\\/]/).pop()!.slice(0, 255);
       const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 200) : titleFromFileName(fileName);
-      // From the New project sheet: Deputy reads the documents once every one of them is parsed (docs/delivery-and-agile.md section 4.2).
+      // From the New project page: Deputy reads the documents once every one of them is parsed (docs/delivery-and-agile.md section 4.2).
       const parse = body.read === '1' ? JSON.stringify({ read: true }) : null;
       const stored = await files.put(orgId, bytes);
 

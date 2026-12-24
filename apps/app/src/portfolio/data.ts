@@ -4,7 +4,7 @@
  * both read from `portfolio.*`, which only the organisation's owners, admins and portfolio leads may.
  */
 import { useLocalSearchParams } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { APPROACH_CHOICES, SHOWN_STATUSES, STAGES, type ApproachChoice, type ShownStatus, type Stage } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useTRPC } from '../lib/trpc';
@@ -42,13 +42,13 @@ export function usePortfolioFilters(): PortfolioFilters {
   return filtersOf(useLocalSearchParams<Record<string, string>>());
 }
 
-/** The list, asked only for someone the portfolio is for, so no one else's page sends a request the server refuses. */
-export function usePortfolio(filters: PortfolioFilters, enabled: boolean) {
+/** The list. While another choice of projects is read, the last ones stay. */
+export function usePortfolio(filters: PortfolioFilters) {
   const trpc = useTRPC();
-  return useQuery(trpc.portfolio.list.queryOptions(Object.keys(filters).length > 0 ? filters : undefined, { enabled }));
+  return useQuery(trpc.portfolio.list.queryOptions(Object.keys(filters).length > 0 ? filters : undefined, { placeholderData: keepPreviousData }));
 }
 
-export function usePortfolioProject(projectId: string, enabled: boolean) {
+export function usePortfolioProject(projectId: string) {
   const trpc = useTRPC();
-  return useQuery(trpc.portfolio.project.queryOptions({ projectId }, { enabled: enabled && projectId.length > 0, retry: (count, error) => error.data?.code !== 'NOT_FOUND' && count < 2 }));
+  return useQuery(trpc.portfolio.project.queryOptions({ projectId }, { enabled: projectId.length > 0, retry: (count, error) => error.data?.code !== 'NOT_FOUND' && count < 2 }));
 }

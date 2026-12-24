@@ -28,6 +28,7 @@ const SIGNS = JSON.stringify([
   { key: 'holidays_missing', facts: { source: 'Clause 1.3', keyDate: '2027-09-26' }, sources: [{ kind: 'passage', id: null, label: 'Clause 1.3' }] },
 ]);
 
+const actAs = (q: Query, userId: string) => q("select set_config('app.user_id', $1, true)", [userId]);
 const count = async (q: Query, text: string, params: unknown[] = []) => Number((await q(text, params))[0]!.n);
 async function attempt(q: Query, text: string, params: unknown[] = []): Promise<string | null> {
   try {
@@ -89,6 +90,7 @@ describe('the rehearsal room’s tables', () => {
       expect(await attempt(q, "select app.start_rehearsal($1, '2027-03-10', false, 'en', '[]'::jsonb)", [P])).toBe('42501');
       expect(await attempt(q, "select app.answer_rehearsal($1, 'not_likely', 'Not here.', null, null, '2027-03-10')", [way])).toBe('42501');
       expect(await attempt(q, 'select app.rehearsal_scenario($1, $2)', [way, OTHER.scenario])).toBe('42501');
+      expect(await attempt(q, "select app.take_back_rehearsal_answer($1, '2027-03-10')", [way])).toBe('P0002');
       expect(
         await attempt(q, "insert into rehearsal (id, org_id, project_id, held_on, held_by, stage, before_work, deputy, ways_state) values (app.uuidv7(), $1, $2, '2027-03-10', $3, 'initiating', true, false, 'off')", [ORG, P, id]),
       ).toBe('42501');
@@ -110,6 +112,31 @@ describe('the rehearsal room’s tables', () => {
       // No one updates or deletes an answer directly.
       expect(await attempt(q, "update rehearsal_answer set reason = 'x' where way_id = $1", [way])).toBe('42501');
       expect(await attempt(q, 'delete from rehearsal_answer where way_id = $1', [way])).toBe('42501');
+    });
+  });
+
+  it('takes today’s answers back one after the other, each to what it replaced, and never yesterday’s', async () => {
+    await app.as(U.hana.id, ORG, async (q) => {
+      const says = async () => (await q('select answer, reason, answered_by, answered_on::text as on from rehearsal_answer where way_id = $1', [way]))[0] ?? null;
+      const answer = (kind: string, reason: string | null, on: string) => q('select app.answer_rehearsal($1, $2, $3, null, null, $4)', [way, kind, reason, on]);
+      const back = (on: string) => q('select app.take_back_rehearsal_answer($1, $2)', [way, on]);
+      await answer('covered', 'The review has its dates.', '2027-03-09');
+      const yesterday = await says();
+      await answer('tried', null, '2027-03-10');
+      await answer('not_likely', 'Two reviewers are named.', '2027-03-10');
+      await back('2027-03-10');
+      expect(await says()).toEqual({ answer: 'tried', reason: null, answered_by: U.hana.id, on: '2027-03-10' });
+      await back('2027-03-10');
+      expect(await says()).toEqual(yesterday);
+      expect(await attempt(q, "select app.take_back_rehearsal_answer($1, '2027-03-10')", [way])).toBe('22023');
+      // The other manager may answer over it, and can't take back what isn't theirs.
+      await actAs(q, U.layla.id);
+      expect(await attempt(q, "select app.take_back_rehearsal_answer($1, '2027-03-09')", [way])).toBe('22023');
+      // Everyone else is told what they'd be told if there were no answer.
+      for (const { id } of OTHERS) {
+        await actAs(q, id);
+        expect(await attempt(q, "select app.take_back_rehearsal_answer($1, '2027-03-09')", [way])).toBe('P0002');
+      }
     });
   });
 

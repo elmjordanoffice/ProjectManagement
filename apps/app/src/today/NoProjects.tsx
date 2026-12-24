@@ -1,13 +1,12 @@
 import { formatDate, headlines } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, PageHead, Tile, TilePage, useLook, useTilesInFrame, Words } from '../kit';
 import { useCreateAccess } from '../newProject/data';
-import { useShell } from '../shell/ShellContext';
+import { NEW_PROJECT } from '../shell/navOrder';
 import { spoken } from './says';
 
 /** Today for someone who is on no project yet: how the first one starts, for whoever may start it. */
 export function NoProjects() {
   const { layout, locale, m } = useLook();
-  const { openNewProject } = useShell();
   const creates = useCreateAccess().data?.canCreate === true;
   const now = new Date();
   const { title, noProjectsBody } = m.projects.newProject;
@@ -18,7 +17,7 @@ export function NoProjects() {
         <Tile tone="lead" size="full">
           <LeadLine words={noProjectsBody} />
           <LeadFoot>
-            <Go arrow wide={layout === 'phone'} onPress={openNewProject}>
+            <Go arrow wide={layout === 'phone'} href={NEW_PROJECT}>
               {title}
             </Go>
           </LeadFoot>

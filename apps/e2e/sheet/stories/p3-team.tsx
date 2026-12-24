@@ -1,0 +1,86 @@
+import { useEffect } from 'react';
+import { usePersonSheet } from '@/people/PersonSheet';
+import TablePage from '@/team/TablePage';
+import { TeamPage } from '@/team/TeamPage';
+import { deliverables, gaps, invitationFor, letters, nobodyYet, people, personOf, reads, type Reader } from '../answers/p3Team';
+import { finished } from '../answers/p3Risks';
+import { usePressed } from '../pressed';
+import { Refused, served, type Answers } from '../served';
+
+/** Team and roles, who does what, one person's panel and the invitation, as each person who may finds them. */
+interface Of {
+  who?: Reader;
+  params?: Record<string, string>;
+  press?: readonly RegExp[];
+  /** Whose panel stands open. */
+  person?: string;
+  over?: Answers;
+}
+const NONE: readonly RegExp[] = [];
+
+const page = ({ who = 'layla', params = {}, press = NONE, person, over }: Of = {}) =>
+  served({ at: '/plan/team', params, answers: { ...reads(who), ...over } }, function Page() {
+    const { open } = usePersonSheet();
+    useEffect(() => {
+      if (person) open(personOf(person).id);
+    }, [open]);
+    usePressed(press);
+    return <TeamPage />;
+  });
+const duties = (of: Of = {}) => page({ ...of, params: { view: 'responsibilities', ...of.params } });
+const table = ({ who = 'layla', over }: Of = {}) => served({ at: '/plan/team/table', answers: { ...reads(who), ...over } }, TablePage);
+
+const dana = personOf('Dana Yassin');
+const made: Answers = { 'invitations.list': [invitationFor(dana)] };
+const waiting: Answers = {
+  'invitations.list': [invitationFor(dana, { handedOn: new Date('2027-03-08T09:00:00Z') }), invitationFor({ email: 'nadia@qamar-health.example' }, { id: '01a2a6bf-0000-7000-8000-0000000000a2', orgRole: 'guest', projectRole: 'client_rep', partyId: people.parties.find((p) => p.kind === 'client')!.id, partyName: 'Qamar Health Cluster' })],
+};
+/** Everybody has an account, so nobody is left to invite. */
+const everyone: Answers = { 'projects.people': { parties: people.parties.map((p) => ({ ...p, people: p.people.map((x) => ({ ...x, hasAccount: true })) })) } };
+/** Two people answer for the handbook, and nobody for the training. */
+const unsettled: Answers = {
+  'matrix.letters': {
+    ...letters.layla,
+    letters: letters.layla.letters.filter((l) => !(l.subject === 'Training materials' && l.letter === 'A')).map((l) => (l.subject === 'Operations handbook' && l.letter === 'R' ? { ...l, letter: 'A' as const } : l)),
+  },
+  'gaps.list': { ...gaps, open: gaps.open.filter((g) => ['Training materials', 'Operations handbook'].includes(String(g.params['name']))) },
+};
+const drafts: Answers = { ...nobodyYet, 'matrix.letters': { ...letters.layla, letters: [], drafts: letters.layla.letters.slice(0, 6).map((l) => ({ ...l, state: 'draft' as const })) } };
+const training = /^Training materials/;
+
+export default {
+  manager: page(),
+  invited: page({ over: waiting }),
+  everyone: page({ over: everyone }),
+  finished: page({ over: finished }),
+  member: page({ who: 'yousef' }),
+  sponsor: page({ who: 'omar' }),
+  client: page({ who: 'salma' }),
+  loading: page({ over: { 'projects.people': undefined } }),
+  failed: page({ over: { 'projects.people': new Refused('INTERNAL_SERVER_ERROR') } }),
+
+  person: page({ person: 'Tariq Habib' }),
+  personOwn: page({ who: 'yousef', person: 'Yousef Karim' }),
+  personClient: page({ person: 'Salma Rahman' }),
+  personForClient: page({ who: 'salma', person: 'Layla Haddad' }),
+
+  inviting: page({ params: { invite: '1' } }),
+  invitingMissing: page({ params: { invite: '1' }, press: [/^Make the invitation$|^إنشاء الدعوة$/] }),
+  invitingDana: page({ press: [/^Invite \u2068?Dana\sYassin\u2069?$|^دعوة \u2068?Dana\sYassin\u2069?$/] }),
+  link: page({ over: made, press: [/^Invitation for \u2068?Dana\sYassin\u2069?$|^رابط دعوة \u2068?Dana\sYassin\u2069?$/] }),
+
+  duties: duties(),
+  dutiesOpen: duties({ press: [training] }),
+  dutiesStart: duties({ over: nobodyYet }),
+  dutiesUnsettled: duties({ over: unsettled }),
+  dutiesDrafts: duties({ over: drafts }),
+  dutiesChange: duties({ press: [training, /^Change who does what: |^تغيير توزيع العمل: /] }),
+  dutiesNone: duties({ over: { ...nobodyYet, 'registerPages.deliverables': { ...deliverables!, deliverables: [] }, 'gaps.list': { ...gaps, open: [] } } }),
+  dutiesMember: duties({ who: 'yousef' }),
+  dutiesSponsor: duties({ who: 'omar' }),
+
+  table: table(),
+  tableStart: table({ over: nobodyYet }),
+  tableMember: table({ who: 'yousef' }),
+  tableClient: table({ who: 'salma' }),
+};

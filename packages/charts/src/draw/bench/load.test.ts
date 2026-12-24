@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { daysOver, layLoad, overRuns, saidInFull, runWordsAt, worstRun, type LoadWeek } from './load';
+import { contrastRatio, over, parseColor, rolesFor } from '@almodeer/tokens';
+import { daysOver, HATCH_INK, layLoad, OVER_TINT, overRuns, saidInFull, runWordsAt, worstRun, type LoadWeek } from './load';
+
+const faded = (colour: string, share: number) => `rgba(${parseColor(colour).slice(0, 3).join(',')},${share})`;
 
 const weeks = (...days: number[]): LoadWeek[] => days.map((d) => ({ days: d, line: 5 }));
 
@@ -46,17 +49,27 @@ describe('the weeks as blocks', () => {
   it('are only as tall as the week’s own days, and what is over stands on them, heavier and hatched', () => {
     const laid = layLoad(weeks(5, 8), look);
     expect(laid.shapes.filter((s) => s.width === 2)).toHaveLength(1);
-    expect(laid.shapes.filter((s) => s.opacity)).toHaveLength(1);
+    expect(laid.shapes.filter((s) => s.line && s.opacity)).toHaveLength(1);
     expect(laid.height).toBe(2 + 8 * 7 + 1);
     const none = layLoad(weeks(5, 3), look);
     expect(none.shapes.some((s) => s.width === 2 || s.opacity)).toBe(false);
     expect(none.height).toBe(2 + 5 * 7 + 1);
   });
 
-  it('never use a colour for how much there is', () => {
+  it('have a colour only over the line, never red, and never alone: what is over is hatched too', () => {
     const { shapes } = layLoad(weeks(20, 1), look);
-    expect(new Set(shapes.map((s) => s.line))).toEqual(new Set(['hair', 'planned', 'ink']));
-    expect(shapes.every((s) => s.fill === undefined || s.fill === 'ground')).toBe(true);
+    expect(new Set(shapes.flatMap((s) => s.line ?? []))).toEqual(new Set(['hair', 'planned', 'ink']));
+    expect(new Set(shapes.flatMap((s) => s.fill ?? []))).toEqual(new Set(['ground', 'risk']));
+    expect(shapes.filter((s) => s.fill === 'risk')).toHaveLength(1);
+    expect(shapes.filter((s) => s.line === 'ink' && s.opacity === HATCH_INK)).toHaveLength(1);
+    expect(layLoad(weeks(5, 1), look).shapes.some((s) => s.fill === 'risk')).toBe(false);
+  });
+
+  it.each(['light', 'dark'] as const)('keep their slanting lines easy to see on the yellow (%s)', (look) => {
+    const { ink, risk, paper } = rolesFor(look);
+    const yellow = over(faded(risk, OVER_TINT), paper);
+    expect(contrastRatio(over(faded(ink, HATCH_INK), yellow), yellow)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(ink, yellow)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keep a day over readable though it is only a day tall', () => {

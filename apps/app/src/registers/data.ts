@@ -7,14 +7,16 @@
  * register after a change, because one record shows in many views.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EntryView } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
-import { useTRPC } from '../lib/trpc';
+import { useDrawn } from '../lib/instant/Provider';
+import { httpStatus, useTRPC } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
 import { useSession } from '../state/session';
 import { stepRan } from '../today/prepared';
 import { useTheme } from '../theme/ThemeProvider';
+import { readEntriesAgain, refreshRegisters } from './refresh';
 import { managesRegisters, viewsOffered, type RegisterView } from './views';
 
 export type EntriesData = AppRouterOutputs['registers']['entries'];
@@ -31,7 +33,6 @@ export type ChecksData = AppRouterOutputs['quality']['checks'];
 export type Check = ChecksData['checks'][number];
 export type Link = AppRouterOutputs['registerPages']['links']['links'][number];
 export type DeliverablesData = AppRouterOutputs['registerPages']['deliverables'];
-export type MessageDates = AppRouterOutputs['registerPages']['messageDates'];
 export type DraftingState = AppRouterOutputs['drafting']['state'];
 export type VisibleDraftingState = Extract<DraftingState, { visible: true }>;
 export type DraftKind = keyof VisibleDraftingState['counts'] & string;
@@ -86,7 +87,7 @@ export function useDecisionsViews(): { offered: RegisterView[]; loading: boolean
 export function useEntries(view: EntryView, enabled = true) {
   const trpc = useTRPC();
   const q = useProjectQuery();
-  return useQuery(trpc.registers.entries.queryOptions({ projectId: q.projectId, view }, { enabled: q.enabled && enabled }));
+  return useQuery(trpc.registers.entries.queryOptions({ projectId: q.projectId, view }, { enabled: q.enabled && enabled, select: useDrawn('registers.entries') }));
 }
 
 export function useEntry(entryId: string | null) {
@@ -172,29 +173,38 @@ export function useDeliverables(enabled = true) {
   return useQuery(trpc.registerPages.deliverables.queryOptions({ projectId: q.projectId }, { enabled: q.enabled && manages && enabled }));
 }
 
-/**
- * After any change: every register and view, since one record shows in many, what the navigation
- * offers, the checks and drafts waiting, readiness and the plans drawn from the registers.
- */
-export function refreshRegisters(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<unknown> {
-  return Promise.all([
-    qc.invalidateQueries(trpc.registers.pathFilter()),
-    qc.invalidateQueries(trpc.registerPages.pathFilter()),
-    qc.invalidateQueries(trpc.stakeholders.pathFilter()),
-    qc.invalidateQueries(trpc.communication.pathFilter()),
-    qc.invalidateQueries(trpc.matrix.pathFilter()),
-    qc.invalidateQueries(trpc.quality.pathFilter()),
-    qc.invalidateQueries(trpc.gaps.pathFilter()),
-    qc.invalidateQueries(trpc.drafting.pathFilter()),
-    qc.invalidateQueries(trpc.plans.pathFilter()),
-    qc.invalidateQueries(trpc.readiness.pathFilter()),
-  ]);
-}
-
+/** Reads every register and view again after a change. */
 export function useRefreshRegisters(): () => Promise<unknown> {
   const qc = useQueryClient();
   const trpc = useTRPC();
   return useCallback(() => refreshRegisters(qc, trpc), [qc, trpc]);
+}
+
+export function useReadEntriesAgain(): () => Promise<void> {
+  const qc = useQueryClient();
+  const trpc = useTRPC();
+  return useCallback(() => readEntriesAgain(qc, trpc), [qc, trpc]);
+}
+
+/**
+ * A person's change of a record, for a mutation. What it changed is read again before it is done. Where someone else changed
+ * the record first, that is read again before the person is told, so that the next press starts from what it says now.
+ */
+export function useRecordChange() {
+  const refresh = useReadEntriesAgain();
+  return <V, T>(does: (given: V) => Promise<T>) => ({
+    meta: { saysWhy: true },
+    mutationFn: async (given: V): Promise<T> => {
+      try {
+        const done = await does(given);
+        await refresh();
+        return done;
+      } catch (why) {
+        if (httpStatus(why) === 409) await refresh();
+        throw why;
+      }
+    },
+  });
 }
 
 /** The registers' drafting state, for the managers, asked again every two seconds while Deputy drafts. */

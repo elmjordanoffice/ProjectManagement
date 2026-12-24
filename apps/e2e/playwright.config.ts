@@ -35,7 +35,7 @@ export default defineConfig({
   },
   projects: [
     // The plan's journeys of work in sprints run in the third `sprints` project (below), on a database of their own.
-    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|session)\.spec\.ts/, testIgnore: /agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(journeys|reading|plan|stage-said|startup|commitments|session)\.spec\.ts/, testIgnore: /agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // The contract's journeys build on the reading and the approved plans that the journeys above walk
     // through from the demo as seeded. Files in a project run in name order, which would put living
     // before plan, reading and startup, so it is a second project of the same name: projects run in

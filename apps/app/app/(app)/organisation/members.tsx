@@ -1,6 +1,6 @@
-import { MembersPage } from '../../../src/organisation/MembersPage';
+import { People } from '../../../src/organisation/People';
 
 /** Organisation → Members, for owners and admins. */
 export default function OrganisationMembersRoute() {
-  return <MembersPage />;
+  return <People />;
 }

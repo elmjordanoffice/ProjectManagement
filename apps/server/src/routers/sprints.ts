@@ -37,6 +37,7 @@ import {
 import { presenter, sprintRef, stuckToday, type ItemOut } from '../agile/present';
 import { calendarOf, computePlan, readPlan, todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
+import { acceptanceOf } from './backlog';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const sprintInput = projectInput.extend({ sprintId: z.uuid(), version: z.number().int() });
@@ -182,6 +183,7 @@ export const sprintsRouter = router({
         sprint: sprint ? sprintOut(sprint) : null,
         columns: boardOf(data, presenter(data, await stuckToday(tx, data)), sprint),
         definitionOfDone: data.setup.definitionOfDone,
+        acceptance: await acceptanceOf(tx, data),
       };
     }),
   ),
@@ -298,10 +300,9 @@ export const sprintsRouter = router({
       const items = backlogItems(data);
       const chosen = sprint ? items.filter((i) => i.sprintId === sprint.id) : [];
       const offered = items.filter((i) => i.status !== 'done' && i.sprintId === null);
-      const lastThree = closedSprints(data.sprints)
+      const last = closedSprints(data.sprints)
         .filter((s) => s.done !== null)
-        .slice(-3)
-        .map((s) => s.done!);
+        .slice(-3);
       const owners = new Map<string, number>();
       for (const i of chosen) for (const o of i.owners) owners.set(o.name, (owners.get(o.name) ?? 0) + 1);
       const velocity = velocityOf(data);
@@ -322,8 +323,10 @@ export const sprintsRouter = router({
         backlog: offered.map(present),
         /** What is still open in the sprint that runs: it may come over when that sprint closes, and is not chosen until someone chooses it. */
         stillOpen: active ? items.filter((i) => i.sprintId === active.id && i.status !== 'done').map(present) : [],
-        guide: planningGuide(chosen.map((i) => ({ id: i.id, estimateTenths: i.estimateTenths, category: i.status })), lastThree, data.setup.estimates),
+        guide: planningGuide(chosen.map((i) => ({ id: i.id, estimateTenths: i.estimateTenths, category: i.status })), last.map((s) => s.done!), data.setup.estimates),
         velocity,
+        /** The last sprints that closed, in points and in items: the average is worked out from three of them as something is chosen. */
+        lastClosed: last.map((s) => ({ number: s.number, name: s.name, ...s.done! })),
         velocityChart: velocityChartOf(velocity),
         people: [...owners].map(([name, items]) => ({ name, items })),
         unowned: chosen.filter((i) => i.owners.length === 0).length,

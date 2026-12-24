@@ -1,16 +1,19 @@
-import { ar, en, formatDate, isolate, type Messages } from '@almodeer/i18n';
+import { ar, en, formatDate, isolate, riskPageWords, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, exportFrom, heading, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry, said } from './helpers';
+import { asked, more } from './decision-pages';
+import { show, shownBy } from './plan-pages';
+import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFrom, exportFromPanel, heading, listedEntry, mainNav, presetLook, said, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
  * register opens on its sentence and its visual, with the plain list under it and the full table and
- * the export one tap away, in English and Arabic; the owner of a risk records "Still likely" in one
- * tap and its review date moves to the next progress report, seen in the risk register and the RAID
- * log alike (R4); the managers add, correct and set aside, and decide an open issue of the issue log
- * from its sheet (section 10); each role is offered only the pages and
- * views that hold an entry it may read (S2, R11); on a phone every register is a tab, a pill and at
- * most two choices away; and the files open (R10).
+ * the export one tap away, in English and Arabic, and risks, issues and what we rely on are one list
+ * with the entry that bites first open beside it (docs/ui/pages/workbench.md section 6); the owner of a
+ * risk records "Still likely" in one tap and its review date moves to the next progress report, seen
+ * among the risks and in the whole list alike (R4); the managers add, correct and set aside, and decide
+ * an open issue from its own page (section 10); each role is offered only the pages and views that hold
+ * an entry it may read (S2, R11); on a phone the list and each entry are pages of their own; and the
+ * files open (R10).
  *
  * The file runs after the contract's journeys (the second "journeys" project), once the facts are
  * confirmed and journey J1 has set the contract's dates, and after the drafting journeys
@@ -186,6 +189,8 @@ async function switchTo(page: Page, who: keyof typeof USERS, path: string | null
   if (path !== null) await page.goto(path);
 }
 
+/** What Stakeholders opens on once Qamar has its report and Bayan nothing. */
+const UNREACHED = /^No message planned\s*for one party$/;
 /** The card whose title is the page's sentence. */
 const answer = (page: Page, sentence: string | RegExp) => page.getByRole('heading', { level: 2, name: sentence });
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -195,204 +200,398 @@ const namesIn = async (page: Page, list: string, role: 'link' | 'button' = 'link
 
 test('every register opens on its sentence and its visual, with its plain list, and the full table one tap away', async ({ page }) => {
   test.setTimeout(180_000);
-  await signInAs(page, USERS.layla.email, '/plan/risks');
-  await expect(heading(page, 'Risks and issues')).toBeVisible();
+  await signInAs(page, USERS.layla.email, null);
   const pages: [string, string, string | null][] = [
-    ['/plan/risks', '4 risks need attention.', T.testing],
-    // The four risks (R7 raised one from a decision's consequence, with no owner yet), the two open
-    // assumptions past their date, and the interface specification, needed by 25 January 2027 and still
-    // waiting. The third open assumption has someone to verify it by a day still to come, so it needs nothing.
-    ['/plan/risks?view=raid', '7 entries need attention.', T.interface],
-    // The issue has no review date, so its sentence says nothing of one.
-    ['/plan/risks?view=raid&filter=issues', '1 open issue.', T.booking],
-    // The sponsor assumption was verified in journey R2.
-    ['/plan/risks?view=raid&filter=assumptions', '3 assumptions not yet verified, 2 past their date.', T.environments],
-    ['/plan/risks?view=raid&filter=dependencies', '2 dependencies still waiting, 1 past its date.', T.interface],
-    ['/plan/stakeholders', '1 person to manage closely: Salma Rahman.', 'Salma Rahman'],
-    ['/plan/stakeholders?view=communication', 'Next: a report to Qamar Health Cluster on 11 March 2027.', T.report],
-    // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person accountable.
-    ['/plan/team?view=responsibilities', 'Every deliverable has one person accountable.', null],
-    // The contract's two criteria name no deliverable, so they are said apart with their clauses.
-    ['/plan/scope', '0 of 5 deliverables accepted; 5 have no criteria of their own. 3 are not linked to the plan yet. The contract has 2 not tied to one: clauses 7.2 and 7.3.', 'Production release'],
-    ['/plan/scope?view=benefits', '2 benefits recorded, resting on 1 deliverable; measuring starts after go-live.', T.bookings],
-    ['/plan/decisions?view=lessons', '2 lessons recorded; the latest on 10 March 2027.', T.lesson],
   ];
   for (const [path, sentence, first] of pages) {
     await page.goto(path);
     await expect(answer(page, sentence), path).toBeVisible();
     // The visual carries the sentence as its accessible name, so the answer is said once.
-    if (!path.includes('responsibilities')) await expect(page.locator(`[aria-label^="${sentence.replace(/"/g, '\\"')}"]`).first(), path).toBeVisible();
+    await expect(page.locator(`[aria-label^="${sentence.replace(/"/g, '\\"')}"]`).first(), path).toBeVisible();
     if (first) await expect(row(page, first), path).toBeVisible();
   }
-  // The communication plan says what it holds and whom it misses under the next message.
-  await page.goto('/plan/stakeholders?view=communication');
-  await expect(page.getByText('3 regular messages and 1 notice; nothing reaches Bayan Hosting.')).toBeVisible();
+  // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person to answer for it.
+  await page.goto('/plan/team?view=responsibilities');
+  await expect(heading(page, /^Every deliverable\s+has its person$/)).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Responsibilities' }).getByRole('listitem').filter({ hasText: 'Production release' })).toBeVisible();
+  await page.getByRole('link', { name: 'Full table, person by person' }).click();
+  await expect(heading(page, 'Responsibilities')).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: /Yousef/ })).toBeVisible();
+  // Scope and quality opens on the deliverables that can't be accepted yet. Journey R2 gave a reason why the five need no criteria
+  // and opened one of them again, so one lacks them and is offered the way to write them; the four others say that none are needed.
+  await page.goto('/plan/scope');
+  await expect(heading(page, 'One deliverable lacks acceptance criteria')).toBeVisible();
+  const deliverables = page.getByRole('main').getByRole('list', { name: 'The deliverables' });
+  await expect(deliverables.getByRole('button', { name: 'Production release', exact: true })).toBeVisible();
+  await expect(deliverables.getByRole('button', { name: /^Write the criteria: / })).toHaveCount(1);
+  await expect(deliverables.getByText('No criteria needed', { exact: true })).toHaveCount(4);
+  // The benefits the contract gives can be measured from go-live on.
+  await page.goto('/plan/scope?view=benefits');
+  await expect(heading(page, drawn('Benefits are measured after go-live'))).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: `Open ${T.bookings.replace(/\.$/, '')}` })).toBeVisible();
+  await page.goto('/plan/decisions?view=lessons');
+  await expect(heading(page, /^Two lessons\s+from this project$|^2\slessons\s*from this project$/)).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Written down', exact: true }).getByRole('button', { name: T.lesson })).toBeVisible();
+  // Stakeholders opens on whom the communication plan misses, what each party hears and when, and how to deal with each person.
+  await page.goto('/plan/stakeholders');
+  await expect(heading(page, UNREACHED)).toBeVisible();
+  const told = (party: string) => page.getByRole('list', { name: 'What they are told', exact: true }).getByRole('listitem').filter({ has: page.getByRole('heading', { name: party }) });
+  await expect(told('Qamar Health Cluster').getByRole('button', { name: T.report })).toBeVisible();
+  await expect(told('Qamar Health Cluster').getByText('11 March', { exact: true })).toBeVisible();
+  await expect(told('Bayan Hosting').getByText('No message planned', { exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'How to deal with each person' }).getByRole('listitem').filter({ hasText: 'Salma Rahman' })).toContainText('Manage closely');
+  await page.goto('/plan/stakeholders/table?view=messages');
+  await expect(page.getByRole('table', { name: 'Messages' })).toContainText(T.standup);
+});
 
-  // The full table, one tap away, holds every column in the register's order and sorts.
+test('a full table is found again as it was left, once a decision was opened from it', async ({ page }) => {
+  // So low that the last row is out of sight at the top of the table.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await signInAs(page, USERS.layla.email, '/plan/decisions/table');
+  const table = page.getByRole('table', { name: 'Full table' });
+  const first = table.getByRole('columnheader').first();
+  await first.getByRole('button').click();
+  await expect(first).toHaveAttribute('aria-sort', 'ascending');
+  const last = table.locator('[data-row]').last();
+  const named = await last.innerText();
+  await last.scrollIntoViewIfNeeded();
+  const down = () => table.evaluate((x) => x.scrollTop);
+  const left = await down();
+  expect(left).toBeGreaterThan(0);
+  await last.click();
+  await expect(table).toHaveCount(0);
+  await page.goBack();
+  await expect(first).toHaveAttribute('aria-sort', 'ascending');
+  await expect(table.locator('[data-row]').last()).toHaveText(named);
+  await expect.poll(async () => Math.abs((await down()) - left)).toBeLessThan(4);
+  await expect(table.locator('[data-row]').last()).toBeFocused();
+});
+
+/** How many entries the list holds and how many need attention, in its own line. */
+const inHand = (page: Page, words: string) => page.getByText(words, { exact: true });
+
+test('risks, issues and what we rely on are one list by when each bites, with the full table and the map one tap away', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/risks');
+  // The four risks (R7 raised one from a decision's consequence, with no owner yet), the two open
+  // assumptions past their date, and the interface specification, needed by 25 January 2027 and still
+  // waiting. The third open assumption has someone to verify it by a day still to come, so it needs nothing.
+  await expect(inHand(page, '12 entries, 7 need attention')).toBeVisible();
+  await expect(listedEntry(page, T.interface, 'Past their date')).toBeVisible();
+  await expect(listedEntry(page, T.hosting, 'In the next month')).toBeVisible();
+  await expect(listedEntry(page, T.testing, 'No date')).toBeVisible();
+  const shows = page.getByRole('group', { name: 'What to show' });
+  for (const [show, words, held] of [
+    ['Risks', '6 entries, 4 need attention', T.testing],
+    // The issue has no review date, so it needs nothing.
+    ['Issues', '1 entry, none needs attention', T.booking],
+    // The sponsor assumption was verified in journey R2, so it is closed.
+    ['Relied on', '5 entries, 3 need attention', T.environments],
+  ] as const) {
+    await shows.getByRole('button', { name: show, exact: true }).click();
+    await expect(inHand(page, words), show).toBeVisible();
+    await expect(listedEntry(page, held), show).toBeVisible();
+  }
+  await expect(listedEntry(page, T.sponsor, 'Closed')).toBeVisible();
+  // The addresses the registers had still open what they opened.
+  for (const [path, words] of [
+    ['/plan/risks?view=raid', '12 entries, 7 need attention'],
+    ['/plan/risks?view=raid&filter=issues', '1 entry, none needs attention'],
+    ['/plan/risks?view=raid&filter=dependencies', '5 entries, 3 need attention'],
+  ] as const) {
+    await page.goto(path);
+    await expect(inHand(page, words), path).toBeVisible();
+  }
+
+  // The full table, one tap away, holds every register with its columns, and any of them alone.
   await page.goto('/plan/risks');
-  await page.getByRole('button', { name: 'Full table', exact: true }).click();
-  const table = page.getByRole('dialog', { name: 'Full table: Risk register' });
-  await expect(table.getByRole('columnheader')).toHaveText([
-    'Number', 'Risk', 'Cause', 'Effect', 'Likelihood', 'Impact', 'Owner', 'Response', 'Early sign', 'Review on', 'Last reviewed', 'Status', 'Tasks it threatens', 'Sources', 'Safe to share outside',
-  ]);
-  await expect(table.getByRole('row').filter({ hasText: T.hosting })).toContainText('Possible');
-  await table.getByRole('button', { name: 'Number' }).click();
-  await expect(table.getByRole('columnheader', { name: 'Number' })).toHaveAttribute('aria-sort', 'ascending');
+  await page.getByRole('link', { name: 'Full table', exact: true }).click();
+  await expect(page).toHaveURL(/\/plan\/risks\/table$/);
+  await expect(page.getByText('12 in the log', { exact: true })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Full table' });
+  await expect(table.getByRole('rowheader').filter({ hasText: /^(Risks|Issues|Assumptions|Dependencies)\s*\d+$/ })).toHaveText([/^Risks\s*6$/, /^Assumptions\s*3$/, /^Issues\s*1$/, /^Dependencies\s*2$/]);
+  await expect(table.getByRole('row').filter({ hasText: T.hosting })).toContainText('Possible, major');
+  await page.getByRole('button', { name: 'Columns' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Early sign' }).click();
   await page.keyboard.press('Escape');
+  await expect(table.getByRole('columnheader', { name: 'Early sign' })).toBeVisible();
+  await page.getByRole('group', { name: 'Which entries' }).getByRole('button', { name: /^Dependencies/ }).click();
+  await expect(table.getByRole('row').filter({ hasText: T.hosting })).toHaveCount(0);
+  await table.getByRole('columnheader', { name: 'Date' }).getByRole('button').click();
+  await expect(table.getByRole('columnheader', { name: 'Date' })).toHaveAttribute('aria-sort', 'ascending');
 
-  // A cell of the map lists its risks; tapping a risk opens its sheet with every field and its sources.
-  await page.getByRole('button', { name: /^Likelihood Likely, impact Major: 1 risk/ }).click();
-  await expect(row(page, T.testing)).toBeVisible();
-  await expect(row(page, T.hosting)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show every risk' }).click();
-  await row(page, T.hosting).click();
-  const sheet = page.getByRole('dialog', { name: `R3 · ${T.hosting}` });
-  // Its response is whichever the drafting journeys left (R9 corrects it), so the sheet is known by its early sign and its source.
-  await expect(sheet.getByText('No approval a month before the environment is due.')).toBeVisible();
-  await expect(sheet.getByText('No date for approving the hosting company')).toBeVisible();
+  // The map names its risks where they stand, all but the one nobody has rated yet, and one of them opens its page with every field and its sources.
+  await page.goto('/plan/risks/table?as=map');
+  await expect(page.getByText('5 on the map, 3 over the line', { exact: true })).toBeVisible();
+  await page.getByRole('group', { name: /on the map/ }).getByRole('button', { name: new RegExp(`^${escape(T.hosting)}`) }).click();
+  await expect(page).toHaveURL(/entry=/);
+  const main = page.getByRole('main');
+  await expect(main.getByText(/^Risk R3, raised /)).toBeVisible();
+  // Its response is whichever the drafting journeys left (R9 corrects it), so it is known by its early sign and its source.
+  await expect(main.getByText('No approval a month before the environment is due.')).toBeVisible();
+  await expect(main.getByText('No date for approving the hosting company')).toBeVisible();
+});
+
+test('One thing of an entry is changed where it stands in the full table, from the keyboard, and kept, undone and done again', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInAs(page, USERS.layla.email, '/plan/risks/table?show=risks');
+  const table = page.getByRole('table', { name: 'Full table' });
+  const row = table.getByRole('row').filter({ hasText: T.hosting });
+  const name = row.getByRole('button', { name: new RegExp(`^R\\d+\\s*${escape(T.hosting)}`) });
+  const cell = row.getByRole('button', { name: /^What we do:/ });
+  const before = ((await cell.textContent()) ?? '').trim();
+  const after = 'Get the approval in writing before the environment is ordered.';
+  const says = (words: string) => new RegExp(`^${escape(words).replace(/\s+/g, '\\s+')}$`);
+  const retype = async (words: string) => {
+    await name.focus();
+    await page.keyboard.press('End');
+    await expect(cell).toBeFocused();
+    await page.keyboard.press('Enter');
+    const field = page.getByRole('textbox', { name: /^What we do/ });
+    await expect(field).toBeFocused();
+    await page.keyboard.type(words);
+    await page.keyboard.press('Enter');
+    // The keyboard is on the cell again, and its words are there in the press.
+    await expect(cell).toBeFocused();
+    await expect(cell).toHaveText(says(words));
+  };
+  const landed = () => page.waitForResponse((answer) => answer.url().includes('registers.change') && answer.ok());
+
+  let kept = landed();
+  await retype(after);
+  await kept;
+  await page.reload();
+  await expect(cell).toHaveText(says(after));
+
+  kept = landed();
+  await retype(before);
+  await kept;
+  kept = landed();
+  await page.keyboard.press('Control+z');
+  await expect(cell).toHaveText(says(after));
+  await kept;
+  kept = landed();
+  await page.keyboard.press('Control+y');
+  await expect(cell).toHaveText(says(before));
+  await kept;
+
+  // Someone else's change arrives first: theirs stands, the cell says that this one wasn't saved, and its words are in it again.
+  const theirs = 'The client answers by Sunday.';
+  const { id: entryId, version } = (await entriesOf(page.request, 'risks')).find((e) => e.title === T.hosting)!;
+  let go!: () => void;
+  const seen = new Promise<void>((resolve) => (go = resolve));
+  await page.route(
+    /registers\.change/,
+    async (route) => {
+      await seen;
+      await trpc(page.request, 'registers.change', { entryId, version, entry: {}, fields: { response: theirs } }, 'mutation');
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await retype(after);
+  go();
+  await expect(cell).toContainText(theirs);
+  await expect(cell).toContainText('Not saved. Open it to see your words.');
+  await page.keyboard.press('Enter');
+  const again = page.getByRole('textbox', { name: /^What we do/ });
+  await expect(again).toHaveValue(after);
+  await page.keyboard.press('Escape');
+  await expect(cell).toHaveText(says(theirs));
+  kept = landed();
+  await retype(before);
+  await kept;
+
+  // Escape goes back to the row's name, whose Enter still opens the entry.
+  await cell.focus();
+  await page.keyboard.press('Escape');
+  await expect(name).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/entry=/);
 });
 
-test('R4: the risk’s owner records “Still likely” in one tap, and its review date moves to the next progress report, in the risk register and the RAID log', async ({ page }) => {
+test('R4: the risk’s owner records “Still likely” in one tap, and its review date moves to the next progress report, among the risks and in the whole list', async ({ page }) => {
   // The project manager reads the date the tap will set: the next written progress report under clause 6.2.
-  await signInAs(page, USERS.layla.email, '/plan/risks');
-  await row(page, T.testing).click();
-  const testing = page.getByRole('dialog', { name: `R1 · ${T.testing}` });
-  await expect(testing.getByText('Next review on 11 March 2027, the next progress report.')).toBeVisible();
-  await testing.getByRole('button', { name: 'Still likely', exact: true }).click();
-  await expect(said(page, 'Reviewed. Next review on 11 March 2027.')).toBeVisible();
-  await expect(testing.getByText('Last reviewed on 10 March 2027')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await signInAs(page, USERS.layla.email, '/plan/risks?show=risks');
+  await listedEntry(page, T.testing).click();
+  const main = page.getByRole('main');
+  const answers = main.getByRole('group', { name: 'Where it stands today' });
+  const moves = main.getByText('Still likely moves its review to 11 March, the next progress report.', { exact: true });
+  await expect(moves).toBeVisible();
+  await answers.getByRole('button', { name: 'Still likely', exact: true }).click();
+  // What was said stands in the question's place.
+  await expect(main.getByText('Still likely, said today', { exact: true })).toBeVisible();
+  await expect(answers).toHaveCount(0);
+  await expect(main.getByText('Last reviewed on 10 March 2027', { exact: true })).toBeVisible();
 
   // Yousef owns the hosting risk. The contract's rules are the managers', but the next report's date
   // reaches every reader of the registers (app.next_report_date), so one tap records the review and
   // moves the next one there, with no date to choose.
-  await switchTo(page, 'yousef', '/plan/risks');
-  await expect(answer(page, '1 risk needs attention.')).toBeVisible();
-  await row(page, T.hosting).click();
-  const hosting = page.getByRole('dialog', { name: `R3 · ${T.hosting}` });
-  await expect(hosting.getByText('Next review on 11 March 2027, the next progress report.')).toBeVisible();
-  await hosting.getByRole('button', { name: 'Still likely', exact: true }).click();
-  await expect(said(page, 'Reviewed. Next review on 11 March 2027.')).toBeVisible();
-  await expect(hosting.getByText('Choose when to review it next.')).toHaveCount(0);
-  await expect(hosting.getByRole('textbox', { name: 'Next review' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(row(page, T.hosting)).toContainText('Review on 11 Mar 2027');
-  // One row seen through two views: the RAID log shows the same date, from the same entry.
-  await page.goto('/plan/risks?view=raid');
-  await expect(row(page, T.hosting)).toContainText('Review on 11 Mar 2027');
+  await switchTo(page, 'yousef', '/plan/risks?show=risks');
+  await expect(inHand(page, '1 entry, 1 needs attention')).toBeVisible();
+  await listedEntry(page, T.hosting).click();
+  await expect(moves).toBeVisible();
+  await answers.getByRole('button', { name: 'Still likely', exact: true }).click();
+  await expect(main.getByText('Still likely, said today', { exact: true })).toBeVisible();
+  await expect(main.getByText('When will you look at it again?')).toHaveCount(0);
+  await expect(main.getByText('11 March', { exact: true })).toBeVisible();
+  // One row seen two ways: the whole list opens the same entry with the same date.
+  await page.goto('/plan/risks');
+  await listedEntry(page, T.hosting).click();
+  await expect(main.getByText('11 March', { exact: true })).toBeVisible();
   // Yousef sets the status of no one else's entry, and reads no other risk.
-  await expect(row(page, T.testing)).toHaveCount(0);
+  await expect(listedEntry(page, T.testing)).toHaveCount(0);
   const [risk] = (await entriesOf(page.request, 'risks')).filter((e) => e.title === T.hosting);
   expect(risk!.reviewOn).toBe('2027-03-11');
 });
 
 test('the managers add an entry, correct it, mark one safe to share outside and set a duplicate aside with its reason', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan/risks');
-  await page.getByRole('button', { name: 'Add a risk', exact: true }).click();
-  const form = page.getByRole('dialog', { name: 'Add a risk' });
-  await form.getByRole('textbox', { name: 'Title' }).fill('Testers are not trained in time.');
-  await form.getByRole('radiogroup', { name: 'Likelihood' }).getByRole('radio', { name: 'Possible' }).click();
-  await form.getByRole('radiogroup', { name: 'Impact' }).getByRole('radio', { name: 'Moderate' }).click();
-  await form.getByRole('textbox', { name: 'Response' }).fill('Book the training sessions with the client this month.');
-  await form.getByRole('radiogroup', { name: 'Owner' }).getByRole('radio', { name: 'Yousef Karim' }).click();
-  await form.getByRole('textbox', { name: 'Review on' }).fill('2027-03-25');
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(said(page, 'Added.')).toBeVisible();
-  // Confirmed when saved, and numbered next.
-  await row(page, 'Testers are not trained in time.').click();
-  const sheet = page.getByRole('dialog', { name: 'R7 · Testers are not trained in time.' });
-  await sheet.getByRole('button', { name: 'Correct', exact: true }).first().click();
-  const correct = page.getByRole('dialog', { name: 'Correct' });
-  await correct.getByRole('textbox', { name: 'Title' }).fill('Testers are not trained before user acceptance testing.');
+  await signInAs(page, USERS.layla.email, '/plan/risks?show=risks');
+  const main = page.getByRole('main');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'A new risk' });
+  // Nothing is kept without a name for it.
+  await form.getByRole('button', { name: 'Add the risk', exact: true }).click();
+  await expect(form.getByText('Say it in a few words first')).toBeVisible();
+  await form.getByRole('textbox', { name: 'What could go wrong?' }).fill('Testers are not trained in time.');
+  // The first few of our people are in sight, and the rest are a press away.
+  await form.getByRole('button', { name: 'Someone else', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Yousef Karim', exact: true }).click();
+  await expect(form.getByRole('button', { name: 'Yousef Karim', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await form.getByRole('button', { name: 'More about it', exact: true }).click();
+  await form.getByRole('textbox', { name: 'What we’ll do about it' }).fill('Book the training sessions with the client this month.');
+  await form.getByRole('button', { name: 'Add the risk', exact: true }).click();
+  // Confirmed when saved, numbered next, and open beside the list with a way back.
+  await expect(main.getByText('R7 added', { exact: true })).toBeVisible();
+  await expect(form).toHaveCount(0);
+  await expect(main.getByText('Risk R7, raised today', { exact: true })).toBeVisible();
+  await expect(main.getByText('Yousef Karim, owner', { exact: true })).toBeVisible();
+  await expect(inHand(page, '7 entries, 4 need attention')).toBeVisible();
+
+  await main.getByRole('button', { name: 'Correct', exact: true }).click();
+  const correct = page.getByRole('dialog', { name: 'Correct the risk' });
+  await correct.getByRole('textbox', { name: 'What could go wrong?' }).fill('Testers are not trained before user acceptance testing.');
   await correct.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(said(page, 'Saved.')).toBeVisible();
-  const corrected = page.getByRole('dialog', { name: 'R7 · Testers are not trained before user acceptance testing.' });
-  await corrected.getByRole('button', { name: 'Set aside', exact: true }).click();
-  const reason = page.getByRole('dialog', { name: 'Set this entry aside' });
-  await reason.getByRole('textbox', { name: 'Reason' }).fill('A duplicate of the integration risk.');
-  await reason.getByRole('button', { name: 'Set aside', exact: true }).click();
-  await expect(said(page, 'Set aside.')).toBeVisible();
-  // It leaves the register, the sentence and the visual.
-  await expect(row(page, 'Testers are not trained before user acceptance testing.')).toHaveCount(0);
-  await expect(answer(page, '4 risks need attention.')).toBeVisible();
+  await expect(correct).toHaveCount(0);
+  const corrected = listedEntry(page, 'Testers are not trained before user acceptance testing.');
+  await expect(corrected).toBeVisible();
+  await main.getByRole('button', { name: 'Set aside', exact: true }).click();
+  const reason = page.getByRole('dialog', { name: 'Set it aside' });
+  await reason.getByRole('textbox', { name: 'Why' }).fill('A duplicate of the integration risk.');
+  await reason.getByRole('button', { name: 'Set it aside', exact: true }).click();
+  // It leaves the list and its count.
+  await expect(corrected).toHaveCount(0);
+  await expect(inHand(page, '6 entries, 4 need attention')).toBeVisible();
 
   // The Annex A risk is marked safe to share outside: the project manager's export of only those entries holds it alone.
-  await row(page, T.annex).click();
-  await page.getByRole('dialog', { name: `R2 · ${T.annex}` }).getByRole('button', { name: 'Correct', exact: true }).first().click();
-  const share = page.getByRole('dialog', { name: 'Correct' });
-  await share.getByRole('radio', { name: 'Safe to share outside' }).click();
-  await share.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(said(page, 'Saved.')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await listedEntry(page, T.annex).click();
+  await expect(main.getByText(/^Risk R2, raised /)).toBeVisible();
+  await main.getByRole('button', { name: 'Correct', exact: true }).click();
+  // Correcting shows every field at once.
+  await correct.getByRole('group', { name: 'Who can see it' }).getByRole('button', { name: 'Safe to share outside', exact: true }).click();
+  await correct.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(correct).toHaveCount(0);
+  await expect(main.getByText('Safe to share outside the team', { exact: true })).toBeVisible();
+
+  // Someone else changes the same words, and another thing, while the panel is open: what theirs says now is under the field, and
+  // the manager's own take its place once that was seen. What the manager didn't touch stays as they left it.
+  type Said = { response: string | null; earlySign: string | null };
+  const stands = async () => (await trpc<{ entries: (Entry & { fields: Said })[] }>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query')).entries.find((e) => e.title === T.annex)!;
+  const change = async (fields: Partial<Said>) => {
+    const { id: entryId, version } = await stands();
+    await trpc(page.request, 'registers.change', { entryId, version, fields }, 'mutation');
+  };
+  const { response, earlySign } = (await stands()).fields;
+  const [mine, theirs, sign] = ['Agree the scope line by line with the client.', 'Ask the client for Annex A by Sunday.', 'The client asks for something the agreement doesn’t name.'];
+  await main.getByRole('button', { name: 'Correct', exact: true }).click();
+  const field = correct.getByRole('textbox', { name: 'What we’ll do about it' });
+  await field.fill(mine);
+  await change({ response: theirs, earlySign: sign });
+  await correct.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(correct.getByRole('alert')).toContainText('Someone changed “What we’ll do about it” while you were writing.');
+  await expect(correct.getByText(`Now: ${theirs}`, { exact: true })).toBeVisible();
+  await expect(field).toHaveValue(mine);
+  await expect(correct.getByRole('textbox', { name: 'The first sign of it' })).toHaveValue(sign);
+  await correct.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(correct).toHaveCount(0);
+  expect((await stands()).fields).toMatchObject({ response: mine, earlySign: sign });
+  await change({ response, earlySign });
 });
 
-test('an open issue of the issue log is decided from its sheet: the decision opens on its page beside the issue, and the same one opens again while it is open', async ({ page }) => {
+test('an open issue is decided from its page: the decision opens on its page beside the issue, and the same one opens again while it is open', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/risks?view=raid&filter=issues');
-  await row(page, T.booking).click();
-  const sheet = page.getByRole('dialog', { name: new RegExp(`${escape(T.booking)}$`) });
-  await sheet.getByRole('button', { name: 'Decide this issue', exact: true }).click();
-  await expect(heading(page, T.booking)).toBeVisible();
+  await listedEntry(page, T.booking).click();
+  const decide = page.getByRole('main').getByRole('button', { name: 'Decide this issue', exact: true });
+  await decide.click();
+  const main = page.getByRole('main');
+  await expect(asked(page, T.booking)).toBeVisible();
   await expect(page).toHaveURL(/\/plan\/decisions\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').pop()!;
   // The issue sits beside the question, as the issue log holds it; its options come from the managers or Deputy, never from code.
-  await expect(page.getByText(`${isolate(T.booking)} · Open in the issue log`).first()).toBeVisible();
-  await expect(page.getByText('Worded by Almodeer')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Ask Deputy for options', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add an option', exact: true })).toBeVisible();
+  const settles = main.getByRole('list', { name: 'The issue it settles' });
+  await expect(settles.getByRole('link', { name: T.booking })).toBeVisible();
+  await expect(settles).toContainText('Open in the issue log');
+  await expect(main.getByText(/Worded by Almodeer/)).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Ask Deputy for options', exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Write an option', exact: true })).toBeVisible();
 
   // While it is open, deciding the issue again opens the same decision.
   await page.goto('/plan/risks?view=raid&filter=issues');
-  await row(page, T.booking).click();
-  await sheet.getByRole('button', { name: 'Decide this issue', exact: true }).click();
-  await expect(heading(page, T.booking)).toBeVisible();
-  expect(page.url().split('/').pop()).toBe(id);
+  await listedEntry(page, T.booking).click();
+  await decide.click();
+  await expect(page).toHaveURL(new RegExp(`/plan/decisions/${id}$`));
+  await expect(asked(page, T.booking)).toBeVisible();
 
-  // An open decision can be deleted; the issue stays open in its log, to be decided when the managers choose.
-  await page.getByRole('button', { name: 'Delete the decision', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Delete this open decision' }).getByRole('button', { name: 'Delete the decision', exact: true }).click();
-  await expect(said(page, 'Deleted.')).toBeVisible();
+  // A question that is still open can be deleted; the issue stays open in its log, to be decided when the managers choose.
+  await more(page, 'Delete the question');
+  await page.getByRole('dialog', { name: 'Delete the question?' }).getByRole('button', { name: 'Delete the question', exact: true }).click();
+  await expectPage(page, 'Decisions and lessons');
   const log = await trpc<{ decisions: { id: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   expect(log.decisions.some((d) => d.id === id)).toBe(false);
 });
 
 test('R10: the risk register exports to Excel, Word and PDF in English and Arabic, the documents with the 5 by 5 map, and only the safe entries when the project manager asks', async ({ page }) => {
   test.setTimeout(120_000);
-  await signInAs(page, USERS.layla.email, '/plan/risks');
-  await expect(answer(page, '4 risks need attention.')).toBeVisible();
-  const excel = await exportFrom(page, 'Excel', 'English');
+  await signInAs(page, USERS.layla.email, '/plan/risks?show=risks');
+  const file = (format: 'Excel' | 'Word' | 'PDF', language: 'English' | 'Arabic', safe = false) => exportFromPanel(page, page.getByRole('main').getByRole('button', { name: 'Export', exact: true }), format, language, safe);
+  const excel = await file('Excel', 'English');
   expect(excel.name).toBe('QPP Risk register 2027-03-10 EN.xlsx');
   expect(excel.bytes.subarray(0, 2).toString()).toBe('PK');
   expect(sheetWords(excel.bytes)).toContain(T.hosting);
-  const arabic = await exportFrom(page, 'Excel', 'Arabic');
+  const arabic = await file('Excel', 'Arabic');
   expect(arabic.name).toBe('QPP سجل المخاطر 2027-03-10 AR.xlsx');
   for (const language of ['English', 'Arabic'] as const) {
-    const word = await exportFrom(page, 'Word', language);
+    const word = await file('Word', language);
     expect(word.bytes.subarray(0, 2).toString()).toBe('PK');
     // The 5 by 5 map is in the document, drawn as the app draws it.
     expect(zipEntry(word.bytes, 'word/document.xml')).toContain('<w:drawing>');
-    const pdf = await exportFrom(page, 'PDF', language);
+    const pdf = await file('PDF', language);
     expect(pdf.bytes.subarray(0, 5).toString()).toBe('%PDF-');
   }
-  const safe = await exportFrom(page, 'Excel', 'English', true);
+  const safe = await file('Excel', 'English', true);
   const words = sheetWords(safe.bytes);
   expect(words).toContain(T.annex);
   expect(words).not.toContain(T.hosting);
   // The stakeholder register is never safe to share outside, so it offers no such choice.
   await page.goto('/plan/stakeholders');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Export: Stakeholder register' });
-  await expect(sheet.getByRole('switch', { name: 'Only entries safe to share outside' })).toHaveCount(0);
+  const sheet = page.getByRole('dialog', { name: 'Stakeholder register' });
+  await expect(sheet.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  await expect(sheet.getByText('Only entries safe to share outside')).toHaveCount(0);
   await page.keyboard.press('Escape');
   // Nor do the responsibility matrix and the quality checklist, whose rows nothing marks safe to share outside.
-  for (const path of ['/plan/team?view=responsibilities', '/plan/scope']) {
-    await page.goto(path);
-    await page.getByRole('button', { name: 'Export', exact: true }).click();
-    const exporting = page.getByRole('dialog', { name: /^Export: / });
-    await expect(exporting.getByRole('radio', { name: 'Excel', exact: true })).toBeVisible();
-    await expect(exporting.getByRole('switch', { name: 'Only entries safe to share outside' }), path).toHaveCount(0);
-    await page.keyboard.press('Escape');
-  }
+  await page.goto('/plan/scope');
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+  const checklist = page.getByRole('dialog', { name: 'Export the deliverables' });
+  await expect(checklist.getByRole('button', { name: 'Excel', exact: true })).toBeVisible();
+  await expect(checklist.getByText('Only entries safe to share outside')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto('/plan/team?view=responsibilities');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const parts = page.getByRole('dialog', { name: /^Responsibility matrix/ });
+  await expect(parts.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  await expect(parts.getByText('Only entries safe to share outside')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 });
 
 test('S2 and R11: each role is offered only the register pages and views that hold an entry it may read', async ({ page }) => {
@@ -417,61 +616,79 @@ test('S2 and R11: each role is offered only the register pages and views that ho
   expect(yousef).not.toContain('Scope and quality');
   await page.goto('/plan/stakeholders');
   // He reads no stakeholder row (decision E37): the page holds the communication plan alone, and only his messages.
-  await expect(answer(page, '1 message.')).toBeVisible();
-  await expect(page.getByRole('radiogroup', { name: 'Views' })).toHaveCount(0);
+  await expect(heading(page, /^One message goes out\s*with your name$/)).toBeVisible();
+  await expect(page.getByText('How to deal with each person')).toHaveCount(0);
   await expect(row(page, T.standup)).toBeVisible();
   await expect(row(page, T.report)).toHaveCount(0);
   await page.goto('/plan/risks?view=raid&filter=dependencies');
-  await expect(answer(page, '1 dependency still waiting, past its date.')).toBeVisible();
-  await expect(page.getByRole('radio', { name: 'Issues', exact: true })).toHaveCount(0);
+  await expect(inHand(page, '1 entry, 1 needs attention')).toBeVisible();
+  await expect(listedEntry(page, T.interface, 'Past their date')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: 'Issues', exact: true })).toHaveCount(0);
   // He reads the whole matrix, and gives no letter.
   await page.goto('/plan/team?view=responsibilities');
-  await expect(answer(page, /deliverables? needs? one person accountable|Every deliverable/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /Solution design document, Yousef Karim: Responsible/ })).toBeDisabled();
+  await expectPage(page, 'Team and roles');
+  const design = page.getByRole('list', { name: 'Responsibilities' }).getByRole('listitem').filter({ hasText: 'Solution design document' });
+  await design.getByRole('button', { name: /^Solution design document/ }).click();
+  await expect(design).toContainText(/Does the work\s*Yousef\sKarim/);
+  await expect(page.getByRole('button', { name: /^Change|^Choose/ })).toHaveCount(0);
 
   // Omar, the sponsor, reads every confirmed entry, read-only, and the stakeholders through the shared view.
   await switchTo(page, 'omar', '/today');
   const omar = await planPages(all);
   expect(omar).toEqual(expect.arrayContaining(all));
   await page.goto('/plan/stakeholders');
-  await expect(answer(page, '1 person to manage closely: Salma Rahman.')).toBeVisible();
-  // No assessment and no rating of our side reaches the sponsor: Hana is listed off the map, unrated.
-  await expect(page.getByText('Internal: managers only')).toHaveCount(0);
-  await expect(row(page, 'Hana Aziz')).toBeVisible();
-  await page.goto('/plan/risks');
-  await expect(answer(page, '4 risks need attention.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add a risk' })).toHaveCount(0);
-  await row(page, T.testing).click();
-  await expect(page.getByRole('dialog', { name: `R1 · ${T.testing}` }).getByRole('button', { name: 'Correct' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  // No assessment and no rating of our side reaches the sponsor: Hana is listed without a place, and nobody's silence is counted.
+  const people = page.getByRole('list', { name: 'Who has a stake in it' });
+  await expect(people.getByRole('listitem').filter({ hasText: 'Salma Rahman' })).toContainText('Manage closely');
+  await expect(people.getByRole('listitem').filter({ hasText: 'Hana Aziz' })).toHaveText(/^HA\s*Hana\sAziz\s*PMO analyst$/);
+  for (const words of ['Managers only', 'Since their last word']) await expect(page.getByText(words), words).toHaveCount(0);
+  await page.goto('/plan/risks?show=risks');
+  await expect(inHand(page, '6 entries, 4 need attention')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0);
+  await listedEntry(page, T.testing).click();
+  await expect(page.getByRole('main').getByText(/^Risk R1, raised /)).toBeVisible();
+  for (const name of ['Correct', 'Set aside', 'Still likely']) await expect(page.getByRole('button', { name, exact: true }), name).toHaveCount(0);
 
-  // Clients, vendors and the owner without a project role are offered no register page, and an address opens Plan's home.
+  // Clients, vendors and the owner without a project role are offered no register page, and an address says only that it isn't here or isn't shared, with the way back to Plan.
   for (const who of ['salma', 'rami', 'faris'] as const) {
     await switchTo(page, who, '/today');
     const pages = await planPages();
     for (const name of ['Scope and quality', 'Risks and issues', 'Stakeholders', 'Decisions and lessons']) expect(pages, who).not.toContain(name);
     await page.goto('/plan/risks');
-    await expect(heading(page, 'Plan'), who).toBeVisible();
+    const main = page.getByRole('main');
+    await expect(main.getByText('This isn’t here, or it isn’t shared with you.'), who).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Plan', exact: true }), who).toHaveAttribute('href', '/plan');
+    await expect(main.getByRole('list'), who).toHaveCount(0);
+    for (const at of ['/plan/scope', '/plan/scope?view=benefits', '/plan/scope/benefits/import']) {
+      await page.goto(at);
+      await expect(heading(page, 'Plan'), `${who} at ${at}`).toBeVisible();
+    }
     expect(await entriesOf(page.request, 'raid'), who).toEqual([]);
   }
 });
 
-test('on a phone, every register is its tab, its pill, then at most two choices, both shown without scrolling', async ({ page }) => {
+test('on a phone, the list is a page and so is each entry, and the one control over the list says which of it is shown', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await switchTo(page, 'layla', '/today');
   await mainNav(page).getByRole('link', { name: 'Plan', exact: true }).click();
   await page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Risks and issues', exact: true }).click();
   await expect(heading(page, 'Risks and issues')).toBeVisible();
-  // The risk register is the page's first view: no choice. Its sentence and map fit the first screen.
-  await expect(answer(page, '4 risks need attention.')).toBeInViewport();
-  // The RAID log is one choice, and the issue log a second, its chip right under the views.
-  await page.getByRole('radio', { name: 'RAID log', exact: true }).click();
-  const chip = page.getByRole('radio', { name: 'Issues', exact: true });
-  await expect(chip).toBeInViewport();
-  await expect(page.getByRole('radio', { name: 'Dependencies', exact: true })).toBeInViewport();
-  await chip.click();
-  await expect(answer(page, '1 open issue.')).toBeVisible();
-  await expect(page).toHaveURL(/view=raid&filter=issues/);
+  // What it holds and the first entries fit the first screen, and no entry is open.
+  await expect(inHand(page, '12 entries, 7 need attention')).toBeInViewport();
+  await expect(listedEntry(page, T.interface, 'Past their date')).toBeInViewport();
+  await expect(shownBy(page)).toBeInViewport();
+  await show(page, 'Issues');
+  await expect(shownBy(page)).toHaveText('Issues');
+  await expect(page).toHaveURL(/show=issues/);
+  await expect(inHand(page, '1 entry, none needs attention')).toBeVisible();
+  // An entry takes the page, and the way back gives the list as it was.
+  await listedEntry(page, T.booking).click();
+  await expect(heading(page, T.booking)).toBeVisible();
+  await expect(heading(page, 'Risks and issues')).toHaveCount(0);
+  await page.goBack();
+  await expect(inHand(page, '1 entry, none needs attention')).toBeVisible();
+  // The keyboard is back on the entry it came from.
+  await expect(listedEntry(page, T.booking)).toBeFocused();
 });
 
 /** A look at a screen in each language and appearance, each in a fresh context with reduced motion, as the accessibility project checks the rest. */
@@ -490,39 +707,47 @@ async function inEveryLook(browser: Browser, path: string, look: (page: Page, m:
   }
 }
 
-test('an entry’s sheet, the full table and the export sheet pass the accessibility checks in both languages and appearances, and Arabic reads right to left', async ({ browser }) => {
+test('an entry’s page, the full table, the map and the panels pass the accessibility checks in both languages and appearances, and Arabic reads right to left', async ({ browser }) => {
   test.setTimeout(240_000);
   await inEveryLook(browser, '/plan/risks', async (page, m) => {
     const p = m.registerPages;
-    await expect(heading(page, p.pages.risks)).toBeVisible();
-    // The sentence is the app's own, in the person's language.
-    await expect(answer(page, m === ar ? '4 مخاطر تحتاج إلى انتباه.' : '4 risks need attention.')).toBeVisible();
-    await row(page, T.hosting).click();
-    await expect(page.getByRole('dialog').getByRole('button', { name: p.tap.stillLikely })).toBeVisible();
+    const w = riskPageWords(m === ar ? 'ar' : 'en', '2027-03-10');
+    // What it holds is said in the app's own words, in the person's language.
+    await expect(inHand(page, w.inHand(12, 7))).toBeVisible();
+    await listedEntry(page, T.hosting).click();
+    await expect(page.getByRole('group', { name: w.stands }).getByRole('button', { name: p.tap.stillLikely })).toBeVisible();
     await expectAccessible(page);
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: p.fullTable, exact: true }).click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await expectAccessible(page);
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: p.export, exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: w.export, exact: true }).click();
     await expect(page.getByRole('dialog').getByRole('button', { name: p.exports.download })).toBeVisible();
     await expectAccessible(page);
     await page.keyboard.press('Escape');
+    await page.getByRole('main').getByRole('button', { name: w.add, exact: true }).click();
+    await expect(page.getByRole('dialog', { name: w.panel.title.risk })).toBeVisible();
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: w.table, exact: true }).click();
+    await expect(page.getByRole('table', { name: w.log.title })).toBeVisible();
+    await expectAccessible(page);
+    await page.goto('/plan/risks/table?as=map');
+    await expect(page.getByText(w.mapSaid(5, 3), { exact: true })).toBeVisible();
+    await expectAccessible(page);
     if (m === ar) {
       expect(await page.evaluate(() => document.documentElement.dir)).toBe('rtl');
       await page.goto('/plan/stakeholders?view=communication');
-      await expect(page.getByText(`3 رسائل منتظمة وإشعار واحد، ولا يصل شيء منها إلى ${isolate('Bayan Hosting')}.`)).toBeVisible();
+      await expect(heading(page, /^لا رسالة مخططة\s*لطرف واحد$/)).toBeVisible();
     }
   });
 });
 
-test('On an Arabic page a row of details keeps an English name and an Arabic date apart, each part whole and in its order', async ({ page }) => {
+test('On an Arabic page an English name and an Arabic date each stand whole, on lines of their own', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'ar');
   await page.goto('/plan/budget?view=costs');
-  // Each part is isolated, so the 28 of «28 فبراير 2027» never joins the English line name before it.
-  const line = [isolate('Design'), isolate(formatDate('ar', '2027-02-28')), isolate('من إدخال Hana Aziz')].join(' · ');
-  await expect(page.getByText(line, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Design costs for February/ }).click();
+  const cost = page.getByRole('dialog', { name: 'Design costs for February' });
+  // The 28 of «28 فبراير 2027» never joins an English name before it, and the name of who typed the cost keeps its order.
+  await expect(cost.getByText(formatDate('ar', '2027-02-28', 'long'), { exact: true })).toBeVisible();
+  await expect(cost.getByRole('button', { name: 'Design', exact: true })).toBeVisible();
+  await expect(cost.getByText('من إدخال Hana Aziz', { exact: true })).toBeVisible();
   await setLanguage(page.request, 'en');
 });

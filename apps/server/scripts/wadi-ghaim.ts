@@ -48,7 +48,7 @@ export const WG_DEFINITION_OF_DONE = ['Meets its acceptance criteria.', 'Reviewe
 export const WG_TODAY = '2027-03-10';
 
 /**
- * Our people and the client's, as the New project sheet's third step adds them: each with the role they
+ * Our people and the client's, as the New project page's third step adds them: each with the role they
  * hold, and an account for those the demo seed has one for (`joins`), who join by accepting an
  * invitation. Dana Yassin, Tariq Habib, Sami Odeh and Bilal Saad have no account.
  */

@@ -11,6 +11,7 @@ import {
   ITEM_FIELDS,
   projectDayOf,
   REVIEW_REJECTION_REASONS,
+  SIDES,
   type AnyItem,
   type ConfirmationReason,
   type ContractItemKind,
@@ -27,7 +28,8 @@ import { orgProcedure, router } from '../trpc';
 import { expectUpdated, requireManager } from '../access';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { answerQuestion, requireLatestReading, setFinding } from '../reading/answer';
-import { citationsFor, latestRun, queueReading } from '../reading/shared';
+import { citationsFor, latestRun, queueReading, shownRun } from '../reading/shared';
+import { keepDate, KEEP_AS, writtenIn } from '../reading/written';
 
 const projectInput = z.object({ projectId: z.uuid() });
 
@@ -48,7 +50,7 @@ export const readingRouter = router({
       const ai = ctx.ai();
       const aiState = ai.available ? { available: true as const, reason: null } : { available: false as const, reason: ai.reason };
       const manages = (await tx.execute<{ ok: boolean }>(sql`select app.manages_project(${input.projectId}) as ok`)).rows[0]?.ok ?? false;
-      if (!manages) return { canManage: false, ai: aiState, documents: { parsed: 0, pending: 0 }, run: null, counts: null };
+      if (!manages) return { canManage: false, ai: aiState, documents: { parsed: 0, pending: 0 }, run: null, stands: false, stopped: null, counts: null };
       const docs = (
         await tx.execute<{ parsed: number; pending: number }>(
           sql`select count(*) filter (where status = 'parsed')::int as parsed, count(*) filter (where status in ('uploaded', 'parsing'))::int as pending
@@ -61,8 +63,9 @@ export const readingRouter = router({
               from extraction_run where project_id = ${input.projectId} order by created_at desc limit 1`,
         )
       ).rows[0];
-      const reviewed = await latestRun(tx, input.projectId, true);
-      const counts = reviewed
+      const reviewed = await shownRun(tx, input.projectId);
+      const byHand = (await tx.execute(sql`select 1 from contract_item where project_id = ${input.projectId} and origin = 'manual' limit 1`)).rows.length > 0;
+      const counts = reviewed || byHand
         ? (
             await tx.execute<{
               proposed: number; confirmed: number; corrected: number; rejected: number; needs_confirmation: number; findings_open: number; questions_open: number;
@@ -73,9 +76,11 @@ export const readingRouter = router({
                           count(*) filter (where review_status = 'proposed' and needs_confirmation is not null)::int as needs_confirmation,
                           (select count(*)::int from finding where run_id = ${reviewed} and status = 'open') as findings_open,
                           (select count(*)::int from question where run_id = ${reviewed} and status = 'open') as questions_open
-                   from contract_item where run_id = ${reviewed}`)
+                   from contract_item where run_id = ${reviewed} or (project_id = ${input.projectId} and origin = 'manual')`)
           ).rows[0]!
         : null;
+      // Whether a reading has finished, and where that one stopped before it had looked at everything, the step it never finished.
+      const standing = (await tx.execute<{ step: RunStep }>(sql`select step from extraction_run where id = ${reviewed} and status = 'succeeded'`)).rows[0];
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         canManage: true,
@@ -84,6 +89,8 @@ export const readingRouter = router({
         run: run
           ? { id: run.id, status: run.status, step: run.step, errorCode: run.error_code, readOn: projectDayOf(clock, run.finished_at ?? run.created_at), documentCount: run.documents }
           : null,
+        stands: !!standing,
+        stopped: standing && standing.step !== 'done' ? standing.step : null,
         counts: counts
           ? {
               proposed: counts.proposed, confirmed: counts.confirmed, corrected: counts.corrected, rejected: counts.rejected,
@@ -93,6 +100,24 @@ export const readingRouter = router({
       };
     }),
   ),
+
+  /** The dates that the contract and its annexes write, each with its own sentence and clause: there as soon as the files' words are, with or without Deputy. */
+  written: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      return writtenIn(tx, input.projectId);
+    }),
+  ),
+
+  /** Keeps a date the contract writes as a fact of the project, checked by whoever keeps it, or says that it is none of the project's. */
+  keepDate: orgProcedure
+    .input(z.object({ projectId: z.uuid(), passageId: z.uuid(), on: z.iso.date(), as: z.enum(KEEP_AS), name: z.string().trim().max(300), owedBy: z.enum(SIDES).optional() }))
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        await requireManager(tx, input.projectId);
+        return keepDate(tx, ctx.orgId, input);
+      }),
+    ),
 
   /** Asks Deputy to read every parsed document of the project, answers included. */
   start: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
@@ -107,12 +132,11 @@ export const readingRouter = router({
     }),
   ),
 
-  /** The facts from the latest completed reading, each with the passages it cites. */
+  /** The facts of the reading that stands (shownRun), and those someone kept from the contract themselves, each with the passages it cites. */
   items: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      const run = await latestRun(tx, input.projectId, true);
-      if (!run) return [];
+      const run = await shownRun(tx, input.projectId);
       const rows = (
         await tx.execute<{
           id: string; kind: ContractItemKind; fields: AnyItem['fields']; extracted_fields: AnyItem['fields'] | null; origin: ItemOrigin;
@@ -120,7 +144,7 @@ export const readingRouter = router({
           reviewed_at: Date | null; version: number;
         }>(sql`select id, kind, fields, extracted_fields, origin, review_status, needs_confirmation, rejection_reason, review_note, reviewed_at, version
                from contract_item where run_id = ${run} or (project_id = ${input.projectId} and origin = 'manual')
-               order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], kind::text), ordinal`)
+               order by array_position(${sql.param(CONTRACT_ITEM_KINDS)}::text[], kind::text), origin = 'manual', ordinal`)
       ).rows;
       const citations = await citationsFor(tx, 'contract_item', rows.map((r) => r.id));
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);

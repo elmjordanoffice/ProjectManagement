@@ -87,8 +87,11 @@ export async function presetLook(page: Page, locale: 'en' | 'ar', appearance: 'l
   );
 }
 
+/** Words as they are written, capitals and all: Today says "19 commitments wait", and is not the page Commitments. */
+const asWritten = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+
 export function heading(page: Page, name: string | RegExp) {
-  return page.getByRole('heading', { level: 1, name });
+  return page.getByRole('heading', { level: 1, name: typeof name === 'string' ? asWritten(name) : name });
 }
 
 /**
@@ -100,7 +103,7 @@ export async function expectPage(page: Page, name: string, why?: string) {
   await expect(headed.first(), why).toBeVisible();
   // A page on its way has its name for a heading already; it is there once its first part is.
   await expect(page.getByRole('main').getByTestId('loading').first(), why).toBeHidden();
-  await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: name }).count()) > 0, why).toBe(true);
+  await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: asWritten(name) }).count()) > 0, why).toBe(true);
 }
 
 /** Words as a page draws them: a word joined by a hyphen stays on one line. */
@@ -764,6 +767,29 @@ export async function exportFrom(page: Page, format: 'Excel' | 'Word' | 'PDF', l
   const done = await file;
   await expect(sheet).toBeHidden();
   return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
+}
+
+/**
+ * The same from a page's export panel: a file of that format, in that language, and for a manager of only what is safe
+ * outside. The panel is open when `open` has been pressed; it closes once the file is on its way.
+ */
+export async function exportFromPanel(page: Page, open: Locator, format: 'Excel' | 'Word' | 'PDF', language: 'English' | 'Arabic', externalOnly = false) {
+  await open.click();
+  const panel = page.getByRole('dialog');
+  await panel.getByRole('group', { name: 'Format' }).getByRole('button', { name: format, exact: true }).click();
+  await panel.getByRole('group', { name: 'Language' }).getByRole('button', { name: language, exact: true }).click();
+  if (externalOnly) await panel.getByRole('button', { name: 'Only entries safe to share outside', exact: true }).click();
+  const file = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download', exact: true }).click();
+  const done = await file;
+  await expect(panel).toBeHidden();
+  return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!) };
+}
+
+/** An entry in the list of Risks and issues, by its title; in one group of it, by when it bites. */
+export function listedEntry(page: Page, title: string, group?: string): Locator {
+  const within = group ? page.getByRole('region', { name: group, exact: true }) : page.getByRole('region').getByRole('list');
+  return within.getByRole('button').filter({ hasText: title }).first();
 }
 
 /** The words of a spreadsheet's first sheet, from its shared strings and its inline cells. */

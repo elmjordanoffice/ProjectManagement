@@ -103,20 +103,10 @@ export const sponsorAr: typeof sponsorEn = {
     nothingMissing: 'اكتملت كل بنود الجاهزية لمرحلة {stage}.',
     pages: { health: 'صحة المشروع', sponsorView: 'ما يراه الراعي' },
     pageLines: {
-      health: 'حلقات الصحة السبع، وتوقّع موعد الانتهاء، والميزانية مقابل العمل المنجز.',
+      health: 'مجالات المشروع السبعة، وما يحتاج إلى انتباه في كل منها، وطريقة حساب موعد الانتهاء.',
       sponsorView: 'الصفحة الرئيسية للراعي كما يراها، مع مكان لملاحظتك بجانب الحالة.',
     },
     things: { forecast: 'توقّع موعد الانتهاء', budget: 'الميزانية مقابل العمل المنجز' },
-    seeHealth: 'فتح صحة المشروع',
-  },
-  health: {
-    reasonsHeading: 'أسباب ما تُظهره كل حلقة',
-    noReasons: 'لا فحص له بيانات بحاجة إلى انتباه.',
-    budgetHeading: 'الميزانية مقابل العمل المنجز',
-    forecastHeading: 'توقّع موعد الانتهاء',
-    checkFine: 'سليم',
-    checkNoData: 'لا بيانات بعد',
-    opensList: 'يفتح القائمة',
   },
   trend: {
     up: plural({

@@ -1,7 +1,7 @@
 # Almodeer in one image: the API, the web app it serves from the same address, the background
-# worker, and the Chromium that prints plan exports to PDF. Render builds it from render.yaml
-# (docs/deploy-render.md). The command prepares the database, then starts the server
-# (apps/server/src/start.ts).
+# worker, and the Chromium that prints plan exports to PDF. docs/deploy.md says how to run it.
+# Run alone it prepares the database and starts the server; the words after the image's name ask for
+# one thing only: prepare, serve, worker or copy-files (apps/server/src/start.ts).
 
 # Build: everything installed, the server bundled, the web app exported.
 FROM node:22-bookworm-slim AS build
@@ -15,9 +15,12 @@ COPY . .
 RUN pnpm install --offline --frozen-lockfile
 # The web app calls the API at its own address, so EXPO_PUBLIC_API_URL stays unset.
 RUN pnpm --filter @almodeer/server build && pnpm build:web
-# The hand-written AI answers the demo copy serves (render.yaml, AI_PROVIDER=fixture), as one module
-# the server can load. Production refuses them.
-RUN pnpm --filter @almodeer/server exec esbuild ../e2e/fixtures/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/demo-fixtures.js
+# The hand-written AI answers of the demo copy (render.yaml, AI_PROVIDER=fixture) go into an image only
+# when it is built with ALMODEER_DEMO_ANSWERS=1. A real image does not hold them, and production refuses them.
+ARG ALMODEER_DEMO_ANSWERS=0
+RUN if [ "$ALMODEER_DEMO_ANSWERS" = 1 ]; then \
+      pnpm --filter @almodeer/server exec esbuild ../e2e/fixtures/index.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/demo-fixtures.js; \
+    fi
 
 # The server's own npm dependencies, for production only: the bundle carries the workspace packages.
 FROM build AS server-deps
@@ -30,14 +33,14 @@ FROM ubuntu:24.04
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 # The headless Chromium of the locked playwright-core and the system libraries it needs, and tini as
-# process 1, to pass signals on and collect the processes Chromium leaves behind. The server runs
-# as the almodeer user (start.ts).
+# process 1, to pass signals on and collect the processes Chromium leaves behind.
 COPY --from=server-deps /playwright-core /tmp/playwright-core
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini \
  && node /tmp/playwright-core/cli.js install --with-deps --only-shell chromium \
  && rm -rf /var/lib/apt/lists/* /tmp/playwright-core \
- && useradd --system --create-home --home-dir /home/almodeer almodeer
+ && useradd --system --uid 10001 --user-group --create-home --home-dir /home/almodeer almodeer \
+ && install --directory --owner=almodeer --group=almodeer /var/data /var/data/files
 WORKDIR /app
 COPY --from=server-deps /app/node_modules ./node_modules
 COPY --from=server-deps /app/apps/server/node_modules ./apps/server/node_modules
@@ -48,5 +51,8 @@ ENV WEB_DIST=/app/apps/app/dist \
     FILE_STORAGE_DIR=/var/data/files \
     ALMODEER_SERVICE_USER=almodeer
 WORKDIR /app/apps/server
-ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["node", "dist/start.js"]
+EXPOSE 8787
+# The container starts as root only to hand the folder of uploaded files, which a host may mount as root's,
+# to the almodeer user (10001:10001), and goes on as that user (start.ts). Started as that user, as
+# deploy/compose.yaml does, it never is root. It writes to that folder and to /tmp, and nowhere else.
+ENTRYPOINT ["/usr/bin/tini", "--", "node", "dist/start.js"]

@@ -184,9 +184,14 @@ export function riskNeedsAttention(
 // The fields each kind of entry adds (register_entry.fields). Every key is present, null when unknown.
 
 const LIMIT = { title: 300, description: 4000, text: 1000, note: 500, why: 600, label: 120, refs: 12, named: 30, reason: 500 } as const;
+/** How long what an entry is called may be, and each thing that is written of it: a field stops there, so that nothing typed is refused. */
+export const ENTRY_WORDS = { title: LIMIT.title, text: LIMIT.text } as const;
 const words = (max: number = LIMIT.text) => z.string().trim().min(1).max(max).nullable();
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
 const rating = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.enum(LEVELS)]).nullable();
+
+/** The longest each of an entry's words may be, for whoever types them. */
+export const ENTRY_LIMITS = LIMIT;
 
 export const DEPENDENCY_DIRECTIONS = ['we_wait', 'they_wait'] as const;
 export type DependencyDirection = (typeof DEPENDENCY_DIRECTIONS)[number];

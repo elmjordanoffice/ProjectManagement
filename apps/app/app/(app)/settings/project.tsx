@@ -1,6 +1,6 @@
-import { ProjectSettings } from '../../../src/settings/ProjectSettings';
+import { Settings } from '../../../src/settings/SettingsPage';
 
-/** The open project's settings, from the project's name and the palette. */
+/** The open project's settings, from its name and the search. */
 export default function ProjectSettingsRoute() {
-  return <ProjectSettings />;
+  return <Settings view="project" />;
 }

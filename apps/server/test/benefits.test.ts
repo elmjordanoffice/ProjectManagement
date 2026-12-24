@@ -121,7 +121,7 @@ describe('what the values show (gate items 15, 16 and 17)', () => {
     expect(benefitStateLine('en', b3.reading, b3.measure, b3.start)).toBe('Too early to say which way it is moving: 1 value since measuring started on 1 February 2027; 3 are needed.');
     const b2 = await p.api('hana').benefits.get.query({ id: ids.benefits.B2 });
     expect(b2.benefit.state).toBe('realised');
-    expect(benefitStateLine('en', b2.benefit.reading, b2.benefit.measure, b2.benefit.start)).toBe('Met its target on 31 December 2026: 2.0 days against 2.0.');
+    expect(benefitStateLine('en', b2.benefit.reading, b2.benefit.measure, b2.benefit.start)).toBe('Reached its target on 31 December 2026: 2.0 days against 2.0.');
     expect([b2.benefit.verdict, b2.verdictBy]).toEqual([{ verdict: 'realised', on: '2027-02-08', reason: 'Met its target in December and held in January.' }, 'Hana Aziz']);
   });
 
@@ -133,9 +133,9 @@ describe('what the values show (gate items 15, 16 and 17)', () => {
     expect(message(await hana.benefits.verdict.mutate({ id: ids.benefits.B1, verdict: 'realised', reason: null }).catch((e) => e))).toBe('notMet');
   });
 
-  it('the Benefits page counts 3 benefits: 1 realised, 1 short of its target, 1 too early to say', async () => {
+  it('the Benefits page counts 3 benefits: 1 met, 1 short of its target, 1 too early to say', async () => {
     const l = await list();
-    expect(benefitsStatesSentence('en', stateCounts(l.benefits.map((b) => b.state)))).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+    expect(benefitsStatesSentence('en', stateCounts(l.benefits.map((b) => b.state)))).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
   });
 });
 
@@ -195,7 +195,7 @@ describe('in reports (gate item 22)', () => {
     const report = await p.api('hana').reports.create.mutate({ projectId: P(), kind: 'milestone_closure', language: 'en', milestoneTaskId: null });
     expect((await lines(report.id)).map((l) => l.text)).toEqual([
       'Fewer calls to clinics asking for results. Down from 4,200 to 2,350 since go-live; the target is 1,500 by 30 April 2027.',
-      'Patients see their results sooner. Realised. Met its target on 31 December 2026: 2.0 days against 2.0.',
+      'Patients see their results sooner. Met. Reached its target on 31 December 2026: 2.0 days against 2.0.',
       'Clinic staff print fewer results. Too early to say which way it is moving: 1 value since measuring started on 1 February 2027; 3 are needed.',
     ]);
     // Each figure is named by what it is, its number as the benefit keeps it.
@@ -209,7 +209,7 @@ describe('in reports (gate item 22)', () => {
       'target value: 1500',
       'unit: calls a month',
     ]);
-    expect(figures.filter(([label]) => label!.startsWith('Patients see')).map(([label, value]) => `${label!.split(': ')[1]} ${value}`)).toContain('value that met its target 2.0');
+    expect(figures.filter(([label]) => label!.startsWith('Patients see')).map(([label, value]) => `${label!.split(': ')[1]} ${value}`)).toContain('value that reached its target 2.0');
   });
 
   it('a report addressed to Qamar holds only B2, marked safe to share outside, and adding B1 flags it', async () => {

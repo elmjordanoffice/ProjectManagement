@@ -28,9 +28,9 @@ export function usePage(): Page {
 /** Measures the width a page's content gets, starting from what the window should give it, so nothing jumps once it is known. */
 export function usePageWidth(): { page: Page; measure: (e: LayoutChangeEvent) => void } {
   const look = useLook();
-  const expected = contentWidth(look.window.width, look.frame === 'railed');
+  const expected = contentWidth(look.window.width, look.columns);
   const [measured, setMeasured] = useState<{ window: string; width: number } | null>(null);
-  const at = `${look.window.width} ${look.frame}`;
+  const at = `${look.window.width} ${look.columns.start}`;
   const width = measured?.window === at ? measured.width : expected;
   const page = useMemo<Page>(() => ({ width, wide: width / look.scale >= WIDE, pad: bandPad[look.layout] }), [width, look.scale, look.layout]);
   return { page, measure: (e) => setMeasured({ window: at, width: Math.floor(e.nativeEvent.layout.width) }) };
@@ -41,7 +41,7 @@ export function PageArea({ page, children }: { page: Page; children: ReactNode }
 }
 
 /** The content's own place across the window: past the bars, and no wider than the design's widest. */
-function Across({ children, onLayout }: { children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void }) {
+export function Across({ children, onLayout }: { children: ReactNode; onLayout?: (e: LayoutChangeEvent) => void }) {
   const { columns, dir } = useLook();
   return (
     <View style={{ paddingStart: columns.start, paddingEnd: columns.end, direction: dir }}>
@@ -53,8 +53,8 @@ function Across({ children, onLayout }: { children: ReactNode; onLayout?: (e: La
 }
 
 export interface BriefProps {
-  /** The page's name, or a greeting. */
-  name: string;
+  /** The page's name, or a greeting. A page that has none says so with its large thing. */
+  name?: string;
   /** What stands beside the name, quieter: the date. */
   beside?: string;
   /** One of the four spaces' own pages. On a phone the tab bar already says where the reader is, so the line is left out. */
@@ -119,9 +119,11 @@ function Masthead({ name, beside, heading, back, end }: LineProps) {
   return (
     <View style={{ minHeight: 76, paddingTop: 32, marginBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
       {back}
-      <Words weight="600" heading={heading ? 1 : undefined}>
-        {name}
-      </Words>
+      {name ? (
+        <Words weight="600" heading={heading ? 1 : undefined}>
+          {name}
+        </Words>
+      ) : null}
       {beside ? <Words tone="mute">{beside}</Words> : null}
       {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 12 }}>{end}</View> : null}
     </View>
@@ -183,8 +185,11 @@ export function Cols({ apart, children }: { apart?: number; children: ReactNode 
   );
 }
 
-/** `of` twelve columns where the page is wide, `narrow` of them where it isn't, and the whole width on a phone. */
-export function Col({ of, narrow = 12, children }: { of: number; narrow?: number; children: ReactNode }) {
+/** What `air` leaves at a part's end, more than the space between two columns: its rows end there, and another part's begin. */
+const AIR = 40;
+
+/** `of` twelve columns where the page is wide, `narrow` of them where it isn't, and the whole width on a phone. `air`: another part stands beside it whose rows aren't to run into its own. */
+export function Col({ of, narrow = 12, air = false, children }: { of: number; narrow?: number; air?: boolean; children: ReactNode }) {
   const cols = useContext(ColsContext);
   if (!cols) throw new Error('Col outside Cols');
   const { layout } = useLook();
@@ -192,5 +197,5 @@ export function Col({ of, narrow = 12, children }: { of: number; narrow?: number
   const span = layout === 'phone' ? 12 : wide ? of : narrow;
   const one = (cols.width - cols.gutter * 11) / 12;
   // A hair less than its share, so three parts of a width never wrap for a rounding.
-  return <View style={{ width: Math.floor((one * span + cols.gutter * (span - 1)) * 10) / 10, minWidth: 0 }}>{children}</View>;
+  return <View style={{ width: Math.floor((one * span + cols.gutter * (span - 1)) * 10) / 10, minWidth: 0, paddingEnd: air && span < 12 ? AIR : 0 }}>{children}</View>;
 }

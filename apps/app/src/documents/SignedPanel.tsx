@@ -1,0 +1,123 @@
+/** The signed copy of a paper that went out, and why there is none. Both answer the archive check. */
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useMutation } from '@tanstack/react-query';
+import { MAX_DESCRIPTION } from '@almodeer/domain';
+import { documentsPageWords, interpolate, isolate } from '@almodeer/i18n';
+import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh } from '../archive/data';
+import { Acts, Field, Go, NotSaved, Panel, useLanding, useLook, useTell, Words } from '../kit';
+import { Chosen, DropPlace } from '../kit/sheet';
+import { pickDocument, type PickedFile } from '../lib/files';
+import { useTRPC } from '../lib/trpc';
+import { useSession } from '../state/session';
+import { dropped } from './AddPanel';
+import { ReaderFields, useKeptFields, WordsField } from './FileFields';
+
+/** What it is a copy of: "CR-2". It is found by the paper's name where nobody says more. */
+export function SignedPanel({ id, name, parties, onDone, onClose }: { id: string; name: string; parties: readonly { id: string; name: string }[]; onDone: () => void; onClose: () => void }) {
+  const { locale, m, layout } = useLook();
+  const w = documentsPageWords(locale);
+  const tell = useTell();
+  const land = useLanding();
+  const refresh = useArchiveRefresh();
+  const { project } = useSession();
+  const [file, setFile] = useState<PickedFile | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const form = useKeptFields('signed_copy');
+  const take = (picked: PickedFile | null) => {
+    if (!picked) return;
+    setFile(picked);
+    setRefused(null);
+    land('chosen');
+  };
+  const choose = () => void pickDocument(ARCHIVE_TYPES).then(take);
+  const send = useMutation({
+    mutationFn: async () => {
+      const { roles, parties: readers, description } = form.of;
+      const r = await uploadArchiveFile(project!.id, file!, { tags: [], roles, parties: readers, description: description.trim() || `${w.page.signed}: ${name}`, signedCopyOf: id });
+      if (!r.ok) setRefused(m.archive.add.errors[r.error]);
+      return r.ok;
+    },
+    onSuccess: async (kept) => {
+      if (!kept) return;
+      await refresh();
+      tell(interpolate(w.go.added, { file: w.page.signed }));
+      onDone();
+    },
+  });
+  return (
+    <Panel
+      open
+      fills
+      onClose={onClose}
+      title={w.add.signedTitle}
+      foot={
+        <Acts>
+          <Go waiting={send.isPending} notYet={file ? refused : w.add.first} onPress={() => send.mutate()}>
+            {w.add.go}
+          </Go>
+        </Acts>
+      }
+    >
+      <View style={{ gap: 24 }}>
+        <Words as="note" tone="mute">
+          {interpolate(w.add.signedNote, { name: isolate(name) })}
+        </Words>
+        {file ? (
+          <Chosen name={file.name} change={w.add.change} landing="chosen" onChange={choose} />
+        ) : (
+          <DropPlace words={layout === 'desktop' ? w.add.drop : w.add.tap} let={w.add.let} kinds={w.add.signedKinds} onPress={choose} onDrop={(f) => take(dropped(f))} landing="chosen" />
+        )}
+        {refused ? (
+          <View role="alert">
+            <Words as="note" weight="600" tone="lateInk">
+              {refused}
+            </Words>
+          </View>
+        ) : null}
+        <WordsField form={form} needed={false} />
+        <ReaderFields form={form} parties={parties} />
+        {send.error ? <NotSaved error={send.error} /> : null}
+      </View>
+    </Panel>
+  );
+}
+
+export function WhyPanel({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+  const { locale } = useLook();
+  const w = documentsPageWords(locale).why;
+  const trpc = useTRPC();
+  const tell = useTell();
+  const refresh = useArchiveRefresh();
+  const { project } = useSession();
+  const [reason, setReason] = useState('');
+  const keep = useMutation(
+    trpc.archive.dismissCheck.mutationOptions({
+      onSuccess: async () => {
+        await refresh();
+        tell(w.kept);
+        onDone();
+      },
+    }),
+  );
+  const said = reason.trim();
+  return (
+    <Panel
+      open
+      onClose={onClose}
+      title={w.title}
+      foot={
+        <Acts>
+          <Go waiting={keep.isPending} notYet={said ? null : w.first} onPress={() => keep.mutate({ projectId: project!.id, check: 'signed_copy_missing', reason: said })}>
+            {w.go}
+          </Go>
+        </Acts>
+      }
+    >
+      <View style={{ gap: 20 }}>
+        <Field focused kind="lines" label={w.field} help={w.help} value={reason} onChange={(v) => setReason(v.slice(0, MAX_DESCRIPTION))} />
+        {keep.error ? <NotSaved error={keep.error} /> : null}
+      </View>
+    </Panel>
+  );
+}

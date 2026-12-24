@@ -74,9 +74,11 @@ function useAsking(words: string) {
   };
 }
 
-export function Search({ first, onAdd, onClose }: {
+export function Search({ first, sought = null, onAdd, onClose }: {
   /** A question chosen in Deputy's panel, asked at once. */
   first: string | null;
+  /** Words a page was already looking for, to be found in every project. */
+  sought?: string | null;
   onAdd: (what: 'risk' | 'decision') => void;
   onClose: () => void;
 }) {
@@ -88,11 +90,11 @@ export function Search({ first, onAdd, onClose }: {
   const person = usePersonSheet();
   const w = frameWords(locale).search;
 
-  const [words, setWords] = useState(first ?? '');
+  const [words, setWords] = useState(first ?? sought ?? '');
   const typed = words.trim();
   const term = useDebounced(typed, 200);
   // In the project on a page of its own, and in all of them on every other page. Until the person chooses, it follows the page.
-  const [chosen, setChosen] = useState<Scope | null>(null);
+  const [chosen, setChosen] = useState<Scope | null>(sought ? 'all' : null);
   const outside = useOutsideProjects();
   const scope = chosen ?? (project && !outside ? 'project' : 'all');
   const everywhere = scope === 'all';

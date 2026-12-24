@@ -21,6 +21,7 @@ import {
   verdictsOffered,
   type BenefitFacts,
   type BenefitValue,
+  stillToGo,
 } from './benefits';
 import { parseFields } from './registers';
 
@@ -61,6 +62,17 @@ const B3: BenefitFacts = {
   verdict: null,
 };
 const TODAY = '2027-03-10';
+
+describe('how far a value is from its target', () => {
+  it('counts without a trace of binary fractions, and is nothing once the target is met or unknown', () => {
+    expect(stillToGo('2350', { better: 'down', targetValue: 1500 })).toBe(850);
+    expect(stillToGo('2.3', { better: 'down', targetValue: 2 })).toBe(0.3);
+    expect(stillToGo('40', { better: 'up', targetValue: 52.5 })).toBe(12.5);
+    expect(stillToGo('1.8', { better: 'down', targetValue: 2 })).toBeNull();
+    expect(stillToGo('1.8', { targetValue: 2 })).toBeNull();
+    expect(stillToGo('1.8', { better: 'up' })).toBeNull();
+  });
+});
 
 describe('periods', () => {
   it('ends a month on its last day and a quarter on its last month’s', () => {

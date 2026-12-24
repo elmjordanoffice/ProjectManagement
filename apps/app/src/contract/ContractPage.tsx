@@ -1,0 +1,521 @@
+/**
+ * Contract (docs/ui/pages/roles.md section 17): the points it leaves open, each settled in its place; its dates and the fee
+ * they release; and the promises that still need a date. A brief, for the project manager and the co-manager.
+ */
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useMutation } from '@tanstack/react-query';
+import type { DueRule } from '@almodeer/domain';
+import { contractPageWords, factsPageWords, formatDate, headlines, interpolate, isolateName, partsWords, penaltyWords, pluralise, questionLetter, questionWords, slipDue } from '@almodeer/i18n';
+import { Terms, type OnDate } from '../drawings';
+import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, SourceSpot, Target, useInFrame, useLook, usePage, useTell, Words, type Headline } from '../kit';
+import { useTRPC } from '../lib/trpc';
+import { usePrepareOnOpen } from '../living/data';
+import { useLetter } from '../matters/letter';
+import { askQuestion, type AskedQuestion } from '../matters/questions';
+import { usePlanLive } from '../plan/data';
+import { PAGE_HREF } from '../shell/nav';
+import { useSession } from '../state/session';
+import { initialsOf } from '../ui';
+import { Clause, ClauseSources, clauseSource } from './clauses';
+import { DatePanel, DatesList, rowKey, rowsOf, SharePanel } from './Dates';
+import { EventPanel } from './EventPanel';
+import { FromClausePanel } from './FromClause';
+import { Point, SettledPoints, useAnswering } from './Points';
+import { EditRulePanel, FactRulePanel } from './RulePanel';
+import { BeforePayment, SetupPanel } from './Setup';
+import { milestoneOf, termsOf } from './terms';
+import { PromisePanel, UndatedList, UndatedSection, useUndated } from './Undated';
+import { KeepDates, nextWords, useWritten, WrittenDates } from './WrittenDates';
+import { provenBy, type Written, type WrittenDay } from './written';
+import { isReading, stepWords, type ContractStage } from './reading';
+import { useContract, useRefreshContract, useSettledPoints, useStartReading, type ContractData, type FactClauses } from './useContract';
+
+type Open =
+  | { is: 'dates' | 'undated' | 'setup' | 'clause' }
+  | { is: 'date'; key: string; back: boolean }
+  | { is: 'share' | 'event'; id: string }
+  | { is: 'promise'; id: string; back: boolean }
+  | { is: 'rule'; factId: string; label: string; ruleId?: string; version?: number }
+  | { is: 'edit'; rule: DueRule; version: number };
+
+export default function ContractPage() {
+  const { m, locale } = useLook();
+  const w = contractPageWords(locale);
+  const name = m.nav.contract;
+  const back = { words: m.nav.spaces.plan, href: '/plan' };
+  useInFrame({ name, back });
+  // The dates follow the Schedule and the contract's reading, and a request is composed for what the client accepted.
+  usePlanLive();
+  usePrepareOnOpen();
+  const { manages, failed, data, clauses } = useContract();
+  const [through, setThrough] = useState(false);
+  const written = useWritten(!!data?.contractId);
+  if (!manages) return <Brief name={name} top={<NotShared back={{ words: m.nav.spaces.plan, href: '/plan' }} />} />;
+  if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
+  // They lead the page until facts do, so it waits for them. Where they don't come it does without.
+  const dated = !!data && (data.stage === 'unread' || data.stage === 'reading' || data.stage === 'failed');
+  if (!data || (dated && written.isLoading)) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }, { kind: 'button' }]} />} />;
+  const days = written.data?.days ?? [];
+  return (
+    <ClauseSources>
+      {data.stage !== 'read' ? (
+        <NotReadYet name={name} stage={data.stage} data={data} clauses={clauses} written={written.data ?? null} onThrough={() => setThrough(true)} />
+      ) : (
+        <ReadContract name={name} data={data} clauses={clauses} checked={pluralise(locale, w.checked, (data.state.counts?.confirmed ?? 0) + (data.state.counts?.corrected ?? 0))} days={days} onThrough={() => setThrough(true)} />
+      )}
+      {/* It stands over either page: the first date that is kept already turns one into the other. */}
+      {through && days.length ? <KeepDates days={days} today={data.dates.today} onClose={() => setThrough(false)} /> : null}
+    </ClauseSources>
+  );
+}
+
+/** What the contract leaves open, as questions. */
+function useAsked({ dates, questions, view }: ContractData): AskedQuestion[] {
+  const { locale } = useLook();
+  const rows = rowsOf(dates);
+  const nameOf = (taskId: string) => rows.flatMap((r) => milestoneOf(r) ?? []).find((t) => t.id === taskId)?.name ?? null;
+  return questions.questions.map((q) => askQuestion(locale, dates.today, q, { missing: view.missing, nameOf }));
+}
+
+/**
+ * Before the facts are checked nothing rests on the contract, so the page says what comes first. From the moment its words
+ * are out of the file it speaks with the contract's own dates, and what Deputy has found is there with each of its steps.
+ */
+function NotReadYet({ name, stage, data, clauses, written, onThrough }: { name: string; stage: Exclude<ContractStage, 'read'>; data: ContractData; clauses: FactClauses; written: Written | null; onThrough: () => void }) {
+  const { m, locale, layout } = useLook();
+  const w = contractPageWords(locale);
+  const { project } = useSession();
+  const readOnly = !!project?.archivedOn;
+  const reading = useStartReading();
+  const { state } = data;
+  const { counts, run } = state;
+  const { today } = data.dates;
+  const at = { locale, today };
+  const waits = counts?.proposed ?? 0;
+  const days = written?.days ?? [];
+  const alone = !state.ai.available;
+  // Its own dates lead until there are facts to check. A contract that writes none is told in words alone.
+  const dated = days.length > 0 && (stage === 'unread' || stage === 'failed' || (stage === 'reading' && !waits));
+  const says: Headline | null =
+    stage === 'none' ? headlines.contract.contract(at)
+    : stage === 'partly' ? headlines.contract.partly(at, { n: waits + (counts?.confirmed ?? 0) + (counts?.corrected ?? 0) })
+    : waits ? headlines.contract.facts(at, { n: waits })
+    : dated ? headlines.contract.names(at, { n: days.length })
+    : null;
+  const why = run?.errorCode ? m.reading.errors[(run.errorCode in m.reading.errors ? run.errorCode : 'other') as keyof typeof m.reading.errors] : null;
+  // Deputy is at work only once it has begun: until then the file's words are being taken out of it.
+  const step = run && isReading(state) ? stepWords(locale, state) : null;
+  const said: Record<typeof stage, readonly (string | null)[]> = {
+    none: [],
+    unread: [alone ? (dated ? w.written.alone : m.reading.notConfigured) : w.notRead],
+    reading: [step ?? (dated ? null : w.reading), step ? w.written.leave : null],
+    failed: [w.readFailed, why],
+    partly: [state.stopped === 'questions' ? w.partly.questions : w.partly.issues, why],
+    facts: [step, w.waitFacts],
+  };
+  const lines = said[stage].filter(Boolean).join(' ');
+  const answered = useAnswering(useAsked(data));
+  const open = answered.points.filter((p) => !p.settled || p.settled.open).length;
+  const points = (stage === 'facts' || stage === 'partly') && answered.points.length > 0;
+  const start = (words: string) => (
+    <Go wide={layout === 'phone'} waiting={reading.waiting} onPress={reading.start}>
+      {words}
+    </Go>
+  );
+  const check = `${PAGE_HREF.documents}/review`;
+  const left = days.filter((d) => !d.said).length;
+  const first =
+    stage === 'none' ? <Go href={`${PAGE_HREF.documents}?add=contract`}>{w.add}</Go>
+    : stage === 'partly' && !alone ? start(w.partly.goOn)
+    : waits ? <Go wide={layout === 'phone'} href={check}>{w.check}</Go>
+    : stage === 'reading' ? null
+    : !alone ? start(stage === 'failed' ? w.readAgain : w.startReading)
+    : left ? <Go wide={layout === 'phone'} onPress={onThrough}>{w.written.through}</Go>
+    : null;
+  const read = data.contractId ? <Act href={`${PAGE_HREF.documents}/${data.contractId}`}>{w.read}</Act> : null;
+  return (
+    <Brief
+      name={name}
+      top={
+        <View>
+          {says ? <LargeThing says={says} /> : null}
+          {dated ? (
+            <Words tone="mute" style={{ marginTop: 8, maxWidth: 640 }}>
+              {nextWords(locale, today, days)}
+            </Words>
+          ) : null}
+          {lines ? (
+            <View aria-live="polite" style={{ marginTop: says ? (dated ? 14 : 8) : 0, maxWidth: 640 }}>
+              <Words as={says ? 'body' : 'title'} heading={says ? undefined : 1} tone={says && !dated ? 'mute' : 'ink'}>
+                {lines}
+              </Words>
+            </View>
+          ) : null}
+          <View style={{ marginTop: layout === 'phone' ? 18 : 24, gap: 12 }}>
+            {readOnly ? (
+              read
+            ) : layout === 'phone' ? (
+              <View style={{ gap: 8 }}>
+                {first}
+                <Acts>
+                  {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
+                  {read}
+                </Acts>
+              </View>
+            ) : (
+              <Acts>
+                {first}
+                {stage === 'partly' && !alone && waits ? <Act href={check}>{w.check}</Act> : null}
+                {read}
+              </Acts>
+            )}
+            {reading.error ? <NotSaved error={reading.error} /> : null}
+          </View>
+        </View>
+      }
+    >
+      {points ? (
+        <Band ground="quiet">
+          <Heading>{(open ? headlines.contract.settle(at, { n: open }) : headlines.contract.answered(at)).lines.join(' ')}</Heading>
+          <View style={{ marginTop: 12 }}>
+            {answered.points.map((point, i) => (
+              <Point key={point.asked.key} point={point} of={answered} shares={data.view.shares} clauses={clauses} readOnly={readOnly} last={i === answered.points.length - 1} level={3} />
+            ))}
+          </View>
+        </Band>
+      ) : written && (days.length || written.hijri.length) ? (
+        <Band ground="quiet">
+          <WrittenDates written={written} today={today} />
+        </Band>
+      ) : null}
+    </Brief>
+  );
+}
+
+/** The letter that asks the client every point still open, written in the contract's language. */
+function AskClient({ asked, data }: { asked: readonly AskedQuestion[]; data: ContractData }) {
+  const { locale, layout } = useLook();
+  const w = questionWords(locale).letter;
+  const { project } = useSession();
+  const to = data.questions.for;
+  const person = to?.person?.name ?? null;
+  const called = person ?? to?.partyName ?? w.client;
+  const language = asked.flatMap((a) => a.of.quotes)[0]?.language ?? 'en';
+  const letter = questionLetter(language, data.dates.today, person, asked.map((a) => a.words));
+  const { button, panel } = useLetter(`contract:${project!.id}`, { to: { name: called, initials: initialsOf(called), side: 'client' }, language, ...letter });
+  return (
+    <>
+      {button({ as: 'go', wide: layout === 'phone', name: person ? interpolate(w.button, { name: isolateName(locale, person.split(' ')[0]!) }) : w.buttonAnyone })}
+      {panel}
+    </>
+  );
+}
+
+/** What was settled on an earlier visit, where nothing is open. */
+function WasSettled({ readOnly }: { readOnly: boolean }) {
+  const { locale } = useLook();
+  const trpc = useTRPC();
+  const refresh = useRefreshContract();
+  const tell = useTell();
+  const rows = useSettledPoints();
+  const reopen = useMutation(
+    trpc.reading.setFinding.mutationOptions({
+      onSuccess: async () => {
+        await refresh();
+        tell(contractPageWords(locale).openAgain);
+      },
+    }),
+  );
+  if (!rows.length) return null;
+  return (
+    <>
+      <SettledPoints
+        rows={rows.map((p) => ({
+          id: p.id,
+          name: p.name,
+          answer: p.answer,
+          end: p.on ? formatDate(locale, p.on, 'medium') : null,
+          change: p.finding && !readOnly ? () => reopen.mutate({ findingId: p.finding!.id, version: p.finding!.version, status: 'open' }) : null,
+        }))}
+      />
+      {reopen.error ? <NotSaved error={reopen.error} /> : null}
+    </>
+  );
+}
+
+/** What a delay costs, in the contract's own terms; its sums once the fee is confirmed. */
+function IfLate({ data, clauses }: { data: ContractData; clauses: FactClauses }) {
+  const { locale } = useLook();
+  const { wide } = usePage();
+  const w = contractPageWords(locale).late;
+  const { project } = useSession();
+  const { today } = data.dates;
+  const rows = rowsOf(data.dates);
+  const costs = data.view.penalties.flatMap((p) => {
+    const row = p.taskId ? rows.find((r) => milestoneOf(r)?.id === p.taskId) : undefined;
+    const on = row?.occurrence?.on ?? null;
+    const said = penaltyWords(locale, today, p, on);
+    return said ? [{ p, said, goLive: on !== null && on === project?.finishesOn }] : [];
+  });
+  if (!costs.length) return null;
+  return (
+    <View style={{ paddingStart: wide ? 40 : 0 }}>
+      <Heading size="name">{costs.some((c) => c.goLive) ? w.goLive : w.other}</Heading>
+      <View style={{ marginTop: 14, gap: 18 }}>
+        {costs.map(({ p, said }) => (
+          <View key={p.id} style={{ gap: 4 }}>
+            <Words>
+              {said.rate}
+              <Clause at={clauses(p.id, p.rateClause)} after={said.cap ? undefined : '.'} />
+              {said.cap}
+              {said.cap ? <Clause at={clauses(p.id, p.capClause)} after="." /> : null}
+            </Words>
+            <Words as="note" tone="mute" record="whole">
+              {p.trigger}
+            </Words>
+            <Words as="note" tone="mute">
+              {said.sum ?? w.noSum}
+            </Words>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function ReadContract({ name, data, clauses, checked, days, onThrough }: { name: string; data: ContractData; clauses: FactClauses; checked: string; /** The dates that the contract itself writes. */ days: readonly WrittenDay[]; onThrough: () => void }) {
+  const { locale, layout, scale } = useLook();
+  const w = contractPageWords(locale);
+  const phone = layout === 'phone';
+  const { project } = useSession();
+  const readOnly = !!project?.archivedOn;
+  const [open, setOpen] = useState<Open | null>(null);
+  const shut = () => setOpen(null);
+  const { dates, view, setup, proposal, proposing, state, contractId } = data;
+  const { today } = dates;
+  const at = { locale, today };
+  const rows = rowsOf(dates);
+  const asked = useAsked(data);
+  const answered = useAnswering(asked);
+  const undated = useUndated(view.undated);
+  const drawn = termsOf(dates, view, w.dates);
+  const rowOf = (id: string) => rows.find((r) => r.occurrence?.on && milestoneOf(r)?.id === id);
+  const proofsOf = (id: string) => {
+    const row = rowOf(id);
+    return row ? provenBy(days, row) : [];
+  };
+  const terms = { ...drawn, dates: drawn.dates.map((d) => ({ ...d, proven: proofsOf(d.id).length > 0 })) };
+  // A date opens the contract's own words, and one that the contract gives twice its panel, with both. One it never writes opens nothing.
+  const onDate: OnDate = (date, place) => {
+    const row = rowOf(date.id);
+    const proofs = proofsOf(date.id);
+    if (!row || !proofs.length) return null;
+    const source = proofs.length === 1 ? clauseSource(locale, proofs[0]!.at) : null;
+    const says = interpolate(w.dates.said, { date: slipDue(at, date.due, true), name: date.name });
+    if (source) return <SourceSpot key={date.id} source={source} said={`${says}. ${source.label}`} style={place} />;
+    return (
+      <Target key={date.id} to={{ onPress: () => setOpen({ is: 'date', key: rowKey(row), back: false }) }} aria-label={says} style={[{ borderRadius: 6 }, place]}>
+        {null}
+      </Target>
+    );
+  };
+  // The rhythm of the reports is still a question, so the promises that wait for it say so.
+  const rhythm = asked.some((q) => q.by === 'rhythm');
+  const check = dates.groups.needs_a_date.filter((r) => r.rule);
+  const undatedCount = view.undated.length + check.length;
+  // Only a reading that looked for what the contract contradicts or leaves out can say that nothing is open in it.
+  const unlooked = !state.stands ? w.byHand : state.stopped ? w.partly[state.stopped === 'questions' ? 'questions' : 'issues'] : null;
+  const facts = (state.counts?.confirmed ?? 0) + (state.counts?.corrected ?? 0);
+  const says = asked.length
+    ? headlines.contract.settle(at, { n: asked.length })
+    : !state.stands
+      ? headlines.contract.byHand(at, { n: facts })
+      : state.stopped
+        ? headlines.contract.partly(at, { n: facts })
+        : answered.points.length
+          ? headlines.contract.answered(at)
+          : headlines.contract.clear(at);
+  const now = isReading(state) ? (state.run ? `${stepWords(locale, state)} ${factsPageWords(locale).again.keeps}` : null) : unlooked;
+
+  const read = contractId ? <Act href={`${PAGE_HREF.documents}/${contractId}`}>{w.read}</Act> : null;
+  const ask = asked.length && !readOnly ? <AskClient asked={asked} data={data} /> : null;
+  const reading = useStartReading();
+  const rest = state.stands ? 0 : days.filter((d) => !d.said).length;
+  const onward = readOnly || isReading(state) || !unlooked ? null : state.ai.available ? { words: state.stopped ? w.partly.goOn : w.startReading, onPress: reading.start, waiting: reading.waiting } : rest ? { words: pluralise(locale, w.written.rest, rest), onPress: onThrough, waiting: false } : null;
+  // What the page asks for first is the one orange action; the rest of the reading leads only where nothing waits for an answer.
+  const goOn = onward ? ask ? <Act waiting={onward.waiting} onPress={onward.onPress}>{onward.words}</Act> : <Go wide={phone} waiting={onward.waiting} onPress={onward.onPress}>{onward.words}</Go> : null;
+  const actions = (
+    <View style={{ marginTop: phone ? 20 : 24 }}>
+      {phone ? (
+        <View style={{ gap: 8 }}>
+          {ask}
+          {goOn}
+          {read}
+        </View>
+      ) : (
+        <Acts>
+          {ask}
+          {goOn}
+          {read}
+        </Acts>
+      )}
+      {reading.error ? <NotSaved error={reading.error} /> : null}
+    </View>
+  );
+  const points = answered.points.length ? (
+    <View style={{ marginTop: phone ? 24 : 28 }}>
+      {answered.points.map((point, i) => (
+        <Point key={point.asked.key} point={point} of={answered} shares={view.shares} clauses={clauses} readOnly={readOnly} last={i === answered.points.length - 1} />
+      ))}
+    </View>
+  ) : (
+    <WasSettled readOnly={readOnly} />
+  );
+  const row = open?.is === 'date' ? rows.concat(check).find((r) => rowKey(r) === open.key) : undefined;
+  const share = open?.is === 'share' || open?.is === 'event' ? view.shares.find((s) => s.id === open.id) : undefined;
+  const promise = open?.is === 'promise' ? undated.promises.find((p) => p.id === open.id) : undefined;
+  const fromList = (is: 'dates' | 'undated', back: boolean) => () => setOpen(back ? { is } : null);
+  const documentIdOf = (passageId: string) => {
+    for (const s of view.shares) {
+      const clause = clauses(s.id);
+      if (clause?.passageId === passageId) return clause.documentId;
+    }
+    return contractId;
+  };
+
+  return (
+    <Brief
+      name={name}
+      end={
+        // On a phone with large letters its line has room for the page's name alone. The same count is at the page's foot.
+        phone && scale > 1.3 ? undefined : (
+          <Words as="note" tone="mute">
+            {checked}
+          </Words>
+        )
+      }
+      top={
+        <>
+          <LargeThing says={says} />
+          {now ? (
+            <View aria-live="polite" style={{ marginTop: 8, maxWidth: 640 }}>
+              <Words tone="mute">{now}</Words>
+            </View>
+          ) : null}
+          {phone && asked.length ? (
+            <>
+              {actions}
+              {points}
+            </>
+          ) : (
+            <>
+              {points}
+              {actions}
+            </>
+          )}
+        </>
+      }
+    >
+      <Band ground="quiet">
+        <Heading end={<Act onPress={() => setOpen({ is: 'dates' })}>{partsWords(locale).asList}</Act>}>{terms.shares.length ? w.dates.title : w.dates.alone}</Heading>
+        <View style={{ marginTop: phone ? 18 : 28 }}>{terms.dates.length + terms.shares.length ? <Terms today={today} dates={terms.dates} shares={terms.shares} onDate={onDate} /> : <Words tone="mute">{w.dates.empty}</Words>}</View>
+        {terms.rest > 0 ? (
+          <View style={{ marginTop: 12 }}>
+            <Act small onPress={() => setOpen({ is: 'dates' })}>
+              {pluralise(locale, w.dates.more, terms.rest)}
+            </Act>
+          </View>
+        ) : null}
+        <View style={{ marginTop: phone ? 36 : 26 }}>
+          <Cols apart={36}>
+            <Col of={7}>
+              <Heading size="name">{setup.setup ? w.before.titleOnce : w.before.title}</Heading>
+              {!proposing ? (
+                <BeforePayment setup={setup} readOnly={readOnly} proposal={proposal} documentIdOf={documentIdOf} onChoose={() => setOpen({ is: 'setup' })} />
+              ) : proposing.error ? (
+                <NotLoaded error={proposing.error} onRetry={proposing.retry} />
+              ) : (
+                // As tall as what comes, so what is below it stays where it is.
+                <View style={{ marginTop: 24 }}>
+                  <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 2 }, { kind: 'button' }]} />
+                </View>
+              )}
+            </Col>
+            <Col of={5}>
+              <IfLate data={data} clauses={clauses} />
+            </Col>
+          </Cols>
+        </View>
+      </Band>
+      <Band>
+        <Heading
+          end={
+            phone ? undefined : (
+              <>
+                {readOnly ? null : <Act onPress={() => setOpen({ is: 'clause' })}>{w.undated.fromClause}</Act>}
+                <Act href={`${PAGE_HREF.documents}/review`}>{pluralise(locale, w.undated.facts, facts)}</Act>
+              </>
+            )
+          }
+        >
+          {undatedCount ? pluralise(locale, w.undated.title, undatedCount) : w.undated.none}
+        </Heading>
+        <View style={{ marginTop: phone ? 14 : 22 }}>
+          <UndatedSection
+            of={undated}
+            check={check}
+            today={today}
+            rhythm={rhythm}
+            readOnly={readOnly}
+            clauses={clauses}
+            onOpen={(id) => setOpen({ is: 'promise', id, back: false })}
+            onCheck={(key) => setOpen({ is: 'date', key, back: false })}
+            onList={() => setOpen({ is: 'undated' })}
+          />
+        </View>
+        {phone ? (
+          <View style={{ marginTop: 20 }}>
+            <Acts>
+              {readOnly ? null : <Act onPress={() => setOpen({ is: 'clause' })}>{w.undated.fromClause}</Act>}
+              <Act href={`${PAGE_HREF.documents}/review`}>{pluralise(locale, w.undated.facts, facts)}</Act>
+            </Acts>
+          </View>
+        ) : null}
+      </Band>
+
+      {open?.is === 'dates' ? (
+        <DatesList
+          view={dates}
+          shares={view.shares}
+          readOnly={readOnly}
+          onRow={(key) => setOpen({ is: 'date', key, back: true })}
+          onShare={(id) => setOpen({ is: 'share', id })}
+          onPut={(o) => o.factId && setOpen({ is: 'rule', factId: o.factId, label: o.label, ruleId: o.id, version: o.version })}
+          onClose={shut}
+        />
+      ) : null}
+      {open?.is === 'undated' ? <UndatedList promises={undated.promises} rhythm={rhythm} today={today} onOpen={(id) => setOpen({ is: 'promise', id, back: true })} onClose={shut} /> : null}
+      {open?.is === 'date' && row ? (
+        <DatePanel row={row} view={dates} clauses={clauses} proofs={provenBy(days, row)} readOnly={readOnly} onEdit={() => row.rule && setOpen({ is: 'edit', rule: row.rule, version: dates.versions[row.rule.id]! })} onClose={fromList('dates', open.back)} />
+      ) : null}
+      {open?.is === 'share' && share ? <SharePanel share={share} view={dates} clauses={clauses} readOnly={readOnly} onPrepare={() => setOpen({ is: 'event', id: share.id })} onClose={fromList('dates', true)} /> : null}
+      {open?.is === 'event' && share ? <EventPanel factId={share.id} label={share.trigger} today={today} onClose={shut} /> : null}
+      {open?.is === 'promise' && promise ? (
+        <PromisePanel
+          promise={promise}
+          rhythm={rhythm}
+          readOnly={readOnly}
+          canKeepOff={dates.isProjectManager}
+          clauses={clauses}
+          onSetRule={() => setOpen({ is: 'rule', factId: promise.id, label: promise.label })}
+          onClose={fromList('undated', open.back)}
+        />
+      ) : null}
+      {open?.is === 'rule' ? <FactRulePanel factId={open.factId} label={open.label} {...(open.ruleId ? { ruleId: open.ruleId, version: open.version! } : {})} onClose={shut} /> : null}
+      {open?.is === 'edit' ? <EditRulePanel rule={open.rule} version={open.version} onClose={shut} /> : null}
+      {open?.is === 'setup' ? <SetupPanel setup={setup} onClose={shut} /> : null}
+      {open?.is === 'clause' ? <FromClausePanel onClose={shut} /> : null}
+    </Brief>
+  );
+}

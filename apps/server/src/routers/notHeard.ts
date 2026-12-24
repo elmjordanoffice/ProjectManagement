@@ -13,7 +13,7 @@ import { orgProcedure, router } from '../trpc';
 import { requireManager, requireProjectManager } from '../access';
 import { loadNotHeard } from '../foresight/notHeard';
 import { myPerson } from '../commitments/load';
-import { askForDate, standingAsks } from '../foresight/askForDate';
+import { askForDate, standingAsks, takeBackAsk } from '../foresight/askForDate';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const messageInput = z.object({ id: z.uuid(), version: z.number().int() });
@@ -26,6 +26,14 @@ export const notHeardRouter = router({
     ctx.run(async (tx) => {
       const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
       return { today: data.today, lines: data.result.lines, clientId: data.clientId, next: data.next };
+    }),
+  ),
+
+  /** The last day anything was recorded from each party outside our own organisation: null where nothing ever was. */
+  lastWords: orgProcedure.input(projectInput).query(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      const data = await loadNotHeard(tx, input.projectId, ctx.userId, ctx.config.ALMODEER_TODAY);
+      return { today: data.today, parties: [...data.lastWords].map(([id, on]) => ({ id, on })) };
     }),
   ),
 
@@ -110,6 +118,11 @@ export const notHeardRouter = router({
   askForDate: orgProcedure
     .input(projectInput.extend({ taskIds: z.array(z.uuid()).min(1).max(50), inPerson: z.boolean().default(false) }))
     .mutation(({ ctx, input }) => ctx.run((tx) => askForDate(tx, { projectId: input.projectId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY, taskIds: input.taskIds, inPerson: input.inPerson }))),
+
+  /** Takes back an ask on the day it was made, by whoever made it, while nobody has answered it. */
+  takeBackAsk: orgProcedure
+    .input(projectInput.extend({ taskIds: z.array(z.uuid()).min(1).max(50) }))
+    .mutation(({ ctx, input }) => ctx.run((tx) => takeBackAsk(tx, { projectId: input.projectId, pinned: ctx.config.ALMODEER_TODAY, taskIds: input.taskIds }))),
 
   /** The asks for word on the caller's own commitments, while they stand: their note, read once beside the commitment. */
   mine: orgProcedure.input(projectInput).query(({ ctx, input }) =>

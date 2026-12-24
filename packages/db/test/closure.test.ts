@@ -295,15 +295,19 @@ describe('who reads a pack, and who sends and answers it', () => {
   });
 
   it('gives readiness the party’s acceptance once a pack is accepted, and records an answer once', async () => {
-    await app.commitAs(U.salma.id, ORG, (q) => q('select app.answer_closure_pack($1, true, null)', [pack]));
+    await app.commitAs(U.salma.id, ORG, async (q) => {
+      // An acceptance may carry exceptions, no longer than a reason may be.
+      expect(await attempt(q, 'select app.answer_closure_pack($1, true, $2)', [pack, 'x'.repeat(1001)])).toMatch(/reasonNeeded/);
+      return q('select app.answer_closure_pack($1, true, $2)', [pack, ' The Arabic user guide follows in April. ']);
+    });
     const [row] = await owner.as(null, null, (o) => o('select o.outcome::text as outcome, o.outcome_by, c.answer_via, c.answer_reason, c.settled from outgoing o join closure_pack c on c.outgoing_id = o.id where o.id = $1', [pack]));
-    expect(row).toEqual({ outcome: 'signed', outcome_by: U.salma.id, answer_via: 'app', answer_reason: null, settled: true });
+    expect(row).toEqual({ outcome: 'signed', outcome_by: U.salma.id, answer_via: 'app', answer_reason: 'The Arabic user guide follows in April.', settled: true });
     // How it was answered is told to whoever reads the pack, and to no one else.
     for (const who of EVERYONE) {
       await app.as(ROLES[who], ORG, async (q) => {
-        const answer = await q('select via, by_name, reason from app.pack_answer($1)', [pack]);
+        const answer = await q('select via, by_name, by_role, reason from app.pack_answer($1)', [pack]);
         const reads = ['manager', 'co_manager', 'sponsor', 'client_rep'].includes(who);
-        expect([who, answer]).toEqual([who, reads ? [{ via: 'app', by_name: 'Salma Rahman', reason: null }] : []]);
+        expect([who, answer]).toEqual([who, reads ? [{ via: 'app', by_name: 'Salma Rahman', by_role: 'Director of digital health', reason: 'The Arabic user guide follows in April.' }] : []]);
       });
     }
     await app.as(U.layla.id, ORG, async (q) => {

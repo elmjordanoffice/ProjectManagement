@@ -202,7 +202,7 @@ export function conversationRoutes({ env, db, files, session, orgHeader, events,
         const unsubscribe = await events.subscribeTalk(orgId, projectId, hear);
         stream.onAbort(unsubscribe);
         await stream.writeSSE({ event: 'ready', data: '{}' });
-        await holdOpen(stream, reads, liveBeatMs);
+        await holdOpen(stream, reads, liveBeatMs, events.ended);
         unsubscribe();
       } catch (error) {
         log('warn', 'conversation.stream_failed', { error: error instanceof Error ? error.name : 'unknown' });

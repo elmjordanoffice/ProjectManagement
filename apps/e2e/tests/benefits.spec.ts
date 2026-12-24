@@ -1,36 +1,46 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, confirmFacts, confirmRegisters, ensureReading, expectAccessible, heading, mainNav, presetLook, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
+import { DEMO, confirmFacts, confirmRegisters, drawn, ensureReading, expectAccessible, heading, mainNav, presetLook, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { B1_TITLE, B2_TITLE, B3_TITLE, ensureBenefits, VALUES_FILE } from './benefits-fixture';
 import { moveDay } from './wadi-ghaim';
 
-/** Opens a benefit page's "Show more", where its words as written and its history are, unless it is open already. */
-async function moreOf(page: Page): Promise<void> {
-  const more = page.getByTestId('benefit-show-more');
-  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click();
-}
+/** A benefit's name as its pages say it, without the full stop it was written with. */
+const named = (title: string) => title.replace(/\.$/, '');
+const [B1, B2, B3] = [named(B1_TITLE), named(B2_TITLE), named(B3_TITLE)];
+
+/** Words as they stand on a page: a day keeps its parts on one line, a hyphen its word, and facts are parted by a dot. */
+const words = (say: string, end = '') => new RegExp(`${say.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replaceAll(' · ', '\\s*·\\s*').replaceAll(' … ', '.*').replaceAll(' ', '\\s+').replaceAll('-', '-\u2060?')}${end}`);
+
+/** A row of a benefit's history, by the period it is for. */
+const valueOf = (page: Page, period: string) => page.getByRole('list', { name: 'Where each value came from' }).getByRole('listitem').filter({ hasText: new RegExp(`^\\s*${words(period).source}`) });
+/** How it is measured, by what each line is of. */
+const measureOf = (page: Page, of: string) => page.getByRole('list', { name: 'How it is measured' }).getByRole('listitem').filter({ hasText: of });
+/** A benefit's own page, which its name heads. */
+const titled = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+/** How it stands, under its name. */
+const stands = (page: Page, said: string | RegExp) => page.getByRole('main').getByText(said, typeof said === 'string' ? { exact: true } : {}).first();
 
 /**
  * Phase 5b's journeys, benefits after go-live (docs/closure-and-portfolio.md section 12.3, journeys M1 to
  * M5; gate items 13 to 19), on Qamar lab results app as its fixtures play it, its benefits included, on
  * Wednesday 10 March 2027:
  *
- * - M1: B1's page reads how it is measured, each field set on 20 October 2026 by Hana Aziz, said once; Hana
- *   changes where the values come from, which then reads her name and the day; the Benefits page answers "3
- *   benefits: 1 realised, 1 short of its target, 1 too early to say." over a progress row per benefit;
- *   B1's values over time on a phone, a tablet and a desktop. Yousef Karim reads no benefit; Omar Saleh
- *   and Yousef are offered no "Set how it is measured", and a direct call is refused.
- * - M2: on 10 March every month of B1 that has ended holds a value, so its page says when March's can be
- *   recorded and offers "Correct a value"; March 2027 is not offered and a direct call is refused;
- *   November's second value is "Correct the value", with a reason, and both stay in the history.
- * - M3: B3 is too early to say, drawn as one dot; B2 met its target and is realised, and asks for no value;
- *   "Stop measuring" without a reason is refused; QPP's benefits read "Measuring starts after go-live." and
+ * - M1: Benefits answers "One benefit is short of its target" over each benefit before and after against its
+ *   target, on a phone, a tablet and a desktop, and as a list; B1's page opens on how far there is to go, says
+ *   where each value came from and how it is measured, set on 20 October 2026 by Hana Aziz; Hana changes where
+ *   the values come from, which then reads her name and the day. Yousef Karim reads no benefit; Omar Saleh
+ *   and Yousef are offered no way to change how it is measured, and a direct call is refused.
+ * - M2: on 10 March every month of B1 that has ended holds a value, so its page offers "Correct a value" and
+ *   Benefits says when March's can be recorded; March 2027 is not offered and a direct call is refused;
+ *   November's second value is a correction, with a reason, and both stay in the history.
+ * - M3: B3 is too early to say, one value of three; B2 reached its target and is marked as met, and asks for no value;
+ *   "Stop measuring" without a reason is refused; the Qamar patient portal's benefits wait for go-live and
  *   draw no value.
- * - M4: Hana undoes the fixture's import, imports the values file again (4 rows, 2 to keep, B4 no benefit
- *   of QLR, April 2027 not ended) and again (each value already recorded, nothing to add).
+ * - M4: Hana undoes the fixture's import, imports the values file again (4 rows, 2 to record, B4 no benefit
+ *   of QLR, April 2027 not ended) and again (each value already recorded, nothing new).
  * - M5: on 2 April 2027, Omar's home asks for B1's March value and Hana's Today for B3's; recording clears each.
- * - M6: the new screens pass axe in Arabic and dark; the import's example month reads 2027-02, as it is typed.
+ * - M6: the pages pass axe in Arabic and dark; the import's example month reads 2027-02, as it is typed.
  */
 // In order, one worker; a journey that fails does not hold back those after it, which start from the fixtures as played.
 test.describe.configure({ mode: 'default' });
@@ -58,52 +68,65 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('M1: how B1 is measured and who set it; Hana changes where its values come from; the Benefits page answers first; B1’s values over time at three widths', async ({ browser }) => {
+test('M1: Benefits answers first at three widths and as a list; B1’s page says where each value came from and who set how it is measured; Hana changes where its values come from', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/scope?view=benefits');
-  await expect(page.getByTestId('benefits-sentence')).toHaveText('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
-  await expect(page.getByTestId('benefit-row')).toHaveCount(3);
-  await expect(page.getByText('Down from 4,200 to 2,350 since go-live; the target is 1,500 by 30 April 2027.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'One benefit is short of its target' })).toBeVisible();
+  // A tile for each: its name, how it stands, and how much of the way to its target it has come.
+  for (const [benefit, stands] of [[B1, 'Short of its target'], [B2, 'Met'], [B3, 'Too early to say, 1 value of 3']] as const) {
+    await expect(page.getByRole('heading', { level: 2, name: benefit })).toBeVisible();
+    await expect(page.getByText(stands, { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: `Open ${benefit}` })).toBeVisible();
+  }
+  const drawing = page.getByRole('img', { name: new RegExp(`^${B1}: Short of its target`) });
+  await expect(drawing).toHaveAccessibleName(words('2,350 calls in February, 4,200 before, Target 1,500 by 30 April', '$'));
   await expectAccessible(page);
-  await page.getByRole('link', { name: new RegExp(`^B1 · ${B1_TITLE.replace('.', '\\.')}`) }).click();
-  await expect(page.getByRole('heading', { level: 1, name: B1_TITLE })).toBeVisible();
-  await expect(page.getByText('Calls to Qamar’s clinics asking for lab results, a month: 4,200 before go-live, 2,350 for February 2027; the target is 1,500 by 30 April 2027.')).toBeVisible();
-  await expect(page.getByTestId('benefit-answer').getByText('Lower is better')).toBeVisible();
-  const measure = page.getByTestId('benefit-measure');
-  await expect(measure.getByText('Unit: calls a month')).toBeVisible();
-  await expect(measure.getByText('Values come from: Qamar’s monthly call centre report')).toBeVisible();
-  // Who set the fields and when is said once for the seven set together.
-  await expect(measure.getByText('Each set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(1);
-  await expect(measure.getByText(/^Set on /).filter({ visible: true })).toHaveCount(0);
-  // The history is under "Show more", beneath the answer, the visual and the three blocks.
-  await moreOf(page);
-  const history = page.getByTestId('benefit-history');
-  await expect(history.getByText('Recorded on 3 December 2026 · Omar Saleh').filter({ visible: true })).toHaveCount(1);
-  await expect(history.getByText('Imported on 4 March 2027 · Hana Aziz').filter({ visible: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Show as a list' }).click();
+  const list = page.getByRole('dialog', { name: '3 benefits' });
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await expect(list.getByRole('listitem').first()).toContainText(words('2,350 calls in February · 4,200 before · Target 1,500 by 30 April'));
   await expectAccessible(page);
-  // Hana changes where the values come from: the field then reads the day and her name.
-  await measure.getByRole('button', { name: 'Change how it is measured' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Set how it is measured' });
-  await sheet.getByLabel('Values come from').fill('Qamar’s call centre dashboard');
-  await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Save' }).click();
-  await expect(measure.getByText('Values come from: Qamar’s call centre dashboard')).toBeVisible();
-  await expect(measure.getByText('Set on 10 March 2027 · Hana Aziz').filter({ visible: true })).toBeVisible();
-  await expect(measure.getByText('The others set on 20 October 2026 · Hana Aziz').filter({ visible: true })).toHaveCount(1);
-  // B1's values over time, drawn for the width it has.
-  for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
-    const at = await open(browser, 'hana', `/plan/scope/benefits/${ids.B1}`, { viewport });
-    const chart = at.getByRole('group', { name: /^Down from 4,200 to 2,350 since go-live.*4 values since measuring started; the latest 2,350 calls a month for February 2027\.$/ });
-    await expect(chart).toBeVisible();
-    await expect(chart.getByRole('button', { name: '2,350 for February 2027' })).toBeVisible();
+  // Drawn for the width it has.
+  for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 }]) {
+    const at = await open(browser, 'hana', '/plan/scope?view=benefits', { viewport });
+    await expect(at.getByRole('img', { name: new RegExp(`^${B1}: Short of its target`) })).toBeVisible();
+    await expectAccessible(at);
+    await at.goto(`/plan/scope/benefits/${ids.B1}`);
+    await expect(titled(at, B1)).toBeVisible();
+    await expect(stands(at, '850 to go by 30 April')).toBeVisible();
+    await expect(at.getByRole('img', { name: words('February: 2,350 calls; Target 1,500 calls by 30 April', '$') })).toBeVisible();
+    await expectAccessible(at);
     await at.context().close();
   }
-  // Yousef reads no benefit; Omar and Yousef are offered no "Set how it is measured", and a direct call is refused.
+
+  await page.goto('/plan/scope?view=benefits');
+  await page.getByRole('link', { name: `Open ${B1}` }).click();
+  await expect(titled(page, B1)).toBeVisible();
+  await expect(stands(page, '850 to go by 30 April')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'September 2026, before: 4,200 calls; November 2026: 3,900 calls; December 2026: 3,100 calls; January: 2,600 calls; February: 2,350 calls; Target 1,500 calls by 30 April' })).toBeVisible();
+  await expect(valueOf(page, 'November 2026')).toContainText(words('Recorded on 3 December 2026 · Omar Saleh'));
+  await expect(valueOf(page, 'February')).toContainText(words('Imported on 4 March from … Hana Aziz'));
+  await expect(measureOf(page, 'What is counted')).toContainText('calls a month');
+  await expect(measureOf(page, 'Better when')).toContainText('Lower');
+  await expect(measureOf(page, 'Read from')).toContainText('Qamar’s monthly call centre report');
+  // Who set the fields and when is said once for the seven set together.
+  await expect(page.getByText(words('Set on 20 October 2026 · Hana Aziz', '$')).filter({ visible: true })).toHaveCount(1);
+  await expectAccessible(page);
+  // Hana changes where the values come from: that then reads the day and her name.
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'How it is measured' });
+  await sheet.getByRole('textbox', { name: 'Where the figures come from' }).fill('Qamar’s call centre dashboard');
+  await expectAccessible(page);
+  await sheet.getByRole('button', { name: 'Keep it' }).click();
+  await expect(measureOf(page, 'Read from')).toContainText(words('Set on 10 March · Hana Aziz … Qamar’s call centre dashboard'));
+  await expect(page.getByText(words('The rest set on 20 October 2026 · Hana Aziz'))).toBeVisible();
+  // Yousef reads no benefit; Omar and Yousef are offered no way to change how it is measured, and a direct call is refused.
   const yousef = await open(browser, 'yousef', `/plan/scope/benefits/${ids.B1}`);
-  await expect(yousef.getByText('This benefit isn’t here, or you don’t have access to it.')).toBeVisible();
+  await expect(yousef.getByRole('heading', { level: 1, name: 'This isn’t here, or it isn’t shared with you.' })).toBeVisible();
   expect((await trpc<{ benefits: unknown[] }>(yousef.request, 'benefits.list', { projectId: QLR }, 'query')).benefits).toEqual([]);
   const omar = await open(browser, 'omar', `/plan/scope/benefits/${ids.B1}`);
-  await expect(omar.getByRole('heading', { level: 1, name: B1_TITLE })).toBeVisible();
-  await expect(omar.getByRole('button', { name: /how it is measured/ })).toHaveCount(0);
+  await expect(titled(omar, B1)).toBeVisible();
+  await expect(omar.getByRole('heading', { level: 2, name: 'How it is measured' })).toBeVisible();
+  await expect(omar.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
   for (const who of [yousef, omar]) {
     const refusal = await trpcRefusal(who.request, 'benefits.setMeasure', { id: ids.B1, version: 1, change: { unit: 'calls' } }, 'mutation');
     expect(refusal.status).toBeGreaterThanOrEqual(403);
@@ -111,54 +134,53 @@ test('M1: how B1 is measured and who set it; Hana changes where its values come 
 });
 
 test('M2: every month of B1 holds a value, so Omar is told when March’s can be recorded; March refused; November’s second value is a correction with its reason, both kept', async ({ browser }) => {
-  const page = await open(browser, 'omar', `/plan/scope/benefits/${ids.B1}`);
-  const answer = page.getByTestId('benefit-answer');
-  await expect(answer.getByTestId('benefit-all-held')).toHaveText('Every month so far has a value; March 2027’s can be recorded from 1 April 2027.');
-  await expect(answer.getByRole('button', { name: 'Record a value' })).toHaveCount(0);
+  const page = await open(browser, 'omar', '/plan/scope?view=benefits');
+  await expect(page.getByRole('listitem').filter({ hasText: 'values can be recorded' }).first()).toContainText(words('March’s values can be recorded'));
+  await page.goto(`/plan/scope/benefits/${ids.B1}`);
+  await expect(stands(page, '850 to go by 30 April')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Record / })).toHaveCount(0);
   expect(await trpcRefusal(page.request, 'benefits.recordValue', { id: ids.B1, kind: 'value', for: '2027-03-31', value: '2200' }, 'mutation')).toEqual({ status: 400, message: 'periodNotEnded' });
-  await answer.getByRole('button', { name: 'Correct a value' }).click();
-  const correcting = page.getByRole('dialog', { name: 'Correct the value' });
-  const months = correcting.getByRole('radiogroup', { name: 'Month' });
-  await expect(months.getByRole('radio')).toHaveText(['February 2027', 'January 2027', 'December 2026', 'November 2026']);
+  await page.getByRole('button', { name: 'Correct a value' }).click();
+  const correcting = page.getByRole('dialog', { name: 'Correct a value' });
+  await correcting.getByRole('button', { name: 'Month: February' }).click();
+  const months = page.getByRole('menu', { name: 'Month' }).getByRole('menuitemradio');
+  await expect(months).toHaveText(['February', 'January', 'December 2026', 'November 2026']);
   await expectAccessible(page);
-  await months.getByRole('radio', { name: 'November 2026' }).click();
-  await expect(correcting.getByText('Recorded for November 2026: 3,900 calls a month. Correct it with a reason.')).toBeVisible();
-  await correcting.getByLabel('Value', { exact: true }).fill('3,850');
-  await expect(correcting.getByRole('button', { name: 'Correct', exact: true })).toBeDisabled();
-  await correcting.getByLabel('Why it is corrected').fill('Qamar revised November’s report.');
-  await correcting.getByRole('button', { name: 'Correct', exact: true }).click();
-  await expect(page.getByText('Value corrected.')).toBeVisible();
-  await moreOf(page);
-  const history = page.getByTestId('benefit-history');
-  await expect(history.getByText('Corrects 3,900: Qamar revised November’s report.')).toBeVisible();
-  await expect(history.getByText('3,850 calls a month for November 2026')).toBeVisible();
-  await expect(history.getByText('3,900 calls a month for November 2026')).toBeVisible();
+  await months.filter({ hasText: 'November 2026' }).click();
+  await expect(correcting.getByText('It says 3,900 calls now. Both stay in its history.')).toBeVisible();
+  await correcting.getByRole('textbox', { name: 'The figure' }).fill('3,850');
+  await expect(correcting.getByRole('button', { name: 'Correct it' })).toBeDisabled();
+  await correcting.getByRole('textbox', { name: 'Why it changes' }).fill('Qamar revised November’s report.');
+  await correcting.getByRole('button', { name: 'Correct it' }).click();
+  await expect(page.getByText('November 2026’s value corrected')).toBeVisible();
+  await expect(valueOf(page, 'November 2026')).toContainText('Corrected on 10 March. It was 3,900 calls: Qamar revised November’s report.');
+  await expect(page.getByRole('img', { name: words('November 2026: 3,850 calls;') })).toBeVisible();
   await expectAccessible(page);
 });
 
-test('M3: B3 too early, drawn as one dot; B2 met and realised; a verdict without a reason refused; QPP measures after go-live', async ({ browser }) => {
+test('M3: B3 too early, one value of three; B2 met; a verdict without a reason refused; the Qamar patient portal measures after go-live', async ({ browser }) => {
   const page = await open(browser, 'hana', `/plan/scope/benefits/${ids.B3}`);
-  await expect(page.getByTestId('benefit-state')).toHaveText('Too early to say which way it is moving: 1 value since measuring started on 1 February 2027; 3 are needed.');
-  const chart = page.getByRole('group', { name: /^Too early to say/ });
-  await expect(chart.getByRole('button', { name: /for February 2027$/ })).toHaveCount(1);
+  await expect(stands(page, /^Too\s+early\s+to\s+say/)).toBeVisible();
+  await expect(page.getByText('1 value since measuring started on 1 February. 3 are needed.')).toBeVisible();
+  await expect(page.getByRole('img', { name: /February: 7,400/ })).toBeVisible();
   await page.goto(`/plan/scope/benefits/${ids.B2}`);
-  await expect(page.getByRole('heading', { level: 1, name: B2_TITLE })).toBeVisible();
-  await expect(page.getByTestId('benefit-state')).toHaveText('Met its target on 31 December 2026: 2.0 days against 2.0.');
-  await expect(page.getByTestId('benefit-verdict').getByText('Realised on 8 February 2027 · Hana Aziz')).toBeVisible();
-  await expect(page.getByTestId('benefit-verdict').getByText('Met its target in December and held in January.')).toBeVisible();
-  // Realised, it asks for no value until it is measured again.
-  await expect(page.getByTestId('benefit-answer').getByRole('button', { name: /a value$/ })).toHaveCount(0);
-  await expect(page.getByTestId('benefit-verdict').getByRole('button', { name: 'Measure again' })).toBeVisible();
+  await expect(titled(page, B2)).toBeVisible();
+  await expect(stands(page, 'Met on 8 February')).toBeVisible();
+  await expect(page.getByText('8 February, Hana Aziz')).toBeVisible();
+  await expect(page.getByText('Met its target in December and held in January.')).toBeVisible();
+  // Met, it asks for no value until it is measured again.
+  await expect(page.getByRole('button', { name: /value$/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Measure it again' })).toBeVisible();
   await page.goto(`/plan/scope/benefits/${ids.B1}`);
-  await page.getByTestId('benefit-verdict').getByRole('button', { name: 'Stop measuring' }).click();
+  await page.getByRole('button', { name: 'Stop measuring' }).click();
   const sheet = page.getByRole('dialog', { name: 'Stop measuring' });
-  await expect(sheet.getByRole('button', { name: 'Record the verdict' })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Stop measuring' })).toBeDisabled();
   await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
   for (const verdict of ['not_realised', 'stopped']) {
     expect(await trpcRefusal(page.request, 'benefits.verdict', { id: ids.B1, verdict, reason: null }, 'mutation')).toEqual({ status: 400, message: 'reasonRequired' });
   }
-  // QPP: its benefits confirmed as step 3b's drafts give them; go-live is due on 31 August 2027.
+  // The Qamar patient portal: its benefits confirmed as step 3b's drafts give them; go-live is due on 31 August 2027.
   const layla = await open(browser, 'layla', '/today', { project: DEMO.project });
   // The registers are drafted from the contract's reading, as journey R1 drafts them.
   await ensureReading(layla.request);
@@ -166,48 +188,51 @@ test('M3: B3 too early, drawn as one dot; B2 met and realised; a verdict without
   await startRegisters(layla.request);
   await confirmRegisters(layla.request, ['benefits']);
   await layla.goto('/plan/scope?view=benefits');
-  await expect(layla.getByText(/2 benefits recorded, resting on 1 deliverable; measuring starts after go-live\./).first()).toBeVisible();
+  await expect(layla.getByRole('heading', { level: 1, name: drawn('Benefits are measured after go-live') })).toBeVisible();
   const qpp = (await trpc<{ benefits: { id: string; state: string }[] }>(layla.request, 'benefits.list', { projectId: DEMO.project }, 'query')).benefits;
   expect(qpp.map((b) => b.state)).toEqual(['not_started', 'not_started']);
   await layla.goto(`/plan/scope/benefits/${qpp[0]!.id}`);
-  await expect(layla.getByTestId('benefit-state')).toHaveText('Measuring starts after go-live.');
-  await expect(layla.getByRole('group', { name: /values since measuring started/ })).toHaveCount(0);
+  await expect(stands(layla, 'How it is measured isn’t set yet')).toBeVisible();
+  await expect(layla.getByText('No value is recorded yet.')).toBeVisible();
+  await expect(layla.getByRole('button', { name: /^Record / })).toHaveCount(0);
   await expectAccessible(layla);
 });
 
-test('M4: Hana undoes the import, imports the values file again with its preview, and once more finds each value already recorded', async ({ browser }) => {
+test('M4: Hana undoes the import, imports the values file again after reading what it holds, and once more finds each value already recorded', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/scope/benefits/import');
-  await expect(page.getByRole('heading', { level: 1, name: 'Import values' })).toBeVisible();
-  const imports = page.getByTestId('benefit-imports');
-  await expect(imports.getByText(/Imported on 4 March 2027 · Hana Aziz · 2 values/)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bring in values from a file' })).toBeVisible();
+  const imports = page.getByRole('list', { name: 'Imports' }).getByRole('listitem');
+  await expect(imports).toHaveText([words('4 March · Hana Aziz · 2 values')]);
   await expectAccessible(page);
-  await imports.getByRole('button', { name: 'Undo this import' }).click();
+  await imports.getByRole('button', { name: /^Undo this import: / }).click();
   await page.getByRole('dialog', { name: 'Undo this import?' }).getByRole('button', { name: 'Undo this import' }).click();
-  await expect(imports.getByText(/Undone on 10 March 2027 · Hana Aziz/)).toBeVisible();
-  const choose = async () => {
+  await expect(imports.first()).toContainText(words('Undone on 10 March … Hana Aziz'));
+  const choose = async (button: string) => {
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: /^Choose (a|another) file$/ }).first().click();
+    await page.getByRole('button', { name: button }).click();
     await (await chooser).setFiles(VALUES_FILE);
   };
-  await choose();
-  const preview = page.getByTestId('import-preview');
-  await expect(preview.getByTestId('import-summary')).toHaveText('4 rows read; 2 to keep.');
-  await expect(preview.getByText('No benefit of this project').filter({ visible: true })).toBeVisible();
-  await expect(preview.getByText('A period that has not ended').filter({ visible: true })).toBeVisible();
+  await choose('Choose a file');
+  await expect(page.getByRole('heading', { level: 1, name: '2 values will be added' })).toBeVisible();
+  const taken = page.getByRole('list', { name: 'Recorded from this file' }).getByRole('listitem');
+  await expect(taken).toHaveCount(2);
+  const out = page.getByRole('list', { name: 'Left out' }).getByRole('listitem');
+  await expect(out.filter({ hasText: 'No benefit of this project' })).toHaveCount(1);
+  await expect(out.filter({ hasText: 'A period that has not ended' })).toHaveCount(1);
   await expectAccessible(page);
-  await preview.getByRole('button', { name: 'Import 2 values' }).click();
-  await expect(page.getByText('Imported 2 values.')).toBeVisible();
-  await expect(imports.getByText(/Imported on 10 March 2027 · Hana Aziz · 2 values/)).toBeVisible();
-  await choose();
-  await expect(preview.getByTestId('import-summary')).toHaveText('4 rows read; nothing to add.');
-  await expect(preview.getByText('Already recorded with this value').filter({ visible: true })).toHaveCount(2);
-  await expect(preview.getByRole('button', { name: /^Import / })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Import 2 values' }).click();
+  await expect(page.getByText('2 values imported')).toBeVisible();
+  await expect(imports.first()).toContainText(words('10 March · Hana Aziz · 2 values'));
+  await choose('Choose a file');
+  await expect(page.getByRole('heading', { level: 1, name: 'Nothing new in this file' })).toBeVisible();
+  await expect(page.getByText('2 rows hold what is recorded already.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Import / })).toHaveCount(0);
   // B4 is no benefit of QLR, and its month still reads as a month.
-  await expect(preview.getByText('B4 · February 2027 · 12')).toBeVisible();
+  await expect(out.filter({ hasText: 'B4' })).toContainText(words('February 2027 · 12'));
   // B1 holds February's value once, imported again, and the withdrawn one in its history.
   await page.goto(`/plan/scope/benefits/${ids.B1}`);
-  await moreOf(page);
-  await expect(page.getByTestId('benefit-history').getByText(/^Withdrawn on 10 March 2027 · Hana Aziz$/).filter({ visible: true })).toBeVisible();
+  await expect(valueOf(page, 'February')).toHaveCount(1);
+  await expect(valueOf(page, 'February')).toContainText(words('2,350 … withdrawn on 10 March'));
 });
 
 test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s Today for B3’s; recording clears each', async ({ browser }) => {
@@ -225,10 +250,11 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
     await expectAccessible(omar);
     await needs.getByRole('button', { name: 'Record the value', exact: true }).click();
     const sheet = omar.getByRole('dialog', { name: 'Record a value' });
-    await expect(sheet.getByRole('radio', { name: 'March 2027' })).toBeChecked();
-    await sheet.getByLabel('Value', { exact: true }).fill('2100');
-    await sheet.getByRole('button', { name: 'Record', exact: true }).click();
-    await expect(omar.getByText('Value recorded.')).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Month: March' })).toBeVisible();
+    await sheet.getByRole('textbox', { name: 'The figure' }).fill('2100');
+    await expectAccessible(omar);
+    await sheet.getByRole('button', { name: 'Record it' }).click();
+    await expect(omar.getByText('March’s value recorded')).toBeVisible();
     await expect(needs.getByRole('button', { name: 'Record the value', exact: true })).toHaveCount(0);
     await expect(mainNav(omar).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
 
@@ -239,35 +265,33 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
     await expectAccessible(hana);
     await due.getByRole('button', { name: 'Record the value', exact: true }).click();
     const record = hana.getByRole('dialog', { name: 'Record a value' });
-    await record.getByLabel('Value', { exact: true }).fill('6800');
-    await record.getByRole('button', { name: 'Record', exact: true }).click();
-    await expect(hana.getByText('Value recorded.')).toBeVisible();
+    await record.getByRole('textbox', { name: 'The figure' }).fill('6800');
+    await record.getByRole('button', { name: 'Record it' }).click();
+    await expect(hana.getByText('March’s value recorded')).toBeVisible();
     await expect(due.getByRole('button', { name: 'Record the value', exact: true })).toHaveCount(0);
   } finally {
     await moveDay(setup.request, '2027-03-10');
   }
 });
 
-test('M6: the new screens pass axe in Arabic and dark, on a phone and a desktop; the import’s example month reads as it is typed', async ({ browser }) => {
+test('M6: the pages pass axe in Arabic and dark, on a phone and a desktop; the import’s example month reads as it is typed', async ({ browser }) => {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', colorScheme: 'dark', hasTouch: viewport.width < 600 });
     const page = await ctx.newPage();
     await presetLook(page, 'ar', 'dark');
     await onProject(page, QLR);
     await signInAs(page, USERS.hana.email, '/plan/scope?view=benefits');
-    await expect(page.getByTestId('benefits-sentence')).toHaveText('3 منافع: منفعة واحدة تحققت، ومنفعة واحدة دون المستهدف، ومنفعة واحدة من السابق لأوانه الحكم عليها.');
+    await expect(page.getByRole('heading', { level: 1, name: 'منفعة واحدة دون المستهدف' })).toBeVisible();
     await expectAccessible(page);
     await page.goto(`/plan/scope/benefits/${ids.B1}`);
-    await expect(page.getByTestId('benefit-answer')).toBeVisible();
-    await expectAccessible(page);
     await page.getByRole('button', { name: 'تصحيح قيمة' }).click();
-    await expect(page.getByTestId('record-value')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'تصحيح قيمة' })).toBeVisible();
     await expectAccessible(page);
     await page.goto('/plan/scope/benefits/import');
-    await expect(page.getByTestId('benefit-imports')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'استيراد القيم من ملف' })).toBeVisible();
     await expectAccessible(page);
-    // The instruction's month, after Arabic words, is drawn as it is typed: 2027 to the left of 02, as in "2027-02".
-    const drawn = await page.getByText(/بالصيغة/).first().evaluate((el) => {
+    // The month a row can be for, among Arabic words, is drawn as it is typed: 2027 to the left of 02, as in "2027-02".
+    const example = await page.getByText(/للشهر/).first().evaluate((el) => {
       const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const text = n.textContent ?? '';
@@ -283,8 +307,8 @@ test('M6: the new screens pass axe in Arabic and dark, on a phone and a desktop;
       }
       return null;
     });
-    expect(drawn).not.toBeNull();
-    expect(drawn!.year).toBeLessThan(drawn!.month);
+    expect(example).not.toBeNull();
+    expect(example!.year).toBeLessThan(example!.month);
     await ctx.close();
   }
 });

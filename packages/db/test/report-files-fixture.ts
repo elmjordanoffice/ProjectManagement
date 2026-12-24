@@ -132,8 +132,8 @@ function budgetChart(language: 'en' | 'ar') {
     kind: 'budget' as const,
     title: ar ? 'أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال.' : 'SAR 406,500.00 spent for work worth SAR 374,400.00.',
     alt: ar
-      ? 'أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال. وبمعدل الإنفاق الحالي ستبلغ التكلفة 3,908,653.85 ريال، والميزانية 3,600,000.00 ريال.'
-      : 'SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
+      ? 'أُنفق 406,500.00 ريال مقابل عمل قيمته 374,400.00 ريال. وإذا استمرت التكاليف على معدلها الحالي فستبلغ التكلفة 3,908,653.85 ريال، والميزانية 3,600,000.00 ريال.'
+      : 'SAR 406,500.00 spent for work worth SAR 374,400.00. If costs carry on as they have so far, the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.',
     plannedMinor: '360000000',
     spentMinor: '40650000',
     earnedMinor: '37440000',
@@ -142,7 +142,7 @@ function budgetChart(language: 'en' | 'ar') {
       spent: ar ? 'أُنفق 406,500.00 ريال' : 'SAR 406,500.00 spent',
       earned: ar ? 'عمل قيمته 374,400.00 ريال' : 'SAR 374,400.00 of work done',
       budget: ar ? 'الميزانية 3,600,000.00 ريال' : 'Budget SAR 3,600,000.00',
-      forecast: ar ? 'بمعدل الإنفاق الحالي: 3,908,653.85 ريال' : 'At the rate so far: SAR 3,908,653.85',
+      forecast: ar ? 'إذا استمرت التكاليف هكذا: 3,908,653.85 ريال' : 'If costs carry on: SAR 3,908,653.85',
       over: ar ? 'يُرجَّح تجاوز الميزانية بمبلغ 308,653.85 ريال بالوتيرة الحالية' : 'Likely to go over by SAR 308,653.85 at the pace so far',
     },
   };
@@ -204,7 +204,7 @@ const BUDGET_FIGURES: Figure[] = [
     edited: { value: '38000000', shown: w('SAR 380,000.00', '380,000.00 ريال'), by: 'Hana Aziz', byId: U.hana.id },
     source: w('Budget lines and the Schedule’s progress', 'بنود الميزانية وتقدّم الجدول الزمني'),
   },
-  { key: 'budget.forecast', label: w('At the rate so far', 'بمعدل الإنفاق الحالي'), unit: 'minor', measure: 'budget_summary', computed: '390865385', shown: w('SAR 3,908,653.85', '3,908,653.85 ريال'), source: w('Spent and work done', 'المصروف وقيمة العمل المنجز') },
+  { key: 'budget.forecast', label: w('If costs carry on', 'إذا استمرت التكاليف هكذا'), unit: 'minor', measure: 'budget_summary', computed: '390865385', shown: w('SAR 3,908,653.85', '3,908,653.85 ريال'), source: w('Spent and work done', 'المصروف وقيمة العمل المنجز') },
 ];
 
 type Spec = {

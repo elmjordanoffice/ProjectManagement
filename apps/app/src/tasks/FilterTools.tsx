@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { Face } from '../drawings/marks';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
-import { Act, Acts, Field, Filter, Go, Panel, Showing } from '../kit/parts';
+import { Act, Acts, Field, Filter, Go, Panel, Pill, Pills, Showing } from '../kit/parts';
 import { pressedIn } from '../kit/parts/Buttons';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
@@ -187,60 +187,60 @@ export function FilterPanel({ page }: { page: TasksPage }) {
     >
       <View style={{ gap: 22 }}>
         {saved.length ? (
-          <Group label={w.saved.title}>
+          <Pills label={w.saved.title}>
             {saved.map((v) => (
               <View key={v.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, maxWidth: '100%' }}>
                 <Pill words={v.name} on={sameFilters(v.filters, filters)} onPress={() => setFilters(v.filters)} landing={`view:${v.name}`} />
                 <Remove label={w.fill(w.saved.remove, { name: v.name })} name={v.name} onPress={() => forget(v.name)} />
               </View>
             ))}
-          </Group>
+          </Pills>
         ) : null}
-        <Group label={n.who}>
+        <Pills label={n.who}>
           {snapshot.people.map((p) => (
             <Pill key={p.id} words={p.name} on={filters.people.includes(p.id)} onPress={() => setFilters({ ...filters, people: flip(filters.people, p.id) })} />
           ))}
           <Pill words={n.nobody} on={filters.people.includes(NOBODY)} onPress={() => setFilters({ ...filters, people: flip(filters.people, NOBODY) })} />
-        </Group>
+        </Pills>
         {phases.length ? (
-          <Group label={n.phase}>
+          <Pills label={n.phase}>
             {phases.map((p) => (
               <Pill key={p.id} words={p.name} {...one('phase', p.id)} />
             ))}
-          </Group>
+          </Pills>
         ) : null}
-        <Group label={n.due}>
+        <Pills label={n.due}>
           {DUE_WINDOWS.map((id) => (
             <Pill key={id} words={n.dues[id]} {...one('due', id)} />
           ))}
-        </Group>
+        </Pills>
         {/* The board's columns are the states already, so there only one chosen from the list is offered, to turn off. */}
         {view === 'list' || filters.status ? (
-          <Group label={n.status}>
+          <Pills label={n.status}>
             {STATUSES.map((id) => (
               <Pill key={id} words={w.schedule.statuses[id]} {...one('status', id)} />
             ))}
-          </Group>
+          </Pills>
         ) : null}
-        <Group label={n.also}>
+        <Pills label={n.also}>
           {SWITCHES.map((id) => (
             <Pill key={id} words={n.switches[id]} on={filters.switches.includes(id)} onPress={() => setFilters({ ...filters, switches: flip(filters.switches, id) })} />
           ))}
-        </Group>
+        </Pills>
         {snapshot.parties.length > 1 ? (
-          <Group label={n.party}>
+          <Pills label={n.party}>
             {snapshot.parties.map((p) => (
               <Pill key={p.id} words={p.name} {...one('party', p.id)} />
             ))}
-          </Group>
+          </Pills>
         ) : null}
         {view === 'board' ? (
-          <Group label={n.rows}>
+          <Pills label={n.rows}>
             <Pill words={n.group.none} on={!filters.group} onPress={() => setFilters({ ...filters, group: null })} />
             {(['person', 'phase'] as const).map((id) => (
               <Pill key={id} words={n.group[id]} {...one('group', id)} />
             ))}
-          </Group>
+          </Pills>
         ) : null}
         {narrowed ? (
           <View role="group" aria-label={w.saved.save} style={{ gap: 6 }}>
@@ -263,36 +263,6 @@ function Remove({ label, name, onPress }: { label: string; name: string; onPress
   return (
     <Target ref={place} to={{ onPress }} aria-label={label} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
       <Icon icon={XIcon} weight="bold" size={12} color={c.mute} />
-    </Target>
-  );
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View role="group" aria-label={label} style={{ gap: 8 }}>
-      <Words as="note" weight="600" heading={3}>
-        {label}
-      </Words>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>
-    </View>
-  );
-}
-
-/** One thing to narrow by. Chosen, it is filled. */
-function Pill({ words, on, onPress, landing }: { words: string; on: boolean; onPress: () => void; landing?: string }) {
-  const { c } = useLook();
-  const place = usePlace<TargetNode>(landing);
-  return (
-    <Target
-      ref={place}
-      to={{ onPress }}
-      role="checkbox"
-      aria-checked={on}
-      style={({ hovered }) => [{ minHeight: 44, paddingHorizontal: 16, paddingVertical: 8, borderRadius: corners.full, justifyContent: 'center', maxWidth: '100%' }, on ? { backgroundColor: c.ink } : edge(hovered ? c.ink : c.control)]}
-    >
-      <Words as="note" weight="500" tone={on ? 'paper' : 'ink'}>
-        {words}
-      </Words>
     </Target>
   );
 }

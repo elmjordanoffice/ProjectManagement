@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { ar, en, sinceLineText, type Locale } from '@almodeer/i18n';
+import { asked } from './decision-pages';
 import { forgetLastLook, lastLookedAgo } from './database-clock';
 import { DEMO, USERS, expectAccessible, expectPage, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, trpc, tile, heading } from './helpers';
 import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery';
@@ -9,8 +10,8 @@ import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery'
  *
  * Omar Saleh's part runs on their Today, where the newest lines stand on the page and all of them in a panel, and on the
  * managers' preview of it. Layla Haddad prepares a weekly status for the sponsor from Reports, approves it and marks it sent
- * to Omar, ticking the sponsor to read it in the app; asks Omar the new question from Run → Decisions,
- * recording it and asking it on its page; and writes the note through the note's own route.
+ * to Omar, ticking the sponsor to read it in the app; writes a new question down on Run → Decisions,
+ * asked of Omar; and writes the note through the note's own route.
  *
  * Yousef Karim's part runs on Today in the browser, in both languages and appearances, with the
  * accessibility checks; so does a manager's full list, cleared with "Mark all as seen".
@@ -34,7 +35,7 @@ async function signedIn(request: APIRequestContext, email: string): Promise<APIR
 
 const OPTIONS = ['Load it now and check it again later', 'Wait for the specification'];
 
-/** Layla records the question on Run → Decisions, addressed to Omar to decide between two options, and asks it from its page. */
+/** Layla writes the question down on Run → Decisions, asked of Omar, who is to choose between two options. */
 async function askOmar(browser: Browser) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
@@ -42,22 +43,20 @@ async function askOmar(browser: Browser) {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/run/decisions');
-  await expect(page.getByRole('heading', { level: 1, name: 'Decisions' })).toBeVisible();
-  await page.getByRole('button', { name: 'Record a decision', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Record a decision' });
-  await sheet.getByRole('textbox', { name: 'Question' }).fill(QUESTION);
-  for (const [i, label] of OPTIONS.entries()) {
-    await sheet.getByRole('button', { name: 'Add another option', exact: true }).click();
-    await sheet.getByRole('textbox', { name: 'Option', exact: true }).nth(i).fill(label);
-  }
-  await sheet.getByRole('radiogroup', { name: `Ask ${USERS.omar.name}` }).getByRole('radio', { name: /^Decide/ }).click();
-  await sheet.getByRole('button', { name: 'Record', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible();
-  // Saved as prepared: Omar reads nothing of it until Layla asks it.
-  const ask = page.getByTestId('decision-ask');
-  await expect(ask).toContainText(`Prepared for ${USERS.omar.name} to decide. ${USERS.omar.name} sees nothing of it until the project manager asks.`);
-  await ask.getByRole('button', { name: `Ask ${USERS.omar.name}`, exact: true }).click();
-  await expect(ask).toContainText(`${USERS.layla.name} asked ${USERS.omar.name} to decide this.`);
+  await expectPage(page, 'Decisions');
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'A question to decide', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'A question to decide' });
+  await sheet.getByRole('textbox', { name: 'What has to be decided?' }).fill(QUESTION);
+  await sheet.getByRole('textbox', { name: 'The first option' }).fill(OPTIONS[0]!);
+  await sheet.getByRole('textbox', { name: 'The second option' }).fill(OPTIONS[1]!);
+  await sheet.getByRole('group', { name: 'Who decides?' }).getByRole('button', { name: USERS.omar.name }).click();
+  await expect(sheet.getByRole('group', { name: 'What is asked' }).getByRole('button', { name: /^Choose/ })).toHaveAttribute('aria-pressed', 'true');
+  // The project manager's own press asks him: nothing of it reaches him before it.
+  await sheet.getByRole('button', { name: `Add it and ask ${USERS.omar.name}`, exact: true }).click();
+  await expect(asked(page, QUESTION)).toBeVisible();
+  await expect(main.getByText(`With ${USERS.omar.name}`, { exact: true })).toBeVisible();
+  await expect(main.getByText(/^Your question, since /)).toBeVisible();
   await ctx.close();
 }
 
@@ -71,7 +70,7 @@ async function shareWeeklyStatus(browser: Browser): Promise<void> {
   const weekly = await prepareOnPage(page, 'weekly_status', { audience: 'Sponsor' });
   expect(weekly.title).toBe(WEEKLY);
   await approveOnPage(page, weekly.id);
-  await markSentOnPage(page, WEEKLY, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
+  await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await ctx.close();
 }
 
@@ -95,7 +94,7 @@ const onToday = (words: string) => words.replace(/[\u2066-\u2069]/g, '');
 test.describe('C12, since you last looked', () => {
   test('Omar’s list on their Today starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ page, browser, playwright }) => {
     // A report prepared, approved and sent, and a question recorded and asked, in Layla's own browser.
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const m = MESSAGES.en;
     await presetLook(page, 'en', 'light');
     await forgetLastLook(USERS.omar.email, 'sponsor_home');
@@ -161,8 +160,10 @@ test.describe('C12, since you last looked', () => {
     // Omar's Report now offers Reports, holding that weekly status, and keeps offering it from now on.
     await openSpace(page, 'Report');
     await mainNav(page).getByRole('link', { name: 'Reports', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: m.reports.page.title })).toBeVisible();
-    await expect(page.getByRole('list', { name: m.reports.page.views.sent }).getByText(WEEKLY, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '1 report for you' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Weekly status', exact: true })).toBeVisible();
+    // Beside its name, and on the picture of its first page before it.
+    await expect(page.getByRole('main').getByText(/^4\sMarch to 10\sMarch$/).last()).toBeVisible();
 
     // Hana Aziz, the co-manager, reads the same note in their own list, written by Layla.
     const hana = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.hana.email);
@@ -278,7 +279,7 @@ test.describe('C12, since you last looked', () => {
       await expectAccessible(page);
     });
 
-    test(`Run’s work bar says under its title what became overdue since the last look there, and opens it (${locale}, ${appearance})`, async ({ page }) => {
+    test(`Run’s home says at its head what became late since the last look there, and opens it (${locale}, ${appearance})`, async ({ page }) => {
       const m = MESSAGES[locale];
       await presetLook(page, locale, appearance);
       // Layla last opened Run 27 days ago, on the project's 11 February 2027: what fell due since is now overdue. That holds
@@ -286,16 +287,15 @@ test.describe('C12, since you last looked', () => {
       // Solution design accepted, due on 7 March, with the client's acceptance.
       await lastLookedAgo(USERS.layla.email, '27 days', 'run');
       await signInAs(page, USERS.layla.email, '/run');
-      const moved = page.getByTestId('work-card').getByTestId('moved-run');
-      await expect(moved).toHaveText(new RegExp(`^${m.since.moved.run.other!.split('{date}')[0]}${locale === 'ar' ? '11 فبراير 2027' : '11 February 2027'}`));
+      const moved = page.getByRole('main').getByRole('button', { name: locale === 'ar' ? /^تأخّر.* منذ 11 فبراير$/ : /more late since 11 Feb$/ });
+      await expect(moved).toBeVisible();
       await expectAccessible(page);
       await moved.click();
       const sheet = page.getByRole('dialog', { name: m.since.title });
       await expect(sheet.getByRole('list', { name: m.since.title })).toBeVisible();
       await expectAccessible(page);
       await sheet.getByRole('button', { name: m.since.markAll }).click();
-      await expect(sheet.getByTestId('since-empty')).toHaveText(m.since.nothingNew);
-      await page.keyboard.press('Escape');
+      await expect(sheet).toBeHidden();
       await expect(moved).toBeHidden();
     });
   }

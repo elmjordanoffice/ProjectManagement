@@ -18,7 +18,9 @@ export interface WordRequestContent {
 export type WordRequestRow = {
   id: string;
   project_id: string;
+  sequence: number;
   title: string;
+  language: Locale;
   status: 'draft' | 'approved' | 'sent' | 'cancelled';
   content: WordRequestContent;
   sent_on: string | null;
@@ -36,7 +38,7 @@ export type WordRequestRow = {
 export async function readWordRequest(tx: Tx, id: string, pinned: string | undefined): Promise<WordRequestRow | undefined> {
   const row = (
     await tx.execute<Omit<WordRequestRow, 'approved_on'> & { approved_at: Date | null; time_zone: string }>(
-      sql`select o.id, o.project_id, o.title, o.status::text as status, o.content, o.sent_on::text, u.name as approved_by,
+      sql`select o.id, o.project_id, o.sequence, o.title, o.language::text as language, o.status::text as status, o.content, o.sent_on::text, u.name as approved_by,
                  o.approved_at, pr.time_zone, pr.name as project, pr.code, g.name as organisation,
                  coalesce((select a.content_hash from outgoing_approval a where a.outgoing_id = o.id order by a.approved_at desc, a.id desc limit 1) = o.content_hash, false) as matches
           from outgoing o join project pr on pr.id = o.project_id join organisation g on g.id = o.org_id left join app_user u on u.id = o.approved_by
@@ -48,8 +50,18 @@ export async function readWordRequest(tx: Tx, id: string, pinned: string | undef
   return { ...rest, approved_on: dayOrNone(clockIn(time_zone, pinned), approved_at) };
 }
 
+/** One record the request asks about: when it was needed, and the last we heard of it. */
+export function wordRequestLine(r: WordRequestContent['records'][number], language: Locale): string {
+  const w = messages(language).notHeard;
+  const date = (iso: string) => formatDate(language, iso, 'long');
+  return interpolate(r.lastWordOn ? w.messageLineSince : w.messageLine, { name: r.name, date: date(r.on), last: r.lastWordOn ? date(r.lastWordOn) : '' });
+}
+
 /** The request's frozen copy in one language: who it is to, what we have had no word on and by when each was needed. */
-export function layoutWordRequest(row: WordRequestRow, language: Locale): ExportDoc {
+export function layoutWordRequest(
+  row: Pick<WordRequestRow, 'status' | 'content' | 'sent_on' | 'approved_by' | 'approved_on' | 'project' | 'code' | 'organisation'>,
+  language: Locale,
+): ExportDoc {
   const m = messages(language);
   const doc = m.outgoingDoc;
   const w = m.notHeard;
@@ -71,10 +83,7 @@ export function layoutWordRequest(row: WordRequestRow, language: Locale): Export
           { type: 'paragraph', text: w.messageIntro, sources: null },
           {
             type: 'list',
-            items: row.content.records.map((r) => ({
-              text: interpolate(r.lastWordOn ? w.messageLineSince : w.messageLine, { name: r.name, date: date(r.on), last: r.lastWordOn ? date(r.lastWordOn) : '' }),
-              sources: null,
-            })),
+            items: row.content.records.map((r) => ({ text: wordRequestLine(r, language), sources: null })),
           },
         ],
       },

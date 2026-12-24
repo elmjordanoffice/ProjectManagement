@@ -97,6 +97,9 @@ export type TryChange =
 export const TRY_KINDS = ['duration', 'start', 'dependency', 'assumption', 'side_by_side', 'days_off', 'base'] as const satisfies readonly TryChange['kind'][];
 export type TryKind = (typeof TRY_KINDS)[number];
 
+/** The same change once the plan has said which work to start, and beside what: the one the rehearsal room draws, exactly. */
+export type TryExactly = { kind: 'overlap'; linkId: string; fromTaskId: string; percent: number };
+
 /** The fixed things to change of each sign (section 7.2), by key; their words are in the app's messages. */
 export const SIGN_OPTIONS: Readonly<Record<SignKey, readonly { key: string; tries?: TryKind }[]>> = {
   party_task_on_critical_path: [{ key: 'agree_dates_in_writing' }, { key: 'second_reviewer' }, { key: 'start_unblocked_work', tries: 'side_by_side' }],
@@ -181,10 +184,10 @@ export function wayTry(change: TryChange | null, signs: readonly RehearsalSign[]
  * The address "Try it in What if…" opens: What if's new scenario, Plan → What if…
  * (`/plan/what-if/new`, on the project the app is open on, as every Plan page), with its name, the
  * matching change of section 6.2 and the record it points at (`change`, `task`, `entry`, `on`, and
- * `base` for "At the pace so far"), and the way or sign it was tried from (`rehearsal`), on whose
+ * `base` for "At the pace so far"; `link`, `from` and `share` for one piece of work beside another), and the way or sign it was tried from (`rehearsal`), on whose
  * answer the scenario is kept once a manager saves it.
  */
-export function tryHref(name: string, change: TryChange | null, item: string | null = null): string {
+export function tryHref(name: string, change: TryChange | TryExactly | null, item: string | null = null): string {
   // A scenario's name, as What if's are: the way's or sign's words without their full stop.
   const q = new URLSearchParams({ name: name.trim().replace(/\.$/, '').slice(0, 80) });
   if (change) {
@@ -193,6 +196,11 @@ export function tryHref(name: string, change: TryChange | null, item: string | n
     if ('entryId' in change) q.set('entry', change.entryId);
     if (change.kind === 'dependency' && change.on) q.set('on', change.on);
     if (change.kind === 'base') q.set('base', change.base);
+    if (change.kind === 'overlap') {
+      q.set('link', change.linkId);
+      q.set('from', change.fromTaskId);
+      q.set('share', String(change.percent));
+    }
   }
   if (item) q.set('rehearsal', item);
   return `/plan/what-if/new?${q.toString()}`;

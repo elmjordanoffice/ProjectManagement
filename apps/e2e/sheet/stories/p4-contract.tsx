@@ -1,0 +1,85 @@
+import ContractPage from '@/contract/ContractPage';
+import { as, closed, confirmed, counts, dates, days, noDeputy, noneRead, said, setup, state, view, type Said } from '../answers/contract';
+import { Refused, served, type Answers } from '../served';
+
+const page = (over: { [K in keyof Said]?: Said[K] | Refused | undefined } & Answers = {}) => served({ at: '/plan/contract', answers: { ...said, ...over } }, ContractPage);
+
+const long = 'Release of the patient portal for user acceptance testing at every hospital and clinic of the cluster';
+const later = dates.groups.later;
+/** A calendar with four dates to each of its own, a long name among them, and three times the promises. */
+const many = {
+  'dates.view': {
+    ...dates,
+    groups: {
+      ...dates.groups,
+      later: later.flatMap((row, i) =>
+        [0, 1, 2, 3].map((n) => ({
+          ...row,
+          label: n === 1 ? long : row.label,
+          ...(n && row.occurrence ? { occurrence: { ...row.occurrence, on: `2027-${String(4 + n + i).padStart(2, '0')}-${10 + n * 4}`, candidates: null, subject: row.occurrence.subject ? { ...row.occurrence.subject, id: `${row.occurrence.subject.id}${n}` } : null } } : {}),
+        })),
+      ),
+    },
+  } as unknown as Said['dates.view'],
+  'contractPage.view': { ...view, undated: view.undated.flatMap((p) => [0, 1, 2].map((n) => ({ ...p, id: `${p.id}${n}`, label: n === 1 ? `${p.label}, in writing and to every member of the steering committee` : p.label }))) },
+};
+
+/** The design was delivered on the day, three days after its date, and waits for the client: it is no longer among what has passed. */
+const delivered = {
+  'dates.view': {
+    ...dates,
+    groups: {
+      ...dates.groups,
+      passed: [],
+      earlier: [...dates.groups.earlier, ...dates.groups.passed.map((row) => ({ ...row, group: 'earlier' as const, occurrence: { ...row.occurrence!, state: 'marked' as const, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' as const } } }))],
+    },
+  },
+};
+
+export default {
+  /** Four points open, the facts checked, and nothing confirmed for a payment request. */
+  points: page(),
+  /** Nothing is open, and what payment requests rest on is confirmed. */
+  settled: page({ ...closed, ...confirmed }),
+  many: page(many),
+  /** A milestone delivered and waiting for its party is neither late nor done. */
+  delivered: page({ ...closed, ...confirmed, ...delivered }),
+  none: page({ 'projects.documents': [], 'reading.state': noneRead }),
+  /** Nobody has read it, and it speaks with its own dates. */
+  unread: page({ 'reading.state': noneRead }),
+  /** What the contract gives for the four is still on its way, or didn't come: nothing stands where it can be confirmed. */
+  asking: page({ 'contract.propose': undefined }),
+  notAsked: page({ 'contract.propose': new Refused('INTERNAL_SERVER_ERROR', 500) }),
+  /** Nobody to read with: its dates are gone through by hand. */
+  noReader: page({ 'reading.state': { ...noneRead, ai: noDeputy } }),
+  /** Some of them were kept, and nobody has looked for what the contract leaves out. */
+  byHand: page({
+    'reading.findings': [],
+    'reading.questions': [],
+    'matters.questions': closed['matters.questions'],
+    'reading.state': { ...noneRead, ai: noDeputy, counts: { ...counts, proposed: 0, confirmed: 4, corrected: 0, rejected: 0, findingsOpen: 0, questionsOpen: 0 } },
+    'reading.written': { ...days, days: days.days.map((d, i) => (i < 4 ? { ...d, said: 'kept' as const } : d)) },
+  }),
+  /** The file has just come: its words are being taken out of it, then its dates stand while Deputy looks for the rest. */
+  arriving: page({ 'reading.state': { ...noneRead, documents: { parsed: 0, pending: 1 } }, 'reading.written': { days: [], hijri: [] } }),
+  reading: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'extract' } } }),
+  /** Its facts are found and can be checked, while the rest of the reading goes on. */
+  found: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'issues' }, counts: { ...counts, proposed: 33, confirmed: 0, findingsOpen: 0, questionsOpen: 0 } } }),
+  asks: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'running', step: 'questions' }, counts: { ...counts, proposed: 33, confirmed: 0, findingsOpen: 4, questionsOpen: 0 } } }),
+  stopped: page({ 'reading.state': { ...noneRead, run: { ...state.run!, status: 'failed', step: 'extract', errorCode: 'unavailable' } } }),
+  /** It stopped after its facts were found: they are kept, and it goes on from there. */
+  partly: page({ ...closed, 'reading.state': { ...state, stopped: 'issues', run: { ...state.run!, step: 'issues', errorCode: 'unavailable' }, counts: { ...counts, proposed: 33, confirmed: 0, findingsOpen: 0, questionsOpen: 0 } } }),
+  partlyChecked: page({ ...closed, ...confirmed, 'reading.state': { ...state, stopped: 'questions', run: { ...state.run!, step: 'questions', errorCode: 'refused' } } }),
+  /** A second reading takes nothing away while it runs. */
+  again: page({ 'reading.state': { ...state, run: { ...state.run!, status: 'running', step: 'extract' } } }),
+  /** Dates in the Hijri calendar are said and never converted. */
+  hijri: page({ 'reading.state': noneRead, 'reading.written': { days: days.days.slice(0, 5), hijri: days.days.slice(5, 7).flatMap((d) => d.places.slice(0, 1)) } }),
+  facts: page({ 'reading.state': { ...state, counts: { ...counts, proposed: 33, confirmed: 0 } } }),
+  /** The co-manager settles points, and only reads what the project manager confirms. */
+  coManager: page({ ...as({ myRole: 'co_manager' }), 'contract.setup': { ...setup, canConfirm: false }, 'dates.view': { ...dates, isProjectManager: false } }),
+  finished: page({ ...as({ archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' }), ...closed, ...confirmed }),
+  finishedOpen: page(as({ archivedOn: '2027-03-01', archivedBy: 'Hana Aziz' })),
+  notShared: page(as({ myRole: 'team' })),
+  loading: page({ 'dates.view': undefined }),
+  failed: page({ 'contractPage.view': new Refused('INTERNAL_SERVER_ERROR') }),
+};

@@ -92,7 +92,7 @@ export const tasksPageEn = {
     beforeOne: 'Before {name} can finish',
     beforeOwn: 'Before the rest of the work can be done',
     after: p('{count} day after the earliest', '{count} days after the earliest'),
-    say: 'Say {date}',
+    say: 'Give {date}',
     told: 'You expect it on {date}',
     why: 'Say why too',
     waits: 'What it waits for',

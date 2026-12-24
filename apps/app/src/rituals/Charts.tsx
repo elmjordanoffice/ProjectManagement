@@ -4,19 +4,15 @@
  * a list" for its values in reading order. The drawings come from packages/charts, the one layout each
  * chart has, which a report's files draw from too. Loading is a skeleton shaped like the chart, still;
  * with too little data the title says what is missing and nothing is drawn. Nothing here animates, so
- * reduced motion reads the same. Run → Sprint, Plan → Backlog, a release's page, sprint planning and
- * Report → Health all show these same cards.
+ * reduced motion reads the same. Run → Sprint, Plan → Backlog, a release's page and sprint
+ * planning all show these same cards.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
-import type { Burndown, FlowReleaseForecast, ReleaseForecast, Velocity } from '@almodeer/domain';
+import type { BurnupInput, VelocityInput } from '@almodeer/charts';
+import type { FlowReleaseForecast, ReleaseForecast, Velocity } from '@almodeer/domain';
 import {
-  burndownListRows,
-  burndownTextEquivalent,
-  burndownTitle,
   formatDate,
-  burndownUnderLine,
   burnupMarkWords,
   flowWeeksSoFar,
   releaseListRows,
@@ -32,7 +28,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
 import { Button, Card, Sheet, Skeleton, Text } from '../ui';
 import { ListBulletsIcon, SquaresFourIcon } from '../ui/icons';
-import { BurndownChart, BurnupChart, VelocityChart } from '../visuals/AgileCharts';
+import { BurnupChart, VelocityChart } from '../visuals/AgileCharts';
 
 /** The chart or, one tap away, its values in reading order. */
 export function ChartOrList({ chart, rows, label }: { chart: ReactNode; rows: string[]; label: string }) {
@@ -115,35 +111,6 @@ export function ChartSkeleton({ height, kind = 'line' }: { height: number; kind?
   );
 }
 
-export interface BurndownCardProps {
-  figures: Burndown;
-  chart: BurndownInput;
-  today: string;
-  endsOn: string;
-  /** What follows the drawing in the card: the sprint's goal. */
-  children?: ReactNode;
-  testID?: string;
-}
-
-/** The sprint burndown: "9 points left with 2 working days to go.", the straight line's and additions' line, and the drawing. */
-export function BurndownCard({ figures, chart, today, endsOn, children, testID }: BurndownCardProps) {
-  const t = useTheme();
-  const title = burndownTitle(t.locale, figures, endsOn);
-  const drawn = figures.case !== 'not_started' && figures.case !== 'no_items';
-  return (
-    <VisualCard title={title} note={burndownUnderLine(t.locale, figures) ?? undefined} testID={testID} titleTestID="burndown-title">
-      {drawn ? (
-        <ChartOrList
-          label={t.m.agile.burndown.name}
-          rows={burndownListRows(t.locale, figures, today)}
-          chart={<BurndownChart input={chart} name={`${title} ${burndownTextEquivalent(t.locale, figures, today)}`} />}
-        />
-      ) : null}
-      {children}
-    </VisualCard>
-  );
-}
-
 /** Done per sprint: "The last three sprints finished 13, 18 and 17 points: 16 on average." Its line under the title explains velocity, or, beside planning, says how the plan compares. */
 export function VelocityCard({ figures, chart, note, testID }: { figures: Velocity; chart: VelocityInput; note?: string; testID?: string }) {
   const t = useTheme();
@@ -216,30 +183,5 @@ export function ReleaseCard({ card, children }: { card: ReleaseCardProps; childr
         </Sheet>
       ) : null}
     </VisualCard>
-  );
-}
-
-/**
- * The releases tied to milestones, each with its card, for Report → Health (section 3.1), and done per
- * sprint, which each forecast rests on; in continuous flow, which has no sprint, the forecast rests on
- * the items finished per week, which its method says, and there is no done per sprint.
- */
-export function ReleaseCards({ releases }: { releases: { releases: (ReleaseCardProps & { id: string })[]; velocity: { figures: Velocity; chart: VelocityInput } | null } }) {
-  const t = useTheme();
-  const tied = releases.releases.filter((r) => r.milestone !== null);
-  return (
-    <View style={{ gap: space[3] }}>
-      <Text variant="title2" level={2}>
-        {t.m.rituals.charts.releases}
-      </Text>
-      {tied.length === 0 ? (
-        <Text variant="body" tone="muted">
-          {t.m.rituals.charts.noRelease}
-        </Text>
-      ) : (
-        tied.map((r) => <ReleaseCard key={r.id} card={r} />)
-      )}
-      {releases.velocity ? <VelocityCard figures={releases.velocity.figures} chart={releases.velocity.chart} /> : null}
-    </View>
   );
 }

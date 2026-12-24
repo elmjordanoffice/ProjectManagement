@@ -46,6 +46,7 @@ Any other email address typed under **Another email address** gets a new, empty 
 For whoever looks after it:
 
 - `Dockerfile` builds one image: the server, the web app it serves from the same address, the background worker, and the headless Chromium that prints plan exports to PDF.
+- The written answers are in the image only because `render.yaml` sets `ALMODEER_DEMO_ANSWERS`, which Render hands to the build with the service's other settings. That is how Render's documentation describes it in search results; the page itself could not be opened and it was not tried on Render. If the log says that the file of answers is missing, this is why.
 - `render.yaml` is the Blueprint: one Docker web service with a 1 GB disk for uploaded files, and one PostgreSQL 16 database. Render generates the secrets (`generateValue`). The health check is `/healthz`.
 - Before the server starts, its start step (`apps/server/src/start.ts`, `apps/server/src/deploy.ts`) connects as the database's owner, creates the two login roles the database rules expect (`almodeer_app` and `almodeer_auth`, without the right to bypass row-level security) and sets their passwords from `ALMODEER_APP_DB_PASSWORD` and `ALMODEER_AUTH_DB_PASSWORD` on every start, applies the migrations, seeds the demo company if it is missing, and then starts the server as an unprivileged user.
 - The public address (`BETTER_AUTH_URL` and `APP_ORIGIN`) comes from `RENDER_EXTERNAL_URL`, which Render sets for a web service. For a domain of your own, set both in the service's **Environment** to that address.
@@ -53,12 +54,6 @@ For whoever looks after it:
 
 **What was checked, and what was not.** The image was built and run locally with Docker against PostgreSQL 16, with a database user that may create roles but is not a superuser, as Render's is expected to be: the roles were created, the migrations applied, the demo seeded once and not again on restart, signing in as Layla and opening Today worked, a plan exported to PDF, and an uploaded PDF was read. `render.yaml` was written from Render's Blueprint specification as known, **not checked against Render's current specification**. Whether Render's database user may create roles, the prices, and how long Render's build takes were not checked either.
 
-## What a real copy needs later
+## A real copy
 
-A real copy, for a real customer, is a different setup from this demo:
-
-- **No demo settings.** `NODE_ENV` unset, and none of `ALMODEER_DEV_SIGNIN`, `ALMODEER_DEMO_SEED`, `AI_FIXTURES`, `ALMODEER_TODAY` or `ALMODEER_DEV_CLOCK`. With `NODE_ENV` unset, which counts as production, the server refuses to start with any of them, and `AI_PROVIDER=fixture` leaves Deputy switched off.
-- **Sign-in with Google** (or Microsoft). Create an OAuth client for a web application in Google Cloud, whose redirect address is the copy's address followed by `/api/auth/callback/google` (for a copy at `https://pm.example.com`, that is `https://pm.example.com/api/auth/callback/google`), and set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. For Microsoft, the redirect address ends in `/api/auth/callback/microsoft` and the settings are `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` and `MICROSOFT_TENANT_ID`.
-- **Deputy with a live model.** `AI_PROVIDER=anthropic`, `AI_MODEL` set to the model id from the provider's current list, and `ANTHROPIC_API_KEY`.
-- **The New project screen** (UX-42), which is still to be built. Until it exists, a real copy starts empty and no one can create a project in it.
-- **Hosting in the UAE**, for decision E6.
+A real copy, for a real customer, is a different setup from this demo, on Render or on any other host: `docs/deploy.md`.

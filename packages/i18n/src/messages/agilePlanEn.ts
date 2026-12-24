@@ -4,26 +4,12 @@ const plural = (p: Plural): Plural => p;
 
 /**
  * How work in sprints shows in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 6.2, 7.1, 17.1,
- * 17.5 and 17.8), in English: the New project sheet's details from the contract, a phase that runs in
+ * 17.5 and 17.8), in English: the New project page's details from the contract, a phase that runs in
  * sprints, laying out planned sprints, the backlog's export, a client report's flagged parts, the plan
  * set's releases, and the Schedule's sprint lane. `agilePlanAr.ts` has exactly the same shape. Code
  * fills every count, date and name.
  */
 export const agilePlanEn = {
-  /** The New project sheet's second step, filled from the contract (section 4.2). */
-  details: {
-    reading: 'The reading fills these in when it is done. You can type them now and the reading will not change what you typed.',
-    busy: 'Reading the contract for these details…',
-    fromContract: 'From the contract',
-    /** Over the contract's own words, which go on a line of their own, in their own direction, between `quoteOpen` and `quoteClose`. */
-    markClause: 'From the contract, clause {clause}:',
-    mark: 'From the contract:',
-    quoteOpen: '“',
-    quoteClose: '”',
-    nothingFound: 'The contract does not give these, so they are yours to type.',
-    failed: 'The contract could not be read for these details, so they are yours to type.',
-  },
-
   /** A phase that runs in sprints, on its task sheet (section 5.3). */
   phase: {
     title: 'Runs in sprints',
@@ -102,7 +88,6 @@ export const agilePlanEn = {
     releasePlan: 'Release plan',
     releasePlanInSentence: 'the release plan',
     sprintsFromTo: 'Sprints {first} to {last}',
-    checkReleaseLate: 'A release is planned after its milestone’s due date.',
   },
 
   /** Plan → Schedule on a project with sprints (section 17.1). */

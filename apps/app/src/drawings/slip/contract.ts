@@ -81,7 +81,7 @@ export type Lane =
       budget: string;
       spent: string;
       spentTo: Day;
-      /** If the rest is on budget, and at the cost so far. */
+      /** If the rest is on budget, and if costs carry on. */
       lands: { plan: string | null; pace: string | null };
     }
   | { kind: 'work'; currency: string; digits: number; /** All of it at its budget, and what is done of it. */ whole: string; done: string };

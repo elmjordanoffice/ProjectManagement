@@ -388,6 +388,9 @@ const folds: Record<string, Folds> = {
     button: () => '[role="menuitem"][aria-expanded]',
   },
   'all of a card that is cut': { story: 'parts/deck', width: 390, height: 664, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'Show all of it', 'عرض الكل')}")` },
+  'the facts that are confirmed': { story: 'p4-facts/some', width: 1440, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'confirmed', 'مؤكدة')}")` },
+  'why a point is asked': { story: 'p4-plan/charter', width: 1440, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'Why', 'السبب')}")` },
+  'a slide that holds too much': { story: 'p4-kickoff/long', width: 1440, button: () => '[role="listitem"] [aria-expanded="false"]' },
   'what Deputy did': { story: 'frame/deputy', width: 1440, button: (lang) => `[role="complementary"] [aria-expanded]:has-text("${pick(lang, 'What Deputy did', 'ما أنجزه النائب')}")` },
 };
 

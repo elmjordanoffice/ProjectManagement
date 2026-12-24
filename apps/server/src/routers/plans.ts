@@ -156,6 +156,8 @@ export interface ChallengeView {
   why: string | null;
   usually: string | null;
   fix: string | null;
+  /** The line that would settle it once it is added to its section. A figure that no record gives is left blank in it (`BLANK`). */
+  words: string | null;
   refs: PlanRef[];
   /** Numbers and dates in Deputy's point that its sources and the plan do not contain. */
   unverified: string[];
@@ -169,16 +171,16 @@ async function pointsOf(tx: Tx, clock: ProjectClock, runId: string): Promise<Cha
   const rows = (
     await tx.execute<{
       id: string; version: number; origin: 'check' | 'deputy'; section: string; entry_id: string | null; code: PlanCheckCode | null; subject: string | null;
-      weakness: string | null; why: string | null; usually: string | null; fix: string | null; refs: PlanRef[]; unverified: string[]; response: ChallengeResponse;
+      weakness: string | null; why: string | null; usually: string | null; fix: string | null; words: string | null; refs: PlanRef[]; unverified: string[]; response: ChallengeResponse;
       reason: string | null; responder: string | null; responded_at: Date | null;
-    }>(sql`select c.id, c.version, c.origin, c.section, c.entry_id, c.code, c.subject, c.weakness, c.why, c.usually, c.fix, c.refs, c.unverified, c.response, c.reason,
+    }>(sql`select c.id, c.version, c.origin, c.section, c.entry_id, c.code, c.subject, c.weakness, c.why, c.usually, c.fix, c.words, c.refs, c.unverified, c.response, c.reason,
                   u.name as responder, c.responded_at
            from plan_challenge c left join app_user u on u.id = c.responded_by
            where c.run_id = ${runId} order by c.origin, c.ordinal, c.id`)
   ).rows;
   return rows.map((r) => ({
     id: r.id, rowVersion: r.version, origin: r.origin, section: r.section, entryId: r.entry_id, code: r.code, subject: r.subject, weakness: r.weakness,
-    why: r.why, usually: r.usually, fix: r.fix, refs: r.refs, unverified: r.unverified, response: r.response, reason: r.reason, respondedBy: r.responder,
+    why: r.why, usually: r.usually, fix: r.fix, words: r.words, refs: r.refs, unverified: r.unverified, response: r.response, reason: r.reason, respondedBy: r.responder,
     respondedOn: dayOrNone(clock, r.responded_at),
   }));
 }

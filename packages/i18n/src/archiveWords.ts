@@ -52,10 +52,11 @@ export function archiveCheckLine(locale: Locale, l: { check: ArchiveCheckKey; st
   return gapLine(locale, l.check, l.items);
 }
 
-/** A gap: the record it names, or how many it found. */
+/** A gap: the record it names where it is the only one, or how many it found. */
 function gapLine(locale: Locale, check: ArchiveCheckKey, items: { label: string }[]): string {
-  const w = words(locale).check.words;
+  const { words: w, several } = words(locale).check;
   const first = items[0]?.label ?? '';
+  if (items.length > 1 && check in several) return pluralise(locale, several[check as keyof typeof several], items.length);
   switch (check) {
     case 'plan_not_approved':
       return interpolate(w.plan_not_approved, { plan: own(locale, first) });

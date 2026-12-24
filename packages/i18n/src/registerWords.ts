@@ -107,17 +107,6 @@ export function logSentence(w: RegisterWords, kind: LogKind, c: LogCountsForWord
     .join(' ');
 }
 
-/**
- * Over a log with nothing confirmed, for the managers: what waits to be confirmed below it, drafted
- * entries and what the contract's reading found, each counted, so the page never says "none" over them.
- */
-export function emptyLogSentence(w: RegisterWords, kind: LogKind, c: { drafted: number; found: number }): string {
-  const r = w.m.registerPages.raid;
-  const what = [c.drafted > 0 ? pluralise(w.locale, r.drafted, c.drafted) : '', c.found > 0 ? pluralise(w.locale, r.found, c.found) : ''].filter(Boolean);
-  if (what.length === 0) return { issues: r.issuesEmpty, assumptions: r.assumptionsEmpty, dependencies: r.dependenciesEmpty }[kind];
-  return interpolate(r.noneConfirmed[kind], { what: what.length === 2 ? interpolate(r.draftedAndFound, { drafted: what[0]!, found: what[1]! }) : what[0]! });
-}
-
 const formatNumberIn = (locale: Locale, n: number) => new Intl.NumberFormat(intlTag(locale)).format(n);
 
 /** Decisions and lessons → Lessons: "{n} lessons recorded; the latest on {date}." */

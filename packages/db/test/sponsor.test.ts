@@ -176,6 +176,10 @@ const WRITES = new Set([
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
+  // The new pages: a manager takes back the day they asked for, the same day. It returns the work's ids and refuses everyone else (matters.test.ts).
+  'take_back_ask',
+  // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
+  'take_back_rehearsal_answer', 'may_take_back_rehearsal_answer',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the
   // backlog, sprints, releases, sharing, the client's asks and answers, the stand-up, reviews and retrospectives.
   'create_project', 'add_person', 'set_organisation_settings', 'set_member_role', 'remove_member', 'set_may_create', 'save_project_template', 'retire_project_template',
@@ -326,6 +330,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     report_comment_readers: each('select * from app.report_comment_readers($1, $2)', reports, [project]),
     report_share_refusals: each('select * from app.report_share_refusals($1)', reports),
     report_by_link: one('select * from app.report_by_link($1)', [REPORTS.token]),
+    report_file_by_link: one('select * from app.report_file_by_link($1)', [REPORTS.token]),
     report_rules_to_sweep: one('select * from app.report_rules_to_sweep()'),
     manages_any_project: one('select app.manages_any_project() as r'),
     valid_recipients: one(`select app.valid_recipients('[{"name": "Omar Saleh", "party": "Sarab Systems"}]') as r`),
@@ -437,6 +442,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_by_link: one('select * from app.pack_by_link($1)', [REPORTS.token]),
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
+    pack_link_holds: one('select * from app.pack_link_holds($1)', [REPORTS.token]),
+    pack_approval: each('select * from app.pack_approval($1)', reports),
     // Step 3g-a: the team channel is not the sponsor's: a no each, no name of who reads it, and nothing found in it.
     reads_team_channel: one('select app.reads_team_channel($1) as r', [project]),
     reads_channel: one('select app.reads_channel($1) as r', [TALK.channel]),

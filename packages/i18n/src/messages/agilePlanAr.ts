@@ -9,18 +9,6 @@ const plural = (p: Plural): Plural => p;
  * of packages/i18n, and no line guesses anyone's gender: what someone does is said in the passive.
  */
 export const agilePlanAr: typeof agilePlanEn = {
-  details: {
-    reading: 'تملأ القراءة هذه الحقول حين تنتهي. ويمكنك كتابتها الآن، ولن تغيّر القراءة ما كتبته.',
-    busy: 'تُقرأ هذه التفاصيل من العقد…',
-    fromContract: 'من العقد',
-    markClause: 'من العقد، البند {clause}:',
-    mark: 'من العقد:',
-    quoteOpen: '«',
-    quoteClose: '»',
-    nothingFound: 'لا يذكر العقد هذه التفاصيل، فتُكتب يدويًا.',
-    failed: 'تعذّرت قراءة العقد لهذه التفاصيل، فتُكتب يدويًا.',
-  },
-
   phase: {
     title: 'تُنفَّذ في دورات',
     help: 'تظهر في الجدول الزمني كتلةً واحدة من دوراتها المخطَّطة، وتُخطَّط قصصها وأعطالها في قائمة العمل.',
@@ -108,7 +96,6 @@ export const agilePlanAr: typeof agilePlanEn = {
     releasePlan: 'خطة الإصدارات',
     releasePlanInSentence: 'خطة الإصدارات',
     sprintsFromTo: 'من الدورة {first} إلى الدورة {last}',
-    checkReleaseLate: 'موعد الإصدار المخطَّط بعد موعد مَعلَمه.',
   },
 
   schedule: {

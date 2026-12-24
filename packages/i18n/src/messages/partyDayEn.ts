@@ -105,7 +105,7 @@ export const partyDayEn = {
   people: { title: 'Who to ask', message: 'Message', to: 'Message {name}' },
   /** What a button is about, for whoever hears two of them one after the other. */
   about: '{act}: {name}',
-  stage: 'Stage: {stage}',
+  stage: 'Management stage: {stage}',
 };
 
 export type PartyDay = typeof partyDayEn;

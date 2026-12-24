@@ -263,6 +263,9 @@ export const ALL_TODAY = '/today/all';
 /** The portfolio, Organisation → Projects (docs/closure-and-portfolio.md section 6.1). */
 export const PORTFOLIO = ORG_PAGE_HREF.projects;
 
+/** Where a project is started. It belongs to no project, and none of the bars stand round it. */
+export const NEW_PROJECT = '/projects/new';
+
 /** Today's scope: All my projects, or the project open (docs/one-today.md section 4.1). Only Today reads it. */
 export type TodayScope = 'all' | 'project';
 
@@ -326,6 +329,12 @@ export function sectionFor(pathname: string): Section | null {
 /** The space whose home a path is: /plan is Plan's, /run Run's. */
 export function spaceHomeOf(pathname: string): Space | null {
   return SPACES.find((s) => SPACE_HOME[s] === pathname) ?? null;
+}
+
+/** Whether a path is a page of the open project, which holds nothing while the person has no project. Today says how the first one starts. */
+export function needsProject(pathname: string): boolean {
+  if (pathname === LANDING || pathname === ALL_TODAY) return false;
+  return sectionFor(pathname) !== null || Object.values(SPACE_HOME).some((home) => pathname === home || pathname.startsWith(`${home}/`));
 }
 
 /** The rehearsal room's address. */

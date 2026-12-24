@@ -4,10 +4,11 @@ import { formatNumber, partsWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { CaretLeftIcon } from '../../ui/icons';
-import { domProps, isWeb } from '../../ui/web';
+import { domProps, isWeb, rowMark } from '../../ui/web';
 import { PageArea, usePageWidth } from '../Brief';
 import { FrameTop, useScroller } from '../frame/FrameTop';
 import { useKeptClear } from '../frame/room';
+import { Stuck, STUCK } from '../frame/Stuck';
 import { Ground } from '../Ground';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
@@ -25,17 +26,21 @@ const BESIDE = 640;
 
 const keyOf = (id: string) => `entry:${id}`;
 
+/** The entry that was open on the page just left. Where each has an address of its own, the list that takes its place is drawn anew. */
+const left: { id: string | null } = { id: null };
+
 /** A list that stays open beside one of its entries. Each side scrolls by itself. */
-export function OpenList({ groups, open, onOpen, above, below, children }: OpenListProps) {
+export function OpenList({ groups, open, onOpen, above, one, below, children }: OpenListProps) {
   const { c, columns, dir, layout, locale, scale } = useLook();
   const list = usePageWidth();
   const phone = layout === 'phone';
   const alone = phone || list.page.width / scale < BESIDE;
   const narrow = !alone && !list.page.wide;
   const entry = useRef<ComponentRef<typeof View>>(null);
-  const was = useRef(open);
+  const was = useRef<string | null | undefined>(undefined);
   const scroller = useScroller();
-  const kept = useKeptClear();
+  const stays = phone && !!one && open === null;
+  const kept = useKeptClear(stays ? STUCK : 0);
 
   const tell = useTell();
   const beside = useId();
@@ -43,7 +48,7 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
   // the list the keyboard stays where it was pressed, and what opened there is told.
   const opened = groups.flatMap((group) => group.entries).find((entry) => entry.id === open)?.name;
   useEffect(() => {
-    const before = was.current;
+    const before = was.current !== undefined ? was.current : open === null ? left.id : open;
     was.current = open;
     if (before === open) return;
     if (!alone) {
@@ -56,10 +61,19 @@ export function OpenList({ groups, open, onOpen, above, below, children }: OpenL
       if (heading) putOn(heading);
     }
   }, [open, alone, opened, tell]);
+  useEffect(
+    () => () => {
+      left.id = alone ? open : null;
+      setTimeout(() => (left.id = null), 0);
+    },
+    [open, alone],
+  );
+
 
   const listed = (
     <>
       {above}
+      {stays ? <Stuck>{one}</Stuck> : null}
       {groups
         .filter((group) => group.entries.length)
         .map((group) => (
@@ -156,6 +170,7 @@ function EntryRow({ entry, on, beside, longer, onOpen }: { entry: Entry; on: boo
       ref={node}
       to={{ onPress: () => onOpen(entry.id) }}
       {...domProps({ 'aria-current': on ? 'true' : undefined, 'aria-controls': on ? beside : undefined })}
+      {...rowMark(entry.id)}
       style={({ hovered }) => [
         { flexDirection: 'row', alignItems: 'flex-start', gap: 12, minHeight: 52, paddingVertical: 10, paddingHorizontal: 12, borderRadius: corners.choice },
         on ? { backgroundColor: c.paper, boxShadow: lift } : hovered ? { backgroundColor: c.hover } : null,

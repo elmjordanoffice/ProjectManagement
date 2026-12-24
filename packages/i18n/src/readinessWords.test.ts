@@ -21,15 +21,6 @@ describe('the words of a stage', () => {
     for (const [key, text] of Object.entries(ar.stageSummaries)) expect(text, key).toMatch(/^المطلوب: /);
     expect(en.stageSummaries.closing).toBe('The work is to be accepted, paid for and handed over, and the lessons are to be written down.');
   });
-
-  it('call a stage behind the current one passed, whatever was ready in it', () => {
-    expect([en.stagesPage.done, ar.stagesPage.done]).toEqual(['Passed', 'سابقة']);
-  });
-
-  it('do not list which stages are checked, since each item says it', () => {
-    expect(en.stagesPage.readyNote).toBe('Almodeer checks the items it can see in the project; the project manager confirms the rest.');
-    expect(ar.stagesPage.readyNote).toBe('تُفحص آليًا البنود التي يظهر دليلها في المشروع، ويؤكد مدير المشروع البقية.');
-  });
 });
 
 describe('a finished review of the facts', () => {

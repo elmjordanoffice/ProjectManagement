@@ -3,7 +3,7 @@ import type { Matter } from '@almodeer/domain';
 import { afterOf, askedOf, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
 
 const TODAY = '2027-03-10';
-const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, percentComplete: 0, version: 1, owners: [], ...more });
+const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, heldUpBy: [], percentComplete: 0, version: 1, owners: [], ...more });
 const owed = (name: string, due: string, more: Partial<Owed> = {}): Owed => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, needsYou: false, ...more });
 const sides = (youOwe: Owe[], youAreOwed: Owed[] = []): Sides => ({ youOwe, youAreOwed, undated: [] });
 

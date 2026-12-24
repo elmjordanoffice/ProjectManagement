@@ -39,7 +39,7 @@ describe('the archive’s words', () => {
     expect(archivedProjectsSentence('en', { count: 1, past: 0, years: null })).toBe('1 project archived, kept until an owner deletes it.');
     expect(archivedProjectsSentence('en', { count: 3, past: 0, years: null })).toBe('3 projects archived, each kept until an owner deletes it.');
     expect(keepingLine('en', null)).toBe('Archived projects are kept until an owner deletes them.');
-    expect(keepingLine('en', 5)).toBe('Archived projects are kept for 5 years; owners and admins are told when one passes it.');
+    expect(keepingLine('en', 5)).toBe('Archived projects are kept for 5 years; owners and administrators are told when one passes it.');
     expect(archivedProjectsSentence('en', { count: 1, past: 1, years: 5 })).toBe('1 project archived, and it is past the keeping period.');
     expect(archivedProjectsSentence('en', { count: 1, past: 0, years: 5 })).toBe('1 project archived, and it is not past the keeping period.');
     expect(archivedProjectsSentence('en', { count: 3, past: 0, years: 5 })).toBe('3 projects archived; none past the keeping period.');

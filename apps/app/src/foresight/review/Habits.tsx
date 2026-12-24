@@ -76,7 +76,7 @@ export function Habits({ review, w, keeping: { keep, going, refused } }: { revie
         <View style={{ gap: 12 }}>
           <Choices
             label={w.next.choices}
-            across="whole"
+            whole
             chosen={chosen}
             onChoose={choose}
             choices={[

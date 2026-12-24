@@ -243,6 +243,30 @@ describe('Ask for a date', () => {
     expect((await p.api('layla').notHeard.askedForDate.query({ projectId: P })).map((a) => a.askedOn)).toEqual(['2027-03-10', '2027-03-10']);
   });
 
+  it('is taken back by whoever asked, on the same day, as if it had not been asked', async () => {
+    const [sdd, ux] = [planId('sdd'), planId('ux')];
+    const layla = p.api('layla').notHeard;
+    const standing = async (who: 'layla' | 'hana') => Object.fromEntries((await p.api(who).notHeard.askedForDate.query({ projectId: P })).map((a) => [a.taskId, a.mayTakeBack]));
+    expect(await standing('layla')).toEqual({ [sdd]: true, [ux]: true });
+    // It is Layla's to take back, and nobody else's.
+    expect(await standing('hana')).toEqual({ [sdd]: false, [ux]: false });
+    expect(await refusal(p.api('hana').notHeard.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] }))).toBe('BAD_REQUEST noLongerValid');
+    for (const who of [...NOT_THE_MANAGERS, 'faris'] as const) expect([who, await refusal(p.api(who).notHeard.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] }))]).toEqual([who, 'FORBIDDEN notAllowed']);
+    // Not on a later day: it has been read by then.
+    await p.owner.query("update not_heard_answer set answered_on = '2027-03-09' where line_key = $1 and answer = 'asked'", [`commitment:${sdd}`]);
+    expect((await standing('layla'))[sdd]).toBe(false);
+    expect(await refusal(layla.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] }))).toBe('BAD_REQUEST noLongerValid');
+    await p.owner.query("update not_heard_answer set answered_on = '2027-03-10' where line_key = $1 and answer = 'asked'", [`commitment:${sdd}`]);
+
+    expect(await layla.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] })).toEqual({ takenBack: [sdd] });
+    expect(await standing('layla')).toEqual({ [ux]: true });
+    // The owner reads nothing of it, the matter is back, and the work can be asked about again.
+    expect(await p.api('yousef').notHeard.mine.query({ projectId: P })).toEqual([]);
+    expect((await list('layla')).matters.some((m) => m.kind === 'chain')).toBe(true);
+    expect(await refusal(layla.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] }))).toBe('BAD_REQUEST noLongerValid');
+    expect(await layla.askForDate.mutate({ projectId: P, taskIds: [sdd] })).toEqual({ asked: [sdd], notReached: [], yours: [] });
+  });
+
   it('can be taken back by whoever asked, on the same day: the owner no longer reads it, and the matter stands again', async () => {
     // The ask above is taken back by its own author alone, and it is as if nobody was asked.
     const [ask] = (await p.owner.query<{ id: string }>("select id from not_heard_answer where project_id = $1 and line_key = $2 and answer = 'asked'", [P, `commitment:${planId('sdd')}`])).rows;

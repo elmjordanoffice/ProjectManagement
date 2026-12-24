@@ -239,7 +239,7 @@ export function useOpenDraft({ open, today, next, onOpen, onBack, onLeave, onTas
               </Words>
               <Choices
                 label={m.knowledge.scope.question}
-                across="whole"
+                whole
                 choices={LESSON_SCOPES.map((scope) => ({ id: scope, words: m.knowledge.scope[scope], note: scope === 'organisation' ? m.knowledge.scope.organisationLine : m.knowledge.scope.projectLine }))}
                 chosen={at.scope}
                 onChoose={(scope) => set(id, { scope })}

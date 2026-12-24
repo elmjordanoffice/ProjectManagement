@@ -19,7 +19,7 @@ export const PIECE = 52;
  * The bar at the head of a phone: the way back, and two pieces of glass, one for what is open and one for what can be done.
  * The page passes under them and fades out behind. With larger text a piece grows with its words, and the page starts lower.
  */
-export function TopBar({ back, head, end, height, onHeight, small = false }: { back?: ReactNode; head: ReactNode; end?: ReactNode; height: number; onHeight: (height: number) => void; /** The page has its room now. */ small?: boolean }) {
+export function TopBar({ back, head, end, height, onHeight, small = false, within = false }: { back?: ReactNode; head: ReactNode; end?: ReactNode; height: number; onHeight: (height: number) => void; /** The page has its room now. */ small?: boolean; /** It is drawn inside the page's own part, so it isn't the banner of the whole. */ within?: boolean }) {
   const ground = useGround();
   const { still } = useLook();
   const { inset, away } = useContext(PageInFrameContext);
@@ -28,7 +28,7 @@ export function TopBar({ back, head, end, height, onHeight, small = false }: { b
   const faded = still && small;
   return (
     <Animated.View
-      role="banner"
+      role={within ? undefined : 'banner'}
       pointerEvents={faded ? 'none' : 'box-none'}
       onLayout={(e) => onHeight(Math.ceil(e.nativeEvent.layout.height))}
       style={[{ position: 'absolute', zIndex: 15, top: 0, start: 0, end: 0, paddingTop: inset }, still ? [{ opacity: faded ? 0 : 1 }, web({ transition: `opacity ${movement.reducedFade}ms` })] : null, gone]}
