@@ -1,6 +1,6 @@
 import { en } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -52,7 +52,7 @@ test('F8: what is private to Layla opens the review that waits to be read, which
   await expect(main.getByText('No sign came for the other four.', { exact: true })).toBeVisible();
   // Its foot: what was decided, and the other review, each a way on.
   await expect(main.getByRole('listitem').filter({ hasText: 'How do we run the client' })).toContainText('Decided 24 February');
-  await expect(main.getByRole('listitem').filter({ hasText: KICKOFF })).toContainText('Reached 21 January, 4 days after its date');
+  await expect(main.getByRole('listitem').filter({ hasText: drawn(KICKOFF) })).toContainText('Reached 21 January, 4 days after its date');
   // It names no one, scores nothing, and can't be exported, printed or shared.
   for (const person of [USERS.hana, USERS.yousef, USERS.omar, USERS.salma]) await expect(main).not.toContainText(person.name);
   await expect(main.getByText(/\d+ of \d+|\d%/)).toHaveCount(0);
@@ -165,7 +165,7 @@ test('F8: Layla deletes the review of Project kick-off, asked once, and it is go
   await signInAs(page, USERS.layla.email, null);
   const id = await reviewOf(page, KICKOFF);
   await page.goto(`/today/review/${id}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(KICKOFF);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(drawn(KICKOFF));
   await expect(page.getByRole('heading', { level: 2, name: /^It came\s*4 days late$/ })).toBeVisible();
   await page.getByRole('button', { name: 'More about this review', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Delete this review' }).click();
