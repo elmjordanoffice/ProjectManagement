@@ -910,6 +910,28 @@ function velocityBlock(s: ReportSources, f: Figures): VelocityBlock | null {
   return { key: 'velocity', unit: v.unit, closed: v.closed, sprints: v.sprints.map(({ number, startsOn, endsOn, planned, done }) => ({ number, startsOn, endsOn, planned, done })), average: v.average, chart: velocityInput(v), figures };
 }
 
+/**
+ * A report gives each date of an open milestone once: when it is due, with where that is written, under Milestones, and when
+ * it is expected under the heading of its own, where the report has one. The status then names it without its date.
+ */
+function eachDateOnce(blocks: readonly ContentBlock[]): ContentBlock[] {
+  const rowsWith = (key: 'milestones' | 'milestones_expected', figures: readonly string[]) =>
+    new Set(blocks.flatMap((b) => (b.key === key ? b.rows.filter((r) => figures.some((x) => r.figures[x])).map((r) => r.id) : [])));
+  const due = rowsWith('milestones', ['due']);
+  const expected = rowsWith('milestones_expected', ['expected', 'atPace']);
+  return blocks.map((b): ContentBlock => {
+    if (b.key === 'status')
+      return { ...b, reasons: b.reasons.map((r) => (r.key === 'key_date_missed' || r.key === 'contract_date_missed' ? { ...r, items: r.items.map((i) => (due.has(i.taskId) ? { ...i, dated: true as const } : i)) } : r)) };
+    if (b.key === 'milestones')
+      return { ...b, rows: b.rows.map((r) => (r.figures.due && expected.has(r.id) ? { ...r, figures: without(r.figures, ['expected', 'atPace']) } : r)) };
+    if (b.key === 'milestones_expected')
+      return { ...b, rows: b.rows.map(({ otherSource, ...r }) => (due.has(r.id) ? { ...r, figures: without(r.figures, ['due', 'other']), source: null } : { ...r, ...(otherSource !== undefined ? { otherSource } : {}) })) };
+    return b;
+  });
+}
+
+const without = (figures: Readonly<Record<string, string>>, keys: readonly string[]): Record<string, string> => Object.fromEntries(Object.entries(figures).filter(([key]) => !keys.includes(key)));
+
 /** Composes a report's blocks and figures from the project's data. */
 export function composeReport(s: ReportSources, req: ComposeRequest): Composition {
   const f = new Figures();
@@ -1026,5 +1048,5 @@ export function composeReport(s: ReportSources, req: ComposeRequest): Compositio
   const entries = [...new Set(blocks.flatMap((b) => (isListBlock(b) && (b.key === 'risks' || b.key === 'issues' || b.key === 'lessons' || b.key === 'benefits') ? b.rows.map((r) => r.id) : [])))];
   const items = [...new Set(blocks.flatMap((b) => (b.key === 'sprints' ? b.rows.map((r) => r.id) : [])))];
   const releases = [...new Set(blocks.flatMap((b) => (b.key === 'releases' ? b.rows.map((r) => r.id) : [])))];
-  return { blocks, figures: f.specs, entries, items, releases };
+  return { blocks: eachDateOnce(blocks), figures: f.specs, entries, items, releases };
 }

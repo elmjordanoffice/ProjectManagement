@@ -64,6 +64,18 @@ describe('formatting', () => {
     expect(interpolate('«{missing}»', {})).toBe('«{missing}»');
   });
 
+  it('keeps the number and the stop of a name of the other language with the name, where the sentence would take them', () => {
+    const late = (name: string) => interpolate('تأخر {name} 3 أيام.', { name });
+    expect(late('Release 2')).toBe(`تأخر ${isolate('Release 2')} 3 أيام.`);
+    expect(late('2 training days')).toBe(`تأخر ${isolate('2 training days')} 3 أيام.`);
+    expect(interpolate('{name} is 3 days late.', { name: 'الإصدار 2' })).toBe(`${isolate('الإصدار 2')} is 3 days late.`);
+    expect(interpolate('يظهر لـ{name}، 3 أيام', { name: 'Release 2' })).toBe(`يظهر لـ${isolate('Release 2')}، 3 أيام`);
+    // One that letters begin and end keeps itself together, and so does one of the sentence's own language.
+    expect(['Solution design', 'MVP', 'الإصدار 2', '3 أيام', isolate('Release 2')].map(late)).toEqual(['تأخر Solution design 3 أيام.', 'تأخر MVP 3 أيام.', 'تأخر الإصدار 2 3 أيام.', 'تأخر 3 أيام 3 أيام.', `تأخر ${isolate('Release 2')} 3 أيام.`]);
+    // With no words round it there is no sentence to come apart in.
+    expect(interpolate('{first}. {second}', { first: 'Release 2', second: '3 أيام' })).toBe('Release 2. 3 أيام');
+  });
+
   it('joins «ب» and «ل» to an Arabic word that comes in, and keeps their stroke before a figure, a quotation and a Latin name', () => {
     const by = (days: string) => interpolate('بعد موعده بـ{days}.', { days });
     expect(['يوم واحد', 'يومين', '3 أيام'].map(by)).toEqual(['بعد موعده بيوم واحد.', 'بعد موعده بيومين.', 'بعد موعده بـ3 أيام.']);

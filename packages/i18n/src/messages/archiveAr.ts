@@ -179,7 +179,7 @@ export const archiveAr: typeof archiveEn = {
         many: 'لم يُرسَل {count} مستندًا.',
         other: 'لم يُرسَل {count} مستند.',
       }),
-      closure_report_missing: 'لم يُرسَل تقرير الإغلاق.',
+      closure_report_missing: 'لم يُسلَّم تقرير الإغلاق إلى أحد بعد.',
       lessons_unconfirmed: plural({
         one: 'درس واحد ما زال بانتظار التأكيد.',
         two: 'درسان ما زالا بانتظار التأكيد.',
@@ -221,7 +221,7 @@ export const archiveAr: typeof archiveEn = {
       final_payment_unclaimed: 'طُلبت كل الدفعات.',
       signed_copy_missing: 'لكل مستند موقَّع نسخته الموقَّعة.',
       outgoing_unsent: 'أُرسل كل مستند أو أُلغي.',
-      closure_report_missing: 'أُرسل تقرير الإغلاق.',
+      closure_report_missing: 'سُلِّم تقرير الإغلاق.',
       lessons_unconfirmed: 'أُكّدت كل الدروس.',
       drafts_left: 'لا توجد مسودة تنتظر التأكيد.',
       items_open: 'لم يبقَ شيء مفتوحًا.',

@@ -6,6 +6,7 @@ import { documentsPageWords, interpolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Choices, DayField, edge, Field, Lands, PickField, Second, Target, useLanding, useLook, Words } from '../kit';
+import { dayOrNone } from '../lib/dates';
 import { Icon } from '../ui/Icon';
 import { CheckIcon, XIcon } from '../ui/icons';
 import { tagStops, type Tagged } from './tags';
@@ -21,6 +22,7 @@ export interface KeptFields {
   title: string;
   /** The name its file gave it, which nobody typed. */
   named: string;
+  /** As it was typed: `day` is what it says. */
   datedOn: string;
   description: string;
   tags: string[];
@@ -39,7 +41,14 @@ export function useKeptFields<More extends object = object>(record: string, kind
   const { written, set, letGo, back } = useForm<KeptFields & More>('file', record, start, {
     holds: ({ title, named, datedOn, description, tags, tag, roles, parties }) => title.trim() !== named.trim() || [datedOn, description, tag].some((typed) => typed.trim() !== '') || [tags, roles, parties].some((all) => all.length > 0),
   });
-  return { of: written, put: set, letGo, back };
+  return {
+    of: written,
+    /** The day it is dated, as the server keeps it; undefined while what stands there is no day. */
+    day: dayOrNone(written.datedOn),
+    put: set,
+    letGo,
+    back,
+  };
 }
 export type KeptForm = Pick<ReturnType<typeof useKeptFields>, 'of' | 'put'>;
 

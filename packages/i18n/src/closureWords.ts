@@ -188,8 +188,14 @@ export function packItemShownKind(locale: Locale, i: Pick<PackItemWords, 'type' 
   return packItemKind(locale, i);
 }
 
-/** An item's lifecycle word. */
-export const packLifecycle = (locale: Locale, lifecycle: string) => (archiveWords(locale).lifecycle as Record<string, string>)[lifecycle] ?? lifecycle;
+/** An item's lifecycle word, as the lines Deputy reads have it. */
+const packLifecycle = (locale: Locale, lifecycle: string) => (archiveWords(locale).lifecycle as Record<string, string>)[lifecycle] ?? lifecycle;
+
+/** What went out was sent, but a report is given: a state goes by the verb of its own button, here as on the report's page. */
+export const packItemGiven = (i: Pick<PackItemWords, 'type' | 'kind' | 'lifecycle'>): boolean => i.type === 'outgoing' && i.kind === 'report' && i.lifecycle === 'sent';
+
+/** An item's state in words, as a page or a file shows it. */
+export const packItemState = (locale: Locale, i: Pick<PackItemWords, 'type' | 'kind' | 'lifecycle'>): string => (packItemGiven(i) ? (locale === 'ar' ? ar : en).reports.page.statuses.sent : packLifecycle(locale, i.lifecycle));
 
 export interface PackLinesInput {
   organisation: string;
@@ -249,7 +255,7 @@ export function packItemLine(locale: Locale, i: PackItemWords, shown = false): s
   const w = words(locale).document;
   const name = shown ? packItemShownName(locale, i) : recordedItemName(locale, i);
   const kind = shown ? packItemShownKind(locale, i) : packItemKind(locale, i);
-  const line = interpolate(w.itemLine, { name, kind: inLine(locale, kind), lifecycle: inLine(locale, packLifecycle(locale, i.lifecycle)), date: longDate(locale, i.datedOn) });
+  const line = interpolate(w.itemLine, { name, kind: inLine(locale, kind), lifecycle: inLine(locale, shown ? packItemState(locale, i) : packLifecycle(locale, i.lifecycle)), date: longDate(locale, i.datedOn) });
   const version = i.version && i.versions && i.versions > 1 ? `${locale === 'ar' ? '، ' : ', '}${inLine(locale, interpolate(w.itemVersion, { k: formatNumber(locale, i.version), n: formatNumber(locale, i.versions) }))}` : '';
   return `${line}${version}.`;
 }

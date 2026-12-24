@@ -68,7 +68,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const { title: name, read, as: kind, datedOn, tags: chosen, tag, roles, parties: readers } = form.of;
   // What was typed under "More" is seen when it is back.
   const [more, setMore] = useState(() => [datedOn, tag].some((typed) => typed.trim() !== '') || [chosen, roles, readers].some((all) => all.length > 0));
-  const [refused, setRefused] = useState<{ words: string; open?: string; needsWords?: boolean } | null>(null);
+  const [refused, setRefused] = useState<{ words: string; open?: string; needsWords?: boolean; again?: boolean } | null>(null);
   const readable = !file || WORDED.test(file.name);
   // Only words can be read, so a picture is kept whatever was chosen.
   const reads = adding.is === 'contract' || (readable && read === 'yes');
@@ -89,6 +89,8 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const send = useMutation({
     mutationFn: async (): Promise<Added | null> => {
       if (!file || !project) return null;
+      // Pressed again after an upload that was cut off: what was said of that one is over.
+      setRefused((was) => (was?.again ? null : was));
       const title = adding.is === 'named' ? adding.file : adding.is === 'contract' ? '' : name.trim();
       const said = named ?? (title || nameFrom(file.name));
       const added = (id: string): Added => (form.letGo(), { id, name: said, read: reads });
@@ -96,14 +98,14 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
         const r = await uploadDocument(project.id, file, adding.is === 'contract' ? 'contract' : adding.is === 'named' ? 'annex' : kind, title, { read: true });
         if (r.ok) return added(r.id);
         const errors = { no_file: m.upload.noFile, too_large: m.upload.tooLarge, unsupported: m.upload.unsupported, duplicate: m.upload.duplicate, not_allowed: m.common.notAllowed, failed: m.upload.failed };
-        setRefused({ words: errors[r.error], ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
+        setRefused({ words: errors[r.error], again: r.error === 'failed', ...(r.error === 'duplicate' && r.documentId ? { open: `/plan/documents/${r.documentId}` } : {}) });
         return null;
       }
-      const { of } = form;
+      const { of, day } = form;
       const about = needsWords || of.description ? { description: of.description } : {};
-      const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: of.datedOn || null, tags: tagsOf(of), roles: of.roles, parties: of.parties, ...about });
+      const r = await uploadArchiveFile(project.id, file, { kind: named ? 'correspondence' : of.kind, title, lifecycle: of.lifecycle, datedOn: day ?? null, tags: tagsOf(of), roles: of.roles, parties: of.parties, ...about });
       if (r.ok) return added(r.id);
-      setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed' });
+      setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
       return null;
     },
     onSuccess: async (added) => {
@@ -117,7 +119,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const waits = tagWaits(form.of);
   const wait = !file
     ? w.add.first
-    : refused && !refused.needsWords
+    : refused && !refused.needsWords && !refused.again
       ? refused.words
       : adding.is === 'other' && !name.trim()
         ? w.add.named
@@ -125,7 +127,9 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
           ? w.add.linesFirst
           : !reads && waits
             ? m.archive.add.errors[waits]
-            : null;
+            : !reads && form.day === undefined
+              ? m.dates.rule.errors.anchorDate
+              : null;
   const title = adding.is === 'contract' ? w.go.contract : named ? interpolate(w.go.add, { file: named }) : w.go.file;
   return (
     <Panel

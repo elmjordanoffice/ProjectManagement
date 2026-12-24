@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { calendarDaysBetween, type BriefSection } from '@almodeer/domain';
-import { callDayWords, clauseLabel, dayWords, deliveryWords, formatPercent, interpolate, isolate, names, pluralise, slipLateness } from '@almodeer/i18n';
+import { callDayWords, clauseLabel, dayWords, deliveryWords, formatPercent, interpolate, isolate, madeWords, names, pluralise, slipLateness } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Band, Brief, Col, Cols, DatedRow, Facts, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, Pile, Row, Rows, Second, useInFrame, useLook, usePage, Words } from '../../kit';
 import { itemDetails } from '../../commitments/briefDetails';
 import { briefDocument, briefHtml, briefText, itemName } from '../../commitments/briefText';
@@ -14,6 +14,7 @@ import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePlanLive } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { PAGE_HREF } from '../../shell/navOrder';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { NotYours, useToToday } from './CallBrief';
 import { Tools } from './Tools';
@@ -195,13 +196,15 @@ function Foot({ brief, tools }: { brief: Meeting; tools: ReactNode }) {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const router = useRouter();
+  const atPress = useGoOn();
   const [asked, setAsked] = useState(false);
   const w = callDayWords(locale, brief.today).meeting;
   const remove = useMutation({
     mutationFn: () => client.briefs.delete.mutate({ briefId: brief.id }),
     meta: { saysWhy: true },
-    onSuccess: async () => {
-      router.replace('/today');
+    onMutate: atPress,
+    onSuccess: async (_gone, _given, goOn) => {
+      goOn(() => router.replace('/today'), madeWords(locale).briefDeleted);
       await qc.invalidateQueries(trpc.briefs.list.pathFilter());
     },
   });

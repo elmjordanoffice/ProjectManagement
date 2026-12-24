@@ -108,13 +108,13 @@ export const reportDeliveryEn = {
     },
   },
   errors: {
-    notApproved: 'Approve the report first. Only an approved report is exported, shared by link or marked as sent.',
+    notApproved: 'Approve the report first. Only an approved report is exported, shared by link or marked as given.',
     approvalStale: 'The report changed after it was approved. Approve it again first.',
     templateRetired: 'That template was removed. Choose another.',
     shareRefused: 'A role ticked may not read everything this report holds.',
-    recipientsRequired: 'Tick at least one person you sent it to.',
-    dateInFuture: 'The day it was sent can’t be after today.',
-    beforeApproval: 'It can’t have been sent before it was approved.',
+    recipientsRequired: 'Tick at least one person you gave it to.',
+    dateInFuture: 'The day it was given can’t be after today.',
+    beforeApproval: 'It can’t have been given before it was approved.',
   },
 };
 
@@ -213,12 +213,12 @@ export const reportDeliveryAr: typeof reportDeliveryEn = {
     },
   },
   errors: {
-    notApproved: 'يلزم اعتماد التقرير أولًا. فلا يُصدَّر ولا يُشارك برابط ولا يُسجَّل مرسَلًا إلا التقرير المعتمد.',
+    notApproved: 'يلزم اعتماد التقرير أولًا. فلا يُصدَّر ولا يُشارك برابط ولا يُسجَّل مسلَّمًا إلا التقرير المعتمد.',
     approvalStale: 'تغيّر التقرير بعد اعتماده. يلزم اعتماده مجددًا أولًا.',
     templateRetired: 'حُذف ذلك القالب، ويلزم اختيار غيره.',
     shareRefused: 'من بين الأدوار المحدّدة دورٌ لا يجوز له قراءة كل ما في هذا التقرير.',
-    recipientsRequired: 'يلزم تحديد شخص واحد على الأقل أُرسل إليه.',
-    dateInFuture: 'لا يمكن أن يكون يوم الإرسال بعد اليوم.',
-    beforeApproval: 'لا يمكن أن يكون قد أُرسل قبل اعتماده.',
+    recipientsRequired: 'يلزم تحديد شخص واحد على الأقل سُلِّم إليه.',
+    dateInFuture: 'لا يمكن أن يكون يوم التسليم بعد اليوم.',
+    beforeApproval: 'لا يمكن أن يكون قد سُلِّم قبل اعتماده.',
   },
 };

@@ -150,8 +150,10 @@ type LineProps = Pick<BriefProps, 'beside' | 'back' | 'end'> & { name: string | 
 
 /** One height whatever stands in it, so the large thing starts at the same place on every page. */
 function Masthead({ name, beside, heading, back, end }: LineProps) {
+  const { scale } = useLook();
   return (
-    <View style={{ minHeight: 76, paddingTop: 32, marginBottom: 20, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+    // Large letters give each thing said a line of its own where the line has no room for all of it.
+    <View style={{ minHeight: 76, paddingTop: 32, marginBottom: 20, flexDirection: 'row', flexWrap: scale > 1.3 ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 14, rowGap: 4 }}>
       {back}
       {name ? (
         <Words weight="600" heading={heading ? 1 : undefined}>

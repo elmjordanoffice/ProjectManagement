@@ -154,11 +154,13 @@ describe('versions, lifecycle, tags and preview', () => {
   it('keeps a task’s file in the archive once, linked to its task, so the index counts it once', async () => {
     const before = (await items('hana')).length;
     const screen = (await items('hana')).find((i) => i.type === 'task_file' && i.title === 'Results screen.png')!;
-    await p.api('hana').archive.keepTaskFile.mutate({ attachmentId: screen.id, kind: 'photo', title: 'Results screen', lifecycle: 'approved', description: 'The results screen as designed.', tags: [], roles: ['team'] });
+    await p.api('hana').archive.keepTaskFile.mutate({ attachmentId: screen.id, kind: 'photo', title: 'Results screen', lifecycle: 'approved', datedOn: '2027-01-14', description: 'The results screen as designed.', tags: [], roles: ['team'] });
     const after = await items('hana');
     expect(after.length).toBe(before);
     const kept = after.find((i) => i.title === 'Results screen')!;
     expect([kept.type, kept.taskName]).toEqual(['file', 'Design the results screen']);
+    // The day that was given is the file's own, in the index and on its page.
+    expect([kept.datedOn, (await p.api('hana').archive.file.query({ id: kept.id })).datedOn]).toEqual(['2027-01-14', '2027-01-14']);
   });
 });
 

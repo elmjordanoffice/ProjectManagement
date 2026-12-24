@@ -103,6 +103,7 @@ export function ArchivePanel({ of, onClose }: { of: ArchiveCheck; onClose: () =>
         <Words>{w.readOnly}</Words>
         <Words>{w.ours}</Words>
         {of.guests.length ? null : <Words>{w.none}</Words>}
+        {of.invitations ? <Words>{pluralise(locale, w.invitations, of.invitations)}</Words> : null}
       </View>
       {of.guests.length ? (
         <Named title={w.lose} note={w.loseNote}>
