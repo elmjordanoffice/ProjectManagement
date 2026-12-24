@@ -646,6 +646,9 @@ export const en = {
     movePlanEnd: 'Plan ends {before}, now {after}',
     moveMissed: 'Deadlines missed after the move',
     moveAlreadyMissed: 'Already missed',
+    moveStarts: 'Starts {date}',
+    moveResumes: 'What is left starts {date}',
+    moveFollows: 'Moves with what it waits for',
     moveKept: 'Left where it is, because a date rule fixes it',
   },
   task: {

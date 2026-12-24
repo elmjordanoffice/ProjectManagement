@@ -782,6 +782,9 @@ export const ar: Messages = {
     movePlanEnd: 'نهاية الخطة {before}، وتصبح {after}',
     moveMissed: 'مواعيد نهائية تفوت بعد النقل',
     moveAlreadyMissed: 'فائت من قبل',
+    moveStarts: 'تبدأ في {date}',
+    moveResumes: 'يبدأ ما تبقى منها في {date}',
+    moveFollows: 'تتحرك مع ما تنتظره',
     moveKept: 'بقيت في مكانها لأن قاعدة تاريخ تثبّتها',
   },
   task: {
