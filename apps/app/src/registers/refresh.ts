@@ -21,9 +21,9 @@ export function refreshRegisters(qc: QueryClient, trpc: ReturnType<typeof useTRP
   ]);
 }
 
-/** The same for whoever waits for it on a page of entries: done when the entries and what they are tied to are read, while the rest is still on its way. */
+/** The same for whoever waits for it: done when the entries, the people, the messages and what is missing from them are read, while the rest is still on its way. */
 export async function readEntriesAgain(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<void> {
   void refreshRegisters(qc, trpc);
   // These join the reads that have just begun.
-  await Promise.all([trpc.registers, trpc.registerPages].map((of) => qc.invalidateQueries(of.pathFilter(), { cancelRefetch: false })));
+  await Promise.all([trpc.registers, trpc.registerPages, trpc.stakeholders, trpc.communication, trpc.gaps].map((of) => qc.invalidateQueries(of.pathFilter(), { cancelRefetch: false })));
 }

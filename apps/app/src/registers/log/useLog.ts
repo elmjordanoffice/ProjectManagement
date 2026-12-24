@@ -5,11 +5,11 @@
 import { useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { AppRouterInputs } from '@almodeer/server/router';
-import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
-import { useClauses, useDraftingState, useEntries, useGaps, useLinks, useManagesRegisters, useProposals, useReadEntriesAgain, type Entry, type EntriesData, type OpenGap, type Proposal } from '../data';
+import { useClauses, useDraftingState, useEntries, useGaps, useLinks, useManagesRegisters, useProposals, useRecordChange, type Entry, type EntriesData, type OpenGap, type Proposal } from '../data';
 import type { OpenQuestions } from '../../matters/questions';
 import type { Log } from './view';
 
@@ -79,23 +79,11 @@ type Of = Pick<Entry, 'id' | 'version'>;
 /** Every change a person makes to an entry from its own page. Each reads the registers again before it says that it is done. */
 export function useEntryChanges() {
   const client = useTRPCClient();
-  const refresh = useReadEntriesAgain();
+  const change = useRecordChange();
   /** The version each entry was last kept at, for a change that comes before the page has read it again. */
   const versions = useRef(new Map<string, number>());
   const versionOf = (e: Of) => Math.max(e.version, versions.current.get(e.id) ?? 0);
-  // Someone changed it first: it is read again before the person is told, so the next try starts from what it says now.
-  const change = <V, T>(does: (given: V) => Promise<T>) => ({
-    meta: { saysWhy: true },
-    mutationFn: (given: V) =>
-      does(given).catch(async (why: unknown) => {
-        if (httpStatus(why) === 409) await refresh();
-        throw why;
-      }),
-  });
-  const kept = (id: string) => ({ version }: { version: number }) => {
-    versions.current.set(id, version);
-    return refresh();
-  };
+  const kept = (id: string) => ({ version }: { version: number }) => void versions.current.set(id, version);
   return {
     /** What a person changed of it, and that alone. */
     correct: useMutation(change(({ of, ...set }: { of: Of } & Set) => client.registers.change.mutate({ entryId: of.id, version: versionOf(of), ...set }).then(kept(of.id)))),
@@ -105,10 +93,10 @@ export function useEntryChanges() {
       ),
     ),
     confirm: useMutation(change(({ of }: { of: Entry }) => client.registers.confirm.mutate({ table: 'register_entry', id: of.id, version: versionOf(of) }).then(kept(of.id)))),
-    confirmAll: useMutation(change(({ of }: { of: readonly Entry[] }) => client.registers.confirmAll.mutate({ table: 'register_entry', rows: of.map((e) => ({ id: e.id, version: versionOf(e) })) }).then(refresh))),
-    aside: useMutation(change(({ of, reason }: { of: Of; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: of.id, version: versionOf(of), reason }).then(refresh))),
-    apply: useMutation(change(({ id, reason }: { id: string; reason: string | null }) => client.registers.applyProposal.mutate({ proposalId: id, reason }).then(async (done) => (await refresh(), done)))),
-    leave: useMutation(change(({ id }: { id: string }) => client.registers.setAsideProposal.mutate({ proposalId: id }).then(refresh))),
+    confirmAll: useMutation(change(({ of }: { of: readonly Entry[] }) => client.registers.confirmAll.mutate({ table: 'register_entry', rows: of.map((e) => ({ id: e.id, version: versionOf(e) })) }))),
+    aside: useMutation(change(({ of, reason }: { of: Of; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: of.id, version: versionOf(of), reason }))),
+    apply: useMutation(change(({ id, reason }: { id: string; reason: string | null }) => client.registers.applyProposal.mutate({ proposalId: id, reason }))),
+    leave: useMutation(change(({ id }: { id: string }) => client.registers.setAsideProposal.mutate({ proposalId: id }))),
   };
 }
 export type EntryChanges = ReturnType<typeof useEntryChanges>;

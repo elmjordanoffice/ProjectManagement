@@ -5,11 +5,11 @@ import { Act, Acts, Field, Go, NotSaved, Panel, Second, useLook, useTell, Words 
 import { httpStatus } from '../lib/trpc';
 import type { Kept, StakeActs } from './useStakes';
 
-/** Why a change wasn't kept, where the server says more than that. */
-export function Refused({ error, w }: { error: unknown; w: StakeholderPageWords }) {
+/** Why a change wasn't kept, where the server says more than that; `changed` is what somebody else changed first, where the panel can name it. */
+export function Refused({ error, w, changed = w.changed }: { error: unknown; w: StakeholderPageWords; changed?: string | undefined }) {
   const { m } = useLook();
   if (!error) return null;
-  return <NotSaved error={error} why={httpStatus(error) === 409 ? w.changed : httpStatus(error) === 400 ? m.contractErrors.invalid : undefined} />;
+  return <NotSaved error={error} why={httpStatus(error) === 409 ? changed : httpStatus(error) === 400 ? m.contractErrors.invalid : undefined} />;
 }
 
 /** One thing the record holds, under its name. Nothing where it holds none. */
@@ -26,7 +26,7 @@ export function Said({ label, children, whole = true }: { label: string; childre
 }
 
 /** A question of a form whose answers are pressed. */
-export function Asks({ label, help, error, children }: { label: string; help?: string; error?: string | null; children: ReactNode }) {
+export function Asks({ label, help, error, under, children }: { label: string; help?: string; error?: string | null; under?: ReactNode; children: ReactNode }) {
   return (
     <View>
       <View aria-hidden style={{ marginBottom: 8 }}>
@@ -44,6 +44,7 @@ export function Asks({ label, help, error, children }: { label: string; help?: s
           {help}
         </Words>
       ) : null}
+      {under}
     </View>
   );
 }

@@ -6,7 +6,7 @@ import { corners } from '@almodeer/tokens';
 import { DayRuler, TaskTime, TwoWaits } from '../drawings';
 import { lastDay, later } from '../commitments/page/useSayWhen';
 import { Answers, Choices, LargeThing, NotSaved, useBringUp, useLook, Words } from '../kit';
-import { errorCode } from '../lib/trpc';
+import { errorCode, httpStatus } from '../lib/trpc';
 import type { DecisionOptionView, DecisionPage } from '../money/data';
 import { citeList, optionConsequence, optionLabel, questionOf } from '../money/decisionWords';
 import type { DecisionRead } from './useDecision';
@@ -30,13 +30,13 @@ export function Part({ title, children, close = false }: { title: string; childr
   );
 }
 
-/** Beside the button that was pressed: it wasn't kept, and why, where the server said. */
-export function Refused({ error }: { error: unknown }) {
+/** Beside the button that was pressed: it wasn't kept, and why, where the server said or the panel can say what changed. */
+export function Refused({ error, changed }: { error: unknown; changed?: string | undefined }) {
   const { m } = useLook();
   if (!error) return null;
   const known: Record<string, string> = m.money.errors;
   const code = errorCode(error);
-  return <NotSaved error={error} why={code ? known[code] : undefined} />;
+  return <NotSaved error={error} why={httpStatus(error) === 409 && changed ? changed : code ? known[code] : undefined} />;
 }
 
 /** The page's title: the question as it was asked, in its own language; a slip's is the app's own words. */
@@ -249,12 +249,35 @@ export function Chosen({ words, own, note, reason }: { words: string; /** Its wo
 
 type Near = 'none' | 'first' | 'week' | 'two' | 'day';
 
+const dayOf = (today: string, which: Exclude<Near, 'day'>, first: string | null) => ({ none: null, first, week: later(today, 7), two: later(today, 14) })[which];
+const nearOf = (today: string, on: string | null, first: string | null): Near | null => (on ? ((['first', 'week', 'two'] as const).find((near) => dayOf(today, near, first) === on) ?? 'day') : null);
+
+export interface NearDayOf {
+  which: Near | null;
+  setWhich: (which: Near) => void;
+  /** Any other day, once one is chosen on the days. */
+  day: string | null;
+  setDay: (day: string | null) => void;
+  on: string | null;
+  /** The first working day of the week that comes, where it is an answer. */
+  first: string | null;
+}
+
 /** A day near enough to be named by how far it is, or any other on the days. */
-export function useNearDay(today: string, start: string | null, first: string | null = null) {
-  const [which, setWhich] = useState<Near | null>(!start ? null : start === first ? 'first' : start === later(today, 7) ? 'week' : start === later(today, 14) ? 'two' : 'day');
-  const [day, setDay] = useState<string | null>(start);
-  const on = { none: null, first, week: later(today, 7), two: later(today, 14), day }[which ?? 'none'];
-  return { which, setWhich, day, setDay, on, first };
+export function useNearDay(today: string, start: string | null, first: string | null = null): NearDayOf {
+  const [which, setWhich] = useState(() => nearOf(today, start, first));
+  const [day, setDay] = useState(start);
+  return { which, setWhich, day, setDay, on: which === 'day' ? day : which && dayOf(today, which, first), first };
+}
+
+/** The same for a day that is kept elsewhere. */
+export function useNearDayOf(today: string, on: string | null, first: string | null, onSet: (on: string | null) => void): NearDayOf {
+  const [any, setAny] = useState(false);
+  const setWhich = (which: Near) => {
+    setAny(which === 'day');
+    if (which !== 'day') onSet(dayOf(today, which, first));
+  };
+  return { which: any ? 'day' : nearOf(today, on, first), setWhich, day: on, setDay: onSet, on, first };
 }
 
 /** The first working day of the week that comes, where there is a day off before it. */
@@ -264,7 +287,7 @@ export function weekStart(today: string, { isWorkday }: DecisionRead['calendar']
 }
 
 /** Four days to choose from, the last of them any day at all. `none` is a day that isn't set, where that is an answer too. */
-export function NearDay({ of, label, none = false, today, calendar, w }: { of: ReturnType<typeof useNearDay>; label: string; none?: boolean; today: string; calendar: DecisionRead['calendar']; w: DecisionPageWords }) {
+export function NearDay({ of, label, none = false, today, calendar, w }: { of: NearDayOf; label: string; none?: boolean; today: string; calendar: DecisionRead['calendar']; w: DecisionPageWords }) {
   const answers: { id: Near; words: string; does: string }[] = [
     ...(none ? [{ id: 'none' as const, words: w.look.none, does: w.look.noneDoes }] : of.first ? [{ id: 'first' as const, words: w.weekday(of.first), does: w.shortDay(of.first) }] : []),
     { id: 'week', words: w.look.week, does: w.shortDay(later(today, 7)) },

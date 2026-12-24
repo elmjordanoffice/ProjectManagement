@@ -4,10 +4,14 @@ import { ATTITUDES, LEVELS, stakeholderQuarter, type Attitude, type Level } from
 import { isolateName, type StakeholderPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
 import { Act, Acts, Answers, Field, Go, Panel, PickField, Row, Rows, useLook, Words } from '../kit';
+import { httpStatus } from '../lib/trpc';
 import type { Item, StakeholderRow } from '../registers/data';
 import { ownersOf, peopleOf } from '../registers/log/pick';
 import { Drafted } from '../registers/log/Part';
 import { WhoPick } from '../registers/log/WhoPick';
+import { useStands } from '../registers/Stands';
+import { useCorrection } from '../registers/useCorrection';
+import { placeDraftOf, ratingsFrom, type PlaceDraft } from './draft';
 import { Asks, Confirms, Refused, Said, Ways } from './panelParts';
 import { partOf, personOf } from './People';
 import type { StakeActs, StakesRead } from './useStakes';
@@ -127,10 +131,16 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
   const [grouped, setGrouped] = useState(false);
   const [partyId, setPartyId] = useState<string | null>(null);
   const [group, setGroup] = useState('');
-  const [influence, setInfluence] = useState<Level | null>(of?.influence ?? null);
-  const [interest, setInterest] = useState<Level | null>(of?.interest ?? null);
-  const [part, setPart] = useState(of?.role ?? '');
-  const [owner, setOwner] = useState<string | null>(of?.relationshipOwner?.id ?? null);
+  const correction = useCorrection<PlaceDraft>(of?.version ?? 0, placeDraftOf(of));
+  const { draft, set, stands: now } = correction;
+  const { influence, interest } = draft;
+  const level = (l: Level | null) => (l ? f.ratings[l] : null);
+  const stands = useStands<PlaceDraft>(correction, {
+    influence: { label: f.influence, said: level(now.influence) },
+    interest: { label: f.interest, said: level(now.interest) },
+    part: { label: f.part, said: now.part.trim() },
+    owner: { label: f.owner, said: of?.relationshipOwner?.name ?? f.noOwner },
+  });
   const [tried, setTried] = useState(false);
   const { place } = acts;
   const listed = new Set([...read.people, ...read.drafts.people].map((r) => r.person?.id));
@@ -140,7 +150,7 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
   const press = () => {
     setTried(true);
     if ((!of && !who) || place.isPending) return;
-    place.mutate({ of, who, ratings: { role: part.trim() || null, influence, interest, relationshipOwnerId: owner } }, { onSuccess: onDone });
+    place.mutate({ of: of && { id: of.id, version: correction.version }, who, ratings: ratingsFrom(draft) }, { onSuccess: onDone, onError: (why) => void (of && httpStatus(why) === 409 && correction.refused()) });
   };
   const quarter = stakeholderQuarter(influence, interest);
   return (
@@ -153,7 +163,7 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
       sub={of ? <Words record>{of.partyName}</Words> : undefined}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={place.error} w={w} />
+          <Refused error={place.error} w={w} changed={stands.why} />
           <Go wide onPress={press} waiting={place.isPending}>
             {of ? w.message.save : f.add_}
           </Go>
@@ -178,14 +188,20 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
             </Act>
           </View>
         )}
-        <Asks label={f.influence}>
-          <Answers label={f.influence} answers={levels(f.ratings)} chosen={influence} onAnswer={setInfluence} snug />
+        <Asks label={f.influence} under={stands.under('influence')}>
+          <Answers label={f.influence} answers={levels(f.ratings)} chosen={influence} onAnswer={(to) => set({ influence: to })} snug />
         </Asks>
-        <Asks label={f.interest} {...(quarter ? { help: w.wayOf(quarter) } : null)}>
-          <Answers label={f.interest} answers={levels(f.ratings)} chosen={interest} onAnswer={setInterest} snug />
+        <Asks label={f.interest} {...(quarter ? { help: w.wayOf(quarter) } : null)} under={stands.under('interest')}>
+          <Answers label={f.interest} answers={levels(f.ratings)} chosen={interest} onAnswer={(to) => set({ interest: to })} snug />
         </Asks>
-        <Field label={f.part} value={part} onChange={(v) => setPart(v.slice(0, 200))} />
-        <PickField label={f.owner} groups={[[{ id: NONE, words: f.noOwner }], ownersOf(read.parties).map((p) => ({ id: p.id, words: isolateName(locale, p.name), record: true }))]} chosen={owner ?? NONE} onChoose={(id) => setOwner(id === NONE ? null : id)} />
+        <View>
+          <Field label={f.part} value={draft.part} onChange={(v) => set({ part: v.slice(0, 200) })} help={stands.help('part')} />
+          {stands.under('part', true)}
+        </View>
+        <View>
+          <PickField label={f.owner} groups={[[{ id: NONE, words: f.noOwner }], ownersOf(read.parties).map((p) => ({ id: p.id, words: isolateName(locale, p.name), record: true }))]} chosen={draft.owner ?? NONE} onChoose={(id) => set({ owner: id === NONE ? null : id })} />
+          {stands.under('owner')}
+        </View>
       </View>
     </Panel>
   );

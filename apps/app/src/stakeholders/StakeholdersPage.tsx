@@ -82,6 +82,10 @@ function Loaded({ read }: { read: StakesRead }) {
   // A team member reads the messages that name them, and nobody's place.
   const dealt = edits || people.length > 0;
   const kept = (words: string) => () => (close(), tell(words));
+  /** As it stands now: somebody else may change it while its panel is open. */
+  const live = <T extends { id: string }>(of: T, all: readonly T[]) => all.find((x) => x.id === of.id) ?? of;
+  const personNow = (of: StakeholderRow) => live(of, [...people, ...drafts.people]);
+  const messageNow = (of: Item) => live(of, [...messages, ...drafts.messages]);
   return (
     <>
       <Framed large={<LargeThing says={says} level={1} />} locked={manages ? <ManagersOnly w={w} /> : null} {...(nothing || !dealt ? null : { ends: 'quiet' })}>
@@ -167,13 +171,13 @@ function Loaded({ read }: { read: StakesRead }) {
         />
       ) : null}
       {beside?.what === 'plan' ? <MessageForm of={null} to={beside.to} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.message.planned)} /> : null}
-      {beside?.what === 'message' ? <MessageForm of={beside.of} to={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
+      {beside?.what === 'message' ? <MessageForm of={messageNow(beside.of)} to={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
       {beside?.what === 'add' ? <PersonForm of={null} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.person.added)} /> : null}
-      {beside?.what === 'place' ? <PersonForm of={beside.of} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
-      {beside?.what === 'stand' ? <StandForm of={beside.of} w={w} acts={acts} onClose={close} onDone={kept(w.person.assessed)} /> : null}
+      {beside?.what === 'place' ? <PersonForm of={personNow(beside.of)} read={read} w={w} acts={acts} onClose={close} onDone={kept(w.saved)} /> : null}
+      {beside?.what === 'stand' ? <StandForm of={personNow(beside.of)} w={w} acts={acts} onClose={close} onDone={kept(w.person.assessed)} /> : null}
       {beside?.what === 'aside' ? (
         <AsidePanel
-          of={{ table: beside.table, id: beside.of.id, version: beside.of.version }}
+          of={{ table: beside.table, id: beside.of.id, version: live<{ id: string; version: number }>(beside.of, [...people, ...drafts.people, ...messages, ...drafts.messages]).version }}
           name={beside.name}
           w={w}
           acts={acts}

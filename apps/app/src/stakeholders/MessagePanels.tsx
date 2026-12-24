@@ -1,13 +1,17 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { COMMUNICATION_KINDS, type CommunicationKind, type Sharing } from '@almodeer/domain';
-import { isolateName, type Locale, type StakeholderPageWords } from '@almodeer/i18n';
+import { COMMUNICATION_KINDS } from '@almodeer/domain';
+import { isolateName, type StakeholderPageWords } from '@almodeer/i18n';
 import { Act, Answers, Field, Go, Panel, PickField, useLook, Words } from '../kit';
+import { httpStatus } from '../lib/trpc';
 import type { Item } from '../registers/data';
 import { ownersOf } from '../registers/log/pick';
 import { Drafted } from '../registers/log/Part';
 import { WhoPick } from '../registers/log/WhoPick';
+import { useStands } from '../registers/Stands';
+import { useCorrection } from '../registers/useCorrection';
 import { useDraft } from '../task/drafts';
+import { GROUP, messageDraftOf, messageFrom, RHYTHMS, type MessageDraft } from './draft';
 import { Asks, Confirms, Refused, Said, Ways } from './panelParts';
 import type { StakeActs, StakesRead } from './useStakes';
 import { outside } from './view';
@@ -72,64 +76,55 @@ const Named = ({ of }: { of: Item }) => (
   </View>
 );
 
-const EVERY = ['week', 'two', 'month', 'own'] as const;
-type Every = (typeof EVERY)[number];
+const EVERY = [...RHYTHMS, 'own'] as const;
 const NONE = 'none';
-const GROUP = 'group';
 
 /** Plans a message, or corrects one. It is for a party of the project or for a group named in words, and nothing is sent by it. */
 export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & { of: Item | null; /** The party it is planned for. */ to: string | null; onDone: () => void }) {
   const { locale, m } = useLook();
   const p = m.registerPages;
   const f = w.message;
-  const words = { week: f.every.week, two: f.every.two, month: f.every.month } as const;
-  const known = (EVERY.slice(0, 3) as Exclude<Every, 'own'>[]).find((id) => of?.frequency && oftenOf(locale, m, of.frequency) === words[id]);
   const [typed, setTyped] = useDraft('message:new');
-  const [what, setWhat] = useState(of?.what ?? typed);
-  const [whom, setWhom] = useState<string | null>(of ? (of.audiencePartyId ?? (of.audienceGroup ? GROUP : null)) : to);
-  const [group, setGroup] = useState(of?.audienceGroup ?? '');
-  const [every, setEvery] = useState<Every | null>(known ?? (of?.frequency ? 'own' : null));
-  const [often, setOften] = useState(known ? '' : (of?.frequency ?? ''));
-  const [owner, setOwner] = useState<string | null>(of?.owner?.id ?? null);
-  const [kind, setKind] = useState<CommunicationKind | null>(of?.kind ?? null);
-  const [purpose, setPurpose] = useState(of?.purpose ?? '');
-  const [channel, setChannel] = useState(of?.channel ?? '');
-  const [language, setLanguage] = useState<Locale | null>(of?.language ?? null);
-  const [duty, setDuty] = useState<string>(of ? (read.dutyOf(of) ?? NONE) : NONE);
-  const [sharing, setSharing] = useState<Sharing>(of?.sharing ?? 'internal');
+  const rhythm = RHYTHMS.find((id) => of?.frequency && oftenOf(locale, m, of.frequency) === f.every[id]) ?? null;
+  const correction = useCorrection<MessageDraft>(of?.version ?? 0, messageDraftOf(of, { rhythm, duty: of && read.dutyOf(of), to }), of ? undefined : { what: typed });
+  const { draft, set, stands: now } = correction;
+  const { what, to: whom, often } = draft;
   const [more, setMore] = useState(!!of);
   const [tried, setTried] = useState(false);
   const { plan } = acts;
-  const text = (v: string) => v.trim() || null;
   const type = (v: string) => {
-    setWhat(v.slice(0, 300));
+    set({ what: v.slice(0, 300) });
     if (!of) setTyped(v.slice(0, 300));
   };
   const press = () => {
     setTried(true);
     if (!what.trim() || plan.isPending) return;
     plan.mutate(
+      { of: of && { id: of.id, version: correction.version }, item: messageFrom(draft, of, rhythm, f.every) },
       {
-        of,
-        item: {
-          what: what.trim(),
-          audiencePartyId: whom && whom !== GROUP ? whom : null,
-          audienceGroup: whom === GROUP ? text(group) : null,
-          purpose: text(purpose),
-          // What was written stays as it was written while its rhythm is the same.
-          frequency: every === 'own' ? text(often) : every ? (every === known ? of!.frequency : words[every]) : null,
-          channel: text(channel),
-          ownerPersonId: owner,
-          namedPersonIds: of ? of.named.map((n) => n.id) : [],
-          kind,
-          language,
-          obligationFactId: duty === NONE ? null : duty,
-          sharing,
+        onSuccess: () => (setTyped(''), onDone()),
+        onError: (why) => {
+          if (!of || httpStatus(why) !== 409) return;
+          correction.refused();
+          // What stands now may be under a field that is folded away.
+          setMore(true);
         },
       },
-      { onSuccess: () => (setTyped(''), onDone()) },
     );
   };
+  const nameOf = (id: string | null) => read.parties.flatMap((x) => x.people).find((x) => x.id === id)?.name;
+  const stands = useStands<MessageDraft>(correction, {
+    what: { label: f.what, said: now.what },
+    to: { label: f.whom, said: of && audienceName(of) },
+    often: { label: f.often, said: of && oftenOf(locale, m, of.frequency) },
+    owner: { label: f.who, said: nameOf(now.owner) ?? null },
+    kind: { label: f.kind, said: now.kind && p.communication.kinds[now.kind] },
+    purpose: { label: f.why, said: now.purpose.trim() },
+    channel: { label: f.how, said: now.channel.trim() },
+    language: { label: f.language, said: now.language && p.communication.languages[now.language] },
+    duty: { label: f.answers, said: read.duties.find((d) => d.id === now.duty)?.words ?? null },
+    sharing: { label: f.sharing, said: p.sharing[now.sharing] },
+  });
   const parties = [...read.parties].sort((a, b) => Number(outside(b)) - Number(outside(a)));
   return (
     <Panel
@@ -139,7 +134,7 @@ export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & {
       title={of ? f.correct : f.add}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={plan.error} w={w} />
+          <Refused error={plan.error} w={w} changed={stands.why} />
           <Go wide onPress={press} waiting={plan.isPending}>
             {of ? f.save : f.add_}
           </Go>
@@ -148,20 +143,33 @@ export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & {
     >
       <View style={{ gap: 24, paddingBottom: 12 }}>
         {of ? null : <Words tone="mute">{f.waits}</Words>}
-        <Field kind="lines" label={f.what} value={what} onChange={type} focused={!of} error={tried && !what.trim() ? f.whatMissing : null} />
-        <Asks label={f.whom}>
-          <Answers label={f.whom} answers={[...parties.map((x) => ({ id: x.id, words: isolateName(locale, x.name) })), { id: GROUP, words: f.group }]} chosen={whom} onAnswer={setWhom} />
+        <View>
+          <Field kind="lines" label={f.what} value={what} onChange={type} focused={!of} error={tried && !what.trim() ? f.whatMissing : null} help={stands.help('what')} />
+          {stands.under('what', true)}
+        </View>
+        <Asks label={f.whom} under={whom.party === GROUP ? null : stands.under('to')}>
+          <Answers label={f.whom} answers={[...parties.map((x) => ({ id: x.id, words: isolateName(locale, x.name) })), { id: GROUP, words: f.group }]} chosen={whom.party} onAnswer={(party) => set({ to: { ...whom, party } })} />
         </Asks>
-        {whom === GROUP ? <Field label={f.groupName} value={group} onChange={(v) => setGroup(v.slice(0, 200))} /> : null}
-        <Asks label={f.kind}>
-          <Answers label={f.kind} answers={COMMUNICATION_KINDS.map((id) => ({ id, words: p.communication.kinds[id] }))} chosen={kind} onAnswer={setKind} />
+        {whom.party === GROUP ? (
+          <View>
+            <Field label={f.groupName} value={whom.group} onChange={(v) => set({ to: { ...whom, group: v.slice(0, 200) } })} help={stands.help('to')} />
+            {stands.under('to', true)}
+          </View>
+        ) : null}
+        <Asks label={f.kind} under={stands.under('kind')}>
+          <Answers label={f.kind} answers={COMMUNICATION_KINDS.map((id) => ({ id, words: p.communication.kinds[id] }))} chosen={draft.kind} onAnswer={(kind) => set({ kind })} />
         </Asks>
-        <Asks label={f.often}>
-          <Answers label={f.often} answers={EVERY.map((id) => ({ id, words: f.every[id] }))} chosen={every} onAnswer={setEvery} />
+        <Asks label={f.often} under={often.every === 'own' ? null : stands.under('often')}>
+          <Answers label={f.often} answers={EVERY.map((id) => ({ id, words: f.every[id] }))} chosen={often.every} onAnswer={(every) => set({ often: { ...often, every } })} />
         </Asks>
-        {every === 'own' ? <Field label={f.ownOften} value={often} onChange={(v) => setOften(v.slice(0, 200))} /> : null}
-        <Asks label={f.who}>
-          <WhoPick label={f.who} people={ownersOf(read.parties)} chosen={owner} onChoose={setOwner} others={w.others} />
+        {often.every === 'own' ? (
+          <View>
+            <Field label={f.ownOften} value={often.words} onChange={(v) => set({ often: { ...often, words: v.slice(0, 200) } })} help={stands.help('often')} />
+            {stands.under('often', true)}
+          </View>
+        ) : null}
+        <Asks label={f.who} under={stands.under('owner')}>
+          <WhoPick label={f.who} people={ownersOf(read.parties)} chosen={draft.owner} onChoose={(owner) => set({ owner })} others={w.others} />
         </Asks>
         <View style={{ gap: 20 }}>
           <View style={{ alignItems: 'flex-start' }}>
@@ -171,14 +179,25 @@ export function MessageForm({ of, to, read, w, acts, onClose, onDone }: Base & {
           </View>
           {more ? (
             <View id="message-more" style={{ gap: 20 }}>
-              <Field kind="lines" label={f.why} value={purpose} onChange={(v) => setPurpose(v.slice(0, 600))} />
-              <Field label={f.how} value={channel} onChange={(v) => setChannel(v.slice(0, 200))} />
-              <Asks label={f.language}>
-                <Answers label={f.language} answers={(['en', 'ar'] as const).map((id) => ({ id, words: p.communication.languages[id] }))} chosen={language} onAnswer={setLanguage} />
+              <View>
+                <Field kind="lines" label={f.why} value={draft.purpose} onChange={(v) => set({ purpose: v.slice(0, 600) })} help={stands.help('purpose')} />
+                {stands.under('purpose', true)}
+              </View>
+              <View>
+                <Field label={f.how} value={draft.channel} onChange={(v) => set({ channel: v.slice(0, 200) })} help={stands.help('channel')} />
+                {stands.under('channel', true)}
+              </View>
+              <Asks label={f.language} under={stands.under('language')}>
+                <Answers label={f.language} answers={(['en', 'ar'] as const).map((id) => ({ id, words: p.communication.languages[id] }))} chosen={draft.language} onAnswer={(language) => set({ language })} />
               </Asks>
-              {read.duties.length ? <PickField label={f.answers} groups={[[{ id: NONE, words: f.noDuty }], read.duties.map((d) => ({ id: d.id, words: d.words, record: true }))]} chosen={duty} onChoose={setDuty} /> : null}
-              <Asks label={f.sharing}>
-                <Answers label={f.sharing} answers={(['internal', 'external_safe'] as const).map((id) => ({ id, words: p.sharing[id] }))} chosen={sharing} onAnswer={setSharing} />
+              {read.duties.length ? (
+                <View>
+                  <PickField label={f.answers} groups={[[{ id: NONE, words: f.noDuty }], read.duties.map((d) => ({ id: d.id, words: d.words, record: true }))]} chosen={draft.duty ?? NONE} onChoose={(id) => set({ duty: id === NONE ? null : id })} />
+                  {stands.under('duty')}
+                </View>
+              ) : null}
+              <Asks label={f.sharing} under={stands.under('sharing')}>
+                <Answers label={f.sharing} answers={(['internal', 'external_safe'] as const).map((id) => ({ id, words: p.sharing[id] }))} chosen={draft.sharing} onAnswer={(sharing) => set({ sharing })} />
               </Asks>
             </View>
           ) : null}

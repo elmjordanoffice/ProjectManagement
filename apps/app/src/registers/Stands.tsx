@@ -35,3 +35,5 @@ export function useStands<D extends object>(correction: Correction<D>, named: Na
     why: news ? w.changed({ both: labels(news.both), theirs: labels(news.theirs) }) : undefined,
   };
 }
+
+export type Stands<D extends object> = ReturnType<typeof useStands<D>>;

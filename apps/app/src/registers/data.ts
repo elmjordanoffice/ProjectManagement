@@ -11,7 +11,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EntryView } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { useDrawn } from '../lib/instant/Provider';
-import { useTRPC } from '../lib/trpc';
+import { httpStatus, useTRPC } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
 import { useSession } from '../state/session';
 import { stepRan } from '../today/prepared';
@@ -177,6 +177,27 @@ export function useReadEntriesAgain(): () => Promise<void> {
   const qc = useQueryClient();
   const trpc = useTRPC();
   return useCallback(() => readEntriesAgain(qc, trpc), [qc, trpc]);
+}
+
+/**
+ * A person's change of a record, for a mutation. What it changed is read again before it is done. Where someone else changed
+ * the record first, that is read again before the person is told, so that the next press starts from what it says now.
+ */
+export function useRecordChange() {
+  const refresh = useReadEntriesAgain();
+  return <V, T>(does: (given: V) => Promise<T>) => ({
+    meta: { saysWhy: true },
+    mutationFn: async (given: V): Promise<T> => {
+      try {
+        const done = await does(given);
+        await refresh();
+        return done;
+      } catch (why) {
+        if (httpStatus(why) === 409) await refresh();
+        throw why;
+      }
+    },
+  });
 }
 
 /** The registers' drafting state, for the managers, asked again every two seconds while Deputy drafts. */

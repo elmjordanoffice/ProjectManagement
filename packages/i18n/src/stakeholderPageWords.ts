@@ -52,7 +52,7 @@ const words = {
     people: 'Who has a stake in it',
     others: 'Someone else',
     saved: 'Saved',
-    changed: 'Someone changed this since you opened it. Close it and open it again.',
+    changed: 'Someone changed this a moment ago. It stands here as it is now: try again.',
     correct: 'Correct it',
     aside: { title: 'Set it aside?', body: 'It leaves the page. Its history stays.', why: 'Why?', act: 'Set it aside', done: 'Set aside' },
     message: {
@@ -160,7 +160,7 @@ const words = {
     people: 'المعنيون بالمشروع',
     others: 'شخص آخر',
     saved: 'حُفظ',
-    changed: 'تغيّر هذا بعد فتحه. يلزم إغلاقه وفتحه من جديد.',
+    changed: 'غيّر شخص آخر هذا قبل لحظات. يظهر هنا كما هو الآن، ويمكن إعادة المحاولة.',
     correct: 'تصحيح',
     aside: { title: 'استبعاده؟', body: 'يخرج من الصفحة، ويبقى سجله.', why: 'ما السبب؟', act: 'استبعاد', done: 'تم الاستبعاد' },
     message: {

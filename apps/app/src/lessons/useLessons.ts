@@ -9,8 +9,8 @@ import { lessonPageWords } from '@almodeer/i18n';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useLook } from '../kit';
 import { useRefreshKnowledge } from '../knowledge/data';
-import { httpStatus, useTRPCClient } from '../lib/trpc';
-import { useClauses, useEntries, useLinks, useManagesRegisters, useReadEntriesAgain, type Entry } from '../registers/data';
+import { useTRPCClient } from '../lib/trpc';
+import { useClauses, useEntries, useLinks, useManagesRegisters, useRecordChange, type Entry } from '../registers/data';
 import { linksOf } from '../registers/compute';
 import { sourcesText, type Words } from '../registers/words';
 import { useSession } from '../state/session';
@@ -70,23 +70,11 @@ type Changed = Omit<AppRouterInputs['registers']['change'], 'entryId' | 'version
 
 export function useLessonActs() {
   const client = useTRPCClient();
-  const refresh = useReadEntriesAgain();
+  const change = useRecordChange();
   const knowledge = useRefreshKnowledge();
   const { project } = useSession();
-  const read = async <T,>(done: T) => {
-    void knowledge();
-    await refresh();
-    return done;
-  };
-  // Someone changed it first: it is read again before the person is told, so the next try starts from what it says now.
-  const act = <V, T>(does: (given: V) => Promise<T>) => ({
-    meta: { saysWhy: true },
-    mutationFn: (given: V) =>
-      does(given).then(read, async (why: unknown) => {
-        if (httpStatus(why) === 409) await read(null);
-        throw why;
-      }),
-  });
+  // What the organisation learns from it follows by itself.
+  const act = <V, T>(does: (given: V) => Promise<T>) => change((given: V) => does(given).finally(() => void knowledge()));
   return {
     write: useMutation(act(({ scope, ...of }: LessonWords & { scope: LessonScope }) => client.registers.create.mutate({ projectId: project!.id, kind: 'lesson', ...of, scope }))),
     /** What a person changed of it, and that alone. */

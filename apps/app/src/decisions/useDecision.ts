@@ -57,7 +57,7 @@ export function useDecision(id: string) {
 }
 
 type Decide = Omit<AppRouterInputs['decisions']['decide'], 'id' | 'version' | 'language'>;
-type Written = Omit<AppRouterInputs['decisions']['update'], 'id' | 'version'>;
+type Written = Omit<AppRouterInputs['decisions']['update'], 'id'>;
 
 /** Every change to one decision. Each reads it again before it says that it is done. */
 export function useDecisionActs({ id, version }: { id: string; version: number }, language: 'en' | 'ar') {
@@ -80,7 +80,8 @@ export function useDecisionActs({ id, version }: { id: string; version: number }
     remind: useMutation(change('remind', (on: boolean) => client.decisions.remind.mutate({ id, on }))),
     ask: useMutation(change('ask', (input: { personId: string; asks: SponsorAsk; decideBy: string | null; ask: boolean }) => client.decisions.addressSponsor.mutate({ ...of, ...input }))),
     withdraw: useMutation(change('withdraw', () => client.decisions.withdrawAsk.mutate(of))),
-    update: useMutation(change('update', (input: Written) => client.decisions.update.mutate({ ...of, ...input }))),
+    /** At the version its panel read, which may be older than the page's where somebody else changed it and the person has yet to be told. */
+    update: useMutation(change('update', (input: Written) => client.decisions.update.mutate({ id, ...input }))),
     addOption: useMutation(change('addOption', (input: { label: string; consequence: string | null }) => client.decisions.addOption.mutate({ ...of, ...input }))),
     removeOption: useMutation(change('removeOption', (optionId: string) => client.decisions.removeOption.mutate({ ...of, optionId }))),
     askDeputy: useMutation(change('askDeputy', () => client.decisions.askDeputy.mutate({ id, language }))),

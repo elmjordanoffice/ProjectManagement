@@ -1,6 +1,6 @@
 import DecisionPage from '@/decisions/DecisionPage';
 import { changes, decisionOf, readBy, type Reader } from '../answers/p3Decisions';
-import { finished } from '../answers/p3Risks';
+import { finished, said } from '../answers/p3Risks';
 import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
@@ -17,9 +17,21 @@ function page(state: State, { who = 'layla', change, over = {}, press = [] }: { 
   });
 }
 
+const hana = said['projects.people'].parties.flatMap((p) => p.people).find((p) => p.name === 'Hana Aziz')!;
 const more = /^More$|^المزيد$/;
 const task = 'Client review of the design';
 const LONG = 'Whether the integration with the hospital information system and the national appointments exchange is built by one team over two sprints or by the vendor’s own engineers under the framework agreement';
+
+/** Somebody else moves the day and asks Hana as well, while the question is changed. */
+const meanwhile = (): Answers => {
+  const of = decisionOf('mine', 'layla');
+  const { decision } = of;
+  let arrived = false;
+  return {
+    'decisions.get': () => (arrived ? { ...of, decision: { ...decision, version: decision.version + 1, decideBy: '2027-03-25', involved: [...decision.involved, { ...decision.involved[0], id: hana.id, name: hana.name }] } } : of),
+    'decisions.update': ({ version }: { version: number }) => (arrived ? { version: version + 1 } : ((arrived = true), new Refused('changedElsewhere', 409))),
+  } as Answers;
+};
 
 export default {
   /** Asked of the sponsor, and read by the project manager who asked it. */
@@ -56,6 +68,7 @@ export default {
   menu: page('mine', { press: [more] }),
   asksSponsor: page('mine', { press: [more, /^Ask the sponsor|^عرضه على/] }),
   changes: page('mine', { press: [more, /^Change the question|^تعديل/] }),
+  changesBoth: page('mine', { over: meanwhile(), press: [more, /^Change the question|^تعديل/] }),
   anotherOption: page('mine', { press: [/^Another option|^خيار آخر/] }),
   lookBack: page('review', { press: [/^Look back on another|^تأجيل/] }),
   removes: page('mine', { press: [more, /^Delete|^حذف/] }),

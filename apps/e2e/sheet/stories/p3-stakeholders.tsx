@@ -54,6 +54,20 @@ const drafts: Answers = {
   },
 };
 
+/** Somebody else changes how the report goes out, and to whom it may be shown, while it is corrected; and where Yousef stands, while he is given a place. */
+const meanwhile = (): Answers => {
+  let arrived = false;
+  const first = ({ version }: { version: number }) => (arrived ? { version: version + 1 } : ((arrived = true), new Refused('changedElsewhere', 409)));
+  const theirs = { ...report, version: report.version + 1, what: 'Send the Client the weekly report with the risks of the week', channel: 'Teams' };
+  const place = { ...yousef, version: yousef.version + 1, influence: 'high' as const, role: 'Leads the integration' };
+  return {
+    'communication.items': () => (arrived ? { ...items, items: items.items.map((i) => (i.id === REPORT ? theirs : i)) } : items),
+    'stakeholders.list': () => (arrived ? { ...rows, rows: rows.rows.map((r) => (r.id === yousef.id ? place : r)) } : rows),
+    'communication.update': first,
+    'stakeholders.update': first,
+  };
+};
+
 export default {
   started: page(),
   dated: page({ over: DATED }),
@@ -74,11 +88,13 @@ export default {
   planning: page({ press: [/^Plan a message|^تخطيط رسالة/] }),
   planningMissing: page({ press: [/^Plan a message|^تخطيط رسالة/, /^Plan it$|^تخطيطها$/] }),
   correcting: page({ params: { entry: REPORT }, press: [/^Correct it$|^تصحيح$/] }),
+  correctingBoth: page({ params: { entry: REPORT }, over: meanwhile() }),
   person: page({ params: { entry: salma.id } }),
   personUnplaced: page({ params: { entry: yousef.id } }),
   personSponsor: page({ who: 'omar', state: 'omar', params: { entry: salma.id } }),
   personDraft: page({ params: { entry: rows.drafts[0]!.id } }),
   placing: page({ press: [/^Yousef\sKarim, give them a place$|^\u2068?Yousef\sKarim\u2069?، تحديد الموقع$/] }),
+  placingBoth: page({ params: { entry: yousef.id }, over: meanwhile() }),
   adding: page({ press: [/^Add a person or group$|^إضافة شخص أو جهة$/] }),
   assessing: page({ params: { entry: salma.id }, press: [/^Write it again$|^كتابته من جديد$/] }),
   aside: page({ params: { entry: REPORT }, press: [/^Set it aside$|^استبعاد$/] }),

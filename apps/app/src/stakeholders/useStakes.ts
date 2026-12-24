@@ -3,14 +3,14 @@
  * decides who reads what: the managers everything; the sponsor the people and the messages, without the ratings of our own
  * side; a team member the messages that name them.
  */
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { clauseLabel, stakeholderPageWords } from '@almodeer/i18n';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useLook } from '../kit';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import type { OpenQuestions } from '../matters/questions';
-import { useGaps, useManagesRegisters, useMessageDates, useMessages, useRefreshRegisters, useStakeholders, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
+import { useGaps, useManagesRegisters, useMessageDates, useMessages, useRecordChange, useStakeholders, type Item, type OpenGap, type StakeholderRow } from '../registers/data';
 import type { LogPage } from '../registers/log/useLog';
 import { usePeople, useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
@@ -107,34 +107,31 @@ type MessageWords = AppRouterInputs['communication']['add']['item'];
 type Ratings = AppRouterInputs['stakeholders']['update']['ratings'];
 type Who = AppRouterInputs['stakeholders']['add']['who'];
 type Assessed = Omit<AppRouterInputs['stakeholders']['assess'], 'stakeholderId'>;
-export type Kept = { table: 'stakeholder' | 'communication_item'; id: string; version: number };
+type Of = { id: string; version: number };
+export type Kept = Of & { table: 'stakeholder' | 'communication_item' };
 
 /** Everything a manager changes on the page. Each says beside its own button why it wasn't kept. */
 export function useStakeActs() {
   const client = useTRPCClient();
-  const refresh = useRefreshRegisters();
+  const change = useRecordChange();
   const { project } = useSession();
   const projectId = project?.id ?? '';
-  const then = useCallback(<T,>(done: T) => refresh().then(() => done), [refresh]);
-  const says = { meta: { saysWhy: true } } as const;
   const gapOf = ({ key }: Pick<OpenGap, 'key'>) => ({ check: 'party_not_reached' as const, key });
   return {
-    plan: useMutation({ ...says, mutationFn: ({ of, item }: { of: Item | null; item: MessageWords }) => (of ? client.communication.update.mutate({ id: of.id, version: of.version, item }) : client.communication.add.mutate({ projectId, item })).then(then) }),
-    place: useMutation({ ...says, mutationFn: ({ of, who, ratings }: { of: StakeholderRow | null; who: Who | null; ratings: Ratings }) => (of ? client.stakeholders.update.mutate({ id: of.id, version: of.version, ratings }) : client.stakeholders.add.mutate({ projectId, who: who!, ratings })).then(then) }),
-    assess: useMutation({ ...says, mutationFn: ({ of, ...said }: Assessed & { of: StakeholderRow }) => client.stakeholders.assess.mutate({ stakeholderId: of.id, ...said }).then(then) }),
-    confirm: useMutation({ ...says, mutationFn: (of: Kept) => client.registers.confirm.mutate(of).then(then) }),
-    all: useMutation({
-      ...says,
-      mutationFn: async ({ people, messages }: StakesRead['drafts']) => {
-        const rows = (of: readonly { id: string; version: number }[]) => of.map(({ id, version }) => ({ id, version }));
+    plan: useMutation(change(({ of, item }: { of: Of | null; item: MessageWords }) => (of ? client.communication.update.mutate({ id: of.id, version: of.version, item }) : client.communication.add.mutate({ projectId, item })))),
+    place: useMutation(change(({ of, who, ratings }: { of: Of | null; who: Who | null; ratings: Ratings }) => (of ? client.stakeholders.update.mutate({ id: of.id, version: of.version, ratings }) : client.stakeholders.add.mutate({ projectId, who: who!, ratings })))),
+    assess: useMutation(change(({ of, ...said }: Assessed & { of: StakeholderRow }) => client.stakeholders.assess.mutate({ stakeholderId: of.id, ...said }))),
+    confirm: useMutation(change((of: Kept) => client.registers.confirm.mutate(of))),
+    all: useMutation(
+      change(async ({ people, messages }: StakesRead['drafts']) => {
+        const rows = (of: readonly Of[]) => of.map(({ id, version }) => ({ id, version }));
         if (messages.length) await client.registers.confirmAll.mutate({ table: 'communication_item', rows: rows(messages) });
         if (people.length) await client.registers.confirmAll.mutate({ table: 'stakeholder', rows: rows(people) });
-        await refresh();
-      },
-    }),
-    aside: useMutation({ ...says, mutationFn: (of: Kept & { reason: string | null }) => client.registers.setAside.mutate(of).then(then) }),
-    unneeded: useMutation({ ...says, mutationFn: ({ gap, reason }: { gap: Pick<OpenGap, 'key'>; reason: string }) => client.gaps.dismiss.mutate({ projectId, items: [gapOf(gap)], reason }).then(then) }),
-    needed: useMutation({ ...says, mutationFn: (gap: Pick<OpenGap, 'key'>) => client.gaps.reopen.mutate({ projectId, ...gapOf(gap) }).then(then) }),
+      }),
+    ),
+    aside: useMutation(change((of: Kept & { reason: string | null }) => client.registers.setAside.mutate(of))),
+    unneeded: useMutation(change(({ gap, reason }: { gap: Pick<OpenGap, 'key'>; reason: string }) => client.gaps.dismiss.mutate({ projectId, items: [gapOf(gap)], reason }))),
+    needed: useMutation(change((gap: Pick<OpenGap, 'key'>) => client.gaps.reopen.mutate({ projectId, ...gapOf(gap) }))),
   };
 }
 export type StakeActs = ReturnType<typeof useStakeActs>;

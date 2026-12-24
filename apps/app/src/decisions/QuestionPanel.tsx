@@ -6,18 +6,21 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { SPONSOR_ASKS, type SponsorAsk } from '@almodeer/domain';
-import type { DecisionPageWords } from '@almodeer/i18n';
+import { joinList, type DecisionPageWords } from '@almodeer/i18n';
 import { calendarOf } from '../commitments/page/useSayWhen';
 import { Act, Answers, Field, Go, Panel, PickField, useLook, useTell, Words } from '../kit';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { httpStatus, useTRPC, useTRPCClient } from '../lib/trpc';
 import { useRefreshMoney } from '../money/data';
 import { usePlan } from '../plan/data';
 import { peopleOf, workOf } from '../registers/log/pick';
 import { WhoPick, WhoPicks } from '../registers/log/WhoPick';
+import { useStands, type Stands } from '../registers/Stands';
+import { useCorrection } from '../registers/useCorrection';
 import { usePeople } from '../screens/hooks';
 import { useSession } from '../state/session';
 import { useDraft } from '../task/drafts';
-import { Label, NearDay, Refused, useNearDay, useDecisionWords, weekStart } from './parts';
+import { questionDraftOf, questionFrom, type QuestionDraft } from './draft';
+import { Label, NearDay, Refused, useNearDay, useNearDayOf, useDecisionWords, weekStart } from './parts';
 import type { DecisionActs, DecisionRead } from './useDecision';
 
 /** The most options a decision holds. */
@@ -26,13 +29,8 @@ const EVERY_DAY = { isWorkday: () => true };
 
 type Fold = 'about' | 'background' | 'thens';
 
-/** What a question is about, and who is asked about it, folded until it is wanted. */
-function useWritten(start: { taskId: string | null; context: string | null; involved: readonly { id: string }[] }) {
-  const [task, setTask] = useState(start.taskId);
-  const [context, setContext] = useState(start.context ?? '');
-  const [involved, setInvolved] = useState<string[]>(start.involved.map((p) => p.id));
-  return { task, setTask, context, setContext, involved, setInvolved };
-}
+/** What a question is about, its background and who is asked about it: what is folded until it is wanted. */
+type Written = Pick<QuestionDraft, 'task' | 'context' | 'involved'>;
 
 function Folded({ id, title, open, onPress, children }: { id: Fold; title: string; open: boolean; onPress: () => void; children: ReactNode }) {
   return (
@@ -51,7 +49,7 @@ function Folded({ id, title, open, onPress, children }: { id: Fold; title: strin
   );
 }
 
-function About({ of, w, thens, starts }: { of: ReturnType<typeof useWritten>; w: DecisionPageWords; thens?: ReactNode; starts: readonly Fold[] }) {
+function About({ of, set, w, thens, starts, stands }: { of: Written; set: (part: Partial<Written>) => void; w: DecisionPageWords; thens?: ReactNode; starts: readonly Fold[]; stands?: Stands<QuestionDraft> }) {
   const plan = usePlan();
   const people = usePeople();
   const { project } = useSession();
@@ -67,18 +65,25 @@ function About({ of, w, thens, starts }: { of: ReturnType<typeof useWritten>; w:
       ) : null}
       {plan.data && project ? (
         <Folded {...fold('about')} title={w.panel.about}>
-          <PickField label={w.panel.task} groups={[...(of.task ? [[{ id: '', words: w.panel.nothing }]] : []), ...workOf(plan.data, of.task)]} chosen={of.task} onChoose={(id) => of.setTask(id || null)} none={w.panel.nothing} />
+          <View>
+            <PickField label={w.panel.task} groups={[...(of.task ? [[{ id: '', words: w.panel.nothing }]] : []), ...workOf(plan.data, of.task)]} chosen={of.task} onChoose={(id) => set({ task: id || null })} none={w.panel.nothing} />
+            {stands?.under('task')}
+          </View>
         </Folded>
       ) : null}
       <Folded {...fold('background')} title={w.panel.background}>
-        <Field kind="lines" label={w.panel.context} value={of.context} onChange={(typed) => of.setContext(typed.slice(0, 4000))} />
+        <View>
+          <Field kind="lines" label={w.panel.context} value={of.context} onChange={(typed) => set({ context: typed.slice(0, 4000) })} help={stands?.help('context')} />
+          {stands?.under('context', true)}
+        </View>
         {everyone.length ? (
           <View>
             <Label>{w.panel.ask}</Label>
-            <WhoPicks label={w.panel.ask} people={everyone} chosen={of.involved} onChoose={of.setInvolved} others={w.others} />
+            <WhoPicks label={w.panel.ask} people={everyone} chosen={of.involved} onChoose={(involved) => set({ involved })} others={w.others} />
             <Words as="note" tone="mute" style={{ marginTop: 6 }}>
               {w.panel.askHelp}
             </Words>
+            {stands?.under('involved')}
           </View>
         ) : null}
       </Folded>
@@ -107,7 +112,7 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
   const [who, setWho] = useState<string | null>(null);
   const [asked, setAsked] = useState<SponsorAsk | null>(null);
   const by = useNearDay(today, null, weekStart(today, calendar));
-  const written = useWritten({ taskId: null, context: null, involved: [] });
+  const [written, setWritten] = useState<Written>({ task: null, context: '', involved: [] });
   const sponsors = useQuery(trpc.decisions.sponsors.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
   const everyone = peopleOf(people.data?.parties ?? []);
   const manager = people.data?.parties.flatMap((p) => p.people).find((p) => p.projectRole === 'manager') ?? null;
@@ -124,11 +129,7 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
     mutationFn: async () => {
       const added = await client.decisions.create.mutate({
         projectId: project!.id,
-        question: question.trim(),
-        context: written.context.trim() || null,
-        decideBy: by.on,
-        taskId: written.task,
-        involved: written.involved,
+        ...questionFrom({ question, decideBy: by.on, ...written }),
         options: given.map((o) => ({ label: o.label.trim(), consequence: o.then.trim() || null })),
         ask: sponsor ? { personId: sponsor.id, asks } : null,
       });
@@ -198,6 +199,7 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
         </View>
         <About
           of={written}
+          set={(part) => setWritten({ ...written, ...part })}
           w={w}
           starts={[]}
           thens={given.length ? options.map((o, i) => (o.label.trim() ? <Field key={i} kind="lines" label={o.label.trim()} value={o.then} onChange={(typed) => set(i, { then: typed.slice(0, 1000) })} /> : null)) : undefined}
@@ -207,16 +209,32 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
   );
 }
 
-/** Changes one that is still open and that nobody has been asked. */
+/** Changes one that is still open and that nobody has been asked. What somebody else changes meanwhile stays. */
 export function ChangePanel({ read, acts, w, onClose }: { read: DecisionRead; acts: DecisionActs; w: DecisionPageWords; onClose: () => void }) {
+  const { locale } = useLook();
   const tell = useTell();
+  const plan = usePlan();
+  const people = usePeople();
   const { decision, today } = read.of;
-  const [question, setQuestion] = useState(decision.question);
-  const by = useNearDay(today, decision.decideBy, weekStart(today, read.calendar));
-  const written = useWritten(decision);
+  const correction = useCorrection<QuestionDraft>(decision.version, questionDraftOf(decision));
+  const { draft, set, stands: now } = correction;
+  const by = useNearDayOf(today, draft.decideBy, weekStart(today, read.calendar), (decideBy) => set({ decideBy }));
   const { update } = acts;
-  const save = () =>
-    question.trim() && !update.isPending && update.mutate({ question: question.trim(), context: written.context.trim() || null, decideBy: by.on, taskId: written.task, involved: written.involved }, { onSuccess: () => (tell(w.panel.saved), onClose()) });
+  const names = new Map(peopleOf(people.data?.parties ?? []).map((p) => [p.id, p.name]));
+  const stands = useStands<QuestionDraft>(correction, {
+    question: { label: w.panel.question, said: now.question },
+    context: { label: w.panel.context, said: now.context.trim() },
+    decideBy: { label: w.panel.when, said: now.decideBy && w.shortDay(now.decideBy) },
+    task: { label: w.panel.task, said: plan.data?.tasks.find((t) => t.id === now.task)?.name ?? null },
+    involved: { label: w.panel.ask, said: joinList(locale, now.involved.flatMap((id) => names.get(id) ?? [])) },
+  });
+  const save = () => {
+    if (!draft.question.trim() || update.isPending) return;
+    update.mutate(
+      { version: correction.version, ...questionFrom(draft) },
+      { onSuccess: () => (tell(w.panel.saved), onClose()), onError: (why) => void (httpStatus(why) === 409 && correction.refused()) },
+    );
+  };
   return (
     <Panel
       open
@@ -225,20 +243,24 @@ export function ChangePanel({ read, acts, w, onClose }: { read: DecisionRead; ac
       title={w.panel.change}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={update.error} />
-          <Go wide onPress={save} waiting={update.isPending} notYet={question.trim() ? null : w.missing.question}>
+          <Refused error={update.error} changed={stands.why} />
+          <Go wide onPress={save} waiting={update.isPending} notYet={draft.question.trim() ? null : w.missing.question}>
             {w.panel.save}
           </Go>
         </View>
       }
     >
       <View style={{ gap: 28, paddingBottom: 12 }}>
-        <Field kind="lines" label={w.panel.question} value={question} onChange={(typed) => setQuestion(typed.slice(0, 500))} />
+        <View>
+          <Field kind="lines" label={w.panel.question} value={draft.question} onChange={(typed) => set({ question: typed.slice(0, 500) })} help={stands.help('question')} />
+          {stands.under('question', true)}
+        </View>
         <View>
           <Label>{w.panel.when}</Label>
           <NearDay of={by} label={w.panel.when} today={today} calendar={read.calendar} w={w} />
+          {stands.under('decideBy')}
         </View>
-        <About of={written} w={w} starts={['about', 'background']} />
+        <About of={draft} set={set} w={w} starts={['about', 'background']} stands={stands} />
       </View>
     </Panel>
   );
