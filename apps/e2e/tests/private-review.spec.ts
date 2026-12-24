@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, USERS, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus } from './helpers';
+import { DEMO, USERS, expectAccessible, presetLook, setLanguage, signInAs, trpc, trpcStatus, openPrivate } from './helpers';
 import { moveDay } from './wadi-ghaim';
 
 /**
@@ -29,10 +29,10 @@ test('F8: Layla’s Today keeps the reviews under its lock and opens them, one f
   const main = page.getByRole('main');
   await expect(main.getByRole('button', { name: 'Private to you', exact: true })).toBeVisible();
   await expect(main).not.toContainText(/private review/i);
-  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
+  const own = await openPrivate(page);
   // Opening Today prepared them, and under the lock it says how many are still to read.
-  await expect(main.getByText('2 to read', { exact: true })).toBeVisible();
-  await main.getByRole('link', { name: /^Private reviews/ }).click();
+  await expect(own.getByText('2 to read', { exact: true })).toBeVisible();
+  await own.getByRole('link', { name: /^Private reviews/ }).click();
   await expect(page).toHaveURL(/\/today\/review$/);
   await expect(page.getByRole('link', { name: KICKOFF })).toBeVisible();
   await page.getByRole('link', { name: DESIGN }).click();
@@ -125,8 +125,7 @@ test('F8: Hana sees no card and no review, and a direct call is refused', async 
   await signInAs(page, USERS.layla.email, null);
   const reviews = await trpc<{ id: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
   await signInAs(page, USERS.hana.email, '/today');
-  await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
-  await page.getByRole('main').getByRole('link', { name: /^Private reviews/ }).click();
+  await (await openPrivate(page)).getByRole('link', { name: /^Private reviews/ }).click();
   await expect(page).toHaveURL(/\/today\/review$/);
   await expect(page.getByText('A review is prepared for you when a milestone is done, or its date passes with it not done.', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: /Project kick-off|Solution design accepted/ })).toHaveCount(0);

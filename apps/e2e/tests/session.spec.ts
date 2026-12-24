@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, openFromSidebar, presetLook, projectButton, searchField, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, heading, openFromSidebar, presetLook, projectButton, searchField, signInAs, trpc, expectPage, leads, openPrivate } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
@@ -194,8 +194,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
   // The prompts about people are Layla's alone, folded away on Today and opened in a panel that says so.
-  await page.getByRole('button', { name: 'Private to you', exact: true }).click();
-  await page.getByRole('main').getByRole('button', { name: /^Prompts about people/ }).click();
+  await (await openPrivate(page)).getByRole('button', { name: /^Prompts about people/ }).click();
   await expect(page.getByRole('dialog', { name: 'People to talk to' }).getByText('Only you can see these.')).toBeVisible();
   // Wait until the offline copy holds the project manager's private people prompts.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"overloaded"');
@@ -219,7 +218,7 @@ test('a failed check of who is signed in never falls back to what was kept for t
   // Once the server answers, the co-manager sees their own Today.
   await page.unroute(/\/trpc\/[^?]*me\.get/);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);
 });

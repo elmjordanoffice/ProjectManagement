@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFrom, heading, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFrom, heading, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc, tile } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -322,7 +322,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
     'mutation',
   );
   await page.goto('/today');
-  const passed = page.getByRole('main').getByRole('region', { name: 'A dependency is past its date' });
+  const passed = tile(page, 'A dependency is past its date');
   await expect(passed).toContainText(INTERFACE);
   await expect(passed).toContainText('Its date was 25 January');
   await passed.getByRole('link', { name: 'Open the dependency', exact: true }).click();

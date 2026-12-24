@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page, type Rou
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage, tile } from './helpers';
 import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, openTask, panelOf, row, rowNumber, told, type, undoBeside, undoOf, unfold } from './plan-pages';
 
 /**
@@ -1072,12 +1072,9 @@ test('Today offers the project manager to move unfinished work, says where Go-li
   await signInAs(page, USERS.layla.email, '/today');
   await expectPage(page, 'Today');
   const main = page.getByRole('main');
-  const offer = main.getByRole('region', { name: /^\d+ tasks are still planned before today$/ });
-  // What the Schedule says of Go-live now, and what it would say, beside the contract.
-  await expect(offer).toContainText(/go-\u2060?live in the Schedule moves/);
-  await expect(offer).toContainText('22 August');
-  await expect(offer).toContainText('26 September');
-  await expect(offer).toContainText('26 days after the contract');
+  const offer = tile(page, /^\d+ tasks are still planned before today$/);
+  // What the Schedule says of Go-live now, and what it would say.
+  await expect(offer).toContainText(/takes go-\u2060?live from 22 August to 26 September\./);
   await offer.getByRole('button', { name: /^See all \d+$/ }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
   await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();

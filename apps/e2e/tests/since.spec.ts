@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { ar, en, sinceLineText, type Locale } from '@almodeer/i18n';
 import { forgetLastLook, lastLookedAgo } from './database-clock';
-import { DEMO, USERS, expectAccessible, expectPage, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, expectPage, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, trpc, tile, heading } from './helpers';
 import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery';
 
 /**
@@ -122,7 +122,7 @@ test.describe('C12, since you last looked', () => {
     const noted = (within: Page | Locator) => within.getByRole('button', { name: sinceLineText('en', { kind: 'note', body: NOTE }) });
     await page.goto('/sponsor');
     // The three stand on the page itself, and in the panel that holds all that changed.
-    const onPage = page.getByRole('region', { name: m.since.title });
+    const onPage = tile(page, m.since.title);
     for (const line of [shared, asked, noted]) await expect(line(onPage)).toBeVisible();
     panel = await openSince(page);
     for (const line of [shared, asked, noted]) {
@@ -143,7 +143,7 @@ test.describe('C12, since you last looked', () => {
     // The question opens where Omar answers it, on this page, and its line clears.
     await asked(panel).click();
     await expect(panel).toBeHidden();
-    await expect(page.getByRole('region', { name: QUESTION })).toBeInViewport();
+    await expect(page.getByRole('main').getByRole('heading', { name: QUESTION })).toBeInViewport();
     await expect(asked(onPage)).toBeHidden();
     panel = await openSince(page);
     await expect(linesOf(panel)).toHaveCount(2);
@@ -179,9 +179,9 @@ test.describe('C12, since you last looked', () => {
     await signInAs(page, USERS.layla.email, null);
     await setLanguage(page.request, 'en');
     await page.goto('/report/sponsor');
-    await expect(page.getByText('As the sponsor sees it', { exact: true })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'The contract’s other dates' })).toBeVisible();
-    await expect(page.getByRole('region', { name: m.since.title })).toHaveCount(0);
+    await expect(heading(page, 'What the sponsor sees')).toBeVisible();
+    await expect(tile(page, 'The contract’s other dates')).toBeVisible();
+    await expect(tile(page, m.since.title)).toHaveCount(0);
     await expect(page.getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) })).toHaveCount(0);
     await expectAccessible(page);
     // What fell due in the 27 days since Layla last opened their own Today is on the list there.

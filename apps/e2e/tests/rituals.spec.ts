@@ -1,7 +1,7 @@
 import { ar, en } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, trpcStatus } from './helpers';
+import { USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, trpcStatus, leads, projectsTile } from './helpers';
 import { onProject } from './new-projects';
 import { playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
@@ -81,7 +81,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   const omar = await open(browser, 'omar', '/sponsor');
   const forSponsor = await trpc<{ status: string }>(omar.request, 'status.read', { projectId: project }, 'query');
   expect(forSponsor.status).toBe(forManager.status);
-  const rows = omar.getByRole('main').getByRole('region', { name: 'Your two projects' }).getByRole('button');
+  const rows = projectsTile(omar, 'Your two projects').getByRole('button');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toHaveAccessibleName(/^Qamar patient portal: At risk, /);
   await expect(rows.nth(1)).toHaveAccessibleName(/^Wadi Ghaim refill app: On track, /);
@@ -96,7 +96,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
 test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records three answers as told, and the summary names nobody missing', async ({ browser }) => {
   // The stand-up is what Lina's own Today leads with, and the one thing the navigation counts. It is answered over the page.
   const lina = await open(browser, 'lina', '/today');
-  await expect(heading(lina, 'Your stand-up for today')).toBeVisible();
+  await expect(leads(lina, 'Your stand-up for today')).toBeVisible();
   await expect(mainNav(lina).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   // Nothing is late a day before Sprint 4 ends, and the project's button reads as the Schedule does.
   await expect(lina.getByRole('main')).not.toContainText(/late/i);

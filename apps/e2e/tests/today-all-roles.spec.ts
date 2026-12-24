@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
+import { DEMO, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -27,11 +27,22 @@ async function allReady(page: Page) {
   // The page is headed by how many things need the person, once each of their projects has answered.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
   await expectPage(page, 'All my projects');
-  await expect(page.getByRole('main').getByRole('region', { name: /^Your \w+ projects$/ }).getByRole('button').first()).toBeVisible({ timeout: 30_000 });
+  await expect(projectsTile(page, /^Your \w+ projects$/).getByRole('button').first()).toBeVisible({ timeout: 30_000 });
+  const more = page.getByRole('main').getByRole('button', { name: /^\d+ more$/ });
+  if (await more.count()) await more.click();
 }
 
-/** The one list of what needs the person, whichever project it stands on. */
-const rowsOf = (page: Page) => page.getByRole('main').getByRole('list', { name: 'All my projects' }).locator(':scope > [role="listitem"]');
+/**
+ * What needs the person, whichever project it stands on: the first in the dark tile, then a row for each of the others in the
+ * list beside it. Only the first of them show until the rest are asked for.
+ */
+const rowsOf = (page: Page) =>
+  darkTile(page).or(
+    page
+      .getByRole('main')
+      .getByRole('list', { name: /more things? needs? you$/ })
+      .locator(':scope > [role="listitem"]'),
+  );
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(600_000);
@@ -47,13 +58,11 @@ test.beforeAll(async ({ browser }) => {
 test('T2: Hana’s QPP and WGR lines are a co-manager’s, her QLR lines a project manager’s', async ({ browser }) => {
   const page = await open(browser, 'hana', '/today/all');
   await allReady(page);
-  const main = page.getByRole('main');
   // The decisions she may look back on are on QPP, where she is co-manager, and on QLR, which she manages.
   await expect(rowsOf(page).filter({ hasText: 'Release to patients' })).toContainText('Qamar lab results app');
   await expect(rowsOf(page).filter({ hasText: 'How do we run the client’s design review?' })).toContainText('Qamar patient portal');
   // What only a project manager reads is her own on QLR alone: no prompt about a person and no private review of the others.
-  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
-  const own = main.getByRole('listitem').filter({ hasText: /Your private review is ready|Prompts about people/ });
+  const own = (await openPrivate(page)).getByRole('listitem').filter({ hasText: /Your private review is ready|Prompts about people/ });
   await expect(own.first()).toBeVisible();
   await expect(own.filter({ hasText: 'Your private review is ready' }).first()).toBeVisible();
   for (const line of await own.all()) await expect(line).toContainText('Qamar lab results app');
@@ -76,7 +85,7 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   const sdd = 'Write the solution design document';
   const yousef = await open(browser, 'yousef', '/today');
   const own = yousef.getByRole('main');
-  await expect(heading(yousef, 'One of your tasks is past its date')).toBeVisible();
+  await expect(leads(yousef, /^\d+ commitments wait on your late task$/)).toBeVisible();
   await expect(mainNav(yousef).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   await own.getByRole('button', { name: 'Not this week', exact: true }).click();
   // It says so in its place, with the way back, and needs nobody. Undo asks again.
@@ -87,31 +96,38 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   await expect(mainNav(yousef).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   // The page no longer leads with it, and doesn't say that nothing is due: it stands in what comes next, as late as it is.
   await yousef.reload();
-  await expect(heading(yousef, 'Nothing else is due from you this week')).toBeVisible();
-  const row = own.getByRole('region', { name: 'Next for you' }).getByRole('listitem').filter({ hasText: sdd });
+  await expect(darkTile(yousef)).toHaveCount(0);
+  await expect(yousef.getByRole('main').getByText(/things? needs? you/)).toHaveCount(0);
+  const row = tile(yousef, 'Next for you').getByRole('listitem').filter({ hasText: sdd });
   await expect(row).toContainText('24 days late');
   await expectAccessible(yousef);
   // Layla's question is something new in it, so it is back.
   await trpc(layla.request, 'notHeard.askForDate', { projectId: DEMO.project, taskIds: [await taskId(layla, sdd)] }, 'mutation');
   await yousef.reload();
-  await expect(heading(yousef, 'One of your tasks is past its date')).toBeVisible();
+  await expect(leads(yousef, /^\d+ commitments wait on your late task$/)).toBeVisible();
   await expect(own.getByText('Layla asked today', { exact: true })).toBeVisible();
   await expect(mainNav(yousef).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
   await yousef.context().close();
 
   const omar = await open(browser, 'omar', `/sponsor?project=${DEMO.project}`);
   const asks = omar.getByRole('main');
-  await expect(heading(omar, 'Two decisions wait for you')).toBeVisible();
-  await asks.getByRole('button', { name: /^Not this week: Ask Qamar for the interface specification/ }).click();
-  await expect(heading(omar, 'One decision waits for you')).toBeVisible();
+  await expect(heading(omar, '2 things need you')).toBeVisible();
+  // One question is asked at a time: this one waits in a row, and a press brings it up.
+  await asks.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
+  await darkTile(omar)
+    .getByRole('button', { name: /^Not this week: Ask Qamar for the interface specification/ })
+    .click();
+  await expect(heading(omar, '1 thing needs you')).toBeVisible();
   await omar.reload();
-  await expect(heading(omar, 'One decision waits for you')).toBeVisible();
-  await expect(asks.getByRole('region', { name: /^Ask Qamar for the interface specification/ })).toHaveCount(0);
+  await expect(heading(omar, '1 thing needs you')).toBeVisible();
+  await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
+  await expect(asks.getByRole('button', { name: /^Ask Qamar for the interface specification/ })).toHaveCount(0);
   const { decisions } = await trpc<{ decisions: { id: string; question: string }[] }>(layla.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   await trpc(layla.request, 'decisions.remind', { id: decisions.find((d) => d.question.startsWith('Ask Qamar for the interface specification'))!.id, on: true }, 'mutation');
   await omar.reload();
-  await expect(heading(omar, 'Two decisions wait for you')).toBeVisible();
-  await expect(asks.getByRole('region', { name: /^Ask Qamar for the interface specification/ })).toContainText('Reminded 10 March');
+  await expect(heading(omar, '2 things need you')).toBeVisible();
+  await asks.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
+  await expect(darkTile(omar)).toContainText('Reminded 10 March');
   await omar.context().close();
   await layla.context().close();
 });
@@ -149,8 +165,12 @@ test('T2: Omar’s Today holds the questions across his projects, the earliest f
   await expect(heading(page, '2 things need you on one project')).toBeVisible();
   const rows = rowsOf(page);
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText(/15\sMar[\s\u2066-\u2069]*Qamar patient portal[\s\u2066-\u2069]*Add a second developer/);
-  await expect(rows.nth(1)).toContainText(/24\sMar[\s\u2066-\u2069]*Qamar patient portal[\s\u2066-\u2069]*Ask Qamar for the interface specification/);
+  await expect(rows.nth(0)).toContainText('Qamar patient portal');
+  await expect(rows.nth(0)).toContainText(/15\sMar/);
+  await expect(rows.nth(0)).toContainText('Add a second developer');
+  await expect(rows.nth(1)).toContainText('Ask Qamar for the interface specification');
+  await expect(rows.nth(1)).toContainText('Qamar patient portal');
+  await expect(rows.nth(1)).toContainText(/24\sMar/);
   await expectAccessible(page);
   // The answer is given here, over the list.
   await rows.nth(0).getByRole('button', { name: /^Give your answer/ }).click();
@@ -163,9 +183,9 @@ test('T2: Omar’s Today holds the questions across his projects, the earliest f
   await expect(heading(page, 'One thing needs you on one project')).toBeVisible();
   await page.keyboard.press('Escape');
   // Each of his projects opens on its own page.
-  await page.getByRole('main').getByRole('region', { name: 'Your three projects' }).getByRole('button', { name: /^Qamar patient portal: / }).click();
+  await projectsTile(page, 'Your three projects').getByRole('button', { name: /^Qamar patient portal: / }).click();
   await expect(page).toHaveURL(/\/sponsor\?project=/);
-  await expect(heading(page, 'One decision waits for you')).toBeVisible();
+  await expect(heading(page, '1 thing needs you')).toBeVisible();
   await page.context().close();
 });
 
@@ -189,14 +209,14 @@ test('T2: what needs Salma is her side’s, on QPP and QLR, and nothing is asked
   await expect(heading(page, 'One thing needs you on one project')).toBeVisible();
   await expect(rowsOf(page)).toHaveCount(1);
   const row = rowsOf(page).first();
-  await expect(row).toContainText('Late');
+  await expect(row).toContainText('10 days late');
   await expect(row).toContainText('Qamar patient portal');
   await expect(row).toContainText('Client review of the design');
   // It is her own side's work, so its row opens that project's Today, where she says when it will be done.
   await row.getByRole('button').first().click();
   await expect(page).toHaveURL(/\/today$/);
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
-  await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  await expect(leads(page, '1 of your tasks is past its date')).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'The day it will be done' })).toBeVisible();
   // Put off, it no longer leads there or needs her, and what comes next does.
   await page.getByRole('main').getByRole('button', { name: 'Not this week', exact: true }).click();

@@ -5,7 +5,7 @@ import { ar, en, interpolate, isolate, sponsorDayWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { buildSchedule, EMPTY_PROJECT, JABAL_SAHR, type Call } from '../fixtures/second-project';
-import { DEMO, USERS, confirmDates, expectAccessible, expectPage, heading, presetLook, setUpContract, signInAs, trpc, trpcStatus } from './helpers';
+import { DEMO, USERS, confirmDates, expectAccessible, expectPage, heading, presetLook, setUpContract, signInAs, trpc, trpcStatus, tile, darkTile, leads, projectsTile } from './helpers';
 
 /**
  * Step 3c's journeys of the status and the sponsor (docs/reports-and-sponsor.md section 18.3):
@@ -94,8 +94,8 @@ test.beforeAll(async ({ browser }) => {
 
 test.describe('accessibility of the new screens', () => {
   test.use({ reducedMotion: 'reduce' });
-  /** The last of the sponsor's page to arrive: the contract's other dates, drawn. */
-  const dates = (page: Page, words: typeof DAY) => page.getByRole('region', { name: words.dates.title }).getByRole('img').first();
+  /** The last of the sponsor's page to arrive: the contract's other dates. */
+  const dates = (page: Page, words: typeof DAY) => tile(page, words.dates.title).getByRole('listitem').first();
   /** Each new screen, and what shows once its figures have arrived. */
   const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string; ready: string | ((page: Page, words: typeof DAY) => Locator); phone?: boolean }[] = [
     { who: 'layla', path: '/report', title: (m) => m.nav.spaces.report, ready: 'rings-title' },
@@ -155,7 +155,8 @@ test.describe('accessibility of the new screens', () => {
         await presetLook(page, locale, appearance);
         await signInAs(page, USERS.omar.email, '/sponsor');
         const answers = page.getByRole('main').getByRole('group', { name: words.answer });
-        await expect(answers).toHaveCount(2);
+        // Two questions wait, and one is asked at a time.
+        await expect(answers).toHaveCount(1);
         await answers.first().getByRole('button', { name: words.options.approve, exact: true }).click();
         // The answer goes with a line of why, so the button says what is still missing.
         const send = page.getByRole('main').getByRole('button', { name: new RegExp(`^${words.send(USERS.layla.name)}`) });
@@ -177,11 +178,10 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   // Layla writes the note from What the sponsor sees.
   const layla = await open(browser, 'layla', '/report/sponsor');
   await expectPage(layla, 'What the sponsor sees');
-  await expect(layla.getByText('As the sponsor sees it', { exact: true })).toBeVisible();
   await layla.getByRole('textbox', { name: 'A note beside the status' }).fill(NOTE);
   await layla.getByRole('button', { name: 'Add the note', exact: true }).click();
   await expect(layla.getByRole('main').getByText(NOTE, { exact: true }).first()).toBeVisible();
-  await expect(heading(layla, 'Two decisions wait for you')).toBeVisible();
+  await expect(leads(layla, '5 days left for your decision')).toBeVisible();
   // The sponsor's answers are there to be read: nothing on them can be pressed.
   await expect(layla.locator('[inert]').getByRole('button', { name: 'Approve', exact: true })).toHaveCount(1);
   const laylaRule = await ruleWords(layla);
@@ -190,21 +190,21 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   const omar = await open(browser, 'omar', '/', { phone: true });
   await expect(omar).toHaveURL(/\/sponsor$/);
   const home = omar.getByRole('main');
-  await expect(heading(omar, 'Two decisions wait for you')).toBeVisible();
-  await expect(home.getByText('2 things need you', { exact: true })).toBeVisible();
-  const order = ['Two decisions wait for you', 'At risk since 8 March', 'The contract’s other dates'];
+  await expect(heading(omar, '2 things need you')).toBeVisible();
+  const order = ['5 days left for your decision', 'At risk since 8 March', 'The contract’s other dates'];
   const tops: number[] = [];
   for (const name of order) tops.push((await home.getByRole('heading', { name, exact: true }).boundingBox())!.y);
   expect(tops).toEqual([...tops].sort((a, b) => a - b));
   await expect(home.getByText('Solution design accepted was due 7 March and isn’t done')).toBeVisible();
   await expect(home.getByText(NOTE, { exact: true })).toBeVisible();
   // Where it is heading, both dates with what each rests on, and the money against its budget.
-  await expect(home).toContainText('Time. What we promised: 31 August. 25% used. 8 December, 99 days late at the pace so far. 26 September, 26 days late if the rest goes to plan.');
-  await expect(home).toContainText('Money. What we promised: SAR 3.6M.');
-  // The contract's other dates, each with the day it lands on.
-  await expect(home.getByRole('img', { name: /^The contract’s other dates\. Solution design accepted: 7 Mar to 4 Apr, 28 days late when it lands\./ })).toBeVisible();
+  await expect(tile(omar, 'Go-live')).toContainText(/99\s*days late at the pace so far/);
+  await expect(tile(omar, 'Go-live').getByRole('img', { name: /31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far\.$/ })).toBeVisible();
+  await expect(tile(omar, 'Final cost').getByRole('img', { name: /is spent of a budget of SAR 3,600,000/ })).toBeVisible();
+  // The contract's other dates, each with how late it lands.
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7 March.*28 days late when it lands/);
   // No risk is confirmed yet, so nothing is said of any.
-  await expect(home.getByRole('region', { name: 'What could make it worse' })).toHaveCount(0);
+  await expect(tile(omar, 'What could make it worse')).toHaveCount(0);
   // The same words of the rule as on Layla's screen, and when the status last changed.
   expect(await ruleWords(omar)).toBe(laylaRule);
   let panel = await howWeKnow(omar);
@@ -212,19 +212,26 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Omar approves the second developer, and takes the escalation on, each with a reason of one line, where the question stands.
-  const developer = home.getByRole('region', { name: /^Add a second developer/ });
-  const specification = home.getByRole('region', { name: /^Ask Qamar for the interface specification/ });
-  await expect(developer).toContainText('By 15 March in 5 days');
-  await expect(specification).toContainText('By 24 March in 14 days');
-  await developer.getByRole('button', { name: 'Approve', exact: true }).click();
-  await developer.getByRole('textbox', { name: 'Your reason, in one line' }).fill('Eight weeks of a second developer keeps the integration on its date.');
-  await developer.getByRole('button', { name: /^Send to Layla: / }).click();
+  // One is asked at a time, the first by its day; the other waits in a row with its own.
+  await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
+  await expect(darkTile(omar)).toContainText('By 15 March');
+  await expect(tile(omar, '1 more thing needs you').getByRole('listitem').filter({ hasText: 'Ask Qamar for the interface specification' })).toContainText('By 24 March');
+  await darkTile(omar)
+    .getByRole('button', { name: /^Give your decision: Add a second developer/ })
+    .click();
+  const answer = omar.getByRole('dialog');
+  await answer.getByRole('button', { name: 'Approve', exact: true }).click();
+  await answer.getByRole('textbox', { name: 'Your reason, in one line' }).fill('Eight weeks of a second developer keeps the integration on its date.');
+  await answer.getByRole('button', { name: /^Send to Layla/ }).click();
   await expect(home.getByText('Approved. Sent to Layla', { exact: true })).toBeVisible();
-  await expect(heading(omar, 'One decision waits for you')).toBeVisible();
-  await expect(home.getByText('1 thing needs you', { exact: true })).toBeVisible();
-  await specification.getByRole('button', { name: 'I’ll take this on', exact: true }).click();
-  await specification.getByRole('textbox', { name: 'Your reason, in one line' }).fill('I will ask Qamar’s sponsor for the specification this week.');
-  await specification.getByRole('button', { name: /^Send to Layla: / }).click();
+  await expect(heading(omar, '1 thing needs you')).toBeVisible();
+  await expect(darkTile(omar)).toContainText('By 24 March');
+  await darkTile(omar)
+    .getByRole('button', { name: /^Give your decision: Ask Qamar for the interface specification/ })
+    .click();
+  await answer.getByRole('button', { name: 'I’ll take this on', exact: true }).click();
+  await answer.getByRole('textbox', { name: 'Your reason, in one line' }).fill('I will ask Qamar’s sponsor for the specification this week.');
+  await answer.getByRole('button', { name: /^Send to Layla/ }).click();
   await expect(home.getByText('You take this on. Sent to Layla', { exact: true })).toBeVisible();
   // With nothing left to answer, how the project stands is what the page says first, and nothing is counted.
   await expect(heading(omar, 'At risk since 8 March')).toBeVisible();
@@ -278,7 +285,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   // Layla's screens offer no control to change, hide or delay the status.
   for (const at of ['/report/sponsor', '/report', '/today']) {
     await layla.goto(at);
-    await expect(at === '/report' ? layla.getByTestId('report-sentence') : layla.getByRole('main').getByRole('region').first()).toBeVisible();
+    await expect(at === '/report' ? layla.getByTestId('report-sentence') : layla.getByRole('main').getByTestId(/^tile/).first()).toBeVisible();
     const controls = (await layla.locator('[role="button"], button').allInnerTexts()).map((b) => b.trim());
     expect(controls.filter((b) => /status/i.test(b) && b !== 'How this status is set')).toEqual([]);
     expect(controls.filter((b) => /^(Hide|Delay|Hold|Publish|Override|Set the status)/i.test(b))).toEqual([]);
@@ -300,10 +307,10 @@ test('C9: on Jabal Sahr clinics booking, Layla’s Today says the day the sponso
   const layla = await open(browser, 'layla', '/today', { project: JABAL_SAHR.project });
   // Among what is coming up: the milestone's own day, and the day after it, on which the sponsor would see At risk.
   const ahead = layla.getByRole('main').getByRole('listitem');
-  await expect(ahead.filter({ hasText: 'Clinic list loaded' })).toContainText('14 Mar');
+  await expect(ahead.filter({ hasText: 'Clinic list loaded' })).toContainText('14 March');
   const warned = ahead.filter({ hasText: 'The status the sponsor will see' });
-  await expect(warned).toContainText('15 Mar');
-  await warned.getByRole('link', { name: 'At risk, unless the dates come back', exact: true }).click();
+  await expect(warned).toContainText('15 March');
+  await warned.getByRole('link', { name: /At risk, unless the dates come back/ }).click();
   // It opens what the sponsor sees today.
   await expect(layla).toHaveURL(/\/report\/sponsor$/);
   await expect(layla.getByRole('main').getByRole('heading', { name: /^On track since / })).toBeVisible();
@@ -317,7 +324,7 @@ test('C9: on Jabal Sahr clinics booking, Layla’s Today says the day the sponso
 test('C10: a sponsor of several projects opens on all of them, worst first, Qamar patient portal before Jabal Sahr clinics booking', async ({ browser }) => {
   const omar = await open(browser, 'omar', '/', { phone: true });
   await expectPage(omar, 'All my projects');
-  const rows = omar.getByRole('main').getByRole('region', { name: 'Your three projects' }).getByRole('button');
+  const rows = projectsTile(omar, 'Your three projects').getByRole('button');
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toHaveAccessibleName(/^Qamar patient portal: At risk, /);
   await expect(rows.nth(1)).toHaveAccessibleName(new RegExp(`^${JABAL_SAHR.name}: On track, `));
@@ -325,7 +332,7 @@ test('C10: a sponsor of several projects opens on all of them, worst first, Qama
   // A project opens its own page.
   await rows.nth(1).click();
   await expect(omar).toHaveURL(new RegExp(`/sponsor\\?project=${JABAL_SAHR.project}$`));
-  await expect(omar.getByRole('img', { name: /Clinic list loaded: 14 Mar/ })).toBeVisible();
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Clinic list loaded' })).toContainText('14 March');
   await omar.context().close();
 });
 
@@ -378,8 +385,7 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   const omarEmpty = await open(browser, 'omar', `/sponsor?project=${EMPTY_PROJECT.project}`, { phone: true });
   // Their own page says the status and draws nothing: no date of the contract, no landing and no sum.
   await expect(heading(omarEmpty, /^On track since /)).toBeVisible();
-  await expect(omarEmpty.getByRole('main').getByRole('region', { name: 'The contract’s other dates' })).toHaveCount(0);
-  await expect(omarEmpty.getByRole('main').getByRole('img', { name: /what we promised/ })).toHaveCount(0);
+  for (const name of ['The contract’s other dates', 'Go-live', 'Final cost']) await expect(tile(omarEmpty, name), name).toHaveCount(0);
   await expect((await howWeKnow(omarEmpty))).toContainText('no finish can be forecast');
 
   // The confidence trend on Run → Commitments, for the managers.

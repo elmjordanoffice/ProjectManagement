@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, mainNav, openSpace, searchField, setLanguage, signInAs, todayLink, trpc, projectButton, expectPage } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, searchField, setLanguage, signInAs, todayLink, trpc, projectButton, expectPage, tile, leads } from './helpers';
 import { line } from './plan-pages';
 
 /**
@@ -23,7 +23,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(page.getByText('Your role: Project manager')).toHaveCount(0);
   // The page is headed by the one thing that matters most, delivery before setup (UX-10): Layla's own contract milestone waits
   // for two late pieces, so it is those two, each with who owns it, how far it is and how late, and what waits behind them.
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByRole('button', { name: /^Write the solution design document, Yousef Karim, .+, 24 days late, due 14 February$/ })).toBeVisible();
   await expect(main.getByRole('button', { name: /^UX design and clickable prototype, Dana Yassin, .+, 28 days late, due 10 February$/ })).toBeVisible();
@@ -255,7 +255,7 @@ test('an organisation owner without a project role lands on the portfolio, and s
   // The owner reads neither the plan nor the commitments, so the page is how the project stands, since when, and whom to ask.
   await expect(heading(page, 'At risk since 8 March')).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Stage: Starting up', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Who to ask' }).getByText(USERS.layla.name, { exact: true })).toBeVisible();
+  await expect(tile(page, 'Who to ask').getByText(USERS.layla.name, { exact: true })).toBeVisible();
   // Nothing on the project needs them, so nothing is counted and nothing is there to answer.
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await expect(page.getByText(/things? needs? you/)).toHaveCount(0);

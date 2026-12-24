@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, heading, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, heading, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
@@ -59,9 +59,7 @@ async function restoreProgress(page: Page, before: PlanTask) {
 
 /** What only the project manager may see, opened from their Today, and the people to talk to within it. */
 async function openPrompts(page: Page): Promise<Locator> {
-  const main = page.getByRole('main');
-  await main.getByRole('button', { name: 'Private to you', exact: true }).click();
-  await main.getByRole('button', { name: 'Prompts about people', exact: true }).click();
+  await (await openPrivate(page)).getByRole('button', { name: 'Prompts about people', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'People to talk to' });
   await expect(panel.getByText('Only you can see these.')).toBeVisible();
   return panel;
@@ -87,13 +85,13 @@ test('the project manager runs the week from Today: the late work others wait on
   await signInAs(page, USERS.layla.email, '/today');
   await expectPage(page, 'Today');
   // The late work that holds the most up is what the page says first, each piece with its owner and how late it is.
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
-  await expect(main.getByRole('button', { name: new RegExp(`^${SDD}, Yousef Karim, .+ late, due 14 February$`) })).toBeVisible();
+  await expect(main.getByRole('button', { name: new RegExp(`^${SDD} Yousef Karim \\d+ days late$`) })).toBeVisible();
 
   // A commitment opens in the task panel with who owns it, what waits on it and what was said of it. Nothing
   // holds it up, so the panel names nothing that does (UX-56).
-  await main.getByRole('button', { name: new RegExp(`^${UX}, Dana Yassin, .+ late, due 10 February$`) }).click();
+  await main.getByRole('button', { name: new RegExp(`^${UX} Dana Yassin \\d+ days late$`) }).click();
   const panel = panelOf(page, UX);
   await expect(panel.getByRole('button', { name: 'Dana Yassin. Press to change who does it' })).toBeVisible();
   await expect(panel.getByRole('list', { name: /^\d+ commitments wait on it$/ }).getByRole('button', { name: REVIEW, exact: true })).toBeVisible();
@@ -411,14 +409,14 @@ test('a client lands on what their side is waiting for, with what each side owes
   await expectPage(page, 'Today');
   const main = page.getByRole('main');
   // Their review waits for our two late designs. That it waits is said; that ours are late, whose they are and what they are called is not.
-  await expect(heading(page, 'Your next step waits for two deliveries')).toBeVisible();
+  await expect(leads(page, 'Your next step waits for two deliveries')).toBeVisible();
   await expect(main.getByRole('listitem').filter({ hasText: REVIEW }).first()).toContainText('28 February, as first agreed');
   await expect(main.getByRole('button', { name: 'Ask Layla when to expect them', exact: true })).toBeVisible();
   // What they last said of it, with a way to change it: nothing asks them again. It is the day an earlier journey gave, where that ran.
-  const said = main.getByRole('region', { name: 'What you last said' });
+  const said = tile(page, 'What you last said');
   await expect(said).toContainText(/24\sMarch, said on 10\sMarch|Sure, on 17\sFebruary/);
-  await expect(said.getByRole('button', { name: 'Change your answer' })).toBeVisible();
-  const sides = main.getByRole('region', { name: 'You owe two, Sarab Systems owes you seven' });
+  await expect(said.getByRole('button', { name: /^Change your answer/ })).toBeVisible();
+  const sides = tile(page, 'You owe two, Sarab Systems owes you seven');
   await expect(sides.getByRole('img', { name: /^Between you and Sarab Systems\./ })).toBeVisible();
   const text = await main.innerText();
   for (const ours of [UX, SDD, 'Dana Yassin', 'late', 'risk', 'forecast', 'pace']) expect(text, ours).not.toContain(ours);
@@ -480,8 +478,7 @@ test('people prompts reach the project manager alone, never the co-manager', asy
   // A co-manager may hold a private review, so the way to what is theirs alone can stand there: it says nothing of people.
   const own = page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true });
   if (await own.isVisible()) {
-    await own.click();
-    await expect(page.getByRole('main').getByRole('link', { name: 'Private reviews', exact: true })).toBeVisible();
+    await expect((await openPrivate(page)).getByRole('link', { name: 'Private reviews', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Prompts about people' })).toHaveCount(0);
   }
 
@@ -531,7 +528,7 @@ test('when commitments do not load, Today says so and tries again, never that no
   );
   await signInAs(page, USERS.layla.email, '/today');
   // What needs them is still said and counted. The two drawings that rest on the commitments each say that they didn’t load.
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByText(/^\d+\sthings need you$/)).toBeVisible();
   const alerts = main.getByRole('alert').filter({ hasText: 'This didn’t load' });
@@ -542,7 +539,9 @@ test('when commitments do not load, Today says so and tries again, never that no
   failing = false;
   await alerts.first().getByRole('button', { name: 'Try again' }).click();
   await expect(alerts).toHaveCount(0);
-  await expect(main.getByRole('button', { name: new RegExp(`^${SDD}, Yousef Karim`) })).toBeVisible();
+  await expect(main.getByRole('button', { name: new RegExp(`^${SDD} Yousef Karim`) })).toBeVisible();
+  // A read that is still on its way when the test ends would be told as the next test's failure.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('every brief for the meetings ahead is listed, and briefs for earlier meetings can still be opened and deleted', async ({ page }) => {

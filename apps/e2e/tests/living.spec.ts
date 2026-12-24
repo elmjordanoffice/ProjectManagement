@@ -26,6 +26,8 @@ import {
   trpcRefusal,
   trpcStatus,
   zipEntry,
+  darkTile,
+  leads,
 } from './helpers';
 import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
@@ -550,7 +552,8 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // The client's own page: the delivery with its two answers, each opened, and what listing its defects still needs. Nothing is sent.
   await inEveryLook(browser, 'salma', '/today', async (look, m) => {
     const words = m.partyDay.delivery;
-    const delivery = look.getByRole('main').getByRole('region', { name: M2, exact: true });
+    const delivery = look.getByRole('main');
+    await expect(darkTile(look)).toContainText(M2);
     const answers = delivery.getByRole('group', { name: words.label });
     await expect(answers).toBeVisible();
     await expectAccessible(look);
@@ -569,10 +572,12 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // The client representative accepts it, with today's date and their name.
   await page.goto('/today');
-  await expect(heading(page, /deliver(y waits|ies wait) for your answer$/)).toBeVisible();
-  const delivery = page.getByRole('main').getByRole('region', { name: M2, exact: true });
-  await expect(delivery).toContainText('Delivered on 10 March');
-  await expect(delivery).toContainText('Answer by 24 March');
+  await expect(heading(page, '1 thing needs you')).toBeVisible();
+  await expect(leads(page, '14 days left to answer')).toBeVisible();
+  await expect(darkTile(page).getByRole('heading', { name: M2, exact: true })).toBeVisible();
+  await expect(darkTile(page)).toContainText('Delivered on 10 March');
+  await expect(darkTile(page)).toContainText('Answer by 24 March');
+  const delivery = page.getByRole('main');
   await delivery.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: /^Accept it/ }).click();
   await delivery.getByRole('textbox', { name: 'Anything to add, if you like' }).fill('Thank you.');
   await delivery.getByRole('button', { name: 'Accept the delivery' }).click();
@@ -688,7 +693,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // holds up only the client's review now. Today names the late work that most others wait on, and not the milestone (UX-10).
   // Layla marks it done on the Schedule.
   await switchTo(page, 'layla', '/today');
-  await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments, .*days late/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments .*days late$/ })).toBeVisible();
   await expect(page.getByRole('main').getByText(M2, { exact: true })).toHaveCount(0);
   await page.goto('/plan/schedule');
   await line(page, M2).click();

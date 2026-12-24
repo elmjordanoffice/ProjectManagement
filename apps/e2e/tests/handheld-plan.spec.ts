@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc, leads, darkTile } from './helpers';
 import { chosenBar, closePanel, fact, line, openMore, panelOf, show, shownBy, told, unfold } from './plan-pages';
 
 /**
@@ -275,25 +275,25 @@ test.describe('on an upright tablet', () => {
     await expect(line(page, SDD)).toBeVisible();
   });
 
-  test('Today draws each late task with how late it is beside it, and what waits for them in one row under them', async ({ page }) => {
+  test('Today draws each late task with how late it is beside it, and says under them what waits for them', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/today');
-    await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+    await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
     const main = page.getByRole('main');
     const boxOf = async (words: string) => (await main.getByText(words, { exact: true }).first().boundingBox())!;
     for (const [task, late] of [
       [SDD, '24 days late'],
       ['UX design and clickable prototype', '28 days late'],
     ] as const) {
-      const row = (await main.getByRole('button', { name: new RegExp(`^${task}, `) }).first().boundingBox())!;
+      const row = (await main.getByRole('button', { name: new RegExp(`^${task} `) }).first().boundingBox())!;
       const [name, days] = [await boxOf(task), await boxOf(late)];
       expect(days.x, late).toBeGreaterThan(name.x + name.width);
       for (const box of [name, days]) expect(box.y >= row.y && box.y + box.height <= row.y + row.height, task).toBe(true);
     }
-    const [review, accepted, more] = [await boxOf('Client review of the design'), await boxOf('Solution design accepted'), await boxOf('15 more')];
-    expect(Math.abs(review.y - accepted.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(accepted.y - more.y)).toBeLessThanOrEqual(1);
-    expect(more.x).toBeGreaterThan(accepted.x + accepted.width);
-    expect(more.x + more.width).toBeLessThanOrEqual(UPRIGHT_TABLET.width);
+    const waits = (await darkTile(page).getByText(/^Waiting behind them: Client review of the design, Solution design accepted and \d+ more\.$/).boundingBox())!;
+    const last = await boxOf('UX design and clickable prototype');
+    expect(waits.y).toBeGreaterThan(last.y + last.height);
+    expect(waits.x).toBeGreaterThanOrEqual(0);
+    expect(waits.x + waits.width).toBeLessThanOrEqual(UPRIGHT_TABLET.width);
   });
 
   test('a meeting’s day is the next working day until another is typed, which is said back with its weekday and whether it has a brief', async ({ page }) => {
