@@ -1127,6 +1127,30 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     });
   }
 
+  test('because the line is down: a tab pressed on a phone opens its page within moments, which says so with a way to try again', async ({ page }) => {
+    const HOMES = /\/index-[0-9a-f]+\.js/;
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.route(HOMES, (route) => route.abort('internetdisconnected'));
+    await signInAs(page, USERS.layla.email, '/run/commitments');
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    const tab = page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-current', /true|page/);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('alert')).toContainText('This didn’t load', { timeout: 5000 });
+    await expect(page).toHaveURL(/\/plan$/);
+    // The frame is as it was, and so is the way back.
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    await page.goBack();
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    await page.goForward();
+    await expect(main.getByRole('alert')).toContainText('This didn’t load');
+    await page.unroute(HOMES);
+    await main.getByRole('button', { name: 'Try again' }).click();
+    await expect(main.getByRole('link', { name: /^Schedule/ }).first()).toBeVisible();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+  });
+
   test('because the line is slow: a task’s sheet has the shape of a task, then says that it takes long, and opens by itself', async ({ page }) => {
     let come = () => {};
     const slow = new Promise<void>((resolve) => (come = resolve));
