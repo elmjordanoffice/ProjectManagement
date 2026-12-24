@@ -170,7 +170,7 @@ export function AnswerTile({ of, values, managerName }: { of: Decisions; /** Wha
           <Rows>
             {others.map((matter) => (
               <Place key={matter.key} id={matter.ask.id}>
-                <Row name={matter.ask.question} note={<When matter={matter} />} open={{ onPress: () => pick(matter.key) }} caret />
+                <Row name={matter.ask.question} whole note={<When matter={matter} />} open={{ onPress: () => pick(matter.key) }} caret />
               </Place>
             ))}
             {values.map((matter) => (

@@ -27,7 +27,6 @@ export function partyDayWords(locale: Locale, today: string) {
     ...w,
     date,
     needs: (n: number) => pluralise(locale, w.steps.needs, n, spelt(n)),
-    canSay: (n: number, manager: string | null) => (calls(manager) === null ? pluralise(locale, w.steps.askManager, n) : pluralise(locale, w.steps.ask, n, { name: calls(manager)! })),
     /** `alone`: what it waits for stands beside it, so "both" is enough. */
     waits: (n: number, alone = false) => (alone && n === 2 ? w.steps.both : pluralise(locale, w.steps.waits, n, spelt(n))),
     /** The date of something they owe. One that was only agreed at first is never called due. */
