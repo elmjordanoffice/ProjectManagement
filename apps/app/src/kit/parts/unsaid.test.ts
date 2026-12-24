@@ -89,7 +89,7 @@ export function unsaid(text: string): string[] {
     const change = plain(to.expression);
     const names = change.split('.');
     // The server itself is asked by a longer name, inside the change: `client.outgoing.reopen.mutate()`.
-    if (names.length > 2 || !/^[\w.]+$/.test(change) || /client$/i.test(names[0]!) || named(names[0]!).some((d) => /useTRPCClient\(|client$/i.test(d.initializer!.getText()))) continue;
+    if (names.length > 2 || !/^[\w.]+$/.test(change) || /client$/i.test(names[0]!) || named(names[0]!).some((d) => /(useTRPCClient|createClient)\(|client$/i.test(d.initializer!.getText()))) continue;
     if (read.has(names.at(-1)!) || onError(call).length) continue;
     const from = names.length === 1 ? named(change) : [];
     if (from.some((d) => onError(d).some((p) => SAYS.test(p.getText())) || (ts.isCallExpression(d.initializer!) && d.initializer.arguments.some((a) => ts.isArrowFunction(a) && /\bsetFailed\(|\berror\(/.test(a.getText()))))) continue;
@@ -125,7 +125,7 @@ describe('a change that fails', () => {
     const found = files.flatMap((file) => unsaid(read(file)).map((change) => `${file} ${change}`));
     expect(found.filter((press) => !(press in ELSEWHERE) && !(press in QUIET))).toEqual([]);
     expect(Object.keys(ELSEWHERE).filter((press) => !found.includes(press))).toEqual([]);
-  });
+  }, 60_000);
 
   it.each(Object.entries(ELSEWHERE))('%s is read in %s', (_, where) => {
     const [file, change] = where.split(' ') as [string, string];

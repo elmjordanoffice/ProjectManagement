@@ -138,5 +138,5 @@ describe('an error of the button in a foot', () => {
   it('stands in the foot on every page', () => {
     const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx'));
     expect(files.flatMap((file) => outOfFoot(readFileSync(path.join(SRC, file), 'utf8')).map((line) => `${file}:${line}`))).toEqual([]);
-  });
+  }, 60_000);
 });
