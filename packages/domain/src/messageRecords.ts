@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { isIsoDate } from './contract';
 import { cleanWords, CONVERSATION_LIMITS, RecordRefSchema, teamChannelMay, type ChannelPerson } from './conversation';
 import type { PartyKind } from './project';
-import { ENTRY_FIELDS } from './registers';
+import { asksAsClient, ENTRY_FIELDS } from './registers';
 import { comparedWords } from './search';
 
 /** A commitment is a task of the plan with an owner and an agreed date; a risk and an issue are one entry's two kinds. */
@@ -87,7 +87,7 @@ export function turnsInto(person: ChannelPerson, archived: boolean): 'record' | 
 
 /** The kinds offered for a message: a client request only for the words of the client's person, since a vendor's would stand in the change log as the client's (section 6.2). */
 export function kindsOffered(speakerSide: PartyKind | null): RecordKind[] {
-  return RECORD_KINDS.filter((k) => k !== 'request' || speakerSide === 'client');
+  return RECORD_KINDS.filter((k) => k !== 'request' || asksAsClient(speakerSide));
 }
 
 // What the sheet holds, kind by kind.
