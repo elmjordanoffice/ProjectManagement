@@ -102,7 +102,7 @@ export const partyDayEn = {
   },
   papers: { title: 'Shared with you', all: 'All {count} documents' },
   people: { title: 'Who to ask', message: 'Message', to: 'Message {name}', everyone: 'Everyone on the project' },
-  stage: 'Stage: {stage}',
+  stage: 'Management stage: {stage}',
 };
 
 export type PartyDay = typeof partyDayEn;
