@@ -4,6 +4,7 @@ import { corner, type GlassKind } from '@almodeer/tokens';
 import { GlassGround } from '../Ground';
 import { OnGlass } from '../look';
 import type { TargetNode } from '../Target';
+import { OffTile } from '../tiles/look';
 import { Pane } from './GlassPane';
 
 export { GlassRow, Veil } from './GlassPane';
@@ -40,7 +41,9 @@ export function Glass({ kind, radius, stands, inner, children, ...rest }: GlassP
   return (
     <Pane {...rest} kind={kind} radius={radius} stands={stands} round={round} inner={[styles.inner, cut, inner]}>
       <OnGlass kind={kind}>
-        <GlassGround>{children}</GlassGround>
+        <OffTile>
+          <GlassGround>{children}</GlassGround>
+        </OffTile>
       </OnGlass>
     </Pane>
   );

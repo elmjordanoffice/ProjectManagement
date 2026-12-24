@@ -1,0 +1,166 @@
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { View, type ViewStyle } from 'react-native';
+import { corner, leadLight, tileColumns, tileLift, tileWidth, WIDE, type TileColumns } from '@almodeer/tokens';
+import { Face } from '../../drawings/marks';
+import { Icon } from '../../ui/Icon';
+import { ArrowUpRightIcon } from '../../ui/icons';
+import { Tooltip } from '../../ui/Tooltip';
+import { PageArea, usePage, type Page } from '../Brief';
+import { edge } from '../edge';
+import { Ground } from '../Ground';
+import type { Press, Way } from '../hand';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import type { TileProps } from './contract';
+import { OnTile, useTiled } from './look';
+
+const GridContext = createContext<{ width: number; columns: TileColumns } | null>(null);
+const RoomContext = createContext<{ width: number; columns: TileColumns }>({ width: 320, columns: 2 });
+
+/** The width a tile's content gets, before letters are larger, and how the page's tiles stand. */
+export const useTileRoom = () => useContext(RoomContext);
+
+/**
+ * Tiles in the order they are read, as many to a row as the width they really get has room for: twelve columns, six, or a
+ * phone's two. A row that isn't full is filled by the tiles in it, so a page never has a hole.
+ */
+export function TileGrid({ children }: { children: ReactNode }) {
+  const { scale } = useLook();
+  const { space } = useTiled();
+  const page = usePage();
+  const [measured, setMeasured] = useState<{ of: number; width: number } | null>(null);
+  const width = measured?.of === page.width ? measured.width : page.width;
+  const grid = useMemo(() => ({ width, columns: tileColumns(width, scale) }), [width, scale]);
+  return (
+    <GridContext.Provider value={grid}>
+      <View
+        onLayout={(e) => {
+          const now = Math.floor(e.nativeEvent.layout.width);
+          if (now > 0 && now !== width) setMeasured({ of: page.width, width: now });
+        }}
+        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.gap }}
+      >
+        {children}
+      </View>
+    </GridContext.Provider>
+  );
+}
+
+/** Starts a group: what needs the person, how things stand, what can wait. The first group needs none, since the page's own line is its heading. */
+export function GroupHeading({ children }: { children: string }) {
+  const { layout } = useLook();
+  return (
+    <View style={{ width: '100%', paddingTop: layout === 'phone' ? 20 : 22, paddingHorizontal: layout === 'phone' ? 6 : 4, paddingBottom: 3 }}>
+      <Words as="title" heading={2}>
+        {children}
+      </Words>
+    </View>
+  );
+}
+
+/** One tile of a page. Its name is its heading, and the round arrow at its corner opens the page that holds the rest. */
+export function Tile({ tone = 'plain', size = 'half', ...rest }: TileProps) {
+  const { scale } = useLook();
+  const { space } = useTiled();
+  const grid = useContext(GridContext);
+  if (!grid) throw new Error('Tile outside TileGrid');
+  // Three to a row on a desktop stand at one height, whatever each holds.
+  const least = size === 'third' && grid.columns !== 2 ? 246 : undefined;
+  const width = tileWidth(size, grid.width, space.gap, scale);
+  return (
+    <View style={{ flexBasis: width, flexGrow: 1, flexShrink: 1, minWidth: 0, minHeight: least }}>
+      <OnTile tone={tone}>
+        <Inside {...rest} tone={tone} width={width} columns={grid.columns} />
+      </OnTile>
+    </View>
+  );
+}
+
+function Inside({ name, under, who, open, tone = 'plain', width, columns, children }: Omit<TileProps, 'size'> & { width: number; columns: TileColumns }) {
+  const { appearance, plain, rtl, scale } = useLook();
+  const { space, line } = useTiled();
+  const lead = tone === 'lead';
+  const pad = lead ? space.leadPad : space.pad;
+  const [own, setOwn] = useState<{ of: number; width: number } | null>(null);
+  const across = own?.of === width ? own.width : width;
+  const room = useMemo(() => ({ width: Math.floor(across - pad * 2), columns }), [across, pad, columns]);
+  // A part made for any page asks how wide its page is: in a tile that is the tile.
+  const page = useMemo<Page>(() => ({ width: room.width, wide: room.width / scale >= WIDE, pad }), [room, scale, pad]);
+  const lit: ViewStyle | null = lead && !plain ? { backgroundImage: leadLight(appearance, rtl) } : null;
+  return (
+    <RoomContext.Provider value={room}>
+      <Ground
+        of="paper"
+        onLayout={(e) => {
+          const now = Math.round(e.nativeEvent.layout.width);
+          if (now !== Math.round(across)) setOwn({ of: width, width: now });
+        }}
+        style={[{ flexGrow: 1, borderRadius: space.radius, ...corner, padding: pad }, line ? edge(line) : { boxShadow: tileLift[appearance].tile }, lit]}
+      >
+        {name ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28, marginBottom: 4 }}>
+            {who ? <Face {...who} size="tile" /> : null}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Words as="name" heading={2}>
+                {name}
+              </Words>
+              {under ? (
+                <Words as="small" weight="400" tone="mute">
+                  {under}
+                </Words>
+              ) : null}
+            </View>
+            {open ? <CornerArrow way={open} /> : null}
+          </View>
+        ) : null}
+        <PageArea page={page}>{children}</PageArea>
+      </Ground>
+    </RoomContext.Provider>
+  );
+}
+
+/** Where a finger lands is 44; the round itself is 36, and stands where the tile's padding ends. */
+const HIT = 44;
+const ROUND = 36;
+
+/** The round arrow at a tile's corner. */
+function CornerArrow({ way }: { way: Way }) {
+  const { c } = useLook();
+  const { soft, softHover, line } = useTiled();
+  const { words, said, ...to } = way;
+  return (
+    <Target to={to as Press} aria-label={said ?? words} ring="none" style={{ width: HIT, height: HIT, margin: (ROUND - HIT) / 2 - 4, alignItems: 'center', justifyContent: 'center' }}>
+      {({ hovered, focused }) => (
+        <>
+          <View style={[{ width: ROUND, height: ROUND, borderRadius: ROUND / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? softHover : soft }, line ? edge(line) : null, focused ? edge(c.focus, 3) : null]}>
+            <Icon icon={ArrowUpRightIcon} weight="bold" directional size={15} color={c.ink} />
+          </View>
+          <Tooltip label={words} show={hovered || focused} />
+        </>
+      )}
+    </Target>
+  );
+}
+
+/** Words with a small drawing beside them, or under them where the tile is narrow. */
+export function WithDrawing({ drawing, width = 188, children }: { drawing: ReactNode; width?: number; children: ReactNode }) {
+  const { scale } = useLook();
+  const room = useTileRoom();
+  const beside = room.width / scale >= width * 2;
+  return (
+    <View style={beside ? { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: 24, marginTop: 2 } : { gap: 16 }}>
+      <View style={beside ? { flex: 1, minWidth: 0 } : null}>{children}</View>
+      <View style={beside ? { width } : null}>{drawing}</View>
+    </View>
+  );
+}
+
+/** What a tile says while it has nothing to show. It keeps its name and its place, so a page doesn't change its shape from day to day. */
+export function None({ children }: { children: string }) {
+  return (
+    <Words tone="mute" style={{ marginTop: 6 }}>
+      {children}
+    </Words>
+  );
+}

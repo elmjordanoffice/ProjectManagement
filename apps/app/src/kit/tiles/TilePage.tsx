@@ -1,0 +1,130 @@
+import { useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { corner, pageLight, tilePlace, TILES_MOST, WIDE } from '@almodeer/tokens';
+import { formatNumber, tileWords } from '@almodeer/i18n';
+import { DeputyStone } from '../../ui/DeputyStone';
+import { domProps } from '../../ui/web';
+import { PageArea, usePage, type Page } from '../Brief';
+import { edge } from '../edge';
+import { DEPUTY_KEYS } from '../frame/DeputyButton';
+import { FrameTop, useInFrame, useScroller } from '../frame/FrameTop';
+import type { InFrame } from '../frame/contract';
+import { Keys } from '../frame/Keys';
+import { useKeptClear } from '../frame/room';
+import { useLook } from '../look';
+import { Target } from '../Target';
+import { Words } from '../Words';
+import type { PageHeadProps, TilePageProps } from './contract';
+import { Digits } from './Figure';
+import { OnTile, TileLetters, useTiled } from './look';
+import { TileGrid } from './Tile';
+
+/** For a page of tiles, in the place of `useInFrame`: a phone's bar then stands on the same ground as the page does. */
+export function useTilesInFrame(page: InFrame): void {
+  const { appearance } = useLook();
+  useInFrame({ ...page, quiet: appearance === 'light', lit: true });
+}
+
+/** A page of tiles. It fills the window under the bars, holds its light in the corners while it scrolls, and is never wider than its tiles can be read across. */
+export function TilePage(props: TilePageProps) {
+  return (
+    <TileLetters>
+      <OnTile tone="plain">
+        <Whole {...props} />
+      </OnTile>
+    </TileLetters>
+  );
+}
+
+function Whole({ head, children, scrollRef }: TilePageProps) {
+  const { appearance, dir, frame, layout, plain, rtl, scale, window } = useLook();
+  const { under } = useTiled();
+  const { start, end } = tilePlace[frame];
+  const scroller = useScroller(scrollRef);
+  const kept = useKeptClear();
+  const phone = layout === 'phone';
+  const expected = Math.min(TILES_MOST, window.width - start - end);
+  const [measured, setMeasured] = useState<{ of: number; width: number } | null>(null);
+  const width = measured?.of === expected ? measured.width : expected;
+  const page = useMemo<Page>(() => ({ width, wide: width / scale >= WIDE, pad: 24 }), [width, scale]);
+  const light = plain ? undefined : pageLight(appearance, window, rtl);
+  return (
+    <PageArea page={page}>
+      <View style={{ flex: 1, backgroundColor: under, direction: dir }}>
+        {light ? <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, width: window.width, height: window.height, backgroundImage: light }} /> : null}
+        <ScrollView ref={scroller} style={[{ flex: 1 }, kept]} contentContainerStyle={{ flexGrow: 1, paddingStart: start, paddingEnd: end, paddingBottom: phone ? 128 : 48 }}>
+          {phone ? <FrameTop inset={6} /> : null}
+          <View
+            onLayout={(e) => {
+              const now = Math.floor(e.nativeEvent.layout.width);
+              if (now !== width) setMeasured({ of: expected, width: now });
+            }}
+            style={{ width: '100%', maxWidth: TILES_MOST, alignSelf: 'center' }}
+          >
+            {head}
+            <TileGrid>{children}</TileGrid>
+          </View>
+        </ScrollView>
+      </View>
+    </PageArea>
+  );
+}
+
+/** The line a page starts with: what it says, quieter what stands under it, and at its end the question field. */
+export function PageHead({ on, title, line, back, onAsk, end }: PageHeadProps) {
+  const { layout, scale, window } = useLook();
+  const { width } = usePage();
+  const phone = layout === 'phone';
+  const low = phone && window.height <= 600;
+  // The field needs its own words and the title's beside it.
+  const asks = !!onAsk && !phone && width / scale >= 640;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: phone ? 'nowrap' : 'wrap', alignItems: 'center', columnGap: phone ? 14 : 18, rowGap: 14, paddingTop: phone ? 12 : 28, paddingHorizontal: phone ? 6 : 4, paddingBottom: low ? 12 : phone ? 18 : 20 }}>
+      {back}
+      {on ? <RoundDate on={on} /> : null}
+      <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0 }}>
+        <Words as="lead" heading={1}>
+          {title}
+        </Words>
+        {line ? (
+          <Words tone="mute" style={{ marginTop: 3 }}>
+            {line}
+          </Words>
+        ) : null}
+      </View>
+      {asks ? <AskPill onAsk={onAsk} width={width / scale >= WIDE ? 320 : 248} /> : null}
+      {end}
+    </View>
+  );
+}
+
+/** The day of the month in a round. The line beside it says the whole date, so a screen reader passes over it. */
+export function RoundDate({ on }: { on: string }) {
+  const { layout, locale, c } = useLook();
+  const { line } = useTiled();
+  const across = layout === 'phone' ? 54 : 64;
+  return (
+    <View aria-hidden style={[{ width: across, height: across, borderRadius: across / 2, flexShrink: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: c.paper }, line ? edge(line) : null]}>
+      <Digits size="round">{formatNumber(locale, Number(on.slice(8, 10)))}</Digits>
+    </View>
+  );
+}
+
+/** Looks like the field it opens: Deputy's panel, with the cursor in its own. */
+function AskPill({ onAsk, width }: { onAsk: () => void; width: number }) {
+  const { c, locale } = useLook();
+  const { line, softHover } = useTiled();
+  return (
+    <Target
+      to={{ onPress: onAsk }}
+      {...domProps({ 'aria-haspopup': 'dialog', 'aria-keyshortcuts': DEPUTY_KEYS })}
+      style={({ hovered }) => [{ minHeight: 52, width, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingVertical: 8, borderRadius: 26, ...corner, backgroundColor: hovered && !line ? softHover : c.paper }, line ? edge(line) : null]}
+    >
+      <DeputyStone size={22} />
+      <Words tone="mute" style={{ flex: 1 }}>
+        {tileWords(locale).ask}
+      </Words>
+      <Keys of={DEPUTY_KEYS} />
+    </Target>
+  );
+}
