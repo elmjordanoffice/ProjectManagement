@@ -29,7 +29,6 @@ export const customReportsEn = {
   },
   form: {
     title: 'What the report counts',
-    measures: 'Count',
     measuresHint: 'Choose up to three things to count.',
     needsOne: 'Choose something to count.',
     needsDays: 'Give the first day and the last.',

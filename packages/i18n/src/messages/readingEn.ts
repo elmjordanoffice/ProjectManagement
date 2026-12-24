@@ -6,10 +6,6 @@ const plural = (p: Plural): Plural => p;
 export const readingEn = {
   documents: {
     intro: 'The contract and other files, and the facts read from them.',
-    passages: plural({ one: '1 passage', other: '{count} passages' }),
-    documents: plural({ one: '1 document', other: '{count} documents' }),
-    notShared: 'Text not shared with you',
-    emptyTitle: 'No documents shared with you',
     page: 'Page {page}',
     clause: 'Clause {ref}',
     opening: 'Opening',
