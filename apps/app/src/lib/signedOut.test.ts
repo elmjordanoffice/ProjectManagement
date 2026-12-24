@@ -22,6 +22,7 @@ async function openTab(): Promise<Tab> {
   const change = (key: string, newValue: string | null) => tabs.filter((tab) => tab !== heard).forEach((tab) => tab.get('storage')?.forEach((on) => on({ key, newValue })));
   vi.resetModules();
   vi.stubGlobal('addEventListener', listen);
+  vi.stubGlobal('removeEventListener', (kind: string, on: (event: unknown) => void) => void heard.set(kind, (heard.get(kind) ?? []).filter((it) => it !== on)));
   vi.stubGlobal('localStorage', {
     get length() {
       return small.size;
