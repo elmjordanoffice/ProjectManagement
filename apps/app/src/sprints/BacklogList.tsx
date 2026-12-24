@@ -173,7 +173,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
               </>
             ) : null}
             {layout === 'phone' ? null : (
-              <View style={{ width: 60, alignItems: 'flex-end' }}>
+              <View {...mark({ part: 'give' })} style={{ width: 60, alignItems: 'flex-end' }}>
                 {item.owners.length ? <Owners names={item.owners} side={voices.side} said={w.names(item.owners)} /> : item.status === 'done' ? null : <EmptySeat item={item} w={w} onGive={onGive ? () => onGive(item) : undefined} />}
               </View>
             )}
