@@ -8,6 +8,7 @@ import { Warning } from '../kit/parts/Warning';
 import { useLook } from '../kit/look';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words, type TextNode, type Tone } from '../kit/Words';
+import type { PlanSaid } from '../plan/said';
 import { LastElsewhere, Saving } from '../state/historyParts';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
@@ -110,14 +111,25 @@ export function Fact({ name, value, tone, first = false, said, open = false, onP
 /** Clear of the panel's head, and of the fade over its foot. */
 const CLEAR = web({ scrollMarginTop: 14, scrollMarginBottom: 34 });
 
-/** What the last change made in this part did, or why it wasn't made. */
+/** What the last change made in this part did, or why it wasn't made: one line, or one for each of several comments that were removed. */
 export function Said({ at }: { at: string }) {
-  const { w, said, saidAt } = useTaskPage();
+  const { saids, saidAt } = useTaskPage();
+  if (saidAt !== at) return null;
+  return (
+    <>
+      {saids.map((said, i) => (
+        <SaidOnce key={said.of ? `${said.of} ${said.words}` : i} at={at} said={said} />
+      ))}
+      {saids.some((said) => said.tone !== 'error') ? <Saving /> : null}
+    </>
+  );
+}
+
+function SaidOnce({ at, said: here }: { at: string; said: PlanSaid }) {
+  const { w } = useTaskPage();
   const tell = useTell();
-  const here = said && saidAt === at ? said : null;
   const node = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
-    if (!here) return;
     if (here.tone === 'success') tell(here.words);
     // It is seen wherever it stands in the panel, once what was pressed has given way to it.
     const wait = setTimeout(() => {
@@ -125,11 +137,9 @@ export function Said({ at }: { at: string }) {
     }, 60);
     return () => clearTimeout(wait);
   }, [here, tell]);
-  if (!here) return null;
   return here.tone !== 'error' ? (
     <View ref={node} style={[{ marginTop: 6 }, CLEAR]}>
       {here.tone === 'asked' ? <LastElsewhere words={here.words} undo={here.undo} /> : <Done words={here.words} undo={here.undo} landing={at} />}
-      <Saving />
     </View>
   ) : (
     <View ref={node} role="alert" style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 10 }, CLEAR]}>

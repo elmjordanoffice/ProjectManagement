@@ -131,10 +131,10 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
     onSuccess: async () => {
       await refetch();
       const undo = puttingBack(m, () => client.tasks.putBackComment.mutate({ commentId: item.id }).then(refetch), (tone, words, again) => {
-        say('said', { tone, words, ...(again ? { undo: again } : null) });
+        say('said', { tone, words, of: item.id, ...(again ? { undo: again } : null) });
         land('said');
       });
-      say('said', { tone: 'success', words: w.said.removed, undo });
+      say('said', { tone: 'success', words: w.said.removed, of: item.id, undo });
       land('said');
     },
   });

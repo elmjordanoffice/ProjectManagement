@@ -14,6 +14,7 @@ import { useHeard, type PlanSaid } from '../plan/said';
 import { refreshFromPlan } from '../plan/refresh';
 import { rowsOf, standingOf, type ScheduleRow } from '../schedule/work';
 import { ReadOnlyContext } from '../ui';
+import { withRoom } from '../ui/standing';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { leadOf, ownersOf, stoneOf, waiterOf, type Lead, type Owner } from './view';
 
@@ -77,12 +78,15 @@ export interface TaskPage {
   /** What the last change to the plan did or why it couldn't be made, and the part it was made in. */
   said: PlanSaid | null;
   saidAt: string | null;
+  /** All that is said there at once, the newest last, which is `said`: several only where each is about something of its own (`of`). */
+  saids: readonly PlanSaid[];
   /** Makes a change to the plan from a part of the panel, so that what came of it is said there. */
   change: <R>(at: string, run: () => R) => R;
   /** Records how far it has come, from a part of the panel. */
   progress: (at: string, from: PlanTask, change: { status?: PlanTask['status']; percent?: number }) => void;
   /** Puts back what it stood at before it was marked done here. */
   notDone: (() => void) | null;
+  /** Takes the place of what was said last, unless both are `of` something of their own in the same part. */
   say: (at: string, said: PlanSaid) => void;
   hush: () => void;
 }
@@ -96,6 +100,9 @@ export function useTaskPage(): TaskPage {
 }
 
 const NONE: ReadonlySet<FoldId> = new Set();
+/** What was said by the panel itself, and in which part of it. */
+type Own = PlanSaid & { at: string };
+const QUIET: readonly Own[] = [];
 
 /** The task on its page, `gone` once somebody deleted it, or null while it loads. */
 export function useTask(taskId: string, { see, close, hears = true }: { see: (taskId: string) => void; close: () => void; /** What the plan says of a change is said in it, and not by the page it stands on. */ hears?: boolean }) {
@@ -111,7 +118,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const [step, setStep] = useState<Step>({ at: 'task' });
   const [open, setOpen] = useState(NONE);
   const [heard, letGo] = useHeard(hears);
-  const [own, setOwn] = useState<PlanSaid | null>(null);
+  const [own, setOwn] = useState(QUIET);
   const [saidAt, setSaidAt] = useState<string | null>(null);
   const [notDone, setNotDone] = useState<Saved | null>(null);
   // Another task in this one's place opens as itself, with nothing of the last one's.
@@ -120,7 +127,7 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     setShown(taskId);
     setStep({ at: 'task' });
     setOpen(NONE);
-    setOwn(null);
+    setOwn(QUIET);
     setSaidAt(null);
     setNotDone(null);
   }
@@ -145,11 +152,12 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
   const canEdit = snapshot.canEdit && !readOnly;
   const refresh = () => refreshFromPlan(qc, trpc);
   const change: TaskPage['change'] = (at, run) => {
-    setOwn(null);
+    setOwn(QUIET);
     letGo();
     setSaidAt(at);
     return run();
   };
+  const saids = own.length ? own : heard ? [heard] : QUIET;
   const page: TaskPage = {
     w,
     m,
@@ -191,8 +199,9 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     see,
     close,
     refresh,
-    said: own ?? heard,
+    said: saids.at(-1) ?? null,
     saidAt,
+    saids,
     change,
     progress: (at, from, to) => {
       const saved = change(at, () => actions.setProgress(from, to));
@@ -202,12 +211,13 @@ export function useTask(taskId: string, { see, close, hears = true }: { see: (ta
     say: (at, said) => {
       letGo();
       setSaidAt(at);
-      // Once it is undone, that is what there is to say.
-      const { undo } = said;
-      setOwn(undo ? { ...said, undo: () => (setOwn(null), undo()) } : said);
+      // Once it is undone, that is what there is to say of it.
+      const { undo, of } = said;
+      const next: Own = { ...said, at, ...(undo ? { undo: () => (setOwn((was) => was.filter((one) => one !== next)), undo()) } : null) };
+      setOwn((was) => [...withRoom(of ? was.filter((one) => one.at === at && one.of && one.of !== of) : QUIET, (one) => !!one.undo || one.tone === 'error'), next]);
     },
     hush: () => {
-      setOwn(null);
+      setOwn(QUIET);
       letGo();
     },
   };

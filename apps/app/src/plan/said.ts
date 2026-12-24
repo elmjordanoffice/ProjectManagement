@@ -7,6 +7,8 @@ export interface PlanSaid {
   tone: 'success' | 'error' | 'asked';
   words: string;
   undo?: () => void;
+  /** What it is about, where several can be said at once, each with its own way back. */
+  of?: string;
 }
 
 /** Who says it where the person is looking: the newest opened says it. */
