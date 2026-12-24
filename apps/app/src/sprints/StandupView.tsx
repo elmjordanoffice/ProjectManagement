@@ -10,7 +10,8 @@ import type { Confidence } from '@almodeer/domain';
 import { Face, Stone } from '../drawings/marks';
 import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second } from '../kit/parts';
-import { Words } from '../kit/Words';
+import { usePlace } from '../kit/parts/landing';
+import { Words, type TextNode } from '../kit/Words';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { NOTHING_SAID, saidMeanwhile, whyOf, withTyped, type SaidToday, type Typed } from '../rituals/answer';
 import { ritualsErrorText, useRefreshRituals, type StandupCardView, type StandupSummaryView, type StandupTeamView } from '../rituals/data';
@@ -555,9 +556,10 @@ function Given({ page, answers, canIssue }: { page: Work; answers: StandupSummar
 /** The issue it became, to open; or that it became one, for the team lead while it is a draft, which the managers alone read. */
 function Made({ page, entry, landing }: { page: Work; entry: { id: string | null; title: string | null }; landing: string }) {
   const { w } = page;
+  const node = usePlace<TextNode>(entry.id ? undefined : landing);
   if (!entry.id || !entry.title)
     return (
-      <Words as="note" tone="mute">
+      <Words as="note" tone="mute" landing ref={node}>
         {w.standup.issueThere}
       </Words>
     );
