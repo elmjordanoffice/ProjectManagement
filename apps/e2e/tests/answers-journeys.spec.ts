@@ -18,7 +18,7 @@ async function said(l: Locator): Promise<string> {
 }
 
 /** The title of a home's visual: the space's sentence. */
-const answer = (page: Page, card: 'track-card' | 'work-card') => page.getByTestId(card).getByRole('heading', { level: 2 });
+const answer = (page: Page, card: 'track-card') => page.getByTestId(card).getByRole('heading', { level: 2 });
 
 async function openAs(page: Page, who: keyof typeof USERS, locale: 'en' | 'ar', path: string) {
   await page.context().clearCookies();
@@ -29,7 +29,7 @@ async function openAs(page: Page, who: keyof typeof USERS, locale: 'en' | 'ar', 
 
 const PLAN = '7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027.';
 const GO_LIVE = 'If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it.';
-const RUN = 'Of the 12 commitments planned to have started by now, 5 are late and 3 at risk.';
+const RUN = '5 commitments are past their dates';
 
 test('Plan’s home says its sentence once, as the title of its timeline, for each role that reads the Schedule', async ({ page }) => {
   for (const who of ['layla', 'hana', 'yousef', 'omar'] as const) {
@@ -67,26 +67,31 @@ test('The Schedule says when Go-live is expected and what the date rests on, bef
 test('Plan’s home gives those who read no Schedule the sentence they may read', async ({ page }) => {
   await openAs(page, 'salma', 'en', '/plan');
   await expect(heading(page, 'Plan')).toBeVisible();
-  // Our own milestone has passed its date and is named first; the next is the next piece still to come.
+  // A milestone of ours has passed its date. It is counted as open and nothing more: a client is never told that something of ours is late.
   await expect(page.getByTestId('space-sentence')).toHaveText(
-    '9 of 10 commitments between Qamar Health Cluster and Sarab Systems are still open. Solution design accepted was due 7 March 2027 and is not done. The next, Integration complete, is due 30 April 2027.',
+    '9 of 10 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Integration complete, is due 30 April 2027.',
   );
   await expect(page.getByTestId('track-card')).toHaveCount(0);
   await openAs(page, 'faris', 'en', '/plan');
   await expect(page.getByTestId('space-sentence')).toHaveText('The project’s contract date is 31 August 2027, and 11 people from 3 parties are on its team.');
 });
 
-test('Run’s home says its sentence once, as the title of its work bar, and nobody is said to wait on Layla for a milestone that is itself held up', async ({ page }) => {
+test('Run’s home says once how many commitments are past their dates, first those that are late by themselves and then those that wait for them', async ({ page }) => {
   // The sponsor's count is from the dated reasons only, and matches the managers' on the demo.
   for (const who of ['layla', 'hana', 'omar'] as const) {
     await openAs(page, who, 'en', '/run');
-    await expect(heading(page, 'Run'), who).toBeVisible();
-    await expect(answer(page, 'work-card'), who).toHaveText(RUN);
-    await expect(page.getByText(RUN, { exact: true }), who).toHaveCount(1);
+    await expect(heading(page, RUN), who).toBeVisible();
+    await expect(page.getByRole('heading', { name: RUN }), who).toHaveCount(1);
+    const main = page.getByRole('main');
+    // Solution design accepted is Layla's, and nobody is said to wait on her for it: it is held up itself.
+    await expect(main.getByText('Three more are late behind them', { exact: true }), who).toBeVisible();
+    await expect(main.getByText('4 done', { exact: true }).first(), who).toBeVisible();
+    await expect(main.getByText('3 at risk, can’t start on their dates', { exact: true }), who).toBeVisible();
+    // Tasks is the managers' here: the sponsor isn't offered the page, so nothing on Run speaks of it.
+    await expect(main.getByRole('img', { name: '12 were planned to start by now: 4 done, 5 past their dates, 3 held up', exact: true }), who).toHaveCount(who === 'omar' ? 0 : 1);
   }
   await openAs(page, 'layla', 'ar', '/run');
-  await expect(heading(page, 'التنفيذ')).toBeVisible();
-  await expect.poll(() => said(answer(page, 'work-card'))).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر.');
+  await expect(heading(page, '5 التزامات تجاوزت مواعيدها')).toBeVisible();
   await setLanguage(page.request, 'en');
 });
 
@@ -96,15 +101,17 @@ test('the sponsor’s commitments at risk show their dated reasons only, never a
   await expect(page).toHaveURL(/\/sponsor$/);
   await page.goto('/run/commitments');
   await expect(heading(page, 'Commitments')).toBeVisible();
-  await page.getByRole('radio', { name: 'List', exact: true }).click();
+  await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'List', exact: true }).click();
   // Dana Yassin's check-in marks UX design and clickable prototype at risk, and it is overdue: Omar sees it as overdue only.
   const ux = page.getByRole('main').getByRole('row').filter({ hasText: 'UX design and clickable prototype' });
-  await expect(ux).toContainText('Past its due date');
+  await expect(ux).toContainText('28 days late');
   for (const words of ['Its owner says it is at risk', 'Its owner says it will miss its date', 'At risk', 'Will miss', 'Likely', 'Sure']) {
     await expect(ux.getByText(words, { exact: true }), words).toHaveCount(0);
   }
   await expect(ux.getByText(/^Its owner says/)).toHaveCount(0);
-  await expect(ux.getByText(/^Dana Yassin: “/)).toHaveCount(0);
+  await expect(page.getByRole('main').getByText(/“/)).toHaveCount(0);
+  // Nor is there a column for what an owner said.
+  await expect(page.getByRole('main').getByRole('columnheader', { name: 'Owner’s word' })).toHaveCount(0);
 });
 
 test('Today keeps no score of what a person has handled: none on the page, none on the device, and none in any request', async ({ page }) => {

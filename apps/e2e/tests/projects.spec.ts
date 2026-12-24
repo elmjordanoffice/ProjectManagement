@@ -144,7 +144,8 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await expect(page.getByRole('main').getByRole('link', { name: /^Backlog/ })).toBeVisible();
   // Run → Sprint follows once a phase runs in sprints (agileNav).
   await page.goto('/run');
-  await expect(page.getByRole('main').getByRole('link', { name: /^Sprint/ })).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).not.toHaveText('Run');
+  await expect(page.getByRole('main').getByRole('link', { name: 'Open Sprint' })).toHaveCount(0);
   // Project settings shows how the work runs, with who chose it.
   await page.goto('/settings/project');
   const settings = page.getByTestId('settings-how-the-work-runs');

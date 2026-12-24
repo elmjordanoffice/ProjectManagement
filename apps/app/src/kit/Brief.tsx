@@ -179,8 +179,11 @@ export function Cols({ apart, children }: { apart?: number; children: ReactNode 
   );
 }
 
-/** `of` twelve columns where the page is wide, `narrow` of them where it isn't, and the whole width on a phone. */
-export function Col({ of, narrow = 12, children }: { of: number; narrow?: number; children: ReactNode }) {
+/** What `air` leaves at a part's end, more than the space between two columns: its rows end there, and another part's begin. */
+const AIR = 40;
+
+/** `of` twelve columns where the page is wide, `narrow` of them where it isn't, and the whole width on a phone. `air`: another part stands beside it whose rows aren't to run into its own. */
+export function Col({ of, narrow = 12, air = false, children }: { of: number; narrow?: number; air?: boolean; children: ReactNode }) {
   const cols = useContext(ColsContext);
   if (!cols) throw new Error('Col outside Cols');
   const { layout } = useLook();
@@ -188,5 +191,5 @@ export function Col({ of, narrow = 12, children }: { of: number; narrow?: number
   const span = layout === 'phone' ? 12 : wide ? of : narrow;
   const one = (cols.width - cols.gutter * 11) / 12;
   // A hair less than its share, so three parts of a width never wrap for a rounding.
-  return <View style={{ width: Math.floor((one * span + cols.gutter * (span - 1)) * 10) / 10, minWidth: 0 }}>{children}</View>;
+  return <View style={{ width: Math.floor((one * span + cols.gutter * (span - 1)) * 10) / 10, minWidth: 0, paddingEnd: air && span < 12 ? AIR : 0 }}>{children}</View>;
 }

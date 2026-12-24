@@ -6,6 +6,7 @@ import { domProps, web } from '../ui/web';
 import { cutAsTold, cutOnPage, hear, UNTOLD } from './cut';
 import { useLettersCame } from './lettersCame';
 import { useLook } from './look';
+import { ByArrows } from './Target';
 
 const onWeb = Platform.OS === 'web';
 export type TextNode = ComponentRef<typeof Text>;
@@ -51,9 +52,13 @@ export interface WordsProps {
 /** What words inside other words need to know of them. */
 const InWords = createContext<{ as: StyleName; weight: StyleWeight } | null>(null);
 
-/** What opens over the page from inside a sentence isn't part of it: its words start anew. */
+/** What opens over the page from inside a sentence or a table's row isn't part of it: its words and its keys start anew. */
 export function OwnWords({ children }: { children: ReactNode }) {
-  return <InWords.Provider value={null}>{children}</InWords.Provider>;
+  return (
+    <InWords.Provider value={null}>
+      <ByArrows.Provider value={false}>{children}</ByArrows.Provider>
+    </InWords.Provider>
+  );
 }
 
 const TIGHT: Record<'row' | 'panel', Record<Locale, number>> = { row: { en: 22, ar: 27 }, panel: { en: 20, ar: 25 } };
@@ -61,6 +66,9 @@ const TIGHT: Record<'row' | 'panel', Record<Locale, number>> = { row: { en: 22, 
 const KAF = 0.14;
 
 const inOnePiece = (text: string) => text.replaceAll(' ', '\u00A0').replaceAll('-', '-\u2060');
+
+/** The letters a name of a person's own is set in: those of its language, whichever the page is in. */
+export const scriptOf = (name: string, { dir, locale }: Pick<ReturnType<typeof useLook>, 'dir' | 'locale'>): Locale => (textDirection(name, dir) === dir ? locale : locale === 'ar' ? 'en' : 'ar');
 
 /**
  * Every word of the new look goes through here. It sets them in their style, keeps a number with its unit and a date
@@ -124,7 +132,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, ti
   // A record is one name in one language; a line is the reader's, whatever names stand in it.
   const name = record ? textOf(children) : null;
   const parts = record === 'whole' && Children.toArray(children).some((child) => isValidElement(child));
-  const script: Locale = name !== null && textDirection(name, look.dir) !== look.dir ? (look.locale === 'ar' ? 'en' : 'ar') : look.locale;
+  const script = name === null ? look.locale : scriptOf(name, look);
   const letters = look.letters(as, { weight: own.weight, script, grows });
   const line = tight ? (TIGHT[tight === 'panel' ? 'panel' : 'row'][script] * letters.fontSize) / 16 : letters.lineHeight;
   const most = typeof record === 'number' ? record : record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;

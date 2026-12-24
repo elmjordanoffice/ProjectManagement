@@ -1,0 +1,298 @@
+[
+{
+"id": "01a2a292-d5f2-715a-8ef6-565b65b0c1f6",
+"kind": "deliverable",
+"fields": {
+"title": "Release for user acceptance testing",
+"dueDate": "2027-06-15",
+"dueRule": null,
+"description": null
+},
+"extractedFields": null,
+"origin": "extracted",
+"reviewStatus": "confirmed",
+"needsConfirmation": null,
+"rejectionReason": null,
+"note": null,
+"reviewedOn": "2027-03-10",
+"version": 2,
+"citations": [
+{
+"citationId": "01a2a292-d5f5-73ff-9ca0-28feb38818b3",
+"passageId": "01a2309e-7608-7970-92cb-af803a636027",
+"documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+"documentTitle": "Services agreement: Qamar patient portal",
+"documentKind": "contract",
+"language": "en",
+"clauseRef": "4.3",
+"heading": "Deliverables",
+"page": 2,
+"quote": "is due on 15 June 2027",
+"start": 40,
+"end": 62,
+"passageText": "The release for user acceptance testing is due on 15 June 2027."
+}
+]
+},
+{
+"id": "01a2a292-d614-75eb-977e-1f90470573e5",
+"kind": "milestone",
+"fields": {
+"date": "2027-08-31",
+"title": "Go-live",
+"dateRule": null
+},
+"extractedFields": null,
+"origin": "extracted",
+"reviewStatus": "confirmed",
+"needsConfirmation": null,
+"rejectionReason": null,
+"note": null,
+"reviewedOn": "2027-03-10",
+"version": 2,
+"citations": [
+{
+"citationId": "01a2a292-d616-75a7-ba6c-37570e594060",
+"passageId": "01a2309e-7608-76bb-84b9-8e83f3f26eb2",
+"documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+"documentTitle": "Services agreement: Qamar patient portal",
+"documentKind": "contract",
+"language": "en",
+"clauseRef": "4.4",
+"heading": "Deliverables",
+"page": 2,
+"quote": "no later than 31 August 2027",
+"start": 25,
+"end": 53,
+"passageText": "Go-live shall take place no later than 31 August 2027."
+}
+]
+},
+{
+"id": "01a2a292-d61c-741e-9698-dada236dd47b",
+"kind": "milestone",
+"fields": {
+"date": "2027-03-07",
+"title": "M2 Solution design document accepted",
+"dateRule": null
+},
+"extractedFields": null,
+"origin": "extracted",
+"reviewStatus": "confirmed",
+"needsConfirmation": null,
+"rejectionReason": null,
+"note": null,
+"reviewedOn": "2027-03-10",
+"version": 2,
+"citations": [
+{
+"citationId": "01a2a292-d620-7cfa-9fe3-415c57f8e242",
+"passageId": "01a2309e-79f0-738e-bf29-7119fe9fbdd1",
+"documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+"documentTitle": "Annex B: delivery schedule",
+"documentKind": "annex",
+"language": "en",
+"clauseRef": "B.1",
+"heading": "Milestones",
+"page": 1,
+"quote": "M2 Solution design document accepted: 7 March 2027",
+"start": 38,
+"end": 88,
+"passageText": "M1 Project kick-off: 17 January 2027. M2 Solution design document accepted: 7 March 2027. M3 Integration with the hospital information system complete: 30 April 2027."
+}
+]
+},
+{
+"id": "01a2a292-d622-79f8-bd2b-e2d8ce21dfb7",
+"kind": "milestone",
+"fields": {
+"date": "2027-04-30",
+"title": "M3 Integration with the hospital information system complete",
+"dateRule": null
+},
+"extractedFields": null,
+"origin": "extracted",
+"reviewStatus": "confirmed",
+"needsConfirmation": null,
+"rejectionReason": null,
+"note": null,
+"reviewedOn": "2027-03-10",
+"version": 2,
+"citations": [
+{
+"citationId": "01a2a292-d625-73cd-a227-38714763ca8a",
+"passageId": "01a2309e-79f0-738e-bf29-7119fe9fbdd1",
+"documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+"documentTitle": "Annex B: delivery schedule",
+"documentKind": "annex",
+"language": "en",
+"clauseRef": "B.1",
+"heading": "Milestones",
+"page": 1,
+"quote": "M3 Integration with the hospital information system complete: 30 April 2027",
+"start": 90,
+"end": 165,
+"passageText": "M1 Project kick-off: 17 January 2027. M2 Solution design document accepted: 7 March 2027. M3 Integration with the hospital information system complete: 30 April 2027."
+}
+]
+},
+{
+"id": "01a2a292-d627-7110-b8bc-44d77ab6c941",
+"kind": "milestone",
+"fields": {
+"date": "2027-06-22",
+"title": "M4 Release for user acceptance testing",
+"dateRule": null
+},
+"extractedFields": null,
+"origin": "extracted",
+"reviewStatus": "confirmed",
+"needsConfirmation": "date_not_in_quote",
+"rejectionReason": null,
+"note": null,
+"reviewedOn": "2027-03-10",
+"version": 2,
+"citations": [
+{
+"citationId": "01a2a292-d62a-71fc-a472-67c0fbf15bb1",
+"passageId": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+"documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+"documentTitle": "Annex B: delivery schedule",
+"documentKind": "annex",
+"language": "en",
+"clauseRef": "B.2",
+"heading": "Milestones",
+"page": 1,
+"quote": "M4 Release for user acceptance testing",
+"start": 0,
+"end": 38,
+"passageText": "M4 Release for user acceptance testing: 22 June 2027. M5 User acceptance testing complete: 3 August 2027. M6 Go-live: 31 August 2027."
+}
+]
+},
+{
+"id": "01a2a292-d62c-75b6-9e65-d7addf5b6114",
+"kind": "milestone",
+"fields": {
+"date": "2027-08-03",
+"title": "M5 User acceptance testing complete",
+"dateRule": null
+},
+"extractedFields": null,
+"origin": "extracted",
+"reviewStatus": "confirmed",
+"needsConfirmation": null,
+"rejectionReason": null,
+"note": null,
+"reviewedOn": "2027-03-10",
+"version": 2,
+"citations": [
+{
+"citationId": "01a2a292-d630-76f0-8ee4-e28cdacbe71a",
+"passageId": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+"documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+"documentTitle": "Annex B: delivery schedule",
+"documentKind": "annex",
+"language": "en",
+"clauseRef": "B.2",
+"heading": "Milestones",
+"page": 1,
+"quote": "M5 User acceptance testing complete: 3 August 2027",
+"start": 54,
+"end": 104,
+"passageText": "M4 Release for user acceptance testing: 22 June 2027. M5 User acceptance testing complete: 3 August 2027. M6 Go-live: 31 August 2027."
+}
+]
+},
+{
+"id": "01a2a292-d652-7944-b6df-3f2375be3b94",
+"kind": "penalty",
+"fields": {
+"kind": "delay",
+"ratePer": "week",
+"trigger": "Go-live is late for reasons attributable to the Supplier",
+"currency": null,
+"rateBase": "the total fee",
+"capAmount": null,
+"capPercent": 10,
+"ratePercent": 0.5
+},
+"extractedFields": null,
+"origin": "extracted",
+"reviewStatus": "confirmed",
+"needsConfirmation": null,
+"rejectionReason": null,
+"note": null,
+"reviewedOn": "2027-03-10",
+"version": 2,
+"citations": [
+{
+"citationId": "01a2a292-d656-7f8a-90cf-1b071eb1a3de",
+"passageId": "01a2309e-7608-7d6f-ab42-8a2172ff99f1",
+"documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+"documentTitle": "Services agreement: Qamar patient portal",
+"documentKind": "contract",
+"language": "en",
+"clauseRef": "9.1",
+"heading": "Delay penalties",
+"page": 3,
+"quote": "a penalty of 0.5% of the total fee for each week of delay",
+"start": 117,
+"end": 174,
+"passageText": "If Go-live is delayed beyond the date in clause 4.4 for reasons attributable to the Supplier, the Supplier shall pay a penalty of 0.5% of the total fee for each week of delay."
+},
+{
+"citationId": "01a2a292-d65a-7d13-96f7-157fdad5bf43",
+"passageId": "01a2309e-7608-7a4d-a280-11564036d8f6",
+"documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+"documentTitle": "Services agreement: Qamar patient portal",
+"documentKind": "contract",
+"language": "en",
+"clauseRef": "9.2",
+"heading": "Delay penalties",
+"page": 3,
+"quote": "shall not exceed 10% of the total fee",
+"start": 28,
+"end": 65,
+"passageText": "Penalties under this clause shall not exceed 10% of the total fee."
+}
+]
+},
+{
+"id": "01a2a292-d670-76c4-a461-89639f71cb8c",
+"kind": "obligation",
+"fields": {
+"kind": "approval",
+"owedBy": "client",
+"dueRule": "Within ten working days of receipt",
+"noticeDays": 10,
+"recurrence": null,
+"description": "Review each deliverable and accept it or list its defects in writing"
+},
+"extractedFields": null,
+"origin": "extracted",
+"reviewStatus": "confirmed",
+"needsConfirmation": null,
+"rejectionReason": null,
+"note": null,
+"reviewedOn": "2027-03-10",
+"version": 2,
+"citations": [
+{
+"citationId": "01a2a292-d674-71d5-ae71-a6cd5f070465",
+"passageId": "01a2309e-7608-7a1f-b305-7768e14588c3",
+"documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+"documentTitle": "Services agreement: Qamar patient portal",
+"documentKind": "contract",
+"language": "en",
+"clauseRef": "7.1",
+"heading": "Acceptance",
+"page": 3,
+"quote": "within ten (10) working days of receipt",
+"start": 93,
+"end": 132,
+"passageText": "The Client shall review each deliverable and either accept it or list its defects in writing within ten (10) working days of receipt."
+}
+]
+}
+]

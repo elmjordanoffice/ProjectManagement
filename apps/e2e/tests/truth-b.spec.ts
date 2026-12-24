@@ -202,26 +202,29 @@ test('planning Sprint 5 on a phone: the two lists stand one over the other, and 
 
 test('a page or a save that failed says why, where the person is looking', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/decisions/01a2309e-0000-7000-8000-00000000dead');
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main').getByText('This isn’t here, or it isn’t shared with you.')).toBeVisible();
   await expect(page.getByText(/did not save/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 
-  // The server refuses the entry: the message shows inside the sheet, over its buttons.
+  // The server refuses the entry: the message shows inside the panel, over its button, and what was written stays.
   await page.goto('/plan/risks');
-  await page.getByRole('button', { name: 'Add a risk', exact: true }).click();
-  const form = page.getByRole('dialog', { name: 'Add a risk' });
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(form.getByText('Write a title.')).toBeVisible();
-  await form.getByRole('textbox', { name: 'Title' }).fill('The rollout has no owner.');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'A new risk' });
+  const add = form.getByRole('button', { name: 'Add the risk', exact: true });
+  await add.click();
+  await expect(form.getByText('Say it in a few words first')).toBeVisible();
+  const title = form.getByRole('textbox', { name: 'What could go wrong?' });
+  await title.fill('The rollout has no owner.');
   await page.route('**/trpc/registers.create*', (route) =>
     route.fulfill({ status: 500, json: { error: { json: { message: 'The database did not answer', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'registers.create' } } } } }),
   );
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await add.click();
   await expect(form.getByRole('alert')).toBeVisible();
+  await expect(title).toHaveValue('The rollout has no owner.');
   await page.unroute('**/trpc/registers.create*');
   // Offline, a save fails at once and says that nothing was saved.
   await page.context().setOffline(true);
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await add.click();
   await expect(form.getByText('You’re offline. Nothing was saved.').first()).toBeVisible();
   await page.context().setOffline(false);
   await page.context().close();
@@ -268,10 +271,13 @@ test('the organisation’s pages: a withdrawn invitation, a leader with no role,
   const made = await trpc<{ id: string }>(maha.request, 'invitations.create', { email: USERS.lina.email, orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation');
   await trpc(maha.request, 'invitations.revoke', { id: made.id }, 'mutation');
   const lina = await open(browser, 'lina', `/invite/${made.id}`);
-  await expect(heading(lina, 'This invitation can’t be opened')).toBeVisible();
-  await expect(lina.getByText('You’ve been invited')).toHaveCount(0);
+  await expect(heading(lina, /^This invitation\s+can’t be opened$/)).toBeVisible();
+  await expect(lina.getByText(/^You’re invited/)).toHaveCount(0);
   await expect(lina).not.toHaveTitle(/invited/);
-  await lina.getByRole('button', { name: 'Go to Almodeer' }).click();
+  // They are told which account they are in, since the link may be for another.
+  await expect(lina.getByText('You are signed in as')).toBeVisible();
+  await expect(lina.getByText(USERS.lina.email)).toBeVisible();
+  await lina.getByRole('link', { name: 'Go to Almodeer' }).click();
   await expect(lina).not.toHaveURL(/invite/);
   await lina.context().close();
 

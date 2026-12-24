@@ -56,6 +56,40 @@ export interface ChainProps {
   onList: () => void;
 }
 
+/** A thing past its date, as `Lates` draws it. */
+export interface PastDue {
+  id: string;
+  name: string;
+  /** Whose it is; the first of them, where it is several people's. */
+  who: Person | null;
+  /** What stands under its name: whose it is, its date, how much is done. */
+  facts: readonly string[];
+  due: Day;
+  /** What would move it, in words; `mine` where it can be asked for, and doesn't wait for something else. */
+  moves: { words: string; mine: boolean } | null;
+  open: Press;
+}
+
+/** `Lates`: everything past its date against one line for today. In the order of what each holds up, never of its days. */
+export interface LatesProps {
+  today: Day;
+  /** What its rows are, for a screen reader. */
+  label: string;
+  /** The rows, and headings over those that follow. */
+  rows: readonly (PastDue | { head: string; words: string })[];
+  /** Opens the list, from the line that says how many rows were left out. */
+  onList: () => void;
+}
+
+/** `Months`: every commitment as a stone in its month. */
+export interface MonthsProps {
+  today: Day;
+  said: string;
+  items: readonly { on: Day; state: StoneState }[];
+  /** The days the contract gives, by their month: "15 or 22 Jun", and what they are for a screen reader. */
+  contract: ReadonlyMap<string, { words: string; heard: string }>;
+}
+
 /** A commitment that waits, by name, as the list has it. */
 export interface Waiting {
   id: string;
@@ -171,6 +205,8 @@ export interface TwoWaitsProps {
     source?: ReactNode;
     /** Lived through, so it is a bar and not ticks. */
     past?: boolean;
+    /** How many of the days it has grown by, and the words after them: "5 more". */
+    more?: { days: number; words: string };
   }[];
 }
 
@@ -358,4 +394,41 @@ export interface RatingSquareProps {
   value: Rating;
   /** Left out, the rating can be read and not changed. */
   onChange?: (value: Rating) => void;
+}
+
+/** What has been said of a rating so far. */
+export type RatingSoFar = { [K in keyof Rating]: Grade | null };
+
+/** `RatingPick`: the same square where nothing is rated yet, with two lists that say the words. */
+export interface RatingPickProps {
+  value: RatingSoFar;
+  onChange: (value: RatingSoFar) => void;
+  /** Why both are needed, once one is missing. */
+  error?: string | null;
+}
+
+/** `Silence`: a tick for each day since somebody's last word, up to today at the end of the room. */
+export interface SilenceProps {
+  days: number;
+  /** What a screen reader hears for it. */
+  said: string;
+  /** There is no column whose edge is today: the days start at the reading side, with a line of today after them. */
+  own?: boolean;
+}
+
+/** Someone with a place: 1 to 3 for how much they can move the project and how much they care about it. */
+export interface StandingOne {
+  id: string;
+  who: Person;
+  influence: 1 | 2 | 3;
+  interest: 1 | 2 | 3;
+  open: Press;
+}
+
+/** `Standing`: everybody by influence and interest, each part of it being one way to deal with someone. */
+export interface StandingProps {
+  said: string;
+  people: readonly StandingOne[];
+  /** The names of the four ways, and of what grows upwards and along. */
+  words: Record<'manage_closely' | 'keep_satisfied' | 'keep_informed' | 'watch' | 'influence' | 'interest', string>;
 }

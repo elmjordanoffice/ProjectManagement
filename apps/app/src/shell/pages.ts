@@ -25,7 +25,59 @@ export interface PageNeeds {
 const manages = ({ role }: Reader) => managesRegisters(role);
 /** The plan is read by whoever is in the project's work. */
 const plan = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.plan.get.queryOptions({ projectId })] : []);
-const commitments = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.commitments.list.queryOptions({ projectId })] : []);
+/** The team's commitments, or the two sides' for a client's or a vendor's representative. */
+const commitments = (t: Trpc, { projectId, role }: Reader) => {
+  if (role && PLAN_ROLES.includes(role)) return [t.commitments.list.queryOptions({ projectId })];
+  return role === 'client_rep' || role === 'vendor_rep' ? [t.commitments.party.queryOptions({ projectId })] : [];
+};
+const log = (t: Trpc, reader: Reader) => (manages(reader) ? [t.registers.entries.queryOptions({ projectId: reader.projectId, view: 'raid' }), t.registerPages.links.queryOptions({ projectId: reader.projectId })] : []);
+const room = (t: Trpc, reader: Reader) => (manages(reader) ? [t.rehearsal.get.queryOptions({ projectId: reader.projectId, rehearsalId: null })] : []);
+/** What stands over the rows of Plan's home, which wait for it. */
+const planHome = (t: Trpc, reader: Reader) => {
+  const of = { projectId: reader.projectId };
+  if (reader.role === 'client_rep' || reader.role === 'vendor_rep') return [t.commitments.party.queryOptions(of)];
+  return [
+    t.projects.people.queryOptions(of),
+    ...(plan(t, reader).length ? [t.plan.get.queryOptions(of), t.status.read.queryOptions(of), t.since.list.queryOptions({ ...of, space: 'plan' })] : [t.projects.get.queryOptions(of)]),
+    ...(manages(reader) ? [t.drafting.state.queryOptions(of), t.gaps.list.queryOptions(of), t.registers.proposals.queryOptions(of), t.dates.comingUp.queryOptions(of)] : []),
+  ];
+};
+/** Everything the managers' Stakeholders waits for before it is drawn. */
+const stakes = (t: Trpc, reader: Reader) => {
+  const of = { projectId: reader.projectId };
+  if (!manages(reader)) return [];
+  return [
+    t.stakeholders.list.queryOptions(of),
+    t.communication.items.queryOptions(of),
+    t.projects.people.queryOptions(of),
+    t.registerPages.messageDates.queryOptions(of),
+    t.gaps.list.queryOptions(of),
+    t.reports.rules.queryOptions(of),
+    t.notHeard.lastWords.queryOptions(of),
+    t.matters.questions.queryOptions(of),
+  ];
+};
+/** Who is on the project, and for whoever runs it the open invitations and the plan that everybody's weeks are read against. */
+const team = (t: Trpc, reader: Reader) => {
+  const of = { projectId: reader.projectId };
+  return [t.projects.people.queryOptions(of), t.projects.get.queryOptions(of), ...(manages(reader) ? [t.invitations.list.queryOptions(of), t.plan.get.queryOptions(of)] : [])];
+};
+const duties = (t: Trpc, reader: Reader) => {
+  const of = { projectId: reader.projectId };
+  return [...team(t, reader), ...(manages(reader) ? [t.matrix.letters.queryOptions(of), t.registerPages.deliverables.queryOptions(of), t.gaps.list.queryOptions(of), t.commitments.list.queryOptions(of)] : [])];
+};
+/** A party's page: its people and what is owed both ways, and for the managers what was last heard from it. */
+const party = (t: Trpc, reader: Reader) => {
+  if (!reader.role || !PLAN_ROLES.includes(reader.role)) return [];
+  const of = { projectId: reader.projectId };
+  return [
+    t.projects.people.queryOptions(of),
+    t.projects.get.queryOptions(of),
+    t.plan.get.queryOptions(of),
+    t.commitments.list.queryOptions(of),
+    ...(manages(reader) ? [t.invitations.list.queryOptions(of), t.notHeard.lastWords.queryOptions(of), t.briefs.forCall.queryOptions(of), t.projects.documents.queryOptions(of)] : []),
+  ];
+};
 const decisions = (t: Trpc, { projectId, role }: Reader) => (role && PLAN_ROLES.includes(role) ? [t.decisions.list.queryOptions({ projectId })] : []);
 
 export const PAGES: Readonly<Record<string, PageNeeds>> = {
@@ -36,7 +88,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/today/review/[id]': { code: () => import('../../app/(app)/today/review/[id]') },
   '/sponsor': { code: () => import('../../app/(app)/sponsor'), asks: (t, { projectId }) => [t.sponsor.home.queryOptions({ projectId })] },
 
-  '/plan': { code: () => import('../../app/(app)/plan/index') },
+  '/plan': { code: () => import('../../app/(app)/plan/index'), asks: planHome },
   '/plan/contract': { code: () => import('../../app/(app)/plan/contract'), asks: (t, reader) => (manages(reader) ? [t.dates.view.queryOptions({ projectId: reader.projectId })] : []) },
   '/plan/scope': { code: () => import('../../app/(app)/plan/scope') },
   '/plan/scope/benefits/[id]': { code: () => import('../../app/(app)/plan/scope/benefits/[id]') },
@@ -54,19 +106,23 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/plan/backlog': { code: () => import('../../app/(app)/plan/backlog') },
   '/plan/backlog/releases/[number]': { code: () => import('../../app/(app)/plan/backlog/releases/[number]') },
   '/plan/budget': { code: () => import('../../app/(app)/plan/budget'), asks: (t, reader) => (manages(reader) ? [t.budget.page.queryOptions({ projectId: reader.projectId })] : []) },
-  '/plan/stakeholders': { code: () => import('../../app/(app)/plan/stakeholders'), asks: (t, reader) => (manages(reader) ? [t.stakeholders.list.queryOptions({ projectId: reader.projectId })] : []) },
-  '/plan/team': { code: () => import('../../app/(app)/plan/team'), asks: (t, { projectId }) => [t.projects.people.queryOptions({ projectId })] },
-  '/plan/team/[partyId]': { code: () => import('../../app/(app)/plan/team/[partyId]') },
-  '/plan/risks': { code: () => import('../../app/(app)/plan/risks'), asks: (t, reader) => (manages(reader) ? [t.registers.entries.queryOptions({ projectId: reader.projectId, view: 'risks' })] : []) },
-  '/plan/rehearsal': { code: () => import('../../app/(app)/plan/rehearsal/index') },
+  '/plan/stakeholders': { code: () => import('../../app/(app)/plan/stakeholders'), asks: stakes },
+  '/plan/stakeholders/table': { code: () => import('../../app/(app)/plan/stakeholders/table'), asks: stakes },
+  '/plan/team': { code: () => import('../../app/(app)/plan/team'), asks: team },
+  '/plan/team/table': { code: () => import('../../app/(app)/plan/team/table'), asks: duties },
+  '/plan/team/[partyId]': { code: () => import('../../app/(app)/plan/team/[partyId]'), asks: party },
+  '/plan/risks': { code: () => import('../../app/(app)/plan/risks'), asks: log },
+  '/plan/risks/table': { code: () => import('../../app/(app)/plan/risks/table'), asks: log },
+  '/plan/rehearsal': { code: () => import('../../app/(app)/plan/rehearsal/index'), asks: room },
   '/plan/rehearsal/[id]': { code: () => import('../../app/(app)/plan/rehearsal/[id]') },
   '/plan/decisions': { code: () => import('../../app/(app)/plan/decisions'), asks: decisions },
+  '/plan/decisions/table': { code: () => import('../../app/(app)/plan/decisions/table'), asks: decisions },
   '/plan/decisions/[id]': { code: () => import('../../app/(app)/plan/decisions/[id]') },
   '/plan/what-if': { code: () => import('../../app/(app)/plan/what-if/index'), asks: (t, reader) => (manages(reader) ? [t.whatIf.dates.queryOptions({ projectId: reader.projectId }), t.whatIf.get.queryOptions({ projectId: reader.projectId, id: null })] : []) },
   '/plan/what-if/compare': { code: () => import('../../app/(app)/plan/what-if/compare') },
   '/plan/what-if/[scenario]': { code: () => import('../../app/(app)/plan/what-if/[scenario]') },
 
-  '/run': { code: () => import('../../app/(app)/run/index') },
+  '/run': { code: () => import('../../app/(app)/run/index'), asks: (t, reader) => (reader.role && PLAN_ROLES.includes(reader.role) ? [...commitments(t, reader), ...plan(t, reader)] : []) },
   '/run/tasks': { code: () => import('../../app/(app)/run/tasks'), asks: plan },
   '/run/commitments': { code: () => import('../../app/(app)/run/commitments'), asks: commitments },
   '/run/decisions': { code: () => import('../../app/(app)/run/decisions/index'), asks: decisions },

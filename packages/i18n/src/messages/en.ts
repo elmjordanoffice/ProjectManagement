@@ -23,6 +23,7 @@ import { whatIfEn } from './whatIfEn';
 import { notHeardEn, privateReviewEn } from './foresightBEn';
 import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
+import { exportPanelEn } from './exportPanelEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
 import { allDayEn } from './allDayEn';
@@ -37,6 +38,8 @@ import { shellEn } from './shellEn';
 import { troubleEn } from './troubleEn';
 import { conversationEn } from './conversationEn';
 import { conversationRecordsEn } from './conversationRecordsEn';
+import { contractPageEn } from './contractPageEn';
+import { questionEn } from './questionEn';
 import { feelEn } from './feelEn';
 
 const plural = (p: Plural): Plural => p;
@@ -147,15 +150,7 @@ export const en = {
     notLinked: 'This email address already has an account here, opened with a different sign-in. Sign in the way you did before.',
   },
   overview: {
-    /**
-     * Their side's work that earlier work holds up: what it waits for, by the names their own page already
-     * lists, and that nothing is asked of them. Never that it is late.
-     */
-    guestWaitsForOne: '{name} waits for one piece from the project team: {pieces}.',
-    guestWaitsForTwo: '{name} waits for two pieces from the project team: {pieces}.',
-    guestWaitsForMany: plural({ other: '{name} waits for {count} pieces from the project team: {pieces}.' }),
-    /** Where some of the pieces are their own side's, or are not on their page: "the project team" stands for those in the list. */
-    guestWaitsFor: '{name} waits for {pieces}.',
+    /** Of their side's work that can't start before something of ours. */
     guestNothingYet: 'Nothing is needed from you yet.',
     noProjectsTitle: 'No projects yet',
     noProjectsBody: 'Projects you’re invited to appear here. Every project starts from its contract.',
@@ -166,25 +161,6 @@ export const en = {
    * and 12), as the spaces and the stand-up say it: the one button on each card, and the visuals' titles.
    */
   todayScreen: {
-    /** The work bar's title: how many of the commitments planned to have started by now are late and at risk. */
-    work: {
-      of: plural({ one: 'Of the 1 commitment planned to have started by now, {parts}.', other: 'Of the {count} commitments planned to have started by now, {parts}.' }),
-      one: {
-        late: 'The one commitment planned to have started by now is late.',
-        atRisk: 'The one commitment planned to have started by now is at risk.',
-        onTrack: 'The one commitment planned to have started by now is on track.',
-      },
-      late: plural({ one: '1 is late', other: '{count} are late' }),
-      atRisk: plural({ one: '1 is at risk', other: '{count} are at risk' }),
-      lateAndRisk: plural({ one: '{late} and 1 at risk', other: '{late} and {count} at risk' }),
-      onTrack: plural({ one: '1 is on track and none is late or at risk', other: '{count} are on track and none is late or at risk' }),
-      allDone: plural({ one: 'The one commitment is done.', other: 'All {count} commitments are done.' }),
-      startedDone: plural({ one: 'The one that has started is done.', other: 'The {count} that have started are done.' }),
-      /** Those at risk that the plan starts later, said on their own: they are not among the ones planned to have started. */
-      ahead: plural({ one: '1 more, not due to start yet, is at risk.', other: '{count} more, not due to start yet, are at risk.' }),
-    },
-    nothingStarted: 'No commitment has started yet; the first starts on {date}.',
-    noCommitments: 'No commitment has started yet.',
     /** The milestone track's title when no milestone carries the contract's date; `expected` comes with what it rests on. Otherwise it is the project's finish (finishWords.ts). */
     trackNext: 'The next milestone is {name}: {expected}.',
     trackEmpty: 'Add a milestone to see the timeline.',
@@ -226,28 +202,14 @@ export const en = {
     }),
     planTeamNoDate: plural({ one: '1 person from {parties} is on the team.', other: '{count} people from {parties} are on the team.' }),
     parties: plural({ one: '1 party', other: '{count} parties' }),
-    /** Run's sentence for those who read the work bar: the work bar's title, then the people waiting on the reader's own late or at-risk commitments. */
-    runWaiting: plural({ one: '{sentence}, and 1 person is waiting on you.', other: '{sentence}, and {count} people are waiting on you.' }),
   },
   commitments: {
     title: 'Commitments',
-    /** The compact header's counts (UX-62): "24 open · 5 late · 3 at risk", and the same two of one person's on the people view. */
-    openCount: plural({ one: '1 open', other: '{count} open' }),
-    lateCount: plural({ one: '1 late', other: '{count} late' }),
-    riskCount: plural({ one: '1 at risk', other: '{count} at risk' }),
-    /** "Holding others up" says what the view shows, where "Blocked chains" needed explaining (UX-56). */
-    tabs: { chains: 'Holding others up', list: 'List', people: 'Who waits on whom' },
-    /** What the List view is for, beside the same tasks on the Project plan and All tasks. */
-    listIntro: 'Each task someone owes, with how sure its owners are and who waits on it.',
     /** For the sponsor, whose rows give dated reasons alone. */
     listIntroDated: 'Each task someone owes, when it is due, and what may delay it.',
-    /** The headings of the list as a table on a wide screen (UX-48). */
-    columns: { commitment: 'Commitment', owner: 'Owner', owedTo: 'Owed to', due: 'Due', why: 'Why late or at risk', confidence: 'Confidence' },
     noCheckin: 'No check-in yet',
     /** Nobody who owns it can sign in, so no answer is awaited; the managers record what they are told. */
     noAccount: 'No account',
-    noAccountCheckin: 'No account, so no check-in.',
-    noAccountRecord: 'No account, so no check-in. Record what they tell you.',
     checkedOn: 'Checked in {date}',
     due: 'Due {date}',
     /** On a client's or vendor's page: the date first agreed in our plan, not the contract's. "Due" there is the contract's alone, and "planned" is the plan's present date everywhere. */
@@ -263,37 +225,16 @@ export const en = {
     finishesIf: 'If the rest goes to plan, {date}',
     finishWasPlanned: 'It was planned for {date} and is not done.',
     overdue: 'Late',
-    raisedOn: 'Raised by {name} on {date}',
     othersWait: 'Others wait on this',
-    waitingOn: 'Waiting on it: {names}',
-    managerWaits: 'Waiting on it: {name} (project manager)',
     owedTo: 'Owed to {party}',
-    downstream: plural({ one: '1 commitment waits on this', other: '{count} commitments wait on this' }),
-    moreFurther: plural({ one: 'And 1 more further on', other: 'And {count} more further on' }),
-    chainLabel: 'Held up by {names}',
-    /** A chain's sentence, above its avatars: what holds it up and how much waits on it. */
-    chainHoldsUp: plural({ one: '{name} holds up 1 commitment.', other: '{name} holds up {count} commitments.' }),
-    chainsHoldUp: plural({ one: '{names} hold up 1 commitment.', other: '{names} hold up {count} commitments.' }),
-    noChainsTitle: 'Nothing is holding others up',
-    noChainsBody: 'When a commitment that is late or at risk holds up others, it appears here with what waits on it.',
-    noneTitle: 'No commitments yet',
-    noneBody: 'Every task in the Schedule with someone assigned is a commitment. Assign people to tasks and they appear here.',
-    noMatchTitle: 'Nothing matches',
-    noMatchBody: 'Try another filter.',
-    peopleIntro: 'Who waits on whom, from the links in the Schedule.',
-    owes: plural({ one: '1 open commitment', other: '{count} open commitments' }),
-    waitsOnPeople: 'Waits on {names}',
     waitedOnBy: 'Waited on by {names}',
-    nobodyWaits: 'Nobody waits on them through the plan.',
-    waitsOnNobody: 'Waits on nobody.',
-    partySubtitle: 'What your side owes the project team, what is owed to your side, and what your people wait on.',
-    partyGroups: { owes: 'What your side owes', owed: 'What is owed to your side', waits_on: 'What your people wait on' },
-    partyEmptyTitle: 'Nothing between your side and the team yet',
+    partyGroups: { owes: 'What your side owes', owed: 'What is owed to your side' },
     partyEmptyBody: 'Commitments your people owe, or that are owed to your organisation, appear here.',
     /** How the commitments on a client's or vendor's page wait on one another; only rows on their page are named. */
-    linkWaitsOn: 'Waits on: {items}',
-    linkWaitsOnYours: 'Waits on your {items}',
+    linkWaitsOnYours: 'After your part: {items}',
+    /** What comes after their own piece: held up by it once it is late, and only waiting its turn before that. */
     linkHoldsUp: 'Holds up: {items}',
+    linkWaitsForThis: 'Waits for this: {items}',
     linkOverdue: '{name} (late)',
     linkDue: '{name} (due {date})',
     linkDelivered: '{name} (delivered on {date})',
@@ -304,14 +245,9 @@ export const en = {
     partyNothing: {
       owes: 'Nothing is owed by {party} in the plan yet.',
       owed: 'Nothing is owed to {party} in the plan yet.',
-      waits_on: 'Nothing in the plan is holding up {party} yet.',
     },
-    /** Beside something owed to a client or vendor that nobody is assigned to. */
-    noOneOwns: 'No one owns it yet',
     yourSide: 'your side',
     percentDone: '{percent} done',
-    hiddenTitle: 'Commitments are for the project team',
-    hiddenBody: 'Your role on this project does not include commitments. Ask the project manager if you need to see them.',
     howSure: 'How sure are you it lands by {date}?',
     howSureFor: 'How sure is {name} it lands by {date}?',
     tapToSave: 'One tap saves it.',
@@ -321,7 +257,6 @@ export const en = {
     thanks: 'Thank you for saying so early. {name} will see it.',
     thanksManager: 'Thank you for saying so early.',
     recordFor: 'Record an update for {name}',
-    recordedBy: 'Recorded by {name}',
     doneSoFar: 'Done so far',
     lower: 'Lower to {percent}',
     raise: 'Raise to {percent}',
@@ -333,16 +268,10 @@ export const en = {
     setAside: 'Set aside',
     setAsideDone: 'Set aside. It will not come back for the same comments.',
     noteLabel: 'Progress note',
-    historyTitle: 'Check-ins',
     noHistory: 'No check-ins yet.',
     fromDraft: 'Drafted by Deputy, confirmed before saving',
-    owedToLabel: 'Owed to',
-    owedToTeam: 'The project team',
-    owedToHelp: 'Choose a party outside the team when it is owed this, such as the client for a milestone.',
-    sectionTitle: 'Commitment',
     ownerSays: '{level}, said on {date}',
     outOfDate: 'Out of date',
-    outOfDateLabel: 'Owner said {level} on {date}, before it was due: out of date',
     expected: 'Expected {date}',
     youSaid: 'You said {level} on {date}',
     whenLand: 'When will it land?',
@@ -354,11 +283,6 @@ export const en = {
     expectedSaved: 'Saved: expected {date}. {name} will see it.',
     expectedSavedManager: 'Saved: expected {date}.',
     expectedPast: 'Choose today or a later day.',
-    useExpected: 'Use {date} in the plan',
-    usedExpected: 'The plan now finishes it {date}.',
-    /** A commitment's chain in its panel, each direction under its own heading. */
-    chainBefore: 'What it waits on',
-    chainAfter: 'What waits on it',
     /** The percent is saved only with a confidence, so once it changes the check-in says so (UX-05). */
     tapToSavePercent: 'Tap how sure you are to save {percent}.',
     tapToSaveMark: 'Tap to save',
@@ -373,13 +297,11 @@ export const en = {
     /** When the manager records what someone without an account told them (UX-26). */
     tapToRecord: 'One tap records it for {name}.',
     savedFor: 'Saved for {name}: {level}, as told to you today.',
-    toldTo: 'Checked in {date}, as told to {name}',
     /** A client's or vendor's one line when they lower their confidence (UX-57). */
     whatHelps: 'What would help? (optional)',
     whatHelpsFor: '{name} will see it beside your check-in.',
     whatHelpsForManager: 'The project manager will see it beside your check-in.',
     yourNote: 'Your note: “{note}”',
-    ownerNote: '{name}: “{note}”',
   },
   confidence: { sure: 'Sure', likely: 'Likely', at_risk: 'At risk', will_miss: 'Will miss' },
   /** Why a commitment is late or at risk, worded with the rest of these rules (troubleWords.ts). */
@@ -479,45 +401,7 @@ export const en = {
   team: {
     title: 'Team and roles',
     intro: 'Everyone on the project, by party.',
-    count: plural({ one: '1 person', other: '{count} people' }),
-    parties: plural({ one: '1 party', other: '{count} parties' }),
     invite: 'Invite someone',
-    noAccount: 'No account yet',
-    /** Party labels for a client or vendor representative, who reads the project from their own side. */
-    guestKinds: { internal: 'Project team', own: 'Your organisation' },
-    you: 'You',
-    emptyParty: 'No one from this party yet.',
-    pendingTitle: 'Waiting to accept',
-    expires: 'Expires {date}',
-    copyLink: 'Copy link',
-    linkCopied: 'Link copied. Send it to them yourself.',
-    withdraw: 'Withdraw',
-    withdrawTitle: 'Withdraw the invitation to {email}?',
-    withdrawBody: 'The link will stop working.',
-    withdrawn: 'Invitation withdrawn.',
-    /** The page's answer, above the people as avatars by party: "11 people in 3 parties." */
-    sentence: '{people} in {parties}.',
-    /** The people as avatars, and one tap deeper the list with their roles and accounts. */
-    showList: 'Show as a list',
-    showAvatars: 'Show as avatars',
-  },
-  invite: {
-    title: 'Invite someone',
-    body: 'They’ll see the project according to their role. Almodeer doesn’t send email yet: you’ll get a link to send yourself.',
-    email: 'Email address',
-    emailHelp: 'The address they sign in with.',
-    role: 'Role on the project',
-    party: 'On behalf of',
-    partyHelp: 'Representatives see only what is shared with their organisation.',
-    submit: 'Create invitation',
-    readyTitle: 'Invitation ready',
-    readyBody: 'Send this link to {email}. It works for 14 days.',
-    invalidEmail: 'Enter an email address, like name@company.com.',
-    alreadyMember: 'This person is already on the project.',
-    alreadyInvited: 'This person already has an invitation waiting.',
-    chooseParty: 'Choose the organisation they represent.',
-    /** A guest of the organisation invited with a role on our side by someone who can't make them a member. */
-    guestNeedsParty: 'This person is a guest from another organisation. Invite them as an observer or a representative, or ask an administrator to make them a member.',
   },
   deputy: {
     title: 'Deputy',
@@ -1765,9 +1649,7 @@ export const en = {
     /** The one fixed rule, said under the risk map (section 6.2). */
     riskRule: 'A risk needs attention when one of its likelihood and impact is high and the other at least medium, when it has no owner or no response, or when it is past its review date.',
     /** After the rule, for the managers, who read the gaps. */
-    riskRuleGaps: 'A risk with no review date is listed under the gaps.',
     ratedOnThree: 'Rated on three levels',
-    rateOnFive: 'Rate on five points',
     /** Drafts and proposed changes, the managers' alone (section 8). */
     drafts: {
       title: 'Drafts to confirm',
@@ -1994,8 +1876,6 @@ export const en = {
       },
       empty: 'No risk confirmed yet.',
       emptyHow: 'Risks appear here once a manager adds or confirms one.',
-      cellTitle: plural({ one: '1 risk in this cell', other: '{count} risks in this cell' }),
-      showEvery: 'Show every risk',
       line: '{likelihood} · {impact}',
       unrated: 'Not rated yet',
     },
@@ -2005,27 +1885,15 @@ export const en = {
       none: 'No entry needs attention.',
       empty: 'No entry confirmed yet.',
       emptyHow: 'Entries appear here once a manager adds or confirms one.',
-      emptyHowKinds: {
-        issues: 'Issues appear here once a manager adds or confirms one.',
-        assumptions: 'Assumptions appear here once a manager adds or confirms one.',
-        dependencies: 'Dependencies appear here once a manager adds or confirms one.',
-      },
       bar: '{kind} {count}',
       late: 'Late {count}',
       attention: 'Needs attention {count}',
       rest: 'The rest {count}',
-      barName: '{kind}: {count} in all, {late} late, {attention} needing attention otherwise',
-      partName: '{kind}, {part}',
       issues: plural({ one: '1 open issue', other: '{count} open issues' }),
       issuesOne: '1 open issue, not past its date.',
       issuesOneLate: '1 open issue, past its date.',
       issuesNone: 'The issue log has no open issue.',
       issuesEmpty: 'No issue recorded yet.',
-      /** For the managers, over a log with nothing confirmed: the drafts listed below it, and what the contract reading found. */
-      noneConfirmed: { issues: 'No issue confirmed yet: {what}.', assumptions: 'No assumption confirmed yet: {what}.', dependencies: 'No dependency confirmed yet: {what}.' },
-      drafted: plural({ one: '1 drafted for you to check', other: '{count} drafted for you to check' }),
-      found: plural({ one: '1 found in the contract', other: '{count} found in the contract' }),
-      draftedAndFound: '{drafted}, and {found}',
       assumptions: plural({ one: '1 assumption not yet verified', other: '{count} assumptions not yet verified' }),
       assumptionsOne: '1 assumption not yet verified, not past its date.',
       assumptionsOneLate: '1 assumption not yet verified, past its date.',
@@ -2059,13 +1927,7 @@ export const en = {
       openLine: '{open}.',
       openLateLine: '{open}, {late}.',
       dot: '{label}, {date}: {state}',
-      dotLate: 'late',
-      dotVerified: 'verified',
-      dotOpen: 'open',
-      dotAsks: 'the work that rests on it is done, did it hold?',
-      fromReading: 'From the contract reading',
       fromContract: 'From the contract',
-      noContractDate: 'No date in the contract yet',
       marks: { done: 'Done', not_needed: 'Not needed' },
       /** Beside the assumption log's date line: the open assumptions with no date to verify them by. */
       undated: 'No verify-by date',
@@ -2133,26 +1995,12 @@ export const en = {
       none: 'Nobody needs managing closely.',
       lessEngaged: plural({ one: '1 of them is less engaged than needed.', other: '{count} of them are less engaged than needed.' }),
       empty: 'Set influence and interest to place people on the map.',
-      noRows: 'No stakeholder is recorded yet.',
-      notOnMap: 'Not on the map',
-      notOnMapHow: 'Our side’s people, until a manager rates their influence and interest.',
       quarters: { manage_closely: 'Manage closely', keep_satisfied: 'Keep satisfied', keep_informed: 'Keep informed', watch: 'Watch' },
-      quarterCount: plural({ one: '{quarter}: 1 person', other: '{quarter}: {count} people' }),
       influence: 'Influence',
       interest: 'Interest',
-      lessEngagedMark: 'Less engaged than needed',
       person: '{name}, {quarter}',
-      group: 'Group',
       attitudes: { supportive: 'Supportive', neutral: 'Neutral', opposed: 'Opposed', unknown: 'Not known' },
-      assess: 'Assess',
-      assessTitle: 'Assessment of {name}',
-      assessed: 'Assessment saved.',
-      assessment: 'Assessment, for the managers only',
       assessedBy: '{name}, {date}',
-      noAssessment: 'Not assessed yet',
-      rate: 'Influence and interest',
-      rated: 'Saved.',
-      managersOnly: 'Internal: managers only',
     },
     /** Stakeholders → Communication plan (section 6.8). */
     communication: {
@@ -2170,14 +2018,9 @@ export const en = {
       /** With no next date worked out, the messages that go out on a rhythm. */
       regularTitle: plural({ one: '{what}, {rhythm}.', other: '{count} messages go out regularly, such as {what}, {rhythm}.' }),
       every: { day: plural({ one: 'every day', other: 'every {count} days' }), week: plural({ one: 'every week', other: 'every {count} weeks' }), month: plural({ one: 'every month', other: 'every {count} months' }) },
-      undated: 'Not dated yet',
-      /** Beside the lanes: the messages with neither a date nor a rhythm, such as a notice on an event. */
-      noDate: 'No date',
-      mark: '{what}, {audience}, {date}',
       kinds: { report: 'Report', meeting: 'Meeting', message: 'Message' },
       notice: 'Notice',
       languages: { en: 'English', ar: 'Arabic' },
-      noAudience: 'No audience yet',
     },
     /** Team and roles → Responsibilities (section 6.1). */
     matrix: {
@@ -2186,19 +2029,8 @@ export const en = {
       noneNamed: plural({ one: 'No one is named accountable yet for the deliverable.', other: 'No one is named accountable yet for the {count} deliverables.' }),
       sentence: plural({ one: '1 deliverable needs one person accountable.', other: '{count} deliverables need one person accountable.' }),
       empty: 'No deliverable is confirmed yet.',
-      noAccountable: 'No one accountable',
-      twoAccountable: 'Two accountable',
-      consulted: 'Consulted: {count}',
-      informed: 'Informed: {count}',
-      cell: '{subject}, {person}: {letter}',
-      cellEmpty: '{subject}, {person}: no letter',
-      pick: 'Letter for {person} on {subject}',
-      clear: 'No letter',
-      party: 'Party',
-      saved: 'Saved.',
       activity: 'Activity',
       task: 'Task',
-      key: 'R does the work, A answers for it, C is asked, I is told. The accountable cell is outlined.',
     },
     /** Exports (section 14). */
     exports: {
@@ -2447,6 +2279,11 @@ export const en = {
       choose: 'Open the highlighted result',
       range: 'Choose every task between two, on All tasks',
       toggle: 'Choose one more task, or leave it out',
+      tables: 'Tables',
+      along: 'Move along a row',
+      openRow: 'Open a row, or change a cell',
+      rename: 'Change what a row is called',
+      chooseRow: 'Choose a row',
       or: 'or',
       click: 'Click',
     },
@@ -2485,40 +2322,6 @@ export const en = {
       /** The parts of the work bar a list was opened from: it keeps the commitments that part counts. */
       workPart: 'Work bar: {parts}',
       parts: { done: 'Done', onTrack: 'On track', late: 'Late', atRisk: 'At risk' },
-    },
-    person: {
-      role: 'Role',
-      party: 'Party',
-      email: 'Email',
-      noEmail: 'No email address recorded.',
-      copyEmail: 'Copy the email address',
-      emailCopied: 'Email address copied.',
-      account: 'Account',
-      hasAccount: 'Has an account',
-      invited: 'Invited. The link expires {date}.',
-      tasks: 'Open tasks',
-      noTasks: 'No open tasks.',
-      owes: 'What {name} owes',
-      noOwes: 'No open commitment.',
-      waitsOn: 'What {name} waits on',
-      noWaitsOn: 'Nothing open holds up their work.',
-      weeks: 'The next eight weeks',
-      weeksHelp: 'Days of work planned against the days they can work.',
-      days: plural({ one: '{planned} of 1 day', other: '{planned} of {count} days' }),
-      gone: 'This person is no longer on the project.',
-    },
-    party: {
-      open: 'Open {party}',
-      intro: 'Everything between {party} and the project in one place.',
-      theyOwe: 'What they owe us',
-      weOwe: 'What we owe them',
-      people: 'Their people',
-      documents: 'Documents shared with them',
-      noDocuments: 'No document is shared with them.',
-      gone: 'This party is no longer on the project.',
-      goneBody: 'Team shows everyone on the project now.',
-      hiddenTitle: 'Not shared with you',
-      hiddenBody: 'A party’s page shows what they owe and are owed in the Schedule, so it is for those who see the plan.',
     },
     byParty: {
       tab: 'By party',
@@ -2598,18 +2401,6 @@ export const en = {
       more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
       fewer: 'Show fewer',
     },
-    workBar: {
-      done: 'Done {count}',
-      onTrack: 'On track {count}',
-      trouble: '{late} late, {atRisk} at risk',
-      /** The late and the at-risk part, each named for screen readers and on hover. */
-      latePart: 'Late {count}',
-      atRiskPart: 'At risk {count}',
-      later: plural({ one: '1 starts later', other: '{count} start later' }),
-      summary: 'Done {done}, on track {onTrack}, late {late}, at risk {atRisk}.',
-      summaryLater: plural({ one: '1 starts later.', other: '{count} start later.' }),
-      empty: 'No commitment has started yet. The bar fills as work starts.',
-    },
     milestones: {
       contract: 'Contract date · {date}',
       contractClause: 'Contract date · {date} · {clause}',
@@ -2685,6 +2476,7 @@ export const en = {
     },
   },
   money: moneyEn,
+  exportPanel: exportPanelEn,
   reporting: reportingEn,
   reportFiles: reportFilesEn,
   customReports: customReportsEn,
@@ -2722,6 +2514,8 @@ export const en = {
   ...shellEn,
   conversation: conversationEn,
   conversationRecords: conversationRecordsEn,
+  contractPage: contractPageEn,
+  openQuestion: questionEn,
   feel: feelEn,
 };
 

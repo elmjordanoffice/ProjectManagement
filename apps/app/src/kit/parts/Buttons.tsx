@@ -15,8 +15,8 @@ import { Words, type TextNode } from '../Words';
 import type { ActProps, DoneProps, GoProps, SecondProps } from './contract';
 import { usePlace } from './landing';
 
-/** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. In a `centred` line its words are at the middle of what is pressed, too. */
-const Beside = createContext<boolean | 'centred'>(false);
+/** Whether these actions stand beside each other. Each is then on the middle of their line; alone in a column, it is as wide as its words. In a `centred` line its words are at the middle of what is pressed, too, and at a row's `end` they end where the row does. */
+const Beside = createContext<boolean | 'centred' | 'end'>(false);
 
 /** Whether these parts stand in the panel. */
 export const InPanel = createContext(false);
@@ -114,7 +114,7 @@ function Button({ look, children, wide = false, waiting = false, notYet, missing
   );
   if (!notYet) return button;
   return (
-    <View style={across ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6 }}>
+    <View style={across ? { gap: 8, maxWidth: '100%' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, maxWidth: '100%' }}>
       {button}
       <Words as="note" tone="mute" id={why} align={across ? 'center' : 'start'} style={{ flexShrink: 1 }}>
         {notYet}
@@ -155,7 +155,7 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
       aria-expanded={opens?.open}
       {...domProps({ 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
       {...(on === undefined ? null : pressedIn(on))}
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside ? 'auto' : 'flex-start', zIndex: 2 }}
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: beside === 'centred' ? 'center' : beside === 'end' ? 'flex-end' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
         <>
@@ -192,6 +192,13 @@ export function Acts({ centred = false, children }: { centred?: boolean; childre
     </View>
   );
 }
+
+/** An action at the end of a row, whose words end where the row does, however short they are. */
+export const AtEnd = ({ children }: { children: ReactNode }) => (
+  <View style={{ alignItems: 'flex-end', maxWidth: '100%' }}>
+    <Beside.Provider value="end">{children}</Beside.Provider>
+  </View>
+);
 
 /** What a press did, in the place of the button, with the way back. The keyboard lands on the words, which reads them. */
 export function Done({ words, undo, landing }: DoneProps) {

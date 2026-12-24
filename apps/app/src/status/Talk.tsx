@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { commentMeta, commentReaders, interpolate } from '@almodeer/i18n';
 import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLook, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
+import { useDraft } from '../task/drafts';
 import type { CommentTarget } from './Comments';
 import { useComments, useRefreshStatus } from './data';
 
@@ -17,7 +18,7 @@ export function Talk({ target }: { target: CommentTarget }) {
   const refresh = useRefreshStatus();
   const subject = { projectId: target.projectId, subjectType: target.subjectType, subjectId: target.subjectId };
   const thread = useComments(subject);
-  const [body, setBody] = useState('');
+  const [body, setBody] = useDraft(`${target.subjectId} comment`);
   const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
   const add = useMutation({
     mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }),
@@ -53,7 +54,9 @@ export function Talk({ target }: { target: CommentTarget }) {
             );
           })}
         </View>
-      ) : null}
+      ) : canWrite ? null : (
+        <Words tone="mute">{w.none}</Words>
+      )}
       {canWrite ? (
         <View style={{ gap: 12 }}>
           <Field label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => setBody(words.slice(0, MAX))} />

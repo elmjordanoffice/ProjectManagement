@@ -2,7 +2,7 @@
 export type * from './contract';
 export { BackTo } from './BackTo';
 export { useBringUp } from './bringUp';
-export { Act, Acts, Done, Go, Second } from './Buttons';
+export { Act, Acts, AtEnd, Done, Go, Second } from './Buttons';
 export { Answers, Choices, Filter, Stepper, Tries } from './Choosing';
 export { DayChoice } from './DayChoice';
 export { DayField } from './DayField';
@@ -17,6 +17,7 @@ export { MessagePanel } from './MessagePanel';
 export { OpenList } from './OpenList';
 export { Listed, ListPanel, Panel } from './Panel';
 export { PickField } from './PickField';
+export { Pill, Pills } from './Pills';
 export { Question } from './Question';
 export { CountRow, DatedRow, Facts, Lines, Locked, RestsOn, Row, Rows, StonesKey, StonesRow, Sum } from './Rows';
 export { Showing } from './Showing';

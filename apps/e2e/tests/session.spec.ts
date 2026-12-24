@@ -62,7 +62,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"projects","list"');
   const link = await invite(browser, email);
   await page.goto(link);
-  await page.getByRole('button', { name: 'Accept invitation' }).click();
+  await page.getByRole('button', { name: 'Join the project' }).click();
   // A team member lands on Today in the project they just joined, not on an empty organisation.
   await expectPage(page, 'Today');
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
@@ -176,7 +176,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
   // The first tab then writes the offline copy, with the company's projects in it. The second tab,
   // reloaded in the personal organisation, never shows them, even for a moment.
   await openFromSidebar(page, 'Plan', 'Team and roles');
-  await expect(heading(page, 'Team and roles')).toBeVisible();
+  await expectPage(page, 'Team and roles');
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('Qamar patient portal');
   await other.addInitScript(() => {
     const w = window as unknown as { sawCompany: boolean };
@@ -228,9 +228,9 @@ test('someone with only an invitation waiting can change the language or sign ou
   const email = 'wrong.account@example.test';
   await invite(browser, email);
   await signInAs(page, email, '/');
-  await expect(heading(page, 'You’ve been invited')).toBeVisible();
-  await page.getByRole('radio', { name: 'العربية' }).click();
-  await expect(heading(page, 'لديك دعوة')).toBeVisible();
+  await expect(heading(page, /^You’re invited\s+to a project$/)).toBeVisible();
+  await page.getByRole('button', { name: 'العربية' }).click();
+  await expect(heading(page, /^وصلتك دعوة\s+إلى مشروع$/)).toBeVisible();
   await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
   await expect(page).toHaveURL(/\/sign-in/);
   await page.goto('/');

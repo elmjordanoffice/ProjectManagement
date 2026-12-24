@@ -64,9 +64,24 @@ export function ShortcutsSheet({ open, onClose }: { open: boolean; onClose: () =
     { label: s.choose, keys: ['Enter'] },
     ...(edit ? [{ label: s.range, keys: [click('Shift')] }, { label: s.toggle, keys: [click(isMac ? 'Meta' : 'Control')] }] : []),
   ];
+  const tables: Row[] = [
+    { label: s.rows, keys: [keyText('ArrowUp'), keyText('ArrowDown')] },
+    { label: s.along, keys: [keyText('ArrowRight'), keyText('ArrowLeft')] },
+    { label: s.openRow, keys: ['Enter'] },
+    ...(edit
+      ? [
+          { label: s.rename, keys: ['F2'] },
+          { label: s.chooseRow, keys: [keyText('Space')] },
+          { label: s.extend, keys: [keyText('Shift+ArrowDown'), keyText('Shift+ArrowUp')] },
+          { label: s.all, keys: [k('Control+A Meta+A')] },
+        ]
+      : []),
+    { label: s.clear, keys: [keyText('Escape')] },
+  ];
   const groups = [
     { title: s.everywhere, rows: everywhere },
     ...(sees ? [{ title: s.plan, rows: planRows }] : []),
+    ...(guest ? [] : [{ title: s.tables, rows: tables }]),
     { title: s.lists, rows: lists },
   ];
 

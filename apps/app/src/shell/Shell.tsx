@@ -10,12 +10,12 @@ import { Frame, NoConnection, opening, useLook, type KeptFold, type Opened, type
 import { local } from '../lib/local';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
-import { RecordDecisionSheet } from '../money/RecordDecisionSheet';
+import { AddDecision } from '../decisions/AddDecision';
 import { NewProjectSheet } from '../newProject/NewProjectSheet';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
-import { EntryForm } from '../registers/EntryForm';
+import { AddRisk } from '../registers/log/AddRisk';
 import { UndoProvider } from '../state/history';
 import { useSession } from '../state/session';
 import { ReadOnlyContext, isWeb } from '../ui';
@@ -126,8 +126,8 @@ export function Shell({ children }: { children: ReactNode }) {
                 <AboutSheet open={sheet === 'about'} onClose={shut} />
                 {sheet === 'shortcuts' ? <ShortcutsSheet open onClose={shut} /> : null}
                 <NewProjectSheet open={sheet === 'project'} onClose={shut} />
-                {sheet === 'risk' ? <EntryForm open kind="risk" onClose={shut} /> : null}
-                {sheet === 'decision' ? <RecordDecisionSheet open space="plan" onClose={shut} /> : null}
+                {sheet === 'risk' ? <AddRisk onClose={shut} /> : null}
+                {sheet === 'decision' ? <AddDecision space="plan" onClose={shut} /> : null}
                 <PersonSheetHost />
               </TaskSheetProvider>
             </PersonSheetProvider>

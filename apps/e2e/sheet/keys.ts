@@ -55,7 +55,7 @@ const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard:
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
 /** The stories that are a whole page of tiles, each with its lead tile. A page made of tiles adds its own. */
-const TILE_PAGES = ['look-today/page', 'look-today/long'];
+const TILE_PAGES = ['look-today/page', 'look-today/long', 'p3-run/late', 'p3-run/long', 'p3-run/member', 'p3-run/sponsor', 'p3-run/unheard', 'p3-run/none'];
 /** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
 const SAFARI = [
   { width: 390, height: 664 },
@@ -97,6 +97,36 @@ async function spaceOn(page: Page, what: string, chosen: string): Promise<string
   const after = await standsAt(page);
   if (before !== null && after !== null && Math.abs(after - before) > 1 && (await one.count())) return `Space scrolled the page by ${before - after}`;
   return (await page.locator(chosen).count()) > 0 ? null : 'Space did nothing';
+}
+
+/** Where in a table the keyboard is: the row's name, or the column of one of its cells; with the first words of the row's name. */
+const inTable = (page: Page) =>
+  page.evaluate(() => {
+    const on = document.activeElement as HTMLElement;
+    const row = on.closest('[data-line]');
+    const name = (row?.querySelector('[data-row]')?.textContent ?? '').replaceAll('\u00a0', ' ');
+    return { at: on.dataset.row ? 'name' : (on.dataset.cell ?? on.tagName.toLowerCase()), row: name.match(/^[A-Z]\d+/)?.[0] ?? name.slice(0, 24), words: (on as HTMLTextAreaElement).value ?? '' };
+  });
+
+const RISKS = 'p3-register/log';
+/** Presses keys one after another in a table, and says where the first one that leads somewhere else than expected led. */
+async function walks(page: Page, lang: Lang, steps: readonly (readonly [key: string, at: string, row: string])[]): Promise<string | null> {
+  for (const [key, at, row] of steps) {
+    // The arrows that point across follow the page.
+    const turned = lang === 'ar' ? key.replace(/Arrow(Left|Right)/, (_, side) => (side === 'Left' ? 'ArrowRight' : 'ArrowLeft')) : key;
+    await page.keyboard.press(turned);
+    await page.waitForTimeout(120);
+    const now = await inTable(page);
+    if (now.at !== at || now.row !== row) return `${turned} led to ${now.at} of ${now.row || 'no row'}, not to ${at} of ${row}`;
+  }
+  return null;
+}
+/** Tab from the last thing before the table's rows, so that whatever is a stop in them is found. */
+async function intoTable(page: Page): Promise<string | null> {
+  const stops = await page.locator('[data-line] a[href], [data-line] button, [data-line] input, [data-line] [tabindex]').evaluateAll((all) => all.filter((el) => (el as HTMLElement).tabIndex >= 0).length);
+  await page.locator('[role=table] [role=columnheader] button').last().focus();
+  await page.keyboard.press('Tab');
+  return stops === 1 ? null : `Tab stops ${stops} times in its rows`;
 }
 
 const checks: Check[] = [
@@ -215,6 +245,32 @@ const checks: Check[] = [
         }),
     }),
   ),
+  ...['target', 'press'].map((which): Check => ({
+    name: `at once: a press in the moment the ${which} changes does what it says now`,
+    story: 'base/changes',
+    width: 390,
+    run: async (page, lang) => {
+      const home = pick(lang, 'Go home', 'إلى الرئيسية');
+      // Pressed from within the browser as soon as the words stand on the page: no hand is as quick, but a busy phone is as slow.
+      await page.evaluate(
+        ([id, words]) =>
+          new Promise<void>((done) => {
+            const control = document.querySelector<HTMLElement>(`[data-testid="changes-${id}"]`)!;
+            new MutationObserver((_, watch) => {
+              if (!control.textContent?.includes(words!)) return;
+              watch.disconnect();
+              control.click();
+              done();
+            }).observe(control, { subtree: true, childList: true, characterData: true });
+            window.dispatchEvent(new Event('change-them'));
+          }),
+        [which, home],
+      );
+      await page.waitForTimeout(100);
+      const did = await page.getByTestId(`did-${which}`).textContent();
+      return did === home ? null : `it did "${did}"`;
+    },
+  })),
   { name: 'space: a choice', story: 'parts/judging', width: 390, run: (page) => spaceOn(page, '[role=radio][aria-checked=false]', '[role=radio][aria-checked=true]:focus') },
   { name: 'space: a change to try', story: 'slip/change', width: 390, run: (page) => spaceOn(page, '[role=radio][aria-checked=false]', '[role=radio][aria-checked=true]:focus') },
   { name: 'space: finished projects', story: 'frame/projects', width: 1440, run: (page) => spaceOn(page, '[role=menuitem][aria-expanded=false]', '[role=menuitem][aria-expanded=true]:focus') },
@@ -229,6 +285,29 @@ const checks: Check[] = [
       await page.waitForTimeout(200);
       if (!(await page.locator('[role=menu]').count())) return 'its button didn’t open it';
       return spaceOn(page, '[role^=menuitem]', 'body:not(:has([role=menu]))');
+    },
+  },
+  {
+    name: 'space: a menu where many can be on stays open for the next, with the keyboard on the one pressed',
+    story: 'p3-register/log',
+    width: 1440,
+    run: async (page, lang) => {
+      const button = page.getByRole('button', { name: pick(lang, 'Columns', 'الأعمدة'), exact: true });
+      await button.focus();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(200);
+      const off = page.locator('[role=menuitemcheckbox][aria-checked=false]');
+      const first = (await off.first().textContent()) ?? '';
+      const was = await off.count();
+      await off.first().focus();
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(200);
+      const on = await focused(page);
+      if (on.role !== 'menuitemcheckbox' || on.name !== first) return `the keyboard is on ${on.tag} "${on.name}"`;
+      if ((await off.count()) !== was - 1) return 'it isn’t on';
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+      return (await button.evaluate((el) => el === document.activeElement)) ? null : 'Escape didn’t give the keyboard back to its button';
     },
   },
   {
@@ -259,6 +338,104 @@ const checks: Check[] = [
       if (!controls) return `the row doesn’t say which part of the page it opens (${heading})`;
       const told = await heard(page);
       return told.includes(controls) ? null : `nothing was told of "${controls}": ${told || 'silence'}`;
+    },
+  },
+  {
+    name: 'table: its rows are one stop, the arrows go from row to row and along one to what can be changed, and Escape back to its name',
+    story: RISKS,
+    width: 1440,
+    run: async (page, lang) =>
+      (await intoTable(page)) ??
+      walks(page, lang, [
+        ['ArrowDown', 'name', 'R1'],
+        ['ArrowDown', 'name', 'R2'],
+        ['ArrowRight', 'owner', 'R2'],
+        ['ArrowRight', 'date', 'R2'],
+        ['ArrowDown', 'date', 'R3'],
+        ['ArrowLeft', 'owner', 'R3'],
+        ['End', 'response', 'R3'],
+        ['Escape', 'name', 'R3'],
+        ['ArrowLeft', 'name', 'R3'],
+        ['ArrowUp', 'name', 'R2'],
+        ['End', 'name', 'D2'],
+      ]),
+  },
+  {
+    name: 'table: a cell opens in place, Enter keeps what is typed, Escape lets it go and Tab goes on to the next',
+    story: RISKS,
+    width: 1440,
+    run: async (page, lang) => {
+      await page.locator('[data-line] [data-row]').nth(2).focus();
+      const there = await walks(page, lang, [['ArrowRight', 'owner', 'R2'], ['ArrowRight', 'date', 'R2'], ['ArrowRight', 'response', 'R2'], ['Enter', 'textarea', 'R2']]);
+      if (there) return there;
+      const cell = page.locator('[data-cell=response]').nth(1);
+      const typed = 'Ask for it in writing';
+      await page.keyboard.type(typed);
+      const kept = await walks(page, lang, [['Enter', 'response', 'R2']]);
+      if (kept) return kept;
+      if (asWritten((await cell.textContent()) ?? '') !== typed) return `the cell says "${await cell.textContent()}"`;
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('Something else');
+      const back = await walks(page, lang, [['Escape', 'response', 'R2']]);
+      if (back) return back;
+      if (asWritten((await cell.textContent()) ?? '') !== typed) return `Escape kept "${await cell.textContent()}"`;
+      const day = await walks(page, lang, [['ArrowLeft', 'date', 'R2']]);
+      if (day) return day;
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(400);
+      if ((await focused(page)).tag !== 'INPUT') return `Enter on a date opened ${(await focused(page)).tag}`;
+      await page.keyboard.type('12/4/2027');
+      const on = await walks(page, lang, [['Tab', 'textarea', 'R2']]);
+      if (on) return on;
+      const said = asWritten((await page.locator('[data-cell=date]').nth(1).textContent()) ?? '');
+      return said.includes('12') ? null : `the date says "${said}"`;
+    },
+  },
+  {
+    name: 'table: Space chooses a row, Shift with an arrow the next ones and back, and Escape lets them all go',
+    story: RISKS,
+    width: 1440,
+    run: async (page, lang) => {
+      await page.locator('[data-line] [data-row]').nth(1).focus();
+      await listen(page);
+      const count = () => page.locator('[role=checkbox][aria-checked=true]').count();
+      for (const [key, row, chosen] of [['Space', 'R1', 1], ['Shift+ArrowDown', 'R2', 2], ['Shift+ArrowDown', 'R3', 3], ['Shift+ArrowUp', 'R2', 2], ['ArrowDown', 'R3', 2], ['ArrowDown', 'R4', 2], ['Space', 'R4', 3], ['Escape', 'R4', 0]] as const) {
+        const led = await walks(page, lang, [[key, 'name', row]]);
+        if (led) return led;
+        if ((await count()) !== chosen) return `after ${key} on ${row} ${await count()} are chosen, not ${chosen}`;
+      }
+      return (await heard(page)).includes(pick(lang, '3 rows chosen', '3 صفوف محددة')) ? null : `it was told: ${await heard(page)}`;
+    },
+  },
+  {
+    name: 'table: a second press opens a cell, the first only comes to it',
+    story: RISKS,
+    width: 1440,
+    run: async (page) => {
+      const cell = page.locator('[data-cell=response]').nth(2);
+      await cell.click();
+      const once = await inTable(page);
+      if (once.at !== 'response' || once.row !== 'R3') return `the first press led to ${once.at} of ${once.row}`;
+      await cell.click();
+      await page.waitForTimeout(120);
+      const twice = await inTable(page);
+      return twice.at === 'textarea' && twice.words.length > 0 ? null : `the second press led to ${twice.at}`;
+    },
+  },
+  {
+    name: 'table: a letter gives somebody a part, and Delete takes it away',
+    story: 'p3-team/table',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.locator('[data-line] [data-row]').first().focus();
+      await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
+      const cell = page.locator('[data-line]').first().locator('[data-cell]').first();
+      for (const [key, holds] of [['Delete', ''], ['r', 'R'], ['c', 'C'], ['Delete', '']] as const) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(80);
+        if (((await cell.textContent()) ?? '').trim() !== holds) return `after ${key} the cell holds "${await cell.textContent()}"`;
+      }
+      return null;
     },
   },
   {

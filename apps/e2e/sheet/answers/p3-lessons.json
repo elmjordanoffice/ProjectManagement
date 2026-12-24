@@ -1,0 +1,292 @@
+{
+ "entries": {
+  "view": "lessons",
+  "canManage": true,
+  "today": "2027-03-10",
+  "entries": [
+   {
+    "id": "01a2a6e6-344e-719e-9b1a-ed4582904a8b",
+    "kind": "lesson",
+    "number": 1,
+    "label": "L1",
+    "title": "Hosting approval took seven weeks, not ten working days.",
+    "description": null,
+    "owner": {
+     "id": "01a2a6e5-f54e-70ed-a3d4-f3a245ce3761",
+     "name": "Hana Aziz",
+     "onProject": true
+    },
+    "named": [],
+    "verifier": null,
+    "onPerson": null,
+    "status": "open",
+    "open": true,
+    "raisedOn": "2026-11-23",
+    "reviewOn": null,
+    "lastReviewedOn": null,
+    "closedOn": null,
+    "note": null,
+    "fields": {
+     "learned": "Qamar's review starts only once the hosting form reaches its IT security office.",
+     "nextTime": "Send the hosting form to Qamar's IT security office in the first week, and log the approval as a dependency with its date.",
+     "costOrSaving": {
+      "how": "four weeks of the test environment and the team on standby",
+      "kind": "cost",
+      "currency": "SAR",
+      "amountMinor": 6400000
+     },
+     "whatHappened": "Qamar Health Cluster approved the hosting environment seven weeks after our request, though clause 4.1 gives ten working days, and go-live moved to 28 October 2026."
+    },
+    "refs": [],
+    "state": "confirmed",
+    "origin": "manager",
+    "why": null,
+    "sharing": "internal",
+    "version": 3,
+    "tags": [
+     "hosting",
+     "approvals"
+    ],
+    "scope": "organisation",
+    "dueOn": null,
+    "pastItsDate": false,
+    "asksIfHeld": false,
+    "needsAttention": null,
+    "canSetStatus": true
+   },
+   {
+    "id": "01a2a6e6-34d0-776f-bb53-4e9e18ed01a5",
+    "kind": "lesson",
+    "number": 2,
+    "label": "L2",
+    "title": "Arabic test scripts came late.",
+    "description": null,
+    "owner": {
+     "id": "01a2a6e5-f54e-70ed-a3d4-f3a245ce3761",
+     "name": "Hana Aziz",
+     "onProject": true
+    },
+    "named": [],
+    "verifier": null,
+    "onPerson": null,
+    "status": "open",
+    "open": true,
+    "raisedOn": "2026-11-24",
+    "reviewOn": null,
+    "lastReviewedOn": null,
+    "closedOn": null,
+    "note": null,
+    "fields": {
+     "learned": "Test scripts in both languages take as long to write as the English ones alone, twice over.",
+     "nextTime": "Write both together.",
+     "costOrSaving": null,
+     "whatHappened": "Writing the Arabic test scripts after the English ones left two weeks of testing for Arabic."
+    },
+    "refs": [],
+    "state": "confirmed",
+    "origin": "manager",
+    "why": null,
+    "sharing": "internal",
+    "version": 3,
+    "tags": [
+     "testing",
+     "arabic"
+    ],
+    "scope": "organisation",
+    "dueOn": null,
+    "pastItsDate": false,
+    "asksIfHeld": false,
+    "needsAttention": null,
+    "canSetStatus": true
+   },
+   {
+    "id": "01a2a6e6-354c-7409-9d5a-402f03b64498",
+    "kind": "lesson",
+    "number": 3,
+    "label": "L3",
+    "title": "Training clinic staff in groups of eight worked.",
+    "description": null,
+    "owner": {
+     "id": "01a2a6e5-f54e-70ed-a3d4-f3a245ce3761",
+     "name": "Hana Aziz",
+     "onProject": true
+    },
+    "named": [],
+    "verifier": null,
+    "onPerson": null,
+    "status": "open",
+    "open": true,
+    "raisedOn": "2026-11-25",
+    "reviewOn": null,
+    "lastReviewedOn": null,
+    "closedOn": null,
+    "note": null,
+    "fields": {
+     "learned": "Groups of eight leave time for every person to try each step.",
+     "nextTime": "Plan training in groups of eight.",
+     "costOrSaving": {
+      "how": "six trainer days not needed",
+      "kind": "saving",
+      "currency": "SAR",
+      "amountMinor": 1800000
+     },
+     "whatHappened": "Small groups needed fewer repeat sessions."
+    },
+    "refs": [],
+    "state": "confirmed",
+    "origin": "manager",
+    "why": null,
+    "sharing": "internal",
+    "version": 3,
+    "tags": [
+     "training"
+    ],
+    "scope": "organisation",
+    "dueOn": null,
+    "pastItsDate": false,
+    "asksIfHeld": false,
+    "needsAttention": null,
+    "canSetStatus": true
+   },
+   {
+    "id": "01a2a6e6-35fd-7d6f-a69f-6e8718bc5506",
+    "kind": "lesson",
+    "number": 4,
+    "label": "L4",
+    "title": "We priced the results screen too low.",
+    "description": null,
+    "owner": {
+     "id": "01a2a6e5-f54e-70ed-a3d4-f3a245ce3761",
+     "name": "Hana Aziz",
+     "onProject": true
+    },
+    "named": [],
+    "verifier": null,
+    "onPerson": null,
+    "status": "open",
+    "open": true,
+    "raisedOn": "2026-11-26",
+    "reviewOn": null,
+    "lastReviewedOn": null,
+    "closedOn": null,
+    "note": null,
+    "fields": {
+     "learned": "The results screen took more design rounds than the estimate allowed.",
+     "nextTime": "Price screens that patients read with a design round for each language.",
+     "costOrSaving": {
+      "how": null,
+      "kind": "cost",
+      "currency": "SAR",
+      "amountMinor": 12000000
+     },
+     "whatHappened": "Internal margin."
+    },
+    "refs": [],
+    "state": "confirmed",
+    "origin": "manager",
+    "why": null,
+    "sharing": "internal",
+    "version": 3,
+    "tags": [
+     "pricing"
+    ],
+    "scope": "project",
+    "dueOn": null,
+    "pastItsDate": false,
+    "asksIfHeld": false,
+    "needsAttention": null,
+    "canSetStatus": true
+   }
+  ],
+  "drafts": []
+ },
+ "offers": {
+  "canManage": true,
+  "offers": [
+   {
+    "lessonId": "01a2a6e6-354c-7409-9d5a-402f03b64498",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "title": "Training clinic staff in groups of eight worked.",
+    "whatHappened": "Small groups needed fewer repeat sessions.",
+    "nextTime": "Plan training in groups of eight.",
+    "tags": [
+     "training"
+    ],
+    "recordedOn": "2026-11-25",
+    "score": 3,
+    "why": [
+     {
+      "kind": "client",
+      "client": "Qamar Health Cluster"
+     },
+     {
+      "kind": "term",
+      "term": "training",
+      "record": {
+       "kind": "task",
+       "title": "Prepare the training materials"
+      }
+     }
+    ],
+    "answer": null,
+    "riskId": null,
+    "touches": []
+   },
+   {
+    "lessonId": "01a2a6e6-34d0-776f-bb53-4e9e18ed01a5",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "title": "Arabic test scripts came late.",
+    "whatHappened": "Writing the Arabic test scripts after the English ones left two weeks of testing for Arabic.",
+    "nextTime": "Write both together.",
+    "tags": [
+     "testing",
+     "arabic"
+    ],
+    "recordedOn": "2026-11-24",
+    "score": 3,
+    "why": [
+     {
+      "kind": "client",
+      "client": "Qamar Health Cluster"
+     },
+     {
+      "kind": "term",
+      "term": "testing",
+      "record": {
+       "kind": "task",
+       "title": "System testing"
+      }
+     }
+    ],
+    "answer": null,
+    "riskId": null,
+    "touches": []
+   },
+   {
+    "lessonId": "01a2a6e6-344e-719e-9b1a-ed4582904a8b",
+    "projectName": "Qamar lab results app",
+    "projectCode": "QLR",
+    "title": "Hosting approval took seven weeks, not ten working days.",
+    "whatHappened": "Qamar Health Cluster approved the hosting environment seven weeks after our request, though clause 4.1 gives ten working days, and go-live moved to 28 October 2026.",
+    "nextTime": "Send the hosting form to Qamar's IT security office in the first week, and log the approval as a dependency with its date.",
+    "tags": [
+     "hosting",
+     "approvals"
+    ],
+    "recordedOn": "2026-11-23",
+    "score": 2,
+    "why": [
+     {
+      "kind": "client",
+      "client": "Qamar Health Cluster"
+     }
+    ],
+    "answer": null,
+    "riskId": null,
+    "touches": []
+   }
+  ]
+ }
+}

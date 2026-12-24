@@ -198,12 +198,12 @@ const commitments: Provider = async (s) => {
         opensTask: true,
       }));
   }
-  // A client's or vendor's representative: the commitments between their side and ours, as their page shows them.
+  // A client's or vendor's representative: the commitments between their side and ours, as their page shows them, with nobody of ours named.
   const today = await s.today();
   if (!today) return [];
   const { rows } = await partyCommitments(s.tx, s.projectId, today);
   return rows
-    .map((r) => ({ r, owners: r.owners.map((o) => o.name) }))
+    .map((r) => ({ r, owners: r.relation === 'owes' ? r.owners.map((o) => o.name) : [] }))
     .filter(({ r, owners }) => textMatches(s.query, r.name, ...owners))
     .sort((a, b) => Number(a.r.kept) - Number(b.r.kept) || (a.r.due ?? '9999').localeCompare(b.r.due ?? '9999'))
     .slice(0, LIMIT.commitment)
@@ -217,7 +217,7 @@ const commitments: Provider = async (s) => {
       kept: r.kept,
       doneOn: r.doneOn,
       ...(r.delivered ? { delivered: r.delivered } : {}),
-      overdue: r.overdue,
+      overdue: r.relation === 'owes' && r.overdue,
       owners,
       owedTo: null,
       opensTask: false,

@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type PressableStateCallbackType, type StyleProp, type View, type ViewStyle } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { corner, movement } from '@almodeer/tokens';
@@ -8,6 +8,7 @@ import type { Press } from './hand';
 import { useLook } from './look';
 import { cameFrom } from './parts/wayBack';
 import { pressed } from './pressed';
+import { useNow } from './useNow';
 import { both, useNear, ways } from './ways';
 import { whenOf, whereOf } from './where';
 
@@ -40,6 +41,9 @@ export interface TargetProps extends Omit<PressableProps, 'style' | 'children' |
   ref?: Ref<TargetNode>;
 }
 
+/** In a table's row whatever is pressed is reached with the arrow keys, and only the row itself with Tab. */
+export const ByArrows = createContext(false);
+
 type Click = GestureResponderEvent & { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number };
 
 /** A click meant for the browser itself: a new tab, a new window, a download. */
@@ -50,6 +54,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const { c, focusRing, keyboard, still } = useLook();
   const router = useRouter();
   const link = to.href !== undefined;
+  const byArrows = useContext(ByArrows);
   const node = useRef<TargetNode>(null);
   const own = useId();
   const lit = useSyncExternalStore(pressed.listen, () => pressed.lit(own), () => false);
@@ -71,7 +76,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
     return { pressed: s.pressed && !off, hovered: ((on.hovered ?? false) || lit) && !off, focused: (on.focused ?? false) && keyboard };
   };
-  const press = (e: GestureResponderEvent) => {
+  const press = useNow((e: GestureResponderEvent) => {
     if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
     pressed.note(own, node.current, whereOf(e));
     if (to.href === undefined) {
@@ -87,12 +92,13 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     // A place on this page is one the press has gone to already.
     const { href } = to;
     if (!href.startsWith('#')) ways.go(href, (ready) => router.navigate(href as Href, { inTransition: ready }));
-  };
+  });
   return (
     <Pressable
       ref={node}
       role={isWeb && inWords ? undefined : (role ?? (link ? 'link' : 'button'))}
       aria-disabled={off || undefined}
+      tabIndex={byArrows ? -1 : undefined}
       {...(link ? ({ href: to.href } as object) : null)}
       {...both(near, rest)}
       {...((isWeb ? { onKeyDown: bySpace(press) } : {}) as object)}

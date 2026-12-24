@@ -80,9 +80,11 @@ const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا',
 const ITEM: Noun = ['بند واحد', 'بندان', 'بنود', 'بندًا', 'بند'];
 const DECISION: Noun = ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار'];
 const PROJECT: Noun = ['مشروع واحد', 'مشروعان', 'مشاريع', 'مشروعًا', 'مشروع'];
+const SIGN: Noun = ['مؤشر واحد', 'مؤشران', 'مؤشرات', 'مؤشرًا', 'مؤشر'];
 const LESSON: Noun = ['درس واحد', 'درسان', 'دروس', 'درسًا', 'درس'];
 /** After «في» and «لـ». */
 const PARTY_OF: Noun = ['طرف واحد', 'طرفين', 'أطراف', 'طرفًا', 'طرف'];
+const INVITATION: Noun = ['دعوة واحدة', 'دعوتان', 'دعوات', 'دعوة'];
 const PERSON: Noun = ['شخص واحد', 'شخصان', 'أشخاص', 'شخصًا', 'شخص'];
 
 /** By how much: «بيوم واحد», «بسبعة أيام», «بـ35 يومًا». */
@@ -285,8 +287,21 @@ export const headlines = {
       ({ n }) => [atStart(n, 'way this could', 'ways this could'), 'still fail'],
       ({ n }) => [n === 1 ? 'طريقة قد يتعثّر بها' : n === 2 ? 'طريقتان قد يتعثّر بهما' : `${counted(n, ['', '', 'طرق', 'طريقة'])} قد يتعثّر بها`, 'هذا المشروع'],
     ),
+    /** Nothing joins the signs into ways, so the signs themselves are counted. */
+    signs: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'sign this could', 'signs this could'), 'still fail'],
+      ({ n }) => [counted(n, SIGN), 'على تعثّر محتمل'],
+    ),
+    /** The records hold no sign of it failing. */
+    clear: fixed(['No sign found', 'of this failing'], ['لا مؤشر', 'على تعثّر المشروع']),
+    /** An earlier rehearsal, as it was kept. */
+    earlier: form<{ on: string }>(
+      ({ on }, day) => ['The rehearsal', `of ${day(on)}`],
+      ({ on }, day) => ['تمرين', day(on)],
+    ),
     /** Every way has an answer. */
     answered: fixed(['Every way to fail', 'has an answer'], ['لكل طريقة تعثّر', 'إجابة']),
+    signsAnswered: fixed(['Every sign', 'has an answer'], ['لكل مؤشر', 'إجابة']),
     /** No rehearsal yet. */
     none: fixed(['Not rehearsed yet'], ['لم يُجرَ', 'تمرين بعد']),
     /** There is no contract and no Schedule to rehearse. */
@@ -303,6 +318,50 @@ export const headlines = {
     left: form<{ n: number }>(
       ({ n }) => [`${atStart(n, 'day', 'days')} left to act`],
       ({ n }) => [n === 1 ? 'بقي يوم للتصرف' : `${stays(n, DAY)} للتصرف`],
+    ),
+    /** That date is today. */
+    today: fixed(['The last day to act'], ['آخر يوم للتصرف']),
+    /** An entry whose own date is a review of it. */
+    reviewLeft: form<{ n: number }>(
+      ({ n }) => [`Review it in ${inLine(n, 'day', 'days')}`],
+      ({ n }) => [`المراجعة بعد ${counted(n, DAY_OF)}`],
+    ),
+    reviewToday: fixed(['Review it today'], ['موعد المراجعة اليوم']),
+    reviewOver: form<{ n: number }>(
+      ({ n }) => ['Its review is', `${inLine(n, 'day', 'days')} overdue`],
+      ({ n }) => ['تأخرت المراجعة', counted(n, DAY_LONG)],
+    ),
+    /** An assumption, by the day it is to be checked. */
+    checkLeft: form<{ n: number }>(
+      ({ n }) => [`${atStart(n, 'day', 'days')} left`, 'to check it'],
+      ({ n }) => [n === 1 ? 'بقي يوم للتحقق' : `${stays(n, DAY)} للتحقق`],
+    ),
+    checkToday: fixed(['Check it today'], ['موعد التحقق اليوم']),
+    checkOver: form<{ n: number }>(
+      ({ n }) => ['The check is', `${inLine(n, 'day', 'days')} overdue`],
+      ({ n }) => ['تأخر التحقق', counted(n, DAY_LONG)],
+    ),
+    /** The work that rests on an assumption is done. */
+    held: fixed(['Did it hold?'], ['هل صحّ الافتراض؟']),
+    /** What others give us, by the day we need it. */
+    needLeft: form<{ n: number }>(
+      ({ n }) => [`Needed in ${inLine(n, 'day', 'days')}`],
+      ({ n }) => [`مطلوبة بعد ${counted(n, DAY_OF)}`],
+    ),
+    needToday: fixed(['Needed today'], ['مطلوبة اليوم']),
+    needOver: form<{ n: number }>(
+      ({ n }) => [`Needed ${inLine(n, 'day', 'days')} ago`],
+      ({ n }) => [`مطلوبة منذ ${counted(n, DAY_OF)}`],
+    ),
+    /** What we give others, by the day they need it. */
+    giveLeft: form<{ n: number }>(
+      ({ n }) => [`${atStart(n, 'day', 'days')} left`, 'to hand it over'],
+      ({ n }) => [n === 1 ? 'بقي يوم للتسليم' : `${stays(n, DAY)} للتسليم`],
+    ),
+    giveToday: fixed(['Hand it over today'], ['موعد التسليم اليوم']),
+    giveOver: form<{ n: number }>(
+      ({ n }) => ['Handing it over is', `${inLine(n, 'day', 'days')} overdue`],
+      ({ n }) => ['تأخر التسليم', counted(n, DAY_LONG)],
     ),
     /** Entries need attention and none has a date. */
     many: form<{ n: number }>(
@@ -400,6 +459,16 @@ export const headlines = {
       ({ n, by }, on) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} due`, `by ${on(by)}`],
       ({ n, by }, on) => [counted(n, ['قرار مطلوب', 'قراران مطلوبان', 'قرارات مطلوبة', 'قرارًا مطلوبًا', 'قرار مطلوب']), `حتى ${on(by)}`],
     ),
+    /** None is past or due soon, and the day to look back on some has come. */
+    back: form<{ n: number }>(
+      ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} to`, 'look back on'],
+      ({ n }) => [counted(n, ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار']), n === 1 ? 'حان وقت مراجعته' : n === 2 ? 'حان وقت مراجعتهما' : 'حان وقت مراجعتها'],
+    ),
+    /** Some are open, and none is due soon. */
+    waiting: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'decision', 'decisions'), 'still to make'],
+      ({ n }) => [counted(n, ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار']), 'بانتظار البتّ'],
+    ),
     /** The last decision looked back on turned out as expected or better. */
     better: form<{ better: boolean }>(
       ({ better }) => ['The last decision', better ? 'turned out better' : 'went as expected'],
@@ -429,6 +498,12 @@ export const headlines = {
       ({ by }, on) => ['Your answer', `by ${on(by)}`],
       ({ by }, on) => ['إجابتك مطلوبة', `بحلول ${on(by)}`],
     ),
+    /** The reader decides, and no day was set for it. */
+    needed: fixed(['Your answer', 'is needed'], ['إجابتك', 'مطلوبة']),
+    /** Someone else decides, and no day was set for it. */
+    open: fixed(['Not decided', 'yet'], ['لم يُحسم', 'بعد']),
+    /** Written for the sponsor, who has been told nothing of it. */
+    ready: fixed(['Ready to ask,', 'not asked yet'], ['السؤال جاهز', 'ولم يُرسل بعد']),
     /** Decided in words yesterday, with nothing recorded yet. */
     unrecorded: fixed(['Decided yesterday,', 'not recorded yet'], ['قرار اتُّخذ أمس', 'ولم يُسجَّل بعد']),
     /** Recorded by the one who decided. */
@@ -488,8 +563,22 @@ export const headlines = {
       ({ n }) => [atStart(n, 'deliverable has', 'deliverables have'), 'no one to answer'],
       ({ n }) => [counted(n, DELIVERABLE), `بلا مسؤول ${pick(n, ['عنه', 'عنهما', 'عنها', 'عنها'])}`],
     ),
+    /** More than one person answers for a deliverable, so nobody does. */
+    several: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'deliverable has', 'deliverables have'), 'more than one person'],
+      ({ n }) => [counted(n, DELIVERABLE), 'بأكثر من مسؤول'],
+    ),
     /** Every deliverable has someone to answer for it. */
     clear: fixed(['Every deliverable', 'has its person'], ['لكل مُخرَج', 'مسؤول عنه']),
+    /** Somebody said that a deliverable needs nobody, and the rest have theirs. */
+    settled: fixed(['Each deliverable that', 'needs someone has one'], ['كل مُخرَج يحتاج', 'إلى مسؤول لديه مسؤول']),
+    /** For someone who reads who does what and not the contract: how many have somebody to answer. */
+    named: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'deliverable has', 'deliverables have'), 'someone to answer'],
+      ({ n }) => [counted(n, DELIVERABLE), `${pick(n, ['له', 'لهما', 'لها', 'لها'])} مسؤول`],
+    ),
+    /** For the same reader, while nobody does. */
+    unnamed: fixed(['No one is named', 'to answer yet'], ['لم يُحدَّد مسؤول', 'عن أي مُخرَج بعد']),
     /** No deliverable is recorded yet. */
     none: fixed(['No deliverables', 'to answer for yet'], ['لا مُخرَجات', 'بعد']),
   },
@@ -501,8 +590,22 @@ export const headlines = {
     ),
     /** Every party has a planned message. */
     reached: fixed(['Every party has', 'a planned message'], ['لكل طرف', 'رسالة مخططة']),
+    /** Somebody said that a party needs none, and the rest have theirs. */
+    settled: fixed(['Everyone who needs', 'a message has one'], ['كل من يحتاج إلى رسالة', 'رسالته مخططة']),
+    /** Somebody said that no party needs one. */
+    unneeded: fixed(['No party needs', 'a message from us'], ['لا طرف يحتاج', 'إلى رسالة منّا']),
     /** Nobody recorded. */
     none: fixed(['No stakeholders yet'], ['لا أصحاب مصلحة', 'حتى الآن']),
+    /** For someone who reads the page without keeping it: who has a stake. */
+    people: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'person has', 'people have'), 'a stake in this'],
+      ({ n }) => [counted(n, PERSON), n === 1 ? 'معني بالمشروع' : n === 2 ? 'معنيان بالمشروع' : 'معنيون بالمشروع'],
+    ),
+    /** The messages that name the reader. */
+    messages: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'message goes out', 'messages go out'), 'with your name'],
+      ({ n }) => [counted(n, ['رسالة واحدة', 'رسالتان', 'رسائل', 'رسالة', 'رسالة']), 'فيها اسمك'],
+    ),
   },
   /** One party: what each side owes the other. */
   party: {
@@ -745,6 +848,18 @@ export const headlines = {
     ),
     /** No lessons. */
     none: fixed(['No lessons yet'], ['لا دروس بعد']),
+    /** Lessons of the project's own wait to be confirmed. */
+    toConfirm: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), n === 1 ? 'waits to be confirmed' : 'wait to be confirmed'],
+      ({ n }) => [counted(n, LESSON), 'بانتظار التأكيد'],
+    ),
+    /** The project's own lessons, none of them waiting. */
+    kept: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from this project'],
+      ({ n }) => [counted(n, LESSON), 'من هذا المشروع'],
+    ),
+    /** None of the other projects' lessons fits this one. */
+    noFit: fixed(['No lesson fits', 'this project yet'], ['لا درس يناسب', 'هذا المشروع بعد']),
   },
   /** One lesson, by what it did last time. */
   lesson: {
@@ -877,6 +992,13 @@ export const headlines = {
   invitation: {
     /** It is for this account and can be accepted. */
     open: fixed(['You’re invited', 'to a project'], ['وصلتك دعوة', 'إلى مشروع']),
+    /** The same, to an organisation and none of its projects yet. */
+    organisation: fixed(['You’re invited', 'to an organisation'], ['وصلتك دعوة', 'إلى مؤسسة']),
+    /** More than one waits for somebody who is nowhere yet. */
+    several: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'invitation', 'invitations'), 'wait for you'],
+      ({ n }) => [counted(n, INVITATION), 'بانتظارك'],
+    ),
     /** Expired, withdrawn, or for another account. */
     shut: fixed(['This invitation', 'can’t be opened'], ['لا يمكن فتح', 'هذه الدعوة']),
   },

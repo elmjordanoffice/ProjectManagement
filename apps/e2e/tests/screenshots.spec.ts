@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ar as arMessages, en as enMessages, interpolate, isolate, type Messages } from '@almodeer/i18n';
+import { ar as arMessages, decisionPageWords, en as enMessages, isolate, type Messages } from '@almodeer/i18n';
 import {
   CHANGE_QUOTE,
   DEMO,
@@ -12,6 +12,7 @@ import {
   confirmRegisters,
   decidedIssue,
   ensureReading,
+  expectPage,
   openIssueEntry,
   openSlip,
   prepareContractWork,
@@ -27,6 +28,7 @@ import {
   trpc,
 } from './helpers';
 import { customReportShots } from './customReportShots';
+import { more } from './decision-pages';
 import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
@@ -241,7 +243,7 @@ const firstEntry = async (request: APIRequestContext, view: 'risks' | 'issues') 
 
 /** A step 3b page has drawn its title and the sentence its visual answers. */
 async function pageReady(page: Page, ar: boolean, title: (m: Messages) => string) {
-  await expect(page.getByRole('heading', { level: 1, name: title(ar ? arMessages : enMessages) })).toBeVisible();
+  await expectPage(page, title(ar ? arMessages : enMessages));
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
 }
 
@@ -551,10 +553,9 @@ function statusShots(): Shot[] {
       signedIn: true,
       path: async (request) => `/run/decisions/${await openDecisionForAsk(request)}`,
       ready: async (p, ar) => {
-        const m = ar ? arMessages : enMessages;
-        const ask = interpolate(m.money.ask.action, { name: ar ? isolate(USERS.omar.name) : USERS.omar.name });
-        await p.getByTestId('decision-ask').getByRole('button', { name: ask, exact: true }).click();
-        await expect(p.getByRole('dialog', { name: ask })).toBeVisible();
+        const d = decisionPageWords(ar ? 'ar' : 'en', '2027-03-10');
+        await more(p, d.menu.sponsor, d.more);
+        await expect(p.getByRole('dialog', { name: d.askPanel.title })).toBeVisible();
       },
     },
   ];
@@ -853,7 +854,7 @@ const SHOTS: Shot[] = [
   },
   // A space's home (the redesign): Plan opens with the milestone track, Run with the work bar.
   { name: 'space-plan', signedIn: true, path: '/plan', ready: (p, ar) => h1(p, 'Plan', 'الخطة', ar) },
-  { name: 'space-run', signedIn: true, path: '/run', ready: (p, ar) => h1(p, 'Run', 'التنفيذ', ar) },
+  { name: 'space-run', signedIn: true, path: '/run', ready: (p, ar) => expect(p.getByRole('heading', { level: 1, name: ar ? /تجاوزت مواعيدها$/ : /past their dates$/ })).toBeVisible() },
   { name: 'team', signedIn: true, path: '/plan/team', ready: (p, ar) => h1(p, 'Team and roles', 'الفريق والأدوار', ar) },
   { name: 'documents', signedIn: true, path: '/plan/documents', ready: (p, ar) => h1(p, 'Documents', 'المستندات', ar) },
   {

@@ -68,7 +68,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   await searchField(page).fill('commitments late');
   await page.getByRole('option', { name: /^Commitments late or at risk/ }).click();
   await expect(page).toHaveURL(/\/run\/commitments\?view=list&filter=risk/);
-  await expect(page.getByRole('switch', { name: 'Late or at risk', checked: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filter, 1 on', exact: true })).toBeVisible();
 
   // A person opens their sheet: facts only.
   await page.keyboard.press('Control+k');
@@ -77,14 +77,15 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   const sheet = page.getByRole('dialog', { name: 'Yousef Karim' });
   await expect(sheet.getByText('Technical lead').first()).toBeVisible();
   await expect(sheet.getByText('yousef@sarab.example')).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'Open tasks' })).toBeVisible();
-  await expect(sheet.getByRole('list', { name: 'Open tasks' }).getByRole('button', { name: new RegExp(SDD) })).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'What Yousef Karim owes' })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'What they owe' })).toBeVisible();
+  await expect(sheet.getByRole('list', { name: 'What they owe' }).getByRole('button', { name: new RegExp(SDD) })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'What their work waits for' })).toBeVisible();
   await expect(sheet.getByRole('heading', { name: 'The next eight weeks' })).toBeVisible();
+  await expect(sheet.getByRole('list', { name: /^The next eight weeks of Yousef\sKarim$/ }).getByRole('listitem')).toHaveCount(8);
   // No score, ranking or count of what they have done.
   await expect(sheet.getByText(/score|rank|quiet|overloaded/i)).toHaveCount(0);
   // A task in the sheet opens in the task panel.
-  await sheet.getByRole('list', { name: 'Open tasks' }).getByRole('button', { name: new RegExp(SDD) }).click();
+  await sheet.getByRole('list', { name: 'What they owe' }).getByRole('button', { name: new RegExp(SDD) }).click();
   await expect(page.getByRole('dialog', { name: SDD })).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -92,7 +93,7 @@ test('search finds risks, briefs, plan sections, people and parties; a person op
   await page.keyboard.press('Control+k');
   await searchField(page).fill('Qamar Health');
   await page.getByRole('option', { name: /^Qamar Health Cluster/ }).click();
-  await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
+  await expectPage(page, 'Qamar Health Cluster');
 });
 
 test('search offers a client representative only their own commitments and none of the plan’s actions', async ({ page }) => {
@@ -179,54 +180,50 @@ test('in Arabic the shortcuts sheet mirrors the outline arrows, and the hover la
 
 test('Team opens each person’s sheet and each outside party’s page, which lists both sides and the documents shared with them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/team');
-  await expect(heading(page, 'Team and roles')).toBeVisible();
-  // The people with their roles and accounts are one tap deeper than their avatars.
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-  // A person's card is named by what it shows, so what is heard matches what is seen (WCAG 2.5.3).
-  const khalid = page.getByRole('button', { name: /^Khalid Mansour/ });
-  await expect(khalid).toHaveAccessibleName(/^Khalid Mansour.*Procurement manager.*No account/);
-  await khalid.click();
+  await expectPage(page, 'Team and roles');
+  // A person's name opens their facts, and their role and whether they can sign in stand in the row.
+  const row = page.getByRole('list', { name: 'Qamar Health Cluster' }).getByRole('listitem').filter({ hasText: 'Khalid Mansour' });
+  await expect(row).toContainText(/Procurement manager\s*Can’t sign in yet/);
+  await row.getByRole('button', { name: 'Khalid Mansour', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Khalid Mansour' });
   await expect(sheet.getByText('Procurement manager').first()).toBeVisible();
-  // Khalid has no account: the manager may invite them from here, with their address filled in.
-  await expect(sheet.getByText('No account')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Invite someone' }).click();
-  const invite = page.getByRole('dialog', { name: /Invite/ });
-  await expect(invite.getByRole('textbox', { name: 'Email address' })).toHaveValue('khalid@qamar-health.example');
+  // Khalid can't sign in yet: the manager may invite them from here, with their address filled in.
+  await expect(sheet.getByText('Can’t sign in yet')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Invite Khalid Mansour' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite someone' });
+  await expect(invite.getByRole('textbox', { name: 'Work email' })).toHaveValue('khalid@qamar-health.example');
   await expect(invite.getByRole('radio', { name: /^Client representative/ })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
-  await expect(invite).toHaveCount(0);
-  // Leaving the invitation returns to Khalid's sheet, which Escape closes in turn.
-  await expect(sheet).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // The party's heading is a link named by what it shows: its name, kind and number of people.
-  const qamar = page.getByRole('link', { name: /^Qamar Health Cluster/ });
-  await expect(qamar).toHaveAccessibleName(/^Qamar Health Cluster.*Client.*people/);
-  await qamar.click();
+  // A party has a page of its own: both sides on one line of time, their people and what they can read.
+  await page.getByRole('link', { name: 'Open their page: Qamar Health Cluster', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/team\/[0-9a-f-]+$/);
-  await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What they owe us' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'What we owe them' })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'What they owe us' }).getByRole('button', { name: /Anonymised test data from the client/ })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Their people' }).getByRole('button', { name: /^Salma Rahman/ })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Documents shared with them' })).toBeVisible();
+  await expectPage(page, 'Qamar Health Cluster');
+  await expect(heading(page, /^They owe us \w+,\s+we owe them \w+$/)).toBeVisible();
+  // The drawing is a list a press away, and a row of it opens its task.
+  await page.getByRole('button', { name: 'Show as a list' }).click();
+  const list = page.getByRole('dialog', { name: 'Qamar Health Cluster' });
+  await expect(list.getByRole('heading', { name: 'We owe them' })).toBeVisible();
+  await expect(list.getByRole('list', { name: 'They owe us' }).getByRole('button', { name: /Anonymised test data from the client/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('list', { name: 'Their people' }).getByRole('button', { name: 'Salma Rahman', exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'What they can read' }).getByRole('link', { name: /^Services agreement/ })).toBeVisible();
   // Back returns to Team.
   await page.goBack();
-  await expect(heading(page, 'Team and roles')).toBeVisible();
+  await expectPage(page, 'Team and roles');
 });
 
-test('a team member sees a party’s people on Team but no party page, and is told so at its address', async ({ page }) => {
+test('a client representative sees a party’s people on Team but no party page, and is told so at its address', async ({ page }) => {
   await signInAs(page, USERS.salma.email, '/plan/team');
-  await expect(heading(page, 'Team and roles')).toBeVisible();
+  await expectPage(page, 'Team and roles');
   await expect(page.locator('a[href^="/plan/team/"]')).toHaveCount(0);
-  await page.getByRole('button', { name: /^Layla Haddad/ }).click();
+  await page.getByRole('list', { name: 'Sarab Systems' }).getByRole('button', { name: 'Layla Haddad', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Layla Haddad' });
   await expect(sheet.getByText('Project manager').first()).toBeVisible();
-  // A client sees neither the plan’s tasks nor anyone’s weeks.
+  // A client sees neither what somebody owes nor anyone’s weeks.
   await expect(sheet.getByRole('heading', { name: 'The next eight weeks' })).toHaveCount(0);
-  await expect(sheet.getByRole('heading', { name: 'Open tasks' })).toHaveCount(0);
+  await expect(sheet.getByRole('heading', { name: 'What they owe' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   const parties = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
   await page.goto(`/plan/team/${parties.parties.find((p) => p.kind === 'client')!.id}`);
@@ -235,12 +232,12 @@ test('a team member sees a party’s people on Team but no party page, and is to
 
 test('Commitments by party lists what each outside party owes us and what we owe them, and opens its page', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=parties');
-  await expect(page.getByRole('radio', { name: 'By party', checked: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'By party', pressed: true })).toBeVisible();
   const client = page.getByRole('region', { name: 'Qamar Health Cluster' });
-  await expect(client.getByRole('heading', { name: 'What they owe us' })).toBeVisible();
-  await expect(client.getByRole('list', { name: 'What they owe us' }).getByRole('button', { name: /Anonymised test data from the client/ })).toBeVisible();
-  await client.getByRole('button', { name: 'Open Qamar Health Cluster' }).click();
-  await expect(heading(page, 'Qamar Health Cluster')).toBeVisible();
+  await expect(client.getByRole('columnheader', { name: 'They owe' })).toBeVisible();
+  await expect(client.getByRole('button', { name: /^Anonymised test data from the client/ })).toBeVisible();
+  await client.getByRole('link', { name: 'Open the party: Qamar Health Cluster' }).click();
+  await expectPage(page, 'Qamar Health Cluster');
 });
 
 test('the List’s filters combine, live in the address, come back on the next visit and can be saved as a view', async ({ page }) => {
@@ -348,25 +345,29 @@ test('the Board stands in rows by person or by phase, and Back returns to the vi
   await expect(page).toHaveURL(/group=phase/);
 });
 
-test('the Commitments list opens on what is late or at risk; switches combine and every view has its own last filter', async ({ page }) => {
+test('the Commitments list keeps its own filters: they combine, live in the address, and come back on the next visit', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
-  const bar = page.getByRole('group', { name: 'Filters' });
-  await expect(bar.getByRole('switch', { name: 'Late or at risk', checked: true })).toBeVisible();
-  // On a wide screen the list is a table (UX-48); its rows sit under the row of headings.
-  const rows = page.getByRole('table', { name: 'List' }).getByRole('rowgroup').getByRole('row');
-  const atRisk = await rows.count();
-  await bar.getByRole('switch', { name: 'Late', exact: true }).click();
-  await expect(page).toHaveURL(/filter=late(,|%2C)risk/);
-  await expect.poll(() => rows.count()).toBeLessThanOrEqual(atRisk);
-  await bar.getByRole('button', { name: 'Party' }).click();
-  await page.getByRole('menu', { name: 'Party' }).getByRole('menuitemradio', { name: 'Qamar Health Cluster' }).click();
-  await expect(bar.getByRole('button', { name: 'Party: Qamar Health Cluster' })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Commitments, by cause' });
+  await expect(table).toBeVisible();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Filters' });
+  await panel.getByRole('group', { name: 'Party' }).getByRole('checkbox', { name: 'Qamar Health Cluster' }).click();
+  await panel.getByRole('group', { name: 'Person' }).getByRole('checkbox', { name: 'Salma Rahman' }).click();
+  await expect(page).toHaveURL(/party=/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Filter, 2 on', exact: true })).toBeVisible();
+  const rows = table.getByRole('row').filter({ has: page.getByRole('cell') });
+  await expect(rows).toHaveCount(2);
 
   // Tasks keeps its own filter: none was chosen there.
   await page.goto('/run/tasks?view=list');
   await expect(page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: 'Late 5', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.goto('/run/commitments?view=list');
-  await expect(bar.getByRole('button', { name: 'Party: Qamar Health Cluster' })).toBeVisible();
-  await expect(bar.getByRole('switch', { name: 'Late', exact: true, checked: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filter, 2 on', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: new RegExp(BOOKING) })).toHaveCount(0);
+  // One press takes them all away again.
+  await page.getByRole('button', { name: 'Filter, 2 on', exact: true }).click();
+  await panel.getByRole('button', { name: 'Clear filters' }).click();
+  await page.keyboard.press('Escape');
+  await expect(table.getByRole('button', { name: new RegExp(BOOKING) }).first()).toBeVisible();
 });

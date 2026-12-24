@@ -16,8 +16,6 @@ import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, 
 const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
-/** Why most of the build waits, as Commitments says it: both design pieces are late, and each is named with its owner and its own days. */
-const HELD_UP_BY_TWO = `Held up by two late pieces: ${SDD} (Yousef Karim, 24 days) and ${UX} (Dana Yassin, 28 days)`;
 
 interface Task {
   id: string;
@@ -790,7 +788,7 @@ test('a team member lands on Today, finds their tasks in Run, marks one done, ca
   await expectPage(page, 'Today');
   // Run opens on its home, and Tasks opens at their own tasks.
   await openSpace(page, 'Run');
-  await expect(heading(page, 'Run')).toBeVisible();
+  await expect(heading(page, '5 commitments are past their dates')).toBeVisible();
   await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(heading(page, 'Tasks')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mine', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -961,7 +959,7 @@ test('a team member not yet on the team list is not offered a workload that woul
   await pm.close();
 
   await signInAs(page, email, '/');
-  await page.getByRole('button', { name: 'Accept invitation' }).click();
+  await page.getByRole('button', { name: 'Join the project' }).click();
   await expectPage(page, 'Today');
   await openSpace(page, 'Run');
   await mainNav(page).getByRole('link', { name: 'Tasks', exact: true }).click();
@@ -1023,9 +1021,12 @@ test('the plan says when Go-live lands and what that rests on, keeps its contrac
 test('a task waiting on late work names every late piece that holds it up first, not its own owner, and opens them', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/run/commitments?view=list');
   await expect(heading(page, 'Commitments')).toBeVisible();
-  // The row's reason is what holds it up, not "Less is done than the plan expects by now".
-  const row = page.getByRole('table', { name: 'List' }).getByRole('row').filter({ hasText: 'Build appointment booking' });
-  await expect(row.getByText(HELD_UP_BY_TWO)).toBeVisible();
+  // The row says what it waits for, not "Less is done than the plan expects by now"; what it waits for says the same of what
+  // holds it up, so the two late pieces stand at the head of the list, late on their own.
+  const table = page.getByRole('table', { name: 'Commitments, by cause' });
+  const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Build appointment booking', exact: true }) });
+  await expect(row).toContainText('Waits for Solution design accepted');
+  await expect(table.getByRole('rowgroup').filter({ hasText: 'Late on their own' }).getByRole('row')).toHaveCount(3);
   await expect(row.getByText('Less is done than the plan expects by now')).toHaveCount(0);
 
   await page.goto('/plan/schedule');

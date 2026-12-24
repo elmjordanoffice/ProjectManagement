@@ -1,0 +1,55 @@
+/**
+ * What a person sets in a panel that corrects a record, kept apart from what the record says. Somebody else may change it
+ * meanwhile: what the person didn't touch follows the record, only what they set is sent, and where both changed one thing
+ * the person sees what stands before theirs takes its place.
+ */
+
+export interface News<K> {
+  /** What the person set and somebody else changed too, to something else. */
+  both: readonly K[];
+  /** What somebody else changed and the person didn't touch. */
+  theirs: readonly K[];
+}
+
+export interface Held<D extends object> {
+  mine: Partial<D>;
+  /** What stood when the person set each of theirs. */
+  from: Partial<D>;
+  /** The same, or what they have been told of since. */
+  seen: Partial<D>;
+  /** The record as it was when the panel opened, or when the person was last told. */
+  told: { version: number; now: D };
+}
+
+const plain = (v: unknown) => JSON.stringify(typeof v === 'string' ? v.trim() : (v ?? null));
+const same = (a: unknown, b: unknown) => plain(a) === plain(b);
+const keysOf = <D extends object>(of: Partial<D>) => Object.keys(of) as (keyof D)[];
+const pick = <D extends object>(of: Partial<D>, keep: (k: keyof D) => boolean) => Object.fromEntries(keysOf(of).flatMap((k) => (keep(k) ? [[k, of[k]]] : []))) as Partial<D>;
+const changedSince = <D extends object>({ mine }: Held<D>, before: Partial<D>, now: D) => keysOf(mine).filter((k) => !same(before[k], now[k]) && !same(mine[k], now[k]));
+
+export const beganAt = <D extends object>(version: number, now: D): Held<D> => ({ mine: {}, from: {}, seen: {}, told: { version, now } });
+
+export function set<D extends object>(held: Held<D>, part: Partial<D>, now: D): Held<D> {
+  const first = pick(now, (k) => k in part && !(k in held.mine));
+  return { ...held, mine: { ...held.mine, ...part }, from: { ...first, ...held.from }, seen: { ...first, ...held.seen } };
+}
+
+export function letGo<D extends object>(held: Held<D>, key: keyof D): Held<D> {
+  const others = (of: Partial<D>) => pick(of, (k) => k !== key);
+  return { ...held, mine: others(held.mine), from: others(held.from), seen: others(held.seen) };
+}
+
+/** What of the person's own differs from what stands. */
+export const toSend = <D extends object>({ mine }: Held<D>, now: D): Partial<D> => pick(mine, (k) => !same(mine[k], now[k]));
+
+/** What stands otherwise than when the person set theirs. */
+export const clashes = <D extends object>(held: Held<D>, now: D): (keyof D)[] => changedSince(held, held.from, now);
+
+/** The version to change it at: the newest, unless that would write over something the person hasn't been told of. The server refuses an older one. */
+export const versionFor = <D extends object>(held: Held<D>, version: number, now: D): number => (changedSince(held, held.seen, now).length ? held.told.version : version);
+
+/** The person is told what has changed since they last were. */
+export function tell<D extends object>(held: Held<D>, version: number, now: D): { held: Held<D>; news: News<keyof D> } {
+  const theirs = keysOf<D>(now).filter((k) => !(k in held.mine) && !same(held.told.now[k], now[k]));
+  return { held: { ...held, seen: pick(now, (k) => k in held.mine), told: { version, now } }, news: { both: changedSince(held, held.seen, now), theirs } };
+}

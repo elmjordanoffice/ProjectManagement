@@ -1,3 +1,3 @@
-import StakeholdersScreen from '../../../src/registers/StakeholdersScreen';
+import { Stakeholders } from '../../../src/stakeholders/StakeholdersPage';
 
-export default StakeholdersScreen;
+export default Stakeholders;

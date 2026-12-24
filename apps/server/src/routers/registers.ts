@@ -49,6 +49,33 @@ async function projectOfRow(tx: Tx, table: RegisterTable, id: string): Promise<s
   return row.project_id;
 }
 
+type EntryRow = Awaited<ReturnType<typeof mustReadEntry>>;
+interface Rewrite {
+  version: number;
+  entry: z.output<typeof EntryInputSchema>;
+  fields: Record<string, unknown>;
+  status: string;
+  closedOn: string | null;
+  tags?: string[] | undefined;
+}
+
+/** An entry as a manager leaves it, at the version they saw. One Deputy drafted is the manager's from here, without Deputy's reason. */
+async function rewritten(tx: Tx, row: EntryRow, { version, entry: e, fields, status, closedOn, tags }: Rewrite): Promise<{ version: number }> {
+  if (!(ENTRY_STATUSES_3B[row.kind] as readonly string[]).includes(status)) throw bad('invalid');
+  const checked = checkedFields(row.kind, fields);
+  const rows = (
+    await tx.execute<{ version: number }>(
+      sql`update register_entry
+          set title = ${e.title}, description = ${e.description}, owner_person_id = ${e.ownerPersonId}, named_person_ids = ${sql.param(e.namedPersonIds)}::uuid[],
+              review_on = ${e.reviewOn}, sharing = ${e.sharing}, fields = ${JSON.stringify(checked)}::jsonb, status = ${status},
+              tags = coalesce(${tags ? sql`${sql.param(tags)}::text[]` : null}, tags),
+              closed_on = ${closedOn}, origin = case when origin = 'deputy' then 'manager'::register_origin else origin end
+          where id = ${row.id} and version = ${version} returning version`,
+    )
+  ).rows;
+  return { version: await expectUpdated(tx, rows, 'register_entry', row.id) };
+}
+
 /** How a proposal's row reads now, for the managers' list. */
 async function subjectsOf(tx: Tx, proposals: { subject_table: RegisterTable; subject_id: string }[]): Promise<Map<string, { label: string; version: number }>> {
   const out = new Map<string, { label: string; version: number }>();
@@ -184,20 +211,41 @@ export const registersRouter = router({
       ctx.run(async (tx) => {
         const row = await mustReadEntry(tx, input.entryId);
         await requireManager(tx, row.project_id);
-        if (!(ENTRY_STATUSES_3B[row.kind] as readonly string[]).includes(input.status)) throw bad('invalid');
-        const fields = checkedFields(row.kind, input.fields);
-        const e = input.entry;
-        const rows = (
-          await tx.execute<{ version: number }>(
-            sql`update register_entry
-                set title = ${e.title}, description = ${e.description}, owner_person_id = ${e.ownerPersonId}, named_person_ids = ${sql.param(e.namedPersonIds)}::uuid[],
-                    review_on = ${e.reviewOn}, sharing = ${e.sharing}, fields = ${JSON.stringify(fields)}::jsonb, status = ${input.status},
-                    tags = coalesce(${input.tags ? sql`${sql.param(input.tags)}::text[]` : null}, tags),
-                    closed_on = ${input.closedOn}, origin = case when origin = 'deputy' then 'manager'::register_origin else origin end
-                where id = ${row.id} and version = ${input.version} returning version`,
-          )
-        ).rows;
-        return { version: await expectUpdated(tx, rows, 'register_entry', row.id) };
+        return rewritten(tx, row, input);
+      }),
+    ),
+
+  /**
+   * What a manager changed of an entry, and that alone, in a table or in the panel that corrects it: what isn't named stays
+   * as it is here, so two people who change two things of one entry, one after the other, both keep theirs.
+   */
+  change: orgProcedure
+    .input(
+      z
+        .object({
+          entryId: z.uuid(),
+          version: z.number().int(),
+          entry: EntryInputSchema.partial().default({}),
+          fields: z.record(z.string(), z.unknown()).default({}),
+          status: z.string().min(1).max(40).optional(),
+          closedOn: isoDate.nullable().optional(),
+          tags: TagsSchema.optional(),
+        })
+        .refine(({ entry, fields, status, closedOn, tags }) => Object.keys({ ...entry, ...fields }).length > 0 || [status, closedOn, tags].some((x) => x !== undefined)),
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.run(async (tx) => {
+        const row = await mustReadEntry(tx, input.entryId);
+        await requireManager(tx, row.project_id);
+        const { title, description, owner_person_id: ownerPersonId, named_person_ids: namedPersonIds, review_on: reviewOn, sharing } = row;
+        return rewritten(tx, row, {
+          version: input.version,
+          entry: { title, description, ownerPersonId, namedPersonIds, reviewOn, sharing, ...input.entry },
+          fields: { ...row.fields, ...input.fields },
+          status: input.status ?? row.status,
+          closedOn: input.closedOn === undefined ? row.closed_on : input.closedOn,
+          tags: input.tags,
+        });
       }),
     ),
 

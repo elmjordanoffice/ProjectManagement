@@ -53,7 +53,13 @@ describe('archiving and restoring', () => {
   it('archives QLR read-only: writes refused, the status standing, Salma’s access ended, our side still reading', async () => {
     expect(code(await p.api('yousef').archive.archive.mutate({ projectId: P(), note: null }).catch((e) => e))).toBe('FORBIDDEN');
     const snapshots = async () => (await p.owner.query('select count(*)::int as n from status_snapshot where project_id = $1', [P()])).rows[0].n as number;
+    const [status] = (await p.owner.query('select id from status_snapshot where project_id = $1 order by id desc limit 1', [P()])).rows as { id: string }[];
+    const thread = { projectId: P(), subjectType: 'status_snapshot' as const, subjectId: status!.id };
+    await p.api('hana').comments.add.mutate({ ...thread, replyTo: null, body: 'Closed with the contract.' });
+    expect((await p.api('hana').comments.list.query(thread)).canWrite).toBe(true);
     await p.api('hana').archive.archive.mutate({ projectId: P(), note: null });
+    // What was said is still read, and nobody is offered a box the database would refuse.
+    expect(await p.api('hana').comments.list.query(thread)).toMatchObject({ canWrite: false, comments: [{ body: 'Closed with the contract.' }] });
     const before = await snapshots();
     const project = await p.api('hana').projects.get.query({ projectId: P() });
     expect(project.archived).toEqual({ on: '2027-03-10', by: 'Hana Aziz' });

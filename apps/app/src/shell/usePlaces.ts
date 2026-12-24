@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { ScrollView } from 'react-native';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
+import { stays } from '../kit/parts/stays';
 import { cameFrom } from '../kit/parts/wayBack';
 import { onLeft } from '../lib/query';
 import { isWeb } from '../ui/web';
@@ -13,6 +14,7 @@ const places = new Places({
 });
 onLeft(() => places.forget());
 cameFrom.there = (href) => isWeb && places.cameFrom(href);
+stays.of = (path) => places.at(path).own;
 
 /** After this long a page that comes back stays where it is, so that it can't move under a finger. */
 const COMES = 500;

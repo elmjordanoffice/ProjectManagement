@@ -9,10 +9,8 @@ import {
   lowerConfidence,
   isOwnCause,
   lowNote,
-  partyWaitOf,
   peopleLinks,
   whatMattersNow,
-  type PartyLink,
   type CheckinInput,
   type CommitmentLinkInput,
   type CommitmentTaskInput,
@@ -362,16 +360,6 @@ describe('a milestone delivered and waiting for its party (E168)', () => {
     expect([tasks(brief(null, 'team').sections.theyOwe), tasks(brief('2027-03-05', 'team').sections.theyOwe)]).toEqual([['m'], []]);
     expect(tasks(brief('2027-03-05', 'team').sections.decisions)).toEqual([]);
   });
-
-  it('is no late work to the party whose own piece waits for it', () => {
-    const rows = (delivered: boolean) => new Map([['mine', { name: 'Review', due: '2027-04-01', kept: false }], ['m', { name: 'Design accepted', due: '2027-02-28', kept: false, delivered }]]);
-    const links: PartyLink[] = [{ predecessorId: 'm', successorId: 'mine', holds: true, lateBehind: false }];
-    expect(partyWaitOf('mine', rows(false), links, TODAY)).toMatchObject({ waitsToStart: true, heldUpBy: [{ taskId: 'm', daysLate: 10 }] });
-    expect(partyWaitOf('mine', rows(true), links, TODAY)).toMatchObject({ waitsToStart: true, heldUpBy: [{ taskId: 'm', daysLate: 0 }] });
-    // What they delivered themselves waits for nothing.
-    const theirs = new Map([['mine', { name: 'Review', due: '2027-03-01', kept: false, delivered: true }], ['m', rows(false).get('m')!]]);
-    expect(partyWaitOf('mine', theirs, links, TODAY)).toEqual({ waitsToStart: false, heldUpBy: [], forProjectTeam: false });
-  });
 });
 
 describe('blocked chains', () => {
@@ -534,42 +522,6 @@ describe('what matters now', () => {
     expect(salma).toEqual({ personId: 'salma', owes: ['b'], waitedOnBy: ['layla'], waitsOn: ['yousef'], late: 0, atRisk: 1 });
     const layla = peopleLinks(list).find((p) => p.personId === 'layla')!;
     expect(layla.waitsOn).toEqual(['salma']);
-  });
-});
-
-describe('what a client or vendor is told their work waits for', () => {
-  const TODAY = '2027-03-10';
-  const row = (name: string, due: string | null, kept = false) => ({ name, due, kept });
-  const rows = new Map([
-    ['design', row('Design', '2027-02-14')],
-    ['prototype', row('Prototype', '2027-02-10')],
-    ['plan', row('Test plan', '2027-04-01')],
-    ['review', row('Review', '2027-02-28')],
-    ['accepted', row('Accepted', '2027-03-07')],
-  ]);
-  const link = (predecessorId: string, successorId: string, over: Partial<PartyLink> = {}): PartyLink => ({ predecessorId, successorId, holds: true, lateBehind: false, ...over });
-
-  it('names the late pieces of their own page that nothing earlier explains, the longest late first', () => {
-    const links = [link('design', 'review'), link('prototype', 'review'), link('review', 'accepted')];
-    expect(partyWaitOf('review', rows, links, TODAY)).toEqual({
-      waitsToStart: true,
-      heldUpBy: [{ taskId: 'prototype', name: 'Prototype', daysLate: 28 }, { taskId: 'design', name: 'Design', daysLate: 24 }],
-      forProjectTeam: false,
-    });
-    // The step further on waits for the same two, not for the client's own review.
-    expect(partyWaitOf('accepted', rows, links, TODAY).heldUpBy.map((h) => h.taskId)).toEqual(['prototype', 'design']);
-  });
-
-  it('says the project team, and nothing else, for late work off their page', () => {
-    const links = [link('design', 'review'), link('plan', 'review', { lateBehind: true })];
-    expect(partyWaitOf('review', rows, links, TODAY)).toEqual({ waitsToStart: true, heldUpBy: [{ taskId: 'design', name: 'Design', daysLate: 24 }], forProjectTeam: true });
-    // A late piece of their page that itself waits for late work off it is explained by that work.
-    expect(partyWaitOf('review', rows, [link('design', 'review', { lateBehind: true })], TODAY)).toEqual({ waitsToStart: true, heldUpBy: [], forProjectTeam: true });
-  });
-
-  it('names what it waits for when nothing is late, and waits for nothing once it can start', () => {
-    expect(partyWaitOf('review', rows, [link('plan', 'review')], TODAY)).toEqual({ waitsToStart: true, heldUpBy: [{ taskId: 'plan', name: 'Test plan', daysLate: 0 }], forProjectTeam: false });
-    expect(partyWaitOf('review', rows, [link('design', 'review', { holds: false })], TODAY)).toEqual({ waitsToStart: false, heldUpBy: [], forProjectTeam: false });
   });
 });
 

@@ -49,6 +49,8 @@ export interface FloatingProps {
   /** Puts the keyboard in it, once it is there. */
   onOpen: (within: HTMLElement) => void;
   onKeyDown?: (e: KeyPress, within: HTMLElement) => void;
+  /** It is left for somewhere else, by a press or by Tab, where that isn't the same as closing it with Escape. */
+  onLeave?: (by: 'press' | 'on' | 'back') => void;
   children: ReactNode;
 }
 
@@ -56,7 +58,7 @@ export interface FloatingProps {
  * What a button opens beside itself. It grows from there in 250 ms, stays inside the window, follows its button when
  * the page scrolls, and closes on Escape, on a press elsewhere and when the keyboard leaves it.
  */
-export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onKeyDown, children }: FloatingProps) {
+export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onKeyDown, onLeave = onClose, children }: FloatingProps) {
   const { dir, rtl, window } = useLook();
   // Pressed again while it is still leaving, it turns round.
   const own = placeOf(anchor);
@@ -64,6 +66,10 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const node = useRef<TargetNode>(null);
   const within = () => node.current as unknown as HTMLElement | null;
+  const leaving = useRef(onLeave);
+  useEffect(() => {
+    leaving.current = onLeave;
+  });
 
   const look = useCallback(() => {
     anchor.current?.measureInWindow((x, y, w, h) => setBox((was) => (was && was.x === x && was.y === y && was.width === w && was.height === h ? was : { x, y, width: w, height: h })));
@@ -74,7 +80,7 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
     const outside = (e: PointerEvent) => {
       const at = e.target as Node;
       const button = anchor.current as unknown as HTMLElement | null;
-      if (!within()?.contains(at) && !button?.contains(at)) onClose();
+      if (!within()?.contains(at) && !button?.contains(at)) leaving.current('press');
     };
     // Pressed before the keyboard has come into it, Escape still takes it away.
     const early = (e: KeyboardEvent) => {
@@ -104,18 +110,19 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
 
   const keys = (e: KeyPress) => {
     const at = within();
-    if (!at) return;
-    if (e.key === 'Tab') {
-      const stops = Array.from(at.querySelectorAll<HTMLElement>(REACHED));
-      const last = e.shiftKey ? stops[0] : stops.at(-1);
-      // Past its end is back where it came from, not the end of the document.
-      if (role === 'menu' || !last || document.activeElement === last || (e.shiftKey && document.activeElement === at)) {
-        e.preventDefault();
-        onClose();
-      }
-      return;
+    if (at && e.key !== 'Tab') onKeyDown?.(e, at);
+  };
+  // Heard on its way in: a field in it keeps its keys to itself.
+  const tab = (e: KeyPress) => {
+    const at = within();
+    if (!at || e.key !== 'Tab') return;
+    const stops = Array.from(at.querySelectorAll<HTMLElement>(REACHED));
+    const last = e.shiftKey ? stops[0] : stops.at(-1);
+    // Past its end is back where it came from, not the end of the document.
+    if (role === 'menu' || !last || document.activeElement === last || (e.shiftKey && document.activeElement === at)) {
+      e.preventDefault();
+      onLeave(e.shiftKey ? 'back' : 'on');
     }
-    onKeyDown?.(e, at);
   };
 
   const most = Math.min(width.max, window.width - 40);
@@ -136,7 +143,7 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
             onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
             style={{ minWidth: width.min, maxWidth: most, width: width.min ? undefined : most }}
           >
-            <View ref={node} role={role} aria-label={label} {...domProps({ tabIndex: -1 })} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={web({ outlineStyle: 'none' })}>
+            <View ref={node} role={role} aria-label={label} {...domProps({ tabIndex: -1 })} {...(isWeb ? ({ onKeyDown: keys, onKeyDownCapture: tab } as object) : null)} style={web({ outlineStyle: 'none' })}>
               <ScrollView style={{ maxHeight: place?.most }} contentContainerStyle={pad}>
                 {children}
               </ScrollView>

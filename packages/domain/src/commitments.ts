@@ -432,55 +432,6 @@ export const isOwnCause = (cause: Pick<HeldUpBy, 'owners'>, owners: readonly str
 /** Everyone who owns the earlier work also owns the work that waits for it, so nobody else holds it up. */
 export const hasSameOwners = (cause: Pick<HeldUpBy, 'owners'>, owners: readonly string[]): boolean => cause.owners.length > 0 && cause.owners.every((id) => owners.includes(id));
 
-/** A link between two rows of a client's or vendor's page, as `app.my_party_links` answers it. */
-export interface PartyLink {
-  predecessorId: string;
-  successorId: string;
-  /** The earlier row keeps the later one from starting. */
-  holds: boolean;
-  /** Something late that is not on their page keeps the earlier row itself from starting. */
-  lateBehind: boolean;
-}
-
-/** What a row of a client's or vendor's page waits for, in what they may read of it. */
-export interface PartyWait {
-  /** It cannot start until earlier work is done, so it is never told as late. */
-  waitsToStart: boolean;
-  /** The rows of their own page that hold it up, by name: the late ones nothing earlier explains, or with none late, the rows it waits for. */
-  heldUpBy: { taskId: string; name: string; daysLate: number }[];
-  /** Something else before it is late: "the project team", never which, whose or how many. */
-  forProjectTeam: boolean;
-}
-
-/** `heldUpBy` for a client's or vendor's page, from its own rows and the links between them alone. */
-export function partyWaitOf(taskId: string, rows: ReadonlyMap<string, { name: string; due: string | null; kept: boolean; delivered?: boolean }>, links: readonly PartyLink[], today: string): PartyWait {
-  // A row that has been delivered waits for nothing before it.
-  const into = (id: string) => (rows.get(id)?.delivered ? [] : links.filter((l) => l.holds && l.successorId === id));
-  const behind = (id: string) => {
-    const seen = new Set<string>();
-    const queue = into(id).map((l) => l.predecessorId);
-    while (queue.length > 0) {
-      const next = queue.shift()!;
-      if (seen.has(next) || next === id) continue;
-      seen.add(next);
-      queue.push(...into(next).map((l) => l.predecessorId));
-    }
-    return [...seen];
-  };
-  const lateBy = (id: string) => {
-    const r = rows.get(id);
-    return r && !r.kept && !r.delivered && r.due !== null && r.due < today ? calendarDaysBetween(r.due, today) : 0;
-  };
-  const direct = into(taskId);
-  if (direct.length === 0) return { waitsToStart: false, heldUpBy: [], forProjectTeam: false };
-  const forProjectTeam = direct.some((l) => l.lateBehind);
-  const explained = (id: string) => behind(id).some((b) => lateBy(b) > 0) || links.some((l) => l.holds && l.predecessorId === id && l.lateBehind);
-  const late = behind(taskId).filter((id) => lateBy(id) > 0 && !explained(id));
-  const named = late.length > 0 || forProjectTeam ? late : direct.map((l) => l.predecessorId);
-  const byDue = (a: string, b: string) => (rows.get(a)!.due ?? '9999-12-31').localeCompare(rows.get(b)!.due ?? '9999-12-31') || rows.get(a)!.name.localeCompare(rows.get(b)!.name);
-  return { waitsToStart: true, heldUpBy: named.sort(byDue).map((id) => ({ taskId: id, name: rows.get(id)!.name, daysLate: lateBy(id) })), forProjectTeam };
-}
-
 /** Most serious first: by the first reason's rank, then how much waits on it, then the soonest due. */
 export function byRisk(a: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'row'>, b: Pick<Commitment, 'reasons' | 'downstream' | 'due' | 'row'>): number {
   const rank = (c: Pick<Commitment, 'reasons'>) => (c.reasons.length > 0 ? RISK_REASONS.indexOf(c.reasons[0]!) : RISK_REASONS.length);

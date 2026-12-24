@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, heading, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -265,14 +265,14 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await page.getByRole('option', { name: /^Risk register/ }).click();
   await expect(heading(page, 'Risk register')).toBeVisible();
 
-  // The live register (UX-51, step 2) says how many of the confirmed risks need attention, and the most serious
-  // opens with its owner and its early sign. Today counts a risk only once a day to look at it again has passed.
+  // The live register (UX-51, step 2) names every confirmed risk, and the most serious opens with its owner and
+  // its early sign. Today counts a risk only once a day to look at it again has passed.
   await page.goto('/plan/risks');
-  await expect(page.getByRole('heading', { level: 2, name: '3 risks need attention.' })).toBeVisible();
-  await page.getByRole('main').getByRole('button', { name: /The testing release is planned for the wrong one of its two dates/ }).first().click();
-  const worst = page.getByRole('dialog', { name: /The testing release is planned for the wrong one of its two dates\.$/ });
-  await expect(worst).toContainText('Early sign');
-  await expect(worst).toContainText('Owner');
+  await listedEntry(page, 'The testing release is planned for the wrong one of its two dates.').click();
+  await expect(page).toHaveURL(/\/plan\/risks\?entry=/);
+  await expect(heading(page, 'The testing release is planned for the wrong one of its two dates.')).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('Early sign');
+  await expect(page.getByRole('main')).toContainText('Owner');
   await page.goto('/today');
   await twoLateLead(page);
   await expect(page.getByRole('main')).not.toContainText('The testing release is planned for the wrong one of its two dates');

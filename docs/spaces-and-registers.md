@@ -133,14 +133,14 @@ The design asks for these changes to what is already built. They are made in thi
 |---|---|---|---|
 | **Today** «اليوم» | What needs me now? | ما الذي ينتظرني الآن؟ | The Today ring |
 | **Plan** «الخطة» | What did we commit to, and how will we deliver it? | بماذا التزمنا، وكيف سننجزه؟ | The timeline of milestones and phases |
-| **Run** «التنفيذ» | How is the work going, and who needs me? | كيف يسير العمل، ومن يحتاج إليّ؟ | The work bar |
+| **Run** «التنفيذ» | How is the work going, and who needs me? | كيف يسير العمل، ومن يحتاج إليّ؟ | Every commitment as a stone in its month |
 | **Report** «التقارير» | What do I tell people, and what do they see? | ماذا أُبلغ الناس، وماذا يرون؟ | In this step, the lifecycle track, because Report's home is Stages. From step 3c, the visual `docs/reports-and-sponsor.md` section 4.2 sets for each role |
 
 **Deputy** «النائب» is not a space. On a phone it is a round glass button beside the tab bar, at its trailing end (section 3.7). On desktop and tablet it sits in the sidebar and the rail, below the spaces, and opens the Deputy panel. It is reached from every space (`docs/design-system.md` section 8).
 
 **How a space opens.** Each space's home shows, in this order (`docs/design-system.md` sections 8.1 and 14.1):
 1. one sentence that answers its question (section 3.2);
-2. its visual (section 12). Where the visual carries the answer, the sentence is its title, so it is said once: Plan's timeline, for the roles that read the Schedule, and Run's work bar;
+2. its visual (section 12). Where the visual carries the answer, the sentence is its title, so it is said once: Plan's timeline, for the roles that read the Schedule;
 3. at most three things, chosen by the rule below;
 4. "Show more" «عرض المزيد», which lists every sub-page with its own sentence, so the home reads as a summary of the whole space.
 
@@ -155,6 +155,8 @@ The rule is the same on phone, tablet and desktop, as the additions ask. On Toda
 | Plan | Observer; owner, admin or portfolio lead without a project role | None. The home goes straight to its sub-pages |
 | Run | Everyone who has Run | Decisions the person may read that are past their "decide by" date; their own late or at-risk commitments that others wait on; the late and at-risk commitments that matter most, ranked as on Today (overdue first, then those more people wait on, then the soonest due). Each only where the person may read it. Who needs you also heads Tasks → Workload |
 | Report | Those who see readiness | Readiness items still missing for the current stage, in the stage's order. Client and vendor representatives see the track only, so their Report home shows no three things. From step 3c, the three things of `docs/reports-and-sponsor.md` section 4.2, by role |
+
+**Run's home as built** is a page of tiles (`docs/design-system.md` section 15). The title counts what is past its date. Then comes what needs the person: the late work, whose it is and the one action that would move it; what is late only behind it; the decisions that wait for the reader; and, for the managers, who has not been heard from. Under "How the work stands" are every commitment by its month, the tasks planned to have started, and the next dates. Each of Run's pages opens from the tile that says what is live on it, so the home needs neither a list of pages nor a "Show more".
 
 **The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work (`docs/reports-and-sponsor.md` section 8). In this step Report's home is Stages, so the track is its visual. From step 3c Report's home is the one `docs/reports-and-sponsor.md` section 4 designs; its eyebrow line names the current stage ("Report · Management stage 1 of 4 · Starting up" «التقارير · مرحلة الإدارة 1 من 4 · الانطلاق») and links to Stages, where the track stays.
 
@@ -288,7 +290,7 @@ The rule for views holds here too: a team member or the sponsor is offered Decis
 - the team: the list and the responsibilities in Plan → Team and roles, and workload and who needs you in Run → Tasks;
 - decisions: the log in Plan → Decisions and lessons, and the open decisions and those to look back on in Run → Decisions.
 
-A decision's page is one page with two addresses. Its header names the space it was opened from, and its back button returns there. The old 3b's Decisions page, a page of its own beside the spaces, is not added (`docs/prd.md` section 7).
+A decision's page is one page with two addresses. Its header names the space it was opened from, and its back button returns there. Its title is the question itself, in every state, so whoever comes from a notification or a link reads what is asked first. Under it stand how long is left, whose answer it is or what became of it; then who has it and the one thing to do; then what each answer leads to and what it rests on. The old 3b's Decisions page, a page of its own beside the spaces, is not added (`docs/prd.md` section 7).
 
 **Report** «التقارير», `/report`. Its sub-pages, in this order:
 
@@ -533,7 +535,7 @@ Every register follows the same pattern:
 1. the sentence that answers its question;
 2. its visual (section 12);
 3. the plain list, each row in words, with what needs attention first;
-4. "Full table" «الجدول الكامل», one tap away, with every column, sorting and filters; no column is narrower than its heading, and a table wider than its sheet scrolls sideways with its first two columns held;
+4. "Full table" «الجدول الكامل», one tap away, with every column, sorting and filters; no column is narrower than its heading, and a table wider than its sheet scrolls sideways with its first two columns held; whoever may correct an entry changes what it is called, who has it, its date and its words in the cells themselves, while its state, its rating and who it is shared with stay on its own page, where what follows from them is said;
 5. "Export" (section 14).
 
 Tapping an entry opens its sheet: a side sheet on desktop and tablet, a sheet at the large detent on phone. The sheet holds every field, the sources (each opens its passage, task, check-in or decision), the links, any gap check on it, its history and, for a draft, "Confirm" «تأكيد» as an ink primary button.
@@ -554,7 +556,8 @@ Plan → Team and roles → Responsibilities.
 - **Full table.** Row (deliverable, task or activity); Accountable; Responsible; Consulted; Informed; sources.
 - **Drafted from:** confirmed deliverables (facts), the team list with parties and roles, and clauses that name who reviews or accepts (the client reviews each deliverable under 7.1, which suggests C for the client's representative). **Kept current from:** people joining or leaving the project, and new confirmed deliverables, each of which adds an empty row. A person who leaves keeps their letters, marked "No longer on the project", until a manager reassigns them (section 5).
 - **Confirmed by** the project manager or co-manager, row by row. Only they edit it.
-- **Visual.** The responsibility matrix of `docs/design-system.md` section 14.4: a list by deliverable on phone, the grid on tablet and desktop. Tapping a cell opens a picker for its letter; tapping a marked row opens its gap check.
+- **As built,** `?view=responsibilities` is a list of the deliverables in the contract's order, the ones to settle first: each with its date and the face of whoever answers for it, or *Choose*. Its large words say how it stands (`headlines.duties`): who has nobody, who has more than one, or that every deliverable has its person; to a reader who doesn't read the contract, only how many have somebody to answer. A row opens to who does the work, who is asked and who is told. The managers give the four parts in one panel, where a person has one part, with an undo; a deliverable that needs nobody is said so with the reason kept (`no_accountable` set aside), also with an undo. Tasks and activities that have a letter stand under the deliverables.
+- **Visual.** The list draws nothing: the faces are the picture. The whole matrix, with the people as columns and a letter in each cell, is the full table at `/plan/team/table`, with the export; whoever reads who does what opens it. There a manager gives a letter by typing it (A, R, C or I) and takes it away with Delete; an A given to somebody is taken from whoever had it.
 
 ### 6.2 Risk register and RAID log
 
@@ -606,6 +609,7 @@ Plan → Stakeholders → Register.
 - **Kept current from:** people joining the project (a new row as a draft); decisions and signed change requests that name a person or a group (a proposed change to their row, section 8).
 - **Confirmed by** the project manager or co-manager. A new assessment is a new row; earlier ones are kept.
 - **Privacy.** Assessments, and the ratings of people on our side, are read by the project manager and co-manager only, never by the person assessed (`docs/prd.md` section 3.2). A stakeholder row is never safe to share outside.
+- **As built,** the register and the communication plan are one page. It opens on whether every party has a planned message; under that stands each party with what it is told, the days since its last word (the last inbound message or document from it, `notHeard.lastWords`, for the managers only) and its next message. People are listed by how to deal with each: manage closely, keep satisfied, keep informed, watch, with the list as a map in one press. For the managers, people with no place yet stand beside them, one press from being given it. Every column of the full table stands on `/plan/stakeholders/table`, People and Messages. Someone who isn't a manager and may read the register is shown who has a stake in the project and what is sent to whom.
 - **Visual.** The stakeholder map, influence by interest (`docs/design-system.md` section 14.4). Tapping a person opens their row; tapping a quarter lists its people.
 
 ### 6.4 Issue, assumption and dependency logs
@@ -656,7 +660,8 @@ Plan → Decisions and lessons → Decision log, and Run → Decisions (E18).
 - **Full table.** Question; Kind (general, request, slip); Raised on; Decide by; Status (open, decided); Options; Chosen; Reason; Agreed with; Decided by and on; Look back on; Outcome (as expected, better, worse, mixed) and its note; Replaces.
 - **Filters:** Open; To look back on; Decided.
 - **Visual.** A date line of "decide by" and look-back dates, with today marked (`docs/design-system.md` section 14.4). Tapping a dot opens the decision.
-- **Run → Decisions** shows two of those filters, Open and To look back on, as its views, with the same date line. Today counts both. Each row opens the decision's page. Section 10 has the design.
+- **As built,** the decisions stand in the order of their dates, in place of the date line: those to decide first, the late ones at their head with the task each holds, then those to look back on, then what was decided with what was chosen. The large line says how long the latest one is past its date, else how many are due and by when, else how many are to look back on. The full table is a page of its own (`/plan/decisions/table`), and *Add* opens a question to decide.
+- **Run → Decisions** shows two of those filters, Open and To look back on, as its views, in the same order. Today counts both. Each row opens the decision's page. Section 10 has the design.
 
 ### 6.7 Lessons learned
 
@@ -666,7 +671,7 @@ Plan → Decisions and lessons → Lessons.
 - **Plain view.** "{n} lessons recorded; the latest on {date}." «سُجّلت {n درس}، آخرها في {date}.» None: "No lesson recorded yet." «لم يُسجَّل أي درس بعد.»
 - **Full table.** Number; What happened; What we learned; What to do next time; Owner; Status (open, applied); Drawn from (a decision, issue or risk, through `record_link`); Raised on; Sources.
 - **Drafted from:** a decision's outcome recorded as worse, better or mixed, a risk marked Happened, and an issue resolved. Code drafts the lesson with "What happened" taken from the source entry. Deputy, when on, drafts what was learned. Nothing counts until confirmed.
-- **Visual.** The project's stages as a strip, with each lesson as a dot at its date. Tapping a dot opens the lesson.
+- **As built,** the lessons are read as sentences, newest first, in place of the strip: what to do next time under each, and what it cost or saved at its end where that was typed in. Drafts to confirm stand before them, for the managers. A lesson opens beside the list, where a manager corrects it, says who may learn from it, keeps that it was applied, or sets it aside.
 
 ### 6.8 Communication plan
 
@@ -681,7 +686,7 @@ Plan → Stakeholders → Communication plan.
 - **Drafted from:** confirmed reporting and notice obligations that our side owes (6.2, B.3 and 11.3 in the demo), and the team's ways of working. **Kept current from:** step 3a's confirmed rules.
 - **Confirmed by** the project manager or co-manager.
 - **Reports from it** are prepared from step 3c onwards (`docs/prd.md` section 7, step 3c).
-- **Visual.** The next eight weeks as lanes by audience, each dated message a mark, today marked; items with no date yet are listed beside the lanes. Tapping a mark opens the item.
+- **Visual.** Each party with the days since its last word drawn up to today, one bar a day, and its next message beside them; the dated messages of the next weeks on a line of days, each named. A party that needs no message is said so in one press, with an undo. `?view=communication` still opens the page.
 
 ### 6.9 Schedule and milestones
 
@@ -863,6 +868,7 @@ When one of the four 1b plans is composed from the registers (section 13), Almod
 | After deciding | What happened since | The same, plus "Raise a risk from this consequence" «تسجيل خطر من هذه النتيجة» under the chosen option, the one consequence that will happen, which drafts a linked risk. Before deciding no option offers it |
 | Looking back | Outcome and note | The same. An outcome of worse, better or mixed drafts a lesson (section 6.7) |
 | Slips | The Phase 2 row opens Decisions | The same row opens the slip decision's page. A slip involves the owner who said it will miss, unless that owner is the sponsor, who reads no slip and is never among its people or those who agreed (section 16); the sponsor's agreement to a new date is asked in a decision of its own |
+| What it rests on | Its task and that task's progress | For whoever decides or reads it, open or decided: the working days its task takes in the plan now and took in the first plan, and the first dated milestone that waits for it, with its date and where it lands. Code reads all of it from the plan (`leadsTo`, `packages/domain/src/decisions.ts`) |
 | From minutes | Decisions in approved minutes join the log | Step 3e |
 
 The seeded decision of `docs/living-plans.md` section 15 stays: "How do we run the client’s design review?", decided by Layla on 24 February 2027, to look back on on 10 March 2027.
@@ -900,12 +906,11 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 | Risks and issues → Risks | Which risks matter most? | Risk map, with the rule of section 6.2 in words under it | "{n} risks need attention." (section 6.2) | No confirmed risk: "No risk confirmed yet." «لم يُؤكَّد أي خطر بعد.» | A cell lists its risks; a risk opens its sheet |
 | Risks and issues → RAID log, and its issue and dependency filters | Which entries need me? | Bar in parts per kind: needing attention and the rest | "{n} entries need attention." (section 6.2) | No entry: "No entry confirmed yet." «لم يُؤكَّد أي بند بعد.» | A part lists its entries |
 | Risks and issues → RAID log, assumption filter | Which assumptions are due to be verified? | Date line of verify-by dates | "{n} assumptions not yet verified, {late} past their date." (section 6.4) | No assumption: "No assumption recorded yet." «لم يُسجَّل أي افتراض بعد.» | A dot opens the assumption |
-| Team and roles → Responsibilities | Who does what? | Responsibility matrix | "Every deliverable has one person accountable." Or "{n} deliverables need one person accountable." Or, before the first letter, "No one is named accountable yet for the {n} deliverables." (section 6.1) | No confirmed deliverable: "No deliverable is confirmed yet." «لم يُؤكَّد أي مُخرَج بعد.» | A cell opens its letter picker; a marked row opens its gap check |
-| Stakeholders → Register | Who must I manage closely? | Stakeholder map | "{n} people to manage closely: {names}." (section 6.3) | No one placed: "Set influence and interest to place people on the map." «حدّد التأثير والاهتمام لتضع الأشخاص على الخريطة.» | A person opens their row; a quarter lists its people |
-| Stakeholders → Communication plan | Who hears from us next? | Lanes, the next eight weeks, one per audience, each mark named beside it; items with neither a date nor a rhythm ("Within 24 hours of becoming aware of it") listed beside the lanes under "No date" «بلا موعد» | The next message by its kind, since an item is often worded as an instruction ("Send the Client a written progress report") and would say "send … to" twice: "Next: a report to {audience} on {date}." «التالي: تقرير إلى {audience} في {date}.», "Next: a meeting with {audience} on {date}." «التالي: اجتماع مع {audience} في {date}.» or "Next: a message to {audience} on {date}." «التالي: رسالة إلى {audience} في {date}.» An item with no kind: "Next: {what} to {audience} on {date}." «الرسالة التالية: {what} إلى {audience} في {date}.» On the demo: "Next: a report to Qamar Health Cluster on 11 March 2027." | No dated message: the first with a rhythm, "Team stand-up, every day."; with none, "No message has a date yet." «لا موعد لأي رسالة بعد.» | A mark opens the item |
+| Team and roles → Responsibilities | Who answers for each deliverable? | Each deliverable with the face of whoever answers for it; the matrix is its full table | "5 deliverables have no one to answer", "2 deliverables have more than one person", "Every deliverable has its person" (`headlines.duties`, section 6.1) | No confirmed deliverable: "No deliverables to answer for yet", with where they come from and the contract | *Choose*, or a row, opens who does what |
+| Stakeholders | Is each party told what it needs, and how do we deal with each person? | Each party with the days since its last word and its next message; the people by how to deal with them, as a list or as the stakeholder map | "No message planned for one party", "Every party has a planned message", and for a reader who isn't a manager "10 people have a stake in this" (`headlines.stakeholders`) | No one yet: "No stakeholders yet", with who stands here in one sentence and *Add a person or group* for the managers | A person, or a message, opens its panel; a party's *Plan a message* opens a message for that party |
 | Budget | Is spending in line with the work done? | Budget against work done, without the forecast; below it, the budget lines | "SAR {spent} spent of SAR {budget}, for work worth SAR {earned} by the budget." (section 6.10) | No line: "Add budget lines to track spending." «أضف بنود الميزانية لتتابع الإنفاق.» | A line lists its costs |
-| Decisions and lessons → Decision log | What have we decided, and what is due? | Date line of "decide by" and look-back dates | "{open} decisions to make, {late} past their date; {lookBack} to look back on." (section 6.6) | No decision: "No decision recorded yet." «لم يُسجَّل أي قرار بعد.» | A dot opens the decision |
-| Decisions and lessons → Lessons | What have we learned, and when? | Lessons strip: the lifecycle track, with each lesson as a dot at its date | "{n} lessons recorded; the latest on {date}." (section 6.7) | No lesson: "No lesson recorded yet." «لم يُسجَّل أي درس بعد.» | A dot opens the lesson |
+| Decisions and lessons → Decision log | What have we decided, and what is due? | The decisions in the order of their dates | "{open} decisions to make, {late} past their date; {lookBack} to look back on." (section 6.6) | No decision: "No decision recorded yet." «لم يُسجَّل أي قرار بعد.» | A row opens the decision |
+| Decisions and lessons → Lessons | What have we learned, and when? | The lessons as sentences, newest first | "{n} lessons recorded; the latest on {date}." (section 6.7) | No lesson: "No lesson recorded yet." «لم يُسجَّل أي درس بعد.» | A row opens the lesson |
 | Charter and plans | Which plans are approved? | Plan tiles; a plan drawn from a register says on its tile how many confirmed entries its draft is composed from, "Composed from {n} confirmed entries" «مؤلَّفة من {n بند مؤكَّد}», in place of the sections written | "{approved} of {n} plans approved; {changed} changed since approval." «اعتُمدت {approved} من أصل {n خطة}، وتغيّرت {changed} منها منذ الاعتماد.» The second part is left out when it is zero. With none approved, Arabic puts no past verb after zero: «لم تُعتمد أي خطة من {n} بعد.» | – | A tile opens its plan |
 | Documents, for the managers | Has everything read from the contract been checked? | Bar in parts: facts to review, confirmed or corrected, rejected | "{n} facts to review." «{n معلومة} بانتظار المراجعة.» Or "Every fact is reviewed." «رُوجعت كل المعلومات.» | No document read: "Add the contract to read it." «أضف العقد لتُقرأ معلوماته.» | A part lists its facts |
 | Run's home | How is the work going? | Work bar, with "{later} start later" «{later} تبدأ لاحقًا» beside it | Run's sentence (section 3.2). Late and at risk are as that section defines them, and for the sponsor count dated reasons only | Nothing started: no bar, and Run's sentence says "No commitment has started yet; the first starts on {date}." | A part lists its commitments |
@@ -913,14 +918,14 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 | Tasks → Workload | Who has too much? | Workload bars for the chosen week, with the person-by-week grid one tap away | "{n} people have more work than working days in a week ahead: {names}." «لدى {n شخص} عمل يفوق أيام العمل في أسبوع قادم: {names}.» Or "Nobody has more work than working days in the next eight weeks." «لا أحد لديه عمل يفوق أيام العمل في الأسابيع الثمانية القادمة.» A team member, who sees only their own row: "You have more work than working days in the week of {date}." «لديك عمل يفوق أيام العمل في أسبوع {date}.» Or "Your work fits your working days in the next eight weeks." «يتّسع عملك لأيام عملك في الأسابيع الثمانية القادمة.» | No assigned work in the window: "No work is assigned in the next eight weeks." «لا عمل مُسنَدًا في الأسابيع الثمانية القادمة.» | A bar opens the person's tasks that week |
 | Run → Commitments → Blocked chains | Who is waiting on whom? | Chains, from the first commitment held up | "{root} holds up {n} commitments." «يعطّل «{root}» {n التزام}.» Or "Nothing is held up." «لا شيء معطَّل.» | – | A step opens that commitment and its own chain |
 | Run → Commitments, each row | Is confidence rising or falling? | Confidence trend per commitment, not shown to the sponsor (section 16) | "{level} since {date}." «{level} منذ {date}.» | None: "No check-in yet" «لا تحديث بعد». One: "One check-in so far" «تحديث واحد حتى الآن» | A step opens that check-in |
-| Run → Decisions | What must I decide, and what should I look back on? | Date line of "decide by" and look-back dates | "{open} decisions to make, {late} past their date; {lookBack} to look back on." (section 6.6) | No decision: "No decision recorded yet." «لم يُسجَّل أي قرار بعد.» | A dot opens the decision |
+| Run → Decisions | What must I decide, and what should I look back on? | Date line of "decide by" and look-back dates | "{open} decisions to make, {late} past their date; {lookBack} to look back on." (section 6.6) | No decision: "No decision recorded yet." «لم يُسجَّل أي قرار بعد.» | A row opens the decision |
 | Report → Stages, which is Report's home in this step | Where are we on the path? | Lifecycle track, the current stage marked, with each stage's readiness count beside it for those who see readiness; the track alone for client and vendor representatives | The card's title, under the Report sentence (section 3.2): "Stage {i} of 4, with {next} next." «المرحلة {i} من 4، وتليها مرحلة {next}.» In Closing: "Stage 4 of 4, the last." «المرحلة 4 من 4، وهي الأخيرة.» From step 3c, the Closing title counts closure work instead (`docs/reports-and-sponsor.md` section 8) | None: every project is in a stage | A stage lists its readiness items, for those who see readiness; from step 3c, Closing also opens closure work |
 
 **The project's confidence trend** comes in step 3c, for the managers only (E39), on Run → Commitments (`docs/reports-and-sponsor.md` section 5.5). This step draws the trend per commitment only, for those who may read the check-ins behind it, and from this step never for the sponsor (section 16).
 
 **Pages without a visual of their own, and why.** Each of these is a list, a form or a reader, and a picture would repeat it:
 - Contract → About the contract: a short form the project manager confirms once.
-- Team and roles → Team: a directory of people.
+- Team and roles → Team: the people by the side they are on. For the managers, the weeks ahead of our own people stand beside it: a bar for each week against the days there are, over only where more is planned than fits.
 - Documents for anyone but the managers: the list of what is shared with them.
 - Budget → Costs: a ledger. Its picture is the budget lines above it.
 - Tasks → Board: the board is itself the picture of the work.

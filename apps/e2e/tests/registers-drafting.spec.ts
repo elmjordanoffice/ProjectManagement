@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFrom, heading, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, exportFromPanel, heading, listedEntry, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -27,7 +27,6 @@ const BOOKING = 'The booking flow needs a further design round with the clinicia
 const INTERFACE = 'The interface specification of the hospital information system.';
 /** Dana's check-in of 4 March 2027, as seeded: the issue drafted from it keeps none of its words. */
 const DANA_NOTE = 'The booking flow needs another round with the clinicians.';
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 type Entry = {
   id: string;
@@ -176,19 +175,19 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await setLanguage(page.request, 'en');
   await startRegisters(page.request);
 
-  // Deputy's dependency waits under "Drafts to confirm", said to be Deputy's hand-written test answer; its sheet confirms it.
+  // Deputy's dependency waits to be confirmed, before everything else in the list, said to be Deputy's hand-written test
+  // answer; its own page confirms it, and it is an entry with a number.
   await page.goto('/plan/risks?view=raid&filter=dependencies');
-  const drafts = page.getByRole('list', { name: 'Drafts to confirm' });
-  const draft = drafts.getByRole('button', { name: new RegExp(`^${APPROVAL}`) });
-  await expect(draft).toContainText('Drafted by Deputy · Hand-written test answer');
+  const draft = listedEntry(page, APPROVAL, 'To confirm');
+  await expect(draft).toContainText('A dependency to confirm');
   await draft.click();
-  const sheet = page.getByRole('dialog', { name: APPROVAL });
-  await expect(sheet.getByText('Draft', { exact: true })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('Confirmed.')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(drafts.getByRole('button', { name: new RegExp(`^${APPROVAL}`) })).toHaveCount(0);
-  await expect(page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(APPROVAL) })).toBeVisible();
+  await expect(heading(page, APPROVAL)).toBeVisible();
+  await expect(page.getByText('Drafted by Deputy', { exact: true })).toBeVisible();
+  await expect(page.getByText('Hand-written test answer', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText(/^Confirmed as D\d+$/)).toBeVisible();
+  await expect(draft).toHaveCount(0);
+  await expect(listedEntry(page, APPROVAL)).toBeVisible();
 
   // Layla's comment on the hosting task is new evidence: opening Run asks Deputy once, and its answer
   // proposes two changes to the confirmed dependency, each waiting for a manager, neither written into it.
@@ -217,37 +216,32 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await expectAccessible(page);
   await issues.getByRole('link').click();
   await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=issues$/);
-  await expect(page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(BOOKING)}`) })).toBeVisible();
+  await expect(listedEntry(page, BOOKING, 'To confirm')).toBeVisible();
 
+  // The changes stand on the entry itself, each beside what it says now and in Deputy's name; making one changes the entry.
   await page.goto('/plan/risks?view=raid&filter=dependencies');
-  const proposed = page.getByRole('list', { name: 'Changes proposed' }).getByRole('button');
-  await expect(proposed).toHaveCount(2);
-  const owner = proposed.filter({ hasText: 'Layla Haddad is chasing the approval' });
-  await expect(owner).toContainText('Proposed by Deputy · Hand-written test answer');
-  await expect(proposed.filter({ hasText: 'The comment names Bayan Hosting as the company waiting for the approval.' })).toContainText('Proposed by Deputy · Hand-written test answer');
+  await listedEntry(page, APPROVAL).click();
+  await expect(page.getByRole('heading', { name: '2 changes are proposed' })).toBeVisible();
+  await expect(page.getByText('Proposed by Deputy', { exact: true })).toHaveCount(2);
+  const main = page.getByRole('main');
+  await expect(main).toContainText('Layla Haddad is chasing the approval');
+  await expect(main).toContainText('The comment names Bayan Hosting as the company waiting for the approval.');
+  await expect(main).toContainText('The client’s written approval of Bayan Hosting as the hosting company.');
+  const { proposals } = await trpc<{ proposals: { id: string; changes: Record<string, unknown> | null }[] }>(page.request, 'registers.proposals', { projectId: DEMO.project }, 'query');
+  await page.getByRole('button', { name: 'Make the change: Owner', exact: true }).click();
+  await expect(page.getByText('Layla Haddad, owner', { exact: true })).toBeVisible();
 
-  // The change beside the entry as it reads now, in words; applying it changes the entry.
-  await owner.click();
-  const change = page.getByRole('dialog', { name: new RegExp(`${APPROVAL}$`) });
-  await expect(change.getByRole('heading', { name: 'Owner' })).toBeVisible();
-  await expect(change.getByText('No owner', { exact: true })).toBeVisible();
-  await expect(change.getByText('Layla Haddad', { exact: true })).toBeVisible();
-  await change.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.getByText('Applied.')).toBeVisible();
-
-  // The other was read before that change, so it is out of date in place of its reason, and applying it changes nothing.
-  await expect(proposed).toHaveCount(1);
-  await expect(proposed).toContainText('Out of date: the entry changed after this was proposed.');
-  await expect(proposed).not.toContainText('names Bayan Hosting');
-  await proposed.click();
-  const stale = page.getByRole('dialog', { name: new RegExp(`${APPROVAL}$`) });
-  await expect(stale.getByText('Out of date: the entry changed after this was proposed.')).toBeVisible();
-  await expect(stale.getByRole('heading', { name: 'What is needed' })).toBeVisible();
-  await expect(stale.getByText('The client’s written approval of Bayan Hosting as the hosting company.')).toBeVisible();
-  await stale.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(stale).toBeHidden();
-  await expect(page.getByText('Out of date: the entry changed after this was proposed.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Changes proposed' })).toHaveCount(0);
+  // The other was read before that change, so it says so and can only be left. Made all the same, it is refused, changes
+  // nothing and goes.
+  await expect(page.getByRole('heading', { name: 'A change is proposed' })).toBeVisible();
+  await expect(page.getByText('The entry changed after this was proposed.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Make the change/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Leave it as it is: What is needed', exact: true })).toBeVisible();
+  const other = proposals.find((p) => !p.changes || !('owner_person_id' in p.changes))!;
+  expect(await trpc<{ outcome: string }>(page.request, 'registers.applyProposal', { proposalId: other.id, reason: null }, 'mutation')).toMatchObject({ outcome: 'stale' });
+  await page.reload();
+  await expect(page.getByText('Layla Haddad, owner', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^A change is proposed|changes are proposed$/ })).toHaveCount(0);
 
   type Dependency = { title: string; owner: { name: string } | null; fields: { needed: string | null } };
   const [dependency] = (await trpc<{ entries: Dependency[] }>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'dependencies' }, 'query')).entries.filter((e) => e.title === APPROVAL);
@@ -266,44 +260,36 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   // From the seed's evidence Deputy drafted an issue from Dana's check-in, owned by Dana. Layla confirms it;
   // the managers read where it came from.
   await page.goto('/plan/risks?view=raid&filter=issues');
-  await page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(BOOKING)}`) }).click();
-  const draft = page.getByRole('dialog', { name: BOOKING });
-  await draft.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('Confirmed.')).toBeVisible();
-  await page.keyboard.press('Escape');
-  const issueRow = page.getByRole('list', { name: 'Issue log' }).getByRole('button', { name: new RegExp(escape(BOOKING)) });
-  await issueRow.click();
-  const managed = page.getByRole('dialog', { name: new RegExp(`${escape(BOOKING)}$`) });
-  await expect(managed).toContainText('Dana Yassin');
-  await expect(managed.getByText(/^From a check-in by Dana Yassin on /)).toBeVisible();
-  await page.keyboard.press('Escape');
+  await listedEntry(page, BOOKING, 'To confirm').click();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText(/^Confirmed as I\d+$/)).toBeVisible();
+  const main = page.getByRole('main');
+  await expect(main.getByText('Dana Yassin, owner', { exact: true })).toBeVisible();
+  await expect(main.getByText('Dana Yassin’s check-in of 4 March 2027', { exact: true })).toBeVisible();
 
   // Omar, the sponsor, opens it and reads neither the check-in nor its words.
   await page.context().clearCookies();
   await signInAs(page, USERS.omar.email, null);
   await setLanguage(page.request, 'en');
   await page.goto('/plan/risks?view=raid&filter=issues');
-  await page.getByRole('button', { name: new RegExp(escape(BOOKING)) }).first().click();
-  const sponsor = page.getByRole('dialog', { name: new RegExp(`${escape(BOOKING)}$`) });
-  await expect(sponsor).toContainText('Dana Yassin');
-  await expect(sponsor.getByText(/From a check-in/)).toHaveCount(0);
-  await expect(sponsor).not.toContainText(DANA_NOTE.slice(0, -1));
-  await expect(sponsor).not.toContainText('another round');
-  await expect(sponsor).not.toContainText(/at risk|will miss/i);
-  await page.keyboard.press('Escape');
+  await listedEntry(page, BOOKING).click();
+  await expect(main.getByText('Dana Yassin, owner', { exact: true })).toBeVisible();
+  await expect(main.getByText(/check-in/)).toHaveCount(0);
+  await expect(main).not.toContainText(DANA_NOTE.slice(0, -1));
+  await expect(main).not.toContainText('another round');
+  await expect(main).not.toContainText(/at risk|will miss/i);
 
   // Layla confirms the interface specification, which Deputy drafted from Yousef's comment: needed by
   // 25 January 2027, it is past its date, and Today counts it among the entries past their date.
   await page.context().clearCookies();
   await signInAs(page, USERS.layla.email, null);
   await page.goto('/plan/risks?view=raid&filter=dependencies');
-  await page.getByRole('list', { name: 'Drafts to confirm' }).getByRole('button', { name: new RegExp(`^${escape(INTERFACE)}`) }).click();
-  await page.getByRole('dialog', { name: INTERFACE }).getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByText('Confirmed.')).toBeVisible();
-  await page.keyboard.press('Escape');
-  const late = page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(escape(INTERFACE)) });
-  await expect(late).toContainText('Needed by 25 Jan 2027');
-  await expect(late).toContainText('Late');
+  await listedEntry(page, INTERFACE, 'To confirm').click();
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect(page.getByText(/^Confirmed as D\d+$/)).toBeVisible();
+  const late = listedEntry(page, INTERFACE, 'Past their date');
+  await expect(late).toContainText('eeded by 25 January');
+  await expect(late.getByRole('img', { name: 'past its date' })).toBeVisible();
   // Yousef wrote the comment it comes from, and owns it.
   const [interfaceEntry] = (await entries(page.request, 'dependencies')).filter((e) => e.title === INTERFACE);
   const { parties } = await trpc<{ parties: { people: { id: string; name: string }[] }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
@@ -327,15 +313,14 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   await expect(passed).toContainText('Its date was 25 January');
   await passed.getByRole('link', { name: 'Open the dependency', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=dependencies/);
-  await expect(page.getByRole('dialog', { name: INTERFACE })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(escape(INTERFACE)) })).toContainText('Late');
+  await expect(heading(page, INTERFACE)).toBeVisible();
+  await expect(late).toBeVisible();
 
   // A duplicate of the hosting approval, confirmed by mistake, is set aside with its reason: it leaves the
-  // dependency log, the RAID log, their sentences and visuals, and the export.
-  const sentence = '2 dependencies still waiting, 1 past its date.';
-  const answer = (text: string) => page.getByRole('heading', { level: 2, name: text });
-  await expect(answer(sentence)).toBeVisible();
+  // list, its count, the full table and the export.
+  const count = page.getByText(/^\d+ entries, /);
+  const before = (await count.innerText()).trim();
+  const many = (words: string) => Number(/^\d+/.exec(words)![0]);
   const [approval] = (await entries(page.request, 'dependencies')).filter((e) => e.title === APPROVAL);
   const duplicate = `${APPROVAL.slice(0, -1)}, again.`;
   await trpc(
@@ -345,23 +330,22 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
     'mutation',
   );
   await page.reload();
-  await expect(answer('3 dependencies still waiting, 1 past its date.')).toBeVisible();
-  await page.getByRole('list', { name: 'Dependency log' }).getByRole('button', { name: new RegExp(`^${escape(duplicate)}`) }).click();
-  await page.getByRole('dialog', { name: new RegExp(`${escape(duplicate)}$`) }).getByRole('button', { name: 'Set aside', exact: true }).click();
-  const reason = page.getByRole('dialog', { name: 'Set this entry aside' });
-  await reason.getByRole('textbox', { name: 'Reason' }).fill('A duplicate of the hosting approval.');
-  await reason.getByRole('button', { name: 'Set aside', exact: true }).click();
-  await expect(page.getByText('Set aside.')).toBeVisible();
-  await expect(page.getByRole('button', { name: new RegExp(`^${escape(duplicate)}`) })).toHaveCount(0);
-  await expect(answer(sentence)).toBeVisible();
-  await expect(page.locator(`[aria-label^="${sentence}"]`).first()).toBeVisible();
-  const file = sheetWords((await exportFrom(page, 'Excel', 'English')).bytes);
+  await expect(count).toHaveText(new RegExp(`^${many(before) + 1} entries, `));
+  await listedEntry(page, duplicate).click();
+  await page.getByRole('button', { name: 'Set aside', exact: true }).click();
+  const reason = page.getByRole('dialog', { name: 'Set it aside' });
+  await reason.getByRole('textbox', { name: 'Why' }).fill('A duplicate of the hosting approval.');
+  await reason.getByRole('button', { name: 'Set it aside', exact: true }).click();
+  await expect(reason).toBeHidden();
+  await expect(listedEntry(page, duplicate)).toHaveCount(0);
+  await expect(count).toHaveText(before);
+  const file = sheetWords((await exportFromPanel(page, page.getByRole('button', { name: 'Export', exact: true }), 'Excel', 'English')).bytes);
   expect(file).toContain(INTERFACE);
   expect(file).not.toContain(duplicate);
-  await page.goto('/plan/risks?view=raid');
-  await expect(page.getByRole('button', { name: new RegExp(`^${escape(INTERFACE)}`) }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: new RegExp(`^${escape(duplicate)}`) })).toHaveCount(0);
-  expect(sheetWords((await exportFrom(page, 'Excel', 'English')).bytes)).not.toContain(duplicate);
+  await page.goto('/plan/risks/table');
+  const log = page.getByRole('table', { name: 'Full table' });
+  await expect(log.getByRole('row').filter({ hasText: INTERFACE })).toBeVisible();
+  await expect(log.getByRole('row').filter({ hasText: duplicate })).toHaveCount(0);
 });
 
 /**

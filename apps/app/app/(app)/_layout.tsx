@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { Redirect, Slot, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { signOutOwed } from '../../src/lib/auth';
+import { Waiting } from '../../src/invited/InvitedPage';
 import { InstantProvider } from '../../src/lib/instant/Provider';
 import { clearLocalData, keepFor, onLeft, useOnline } from '../../src/lib/query';
 import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
-import { PendingOnly } from '../../src/screens/Invitation';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
 import { SessionProvider } from '../../src/state/session';
@@ -83,13 +83,7 @@ export default function SignedInLayout() {
   if (!confirmed) return <Launch />;
   if (!me.data) return <Redirect href="/sign-in" />;
   if (holder !== me.data.user.id) return <Launch />;
-  if (me.data.organisations.length === 0) {
-    return (
-      <Centered>
-        <PendingOnly me={me.data} />
-      </Centered>
-    );
-  }
+  if (me.data.organisations.length === 0) return <Waiting me={me.data} />;
   return (
     <SessionProvider me={me.data}>
       <InstantProvider>

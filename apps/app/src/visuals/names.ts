@@ -5,7 +5,7 @@
  */
 import type { Delivered } from '@almodeer/domain';
 import { contractDateText, deliveredText, doneText, expectedText, formatNumber, interpolate, intlTag, pluralise, type DateLength, type Locale, type Messages } from '@almodeer/i18n';
-import { workloadRing, type MilestoneState, type StageState, type WorkCounts } from '@almodeer/charts';
+import { workloadRing, type MilestoneState, type StageState } from '@almodeer/charts';
 import { day, days } from '../plan/format';
 
 export interface Words {
@@ -18,38 +18,6 @@ const n = (w: Words, value: number) => formatNumber(w.locale, value);
 export function todayRingWords(w: Words, handled: number, total: number): { value: string; name: string } {
   const params = { handled: n(w, handled), total: n(w, total) };
   return { value: interpolate(w.m.visuals.todayRing.value, params), name: interpolate(w.m.visuals.todayRing.name, params) };
-}
-
-export interface WorkBarWords {
-  done: string;
-  onTrack: string;
-  /** The late and the at-risk parts together: "5 late, 3 at risk". */
-  trouble: string;
-  late: string;
-  atRisk: string;
-  later: string | null;
-  /** "Done 4, on track 0, late 5, at risk 3. 16 start later." */
-  summary: string;
-}
-
-export function workBarWords(w: Words, counts: WorkCounts): WorkBarWords {
-  const v = w.m.visuals.workBar;
-  const later = counts.later ?? 0;
-  const main = interpolate(v.summary, {
-    done: n(w, counts.done),
-    onTrack: n(w, counts.onTrack),
-    late: n(w, counts.late),
-    atRisk: n(w, counts.atRisk),
-  });
-  return {
-    done: interpolate(v.done, { count: n(w, counts.done) }),
-    onTrack: interpolate(v.onTrack, { count: n(w, counts.onTrack) }),
-    trouble: interpolate(v.trouble, { late: n(w, counts.late), atRisk: n(w, counts.atRisk) }),
-    late: interpolate(v.latePart, { count: n(w, counts.late) }),
-    atRisk: interpolate(v.atRiskPart, { count: n(w, counts.atRisk) }),
-    later: later > 0 ? pluralise(w.locale, v.later, later) : null,
-    summary: later > 0 ? `${main} ${pluralise(w.locale, v.summaryLater, later)}` : main,
-  };
 }
 
 /** The dates of a milestone's row on a track that draws when things are expected (`expectedTrack` in src/plan/finishDates.ts). */

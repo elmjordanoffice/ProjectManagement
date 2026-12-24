@@ -1,6 +1,6 @@
-import DecisionScreen from '../../../../src/money/DecisionScreen';
+import DecisionPage from '../../../../src/decisions/DecisionPage';
 
-/** A decision opened from Run → Decisions: its header names Run, and its back button returns there. */
+/** A decision opened from Run: its way back goes there. */
 export default function RunDecision() {
-  return <DecisionScreen space="run" />;
+  return <DecisionPage space="run" />;
 }

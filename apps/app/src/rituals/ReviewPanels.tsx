@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useLook } from '../kit/look';
-import { Choices, DayField, Field, Go, NotSaved, Panel, Row, Rows } from '../kit/parts';
+import { Choices, DayField, Field, Go, NotSaved, Panel, Pill, Pills, Row, Rows } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { parseDay } from '../lib/dates';
 import { useTRPCClient } from '../lib/trpc';
@@ -10,7 +10,6 @@ import { useRefreshSprints } from '../sprints/data';
 import { WhichItems } from '../sprints/ItemRows';
 import { Section } from '../sprints/ItemPanel';
 import { useSave, type Work } from '../sprints/useWork';
-import { Group, Pill } from '../tasks/FilterTools';
 import { ritualsWhy, useProjectId, type ReviewView } from './data';
 
 export interface ReviewPage {
@@ -182,13 +181,13 @@ export function DetailsPanel({ view, w, record, onClose }: ReviewPage & { record
         <Section title={words.tookPart}>
           <View style={{ gap: 18, paddingTop: 6 }}>
             {[...new Set(people.map((p) => p.party))].map((party) => (
-              <Group key={party} label={w.own(party)}>
+              <Pills key={party} label={w.own(party)}>
                 {people
                   .filter((p) => p.party === party)
                   .map((p) => (
                     <Pill key={p.id} words={p.name} on={now.people.includes(p.id)} onPress={() => flip(p.id)} />
                   ))}
-              </Group>
+              </Pills>
             ))}
           </View>
         </Section>

@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmRegisters, DEMO, expectAccessible, expectPage, openSlip, presetLook, signInAs, spareOnToday, startRegisters, trpc, trpcStatus, USERS } from './helpers';
+import { confirmRegisters, DEMO, expectAccessible, expectPage, heading, openSlip, presetLook, signInAs, spareOnToday, startRegisters, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixture';
 
@@ -9,7 +9,7 @@ import { ensureKnowledge, GUIDE, L1, L2, orgLessonIds } from './knowledge-fixtur
  * section 21.3), on a database made afresh with the seed, Qamar lab results app as its fixture plays it,
  * and its knowledge (apps/server/scripts/knowledge.ts), on Wednesday 10 March 2027:
  *
- * - H12: Hana adds a lesson on QLR with a cost, tags and "This project only"; QLR's Lessons shows L1 to
+ * - H12: Hana writes a lesson down on QLR with a cost, tags and "This project only"; QLR's Lessons shows L1 to
  *   L3 shared and L4 and the new one kept to the project.
  * - H13: Lina, who is not on QLR, opens Knowledge: its sentence, the four stage bars, L1's page with "You
  *   are not on this project" on its source; Salma, a guest, is offered no Knowledge and a direct call is refused.
@@ -50,29 +50,34 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('H12: Hana adds a lesson with a cost, tags and "This project only", and QLR’s Lessons shows who may learn from each', async ({ browser }) => {
+test('H12: Hana writes a lesson down with a cost, tags and "This project only", and QLR’s Lessons shows who may learn from each', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/decisions?view=lessons', qlr);
-  await page.getByRole('button', { name: 'Add a lesson' }).click();
-  const sheet = page.getByRole('dialog');
-  await sheet.getByLabel('Title').fill('Ask for history screens before the design is approved.');
-  await sheet.getByLabel('What happened').fill('CR-2 added a results history screen after the design was approved.');
-  await sheet.getByRole('radio', { name: 'Cost', exact: true }).click();
-  await sheet.getByLabel('Amount (SAR)').fill('22000');
-  await sheet.getByLabel('Tags').fill('scope, change requests');
-  // "The whole organisation" is chosen first, with what the organisation will read beneath it.
-  await expect(sheet.getByRole('radio', { name: /^The whole organisation/ })).toBeChecked();
-  await expect(sheet.getByTestId('scope-preview')).toContainText('Ask for history screens before the design is approved.');
+  await page.getByRole('main').getByRole('button', { name: 'Write a lesson', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Write a lesson' });
+  await sheet.getByRole('textbox', { name: 'What should the next project know?' }).fill('Ask for history screens before the design is approved.');
+  await sheet.getByRole('textbox', { name: 'What happened' }).fill('CR-2 added a results history screen after the design was approved.');
+  // "The whole organisation" is chosen first, and what the organisation reads of it is said under it.
+  const who = sheet.getByRole('group', { name: 'Who may learn from it?' });
+  await expect(who.getByRole('button', { name: 'The whole organisation' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.getByText(/^Every member of the organisation reads it in Knowledge/)).toBeVisible();
+  await who.getByRole('button', { name: 'This project only' }).click();
+  await expect(sheet.getByText(/^Every member of the organisation reads it in Knowledge/)).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'What it cost, and more', exact: true }).click();
+  await sheet.getByRole('group', { name: 'Cost or saving' }).getByRole('button', { name: 'Cost', exact: true }).click();
+  await sheet.getByRole('textbox', { name: 'Amount' }).fill('22000');
+  await sheet.getByRole('textbox', { name: 'Tags' }).fill('scope, change requests');
   await expectAccessible(page);
-  await sheet.getByRole('radio', { name: /^This project only/ }).click();
-  await expect(sheet.getByTestId('scope-preview')).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Save' }).click();
+  await sheet.getByRole('button', { name: 'Write a lesson', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const row = (title: string) => page.getByRole('button', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) });
+  const row = (title: string) => page.getByRole('list', { name: 'Written down', exact: true }).getByRole('listitem').filter({ hasText: title });
   for (const title of [L1, L2, 'Training clinic staff in groups of eight worked.']) await expect(row(title)).toContainText('Shared with the organisation');
   for (const title of ['We priced the results screen too low.', 'Ask for history screens before the design is approved.']) await expect(row(title)).toContainText('This project only');
   await expect(row('Ask for history screens before the design is approved.')).toContainText('Cost: SAR 22,000.00');
-  // How the cost was worked out stands on its own line under the amount.
-  await expect(row(L1)).toContainText(/Cost: SAR 64,000\.00\s+four weeks of the test environment and the team on standby/);
+  // How the cost was worked out stands under the amount in the lesson itself.
+  await row(L1).getByRole('button').first().click();
+  const lesson = page.getByRole('dialog', { name: L1 });
+  await expect(lesson.getByText('Cost: SAR 64,000.00', { exact: true })).toBeVisible();
+  await expect(lesson.getByText('four weeks of the test environment and the team on standby', { exact: true })).toBeVisible();
   await page.context().close();
 });
 
@@ -109,17 +114,14 @@ test('H14: Layla’s Today counts the lessons offered and opens them, L1 with wh
   await expectAccessible(page);
   await lessons.click();
   await expect(page).toHaveURL(/\/plan\/decisions\?view=from-others$/);
-  await expect(page.getByTestId('offers-sentence')).toBeVisible();
-  const card = page.getByTestId('lesson-offer').filter({ hasText: L1 });
-  await expect(card).toContainText('From Qamar lab results app · Not answered yet');
-  await expect(card).toContainText(L1);
-  const why = card.getByTestId('offer-why');
-  await expect(why).toContainText('Same client, Qamar Health Cluster.');
-  await expect(why).toContainText('Mentions hosting, like the risk “The production environment is late because hosting is not approved”.');
+  await expect(heading(page, /fit\s+this project$/)).toBeVisible();
+  const offers = page.getByRole('main').getByRole('list', { name: 'Lessons that fit', exact: true }).getByRole('listitem');
+  const card = offers.filter({ hasText: L1 });
+  await expect(card).toContainText('From Qamar lab results app');
+  await expect(card.getByText('Same client, Qamar Health Cluster.')).toBeVisible();
+  await expect(card.getByText('Mentions hosting, like the risk “The production environment is late because hosting is not approved”.')).toBeVisible();
   await card.getByRole('button', { name: 'Make it a risk' }).click();
-  await expect(page.getByText('A draft risk was made from the lesson. Confirm it in Risks and issues.')).toBeVisible();
-  const offers = page.getByTestId('lesson-offer');
-  await expect(offers.filter({ hasText: L1 })).toContainText('Made a draft risk');
+  await expect(card).toContainText('Made a draft risk');
   const l2 = offers.filter({ hasText: L2 });
   await l2.getByRole('button', { name: 'Not for this project' }).click();
   await expect(l2.getByText('Not for this project', { exact: true })).toBeVisible();
@@ -133,7 +135,7 @@ test('H14: Layla’s Today counts the lessons offered and opens them, L1 with wh
   await page.goto('/plan/decisions?view=from-others');
 
   // The risk names the lesson it came from, and L1's own page stays closed to Layla, who is not on QLR.
-  await offers.filter({ hasText: L1 }).getByRole('button', { name: 'Open the risk' }).click();
+  await page.getByRole('main').getByRole('listitem').filter({ hasText: L1 }).getByRole('link', { name: 'Open the risk' }).click();
   const risk = page.getByRole('dialog');
   await expect(risk.getByTestId('risk-origin')).toContainText(L1);
   await risk.getByTestId('risk-origin').getByRole('link').click();
@@ -158,19 +160,17 @@ test('H15: a slip decided drafts a lesson, confirmed with who may learn from it'
     'mutation',
   );
   await page.reload();
-  const draft = page.getByRole('button', { name: /^Integration complete moved from .* to 9 May 2027: The hospital’s interface arrives two weeks late\./ });
+  const main = page.getByRole('main');
+  const draft = main.getByRole('list', { name: 'To confirm', exact: true }).getByRole('listitem').filter({ hasText: /Integration complete moved from .* to 9 May 2027: The hospital’s interface arrives two weeks late\./ });
   await expect(draft).toBeVisible();
-  await draft.click();
-  const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await draft.getByRole('button', { name: /^Confirm it/ }).click();
   const scope = page.getByRole('dialog', { name: 'Confirm the lesson' });
-  await expect(scope.getByRole('radio', { name: /^The whole organisation/ })).toBeChecked();
-  await expect(scope.getByTestId('scope-preview')).toContainText('Integration complete moved from');
+  await expect(scope.getByRole('group', { name: 'Who may learn from it?' }).getByRole('button', { name: 'The whole organisation' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(scope).toContainText('Integration complete moved from');
   await expectAccessible(page);
-  await scope.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Confirm the lesson' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: /^Integration complete moved from/ }).first()).toContainText('Shared with the organisation');
+  await scope.getByRole('button', { name: 'Confirm the lesson', exact: true }).click();
+  await expect(scope).toHaveCount(0);
+  await expect(main.getByRole('list', { name: 'Written down', exact: true }).getByRole('listitem').filter({ hasText: /Integration complete moved from/ })).toContainText('Shared with the organisation');
   // The organisation now reads it too.
   const ids = await orgLessonIds(page.request);
   expect([...ids.keys()].some((t) => t.startsWith('Integration complete moved from'))).toBe(true);

@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ar, en, interpolate, isolate, sponsorDayWords } from '@almodeer/i18n';
+import { ar, commitmentPageWords, decisionPageWords, en, sponsorDayWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { buildSchedule, EMPTY_PROJECT, JABAL_SAHR, type Call } from '../fixtures/second-project';
+import { more } from './decision-pages';
 import { DEMO, USERS, confirmDates, expectAccessible, expectPage, heading, presetLook, setUpContract, signInAs, trpc, trpcStatus } from './helpers';
 
 /**
@@ -29,6 +30,12 @@ const UX = 'UX design and clickable prototype';
 async function tasksOf(page: Page): Promise<Map<string, { id: string; version: number }>> {
   const plan = await trpc<{ tasks: { id: string; name: string; version: number }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
   return new Map(plan.tasks.map((t) => [t.name, t]));
+}
+
+/** The project's risk week by week, from the page's own menu, for the managers alone. */
+async function openTrend(page: Page, words: { more: string; trend: string } = commitmentPageWords('en', '2027-03-10').tools) {
+  await page.getByRole('main').getByRole('button', { name: words.more, exact: true }).click();
+  await page.getByRole('menuitem', { name: words.trend }).click();
 }
 
 /** A change the sponsor tries is refused: forbidden, or not found where they may not even read the row. */
@@ -97,7 +104,7 @@ test.describe('accessibility of the new screens', () => {
   /** The last of the sponsor's page to arrive: the contract's other dates, drawn. */
   const dates = (page: Page, words: typeof DAY) => page.getByRole('region', { name: words.dates.title }).getByRole('img').first();
   /** Each new screen, and what shows once its figures have arrived. */
-  const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string; ready: string | ((page: Page, words: typeof DAY) => Locator); phone?: boolean }[] = [
+  const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string; ready: string | ((page: Page, words: typeof DAY) => Locator); phone?: boolean; trend?: boolean }[] = [
     { who: 'layla', path: '/report', title: (m) => m.nav.spaces.report, ready: 'rings-title' },
     { who: 'layla', path: '/report/health', title: (m) => m.sponsor.report.pages.health, ready: 'ring-reasons' },
     { who: 'layla', path: '/report/sponsor', title: (m) => m.sponsor.report.pages.sponsorView, ready: dates },
@@ -105,7 +112,7 @@ test.describe('accessibility of the new screens', () => {
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: dates },
     { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
     { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
-    { who: 'layla', path: '/run/commitments', title: (m) => m.commitments.title, ready: 'project-trend' },
+    { who: 'layla', path: '/run/commitments', title: (m) => m.commitments.title, ready: 'project-trend', trend: true },
     { who: 'layla', path: '/plan/budget', title: (m) => m.money.budget.title, ready: 'budget-forecast' },
   ];
   for (const locale of ['en', 'ar'] as const) {
@@ -118,6 +125,7 @@ test.describe('accessibility of the new screens', () => {
           await presetLook(page, locale, appearance);
           await signInAs(page, USERS[s.who].email, s.path);
           await expectPage(page, s.title(m));
+          if (s.trend) await openTrend(page, commitmentPageWords(locale, '2027-03-10').tools);
           await expect(typeof s.ready === 'string' ? page.getByTestId(s.ready).first() : s.ready(page, words)).toBeVisible();
           await expectAccessible(page);
         });
@@ -132,20 +140,24 @@ test.describe('accessibility of the new screens', () => {
           'mutation',
         );
         await page.goto(`/run/decisions/${decision.id}`);
-        const omar = locale === 'ar' ? isolate(USERS.omar.name) : USERS.omar.name;
-        const section = page.getByTestId('decision-ask');
-        await section.getByRole('button', { name: interpolate(m.money.ask.action, { name: omar }), exact: true }).click();
-        const sheet = page.getByRole('dialog', { name: interpolate(m.money.ask.action, { name: omar }) });
+        const d = decisionPageWords(locale, '2027-03-10');
+        const main = page.getByRole('main');
+        await more(page, d.menu.sponsor, d.more);
+        const sheet = page.getByRole('dialog', { name: d.askPanel.title });
         await expect(sheet).toBeVisible();
-        // With no options of its own it is asked as an approval; a question to decide needs options, and says so.
-        await expect(sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) })).toBeChecked();
-        await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.decide}`) }).click();
-        await expect(sheet.getByRole('alert')).toHaveText(m.money.errors.askOptions);
+        // With no options of its own it is asked as an approval; a question to choose in needs options, and says so.
+        const asks = sheet.getByRole('group', { name: d.panel.asks.label });
+        const ask = (id: 'approve' | 'decide') => asks.getByRole('button', { name: new RegExp(`^${d.panel.asks[id]}`) });
+        await expect(ask('approve')).toHaveAttribute('aria-pressed', 'true');
+        await ask('decide').click();
+        await sheet.getByRole('button', { name: d.askOf(USERS.omar.name), exact: true }).click();
+        await expect(sheet.getByText(d.missing.options)).toBeVisible();
         await expectAccessible(page);
-        await sheet.getByRole('radio', { name: new RegExp(`^${m.money.ask.asks.approve}`) }).click();
-        await sheet.getByRole('button', { name: m.money.ask.prepare, exact: true }).click();
+        await ask('approve').click();
+        await sheet.getByRole('button', { name: d.askPanel.prepare, exact: true }).click();
         await expect(sheet).toHaveCount(0);
-        await expect(section).toContainText(interpolate(m.money.ask.prepared.approve, { name: omar }));
+        await expect(main.getByText(d.ready.note.you)).toBeVisible();
+        await expect(main.getByRole('button', { name: d.askOf(USERS.omar.name), exact: true })).toBeVisible();
         await expect(page.getByTestId('comment-thread')).toBeVisible();
         await expectAccessible(page);
         const prepared = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: decision.id }, 'query');
@@ -384,17 +396,20 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
 
   // The confidence trend on Run → Commitments, for the managers.
   await layla.goto('/run/commitments');
+  await openTrend(layla);
   await expect(layla.getByTestId('project-trend-few')).toHaveText('Not enough check-ins yet to show a trend: 5 check-ins over 2 weeks.');
   const ux = (await tasksOf(layla)).get(UX)!;
   await trpc(layla.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: ux.id, personId: DANA, confidence: 'at_risk' }, 'mutation');
   await layla.reload();
+  await openTrend(layla);
   await expect(layla.getByTestId('project-trend-title')).toHaveText('Owners say 1 commitment is at risk or will miss, as many as last week.');
   await expect(layla.getByTestId('project-trend-few')).toHaveCount(0);
 
   // Yousef and Omar get no project trend, no Health, and no ring on Report's home.
   const yousef = await open(browser, 'yousef', '/run/commitments', { project: DEMO.project });
   await expect(heading(yousef, 'Commitments')).toBeVisible();
-  await expect(yousef.getByTestId('project-trend')).toHaveCount(0);
+  await yousef.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  await expect(yousef.getByRole('menuitem')).toHaveText(['Export to Excel']);
   refused(await trpcStatus(yousef.request, 'status.trend', { projectId: DEMO.project }, 'query'));
   await yousef.goto('/report');
   await expect(yousef.getByTestId('report-sentence')).toHaveText('The project is At risk, since 8 March 2027.');
@@ -402,7 +417,8 @@ test('C11: Report and Health: the status Omar sees, the eyebrow to Stages, the r
   await expect(yousef.getByRole('link', { name: /^Health$/ })).toHaveCount(0);
   const omar = await open(browser, 'omar', '/run/commitments', { project: DEMO.project });
   await expect(heading(omar, 'Commitments')).toBeVisible();
-  await expect(omar.getByTestId('project-trend')).toHaveCount(0);
+  await omar.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  await expect(omar.getByRole('menuitem')).toHaveText(['Export to Excel']);
   refused(await trpcStatus(omar.request, 'status.trend', { projectId: DEMO.project }, 'query'));
 
   // Qamar's and Bayan's people read on Report's home what their party has been sent, never the live status, and no ring.

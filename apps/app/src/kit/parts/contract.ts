@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { ViewProps } from 'react-native';
 import type { StoneState } from '@almodeer/charts';
 import type { WorkCalendar } from '@almodeer/domain';
@@ -23,6 +23,8 @@ export interface Headline {
 /** `LargeThing`: the page's one heading of the first level. It keeps the frame's height at every width, and holds Arabic's air itself. */
 export interface LargeThingProps {
   says: Headline;
+  /** The words are a person's own, such as a question they asked: set in their own language, and never cut. */
+  record?: boolean;
   /** In a deck, every card's but the first is a heading of the second level. */
   level?: 1 | 2;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
@@ -136,6 +138,8 @@ export interface MessageButtonProps {
   step: MessageStep;
   as: 'go' | 'second' | 'act';
   wide?: boolean;
+  /** An `act` in the letters of a note, in a list of them. */
+  small?: boolean;
   onDraft: () => void;
   onRead: () => void;
   onUndo: () => void;
@@ -149,7 +153,7 @@ export interface Answer<Id extends string = string> {
   does?: string;
 }
 
-/** `Answers`: two to four of equal weight in one frame. They stand one under the other when one of them doesn't fit. */
+/** `Answers`: two to four of equal weight in one frame; four stand two by two, or beside each other where each says what it does and there is room. They stand one under the other when one of them doesn't fit. */
 export interface AnswersProps<Id extends string = string> {
   /** The question they answer. */
   label: string;
@@ -178,6 +182,8 @@ export interface ChoicesProps<Id extends string = string> {
   onChoose: (id: Id) => void;
   /** Side by side, they share the width they stand in. */
   across?: boolean;
+  /** One under the other, each as wide as the place they stand in: for choices that take a sentence or more. */
+  whole?: boolean;
 }
 
 /** `DayChoice`: one day of the next weeks. A day off can be chosen, and stands back. */
@@ -197,7 +203,7 @@ export interface DayChoiceProps {
 /** `Tries`: changes that a drawing beside them bends to. Pressed again, one lets go. */
 export interface TriesProps {
   label: string;
-  tries: readonly { id: string; words: string; note?: string }[];
+  tries: readonly { id: string; words: string; note?: ReactNode }[];
   chosen: string | null;
   onTry: (id: string | null) => void;
   /** Ways that move no date: rows with no ring, each with what a person can do about it. */
@@ -228,6 +234,19 @@ export interface ShowingProps {
   }[];
   /** The way to everything else the list can be narrowed by, and how many of those are on. */
   more?: { words: string; on: number; onPress: () => void };
+}
+
+/** `Pills`: in a panel, what a list can be narrowed by, one kind of it together under its name. Any number of `Pill`s may be on. */
+export interface PillsProps {
+  label: string;
+  children: ReactNode;
+}
+export interface PillProps {
+  words: string;
+  on: boolean;
+  onPress: () => void;
+  /** Where the keyboard is put once the one it was on has gone. */
+  landing?: string;
 }
 
 /** `Tool`: a tool that is one shape. Its name is heard, and shows under a pointer. */
@@ -394,6 +413,8 @@ export interface RowProps {
   plain?: boolean;
   /** What is said about it under its name: one thing, `Facts` beside each other, or `Lines` one under the other. */
   note?: ReactNode;
+  /** What can be done about it without opening it, under its words: `Act`s. */
+  acts?: ReactNode;
   end?: ReactNode;
   open?: Press;
   /** A caret, only where it opens a page and nothing else says so. */
@@ -412,8 +433,6 @@ export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'>
   two?: boolean;
   /** Whose it is, first in its note. */
   who?: readonly Person[];
-  /** What can be done about it where it stands, on a line of its own under the note. */
-  acts?: ReactNode;
 }
 
 /** `CountRow`: undated work: a number, what it is, the way in. */
@@ -456,6 +475,8 @@ export interface OpenListProps {
   onOpen: (id: string | null) => void;
   /** Over the list: its filter, its way to add. */
   above?: ReactNode;
+  /** On a phone, the one control in its filter's place (`Showing`). It stays under the bar as the list scrolls. */
+  one?: ReactNode;
   /** Under it: what its stones mean. */
   below?: ReactNode;
   /** The open entry. */
@@ -481,6 +502,29 @@ export interface Column<R> {
   cell: (row: R) => ReactNode;
   /** Its words for sorting, where the column can sort. */
   sort?: (row: R) => string | number | null;
+  /** What changes this row's cell where it stands, or null where nobody here may. The first column's changes what the row is called. */
+  change?: (row: R) => CellChange | null;
+}
+
+/**
+ * What a cell holds while it is changed: words, a day, or one of a few. The cell takes a press or the arrow keys, and a
+ * second press or Enter opens it. `said` is what it holds now, in words, for whoever hears it. Where the server may still
+ * refuse what is given, `onGive` answers whether it was kept: one that wasn't says so in the cell, with what was typed in it.
+ */
+export type CellChange =
+  | { as: 'words'; said: string; onGive: (words: string | null) => Kept; /** It can't be left with nothing in it. */ needed?: boolean; /** As many letters as it may hold. */ most?: number }
+  | { as: 'day'; said: string; day: string | null; today: string; onGive: (day: string | null) => Kept; needed?: boolean }
+  | { as: 'one'; said: string; ways: readonly CellWay[]; onGive: (id: string | null) => Kept };
+type Kept = void | Promise<boolean>;
+
+/** One of the few a cell can hold. `id` is null for none of them. */
+export interface CellWay {
+  id: string | null;
+  words: string;
+  note?: string;
+  on: boolean;
+  /** A letter that gives it from the cell itself. It is known by its place, so it works on an Arabic keyboard too. */
+  key?: string;
 }
 
 /** `FullTable`: a workbench's table. Its heading stays, and so does its first column where the rest slides under it. On a phone it is a list, which it makes itself. */
@@ -497,6 +541,31 @@ export interface FullTableProps<R> {
   entry: (row: R) => Pick<RowProps, 'mark' | 'face' | 'note' | 'end'>;
   onOpen?: (row: R) => void;
   chosen?: string | null;
+  /** The rows under heads of their own. They then take the place of `rows`, and a sort orders each group within itself. */
+  groups?: readonly TableGroup<R>[];
+  /** Rows to choose, a tick before each name. A phone has none. */
+  ticks?: { chosen: ReadonlySet<string>; onChoose: (chosen: ReadonlySet<string>) => void; /** "Choose Penalty for delay". */ label: (row: R) => string };
+  /** One thing across every column but the first: what to do with a record that isn't one yet. */
+  span?: (row: R) => ReactNode;
+  /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
+  foot?: ReactNode;
+  /** For what stands outside it and took the keyboard: gives it back. */
+  hold?: Ref<TableHold>;
+}
+export interface TableHold {
+  /** Puts the keyboard back where it was in the table. */
+  back: () => void;
+}
+
+/** Rows that belong together, under a head that stays while they pass. */
+export interface TableGroup<R> {
+  id: string;
+  name: string;
+  rows: readonly R[];
+  /** What is true of all of it, at its head's other end. On a phone it stands under the head. */
+  end?: ReactNode;
+  /** It folds to its head. */
+  fold?: { open: boolean; onFold: () => void };
 }
 
 /** `Locked`: what only this person may see, folded, and closed each time its page opens. It never says what or how much is in it. */
