@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Navigator, Redirect, Slot, usePathname, useRouter } from 'expo-router';
+import { Navigator, Redirect, Slot, usePathname, useRouter, type Href } from 'expo-router';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { signOutOwed } from '../../src/lib/auth';
 import { Waiting } from '../../src/invited/InvitedPage';
 import { InstantProvider } from '../../src/lib/instant/Provider';
+import { sessionEnded } from '../../src/lib/owner';
 import { clearLocalData, keepFor, onLeft, useOnline } from '../../src/lib/query';
 import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
+import { withOverPage } from '../../src/plan/overPage';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
 import { SessionProvider } from '../../src/state/session';
@@ -14,19 +16,27 @@ import { useTheme } from '../../src/theme/ThemeProvider';
 import { NotLoaded, Words } from '../../src/kit';
 import { isWeb } from '../../src/ui';
 
+/** Where this tab stands, as an address to come back to. */
+const addressHere = (pathname: string) => (isWeb ? window.location.pathname + window.location.search : pathname);
+
 /**
- * Nobody is signed in here any more: to sign-in. A browser loads the app anew for it, so that nothing they had open or half
- * written is left in this tab's memory. Without a connection it can't: the words stand in place of their pages until it can.
+ * Nobody is signed in here any more: to sign-in, and from there back to this page, and the task open over it, where their session ran out. A browser loads
+ * the app anew for it, so that nothing they had open is left in this tab's memory. Without a connection it can't: the words
+ * stand in place of their pages until it can.
  */
 function Left() {
   const router = useRouter();
+  const pathname = usePathname();
+  // Whoever signed out leaves nothing of where they were.
+  const [next] = useState(() => (sessionEnded() ? withOverPage(addressHere(pathname)) : '/'));
   const online = useOnline();
   const { m } = useTheme();
   useEffect(() => {
     if (!online) return;
-    if (isWeb) window.location.replace('/sign-in');
-    else router.replace('/sign-in');
-  }, [online, router]);
+    const to = next === '/' ? '/sign-in' : `/sign-in?next=${encodeURIComponent(next)}`;
+    if (isWeb) window.location.replace(to);
+    else router.replace(to as Href);
+  }, [online, router, next]);
   if (online) return <Launch />;
   return (
     <Centered>
@@ -44,7 +54,7 @@ function Left() {
 function NotSignedIn() {
   const router = useRouter();
   const pathname = usePathname();
-  const [next] = useState(() => (isWeb ? window.location.pathname + window.location.search : pathname));
+  const [next] = useState(() => addressHere(pathname));
   useEffect(() => {
     setRequestOrg(null);
     void clearLocalData().then((held) => {
@@ -56,6 +66,7 @@ function NotSignedIn() {
 
 /** Every signed-in screen passes through here: no session means sign-in, no organisation means invitations. */
 export default function SignedInLayout() {
+  const router = useRouter();
   const trpc = useTRPC();
   const online = useOnline();
   // Who is signed in is always asked afresh: the account kept on this device may not be theirs.
@@ -72,8 +83,11 @@ export default function SignedInLayout() {
   const [holder, setHolder] = useState<string | null>(null);
   useEffect(() => {
     if (!userId || !confirmed || holder === userId) return;
-    void keepFor(userId).then(() => setHolder(userId));
-  }, [userId, confirmed, holder]);
+    void keepFor(userId).then(({ after }) => {
+      if (after) router.replace('/');
+      setHolder(userId);
+    });
+  }, [userId, confirmed, holder, router]);
   const [left, setLeft] = useState(false);
   useEffect(() => onLeft(() => setLeft(true)), []);
 

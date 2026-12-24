@@ -175,30 +175,3 @@ export function Status({ tone, label }: { tone: StoneTone; label: string }) {
     </View>
   );
 }
-
-/** A keyboard key, shown in hints and menus. Hidden from screen readers, which announce shortcuts their own way. */
-export function Kbd({ children }: { children: string }) {
-  const t = useTheme();
-  return (
-    <View
-      aria-hidden
-      style={{
-        minWidth: 20,
-        height: 20,
-        paddingHorizontal: 5,
-        borderRadius: radius.xs,
-        ...corner,
-        borderWidth: 1,
-        borderColor: t.c.line,
-        backgroundColor: t.c.surface,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Text variant="caption" tone="muted" lang="en">
-        {children}
-      </Text>
-    </View>
-  );
-}
-

@@ -62,6 +62,14 @@ export async function recordAction(tx: Tx, r: ActionRecord): Promise<void> {
 }
 
 /**
+ * Whether Deputy is at work on something both managers read, whoever of them asked (`app.deputy_at_work`, migration 0187).
+ * A plain read of `job` finds the caller's own jobs alone.
+ */
+export async function deputyAtWork(tx: Tx, kind: 'draft_report' | 'draft_handover_letter' | 'suggest_approach', subjectId: string): Promise<boolean> {
+  return (await tx.execute<{ busy: boolean }>(sql`select app.deputy_at_work(${kind}, ${subjectId}) as busy`)).rows[0]!.busy;
+}
+
+/**
  * Records what became of the answers about a subject that nothing has yet been recorded for: an
  * answer is approved, rejected or replaced once.
  */

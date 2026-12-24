@@ -26,6 +26,8 @@ import { addCalendarDays, addMonthsClamped, weekdayOf, type Weekday } from './wo
 /** The kinds of document `documents_sent` groups and filters by: each report kind, then the other outgoing documents. */
 export const DOCUMENT_KIND_VALUES = [...REPORT_KINDS, 'payment_request', 'change_request'] as const;
 export type DocumentKindValue = (typeof DOCUMENT_KIND_VALUES)[number];
+/** What a history can hold: those, and the two papers that no filter names. */
+export type SentDocumentKind = DocumentKindValue | 'word_request' | 'closure_pack';
 
 /** Whether an item needs attention, as step 3b defines it. */
 export const ATTENTION_VALUES = ['yes', 'no'] as const;
@@ -82,7 +84,7 @@ export function unknownValues(filter: { name: FilterName; values: readonly strin
 export interface SentDocument {
   /** The day it was sent, or first opened by link. */
   on: string;
-  kind: DocumentKindValue;
+  kind: SentDocumentKind;
   /** Its number among the project's documents of its kind: "Payment request 1". */
   sequence: number;
   title: string;

@@ -7,6 +7,7 @@ const plural = (p: Plural): Plural => p;
 export const waitingAr: typeof waitingEn = {
   since: 'سُجّل ما هو أحدث منها قبل وصولها.',
   passed: 'مضى اليوم المحدد فيها قبل وصولها.',
+  old: 'مضى على إعطائها أكثر من 30 يومًا، فلم تعد تُسجَّل.',
   refused: 'تعذّر تسجيل إجابة أُعطيت دون اتصال: {task}',
   see: 'عرض السبب',
   drop: 'الاستغناء عنها',

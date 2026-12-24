@@ -230,6 +230,9 @@ describe("Today's warning on Jabal Sahr clinics booking (section 1, item 11)", (
     expect(reasonLines('en', { key: 'key_date_missed', items: [two] }, 'manager', { money: SAR })[0]).toContain('5 March 2027 (Clause 4.2) or 30 April 2027 (Annex B, M3) and is not done. The contract gives two dates');
     // One date, or two that were settled, reads as before.
     expect(reasonLines('en', { ...missed, items: [{ ...two, other: null }] }, 'sponsor', { money: SAR })).toEqual(['Integration complete was due on 5 March 2027 (Clause 4.2) and is not done or accepted.']);
+    // Where a report gives its dates under Milestones, the reason names it alone, and leaves that there are two to them.
+    expect(reasonLines('en', { ...missed, items: [{ ...two, dated: true }] }, 'sponsor', { money: SAR })).toEqual(['Integration complete is past its date in the contract and is not done or accepted.']);
+    expect(plain(reasonLines('ar', { ...missed, items: [{ ...two, dated: true, owedToParty: false }] }, 'sponsor', { money: SAR })[0]!)).toBe('فات موعد Integration complete في العقد، ولم يُنجَز بعد.');
     expect(warningLine('en', { on: '2027-03-06', status: 'at_risk', reasons: [missed] }, 'Omar Saleh', { money: SAR })).toBe(
       'From Saturday 6 March 2027, Omar Saleh will see At risk unless Integration complete is done or accepted (the contract gives two dates for it, 5 March or 30 April 2027).',
     );

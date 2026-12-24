@@ -856,8 +856,9 @@ test('what a plan couldn’t save before its page was left is back when the mana
   await field.fill(typed);
   await expect(page.getByText('Not saved yet')).toBeVisible();
 
-  await page.getByRole('navigation').getByRole('link', { name: 'Documents', exact: true }).click();
-  await expectPage(page, 'Documents');
+  // Beside a paper the navigation is folded to its spaces.
+  await page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true }).click();
+  await expectPage(page, 'Plan');
   await expect(field).toHaveCount(0);
   await page.unroute(saves);
   expect((await planOf(page.request, 'scope')).version.content.sections.summary!.text).not.toBe(typed);

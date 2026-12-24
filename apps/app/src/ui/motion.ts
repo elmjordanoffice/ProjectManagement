@@ -2,9 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { motion } from '@almodeer/tokens';
 import { useTheme } from '../theme/ThemeProvider';
-import { ringStart, share, shiftAlong, type Span } from './moves';
-
-export type { Rect, Span } from './moves';
+import { ringStart, share } from './moves';
 
 // The app reads the person's reduced-motion setting itself and gives each move its designed
 // stand-in, the short fade, so Reanimated's own reading of that setting is turned off here.
@@ -39,46 +37,4 @@ export function useRingFill(value: number, lastSeen?: number | null) {
   }, [target, still, fill, opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return { fill, style };
-}
-
-/**
- * A marker that slides along its track to the current place, such as the fill under the chosen
- * segment. Place the marker absolutely at the track's start edge and give it the returned style.
- * `place` names the current place: when it changes the marker slides, and when the same place is
- * only laid out again (a longer label, a resized window) the marker follows at once. Its first place
- * is drawn without movement. Under reduced motion it fades out and back in at the new place.
- */
-export function useMarkerSlide(place: string | null, span: Span | null, axis: 'x' | 'y' = 'x') {
-  const t = useTheme();
-  const still = t.prefs.reduceMotion;
-  const rtl = t.isRTL;
-  const offset = useSharedValue(0);
-  const length = useSharedValue(0);
-  const opacity = useSharedValue(1);
-  const last = useRef<string | null>(null);
-  const at = span?.offset;
-  const size = span?.length;
-  useLayoutEffect(() => {
-    if (place === null || at === undefined || size === undefined) return;
-    const moving = last.current !== null && last.current !== place;
-    last.current = place;
-    if (!moving) {
-      offset.set(at);
-      length.set(size);
-    } else if (still) {
-      fadeThrough(opacity, [
-        [offset, at],
-        [length, size],
-      ]);
-    } else {
-      offset.set(withSpring(at, spring(motion.moves.markerSlide)));
-      length.set(withSpring(size, spring(motion.moves.markerSlide)));
-    }
-  }, [place, at, size, still, offset, length, opacity]);
-  return useAnimatedStyle(() => {
-    const shift = shiftAlong(offset.get(), axis, rtl);
-    return axis === 'x'
-      ? { opacity: opacity.get(), width: length.get(), transform: [{ translateX: shift }] }
-      : { opacity: opacity.get(), height: length.get(), transform: [{ translateY: shift }] };
-  });
 }

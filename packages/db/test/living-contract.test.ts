@@ -1715,6 +1715,84 @@ describe('freezes', () => {
       await share(q, defects, await version(q, 'acceptance', defects));
     });
   });
+
+  // From the code review of 24 December 2026 (migration 0183).
+  const takeBack = (q: Query, id: string, v: number) => q('select app.take_back_delivery($1, $2) as v', [id, v]);
+  const again = (q: Query, id: string, on = '2027-03-20') =>
+    q("update acceptance set round = round + 1, status = 'delivered', delivered_on = $2, review_due = '2027-04-05', version = version + 1 where id = $1 returning id", [id, on]);
+  /** The row, but for its version and the moment it was last written. */
+  const whole = async (q: Query, id: string) => (await q("select to_jsonb(a) - 'version' - 'updated_at' as row from acceptance a where a.id = $1", [id]))[0]!.row as Record<string, unknown>;
+
+  it('a delivery made again keeps the round it replaced, and taking it back puts back every field of that round', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const f = await facts(q);
+      const id = await deliver(q, 'm3', { rule: await reviewRule(q, f.criterion), reviewDue: '2027-03-24', pay: f.instalment });
+      await share(q, id, 1);
+      await actAs(q, U.salma.id);
+      await answer(q, id, 2, false, 'The interface list is incomplete.');
+      await actAs(q, U.hana.id);
+      const before = await whole(q, id);
+      expect(before).toMatchObject({ round: 1, status: 'defects', defects_note: 'The interface list is incomplete.', answered_by: U.salma.id, replaced: null });
+      for (const field of ['delivered_on', 'review_rule_id', 'review_due', 'shared_at', 'shared_by', 'defects_on', 'answered_at']) expect(before[field], field).not.toBeNull();
+
+      await again(q, id);
+      expect(await whole(q, id)).toMatchObject({ round: 2, status: 'delivered', delivered_on: '2027-03-20', shared_at: null, defects_on: null, answered_by: null });
+      const v = await version(q, 'acceptance', id);
+      await expect(takeBack(q, id, v - 1)).rejects.toThrow(/version_conflict/);
+      expect((await takeBack(q, id, v))[0]!.v).toBe(v + 1);
+      expect(await whole(q, id)).toEqual(before);
+      // There is one step to take back, and the client's answer stays as given.
+      await expect(takeBack(q, id, v + 1)).rejects.toThrow(/alreadyAnswered/);
+      await expect(q("update acceptance set status = 'delivered', defects_on = null, defects_note = null where id = $1", [id])).rejects.toThrow(/stays as given/);
+      // What a round replaced is the trigger's to write.
+      await expect(q("update acceptance set replaced = '{}' where id = $1", [id])).rejects.toThrow(/permission denied/);
+    });
+  });
+
+  it('a delivery made again is taken back by the managers alone, before anyone is asked about it', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const first = await deliver(q, 'm3');
+      await expect(takeBack(q, first, 1)).rejects.toThrow(/noLongerValid/);
+      await q("update acceptance set status = 'defects', defects_on = $1, version = version + 1 where id = $2", [TODAY, first]);
+      await again(q, first);
+      const v = await version(q, 'acceptance', first);
+      for (const role of ROLE_KEYS.filter((r) => !MANAGERS.includes(r))) {
+        await actAsRole(q, role);
+        await expect(takeBack(q, first, v), role).rejects.toThrow(/only the managers take back a delivery|acceptance not found/);
+      }
+      await actAs(q, U.layla.id);
+      await share(q, first, v);
+      await expect(takeBack(q, first, v + 1)).rejects.toThrow(/noLongerValid/);
+    });
+    // A round that the database's own functions give, as a delivered release does, keeps none to go back to.
+    await owner.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const id = await deliver(q, 'm3');
+      await q("update acceptance set status = 'defects', defects_on = $1, version = version + 1 where id = $2", [TODAY, id]);
+      await q("update acceptance set round = 2, status = 'delivered', delivered_on = '2027-03-20', defects_on = null, version = version + 1 where id = $1", [id]);
+      expect(await whole(q, id)).toMatchObject({ round: 2, replaced: null });
+      await expect(takeBack(q, id, await version(q, 'acceptance', id))).rejects.toThrow(/noLongerValid/);
+    });
+  });
+
+  it('a delivery goes whole only while it is the first and nobody has answered it', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      const id = await deliver(q, 'm3');
+      const remove = () => q('delete from acceptance where id = $1 returning id', [id]);
+      await q("update acceptance set status = 'defects', defects_on = $1, version = version + 1 where id = $2", [TODAY, id]);
+      expect(await remove()).toEqual([]);
+      await again(q, id);
+      expect(await remove()).toEqual([]);
+      await takeBack(q, id, await version(q, 'acceptance', id));
+      expect(await remove()).toEqual([]);
+      // An answer the manager recorded by mistake is taken back first.
+      await q("update acceptance set status = 'delivered', defects_on = null, defects_note = null, version = version + 1 where id = $1", [id]);
+      expect(await remove()).toHaveLength(1);
+    });
+  });
 });
 
 describe('append-only tables', () => {
@@ -2203,7 +2281,10 @@ describe('the audit trail', () => {
       await actAs(q, U.salma.id);
       await answer(q, design, 2, false, 'A secret defect');
       await actAs(q, U.hana.id);
-      await q("update acceptance set round = 2, status = 'delivered', delivered_on = '2027-03-20', review_due = '2027-04-05', version = version + 1 where id = $1", [design]);
+      const onceMore = () => q("update acceptance set round = 2, status = 'delivered', delivered_on = '2027-03-20', review_due = '2027-04-05', version = version + 1 where id = $1", [design]);
+      await onceMore();
+      await q('select app.take_back_delivery($1, $2)', [design, await version(q, 'acceptance', design)]);
+      await onceMore();
       await q("update acceptance set status = 'accepted', accepted_on = '2027-03-22', evidence = 'letter', evidence_note = 'A secret letter', version = version + 1 where id = $1", [design]);
       await q('update acceptance set pay_fact_label = $1, version = version + 1 where id = $2', ['A secret instalment', design]);
       await actAs(q, U.layla.id);
@@ -2238,6 +2319,7 @@ describe('the audit trail', () => {
           'acceptance.share',
           'acceptance.answer',
           'acceptance.deliver_again',
+          'acceptance.take_back',
           'acceptance.record',
           'acceptance.change',
           'acceptance.deem',
