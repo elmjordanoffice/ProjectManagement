@@ -63,14 +63,20 @@ export interface OpenStream {
  * check the database cannot answer, because it is restarting or failing over, is tried again at
  * each beat until it answers: ending the stream then would send the browser back while the
  * database is still away, and a browser whose reconnect gets an error answer gives up for good.
- * The stream carries only "the plan changed" and who is looking, never the plan itself.
+ * The stream carries only "the plan changed" and who is looking, never the plan itself. When `ended`
+ * comes, because the server is stopping, the stream ends at once and the browser connects again, to
+ * another server where there is one.
  */
-export async function holdOpen(stream: OpenStream, sees: () => Promise<boolean>, beatMs: number = BEAT_MS): Promise<void> {
+export async function holdOpen(stream: OpenStream, sees: () => Promise<boolean>, beatMs: number = BEAT_MS, ended?: Promise<void>): Promise<void> {
   let beats = 0;
   let checkDue = false;
+  let over = false;
+  void ended?.then(() => {
+    over = true;
+  });
   while (!stream.aborted && !stream.closed) {
-    await stream.sleep(beatMs);
-    if (stream.aborted || stream.closed) return;
+    await (ended ? Promise.race([stream.sleep(beatMs), ended]) : stream.sleep(beatMs));
+    if (over || stream.aborted || stream.closed) return;
     if (++beats % 2 === 0) checkDue = true;
     if (checkDue) {
       const answer = await sees().catch(() => null);
@@ -143,6 +149,9 @@ export class PlanEvents {
    */
   private missed = false;
   private stopped = false;
+  /** Comes when the server is stopping: every stream held open by holdOpen ends then. */
+  readonly ended: Promise<void>;
+  endStreams!: () => void;
 
   constructor(
     private readonly pool: pg.Pool,
@@ -151,6 +160,9 @@ export class PlanEvents {
     private readonly talkWaitMs: number = TALK_WAIT_MS,
   ) {
     this.retryMs = reconnect.firstMs;
+    this.ended = new Promise((resolve) => {
+      this.endStreams = resolve;
+    });
   }
 
   /** Starts listening when the first plan or conversation opens, so a server nobody watches holds no connection. */

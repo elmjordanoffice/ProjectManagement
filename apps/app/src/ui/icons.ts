@@ -142,3 +142,4 @@ export { MegaphoneIcon } from 'phosphor-react-native/src/icons/Megaphone';
 export { PushPinIcon } from 'phosphor-react-native/src/icons/PushPin';
 export { PushPinSlashIcon } from 'phosphor-react-native/src/icons/PushPinSlash';
 export { ArrowBendUpLeftIcon } from 'phosphor-react-native/src/icons/ArrowBendUpLeft';
+export { KeyIcon } from 'phosphor-react-native/src/icons/Key';

@@ -90,10 +90,18 @@ test('a link opened by somebody who isn’t signed in leads to its page after th
   await expect(page).toHaveURL(/\/plan\/schedule\?filter=late$/);
 });
 
-test('says plainly when Google or Microsoft sign-in is not set up', async ({ page }) => {
+test('says plainly when signing in with a work account is not set up, and offers no button for it', async ({ page }) => {
   await page.goto('/sign-in');
-  await page.getByRole('button', { name: 'Continue with Google' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Google sign-in isn’t set up on this server yet. Ask your administrator.');
+  await expect(page.getByText('Signing in with a work account isn’t set up on this server yet.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Continue with/ })).toHaveCount(0);
+});
+
+test('says why no account was opened, in the person’s language', async ({ page }) => {
+  await page.goto('/sign-in?error=not_invited&error_description=not_invited');
+  const why = page.getByRole('alert');
+  await expect(why).toHaveText(/^Almodeer is open to invited people here/);
+  await page.getByRole('button', { name: 'العربية', exact: true }).click();
+  await expect(why).toHaveText(/^الدخول إلى «المدير» هنا بدعوة/);
 });
 
 test('switches language and appearance in Settings, and remembers both on the account', async ({ page, browser }) => {

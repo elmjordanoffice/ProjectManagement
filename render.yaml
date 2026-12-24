@@ -62,6 +62,9 @@ services:
         value: fixture
       - key: AI_FIXTURES
         value: /app/apps/server/dist/demo-fixtures.js
+      # Asks the build to put those answers in the image: Render gives a service's settings to its build too.
+      - key: ALMODEER_DEMO_ANSWERS
+        value: "1"
       - key: ALMODEER_TODAY
         value: "2027-03-10"
       # Deputy reads a message in the conversation at once, not five minutes later.

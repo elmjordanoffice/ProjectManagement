@@ -24,8 +24,12 @@ const PEOPLE = [
   person('Lina Farouk', 'member'),
 ];
 
-const LIVE: ServerConfig = { providers: { google: true, microsoft: true }, devSignIn: false, devUsers: [] };
-const DEV: ServerConfig = { providers: { google: false, microsoft: false }, devSignIn: true, devUsers: PEOPLE };
+const LIVE: ServerConfig = { providers: { google: true, microsoft: true, oidc: null }, devSignIn: false, devUsers: [] };
+/** A copy whose organisation has a sign-in service of its own. */
+const OWN: ServerConfig = { providers: { google: false, microsoft: true, oidc: 'Sarab ID' }, devSignIn: false, devUsers: [] };
+/** Nobody has set a way in up yet. */
+const NONE: ServerConfig = { ...LIVE, providers: { google: false, microsoft: false, oidc: null } };
+const DEV: ServerConfig = { providers: { google: false, microsoft: false, oidc: null }, devSignIn: true, devUsers: PEOPLE };
 
 const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
 
@@ -58,6 +62,10 @@ const stories: Stories = {
   failed: page(LIVE, { last: 'google', params: { error: 'state_mismatch' } }),
   cancelled: page(LIVE, { last: 'google', params: { error: 'access_denied' } }),
   joined: page(LIVE, { params: { error: 'account_not_linked' } }),
+  own: page(OWN),
+  none: page(NONE),
+  notInvited: page(OWN, { params: { error: 'not_invited' } }),
+  notConfirmed: page(OWN, { params: { error: 'email_not_confirmed' } }),
   invited: page(LIVE, { params: { next: '/invite/01a2b000-0000-7000-8000-000000000001' } }),
   /** For development: neither account is set up, and the people of the demo organisation stand folded. */
   dev: page(DEV, { last: 'google' }),

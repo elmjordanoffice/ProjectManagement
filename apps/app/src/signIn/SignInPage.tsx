@@ -27,6 +27,7 @@ export function SignInPage() {
   const w = signInWords(locale);
   const { next, config, signedIn, wrong, going, withAccount, asPerson } = useSignIn();
   useDocumentTitle(w.title);
+  const noWay = !!config.data && !Object.values(config.data.providers).some(Boolean);
   if (signedIn) return <Redirect href={next as Href} />;
 
   const phone = layout === 'phone';
@@ -40,11 +41,11 @@ export function SignInPage() {
         <View role="main" {...domProps({ id: 'main' })} style={{ maxWidth: 560 * scale, marginTop: phone ? 28 : Math.max(48, Math.round(window.height * AIR)) }}>
           <LargeThing says={headlines.signIn.always({ locale })} />
           <Words tone="mute" style={{ marginTop: phone ? 10 : 14 }}>
-            {next.startsWith('/invite/') ? w.invited : w.work}
+            {noWay ? [w.noWay.what, config.data?.devSignIn ? null : w.noWay.next].filter(Boolean).join(' ') : next.startsWith('/invite/') ? w.invited : w.work}
           </Words>
           <View style={{ marginTop: phone ? 24 : 28, gap: 16, maxWidth: 440 * scale }}>
-            {config.isPending ? <Loading blocks={[{ kind: 'drawing', height: 52 }, { kind: 'drawing', height: 52 }]} /> : config.isError ? <NotLoaded error={config.error} onRetry={() => void config.refetch()} /> : <WaysIn going={going} onChoose={(way) => void withAccount(way)} />}
-            {wrong && wrong.why !== 'dev' ? <WhatWentWrong of={wrong} /> : null}
+            {config.isPending ? <Loading blocks={[{ kind: 'drawing', height: 52 }, { kind: 'drawing', height: 52 }]} /> : config.isError ? <NotLoaded error={config.error} onRetry={() => void config.refetch()} /> : noWay ? null : <WaysIn has={config.data.providers} going={going} onChoose={(way) => void withAccount(way)} />}
+            {wrong && wrong.why !== 'dev' ? <WhatWentWrong why={wrong.why} /> : null}
           </View>
           {config.data?.devSignIn ? (
             <View style={{ marginTop: phone ? 12 : 40 }}>

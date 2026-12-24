@@ -1,13 +1,16 @@
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { signInWords } from '@almodeer/i18n';
+import { interpolate, signInWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { edge, Target, useLook, Words } from '../kit';
+import type { ServerConfig } from '../lib/auth';
 import { lastWayIn, type WayIn } from '../lib/wayIn';
 import { Spinner } from '../ui';
+import { Icon } from '../ui/Icon';
+import { KeyIcon } from '../ui/icons';
 
 /** Google's and Microsoft's own marks, unchanged and in their own colours, as their rules ask. */
-const MARKS: Record<WayIn, { box: string; paths: readonly (readonly [fill: string, d: string])[] }> = {
+const MARKS: Record<Exclude<WayIn, 'oidc'>, { box: string; paths: readonly (readonly [fill: string, d: string])[] }> = {
   google: {
     box: '0 0 48 48',
     paths: [
@@ -28,23 +31,28 @@ const MARKS: Record<WayIn, { box: string; paths: readonly (readonly [fill: strin
   },
 };
 
-/** The two ways in. They weigh the same, so neither is orange, and the one used last on this device comes first. */
-export function WaysIn({ going, onChoose }: { going: string | null; onChoose: (way: WayIn) => void }) {
+const WAYS: readonly WayIn[] = ['google', 'microsoft', 'oidc'];
+
+/**
+ * The ways in this copy has, so that none leads nowhere. They weigh the same, so none is orange, and the one used last on this
+ * device comes first.
+ */
+export function WaysIn({ has, going, onChoose }: { has: ServerConfig['providers']; going: string | null; onChoose: (way: WayIn) => void }) {
   const last = lastWayIn();
-  const ways: WayIn[] = last === 'microsoft' ? ['microsoft', 'google'] : ['google', 'microsoft'];
+  const ways = WAYS.filter((way) => has[way]).sort((a, b) => Number(b === last) - Number(a === last));
   return (
     <View style={{ gap: 12 }}>
       {ways.map((way) => (
-        <Way key={way} way={way} last={way === last} going={going === way} onPress={() => (going ? undefined : onChoose(way))} />
+        <Way key={way} way={way} name={has.oidc} last={way === last} going={going === way} onPress={() => (going ? undefined : onChoose(way))} />
       ))}
     </View>
   );
 }
 
-function Way({ way, last, going, onPress }: { way: WayIn; last: boolean; going: boolean; onPress: () => void }) {
+function Way({ way, name, last, going, onPress }: { way: WayIn; /** What a service of their own is called. */ name: string | null; last: boolean; going: boolean; onPress: () => void }) {
   const { c, layout, locale, scale } = useLook();
   const w = signInWords(locale);
-  const { box, paths } = MARKS[way];
+  const mark = way === 'oidc' ? null : MARKS[way];
   const across = 20 * Math.min(scale, 1.6);
   return (
     <Target
@@ -56,14 +64,18 @@ function Way({ way, last, going, onPress }: { way: WayIn; last: boolean; going: 
         edge(hovered ? c.ink : c.control),
       ]}
     >
-      <Svg aria-hidden width={across} height={across} viewBox={box}>
-        {paths.map(([fill, d]) => (
-          <Path key={d} fill={fill} d={d} />
-        ))}
-      </Svg>
+      {mark ? (
+        <Svg aria-hidden width={across} height={across} viewBox={mark.box}>
+          {mark.paths.map(([fill, d]) => (
+            <Path key={d} fill={fill} d={d} />
+          ))}
+        </Svg>
+      ) : (
+        <Icon icon={KeyIcon} size={across} color={c.ink} />
+      )}
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 }}>
         <Words weight="600" tight style={{ flexShrink: 1 }}>
-          {w[way]}
+          {interpolate(w[way], { provider: name ?? '' })}
         </Words>
         {going ? (
           <Spinner color={c.ink} label={null} />

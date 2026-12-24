@@ -104,3 +104,50 @@ jobs:
       # (conversation:record).
       - name: Project conversation evaluation (recorded responses)
         run: pnpm --filter @almodeer/eval conversation
+
+  # The image every host runs (docs/deploy.md): built on both kinds of processor, then walked in production
+  # mode from an empty database, as a managed host runs it and as one machine does.
+  image:
+    name: The deployable image (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # An S3 server that is not ours, beside the stand-in the tests bring. Its keys are the test's alone.
+      - name: Uploaded files in a real S3-compatible server
+        env:
+          S3_TEST_ENDPOINT: http://127.0.0.1:7070
+          S3_TEST_BUCKET: uploads
+          AWS_ACCESS_KEY_ID: ci
+          AWS_SECRET_ACCESS_KEY: not-a-secret
+        run: |
+          docker run --detach --name s3 --publish 127.0.0.1:7070:7070 --tmpfs /data/uploads \
+            --env ROOT_ACCESS_KEY=$AWS_ACCESS_KEY_ID --env ROOT_SECRET_KEY=$AWS_SECRET_ACCESS_KEY \
+            --env VGW_BACKEND=posix --env VGW_BACKEND_ARG=--nometa --env VGW_BACKEND_ARGS=/data versity/versitygw:v1.12.0
+          curl --silent --output /dev/null --retry 20 --retry-delay 1 --retry-connrefused $S3_TEST_ENDPOINT
+          pnpm exec vitest run apps/server/src/files.test.ts
+          docker rm --force s3
+
+      - name: Build the image
+        run: docker build --tag almodeer .
+
+      - name: Install the browser
+        run: pnpm --filter @almodeer/e2e exec playwright install --with-deps chromium
+
+      - name: The production walk
+        run: pnpm walk

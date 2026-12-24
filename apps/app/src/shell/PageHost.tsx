@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, View, type ViewStyle } from 'react-native';
-import { usePathname } from 'expo-router';
+import { Redirect, usePathname, type Href } from 'expo-router';
 import { newProjectPageWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
@@ -16,7 +16,7 @@ import { stayHere, useComing, usePageCode } from './ahead';
 import { Coming } from './Coming';
 import { PageMissing } from './Missing';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
-import { inOrganisation, NEW_PROJECT, spaceHomeOf } from './navOrder';
+import { inOrganisation, LANDING, needsProject, NEW_PROJECT, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
 import { usePagePlace } from './usePlaces';
 
@@ -133,7 +133,15 @@ export function PageHost({ scroller, beside, children }: {
               <PageTitleContext.Provider value={setName}>
                 <BarActionsContext.Provider value={phone ? put : null}>
                   {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-                  {projectsLoading ? <PageSkeleton rows={3} /> : code.there ? children : code.lost ? <PageMissing lost={code.lost} onRetry={code.again} /> : null}
+                  {projectsLoading ? (
+                    <PageSkeleton rows={3} />
+                  ) : !project && needsProject(pathname) ? (
+                    <Redirect href={LANDING as Href} />
+                  ) : code.there ? (
+                    children
+                  ) : code.lost ? (
+                    <PageMissing lost={code.lost} onRetry={code.again} />
+                  ) : null}
                 </BarActionsContext.Provider>
               </PageTitleContext.Provider>
             </View>

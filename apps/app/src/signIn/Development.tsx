@@ -48,7 +48,7 @@ export function Development({ people, going, wrong, onChoose }: { people: readon
       </Target>
       {wrong?.why === 'dev' ? (
         <View style={{ marginTop: 4, marginBottom: 16 }}>
-          <WhatWentWrong of={wrong} />
+          <WhatWentWrong why={wrong.why} />
         </View>
       ) : null}
       <Unfolds open={open && width > 0}>

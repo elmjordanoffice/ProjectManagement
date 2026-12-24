@@ -331,6 +331,12 @@ export function spaceHomeOf(pathname: string): Space | null {
   return SPACES.find((s) => SPACE_HOME[s] === pathname) ?? null;
 }
 
+/** Whether a path is a page of the open project, which holds nothing while the person has no project. Today says how the first one starts. */
+export function needsProject(pathname: string): boolean {
+  if (pathname === LANDING || pathname === ALL_TODAY) return false;
+  return sectionFor(pathname) !== null || Object.values(SPACE_HOME).some((home) => pathname === home || pathname.startsWith(`${home}/`));
+}
+
 /** The rehearsal room's address. */
 export const REHEARSAL = '/plan/rehearsal';
 

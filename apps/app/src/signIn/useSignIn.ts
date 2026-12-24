@@ -7,19 +7,19 @@ import { signingIn, type WayIn } from '../lib/wayIn';
 
 /** Why somebody is still at sign-in, and where it is said: under the ways in, or beside the list for development. */
 export interface Wrong {
-  why: 'failed' | 'cancelled' | 'notLinked' | 'notSetUp' | 'dev';
-  way?: WayIn;
+  why: 'failed' | 'cancelled' | 'notLinked' | 'notInvited' | 'notConfirmed' | 'dev';
 }
 
 /** Only an address inside the app is a place to go on to. */
 export const insideApp = (next: string | undefined): string => (next && /^\/(?![/\\])/.test(next) ? next : '/');
 
 /**
- * What Google or Microsoft sent somebody back with. `account_not_linked`: the address has an account that was opened with the
- * other way in, and the server joins the two only when both confirmed the address (apps/server/src/auth.ts), so the way they
- * came before works in either case.
+ * What a sign-in sent somebody back with. `account_not_linked`: the address has an account that was opened with another way
+ * in, and the server joins the two only when both confirmed the address (apps/server/src/auth.ts), so the way they came
+ * before works in either case. `not_invited` and `email_not_confirmed` are the server's own rule on who may open an account.
  */
-const cameBack = (error: string): Wrong => ({ why: error === 'access_denied' ? 'cancelled' : error === 'account_not_linked' ? 'notLinked' : 'failed' });
+const BACK: Partial<Record<string, Wrong['why']>> = { access_denied: 'cancelled', account_not_linked: 'notLinked', not_invited: 'notInvited', email_not_confirmed: 'notConfirmed' };
+const cameBack = (error: string): Wrong => ({ why: BACK[error] ?? 'failed' });
 
 /** The ways in, what became of the last try, and where it leads. */
 export function useSignIn() {
@@ -38,7 +38,6 @@ export function useSignIn() {
   };
 
   const withAccount = async (way: WayIn) => {
-    if (!config.data?.providers[way]) return stay({ why: 'notSetUp', way });
     setGoing(way);
     setWrong(null);
     try {

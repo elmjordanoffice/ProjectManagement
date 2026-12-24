@@ -1,14 +1,12 @@
 import { View } from 'react-native';
-import { interpolate, signInWords } from '@almodeer/i18n';
+import { signInWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Ground, useLook, Words } from '../kit';
 import { Warning } from '../kit/parts/Warning';
 import type { Wrong } from './useSignIn';
 
-const NAMES = { google: 'Google', microsoft: 'Microsoft' };
-
 /** What happened to the sign-in, and what to do. Nothing went wrong where somebody turned back themselves, so no mark says it did. */
-export function WhatWentWrong({ of: { why, way } }: { of: Wrong }) {
+export function WhatWentWrong({ why }: { why: Wrong['why'] }) {
   const { locale } = useLook();
   const { what, next } = signInWords(locale).wrong[why];
   return (
@@ -16,7 +14,7 @@ export function WhatWentWrong({ of: { why, way } }: { of: Wrong }) {
       {why === 'cancelled' ? null : <Warning beside="note" size={18} />}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Words as="note" weight="600">
-          {way ? interpolate(what, { provider: NAMES[way] }) : what}{' '}
+          {what}{' '}
           <Words weight="400" tone="mute">
             {next}
           </Words>

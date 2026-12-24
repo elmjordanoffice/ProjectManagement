@@ -4,11 +4,12 @@
  */
 import { local } from './local';
 
-export type WayIn = 'google' | 'microsoft';
+/** `oidc` is a sign-in service of the organisation's own. */
+export type WayIn = 'google' | 'microsoft' | 'oidc';
 
 const JUST = 'justSignedIn';
 const LAST = 'lastWayIn';
-const WAYS: readonly string[] = ['google', 'microsoft'] satisfies WayIn[];
+const WAYS: readonly string[] = ['google', 'microsoft', 'oidc'] satisfies WayIn[];
 
 /** Marks that somebody is signing in, so that the language and appearance they chose are kept. */
 export function signingIn(by: WayIn | 'dev'): void {
