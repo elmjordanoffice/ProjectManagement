@@ -68,6 +68,8 @@ export function Post({ lanes, before = lanes }: PostProps) {
           over: shapes ? <Shapes of={shapes.over} /> : null,
           labels: (laid?.labels ?? []).map(({ piece, ...label }) => ({
             ...label,
+            // No mark comes near a word here, so none stands on a patch, which would show where a light falls on the tile.
+            bare: true,
             // A lane is heard whole, at its name.
             silent: piece.is !== 'name',
             words:

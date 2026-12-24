@@ -247,7 +247,7 @@ export function ruleWording(locale: Locale, input: { key: { name: string; due: s
 // ---------------------------------------------------------------------------------------------
 
 /** What would have to happen for each reason of a change for the worse not to happen, in the warning's words. */
-function conditions(locale: Locale, reason: ReasonForWords, context: ReasonContext): string[] {
+function conditions(locale: Locale, reason: ReasonForWords, context: ReasonContext, day: (date: string) => string): string[] {
   const c = words(locale).warning.conditions;
   const condition = (i: MissedDateForWords, text: string) => {
     const said = interpolate(text, { key: own(locale, i.name), task: own(locale, i.name) });
@@ -263,7 +263,7 @@ function conditions(locale: Locale, reason: ReasonForWords, context: ReasonConte
     case 'payment_overdue':
       return reason.items.map((i) => interpolate(c.payment_overdue, { payment: own(locale, i.label) }));
     case 'likely_after_contract':
-      return [interpolate(c.likely_after_contract, { contract: longDate(locale, reason.contract) })];
+      return [interpolate(c.likely_after_contract, { contract: day(reason.contract) })];
     case 'cost_forecast_over':
       return [c.cost_forecast_over];
     case 'owed_work_at_risk': {
@@ -276,8 +276,10 @@ function conditions(locale: Locale, reason: ReasonForWords, context: ReasonConte
   }
 }
 
-function joined(locale: Locale, parts: readonly string[]): string {
+/** Everything that would have to happen, in one phrase: "Clinic list loaded is done and Payment request 1 is marked paid". `day` writes a date as the sentence around it does. */
+export function conditionsSaid(locale: Locale, reasons: readonly ReasonForWords[], context: ReasonContext, day: (date: string) => string = (date) => longDate(locale, date)): string {
   const w = words(locale).warning;
+  const parts = reasons.flatMap((reason) => conditions(locale, reason, context, day));
   if (parts.length <= 1) return parts.join('');
   return `${parts.slice(0, -1).join(w.join)}${w.joinLast}${parts.at(-1)}`;
 }
@@ -288,7 +290,7 @@ function joined(locale: Locale, parts: readonly string[]): string {
  */
 export function warningLine(locale: Locale, change: { on: string; status: ProjectStatusWord; reasons: readonly ReasonForWords[] }, sponsor: string | null, context: ReasonContext): string {
   const w = words(locale).warning;
-  const params = { date: weekdayDate(locale, change.on), status: projectStatusWord(locale, change.status), sponsor: sponsor ? own(locale, sponsor) : '', conditions: joined(locale, change.reasons.flatMap((r) => conditions(locale, r, context))) };
+  const params = { date: weekdayDate(locale, change.on), status: projectStatusWord(locale, change.status), sponsor: sponsor ? own(locale, sponsor) : '', conditions: conditionsSaid(locale, change.reasons, context) };
   return interpolate(sponsor ? w.worse : w.worseNoSponsor, params);
 }
 

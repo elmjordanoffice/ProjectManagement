@@ -192,12 +192,13 @@ function Money({ budget }: { budget: NonNullable<SponsorHome['budget']> }) {
 }
 
 /** `How we know`: the working behind the status, its dates and its money, and what was said about it. */
-export function HowWeKnow({ open, onClose, view, budget, talk = true }: { open: boolean; onClose: () => void; view: StatusView; budget: SponsorHome['budget']; /** What was said about it is between the managers, the team and the sponsor. */ talk?: boolean }) {
+export function HowWeKnow({ open, onClose, view, budget, first, talk = true }: { open: boolean; onClose: () => void; view: StatusView; budget: SponsorHome['budget']; /** What stands over the rest: the sums behind a page's own drawing. */ first?: ReactNode; /** What was said about it is between the managers, the team and the sponsor. */ talk?: boolean }) {
   const { locale, m } = useLook();
   const say = sponsorDayWords(locale, view.updated.on);
   return (
     <Panel open={open} onClose={onClose} title={say.status.how}>
       <View style={{ gap: 22 }}>
+        {first}
         <Why view={view} />
         {view.forecast ? <Dates forecast={view.forecast} /> : null}
         {budget ? <Money budget={budget} /> : null}

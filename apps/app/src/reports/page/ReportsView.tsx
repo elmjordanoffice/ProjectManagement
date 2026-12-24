@@ -1,17 +1,17 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { formatNumber, interpolate, names, personName, pluralise, reportKindName, reportsPageWords, slipDay } from '@almodeer/i18n';
-import { CountList, DayCards, FigureLine, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Row, Rows, Second, Tile, TilePage, useLook, WithDrawing, Words, type DayCardsProps } from '../../kit';
+import { CountList, DayCards, FigureLine, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Row, Rows, Second, Tile, TilePage, useLook, WithDrawing, Words } from '../../kit';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
 import type { ReportListRow, ReportsList } from '../data';
-import { daysOf, leadOf, lateOnes, othersWaiting, type Lead, type ReportDay, type Reports } from './compose';
+import { daysOf, leadOf, othersWaiting, type Lead, type Reports } from './compose';
 import { reportPage, REPORTS_PAGE } from './hrefs';
 import { Owed } from './Owed';
 import { OwnReports } from './OwnReports';
 import { ReportCover } from './ReportCover';
-import { forWhom, reportNamed, reportSpan } from './words';
+import { dayCard, forWhom, reportNamed, reportSpan, reportsTitle } from './words';
 
 /** The days that stand on the page itself. */
 const DAYS = 3;
@@ -38,7 +38,7 @@ export function ReportsView({ of, others, onNew }: { of: Reports; others: Report
     <TilePage
       head={
         <PageHead
-          title={useTitle(of, lead, projectRole === 'manager')}
+          title={reportsTitle(locale, of, lead, projectRole === 'manager')}
           line={w.line}
           end={phone ? undefined : another}
         />
@@ -51,7 +51,7 @@ export function ReportsView({ of, others, onNew }: { of: Reports; others: Report
         <>
           <GroupHeading>{w.groups.out}</GroupHeading>
           <Tile size="lead" name={w.days.name}>
-            <DayCards none={w.days.none} cards={days.map((day) => cardOf(day))} />
+            <DayCards none={w.days.none} cards={days.map((day) => dayCard(locale, day))} />
           </Tile>
           <Given of={of} others={others.length} />
         </>
@@ -67,31 +67,6 @@ export function ReportsView({ of, others, onNew }: { of: Reports; others: Report
       />
     </TilePage>
   );
-
-  function cardOf(day: ReportDay): DayCardsProps['cards'][number] {
-    const tone = ({ sent: 'agreed', late: 'late', waits: 'risk', ready: 'risk', next: 'time' } as const)[day.is];
-    const whom = forWhom(locale, day);
-    return { id: day.id, on: day.on, tone, name: reportKindName(locale, day.kind), note: [w.days[day.is], whom].filter(Boolean).join(locale === 'ar' ? '، ' : '. '), ...(day.report ? { open: { href: reportPage(day.report) } } : {}) };
-  }
-}
-
-/** The one thing the page says: how many wait for the person who reads it, or the next day. */
-function useTitle(of: Reports, lead: Lead, approves: boolean): string {
-  const { locale } = useLook();
-  const { title } = reportsPageWords(locale);
-  const drafts = of.waiting.filter((r) => r.status === 'draft').length;
-  switch (lead.is) {
-    case 'late':
-      return pluralise(locale, title.late, lateOnes(of).length);
-    case 'approve':
-      return pluralise(locale, approves ? title.approve : title.approveOther, drafts);
-    case 'give':
-      return pluralise(locale, title.give, of.waiting.length);
-    case 'next':
-      return lead.days === 0 ? title.today : interpolate(title.next, { date: slipDay({ locale, today: of.today }, lead.on) });
-    case 'first':
-      return title.none;
-  }
 }
 
 /** The report that needs somebody first, or the way to the next one. */

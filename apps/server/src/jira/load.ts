@@ -29,7 +29,9 @@ export async function jiraProject(tx: Tx, projectId: string): Promise<JiraProjec
       sql`select id, name, preset, category from board_column where project_id = ${projectId} order by position`,
     )
   ).rows;
-  const releases = (await tx.execute<{ id: string; number: number; name: string | null }>(sql`select id, number, name from release where project_id = ${projectId} order by number`)).rows;
+  const releases = (
+    await tx.execute<{ id: string; number: number; name: string | null; delivered: boolean }>(sql`select id, number, name, delivered_on is not null as delivered from release where project_id = ${projectId} order by number`)
+  ).rows;
   const people = (await tx.execute<{ id: string; name: string; email: string | null }>(sql`select id, name, email from person where project_id = ${projectId} order by name, id`)).rows;
   const keys = (
     await tx.execute<{ external_key: string; id: string; kind: 'epic' | 'story' | 'bug' | 'task' }>(

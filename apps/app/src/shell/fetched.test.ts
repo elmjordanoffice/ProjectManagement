@@ -103,16 +103,40 @@ describe('the way to a page', () => {
 
   it('keeps a press that was made before the app had opened its first page', async () => {
     const { pages, end, gone, press } = site();
-    pages.arrive(null);
+    pages.arrive(null, true);
     press('/knowledge');
     // The person's projects are here, and Today opens; what was pressed still comes.
-    pages.arrive('/today', true);
+    pages.arrive('/today');
     expect(pages.onTheWay()).toBe('/knowledge');
     end('/knowledge').come();
     await vi.advanceTimersByTimeAsync(0);
     expect(gone).toEqual([['/knowledge', true]]);
     pages.arrive('/knowledge');
     expect(pages.onTheWay()).toBeNull();
+  });
+
+  it('leaves for what was pressed only once the first page is open, which would have opened over it', async () => {
+    const { pages, end, gone, press } = site();
+    pages.arrive(null, true);
+    press('/plan');
+    end('/plan').come();
+    await vi.advanceTimersByTimeAsync(0);
+    // Another press before that page is there is the one that counts.
+    press('/knowledge');
+    end('/knowledge').come();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gone).toEqual([]);
+    expect(pages.onTheWay()).toBe('/knowledge');
+    pages.arrive('/today');
+    expect(gone).toEqual([['/knowledge', true]]);
+    pages.arrive('/knowledge');
+    expect(pages.onTheWay()).toBeNull();
+    // Where the app never gets to a first page, the press leads on by itself.
+    pages.arrive(null, true);
+    press('/plan');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(gone).toHaveLength(2);
+    expect(gone[1]).toEqual(['/plan', true]);
   });
 
   it('is on its way until the page is there, however long a slow phone takes to draw it, and is over soon where it leads to the page that is open', async () => {

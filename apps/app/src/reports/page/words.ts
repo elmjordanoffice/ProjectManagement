@@ -1,6 +1,9 @@
 /** What a report is called on every page that lists it, for whom it is, and the days it covers. */
 import { ar, en, formatDate, interpolate, isolateName, pluralise, reportKindName, reportsPageWords, slipDay, type Locale, type SlipReader } from '@almodeer/i18n';
+import type { DayCardsProps } from '../../kit';
 import type { ReportListRow } from '../data';
+import { lateOnes, type Lead, type ReportDay, type Reports } from './compose';
+import { reportPage } from './hrefs';
 
 type Named = Pick<ReportListRow, 'title' | 'kind' | 'occursOn'> & { period: { to: string } };
 
@@ -42,4 +45,28 @@ export function everyWords(locale: Locale, { n, unit }: Every): string {
   const { twoWeeks, everyWeeks, everyMonths } = reportsPageWords(locale).schedule;
   if (unit === 'months') return pluralise(locale, everyMonths, n);
   return n === 2 ? twoWeeks : pluralise(locale, everyWeeks, n);
+}
+
+/** The one thing there is to say of the project's reports: how many wait for the person who reads it, or the next day. */
+export function reportsTitle(locale: Locale, of: Reports, lead: Lead, approves: boolean): string {
+  const { title } = reportsPageWords(locale);
+  switch (lead.is) {
+    case 'late':
+      return pluralise(locale, title.late, lateOnes(of).length);
+    case 'approve':
+      return pluralise(locale, approves ? title.approve : title.approveOther, of.waiting.filter((r) => r.status === 'draft').length);
+    case 'give':
+      return pluralise(locale, title.give, of.waiting.length);
+    case 'next':
+      return lead.days === 0 ? title.today : interpolate(title.next, { date: slipDay({ locale, today: of.today }, lead.on) });
+    case 'first':
+      return title.none;
+  }
+}
+
+/** A report's day as a card: which report, how it stands and for whom. */
+export function dayCard(locale: Locale, day: ReportDay): DayCardsProps['cards'][number] {
+  const { days } = reportsPageWords(locale);
+  const tone = ({ sent: 'agreed', late: 'late', waits: 'risk', ready: 'risk', next: 'time' } as const)[day.is];
+  return { id: day.id, on: day.on, tone, name: reportKindName(locale, day.kind), note: [days[day.is], forWhom(locale, day)].filter(Boolean).join(locale === 'ar' ? '، ' : '. '), ...(day.report ? { open: { href: reportPage(day.report) } } : {}) };
 }

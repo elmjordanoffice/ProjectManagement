@@ -1,7 +1,9 @@
 import type { Matter } from '@almodeer/domain';
+import { headlines, type HeadlineAt, type HeadlineSaid, type Locale, type SponsorDayWords } from '@almodeer/i18n';
 import type { ContractDay } from '../../drawings/chain/contract';
 import type { Landings, Milestone } from '../../drawings/slip/contract';
 import type { SponsorHome } from '../../status/data';
+import { whyLines } from '../../status/words';
 
 export type DecideMatter = Extract<Matter, { kind: 'decide' }>;
 export type ValueMatter = Extract<Matter, { kind: 'value' }>;
@@ -37,6 +39,30 @@ export function statusSaid({ status, milestones, planned = milestones.length > 0
   if (status.shown === 'finished') return { kind: 'live', on: status.forecast?.done?.on ?? milestones.find((m) => m.key)?.doneOn ?? status.since };
   if (status.shown !== 'on_track') return { kind: 'trouble', status: status.shown === 'at_risk' ? 'risk' : 'off', on: status.since };
   return start && !planned ? { kind: 'began', on: start } : { kind: 'track', on: status.since };
+}
+
+/** The same in the words of a page's large line. */
+export function standsSaid(at: HeadlineAt, home: Stood, start: string | null): HeadlineSaid {
+  const said = statusSaid(home, start);
+  switch (said.kind) {
+    case 'began':
+      return headlines.sponsor.began(at, said);
+    case 'live':
+      return headlines.project.live(at, said);
+    case 'track':
+      return headlines.project.track(at, said);
+    case 'trouble':
+      return headlines.project.status(at, said);
+  }
+}
+
+/** Why it stands so, a line for each cause. A date of the contract that was missed is said shortly, with where the contract sets it. */
+export function reasonsOf(locale: Locale, status: SponsorHome['status'], say: Pick<SponsorDayWords, 'missed'>): { key: string; text: string; source?: string | null }[] {
+  return status.reasons.flatMap((reason) =>
+    reason.key === 'contract_date_missed' && reason.items.every((item) => item.due && !item.other)
+      ? reason.items.map(({ name, due, source }) => ({ key: `${reason.key}:${name}`, text: say.missed(name, due!), source }))
+      : whyLines(locale, { ...status, reasons: [reason] }),
+  );
 }
 
 const due = (m: SponsorHome['milestones'][number]) => ({ on: m.due!, ...(m.other ? { or: m.other.date } : {}) });

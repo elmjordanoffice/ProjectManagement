@@ -107,7 +107,7 @@ function Worked({ of: { said, pace, plan, releases }, rests }: { of: FinishPart;
 }
 
 /** A date by what it assumes, with its sum. Figures and signs read from the left in both languages, and a sum breaks only at a sign. */
-function Dated({ name, sum, children }: { name: string; sum?: { terms: string; comes: string } | null; children: ReactNode }) {
+export function Dated({ name, sum, children }: { name: string; sum?: { terms: string; comes: string } | null; children: ReactNode }) {
   const { rtl } = useLook();
   return (
     <View style={{ gap: 4 }}>

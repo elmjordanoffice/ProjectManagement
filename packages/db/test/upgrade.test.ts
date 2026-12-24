@@ -11,7 +11,8 @@
  *
  * And upgrading a database at Phase 5, whose archived projects hold invitations: migrations 0141 and 0150 write
  * to them under that same grant, and pass over the guests invited without a party before every guest needed one.
- * Migration 0175 opens the decision that a request made from a sprint's review was left without, there too.
+ * Migration 0175 opens the decision that a request made from a sprint's review was left without, there too, and
+ * migration 0179 names the papers of a draft closure pack by the number they carry now.
  */
 import { mkdtemp, readFile, readdir, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -226,7 +227,7 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
     running: '01a2309f-0000-7000-8000-0000000005c1',
   };
 
-  it('passes over the invitations of an archived project and of guests without a party, and opens the decision of each request left without one', async () => {
+  it('passes over the invitations of an archived project and of guests without a party, opens the decision of each request left without one, and names a draft pack’s papers by their number now', async () => {
     await remake(PHASE_5);
     const files = (await readdir(MIGRATIONS)).filter((f) => f.endsWith('.sql'));
     const before = await mkdtemp(path.join(tmpdir(), 'almodeer-p5-'));
@@ -261,6 +262,23 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
            from change_request where project_id = $1 and request = 'Answered'`,
           [project],
         );
+        // The paper of request 32, the 27th of its kind here, in a closure pack still a draft and in one approved, both composed when its count named it.
+        const [paper, party] = [crypto.randomUUID(), crypto.randomUUID()];
+        await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'The client', 'client')", [party, ids.org, project]);
+        const guide = { type: 'file', id: crypto.randomUUID(), kind: 'deliverable', label: null, file: 'User guide.pdf' };
+        for (const [id, kind, sequence, status, content] of [
+          [paper, 'change_request', 27, 'draft', { request: { number: 32 } }],
+          [crypto.randomUUID(), 'closure_pack', 1, 'draft', { items: [guide, { type: 'outgoing', id: paper, kind: 'change_request', label: '27', file: 'CR-27 A kiosk.pdf' }] }],
+          [crypto.randomUUID(), 'closure_pack', 2, 'approved', { items: [{ type: 'outgoing', id: paper, kind: 'change_request', label: '27', file: 'CR-27 A kiosk.pdf' }] }],
+        ] as const) {
+          await c.query(
+            `insert into outgoing (id, org_id, project_id, kind, sequence, title, language, content, content_hash, status, approved_by, approved_at, created_by, to_party_id, change_request_id, decision_id)
+             values ($1, $2, $3, $4::outgoing_kind, $5, 'A paper', 'en', $6, repeat('0', 64), $7::outgoing_status, case when $7 = 'approved' then $8::uuid end, case when $7 = 'approved' then now() end, $8, $9,
+               (select r.id from change_request r where $4 = 'change_request' and r.project_id = $3 and r.request = 'Answered'),
+               (select d.id from decision d where $4 = 'change_request' and d.project_id = $3 and d.question = 'Answered'))`,
+            [id, ids.org, project, kind, sequence, JSON.stringify(content), status, ids.user, party],
+          );
+        }
       }
       await c.query(
         `insert into source_document (id, org_id, project_id, kind, title, language, status, uploaded_by) values (gen_random_uuid(), $1, $2, 'contract', 'العقد', 'ar', 'uploaded', $3)`,
@@ -290,6 +308,16 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
       const left = { request: 'Left without one', status: 'open', question: 'Left without one', decide_by: null, raised_on: '2027-02-25', created_by: ids.user };
       const answered = expect.objectContaining({ request: 'Answered', status: 'decided' });
       expect(opened).toEqual([{ code: 'ARC', ...left, options: options('en') }, answered, { code: 'RUN', ...left, options: options('ar') }, answered]);
+      // The draft names the paper of request 32 so, in the order it had; the approved one keeps the words it was approved with.
+      const packs = (
+        await c.query(
+          `select p.code, o.version, jsonb_path_query_array(o.content, '$.items[*].label') as labels, jsonb_path_query_array(o.content, '$.items[*].file') as files
+           from outgoing o join project p on p.id = o.project_id where o.kind = 'closure_pack' order by p.code, o.sequence`,
+        )
+      ).rows;
+      const kept = { version: 1, labels: ['27'], files: ['CR-27 A kiosk.pdf'] };
+      const named = { version: 2, labels: [null, '32'], files: ['User guide.pdf', 'CR-32 A kiosk.pdf'] };
+      expect(packs).toEqual([{ code: 'ARC', ...named }, { code: 'ARC', ...kept }, { code: 'RUN', ...named }, { code: 'RUN', ...kept }]);
       // The grant is closed again: the archived project is read-only.
       expect((await c.query('select count(*)::int as n from archive_write_grant')).rows[0].n).toBe(0);
       await expect(c.query('update invitation set revoked_at = now() where project_id = $1', [ids.archived])).rejects.toThrow(/projectArchived/);

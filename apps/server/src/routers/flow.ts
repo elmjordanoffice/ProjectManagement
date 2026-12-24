@@ -225,12 +225,20 @@ export const flowRouter = router({
     }),
   ),
 
-  /** Starts a retrospective of continuous flow, held today: the managers and the team lead. Returns its number. */
+  /**
+   * Starts a retrospective of continuous flow, held today: the managers and the team lead. Returns its number. One a day: whoever
+   * presses second waits for the first, and lands on the one that was started (docs/architecture.md section 4.2).
+   */
   startRetrospective: orgProcedure.input(projectInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const { today } = await projectDay(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const me = await caller(tx, input.projectId);
       if (!me.runsSprints) throw notAllowed();
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${input.projectId} || ':retrospective', 0))`);
+      const held = (
+        await tx.execute<{ number: number }>(sql`select number from retrospective where project_id = ${input.projectId} and sprint_id is null and held_on = ${today}::date order by number desc limit 1`)
+      ).rows[0];
+      if (held) return { number: held.number };
       const row = (
         await tx.execute<{ number: number }>(
           sql`insert into retrospective (id, org_id, project_id, sprint_id, held_on) values (app.uuidv7(), app.org_id(), ${input.projectId}, null, ${today}::date) returning number`,

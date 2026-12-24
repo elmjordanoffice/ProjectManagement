@@ -184,6 +184,9 @@ export const sprintPageEn = {
     issueName: '{name} is held up',
     issueMade: 'It is in the issue log',
     issueDraft: 'It is a draft in the issue log until a manager confirms it',
+    /** Where the button was, once it is one: the issue, which opens; or, for whoever doesn’t read it there, that there is one. */
+    issueIs: 'Issue: {name}',
+    issueThere: 'It was made an issue',
     record: 'Record {name}’s answer',
     recordSave: 'Save {name}’s answer',
     recorded: 'Recorded: {name}',

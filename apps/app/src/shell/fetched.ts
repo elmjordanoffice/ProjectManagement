@@ -5,6 +5,8 @@ import { PartLost } from '../lib/part';
 const OVER = 1000;
 /** One that leads somewhere else is over when that page is there. A slow phone can take seconds to draw it; one that has not come by then won't. */
 const GIVEN_UP = 15_000;
+/** The app leads a person from its own address to their first page. Where it can't, because that part of it didn't come, a press leads on after this long. */
+const LED = 5000;
 
 interface One {
   is: 'coming' | 'there' | 'lost';
@@ -21,6 +23,10 @@ export class Fetched {
   private led: string | null = null;
   /** The page that is open. */
   private open: string | null = null;
+  /** The app's own address is open, which has yet to lead the person to their first page. */
+  private landing = false;
+  /** A press that has all it needs, and waits for that. */
+  private held: (() => void) | null = null;
 
   constructor(private readonly code: (page: string) => Promise<unknown>) {}
 
@@ -73,6 +79,7 @@ export class Fetched {
   /**
    * Leaves for a page once its code is there, or can't be reached. Until then the person is on the page the press was made on,
    * and the router with them: a page that is opened without its code is a blank. The last press is the one that counts.
+   * One made while the app opens leaves when the person's first page is there, which would otherwise open over where it led.
    */
   go(page: string | null, leave: (ready: boolean) => void): void {
     this.stay();
@@ -82,6 +89,13 @@ export class Fetched {
     this.tell();
     const now = () => {
       if (this.going !== mine) return;
+      if (this.landing) {
+        this.held = now;
+        setTimeout(() => {
+          if (this.held === now) this.arrive(null);
+        }, LED);
+        return;
+      }
       mine.gone = true;
       this.led = page;
       setTimeout(() => this.going === mine && this.stay(), page === this.open ? OVER : GIVEN_UP);
@@ -93,11 +107,19 @@ export class Fetched {
 
   /**
    * A page is open. That ends the press on its way, unless it is only where the press before it led, or where the app itself
-   * `lands` someone: a press made while the first page was still to come is not taken back by it.
+   * led someone from its own address: a press made while the first page was still to come is not taken back by it.
    */
-  arrive(page: string | null, lands = false): void {
+  arrive(page: string | null, own = false): void {
+    const landed = this.landing && !own;
     this.open = page;
-    if (lands && this.going && !this.going.gone) return;
+    this.landing = own;
+    if (landed && this.going && !this.going.gone) {
+      const leave = this.held;
+      this.held = null;
+      this.led = null;
+      leave?.();
+      return;
+    }
     if (page === null || page !== this.led) this.led = null;
     else if (this.going && !this.going.gone) return;
     this.stay();
