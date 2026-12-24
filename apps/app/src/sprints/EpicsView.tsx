@@ -3,7 +3,7 @@ import { useState, type ComponentRef, type RefObject } from 'react';
 import { View } from 'react-native';
 import { countedInItemsText, epicsSentenceText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
-import { Field, Go, NotSaved, Panel, Second } from '../kit/parts';
+import { Field, Go, NotSaved, Panel, Second, Unfolds } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPCClient } from '../lib/trpc';
 import { RowStyle } from '../schedule/RowStyle';
@@ -58,27 +58,25 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
             <View key={e.id} role="group" aria-label={e.name}>
               <GroupHead id={e.id} name={e.name} record note={note} folded={!shown} onFold={() => setOpen({ ...open, [e.id]: !shown })} end={beside && e.scope ? <View style={{ width: layout === 'desktop' ? 320 : 220 }}>{strip}</View> : null} />
               {beside || !e.scope ? null : <View style={{ paddingVertical: 8 }}>{strip}</View>}
-              {shown ? (
-                <View style={{ paddingBottom: 18 }}>
-                  {unsized ? (
-                    <Words as="note" tone="mute" style={{ paddingVertical: 8 }}>
-                      {countedInItemsText(locale, e.unestimated)}
-                    </Words>
-                  ) : null}
-                  {e.items.length ? (
-                    <Some of={e.items} w={w}>
-                      {(item) => {
-                        const at = item.status === 'done' ? w.backlog.groups.done : item.sprint ? w.sprint(item.sprint) : null;
-                        return <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={[item.release ? releaseLabel(locale, item.release) : null, at].filter(Boolean).join(' · ') || null} onOpen={() => onOpen(item.id)} />;
-                      }}
-                    </Some>
-                  ) : (
-                    <Words as="note" tone="mute" style={{ paddingVertical: 14 }}>
-                      {b.empty}
-                    </Words>
-                  )}
-                </View>
-              ) : null}
+              <Unfolds open={shown} style={{ paddingBottom: 18 }}>
+                {unsized ? (
+                  <Words as="note" tone="mute" style={{ paddingVertical: 8 }}>
+                    {countedInItemsText(locale, e.unestimated)}
+                  </Words>
+                ) : null}
+                {e.items.length ? (
+                  <Some of={e.items} w={w}>
+                    {(item) => {
+                      const at = item.status === 'done' ? w.backlog.groups.done : item.sprint ? w.sprint(item.sprint) : null;
+                      return <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={[item.release ? releaseLabel(locale, item.release) : null, at].filter(Boolean).join(' · ') || null} onOpen={() => onOpen(item.id)} />;
+                    }}
+                  </Some>
+                ) : (
+                  <Words as="note" tone="mute" style={{ paddingVertical: 14 }}>
+                    {b.empty}
+                  </Words>
+                )}
+              </Unfolds>
             </View>
           );
         })}

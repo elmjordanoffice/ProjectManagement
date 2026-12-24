@@ -6,7 +6,7 @@ import type { BacklogMove } from '@almodeer/domain';
 import { backlogSentenceText, countedInItemsText, type SprintPageWords } from '@almodeer/i18n';
 import { Face, type Side } from '../drawings/marks';
 import { useLook } from '../kit/look';
-import { Act, Acts, Menu, Second, Tool } from '../kit/parts';
+import { Act, Acts, Menu, Second, Tool, Unfolds } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { placeOf, sizeOf, sprintOf } from '../lib/instant/kinds/backlog';
@@ -205,7 +205,7 @@ export function BacklogList({ page, w, onOpen, typing, onTyping, onWhole }: { pa
           const { current, next } = groups;
           const way = !nav?.sprint ? null : group.id === 'current' && current ? { words: w.of(b.open, current.sprint), href: '/run/sprint' } : group.id === 'next' && next ? { words: w.of(b.plan, next.sprint), href: '/run/sprint/next' } : null;
           return (
-            <View key={group.id} role="group" aria-label={group.name} {...(group.id === 'done' ? null : mark({ column: group.id }))} style={{ marginBottom: folded ? 0 : 18 }}>
+            <View key={group.id} role="group" aria-label={group.name} {...(group.id === 'done' ? null : mark({ column: group.id }))}>
               <GroupHead
                 id={group.id}
                 name={group.name}
@@ -222,15 +222,17 @@ export function BacklogList({ page, w, onOpen, typing, onTyping, onWhole }: { pa
               />
               {/* A bug that somebody reports goes to the foot; what those who keep the order add, to the head. */}
               {group.id === 'none' && !bug ? typed : null}
-              {folded ? null : group.items.length ? (
-                <Some of={group.items} w={w}>
-                  {row(group)}
-                </Some>
-              ) : typing && group.id === 'none' ? null : (
-                <Words as="note" tone="mute" style={{ paddingVertical: 14 }}>
-                  {b.groups.none}
-                </Words>
-              )}
+              <Unfolds open={!folded} style={{ paddingBottom: 18 }}>
+                {group.items.length ? (
+                  <Some of={group.items} w={w}>
+                    {row(group)}
+                  </Some>
+                ) : typing && group.id === 'none' ? null : (
+                  <Words as="note" tone="mute" style={{ paddingVertical: 14 }}>
+                    {b.groups.none}
+                  </Words>
+                )}
+              </Unfolds>
               {group.id === 'none' && bug ? typed : null}
             </View>
           );

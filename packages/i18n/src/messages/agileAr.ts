@@ -40,13 +40,11 @@ export const agileAr: typeof agileEn = {
     allDone: 'أُنجزت كل بنود قائمة العمل.',
     emptyAdd: 'قائمة العمل فارغة. يمكنك إضافة أول بند.',
     empty: 'قائمة العمل فارغة.',
-    groups: { notInSprint: 'خارج الدورات', done: 'المنجز' },
     shared: 'مُشارَك مع {party}',
     addStory: 'إضافة قصة',
     addEpic: 'إضافة محور',
     addRelease: 'إضافة إصدار',
     tieToMilestone: 'ربطه بمَعلَم',
-    moves: { up: 'نقل لأعلى', down: 'نقل لأسفل', top: 'نقل إلى الأعلى', bottom: 'نقل إلى الأسفل' },
     noRelease: 'لا إصدار بعد. يجمع الإصدار البنود التي يسلّمها مَعلَم في العقد.',
     doneOf: 'أُنجز {done} من {scope}',
     afterDue: 'يُرجَّح بعد موعده',
@@ -232,8 +230,6 @@ export const agileAr: typeof agileEn = {
   board: {
     columns: { to_do: 'المطلوب', in_progress: 'قيد التنفيذ', in_review: 'قيد المراجعة', done: 'المنجز' },
     limit: { over: 'فوق الحد: {count} من {limit}', at: 'عند الحد: {count} من {limit}', under: '{count} من {limit}' },
-    // A count against a limit reads as a count, never «1/3», which reads as a third (design system section 11.1).
-    switch: { under: '{column} · {count} من {limit}', at: '{column} · عند الحد: {count} من {limit}', over: '{column} · فوق الحد: {count} من {limit}' },
     ask: 'يضم «{column}» {limit}، وهو حدّه الأقصى. هل تنقله رغم ذلك؟',
     moveIt: 'نقل',
     notNow: 'ليس الآن',

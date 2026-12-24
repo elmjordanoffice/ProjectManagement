@@ -14,7 +14,6 @@ const NONE = { comments: 0, attachments: 0, labels: 0, components: 0, priorities
 
 describe('the words of section 16.3', () => {
   it('names the action as the design does', () => {
-    expect([en.jira.open, ar.jira.open]).toEqual(['Import from Jira', 'استيراد من Jira']);
     expect([en.jira.createRelease, ar.jira.createRelease]).toEqual(['Create a release', 'إنشاء إصدار']);
     expect([en.jira.leaveWithout, ar.jira.leaveWithout]).toEqual(['Leave without a release', 'دون إصدار']);
     expect([en.jira.dueSwitch, ar.jira.dueSwitch]).toEqual(['Bring Jira’s due dates in as deadlines', 'اعتماد مواعيد Jira مواعيد نهائية']);

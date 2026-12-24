@@ -20,8 +20,6 @@ export const flowAr: typeof flowEn = {
   },
   page: 'التدفّق',
   question: 'هل يتراكم العمل في مكان ما؟',
-  questions: { board: 'ما على اللوحة؟', 'over-time': 'هل يتراكم العمل في مكان ما؟', age: 'ما الذي طال بقاؤه قيد التنفيذ؟' },
-  views: { board: 'اللوحة', 'over-time': 'التدفّق عبر الزمن', age: 'عمر البنود' },
 
   board: {
     inProgress: plural({ one: 'قيد التنفيذ: بند واحد.', two: 'قيد التنفيذ: بندان.', few: 'قيد التنفيذ: {count} بنود.', many: 'قيد التنفيذ: {count} بندًا.', other: 'قيد التنفيذ: {count} بند.' }),
@@ -114,7 +112,6 @@ export const flowAr: typeof flowEn = {
   standup: {
     asked: 'تُطرح الوقفة اليومية على كل من لديه بند قيد التنفيذ.',
     nobody: 'لا أحد لديه بند قيد التنفيذ، فلا وقفة يومية اليوم.',
-    title: 'وقفة اليوم',
   },
 
   retrospective: {

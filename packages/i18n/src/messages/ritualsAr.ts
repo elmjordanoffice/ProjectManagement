@@ -101,18 +101,6 @@ export const ritualsAr: typeof ritualsEn = {
     noRetroForSponsor: 'وقفة التحسين شأن الفريق، فلا تُعرض هنا.',
   },
 
-  records: {
-    review: 'مراجعة الدورة',
-    retrospective: 'وقفة التحسين',
-    recordReview: 'تسجيل المراجعة',
-    recordRetrospective: 'تسجيل وقفة التحسين',
-    openReview: 'فتح المراجعة',
-    openRetrospective: 'فتح وقفة التحسين',
-    recorded: 'سُجّلت في {date}',
-    notRecorded: 'لم تُسجَّل بعد',
-    noSprint: 'لا دورة جارية.',
-  },
-
   charts: {
     dayLeft: '{date}: المتبقي {left}',
     sprintDone: '{sprint}: المخطَّط {planned}، والمنجز {done}',
@@ -150,12 +138,6 @@ export const ritualsAr: typeof ritualsEn = {
     waitingTitle: 'بانتظار قبولك',
     accepted: 'قُبل.',
     returned: 'أُعيد إلى الفريق.',
-  },
-
-  sprintPage: {
-    records: 'سجلات هذه الدورة',
-    recordedShort: 'مسجّلة',
-    notRecordedShort: 'لم تُسجَّل بعد',
   },
 
   errors: {
@@ -213,7 +195,6 @@ export const ritualsAr: typeof ritualsEn = {
       likely: '{name}: الموعد المتوقَّع بالوتيرة الحالية',
       average: 'المنجز في كل دورة، بمتوسط آخر ثلاث',
     },
-    add: { burndown: 'إضافة العمل المتبقي في الدورة', forecast: 'إضافة المواعيد المتوقَّعة' },
     sources: { sprint: 'سجلات الدورة', release: 'الإصدارات', release_forecast: 'توقّع الإصدار', velocity: 'المنجز في كل دورة' },
   },
 };

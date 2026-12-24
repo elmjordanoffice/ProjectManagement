@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Act, BackTo, FootBar, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second } from '../kit/parts';
+import { Act, BackTo, FootBar, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Unfolds } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { usePlanLive } from '../plan/data';
@@ -144,13 +144,13 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
               const id = group.epic?.id ?? 'none';
               const shut = folded[id] ?? false;
               return (
-                <View key={id} role="group" aria-label={group.epic?.name ?? one.noEpic} style={{ marginBottom: shut ? 0 : 14 }}>
+                <View key={id} role="group" aria-label={group.epic?.name ?? one.noEpic}>
                   <GroupHead id={id} name={group.epic?.name ?? one.noEpic} record={!!group.epic} note={w.size('items', group.items.length)} folded={shut} onFold={() => setFolded({ ...folded, [id]: !shut })} />
-                  {shut ? null : (
+                  <Unfolds open={!shut} style={{ paddingBottom: 14 }}>
                     <Some of={group.items} w={w}>
                       {(item) => <ItemLine key={item.id} item={item} w={w} chosen={item.status === 'done'} note={item.status === 'done' ? w.backlog.groups.done : item.sprint ? w.sprint(item.sprint) : null} onOpen={() => openItem(item.id)} />}
                     </Some>
-                  )}
+                  </Unfolds>
                 </View>
               );
             })

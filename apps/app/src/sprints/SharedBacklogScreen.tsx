@@ -11,7 +11,7 @@ import type { BacklogMove } from '@almodeer/domain';
 import { backlogSentenceText, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Field, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool } from '../kit/parts';
+import { Field, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool, Unfolds } from '../kit/parts';
 import { Facts } from '../kit/parts/Rows';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
@@ -119,16 +119,14 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
   const group = (id: Id, name: string, of: readonly SharedItem[], under?: ReactNode) => {
     const folded = turned[id] ?? id === 'done';
     return (
-      <View role="group" aria-label={name} {...(id === 'open' && can.order ? mark({ column: id }) : null)} style={{ marginBottom: folded ? 0 : 18 }}>
+      <View role="group" aria-label={name} {...(id === 'open' && can.order ? mark({ column: id }) : null)}>
         <GroupHead id={id} name={name} note={w.size('items', of.length)} folded={folded} onFold={() => setTurned({ ...turned, [id]: !folded })} />
-        {folded ? null : (
-          <>
-            {under}
-            <Some of={of} w={w}>
-              {line(id)}
-            </Some>
-          </>
-        )}
+        <Unfolds open={!folded} style={{ paddingBottom: 18 }}>
+          {under}
+          <Some of={of} w={w}>
+            {line(id)}
+          </Some>
+        </Unfolds>
       </View>
     );
   };

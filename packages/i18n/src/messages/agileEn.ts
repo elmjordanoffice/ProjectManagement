@@ -45,13 +45,11 @@ export const agileEn = {
     allDone: 'Every item in the backlog is done.',
     emptyAdd: 'The backlog is empty. Add the first item.',
     empty: 'The backlog is empty.',
-    groups: { notInSprint: 'Not in a sprint', done: 'Done' },
     shared: 'Shared with {party}',
     addStory: 'Add a story',
     addEpic: 'Add an epic',
     addRelease: 'Add a release',
     tieToMilestone: 'Tie to a milestone',
-    moves: { up: 'Move up', down: 'Move down', top: 'Move to the top', bottom: 'Move to the bottom' },
     noRelease: 'No release yet. A release groups items for a contract milestone.',
     /** Beside a release bar: "60 of 96 points", `scope` a counted phrase. */
     doneOf: '{done} of {scope}',
@@ -205,8 +203,6 @@ export const agileEn = {
   board: {
     columns: { to_do: 'To do', in_progress: 'In progress', in_review: 'In review', done: 'Done' },
     limit: { over: 'Over its limit: {count} of {limit}', at: 'At its limit: {count} of {limit}', under: '{count} of {limit}' },
-    /** The phone's column switch: "In review 3/3", under, at and over its limit. */
-    switch: { under: '{column} {count}/{limit}', at: '{column} {count}/{limit}', over: '{column} {count}/{limit}' },
     ask: '{column} already holds {limit}, its limit. Move it anyway?',
     moveIt: 'Move it',
     notNow: 'Not now',

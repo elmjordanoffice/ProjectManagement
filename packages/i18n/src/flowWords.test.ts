@@ -47,10 +47,6 @@ describe('the words of continuous flow (sections 5.1, 4.3 and 24.2)', () => {
     expect(both((l) => approachLine(l, 'flow'))).toEqual(['Work is pulled through a board with limits, with no sprints.', 'يُسحب العمل عبر لوحة ذات حدود، بلا دورات.']);
     expect(both((l) => templateWords(l, 'flow').line)).toEqual(['Pull work through a board with limits, with no sprints.', 'سحب العمل عبر لوحة ذات حدود، بلا دورات.']);
     expect([en.agile.pages.flow, ar.agile.pages.flow, en.flow.question, ar.flow.question]).toEqual(['Flow', 'التدفّق', 'Is work piling up anywhere?', 'هل يتراكم العمل في مكان ما؟']);
-    expect([en.flow.views, ar.flow.views]).toEqual([
-      { board: 'Board', 'over-time': 'Flow over time', age: 'Item age' },
-      { board: 'اللوحة', 'over-time': 'التدفّق عبر الزمن', age: 'عمر البنود' },
-    ]);
   });
 
   it('take Arabic’s plural forms, with their own forms after a preposition or as an object', () => {

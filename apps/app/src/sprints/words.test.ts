@@ -15,11 +15,6 @@ describe('names the team left to the reader’s language', () => {
     expect(releaseLabel('ar', { number: 1, name: null })).toBe('الإصدار\u00a01');
   });
 
-  it('says what the sprint page looked at when none of its three lists holds an item, and claims no more', () => {
-    expect(en.sprints.sprint.nothingListed).toBe('No item is stuck, waiting for the product owner or added late.');
-    expect(ar.sprints.sprint.nothingListed).toBe('لا بند متعثّر، ولا بند ينتظر مالك المنتج، ولا بند أُضيف بعد البدء.');
-  });
-
   it('names a milestone’s clause in the reader’s language, on one line', () => {
     expect(clauseLabel('en', 'Clause 3.2')).toBe('Clause\u00a03.2');
     expect(clauseLabel('ar', 'Clause 3.2')).toBe('البند\u00a03.2');

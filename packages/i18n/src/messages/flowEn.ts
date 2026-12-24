@@ -21,9 +21,6 @@ export const flowEn = {
   },
   page: 'Flow',
   question: 'Is work piling up anywhere?',
-  /** Each view's own question, under the page's title. */
-  questions: { board: 'What is on the board?', 'over-time': 'Is work piling up anywhere?', age: 'What has been in progress too long?' },
-  views: { board: 'Board', 'over-time': 'Flow over time', age: 'Item age' },
 
   board: {
     inProgress: plural({ one: '1 item is in progress.', other: '{count} items are in progress.' }),
@@ -90,7 +87,6 @@ export const flowEn = {
   standup: {
     asked: 'The stand-up asks everyone with an item in progress.',
     nobody: 'Nobody has an item in progress, so the stand-up asks nobody today.',
-    title: 'Today’s stand-up',
   },
 
   retrospective: {

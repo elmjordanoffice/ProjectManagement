@@ -108,7 +108,6 @@ export const agilePlanAr: typeof agilePlanEn = {
     releasePlan: 'خطة الإصدارات',
     releasePlanInSentence: 'خطة الإصدارات',
     sprintsFromTo: 'من الدورة {first} إلى الدورة {last}',
-    checkReleaseLate: 'موعد الإصدار المخطَّط بعد موعد مَعلَمه.',
   },
 
   schedule: {

@@ -95,19 +95,6 @@ export const ritualsEn = {
     noRetroForSponsor: 'The retrospective is the team’s own, so it is not shown here.',
   },
 
-  /** Run → Sprint's links to a sprint's records. */
-  records: {
-    review: 'Sprint review',
-    retrospective: 'Retrospective',
-    recordReview: 'Record the review',
-    recordRetrospective: 'Record the retrospective',
-    openReview: 'Open the review',
-    openRetrospective: 'Open the retrospective',
-    recorded: 'Recorded on {date}',
-    notRecorded: 'Not recorded yet',
-    noSprint: 'No sprint is running.',
-  },
-
   /** The charts' marks and their text equivalents (section 12). */
   charts: {
     dayLeft: '{date}: {left} left',
@@ -143,13 +130,6 @@ export const ritualsEn = {
     waitingTitle: 'Waiting for your acceptance',
     accepted: 'Accepted.',
     returned: 'Returned to the team.',
-  },
-
-  /** Run → Sprint, as this part of the step builds it: the sprint with its burndown, and the stand-up. */
-  sprintPage: {
-    records: 'Records of this sprint',
-    recordedShort: 'recorded',
-    notRecordedShort: 'not recorded yet',
   },
 
   errors: {
@@ -196,7 +176,6 @@ export const ritualsEn = {
       likely: '{name}: likely date at the pace so far',
       average: 'Done per sprint, the average of the last three',
     },
-    add: { burndown: 'Add the burndown', forecast: 'Add the likely dates' },
     sources: { sprint: 'The sprint’s records', release: 'The releases', release_forecast: 'The release forecast', velocity: 'Done per sprint' },
   },
 };
