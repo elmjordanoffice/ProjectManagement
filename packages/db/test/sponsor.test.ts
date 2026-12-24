@@ -188,7 +188,7 @@ const WRITES = new Set([
   // Step 3f-b: converting the project, and the stand-up of continuous flow.
   'convert_approach', 'answer_flow_standup',
   // Step 3h-b: who may learn from a lesson, and the answers to a lesson offered (each refuses the sponsor).
-  'set_lesson_scope', 'answer_lesson_offer', 'lesson_to_risk', 'check_lesson_offer',
+  'set_lesson_scope', 'answer_lesson_offer', 'take_back_lesson_answer', 'lesson_to_risk', 'check_lesson_offer',
   // Step 3h-b: the sweep deleting Ask's questions past their seven days (it refuses anyone signed in).
   'expire_questions',
   // Step 3h-a: the archive's files, its export, archiving, restoring, keeping and deleting, and the read-only guard's own grant.
@@ -205,7 +205,7 @@ const WRITES = new Set([
   // Phase 4b: answering Not heard yet and asking for word (each refuses all but the managers), and the private review's
   // own saving and deleting, which touch only the caller's own reviews, and the names a review cannot hold, asked by
   // the project manager alone (it refuses the sponsor).
-  'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review', 'review_names_someone',
+  'answer_not_heard', 'take_back_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review', 'review_names_someone',
   // Phase 5c: recording a project's portfolio figures, its managers' alone (it refuses the sponsor).
   'record_portfolio_figures',
   // Phase 5b: how a benefit is measured (the managers'), and its values, imports and verdicts: the sponsor writes only those of

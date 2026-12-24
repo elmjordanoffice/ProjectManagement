@@ -30,6 +30,8 @@ export async function standingAsks(tx: Tx, projectId: string, pinned: string | u
 export interface AskedForDate {
   /** The work whose owners have been asked now: each reads it beside their own commitment. */
   asked: string[];
+  /** The asks as they are kept, for taking them back (`notHeard.takeBack`). */
+  answerIds: string[];
   /**
    * The work whose owners the app cannot reach, with their names: no account, or in another company. The
    * manager asks them, by phone or by letter, and says so with `inPerson`.
@@ -53,7 +55,7 @@ export async function askForDate(tx: Tx, args: { projectId: string; userId: stri
   const standing = new Set((await standingAsks(tx, projectId, args.pinned)).map((a) => a.taskId));
   const people = new Map(data.snapshot.people.map((p) => [p.id, p]));
   const wanted = new Set(args.taskIds);
-  const out: AskedForDate = { asked: [], notReached: [], yours: [] };
+  const out: AskedForDate = { asked: [], answerIds: [], notReached: [], yours: [] };
   for (const c of data.commitments) {
     if (!wanted.has(c.taskId) || !c.overdue || c.heldUp || standing.has(c.taskId)) continue;
     const owners = c.owners.flatMap((o) => people.get(o.personId) ?? []).filter((p) => p.id !== me);
@@ -64,11 +66,13 @@ export async function askForDate(tx: Tx, args: { projectId: string; userId: stri
       else out.notReached.push({ taskId: c.taskId, name: c.name, owners: owners.map((p) => ({ name: p.name, ours: p.partyKind === 'internal' })) });
       continue;
     }
-    await tx.execute(
+    const kept = await tx.execute<{ id: string }>(
       sql`insert into not_heard_answer (id, org_id, project_id, line_key, answer, answered_on, quiet_until, asked_person_ids, answered_by)
           values (app.uuidv7(), app.org_id(), ${projectId}, ${`commitment:${c.taskId}`}, 'asked', ${data.snapshot.today}::date,
-                  app.add_working_days(${projectId}, ${data.snapshot.today}::date, 10), ${sql.param(asked.map((p) => p.id))}::uuid[], app.user_id())`,
+                  app.add_working_days(${projectId}, ${data.snapshot.today}::date, 10), ${sql.param(asked.map((p) => p.id))}::uuid[], app.user_id())
+          returning id`,
     );
+    out.answerIds.push(kept.rows[0]!.id);
     out.asked.push(c.taskId);
   }
   return out;

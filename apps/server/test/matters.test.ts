@@ -222,7 +222,7 @@ describe('Ask for a date', () => {
     const name = 'Write the solution design document';
     const give = (person: string) => p.owner.query('insert into task_assignment select * from jsonb_populate_record(null::task_assignment, $1::jsonb)', [json({ ...held[0]!, person_id: person })]);
     await give(mine!.id);
-    expect(await ask()).toEqual({ asked: [], notReached: [], yours: [{ taskId: planId('sdd'), name }] });
+    expect(await ask()).toEqual({ asked: [], answerIds: [], notReached: [], yours: [{ taskId: planId('sdd'), name }] });
     await p.owner.query('delete from task_assignment where task_id = $1', [planId('sdd')]);
     await give(held[0]!.person_id);
   });
@@ -235,12 +235,24 @@ describe('Ask for a date', () => {
       ['Write the solution design document', true],
       ['UX design and clickable prototype', false],
     ]);
-    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd'), planId('ux')] })).toEqual({ asked: [planId('sdd')], notReached: [], yours: [] });
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd'), planId('ux')] })).toEqual({ asked: [planId('sdd')], answerIds: [expect.any(String)], notReached: [], yours: [] });
     expect(await chain()).toBeUndefined();
     // Asked twice is asked once, and the owner reads the ask beside their own commitment.
-    expect(await p.api('hana').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] })).toEqual({ asked: [], notReached: [], yours: [] });
+    expect(await p.api('hana').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] })).toEqual({ asked: [], answerIds: [], notReached: [], yours: [] });
     expect((await list('yousef')).matters).toMatchObject([{ kind: 'own', askedBy: 'Layla Haddad', askedOn: '2027-03-10' }]);
     expect((await p.api('layla').notHeard.askedForDate.query({ projectId: P })).map((a) => a.askedOn)).toEqual(['2027-03-10', '2027-03-10']);
+  });
+
+  it('can be taken back by whoever asked, on the same day: the owner no longer reads it, and the matter stands again', async () => {
+    // The ask above is taken back by its own author alone, and it is as if nobody was asked.
+    const [ask] = (await p.owner.query<{ id: string }>("select id from not_heard_answer where project_id = $1 and line_key = $2 and answer = 'asked'", [P, `commitment:${planId('sdd')}`])).rows;
+    const back = (who: 'layla' | 'hana' | 'yousef') => p.api(who).notHeard.takeBack.mutate({ projectId: P, answerIds: [ask!.id] });
+    expect(await refusal(back('yousef'))).toBe('FORBIDDEN notAllowed');
+    expect(await refusal(back('hana'))).toMatch(/^FORBIDDEN/);
+    await back('layla');
+    expect((await list('yousef')).matters.some((m) => 'askedBy' in m && m.askedBy)).toBe(false);
+    expect((await list('layla')).matters.some((m) => m.kind === 'chain')).toBe(true);
+    expect(await refusal(back('layla'))).toMatch(/^NOT_FOUND/);
   });
 
   it('is the managers’ alone, and passes over work that is not late or is held up', async () => {
@@ -248,6 +260,6 @@ describe('Ask for a date', () => {
       expect([who, await refusal(p.api(who).notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd')] }))]).toEqual([who, 'FORBIDDEN notAllowed']);
       expect([who, await refusal(p.api(who).notHeard.askedForDate.query({ projectId: P }))]).toEqual([who, 'FORBIDDEN notAllowed']);
     }
-    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review')], inPerson: true })).toEqual({ asked: [], notReached: [], yours: [] });
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('review')], inPerson: true })).toEqual({ asked: [], answerIds: [], notReached: [], yours: [] });
   });
 });

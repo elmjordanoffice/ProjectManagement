@@ -83,9 +83,14 @@ describe('on 10 March 2027', () => {
     expect(top).toEqual([...top].sort());
   });
 
-  it('lists, as section 14.4 gives them, the lines of 10 March 2027', async () => {
-    const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
+  it('lists, as section 14.4 gives them, the lines of 10 March 2027, and what others owe us next', async () => {
+    const { lines, next, clientId } = await l.api('layla').notHeard.list.query({ projectId: P });
     expect(lines.map(said)).toEqual(LINES_10_MARCH);
+    expect(clientId).toBe(QAMAR);
+    expect(next).toEqual([
+      { kind: 'commitment', recordId: planId('hosting'), name: 'Production environment ready', on: '2027-05-13', party: 'Bayan Hosting' },
+      { kind: 'commitment', recordId: planId('data'), name: 'Anonymised test data from the client', on: '2027-05-23', party: 'Qamar Health Cluster' },
+    ]);
   });
 
   it('holds no person, and the co-manager reads the same lines', async () => {
@@ -175,12 +180,29 @@ describe('on 24 March 2027', () => {
     expect((await l.api('layla').notHeard.list.query({ projectId: P })).lines.find((x) => x.key === key)!.asked).toEqual({ on: '2027-03-24' });
   });
 
-  it('"We heard; nothing to record" quiets a line for 10 working days; "Not needed" closes it; both are kept with who answered', async () => {
+  it('one answer settles a party’s line with everything beneath it, and is taken back whole', async () => {
+    const layla = l.api('layla');
+    const read = async () => (await layla.notHeard.list.query({ projectId: P })).lines;
+    const before = await read();
+    const key = `party:${QAMAR}`;
+    const group = before.filter((x) => x.key === key || x.parentKey === key).map((x) => x.key);
+    expect(group.length).toBeGreaterThan(1);
+    const { answerIds } = await layla.notHeard.answer.mutate({ projectId: P, key, answer: 'heard', how: 'phone' });
+    expect(answerIds).toHaveLength(group.length);
+    expect((await read()).filter((x) => group.includes(x.key))).toEqual([]);
+    expect(code(await l.api('hana').notHeard.takeBack.mutate({ projectId: P, answerIds }).catch((x: unknown) => x))).toBe('FORBIDDEN');
+    expect(code(await l.api('yousef').notHeard.takeBack.mutate({ projectId: P, answerIds }).catch((x: unknown) => x))).toBe('FORBIDDEN');
+    await layla.notHeard.takeBack.mutate({ projectId: P, answerIds });
+    // The message to Qamar went before the answer, and it stands again with its line.
+    expect(await read()).toEqual(before);
+  });
+
+  it('"We heard" quiets a line for 10 working days; "Not needed" closes it; both are kept with who answered', async () => {
     const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
     const [first, second] = lines.filter((x) => x.parentKey === null && x.kind !== 'party' && !x.asked);
     expect(first && second).toBeTruthy();
-    await l.api('layla').notHeard.answer.mutate({ projectId: P, key: first!.key, answer: 'heard', note: 'Told on a call this morning.' });
-    await l.api('hana').notHeard.answer.mutate({ projectId: P, key: second!.key, answer: 'not_needed', note: 'Covered by the steering committee.' });
+    await l.api('layla').notHeard.answer.mutate({ projectId: P, key: first!.key, answer: 'heard', how: 'phone' });
+    await l.api('hana').notHeard.answer.mutate({ projectId: P, key: second!.key, answer: 'not_needed' });
     const after = (await l.api('layla').notHeard.list.query({ projectId: P })).lines.map((x) => x.key);
     expect(after).not.toContain(first!.key);
     expect(after).not.toContain(second!.key);
