@@ -9,6 +9,7 @@ import { ways } from '../kit/ways';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { isWeb } from '../ui/web';
+import { isBeside } from './beside';
 import { Fetched } from './fetched';
 import { pageAt, PAGES } from './pages';
 
@@ -57,6 +58,11 @@ export function usePagesAhead(likely: readonly string[]): void {
   const { project, projectRole: role, orgRole } = useSession();
   const projectId = project?.id;
   const pathname = usePathname();
+  const asked = useGlobalSearchParams();
+
+  useEffect(() => {
+    ways.beside = (href) => isBeside(href, pathname, asked);
+  });
 
   useEffect(() => {
     ways.near = (href, how) => {
@@ -70,7 +76,7 @@ export function usePagesAhead(likely: readonly string[]): void {
   }, [trpc, client, projectId, role, orgRole]);
 
   // There, or somewhere else, which may be the same page read another way.
-  const read = Object.entries(useGlobalSearchParams()).join('&');
+  const read = Object.entries(asked).join('&');
   useEffect(stayHere, [pathname, read]);
 
   const next = likely.join();

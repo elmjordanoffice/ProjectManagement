@@ -80,7 +80,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     if (to.back && cameFrom.there(to.href)) return window.history.back();
     // A place on this page is one the press has gone to already.
     const { href } = to;
-    if (!href.startsWith('#')) ways.go(href, (ready) => router.navigate(href as Href, { inTransition: ready }));
+    if (!href.startsWith('#')) ways.go(href, (ready) => router[ways.beside(href) ? 'push' : 'navigate'](href as Href, { inTransition: ready }));
   };
   return (
     <Pressable
