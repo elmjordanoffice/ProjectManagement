@@ -118,7 +118,7 @@ export function Trying({ page, changes, onChange, onPart, onTakeOut, answer, end
                     </Words>
                   </View>
                 ) : null}
-                <View style={{ marginStart: phone ? 0 : 'auto', flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
+                <View style={{ marginStart: phone ? 0 : 'auto', flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: 24 }}>
                   {takeOut}
                   {last}
                 </View>

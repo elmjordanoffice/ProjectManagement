@@ -14,6 +14,7 @@ import { ItemFields, useItemForm, type ItemForm } from './ItemForm';
 export const stops = (locale: 'en' | 'ar', form: ItemForm): string | null => {
   const w = knowledgePageWords(locale).add;
   if (form.lacks.length) return lacksLine(locale, form.lacks);
+  if (form.wrong.tag) return messages(locale).archive.add.errors[form.wrong.tag];
   return form.wrong.email ? w.badEmail : form.wrong.phone ? w.badPhone : form.wrong.reviewOn ? messages(locale).dates.rule.errors.anchorDate : null;
 };
 
@@ -29,7 +30,6 @@ export function AddPanel({ kind: known, tags, onAdded, onClose }: { kind: Knowle
   const save = useMutation({
     mutationFn: () => knowledge.save.mutate({ id: null, version: null, item: form.input }),
     onSuccess: async ({ id }) => {
-      form.done();
       await refresh();
       say.success(interpolate(w.done, { name: isolateName(locale, form.input.title) }));
       onAdded(id);
@@ -53,7 +53,7 @@ export function AddPanel({ kind: known, tags, onAdded, onClose }: { kind: Knowle
         <>
           {kind ? (
             <Acts>
-              <Go waiting={save.isPending} notYet={stops(locale, form)} onPress={() => save.mutate()}>
+              <Go waiting={save.isPending} notYet={stops(locale, form)} onPress={() => void save.mutateAsync().then(form.done, () => undefined)}>
                 {w.go}
               </Go>
             </Acts>

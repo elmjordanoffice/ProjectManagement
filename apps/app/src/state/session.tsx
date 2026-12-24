@@ -7,13 +7,13 @@ import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
 import { allowVibration } from '../kit/vibrate';
 import { signOutOnServer } from '../lib/auth';
 import { lastProject, lastScope, theirOrg } from '../lib/choice';
-import { kept } from '../lib/kept';
+import { kept, keptKey } from '../lib/kept';
 import { actIn, clearLocalData } from '../lib/query';
+import { tab } from '../lib/tab';
 import { openOrg, setRequestOrg, useTRPC } from '../lib/trpc';
 import { justSignedIn } from '../lib/wayIn';
 import { Launch } from '../shell/Launch';
 import { landingFor, todayHref, type TodayFacts, type TodayScope } from '../shell/navOrder';
-import { draftAt, writeDraft } from '../task/drafts';
 import { useTheme } from '../theme/ThemeProvider';
 
 export type Me = NonNullable<Outputs['me']['get']>;
@@ -81,7 +81,7 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   // refetched account that has not changed keeps the same object, so nothing derived from it
   // alone would ever see a new choice.
   const userId = me.user.id;
-  const [chosenOrg, setChosenOrg] = useState(() => draftAt<string>(HERE.org) ?? kept.get(theirOrg(userId)));
+  const [chosenOrg, setChosenOrg] = useState(() => tab.get(HERE.org(userId)) ?? kept.get(theirOrg(userId)));
   const org = useMemo(() => pickOrg(me, chosenOrg), [me, chosenOrg]);
   // Pages open only once this tab's requests act in the organisation and the answers it holds are
   // that organisation's (actIn). Choosing one does both at once. Opening the app, even with answers
@@ -104,7 +104,7 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
     [userId],
   );
 
-  useEffect(() => writeDraft(HERE.org, org.id), [org.id]);
+  useEffect(() => tab.set(HERE.org(userId), org.id), [userId, org.id]);
   useEffect(() => allowVibration(me.user.vibration), [me.user.vibration]);
 
   const savePrefs = useMutation(trpc.me.updatePreferences.mutationOptions());
@@ -137,8 +137,8 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   );
 }
 
-/** Where the tab's own organisation, and what it has open in each, stand beside its drafts (`task/drafts.ts`). */
-const HERE = { org: 'tab org', choices: 'tab choices' };
+/** What the tab holds to itself (`lib/tab.ts`): its organisation, and what it has open in each. */
+const HERE = { org: (userId: string) => keptKey(userId, 'here', 'org'), choices: (userId: string) => keptKey(userId, 'here', 'choices') };
 
 /** The project open in an organisation, and Today's scope there. */
 interface Choice {
@@ -151,12 +151,15 @@ const lastChosen = (userId: string, orgId: string): Choice => ({ project: kept.g
 
 /**
  * This tab's own choices, by organisation. It opens on what was chosen last on this device and keeps to that: what is chosen in
- * another tab is for the tabs opened after it, since a form that stands open here saves into the project this tab is on. When
- * the app loads itself again for a new version, the tab finds its own choices beside its drafts.
+ * another tab is for the tabs opened after it, since a form that stands open here saves into the project this tab is on. A tab
+ * that is loaded again finds its own choices.
  */
 function useChoice(userId: string, orgId: string): [Choice, (change: Partial<Choice>) => void] {
-  const [chosen, setChosen] = useState<Record<string, Choice>>(() => draftAt(HERE.choices) ?? { [orgId]: lastChosen(userId, orgId) });
-  useEffect(() => writeDraft(HERE.choices, chosen), [chosen]);
+  const [chosen, setChosen] = useState<Record<string, Choice>>(() => {
+    const was = tab.get(HERE.choices(userId));
+    return was === null ? { [orgId]: lastChosen(userId, orgId) } : (JSON.parse(was) as Record<string, Choice>);
+  });
+  useEffect(() => tab.set(HERE.choices(userId), JSON.stringify(chosen)), [userId, chosen]);
   const here = chosen[orgId] ?? lastChosen(userId, orgId);
   if (!chosen[orgId]) setChosen({ ...chosen, [orgId]: here });
   const choose = useCallback((change: Partial<Choice>) => setChosen((all) => ({ ...all, [orgId]: { ...(all[orgId] ?? lastChosen(userId, orgId)), ...change } })), [userId, orgId]);
@@ -252,6 +255,9 @@ export function InProject({ projectId, children }: { projectId: string | null; c
   const value = useMemo<Session>(() => (project ? { ...outer, project, projectRole: project.myRole } : outer), [outer, project]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
+
+/** The session, or null where nobody is signed in, as on a link that opens without an account. */
+export const useSessionIfAny = (): Session | null => useContext(SessionContext);
 
 export function useSession(): Session {
   const s = useContext(SessionContext);

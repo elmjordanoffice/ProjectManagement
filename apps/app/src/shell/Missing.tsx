@@ -12,7 +12,7 @@ import { Words } from '../kit/Words';
 import { useWaited, Waited } from '../kit/longWait';
 import { changesAnswered, changesGoing, useChangesGoing } from '../lib/heard';
 import { lostBy, statusAt, type PartLost } from '../lib/part';
-import { held, loadAgain, renew, unkept } from '../lib/renew';
+import { loadAgain, renew, wouldLose } from '../lib/renew';
 import { Centered } from './Launch';
 
 /** From here on a wait is said in words. */
@@ -39,8 +39,8 @@ function Said({ title, body, act, onPress }: { title: string; body: string; act:
 /** The app is loaded again only by somebody who has read what that would lose. */
 function useBodyWith(body: string): string {
   const { m } = useLook();
-  const sending = useChangesGoing();
-  return [body, sending && m.feel.stillSending, (unkept() || held()) && m.feel.notKept].filter(Boolean).join(' ');
+  const lost = wouldLose(useChangesGoing());
+  return lost ? `${body} ${m.feel[lost]}` : body;
 }
 
 const BLOCKS = [{ kind: 'title' }, { kind: 'drawing', height: 72 }, { kind: 'button' }, { kind: 'rows', count: 3 }] as const;

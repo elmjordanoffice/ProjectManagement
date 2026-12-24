@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { draftName, type DraftKind } from '../drafts/names';
 
-/** One tab of a browser: its own store lives on from one page to the next, and everything else begins anew. */
+const at = (kind: DraftKind, record: string) => draftName(kind, record, { person: 'layla', organisation: 'elm', project: 'qpp' });
+
+/** One tab of a browser: what the browser stores lives on from one page to the next, and everything else begins anew. */
 function tab() {
-  const stored = new Map<string, string>();
-  const store = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, words: string) => void stored.set(key, words), removeItem: (key: string) => void stored.delete(key) };
+  const storage = (stored: Map<string, string>) => ({ getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, words: string) => void stored.set(key, words), removeItem: (key: string) => void stored.delete(key) });
+  const store = storage(new Map());
+  const device = new Map<string, string>();
   return {
-    stored,
+    device,
     async page(owner: string | null) {
       vi.resetModules();
       let typing: (e: { target: unknown }) => void = () => undefined;
@@ -15,13 +19,14 @@ function tab() {
       }
       const went: string[] = [];
       vi.stubGlobal('sessionStorage', store);
+      vi.stubGlobal('localStorage', storage(device));
       vi.stubGlobal('HTMLInputElement', Field);
       vi.stubGlobal('HTMLTextAreaElement', Field);
       vi.stubGlobal('document', { addEventListener: (_: string, on: typeof typing) => (typing = on) });
       vi.stubGlobal('window', { location: { reload: () => went.push('here'), assign: (address: string) => went.push(address) } });
       vi.doMock('./owner', () => ({ cacheOwner: () => owner }));
-      const { renew, loadAgain, unkept, held, holds } = await import('./renew');
-      const drafts = await import('../task/drafts');
+      const { renew, loadAgain, unkept, held, holds, wouldLose } = await import('./renew');
+      const drafts = await import('../drafts/store');
       return {
         went,
         renew,
@@ -29,6 +34,7 @@ function tab() {
         unkept,
         held,
         holds,
+        wouldLose,
         drafts,
         type(words: string) {
           const field = new Field(words);
@@ -69,7 +75,7 @@ describe('loading the app again', () => {
     const field = page.type('A risk nobody has written down');
     expect([page.unkept(), page.renew()]).toEqual([true, false]);
     // Also when another, whose words are kept, was typed in after it.
-    page.drafts.writeDraft('comment:1', 'Ask Dana first');
+    page.drafts.writeDraft(at('comment', 't1'), { text: 'Ask Dana first', files: [] });
     page.type('Ask Dana first');
     expect([page.unkept(), page.renew()]).toEqual([true, false]);
     field.isConnected = false;
@@ -122,6 +128,16 @@ describe('loading the app again', () => {
     expect([page.held(), page.renew()]).toEqual([false, true]);
   });
 
+  it('says in one sentence what a press would lose: what is on its way, what is filled in and kept nowhere, or both', async () => {
+    const page = await tab().page('layla');
+    expect([page.wouldLose(false), page.wouldLose(true)]).toEqual([null, 'stillSending']);
+    const field = page.type('A risk nobody has written down');
+    expect([page.wouldLose(false), page.wouldLose(true)]).toEqual(['notKept', 'bothLost']);
+    field.value = '';
+    page.holds(() => true);
+    expect([page.wouldLose(false), page.wouldLose(true)]).toEqual(['notKept', 'bothLost']);
+  });
+
   it('is left to the person where the browser keeps nothing', async () => {
     const page = await tab().page('layla');
     vi.stubGlobal('sessionStorage', {
@@ -139,50 +155,44 @@ describe('drafts over it', () => {
     vi.doUnmock('./owner');
   });
 
-  it('are the same person’s again, and are in the tab’s store no longer than that takes', async () => {
-    const browser = tab();
-    const before = await browser.page('layla');
-    before.drafts.writeDraft('comment:1', 'Ask Dana first');
-    before.type('Ask Dana first');
-    expect(before.unkept()).toBe(false);
-    expect(before.renew()).toBe(true);
-    expect([...browser.stored.values()].join()).toContain('Ask Dana first');
-    const after = await browser.page('layla');
-    expect([...browser.stored.values()].join()).not.toContain('Ask Dana first');
-    expect(after.drafts.isDraft('Ask Dana first')).toBe(false);
-    after.drafts.takeDrafts('layla');
-    expect(after.drafts.isDraft('Ask Dana first')).toBe(true);
-    after.drafts.forgetDrafts();
-    expect(after.drafts.isDraft('Ask Dana first')).toBe(false);
-  });
-
-  it('keep a message with the files that go with it', async () => {
+  it('are the same person’s again, whole', async () => {
     const browser = tab();
     const before = await browser.page('layla');
     const message = { text: 'The site plan, as asked', named: [], files: [{ id: 'f1', name: 'Site plan.pdf' }] };
-    before.drafts.writeDraft('conversation:p1', message);
+    before.drafts.writeDraft(at('message', 'message'), message);
     before.type('The site plan, as asked');
     expect(before.unkept()).toBe(false);
-    before.loadAgain();
+    expect(before.renew()).toBe(true);
     const after = await browser.page('layla');
-    after.drafts.takeDrafts('layla');
-    expect(after.drafts.isDraft('The site plan, as asked')).toBe(true);
-    expect(after.drafts.holdDrafts('layla')).toBe(true);
-    expect([...browser.stored.values()].join()).toContain('Site plan.pdf');
+    expect(after.drafts.draftAt(at('message', 'message'))).toEqual(message);
+  });
+
+  it('hold it back where only this tab’s memory may have them, until they are sent', async () => {
+    const page = await tab().page('layla');
+    page.drafts.writeDraft(at('checkIn', 't1'), { note: 'I need a day of Rami’s' });
+    // Its panel is shut, so no field says so.
+    expect([page.unkept(), page.renew()]).toEqual([true, false]);
+    page.drafts.dropDraft(at('checkIn', 't1'));
+    expect([page.unkept(), page.renew()]).toEqual([false, true]);
+  });
+
+  it('that hold a list are found by any of its lines', async () => {
+    const page = await tab().page('layla');
+    page.drafts.writeDraft(at('question', 'new'), { question: 'Who hosts it?', options: [{ label: 'The client', then: '' }] });
+    page.type('The client');
+    expect(page.unkept()).toBe(false);
   });
 
   it('are nobody else’s', async () => {
     const browser = tab();
     const before = await browser.page('layla');
-    before.drafts.writeDraft('comment:1', 'Ask Dana first');
+    before.drafts.writeDraft(at('comment', 't1'), { text: 'Ask Dana first', files: [] });
     before.loadAgain();
     const after = await browser.page('omar');
-    after.drafts.takeDrafts('omar');
-    after.drafts.takeDrafts('layla');
-    expect(after.drafts.isDraft('Ask Dana first')).toBe(false);
+    expect(after.drafts.draftAt(at('comment', 't1'))).toBeUndefined();
     // Whose they are has to be known, or nothing is loaded again by itself.
     const unknown = await tab().page(null);
-    unknown.drafts.writeDraft('comment:1', 'Ask Dana first');
+    unknown.drafts.writeDraft(at('comment', 't1'), { text: 'Ask Dana first', files: [] });
     expect(unknown.renew()).toBe(false);
   });
 });

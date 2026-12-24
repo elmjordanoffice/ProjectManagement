@@ -1,53 +1,52 @@
 /** Deputy's sentence about how far a task is, from what its owner wrote in the comments: offered, never saved by itself. */
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useDrafts, type Draft } from '../commitments/data';
+import { useDrafts } from '../commitments/data';
+import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
 import { Act, Field, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPC } from '../lib/trpc';
 import { DeputyStone } from '../ui';
-import { useDraft } from './drafts';
+import { MOST, NOTHING, withOffer, withoutOffer } from './answering';
 import { useTaskPage } from './useTask';
 import type { With } from './useAnswer';
 import type { Owner } from './view';
+import { answeringOf } from './waiting';
 
 const DEPUTY = 15;
 
-/** The words an answer goes with: what is being written, and Deputy's offer for them. */
+/** The words an answer goes with, and Deputy's offer for them. They are about one owner's word on one task, and stay in this tab's memory. */
 export function useWhy(owner: Owner | null) {
   const { task } = useTaskPage();
   const trpc = useTRPC();
   const qc = useQueryClient();
   const drafts = useDrafts(owner?.me ?? false);
   const offer = drafts.data?.find((d) => d.taskId === task.id) ?? null;
-  const [words, setWords] = useDraft(`${task.id} why`);
-  const [used, setUsed] = useState<Draft | null>(null);
+  const form = useForm('checkIn', answeringOf(task.id, owner?.id ?? ''), NOTHING);
+  const { words, on, percent } = form.written;
+  const used = offer && form.written.used?.id === offer.id ? form.written.used : null;
   const aside = useMutation(trpc.commitments.setAsideDraft.mutationOptions({ meta: { saysWhy: true }, onSettled: () => qc.invalidateQueries(trpc.commitments.drafts.pathFilter()) }));
   const given: With = { note: words.trim() || null, ...(used ? { draftId: used.id, percent: used.percent } : null) };
   return {
+    form,
     words,
-    setWords,
+    setWords: (next: string) => form.set({ words: next.slice(0, MOST) }),
+    on,
+    percent,
     offer,
     used,
     given,
     /** Why the offer couldn't be set aside. */
     error: aside.error,
     use: () => {
-      if (!offer) return;
-      setUsed(offer);
-      setWords(offer.note ?? '');
+      if (offer) form.set(withOffer(form.written, offer));
     },
     leave: () => {
       if (offer) aside.mutate({ draftId: offer.id, version: offer.version });
-      if (used) setWords('');
-      setUsed(null);
+      if (used) form.set(withoutOffer(form.written));
     },
-    clear: () => {
-      setWords('');
-      setUsed(null);
-    },
+    clear: form.letGo,
   };
 }
 export type Why = ReturnType<typeof useWhy>;

@@ -6,12 +6,10 @@ import { interpolate, riskPageWords, type RiskPageWords } from '@almodeer/i18n';
 import { Act, Acts, Brief, Facts, Filter, Loading, Nothing, NotLoaded, NotShared, OpenList, Showing, StonesKey, useInFrame, useLook, useTell, Words } from '../../kit';
 import { Round } from '../../kit/parts/Choosing';
 import { land } from '../../kit/parts/landing';
-import { useSession } from '../../state/session';
 import { PlusIcon } from '../../ui/icons';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { ExportOf, REGISTER_OF } from './ExportOf';
-import { useGaps, useRegisterReach } from '../data';
-import { viewsOffered } from '../views';
+import { useGaps, usePageViews } from '../data';
 import { EntryPanel, type EntryAsked } from './EntryPanel';
 import { FirstDay } from './FirstDay';
 import { OpenEntry, type Beside } from './OpenEntry';
@@ -28,23 +26,24 @@ const ADDS: Record<Show, RaidKind> = { all: 'risk', risks: 'risk', issues: 'issu
 /** Risks and issues: the log as a list, and the entry that bites first open beside it. */
 export function RisksPage() {
   const { locale, m } = useLook();
-  const { projectRole } = useSession();
-  const reach = useRegisterReach();
-  const offered = viewsOffered('risks', projectRole, reach.data?.views ?? null).length > 0;
-  const { page, failed } = useLog(offered);
+  const views = usePageViews('risks');
+  const offered = views.offered.length > 0;
+  const log = useLog(offered);
+  const { page } = log;
+  const failed = views.failed ?? log.failed;
   const today = page?.log.today ?? '';
   const w = useMemo(() => riskPageWords(locale, today), [locale, today]);
   const back = { words: m.nav.spaces.plan, href: PLAN };
-  if (!offered && !reach.isLoading)
-    return (
-      <Alone name={w.title} back={back}>
-        <NotShared back={back} />
-      </Alone>
-    );
   if (failed)
     return (
       <Alone name={w.title} back={back}>
         <NotLoaded error={failed.error} onRetry={failed.retry} />
+      </Alone>
+    );
+  if (!offered && !views.waits)
+    return (
+      <Alone name={w.title} back={back}>
+        <NotShared back={back} />
       </Alone>
     );
   if (!page)

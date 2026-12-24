@@ -9,7 +9,9 @@ import type { Confidence } from '@almodeer/domain';
 import { kept, keptKey, keptOf, WAITS } from '../lib/kept';
 import type { KeptKey } from '../lib/local';
 import { errorCode, httpStatus } from '../lib/trpc';
-import { draftAt, writeDraft } from './drafts';
+import { draftName, type DraftName } from '../drafts/names';
+import { draftAt, writeDraft } from '../drafts/store';
+import type { Answering } from './answering';
 
 /** What was answered: how sure they are, or the day it lands, with what goes with it. */
 export interface Answer {
@@ -41,8 +43,10 @@ export type Send = (answer: Waiting, waited: { by: string; ms: number; percent: 
 
 export const waitingKey = (userId: string, orgId: string, taskId: string, personId: string): KeptKey => keptKey(userId, orgId, `${WAITS}.${taskId}.${personId}`);
 
-/** Where the words that go with an answer are written (`useWhy`). */
-export const whyOf = (taskId: string): string => `${taskId} why`;
+/** The record an answer that is being written is a draft of: one owner's word on one piece of work (`useWhy`). */
+export const answeringOf = (taskId: string, personId: string): string => `${taskId} ${personId}`;
+export const whyOf = (userId: string, { org, projectId, taskId, personId }: Pick<Waiting, 'org' | 'projectId' | 'taskId' | 'personId'>): DraftName =>
+  draftName('checkIn', answeringOf(taskId, personId), { person: userId, organisation: org, project: projectId });
 
 const listening = new Set<() => void>();
 const changed = () => listening.forEach((hear) => hear());
@@ -117,7 +121,7 @@ export async function sendWaiting(userId: string, send: Send, told: { recorded: 
       if (kept.get(key) !== written) continue;
       const refused = { ...answer, refused: { message: error instanceof Error ? error.message : '', code: (error as { data?: { code?: string } }).data?.code, httpStatus: httpStatus(error) ?? undefined } };
       keepWaiting(key, refused);
-      wordsBack(refused);
+      wordsBack(userId, refused);
       told.refused(refused);
     } finally {
       going.delete(key);
@@ -127,9 +131,11 @@ export async function sendWaiting(userId: string, send: Send, told: { recorded: 
 }
 
 /** The words of one that was refused are back where they were written, unless something else is by now. */
-function wordsBack({ taskId, note }: Waiting): void {
-  if (note && draftAt(whyOf(taskId)) === undefined) writeDraft(whyOf(taskId), note);
+function wordsBack(userId: string, answer: Waiting): void {
+  const { note, expectedOn, percent, draftId } = answer;
+  const name = whyOf(userId, answer);
+  if (note && draftAt(name) === undefined) writeDraft(name, { words: note, on: expectedOn, percent: expectedOn ? percent : null, used: draftId ? { id: draftId, percent, before: '', put: note } : null } satisfies Answering);
 }
 
 /** As the app opens: what was written is only in memory, and a refusal is kept over a reload. */
-export const wordsBackOf = (userId: string): void => allWaiting(userId).forEach(({ answer }) => void (answer.refused && wordsBack(answer)));
+export const wordsBackOf = (userId: string): void => allWaiting(userId).forEach(({ answer }) => void (answer.refused && wordsBack(userId, answer)));

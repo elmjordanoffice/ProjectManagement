@@ -7,6 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { jiraHistoryLines } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -62,9 +63,9 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
   const parent = data.parentId && backlog.epics.some((e) => e.id === data.parentId) ? data.parentId : 'none';
   const kept: Typed = { name: item.name, kind: item.kind, epic: parent, criteria: item.criteria.join('\n') };
   // What somebody else changes meanwhile stays, and stands under what the person wrote over it.
-  const correction = useCorrection<Typed>(item.version, kept);
+  const correction = useCorrection<Typed>('sprintItem', item.id, item.version, kept);
   const { draft: now, set } = correction;
-  const [writing, setWriting] = useState(false);
+  const [writing, setWriting] = useState(!!correction.back);
   const criteria = criteriaLines(now.criteria);
   const changed = can.edit && (now.name.trim() !== kept.name || now.kind !== kept.kind || now.epic !== kept.epic || criteria.join('\n') !== kept.criteria);
   const base = { projectId, taskId: item.id, version: item.version };
@@ -167,6 +168,7 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
         </Section>
         {writing ? (
           <View style={{ gap: 16 }}>
+            <Brought of={correction} changed={correction.clashes.length > 0} />
             <View>
               <Field label={w.item.name} help={stands.help('name')} value={now.name} onChange={(v) => set({ name: v.slice(0, 300) })} focused />
               {stands.under('name', true)}

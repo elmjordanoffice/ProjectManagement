@@ -17,7 +17,7 @@ import { useSession } from '../state/session';
 import { stepRan } from '../today/prepared';
 import { useTheme } from '../theme/ThemeProvider';
 import { readEntriesAgain, refreshRegisters } from './refresh';
-import { managesRegisters, viewsOffered, type RegisterView } from './views';
+import { managesRegisters, viewsHeard, type RegisterPage, type RegisterView } from './views';
 
 export type EntriesData = AppRouterOutputs['registers']['entries'];
 export type Entry = EntriesData['entries'][number];
@@ -70,18 +70,32 @@ export function useRegisterReach() {
   return useQuery(trpc.registerPages.reach.queryOptions({ projectId }, { enabled }));
 }
 
+/** The views of a page that the person is offered; whether that isn't known yet, or couldn't be read. */
+export interface PageViews {
+  offered: RegisterView[];
+  waits: boolean;
+  failed: { error: unknown; retry: () => void } | null;
+}
+const pageViews = ({ offered, waits, error }: ReturnType<typeof viewsHeard>, reach: { refetch: () => Promise<unknown> }): PageViews => ({ offered, waits, failed: error ? { error, retry: () => void reach.refetch() } : null });
+
+export function usePageViews(page: RegisterPage): PageViews {
+  const { projectRole } = useSession();
+  const reach = useRegisterReach();
+  return pageViews(viewsHeard(page, projectRole, reach), reach);
+}
+
 /**
  * The views of Decisions and lessons the person is offered: the decision log while a decision involves
  * them (every decision for the managers), and Lessons while it holds a lesson they may read.
  */
-export function useDecisionsViews(): { offered: RegisterView[]; loading: boolean } {
+export function useDecisionsViews(): PageViews {
   const { projectRole } = useSession();
   const reach = useRegisterReach();
   const manages = managesRegisters(projectRole);
   const log = useDecisionLog(!manages);
-  const reads = manages || (log.data ? log.data.decisions.length > 0 : false);
-  const views = reach.data ? { ...reach.data.views, log: reads } : null;
-  return { offered: viewsOffered('decisions', projectRole, views), loading: reach.isLoading || (!manages && log.isLoading) };
+  // A log that couldn't be read is offered, and says so itself.
+  const heard = reach.data && (manages || log.data || log.error) ? { views: { ...reach.data.views, log: !log.data || log.data.decisions.length > 0 } } : undefined;
+  return pageViews(viewsHeard('decisions', projectRole, { data: heard, error: reach.error }), reach);
 }
 
 export function useEntries(view: EntryView, enabled = true) {

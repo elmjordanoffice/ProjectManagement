@@ -2,6 +2,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { textDirection, type SprintPageWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { useLook } from '../kit/look';
 import { Act, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -22,15 +23,18 @@ export function GoalLine({ sprint, may, projectId, w }: { sprint: NonNullable<Pl
   const p = w.planning.goal;
   const kept = sprint.goal ?? '';
   // What somebody else writes meanwhile stays, and stands under what the person wrote over it.
-  const correction = useCorrection(sprint.version, { goal: kept });
+  const correction = useCorrection('sprintGoal', sprint.id, sprint.version, { goal: kept });
   const value = correction.draft.goal;
   const stands = useStands(correction, { goal: { label: w.of(p.name, sprint), said: kept } });
   /** The version the last one was sent over. */
   const over = useRef<number | null>(null);
-  const keep = () => {
+  const theirs = correction.clashes.length > 0;
+  /** Over somebody else's, only once it is pressed: leaving the line keeps nothing in that case. */
+  const keep = (pressed = false) => {
     const goal = value.trim();
     if (save.busy) return;
-    if (goal === kept) return correction.letGo('goal');
+    if (goal === kept) return correction.done();
+    if (theirs && !pressed) return;
     over.current = sprint.version;
     save.run(() => client.sprints.setGoal.mutate({ projectId, sprintId: sprint.id, version: correction.version, goal: goal || null }), p.saved, () => correction.saved({ goal: value }), correction.refused);
   };
@@ -82,10 +86,11 @@ export function GoalLine({ sprint, may, projectId, w }: { sprint: NonNullable<Pl
           {stands.under('goal', true)}
         </View>
       ) : null}
-      {save.error ? (
+      <Brought of={correction} changed={theirs} />
+      {save.error || theirs || (correction.back && !correction.back.cleared) ? (
         <View style={{ alignItems: 'flex-start' }}>
-          <NotSaved error={save.error} why={stands.why ?? save.why} />
-          <Act small said={`${w.records.save}: ${w.of(p.name, sprint)}`} onPress={keep}>
+          {save.error ? <NotSaved error={save.error} why={stands.why ?? save.why} /> : null}
+          <Act small said={`${w.records.save}: ${w.of(p.name, sprint)}`} onPress={() => keep(true)}>
             {w.records.save}
           </Act>
         </View>

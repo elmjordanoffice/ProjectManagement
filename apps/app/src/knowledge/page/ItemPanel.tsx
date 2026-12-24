@@ -68,10 +68,11 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const who = (person: string) => isolateName(locale, person);
 
   if (step === 'change') {
-    const kept = () => (form.done(), read());
     const save = () => {
-      if (form.same) return kept();
-      steps.change.mutate({ to: form.input, was: form.was, version: form.correction.version }, { onSuccess: kept, onError: (why) => void (errorCode(why) === 'changedElsewhere' && form.correction.refused()) });
+      if (form.same) return (form.done(), read());
+      void steps.change
+        .mutateAsync({ to: form.input, was: form.was, version: form.correction.version }, { onSuccess: read, onError: (why) => void (errorCode(why) === 'changedElsewhere' && form.correction.refused()) })
+        .then(form.done, () => undefined);
     };
     return (
       <Panel

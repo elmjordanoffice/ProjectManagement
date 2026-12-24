@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scheduleWords } from '@almodeer/i18n';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
-import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, onlyToStart, owes, rowsOf, sayingsOf, standingOf, type ScheduleRow } from './work';
+import { byDate, conflictsOf, countsOf, daysFromToday, daysOf, heardRow, onlyToStart, owes, rowsOf, sayingsOf, standingOf, type ScheduleRow } from './work';
 
 const today = '2027-03-10';
 /** The days that are left of a piece of work, as the server says them. */
@@ -138,7 +138,11 @@ describe('what a row says', () => {
 
 it('counts what each filter leaves, and names each row the plan can’t keep', () => {
   const p = plan([task({ late: true, assignees: [{ personId: 'p', allocation: 100 }] }), task({ id: 'b', behind: true, start: '2027-03-01', deadlines: [{ date: '2027-04-18', source: null }] }), task({ id: 'c', status: 'done' })], {
-    issues: [{ code: 'link_conflict', taskId: 'b', linkId: 'l' }],
+    issues: [
+      { code: 'link_conflict', taskId: 'b', linkId: 'l' },
+      // Done before its links allowed: nothing to fix.
+      { code: 'link_conflict', taskId: 'c', linkId: 'k' },
+    ],
   } as Partial<PlanSnapshot>);
   const conflicts = conflictsOf(p);
   expect(conflicts.get('b')).toEqual({ why: 'link', linkId: null });
@@ -208,5 +212,12 @@ describe('how a row stands', () => {
   });
   it('is done once it is done', () => {
     expect(stands({ status: 'done', late: true })[0]).toBe('done');
+  });
+});
+
+describe('a row as it is heard on a phone', () => {
+  it('holds every line it shows, whole and in its order, and says nothing twice', () => {
+    expect(heardRow('Client review', ['4 Feb'], '17 Jan to 4 Feb. Done. Layla Haddad')).toBe('Client review. 17 Jan to 4 Feb. Done. Layla Haddad');
+    expect(heardRow('Client review', ['4 Feb, 24\u00A0days late', 'Sprint\u00A03'], '17 Jan to 4 Feb. 24 days late. Sprint 3. Layla Haddad')).toBe('Client review. 4 Feb, 24 days late. 17 Jan to 4 Feb. Sprint 3. Layla Haddad');
   });
 });

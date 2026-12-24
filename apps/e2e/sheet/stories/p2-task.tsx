@@ -118,8 +118,21 @@ const given = waiting(TODAY, 3);
 /* ---- what was said today ---- */
 
 type Said = Extract<Activity['items'][number], { kind: 'checkin' }>;
-const today = (over: Partial<Said>): Said => ({ kind: 'checkin', id: 'today', at: new Date(`${TODAY}T09:00:00Z`), personName: YOUSEF.name, confidence: 'at_risk', percent: null, note: null, noteSource: null, checkedOn: TODAY, recordedBy: null, expectedOn: null, on: TODAY, ...over });
+const today = (over: Partial<Said>): Said => ({ kind: 'checkin', id: 'today', at: new Date(`${TODAY}T09:00:00Z`), personName: YOUSEF.name, confidence: 'at_risk', percent: null, note: null, noteSource: null, checkedOn: TODAY, recordedOn: null, recordedBy: null, expectedOn: null, on: TODAY, ...over });
 const activity = (id: string, item: Said) => (input: { taskId: string }) => (input.taskId === id ? { ...(said.activity[id] ?? { files: [] }), items: [...(said.activity[id]?.items ?? []), item] } : { items: [], files: [] });
+/** Two comments, the first the reader's own, removed and put back. */
+const commented = (): Answers => {
+  const items = [
+    { kind: 'comment', id: 'mine', at: new Date('2027-03-08T09:00:00Z'), on: '2027-03-08', authorName: 'Layla Haddad', mine: true, body: 'Please share section 4 first.', editedAt: null, mentions: [], files: [] },
+    { kind: 'comment', id: 'his', at: new Date('2027-03-09T09:00:00Z'), on: '2027-03-09', authorName: YOUSEF.name, mine: false, body: 'Section 4 is with the hospital now.', editedAt: null, mentions: [], files: [] },
+  ] satisfies Activity['items'];
+  let gone = false;
+  return {
+    'tasks.activity': () => ({ items: items.filter(({ id }) => !(gone && id === 'mine')), files: [] }),
+    'tasks.deleteComment': () => ((gone = true), { ok: true }),
+    'tasks.putBackComment': () => ((gone = false), { ok: true }),
+  };
+};
 const draft = { id: 'draft', taskId: DESIGN, state: 'ready', percent: 70, note: 'Section 5 is half written and waits for the interface specification of the hospital information system.', cited: [], handWritten: false, version: 1 };
 
 /* ---- the stories ---- */
@@ -172,6 +185,7 @@ const stories: Stories = {
   late: task(DESIGN),
   asked: task(DESIGN, { over: { 'notHeard.askedForDate': [{ taskId: DESIGN, askedOn: TODAY }] } }),
   open: task(DESIGN, { press: FOLDS }),
+  commented: task(DESIGN, { over: commented(), press: [FOLDS[0]!] }),
   dates: task(DESIGN, { press: [FOLDS[1]!] }),
   length: task(DESIGN, { press: [FOLDS[1]!, its((w) => w.dates.length)] }),
   start: task(INTEGRATE, { press: [FOLDS[1]!, its((w) => w.dates.start)] }),
