@@ -291,11 +291,11 @@ test('M6: the pages pass axe in Arabic and dark, on a phone and a desktop; the i
     await expect(page.getByRole('heading', { level: 1, name: 'استيراد القيم من ملف' })).toBeVisible();
     await expectAccessible(page);
     // The month a row can be for, among Arabic words, is drawn as it is typed: 2027 to the left of 02, as in "2027-02".
-    const example = await page.getByText(/للشهر/).first().evaluate((el) => {
+    const example = await page.getByText(/للشهر/).first().evaluate((el, month) => {
       const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       for (let n = walk.nextNode(); n; n = walk.nextNode()) {
         const text = n.textContent ?? '';
-        const at = text.indexOf('2027-02');
+        const at = text.indexOf(month);
         if (at < 0) continue;
         const box = (from: number, to: number) => {
           const r = document.createRange();
@@ -303,10 +303,10 @@ test('M6: the pages pass axe in Arabic and dark, on a phone and a desktop; the i
           r.setEnd(n!, to);
           return r.getBoundingClientRect();
         };
-        return { year: box(at, at + 4).left, month: box(at + 5, at + 7).left };
+        return { year: box(at, at + 4).left, month: box(at + month.length - 2, at + month.length).left };
       }
       return null;
-    });
+    }, drawn('2027-02'));
     expect(example).not.toBeNull();
     expect(example!.year).toBeLessThan(example!.month);
     await ctx.close();
