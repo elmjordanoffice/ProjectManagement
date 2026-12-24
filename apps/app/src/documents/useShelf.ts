@@ -80,6 +80,8 @@ export function useShelf() {
   const failed = main.find((q) => q.isError && !q.data);
   const data = useMemo<Shelved | null>(() => {
     if (!items.data || !documents.data || !covers.data || (manages && (!missing.data || !state.data))) return null;
+    // While a project closes, what the archive still lacks decides what the page asks for.
+    if (closing && manages && check.isPending) return null;
     const words = covers.data.covers as Record<string, FirstWords | undefined>;
     const files = items.data.items.map((i) => heldOf(locale, m, i, words[i.id]));
     const sourceOf = new Map(documents.data.map((d) => [d.id, d]));
@@ -135,7 +137,7 @@ export function useShelf() {
       before: closing && manages && check.data ? { met: check.data.summary.met, total: check.data.summary.total, pack: pack ? { id: pack.id, files: pack.items } : null } : null,
       person: signer ? { name: signer.person?.name ?? '', client: signer.partyName ?? '' } : null,
     };
-  }, [items.data, documents.data, covers.data, pictures.data, missing.data, questions.data, state.data, check.data, packs.data, manages, archived, closing, locale, m]);
+  }, [items.data, documents.data, covers.data, pictures.data, missing.data, questions.data, state.data, check.data, check.isPending, packs.data, manages, archived, closing, locale, m]);
 
   return { manages, data, failed: failed ? { error: failed.error, retry: () => main.forEach((q) => void (q.isError && q.refetch())) } : null };
 }

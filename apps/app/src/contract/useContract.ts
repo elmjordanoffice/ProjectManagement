@@ -85,7 +85,9 @@ export function useContract() {
           view: view.data!,
           questions: questions.data!,
           setup: setup.data!,
+          // What the contract gives for the four that payment requests rest on: null once they are confirmed, and until it comes.
           proposal: proposal.data ?? null,
+          proposing: setup.data!.setup || proposal.data ? null : { error: proposal.error, retry: () => void proposal.refetch() },
         }
       : null,
     clauses,

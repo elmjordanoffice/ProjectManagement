@@ -232,7 +232,7 @@ function ReadContract({ name, data, clauses, checked }: { name: string; data: Co
   const readOnly = !!project?.archivedOn;
   const [open, setOpen] = useState<Open | null>(null);
   const shut = () => setOpen(null);
-  const { dates, view, setup, proposal, state, contractId } = data;
+  const { dates, view, setup, proposal, proposing, state, contractId } = data;
   const { today } = dates;
   const at = { locale, today };
   const rows = rowsOf(dates);
@@ -326,7 +326,15 @@ function ReadContract({ name, data, clauses, checked }: { name: string; data: Co
           <Cols apart={36}>
             <Col of={7}>
               <Heading size="name">{setup.setup ? w.before.titleOnce : w.before.title}</Heading>
-              <BeforePayment setup={setup} readOnly={readOnly} proposal={proposal} documentIdOf={documentIdOf} onChoose={() => setOpen({ is: 'setup' })} />
+              {!proposing ? (
+                <BeforePayment setup={setup} readOnly={readOnly} proposal={proposal} documentIdOf={documentIdOf} onChoose={() => setOpen({ is: 'setup' })} />
+              ) : proposing.error ? (
+                <NotLoaded error={proposing.error} onRetry={proposing.retry} />
+              ) : (
+                <View style={{ marginTop: 12 }}>
+                  <Loading blocks={[{ kind: 'rows', count: 4 }, { kind: 'button' }]} />
+                </View>
+              )}
             </Col>
             <Col of={5}>
               <IfLate data={data} clauses={clauses} />

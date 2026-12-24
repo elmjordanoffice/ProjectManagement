@@ -304,12 +304,23 @@ test('J1: the project manager confirms About the contract and every date the con
   await signInAs(page, USERS.layla.email, '/today');
   // With the reading reviewed and the plans approved, the contract's dates wait for a decision. The
   // next step still leads with Layla's overdue contract milestone (UX-10), so the way in is the row.
+  // What the contract gives for the first payment request is held back for a moment.
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/\/trpc\/[^?]*contract\.propose/, async (route) => {
+    await held;
+    await route.continue();
+  });
   await (await waitingForDecision(page, (list) => list.getByText(/^\d+ dates? to set$/))).click();
   await expect(page).toHaveURL(/\/plan\/contract\?view=dates/);
   await expectPage(page, 'Contract');
 
   // What a payment request rests on: every candidate with its quote; nothing is chosen for the manager but the sole client.
   await expect(page.getByRole('heading', { level: 2, name: 'Before the first payment request' })).toBeVisible();
+  // Until it has come there is nothing to press, so a press never confirms what wasn't shown.
+  await expect(page.getByRole('img', { name: 'Loading' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Choose what isn’t clear|Confirm these four)$/ })).toHaveCount(0);
+  arrive();
   await page.getByRole('button', { name: /^(Choose what isn’t clear|Change one)$/ }).click();
   const about = page.getByRole('dialog', { name: 'Before the first payment request' });
   await expect(about.getByRole('radio', { name: CLIENT, exact: true, checked: true })).toBeVisible();

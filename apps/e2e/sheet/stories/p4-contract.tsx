@@ -46,6 +46,9 @@ export default {
   delivered: page({ ...closed, ...confirmed, ...delivered }),
   none: page({ 'projects.documents': [], 'reading.state': { ...state, run: null, counts: null } }),
   unread: page({ 'reading.state': { ...state, run: null, counts: null } }),
+  /** What the contract gives for the four is still on its way, or didn't come: nothing stands where it can be confirmed. */
+  asking: page({ 'contract.propose': undefined }),
+  notAsked: page({ 'contract.propose': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   /** This server has nobody to read with. */
   noReader: page({ 'reading.state': { ...state, ai: { available: false, reason: 'no_key' }, run: null, counts: null } }),
   reading: page({ 'reading.state': { ...state, run: { ...state.run!, status: 'running', step: 'extract' }, counts: null } }),
