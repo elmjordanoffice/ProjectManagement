@@ -294,7 +294,7 @@ Three, each an icon with its word: "Agree" «أتفق», "Thanks" «شكرًا»
 
 ### 6.1 "Turn into…"
 
-"Turn into…" «تحويل إلى…» is the first action on every message. It offers five things and, for a person of a client's or vendor's side who is quoted, a sixth: Commitment, Task, Decision, Risk or issue, Lesson; Client request. The sheet opens filled from the message, with the message shown above it:
+"Turn into…" «تحويل إلى…» is the first action on every message. It offers five things and, for the words of a person of the client's party, a sixth: Commitment, Task, Decision, Risk or issue, Lesson; Client request. What a vendor's person says is offered the five and never the sixth (section 6.2). The sheet opens filled from the message, with the message shown above it:
 - **the title** from the message's own words, to finish: the sentence that names the date, or the first sentence where none does, cut at 120 characters. From a card of Deputy's without a short title of its own (section 12.2) it is the sentence the card quotes, with "This is the sentence as it was said. You can shorten it." beneath it;
 - **who:** the person who said it;
 - **when:** the date the message names, if it names exactly one (section 6.5), with the words it came from, and beside it what the same person said later that may change it;
@@ -325,6 +325,8 @@ A commitment or a task has "Undo" on its toast, as the quick add has: the task a
 | Risk or issue «خطر أو مشكلة» | A register entry; one question sets the kind, "Could it happen, or has it?" «هل يُحتمل وقوعه أم وقع؟» | `registers.create`, confirmed as an entry a manager adds is | – |
 | Lesson «درس» | A register entry of kind lesson, kept to the project until shared (E74) | `registers.create` | – |
 | Client request «طلب من العميل» | A `change_request` with its decision open and its assessment date set | `changes.record` | From a message of a client's person in a shared channel, or from their words added to the team channel |
+
+**What a vendor's person says never becomes a client request.** The change log holds what the client asks beyond its contract, and custom reports count the client's requests from it. A vendor's would stand there as the client's: dated by the client's contract, answered with words about the client's scope, and with a paper addressed to the client, as at a sprint's review (`docs/delivery-and-agile.md` section 10.2). So a client request is offered, opened from a card and recorded or proposed for the words of a person of a party of kind client alone, and the server refuses it for anyone else's by name, `notFromClient`. What a vendor asks for becomes a decision, a task, a risk or issue, like anything else said. Deputy's cards are commitments and decisions only (section 6.3), and one on a vendor's words can be recorded as any of the five.
 
 Acceptance, approval and sign-off are not on the list. A client's "we accept" in a channel is a reason to ask for the acceptance where it is given (step 3a), not an acceptance.
 
@@ -542,7 +544,7 @@ What the app cannot stop is a person reading one and typing it into the other. T
 
 ### 11.4 What is said there becomes a record too
 
-- **A client's ask** becomes a client request, with its date to assess by and Deputy's reading against the contract (step 3b's scope guard). Salma sees nothing of that work, as now; the answer reaches Qamar as a change request document, approved and sent.
+- **A client's ask** becomes a client request, with its date to assess by and Deputy's reading against the contract (step 3b's scope guard). Salma sees nothing of that work, as now; the answer reaches Qamar as a change request document, approved and sent. What a vendor asks for in its channel becomes any other record, and never a client request (section 6.2).
 - **A commitment by one of their people** is a task they own, which they then see on their Commitments page as they see every commitment between their party and ours.
 - **Deputy reads a shared channel only once the project manager turns it on,** and the channel tells both sides so. Its proposals reach our managers alone. The words of the other side are never shown back to them as "Is this your commitment?", because that would be Deputy speaking to a client.
 - **No announcement and no "Agree"** there.
