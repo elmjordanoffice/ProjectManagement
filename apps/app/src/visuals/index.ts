@@ -4,8 +4,4 @@
  */
 export { MilestoneTrack, type TrackMilestone } from './MilestoneTrack';
 export { RiskMap, type MapRisk, type ScaleWords } from './RiskMap';
-export { BudgetBars, type BudgetBarsWords } from './BudgetBars';
-export { DateLine, type DateLineMark } from './DateLine';
-export { FinishForecast, type ForecastMarks } from './FinishForecast';
-export { HealthRings, type RingInput } from './HealthRings';
 export { TrendLine } from './TrendLine';

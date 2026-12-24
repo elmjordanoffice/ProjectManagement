@@ -103,7 +103,6 @@ function LongPage() {
     <Brief
       name={say('Good morning, Layla', 'صباح الخير، Layla')}
       home
-      ends="quiet"
       top={
         <Words as="lead" heading={1}>
           {say('19 commitments wait on two late tasks', '19 التزامًا تنتظر مهمتين متأخرتين')}

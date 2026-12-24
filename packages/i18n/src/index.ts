@@ -24,6 +24,7 @@ export * from './filePageWords';
 export * from './archivePageWords';
 export * from './knowledgePageWords';
 export * from './reportsPageWords';
+export * from './reportHomeWords';
 export * from './sinceWords';
 export * from './sponsorWords';
 export * from './stageWords';
