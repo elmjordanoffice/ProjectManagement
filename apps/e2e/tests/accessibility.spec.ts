@@ -1,4 +1,4 @@
-import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, formatDate, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
+import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,7 @@ import {
   USERS,
   confirmFacts,
   confirmRegisters,
+  darkTile,
   decidedIssue,
   ensureReading,
   drawn,
@@ -767,7 +768,7 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
-      // The phone's screens: Today with its cards, and two of its panels, the space homes, the filter sheet and the views menu over the page's title.
+      // The phone's screens: Today with its tiles, and the three panels its foot opens, the space homes, the filter sheet and the views menu over the page's title.
       test('Today and its panels, the space homes, the filter sheet and the views menu on a phone', async ({ page }) => {
         // Nine screens and panels, each read by axe in turn.
         test.setTimeout(180_000);
@@ -776,18 +777,16 @@ for (const locale of ['en', 'ar'] as const) {
         await signInAs(page, USERS.layla.email, '/today');
         await expectPage(page, m.nav.spaces.today);
         const main = page.getByRole('main');
-        await expect(main.getByRole('group', { name: partsWords(locale).deck.which }).getByRole('button').first()).toBeVisible();
+        await expect(darkTile(page).getByRole('button').first()).toBeVisible();
         await check(page);
-        for (const opens of [dayWords(locale, '2027-03-10').foot.meeting, dayWords(locale, '2027-03-10').foot.since]) {
+        const { foot } = dayWords(locale, '2027-03-10');
+        for (const opens of [foot.meeting, foot.since, partsWords(locale).private]) {
           await main.getByRole('button', { name: opens, exact: true }).click();
           await settled(page.getByRole('dialog'));
           await check(page);
           await page.keyboard.press('Escape');
           await expect(page.getByRole('dialog')).toHaveCount(0);
         }
-        await main.getByRole('button', { name: partsWords(locale).private, exact: true }).click();
-        await settled(main);
-        await check(page);
         for (const home of ['plan', 'run'] as const) {
           await page.goto(`/${home}`);
           await expectPage(page, m.nav.spaces[home]);
