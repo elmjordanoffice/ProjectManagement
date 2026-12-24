@@ -113,7 +113,7 @@ test('C6: the archive check lists Pack 1 awaiting an answer; archived, the link 
   const page = await open(browser, 'hana', '/report/stages/archive');
   const pack = page.getByRole('list', { name: 'Before it is archived' }).getByRole('listitem').filter({ hasText: 'Closure pack 1 to Qamar Health Cluster' });
   await expect(pack).toContainText('Sent 10 March and not answered yet. After archiving, an answer can be recorded only once the project is restored.');
-  await expect(page.getByRole('list', { name: 'Links that still open' }).getByRole('listitem').filter({ hasText: 'Closure pack 1 to Qamar Health Cluster' })).toContainText(/Opens until \d+ \w+/);
+  await expect(page.getByRole('list', { name: 'Links that still open' }).getByRole('listitem').filter({ hasText: 'Closure pack 1 to Qamar Health Cluster' })).toContainText(/Opens until \d+\s\w+/);
   await expectAccessible(page);
   await trpc(page.request, 'archive.archive', { projectId: QLR, note: 'Closing with the handover pack sent.' }, 'mutation');
   const anon = await browser.newContext({ viewport: SIZES.desktop, reducedMotion: 'reduce' });
