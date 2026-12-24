@@ -205,6 +205,8 @@ export interface TwoWaitsProps {
     source?: ReactNode;
     /** Lived through, so it is a bar and not ticks. */
     past?: boolean;
+    /** How many of the days it has grown by, and the words after them: "5 more". */
+    more?: { days: number; words: string };
   }[];
 }
 

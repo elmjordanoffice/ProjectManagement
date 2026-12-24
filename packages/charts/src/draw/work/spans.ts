@@ -10,19 +10,31 @@ export interface SpansLaid {
   places: WorkPlace[];
 }
 
-/** Two waits on one scale: the days left as ticks, and what it took last time as a bar. The keys of the words are the items' own. */
-export function layTwoWaits(room: WorkRoom, items: readonly { id: string; days: number; past: boolean }[]): SpansLaid {
+/**
+ * Two waits on one scale: the days left as ticks, and what it took last time as a bar. `more` of an item's days are what it
+ * has grown by, in strokes of their own. The keys of the words are the items' own, and `<id>:more` after the days it grew by.
+ */
+export function layTwoWaits(room: WorkRoom, items: readonly { id: string; days: number; past: boolean; more?: number }[]): SpansLaid {
   const { width: w } = room;
   const size = sizeIn(room);
-  const per = Math.min(marks.tick.pitch * 1.2, (w - 2) / Math.max(1, ...items.map((i) => i.days)));
+  const after = 64 * room.scale;
+  // Beside days that were added, the rest stand back.
+  const grown = items.some((i) => i.more);
+  const per = Math.min(marks.tick.pitch * 1.2, ...items.map((i) => (w - 2 - (i.more ? after + 8 : 0)) / Math.max(1, i.days)));
   const shapes: Shape[] = [];
   const places: WorkPlace[] = [];
   let y = 0;
   for (const item of items) {
     places.push({ key: item.id, s: 0, y, w });
     y += size(item.id).height + 6;
+    const more = item.more ?? 0;
+    const steady = item.days - more;
     const count = !item.past && canCount(item.days, per);
-    shapes.push(count ? { ...ticks(item.days, 0, y + 14, { pitch: per, kind: 'plan' }), line: 'ink' } : item.past ? livedBar(0, item.days * per, y + 7) : spanBar(0, item.days * per, y + 7, { kind: 'plan', height: 9 }));
+    shapes.push(count ? { ...ticks(steady, 0, y + 14, { pitch: per, kind: 'plan' }), line: grown ? 'planned' : 'ink' } : item.past ? livedBar(0, item.days * per, y + 7) : spanBar(0, steady * per, y + 7, { kind: 'plan', height: 9 }));
+    if (more) {
+      shapes.push(count ? { ...ticks(more, steady * per, y + 14, { pitch: per, kind: 'plan' }), line: 'ink' } : spanBar(steady * per, item.days * per, y + 7, { height: 9 }));
+      places.push({ key: `${item.id}:more`, s: item.days * per + 8, y: y + 7 - size(`${item.id}:more`).height / 2, w: after });
+    }
     y += 28;
   }
   return { height: Math.max(0, y - 10), shapes, places };

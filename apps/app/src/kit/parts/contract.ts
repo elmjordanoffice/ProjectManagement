@@ -179,6 +179,8 @@ export interface ChoicesProps<Id extends string = string> {
   onChoose: (id: Id) => void;
   /** Side by side, they share the width they stand in. */
   across?: boolean;
+  /** One under the other, each as wide as the place they stand in: for choices that take a sentence or more. */
+  whole?: boolean;
 }
 
 /** `DayChoice`: one day of the next weeks. A day off can be chosen, and stands back. */

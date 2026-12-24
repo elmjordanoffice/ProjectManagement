@@ -58,9 +58,9 @@ function useTitle(name: string | null): void {
               : pathname === '/projects/new'
                 ? m.projects.newProject.title
                 : undefined;
-  // A section's own page is titled as the navigation names it; a page inside one by its heading, once it has one.
+  // A section's own page is titled as the navigation names it; a page inside one, or in none, by its own name, once it has one.
   const inside = section !== null && pathname !== PAGES[section].href;
-  useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : place, outside ? undefined : project?.name, m.common.appName);
+  useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : (place ?? name), outside ? undefined : project?.name, m.common.appName);
 }
 
 export function PageHost({ scroller, beside, children }: {

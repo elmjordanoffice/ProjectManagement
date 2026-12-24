@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, isValidElement, useContext, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { formatNumber, partsWords, textDirection } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
@@ -93,7 +93,7 @@ export function Answers<Id extends string>({ label, answers, chosen, onAnswer, s
 const TICK = 8;
 
 /** Things to choose one from: one stop for the keyboard, and the arrows choose between them. */
-export function Choices<Id extends string>({ label, choices, chosen, onChoose, across = false }: ChoicesProps<Id>) {
+export function Choices<Id extends string>({ label, choices, chosen, onChoose, across = false, whole = false }: ChoicesProps<Id>) {
   const { c, dir, lift, rtl, scale } = useLook();
   const settled = useContext(Settled);
   // Room for a day of its own: it grows with the letters, so a card goes under the other before a month breaks in two.
@@ -121,7 +121,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
             tabIndex={i === at ? 0 : -1}
             gives
             style={({ hovered }) => [
-              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(120) } : null) },
+              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(120) } : whole ? { flexBasis: '100%' } : null) },
               on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}
@@ -129,7 +129,10 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
             <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'} record={written(words)}>
               {words}
             </Words>
-            {note ? (
+            {/* Lines with words of their own stand as they are: each keeps its own direction. */}
+            {isValidElement(note) ? (
+              <View style={{ marginTop: 2 }}>{note}</View>
+            ) : note ? (
               <Words as="small" tone="mute" record={written(note)}>
                 {note}
               </Words>

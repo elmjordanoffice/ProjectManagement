@@ -28,6 +28,25 @@ describe('two waits', () => {
       expect(outside(all, width, laid.height)).toEqual([]);
     }
   });
+
+  it('give the days it has grown by their own strokes, and their number room at the line’s end', () => {
+    const grown = [
+      { id: 'first', days: 35, past: false },
+      { id: 'now', days: 40, past: false, more: 5 },
+    ];
+    const words = (key: string): Said => (key === 'now:more' ? '5 more' : key === 'first' ? '35 working days in the first plan' : '40 working days in the plan now');
+    for (const width of [480, 350, 320]) {
+      const { laid, room } = settle(width, 1, words, (r) => layTwoWaits(r, grown));
+      expect(laid.shapes.map((s) => pieces(s.d).length)).toEqual([35, 35, 5]);
+      const [first, now, more] = laid.shapes.map((s) => pieces(s.d).map(([x]) => x));
+      expect(now).toEqual(first);
+      expect(Math.min(...more!)).toBeGreaterThan(Math.max(...now!));
+      const all = setWords(laid.places, room);
+      expect(crossed(all, laid.shapes)).toEqual([]);
+      expect(outside(all, width, laid.height)).toEqual([]);
+      expect(overlapping(all)).toEqual([]);
+    }
+  });
 });
 
 describe('days to a date', () => {

@@ -41,7 +41,7 @@ export const headlineExamples: Examples = {
   scope: { lack: [{ n: 5 }], accepted: [{ n: 2 }], found: [{ n: 5 }] },
   changes: { answer: [{ n: 1 }] },
   budget: { over: [{ sum: sar(3_908_654), by: sar(308_654) }], inside: [{ sum: sar(3_540_000), by: sar(60_000) }, { sum: sar(840_000), by: sar(9_500) }], unspent: [{ sum: sar(3_600_000) }] },
-  decisions: { past: [{ n: 3 }], due: [{ n: 2, by: '2027-03-24' }], back: [{ n: 1 }], better: [{ better: true }, { better: false }] },
+  decisions: { past: [{ n: 3 }], due: [{ n: 2, by: '2027-03-24' }], back: [{ n: 1 }], waiting: [{ n: 2 }], better: [{ better: true }, { better: false }] },
   decision: {
     waits: [{ n: 5 }],
     past: [{ n: 3 }],

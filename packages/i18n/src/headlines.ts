@@ -463,6 +463,11 @@ export const headlines = {
       ({ n }) => [`${opening(word(n))}${NB}${n === 1 ? 'decision' : 'decisions'} to`, 'look back on'],
       ({ n }) => [counted(n, ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار']), n === 1 ? 'حان وقت مراجعته' : n === 2 ? 'حان وقت مراجعتهما' : 'حان وقت مراجعتها'],
     ),
+    /** Some are open, and none is due soon. */
+    waiting: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'decision', 'decisions'), 'still to make'],
+      ({ n }) => [counted(n, ['قرار واحد', 'قراران', 'قرارات', 'قرارًا', 'قرار']), 'بانتظار البتّ'],
+    ),
     /** The last decision looked back on turned out as expected or better. */
     better: form<{ better: boolean }>(
       ({ better }) => ['The last decision', better ? 'turned out better' : 'went as expected'],

@@ -183,8 +183,9 @@ export const decisionsRouter = router({
       const addressedTo = row.addressed_to_person_id ? personRef(ppl, row.addressed_to_person_id) : null;
       const mine = !managing && role === 'sponsor' && !!addressedTo && (await isMe(tx, addressedTo.id));
       // A reminder is between the project's managers and the sponsor it went to; anyone else the decision involves reads none.
-      const remindedOn = managing || mine ? dayOrNone(await projectClock(tx, row.project_id, ctx.config.ALMODEER_TODAY), row.reminded_at) : null;
-      const ask = row.asks && addressedTo && (managing || row.asked_at) ? { person: addressedTo, asks: row.asks, askedAt: row.asked_at, askedBy: row.asked_by_name, askedByMe: row.asked_by === ctx.userId, remindedOn, mine } : null;
+      const clock = await projectClock(tx, row.project_id, ctx.config.ALMODEER_TODAY);
+      const remindedOn = managing || mine ? dayOrNone(clock, row.reminded_at) : null;
+      const ask = row.asks && addressedTo && (managing || row.asked_at) ? { person: addressedTo, asks: row.asks, askedAt: row.asked_at, askedOn: dayOrNone(clock, row.asked_at), askedBy: row.asked_by_name, askedByMe: row.asked_by === ctx.userId, remindedOn, mine } : null;
       return {
         ask,
         sponsors: managing ? await sponsorsOf(tx, row.project_id) : [],

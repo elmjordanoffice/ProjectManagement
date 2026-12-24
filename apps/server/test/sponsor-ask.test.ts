@@ -82,7 +82,7 @@ describe('preparing a question for the sponsor', () => {
   it('either manager prepares it, a team member cannot, and the sponsor reads nothing of it', async () => {
     const { id } = await record('Approve a third tester for the user acceptance tests.', { ask: 'approve' });
     const hanas = await read('hana', id);
-    expect(hanas.ask).toEqual({ person: expect.objectContaining({ id: OMAR, name: 'Omar Saleh' }), asks: 'approve', askedAt: null, askedBy: null, askedByMe: false, remindedOn: null, mine: false });
+    expect(hanas.ask).toEqual({ person: expect.objectContaining({ id: OMAR, name: 'Omar Saleh' }), asks: 'approve', askedAt: null, askedOn: null, askedBy: null, askedByMe: false, remindedOn: null, mine: false });
     expect(hanas.options.map((o) => o.id)).toEqual(['approve', 'decline']);
     expect(hanas.canDecide).toBe(false);
 
@@ -141,6 +141,8 @@ describe('asking it', () => {
     const asked = await read('hana', id);
     expect(asked.ask).toMatchObject({ asks: 'approve', askedBy: 'Layla Haddad', askedByMe: false });
     expect(asked.ask?.askedAt).not.toBeNull();
+    // The day it was asked, by the project's own calendar.
+    expect(asked.ask?.askedOn).toBe(asked.today);
     const row = (await owner.query('select asked_by, asked_at from decision where id = $1', [id])).rows[0];
     expect(row.asked_by).toBe(DEMO.users.layla.id);
   });

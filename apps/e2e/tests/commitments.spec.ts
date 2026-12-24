@@ -402,8 +402,9 @@ test('a client sees how their commitments and ours wait on one another, and neve
   const main = page.getByRole('main');
   await expect(main).not.toContainText(/\blate\b|past its date|overdue/i);
   for (const ours of [UX, SDD, 'Layla Haddad', 'Yousef Karim', 'Dana Yassin']) await expect(main).not.toContainText(ours);
-  // Our people wait on it, and she reads that the project team does, never who (E165).
-  await expect(review.getByText('The project team waits on it.', { exact: true })).toBeVisible();
+  // Nothing is needed of them for it yet, so it isn't said to hold us up. Of what we do wait on, she reads that the project team does, never who (E165).
+  await expect(review.getByText('The project team waits on it.', { exact: true })).toHaveCount(0);
+  await expect(owes.getByRole('listitem').filter({ hasText: 'Anonymised test data from the client' }).getByText('The project team waits on it.', { exact: true })).toBeVisible();
   await expect(review.getByText(/Waiting on it|Sami Odeh|Tariq Habib/)).toHaveCount(0);
 });
 
@@ -414,9 +415,10 @@ test('a vendor’s page shows both groups, and says so when one is empty', async
     await expect(page.getByRole('heading', { name: group })).toBeVisible();
   }
   await expect(page.getByText('Nothing is owed to Bayan Hosting in the plan yet.')).toBeVisible();
-  // The hosting they owe waits for one piece of ours: they read that it does, and neither which it is nor how it stands.
+  // The hosting they owe waits for one piece of ours: they read that it does, and neither which it is nor how it stands. They have
+  // said how sure they are of it, which can still be changed, so it isn't said that nothing is needed of them.
   const hosting = page.getByRole('list', { name: 'What your side owes' }).getByRole('listitem').filter({ hasText: 'Production environment ready' });
-  await expect(hosting.getByText('Waits for one delivery from the project team. Nothing is needed from you yet.')).toBeVisible();
+  await expect(hosting.getByText('Waits for one delivery from the project team.', { exact: true })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText('Integrate with the hospital information system');
 });
 

@@ -12,24 +12,34 @@ export interface Pickable extends Person {
 }
 
 /** Faces to choose one from, the first few in sight and the rest a press away. Pressed again, one lets go. */
-export function WhoPick({ label, people, chosen, onChoose, others }: { label: string; people: readonly Pickable[]; chosen: string | null; onChoose: (id: string | null) => void; /** "Someone else". */ others: string }) {
+export function WhoPick({ chosen, onChoose, ...rest }: { label: string; people: readonly Pickable[]; chosen: string | null; onChoose: (id: string | null) => void; /** "Someone else". */ others: string }) {
+  return <Faces {...rest} chosen={chosen ? [chosen] : []} onPress={(id) => onChoose(id === chosen ? null : id)} />;
+}
+
+/** The same for any number of them: whoever is called from the rest stands with the first. */
+export function WhoPicks({ chosen, onChoose, ...rest }: { label: string; people: readonly Pickable[]; chosen: readonly string[]; onChoose: (ids: string[]) => void; others: string }) {
+  return <Faces {...rest} many chosen={chosen} onPress={(id) => onChoose(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])} />;
+}
+
+function Faces({ label, people, chosen, onPress, others, many = false }: { label: string; people: readonly Pickable[]; chosen: readonly string[]; onPress: (id: string) => void; others: string; many?: boolean }) {
   const { c, scale } = useLook();
   // Who was chosen from the rest keeps a place among the first while the panel is open.
-  const [called, setCalled] = useState<string | null>(null);
+  const [called, setCalled] = useState<readonly string[]>([]);
   const room = scale > 1.3 ? 2 : 4;
   const all = people.length <= room + 1;
   const first = all ? [...people] : people.slice(0, room);
-  const kept = [called, chosen].map((id) => people.find((p) => p.id === id)).find((p) => p && !first.includes(p));
-  const shown = kept ? [...first.slice(0, room - 1), kept] : first;
+  const kept = people.filter((p) => !first.includes(p) && (called.includes(p.id) || chosen.includes(p.id)));
+  // One of them takes the last place; any number stand after the first.
+  const shown = many ? [...first, ...kept] : kept[0] ? [...first.slice(0, room - 1), kept.find((p) => called.includes(p.id)) ?? kept[0]] : first;
   const place = { width: `${100 / (room + 1)}%` } as const;
   const cell = { alignItems: 'center', alignSelf: 'stretch', gap: 8, paddingVertical: 4, paddingHorizontal: 2, borderRadius: corners.choice } as const;
   return (
     <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 8 }}>
       {shown.map((p) => {
-        const on = p.id === chosen;
+        const on = chosen.includes(p.id);
         return (
           <View key={p.id} style={place}>
-            <Target to={{ onPress: () => onChoose(on ? null : p.id) }} {...pressedIn(on)} style={cell}>
+            <Target to={{ onPress: () => onPress(p.id) }} {...pressedIn(on)} style={cell}>
               <View style={{ borderRadius: 40, padding: 3, borderWidth: 2, borderColor: on ? c.ink : 'transparent' }}>
                 <Face size="medium" initials={p.initials} side={p.side} photo={p.photo} />
                 {on ? (
@@ -45,11 +55,11 @@ export function WhoPick({ label, people, chosen, onChoose, others }: { label: st
           </View>
         );
       })}
-      {all ? null : (
+      {shown.length === people.length ? null : (
         <View style={place}>
           <Menu
             label={others}
-            groups={[people.filter((p) => !shown.includes(p)).map((p) => ({ words: p.name, onPress: () => (setCalled(p.id), onChoose(p.id)) }))]}
+            groups={[people.filter((p) => !shown.includes(p)).map((p) => ({ words: p.name, onPress: () => (setCalled(many ? [...called, p.id] : [p.id]), onPress(p.id)) }))]}
             button={(way) => (
               <Target to={{ onPress: way.onPress }} aria-expanded={way.opens.open} style={cell}>
                 <View style={{ padding: 3, borderWidth: 2, borderColor: 'transparent' }}>
