@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DOCUMENT_KINDS, type DocumentKind } from '@almodeer/domain';
 import { clauseLabel, documentsPageWords, interpolate, isolate } from '@almodeer/i18n';
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh } from '../archive/data';
-import { Act, Acts, Choices, Field, Go, NotSaved, Panel, PickField, useLanding, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Choices, Field, Go, NotSaved, Panel, PickField, useGrows, useLanding, useLook, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, uploadDocument, type PickedFile } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
@@ -60,6 +60,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, onA
   const [read, setRead] = useState<'yes' | 'no' | null>(adding.is === 'other' ? null : 'yes');
   const [kind, setKind] = useState<(typeof READ_KINDS)[number]>('annex');
   const [more, setMore] = useState(false);
+  const grows = useGrows();
   const form = useKeptFields('correspondence');
   const [refused, setRefused] = useState<{ words: string; open?: string; needsWords?: boolean } | null>(null);
   const readable = !file || WORDED.test(file.name);
@@ -189,7 +190,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, onA
               </>
             ) : (
               <Acts>
-                <Act small onPress={() => setMore(true)}>
+                <Act small onPress={() => grows(() => setMore(true))}>
                   {w.add.more}
                 </Act>
               </Acts>

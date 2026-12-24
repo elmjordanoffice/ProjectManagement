@@ -9,7 +9,7 @@ import { View } from 'react-native';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { contractPageWords, contractPaperWords, factsPageWords, headlines, interpolate, pluralise, slipDay } from '@almodeer/i18n';
-import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, useInFrame, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
+import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Second, Unfolds, useInFrame, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
 import { usePlace } from '../../kit/parts/landing';
 import { useSpots } from '../../kit/sheet';
 import { useTRPC } from '../../lib/trpc';
@@ -296,13 +296,13 @@ function Group({ of, rowOf, visited, shown, fold, busy, onAll }: {
               </Act>
             </View>
           ) : null}
-          {shown ? (
-            <List id={list}>
+          <Unfolds open={shown} id={list}>
+            <List>
               {kept.map((f) => (
                 <KeptFact key={f.id} {...rowOf(f)} />
               ))}
             </List>
-          ) : null}
+          </Unfolds>
         </>
       ) : null}
     </View>

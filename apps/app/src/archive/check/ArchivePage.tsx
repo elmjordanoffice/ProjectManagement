@@ -12,7 +12,7 @@ import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useGrows, useInFrame, useLook, useTell, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
@@ -207,6 +207,7 @@ function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonl
   const { locale } = useLook();
   const w = archivePageWords(locale);
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const words = archiveCheckLine(locale, of);
   const shown = all ? ways : ways.slice(0, NAMED);
   return (
@@ -220,7 +221,7 @@ function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonl
           </Act>
         ))}
         {ways.length > shown.length ? (
-          <Act small onPress={() => setAll(true)}>
+          <Act small onPress={() => grows(() => setAll(true))}>
             {pluralise(locale, w.ways.more, ways.length - shown.length)}
           </Act>
         ) : null}

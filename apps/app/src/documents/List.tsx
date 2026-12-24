@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { documentsPageWords, fileOn, pluralise, slipDay } from '@almodeer/i18n';
-import { Act, Acts, HEARD, Heading, Target, useLook, Words, type Press } from '../kit';
+import { Act, Acts, HEARD, Heading, Target, useGrows, useLook, Words, type Press } from '../kit';
 import { Cover, FiledRow, NoCover } from '../kit/sheet';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
@@ -30,6 +30,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
   const at = { locale, today: of.today };
   const [sort, setSort] = useState<{ by: SortBy; up: boolean }>({ by: 'date', up: false });
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const rows = sorted(locale, files, sort.by, sort.up);
   const shown = all || rows.length <= MOST + 1 ? rows : rows.slice(0, MOST);
   const stateOf = (f: Held) => (f.toSend ? w.state.toSend : (of.readingOf(f) ?? w.state[f.state]));
@@ -39,7 +40,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
     shown.length < rows.length ? (
       <View style={{ marginTop: 16 }}>
         <Acts>
-          <Act onPress={() => setAll(true)}>{pluralise(locale, w.rest, rows.length - shown.length)}</Act>
+          <Act onPress={() => grows(() => setAll(true))}>{pluralise(locale, w.rest, rows.length - shown.length)}</Act>
         </Acts>
       </View>
     ) : null;

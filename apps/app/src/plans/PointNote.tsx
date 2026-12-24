@@ -7,7 +7,7 @@ import { TextInput, View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import { interpolate, joinList, personName, planPageWords, pluralise, slipDay } from '@almodeer/i18n';
 import { clauseSource } from '../contract/clauses';
-import { Act, Acts, Done, Field, NotSaved, Second, SourceLink, useLook, Words, type TextNode } from '../kit';
+import { Act, Acts, Done, Field, NotSaved, Second, SourceLink, Unfolds, useLook, Words, type TextNode } from '../kit';
 import { Speaks } from '../kit/look';
 import { useSheet } from '../kit/Paper';
 import { usePlace } from '../kit/parts/landing';
@@ -220,14 +220,12 @@ function Open(props: PointNoteProps) {
           <Quiet>{fix}</Quiet>
         </InPlan>
       ) : null}
-      {reasons ? (
-        <View id={`why-${card.id}`}>
-          <InPlan language={language}>
-            {reason ? <Quiet>{reason}</Quiet> : null}
-            {usually ? <Quiet>{interpolate(planPageWords(language).point.usually, { words: usually })}</Quiet> : null}
-          </InPlan>
-        </View>
-      ) : null}
+      <Unfolds open={reasons} id={`why-${card.id}`}>
+        <InPlan language={language}>
+          {reason ? <Quiet>{reason}</Quiet> : null}
+          {usually ? <Quiet>{interpolate(planPageWords(language).point.usually, { words: usually })}</Quiet> : null}
+        </InPlan>
+      </Unfolds>
       {unverified.length ? <Quiet>{interpolate(unverified.length > 1 ? w.unverifiedMany : w.unverified, { values: joinList(locale, unverified) })}</Quiet> : null}
     </>
   );

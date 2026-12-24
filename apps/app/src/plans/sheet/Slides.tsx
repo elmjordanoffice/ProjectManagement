@@ -3,13 +3,14 @@
  * project and its number at the foot. What isn't on the slide stands under it: the clauses it rests on, a value to check,
  * and that it holds more than a slide has room for.
  */
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { LIMITS } from '@almodeer/domain';
 import { interpolate, kickoffPageWords, pluralise } from '@almodeer/i18n';
-import { Act, Acts, Ground, useLanding, useLook, Words } from '../../kit';
+import { Act, Acts, Ground, useLanding, useLook, Words, type TargetNode } from '../../kit';
 import { Speaks } from '../../kit/look';
 import { useSheet } from '../../kit/Paper';
+import { useTurns } from '../../kit/parts/Unfolds';
 import { OnInk, Typed } from '../../kit/sheet';
 import { domProps, web } from '../../ui/web';
 import { newId } from '../data';
@@ -117,6 +118,8 @@ function OneSlide({ slide, number, width, from, project, inPlace, onOpen, marked
   const [near, setNear] = useState(false);
   const [writing, setWriting] = useState(false);
   const [whole, setWhole] = useState(false);
+  const box = useRef<TargetNode>(null);
+  const turn = useTurns(box, whole, setWhole);
   /** How far down each point ends. */
   const [ends, setEnds] = useState<readonly number[]>([]);
   const { set, title: titled, setTitle, setLines, full } = useFit(slide, width);
@@ -141,7 +144,7 @@ function OneSlide({ slide, number, width, from, project, inPlace, onOpen, marked
           shaped ? { height: set.height } : { minHeight: set.height },
         ]}
       >
-        <View style={{ flexGrow: 1, flexShrink: shaped ? 1 : 0, minHeight: 0, justifyContent: full ? 'flex-start' : 'space-between', rowGap: set.gap }}>
+        <View ref={box} style={{ flexGrow: 1, flexShrink: shaped ? 1 : 0, minHeight: 0, justifyContent: full ? 'flex-start' : 'space-between', rowGap: set.gap }}>
           <View onLayout={(e) => setTitle(e.nativeEvent.layout.height)} style={{ flexDirection: 'row', alignItems: 'flex-start', columnGap: 12 }}>
             <View style={{ flex: 1, minWidth: 0 }}>
               {inPlace ? (
@@ -243,7 +246,7 @@ function OneSlide({ slide, number, width, from, project, inPlace, onOpen, marked
               {kickoffPageWords(reader).outline.full}
             </Words>
             {over || (whole && !grows) ? (
-              <Act small opens={{ id: list, open: whole }} onPress={() => setWhole(!whole)}>
+              <Act small opens={{ id: list, open: whole }} onPress={turn}>
                 {whole ? kickoffPageWords(reader).outline.less : pluralise(reader, kickoffPageWords(reader).outline.more, over)}
               </Act>
             ) : null}

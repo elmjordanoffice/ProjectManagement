@@ -10,7 +10,7 @@ import { readTiming } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { interpolate, pluralise, reportKindName, reportsPageWords, slipDay } from '@almodeer/i18n';
 import { Named } from '../documents/FileFields';
-import { Act, Acts, Choices, DayField, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Stepper, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Choices, DayField, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Stepper, Unfolds, useLook, useTell, Words } from '../kit';
 import { enteredDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePeople } from '../screens/hooks';
@@ -149,16 +149,14 @@ function Days({ of, onClose, rules, parties }: { of: SchedulableRow; onClose: ()
             </Act>
           </Acts>
         </View>
-        {more || lacksClient ? (
-          <View id={moreId} style={{ gap: 28 }}>
-            <PickField label={create.kind} groups={[KINDS.map((id) => ({ id, words: reportKindName(locale, id) }))]} chosen={kind} onChoose={setKind} />
-            <PickField label={create.for} groups={[[{ id: NONE, words: w.nobody }], parties.map((p) => ({ id: p.id, words: p.name, record: true }))]} chosen={partyId} onChoose={setPartyId} error={lacksClient ? w.needsClient : null} />
-            <Named title={create.language}>
-              <Choices across label={create.language} choices={LANGUAGES.map((id) => ({ id, words: create.languages[id] }))} chosen={language} onChoose={setLanguage} />
-            </Named>
-            {rules.templates.length ? <PickField label={w.template} groups={[[{ id: NONE, words: w.own }], rules.templates.map((x) => ({ id: x.id, words: x.name, record: true }))]} chosen={templateId} onChoose={setTemplateId} /> : null}
-          </View>
-        ) : null}
+        <Unfolds open={more || lacksClient} id={moreId} style={{ gap: 28 }}>
+          <PickField label={create.kind} groups={[KINDS.map((id) => ({ id, words: reportKindName(locale, id) }))]} chosen={kind} onChoose={setKind} />
+          <PickField label={create.for} groups={[[{ id: NONE, words: w.nobody }], parties.map((p) => ({ id: p.id, words: p.name, record: true }))]} chosen={partyId} onChoose={setPartyId} error={lacksClient ? w.needsClient : null} />
+          <Named title={create.language}>
+            <Choices across label={create.language} choices={LANGUAGES.map((id) => ({ id, words: create.languages[id] }))} chosen={language} onChoose={setLanguage} />
+          </Named>
+          {rules.templates.length ? <PickField label={w.template} groups={[[{ id: NONE, words: w.own }], rules.templates.map((x) => ({ id: x.id, words: x.name, record: true }))]} chosen={templateId} onChoose={setTemplateId} /> : null}
+        </Unfolds>
       </View>
     </Panel>
   );

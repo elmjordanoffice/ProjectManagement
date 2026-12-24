@@ -9,7 +9,7 @@ import { KNOWLEDGE_FIELDS, KNOWLEDGE_LIMITS, REVIEWED_KINDS, type KnowledgeInput
 import { allOf, knowledgePageWords, shownOfLine } from '@almodeer/i18n';
 import { dropped } from '../../documents/AddPanel';
 import { Named, TagsField, Ticks } from '../../documents/FileFields';
-import { Act, Acts, DayField, Field, Loading, useLanding, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, DayField, Field, Loading, useGrows, useLanding, useLook, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
 import { pickDocument, type PickedFile } from '../../lib/files';
 import { useTRPC } from '../../lib/trpc';
@@ -162,6 +162,7 @@ function Files({ form }: { form: ItemForm }) {
   const trpc = useTRPC();
   const id = useId();
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const files = useQuery(trpc.knowledge.linkable.queryOptions());
   // Those that were chosen when the list came stay first, so none moves under the finger.
   const [first] = useState(() => new Set(form.links.map((l) => l.id)));
@@ -178,7 +179,7 @@ function Files({ form }: { form: ItemForm }) {
       </View>
       {shown.length < sorted.length ? (
         <Acts>
-          <Act small opens={{ id, open: false }} onPress={() => setAll(true)}>
+          <Act small opens={{ id, open: false }} onPress={() => grows(() => setAll(true))}>
             {allOf(locale, sorted.length)}
           </Act>
         </Acts>

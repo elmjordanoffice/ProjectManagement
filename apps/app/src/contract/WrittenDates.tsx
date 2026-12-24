@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Side } from '@almodeer/domain';
 import { contractPageWords, formatNumber, interpolate, joinList, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Choices, Field, Go, Heading, NotSaved, Panel, Quote, useLook, usePage, useTell, Words, type Source } from '../kit';
+import { Act, Acts, Choices, Field, Go, Heading, NotSaved, Panel, Quote, useGrows, useLook, usePage, useTell, Words, type Source } from '../kit';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { clauseSource } from './clauses';
@@ -60,6 +60,7 @@ export function WrittenDates({ written, today }: { written: Written; today: stri
   const { locale, layout } = useLook();
   const w = contractPageWords(locale).written;
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const { coming, passed } = byDay(written.days, today);
   const most = layout === 'phone' ? 4 : 8;
   const first = all ? coming : coming.slice(0, most);
@@ -76,7 +77,7 @@ export function WrittenDates({ written, today }: { written: Written; today: stri
       ) : null}
       {first.length + last.length < written.days.length ? (
         <View style={{ marginTop: 14 }}>
-          <Act small onPress={() => setAll(true)}>
+          <Act small onPress={() => grows(() => setAll(true))}>
             {interpolate(w.showAll, { count: formatNumber(locale, written.days.length) })}
           </Act>
         </View>
