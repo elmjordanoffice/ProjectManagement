@@ -343,6 +343,8 @@ test('the Board stands in rows by person or by phase, and Back returns to the vi
   await page.goBack();
   await expect(page).toHaveURL(/view=list/);
   await expect(views.getByRole('button', { name: 'List', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // What both are kept by is in the address of this one too.
+  await expect(page).toHaveURL(/view=list&group=phase/);
   await page.goForward();
   await expect(page).toHaveURL(/view=board/);
   await expect(page).toHaveURL(/group=phase/);

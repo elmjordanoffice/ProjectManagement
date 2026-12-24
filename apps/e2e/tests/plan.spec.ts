@@ -564,7 +564,8 @@ test('a cell of the table never saves over a teammate’s change made while it w
     await changeElsewhere(page, UX, { notes: 'Prototype reviewed with the nurses.' });
     await third.press('Enter');
     await expect(length).toHaveText(days(16));
-    expect(await taskNamed(page.request, UX)).toMatchObject({ duration: 16, notes: 'Prototype reviewed with the nurses.' });
+    // The cell says it from the press on, before it is saved.
+    await expect.poll(() => taskNamed(page.request, UX)).toMatchObject({ duration: 16, notes: 'Prototype reviewed with the nurses.' });
   } finally {
     const task = await taskNamed(page.request, UX);
     await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration, notes: original.notes }, 'mutation');
@@ -721,6 +722,8 @@ test('Undo does not overwrite a teammate’s later change, and says why', async 
   const length = cell(page, UX, 'Length');
   await type(page, UX, 'Length', '18');
   await expect(length).toHaveText(days(18));
+  // The cell says it from the press on. The teammate changes it once it is saved.
+  await expect.poll(async () => (await taskNamed(page.request, UX)).duration).toBe(18);
   try {
     await changeElsewhere(page, UX, { duration: 20 });
     await expect(length).toHaveText(days(20));
@@ -1151,7 +1154,7 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await expect(page).toHaveURL(/\/sponsor$/);
   await expectPage(page, 'Today');
   const golive = tile(page, 'Go-live');
-  await expect(golive).toContainText(/99\s*days late at the pace so far/);
+  await expect(golive).toContainText(/99\s*days late\s*at the pace so far/);
   await expect(golive.getByRole('img', { name: 'Go-live: 31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far.' })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/planned before today|would move/);
   await page.goto('/plan/schedule');
