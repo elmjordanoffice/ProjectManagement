@@ -347,6 +347,7 @@ describe('Organisation settings belong to the organisation’s owners and admins
 
 describe('the live link (C5)', { timeout: 60_000 }, () => {
   const tokenOf = (url: string) => url.split('/r/')[1]!;
+  const file: { en?: string; ar?: string } = {};
   let token = '';
 
   it('is made by the project manager alone, for 1 to 90 days, and shown once', async () => {
@@ -379,11 +380,39 @@ describe('the live link (C5)', { timeout: 60_000 }, () => {
     expect(audits.at(-1)).toEqual({ report: REPORT_FILES.client });
   });
 
+  it('gives the report as a PDF in the language it is read in, which is no opening of the page', async () => {
+    const page = await api(null).liveLink.open.mutate({ token });
+    if (!page.available) throw new Error('unavailable');
+    const opens = async () => (await api('layla').reportDelivery.links.query({ id: REPORT_FILES.client })).links[0]!.opens;
+    const before = await opens();
+    for (const { language, title } of page.versions) {
+      const { url } = (await api(null).liveLink.file.mutate({ token, language }))!;
+      file[language] = url;
+      const taken = await download(url);
+      expect([taken.status, taken.type]).toEqual([200, 'application/pdf']);
+      const pages = JSON.stringify(await readPdf(taken.bytes));
+      if (language === 'en') expect(pages).toContain(title);
+      // As its page, the file names nobody of ours but whoever approved it.
+      expect(pages).toContain('Layla');
+      expect(pages).not.toContain('Omar');
+    }
+    expect(await opens()).toBe(before);
+    // The link is for this report, in this language, and nothing else.
+    expect((await download(file.en!.replace('l=en', 'l=ar'))).status).toBe(403);
+    expect((await download(`/api/r/${token}/file`)).status).toBe(403);
+    expect((await download(file.en!.replace(token, 'A'.repeat(43)))).status).toBe(403);
+    expect(await api(null).liveLink.file.mutate({ token: 'A'.repeat(43), language: 'en' })).toBeNull();
+    expect(await api(null).liveLink.file.mutate({ token: 'not a token', language: 'en' })).toBeNull();
+  });
+
   it('is refused once the clock moves eight days, with the organisation to ask', async () => {
     await run("update report_link set created_at = created_at - interval '8 days', expires_at = expires_at - interval '8 days' where token_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')", [token]);
     expect(await api(null).liveLink.open.mutate({ token })).toEqual({ available: false, organisation: 'Sarab Systems' });
+    // A file whose link was signed while it was live is not given either.
+    expect((await download(file.en!)).status).toBe(404);
+    expect(await api(null).liveLink.file.mutate({ token, language: 'en' })).toBeNull();
     const history = await api('layla').reportDelivery.links.query({ id: REPORT_FILES.client });
-    expect(history.links[0]).toMatchObject({ state: 'expired', opens: 2 });
+    expect(history.links[0]).toMatchObject({ state: 'expired', opens: 3 });
   });
 
   it('is refused once revoked, and an unknown token names no one', async () => {

@@ -1,0 +1,60 @@
+/** What a manager does with one report. Each step is read back from the server before the page shows it, and says itself why it failed. */
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import type { ShareRole } from '@almodeer/domain';
+import { useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useRefreshReports, type LaidBlock, type ManagedReport } from '../data';
+import { useRefreshDelivery } from '../delivery/data';
+import type { FigureValue } from '../figures';
+
+type Client = ReturnType<typeof useTRPCClient>;
+export type BlockKey = LaidBlock['key'];
+export type SprintPart = ManagedReport['parts']['added'][number];
+type Words = Omit<Parameters<Client['reports']['editWords']['mutate']>[0], 'id' | 'version'>;
+export type Recipient = Parameters<Client['reportDelivery']['markSent']['mutate']>[0]['recipients'][number];
+
+/** Something added to the report, or taken out of it. */
+export type Change = { of: 'block'; key: BlockKey } | { of: 'entry'; ids: string[] } | { of: 'custom'; id: string } | { of: 'part'; key: SprintPart };
+
+export function useReportSteps(page: ManagedReport) {
+  const client = useTRPCClient();
+  const qc = useQueryClient();
+  const trpc = useTRPC();
+  const [reports, delivery] = [useRefreshReports(), useRefreshDelivery()];
+  // Documents shows the same report with its state, and its first page.
+  const refresh = () => Promise.all([reports(), delivery(), qc.invalidateQueries(trpc.shelf.pathFilter()), qc.invalidateQueries(trpc.archive.pathFilter())]);
+  const at = { id: page.id, version: page.version };
+  /** What is undone later is undone on the report as it is then. */
+  const now = async () => {
+    const read = await client.reports.get.query({ projectId: page.projectId, id: page.id, locale: 'en' });
+    return { id: page.id, version: read.view === 'manager' ? read.version : page.version };
+  };
+  const set = (on: typeof at, { of, ...what }: Change, adds: boolean) => {
+    const put = <T,>(ids: T[]) => ({ add: adds ? ids : [], remove: adds ? [] : ids });
+    if (of === 'block') return client.reports.setBlocks.mutate({ ...on, ...put([(what as { key: BlockKey }).key]) });
+    if (of === 'entry') return client.reports.setEntries.mutate({ ...on, ...put((what as { ids: string[] }).ids) });
+    if (of === 'custom') return client.reports.setCustom.mutate({ ...on, ...put([(what as { id: string }).id]) });
+    return client.reports.setParts.mutate({ ...on, ...put([(what as { key: SprintPart }).key]) });
+  };
+  // Where another change came first, the page reads what it is now, for the reader to look at before they try again.
+  const said = { onSuccess: refresh, onError: () => void refresh(), meta: { saysWhy: true } } as const;
+  return {
+    approve: useMutation({ mutationFn: (includeOnPurpose: boolean) => client.reports.approve.mutate({ ...at, includeOnPurpose }), ...said }),
+    reopen: useMutation({ mutationFn: () => client.reports.reopen.mutate(at), ...said }),
+    cancel: useMutation({ mutationFn: () => client.reports.cancel.mutate(at), ...said }),
+    fresh: useMutation({ mutationFn: () => client.reports.composeAgain.mutate(at), ...said }),
+    write: useMutation({ mutationFn: () => client.reports.draftWords.mutate({ id: page.id }), ...said }),
+    words: useMutation({ mutationFn: (words: Words) => client.reports.editWords.mutate({ ...at, ...words }), ...said }),
+    /** Nothing takes the records' own value back. */
+    figure: useMutation({ mutationFn: ({ key, value }: { key: string; value: FigureValue }) => client.reports.editFigure.mutate({ ...at, key, value }), ...said }),
+    set: useMutation({ mutationFn: ({ change, adds }: { change: Change; adds: boolean }) => set(at, change, adds), ...said }),
+    markSent: useMutation({ mutationFn: (how: { sentOn: string; share: ShareRole[]; recipients: Recipient[] }) => client.reportDelivery.markSent.mutate({ ...at, ...how }), ...said }),
+    link: useMutation({ mutationFn: (days: number) => client.reportDelivery.makeLink.mutate({ id: page.id, days }), ...said }),
+    stop: useMutation({ mutationFn: (linkId: string) => client.reportDelivery.revokeLink.mutate({ linkId }), ...said }),
+    /** The same, made again later from the words that say what was done. */
+    later: {
+      figure: async (key: string, value: FigureValue) => (await client.reports.editFigure.mutate({ ...(await now()), key, value }), await refresh()),
+      set: async (change: Change, adds: boolean) => (await set(await now(), change, adds), await refresh()),
+    },
+  };
+}
+export type ReportSteps = ReturnType<typeof useReportSteps>;

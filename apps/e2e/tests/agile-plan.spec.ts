@@ -8,6 +8,7 @@ import { more } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { makeSprintsProject, readContractInto } from './agilePlanShots';
 import { closePanel, exactly, openTask, show } from './plan-pages';
+import { approveOnPage } from './report-delivery';
 
 /**
  * Work in sprints in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 6.2, 7.1, 17.1, 17.5 and
@@ -270,46 +271,59 @@ test('a client report leaves the releases’ likely dates out until added, flagg
   for (const look of [...LOOKS].reverse()) {
     const ar = look[0] === 'ar';
     const page = await open(browser, 'layla', `/report/reports/${report.id}`, { look });
-    const parts = page.getByTestId('client-parts');
-    await expect(parts.getByText(ar ? 'أجزاء تقرير Wadi Ghaim Pharmacies' : 'Parts for Wadi Ghaim Pharmacies')).toBeVisible();
-    await expect(parts.getByRole('switch', { name: ar ? 'المواعيد المتوقَّعة للإصدارات' : 'The releases’ likely dates' })).toHaveAttribute('aria-checked', 'false');
+    const add = page.getByRole('button', { name: ar ? 'إضافة جزء' : 'Add a part' });
+    const likely = ar ? 'المواعيد المتوقَّعة للإصدارات' : 'The releases’ likely dates';
+    await expect(add).toBeVisible();
+    // The report is written in English, whichever language its page is read in.
+    await expect(page.getByRole('article').getByText(/Likely done by/)).toHaveCount(0);
+    await expectAccessible(page);
+    await add.click();
+    const panel = page.getByRole('dialog', { name: ar ? 'إضافة جزء' : 'Add a part' });
+    // Offered among what comes of the sprints, and said to be ours alone.
+    const offered = panel.getByRole('list', { name: ar ? 'من العمل على دورات' : 'From the work in sprints' }).getByRole('listitem').filter({ hasText: likely });
+    await expect(offered).toContainText(ar ? 'لنا وحدنا' : 'Ours alone');
     await expectAccessible(page);
     if (!ar) {
-      await parts.getByRole('switch', { name: 'The releases’ likely dates' }).click();
-      await expect(page.getByText('The releases’ likely dates is in the report, flagged until you include it on purpose.')).toBeVisible();
-      await expect(parts.getByRole('switch', { name: 'The releases’ likely dates' })).toHaveAttribute('aria-checked', 'true');
-      await expect(parts.getByText('Added, flagged')).toBeVisible();
-      await page.getByRole('button', { name: 'Approve', exact: true }).first().click();
-      const approval = page.getByRole('dialog', { name: 'Approve this report' });
-      await expect(approval.getByText('Flagged for this report’s readers')).toBeVisible();
-      await expect(approval.getByRole('button', { name: 'Approve', exact: true })).toBeDisabled();
-      await approval.getByRole('checkbox', { name: 'Include these on purpose' }).click();
-      await approval.getByRole('button', { name: 'Approve', exact: true }).click();
-      await expect(approval).toHaveCount(0);
-      await expect(page.getByText(/^Approved by Layla Haddad on /)).toBeVisible();
+      await offered.getByRole('button').click();
+      await expect(page.getByRole('article').getByText(/Likely done by/).first()).toBeVisible();
+      await expect(page.getByText('It is in this report only if you say so.').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Settle \d+ parts?$/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Approve the report', exact: true })).toHaveCount(0);
+      await approveOnPage(page, report.id);
+      await expect(page.getByText(/^Approved by Layla Haddad, /)).toBeVisible();
     }
     await page.context().close();
   }
 });
 
 test('the plan set’s Schedule gains “Releases and sprints”, composed from the records', async ({ browser }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const setup = await open(browser, 'layla', null);
   await readContractInto(setup.request, project);
   await confirmMilestones(setup.request, project);
-  await trpc(setup.request, 'plans.draft', { projectId: project, kinds: ['schedule'], language: 'en' }, 'mutation');
-  await setup.context().close();
-  for (const look of LOOKS) {
-    const ar = look[0] === 'ar';
-    const page = await open(browser, 'layla', '/plan/plans/schedule', { look });
-    const section = page.getByRole('heading', { name: ar ? 'الإصدارات والدورات' : 'Releases and sprints' });
-    await expect(section).toBeVisible();
-    // The releases table reads in the reader's language, whichever language the plan was drafted in.
-    await expect(page.getByText(ar ? 'من الدورة 1 إلى الدورة 6' : 'Sprints 1 to 6').first()).toBeVisible();
-    await expect(page.getByText(ar ? 'الإصدار 2' : 'Release 2').first()).toBeVisible();
-    await expectAccessible(page);
-    await page.context().close();
+  type Draft = { version: { content: { language: string } } | null; draftRun: { status: string } | null };
+  // Written in English, then again in Arabic.
+  for (const language of ['en', 'ar'] as const) {
+    await trpc(setup.request, 'plans.draft', { projectId: project, kinds: ['schedule'], language }, 'mutation');
+    await expect
+      .poll(async () => {
+        const page = await trpc<Draft>(setup.request, 'plans.get', { projectId: project, kind: 'schedule' }, 'query');
+        return [page.draftRun?.status, page.version?.content.language];
+      })
+      .toEqual(['succeeded', language]);
+    // The page's words follow its reader. The plan keeps the language it is written in, its composed tables too: it is one paper.
+    const ar = language === 'ar';
+    for (const look of LOOKS) {
+      const page = await open(browser, 'layla', '/plan/plans/schedule', { look });
+      const sheet = page.getByRole('article');
+      await expect(sheet.getByRole('heading', { name: ar ? 'الإصدارات والدورات' : 'Releases and sprints' })).toBeVisible();
+      await expect(sheet.getByText(ar ? 'من الدورة 1 إلى الدورة 6' : 'Sprints 1 to 6').first()).toBeVisible();
+      await expect(sheet.getByText(ar ? 'الإصدار 2' : 'Release 2').first()).toBeVisible();
+      await expectAccessible(page);
+      await page.context().close();
+    }
   }
+  await setup.context().close();
   // The sponsor reads no draft; the project manager's page names the plan Schedule on a Mixed project.
   const check = await open(browser, 'layla', null);
   const plans = await trpc<{ plans: { kind: string; releasePlan: boolean; sprints: boolean }[] }>(check.request, 'plans.list', { projectId: project }, 'query');

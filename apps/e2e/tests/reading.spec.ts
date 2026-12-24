@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, ensureReading, heading, openFromSidebar, setLanguage, signInAs, twoLateLead } from './helpers';
+import { DEMO, USERS, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, trpc, twoLateLead } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -12,6 +12,37 @@ import { DEMO, USERS, ensureReading, heading, openFromSidebar, setLanguage, sign
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
+/** The panel that adds a file, with the file chosen. */
+async function chooseFile(page: Page, file: string) {
+  await page.getByRole('button', { name: 'Add a file', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Add a file' });
+  const chooser = page.waitForEvent('filechooser');
+  await panel.getByRole('button', { name: /^Choose the file, or drop it here/ }).click();
+  await (await chooser).setFiles(path.join(root, file));
+  return panel;
+}
+
+/** A file's row once the project's files are shown as a list, where each says how far its reading is. */
+async function fileRow(page: Page, name: string | RegExp) {
+  await page.getByRole('group', { name: 'Show as' }).getByRole('button', { name: 'List' }).click();
+  return page.getByRole('table').getByRole('row').filter({ hasText: name });
+}
+
+test('before anybody has read the contract, its page answers with the dates it writes, each with its clause', async ({ page }) => {
+  await signInAs(page, USERS.layla.email);
+  await setLanguage(page.request, 'en');
+  await page.goto('/plan/contract');
+  await expect(heading(page, 'The contract names 10 dates')).toBeVisible();
+  await expect(page.getByText(/^The next is 30\sApril, .*B\.1\. Copied from the text as it stands\.$/)).toBeVisible();
+  const goLive = page.getByRole('listitem').filter({ hasText: /Go-live shall take place no later than 31\sAugust\s2027/ });
+  await goLive.getByRole('button', { name: 'Clause 4.4', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Clause 4.4' }).getByRole('link', { name: 'Read it in the document' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Show all 10' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: /This Services Agreement is made on 1\sDecember\s2026/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Have Deputy read it' })).toBeVisible();
+});
+
 test('the project manager asks Deputy to read the documents and reviews what it read', async ({ page }) => {
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
@@ -20,93 +51,132 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   // that hold up the most work lead the page (UX-10). The reading starts from Documents.
   await twoLateLead(page);
   await openFromSidebar(page, 'Plan', 'Documents');
-  await expect(heading(page, 'Documents')).toBeVisible();
-  // Documents opens on the archive's Files (step 3h-a); the reading is its Contract reading.
-  await page.getByRole('radio', { name: 'Contract reading' }).click();
+  await expectPage(page, 'Documents');
+  await expect(heading(page, '2 files to read')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Read the documents' }).click();
-  // Deputy's card says what the reading found in every file; each thumbnail counts the facts read from its own file.
-  await expect(page.locator('#main').getByText('33 facts to review', { exact: true })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('link', { name: /^Services agreement: Qamar patient portal.*27 facts to review$/ })).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Annex B: delivery schedule.*6 facts to review$/ })).toBeVisible();
-  await expect(page.locator('#main').getByText('33 facts to review')).toHaveCount(1);
-  await expect(page.getByText(/4 open issues · 3 questions for you/)).toBeVisible();
-  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  await page.getByRole('button', { name: 'Have Deputy read them' }).click();
+  // Under the files' own pages stands what the reading found in them, once: the facts to check and the points only a person
+  // can settle, which joins the reading's four issues and three questions where both ask the same.
+  const read = page.getByRole('list', { name: 'Read from these files' });
+  await expect(read.getByRole('link', { name: '33 facts to check', exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(read.getByRole('link', { name: '4 points to settle', exact: true })).toBeVisible();
+  await expect(page.locator('#main').getByText('facts to check')).toHaveCount(1);
+  // As a list, each file counts the facts read from its own words.
+  await expect((await fileRow(page, 'Services agreement')).getByRole('cell', { name: '27 to check', exact: true })).toBeVisible();
+  await expect((await fileRow(page, 'Annex B: delivery schedule')).getByRole('cell', { name: '6 to check', exact: true })).toBeVisible();
+  await read.getByRole('link', { name: '33 facts to check', exact: true }).click();
 
-  // The stack: one fact at a time beside its passage.
-  await expect(heading(page, 'Review')).toBeVisible();
-  await expect(page.getByText('0 of 33 reviewed')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: /Design, build, test and deploy the patient portal/ })).toBeVisible();
-  await expect(page.getByText('Clause 2.1').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText('1 of 33 reviewed')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: /Integrate the portal with the hospital information system/ })).toBeVisible();
+  // Every fact stands beside the words it was read from.
+  await expectPage(page, 'Facts');
+  await expect(heading(page, '33 facts to check in the contract')).toBeVisible();
+  const scope = page.getByRole('region', { name: 'Scope' }).getByRole('listitem');
+  const design = scope.filter({ hasText: 'Design, build, test and deploy the patient portal' });
+  await expect(design).toContainText('The Supplier shall design, build, test and deploy the Portal');
+  await expect(design.getByRole('button', { name: 'Clause 2.1', exact: true })).toBeVisible();
+  await design.getByRole('button', { name: /^Confirm: Design, build, test and deploy/ }).click();
+  await expect(heading(page, '32 facts to check in the contract')).toBeVisible();
+  await expect(design).toContainText('Confirmed');
+  await expect(design.getByRole('button', { name: /^Undo/ })).toBeVisible();
 
-  // Reject with a reason.
-  await page.getByRole('button', { name: 'Reject' }).click();
-  await page.getByRole('radio', { name: 'It repeats another fact' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Reject' }).click();
-  await expect(page.getByText('2 of 33 reviewed')).toBeVisible();
+  // Leave one out, with a reason.
+  await scope.filter({ hasText: 'Train up to forty Client staff' }).getByRole('button', { name: /^More for this fact/ }).click();
+  await page.getByRole('menuitem', { name: 'It isn’t in the contract' }).click();
+  const leave = page.getByRole('dialog', { name: 'Leave this fact out?' });
+  await expect(leave).toContainText('The Supplier shall train up to forty (40) Client staff as trainers before');
+  await leave.getByRole('radio', { name: 'It repeats another fact' }).click();
+  await leave.getByRole('button', { name: 'Leave it out' }).click();
+  await expect(leave).toBeHidden();
+  await expect(heading(page, '31 facts to check in the contract')).toBeVisible();
 
-  // Jump to the milestone whose date isn't in its quote: Deputy says to check it.
-  await page.getByRole('button', { name: /M4 Release for user acceptance testing/ }).click();
-  await expect(page.getByText('The date in this fact isn’t in the quoted words. Check it against the passage before you confirm.')).toBeVisible();
+  // The milestone whose date isn't in its quote says to look at both, and confirming its whole kind at once leaves it out.
+  const milestones = page.getByRole('region', { name: 'Milestones' });
+  const release = milestones.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^More for this fact: .*M4 Release for user acceptance testing/ }) });
+  await expect(release).toContainText('M4 Release for user acceptance testing');
+  await expect(release).toContainText('Its date isn’t in these words. Look at both before you confirm it.');
+  await expect(milestones.getByRole('listitem')).toHaveCount(7);
+  await expect(milestones.getByRole('button', { name: 'Confirm these 6' })).toBeVisible();
 
   // Correct it: the date as read is kept beside the correction.
-  await page.getByRole('button', { name: 'Correct' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Date', { exact: true }).fill('2027-06-31');
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(dialog.getByText('Enter a real date as year-month-day, for example 2027-06-15.')).toBeVisible();
-  await dialog.getByLabel('Date', { exact: true }).fill('2027-06-15');
-  await dialog.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('3 of 33 reviewed')).toBeVisible();
-  await page.getByRole('button', { name: /M4 Release for user acceptance testing/ }).click();
-  await expect(page.getByText('Corrected').first()).toBeVisible();
-  const read = page.getByText('Deputy read', { exact: true }).locator('..');
-  await expect(read).toContainText('22 June 2027');
+  await release.getByRole('button', { name: /^More for this fact/ }).click();
+  await page.getByRole('menuitem', { name: 'Change it' }).click();
+  const change = page.getByRole('dialog', { name: 'Change the fact' });
+  await change.getByLabel('Date', { exact: true }).fill('2027-06-31');
+  await change.getByRole('button', { name: 'Save' }).click();
+  await expect(change.getByText('Enter a real date as year-month-day, for example 2027-06-15.')).toBeVisible();
+  await change.getByLabel('Date', { exact: true }).fill('2027-06-15');
+  await change.getByRole('button', { name: 'Save' }).click();
+  await expect(change).toBeHidden();
+  await expect(heading(page, '30 facts to check in the contract')).toBeVisible();
+  const changed = milestones.getByRole('listitem').filter({ hasText: 'Changed and confirmed' });
+  await expect(changed).toContainText('M4 Release for user acceptance testing');
+  await expect(changed).toContainText('15 June');
+  await expect(changed).toContainText('Deputy read: 22 June 2027');
 
-  // Issues: settle the contradiction with a note.
-  await page.getByRole('radio', { name: /^Issues/ }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Two dates for the testing release' })).toBeVisible();
-  await page.getByRole('button', { name: 'Mark resolved' }).first().click();
-  await page.getByRole('dialog').getByLabel('How it was settled').fill('The client confirmed 15 June in the kick-off meeting.');
-  await page.getByRole('dialog').getByRole('button', { name: 'Mark resolved' }).click();
-  await expect(page.getByText('The client confirmed 15 June in the kick-off meeting.')).toBeVisible();
+  // Issues: the two dates are settled on Contract, by one of those its clauses give.
+  await openFromSidebar(page, 'Plan', 'Documents');
+  await read.getByRole('link', { name: '4 points to settle', exact: true }).click();
+  await expectPage(page, 'Contract');
+  await expect(page.getByRole('heading', { level: 2, name: '4 points to settle in the contract' })).toBeVisible();
+  type Task = { id: string; name: string; version: number; altDeadline: { date: string; source: string | null } | null };
+  const taskNow = async () =>
+    (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((x) => x.name === 'Release for user acceptance testing')!;
+  const both = await taskNow();
+  expect(both.altDeadline).toEqual({ date: '2027-06-22', source: 'Annex B, M4' });
+  const dates = page.getByRole('group', { name: 'Which of the two dates holds?' }).first();
+  await expect(dates).toContainText('Release for user acceptance testing');
+  await dates.getByRole('button', { name: /^15 June/ }).click();
+  await expect(dates.getByText('The Schedule keeps 15 June, and the other date goes. The answer joins the project’s sources.')).toBeVisible();
+  await dates.getByRole('button', { name: 'Record this answer' }).click();
+  await expect(dates).toContainText('Recorded today');
+  await expect(page.getByRole('heading', { level: 2, name: '3 points to settle in the contract' })).toBeVisible();
+  // The Schedule keeps the one. The other is put back for the journeys that follow, where the client hasn't said.
+  const settled = await taskNow();
+  expect(settled.altDeadline).toBeNull();
+  await trpc(page.request, 'plan.updateTask', { taskId: settled.id, version: settled.version, altDeadline: both.altDeadline }, 'mutation');
 
-  // Questions: an answer becomes a source of its own.
-  await page.getByRole('radio', { name: /^Questions/ }).click();
-  await page.getByLabel('Your answer').first().fill('15 June 2027, agreed with the client on 12 January.');
-  await page.getByRole('button', { name: 'Save answer' }).first().click();
-  await expect(page.getByText('Read the documents again to use your answers.')).toBeVisible();
-  await expect(page.getByText(/Answered on/)).toBeVisible();
+  // Questions: an answer in a person's own words, given beside the clause it is about, becomes a source of its own.
+  await page.getByRole('link', { name: 'Read the contract' }).click();
+  await expect(heading(page, 'Services agreement')).toBeVisible();
+  await page.getByRole('button', { name: /^11\.2 .*to settle$/ }).click();
+  await page.getByRole('button', { name: /^More ways to settle it: / }).click();
+  await page.getByRole('menuitem', { name: 'Write the answer' }).click();
+  const write = page.getByRole('dialog', { name: 'Write the answer' });
+  await write.getByRole('textbox', { name: 'The answer' }).fill('The client approved Bayan Hosting in writing on 12 January.');
+  await write.getByRole('button', { name: 'The client said it' }).click();
+  await write.getByRole('button', { name: 'Record this answer' }).click();
+  await expect(write).toBeHidden();
+  await expect(page.locator('#main').getByText('The client approved Bayan Hosting in writing on 12 January.').filter({ visible: true }).first()).toBeVisible();
+  await page.goto('/plan/documents/review');
+  await expect(page.getByText(/Deputy hasn’t used your answers yet\. It does when it reads the files again\./)).toBeVisible();
 
   // Today now holds the facts still waiting to be checked.
   await page.goto('/today');
   await expect(page.getByRole('main').getByRole('region', { name: '30 facts to check in the contract' })).toBeVisible();
 
-  // Each document is one compact row of the list, one tap deeper than the thumbnails: its pages and
-  // passages, the facts confirmed from it, and when it was read (UX-65).
-  await page.goto('/plan/documents?view=reading');
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-  const rows = page.getByRole('list', { name: 'Documents' }).getByRole('listitem');
-  await expect(rows.first().getByText(/^Contract · \d+ pages · \d+ passages · [1-9]\d* of \d+ facts confirmed · Read on /)).toBeVisible();
+  // Each file is one row of the list: what it is, how many of its facts are left, and its date (UX-65).
+  await page.goto('/plan/documents');
+  const contract = await fileRow(page, 'Services agreement');
+  await expect(contract.getByRole('cell')).toHaveText([/Services agreement/, 'Contract', '25 to check', /1\sDec\s2026$/]);
 });
 
 test('a cited passage opens the document at that passage', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/documents/review');
-  await page.getByRole('link', { name: /^Open in the document: Clause/ }).first().click();
+  const start = page.getByRole('region', { name: 'Milestones' }).getByRole('listitem').filter({ hasText: 'Start Date' });
+  // The clause opens on its own words, with the way to the document from there.
+  await start.getByRole('button', { name: 'Clause 3.1', exact: true }).click();
+  await page.getByRole('link', { name: 'Read it in the document' }).first().click();
   await expect(page).toHaveURL(/\/plan\/documents\/[0-9a-f-]{36}\?passage=[0-9a-f-]{36}/);
   await expect(page.getByRole('heading', { level: 1, name: /Services agreement|Annex B/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^3\.1 10 January Start Date/ })).toBeInViewport();
 });
 
-test('when the facts or issues do not load, the review says so and tries again, never that there are none', async ({ page }) => {
+test('when the facts or the points do not load, the page says so and tries again, never that there are none', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await ensureReading(page.request);
-  // The facts and issues answers fail; the rest of the same batch is answered as usual.
-  let failing = ['reading.items', 'reading.findings'];
+  // The answers with the facts and the points fail; the rest of the same batch is answered as usual.
+  let failing = ['reading.items', 'matters.questions'];
   await page.route(
-    (url) => url.pathname.includes('reading.items') || url.pathname.includes('reading.findings'),
+    (url) => url.pathname.includes('reading.items') || url.pathname.includes('matters.questions'),
     async (route) => {
       const response = await route.fetch();
       const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
@@ -117,81 +187,86 @@ test('when the facts or issues do not load, the review says so and tries again, 
       await route.fulfill({ response, json });
     },
   );
+  // A link to the issues opens Contract, where the points stand.
   await page.goto('/plan/documents/review?tab=issues');
-  await expect(heading(page, 'Review')).toBeVisible();
-  const alert = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
+  await expect(page).toHaveURL(/\/plan\/contract/);
+  const alert = page.getByRole('main').getByRole('alert').filter({ hasText: 'This didn’t load' });
   await expect(alert).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('No issues found')).toHaveCount(0);
-  await page.getByRole('radio', { name: /^Facts/ }).click();
-  await expect(alert).toBeVisible();
-  await expect(page.getByText('Every fact is reviewed')).toHaveCount(0);
-  await expect(page.getByText(/reviewed$/)).toHaveCount(0);
+  await expect(page.getByText(/Nothing is open|to settle in the contract/)).toHaveCount(0);
 
-  // Once the server answers, each tab shows what it holds.
+  // Once the server answers, each page shows what it holds.
+  failing = ['reading.items'];
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('group', { name: 'How often is a report owed?' }).first()).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await page.goto('/plan/documents/review');
+  await expect(alert).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Every fact|to check in the contract/)).toHaveCount(0);
   failing = [];
   await alert.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText(/^\d+ of 33 reviewed$/)).toBeVisible();
-  await expect(alert).toHaveCount(0);
-  await page.getByRole('radio', { name: /^Issues/ }).click();
-  await alert.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { level: 2, name: 'Two dates for the testing release' })).toBeVisible();
+  await expect(heading(page, /^\d+ facts to check in the contract$/)).toBeVisible();
   await expect(alert).toHaveCount(0);
 });
 
 test('the project manager adds a Word file, which is processed into passages, and downloads the original', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan/documents?view=reading');
-  await page.getByRole('button', { name: 'Add a document' }).click();
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose a file' }).click();
-  await (await chooser).setFiles(path.join(root, 'packages/eval/fixtures/en-04-marketing-1.docx'));
-  await page.getByLabel('Title', { exact: true }).fill('Marketing services agreement');
-  await page.getByRole('radio', { name: 'Proposal', exact: true }).click();
-  await page.getByRole('button', { name: 'Add document' }).click();
-  await expect(page.getByText('Added. Almodeer is processing the file.')).toBeVisible();
-  const tile = page.getByRole('listitem').filter({ hasText: 'Marketing services agreement' });
-  await expect(tile.getByText(/passages/)).toBeVisible({ timeout: 30_000 });
+  await signInAs(page, USERS.layla.email, '/plan/documents');
+  const panel = await chooseFile(page, 'packages/eval/fixtures/en-04-marketing-1.docx');
+  await panel.getByLabel('Its name', { exact: true }).fill('Marketing services agreement');
+  await panel.getByRole('radio', { name: 'Read it', exact: true }).click();
+  await panel.getByRole('button', { name: /^What it is/ }).click();
+  await page.getByRole('menuitemradio', { name: 'Proposal', exact: true }).click();
+  await panel.getByRole('button', { name: 'Add it', exact: true }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByText(/^\u2068?Marketing services agreement\u2069? added$/).first()).toBeAttached();
+  const row = await fileRow(page, 'Marketing services agreement');
+  await expect(row.getByRole('cell', { name: 'Proposal', exact: true })).toBeVisible();
 
-  await tile.getByRole('link').click();
+  // Its own words stand on its page once they are out of the file.
+  await row.getByRole('link').click();
   await expect(heading(page, 'Marketing services agreement')).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Marketing services agreement' })).toContainText('The Agency shall manage the paid social media advertising', { timeout: 30_000 });
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download the original' }).click();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Open the original Word file' }).click();
   expect((await download).suggestedFilename()).toBe('en-04-marketing-1.docx');
 
   // The same file again is recognised.
-  await page.goto('/plan/documents?view=reading');
-  await page.getByRole('button', { name: 'Add a document' }).click();
-  const again = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose a file' }).click();
-  await (await again).setFiles(path.join(root, 'packages/eval/fixtures/en-04-marketing-1.docx'));
-  await page.getByRole('button', { name: 'Add document' }).click();
-  await expect(page.getByText('This file is already in the project.')).toBeVisible();
+  await page.goto('/plan/documents');
+  const again = await chooseFile(page, 'packages/eval/fixtures/en-04-marketing-1.docx');
+  await again.getByRole('radio', { name: 'Read it', exact: true }).click();
+  await again.getByRole('button', { name: 'Add it', exact: true }).click();
+  await expect(again.getByRole('alert').getByText('This file is already in the project.')).toBeVisible();
+  await expect(again.getByRole('link', { name: 'Open it' })).toBeVisible();
 });
 
 test('a scanned PDF is refused, and says why', async ({ page }) => {
-  await signInAs(page, USERS.layla.email, '/plan/documents?view=reading');
-  await page.getByRole('button', { name: 'Add a document' }).click();
-  const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Choose a file' }).click();
-  await (await chooser).setFiles(path.join(root, 'packages/documents/test/fixtures/scan.pdf'));
-  await page.getByRole('radio', { name: 'Minutes' }).click();
-  await page.getByRole('button', { name: 'Add document' }).click();
-  const tile = page.getByRole('listitem').filter({ hasText: 'scan' });
-  await expect(tile.getByText('Couldn’t be read')).toBeVisible({ timeout: 30_000 });
-  // Why is on its row of the list, one tap deeper than its thumbnail.
-  await page.getByRole('button', { name: 'Show as a list' }).click();
-  await expect(tile.getByText(/This is a scanned or image-only file/)).toBeVisible();
+  await signInAs(page, USERS.layla.email, '/plan/documents');
+  const panel = await chooseFile(page, 'packages/documents/test/fixtures/scan.pdf');
+  await panel.getByRole('radio', { name: 'Read it', exact: true }).click();
+  await panel.getByRole('button', { name: /^What it is/ }).click();
+  await page.getByRole('menuitemradio', { name: 'Minutes', exact: true }).click();
+  await panel.getByRole('button', { name: 'Add it', exact: true }).click();
+  await expect(panel).toBeHidden();
+  const row = await fileRow(page, /scan/);
+  await expect(row.getByRole('cell', { name: 'It can’t be read', exact: true })).toBeVisible({ timeout: 30_000 });
+  // Why is on its own page.
+  await row.getByRole('link').click();
+  await expect(page.getByRole('heading', { name: 'Its words can’t be read' })).toBeVisible();
+  await expect(page.getByText(/This file is pictures of pages, so its words can’t be read\./)).toBeVisible();
 });
 
 test('only the project manager and co-manager see Deputy’s reading', async ({ page }) => {
   // Yousef, a team member, reads in Arabic.
   await signInAs(page, USERS.yousef.email);
   await setLanguage(page.request, 'ar');
-  await page.goto('/plan/documents?view=reading');
-  await expect(heading(page, 'المستندات')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'إضافة مستند' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'قراءة المستندات' })).toHaveCount(0);
+  await page.goto('/plan/documents');
+  await expectPage(page, 'المستندات');
+  await expect(page.getByRole('button', { name: 'إضافة ملف' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تكليف النائب بقراءتها' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'ما قُرئ منها' })).toHaveCount(0);
+  await expect(page.getByText(/للمراجعة/)).toHaveCount(0);
   await page.goto('/plan/documents/review');
-  await expect(page.getByText('لا يرى قراءة النائب إلا مدير المشروع ونائبه.')).toBeVisible();
+  await expect(heading(page, 'هذا العنصر غير موجود، أو لم يُشارَك معك.')).toBeVisible();
 
   // The server refuses too, whatever the app shows.
   const res = await page.request.get(`/trpc/reading.items?input=${encodeURIComponent(JSON.stringify({ json: { projectId: DEMO.project } }))}`, {
@@ -203,13 +278,19 @@ test('only the project manager and co-manager see Deputy’s reading', async ({ 
 test('when the original can’t be downloaded, the document stays open and says so', async ({ page }) => {
   // The signed link is refused, as when it has expired.
   await page.route('**/api/files/**', (route) => route.fulfill({ status: 403, json: { error: 'link_expired' } }));
-  await signInAs(page, USERS.layla.email, '/plan/documents?view=reading');
-  await page.getByRole('listitem').filter({ hasText: 'Marketing services agreement' }).getByRole('link').click();
+  await signInAs(page, USERS.layla.email, '/plan/documents');
+  await (await fileRow(page, 'Marketing services agreement')).getByRole('link').click();
   await expect(heading(page, 'Marketing services agreement')).toBeVisible();
   const at = page.url();
-  await page.getByRole('button', { name: 'Download the original' }).click();
+  const open = async () => {
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Open the original Word file' }).click();
+  };
+  await open();
   await expect(page.getByText('The file didn’t download. Try again.')).toBeVisible();
   await expect(page).toHaveURL(at);
   await expect(heading(page, 'Marketing services agreement')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Download the original' })).toBeEnabled();
+  // It can be tried again from the same place.
+  await open();
+  await expect(page).toHaveURL(at);
 });

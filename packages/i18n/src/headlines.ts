@@ -46,7 +46,8 @@ type Stage = keyof typeof english.stages;
 const NB = '\u00a0';
 /** A second count, a word up to nine. */
 const word = (n: number) => secondCount('en', n);
-const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** Words that somebody wrote to follow others, as the start of a line of their own. */
+export const opening = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 /** "one day", "5 days". */
 const inLine = (n: number, one: string, many: string) => `${n === 1 ? 'one' : formatNumber('en', n)}${NB}${n === 1 ? one : many}`;
 /** The same at the head of a line: "One task", "19 tasks". */
@@ -395,6 +396,23 @@ export const headlines = {
     /** Nothing is open. */
     clear: fixed(['Nothing is open', 'in the contract'], ['لا مسائل معلّقة', 'في العقد']),
     contract: noContract,
+    /** The dates it writes, found in its own words before anybody has read it. */
+    names: form<{ n: number }>(
+      ({ n }) => ['The contract names', n === 1 ? 'one date' : `${formatNumber('en', n)}${NB}dates`],
+      ({ n }) => ['يذكر العقد', counted(n, ['موعدًا واحدًا', 'موعدين', 'مواعيد', 'موعدًا', 'موعد'])],
+    ),
+    /** Deputy stopped after it had found the facts, which are kept. */
+    partly: form<{ n: number }>(
+      ({ n }) => ['Deputy stopped', `and kept ${inLine(n, 'fact', 'facts')}`],
+      ({ n }) => ['توقفت القراءة', `وحُفظت ${counted(n, ['معلومة واحدة', 'معلومتان', 'معلومات', 'معلومة'])}`],
+    ),
+    /** A person kept its dates by hand, and nobody has read the rest of it. */
+    byHand: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'date kept', 'dates kept'), 'from the contract'],
+      ({ n }) => [counted(n, ['موعد واحد محفوظ', 'موعدان محفوظان', 'مواعيد محفوظة', 'موعدًا محفوظًا', 'موعد محفوظ']), 'من العقد'],
+    ),
+    /** Every fact read from the files was confirmed or left out. */
+    checked: fixed(['Every fact', 'is checked'], ['كل المعلومات', 'رُوجعت']),
     /** Every question the contract leaves has its answer. */
     answered: fixed(['No question', 'is open'], ['لا سؤال', 'مفتوح في العقد']),
   },
@@ -602,8 +620,24 @@ export const headlines = {
       ({ n }) => [atStart(n, 'plan is', 'plans are'), 'not approved yet'],
       ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'لم تُعتمدا بعد' : 'لم تُعتمد بعد'],
     ),
+    /** Nothing is written yet, and the facts to write from are confirmed. */
+    unwritten: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'plan is', 'plans are'), 'not written yet'],
+      ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'لم تُكتبا بعد' : 'لم تُكتب بعد'],
+    ),
     /** Every plan is approved. */
     approved: fixed(['Every plan', 'is approved'], ['الخطط كلها', 'معتمدة']),
+    /** Every plan is approved, and some have a draft that came after. */
+    newer: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'plan has', 'plans have'), n === 1 ? 'a newer draft' : 'newer drafts'],
+      ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'لهما مسودة أحدث' : 'لها مسودة أحدث'],
+    ),
+    /** What someone who only reads the plans finds here. */
+    open: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'plan', 'plans'), 'you can read'],
+      ({ n }) => [counted(n, ['خطة واحدة', 'خطتان', 'خطط', 'خطة']), n === 2 ? 'متاحتان للقراءة' : 'متاحة للقراءة'],
+    ),
+    none: fixed(['No plan is', 'approved yet'], ['لم تُعتمد', 'أي خطة بعد']),
     /** The contract is still being checked. */
     wait: fixed(['The plans wait', 'for the contract'], ['تنتظر الخطط', 'قراءة العقد']),
   },
@@ -709,11 +743,20 @@ export const headlines = {
     ),
     /** Every named file is here. */
     here: fixed(['No file the contract', 'names is missing'], ['كل ملف يذكره العقد', 'موجود هنا']),
+    /** Their words are being taken out, or Deputy is reading them, for the first time: nothing is known yet of what is missing. */
+    reading: fixed(['The files are', 'being read'], ['قراءة الملفات', 'جارية الآن']),
     /** Files wait to be read. */
     read: form<{ n: number }>(
       ({ n }) => [atStart(n, 'file to read', 'files to read')],
       ({ n }) => [counted(n, ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا', 'ملف']), 'بانتظار القراءة'],
     ),
+    /** What someone who doesn't manage the project can open. They aren't told what is missing. */
+    open: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'file', 'files'), 'you can open'],
+      ({ n }) => [counted(n, ['ملف واحد', 'ملفان', 'ملفات', 'ملفًا', 'ملف']), pick(n, ['متاح لك', 'متاحان لك', 'متاحة لك', 'متاحًا لك', 'متاح لك'])],
+    ),
+    /** They are told that files exist, and can open none of them. */
+    closed: fixed(['No file here is', 'open to you yet'], ['لا ملف هنا', 'مشارَك معك بعد']),
     /** No files. */
     none: fixed(['No files yet'], ['لا ملفات بعد']),
   },
@@ -989,6 +1032,11 @@ export const headlines = {
     clear: form<{ n: number }>(
       ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from past projects'],
       ({ n }) => [counted(n, LESSON), 'من مشاريع سابقة'],
+    ),
+    /** Every lesson was written on the project that is open. */
+    own: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from this project'],
+      ({ n }) => [counted(n, LESSON), 'من هذا المشروع'],
     ),
     /** No lessons. */
     none: fixed(['No lessons yet'], ['لا دروس بعد']),

@@ -28,14 +28,16 @@ export interface ExportPanelProps {
   external?: boolean;
   /** The kinds of file it comes as; all three where nothing is said. */
   formats?: readonly ExportFormat[];
+  /** The language it is offered in first, where that isn't the reader's: the one the page shows it in. */
+  language?: Locale;
   link: (asked: ExportAsked) => Promise<{ url: string }>;
 }
 
-export function ExportPanel({ open, onClose, title, holds, external = false, formats = ['xlsx', 'docx', 'pdf'], link }: ExportPanelProps) {
+export function ExportPanel({ open, onClose, title, holds, external = false, formats = ['xlsx', 'docx', 'pdf'], language: first, link }: ExportPanelProps) {
   const { locale, m } = useLook();
   const e = { ...m.registerPages.exports, ...m.exportPanel };
   const [format, setFormat] = useState<ExportFormat>(formats[0]!);
-  const [language, setLanguage] = useState<Locale>(locale);
+  const [language, setLanguage] = useState<Locale>(first ?? locale);
   const [which, setWhich] = useState<'all' | 'outside'>('all');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);

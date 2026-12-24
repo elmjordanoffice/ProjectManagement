@@ -1,1 +1,1 @@
-export { default } from '../../../../src/plans/PlansScreen';
+export { default } from '../../../../src/plans/PlansPage';

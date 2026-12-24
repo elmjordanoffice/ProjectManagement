@@ -409,8 +409,12 @@ describe('who may do what, and the live view (sections 12.8 and 15)', { timeout:
     await l.owner.query("select app.mark_outgoing_sent($1, $2, '2027-03-10', array['team', 'observer']::project_role[], null, null, $3)", [id, approved, JSON.stringify([{ name: 'Yousef Karim', party: 'Sarab Systems' }])]);
     await l.owner.query('commit');
     expect((await l.api('yousef').reports.reach.query({ projectId: P })).offered).toBe(true);
+    // The page says days as its project counts them, and tells the managers alone which day its figures are from.
+    expect(page).toMatchObject({ today: '2027-03-10', composedOn: '2027-03-10' });
+    expect(page.laid[0]!.period).toMatch(/^\d{1,2}( \w+)?( \d{4})? to 10 March 2027$/);
     const shared = await l.api('yousef').reports.get.query({ projectId: P, id, locale: 'en' });
-    expect(shared).toMatchObject({ view: 'shared', live: true, sentOn: '2027-03-10' });
+    expect(shared).toMatchObject({ view: 'shared', live: true, sentOn: '2027-03-10', today: '2027-03-10' });
+    expect(shared).not.toHaveProperty('composedOn');
     const live = await l.api('yousef').reports.live.query({ projectId: P, id, locale: 'ar' });
     expect(live.sentOn).toBe('2027-03-10');
     expect(live.laid.blocks.map((b) => b.key)).not.toContain('budget');

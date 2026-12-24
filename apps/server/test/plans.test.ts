@@ -205,6 +205,8 @@ describe('the second opinion and approval', () => {
     expect(charter.points[2]!.refs.map((r) => r.kind)).toEqual(['finding']);
     // Deputy's "23 working days" is in neither the issue it cites nor the charter, so the manager is asked to check it.
     expect(charter.points[2]!.unverified).toEqual(['23']);
+    // Its ready words come with the figure that no record gives left blank.
+    expect(charter.points[2]!.words).toBe('The client confirms the testing date by ____.');
   });
 
   it('approval waits for every answer, and is the project manager’s alone', async () => {

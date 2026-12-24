@@ -55,6 +55,10 @@ export type SecondProps = Press & {
   children: string;
   /** The page's width: in a card and at the foot of a phone's first screen. */
   wide?: boolean;
+  /** Where it stands among small words, as on a card beside a paper: 14, and 36 high to a pointer. */
+  small?: boolean;
+  /** One of several answers, and whether it is the one that was chosen. */
+  on?: boolean;
   waiting?: boolean;
   /** What a screen reader hears when the words alone don't say what it does. */
   said?: string;
@@ -703,7 +707,7 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
 
 /** `Loading`: after 300 ms, blocks the size of what is coming. */
 export interface LoadingProps {
-  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | { kind: 'drawing'; height: number })[];
+  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number })[];
 }
 /** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {

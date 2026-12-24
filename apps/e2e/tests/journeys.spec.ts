@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, mainNav, openSpace, searchField, setLanguage, signInAs, todayLink, trpc, projectButton, expectPage } from './helpers';
+import { DEMO, USERS, expectPage, heading, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, todayLink, trpc } from './helpers';
 import { line } from './plan-pages';
 
 /**
@@ -142,7 +142,7 @@ test('shows the stages: current stage, the monitoring band and what should be re
   await expect(note.locator('..').locator('svg')).toHaveCount(0);
   // A check still open leads to the page that settles it (UX-25).
   await page.getByRole('link', { name: /^Open Documents, for: / }).first().click();
-  await expect(heading(page, 'Documents')).toBeVisible();
+  await expectPage(page, 'Documents');
   await page.goBack();
   await path.getByRole('link', { name: /^Planning, / }).click();
   await expectPage(page, 'Stages, Planning');
@@ -201,15 +201,23 @@ test('words the Team page for a client or vendor from their own side', async ({ 
   await expect(page.getByRole('dialog').getByText('It does nothing on your behalf on this project, and it never writes to you.')).toBeVisible();
 });
 
-test('reads source passages, filters them and finds them from search', async ({ page }) => {
+test('reads the contract, goes through the places a word stands in and finds a clause from search', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/documents');
-  await page.getByRole('link', { name: /Services agreement/ }).click();
+  await page.getByRole('link', { name: /Services agreement/ }).first().click();
   await expect(heading(page, 'Services agreement: Qamar patient portal')).toBeVisible();
   await expect(page.getByText('The release for user acceptance testing is due on 15 June 2027.')).toBeVisible();
 
-  await page.getByRole('searchbox', { name: 'Find in this document' }).fill('acceptance');
-  await expect(page.getByText('Clause 4.3')).toBeVisible();
-  await expect(page.getByText('Clause 1.1')).toHaveCount(0);
+  // The contract stays whole: every place the word stands in is counted, and Enter goes to the next one.
+  const contract = await trpc<{ passages: { heading: string | null; text: string }[] }>(page.request, 'projects.document', { documentId: DEMO.contract }, 'query');
+  // A heading stands once over all its clauses.
+  const words = [...new Set(contract.passages.map((p) => p.heading ?? '')), ...contract.passages.map((p) => p.text)];
+  const count = words.flatMap((w) => [...w.matchAll(/acceptance/gi)]).length;
+  expect(count).toBeGreaterThan(2);
+  const find = page.getByRole('searchbox', { name: 'Find in the contract' });
+  await find.fill('acceptance');
+  await expect(page.getByText(new RegExp(`^1\\sof\\s${count}$`))).toBeVisible();
+  await find.press('Enter');
+  await expect(page.getByText(new RegExp(`^2\\sof\\s${count}$`))).toBeVisible();
 
   await page.keyboard.press('Control+k');
   const field = searchField(page);
@@ -265,13 +273,16 @@ test('invites a client representative whose view is limited to what the client i
 
   // The contract is shared with the client, so they can read it.
   await g.goto('/plan/documents?view=reading');
-  await expect(g.getByText('Contract · 4 pages · 38 passages')).toBeVisible();
+  await g.getByRole('link', { name: /Services agreement/ }).first().click();
+  await expect(heading(g, 'Services agreement: Qamar patient portal')).toBeVisible();
+  await expect(g.getByText('Page 4', { exact: true })).toBeAttached();
+  await expect(g.getByText('The release for user acceptance testing is due on 15 June 2027.')).toBeVisible();
   await ctx.close();
 });
 
 test('a vendor representative sees only what is shared with their company', async ({ page }) => {
   await signInAs(page, USERS.rami.email, '/plan/documents');
-  await expect(page.getByRole('link', { name: /Annex B: delivery schedule/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Annex B: delivery schedule/ }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /Services agreement/ })).toHaveCount(0);
   await page.goto('/plan/team');
   await expect(page.getByRole('heading', { name: 'Bayan Hosting' })).toBeVisible();
@@ -299,9 +310,9 @@ test('an organisation owner without a project role lands on the portfolio, and s
   await expect(page.getByRole('link', { name: /^Documents/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Commitments/ })).toHaveCount(0);
   await page.goto('/plan/documents?view=reading');
-  await expect(page.getByText('Contract · 4 pages · Text not shared with you')).toBeVisible();
-  await page.getByRole('link', { name: /Services agreement/ }).click();
-  await expect(page.getByText('You can see that this document exists, but not its text.')).toBeVisible();
+  await expect(page.getByText('Not shared with you').first()).toBeVisible();
+  await page.getByRole('link', { name: /Services agreement/ }).first().click();
+  await expect(page.getByText('Its words aren’t shared with you')).toBeVisible();
   await expect(page.getByText('15 June 2027')).toHaveCount(0);
 });
 
@@ -438,7 +449,8 @@ const DEAD_ENDS = [
   'Commitments are for the project team',
   'The Schedule and tasks are for the project team',
   'Nothing assigned to you',
-  'Text not shared with you',
+  'Not shared with you',
+  'Its words aren’t shared with you',
   'This isn’t here, or it isn’t shared with you.',
   'No task has your name on it yet',
   'You aren’t on this project’s team',
@@ -599,11 +611,11 @@ test('every old address opens its page’s new home and keeps its parameters', a
     ['/commitments?view=people', '/run/commitments?view=people', 'Commitments'],
     ['/commitments?view=dates', '/plan/contract?view=dates', 'Contract'],
     ['/documents?view=outgoing', '/plan/documents?view=outgoing', 'Documents'],
-    ['/documents/review?tab=issues', '/plan/documents/review?tab=issues', 'Review'],
+    ['/documents/review?tab=issues', '/plan/documents/review?tab=issues', 'Contract'],
     [`/documents/${DEMO.contract}?passage=${passage}`, `/plan/documents/${DEMO.contract}?passage=${passage}`, /^Services agreement/],
     ['/plans', '/plan/plans', 'Charter and plans'],
     ['/plans/charter?focus=second-opinion', '/plan/plans/charter?focus=second-opinion', 'Charter'],
-    ['/plans/kickoff', '/plan/plans/kickoff', 'Kickoff drafts'],
+    ['/plans/kickoff', '/plan/plans/kickoff', 'Kick-off'],
     ['/team?invite=1', '/plan/team?invite=1', 'Team and roles'],
     [`/team/${client.id}`, `/plan/team/${client.id}`, client.name],
     ['/stages', '/report/stages', 'Stages'],
@@ -731,12 +743,14 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(heading(page, 'Plan')).toBeVisible();
   await homeOffers(page, 'layla', 'Plan');
   await homeLink(page, 'Plan', 'Documents').click();
-  await expect(heading(page, 'Documents')).toBeVisible();
+  await expectPage(page, 'Documents');
   await expect(bar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
-  // The page's main action stands over its title, not floating over the page: on Documents, which opens on the archive's
-  // Files (step 3h-a), Add a file.
-  const add = await box(page.getByRole('button', { name: 'Add a file', exact: true }));
-  expect(add.y + add.height).toBeLessThanOrEqual((await box(heading(page, 'Documents'))).y + 1);
+  // The page's one action stands in the page under what it is about, not floating over it, and adding a file after the files.
+  const [says, reads, adds] = [heading(page, /files? to read$/), page.getByRole('button', { name: 'Have Deputy read them', exact: true }), page.getByRole('button', { name: 'Add a file', exact: true })];
+  const at = { says: await box(says), reads: await box(reads), adds: await box(adds) };
+  expect(at.reads.y).toBeGreaterThanOrEqual(at.says.y + at.says.height);
+  expect(at.adds.y).toBeGreaterThan(at.reads.y + at.reads.height);
+  for (const action of [at.reads, at.adds]) expect(action.height).toBeGreaterThanOrEqual(44);
   // The bar is the screen's banner and comes before the page in the document, so its way back is reached before the page by
   // screen readers and by the keyboard (after the skip link).
   const back = page.getByRole('banner').getByRole('link', { name: 'Back to Plan', exact: true });
@@ -798,17 +812,18 @@ test('on a phone, a deeper page has one back button, in the bar, keeps the facts
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
   const backs = page.getByRole('link', { name: /^Back to / });
-  // A document goes back to Documents from the bar alone, and says under its title what kind of file it is.
+  // A manager's contract goes back to Contract from the bar alone, and says under its title how far its reading is and how long it is.
   await page.goto(`/plan/documents/${DEMO.contract}`);
   await expect(heading(page, /^Services agreement/)).toBeVisible();
   await expect(backs).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'Back to Documents', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Documents', exact: true })).toHaveCount(0);
-  await expect(page.getByText(/^Contract · \d+ pages · \d+ passages$/)).toBeVisible();
-  // Charter and plans: how many are approved.
+  await expect(page.getByRole('link', { name: 'Back to Contract', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Contract', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(Not read yet|\d+ (to check|to settle|confirmed|settled))$/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^\d+\sclauses$/ })).toBeVisible();
+  // Charter and plans: what the plans wait for.
   await page.goto('/plan/plans');
-  await expect(heading(page, 'Charter and plans')).toBeVisible();
-  await expect(page.getByTestId('plans-sentence')).toHaveText(/^\d+ of 7 plans approved(; \d+ changed since approval)?\.$/);
+  await expectPage(page, 'Charter and plans');
+  await expect(heading(page, /^(The plans wait for the contract|\w+ plans? (is|are) not (written|approved) yet)$/)).toBeVisible();
   // Team: what is said of somebody stands in their row, once.
   await page.goto('/plan/team');
   await expectPage(page, 'Team and roles');
@@ -860,7 +875,7 @@ test('on a tablet, the rail names each space under its icon, and the space’s o
   await openSpace(page, 'Plan');
   await expect(heading(page, 'Plan')).toBeVisible();
   await homeList(page, 'Plan').getByRole('link', { name: 'Charter and plans', exact: true }).click();
-  await expect(heading(page, 'Charter and plans')).toBeVisible();
+  await expectPage(page, 'Charter and plans');
 });
 
 test('an invitation to the person’s account waits in their account menu, not on a project page', async ({ page, browser }) => {
@@ -903,7 +918,7 @@ test.describe('on a wide screen', () => {
       return null;
     });
 
-  test('every page starts at the same edge, a page made for reading is narrower, and a working page has the compact header with its count (UX-61, UX-62)', async ({ page }) => {
+  test('every page starts at the same edge, a paper stands narrower in the middle, and a working page has the compact header with its count (UX-61, UX-62)', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
     await setLanguage(page.request, 'en');
 
@@ -923,13 +938,21 @@ test.describe('on a wide screen', () => {
     await expect(heading(page, 'Commitments')).toBeVisible();
     await expect(page.getByText(/^\d+ open: \d+ late, \d+ at risk$/)).toBeVisible();
 
-    // A page made for reading: narrower, from the same edge, with the large title.
-    await page.goto('/plan/plans/scope');
-    const scope = heading(page, 'Scope statement');
-    await expect(scope).toBeVisible();
-    const reading = (await column(scope))!;
-    expect(reading.width).toBe(1240);
-    expect(Math.abs(reading.left - working.left)).toBeLessThan(1);
-    expect(await scope.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(compact);
+    // A page headed by its large thing: from the same edge, in letters larger than a title's.
+    await page.goto('/plan/documents');
+    const files = heading(page, /files? to read$/);
+    await expect(files).toBeVisible();
+    expect(Math.abs((await column(files))!.left - working.left)).toBeLessThan(1);
+    expect(await files.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(compact);
+
+    // A paper: narrower, and in the middle of the room beside the sidebar, which folds for it.
+    await page.goto(`/plan/documents/${DEMO.contract}`);
+    const contract = heading(page, /^Services agreement/);
+    await expect.poll(async () => (await column(contract))?.width).toBe(1240);
+    const paper = (await column(contract))!;
+    const rail = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox())!;
+    const start = rail.x + rail.width;
+    expect(start).toBeLessThan(120);
+    expect(Math.abs(paper.left + paper.width / 2 - (start + 1920) / 2)).toBeLessThan(24);
   });
 });

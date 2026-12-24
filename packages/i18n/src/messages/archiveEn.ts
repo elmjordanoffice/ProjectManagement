@@ -21,10 +21,6 @@ export const archiveEn = {
     drafts: plural({ one: '1 draft', other: '{count} drafts' }),
     items: plural({ one: '1 item', other: '{count} items' }),
   },
-
-  views: { files: 'Files', reading: 'Contract reading', outgoing: 'Outgoing', sent: 'Sent' },
-  viewsLabel: 'What Documents shows',
-  question: 'Where is that file?',
   sentence: {
     /** For the managers. */
     waiting: '{files} in the archive; {waiting} wait for you.',
@@ -34,9 +30,6 @@ export const archiveEn = {
     readable: '{files} you can read; the latest added on {date}.',
     none: 'No file here yet.',
   },
-  waitsForYou: 'Waits for you',
-  groupsLabel: 'Group the files',
-  groups: { none: 'Newest first', kind: 'By kind', stage: 'By stage', month: 'By month' },
   kinds: { sources: 'Contract and sources', plans: 'Plans', outgoing: 'Outgoing', files: 'Files', task_files: 'Task files', conversation_files: 'In the conversation' },
   fileKinds: {
     deliverable: 'Deliverable',
@@ -60,22 +53,6 @@ export const archiveEn = {
     cancelled: 'Cancelled',
   },
   lifecycleLabel: 'Lifecycle',
-  showAll: 'Show all',
-  fullTable: 'The full table',
-  fullTableTitle: 'Every item in the archive',
-  filters: {
-    label: 'Filter the files',
-    tag: 'Tag',
-    anyTag: 'Any tag',
-    lifecycle: 'Lifecycle',
-    anyLifecycle: 'Any lifecycle',
-    addedBy: 'Added by',
-    anyone: 'Anyone',
-    words: 'Words',
-    wordsHint: 'Titles, descriptions, tags and file names',
-    clear: 'Clear the filters',
-    noMatch: 'No file matches these filters.',
-  },
   columns: {
     number: 'No.',
     title: 'Title',
@@ -90,10 +67,11 @@ export const archiveEn = {
     sha256: 'SHA-256',
     path: 'Where in the package',
   },
-  versionOf: 'Version {k} of {n}',
   sizeKb: '{size} KB',
   sizeMb: '{size} MB',
   outgoingLabels: { payment_request: 'Payment request {n}', change_request: 'CR-{n}', report: 'Report', minutes: 'Minutes', closure_pack: 'Closure pack {n}' },
+  /** At the head of a page that our organisation wrote. */
+  coverKinds: { plan: 'Plan', payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', closure_pack: 'Closure pack' },
 
   file: {
     question: 'Is this the right file, and the latest?',
@@ -225,6 +203,13 @@ export const archiveEn = {
       lessons_unconfirmed: plural({ one: '1 lesson still waits to be confirmed.', other: '{count} lessons still wait to be confirmed.' }),
       drafts_left: plural({ one: '1 draft was never confirmed. It stays a draft, read-only.', other: '{count} drafts were never confirmed. They stay as drafts, read-only.' }),
       items_open: plural({ one: '1 item is still open: hand it on before archiving.', other: '{count} items are still open: hand them on before archiving.' }),
+    },
+    /** More than one of a kind that a line names when there is one. */
+    several: {
+      plan_not_approved: plural({ one: '1 plan was drafted and never approved.', other: '{count} plans were drafted and never approved.' }),
+      acceptance_missing: plural({ one: '1 milestone has no acceptance recorded.', other: '{count} milestones have no acceptance recorded.' }),
+      final_payment_unclaimed: plural({ one: '1 instalment was never requested.', other: '{count} instalments were never requested.' }),
+      signed_copy_missing: plural({ one: '1 document is signed, but its signed copy is not in the archive.', other: '{count} documents are signed, but their signed copies are not in the archive.' }),
     },
     inPlace: {
       contract_missing: 'The contract is in the archive.',

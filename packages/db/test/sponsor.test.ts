@@ -330,6 +330,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     report_comment_readers: each('select * from app.report_comment_readers($1, $2)', reports, [project]),
     report_share_refusals: each('select * from app.report_share_refusals($1)', reports),
     report_by_link: one('select * from app.report_by_link($1)', [REPORTS.token]),
+    report_file_by_link: one('select * from app.report_file_by_link($1)', [REPORTS.token]),
     report_rules_to_sweep: one('select * from app.report_rules_to_sweep()'),
     manages_any_project: one('select app.manages_any_project() as r'),
     valid_recipients: one(`select app.valid_recipients('[{"name": "Omar Saleh", "party": "Sarab Systems"}]') as r`),
@@ -441,6 +442,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_by_link: one('select * from app.pack_by_link($1)', [REPORTS.token]),
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
+    pack_link_holds: one('select * from app.pack_link_holds($1)', [REPORTS.token]),
+    pack_approval: each('select * from app.pack_approval($1)', reports),
     // Step 3g-a: the team channel is not the sponsor's: a no each, no name of who reads it, and nothing found in it.
     reads_team_channel: one('select app.reads_team_channel($1) as r', [project]),
     reads_channel: one('select app.reads_channel($1) as r', [TALK.channel]),

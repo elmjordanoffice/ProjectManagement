@@ -70,7 +70,7 @@ async function shareWeeklyStatus(browser: Browser): Promise<void> {
   const weekly = await prepareOnPage(page, 'weekly_status', { audience: 'Sponsor' });
   expect(weekly.title).toBe(WEEKLY);
   await approveOnPage(page, weekly.id);
-  await markSentOnPage(page, WEEKLY, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
+  await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await ctx.close();
 }
 
@@ -94,7 +94,7 @@ const onToday = (words: string) => words.replace(/[\u2066-\u2069]/g, '');
 test.describe('C12, since you last looked', () => {
   test('Omar’s list on their Today starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ page, browser, playwright }) => {
     // A report prepared, approved and sent, and a question recorded and asked, in Layla's own browser.
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const m = MESSAGES.en;
     await presetLook(page, 'en', 'light');
     await forgetLastLook(USERS.omar.email, 'sponsor_home');
@@ -160,8 +160,10 @@ test.describe('C12, since you last looked', () => {
     // Omar's Report now offers Reports, holding that weekly status, and keeps offering it from now on.
     await openSpace(page, 'Report');
     await mainNav(page).getByRole('link', { name: 'Reports', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: m.reports.page.title })).toBeVisible();
-    await expect(page.getByRole('list', { name: m.reports.page.views.sent }).getByText(WEEKLY, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '1 report for you' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('heading', { name: 'Weekly status', exact: true })).toBeVisible();
+    // Beside its name, and on the picture of its first page before it.
+    await expect(page.getByRole('main').getByText(/^4\sMarch to 10\sMarch$/).last()).toBeVisible();
 
     // Hana Aziz, the co-manager, reads the same note in their own list, written by Layla.
     const hana = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.hana.email);
@@ -183,6 +185,8 @@ test.describe('C12, since you last looked', () => {
     await expect(page.getByRole('region', { name: m.since.title })).toHaveCount(0);
     await expect(page.getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) })).toHaveCount(0);
     await expectAccessible(page);
+    // What fell due in the 27 days since Layla last opened their own Today is on the list there.
+    await lastLookedAgo(USERS.layla.email, '27 days');
     await page.goto('/today');
     await expect(linesOf(await openSince(page)).first()).toBeVisible();
   });

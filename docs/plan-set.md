@@ -103,6 +103,7 @@ Asking for a second opinion runs two things on the current version.
    - why it matters;
    - what usually goes wrong;
    - the fix it suggests;
+   - where one more line would settle it, that line, ready to add. A figure, date or name that no record gives is left blank in it for the manager;
    - the facts it relies on.
 
 The manager answers each point:
@@ -139,7 +140,7 @@ Every answer is kept with the version. Approving with a point still unanswered i
 
 ## 7. Drafts for the kickoff
 
-Once any task has started, the drafts' card and page say so before anything else, "The kick-off was held on 21 January 2027. These drafts are for it." (the day the Schedule's kick-off was done, or no date when it records none), and they never ask for the charter "first": while it is not approved they say "Both are built from the approved charter."
+Once the kick-off was held, the page is a record of it. It says "Held on 21 January" before anything else (the day the Schedule's kick-off was done; "The work has started" when tasks have started and the Schedule has no kick-off, or no day for it), and nothing on it or on Charter and plans asks for more: copying a draft, changing it, having it written and marking the email as sent stand under "More". An email that nobody marked as sent says so in one line. While the Schedule's own kick-off is still ahead the page helps to prepare it, whatever else has started.
 
 From Charter and plans, Deputy drafts two things:
 - the **kickoff deck outline**: slides with their points;

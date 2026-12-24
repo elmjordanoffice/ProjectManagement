@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { alsoReads, paperNamed, paperState } from './outgoingPageWords';
+
+const plain = (s: string) => s.replaceAll('\u00a0', ' ');
+const en = { locale: 'en', today: '2027-03-10' } as const;
+const ar = { locale: 'ar', today: '2027-03-10' } as const;
+
+describe('how far a paper that goes out has come', () => {
+  it('says today in the place of a day', () => {
+    expect(paperState(en, { status: 'approved', approvedOn: '2027-03-10', sentOn: null })).toBe('Approved today');
+    expect(paperState(ar, { status: 'sent', sentOn: '2027-03-10' })).toBe('مرسَل اليوم');
+  });
+  it('names its state as Documents does', () => {
+    expect(plain(paperState(en, { status: 'sent', sentOn: '2027-03-08' }))).toBe('Sent 8 March');
+    expect(paperState(en, { status: 'draft', sentOn: null })).toBe('Draft');
+    expect(paperState(ar, { status: 'cancelled', sentOn: null })).toBe('ملغى');
+  });
+  it('says what came of it once something did', () => {
+    const sent = { status: 'sent', sentOn: '2027-02-01' } as const;
+    expect(plain(paperState(en, { ...sent, outcome: 'paid', outcomeOn: '2027-03-01' }))).toBe('Paid 1 March');
+    expect(plain(paperState(en, { ...sent, outcome: 'signed', outcomeOn: '2026-10-22' }))).toBe('Signed 22 October 2026');
+    expect(plain(paperState(ar, { ...sent, outcome: 'declined', outcomeOn: '2027-03-01' }))).toBe('مرفوض في 1 مارس');
+  });
+});
+
+describe('who else reads it', () => {
+  it('counts one and more', () => {
+    expect(alsoReads('en', ['sponsor'])).toBe('The sponsor reads it here too.');
+    expect(alsoReads('en', ['sponsor', 'team', 'observer'])).toBe('The sponsor, the team and the observers read it here too.');
+    expect(alsoReads('ar', ['sponsor', 'team'])).toBe('ويقرؤه هنا أيضًا: الراعي والفريق.');
+  });
+});
+
+describe('what a paper that goes out is called', () => {
+  it('names a payment request by its number, not by what it asks payment of', () => {
+    const of = { kind: 'payment_request', sequence: 1, title: 'The agreement was signed.' };
+    expect(paperNamed('en', of)).toBe('Payment request 1');
+    expect(paperNamed('ar', of)).toBe('طلب دفعة رقم 1');
+    expect(paperNamed('en', { ...of, kind: 'change_request', title: 'Change request 2' })).toBe('Change request 2');
+  });
+});

@@ -86,6 +86,7 @@ export { ClockClockwiseIcon } from 'phosphor-react-native/src/icons/ClockClockwi
 export { PrinterIcon } from 'phosphor-react-native/src/icons/Printer';
 export { ArrowUUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUUpRight';
 export { PaperclipIcon } from 'phosphor-react-native/src/icons/Paperclip';
+export { ArrowsOutSimpleIcon } from 'phosphor-react-native/src/icons/ArrowsOutSimple';
 export { ArrowsLeftRightIcon } from 'phosphor-react-native/src/icons/ArrowsLeftRight';
 export { FlowArrowIcon } from 'phosphor-react-native/src/icons/FlowArrow';
 export { CheckSquareIcon } from 'phosphor-react-native/src/icons/CheckSquare';

@@ -25,11 +25,10 @@ const PAGE_WIDTH = 1320;
 const ROOM_FOR_PANEL = 1280;
 const PANEL_ROOM = 456;
 
-/** A page made for reading is narrower: a plan with its second opinion beside it, a meeting brief, and a contract. */
+/** A page made for reading is narrower: a meeting brief, and a file kept in the archive. */
 function readingWidth(pathname: string): number {
-  if (pathname.startsWith(`${PAGE_HREF.plans}/`)) return 1240;
   if (pathname.startsWith(`${PAGE_HREF.today}/brief/`)) return 960;
-  if (pathname.startsWith(`${PAGE_HREF.documents}/`) && pathname !== `${PAGE_HREF.documents}/review`) return 1080;
+  if (pathname.startsWith(`${PAGE_HREF.documents}/`)) return 1080;
   return PAGE_WIDTH;
 }
 

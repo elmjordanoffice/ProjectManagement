@@ -25,6 +25,7 @@ export function Loading({ blocks }: LoadingProps) {
   const line = Math.round(letters('lead').lineHeight * 0.62);
   const height = (block: LoadingProps['blocks'][number]) => {
     if (block.kind === 'rows') return block.count * 50 * scale + (block.count - 1) * 12;
+    if (block.kind === 'words') return block.count * (LINES.length * 26 * scale + 22) - 22 + 12;
     if (block.kind === 'drawing') return block.height;
     return { large: line * 2 + 12, title: 12, button: layout === 'phone' ? 50 : 44 }[block.kind];
   };
@@ -44,6 +45,8 @@ export function Loading({ blocks }: LoadingProps) {
   );
 }
 
+/** A paragraph's lines: the last one ends early. */
+const LINES: readonly DimensionValue[] = ['96%', '100%', '58%'];
 const ROWS: readonly DimensionValue[] = ['62%', '48%', '70%', '55%'];
 
 function Blocks({ of: block, line, height }: { of: LoadingProps['blocks'][number]; line: number; height: number }) {
@@ -63,6 +66,21 @@ function Blocks({ of: block, line, height }: { of: LoadingProps['blocks'][number
         <Bar width={ROWS[i % ROWS.length]!} height={12} />
       </View>
     ));
+  }
+  if (block.kind === 'words') {
+    return (
+      <View style={{ height, gap: 22, paddingTop: 12 }}>
+        {Array.from({ length: block.count }, (_, i) => (
+          <View key={i}>
+            {LINES.map((width) => (
+              <View key={String(width)} style={{ height: 26 * scale, justifyContent: 'center' }}>
+                <Bar width={width} height={12} />
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    );
   }
   if (block.kind === 'title') return <Bar width="44%" height={height} />;
   if (block.kind === 'button') return <Bar width={168 * scale} height={height} round={corners.full} />;

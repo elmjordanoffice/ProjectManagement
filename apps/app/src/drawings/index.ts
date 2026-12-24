@@ -6,3 +6,4 @@ export * from './chain';
 export * from './slip';
 export * from './money';
 export * from './benefit';
+export * from './terms';

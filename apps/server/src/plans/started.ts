@@ -9,8 +9,9 @@ import { doneDays } from '../status/doneDays';
 const KICKOFF = '(kick[ -]?off|انطلاق)';
 
 /**
- * Null until any task has started. `on` is the day the Schedule's kick-off milestone was done, the first
- * when there are two; null when the Schedule has none or records no day for it, and no other date is given.
+ * Null while the kick-off is still ahead: until any task has started, and while the Schedule has a kick-off that
+ * isn't done. `on` is the day the Schedule's kick-off milestone was done, the first when there are two; null when the
+ * Schedule has none or records no day for it, and no other date is given.
  */
 export async function startedOf(tx: Tx, projectId: string): Promise<{ on: string | null } | null> {
   const row = (
@@ -20,7 +21,9 @@ export async function startedOf(tx: Tx, projectId: string): Promise<{ on: string
     )
   ).rows[0]!;
   if (!row.started) return null;
-  const done = row.kickoffs?.length ? await doneDays(tx, projectId) : new Map<string, string | null>();
-  const days = (row.kickoffs ?? []).flatMap((id) => done.get(id) ?? []).sort();
+  const kickoffs = row.kickoffs ?? [];
+  const done = kickoffs.length ? await doneDays(tx, projectId) : new Map<string, string | null>();
+  if (kickoffs.length && !kickoffs.some((id) => done.has(id))) return null;
+  const days = kickoffs.flatMap((id) => done.get(id) ?? []).sort();
   return { on: days[0] ?? null };
 }

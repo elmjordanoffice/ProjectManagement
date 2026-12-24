@@ -182,11 +182,13 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
 test('TA4: a date gone by stands under its own heading, and Coming up starts today', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/contract?view=dates');
   const { passed, coming_up: coming } = en.dates.groups;
-  const gone = page.getByRole('region', { name: passed });
+  await page.getByRole('button', { name: 'Show as a list' }).click();
+  const dates = page.getByRole('dialog', { name: 'Dates in the contract' });
+  const gone = dates.getByRole('list', { name: passed });
   await expect(gone).toContainText('Solution design accepted');
-  await expect(gone).toContainText('Sunday, 7 March 2027');
-  await expect(page.getByRole('region', { name: coming })).toContainText('Integration complete');
-  await expect(page.getByRole('region', { name: coming })).not.toContainText(/March 2027|Solution design accepted/);
+  await expect(gone).toContainText(/7\sMar/);
+  await expect(dates.getByRole('list', { name: coming })).toContainText('Integration complete');
+  await expect(dates.getByRole('list', { name: coming })).not.toContainText(/\sMar(ch)?\b|Solution design accepted/);
 
   await page.goto('/plan');
   const things = page.getByTestId('plan-things');

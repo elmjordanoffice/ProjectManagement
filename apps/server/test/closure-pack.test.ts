@@ -14,7 +14,7 @@ import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readXlsx } from '@almodeer/documents';
 import { ClosurePackContent } from '@almodeer/domain';
-import { layoutPack, packExportDoc } from '../src/closure/layout';
+import { layoutPack, packExportDoc, packSheet } from '../src/closure/layout';
 import { LocalEncryptedStore } from '../src/files';
 import { code, message, whileReading } from './helpers';
 import { playedQamarLab, type PlayedQlr } from './qamar-lab-setup';
@@ -97,6 +97,19 @@ describe('the document, from records (gate item 3)', () => {
     expect(lines(v, 'delivered').lines[0]!.record).toEqual({ kind: 'task', id: p.qlr.tasks.goLive });
   });
 
+  it('gives the page the same records whole: what part of the fee each request is and its clause, whose signed copy isn’t kept, and who signs for us', async () => {
+    const { sheet } = await managerView();
+    expect(sheet.milestones).toMatchObject([{ name: 'Go-live', dueOn: '2026-09-30', clause: 'Clause 4.3', done: true, doneOn: '2026-10-28', acceptance: { how: 'app', on: '2026-11-03', by: 'Salma Rahman' } }]);
+    expect(sheet.payments).toMatchObject([
+      { number: 1, percentage: 30, clause: expect.stringMatching(/8/), amountMinor: '36000000', sentOn: '2026-03-15', paidOn: null, out: null },
+      { number: 2, percentage: 70, clause: expect.stringMatching(/8/), amountMinor: '84000000', sentOn: '2026-11-10', paidOn: null, out: null },
+    ]);
+    expect(sheet.open).toEqual([]);
+    expect(sheet.items.flatMap((i) => (i.copyHeld === null ? [] : [[i.label, i.copyHeld]]))).toEqual([['1', true], ['2', false]]);
+    // Hana has no role of their own on this project, so the certificate calls them what they are to it: the project manager.
+    expect(sheet.manager).toEqual({ name: 'Hana Aziz', role: null });
+  });
+
   it('holds no quote from the contract, only clause numbers, and no register entry not marked safe to share outside', async () => {
     const content = (await p.owner.query('select content from outgoing where id = $1', [pack])).rows[0].content;
     const text = JSON.stringify(content);
@@ -117,11 +130,16 @@ describe('the document, from records (gate item 3)', () => {
       const party = layoutPack(without, locale, { outside: true, draft: false });
       expect(party.sections.map((s) => s.key)).toEqual(['summary', 'delivered', 'handed', 'certificate']);
       // Numbered with no gap, which would say that something was taken out.
-      expect(party.sections.at(-1)!.heading).toMatch(/^4\. /);
+      expect(party.sections.map((s) => s.heading.slice(0, 2))).toEqual([expect.not.stringMatching(/\d/), '1.', '2.', '3.']);
       const exported = packExportDoc(without, locale);
       expect(exported.sections.map((s) => s.heading)).toEqual(party.sections.map((s) => s.heading));
-      expect(JSON.stringify([party, exported])).not.toMatch(/Nothing is still open|No payment request was sent|لا شيء مفتوح|لم يُرسَل طلب دفعة|by fax|section 6|القسم 6/);
+      expect(JSON.stringify([party, exported])).not.toMatch(/Nothing is still open|No payment request was sent|لا شيء مفتوح|لم يُرسَل طلب دفعة|by fax/);
     }
+    // The sheet that the app draws leaves out the same, and says nothing of who took it out.
+    const outside = packSheet(without, { outside: true });
+    expect([outside.payments, outside.open]).toEqual([null, null]);
+    expect(JSON.stringify(outside)).not.toMatch(/by fax/);
+    expect(packSheet(without, { outside: false }).open).toEqual([{ ...item, out: 'Hana Aziz' }]);
     // The managers see the lines they took out, and that the section is not in the pack.
     const mine = layoutPack(without, 'en', { outside: false, draft: true });
     expect(mine.sections.filter((s) => s.takenOut).map((s) => [s.key, s.empty, s.lines.map((x) => x.removedBy)])).toEqual([
@@ -279,7 +297,13 @@ describe('sending and reading (gate item 8)', () => {
     expect(sent.others.map((o) => [o.kind, o.title])).toEqual([['closure_pack', 'Closure pack 1 to Qamar Health Cluster']]);
     const v = await get('salma');
     if (v.view !== 'shared') throw new Error('Salma reads the sent pack');
+    // Her own name and role stand on the certificate before she answers; which files were new to her stays ours.
+    expect([v.me, v.answer]).toEqual([{ name: 'Salma Rahman', role: 'Director of digital health' }, null]);
+    expect([v.sheet.items.length, v.sheet.items.some((i) => i.flagged)]).toEqual([9, false]);
     expect([v.items.length, v.canAnswer, v.isParty]).toEqual([9, true, true]);
+    // The foot of her sheet says who approved it, as the managers' does, and each file on it has its own copy to take.
+    expect([v.approvedBy, v.approvedOn]).toEqual(['Hana Aziz', '2027-03-10']);
+    expect(v.items.map((i) => i.record).sort()).toEqual(v.sheet.items.map((i) => i.id).sort());
     const photo = v.items.find((i) => i.description === 'The results screen at the first clinic on go-live day.')!;
     const res = await fetchPath(photo.url);
     expect(res.status).toBe(200);
@@ -291,7 +315,7 @@ describe('sending and reading (gate item 8)', () => {
   });
 
   it('lets Omar, the sponsor ticked, read it, and Yousef see nothing of it', async () => {
-    expect((await get('omar')).view).toBe('shared');
+    expect(await get('omar')).toMatchObject({ view: 'shared', me: null, canAnswer: false });
     expect(code(await get('yousef').catch((e: unknown) => e))).toBe('NOT_FOUND');
     expect((await p.api('yousef').reports.list.query({ projectId: p.qlr.project, view: 'sent' })).others).toEqual([]);
   });
@@ -300,9 +324,15 @@ describe('sending and reading (gate item 8)', () => {
 describe('the answer (gate item 9, first run)', () => {
   it('records Salma’s acceptance on 15 March 2027 and meets closing’s handover from it', async () => {
     p.day('2027-03-15');
-    await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: null });
+    await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack, accept: true, reason: 'The Arabic user guide follows in April.' });
     const v = await managerView();
-    expect([v.state, v.answer]).toEqual(['accepted', { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', via: 'app', reason: null }]);
+    const answer = { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', role: 'Director of digital health', via: 'app', reason: 'The Arabic user guide follows in April.' };
+    expect([v.state, v.answer]).toEqual(['accepted', answer]);
+    // The file that is taken from now on says so on its certificate.
+    const content = ClosurePackContent.parse((await p.owner.query('select content from outgoing where id = $1', [pack])).rows[0].content);
+    const certificate = JSON.stringify(packExportDoc(content, 'en', v.answer).sections.at(-1));
+    for (const said of ['Exceptions: The Arabic user guide follows in April.', 'Name: Salma Rahman', 'Role: Director of digital health', 'Accepted: in Almodeer, 15 March 2027', 'Role: Project manager']) expect(certificate).toContain(said);
+    expect(certificate).not.toMatch(/Please answer/);
     // The photo's page says how far the pack got.
     expect((await p.api('hana').archive.file.query({ id: p.qlr.files.photo })).packs).toEqual([
       { id: pack, number: 1, party: 'Qamar Health Cluster', state: 'accepted', sentOn: v.sentOn, answeredOn: '2027-03-15' },
@@ -310,7 +340,7 @@ describe('the answer (gate item 9, first run)', () => {
     // Salma's own page says what the managers' says: accepted in the app, and by whom.
     const own = await get('salma');
     if (own.view !== 'shared') throw new Error('Salma reads the sent pack');
-    expect([own.state, own.outcome]).toEqual(['accepted', { outcome: 'signed', on: '2027-03-15', by: 'Salma Rahman', reason: null }]);
+    expect([own.state, own.answer]).toEqual(['accepted', answer]);
     const readiness = await p.api('hana').readiness.get.query({ projectId: p.qlr.project });
     if (!readiness.visible) throw new Error('Hana reads readiness');
     const handover = readiness.lists.find((l) => l.stage === 'closing')!.items.find((i) => i.key === 'handover')!;

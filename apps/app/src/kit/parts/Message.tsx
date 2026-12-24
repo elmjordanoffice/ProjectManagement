@@ -31,11 +31,11 @@ export function MessageButton({ name, step, as, wide, small, onDraft, onRead, on
         {words}
       </Act>
     ) : as === 'go' ? (
-      <Go onPress={press} wide={wide} waiting={waiting} landing={place}>
+      <Go onPress={press} wide={wide} small={small} waiting={waiting} landing={place}>
         {words}
       </Go>
     ) : (
-      <Second onPress={press} wide={wide} waiting={waiting} landing={place}>
+      <Second onPress={press} wide={wide} small={small} waiting={waiting} landing={place}>
         {words}
       </Second>
     );

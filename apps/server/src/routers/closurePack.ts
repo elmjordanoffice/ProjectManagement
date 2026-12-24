@@ -16,16 +16,17 @@
 import { randomBytes } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
-import { sql, type Tx } from '@almodeer/db';
+import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { ClosurePackContent, dayOnCalendar, isIsoDate, PACK_LINK_DAYS, PackReasonSchema, packFlags, packLive, packMilestoneDone, SHARE_ROLES, type PackItem, type RoleRefusal } from '@almodeer/domain';
 import { packTitle, type Locale } from '@almodeer/i18n';
 import { requireManager, requireProjectManager } from '../access';
+import { coversOfPack } from '../archive/covers';
 import { orgProcedure, publicProcedure, router } from '../trpc';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { draftingLetter, letterFailed, queueHandoverLetter } from '../closure/jobs';
-import { layoutPack } from '../closure/layout';
+import { layoutPack, packSheet } from '../closure/layout';
 import { signLinkFile, signLinkItem, signPackage, signPackFile, signPackItem } from '../closure/routes';
 import {
   composeContent,
@@ -41,6 +42,9 @@ import {
   setPackItems,
   stateOf,
   writeContent,
+  ownAnswer,
+  sharedAnswer,
+  sharedApproval,
   type PackLanguage,
   type PackRow,
 } from '../closure/store';
@@ -145,11 +149,6 @@ function onCalendar(day: string | null, timeZone: string, today: string): string
   return day ? dayOnCalendar(day, todayIn(timeZone), today) : null;
 }
 
-/** The answer's own words: accepted in the app by a person, signed on paper, or returned with the party's reason. */
-function answerOf(pack: Pick<PackRow, 'outcome' | 'outcome_on' | 'outcome_by_name' | 'answer_via' | 'answer_reason'>) {
-  if (!pack.outcome || !pack.outcome_on) return null;
-  return { outcome: pack.outcome, on: pack.outcome_on, by: pack.outcome_by_name, via: pack.answer_via, reason: pack.answer_reason };
-}
 
 /** Composes and writes a draft's content again, keeping what the managers chose. */
 async function rewrite(tx: Tx, pack: PackRow, ctx: { userId: string; config: { ALMODEER_TODAY?: string } }): Promise<number> {
@@ -210,8 +209,8 @@ export const closurePackRouter = router({
    * state and its history; anyone a sent pack is shared with gets the document as it was sent, its items to
    * download through it, and, for the party's representatives, the answer while it is open.
    */
-  get: orgProcedure.input(projectInput.extend({ id: z.uuid() })).query(({ ctx, input }) =>
-    ctx.run(async (tx) => {
+  get: orgProcedure.input(projectInput.extend({ id: z.uuid() })).query(async ({ ctx, input }) => {
+    const { approver, ...page } = await ctx.run(async (tx) => {
       const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       const isArchived = await archived(tx, input.projectId);
       if (!(await manages(tx, input.projectId))) {
@@ -221,21 +220,35 @@ export const closurePackRouter = router({
         const items = await packItemRows(tx, shared.id);
         const party = (await tx.execute<{ party: string | null }>(sql`select app.guest_party(${input.projectId}) as party`)).rows[0]?.party ?? null;
         const isParty = party === shared.to_party_id;
-        const answer = (await tx.execute<{ via: 'app' | 'paper'; by_name: string | null; reason: string | null }>(sql`select via, by_name, reason from app.pack_answer(${shared.id})`)).rows[0] ?? null;
+        const answer = await sharedAnswer(tx, shared);
+        const approval = await sharedApproval(tx, shared.id);
+        const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
+        // Whoever answers for the party sees their own name on the certificate before they do.
+        const me = isParty
+          ? ((await tx.execute<{ name: string; role: string | null }>(sql`select u.name, (select pe.role_title from project_member pm join person pe on pe.id = pm.person_id where pm.project_id = ${input.projectId} and pm.user_id = u.id) as role from app_user u where u.id = app.user_id()`)).rows[0] ?? null)
+          : null;
         return {
           view: 'shared' as const,
+          approver: items[0] ? ((await tx.execute<{ approver: string | null }>(sql`select approver from app.pack_item_access(${shared.id}, ${items[0].id})`)).rows[0]?.approver ?? null) : null,
+          covers: {} as Covers,
           id: shared.id,
           number: shared.content.number,
           party: shared.content.party.name,
           organisation: shared.content.organisation,
           language: shared.language,
           state: shared.outcome === 'declined' ? ('returned' as const) : shared.outcome === 'signed' ? (answer?.via === 'app' ? ('accepted' as const) : ('signed' as const)) : ('sent' as const),
+          approvedBy: approval?.by ?? null,
+          approvedOn: onCalendar(approval?.on ?? null, clock.timeZone, today),
           sentOn: shared.sent_on,
           answerBy: shared.content.answerBy,
-          outcome: shared.outcome ? { outcome: shared.outcome, on: shared.outcome_on, by: answer?.by_name ?? null, reason: answer?.reason ?? null } : null,
+          answer,
+          me,
+          sheet: packSheet(shared.content, { outside: true }),
           documents: languagesOf(shared.language).map((l) => layoutPack(shared.content, l, { outside: true, draft: false })),
           items: items.map((i) => ({
             id: i.id,
+            /** The file on the sheet that it is a copy of. */
+            record: i.item_id,
             type: i.item_type,
             title: i.title,
             description: i.description,
@@ -267,6 +280,9 @@ export const closurePackRouter = router({
       const flags = packFlags(pack.content);
       return {
         view: 'manager' as const,
+        approver: null,
+        /** The first words of each file it holds, as the sheet draws them. */
+        covers: await coversOfPack(tx, pack.project_id, pack.content.items, false),
         id: pack.id,
         number: pack.number,
         party: pack.party_name,
@@ -290,11 +306,12 @@ export const closurePackRouter = router({
         sentOn: pack.sent_on,
         recipients: pack.recipients ?? [],
         sharedWith: pack.shared_with_roles,
-        answer: answerOf(pack),
+        answer: ownAnswer(pack),
         signedCopy: pack.signed_copy,
         preparedOn: pack.content.preparedOn,
         preparedBy: pack.content.preparedBy,
         preparedFrom: pack.prepared_from_number,
+        sheet: packSheet(pack.content, { outside: false }),
         documents: languagesOf(pack.language).map((l) => layoutPack(pack.content, l, { outside: false, draft })),
         // A change request's document opens its request's page, the managers' home for it.
         changeRequests: Object.fromEntries(
@@ -323,8 +340,11 @@ export const closurePackRouter = router({
           attachCopy: pm && state === 'signed' && !pack.signed_copy && !isArchived,
         },
       };
-    }),
-  ),
+    });
+    // Whoever the pack is given to sees its files as whoever approved it hands them over, on their covers as in the files themselves.
+    if (page.view === 'shared' && approver) return { ...page, covers: await handedCovers(ctx.db, { userId: approver, orgId: ctx.orgId }, input.projectId, page.sheet.items) };
+    return page;
+  }),
 
   /** "What goes in" (section 4.2): the archive's index for the party, what code proposes, and what the pack holds. */
   offers: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) =>
@@ -413,7 +433,7 @@ export const closurePackRouter = router({
   ),
 
   /**
-   * A confirmed register entry added to "Still open and handed on" by a manager; one not marked safe to share
+   * A confirmed register entry added to "Still open" by a manager; one not marked safe to share
    * outside is flagged, and goes only when included on purpose (section 4.3).
    */
   includeEntry: orgProcedure.input(rowInput.extend({ entryId: z.uuid() })).mutation(({ ctx, input }) =>
@@ -708,24 +728,24 @@ export const closurePackRouter = router({
       }),
     ),
 
-  /** The project manager records an answer that came on paper: signed on a day, or returned with the party's reason (section 4.8). */
+  /** The project manager records an answer that came on paper: signed on a day, with its exceptions if it has any, or returned with the party's reason (section 4.8). */
   recordAnswer: orgProcedure.input(rowInput.extend({ signed: z.boolean(), on: isoDate, reason: PackReasonSchema.nullable() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const pack = await mustReadPack(tx, input.id);
       await requireProjectManager(tx, pack.project_id);
       if (!input.signed && !input.reason) throw bad('reasonNeeded');
       const version = (
-        await tx.execute<{ v: number }>(sql`select app.record_pack_answer(${pack.id}, ${input.version}, ${input.signed}, ${input.on}::date, ${input.signed ? null : input.reason}) as v`)
+        await tx.execute<{ v: number }>(sql`select app.record_pack_answer(${pack.id}, ${input.version}, ${input.signed}, ${input.on}::date, ${input.reason}) as v`)
       ).rows[0]!.v;
       return { version };
     }),
   ),
 
-  /** The party's own answer in the app: "Accept the handover", or "Return it with comments" with a reason (E114). */
+  /** The party's own answer in the app: accepted, with its exceptions if there are any, or returned with a reason (E114). */
   answer: orgProcedure.input(projectInput.extend({ id: z.uuid(), accept: z.boolean(), reason: PackReasonSchema.nullable() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       if (!input.accept && !input.reason) throw bad('reasonNeeded');
-      await tx.execute(sql`select app.answer_closure_pack(${input.id}, ${input.accept}, ${input.accept ? null : input.reason})`);
+      await tx.execute(sql`select app.answer_closure_pack(${input.id}, ${input.accept}, ${input.reason})`);
       return { ok: true as const };
     }),
   ),
@@ -734,15 +754,16 @@ export const closurePackRouter = router({
    * The pack link's page, /p/[token], which needs no session (section 4.6): the approved pack it serves, its
    * document in its languages, and the pack's PDF and each item to download through a link signed for five
    * minutes. Opening counts, so it is a mutation, asked once by the page. A link that no longer serves gives
-   * the organisation's name at most.
+   * the organisation's name at most. The pack's id is where one of the party's own people signs in to answer.
    */
   openLink: publicProcedure.input(z.object({ token: z.string().max(100) })).mutation(async ({ ctx, input }) => {
     const unavailable = (organisation: string | null) => ({ available: false as const, organisation });
     if (!/^[A-Za-z0-9_-]{43}$/.test(input.token)) return unavailable(null);
     // A transaction acting for no one: the link is the only key, and app.pack_by_link the only door.
-    const row = await ctx.db.transaction(async (tx) => {
+    const { row, held } = await ctx.db.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
-      return (
+      const held = await linkHolds(tx, input.token);
+      const row = (
         await tx.execute<{
           available: boolean;
           org_name: string | null;
@@ -761,17 +782,20 @@ export const closurePackRouter = router({
               from app.pack_by_link(${input.token})`,
         )
       ).rows[0];
+      return { row, held };
     });
     if (!row) return unavailable(null);
-    if (!row.available || !row.language || !row.approved_on || !row.expires_on || !row.items || !row.time_zone) return unavailable(row.org_name);
+    if (!held || !row.available || !row.language || !row.approved_on || !row.expires_on || !row.items || !row.time_zone) return unavailable(row.org_name);
     const content = ClosurePackContent.parse(row.content);
     // The days on the project's calendar, as its managers' pages give them.
     const realToday = todayIn(row.time_zone);
     const today = todayIn(row.time_zone, ctx.config.ALMODEER_TODAY);
     const languages: PackLanguage[] = row.language === 'both' ? ['en', 'ar', 'both'] : [row.language];
     const itemLanguage: PackLanguage = row.language === 'ar' ? 'ar' : 'en';
+    const sheet = packSheet(content, { outside: true });
     return {
       available: true as const,
+      id: held.pack_id,
       organisation: row.org_name ?? '',
       project: row.project_name ?? '',
       party: row.party_name ?? '',
@@ -780,12 +804,42 @@ export const closurePackRouter = router({
       // On a clock pinned for development and tests, the days read as given on the pinned calendar.
       approvedOn: dayOnCalendar(row.approved_on, realToday, today),
       expiresOn: dayOnCalendar(row.expires_on, realToday, today),
+      today,
+      sheet,
+      covers: held.approver ? await handedCovers(ctx.db, { userId: held.approver, orgId: held.org_id }, held.project_id, sheet.items) : {},
       documents: languagesOf(row.language).map((l) => layoutPack(content, l, { outside: true, draft: false })),
       files: languages.map((l) => ({ language: l, url: signLinkFile(ctx.config, input.token, l) })),
-      items: row.items.map((i) => ({ ...i, url: signLinkItem(ctx.config, input.token, { id: i.id, kind: i.kind }, itemLanguage) })),
+      items: row.items.map((i) => ({ ...i, record: held.items[i.id]?.record ?? null, url: signLinkItem(ctx.config, input.token, { id: i.id, kind: i.kind }, itemLanguage) })),
     };
   }),
+
+  /** A fresh address, good for five minutes, for the pack's own file or one of its items; null once the link serves nothing. */
+  linkFile: publicProcedure.input(z.object({ token: z.string().max(100), language: languageInput, item: z.uuid().nullable() })).mutation(async ({ ctx, input }) => {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(input.token)) return null;
+    const held = await ctx.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
+      return linkHolds(tx, input.token);
+    });
+    if (!held || !(held.language === 'both' || held.language === input.language)) return null;
+    if (input.item === null) return { url: signLinkFile(ctx.config, input.token, input.language) };
+    const item = held.items[input.item];
+    return item ? { url: signLinkItem(ctx.config, input.token, { id: input.item, kind: item.kind }, input.language) } : null;
+  }),
 });
+
+/** The pack that a live link serves, what each of its items is and who approved it, without counting anything. */
+async function linkHolds(tx: Tx, token: string) {
+  return (
+    await tx.execute<{ org_id: string; project_id: string; pack_id: string; language: PackLanguage; items: Record<string, { kind: string; record: string }>; approver: string | null }>(
+      sql`select org_id, project_id, pack_id, language::text as language, items, approver from app.pack_link_holds(${token})`,
+    )
+  ).rows[0];
+}
+
+type Covers = Awaited<ReturnType<typeof coversOfPack>>;
+/** The covers of what a pack hands over, read as whoever approved it. */
+const handedCovers = (db: Db, approver: { userId: string; orgId: string }, projectId: string, items: Parameters<typeof coversOfPack>[2]): Promise<Covers> =>
+  withContext(db, approver, (tx) => coversOfPack(tx, projectId, items, true));
 
 /**
  * Prepares a pack in the caller's transaction: the database numbers it, asks the answer 10 working days

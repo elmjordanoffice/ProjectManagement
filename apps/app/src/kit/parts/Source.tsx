@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, type TextStyle, type ViewStyle } from 'react-native';
 import { isolate, partsWords } from '@almodeer/i18n';
 import { domProps, isWeb, web } from '../../ui/web';
+import type { Source } from '../hand';
 import { useLook } from '../look';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
@@ -16,21 +17,33 @@ export function Sources({ card, children }: SourcesProps) {
   return <Cards.Provider value={card}>{children}</Cards.Provider>;
 }
 
-/** Where the words just before it stand, a press away from the document's own. It stands inside a sentence. */
-export function SourceLink({ source, after }: SourceLinkProps) {
-  const { c } = useLook();
+/** A source that is pressed: what is pressed, whether its card is open, and the card, held where the press was. */
+function useCardOf(source: Source) {
   const card = useContext(Cards);
-  if (!card) throw new Error('SourceLink outside Sources');
+  if (!card) throw new Error('A source outside Sources');
   const [open, setOpen] = useState(false);
   const node = useRef<TargetNode>(null);
   const close = useCallback(() => setOpen(false), []);
+  return { node, open, turn: () => setOpen(!open), opened: open ? <AnchorProvider value={node}>{card({ source, onClose: close })}</AnchorProvider> : null };
+}
+
+/** How words are set that open their source. */
+export function useSourceLine(): TextStyle {
+  const { c } = useLook();
+  return isWeb ? { borderBottomWidth: 1.5, borderStyle: 'dotted', borderColor: c.control } : { textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: c.control };
+}
+
+/** Where the words just before it stand, a press away from the document's own. It stands inside a sentence. */
+export function SourceLink({ source, after, short }: SourceLinkProps & { /** What it shows in a margin, where its place says the rest: "4.3". */ short?: string | undefined }) {
+  const { node, open, turn, opened } = useCardOf(source);
+  const line = useSourceLine();
   const link = (
     <Target
       ref={node}
-      to={{ onPress: () => setOpen(!open) }}
+      to={{ onPress: turn }}
       aria-expanded={open}
       hitSlop={{ top: 13, bottom: 13 }}
-      {...domProps({ 'aria-haspopup': 'dialog' })}
+      {...domProps({ 'aria-haspopup': 'dialog', ...(short ? { 'aria-label': source.label } : {}) })}
       // Above the row it may stand in, which is pressed as a whole.
       style={{ borderRadius: 6, zIndex: 2 }}
     >
@@ -38,8 +51,8 @@ export function SourceLink({ source, after }: SourceLinkProps) {
         <>
           {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
           <View style={{ position: 'absolute', top: -13, bottom: -13, start: -4, end: -4 }} />
-          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={isWeb ? { borderBottomWidth: 1.5, borderStyle: 'dotted', borderColor: c.control } : { textDecorationLine: 'underline', textDecorationStyle: 'dotted', textDecorationColor: c.control }}>
-            {source.label}
+          <Words as="small" tone={hovered ? 'ink' : 'mute'} piece style={line}>
+            {short ?? source.label}
           </Words>
         </>
       )}
@@ -55,7 +68,20 @@ export function SourceLink({ source, after }: SourceLinkProps) {
       ) : (
         link
       )}
-      {open ? <AnchorProvider value={node}>{card({ source, onClose: close })}</AnchorProvider> : null}
+      {opened}
+    </>
+  );
+}
+
+/** The same press over words of a drawing, which are set by it (`useSourceLine`) and can't be pressed themselves. It takes the place it is given. */
+export function SourceSpot({ source, said, style }: { source: Source; /** What the drawing shows there, then its source. */ said: string; style: ViewStyle }) {
+  const { node, open, turn, opened } = useCardOf(source);
+  return (
+    <>
+      <Target ref={node} to={{ onPress: turn }} aria-label={said} aria-expanded={open} {...domProps({ 'aria-haspopup': 'dialog' })} style={[{ borderRadius: 6 }, style]}>
+        {null}
+      </Target>
+      {opened}
     </>
   );
 }

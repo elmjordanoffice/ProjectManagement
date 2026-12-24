@@ -55,7 +55,24 @@ const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard:
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
 /** The stories that are a whole page of tiles, each with its lead tile. A page made of tiles adds its own. */
-const TILE_PAGES = ['look-today/page', 'look-today/long', 'p3-run/late', 'p3-run/long', 'p3-run/member', 'p3-run/sponsor', 'p3-run/unheard', 'p3-run/none', 'p5-budget/budget', 'p5-budget/many', 'p5-budget/behind', 'p5-budget/none', 'p5-health/health', 'p5-health/one', 'p5-health/empty', 'p5-stages/start', 'p5-stages/ready', 'p5-stages/closing', 'p5-stages/lead-mark', 'p5-benefits/due', 'p5-benefits/drafts', 'p5-benefits/empty', 'p5-benefits/gaps', 'p5-benefit/due', 'p5-benefit/unset', 'p5-benefit/met', 'p5-portfolio/risk', 'p5-portfolio/many', 'p5-portfolio/empty', 'p5-project/risk', 'p5-project/unmanaged'];
+const TILE_PAGES = [
+  ...['look-today/page', 'look-today/long'],
+  ...['p3-run/late', 'p3-run/long', 'p3-run/member', 'p3-run/sponsor', 'p3-run/unheard', 'p3-run/none'],
+  ...['p5-budget/budget', 'p5-budget/many', 'p5-budget/behind', 'p5-budget/none'],
+  ...['p5-health/health', 'p5-health/one', 'p5-health/empty'],
+  ...['p5-stages/start', 'p5-stages/ready', 'p5-stages/closing', 'p5-stages/lead-mark'],
+  ...['p5-benefits/due', 'p5-benefits/drafts', 'p5-benefits/empty', 'p5-benefits/gaps'],
+  ...['p5-benefit/due', 'p5-benefit/unset', 'p5-benefit/met'],
+  ...['p5-portfolio/risk', 'p5-portfolio/many', 'p5-portfolio/empty'],
+  ...['p5-project/risk', 'p5-project/unmanaged'],
+  ...['p4-reports/waiting', 'p4-reports/next', 'p4-reports/late'],
+  ...['p4-contract/points', 'p4-contract/asks'],
+  ...['p4-facts/toCheck'],
+  ...['p4-documents/missing', 'p4-documents/found'],
+  ...['p4-plans/drafts', 'p4-plans/ready'],
+  ...['p4-knowledge/offered'],
+  ...['p4-archive/one'],
+];
 /** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
 const SAFARI = [
   { width: 390, height: 664 },
@@ -436,6 +453,52 @@ const checks: Check[] = [
         if (((await cell.textContent()) ?? '').trim() !== holds) return `after ${key} the cell holds "${await cell.textContent()}"`;
       }
       return null;
+    },
+  },
+  {
+    name: 'knowledge: its field keeps the keyboard while the page becomes what was found, and when it is emptied',
+    story: 'p4-knowledge/offered',
+    width: 1440,
+    run: async (page) => {
+      const field = page.getByRole('searchbox').or(page.getByRole('main').getByRole('textbox')).first();
+      await field.click();
+      const before = await focused(page);
+      await page.keyboard.type('hosting', { delay: 20 });
+      await page.waitForTimeout(400);
+      const found = await focused(page);
+      if (found.tag !== 'INPUT') return `while it looks, the keyboard is on ${found.tag} "${found.name}"`;
+      if ((await page.locator('h1, [role=heading][aria-level="1"]').count()) !== 1) return 'what was found has no heading of its own';
+      const top = await standsAt(page);
+      if (top === null || top < 0 || top > HEIGHT) return `the field stands at ${top}`;
+      for (let i = 0; i < 'hosting'.length; i++) await page.keyboard.press('Backspace');
+      await page.waitForTimeout(400);
+      const after = await focused(page);
+      return after.tag === 'INPUT' && after.name === before.name ? null : `once emptied, the keyboard is on ${after.tag} "${after.name}"`;
+    },
+  },
+  {
+    name: 'contract: each date that is answered brings the next one and puts the keyboard on its title, and the last says what was kept',
+    story: 'p4-contract/noReader',
+    width: 1440,
+    run: async (page, lang) => {
+      await listen(page);
+      await page.getByRole('button', { name: pick(lang, 'Go through the dates', 'مراجعة المواعيد') }).click();
+      const panel = page.getByRole('dialog');
+      const title = () => panel.locator('h1, h2, [role=heading]').first().textContent();
+      await panel.getByRole('radio', { name: pick(lang, 'A milestone', 'مَعلَم') }).click();
+      const seen = new Set<string>();
+      for (let i = 0; i < 10; i++) {
+        const now = asWritten((await title()) ?? '');
+        if (seen.has(now)) return `"${now}" was asked twice`;
+        seen.add(now);
+        await panel.getByRole('button', { name: i ? pick(lang, 'Not one of ours', 'لا يخص المشروع') : pick(lang, 'Keep this date', 'الاحتفاظ بهذا الموعد') }).click();
+        if (i < 9) await page.waitForFunction((was) => !document.querySelector('[role=dialog]')?.textContent?.includes(was), pick(lang, `Date ${i + 1} of 10`, `الموعد ${i + 1} من 10`), { timeout: 3000 });
+        const on = await focused(page);
+        if (i < 9 && !(await panel.evaluate((el) => el.contains(document.activeElement)))) return `after the date ${i + 1} the keyboard is outside, on ${on.tag} "${on.name}"`;
+      }
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      const told = await heard(page);
+      return told.includes(pick(lang, '1 date kept', 'حُفظ موعد واحد')) ? null : `what was kept isn’t told: ${told || 'silence'}`;
     },
   },
   {

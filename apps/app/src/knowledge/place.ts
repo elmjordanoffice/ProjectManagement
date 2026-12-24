@@ -5,3 +5,6 @@ export const KNOWLEDGE_HOME = '/knowledge';
 export function inKnowledge(pathname: string): boolean {
   return pathname === KNOWLEDGE_HOME || pathname.startsWith(`${KNOWLEDGE_HOME}/`);
 }
+
+/** Asks for every lesson of the organisation: Knowledge finds and narrows among them itself. */
+export const EVERY_LESSON = { words: null, tag: null, client: null, approach: null };

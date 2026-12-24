@@ -48,6 +48,8 @@ export interface WordsProps {
   ref?: Ref<TextNode>;
   id?: string;
   hidden?: boolean;
+  /** The lines as one of the apps has set them. A page can ask where its words stand. */
+  onTextLayout?: ((e: TextLayoutEvent) => void) | undefined;
   style?: TextProps['style'];
 }
 
@@ -127,7 +129,7 @@ function Within({ children, as, weight, tone, piece = false, figures, hidden, st
   );
 }
 
-function Line({ children, as = 'body', weight, tone = 'ink', heading, record, onCut, tight, balance, piece = false, figures, align = 'start', grows, landing, ref, id, hidden, style }: WordsProps) {
+function Line({ children, as = 'body', weight, tone = 'ink', heading, record, onCut, tight, balance, piece = false, figures, align = 'start', grows, landing, ref, id, hidden, onTextLayout, style }: WordsProps) {
   const look = useLook();
   const own = { as, weight: weight ?? typeStyles[as].weight };
   const runs = useRuns(own.as, own.weight, piece);
@@ -159,7 +161,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, on
         aria-level={heading}
         aria-hidden={hidden || undefined}
         onLayout={most ? cut.onLayout : undefined}
-        onTextLayout={most && !onWeb ? cut.onTextLayout : undefined}
+        onTextLayout={onWeb ? undefined : most ? cut.onTextLayout : onTextLayout}
         // One line more than it may take, so that the system says when there is more. A page cuts by itself.
         numberOfLines={most && !onWeb ? (cut.shown === null ? most + 1 : most) : undefined}
         accessibilityLabel={!onWeb && cut.shown !== null ? (name ?? undefined) : undefined}

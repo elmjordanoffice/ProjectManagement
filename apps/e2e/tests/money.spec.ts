@@ -435,9 +435,11 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   // The reading journey settled the rhythms issue; J7 decides it, so it is opened again first (docs/living-plans.md J1).
   await switchTo(page, 'layla', null);
   await setIssue(page.request, RHYTHMS, 'open');
-  await page.goto('/plan/documents/review?tab=issues');
-  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: RHYTHMS }) });
-  await card.getByRole('button', { name: 'Decide this issue', exact: true }).click();
+  // It stands beside its clause in the contract, where it can be made a decision.
+  await page.goto(`/plan/documents/${DEMO.contract}`);
+  await page.getByRole('button', { name: /Every two weeks or monthly\?/ }).first().click();
+  await page.getByRole('button', { name: 'More ways to settle it: Every two weeks or monthly?' }).click();
+  await page.getByRole('menuitem', { name: 'Make it a decision', exact: true }).click();
   const main = page.getByRole('main');
   await expect(asked(page, RHYTHMS)).toBeVisible();
   // Three options worded by code, each citing both clauses, none of them Deputy's.

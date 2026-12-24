@@ -15,6 +15,7 @@ import { codeLetter, packItemName, packLetterLines, type Locale } from '@almodee
 import { createHash } from 'node:crypto';
 import { loadDue } from '../living/load';
 import { doneDays } from '../status/doneDays';
+import type { PackAnswered } from './layout';
 
 export type PackLanguage = 'en' | 'ar' | 'both';
 export const languagesOf = (l: PackLanguage): Locale[] => (l === 'both' ? ['en', 'ar'] : [l]);
@@ -31,6 +32,7 @@ export interface PackRow {
   outcome: 'signed' | 'declined' | null;
   outcome_on: string | null;
   outcome_by_name: string | null;
+  outcome_by_role: string | null;
   answer_via: 'app' | 'paper' | null;
   answer_reason: string | null;
   answer_by: string;
@@ -57,7 +59,8 @@ export async function readPackHead(tx: Tx, id: string): Promise<(Omit<PackRow, '
   return (
     await tx.execute<Omit<PackRow, 'content'> & { content: unknown }>(
       sql`select o.id, o.project_id, c.number, c.party_id, pa.name as party_name, o.title, o.language::text as language, o.status::text as status,
-                 o.outcome::text as outcome, o.outcome_on::text, uo.name as outcome_by_name, c.answer_via, c.answer_reason, c.answer_by::text,
+                 o.outcome::text as outcome, o.outcome_on::text, uo.name as outcome_by_name,
+                 (select pe.role_title from project_member pm join person pe on pe.id = pm.person_id where pm.project_id = o.project_id and pm.user_id = o.outcome_by) as outcome_by_role, c.answer_via, c.answer_reason, c.answer_by::text,
                  c.letter_from, c.prepared_from, (select f.number from closure_pack f where f.outgoing_id = c.prepared_from) as prepared_from_number,
                  o.content, o.content_hash,
                  (select ap.content_hash from outgoing_approval ap where ap.outgoing_id = o.id order by ap.approved_at desc, ap.id desc limit 1) as approved_hash,
@@ -128,6 +131,25 @@ export async function readSharedPacks(tx: Tx, projectId: string, id?: string): P
     )
   ).rows;
   return rows.map((r) => ({ ...r, project_id: projectId, content: ClosurePackContent.parse(r.content) }));
+}
+
+/** How a pack the caller manages was answered; nothing while it is open. */
+export function ownAnswer(pack: Pick<PackRow, 'outcome' | 'outcome_on' | 'outcome_by_name' | 'outcome_by_role' | 'answer_via' | 'answer_reason'>): PackAnswered | null {
+  if (!pack.outcome || !pack.outcome_on) return null;
+  return { outcome: pack.outcome, on: pack.outcome_on, by: pack.outcome_by_name, role: pack.outcome_by_role, via: pack.answer_via, reason: pack.answer_reason };
+}
+
+/** The same, for whoever the sent pack is shared with. */
+export async function sharedAnswer(tx: Tx, pack: Pick<SharedPack, 'id' | 'outcome' | 'outcome_on'>): Promise<PackAnswered | null> {
+  if (!pack.outcome || !pack.outcome_on) return null;
+  const row = (await tx.execute<{ via: 'app' | 'paper'; by_name: string | null; by_role: string | null; reason: string | null }>(sql`select via, by_name, by_role, reason from app.pack_answer(${pack.id})`)).rows[0];
+  return { outcome: pack.outcome, on: pack.outcome_on, by: row?.by_name ?? null, role: row?.by_role ?? null, via: row?.via ?? null, reason: row?.reason ?? null };
+}
+
+/** Who approved a pack and on which day, for whoever it is shared with. */
+export async function sharedApproval(tx: Tx, id: string): Promise<{ by: string; on: string } | null> {
+  const row = (await tx.execute<{ by_name: string; approved_on: string | null }>(sql`select by_name, approved_on::text from app.pack_approval(${id})`)).rows[0];
+  return row?.approved_on ? { by: row.by_name, on: row.approved_on } : null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -304,6 +326,14 @@ function contentItems(rows: Awaited<ReturnType<typeof packItemRows>>): PackItem[
   });
 }
 
+/** Of each paper in the pack that both sides signed, whether a signed copy of it is kept in the archive. */
+async function withCopies(tx: Tx, items: PackItem[]): Promise<PackItem[]> {
+  const signed = items.filter((i) => i.type === 'outgoing' && i.lifecycle === 'signed').map((i) => i.id);
+  if (signed.length === 0) return items;
+  const held = new Set((await tx.execute<{ id: string }>(sql`select signed_copy_of as id from source_document where signed_copy_of = any(${sql.param(signed)}::uuid[])`)).rows.map((r) => r.id));
+  return items.map((i) => (signed.includes(i.id) ? { ...i, copyHeld: held.has(i.id) } : i));
+}
+
 /** The milestones owed to the party, each with its due date and clause, the day it was done, and its acceptance as step 3a records it. */
 async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise<ClosurePackContent['milestones']> {
   const days = await doneDays(tx, projectId);
@@ -345,8 +375,10 @@ async function milestonesOf(tx: Tx, projectId: string, partyId: string): Promise
 /** The payment requests sent to the party: instalment, amount, the day sent, and paid when recorded. */
 async function paymentsOf(tx: Tx, projectId: string, partyId: string): Promise<ClosurePackContent['payments']> {
   const rows = (
-    await tx.execute<{ id: string; sequence: number; instalment: string | null; amount: string | null; digits: number | null; currency: string | null; sent_on: string; paid_on: string | null }>(
-      sql`select o.id, o.sequence, o.trigger_fact_label as instalment, o.content->>'amountMinor' as amount, (o.content->'basis'->>'digits')::int as digits,
+    await tx.execute<{ id: string; sequence: number; instalment: string | null; amount: string | null; digits: number | null; currency: string | null; sent_on: string; paid_on: string | null; percentage: number | null; clause: string | null }>(
+      sql`select o.id, o.sequence, (o.content->'basis'->>'percentage')::float8 as percentage,
+                 (select q.clause_ref from citation c join passage q on q.id = c.passage_id
+                  where c.project_id = o.project_id and c.id::text = o.content->'basis'->'instalmentCitationIds'->>0) as clause, o.trigger_fact_label as instalment, o.content->>'amountMinor' as amount, (o.content->'basis'->>'digits')::int as digits,
                  o.content->'basis'->>'currency' as currency, o.sent_on::text, case when o.outcome = 'paid' then o.outcome_on::text end as paid_on
           from outgoing o where o.project_id = ${projectId} and o.kind = 'payment_request' and o.to_party_id = ${partyId} and o.status = 'sent'
           order by o.sequence`,
@@ -354,7 +386,7 @@ async function paymentsOf(tx: Tx, projectId: string, partyId: string): Promise<C
   ).rows;
   return rows
     .filter((r) => r.amount !== null && r.digits !== null && r.currency)
-    .map((r) => ({ id: r.id, number: r.sequence, instalment: r.instalment ?? '', amountMinor: r.amount!, digits: r.digits!, currency: r.currency!, sentOn: r.sent_on, paidOn: r.paid_on }));
+    .map((r) => ({ id: r.id, number: r.sequence, instalment: r.instalment ?? '', amountMinor: r.amount!, digits: r.digits!, currency: r.currency!, sentOn: r.sent_on, paidOn: r.paid_on, percentage: r.percentage, clause: r.clause }));
 }
 
 /**
@@ -397,12 +429,14 @@ async function openOf(tx: Tx, projectId: string, partyId: string, userId: string
 /** The header's facts: the organisation, project, agreement, who prepared it and the project manager. */
 async function headOf(tx: Tx, projectId: string) {
   return (
-    await tx.execute<{ org: string; name: string; code: string; agreement: string | null; manager: string | null }>(
+    await tx.execute<{ org: string; name: string; code: string; agreement: string | null; manager: string | null; manager_role: string | null }>(
       sql`select g.name as org, p.name, p.code,
                  (select d.title from source_document d where d.project_id = p.id and d.purpose = 'source' and d.kind = 'contract' and d.status not in ('refused', 'failed')
                   order by d.created_at limit 1) as agreement,
                  (select u.name from project_member pm join app_user u on u.id = pm.user_id where pm.project_id = p.id and pm.role = 'manager' and pm.access_ended_at is null
-                  order by pm.created_at limit 1) as manager
+                  order by pm.created_at limit 1) as manager,
+                 (select pe.role_title from project_member pm join person pe on pe.id = pm.person_id where pm.project_id = p.id and pm.role = 'manager' and pm.access_ended_at is null
+                  order by pm.created_at limit 1) as manager_role
           from project p join organisation g on g.id = p.org_id where p.id = ${projectId}`,
     )
   ).rows[0]!;
@@ -443,7 +477,7 @@ export async function composeContent(
   keep: ClosurePackContent | null,
 ): Promise<ClosurePackContent> {
   const head = await headOf(tx, pack.project_id);
-  const items = contentItems(await packItemRows(tx, pack.id));
+  const items = await withCopies(tx, contentItems(await packItemRows(tx, pack.id)));
   const milestones = await milestonesOf(tx, pack.project_id, pack.party_id);
   const payments = await paymentsOf(tx, pack.project_id, pack.party_id);
   const kept = keep?.open.filter((l) => l.type === 'entry') ?? [];
@@ -458,6 +492,7 @@ export async function composeContent(
     preparedOn: keep?.preparedOn ?? pack.created_on,
     preparedBy: keep?.preparedBy ?? pack.created_by_name ?? '',
     manager: head.manager,
+    managerRole: head.manager_role,
     answerBy: pack.answer_by,
     milestones,
     items,

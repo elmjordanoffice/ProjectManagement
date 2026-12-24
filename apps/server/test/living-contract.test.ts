@@ -649,7 +649,8 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
     version = received.version;
     await expect(l.api('layla').outgoing.invoiceReceived.mutate({ id: requestId, version, on: '2027-03-10' })).rejects.toSatisfy((e) => message(e) === 'noLongerValid');
     doc = await managerDoc('layla', requestId);
-    expect(doc).toMatchObject({ approvedOn, sentOn: '2027-03-10', invoiceReceivedOn: '2027-03-10', dueOn: '2027-04-24', dueNonWorking: true, outcome: null });
+    expect(doc).toMatchObject({ approvedOn, sentOn: '2027-03-10', readers: ['sponsor'], due: { days: 45, unit: 'calendar_days' }, invoiceReceivedOn: '2027-03-10', dueOn: '2027-04-24', dueNonWorking: true, outcome: null });
+    expect(doc.head).toMatchObject({ to: 'Qamar Health Cluster', status: 'Sent on 10 March 2027' });
     expect((await l.api('layla').outgoing.list.query({ projectId: P, view: 'outgoing' })).find((r) => r.id === requestId)).toMatchObject({ dueOn: '2027-04-24', dueNonWorking: true });
     expect(docText(doc.doc)).toEqual(expect.arrayContaining(['Sent on 10 March 2027', 'Due by Saturday, 24 April 2027 (not a working day)']));
     const payment = (await view()).later!.find((r) => r.source === 'payment')!;
@@ -665,7 +666,9 @@ describe('delivery, acceptance and the payment request of journey J1', () => {
       const list = await l.api(who).outgoing.list.query({ projectId: P, view: 'sent' });
       expect(list.map((r) => [r.sequence, r.title, r.dueOn, r.dueNonWorking]), who).toEqual([[1, 'Solution design accepted', '2027-04-24', true]]);
       const shared = await getDoc(who, requestId);
-      expect(shared, who).toMatchObject({ view: 'shared', sentOn: '2027-03-10' });
+      expect(shared, who).toMatchObject({ view: 'shared', sentOn: '2027-03-10', today: '2027-03-10', outcome: null });
+      // Who else was given it is the managers' to see.
+      expect(shared, who).not.toHaveProperty('readers');
       const text = docText(shared.doc);
       expect(text, who).toEqual(expect.arrayContaining(['Clause 8.2', 'Clause 8.1', 'Amount requested: SAR 960,000.00', 'The full text is in the copy Layla Haddad sent you.']));
       expect(JSON.stringify(shared), who).not.toContain(SHARE_QUOTE);
