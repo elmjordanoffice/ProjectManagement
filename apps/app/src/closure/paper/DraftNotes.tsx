@@ -5,8 +5,8 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber } from '@almodeer/charts';
-import { closurePaperWords, formatDate, formatNumber, interpolate, isolateName, personName, pluralise, type Locale } from '@almodeer/i18n';
-import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
+import { closurePaperWords, deputyDoneWords, formatDate, formatNumber, interpolate, isolateName, personName, pluralise, type Locale } from '@almodeer/i18n';
+import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type LineNote, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
@@ -86,6 +86,8 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
   const w = words.note;
   const party = isolateName(locale, pack.party);
   const refused = usePackRefusal(pack.party);
+  const done = deputyDoneWords(locale).pack;
+  useEnded(pack.letter.drafting, pack.letter.failed ? done.failed : done.done);
   if (!pack.actions.edit) return { parts: {}, file: () => null, line: () => null, gone: () => null };
   const { sheet } = pack;
   const taken = [...partOf(sheet.payments).out, ...partOf(sheet.open).out];
@@ -345,10 +347,12 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
   const { letter } = pack.documents.find((d) => d.language === language) ?? pack.documents[0]!;
   const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
   if (pack.letter.drafting || write.isPending) return <Quiet>{w.writing}</Quiet>;
+  const unwritten = pack.letter.failed ? <Quiet>{w.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
+        {unwritten}
         <Acts>
           <Second small onPress={again}>
             {w.again}
@@ -372,7 +376,7 @@ function Opening({ pack, language, steps: { write }, settling, onWords }: DraftN
     <View>
       <Quiet>{wrote}</Quiet>
       {letter.dropped > 0 ? <Quiet>{pluralise(locale, w.dropped, letter.dropped)}</Quiet> : null}
-      {pack.letter.failed ? <Quiet>{w.failed}</Quiet> : null}
+      {unwritten}
       <Acts>
         <Act small onPress={onWords} landing="words">
           {w.change}

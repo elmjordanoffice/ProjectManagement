@@ -4,8 +4,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, isolateName, personName, pluralise, reportPaperWords, type Locale, type Messages } from '@almodeer/i18n';
-import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
+import { deputyDoneWords, interpolate, isolateName, personName, pluralise, reportPaperWords, type Locale, type Messages } from '@almodeer/i18n';
+import { Act, Acts, NotSaved, Second, useEnded, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
@@ -67,6 +67,8 @@ export function useDraftNotes(props: DraftNotesProps): (keys: readonly string[])
   const { page, laid, settling, steps } = props;
   const { locale, m } = useLook();
   const refused = useReportRefusal();
+  const done = deputyDoneWords(locale).report;
+  useEnded(page.drafting, page.draftFailed ? done.failed : done.done);
   if (page.status !== 'draft' || !page.actions.edit) return () => undefined;
   return (keys) => {
     if (keys[0] === OPENING) return { asks: settling.stale, words: <Opening {...props} /> };
@@ -174,10 +176,12 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const none = !has || (!has.summary && has.points.length === 0);
   const again = () => write.mutate(undefined, { onSuccess: () => tell(words.told.writing) });
   if (page.drafting || write.isPending) return <Quiet>{w.writing}</Quiet>;
+  const unwritten = page.draftFailed ? <Quiet>{deputyDoneWords(locale).report.failed}</Quiet> : null;
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
   if (settling.stale)
     return (
       <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
+        {unwritten}
         <Acts>
           <Second small onPress={again}>
             {w.again}
@@ -200,6 +204,7 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
     <View>
       <Quiet>{none ? w.none : wrote}</Quiet>
       {has && !none && has.dropped > 0 ? <Quiet>{pluralise(locale, w.kept, has.dropped)}</Quiet> : null}
+      {unwritten}
       <Acts>
         <Act small onPress={onWords} landing="words">
           {none ? w.write : w.change}

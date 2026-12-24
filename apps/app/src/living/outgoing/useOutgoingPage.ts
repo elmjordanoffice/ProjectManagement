@@ -5,7 +5,7 @@ import type { Locale } from '@almodeer/i18n';
 import { useRefusal } from '../../contract/RulePanel';
 import { useArchiveItems } from '../../archive/data';
 import { useLook } from '../../kit';
-import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
 import { lostOf } from '../../ui/untilHere';
