@@ -19,14 +19,13 @@ const over: HoldData = { ...empty, items: [...back, { key: 'family', size: 8, da
 const place = (laid: { places: { key: string; y: number }[] }, key: string) => laid.places.find((p) => p.key === key);
 
 describe('what a sprint can hold', () => {
-  it('gives each item the height of its points, one on another, and says what room is left', () => {
+  it('gives each item the height of its points, one on another', () => {
     const laid = layHold(room(400), empty, 26);
     const [approve, branch, hours] = laid.slots;
     expect(approve!.h + 4).toBeCloseTo(5 * 26, 5);
     expect(branch!.h + 4).toBeCloseTo(3 * 26, 5);
     expect(branch!.y).toBeLessThan(approve!.y);
     expect(hours!.y).toBeLessThan(branch!.y);
-    expect(place(laid, 'room')).toBeDefined();
     // The line at the average is as far over the foot as sixteen points are tall.
     expect(place(laid, 'average')!.y).toBeCloseTo(approve!.y + approve!.h + 3 - 16 * 26, 0);
   });
@@ -41,14 +40,13 @@ describe('what a sprint can hold', () => {
   it('grows with what is in it, and is never late or at risk', () => {
     const laid = layHold(room(400), over, 26);
     expect(laid.height).toBeGreaterThan(layHold(room(400), empty, 26).height);
-    expect(place(laid, 'room')).toBeUndefined();
     expect(laid.shapes.some((s) => s.line === 'late' || s.fill === 'late')).toBe(false);
     expect(laid.slots.every((s) => s.y >= 0)).toBe(true);
   });
 
   it('keeps the words on its edge off each other and beside the box', () => {
     const laid = layHold(room(300), empty, 26);
-    const rows = laid.places.filter((p) => p.key !== 'room').sort((a, b) => a.y - b.y);
+    const rows = [...laid.places].sort((a, b) => a.y - b.y);
     for (let i = 1; i < rows.length; i++) expect(rows[i]!.y - rows[i - 1]!.y).toBeGreaterThanOrEqual(18);
     for (const p of rows) expect(p.s + p.w).toBeLessThanOrEqual(300);
   });

@@ -33,7 +33,7 @@ export interface HoldSlot {
 export interface HoldLayout {
   height: number;
   shapes: Shape[];
-  /** `average`, `past:<key>` and `room`. */
+  /** `average` and `past:<key>`. */
   places: WorkPlace[];
   slots: HoldSlot[];
 }
@@ -96,8 +96,6 @@ export function layHold(room: WorkRoom, data: HoldData, step: number): HoldLayou
     last = middle;
     places.push({ key: mark.key, s: W + TICK + 4, y: middle, w: side - TICK - 4, mid: true, silent: true });
   }
-  const free = average === null ? 0 : at(total(items)) - at(average);
-  if (free >= size('room', 90).height + 12) places.push({ key: 'room', s: W / 2, y: (at(average!) + at(total(items))) / 2, w: W - 40, a: 'mid', mid: true, silent: true });
   return { height: base + WALL, shapes, places, slots };
 }
 

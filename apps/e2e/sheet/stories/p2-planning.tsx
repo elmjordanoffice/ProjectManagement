@@ -1,5 +1,6 @@
 import { sprintPageWords, type SprintPageWords } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { giveSaid } from '@/sprints/HoldBox';
 import PlanningScreen from '@/sprints/PlanningScreen';
 import captured from '../answers/sprint.json';
 import { bare, Pressed, type Name } from '../pressed';
@@ -21,7 +22,9 @@ const [wadi] = base['projects.list'].filter((p) => p.code === 'WGR');
 /** The three sprints that closed, as their closes recorded them. */
 const planning: Planning = { ...base['sprints.planning'], lastClosed: [13, 18, 17].map((points, i) => ({ number: i + 1, name: null, pointsTenths: points * 10, items: [4, 5, 5][i]! })) };
 const { today } = planning;
-const manager: Answers = { ...base, 'projects.list': [wadi], 'sprints.planning': planning, 'backlog.item': ({ taskId }: { taskId: string }) => base['backlog.item'][taskId] };
+/** Those on the plan's list of people, for giving an item to one of them. */
+const people = ['Sami Oweis', 'Tariq Haddad', 'Reem Al Khateeb'].map((name, i) => ({ id: `person-${i}`, name, roleTitle: ['Developer', 'Tester', 'Product owner'][i]!, partyName: i === 2 ? 'Wadi Ghaim Pharmacies' : 'Bayan Digital' }));
+const manager: Answers = { ...base, 'plan.get': { people } as unknown as Out['plan']['get'], 'projects.list': [wadi], 'sprints.planning': planning, 'backlog.item': ({ taskId }: { taskId: string }) => base['backlog.item'][taskId] };
 
 const five = planning.sprint!;
 const itemOf = (name: string) => planning.backlog.find((i) => i.name === name)!;
@@ -62,6 +65,8 @@ const MORE = its((w) => w.more);
 const LONG = 'Let a patient who has moved to another city keep every prescription and choose a new branch without calling';
 const many: Item[] = Array.from({ length: 240 }, (_, i) => ({ ...CANCEL, id: `many-${i}`, name: `${CANCEL.name}, ${i + 1}`, rank: `1${String(i).padStart(4, '0')}` }));
 const chosen = taken([CODE, CANCEL], { chosen: 6 });
+/** What of it nobody has yet, in the order it lies in the box. */
+const held = [...planning.stillOpen, CODE, CANCEL].filter((i) => !i.owners.length);
 const reads: Answers = {
   'projects.list': [{ ...wadi!, myRole: 'team' }],
   'projects.get': { ...base['projects.get'], myRole: 'team' },
@@ -82,6 +87,7 @@ const stories: Stories = {
   menu: page({}, { press: [MORE] }),
   estimate: page({}, { press: [[`${bare(en.named(en.planning.estimate, PIPELINE.name))}: ${bare(en.board.noEstimate)}`, `${bare(ar.named(ar.planning.estimate, PIPELINE.name))}: ${bare(ar.board.noEstimate)}`]] }),
   inside: page(chosen, { press: [its((w) => [w.of(w.planning.inside, five), w.fill(w.planning.chosen, { n: w.n(6) }), w.fill(w.planning.room, { amount: w.whole('points', 1) })].join(w.comma))] }),
+  give: page(chosen, { press: [its((w) => giveSaid(w, held))] }),
   item: page({}, { item: CARD.id }),
   empty: page({ 'sprints.planning': { ...planning, backlog: [], chosen: [] } }),
   none: page({ 'sprints.planning': { ...planning, sprint: null, backlog: [], chosen: [], addSprints: { weeks: 2, lastEndsOn: '2027-03-11', weekStart: 0 } } }),

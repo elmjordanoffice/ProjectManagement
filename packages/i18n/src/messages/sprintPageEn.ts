@@ -65,6 +65,20 @@ export const sprintPageEn = {
     perDay: 'What each column held, day by day',
     inProgress: 'In progress, the longest first',
   },
+  /** Giving what nobody has yet to someone. */
+  give: {
+    title: plural({ one: 'Give this to someone', other: 'Give {count} items to someone' }),
+    items: 'Nobody has these yet',
+    who: 'Who does it',
+    go: 'Give to someone',
+    to: 'Give to {name}',
+    which: 'Choose an item',
+    needed: 'Choose who does it',
+    add: 'Give {name} too',
+    leave: 'Leave out {name}',
+    given: 'Given to {person}: {name}',
+    givenMany: plural({ one: '1 item given to {person}', other: '{count} items given to {person}' }),
+  },
   full: {
     title: '{column} is at its limit',
     says: '{column} already holds {limit}, its limit.',

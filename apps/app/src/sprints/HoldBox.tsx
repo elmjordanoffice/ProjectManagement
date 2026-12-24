@@ -67,19 +67,13 @@ function saidOf({ average, past, room, sprint, w }: BoxProps): string {
 }
 
 /** The words on the box's edge. */
-function useMarks({ average, past, room, w }: BoxProps, items: readonly HeldIn[]) {
+function useMarks({ average, past, w }: BoxProps, items: readonly HeldIn[]) {
   const p = w.planning;
   return (key: string): ReactNode => {
     if (key === 'average')
       return (
         <Words as="small" weight="600" piece>
           {w.fill(p.mark.average, { n: w.n(average!) })}
-        </Words>
-      );
-    if (key === 'room')
-      return (
-        <Words as="note" tone="mute" align="center">
-          {room}
         </Words>
       );
     const [kind, id] = key.split(':') as [string, string];
@@ -118,7 +112,7 @@ export function HoldBox({ tablet, onOut, ...box }: BoxProps & { tablet: boolean;
         return {
           height: laid.height,
           under: <Shapes of={laid.shapes} />,
-          labels: placed(laid.places, words).map((label) => (label.key === 'room' ? { ...label, bare: true } : label)),
+          labels: placed(laid.places, words),
           press: (
             <View role="list" aria-label={w.of(w.planning.inside, box.sprint)} pointerEvents="box-none" style={{ height: laid.height }}>
               {laid.slots.map(({ key, x, y, w: wide, h }) => {
@@ -164,6 +158,16 @@ export function LyingBox({ chosen, onPress, ...box }: BoxProps & { chosen: strin
   const said = [w.of(w.planning.inside, box.sprint), chosen, room].filter(Boolean).join(w.comma);
   return (
     <Target to={{ onPress }} aria-label={said} {...domProps({ 'aria-haspopup': 'dialog' })} ring="inside" testID="planning-summary">
+      <View aria-hidden style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, paddingBottom: 6 }}>
+        {room ? (
+          <Words as="name" weight="600" balance={false}>
+            {room}
+          </Words>
+        ) : null}
+        <Words as="note" tone="mute" piece>
+          {chosen}
+        </Words>
+      </View>
       <View aria-hidden>
         <Drawing
           said={said}
@@ -173,21 +177,16 @@ export function LyingBox({ chosen, onPress, ...box }: BoxProps & { chosen: strin
           }}
         />
       </View>
-      <View aria-hidden style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12, marginTop: 6 }}>
-        <Words as="note" weight="600">
-          {room ?? ''}
-        </Words>
-        <Words as="note" tone="mute" piece>
-          {chosen}
-        </Words>
-      </View>
     </Target>
   );
 }
 
+/** What the row of what nobody has is called: whose it is not, what they are, and what a press does. */
+export const giveSaid = (w: SprintPageWords, items: readonly { name: string }[]): string => `${w.board.nobody}: ${w.names(items.map((i) => i.name))}. ${w.give.go}`;
+
 /** Each person's items as runs of bricks, by name, and those nobody has yet. */
-export function WhoDoesWhat({ items, unit, w, voices }: { items: readonly HeldIn[]; unit: CountUnitWord; w: SprintPageWords; voices: Work['voices'] }) {
-  const { locale } = useLook();
+export function WhoDoesWhat({ items, unit, w, voices, onGive }: { items: readonly HeldIn[]; unit: CountUnitWord; w: SprintPageWords; voices: Work['voices']; /** Whoever may, gives what nobody has yet to someone. */ onGive?: ((items: readonly BacklogItem[]) => void) | undefined }) {
+  const { c, locale } = useLook();
   const rows = useMemo(() => {
     const by = new Map<string, BacklogItem[]>();
     for (const { item } of items) for (const name of item.owners) by.set(name, [...(by.get(name) ?? []), item]);
@@ -196,27 +195,45 @@ export function WhoDoesWhat({ items, unit, w, voices }: { items: readonly HeldIn
     return nobody.length ? [...own, { name: null, list: nobody }] : own;
   }, [items, locale]);
   if (!rows.length) return null;
+  const row = { minHeight: 40, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 } as const;
   return (
     <View role="group" aria-label={w.planning.who} style={{ marginTop: 16 }}>
       <View role="list" style={{ gap: 4 }}>
-        {rows.map(({ name, list }) => (
-          <View key={name ?? ''} role="listitem" style={{ minHeight: 40, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 }}>
-            <Face {...(name ? { initials: initialsOf(name), side: voices.side(name) } : {})} size="small" />
-            <Words as="note" weight={name ? '500' : '400'} tone={name ? 'ink' : 'mute'} style={{ minWidth: 76, marginEnd: 4 }}>
-              {name ? w.first('{name}', name) : w.board.nobody}
-            </Words>
-            <Heard>{w.names(list.map((i) => i.name))}</Heard>
-            {unit === 'items' || list.some((i) => i.estimate === null) ? (
-              <View aria-hidden>
-                <Words as="note" tone="mute">
-                  {w.size('items', list.length)}
-                </Words>
-              </View>
-            ) : (
-              list.map((i) => <Bricks key={i.id} points={i.estimate} done={false} size={{ width: 9, height: 10 }} />)
-            )}
-          </View>
-        ))}
+        {rows.map(({ name, list }) => {
+          const its = (
+            <>
+              <Face {...(name ? { initials: initialsOf(name), side: voices.side(name) } : {})} size="small" />
+              <Words as="note" weight={name ? '500' : '400'} tone={name ? 'ink' : 'mute'} style={{ minWidth: 76, marginEnd: 4 }}>
+                {name ? w.first('{name}', name) : w.board.nobody}
+              </Words>
+              <Heard>{w.names(list.map((i) => i.name))}</Heard>
+              {unit === 'items' || list.some((i) => i.estimate === null) ? (
+                <View aria-hidden>
+                  <Words as="note" tone="mute">
+                    {w.size('items', list.length)}
+                  </Words>
+                </View>
+              ) : (
+                list.map((i) => <Bricks key={i.id} points={i.estimate} done={false} size={{ width: 9, height: 10 }} />)
+              )}
+            </>
+          );
+          const give = name ? undefined : onGive;
+          return (
+            <View key={name ?? ''} role="listitem">
+              {give ? (
+                <Target to={{ onPress: () => give(list) }} aria-label={giveSaid(w, list)} ring="inside" {...domProps({ 'aria-haspopup': 'dialog' })} style={({ hovered }) => [row, { minHeight: 44, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: corners.field, backgroundColor: hovered ? c.hover : undefined }]}>
+                  {its}
+                  <Words as="note" weight="600" style={{ marginStart: 'auto', textDecorationLine: 'underline', textDecorationColor: c.control }}>
+                    {w.give.go}
+                  </Words>
+                </Target>
+              ) : (
+                <View style={row}>{its}</View>
+              )}
+            </View>
+          );
+        })}
       </View>
     </View>
   );

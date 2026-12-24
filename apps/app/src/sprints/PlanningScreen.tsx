@@ -17,6 +17,7 @@ import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { chosenFor, estimateOf } from '../lib/instant/kinds/planning';
 import { useTRPCClient } from '../lib/trpc';
+import { useManagesProject } from '../money/data';
 import { usePlanLive } from '../plan/data';
 import { useHeard, useSaid } from '../plan/said';
 import { AddSprintsSheet, nextSprintLine } from '../plan/SprintLane';
@@ -34,6 +35,7 @@ import { web } from '../ui/web';
 import { useBacklog, usePlanning, type BacklogItem, type BacklogPage, type PlanningPage } from './data';
 import { GoalLine } from './GoalLine';
 import { Bold, HoldBox, InsideRow, LyingBox, WhoDoesWhat, type HeldIn } from './HoldBox';
+import { GivePanel } from './GivePanel';
 import { ItemPanel } from './ItemPanel';
 import { Chooses, GroupHead, ItemLine, Some } from './ItemRows';
 import { AddItemPanel } from './Panels';
@@ -143,6 +145,8 @@ function Desk({ data }: { data: Planned }) {
   const say = useSaid();
   const start = useSave();
   const [open, setOpen] = useState<'add' | 'sprints' | 'inside' | null>(null);
+  const [giving, setGiving] = useState<readonly BacklogItem[] | null>(null);
+  const manages = useManagesProject();
   const [turned, setTurned] = useState<Record<string, boolean>>({});
   const [tall, setTall] = useState(0);
   const area = useRef<ComponentRef<typeof View>>(null);
@@ -231,7 +235,7 @@ function Desk({ data }: { data: Planned }) {
     </>
   );
   const box = { held, average: guide.average, past, unit: guide.unit, room: room?.words ?? null, sprint, w };
-  const who = <WhoDoesWhat items={held} unit={guide.unit} w={w} voices={voices} />;
+  const who = <WhoDoesWhat items={held} unit={guide.unit} w={w} voices={voices} onGive={manages ? setGiving : undefined} />;
 
   const list = items.length ? (
     <View {...mark({ column: 'out' })}>
@@ -340,13 +344,13 @@ function Desk({ data }: { data: Planned }) {
           >
             <View role="region" aria-label={w.sprint(sprint)} testID="planning-summary">
               {goal}
-              <View role="status" style={{ paddingTop: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16 }}>
-                {sum}
-                {room && room.free <= 1 ? (
-                  <Words as="note" weight="600">
+              <View role="status" style={{ paddingTop: 16, gap: 2 }}>
+                {room ? (
+                  <Words as="name" weight="600" balance={false}>
                     {room.words}
                   </Words>
                 ) : null}
+                {sum}
               </View>
               <View {...mark({ column: 'in' })} style={{ marginTop: 14 }}>
                 <HoldBox {...box} tablet={layout === 'tablet'} onOut={can.plan ? (item) => put(item, false) : undefined} />
@@ -359,6 +363,7 @@ function Desk({ data }: { data: Planned }) {
       )}
 
       <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
+      {giving ? <GivePanel items={giving} projectId={projectId} w={w} onClose={() => setGiving(null)} /> : null}
       {open === 'add' && lists.data ? <AddItemPanel w={w} projectId={projectId} backlog={lists.data} onClose={() => setOpen(null)} /> : null}
       {open === 'sprints' && data.addSprints ? <AddSprintsSheet weeks={data.addSprints.weeks} lastEndsOn={data.addSprints.lastEndsOn} today={data.today} weekStart={data.addSprints.weekStart} onClose={() => setOpen(null)} /> : null}
       {open === 'inside' ? (
