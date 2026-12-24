@@ -8,6 +8,7 @@ import { Round } from '../../kit/parts/Choosing';
 import { land } from '../../kit/parts/landing';
 import { PlusIcon } from '../../ui/icons';
 import { useTaskSheet } from '../../plan/TaskSheet';
+import { useShut } from '../../state/goOn';
 import { ExportOf, REGISTER_OF } from './ExportOf';
 import { useGaps, usePageViews } from '../data';
 import { EntryPanel, type EntryAsked } from './EntryPanel';
@@ -100,7 +101,8 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const sheet = useTaskSheet();
   const gaps = useGaps();
   const [asked, setAsked] = useState<EntryAsked | null>(() => ((RAID_KINDS as readonly string[]).includes(params.add ?? '') && page.edits ? { kind: params.add as RaidKind, taskId: params.task ?? null } : null));
-  const [beside, setBeside] = useState<Beside | null>(null);
+  /** What stands beside an entry, and which: the one that is open by itself changes as the list does. */
+  const [beside, setBeside] = useState<{ what: Beside; of: string } | null>(null);
   const [all, setAll] = useState<'gaps' | 'export' | null>(null);
   const [added, setAdded] = useState<Added | null>(() => (latest.added?.id === params.entry ? latest.added : null));
   useEffect(() => {
@@ -110,7 +112,8 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
   const groups = groupsOf(show, log);
   const phone = layout === 'phone';
   const open = openFirst(params.entry, groups, !phone);
-  const entry = [...log.entries, ...log.drafts].find((e) => e.id === open) ?? null;
+  const entryOf = (id: string | null | undefined) => [...log.entries, ...log.drafts].find((e) => e.id === id) ?? null;
+  const entry = entryOf(open);
   const back = { words: m.nav.spaces.plan, href: PLAN };
   // On a phone an open entry is a page of its own, and the bar leads back to the list.
   useInFrame({ name: w.title, back: phone && params.entry ? { words: w.title, href: addressOf(show) } : back });
@@ -120,6 +123,11 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
     else router.setParams({ ...(among === show ? null : { show: among, view: undefined, filter: undefined }), entry: id ?? undefined });
   };
   const empty = !log.entries.length && !log.drafts.length;
+  const shutBeside = useShut(beside, setBeside);
+  const shutAll = useShut(all, setAll);
+  /** Back to the list, from the entry that was open at the press. */
+  const leave = useShut(params.entry ?? null, () => openAt(null));
+  const besides = (what: Beside) => (beside?.what === what ? entryOf(beside.of) : null);
 
   const panels = (
     <>
@@ -138,11 +146,11 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
           land(`added:${row.id}`);
         }}
       />
-      <GivePanel e={beside === 'give' ? entry : null} page={page} w={w} changes={changes} onClose={() => setBeside(null)} />
-      <AsidePanel e={beside === 'aside' ? entry : null} w={w} changes={changes} onClose={() => setBeside(null)} onDone={() => openAt(null)} />
-      <CommentsPanel e={beside === 'comments' ? entry : null} w={w} onClose={() => setBeside(null)} />
-      <GapsPanel open={beside === 'gaps' || all === 'gaps'} id={beside === 'gaps' ? open : null} w={w} onClose={() => (setBeside(null), setAll(null))} onOpen={(id) => openAt(id, 'all')} />
-      <ExportOf open={all === 'export'} register={REGISTER_OF[show]} name={w.title} onClose={() => setAll(null)} />
+      <GivePanel e={besides('give')} page={page} w={w} changes={changes} onClose={shutBeside} />
+      <AsidePanel e={besides('aside')} w={w} changes={changes} onClose={shutBeside} onDone={leave} />
+      <CommentsPanel e={besides('comments')} w={w} onClose={shutBeside} />
+      <GapsPanel open={beside?.what === 'gaps' || all === 'gaps'} id={beside?.what === 'gaps' ? beside.of : null} w={w} onClose={() => (setBeside(null), setAll(null))} onOpen={(id) => openAt(id, 'all')} />
+      <ExportOf open={all === 'export'} register={REGISTER_OF[show]} name={w.title} onClose={shutAll} />
     </>
   );
 
@@ -213,11 +221,13 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             justAdded={added?.id === entry.id ? added.words : null}
             undoFailed={added?.failed}
             onUndoAdd={() => {
-              const failed = (why: unknown) => setAdded((was) => was && { ...was, failed: why });
+              // Another may have been added, or opened, by the time the answer is here.
+              const of = (one: Added | null) => one?.id === entry.id;
+              const failed = (why: unknown) => setAdded((was) => (was && of(was) ? { ...was, failed: why } : was));
               failed(null);
-              changes.aside.mutate({ of: entry, reason: null }, { onSuccess: () => (setAdded(null), tell(w.asideDone), openAt(null)), onError: failed });
+              changes.aside.mutate({ of: entry, reason: null }, { onSuccess: () => (setAdded((was) => (of(was) ? null : was)), tell(w.asideDone), leave()), onError: failed });
             }}
-            onBeside={(what) => (what === 'correct' ? setAsked({ entry }) : setBeside(what))}
+            onBeside={(what) => (what === 'correct' ? setAsked({ entry }) : setBeside({ what, of: entry.id }))}
             onOpen={(id) => openAt(id, 'all')}
             onStay={() => openAt(entry.id)}
             onTask={page.plan ? sheet.open : null}
