@@ -70,6 +70,9 @@ function Shown({ name, data }: { name: string; data: Plans }) {
   );
 }
 
+/** Where the first fact comes from. */
+const FIRST_FACT = { contract: `${PAGE_HREF.documents}?add=contract`, check: `${PAGE_HREF.documents}/review`, dates: PAGE_HREF.contract } as const;
+
 const written = (data: Plans) => data.plans.length - data.missing.length;
 
 function headlineOf(data: Plans, at: { locale: 'en' | 'ar'; today: string }): Headline {
@@ -109,7 +112,7 @@ function useLine(data: Plans): string | null {
         return interpolate(w.approve, plan);
     }
   }
-  if (!written(data)) return !data.facts ? (data.contract ? w.wait : w.waitFile) : data.deputy ? pluralise(locale, w.write, data.facts) : w.writeAlone;
+  if (!written(data)) return !data.facts ? w.first[data.first] : data.deputy ? pluralise(locale, w.write, data.facts) : w.writeAlone;
   const read = data.plans.find((p) => p.action.key === 'reviewing');
   if (read) return interpolate(w.reading, { plan: read.named });
   const other = data.plans.find((p) => p.action.key === 'approveOther');
@@ -140,9 +143,9 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
   const go = (): ReactNode => {
     if (none) {
       if (!data.facts)
-        return (
-          <Go wide={wide} href={data.contract ? `${PAGE_HREF.documents}/review` : `${PAGE_HREF.documents}?add=contract`}>
-            {data.contract ? w.facts : w.contract}
+        return data.first === 'nothing' ? null : (
+          <Go wide={wide} href={FIRST_FACT[data.first]}>
+            {w.first[data.first]}
           </Go>
         );
       return (
