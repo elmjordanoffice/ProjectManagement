@@ -51,5 +51,15 @@ export interface BudgetActs {
   exportLink: (asked: ExportAsked) => Promise<{ url: string }>;
 }
 
+/** The pages behind Budget's tiles, by their addresses. */
+export interface BudgetPages {
+  /** How the forecast is worked out. */
+  forecast: string;
+  /** Every cost, month by month. */
+  costs: string;
+  /** Every line with everything it has. */
+  table: string;
+}
+
 /** What stands open beside the page. */
 export type BudgetOpen = { is: 'line' | 'changeLine' | 'cost' | 'changeCost'; id: string } | { is: 'newLine' | 'export' } | { is: 'import'; file?: FinanceFile } | { is: 'newCost'; line?: string } | null;

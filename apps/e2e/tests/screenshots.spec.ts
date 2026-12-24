@@ -367,7 +367,7 @@ function registerShots(): Shot[] {
     page('stakeholders', '/plan/stakeholders', stakeholders),
     page('communication', '/plan/stakeholders?view=communication', stakeholders),
     page('budget', '/plan/budget', (m) => m.money.budget.title),
-    page('budget-costs', '/plan/budget?view=costs', (m) => m.money.budget.title),
+    page('budget-costs', '/plan/budget?view=costs', (m) => m.budgetPage.costs.title),
     page('decision-log', '/plan/decisions', decisions),
     page('lessons', '/plan/decisions?view=lessons', decisions),
     page('run-decisions', '/run/decisions', (m) => m.money.decisions.runTitle),

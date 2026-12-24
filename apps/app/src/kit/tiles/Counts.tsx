@@ -2,8 +2,10 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { MOST_STONES, partWidths, stonesAcross, trackWidth } from '@almodeer/charts';
+import { web } from '../../ui/web';
 import { edge } from '../edge';
 import { useLook } from '../look';
+import { Target } from '../Target';
 import { Words } from '../Words';
 import type { CountStonesProps, PartState, SumBarProps, TrackBarsProps } from './contract';
 import { useTiled } from './look';
@@ -139,27 +141,48 @@ function BarEnd({ children }: { children: ReactNode }) {
 }
 
 const TRACK = 10;
+/** From this width on two bars stand beside each other, so that none is longer than it can be read against its amount. */
+const TWO_BARS = 720;
+const BARS_APART = 40;
 
 /** How much of each there is, on a track of the whole. The amount beside the name says it, so the bar is only for the eye. */
 export function TrackBars({ rows, none }: TrackBarsProps) {
-  const states = useStates();
-  const { track } = useTiled();
+  const { scale } = useLook();
+  const { width } = useTileRoom();
   if (!rows.length) return <None>{none}</None>;
+  const two = width / scale >= TWO_BARS && rows.length > 1;
+  const opens = rows.some(({ open }) => open);
   return (
-    <View role="list" style={{ gap: 14, marginTop: 10 }}>
-      {rows.map(({ id, name, amount, share, is = 'done' }) => (
-        <View key={id} role="listitem" style={{ gap: 7 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
-            <Words as="note" weight="600" record style={{ flexShrink: 1 }}>
-              {name}
-            </Words>
-            <Words as="note" tone="mute" figures>
-              {amount}
-            </Words>
-          </View>
-          <Track share={share} colour={states[is].colour} ground={track} />
+    <View role="list" style={{ flexDirection: two ? 'row' : 'column', flexWrap: two ? 'wrap' : 'nowrap', columnGap: BARS_APART, rowGap: opens ? 4 : 14, marginTop: opens ? 5 : 10 }}>
+      {rows.map(({ open, ...row }) => (
+        <View key={row.id} role="listitem" style={two ? { width: Math.floor((width - BARS_APART) / 2) } : null}>
+          {open ? (
+            <Target to={open} style={{ minHeight: 44, justifyContent: 'center', paddingVertical: 5 }}>
+              {({ hovered }) => <Bar {...row} hovered={hovered} />}
+            </Target>
+          ) : (
+            <Bar {...row} />
+          )}
         </View>
       ))}
+    </View>
+  );
+}
+
+function Bar({ name, amount, share, is = 'done', hovered = false }: Omit<TrackBarsProps['rows'][number], 'id' | 'open'> & { hovered?: boolean }) {
+  const states = useStates();
+  const { track } = useTiled();
+  return (
+    <View style={{ gap: 7 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}>
+        <Words as="note" weight="600" record style={[{ flexShrink: 1 }, hovered ? web({ textDecorationLine: 'underline', textUnderlineOffset: '4px' }) : null]}>
+          {name}
+        </Words>
+        <Words as="note" weight={is === 'late' ? '600' : '400'} tone={is === 'late' ? 'lateInk' : 'mute'} figures style={{ marginStart: 'auto' }}>
+          {amount}
+        </Words>
+      </View>
+      <Track share={share} colour={states[is].colour} ground={track} />
     </View>
   );
 }

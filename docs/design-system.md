@@ -940,10 +940,11 @@ They stand in the order they are read, and a row that isn't full is filled by th
 |---|---|
 | `TilePage`, `PageHead`, `GroupHeading` | The page, the line at its head (on Today with the day in a round), and the heading that starts a group. The question field at the head opens Deputy; on a phone Deputy's own button is beside the tab bar, so the field isn't there |
 | `Tile` | A name, one quieter line, a face where it is somebody's, and the round arrow that opens its page |
-| `LeadLine`, `LateRows`, `LeadFoot` | The lead tile: a figure and the sentence it begins, one or two late things in plain rows, one line of faces, the orange action and a quiet one |
+| `LeadLine`, `LateRows`, `LeadFoot` | The lead tile: a figure and the sentence it begins (under it where the figure is a sum, with its currency small at its start), one or two late things in plain rows, one line of faces or of words, the orange action and a quiet one |
 | `CardStack` | Several of the same thing. The front card is answered in place; an answer brings the next one forward, with the keyboard on it and *Undo* beside what was recorded. A press on a card behind brings it to the front. Three show, however many there are |
 | `CountStones` | A stone for each thing, by how it stands, with a key: fourteen to a row, twenty once there are more than 56. Past a hundred nobody counts, and they are one bar in parts |
-| `TrackBars`, `SumBar` | Bars on a track; one sum in its parts, with what is not used hatched |
+| `TrackBars`, `SumBar` | Bars on a track, two beside each other in a tile of 720 or more, each opening its own sheet where it has one; one sum in its parts, with what is not used hatched |
+| `Coming` | The page while what it shows is on its way, in the places its tiles will have, or what went wrong and the way to try again |
 | `PinGrid` | Days pinned on a grid of months, the late stretch hatched. Time runs from right to left in Arabic |
 | `MoveBars` | Tasks where they stood and where they go, the ones that hold the rest in ink |
 | `DayCards` | What comes next, a card a day: three in a row, a column on a phone |

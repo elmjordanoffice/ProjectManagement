@@ -1,163 +1,102 @@
 /**
- * Budget (docs/ui/pages/roles.md section 12): what the work would cost in the end, drawn on the whole budget; where the
- * extra comes from; how it is worked out; the lines and the costs. For the managers alone. Amounts stand by line, never
- * by person, and no line is drawn over a calendar, because a budget has no months.
+ * Budget (docs/ui/pages/roles.md section 12) as a page of tiles: what needs a manager first, then where the cost ends, how
+ * the money stands to the work, and each line with what is spent of it. How the forecast is worked out and every cost by
+ * itself are pages of their own, one press behind a tile. For the managers alone. Amounts stand by line, never by person.
  */
-import { useEffect } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { BUDGET_WIDE } from '@almodeer/charts';
-import { budgetCostsTo, budgetHeadline, budgetPageWords } from '@almodeer/i18n';
-import { BudgetBar } from '../../drawings';
-import { Act, Acts, Band, Brief, Done, Go, LargeThing, Second, useInFrame, useLook, usePage, Words, type Did } from '../../kit';
-import { Two } from '../../registers/Two';
-import { scrollToPart } from '../../ui/web';
-import type { BudgetActs, BudgetOpen, BudgetSeen } from './contract';
-import { Extra } from './Extra';
-import { LineList, LinesTable, type LinesProps } from './Lines';
-import { COSTS, Months } from './Months';
-
+import { budgetCostsTo, budgetLinesTitle, budgetPageWords, budgetUnit, interpolate } from '@almodeer/i18n';
+import { Done, FootLinks, GroupHeading, PageHead, Second, Tile, TileActs, TilePage, TrackBars, useLook, useTilesInFrame } from '../../kit';
+import type { BudgetActs, BudgetLine, BudgetOpen, BudgetPages, BudgetSeen } from './contract';
+import { CostsTile, useBehind } from './CostsTile';
+import { Lead } from './Lead';
+import { leads } from './leads';
+import { FinalCost, WorkAndMoney } from './Stands';
+import { useSums } from './sums';
 import { DONE, usePanels } from './usePanels';
-import { Working } from './Working';
 
 export interface BudgetViewProps {
   seen: BudgetSeen;
   acts: BudgetActs;
   /** What stands open when the page comes. */
   opens?: BudgetOpen;
-  /** It was opened for its costs. */
-  toCosts?: boolean;
-  /** Where the full table is. */
-  tableHref: string;
+  pages: BudgetPages;
 }
 
-export function BudgetView({ seen, acts, opens = null, toCosts = false, tableHref }: BudgetViewProps) {
+export function BudgetView({ seen, acts, opens = null, pages }: BudgetViewProps) {
   const { locale, m } = useLook();
   const { page, forecast, today } = seen;
   const { open, did, panels } = usePanels(seen, acts, opens);
+  const w = budgetPageWords(locale);
   const name = m.money.budget.title;
-  useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
-  useEffect(() => {
-    if (toCosts) scrollToPart(COSTS, true);
-  }, [toCosts]);
-  const parts: PartsProps = { seen, tableHref, did, open, onLine: (id) => open({ is: 'line', id }), onAdd: () => open({ is: 'newLine' }), onExport: () => open({ is: 'export' }) };
+  useTilesInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
+  const behind = useBehind(seen);
+  const lead = leads(seen);
   const begun = page.lines.length > 0;
+  const told = (at: 'costs' | 'lines'): ReactNode => (did?.at === at ? <Done key={did.words} {...did} landing={DONE} /> : null);
+  const costs = <CostsTile {...{ seen, open }} enters={lead !== 'behind'} href={pages.costs} told={told('costs')} />;
   return (
     <>
-      <Brief
-        name={name}
-        end={
-          begun ? (
-            <Words as="note" tone="mute" align="end" style={{ flexShrink: 1 }}>
-              {budgetCostsTo(locale, forecast.costsTo, today)}
-            </Words>
-          ) : undefined
-        }
-        top={
-          <>
-            <LargeThing says={budgetHeadline({ locale, today }, forecast, page)} />
-            {begun ? <Top {...parts} /> : <Begin {...parts} />}
-          </>
-        }
-      >
+      <TilePage head={<PageHead title={name} line={begun ? [lead ? null : w.tiles.calm, budgetCostsTo(locale, forecast.costsTo, today)].filter(Boolean).join('. ') : undefined} />}>
+        {lead ? <Lead {...{ seen, open, behind, pages }} is={lead} /> : null}
         {begun ? (
           <>
-            <Band ground="quiet">
-              {page.costs.length ? (
-                <Two apart={44}>
-                  <Extra page={page} tableHref={tableHref} />
-                  <Working seen={seen} />
-                </Two>
-              ) : (
-                <Working seen={seen} />
-              )}
-            </Band>
-            <Band>
-              <Records {...parts} />
-            </Band>
+            {lead && page.costs.length ? costs : null}
+            {lead ? <GroupHeading>{w.tiles.stands}</GroupHeading> : null}
+            <FinalCost seen={seen} href={pages.forecast} />
+            {page.costs.length ? <WorkAndMoney seen={seen} /> : null}
+            <LinesTile {...{ seen, open }} size={lead ? 'full' : 'lead'} href={pages.table} told={told('lines')} />
+            {lead ? null : costs}
+            <FootLinks ways={[{ words: w.lines.export, onPress: () => open({ is: 'export' }) }]} />
           </>
         ) : null}
-      </Brief>
+      </TilePage>
       {panels}
     </>
   );
 }
 
-interface PartsProps extends LinesProps {
-  did: Did | null;
-  open: (what: BudgetOpen) => void;
+/** The lines that stand on the page before the rest go to the full table, and one more where that is all there is. */
+const SHOWN = 8;
+
+/** Which lines stand here: all of a few; of many, the ones past their own budget first, then as they were written. */
+function shownOf(lines: readonly BudgetLine[]): readonly BudgetLine[] {
+  if (lines.length <= SHOWN + 1) return lines;
+  const past = lines.filter((line) => line.overMinor !== '0');
+  const kept = new Set([...past, ...lines.filter((line) => !past.includes(line))].slice(0, SHOWN));
+  return lines.filter((line) => kept.has(line));
 }
 
-/** Whether the lines are one bar with their names under it, or a bar each. */
-const useOneBar = () => {
-  const { scale } = useLook();
-  return usePage().width / scale >= BUDGET_WIDE;
-};
-
-function Top(props: PartsProps) {
-  const { seen, open, did, onLine } = props;
-  const { page, forecast, readOnly } = seen;
-  const { m } = useLook();
-  const one = useOneBar();
-  const forecasts = forecast.case === 'forecast';
-  const ways = readOnly ? null : (
-    <View style={{ gap: 8 }}>
-      <Acts>
-        <Second onPress={() => open({ is: 'import' })}>{m.money.budget.importCosts}</Second>
-        <Act onPress={() => open({ is: 'newCost' })}>{m.money.budget.addCost}</Act>
-      </Acts>
-      {did ? <Done key={did.words} {...did} landing={DONE} /> : null}
-    </View>
-  );
-  if (!one)
-    return (
-      <View style={{ marginTop: 16, gap: 28 }}>
-        {ways}
-        <LineList {...props} />
-      </View>
-    );
-  return (
-    <View style={{ marginTop: 20, gap: 30 }}>
-      <BudgetBar
-        lines={page.lines}
-        plannedMinor={page.plannedMinor}
-        planMinor={forecasts ? forecast.asBudgetedMinor : null}
-        paceMinor={forecasts ? forecast.atRateMinor : null}
-        money={page}
-        onLine={onLine}
-      />
-      {ways}
-    </View>
-  );
-}
-
-/** No line yet: what a line is, and the first step. */
-function Begin({ seen: { readOnly }, open, onAdd }: PartsProps) {
+/** Each line with what is spent of its budget. Its name opens its sheet. */
+function LinesTile({ seen: { page, readOnly }, open, size, href, told }: { seen: BudgetSeen; open: (what: BudgetOpen) => void; size: 'full' | 'lead'; href: string; told: ReactNode }) {
   const { locale, m } = useLook();
-  const { layout } = useLook();
+  const { tiles: w } = budgetPageWords(locale);
+  const { table } = useSums(page);
+  const rest = BigInt(page.plannedMinor) - BigInt(page.spentMinor);
+  const under = interpolate(rest < 0n ? w.linesOver : w.linesUnder, { unit: budgetUnit(locale, page.currency), rest: table(rest), over: table(-rest) });
   return (
-    <View style={{ marginTop: 14, gap: 24, maxWidth: 620 }}>
-      <Words tone="mute">{budgetPageWords(locale).begin}</Words>
-      {readOnly ? null : (
-        <Acts>
-          <Go onPress={onAdd} wide={layout === 'phone'}>
-            {m.money.budget.addLine}
-          </Go>
-          <Act onPress={() => open({ is: 'import' })}>{m.money.budget.importCosts}</Act>
-        </Acts>
+    <Tile size={size} name={budgetLinesTitle(locale, page.lines.length)} under={under} open={{ href, words: m.money.budget.fullTable }}>
+      <TrackBars
+        none=""
+        rows={shownOf(page.lines).map((line) => {
+          const [planned, spent] = [BigInt(line.plannedMinor), BigInt(line.spentMinor)];
+          const over = spent > planned;
+          return {
+            id: line.id,
+            name: line.name,
+            amount: interpolate(over ? w.ofOver : w.ofPlanned, { spent: table(spent), planned: table(planned), over: table(spent - planned) }),
+            share: Number(spent) / Math.max(1, Number(planned)),
+            is: over ? 'late' : 'done',
+            open: { onPress: () => open({ is: 'line', id: line.id }) },
+          };
+        })}
+      />
+      {readOnly && !told ? null : (
+        <TileActs>
+          {readOnly ? null : <Second onPress={() => open({ is: 'newLine' })}>{m.money.budget.addLine}</Second>}
+          {told ? <View style={{ flexShrink: 1 }}>{told}</View> : null}
+        </TileActs>
       )}
-    </View>
-  );
-}
-
-/** The lines and the costs. On a phone the bars are the lines already. */
-function Records(props: PartsProps) {
-  const { seen, open } = props;
-  const months = <Months seen={seen} onCost={(id) => open({ is: 'cost', id })} onImport={() => open({ is: 'import' })} />;
-  if (!useOneBar()) return months;
-  return (
-    <Two>
-      <LinesTable {...props} />
-      {months}
-    </Two>
+    </Tile>
   );
 }

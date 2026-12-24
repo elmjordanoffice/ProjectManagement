@@ -1,7 +1,7 @@
 import { View } from 'react-native';
-import { budgetExtra, budgetExtraTitle, isolate } from '@almodeer/i18n';
+import { budgetExtra, isolate } from '@almodeer/i18n';
 import { WorthBars } from '../../drawings';
-import { Act, Heading, useLook, Words } from '../../kit';
+import { Act, useLook, Words } from '../../kit';
 import type { BudgetLine, BudgetPage } from './contract';
 
 /** The lines compared here; the full table has every one. */
@@ -10,16 +10,18 @@ const MOST = 4;
 const by = (line: BudgetLine) => BigInt(line.spentMinor) - BigInt(line.earnedMinor);
 const begun = (line: BudgetLine) => line.spentMinor !== '0' || line.earnedMinor !== '0';
 
+/** The lines that have cost something or whose work has begun, the most beyond its work's worth first. */
+export const startedOf = (lines: readonly BudgetLine[]): BudgetLine[] => lines.filter(begun).sort((a, b) => Number(by(b) - by(a)));
+
 /** Where the extra comes from: each line that has started, what it cost beside what its work is worth, the most beyond it first. */
 export function Extra({ page, tableHref }: { page: BudgetPage; tableHref: string }) {
   const { locale, m } = useLook();
-  const started = page.lines.filter(begun).sort((a, b) => Number(by(b) - by(a)));
+  const started = startedOf(page.lines);
   const shown = started.slice(0, MOST);
   const most = Math.max(...shown.map((line) => Math.max(Number(line.spentMinor), Number(line.earnedMinor))));
   return (
     <View>
-      <Heading>{budgetExtraTitle(locale, started.filter((line) => by(line) > 0n).map((line) => line.name))}</Heading>
-      <View style={{ marginTop: 18, gap: 26 }}>
+      <View style={{ marginTop: 12, gap: 26 }}>
         {shown.map((line) => {
           const { done, says, late, worth, said } = budgetExtra(locale, line, page);
           return (

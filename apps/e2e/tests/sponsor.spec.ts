@@ -92,7 +92,7 @@ test.describe('accessibility of the new screens', () => {
     { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
     { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
     { who: 'layla', path: '/run/commitments', title: (m) => m.commitments.title, ready: 'project-trend' },
-    { who: 'layla', path: '/plan/budget', title: () => /^(SAR 3\.91 million|3\.91 مليون ريال)$/, ready: 'budget-forecast' },
+    { who: 'layla', path: '/plan/budget?view=forecast', title: () => /^(SAR 3\.91 million|3\.91 مليون ريال)$/, ready: 'budget-forecast' },
   ];
   for (const locale of ['en', 'ar'] as const) {
     for (const appearance of ['light', 'dark'] as const) {

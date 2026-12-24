@@ -30,6 +30,15 @@ export interface PageHeadProps {
   end?: ReactNode;
 }
 
+/** `Coming`: the page while what it shows is on its way, or couldn't come. */
+export interface ComingProps {
+  title: string;
+  back?: ReactNode;
+  /** What went wrong. */
+  failed: unknown;
+  onRetry: () => void;
+}
+
 /** `Tile`: one name, one number or one sentence, one drawing. */
 export interface TileProps {
   /** What it is about. The lead tile has none: its line is its heading. */
@@ -67,6 +76,8 @@ export interface FigureLineProps {
 /** `LeadLine`: the lead tile's figure and the sentence it begins. Without a figure the sentence stands alone. */
 export interface LeadLineProps {
   figure?: string;
+  /** The currency, where the figure is a sum. A sum is long, so its words stand under it. */
+  unit?: string;
   words: string;
 }
 
@@ -86,8 +97,8 @@ export interface LateRow {
 export interface LeadFootProps {
   /** A `Go` with its `arrow`, and a `Second`. */
   children: ReactNode;
-  /** One line of faces with the sentence that says who they are. */
-  behind?: { people: readonly Person[]; more?: number; words: string };
+  /** One line of faces with the sentence that says who they are, or a sentence alone. */
+  behind?: { people?: readonly Person[]; more?: number; words: string };
 }
 
 /** `TileActs`: a tile's own actions at its foot: a `Second`, and a `Third` to put it off. */
@@ -151,9 +162,9 @@ export interface SumBarProps {
   end?: ReactNode;
 }
 
-/** `TrackBars`: how much of each there is, on a track of the whole. */
+/** `TrackBars`: how much of each there is, on a track of the whole. Two stand beside each other where the tile is wide. */
 export interface TrackBarsProps {
-  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it. */ share: number; is?: 'done' | 'late' | 'risk' }[];
+  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it. */ share: number; is?: 'done' | 'late' | 'risk'; open?: Press }[];
   none: string;
 }
 

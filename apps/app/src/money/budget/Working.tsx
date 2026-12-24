@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { COST_FORECAST_MIN_PERCENT } from '@almodeer/domain';
 import { budgetDay, budgetPageWords, budgetSums, interpolate, slipShare, type BudgetWorked } from '@almodeer/i18n';
-import { Heading, useLook, Words } from '../../kit';
+import { useLook, Words } from '../../kit';
 import type { BudgetSeen } from './contract';
 
 /** How the forecast is worked out, in sums a person can redo, and what both rest on. */
@@ -14,8 +14,7 @@ export function Working({ seen: { page, forecast, today } }: { seen: BudgetSeen 
   const forecasts = forecast.case === 'forecast';
   return (
     <View testID="budget-forecast">
-      <Heading>{w.title}</Heading>
-      <View style={{ marginTop: 14, gap: 18 }}>
+      <View style={{ marginTop: 10, gap: 18 }}>
         {forecasts && pace ? <Worked name={w.pace} sum={pace} /> : null}
         {forecasts ? <Worked name={w.plan} sum={plan} /> : null}
       </View>

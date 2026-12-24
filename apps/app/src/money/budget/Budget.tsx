@@ -1,17 +1,19 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Brief, Loading, NotLoaded, useInFrame, useLook } from '../../kit';
+import { Coming, useLook, useTilesInFrame } from '../../kit';
 import { useSession } from '../../state/session';
 import { useManagesProject } from '../data';
 import { BudgetTable } from './BudgetTable';
 import { BudgetView } from './BudgetView';
-import type { BudgetOpen } from './contract';
+import type { BudgetOpen, BudgetPages } from './contract';
+import { CostsView } from './CostsView';
+import { ForecastView } from './ForecastView';
 import { NotYours } from './NotYours';
 import { useBudgetActs, useBudgetPage } from './useBudgetPage';
 
 const HOME = '/plan/budget';
-const TABLE = `${HOME}?view=table`;
+const PAGES: BudgetPages = { forecast: `${HOME}?view=forecast`, costs: `${HOME}?view=costs`, table: `${HOME}?view=table` };
 
-/** Budget as it is opened: `?line=` opens a line's sheet, and `?view=table` is every line with everything it has. */
+/** Budget as it is opened: `?line=` opens a line's sheet, and `?view=` one of the pages behind it. One with nothing to show yet leads to Budget itself. */
 export default function Budget() {
   const { view, line } = useLocalSearchParams<{ view?: string; line?: string }>();
   const manages = useManagesProject();
@@ -20,14 +22,17 @@ export default function Budget() {
   const acts = useBudgetActs();
   if (!manages) return <NotYours />;
   if (!seen) return <Waiting failed={failed} onRetry={retry} />;
-  if (view === 'table' && seen.page.lines.length) return <BudgetTable seen={seen} acts={acts} back={HOME} />;
+  const behind = { seen, acts, back: HOME };
+  if (view === 'table' && seen.page.lines.length) return <BudgetTable {...behind} />;
+  if (view === 'forecast' && seen.forecast.case === 'forecast') return <ForecastView {...behind} pages={PAGES} />;
+  if (view === 'costs' && !line && seen.page.costs.length) return <CostsView {...behind} />;
   const opens: BudgetOpen = line ? { is: 'line', id: line } : null;
-  return <BudgetView key={`${project?.id} ${line ?? ''}`} seen={seen} acts={acts} opens={opens} toCosts={view === 'costs' && !line} tableHref={TABLE} />;
+  return <BudgetView key={`${project?.id} ${line ?? ''}`} seen={seen} acts={acts} opens={opens} pages={PAGES} />;
 }
 
 function Waiting({ failed, onRetry }: { failed: unknown; onRetry: () => void }) {
   const { m } = useLook();
   const name = m.money.budget.title;
-  useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
-  return <Brief name={name} top={failed ? <NotLoaded error={failed} onRetry={onRetry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 200 }, { kind: 'button' }, { kind: 'rows', count: 4 }]} />} />;
+  useTilesInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
+  return <Coming title={name} failed={failed} onRetry={onRetry} />;
 }

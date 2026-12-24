@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { costMonths, type CostMonth } from '@almodeer/domain';
-import { budgetMonth, budgetPageWords, budgetUnit, interpolate, pluralise } from '@almodeer/i18n';
-import { Act, Heading, Target, useLook, Words } from '../../kit';
+import { budgetMonth, budgetPageWords, interpolate, pluralise } from '@almodeer/i18n';
+import { Act, Target, useLook, Words } from '../../kit';
 import { web } from '../../ui/web';
 import type { BudgetCost, BudgetSeen } from './contract';
 import { useSums } from './sums';
@@ -14,8 +14,6 @@ interface MonthsProps {
   onImport: () => void;
 }
 
-/** The heading a link to the costs lands on. */
-export const COSTS = 'costs';
 /** The months whose costs stand open; the ones before them give their total until they are asked for. */
 const OPEN = 3;
 /** The months that stand at all, before the earlier ones are asked for. */
@@ -39,16 +37,6 @@ export function Months({ seen: { page, today, finished, readOnly }, onCost, onIm
   return (
     <View>
       {gauge}
-      <Heading
-        id={COSTS}
-        end={
-          <Words as="note" tone="mute">
-            {budgetUnit(locale, page.currency)}
-          </Words>
-        }
-      >
-        {w.title}
-      </Heading>
       {months.length === 0 ? (
         <Words tone="mute" style={{ marginTop: 10 }}>
           {w.none}
