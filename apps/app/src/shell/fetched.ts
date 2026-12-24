@@ -91,9 +91,13 @@ export class Fetched {
     else now();
   }
 
-  /** A page is open. That ends the press on its way, unless it is only where the press before it led. */
-  arrive(page: string | null): void {
+  /**
+   * A page is open. That ends the press on its way, unless it is only where the press before it led, or where the app itself
+   * `lands` someone: a press made while the first page was still to come is not taken back by it.
+   */
+  arrive(page: string | null, lands = false): void {
     this.open = page;
+    if (lands && this.going && !this.going.gone) return;
     if (page === null || page !== this.led) this.led = null;
     else if (this.going && !this.going.gone) return;
     this.stay();
