@@ -98,7 +98,7 @@ test.describe('an answer given without a connection', () => {
 
   /** Yousef has the handbook open, loses the connection, and says that it is at risk. */
   async function atRiskOffline(page: Page) {
-    await signInAs(page, USERS.yousef.email, '/run/tasks?view=mine');
+    await signInAs(page, USERS.yousef.email, null);
     await page.goto(`/run/tasks?view=mine&task=${await handbook(page)}`);
     const panel = page.getByRole('dialog', { name: HANDBOOK });
     const answers = panel.getByRole('group', SURE);
@@ -167,7 +167,7 @@ test.describe('an answer given without a connection', () => {
 
 test('a session that ran out says so at sign-in, and gives the page and the words back to the same person alone', async ({ page }) => {
   await page.clock.install();
-  await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+  await signInAs(page, USERS.layla.email, null);
   const { tasks } = await trpc<{ tasks: { id: string; name: string }[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
   const address = `/run/tasks?view=list&task=${tasks.find((t) => t.name === HANDBOOK)!.id}`;
   const words = 'Dana has the files';

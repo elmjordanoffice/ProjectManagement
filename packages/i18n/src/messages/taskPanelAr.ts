@@ -181,6 +181,7 @@ export const taskPanelAr: typeof taskPanelEn = {
     levelTold: '{level}، أُبلغ {name} بها في {date}',
     day: 'الإنجاز في {day}، إجابة {date}',
     dayTold: 'الإنجاز في {day}، أُبلغ {name} به في {date}',
+    came: 'أُعطيت دون اتصال وسُجّلت في {date}',
   },
   dates: {
     title: 'المواعيد',

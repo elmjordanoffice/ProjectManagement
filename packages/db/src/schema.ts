@@ -767,6 +767,8 @@ export const commitmentCheckin = pgTable('commitment_checkin', {
   expectedOn: date('expected_on', { mode: 'string' }),
   /** The share of the work the task had before this answer reported another one, for taking the answer back (0145). */
   percentBefore: smallint('percent_before'),
+  /** When it was given, where that was before it was recorded: without a connection (0182). */
+  givenAt: ts('given_at'),
   createdBy: uuid('created_by').notNull(),
   createdAt: ts('created_at').notNull().defaultNow(),
 });
