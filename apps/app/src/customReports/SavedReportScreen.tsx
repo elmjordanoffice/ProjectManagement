@@ -9,6 +9,7 @@ import { interpolate, isolateName } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Field, Go, Loading, NotLoaded, NotSaved, NotShared, PageHead, Panel, Second, Tile, TilePage, useLook, useTell, useTilesInFrame, Words } from '../kit';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { PaperMore } from '../kit/sheet';
+import { useWrittenOver } from '../registers/Stands';
 import { CUSTOM_PAGE } from '../reports/page/hrefs';
 import { useSession } from '../state/session';
 import { useOpened, useRefreshSaved, type OpenedReport } from './data';
