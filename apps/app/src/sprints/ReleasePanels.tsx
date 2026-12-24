@@ -56,8 +56,8 @@ export function ReleasePanel({ w, milestones, release, nextNumber, onClose }: { 
       <View style={{ gap: 18 }}>
         <Field label={one.name} help={w.fill(one.nameHelp, { number: w.n(number) })} value={name} onChange={(v) => setName(v.slice(0, 80))} focused />
         {release?.deliveredOn ? (
-          <Rows label={one.milestone}>
-            <Row plain name={<>{one.milestone}</>} end={release.milestone ? w.own(release.milestone.name) : one.noMilestone} />
+          <Rows label={one.facts.milestone}>
+            <Row plain name={<>{one.facts.milestone}</>} end={release.milestone ? w.own(release.milestone.name) : one.noMilestone} />
           </Rows>
         ) : milestones.length ? (
           <PickField
