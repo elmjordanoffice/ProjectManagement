@@ -170,6 +170,7 @@ describe('every kept change’s dates, on both bases, in one answer', () => {
     expect(read('holidays')).toEqual(['2027-10-03', '2027-12-15', 6, 24, 17, 0, 'daysOff']);
     expect(read('hosting')).toEqual(['2027-09-26', '2027-12-08', 6, 24, 1, 0, 'arrivesLate']);
     expect(read('messaging')).toEqual(['2027-09-26', '2027-12-08', 6, 23, 0, 1, 'defer']);
+    expect([all.applied, all.limit, all.finished]).toEqual([[], 10, false]);
     // Back on their dates only if the rest goes to plan: at the pace so far each still lands late.
     expect([of('overlap').dates.backOnDates.plan.map((c) => c.name).sort(), of('overlap').dates.backOnDates.pace]).toEqual([['Go-live', 'Release for user acceptance testing', 'User acceptance testing complete'], []]);
     for (const key of Object.keys(scenarios) as WhatIfKey[]) {

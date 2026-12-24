@@ -33,6 +33,48 @@ describe('Today’s words', () => {
   });
 });
 
+describe('a tile’s words', () => {
+  const said = ({ figure, words }: { figure?: string; words: string }) => plain(`${figure ?? ''} ${words}`.trim());
+
+  it('make one sentence with the figure beside them, whose number they never repeat', () => {
+    expect(said(en.waitsOn(19, 2))).toBe('19 commitments wait on two late tasks');
+    expect(said(en.waitsOn(1, 1))).toBe('1 commitment waits on a late task');
+    expect([1, 5].map((n) => said(en.lateTasks(n)))).toHaveLength(2);
+    for (const n of [1, 2, 3, 11, 100]) for (const of of [en.waitsOn(n, 3), en.factsToCheck(n), en.lateTasks(n)]) expect(of.words).not.toContain(`${n}`);
+  });
+
+  it('hold one and two in the noun itself in Arabic, with no figure beside it', () => {
+    for (const of of [(n: number) => ar.waitsOn(n, 2), ar.lateTasks, ar.factsToCheck, ar.dateMet]) {
+      expect([1, 2].map((n) => of(n).figure)).toEqual([undefined, undefined]);
+      expect([3, 11].map((n) => of(n).figure)).toEqual(['3', '11']);
+      expect(new Set([1, 2, 3, 11].map((n) => of(n).words)).size).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('say a day as reached, never as nothing early or nothing left', () => {
+    for (const w of [en, ar]) {
+      expect(w.dateMet(0).figure).toBeUndefined();
+      expect(w.daysLeft(0).words).not.toBe(w.daysLeft(3).words);
+    }
+    expect(plain(en.neededBy(5, '2027-03-15'))).toBe('Needed by 15 March, in 5 days');
+    expect(plain(en.neededBy(-2, '2027-03-08'))).toContain('2 days ago');
+  });
+
+  it('lead with the commitments that are worst off, and name each kind that there is', () => {
+    const mixed = en.commitmentsAre({ done: 4, late: 5, risk: 3, due: 16 });
+    expect([mixed.value, mixed.words, mixed.tone, plain(mixed.note)]).toEqual(['5', 'late', 'late', 'of 28 commitments']);
+    expect(en.commitmentsAre({ done: 4, late: 0, risk: 3, due: 1 })).toMatchObject({ value: '3', tone: 'risk' });
+    expect(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 1 })).toMatchObject({ value: '4', tone: 'ink' });
+    expect(plain(en.commitmentsAre({ done: 4, late: 0, risk: 0, due: 1 }).said)).not.toMatch(/late|risk/);
+    expect(plain(mixed.said)).toMatch(/28.*4.*5.*3.*16/);
+  });
+
+  it('end a line under a name without a full stop', () => {
+    expect(plain(en.lastHeard('2027-02-17'))).toBe('Nothing recorded since 17 February');
+    for (const w of [en, ar]) for (const on of [null, TODAY, '2027-02-17']) expect(w.lastHeard(on)).not.toMatch(/\.$/);
+  });
+});
+
 describe('the letter to the client', () => {
   const at = { project: 'Qamar patient portal', party: 'Qamar Health Cluster', to: 'Salma Rahman', from: 'Layla Haddad' };
   const questions = [

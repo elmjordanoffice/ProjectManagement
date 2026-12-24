@@ -1,11 +1,11 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { ar as arMessages, en as enMessages } from '@almodeer/i18n';
+import { newProjectPageWords } from '@almodeer/i18n';
 import { setLook, trpc } from './helpers';
 import { choose, makeProject } from './new-projects';
 
 /**
  * The screenshot matrix's shots of step 3f-a's new projects (docs/delivery-and-agile.md sections 4, 5
- * and 4.7): the New project sheet's three steps, Today's card with Deputy's suggested approach, How
+ * and 4.7): a new project's three steps, Today's card with Deputy's suggested approach, How
  * the work runs in Project settings, and the Organisation area's four pages. The suggestion is the
  * HAND-WRITTEN answer of fixtures/wadi-ghaim-reading.ts, about the fictional Wadi Ghaim contract.
  */
@@ -18,8 +18,6 @@ export interface ProjectShot {
   project?: (request: APIRequestContext) => Promise<string>;
   ready: (page: Page, ar: boolean) => Promise<void>;
 }
-
-const words = (ar: boolean) => (ar ? arMessages : enMessages).projects;
 
 /** Wadi Ghaim refill app, read, with Deputy's suggestion waiting: made once for the run. */
 let suggestedWork: Promise<string> | null = null;
@@ -46,27 +44,22 @@ const mixedProject = (request: APIRequestContext) =>
     return projectId;
   })());
 
-/** The sheet at a step: the first as it opens, then on through Next with what each step needs filled in. */
-async function sheetAt(page: Page, ar: boolean, step: 'start' | 'about' | 'people') {
-  const w = words(ar).newProject;
-  const sheet = page.getByRole('dialog', { name: w.title });
-  await expect(sheet.getByTestId('new-project-start')).toBeVisible();
-  await sheet.getByRole('radio').nth(3).click();
+/** A new project at one of its steps, with what the steps before it need filled in. */
+async function startAt(page: Page, ar: boolean, step: 'start' | 'about' | 'people') {
+  const w = newProjectPageWords(ar ? 'ar' : 'en');
+  await expect(page.getByRole('button', { name: w.contract.choose })).toBeVisible();
   if (step === 'start') return;
-  await sheet.getByRole('button', { name: w.next }).click();
-  await sheet.getByRole('textbox', { name: w.name }).fill('Wadi Ghaim refill app');
-  await sheet.getByRole('textbox', { name: w.client }).fill('Wadi Ghaim Pharmacies');
-  await expect(sheet.getByTestId('new-project-about')).toBeVisible();
+  await page.getByRole('button', { name: w.contract.blank }).click();
+  await page.getByRole('textbox', { name: w.details.name }).fill('Wadi Ghaim refill app');
+  await page.getByRole('textbox', { name: w.client }).fill('Wadi Ghaim Pharmacies');
   if (step === 'about') return;
-  await sheet.getByRole('button', { name: w.next }).click();
-  await sheet.getByRole('button', { name: w.addPerson }).click();
-  const person = page.getByRole('dialog', { name: w.personTitleSheet });
-  await person.getByRole('textbox', { name: w.personName }).fill('Hana Aziz');
-  await person.getByRole('textbox', { name: w.personEmail }).fill('hana@sarab.example');
-  await person.getByRole('radio').first().click();
-  await person.getByRole('button', { name: w.addToList }).click();
+  await page.getByRole('button', { name: w.details.next }).click();
+  await page.getByRole('button', { name: w.people.add }).first().click();
+  const person = page.getByRole('dialog', { name: w.people.add });
+  await person.getByRole('textbox', { name: w.person.name }).fill('Hana Aziz');
+  await person.getByRole('textbox', { name: w.person.email }).fill('hana@sarab.example');
+  await person.getByRole('button', { name: w.person.add }).click();
   await expect(person).toHaveCount(0);
-  await expect(sheet.getByTestId('new-project-people')).toBeVisible();
 }
 
 /** An Organisation page as Maha Qasim, the admin, once its sentence or form has arrived. */
@@ -82,9 +75,9 @@ const organisation = (name: string, path: string, ready: string): ProjectShot =>
 
 export function projectShots(): ProjectShot[] {
   return [
-    { name: 'new-project-start', signedIn: true, path: '/projects/new', ready: (p, ar) => sheetAt(p, ar, 'start') },
-    { name: 'new-project-about', signedIn: true, path: '/projects/new', ready: (p, ar) => sheetAt(p, ar, 'about') },
-    { name: 'new-project-people', signedIn: true, path: '/projects/new', ready: (p, ar) => sheetAt(p, ar, 'people') },
+    { name: 'new-project-start', signedIn: true, path: '/projects/new', ready: (p, ar) => startAt(p, ar, 'start') },
+    { name: 'new-project-about', signedIn: true, path: '/projects/new', ready: (p, ar) => startAt(p, ar, 'about') },
+    { name: 'new-project-people', signedIn: true, path: '/projects/new', ready: (p, ar) => startAt(p, ar, 'people') },
     {
       name: 'approach-suggestion',
       signedIn: true,

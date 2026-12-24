@@ -1,6 +1,6 @@
-import { FullTable } from '../../../../src/archive/FullTable';
+import DocumentsPage from '../../../../src/documents/DocumentsPage';
 
-/** Plan → Documents → the full table of the archive (docs/knowledge-and-archive.md section 4.2). */
-export default function ArchiveTable() {
-  return <FullTable />;
+/** Plan → Documents, opened as the list of every file. */
+export default function EveryFile() {
+  return <DocumentsPage list />;
 }

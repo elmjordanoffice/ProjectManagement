@@ -230,6 +230,14 @@ export function lessonTouches<R extends { title: string }>(lesson: Pick<MatchLes
     .map((x) => x.record);
 }
 
+/** The words of a project's records, worked out once for every lesson scored against them. */
+const recordWords = new WeakMap<MatchProject['records'], { record: MatchRecord; words: string[] }[]>();
+function wordsOf(records: MatchProject['records']): { record: MatchRecord; words: string[] }[] {
+  const found = recordWords.get(records) ?? records.map((record) => ({ record, words: matchWords(record.title) }));
+  recordWords.set(records, found);
+  return found;
+}
+
 /** Scores one lesson for a project, with what matched. */
 export function lessonFit(lesson: MatchLesson, project: MatchProject): LessonFit {
   const why: FitReason[] = [];
@@ -240,7 +248,7 @@ export function lessonFit(lesson: MatchLesson, project: MatchProject): LessonFit
     score += FIT_POINTS.client;
     why.push({ kind: 'client', client: ours.get(normaliseTag(client))! });
   }
-  const records = project.records.map((r) => ({ record: r, words: matchWords(r.title) }));
+  const records = wordsOf(project.records);
   const terms = termsOf(lesson);
   let termPoints = 0;
   const seen = new Set<string>();

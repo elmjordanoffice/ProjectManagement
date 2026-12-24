@@ -14,7 +14,7 @@ import { useProject } from '../screens/hooks';
 import { useSession } from '../state/session';
 import type { DeputyAction } from './data';
 import { logOutcome } from './words';
-import { CUSTOM_HREF } from '../customReports/SavedReportScreen';
+import { CUSTOM_PAGE } from '../reports/page/hrefs';
 
 /** The roles that can have rows: the managers read every job, the team and the sponsor their own. */
 const LOG_ROLES: readonly ProjectRole[] = ['manager', 'co_manager', 'team', 'sponsor'];
@@ -25,7 +25,7 @@ export const readsDeputyLog = (role: ProjectRole | null): boolean => role !== nu
 /** Where a job's work can be opened. A progress draft has no page of its own: it is opened from its task. */
 function hrefFor(subject: DeputyAction['subject'], task: DeputyAction['task']): string | null {
   // A question for a custom report keeps no words once answered: its answer is used, or saved, among the custom reports.
-  if (task === 'custom_report_query') return CUSTOM_HREF as string;
+  if (task === 'custom_report_query') return CUSTOM_PAGE;
   // A suggested approach waits in Project settings, under How the work runs, where it is chosen.
   if (task === 'suggest_approach') return '/settings/project';
   // A suggested habit is on its holder's private review, which opens only from Today (docs/foresight.md section 3.1).

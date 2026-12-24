@@ -120,7 +120,7 @@ describe('figures, notes and the audience', () => {
         { label: 'Budget', value: sar('360000000'), note: null, ref: 1 },
         { label: 'Spent', value: sar('40650000'), note: null, ref: 2 },
         { label: 'Work done', value: sar('38000000'), note: `Edited by hand by Hana Aziz. Almodeer computed ${sar('37440000')}.`, ref: 3 },
-        { label: 'At the rate so far', value: sar('390865385'), note: null, ref: 4 },
+        { label: 'If costs carry on', value: sar('390865385'), note: null, ref: 4 },
       ],
     });
     expect(doc.sections.at(-1)).toEqual({ heading: 'Sources', blocks: [{ type: 'list', items: expect.arrayContaining([{ text: '[3] Budget lines and the Schedule’s progress', sources: null }]) }] });

@@ -1,3 +1,1 @@
-import BudgetScreen from '../../../src/money/BudgetScreen';
-
-export default BudgetScreen;
+export { default } from '../../../src/money/budget/Budget';

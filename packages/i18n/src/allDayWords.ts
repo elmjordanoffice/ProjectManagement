@@ -55,7 +55,8 @@ export function allDayWords(locale: Locale, today: string) {
     /** What hasn't been heard of a record, and since when. */
     silent: (of: 'checkIn' | 'word', since: string | null) => (since ? interpolate(w.silence[of].since, { date: date(since) }) : w.silence[of].never),
     sentOn: (on: string) => interpolate(w.silence.reply, { date: date(on) }),
-    moreSilent: (n: number) => plural(w.silence.more, n),
+    /** What needs the reader beyond the rows that stand on the page. */
+    moreThings: (n: number) => plural(w.moreThings, n),
     /** "Two more". */
     moreLessons: (n: number) => plural(w.lesson.more, n, { count: locale === 'en' ? capital(secondCount(locale, n)) : String(n) }),
     fromFor: (from: string, to: string) => interpolate(w.lesson.from, { from: isolateName(locale, from), to: isolateName(locale, to) }),

@@ -97,6 +97,9 @@ export function pathOfMine(work: Work, late: readonly Commitment[], from: PathFr
   return pathOfWork({ tasks, next: steps.flatMap((id) => (byId.has(id) && !late.some((c) => c.taskId === id) ? [{ taskId: id, name: byId.get(id)!.name }] : [])) }, from);
 }
 
+/** How much waits on the late work, however far behind it: what one piece holds, or everything behind several of them once each, when the plan is here to say. */
+export const heldBy = (late: readonly Commitment[], path: Pick<PathOfWork, 'then' | 'waits'> | null): number => (late.length === 1 ? late[0]!.downstream : path ? path.then.length + path.waits.length : 0);
+
 /** What else a piece waits for beside the ones named, by name. */
 export function othersBefore(work: Work, taskId: string, but: readonly string[]): string[] {
   const byId = new Map(work.commitments.map((c) => [c.taskId, c]));

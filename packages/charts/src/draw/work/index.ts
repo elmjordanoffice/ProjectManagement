@@ -2,6 +2,7 @@
 export type { WorkPlace, WorkRoom } from './room';
 export * from './cascade';
 export * from './chain';
+export * from './lastWord';
 export * from './lates';
 export * from './months';
 export * from './finishes';
@@ -10,6 +11,7 @@ export * from './moves';
 export * from './rating';
 export * from './ruler';
 export * from './sides';
+export * from './signs';
 export * from './silence';
 export * from './slips';
 export * from './spans';

@@ -37,11 +37,11 @@ Checked on the seeded Qamar patient portal. Today is pinned to Wednesday 10 Marc
    - Run says, for Layla, "Of the 12 commitments planned to have started by now, 5 are late and 3 at risk."
    - Run says, for Yousef Karim, of the team, "Of the 12 commitments planned to have started by now, 5 are late and 3 at risk, and 2 people are waiting on you."
    - Run says, for Omar Saleh, the sponsor, "Of the 12 commitments planned to have started by now, 5 are late and 3 at risk.", counted from dated reasons only (section 3.2).
-   - Today shows Layla three things, the Next step, "Waiting for your decision" and "Commitments late or at risk", and the rest under "Show more", on desktop as on a phone.
+   - Today shows Layla what needs her first, "19 commitments wait on two late tasks", then how the project stands and what can wait, on desktop as on a phone (section 4).
 3. **Every page has one home** (section 3.4), apart from the pages that show the same records in two spaces (E18). Every old route redirects to its new home with its parameters (section 3.5), and a test opens each one.
 4. **No role is offered a page it cannot use**, on desktop, tablet or phone. A test signs in as each role and compares the sidebar, the rail, the tab bar, the sub-page rows, each space's home and the command palette with the table in section 3.6.
 5. **Phone.** The tab bar reads Today, Plan, Run, Report for the project manager, with Deputy as a round button beside it at its trailing end. Every sub-page is two taps from the tab bar: its tab, then its row on the space's home (section 3.7). Every register is then on screen, or one or two choices away on that sub-page: a view, then, for the issue, assumption and dependency logs, a filter. A test counts both for every sub-page and register (section 3.7).
-6. **The ring on Today** fills as Layla handles their items. It is kept on Layla's device only, so no server response carries it (section 4).
+6. **One number on Today.** The page's line, the sidebar, the rail and the phone's tab count the same things that need Layla (section 4).
 
 ### 1.2 Registers
 
@@ -120,7 +120,7 @@ The design asks for these changes to what is already built. They are made in thi
 - **Drafts until confirmed.** A draft never counts as an entry: not in any sentence or figure about the project, a visual, a gap check, readiness, an export or anyone else's search. The only number a draft adds to is the managers' own count of drafts to confirm, which is work for them, not a fact about the project.
 - **The project manager decides.** Only the project manager decides, approves plans, and approves or sends documents. Confirming register entries is shared work with the co-manager, as confirming contract dates is (`docs/living-plans.md` section 4.2).
 - **Spaces, not stages.** All four spaces are always open. The project's stage is shown in Report and never locks a space.
-- **Calm.** A plain view comes first. Badges count only what needs action. The ring on Today is private and is not a score. Nothing ranks or scores a person.
+- **Calm.** A plain view comes first. Badges count only what needs action. The number on Today is the person's own and is not a score. Nothing ranks or scores a person.
 - **Privacy.** RLS enforces every rule in section 16, and tests prove it. From this step the sponsor reads no one else's confidence (section 16). Costs are by line or role, never by person (E8). Judgements about people stay with the managers: stakeholder assessments, and the influence and interest of people on our own side. Deputy drafts no judgement of anyone on our side. Logs hold no contract text, and audit rows hold ids, states and versions only.
 - **One look.** Every visual is drawn by `packages/charts`, the same code in the app and in the exports (E12). Colour is never the only signal.
 - **Postgres only.** Work is prepared when the project manager or co-manager opens Today, Plan or Run, as in `docs/living-plans.md` section 5, where opening the Overview already runs one step that is safe to repeat. This step adds no service and no scheduler.
@@ -131,7 +131,7 @@ The design asks for these changes to what is already built. They are made in thi
 
 | Space | The question it answers | Arabic question | Its home's visual |
 |---|---|---|---|
-| **Today** «اليوم» | What needs me now? | ما الذي ينتظرني الآن؟ | The Today ring |
+| **Today** «اليوم» | What needs me now? | ما الذي ينتظرني الآن؟ | The late work with its days, and three figures with their drawings: go-live, commitments, final cost |
 | **Plan** «الخطة» | What did we commit to, and how will we deliver it? | بماذا التزمنا، وكيف سننجزه؟ | The timeline of milestones and phases |
 | **Run** «التنفيذ» | How is the work going, and who needs me? | كيف يسير العمل، ومن يحتاج إليّ؟ | Every commitment as a stone in its month |
 | **Report** «التقارير» | What do I tell people, and what do they see? | ماذا أُبلغ الناس، وماذا يرون؟ | In this step, the lifecycle track, because Report's home is Stages. From step 3c, the visual `docs/reports-and-sponsor.md` section 4.2 sets for each role |
@@ -144,11 +144,11 @@ The design asks for these changes to what is already built. They are made in thi
 3. at most three things, chosen by the rule below;
 4. "Show more" «عرض المزيد», which lists every sub-page with its own sentence, so the home reads as a summary of the whole space.
 
-The rule is the same on phone, tablet and desktop, as the additions ask. On Today, "Show more" opens the rest of the cards in place and becomes "Show less" «عرض أقل»; whether it is open is remembered per person, as the sidebar remembers which spaces are open, so a project manager who wants every card on a wide screen opens it once.
+The rule is the same on phone, tablet and desktop, as the additions ask. Today is a page of tiles, at most nine, in the order of section 4, with nothing folded away.
 
 | Space | Who | The three things, in order of priority |
 |---|---|---|
-| Today | Everyone | The role's first three cards, as section 4 lists them. The rest sit under "Show more" |
+| Today | Everyone | What needs the person, the most pressing first (section 4) |
 | Plan | Project manager, co-manager | Open gap checks (section 7), those about a passed date first; drafts and proposed changes waiting to be confirmed; contract dates gone by and not marked, then those coming up, whose reminder has started, or the next one (step 3a's "Coming up"). With no register started yet, the first thing is "Start the registers" «ابدأ السجلات» |
 | Plan | Team member, sponsor | The next three commitments owed to another party, the soonest due first, each opening its task |
 | Plan | Client or vendor representative | The next three open commitments between their party and ours, the soonest due first, each opening it in Run → Commitments |
@@ -166,16 +166,17 @@ Each sentence is composed by code from what the person may read. When a role may
 
 **Counts in Arabic.** Every Arabic pattern with a count follows Arabic plural rules through the six plural forms in `packages/i18n`: zero, one, two, few (3 to 10, 103 to 110, …), many (11 to 99, …) and other (100 to 102, …). A fixed plural is never put after every number. In the Arabic patterns of this note, as in `docs/reports-and-sponsor.md`, a count with its noun is written `{n noun}`, with the noun in the singular: `{n التزام}` stands for «التزام واحد», «التزامان», «3 التزامات», «12 التزامًا» or «100 التزام», as the count needs. Words that agree with the noun, and a preposition joined to the count, take the same form: «بيوم واحد», «بيومين», «بـ3 أيام», «بـ12 يومًا». Most patterns give zero a sentence of its own. Where a pattern has none, the zero form comes from `packages/i18n` too. The Today table below spells out every form, because its noun changes most.
 
-**Today.** The count is the open items of section 4, the same count as the ring's and the Today badge's (section 4).
+**Today.** The count is the things that need the person (section 4), the same as beside Today in the sidebar and on the phone's tab.
 
 | Count | English | Arabic |
 |---|---|---|
-| 0 | Nothing needs you today. | لا شيء ينتظرك اليوم. |
-| 1 | 1 thing needs you today. | ينتظرك اليوم أمر واحد. |
-| 2 | 2 things need you today. | ينتظرك اليوم أمران. |
-| Few (3 to 10, 103 to 110, …) | {n} things need you today. | تنتظرك اليوم {n} أمور. |
-| Many (11 to 99, …) | {n} things need you today. | ينتظرك اليوم {n} أمرًا. |
-| Other (100 to 102, …) | {n} things need you today. | ينتظرك اليوم {n} أمر. |
+| 0 | Nothing needs you today | لا شيء بحاجة إليك اليوم |
+| 1 | 1 thing needs you | أمر واحد بحاجة إليك |
+| 2 | 2 things need you | أمران بحاجة إليك |
+| Few (3 to 10, 103 to 110, …) | {n} things need you | {n} أمور بحاجة إليك |
+| Many (11 to 99, …) | {n} things need you | {n} أمرًا بحاجة إليك |
+
+Each kind of Today has a line of its own for a day with nothing in it, such as "Nothing is due from you this week" for a team member (`packages/i18n/src/headlines.ts`).
 
 **Plan.**
 
@@ -314,7 +315,7 @@ Report's sub-pages follow the rule for views above: a sub-page is offered only w
 | Page today | New home | Route |
 |---|---|---|
 | Overview | Today | `/today` |
-| Meeting brief | Today, from "Prepared for you" | `/today/brief/[id]` |
+| Meeting brief | Today, from "Prepare another meeting" at its foot | `/today/brief/[id]` |
 | Project plan | Plan → Schedule | `/plan/schedule` |
 | Tasks: All tasks, Board, Workload | Run → Tasks | `/run/tasks` |
 | Tasks: My tasks ("What matters now") | The team member's Today. For the managers, their own tasks are the "Mine" filter on Run → Tasks | `/today`; `/run/tasks?filter=mine` |
@@ -345,7 +346,7 @@ Report's sub-pages follow the rule for views above: a sub-page is offered only w
 | Health and forecast: the seven rings, the finish forecast, budget against work done | Report → Health | 3c |
 | The sponsor view preview | Report → What the sponsor sees, for the managers; the sponsor's own home is `/sponsor` | 3c |
 | Meetings | Run → Meetings | 3d |
-| The next meeting on Today | Today, in the slot section 4 reserves | 3d |
+| The next meeting on Today | Today, among its dates (section 4) | 3d |
 | Minutes | Each opens from its meeting in Run → Meetings | 3e |
 
 ### 3.5 Old routes
@@ -372,7 +373,7 @@ Old routes stay as redirects for one release. Each keeps its query parameters (`
 | `/team` | `/plan/team` |
 | `/stages` | `/report/stages` |
 
-The redesign's phone homes, `/space/plan`, `/space/run` and `/space/report`, redirect to `/plan`, `/run` and `/report/stages`. The old 3b's `/decisions` was never built, so it needs no redirect. The table is `apps/app/src/shell/moved.ts`; `moved.test.ts` checks every row with each parameter, and a journey opens each old route in the browser.
+The redesign's phone homes, `/space/plan`, `/space/run` and `/space/report`, redirect to `/plan`, `/run` and `/report`. The old 3b's `/decisions` was never built, so it needs no redirect. The table is `apps/app/src/shell/moved.ts`; `moved.test.ts` checks every row with each parameter, and a journey opens each old route in the browser.
 
 ### 3.6 By role
 
@@ -382,11 +383,11 @@ The four spaces are the same for every project role, each showing only the sub-p
 |---|---|---|---|---|
 | Project manager | Today (section 4) | Every sub-page and view; from Phase 4, What if… after the Schedule, and the Rehearsal room as a row of Plan's home only (`docs/foresight.md` section 3.1) | Tasks; Commitments; Decisions; from Phase 4, Not heard yet | Stages |
 | Co-manager | Today without the rows only the project manager acts on | Every sub-page and view; from Phase 4, What if… and the Rehearsal room, as for the project manager | Tasks; Commitments; Decisions; from Phase 4, Not heard yet | Stages |
-| Team member | "What matters now" «ما يهم الآن»: their next commitment, who waits on them, what they wait on, a check-in on each, and "For you" (decisions involving them, documents shared with them) | Schedule; Contract → What we committed to; Team and roles, with Responsibilities; the other register sub-pages, each with only the views that hold an entry they own or are named in (section 16), and never Budget, Changes or Stakeholders → Register, because they read no stakeholder row (decision E37); Documents when a document is shared with them; Charter and plans: the approved versions of the charter, the scope statement, the Schedule baseline and the responsibility matrix, the risk register and communication plan only as links to their registers, where they see their own entries, and no stakeholder register (section 13) | Tasks, with Workload showing their own row; Commitments; Decisions, those involving them | Stages |
-| Sponsor | The Next step, "For you" (decisions involving them, documents shared with them), Commitments late or at risk with their dated reasons only (overdue, lands late, behind; section 16), and the project at a glance. From step 3c their home is their own, `/sponsor`, in place of Today (E10) | Schedule; Contract → What we committed to; Team and roles; the other register sub-pages with every confirmed entry, except stakeholder assessments, the influence and interest of people on our side, and Changes, and only the decisions involving them; Documents when shared; Charter and plans: the approved and replaced versions of every plan, except stakeholder register versions approved before this step (section 13). All read-only. No Budget in this step: the sponsor's budget totals come with their home in step 3c, through `app.budget_summary` (`docs/architecture.md` section 3.9) | Commitments, with dated reasons only: no other person's check-in or confidence, and no confidence trend (section 16); Decisions, those involving them | Stages; from step 3c, Reports too, once a report has been sent to them (section 3.3) |
-| Client representative | The guest home: the most urgent commitment their side owes with its check-in, deliveries waiting for their answer, and what lies between their side and the project team | Team and roles → Team; Documents when shared | Commitments between their party and ours | Stages, the track only |
+| Team member | Their own work: what needs a word from them and who waits behind it, their commitments in figures, and what comes next (section 4) | Schedule; Contract → What we committed to; Team and roles, with Responsibilities; the other register sub-pages, each with only the views that hold an entry they own or are named in (section 16), and never Budget, Changes or Stakeholders → Register, because they read no stakeholder row (decision E37); Documents when a document is shared with them; Charter and plans: the approved versions of the charter, the scope statement, the Schedule baseline and the responsibility matrix, the risk register and communication plan only as links to their registers, where they see their own entries, and no stakeholder register (section 13) | Tasks, with Workload showing their own row; Commitments; Decisions, those involving them | Stages |
+| Sponsor | Their own home, `/sponsor`, in place of Today (E10): the decisions that wait for them, how the project stands, and the contract's other dates | Schedule; Contract → What we committed to; Team and roles; the other register sub-pages with every confirmed entry, except stakeholder assessments, the influence and interest of people on our side, and Changes, and only the decisions involving them; Documents when shared; Charter and plans: the approved and replaced versions of every plan, except stakeholder register versions approved before this step (section 13). All read-only. No Budget in this step: the sponsor's budget totals come with their home in step 3c, through `app.budget_summary` (`docs/architecture.md` section 3.9) | Commitments, with dated reasons only: no other person's check-in or confidence, and no confidence trend (section 16); Decisions, those involving them | Stages; from step 3c, Reports too, once a report has been sent to them (section 3.3) |
+| Client representative | A delivery that waits for their answer, with the answer beside it, or what their side owes and can give now; then what each side is due to give the other | Team and roles → Team; Documents when shared | Commitments between their party and ours | Stages, the track only |
 | Vendor representative | As the client representative, without deliveries to accept | Team and roles → Team; Documents when shared | Commitments between their party and ours | Stages, the track only |
-| Observer | The project at a glance | Team and roles → Team; Documents when shared | Not shown in this step. From step 3d, Meetings alone, once they are invited to a meeting (below) | Stages, with readiness |
+| Observer | Where the project stands and what is coming | Team and roles → Team; Documents when shared | Not shown in this step. From step 3d, Meetings alone, once they are invited to a meeting (below) | Stages, with readiness |
 | Owner, admin or portfolio lead without a project role | The project at a glance | Team and roles → Team; Documents when shared | Not shown | Stages, with readiness |
 | Guest with no project role | No project, so no spaces: the "No projects yet" page with any invitation waiting | – | – | – |
 
@@ -398,7 +399,7 @@ The four spaces are the same for every project role, each showing only the sub-p
 - one ordered list per role drives the sidebar, the rail, the phone tab bar, the sub-page rows, each space's home and the command palette, so they always agree;
 - a page the role cannot use is not offered;
 - Documents is offered outside the managers only when a document's text is shared with the person, and roles that normally read documents keep the link while the list loads;
-- badges count only what needs action, with the same four rules. Today, formerly the Overview, shows the things that need the person today, in the strong style: the open items of section 4, the same count as Today's sentence and ring (decided at the redesign review, 7 December 2026), so "33 facts to review" is one. Commitments in Run counts the commitments the person owns that are late or at risk and can start (`asksItsOwner`), never one that earlier work holds up; Documents counts facts to review; Team and roles counts invitations waiting. A space shows a dot while one of its sub-pages has a count. The new rows of section 4 are items of Today's badge in the same way;
+- badges count only what needs action, with the same four rules. Today, formerly the Overview, shows the things that need the person today, in the strong style: the count of section 4, the same as in the page's line, so 33 facts to check are one. Commitments in Run counts the commitments the person owns that are late or at risk and can start (`asksItsOwner`), never one that earlier work holds up; Documents counts facts to review; Team and roles counts invitations waiting. A space shows a dot while one of its sub-pages has a count. What is undated, under "When you have time", is not counted;
 - the role "none" for owners, admins and portfolio leads without a project role;
 - the labelled tablet rail, 96 wide, with captions under the icons;
 - an invitation waiting is the first item in the account menu;
@@ -429,75 +430,41 @@ The layouts and widths are those of `docs/design-system.md` section 5. The sideb
 - Keeping the per-role flat lists and adding spaces as headings. That keeps eight to ten items in the sidebar and answers none of the four questions.
 - A sub-page per register. Fifteen rows under Plan would bury the Schedule. Grouped by subject, Plan has ten sub-pages, and each register sits beside the records it is read with: the RAID log beside the risks, the communication plan beside the stakeholders.
 - The issue, assumption and dependency logs as views of their own beside Risks and the RAID log. Five segments do not fit a phone's control in Arabic, and the three logs are the RAID log filtered, so they stay its chips.
-- Showing every Today card on tablet and desktop. The additions ask for at most three things on every space, and a project manager who wants the rest opens "Show more" once; the choice is remembered.
+- Folding Today's rest under "Show more". It was built so first. A folded part is a part that is forgotten, so the page now holds few enough things to show them all.
 - One Registers sub-page holding them all. A manager looking for the budget or the matrix would have to know that it is called a register.
 - Locking Run until Plan is approved. The additions say spaces, not stages.
 
-## 4. Today and its ring
+## 4. Today
 
-**What Today holds.** Each part below is named by the component that draws it now (`apps/app/src/commitments/Today.tsx` and `apps/app/app/(app)/overview/index.tsx`, on the UX branch), so the build changes the order and the grouping, not the cards.
-- **The header**, not counted among the three things: the eyebrow, the greeting, the Today sentence with its ring, and, for the roles that have it now, the `StatusStrip`.
-- **Notices**, shown only when they apply and not counted among the three things: an invitation waiting, "Move unfinished work to after today" (`MoveUnfinishedPrompt`, UX-40), and, from step 3c, the sponsor-change warning (below).
-- **The three things and "Show more"**, by role:
+Today is a page of tiles (`docs/design-system.md` section 15), rebuilt on 24 December 2026. It was first three cards under a ring, with the rest under "Show more". It holds three things in one order: what needs the person, how things stand, and what can wait. What each role's page holds is in `docs/commitments.md` section 6, the sponsor's in `docs/reports-and-sponsor.md` section 11, and several projects together in `docs/one-today.md`.
 
-| Role | The three things | Under "Show more" |
-|---|---|---|
-| Project manager, co-manager | The Next step; "Waiting for your decision" (`Decisions`); "Commitments late or at risk" (`AtRisk`) | "Your commitments" (`YourCommitments`, whose link now opens `/run/tasks?view=mine`); "Coming up" (step 3a); "Risks and issues" (`RisksCard`); from step 3d, the next meeting; the project at a glance; "Prepared for you" (`Briefs`, and `PeoplePrompts` under the lock) |
-| Team member | Their next commitment, then the two of their commitments that most need a word, each with its check-in | Their later commitments; "For you" |
-| Sponsor | The Next step; "For you"; "Commitments late or at risk", each with its dated reasons only (section 16) | The project at a glance |
-| Client representative | The most urgent commitment their side owes, with its check-in; deliveries waiting for their answer; what lies between their side and the project team | The rest of their side's commitments |
-| Vendor representative | As the client representative, without deliveries to accept | As the client representative |
-| Observer, roles without a project role | The first three tiles of the project at a glance | The other tiles |
+**What needs the person** is one list, `matters.list` (`packages/domain/src/matters.ts`), composed by the server as the person:
 
-On a phone, the people prompts row in "Prepared for you" opens "Show more" when it is shut, and its sheet when it is open, as it does now.
+| Who | What is in it |
+|---|---|
+| Project manager, co-manager | Late work that others wait on, one entry for each path; other late work; a task whose owner says it will miss; the questions the contract leaves open; a delivery without an answer (the project manager's); a decision asked of the sponsor whose day has passed; facts to check; a client's request to check; a decision to make (the project manager's); a risk, issue or dependency past its date (section 7.2); unfinished work to move; the sprint's moments; a value due; a decision to look back on |
+| Team member | Their own work that is late or at risk and can start, with no word on it today; what a manager asked them about; the sprint's moments; a value due |
+| Client or vendor representative | A delivery that waits for the client's answer; what their side owes, is late and can start, with no word on it today |
+| Sponsor | Each decision addressed to them; a value due |
+| Observer, roles without a project role | Nothing |
 
-**"Risks and issues" reads the live register.** The card now reads the approved risk register plan (UX-51 step 1). In this step it reads the confirmed entries of `register_entry` instead (UX-51 step 2): the three open risks that most need attention (section 6.2), each with its owner and early sign, then the open issues of the issue log and the open issues of the contract. The map draws every open risk, so its title counts them all and then those that need attention: "2 risks are open; 1 needs attention." «خطران مفتوحان؛ أحدهما يحتاج إلى انتباه.» Each line on issues names the list it read, "The issue log has no open issue." beside "4 open contract issues", so neither speaks for the other. It stays the managers' only, as now.
+- **One thing is one entry,** whatever its number: 33 facts to check are one sitting of work. Work that something earlier holds up is shown as waiting and is never one of them.
+- **It is counted once.** The page's line, the sidebar, the rail and the phone's tab say its length. Nothing on the page is counted beside it.
+- **What was done stays in its place** until the page is left, and says what was done, with Undo where it can be undone. The number follows at once.
+- **"Not this week"** «ليس هذا الأسبوع» puts an entry off for the person who pressed it, until next week or until something new is in it: another late task, a day that has passed, a reminder.
 
-**New rows in "Waiting for your decision".** This step adds these rows and no others:
-- from the old 3b: "{n} client requests to check" «{n طلب} من العميل بانتظار التحقق», "{n} decisions to make" «{n قرار} بانتظار البتّ», "{n} decisions to look back on" «{n قرار} للمراجعة»;
-- "{n} drafts to confirm" «{n مسودة} للتأكيد», for register drafts and proposed changes (section 8);
-- "{n} entries past their date" «{n بند} فات موعدها», for the risks, issues and dependencies of section 7.2. Decisions and client requests have rows of their own, so they are not counted here again.
+**How things stand:** for the managers go-live, the commitments and the final cost, each a figure with its drawing and the way to the page behind it; for the others what they may read of it.
 
-Each row opens the list it counts, filtered to what it counts. The rows only the project manager acts on now stay theirs; the co-manager sees the rest. The people to talk to are shown among them and never counted: talking to someone is not a task with an end, so the row carries its own number and no page adds it to what needs the person (`countsInRing` in `packages/domain/src/today.ts`). A decision asked of the sponsor is theirs to answer, so it is no decision to make here (`decisionCounts` in `packages/domain/src/decisions.ts`). "Drafts to confirm" opens the register that holds them when they are all drafts of one register, else Plan's home at its "Drafts to confirm", which lists each register's drafts, opening that register, and the proposed changes themselves, each opening its sheet to apply or set aside. "Entries past their date" opens the risk register, the issue log or the dependency log when they are all of one kind, else the RAID log, which lists what needs attention first. Both are counted by the server for the managers only (`drafting.state`).
+**What can wait,** for the managers: "Coming up", the next dates whoever's they are, with the meetings, and from step 3c the day on which the sponsor will read a worse status (E9; `docs/reports-and-sponsor.md` section 10); and "When you have time" «عندما يتاح الوقت», a count and a way in for each kind of undated work (`laterRows`): documents and plans to approve, second opinions, contract dates to set, drafts to confirm (section 8), gaps in the registers, lessons and the rehearsal. None of it is counted.
 
-**The ring.** A ring beside the Today sentence that fills as today's items are handled. Its drawing, sizes and middle label are `docs/design-system.md` section 14.4.
+**What each opens.** Each entry and each kind opens what it counts, filtered to it. The rows only the project manager acts on now stay theirs; the co-manager sees the rest. The people to talk to are behind "Private to you" at the foot and are never counted: talking to someone is not a task with an end. A decision asked of the sponsor is theirs to answer, so it is no decision to make here (`decisionCounts` in `packages/domain/src/decisions.ts`). "Drafts to confirm" opens the register that holds them when they are all drafts of one register, else Plan's home at its "Drafts to confirm", which lists each register's drafts, opening that register, and the proposed changes themselves, each opening its sheet to apply or set aside. "Entries past their date" opens the risk register, the issue log or the dependency log when they are all of one kind, else the RAID log, which lists what needs attention first. Both are counted by the server for the managers only (`drafting.state`).
 
-**Which items count**
-
-| Who | Counts as one item | Handled when |
-|---|---|---|
-| Project manager, co-manager | Each row of "Waiting for your decision" that is theirs to act on, whatever its number, but the people to talk to, who are shown and not counted | The row is empty |
-| Team member | Each of their own open commitments that is late or at risk for any reason and can start; one that earlier work holds up is shown as waiting and not counted | They record a check-in on it today, at any level, or it is done |
-| Client representative | Each delivery waiting for their answer, and each of their side's commitments that is late and can start | They answer, or record a check-in on it today |
-| Vendor representative | Each of their side's commitments that is late and can start | They record a check-in on it today |
-| Sponsor, observer, roles without a project role | Nothing in this step | – |
-| From step 3c, project manager, co-manager | The sponsor-change warning, while it shows | Its cause is gone |
-
-A check-in counts as handling whatever confidence it gives. The ring asks for an honest answer, not a better one.
-
-**How it is computed, on the device only.**
-- The app keeps, on the device, the keys of the items it showed this person today on this project: a row's name, or a commitment's or delivery's id. Nothing else is kept, and the list is dropped when the project's day ends (`todayIn`).
-- The total is the items open now, plus the kept items that were open earlier today and are not open now.
-- For managers, an item is handled once its row is empty, whoever emptied it: the ring is not a score, so it does not ask who did the work. For a team member or a guest, an item is handled once they record a check-in on it today or answer it, as their own history says, or once it is done.
-- The ring and the Today sentence count the same items, so they always agree. With none open the sentence says "Nothing is late" only when the project's late count was read and is 0; with something late, or the count unread, a manager reads "Nothing waits for your decision." What it counts to set up is the setup step, the contract to read and the rehearsal offer. A client or vendor has nothing to set up, and reads "Nothing waits for you." «لا شيء ينتظركم.»
-- The badge on the Today tab counts the same open items, from the same list (`useTodayItems`), so the badge, the sentence and the ring never disagree (decided at the redesign review, 7 December 2026). "33 facts to review" is one item on each.
-- With no item all day, no ring is drawn and the sentence says "Nothing needs you today." «لا شيء ينتظرك اليوم.»
-
-**Private, and not a score.**
-- The server never computes or receives the ring. It sends each person only the rows and commitments they may already read, so no response carries anyone's ring.
-- Nothing about it is stored on the server: there is no history, no streak and no percentage.
-- The ring never appears in a report, an export, readiness, health or the portfolio.
-- Its accessible name is "{handled} of {total} handled today" «أُنجز اليوم {handled} من {total}».
-- **Honest limit:** a second device keeps its own list, so a manager who empties a row on the laptop sees that row on the phone's ring only as open or gone, not as handled. Keeping one list for both devices would mean storing it on the server, which this note rejects.
-
-**The slot for the sponsor-change warning.** Above the three things, Today reserves one card for the warning step 3c adds for the project manager and co-manager (E9). The rule works in whole days, so the warning names the day of the change, not an hour: "From {date}, {sponsor} will see {status} unless {condition}." On the demo, on 17 March 2027: "From Wednesday 24 March 2027, Omar Saleh will see Off track unless the likely finish comes back to 31 August 2027 or earlier." The wording, its Arabic and each condition are in `docs/reports-and-sponsor.md` section 10. In this step the slot is empty and takes no space. When step 3c fills it, it counts in the ring.
-
-**The slot for the next meeting.** Under "Show more", Today reserves a place for the next meeting step 3d adds, with its purpose, time and brief. In this step it is empty and takes no space.
+**Not a score.** The server keeps no history of what a person did on a day, no streak and no percentage, and the number never appears in a report, an export, readiness, health or the portfolio. Nobody is shown another person's.
 
 **Rejected:**
-- A ring that counts every fact or issue on its own. "33 facts to review" is one sitting of work, and 33 items would say the day is lost before it starts.
-- A server function that works out the ring from the audit trail. It would keep the ring private, but the server would hold what each person did today, which is the start of a score.
-- Showing one person's ring to anyone else, such as the project manager's to the co-manager or the sponsor. It would turn a private aid into a measure of the person.
+- Counting every fact or issue on its own. 33 items would say the day is lost before it starts.
+- A ring that fills as the day's items are handled, kept on each device. It was built, and taken out when Today was rebuilt: it said the same number a second time, and a second device counted its own.
+- Showing one person's number to anyone else, such as the project manager's to the co-manager or the sponsor. It would turn an aid into a measure of the person.
 
 ## 5. One record, many views
 
@@ -893,7 +860,7 @@ Every Plan and Run page in the table below, Today and Report → Stages follow t
 
 | Page | Question | Visual (`docs/design-system.md` section 14.4) | Title-as-answer | Too little data | Tapping opens |
 |---|---|---|---|---|---|
-| Today | How much needs me? | Today ring | The Today sentence (section 3.2) | No item all day: no ring, and "Nothing needs you today." «لا شيء ينتظرك اليوم.» | – |
+| Today | How much needs me, and how do things stand? | The late work with its days; go-live against the contract; the commitments, one mark each; the cost against the budget | The page's line (section 3.2) | Nothing needs the person: the line says so, and how things stand is still drawn | – |
 | Plan's home | When does everything happen? | Timeline (section 6.9) | The Schedule's sentence (section 6.9), as the muted line under Plan's own | No milestone: "Add a milestone to see the timeline." «أضف مَعلَمًا لترى المخطط الزمني.» | A milestone opens its task sheet; a phase opens the grid filtered to it |
 | Schedule | When does everything happen? | Timeline (section 6.9) | The Schedule's sentence (section 6.9) | As Plan's home | As Plan's home |
 | Schedule → Chains | What depends on what? | Chains, the longest chain to the finish heavier, with register dependencies linked into their tasks | "The longest chain to the finish runs through {n} tasks with no time to spare." «أطول سلسلة حتى النهاية تمرّ بـ{n مهمة} دون أي هامش.» Or "… with {d} working days to spare." «… وهامشها {d يوم عمل}.» | No links: "No task waits on another yet." «لا مهمة تنتظر أخرى بعد.» | A task opens its sheet; a dependency opens its entry |
@@ -1008,7 +975,12 @@ The answers' schemas are those of `docs/architecture.md` section 5.5: `Registers
 - `draft_registers` since last time runs once for each set of evidence: its idempotency key is a fingerprint of that evidence.
 - In end-to-end tests the answers come from hand-written fixtures, labelled as such wherever they appear.
 
-**Deputy in the centre.** The Deputy panel lists the drafts and proposals waiting for the person, each opening its register, as Today's "drafts to confirm" row does: for the project manager and co-manager, one item for each register with drafts ("Issues: 1 draft waits for you to confirm, correct or set aside."), one for the proposed changes, opening Plan's home where they are listed, and, while Deputy drafts, one saying so. It reads the same counts as Today (`drafting.state`), so it lists nothing for anyone else. Deputy never confirms an entry, never applies a proposed change, never dismisses a gap check, never writes an assessment of a person and never rates a person on our side. Deputy's authority setting is still not shown; nothing in this step acts on its own.
+**Deputy in the centre.** The Deputy panel lists the drafts and proposals waiting for the person. For the project manager and co-manager that is every draft of an entry (a risk, an assumption, an issue, a dependency, a lesson or a benefit) in its own words, the newest first, read by `registers.drafts` once the panel is open; then one item for each other register with drafts ("Stakeholders: 3 drafts wait for you to confirm, correct or set aside."), opening it; one for the proposed changes, opening Plan's home where they are listed; and, while Deputy drafts, one saying so. The count on Deputy's button is what the panel lists, from `drafting.state`, and it lists nothing of this for anyone else.
+
+One draft opens in the panel itself (`docs/ui/pages/sheets-states.md` section 8): its words, whose words it was drafted from with those words beside it, its owner and the task it is about. Its words and its owner are changed there, and everything else on its own page. The person then records it in their own name ("Record as an issue"), a lesson with who may learn from it, or sets it aside, and goes on to the next.
+- **Undo.** A draft set aside goes back among the drafts through `registers.putBack` (`app.put_back_draft`): by whoever set it aside, within a day, and never an entry that was once confirmed. The audit says `put_back`. A change of its words or its owner is put back too, while nobody has changed the same thing since. Recording it has no undo: from then on it is an entry, with its number, and it is corrected or set aside with a reason like any other.
+
+Deputy never confirms an entry, never applies a proposed change, never dismisses a gap check, never writes an assessment of a person and never rates a person on our side. Deputy's authority setting is still not shown; nothing in this step acts on its own.
 
 ## 16. Who sees what
 
@@ -1035,7 +1007,6 @@ This follows `docs/prd.md` section 3.2 and the rules of `docs/architecture.md` s
 | Contract obligations and reading issues inside the registers | All | All | Never | Never | Never | Never | Never |
 | Exports | What they may read; "Only entries safe to share outside" | What they may read | What they may read | What they may read | – | – | – |
 | Memory results | What they may read | Same | Same | Same | Same | Same | Same |
-| The ring | Their own, on their device only | Their own, on their device only | Their own, on their device only | No ring in this step | Their own, on their device only | No ring in this step | No ring in this step |
 | People prompts | **Their own only** | Never | Never | Never | Never | Never | Never |
 
 - **Team members and the stakeholder register.** Team members read no stakeholder row and no version of the stakeholder plan, because the register holds attitudes and engagement notes about named people (decision E37). They learn what to tell a stakeholder from the communication items they own or are named in. `app.shared_stakeholders` returns rows to the sponsor only, without the ratings of people on our side and with no assessment. Of the other registers a team member reads the entries they own or are named in, the whole responsibility matrix and the quality checks of the deliverables where they hold R or A, and no version of the risk register or communication plan.
@@ -1188,9 +1159,9 @@ The spaces' journeys are in `apps/e2e/tests/journeys.spec.ts`; R1 is in `apps/e2
 
 | Journey | What it proves |
 |---|---|
-| S1, spaces | Layla opens `/` and lands on `/today`. Plan reads "7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027." Run reads "Of the 12 commitments planned to have started by now, 5 are late and 3 at risk." Today shows the three things and "Show more" on every screen size. Report opens on Stages. Every old route in section 3.5 lands on its new home with its parameters. On phone the bar reads Today, Plan, Deputy, Run, Report; the Schedule is Plan, then one pill, and every register is at most two choices further. Desktop, tablet and phone, in English and Arabic |
-| S2, roles | Hana's Run sentence has no second clause. Yousef lands on "What matters now"; they see no Budget, no Dates or Payments under Contract and no Changes, Workload shows their own row only, each register sub-page shows only the views with an entry they own or are named in, and Stakeholders → Register is not offered. Omar sees no Budget and no Tasks, no other person's check-in and no confidence trend on Run → Commitments, and each of Today's "Commitments late or at risk" with its dated reasons only: Solution design accepted reads as overdue, and no row shows "at risk" or "will miss" from an owner's check-in. Salma sees Today, Plan (Team, and Documents when shared), Run (Commitments) and the Stages track, and a direct call for any register returns nothing. Faris Nasser, the owner with no project role, has Today, Plan and Report, and a phone bar of Today, Plan, Deputy, Report. A test account joins as an observer through Layla's invitation to `observer@example.test` and gets the same spaces as Faris, with readiness on Stages. A test account that signs in as `guest@example.test`, with no project, lands on "No projects yet". The two test addresses follow `session.spec.ts`, which already signs in with `example.test` addresses; they are not demo characters |
-| S3, the ring | Layla clears one row of "Waiting for your decision": the ring fills by one item while its total stays the same, and the badge drops by one. Reloading the page keeps the count. A second browser signed in as Layla shows the row gone, not handled. A test reads every server response of the journey, for Layla and for Hana, and finds no ring in any of them |
+| S1, spaces | Layla opens `/` and lands on `/today`. Plan reads "7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027." Run reads "Of the 12 commitments planned to have started by now, 5 are late and 3 at risk." Today shows what needs her, how things stand and what can wait, in one order on every screen size. Report opens on Stages. Every old route in section 3.5 lands on its new home with its parameters. On phone the bar reads Today, Plan, Deputy, Run, Report; the Schedule is Plan, then one pill, and every register is at most two choices further. Desktop, tablet and phone, in English and Arabic |
+| S2, roles | Hana's Run sentence has no second clause. Yousef lands on Today, with his own work; they see no Budget, no Dates or Payments under Contract and no Changes, Workload shows their own row only, each register sub-page shows only the views with an entry they own or are named in, and Stakeholders → Register is not offered. Omar sees no Budget and no Tasks, no other person's check-in and no confidence trend on Run → Commitments, and nothing on his own home rests on a check-in: Solution design accepted reads as past its date, and no row shows "at risk" or "will miss" from an owner's check-in. Salma sees Today, Plan (Team, and Documents when shared), Run (Commitments) and the Stages track, and a direct call for any register returns nothing. Faris Nasser, the owner with no project role, has Today, Plan and Report, and a phone bar of Today, Plan, Deputy, Report. A test account joins as an observer through Layla's invitation to `observer@example.test` and gets the same spaces as Faris, with readiness on Stages. A test account that signs in as `guest@example.test`, with no project, lands on "No projects yet". The two test addresses follow `session.spec.ts`, which already signs in with `example.test` addresses; they are not demo characters |
+| S3, the number | Layla settles one thing on Today: it stays in its place and says what was done, and the page's line, the sidebar and the phone's tab all say one less. Reloading the page keeps the count, and a second browser signed in as Layla says the same |
 | R1, drafting | Layla starts the registers. Code composes the stakeholder rows, the empty matrix rows and the three communication items at once, and no quality check, because no deliverable has criteria; Deputy's fixture fills the rest. The assumptions show "Kept 4, dropped 1". Nothing counts until confirmed. Layla confirms the risks, and the register reads "3 risks need attention"; on phone the 3 by 3 map shows the testing-release risk in the high and high cell, and tapping it opens the risk |
 | R2, gap checks | Before any letter is confirmed, the matrix raises no check. Confirming the assumptions raises `assumption_unconfirmed` for the sponsor assumption (10 January 2027) and the test-environments assumption (1 March 2027), and "No date is set to verify the assumption “Annex A, once found, matches the scope in the agreement.”"; Plan's home shows them as one grouped line, "3 assumptions are not yet verified, 2 past their date." Layla verifies the sponsor assumption, citing clause 5.1 marked done in J1, and its check clears. They dismiss the Annex A check with the reason "Annex A is being chased through the open question to Qamar." and the reason shows under Dismissed; when a test gives the assumption a verify-by date and moves the pinned day past it, the check returns showing that reason. The checklist's grouped line "5 deliverables have no acceptance criteria." is dismissed with "Dismiss all" and one reason, and each deliverable keeps its own dismissal. Making Yousef also accountable for Production release raises `two_accountable`; changing them back to responsible clears it. Removing Hana as accountable for Training materials raises `no_accountable`. Removing Sami as owner of the integration risk raises `risk_without_owner`. Each check of section 7.1, and each date check of section 7.2, also runs on a fixture without the gap and stays silent |
 | R3, kept current | Opening Run asks Deputy once for the seed's evidence; opening it again asks nothing, and a new comment is the only evidence given to the next run. Layla confirms the booking-flow issue, owned by Dana; Omar opens it and sees neither the check-in nor its words. Layla confirms the interface-specification dependency; it shows as past its date, needed by 25 January 2027, and counts in Today's "entries past their date", whose row opens the dependency log. A proposed change read at an earlier version of an entry is not applied by `app.apply_proposal`: it turns stale and shows "Out of date" (and a database test proves it). Layla sets a confirmed duplicate of the hosting approval aside with a reason: it leaves the dependency log, the RAID log, their sentences and visuals, and their exports. The row stays with its reason, who and when, and the audit trail records it, as the database tests of `packages/db/test/registers.test.ts` prove |
@@ -1233,7 +1204,6 @@ The demo still shows 33 facts to review until the journeys confirm them.
 - The phone's 3 by 3 map folds the 5 by 5 scale, so a risk at "likely and major" and one at "almost certain and severe" share a cell.
 - Work done is as honest as the progress the team records. A task left at 0% while it is worked on makes spending look ahead of the work.
 - A budget line counts one Schedule task's progress. A line whose work is spread over tasks in several phases has to be split into lines, or it counts the wrong work.
-- The ring is kept on each device. A row emptied on the laptop shows on the phone's ring as gone, not as handled.
 - Gap checks see only what is recorded. A risk nobody wrote down raises no check.
 - Stakeholder quarters rest on the managers' and Deputy's judgement of influence and interest, which nothing in the contract can confirm.
 - A team member who owns the relationship with a stakeholder does not see that stakeholder's row (decision E37). They see the communication items they own, and the managers tell them the rest.

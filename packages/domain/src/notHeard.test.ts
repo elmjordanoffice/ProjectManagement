@@ -3,7 +3,7 @@
  * Thursday week, a party's lines beneath its own, the answers, and that no line carries a person.
  */
 import { describe, expect, it } from 'vitest';
-import { notHeardCount, notHeardLines, notHeardMessageRecords, notHeardMoreThanToday, notHeardOnToday, type NotHeardInput } from './notHeard';
+import { expectedNext, notHeardCount, notHeardGroup, notHeardLines, notHeardMessageRecords, notHeardMoreThanToday, notHeardOnToday, type NotHeardInput } from './notHeard';
 import { saudiCalendar } from './test/saudiCalendar';
 import { lastWordFrom } from './notHeard';
 
@@ -237,6 +237,47 @@ describe('answers', () => {
       'Give access to test environments',
       'Client review of the design',
       'The client’s written approval of the hosting company.',
+    ]);
+  });
+});
+
+describe('one answer for one silence', () => {
+  it('settles a party’s line with everything beneath it, and any other line alone', () => {
+    const result = notHeardLines(qpp());
+    expect(notHeardGroup(result, `party:${QAMAR}`).map((l) => l.key)).toEqual([`party:${QAMAR}`, 'duty:rule-52:2027-02-07', 'commitment:review', 'dependency:dep']);
+    expect(notHeardGroup(result, 'commitment:review').map((l) => l.key)).toEqual(['commitment:review']);
+    expect(notHeardGroup(result, 'risk:none')).toEqual([]);
+  });
+});
+
+describe('what others owe us next', () => {
+  const ahead = base({
+    parties: [{ id: QAMAR, name: 'Qamar Health Cluster', lastWord: '2027-03-08' }],
+    dependencies: [
+      { id: 'approval', title: 'The client’s written approval of the hosting company.', neededBy: '2027-03-15', raisedOn: TODAY, lastReviewedOn: null, ownerPartyId: null },
+      { id: 'open', title: 'With no date', neededBy: null, raisedOn: TODAY, lastReviewedOn: null, ownerPartyId: null },
+      { id: 'past', title: 'Its day has passed', neededBy: '2027-03-09', raisedOn: TODAY, lastReviewedOn: null, ownerPartyId: null },
+    ],
+    commitments: [
+      { taskId: 'data', name: 'Anonymised test data from the client', due: '2027-05-23', start: '2027-05-09', partyId: QAMAR, owners: [salma], lastCheckin: null, heldUp: false },
+      { taskId: 'late', name: 'Client review of the design', due: '2027-04-01', start: '2027-02-21', partyId: QAMAR, owners: [salma], lastCheckin: null, heldUp: true },
+      { taskId: 'ours', name: 'Build test results', due: '2027-04-25', start: '2027-04-01', partyId: null, owners: [yousef], lastCheckin: null, heldUp: false },
+    ],
+    reviews: [{ id: 'r', taskId: 'handbook', taskName: 'Operations handbook', partyId: QAMAR, partyName: 'Qamar Health Cluster', reviewDue: '2027-06-30', silenceAccepts: false, silenceClause: null }],
+  });
+
+  it('is the two soonest of what others owe, from today on, without work that waits for something late or is ours', () => {
+    expect(expectedNext(ahead, notHeardLines(ahead).lines)).toEqual([
+      { kind: 'dependency', recordId: 'approval', name: 'The client’s written approval of the hosting company.', on: '2027-03-15', party: null },
+      { kind: 'commitment', recordId: 'data', name: 'Anonymised test data from the client', on: '2027-05-23', party: 'Qamar Health Cluster' },
+    ]);
+  });
+
+  it('never repeats a line, and gives a delivery under review by its party', () => {
+    const next = expectedNext(ahead, [{ recordId: 'approval' }]);
+    expect(next.map((e) => [e.kind, e.name, e.party])).toEqual([
+      ['commitment', 'Anonymised test data from the client', 'Qamar Health Cluster'],
+      ['review', 'Operations handbook', 'Qamar Health Cluster'],
     ]);
   });
 });

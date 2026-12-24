@@ -230,6 +230,56 @@ export interface TaskTimeProps {
   milestone?: boolean;
 }
 
+/** `Signs`: when the first sign of each piece of work came, against its own date. */
+export interface SignsProps {
+  today: Day;
+  /** Whether today stands on it: not once it is far from what is looked back on. */
+  now: boolean;
+  /** What a screen reader hears for the picture before its rows. */
+  label: string;
+  from: Day;
+  to: Day;
+  rows: readonly {
+    id: string;
+    name: string;
+    /** The day it was due, or came. */
+    on: Day;
+    /** The row's name and day, as a screen reader hears them. */
+    said: string;
+    /** Its first sign, with what it was and the rest of its line; null where none came. */
+    sign: { on: Day; kind: string; rest: string } | null;
+    milestone: boolean;
+    /** It is still not done. */
+    open: boolean;
+  }[];
+  /** What is heard of a row without a sign. */
+  noSign: string;
+}
+
+/** `Silence`: the days without a word, and the day it is needed by, which may be ahead. */
+export interface SilenceProps {
+  today: Day;
+  /** The day of the last word; null where there was none. */
+  since: Day | null;
+  /** The day word is needed by, and how it is said there. */
+  needed: { on: Day; words: string };
+  /** A day off, among those still to come. */
+  off?: (day: Day) => boolean;
+  /** Another stands beside it, and the two share their ground. */
+  level?: boolean;
+  /** Under the days: the last word and how long ago, or how long there is. */
+  words: string;
+}
+
+/** `Reach`: one milestone on its way to its date, or reached after it. */
+export interface ReachProps {
+  from: Day;
+  due: { on: Day; words: string };
+  /** The day it was reached, after its date. */
+  on?: { on: Day; words: string };
+  today?: Day;
+}
+
 /** `Countdown`: a tick a day from today to a date, days off lowest. */
 export interface CountdownProps {
   today: Day;
@@ -382,6 +432,111 @@ export interface FinishesProps {
   onList: () => void;
 }
 
+/** `Given`: a day somebody just gave for their own work, counted from today. It is their estimate, so it is ink. */
+export interface GivenProps {
+  today: Day;
+  on: Day;
+  /** How sure they are, or whose day it is. */
+  words: string | null;
+  /** What can start after it. */
+  then?: { name: string; words: string } | null;
+  calendar: Pick<WorkCalendar, 'isWorkday'>;
+}
+
+/** `Term`: a length the contract gives, in working days, from what starts it to an answer. It has no date yet. */
+export interface TermProps {
+  days: number;
+  from: string;
+  to: string;
+}
+
+/** `Steps`: what work goes through, side by side along one line or one under the other by its own width, and how many more follow. */
+export interface StepsProps {
+  steps: readonly { id: string; who: Person; name: string; note: ReactNode; /** Its share of the width beside the others. */ wide?: number }[];
+  /** `count` are drawn, a stone each. */
+  after?: { count: number; words: string; rest: string } | null;
+}
+
+/** One thing that one side owes the other. */
+export interface SidesPiece {
+  id: string;
+  /** Owed by the reader's side. */
+  mine: boolean;
+  name: string;
+  due: Due;
+  done: boolean;
+  /** What stands beside its date: that it is done, what it waits for, or how late the reader's own side is. Nobody is told that the other side is late. */
+  stands: { words: string; tone: 'mute' | 'risk' | 'late' } | null;
+}
+
+/** `Sides`: what each side owes the other, on one line of time. */
+export interface SidesProps {
+  today: Day;
+  /** The first day of the calendar. */
+  from: Day;
+  label: string;
+  /** What each side is called. */
+  mine: string;
+  theirs: string;
+  pieces: readonly SidesPiece[];
+  onList: () => void;
+}
+
+/** One of the contract's dates, and the day it lands. */
+export interface ContractDay {
+  id: string;
+  name: string;
+  due: Due;
+  /** Null where the reader reads no forecast, or there is none. */
+  lands: Day | null;
+  /** It is done; `metOn` is the day, where one is recorded. */
+  met: boolean;
+  metOn: Day | null;
+  /** It was delivered and waits to be accepted: its mark stands on that day, an outline still. */
+  delivered?: Delivered | null;
+  /** One short line where the date needs a word. */
+  note?: string | null;
+}
+
+/** `Slips`: several of the contract's dates, a row each, on one calendar. */
+export interface SlipsProps {
+  today: Day;
+  /** What a screen reader hears for the picture before its rows. */
+  label: string;
+  dates: readonly ContractDay[];
+  /** Opens the list, from the line that says how many dates the drawing left out. */
+  onList: () => void;
+}
+
+/** One project on a calendar shared with others. */
+export interface ProjectEnd {
+  id: string;
+  name: string;
+  /** How it stands, as a stone and its word; null where the reader isn't told, or there is no status yet. */
+  status: { stone: Extract<StoneState, 'done' | 'risk' | 'late'>; words: string } | null;
+  /** A line under its name. */
+  note?: string | null;
+  start: Day | null;
+  due: Due | null;
+  /** Null where the reader reads no forecast. */
+  lands: Landing | null;
+  met: boolean;
+  metOn: Day | null;
+  /** Its last milestone was delivered and waits to be accepted: nothing is forecast any more, and it isn't live. */
+  delivered?: Delivered | null;
+  open: Press;
+  /** It couldn't be loaded: asking again is all it offers. */
+  lost?: { onAgain: () => void } | null;
+}
+
+/** `Finishes`: several projects on one calendar, each with the contract's date and where it is heading. */
+export interface FinishesProps {
+  today: Day;
+  label: string;
+  projects: readonly ProjectEnd[];
+  onList: () => void;
+}
+
 /** 1 to 5: rare to almost certain, negligible to severe. */
 export type Grade = 1 | 2 | 3 | 4 | 5;
 export interface Rating {
@@ -407,8 +562,8 @@ export interface RatingPickProps {
   error?: string | null;
 }
 
-/** `Silence`: a tick for each day since somebody's last word, up to today at the end of the room. */
-export interface SilenceProps {
+/** `LastWord`: a tick for each day since somebody's last word, up to today at the end of the room. */
+export interface LastWordProps {
   days: number;
   /** What a screen reader hears for it. */
   said: string;

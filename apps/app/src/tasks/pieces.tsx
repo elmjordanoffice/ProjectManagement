@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { nameList, type SayPart } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
 import { Diamond, Face } from '../drawings/marks';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
@@ -10,7 +11,7 @@ import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
-import { CaretDownIcon, CaretUpIcon, CheckIcon } from '../ui/icons';
+import { CaretDownIcon, CaretUpIcon, CheckIcon, DotsThreeIcon } from '../ui/icons';
 import { domProps, web } from '../ui/web';
 import { mark } from '../schedule/mark';
 import { Name, Parts, type Faces } from '../schedule/type';
@@ -144,5 +145,24 @@ export function PieceRow({
         {end}
       </View>
     </View>
+  );
+}
+
+/** The three dots in a card's corner, which move it. */
+export function MoveButton({ id, label, open, size, onPress }: { id: string; label: string; open: boolean; size: number; onPress: () => void }) {
+  const { c, touch } = useLook();
+  const place = usePlace<TargetNode>(`move:${id}`);
+  return (
+    <Target
+      ref={place}
+      to={{ onPress }}
+      aria-label={label}
+      aria-expanded={open}
+      {...domProps({ 'aria-haspopup': 'menu' })}
+      {...mark({ more: '' })}
+      style={({ hovered }) => ({ width: size, height: size, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field, backgroundColor: hovered || open ? c.hover : undefined })}
+    >
+      <Icon icon={DotsThreeIcon} weight="bold" size={18} color={touch ? c.mute : c.ink} />
+    </Target>
   );
 }

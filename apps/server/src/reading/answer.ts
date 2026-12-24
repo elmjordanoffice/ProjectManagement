@@ -8,7 +8,7 @@ import { detectLanguage } from '@almodeer/documents';
 import type { FindingStatus, QuestionStatus } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { expectUpdated } from '../access';
-import { latestRun } from './shared';
+import { shownRun } from './shared';
 
 /**
  * Refuses a decision on a fact, issue or question of a reading that a newer one has replaced. The
@@ -17,7 +17,7 @@ import { latestRun } from './shared';
  */
 export async function requireLatestReading(tx: Tx, projectId: string, runId: string | null): Promise<void> {
   if (runId === null) return;
-  if ((await latestRun(tx, projectId, true)) !== runId) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
+  if ((await shownRun(tx, projectId)) !== runId) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
 }
 
 /** Stores the answer as a source document of its own, so the next reading can cite it, and marks the question answered. */

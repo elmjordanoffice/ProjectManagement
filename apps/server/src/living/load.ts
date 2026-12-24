@@ -324,19 +324,31 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
   if (!plan) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
   const today = todayIn(plan.project.time_zone, pinnedToday);
   const { snapshot, calendar } = computePlan(plan, today);
-  const facts = await currentFacts(tx, projectId);
-  const issues = await openIssues(tx, projectId);
-  const rows = await readRules(tx, projectId);
-  const rules = rows.map((r) => toDueRule(r, facts));
-
-  const deliveries = (
-    await tx.execute<{ id: string; review_rule_id: string; delivered_on: string; status: string; task_name: string }>(
+  // Asked for together, in as few trips to the database as the longest of them needs.
+  const [facts, issues, rows, deliveries, marked, payments] = await Promise.all([
+    currentFacts(tx, projectId),
+    openIssues(tx, projectId),
+    readRules(tx, projectId),
+    tx.execute<{ id: string; review_rule_id: string; delivered_on: string; status: string; task_name: string }>(
       sql`select a.id, a.review_rule_id, a.delivered_on::text, a.status, t.name as task_name
           from acceptance a join plan_task t on t.id = a.task_id
           where a.project_id = ${projectId} and a.review_rule_id is not null order by a.delivered_on, a.id`,
-    )
-  ).rows;
-  const events: RecordedEvent[] = deliveries.map((d) => ({
+    ),
+    tx.execute<{ rule_id: string; occurs_on: string; status: 'done' | 'not_needed'; note: string | null }>(
+      sql`select rule_id, occurs_on::text, status, note from due_mark where project_id = ${projectId}`,
+    ),
+    tx.execute<{ id: string; title: string; due_on: string; outcome: string | null; outcome_on: string | null; clause: string | null }>(
+      sql`select o.id, o.title, o.due_on::text, o.outcome, o.outcome_on::text,
+                 (select p.clause_ref from citation c join passage p on p.id = c.passage_id
+                  where c.id::text = o.content->'due'->'citationIds'->>0) as clause
+          from outgoing o
+          where o.project_id = ${projectId} and o.kind = 'payment_request' and o.status = 'sent' and o.due_on is not null
+          order by o.due_on, o.sequence`,
+    ),
+  ]);
+  const rules = rows.map((r) => toDueRule(r, facts));
+
+  const events: RecordedEvent[] = deliveries.rows.map((d) => ({
     ruleId: d.review_rule_id,
     on: d.delivered_on,
     subject: { kind: 'acceptance', id: d.id, label: d.task_name },
@@ -344,11 +356,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
     closed: d.status !== 'delivered',
   }));
 
-  const marks = (
-    await tx.execute<{ rule_id: string; occurs_on: string; status: 'done' | 'not_needed'; note: string | null }>(
-      sql`select rule_id, occurs_on::text, status, note from due_mark where project_id = ${projectId}`,
-    )
-  ).rows.map((m) => ({ ruleId: m.rule_id, occursOn: m.occurs_on, status: m.status, note: m.note }));
+  const marks = marked.rows.map((m) => ({ ruleId: m.rule_id, occursOn: m.occurs_on, status: m.status, note: m.note }));
 
   // Every contract date the plan carries, done or not, and the milestones owed to a party that the contract
   // gives no date: those follow the commitments rule, the baseline and else the plan.
@@ -366,17 +374,7 @@ async function loadDueNow(tx: Tx, projectId: string, userId: string, pinnedToday
       delivered: t.delivered,
       remindDays: DEFAULT_REMIND_DAYS,
     }));
-  const payments = (
-    await tx.execute<{ id: string; title: string; due_on: string; outcome: string | null; outcome_on: string | null; clause: string | null }>(
-      sql`select o.id, o.title, o.due_on::text, o.outcome, o.outcome_on::text,
-                 (select p.clause_ref from citation c join passage p on p.id = c.passage_id
-                  where c.id::text = o.content->'due'->'citationIds'->>0) as clause
-          from outgoing o
-          where o.project_id = ${projectId} and o.kind = 'payment_request' and o.status = 'sent' and o.due_on is not null
-          order by o.due_on, o.sequence`,
-    )
-  ).rows;
-  for (const p of payments) {
+  for (const p of payments.rows) {
     extra.push({
       source: 'payment',
       id: p.id,

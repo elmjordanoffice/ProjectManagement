@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb, createPool, DEMO, withContext } from '@almodeer/db';
 import { strFromU8, unzipSync } from 'fflate';
 import { evidenceText, FrozenReportContent, projectStatus, REPORT_KIND_INFO, REPORT_KINDS } from '@almodeer/domain';
-import { ar, checkReason, en, updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
+import { ar, en, updatedLine, warningLine, type ReasonForWords } from '@almodeer/i18n';
 import { prepareTestDatabase, TEST_DB } from '../../../packages/db/test/harness';
 import { addObserver, OBSERVER } from '../../../packages/db/test/registers-fixture';
 import { roleUrl } from '../../../packages/db/scripts/env';
@@ -306,8 +306,11 @@ describe('the rings and the confidence trend stay with the managers', () => {
     expect(by.stakeholders!.attention).toBe(1);
     expect(states('stakeholders')).toMatchObject({ owed_to_client_at_risk: 'late', parties_quiet: 'fine' });
     // All of them are among the five late everywhere else, so none is told as at risk.
-    const reasons = (['schedule', 'stakeholders'] as const).flatMap((d) => by[d]!.checks.filter((c) => /at_risk$/.test(c.key)).map((c) => checkReason('en', c, { currency: 'SAR', digits: 2 })!.heading));
-    expect(reasons).toEqual(['4 pieces of critical-path work late', '1 commitment owed to the client late']);
+    const told = (['schedule', 'stakeholders'] as const).flatMap((d) => by[d]!.checks.filter((c) => /at_risk$/.test(c.key)).map((c) => [c.key, c.items.map((i) => !!i.late)]));
+    expect(told).toEqual([
+      ['critical_at_risk', [true, true, true, true]],
+      ['owed_to_client_at_risk', [true]],
+    ]);
     expect(by.stakeholders!.noData).toBe(3);
     expect(states('resources')).toMatchObject({ unassigned: 'fine', accountability: 'no_data' });
     // Sami and Tariq on the planned days, and Yousef, whose late design document still needs four days on top of the integration work.
@@ -316,10 +319,11 @@ describe('the rings and the confidence trend stay with the managers', () => {
   });
 
   it('no report composed for any audience it allows, and no export of one in any format, holds a ring (section 1, item 17)', { timeout: 240_000 }, async () => {
-    // What only the rings say, in both languages: their title and page, a ring's state, and Report's line about them.
+    // What only Project health says, in both languages: its name and headings, what an area and a ring say of their state, and Report's line about them.
     const ringWords = [en, ar].flatMap((m) => {
       const r = m.reporting.rings;
-      return [r.title, r.page, r.allFine, r.tooLittleData, r.noneNeedAttention, ...Object.values(r.withoutData), ...Object.values(r.showMore)].map((w) => w.split('{count}').map((piece) => piece.trim()).sort((a, b) => b.length - a.length)[0]!).filter((w) => w.length > 3);
+      const h = m.healthPage;
+      return [m.sponsor.report.pages.health, h.others, h.checked, h.measured.both, h.measured.none, r.allFine, r.tooLittleData, r.noneNeedAttention, ...Object.values(r.withoutData), ...Object.values(r.showMore)].map((w) => w.split('{count}').map((piece) => piece.trim()).sort((a, b) => b.length - a.length)[0]!).filter((w) => w.length > 3);
     });
     const held = (text: string) => ringWords.filter((w) => text.includes(w));
     const cases = REPORT_KINDS.flatMap((kind) => REPORT_KIND_INFO[kind].audiences.map((audience) => ({ kind, audience })));

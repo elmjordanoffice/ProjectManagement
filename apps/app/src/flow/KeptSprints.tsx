@@ -1,141 +1,111 @@
 /**
- * "From when the project worked in sprints" «من فترة العمل في دورات» (docs/delivery-and-agile.md
- * section 15), on Run → Tasks once the work no longer runs in sprints: the sprints the project keeps,
- * read-only, said once under the list, each with what it planned and did, how it ended and the product
- * owner's answers. A sprint a conversion ended before it started says so, with the conversion's day:
- * "Not started: the work changed to Step by step on 10 March 2027." One tap opens its record: its goal,
- * the items done and not done, its review's feedback and its retrospective's notes, which carry no name.
- * Nothing here changes: the database keeps them read-only.
+ * "From when the project worked in sprints" (docs/delivery-and-agile.md section 15), under the tasks once the work no
+ * longer runs in sprints: each sprint the project keeps, with what it planned and did and how it ended. One opens as its
+ * record: its goal, its items, its review's feedback and its retrospective's notes, which carry no name. Nothing here can
+ * be changed: the database keeps them as they are.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { formatDate, recordSprintFacts, recordSprintLine } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
-import { useTheme } from '../theme/ThemeProvider';
-import { Group, GroupRow, Sheet, Text } from '../ui';
-import { goalLine } from '../sprints/words';
+import { formatDate, isolateName, recordSprintFacts, recordSprintLine } from '@almodeer/i18n';
+import { useLook } from '../kit/look';
+import { Panel, Row, Rows } from '../kit/parts';
+import { Words } from '../kit/Words';
+import { Section } from '../sprints/ItemPanel';
+import { Lines } from '../sprints/Panels';
 import { useKeptSprints, type KeptSprints as Kept } from './data';
 
 type KeptSprint = Kept['sprints'][number];
 
-function SprintSheet({ sprint, onClose }: { sprint: KeptSprint; onClose: () => void }) {
-  const t = useTheme();
-  const w = t.m.flow.records;
-  const day = (d: string) => formatDate(t.locale, d, 'long');
-  const done = sprint.items.filter((i) => i.done);
-  const notDone = sprint.items.filter((i) => !i.done);
-  // A sprint that never started has no items, review or retrospective to show: only how it ended.
-  const ran = sprint.started;
+/** A list under its own small name, left out where nothing is in it. */
+function Listed({ name, of }: { name: string; of: readonly string[] }) {
+  if (!of.length) return null;
   return (
-    <Sheet open onClose={onClose} title={recordSprintLine(t.locale, sprint)} description={w.introOne} width={560}>
-      <View style={{ gap: space[4] }} testID="kept-sprint-record">
-        {sprint.goal ? (
-          <Text variant="body" autoDirection>
-            {goalLine(t.locale, t.m, sprint.goal)}
-          </Text>
-        ) : null}
-        {recordSprintFacts(t.locale, sprint).map((f) => (
-          <Text key={f} variant="body">
-            {f}
-          </Text>
-        ))}
-        {ran && sprint.items.length > 0 ? (
-          <View style={{ gap: space[2] }}>
-            <Text variant="headline" level={3}>
-              {w.items}
-            </Text>
-            {[
-              { label: w.itemDone, list: done },
-              { label: w.itemNotDone, list: notDone },
-            ].map((g) =>
-              g.list.length > 0 ? (
-                <View key={g.label} role="list" aria-label={g.label} style={{ gap: space[1] }}>
-                  <Text variant="footnote" weight="600">
-                    {g.label}
-                  </Text>
-                  {g.list.map((i) => (
-                    <Text key={i.id} role="listitem" variant="body" autoDirection>
-                      {`• ${i.name}`}
-                    </Text>
-                  ))}
-                </View>
-              ) : null,
-            )}
-          </View>
-        ) : null}
-        {ran ? (
-          <View style={{ gap: space[2] }}>
-            {sprint.review ? (
-              <Text variant="headline" level={3}>
-                {`${w.review} · ${day(sprint.review.heldOn)}`}
-              </Text>
-            ) : (
-              <Text variant="footnote" tone="muted">
-                {w.noReview}
-              </Text>
-            )}
-            {sprint.review && sprint.review.feedback.length > 0 ? (
-              <View role="list" aria-label={w.feedback} style={{ gap: space[1] }}>
-                {sprint.review.feedback.map((l, i) => (
-                  <Text key={i} role="listitem" variant="body" autoDirection>
-                    {`• ${l}`}
-                  </Text>
-                ))}
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-        {ran ? (
-          sprint.retrospective ? (
-            <View style={{ gap: space[2] }}>
-              <Text variant="headline" level={3}>
-                {`${w.retrospective} · ${day(sprint.retrospective.heldOn)}`}
-              </Text>
-              {(['helped', 'held_back', 'try'] as const).map((list) => {
-                const notes = sprint.retrospective!.notes.filter((n) => n.list === list);
-                return notes.length > 0 ? (
-                  <View key={list} role="list" aria-label={w.notes[list]} style={{ gap: space[1] }}>
-                    <Text variant="footnote" weight="600">
-                      {w.notes[list]}
-                    </Text>
-                    {notes.map((n, i) => (
-                      <Text key={i} role="listitem" variant="body" autoDirection>
-                        {`• ${n.text}`}
-                      </Text>
-                    ))}
-                  </View>
-                ) : null;
-              })}
-            </View>
-          ) : (
-            <Text variant="footnote" tone="muted">
-              {w.noRetrospective}
-            </Text>
-          )
-        ) : null}
-      </View>
-    </Sheet>
+    <View style={{ gap: 4 }}>
+      <Words as="note" tone="mute">
+        {name}
+      </Words>
+      <Lines of={of} label={name} />
+    </View>
   );
 }
 
-/** The sprints kept read-only, under their own heading; nothing while the project keeps none. */
+function RecordPanel({ sprint, onClose }: { sprint: KeptSprint; onClose: () => void }) {
+  const { locale, m } = useLook();
+  const w = m.flow.records;
+  const { goal, items, review, retrospective, started } = sprint;
+  const on = (name: string, day: string) => `${name} · ${formatDate(locale, day, 'long')}`;
+  const names = (done: boolean) => items.filter((i) => i.done === done).map((i) => i.name);
+  return (
+    <Panel
+      open
+      onClose={onClose}
+      title={recordSprintLine(locale, sprint)}
+      sub={
+        <Words as="note" tone="mute">
+          {w.introOne}
+        </Words>
+      }
+    >
+      <View style={{ gap: 26 }} testID="kept-sprint-record">
+        <View style={{ gap: 4 }}>
+          {goal ? <Words weight="600">{isolateName(locale, goal)}</Words> : null}
+          {recordSprintFacts(locale, sprint).map((fact) => (
+            <Words key={fact}>{fact}</Words>
+          ))}
+        </View>
+        {/* One that never started has only how it ended. */}
+        {started && items.length ? (
+          <Section title={w.items}>
+            <View style={{ gap: 14 }}>
+              <Listed name={w.itemDone} of={names(true)} />
+              <Listed name={w.itemNotDone} of={names(false)} />
+            </View>
+          </Section>
+        ) : null}
+        {!started ? null : review ? (
+          <Section title={on(w.review, review.heldOn)}>
+            <Listed name={w.feedback} of={review.feedback} />
+          </Section>
+        ) : (
+          <Words tone="mute">{w.noReview}</Words>
+        )}
+        {!started ? null : retrospective ? (
+          <Section title={on(w.retrospective, retrospective.heldOn)}>
+            <View style={{ gap: 14 }}>
+              {(['helped', 'held_back', 'try'] as const).map((list) => (
+                <Listed key={list} name={w.notes[list]} of={retrospective.notes.filter((n) => n.list === list).map((n) => n.text)} />
+              ))}
+            </View>
+          </Section>
+        ) : (
+          <Words tone="mute">{w.noRetrospective}</Words>
+        )}
+      </View>
+    </Panel>
+  );
+}
+
+/** The sprints that are kept, under their own heading; nothing while the project keeps none. */
 export function KeptSprints({ shown }: { shown: boolean }) {
-  const t = useTheme();
-  const w = t.m.flow.records;
+  const { locale, m } = useLook();
+  const w = m.flow.records;
   const kept = useKeptSprints(shown);
   const [open, setOpen] = useState<KeptSprint | null>(null);
-  if (!shown || !kept.data || kept.data.sprints.length === 0) return null;
+  if (!shown || !kept.data?.sprints.length) return null;
   return (
-    <View style={{ gap: space[2] }} testID="kept-sprints">
-      <Group title={w.heading}>
-        {kept.data.sprints.map((s) => (
-          <GroupRow key={s.id} title={recordSprintLine(t.locale, s)} subtitle={recordSprintFacts(t.locale, s).join(' · ') || undefined} onPress={() => setOpen(s)} />
-        ))}
-      </Group>
-      <Text variant="footnote" tone="muted">
+    <View style={{ gap: 6 }} testID="kept-sprints">
+      <Words weight="600" heading={2} balance={false}>
+        {w.heading}
+      </Words>
+      <Words as="note" tone="mute">
         {w.intro}
-      </Text>
-      {open ? <SprintSheet sprint={open} onClose={() => setOpen(null)} /> : null}
+      </Words>
+      <Rows label={w.heading}>
+        {kept.data.sprints.map((sprint) => (
+          <Row key={sprint.id} plain name={<>{recordSprintLine(locale, sprint)}</>} note={recordSprintFacts(locale, sprint).join(' · ') || undefined} caret open={{ onPress: () => setOpen(sprint) }} />
+        ))}
+      </Rows>
+      {open ? <RecordPanel sprint={open} onClose={() => setOpen(null)} /> : null}
     </View>
   );
 }

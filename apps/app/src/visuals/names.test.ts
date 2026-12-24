@@ -6,7 +6,6 @@ import {
   chainItemName,
   clock,
   isOver,
-  lifecycleTitle,
   milestoneExpected,
   milestoneName,
   milestoneRow,
@@ -19,7 +18,6 @@ import {
   riskStep,
   riskSummary,
   stackWindow,
-  stageWords,
   thumbnailName,
   timeBlockName,
   todayRingWords,
@@ -152,15 +150,6 @@ describe('chains, stages, risks, documents and time', () => {
     expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun', date: '10 Mar', told: 'late' })).toBe('Data migration, Rami Aoun, 10 Mar: late');
     expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun', date: '10 Mar', told: 'waiting' })).toBe('Data migration, Rami Aoun, 10 Mar: waiting');
     expect(chainItemName(EN, { name: 'Data migration', owner: 'Rami Aoun' })).toBe('Data migration, Rami Aoun');
-  });
-
-  it('titles the lifecycle track with the stage and the next one', () => {
-    const names = ['Starting up', 'Planning', 'Delivering', 'Closing'];
-    expect(lifecycleTitle(EN, 1, names)).toBe('Stage 2 of 4, with Delivering next.');
-    expect(lifecycleTitle(EN, 3, names)).toBe('Stage 4 of 4, the last.');
-    expect(lifecycleTitle(AR, 0, ['الانطلاق', 'التخطيط', 'التسليم', 'الإغلاق'])).toBe('المرحلة 1 من 4، وتليها مرحلة التخطيط.');
-    expect(stageWords(EN, { name: 'Planning', state: 'current', readiness: '3 of 5 ready' })).toBe('Planning: Now, 3 of 5 ready');
-    expect(stageWords(EN, { name: 'Closing', state: 'ahead' })).toBe('Closing: Ahead');
   });
 
   it('names a risk cell with its count and the word that needs attention, with Arabic plurals', () => {

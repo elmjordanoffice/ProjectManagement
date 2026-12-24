@@ -21,14 +21,14 @@ Everything the second additions place in step 3f does not fit one step with the 
 
 | Part | What it holds | Why here |
 |---|---|---|
-| **3f-a. New projects and work in sprints** | The New project sheet, built-in and organisation templates, the suggested approach, parties and people, the Organisation area; the approach and how navigation follows it; Mixed projects; the backlog, epics, stories and bugs; sprints, the board with its columns and limits, releases tied to milestones; the stand-up, sprint planning, the sprint review and the retrospective; the sprint burndown, velocity and the release progress chart; the client in agile work (D11); the Scrum moments; how all of this joins the Schedule, commitments, the status rule, the forecast, the rings, reports, "Since you last looked" and readiness | A project manager can create a real project from a contract and run it in sprints or mixed, end to end. This is what makes the product useful for a real project now, as the owner asked |
+| **3f-a. New projects and work in sprints** | The New project page, built-in and organisation templates, the suggested approach, parties and people, the Organisation area; the approach and how navigation follows it; Mixed projects; the backlog, epics, stories and bugs; sprints, the board with its columns and limits, releases tied to milestones; the stand-up, sprint planning, the sprint review and the retrospective; the sprint burndown, velocity and the release progress chart; the client in agile work (D11); the Scrum moments; how all of this joins the Schedule, commitments, the status rule, the forecast, the rings, reports, "Since you last looked" and readiness | A project manager can create a real project from a contract and run it in sprints or mixed, end to end. This is what makes the product useful for a real project now, as the owner asked |
 | **3f-b. Continuous flow, converting and Jira** | Continuous flow (Kanban) as a way of running agile work, flow over time and item age; converting a project from one approach to another; importing from Jira's CSV and XML exports | Each rests on 3f-a's model and is safer once 3f-a's gate has proved it. Continuous flow needs the item history 3f-a starts recording. Converting and importing write many rows at once, so they must meet a model that is settled. None of them is needed to create and run a project in sprints |
 
 Where this note says "this step", it means both parts. Each section heading names its part where it holds only one.
 
 ## 1. Done when
 
-Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Deputy answering from hand-written fixtures. Where an item says so, a server test moves the pinned date. The Qamar patient portal stays a step-by-step project: its figures from steps 3a to 3c do not change. The work in sprints is shown on a second project, Wadi Ghaim refill app, which journey F1 creates through the New project sheet and whose history the fixture plays through the server's routes (section 22.2).
+Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Deputy answering from hand-written fixtures. Where an item says so, a server test moves the pinned date. The Qamar patient portal stays a step-by-step project: its figures from steps 3a to 3c do not change. The work in sprints is shown on a second project, Wadi Ghaim refill app, which journey F1 creates through the New project page and whose history the fixture plays through the server's routes (section 22.2).
 
 ### 1.1 Gate 3f-a: new projects and work in sprints
 
@@ -36,7 +36,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 2. **The suggested approach.** With Deputy on, once the reading is done, Layla's Today shows "Choose how the work will run" with Deputy's suggestion, Mixed, in two sentences, each citing clauses of the contract whose quotes are found word for word (clauses 3.1, 3.2 and 3.4). A fixture answer whose quote is not in its passage is dropped, and the card says "Kept 1, dropped 1" on that fixture. Layla chooses Mixed, and Plan → Backlog appears; Run → Sprint appears once a phase, Build, is marked as running in sprints (section 3.3). Until the choice the project shows no backlog and no sprint page. With Deputy off, no approach is suggested: the card lists the passages that bear on how the work runs, found by code, and nothing is chosen for Layla (section 4.4).
 3. **Who may create a project.** By default every member may. Maha Qasim, the admin, switches Organisation → Settings to "Only the members listed". Yousef Karim, who is not listed, is offered no "New project" anywhere, and a direct call to create one is refused. A guest is always refused. Maha creates a project as an admin, names Layla its project manager, and holds no role on it (section 4.1).
 4. **The Organisation area.** Faris Nasser, the owner, and Maha reach Organisation from the account menu and the command palette, with Members, Projects, Templates and Settings. Report templates and the logo, which step 3c put in the Organisation settings sheet, are under Templates and Settings, and the sheet's old address opens them. Noura Al-Faisal, the portfolio lead, is offered Projects only. Layla, a member, is offered no Organisation area (section 4.7).
-5. **Templates.** The New project sheet offers the built-in templates Step by step, Sprints and Mixed (section 4.3). Layla, the Qamar patient portal's project manager, saves its outline as an organisation template from Project settings, and Maha sees it under Organisation → Templates. A database test refuses an admin with no role on the project and a team member, and lets the project manager save. A database test reads the saved template and finds phases, tasks, milestones, durations and links, and no person, date, deadline, progress, note, comment, register entry or contract text. A project made from it opens with that outline, starting on its own start date.
+5. **Templates.** The New project page offers the ways of working Step by step, Sprints and Mixed, each with its built-in template (section 4.3). Layla, the Qamar patient portal's project manager, saves its outline as an organisation template from Project settings, and Maha sees it under Organisation → Templates. A database test refuses an admin with no role on the project and a team member, and lets the project manager save. A database test reads the saved template and finds phases, tasks, milestones, durations and links, and no person, date, deadline, progress, note, comment, register entry or contract text. A project made from it opens with that outline, starting on its own start date.
 6. **The contract's milestones.** Once Layla has confirmed the reading's milestone facts, Plan → Schedule offers "Add the contract's milestones", which adds First release accepted (due 29 April 2027, Clause 3.2), Full release accepted (due 1 July 2027, Clause 3.3) and Rollout complete (due 29 July 2027, Clause 3.4), each owed to Wadi Ghaim Pharmacies. A milestone fact not yet confirmed is not offered (section 4.6).
 7. **Navigation follows the approach.** On the Qamar patient portal no role is offered Backlog, Sprint or any sprint word. On Wadi Ghaim refill app the managers, Yousef and Omar Saleh, the sponsor, are offered Plan → Backlog and Run → Sprint, as section 3 sets for each role. A test signs in as each role on each project and compares the sidebar, the rail, the tab bar, the sub-page rows, each space's home and the command palette with the table in section 3.4.
 8. **The backlog.** Plan → Backlog lists Wadi Ghaim's items in their order, with their epic, estimate, sprint and release. Yousef, the team lead, adds a story, estimates it and moves it up. Lina Farouk, a team member who is not the team lead (the fixture gives Lina an account on this project only), is offered no control to reorder, and a direct call is refused. On a phone each item's "⋯" menu holds Move up, Move down and Move to the top, so nothing needs dragging (section 6).
@@ -112,12 +112,12 @@ Routes follow `docs/spaces-and-registers.md` section 3.3 and `docs/design-system
 
 | Where | Route | Who | What | Part |
 |---|---|---|---|---|
-| **New project** «مشروع جديد» | `/projects/new`, a sheet over the current page on tablet and desktop and a full page on a phone | Those who may create a project (section 4.1) | Three steps: the contract, the details and the approach, the people (section 4.2) | 3f-a |
+| **New project** «مشروع جديد» | `/projects/new`, a page of its own on every screen, with none of the app's bars | Those who may create a project (section 4.1) | Three steps: the contract, the details and the approach, the people (section 4.2) | 3f-a |
 | **Organisation** «المؤسسة» | `/organisation`, with `/organisation/members`, `/organisation/projects`, `/organisation/templates` (`?view=projects`, `reports`) and `/organisation/settings` | Owners and admins: every page. Portfolio leads: Projects. Members and guests: none | Members and their roles, every project, the organisation's templates, its name, logo and who may create projects (section 4.7) | 3f-a |
 | **Plan → Backlog** «قائمة العمل» | `/plan/backlog`; `?view=epics`, `releases`; an item opens as the task sheet from `?item={id}` | Projects with sprints or continuous flow: managers, team members, the sponsor (read); a client or vendor representative once an item is shared with their party (section 13) | The ordered backlog; epics; releases with their progress and forecast (sections 6 and 8) | 3f-a |
 | **Run → Sprint** «الدورة» | `/run/sprint`; `?view=board`, `standup`. A past or planned sprint is `/run/sprint/[number]`; its review `/run/sprint/[number]/review`, its retrospective `/run/sprint/[number]/retrospective`; planning the next sprint `/run/sprint/next` | Projects with sprints: managers, team members; the sponsor, read-only and without Stand-up and the retrospective | The current sprint: its goal, time left and burndown; the board; the stand-up; reviews and retrospectives (sections 7, 9 and 10) | 3f-a |
 | **Run → Flow** «التدفّق» | `/run/flow`; `?view=board`, `over-time`, `age` | Projects in continuous flow: as Run → Sprint | The flow board, flow over time and item age (section 14) | 3f-b |
-| **Project settings → How the work runs** «طريقة العمل» | `/settings/project`, its card in place of the approach field of Details | The project manager changes it; the co-manager reads it | The approach, sprint length, estimates, product owner, team lead, the client's part, the definition of done; from 3f-b, Convert (sections 5 and 15) | 3f-a; Convert 3f-b |
+| **The project's Settings → Way of working** «طريقة العمل» | `/settings/project`, a section of its own with the way drawn | The project manager changes it; the co-manager reads it | The approach, sprint length, estimates, product owner, team lead, the client's part, the definition of done; one *Change*, which from 3f-b also converts (sections 5 and 15) | 3f-a; converting 3f-b |
 
 **Pages that change.**
 - **Plan → Schedule.** On a project with sprints, the timeline gains a lane of sprints, each a box named "Sprint {n}" with its dates, and a Mixed project's phase that runs in sprints is drawn as that block of sprints (section 17.1). The grid lists epics and the items in sprints under their phase, each dated by its sprint; items not yet in a sprint are not on the Schedule, which says "{n} backlog items are not in a sprint yet." with a link to Plan → Backlog.
@@ -166,7 +166,7 @@ The four spaces stay the same for every role (E10); these are the new sub-pages 
 
 - **Backlog follows the sub-page rule** of `docs/spaces-and-registers.md` section 3.3: offered only while it holds something the person may read. A client or vendor representative is offered it once an item is shared with their party.
 - **The sponsor** reads the board and the burndown, which hold no one's confidence, and reads a review, which records what was shown and accepted. They read no stand-up answer, which holds people's own words about their work and their check-ins, and no retrospective, which is the team's own (decision E55).
-- **Who is the team lead and the product owner** is set in Project settings → How the work runs (section 5.3). They are responsibilities held on top of a project role, not roles of their own.
+- **Who is the team lead and the product owner** is set in the project's Settings → Way of working (section 5.3). They are responsibilities held on top of a project role, not roles of their own.
 
 ### 3.5 By device
 
@@ -190,43 +190,40 @@ Today the app has no route that creates a project: the demo's projects are writt
 - **The organisation's setting** «من يُنشئ المشاريع»: "Every member" «كل الأعضاء» (the default) or "Only the members listed" «الأعضاء المحدَّدون فقط». Owners and admins always may. With the list, Organisation → Members has a switch per member, "May create projects" «يُنشئ مشاريع». The default is every member, because a PMO adopting Almodeer wants its project managers to start projects without asking, and restricting it is one switch (decision E43).
 - **A personal organisation** (`docs/prd.md` section 3.4) has one owner, who may always create.
 - **Who manages the new project.** The person who creates it is its project manager, unless an owner or admin names another member: "Project manager: Me / Someone else" «مدير المشروع: أنا / عضو آخر». An owner or admin who names someone else is not added to the project and holds no project role on it, so creating a project never gives an admin a view of it.
-- **Where "New project" is offered.** A "+" on the PROJECTS heading of the sidebar and the rail; the main button of the "No projects yet" page; the command palette's action "New project"; Organisation → Projects. On a phone: the project switcher sheet and the "No projects yet" page. It is offered only to those who may create; the server refuses everyone else (`app.create_project`, section 21).
+- **Where "New project" is offered.** A "+" on the PROJECTS heading of the sidebar and the rail; the main button of the "No projects yet" page; the command palette's action "New project"; Organisation → Projects. On a phone: the project switcher and the "No projects yet" page. It is offered only to those who may create; the server refuses everyone else (`app.create_project`, section 21).
 
-### 4.2 The New project sheet
+### 4.2 The New project page
 
-Three steps, each one screen, with "Back" and the step's one main action. On a phone it is a full page with the main action at the foot, within thumb reach; on tablet and desktop a sheet 640 wide. Nothing is created until the last step's "Create the project" «إنشاء المشروع».
+A page of its own at `/projects/new`, on every screen, with none of the app's bars: a cross that leaves it, the three steps by name (on a phone "Step 2 of 3"), and the step's one main action, held at the foot. Beside the steps the project draws itself as it is known: its name, its line from start to contract date with the weeks between, its client, its way of working and its manager. On a tablet and a phone that card is one line above the step. What is not known yet is a short bar, never a guess. **What is written is kept while the app is open** «محفوظ ما دام التطبيق مفتوحًا»: leaving the page and coming back finds it, and "Start over" «البدء من جديد» clears it, with Undo. Nothing is created until the last step's "Start the project" «بدء المشروع».
 
-**Step 1. "Start from" «ابدأ من».**
-- **A template** (section 4.3), as a list of cards: each card's name, its approach in words and one line of what it sets. The first card is "Blank" «فارغ».
-- **The contract** «العقد»: "Add the contract and its annexes" «إضافة العقد وملاحقه», the same upload as Plan → Documents, with its checks and refusals (no scans, `docs/prd.md` owner decision 18). Optional: "No contract yet" «لا يوجد عقد بعد» skips it. Files chosen here are uploaded once the project exists, in the same request that creates it, so no file is ever held without a project.
+**Step 1. Contract.** "Choose the contract", or drop it anywhere on the page: the same upload as Plan → Documents, with its checks and refusals (no scans, `docs/prd.md` owner decision 18). An annex is added beside it, and each file says which it is. Two other ways to begin stand under it: "Start without a contract", and "Start from a template" when the organisation has saved one (section 4.3).
+- **With Deputy on, the contract is read at once for the details** (`POST /api/new-project/details`): the client, the start, the contract date and the project's name, each with its clause, which opens the passage. The server keeps nothing of it. The reading goes on while the person works on, or leaves the page; it fills only what is empty and never changes what was typed; and "Stop" ends it. When it finds something while the person waits on this step, the page goes on to the details by itself.
+- A file that can't be read says why under its name, and the main action becomes "Choose another file". With Deputy off, or when the reading fails, the person types the details.
+- Files chosen here are uploaded once the project exists, so no file is ever held without a project.
 
-**Step 2. "About the project" «عن المشروع».**
-- Name, client, our side's name (the organisation's name, prefilled), start, contract date, and the short code made from the name ("Wadi Ghaim refill app" gives WGR; the person can change it, two to five capital letters, unique in the organisation).
-- **How the work will run** «طريقة العمل», a choice of four rows with one line each (section 5.1): Step by step, Sprints, Mixed, and "Decide after the contract is read" «القرار بعد قراءة العقد». The fourth is offered, and chosen by default, when a contract was added in step 1 and Deputy is on, because the suggestion comes from the reading (section 4.4). The template's approach is otherwise chosen by default.
-- With a contract and no details typed yet: "The reading fills these in when it is done. You can type them now and the reading will not change what you typed." «تملأ القراءة هذه الحقول حين تنتهي. ويمكنك كتابتها الآن، ولن تغيّر القراءة ما كتبته.» Fields the reading fills later are marked "From the contract" «من العقد» with their clause, and stay the project manager's to change in Project settings.
+**Step 2. Details.** The name, the short code made from it ("Wadi Ghaim refill app" gives WGR; two to five capital letters, unique in the organisation), the client, the start and the contract date. A detail from the contract carries its clause until the person changes it.
+- **How will you work?** The four of section 5.1, each with its drawing. It never has to be chosen here: with none chosen the project is made with the choice open, "Decide later" «تأجيل الاختيار» clears one, and Today asks for it (section 4.4). The clauses of the contract that may say how stand beside the question; the suggestion itself comes from the full reading, after the project starts. An organisation's template sets the way, and the page says so.
 
-**Step 3. "Who is on it" «فريق المشروع».**
-- The project manager (section 4.1), then the co-manager, the client's representatives and anyone else, each by name and email, with a role from the existing invitation roles (`docs/architecture.md` section 3.1). Each with an email gets the existing invitation; a person may be added with no email and no account, as on Team now.
-- On a project with sprints or Mixed, two optional fields: "Product owner" «مالك المنتج» and "Team lead" «قائد الفريق», chosen from the people above, and "Does the client take part in the sprints?" «هل يشارك العميل في الدورات؟» (section 13), which lets the product owner be the client's representative.
-- The main action, "Create the project" «إنشاء المشروع».
+**Step 3. People.** Two sides under their own names, ours and the client's, each name changed where it stands. The project manager comes first (section 4.1); an owner or admin may name another member, and then the page asks for no people and no contract, because the new manager adds both. Anyone else is added by name, with an email, a job title and one of the existing invitation roles (`docs/architecture.md` section 3.1); without an email they are on the project and have no account. Taking someone off has Undo. On a project in Sprints or Mixed, "Takes part in the sprints" «المشاركة في الدورات» says whether the client plans them too (section 13). The product owner and the team lead are chosen in the project's settings, once its people are on it (sections 5.4 and 5.5).
+- The page says before the main action that nobody hears about it yet: the invitations are made, and sent from Team and roles.
 
-**After "Create the project".** `app.create_project` (section 21) creates the project, our party, the client's party, the creator's person and membership, the template's settings and outline, in one transaction, then the invitations and the uploads. The project opens on Plan → Documents with the reading under way, as UX-42 asks, or on Plan → Schedule when no contract was added. A toast says "Wadi Ghaim refill app is ready. The contract is being read." «مشروع Wadi Ghaim refill app جاهز، والعقد قيد القراءة.»
+**After "Start the project".** `app.create_project` (section 21) creates the project, our party, the client's party, the creator's person and membership, the template's settings and outline, in one transaction, then the invitations and the uploads. The page then says "Your project is ready" «المشروع جاهز» and what stands: Deputy is reading the contract; or how many things it says wait for review, with "Review the contract" as the main action; or that there is no contract yet. Under it come what can follow when the person is ready: send the invitations, add the contract, choose how to work, set the first sprint or draw up the plan.
 
-**If something fails after the project exists,** such as one upload refused as a scan, the project stays, and Plan → Documents says what was refused and why, as it does for any upload. Creating never half-happens: the project and its rows are one transaction, and the uploads and invitations are each their own request afterwards, each with its own message.
+**If something fails after the project exists,** such as one upload refused, the project stays, and the page names each file and each invitation that wasn't made, each with "Try again". Creating never half-happens: the project and its rows are one transaction, and the uploads and invitations are each their own request afterwards.
 
 ### 4.3 Templates
 
 A template carries **structure, never facts**: a template that set a date, a person, a deadline, a progress figure or a register entry would put on the project something nobody on it chose or confirmed (principle 1; decision E44).
 
-**Built-in templates**, constants in `packages/domain/src/projectTemplates.ts`, translated in `packages/i18n`:
+**Built-in templates**, constants in `packages/domain/src/projectTemplates.ts`. The New project page doesn't list them as templates: choosing how you will work (section 4.2) chooses the one of that name, and choosing none is Blank. "Start from a template" lists only what the organisation saved.
 
-| Template | Approach | What it sets | One line, English and Arabic |
-|---|---|---|---|
-| Blank «فارغ» | Chosen in step 2 | Nothing | "Choose how the work runs in the next step." «تُختار طريقة العمل في الخطوة التالية.» Every built-in template starts with an empty Schedule |
-| Step by step «خطوة بخطوة» | Step by step | Nothing more than the approach | "Phases and milestones in order, like a contract schedule." «مراحل ومعالم متتابعة، كجدول العقد الزمني.» |
-| Sprints «دورات قصيرة» | Sprints | Sprints of 2 weeks, points as estimates, the board's four columns of section 9.1, and one line of the definition of done, "Meets its acceptance criteria." «يستوفي معايير قبوله.» | "Work in short sprints from an ordered backlog." «العمل في دورات قصيرة من قائمة عمل مرتّبة.» |
-| Mixed «مختلط» | Mixed | As Sprints | "Phases and milestones outside, sprints inside the phases you choose." «مراحل ومعالم في الإطار، ودورات قصيرة داخل المراحل التي تختارها.» |
-| Continuous flow «تدفّق مستمر» (3f-b) | Continuous flow | The board's four columns with a limit of 3 on In progress, and the definition of done's one line | "Pull work through a board with limits, with no sprints." «سحب العمل عبر لوحة ذات حدود، بلا دورات.» |
+| Template | Approach | What it sets |
+|---|---|---|
+| Blank «فارغ» | Chosen later | Nothing. Every built-in template starts with an empty Schedule |
+| Step by step «خطوة بخطوة» | Step by step | Nothing more than the approach |
+| Sprints «دورات قصيرة» | Sprints | Sprints of 2 weeks, points as estimates, the board's four columns of section 9.1, and one line of the definition of done, "Meets its acceptance criteria." «يستوفي معايير قبوله.» |
+| Mixed «مختلط» | Mixed | As Sprints |
+| Continuous flow «تدفّق مستمر» (3f-b) | Continuous flow | The board's four columns with a limit of 3 on In progress, and the definition of done's one line |
 
 The sprint length, the columns, the limit and the definition of done's line are settings the team changes in their first minute, labelled "From the template" «من القالب» until changed. They are choices about how to work, not facts about the project, so they are not "invented" in the sense of principle 1.
 
@@ -246,7 +243,7 @@ The sprint length, the columns, the limit and the definition of done's line are 
 
 The contract reading suggests how the work should run, with two sentences of why, and the project manager chooses (`docs/second-additions.md` section 2; decision D10).
 
-**When.** Once the reading of the contract is done (Phase 1a), with Deputy on, a `suggest_approach` job runs as the project manager (section 18). It needs no fact confirmed, because it cites passages, not facts. Its answer waits for the project manager on Today and in Project settings → How the work runs.
+**When.** Once the reading of the contract is done (Phase 1a), with Deputy on, a `suggest_approach` job runs as the project manager (section 18). It needs no fact confirmed, because it cites passages, not facts. Its answer waits for the project manager on Today and in the project's Settings → Way of working.
 
 **What the project manager sees.** A Deputy card, "Choose how the work will run" «اختر طريقة العمل»:
 - "Deputy suggests: {approach}." «يقترح النائب: {approach}.»
@@ -258,7 +255,7 @@ The contract reading suggests how the work should run, with two sentences of why
 
 **With Deputy off,** or before the reading is done, nothing is suggested. The card reads "Choose how the work will run." with, when a contract is read, "Passages that bear on it" «مقاطع ذات صلة»: the passages in which code finds the words of a fixed list in either language (sprint, iteration, increment, backlog, product owner, release, agile, Scrum, Kanban, and their Arabic, such as «دورة», «تكرار», «إصدار», «مالك المنتج»), each opening its passage. Code only finds words; it suggests nothing, so a choice is never made for the project manager.
 
-**Reading as Step by step until chosen.** While no approach is chosen, the project reads as Step by step: no sprint page shows, and nothing is lost by waiting, because work can be added to the Schedule either way. The project manager can choose at any time in Project settings (decision E45). Once the Schedule holds a task or phase at its top, Sprints and Continuous flow are refused with "The Schedule already holds tasks, and in Sprints or Continuous flow they would move into the backlog, which is a conversion. Keep Step by step and choose Convert to see what moves before it does, or choose Mixed to keep them in the Schedule and run new phases in sprints." «في الجدول الزمني مهام قائمة، وفي «دورات قصيرة» أو «تدفّق مستمر» تنتقل إلى قائمة العمل، وهذا تحويل. أبقِ «خطوة بخطوة» واختر «تحويل» لترى ما ينتقل قبل أن ينتقل، أو اختر «مختلط» لتبقى في الجدول الزمني وتُنفَّذ المراحل الجديدة في دورات.»: on a project in Sprints or Continuous flow each task at the top is a backlog item, and moving step-by-step work into the backlog is converting (section 15), which How the work runs offers beside Change. Milestones may stay, and Mixed keeps the Schedule as it is.
+**Reading as Step by step until chosen.** While no approach is chosen, the project reads as Step by step: no sprint page shows, and nothing is lost by waiting, because work can be added to the Schedule either way. The project manager can choose at any time in Project settings (decision E45). Once the Schedule holds a task or phase at its top, Sprints and Continuous flow are refused with "The plan already holds tasks, and Sprints or Continuous flow would move them to the backlog. Choose Step by step, then Change, to see what moves first. Or choose Mixed, which leaves them where they are." «في الخطة مهام قائمة، و“دورات قصيرة” أو “تدفّق مستمر” ينقلها إلى قائمة العمل. اختر “خطوة بخطوة” ثم “تغيير” لترى ما ينتقل أولًا، أو اختر “مختلط” فتبقى في مكانها.»: on a project in Sprints or Continuous flow each task at the top is a backlog item, and moving step-by-step work into the backlog is converting (section 15), which *Change* does once a way is chosen. Milestones may stay, and Mixed keeps the Schedule as it is.
 
 **Rejected:**
 - Suggesting from the confirmed facts only. The facts hold dates and deliverables but not how the contract says the work is to be done, which sits in its clauses' words.
@@ -283,7 +280,9 @@ On the demo, journey F5 adds First release accepted (deadline 29 April 2027, Cla
 
 ### 4.7 The Organisation area
 
-The organisation's own pages, outside any project, reached from the account menu ("Organisation" «المؤسسة») and the command palette. It is not a space: spaces belong to a project. On a phone it is a page pushed from the account menu, with its four rows as an inset list.
+The organisation's own pages, outside any project, reached from the account menu ("Organisation" «المؤسسة») and the command palette. It is not a space: spaces belong to a project. On a phone it is a page pushed from the account menu, with its rows as a list.
+
+Since 24 December 2026 each page is headed by its own name and is a list of its own (`docs/design-system.md` section 8.4); Projects, the portfolio, has a place beside Organisation in the sidebar and the tab bar. The counts below head their lists ("8 members", "3 guests") in place of a sentence.
 
 | Page | Who | What | Its sentence |
 |---|---|---|---|
@@ -338,11 +337,11 @@ A Mixed project is one plan: phases and contract milestones on the outside, with
 
 ### 5.4 How the work runs: the settings
 
-Project settings → How the work runs «طريقة العمل», one card. The project manager changes it; the co-manager reads it; everyone who reads the plan reads the product owner's and the team lead's names on Team. Stored in `agile_setup` (section 21).
+The project's Settings → Way of working «طريقة العمل», one section of the page, with the way drawn beside its name. The project manager changes it; everyone else who reads the plan reads it, and reads the product owner's and the team lead's names on Team. Each setting is kept as it is chosen, with *Undo* beside it. Stored in `agile_setup` (section 21).
 
 | Setting | Values | Default |
 |---|---|---|
-| How the work runs | The four of section 5.1 | From the New project sheet |
+| How the work runs | The four of section 5.1 | From the New project page |
 | Sprint length «مدة الدورة» | 1, 2, 3 or 4 weeks, as the Scrum Guide's limit of one month or less | 2 weeks |
 | Estimates «التقديرات» | Points «نقاط» (the buttons offer 1, 2, 3, 5, 8, 13 and 20, and any number from 0 to 100 with one decimal can be typed) or "Count items" «عدّ البنود» (no estimates; each item counts as one) | Points |
 | Product owner «مالك المنتج» | A person on our side, or the client's representative when the client takes part (section 13) | None |
@@ -779,7 +778,7 @@ The owner decided on 7 December 2026 that the client's part in agile work is the
 
 ### 13.1 The choice
 
-Project settings → How the work runs → "The client in the sprints" «مشاركة العميل في الدورات», set by the project manager:
+The project's Settings → Way of working → "The client in the sprints" «مشاركة العميل في الدورات», set by the project manager:
 - **Our side only** «من جانبنا فقط» (the default). The product owner is a person on our side. The client sees no backlog item and accepts each release through step 3a's acceptance of its milestone (section 8.3). Nothing else changes for the client.
 - **The client takes part** «يشارك العميل». The product owner may be one of the client's representatives on the project, with an account. What follows applies only then.
 
@@ -861,7 +860,7 @@ The same steps as section 12.3, with items finished per week in place of points 
 
 ## 15. Converting between approaches (3f-b)
 
-A project can change how its work runs. Converting is a change of view and kind, never a copy: nothing is deleted (`docs/second-additions.md` section 2; decision E59). Only the project manager converts, from Project settings → How the work runs → "Convert" «تحويل», with a preview of every row that changes, as the import's preview does, and one confirmation.
+A project can change how its work runs. Converting is a change of view and kind, never a copy: nothing is deleted (`docs/second-additions.md` section 2; decision E59). Only the project manager converts, from the project's Settings → Way of working → *Change* «تغيير»: one panel both chooses a way while nothing in the plan would move and converts once something would, with a preview of every row that changes, as the import's preview does, and one confirmation.
 
 | From → to | What happens |
 |---|---|
@@ -873,8 +872,8 @@ A project can change how its work runs. Converting is a change of view and kind,
 
 - **What never changes:** names, people, comments, files, check-ins, history, links, register entries and their links, decisions, acceptances, documents and contract dates.
 - **The status rule** reads the project in its new shape from the next read; the snapshot that records the change records the rule's new version (section 17.3), and "Since you last looked" shows "How the status is set changed on {date}." «تغيّرت طريقة تحديد الحالة في {date}.»
-- **Each conversion** is recorded (`approach_change`, append-only), with who, when and how many rows changed, and is shown in Project settings. It cannot be undone as one change; converting back is another conversion, which restores the step-by-step shape as above.
-- **Phone.** The preview is a full page, a list of what changes grouped by phase, with "Convert" «تحويل» at the foot.
+- **Each conversion** is recorded (`approach_change`, append-only), with who, when and how many rows changed, and is shown under the way of working, in *Earlier changes*. It cannot be undone as one change; converting back is another conversion, which restores the step-by-step shape as above.
+- **Phone.** The preview is a full page, a list of what changes grouped by phase, with "Change to Mixed" «التغيير إلى “مختلط”» at the foot.
 - **A round trip loses nothing that a person entered.** A server test converts Jabal Sahr clinics booking to Mixed and back and finds every name, person, comment, check-in, link and duration as it was.
 
 **Rejected:**
@@ -1227,7 +1226,7 @@ End-to-end journeys are numbered F1 to F18, apart from step 3c's C journeys. The
 
 | File | Journeys | Project |
 |---|---|---|
-| `projects.spec.ts` | F1 to F6, and F13 on the Qamar patient portal, with the accessibility of the New project sheet, the suggestion card, How the work runs and the Organisation area | `projects`, on a fresh database with the demo seed, before the Wadi Ghaim fixture |
+| `projects.spec.ts` | F1 to F6, and F13 on the Qamar patient portal, with the accessibility of the New project page, the suggestion card, How the work runs and the Organisation area | `projects`, on a fresh database with the demo seed, before the Wadi Ghaim fixture |
 | `rituals.spec.ts` | F12, F10, and F11's review and retrospective, with the accessibility of Run → Sprint, the stand-up card and summary, the review, the retrospective and Report → Health | `sprints`, first, on a fresh database with the fixture as played, before any journey changes it |
 | `sprints.spec.ts` | F13 on Wadi Ghaim, F7, F8, F9 and F11's close, with the accessibility of Plan → Backlog and its views, a release, Run → Sprint, the board, planning, a past sprint, the client's backlog and the close sheet | `sprints`, second, on a fresh database with the fixture as played; F11's close is last, since it changes the average done per sprint |
 | `jira-import.spec.ts` | F14, F15, with the accessibility of the import sheet | `sprints-b`, after `sprints` |

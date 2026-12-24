@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import type { StakeholderPageWords } from '@almodeer/i18n';
-import { Silence } from '../drawings';
+import { LastWord } from '../drawings';
 import { Act, Acts, Done, Facts, Go, Lines, NotSaved, Row, Rows, useLook, usePage, Words } from '../kit';
 import type { Item, OpenGap } from '../registers/data';
 import type { StakesRead } from './useStakes';
@@ -133,7 +133,7 @@ function Since({ of, read, w, own = false }: { of: Audience; read: StakesRead; w
   const words = days === null ? w.never : days ? (own ? w.lastOf : w.sinceOf)(days, on!) : w.heardToday;
   return (
     <View style={{ gap: 6 }}>
-      {days ? <Silence days={days} said={own ? words : `${w.heads.since}: ${words}`} own={own} /> : null}
+      {days ? <LastWord days={days} said={own ? words : `${w.heads.since}: ${words}`} own={own} /> : null}
       <Words as="note" tone="mute" align={own ? 'start' : 'end'} hidden={!!days} style={own ? undefined : { paddingEnd: 12 }}>
         {words}
       </Words>

@@ -31,6 +31,8 @@ const words = {
     needs: plural({ one: '1 thing needs you', other: '{count} things need you' }),
     deck: { label: 'What needs you', which: 'Which one', of: '{n} of {count}: {words}' },
     more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
+    /** In a column of dates, where one should stand. */
+    noDate: 'No date',
     ways: 'More',
     find: 'Find a name',
     found: plural({ one: '1 name', other: '{count} names' }),
@@ -88,6 +90,7 @@ const words = {
     }),
     deck: { label: 'ما يحتاج إليك', which: 'أيها', of: '{n} من {count}: {words}' },
     more: plural({ one: 'عرض واحد آخر', two: 'عرض اثنين آخرين', other: 'عرض {count} أخرى' }),
+    noDate: 'بلا موعد',
     ways: 'المزيد',
     find: 'البحث عن اسم',
     found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),

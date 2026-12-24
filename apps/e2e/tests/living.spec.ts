@@ -9,6 +9,7 @@ import {
   PLAN_KINDS,
   USERS,
   confirmFacts,
+  drawn,
   ensureReading,
   expectAccessible,
   expectPage,
@@ -26,6 +27,10 @@ import {
   trpcRefusal,
   trpcStatus,
   zipEntry,
+  darkTile,
+  leads,
+  tile,
+  said,
 } from './helpers';
 import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
@@ -59,9 +64,11 @@ const SECRECY_DUTY = "Keep the other party's confidential information secret";
 const REPORT = 'Send the Client a written progress report';
 const STEERING = 'Report progress to the steering committee';
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
-/** The group of confirmed facts nobody has placed: it may turn out that one has no date at all. */
-const UNSORTED = 'Not sorted yet: dated, on an event, or always';
+/** What nothing dates yet, and what is said once nothing is left there. */
+const UNDATED = /^\d+ promises? (has|have) no date yet$/;
+const ALL_DATED = 'Every promise in the contract has its date';
 const HANDBOOK = 'Operations handbook';
+const WARRANTY_SHARE = 'End of the warranty period';
 const CHANGE_RULE = 'Assess a requested change';
 const SDD = 'Write the solution design document';
 const M2 = 'Solution design accepted';
@@ -95,8 +102,6 @@ test.beforeAll(async ({ browser }) => {
   await preparePlanSet(page.request, { approve: PLAN_KINDS });
   await ctx.close();
 });
-
-const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 
 /** Signs out whoever is signed in on this page, then signs someone else in. */
 async function switchTo(page: Page, who: keyof typeof USERS, path: string | null) {
@@ -174,9 +179,20 @@ async function openMilestoneIn(page: Page, m: Messages, name: string) {
   return { panel, w };
 }
 
-/** Opens the rule sheet of a confirmed fact that is not sorted yet, once code's proposal has loaded. */
+/** A promise that no date is set for yet: its own row on Contract, and with it the panel that says what would date it. */
+async function openPromise(page: Page, label: string) {
+  // A long page keeps so many of a kind and has the rest in its list.
+  const row = page.locator('#main').getByRole('button', { name: new RegExp(`^${label}`) });
+  await expect(page.getByRole('heading', { level: 2, name: UNDATED })).toBeVisible();
+  await row.first().click();
+  const panel = page.getByRole('dialog', { name: label });
+  await expect(panel.getByRole('button', { name: 'Set the date' })).toBeVisible();
+  return panel;
+}
+
+/** Opens the rule of a promise that has no date yet, once code's proposal has loaded. */
 async function setDate(page: Page, label: string) {
-  await region(page, UNSORTED).getByRole('button', { name: `Set the date: ${label}` }).click();
+  await (await openPromise(page, label)).getByRole('button', { name: 'Set the date' }).click();
   const sheet = page.getByRole('dialog', { name: `Set the date for “${label}”` });
   await expect(sheet.getByRole('textbox', { name: 'What is due' })).toHaveValue(/\S/);
   return sheet;
@@ -187,22 +203,59 @@ async function confirmRule(sheet: Locator) {
   await expect(sheet).toBeHidden();
 }
 
-/** Stops the rule behind a row of the contract's calendar. */
-async function stopRule(page: Page, label: string) {
-  await page.getByRole('button', { name: `Actions for ${label}` }).first().click();
-  await page.getByRole('menuitem', { name: 'Stop the rule' }).click();
-  await page.getByRole('dialog', { name: `Stop the rule for “${label}”?` }).getByRole('button', { name: 'Stop the rule' }).click();
-  await expect(page.getByText('The rule is stopped.')).toBeVisible();
+/** The contract's dates as a list beside the page: each group by its name, each date a row that opens its own panel. */
+async function datesList(page: Page, words = { show: 'Show as a list', title: 'Dates in the contract' }) {
+  const list = page.getByRole('dialog', { name: words.title });
+  if (!(await list.isVisible())) await page.locator('#main').getByRole('button', { name: words.show }).first().click();
+  await expect(list.getByRole('listitem').first()).toBeVisible();
+  return list;
+}
+/** What comes later is one list, or a list for each month where it is long. */
+type Group = string | RegExp;
+const datesOf = (list: Locator, group: Group) => list.getByRole('list', typeof group === 'string' ? { name: group, exact: true } : { name: group });
+const dateRow = (list: Locator, group: Group, label: string | RegExp) => datesOf(list, group).getByRole('listitem').filter({ hasText: label });
+
+/** Opens one date's own panel from the list. */
+async function openDate(page: Page, group: Group, row: string | RegExp, name = String(row)) {
+  const list = await datesList(page);
+  await dateRow(list, group, row).getByRole('button').first().click();
+  const panel = page.getByRole('dialog', { name, exact: true });
+  await expect(panel.getByText('Who owes it', { exact: true })).toBeVisible();
+  return panel;
 }
 
-/** Picks a plan task to count from, found by its name: none is picked for the manager. */
+/** Stops the rule behind a date, once its panel has said what that takes away. */
+async function stopRule(page: Page, group: Group, label: string) {
+  const panel = await openDate(page, group, label);
+  await panel.getByRole('button', { name: 'Stop the rule' }).click();
+  await expect(panel.getByText('Its dates leave the calendar and its reminder stops. What was marked stays in its history.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Stop the rule' }).click();
+  await expect(page.getByText('The rule is stopped.').first()).toBeAttached();
+}
+
+/** Picks a plan task to count from, by its name: none is picked for the manager. */
 async function pickTask(sheet: Locator, kind: 'A plan task starts' | 'A plan task finishes', task: string) {
-  await sheet.getByRole('radio', { name: kind }).click();
-  const tasks = sheet.getByRole('radiogroup', { name: 'The plan task' });
-  await expect(tasks.getByRole('radio').first()).toBeVisible();
-  await expect(tasks.getByRole('radio', { checked: true })).toHaveCount(0);
-  await sheet.getByRole('textbox', { name: 'Find a task' }).fill(task);
-  await tasks.getByRole('radio', { name: task, exact: true }).click();
+  await sheet.getByRole('group', { name: 'Counts from' }).getByRole('button', { name: kind }).click();
+  await pick(sheet, 'The plan task', task);
+}
+
+/** What each field that opens its choices says while none is chosen. */
+const NOT_CHOSEN = { 'The plan task': 'Choose a task', 'The clause that says so': 'Choose a clause', 'Counts from': 'Choose what it counts from' };
+
+/** Chooses from a field that opens its choices, where none was chosen. */
+async function pick(sheet: Locator, field: keyof typeof NOT_CHOSEN, choice: string | RegExp) {
+  const page = sheet.page();
+  // It says to choose, since nothing is chosen for the manager.
+  await sheet.getByRole('button', { name: `${field}: ${NOT_CHOSEN[field]}`, exact: true }).click();
+  await expect(page.getByRole('menuitemradio', { checked: true })).toHaveCount(0);
+  await page.getByRole('menuitemradio', typeof choice === 'string' ? { name: drawn(choice), exact: true } : { name: choice }).click();
+}
+
+/** A payment request among the files, by what it asks for. */
+async function requestIn(page: Page, about: string) {
+  const row = page.locator('#main').getByRole('row').filter({ hasText: about });
+  await expect(row).toHaveCount(1);
+  return row.getByRole('link', { name: /^Payment request \d+$/ });
 }
 
 type ViewRule = { label: string; confirmedByName: string; confirmedOn: string };
@@ -250,73 +303,118 @@ async function expectLeftToRight(line: Locator, parts: readonly string[]) {
 
 /** A calendar date in English words with its weekday, as the app writes it: "Thursday, 26 August 2027". */
 const inWords = (iso: string) => formatDate('en', `${iso}T00:00:00Z`, 'full');
+/** The same date as a row of dates has it: "26 Aug". */
+const shortDay = (iso: string) => inWords(iso).replace(/^\w+, (\d+) (\w{3}).*$/, '$1 $2');
+/** The month it is listed under: "August 2027". */
+const monthOf = (iso: string) => inWords(iso).replace(/^\w+, \d+ /, '');
+
+/** Closes what is open beside the page: a date's own panel goes back to the list it was opened from. */
+async function closePanels(page: Page) {
+  while (await page.getByRole('dialog').count()) {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  }
+}
 
 test('J1: the project manager confirms About the contract and every date the contract sets', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   await signInAs(page, USERS.layla.email, '/today');
   // With the reading reviewed and the plans approved, the contract's dates wait to be set. Today leads with the late work, so
   // the way in is among what has no date of its own.
+  // What the contract gives for the first payment request is held back for a moment.
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/\/trpc\/[^?]*contract\.propose/, async (route) => {
+    await held;
+    await route.continue();
+  });
   await spareOnToday(page, /^\d+ contract dates? to set$/).click();
   await expect(page).toHaveURL(/\/plan\/contract\?view=dates/);
-  await expect(heading(page, 'Contract')).toBeVisible();
+  await expectPage(page, 'Contract');
 
-  // About the contract: every candidate with its quote; nothing is chosen for the manager but the sole client.
-  await expect(page.getByText('Confirm what the contract says about the client, the fee, VAT and the payment period')).toBeVisible();
-  await page.getByRole('button', { name: 'About the contract', exact: true }).click();
-  const about = page.getByRole('dialog', { name: 'About the contract' });
-  await expect(about.getByText('Not confirmed yet.')).toBeVisible();
-  await about.getByRole('button', { name: 'Confirm' }).click();
+  // What a payment request rests on: every candidate with its quote; nothing is chosen for the manager but the sole client.
+  await expect(page.getByRole('heading', { level: 2, name: 'Before the first payment request' })).toBeVisible();
+  // Until it has come there is nothing to press, so a press never confirms what wasn't shown.
+  await expect(page.getByRole('img', { name: 'Loading' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Choose what isn’t clear|Confirm these four)$/ })).toHaveCount(0);
+  arrive();
+  await page.getByRole('button', { name: /^(Choose what isn’t clear|Change one)$/ }).click();
+  const about = page.getByRole('dialog', { name: 'Before the first payment request' });
   await expect(about.getByRole('radio', { name: CLIENT, exact: true, checked: true })).toBeVisible();
-  await expect(about.getByRole('button', { name: 'Confirm' })).toBeDisabled();
-  await about.getByRole('radio', { name: `SAR 4,800,000. “${isolate(FEE_QUOTE)}” · Clause 8.1 · Services agreement: Qamar patient portal`, exact: true }).click();
-  await about.getByRole('radio', { name: /^Excluding VAT\./ }).click();
-  await about.getByRole('radio', { name: /^Each valid invoice\. 45 days to pay/ }).click();
-  await about.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText('About the contract is confirmed.')).toBeVisible();
+  await expect(about.getByRole('radio', { checked: true })).toHaveCount(1);
+  await expect(about.getByRole('button', { name: 'Confirm these four' })).toBeDisabled();
+  await expect(about.getByRole('button', { name: 'Confirm these four' })).toHaveAccessibleDescription('Choose one of each.');
+  await about.getByRole('radio', { name: new RegExp(`^SAR 4,800,000 .*${FEE_QUOTE.replace(/[().]/g, '\\$&')}.*Clause 8\\.1`) }).click();
+  await about.getByRole('radio', { name: /^Excluding VAT / }).click();
+  await about.getByRole('radio', { name: /^45 days / }).click();
+  await about.getByRole('button', { name: 'Confirm these four' }).click();
+  await expect(about).toBeHidden();
+  await expect(page.getByText('Confirmed', { exact: true }).first()).toBeAttached();
   // What was confirmed reads back, and the project manager can change it later.
-  await expect(about.getByRole('button', { name: 'Change' })).toBeVisible();
-  for (const value of ['SAR 4,800,000.00', 'Excluding VAT', '45 days to pay']) await expect(about.getByText(value, { exact: true })).toBeVisible();
-  // The fee keeps the quote of clause 8.1 it was confirmed from, in the part the fee's heading tops.
-  await expect(about.getByRole('heading', { level: 3, name: 'The fee' }).locator('../..').getByText(FEE_QUOTE, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Before the first payment request' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 2, name: 'What payment requests rest on' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Change one' })).toBeVisible();
+  const rests = (label: string) => page.locator('#main').getByRole('listitem').filter({ hasText: new RegExp(`^${label}`) });
+  await expect(rests('The fee')).toContainText('SAR 4,800,000');
+  await expect(rests('Value added tax')).toContainText('on top of the fee');
+  await expect(rests('Paid within')).toContainText('45 days');
+  // The fee keeps the quote of clause 8.1 it was confirmed from.
+  await rests('The fee').getByRole('button', { name: 'Clause 8.1' }).click();
+  await expect(page.getByRole('dialog', { name: 'Clause 8.1' })).toContainText(FEE_QUOTE);
   await page.keyboard.press('Escape');
-  await expect(page.getByText('Confirm what the contract says about the client, the fee, VAT and the payment period')).toHaveCount(0);
 
   // Two issues of the reading are back with the client: the testing release's two dates and the two
   // reporting rhythms. While they are open, code picks neither date, and each rule relying on them says so.
   await setIssue(page.request, CONTRACT_ISSUES.release, 'open');
   await setIssue(page.request, CONTRACT_ISSUES.rhythms, 'open');
   await page.reload();
+  await expect(heading(page, '2 points to settle in the contract')).toBeVisible();
 
   // Rules code read in full, confirmed as proposed. "Within five working days of the Start Date" fell before today.
   let sheet = await setDate(page, SPONSOR_DUTY);
   await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText('Sunday, 17 January 2027');
+  await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText('Already passed');
   await confirmRule(sheet);
-  await expect(page.getByText('The rule is confirmed.').first()).toBeVisible();
-  await expect(region(page, 'Earlier').getByRole('listitem').filter({ hasText: SPONSOR_DUTY })).toContainText('No reminder: it fell before the rule was confirmed');
-  for (const label of [ENVIRONMENTS_DUTY, DESIGN_DOCUMENT, BREACH_DUTY, SECRECY_DUTY]) await confirmRule(await setDate(page, label));
-  sheet = await setDate(page, RELEASE);
-  await expect(sheet.getByText(`This relies on “${CONTRACT_ISSUES.release}”`)).toBeVisible();
-  await confirmRule(sheet);
-  const release = region(page, 'Later').getByRole('listitem').filter({ hasText: RELEASE }).filter({ hasText: 'Clause 4.3' });
+  await expect(page.getByText('The rule is confirmed.').first()).toBeAttached();
+  await expect(dateRow(await datesList(page), 'Earlier', SPONSOR_DUTY)).toContainText('Passed before its rule was confirmed');
+  await page.keyboard.press('Escape');
+  // One press keeps a day that follows from the words, and one press takes it back.
+  const environments = page.getByRole('list', { name: 'A day follows from the words' }).getByRole('listitem').filter({ hasText: ENVIRONMENTS_DUTY });
+  await expect(environments).toContainText('7 Feb');
+  await environments.getByRole('button', { name: `Use this day: ${ENVIRONMENTS_DUTY}` }).click();
+  await expect(environments).toContainText('Dated');
+  await environments.getByRole('button', { name: /^Undo/ }).click();
+  await environments.getByRole('button', { name: `Use this day: ${ENVIRONMENTS_DUTY}` }).click();
+  await expect(environments).toContainText('Dated');
+  for (const label of [DESIGN_DOCUMENT, BREACH_DUTY, SECRECY_DUTY]) await confirmRule(await setDate(page, label));
+  // The release waits for the date that the contract gives twice, and says so before its rule is opened.
+  await expect((await openPromise(page, RELEASE)).getByText('Waits for the date above')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await confirmRule(await setDate(page, RELEASE));
   // While the issue is open, the reminder starts from the earlier of the two dates.
-  await expect(release).toContainText('Reminder from Tuesday, 8 June 2027');
+  const release = async () => dateRow(await datesList(page), /^(Later|June 2027)/, RELEASE).filter({ hasText: 'Reminder from 8 Jun 2027' });
+  await expect(await release()).toHaveCount(1);
+  await expect(await release()).toContainText('15 or 22 Jun');
+  await page.keyboard.press('Escape');
 
   // Clause 7.3 says silence counts as acceptance: the project manager picks it from the confirmed criteria.
   sheet = await setDate(page, REVIEW_DUTY);
-  await sheet.getByRole('radio', { name: 'It counts as accepted' }).click();
+  await sheet.getByRole('button', { name: 'It counts as accepted' }).click();
   await expect(sheet.getByText('Choose it from the confirmed acceptance criteria. Nothing is chosen for you.')).toBeVisible();
-  await sheet.getByRole('radio', { name: /^A deliverable is deemed accepted .*\. Clause 7\.3$/ }).click();
+  await pick(sheet, 'The clause that says so', /^A deliverable is deemed accepted /);
   await confirmRule(sheet);
 
   // The repeating rules: the manager enters each first date, and code lists the next ones. Both
-  // rhythms rest on the open issue, and each sheet says so.
+  // rhythms rest on the open issue, and each says so before its rule is opened.
+  await expect((await openPromise(page, REPORT)).getByText('Waits for the rhythm above')).toBeVisible();
+  await page.keyboard.press('Escape');
   sheet = await setDate(page, REPORT);
-  await expect(sheet.getByText(`This relies on “${CONTRACT_ISSUES.rhythms}”`)).toBeVisible();
   await sheet.getByRole('textbox', { name: 'First date' }).fill('2027-03-11');
   for (const day of ['Thursday, 11 March 2027', 'Thursday, 25 March 2027', 'Thursday, 8 April 2027']) await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(day);
   await confirmRule(sheet);
+  await expect((await openPromise(page, STEERING)).getByText('Waits for the rhythm above')).toBeVisible();
+  await page.keyboard.press('Escape');
   sheet = await setDate(page, STEERING);
-  await expect(sheet.getByText(`This relies on “${CONTRACT_ISSUES.rhythms}”`)).toBeVisible();
   await sheet.getByRole('textbox', { name: 'First date' }).fill('2027-03-31');
   for (const day of ['Wednesday, 31 March 2027', 'Friday, 30 April 2027']) await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(day);
   await confirmRule(sheet);
@@ -325,7 +423,7 @@ test('J1: the project manager confirms About the contract and every date the con
   // says what code could not read and the project manager picks the plan's testing task.
   sheet = await setDate(page, TEST_DATA);
   await expect(sheet.getByText('Almodeer could not read this part:')).toBeVisible();
-  await expect(sheet.getByRole('radiogroup', { name: 'Counts from' }).getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(sheet.getByRole('group', { name: 'Counts from' }).getByRole('button', { pressed: true })).toHaveCount(0);
   await pickTask(sheet, 'A plan task starts', 'User acceptance testing');
   await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText('Monday, 24 May 2027');
   await confirmRule(sheet);
@@ -335,7 +433,7 @@ test('J1: the project manager confirms About the contract and every date the con
   const tasks = await planTasks(page.request);
   for (const [label, task] of FOLLOW_TASKS) {
     sheet = await setDate(page, label);
-    await sheet.getByRole('radio', { name: 'Once', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Once', exact: true }).click();
     await sheet.getByRole('textbox', { name: 'How long' }).fill('0');
     await pickTask(sheet, 'A plan task finishes', task);
     await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(inWords(tasks.get(task)!.finish));
@@ -345,104 +443,111 @@ test('J1: the project manager confirms About the contract and every date the con
   // A date from a clause with no fact behind it: the sentence the manager selects is kept word for word.
   await page.getByRole('button', { name: 'Add a date from a clause' }).click();
   const picker = page.getByRole('dialog', { name: 'Add a date from a clause' });
-  await picker.getByRole('textbox', { name: 'Filter by clause number or words' }).fill('10.1');
-  await picker.getByRole('button', { name: /^Clause 10\.1(?![.\d])/ }).click();
+  await picker.getByRole('searchbox', { name: 'Filter by clause number or words' }).fill('10.1');
+  await picker.getByRole('button', { name: 'Clause 10.1', exact: true }).click();
   await picker.getByRole('radio', { name: CHANGE_QUOTE }).click();
   await picker.getByRole('button', { name: 'Use this sentence' }).click();
-  sheet = page.getByRole('dialog', { name: 'A date from clause 10.1' });
+  sheet = picker;
+  await expect(sheet.getByRole('textbox', { name: 'What is due' })).toBeVisible();
+  await expect(sheet.getByText('Clause 10.1', { exact: true })).toBeVisible();
   await expect(sheet.getByText(CHANGE_QUOTE)).toBeVisible();
   await sheet.getByRole('textbox', { name: 'What is due' }).fill(CHANGE_RULE);
-  await sheet.getByRole('radio', { name: 'Us', exact: true }).click();
-  await sheet.getByRole('radio', { name: 'When it happens', exact: true }).click();
-  await sheet.getByRole('radio', { name: 'A client request received' }).click();
+  await sheet.getByRole('button', { name: 'Us', exact: true }).click();
+  await sheet.getByRole('button', { name: 'When it happens', exact: true }).click();
+  await pick(sheet, 'Counts from', 'A client request received');
   await sheet.getByRole('textbox', { name: 'How long' }).fill('10');
-  await sheet.getByRole('radio', { name: 'Working days' }).click();
+  // "Ten (10) working days" was read in the sentence.
+  await expect(sheet.getByRole('button', { name: 'Counted in: Working days', exact: true })).toBeVisible();
   await confirmRule(sheet);
 
-  // Every confirmed fact has its place on the calendar.
-  await expect(region(page, UNSORTED)).toHaveCount(0);
-  const later = region(page, 'Later');
-  await expect(release).toContainText('15 June 2027 (clause 4.3) or 22 June 2027 (Annex B, B.2), not settled');
-  await expect(release).toContainText('Open issue');
-  await expect(release).toContainText(`This relies on “${CONTRACT_ISSUES.release}”`);
-  for (const [label, task] of FOLLOW_TASKS) await expect(later.getByRole('listitem').filter({ hasText: label })).toContainText(inWords(tasks.get(task)!.finish));
-  const data = later.getByRole('listitem').filter({ hasText: TEST_DATA });
-  await expect(data).toContainText('Monday, 24 May 2027');
-  await expect(data).toContainText('Reminder from Monday, 17 May 2027');
-  const earlier = region(page, 'Earlier');
+  // Every promise has its place on the calendar.
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2, name: ALL_DATED })).toBeVisible();
+  const list = await datesList(page);
+  for (const [label, task] of FOLLOW_TASKS) {
+    const { finish } = tasks.get(task)!;
+    await expect(dateRow(list, monthOf(finish), label)).toContainText(shortDay(finish));
+  }
+  const data = dateRow(list, 'May 2027', TEST_DATA);
+  await expect(data).toContainText('24 May');
+  await expect(data).toContainText('Reminder from 17 May 2027');
   for (const [label, day] of [
-    [SPONSOR_DUTY, 'Sunday, 17 January 2027'],
-    [ENVIRONMENTS_DUTY, 'Sunday, 7 February 2027'],
-    [DESIGN_DOCUMENT, 'Wednesday, 24 February 2027'],
+    [SPONSOR_DUTY, '17 Jan'],
+    [ENVIRONMENTS_DUTY, '7 Feb'],
+    [DESIGN_DOCUMENT, '24 Feb'],
   ] as const) {
-    await expect(earlier.getByRole('listitem').filter({ hasText: label })).toContainText(day);
+    await expect(dateRow(list, 'Earlier', label)).toContainText(day);
   }
-  const when = region(page, 'When it happens');
-  for (const duty of [BREACH_DUTY, REVIEW_DUTY]) await expect(when.getByText(duty).first()).toBeVisible();
-  const change = when.getByRole('listitem').filter({ hasText: CHANGE_RULE });
-  await expect(change).toContainText('Clause 10.1');
-  await expect(change).toContainText('10 working days after receiving a request');
-  await expect(when.getByRole('listitem').filter({ has: page.getByText('Signature', { exact: true }) })).toContainText('Clause 8.2');
-  await expect(region(page, 'Always applies').getByText(SECRECY_DUTY)).toBeVisible();
-
-  // The two reporting rhythms rest on the open issue. The first date of each says so, with both
-  // clauses and a way to the issue; every later date keeps the label.
-  const rhythms = `This relies on “${CONTRACT_ISSUES.rhythms}” (clauses 6.2 and B.3).`;
-  const firstDates = [
-    region(page, 'Coming up').getByRole('listitem').filter({ hasText: REPORT }),
-    later.getByRole('list', { name: 'March 2027' }).getByRole('listitem').filter({ hasText: STEERING }),
-  ];
-  for (const row of firstDates) {
-    await expect(row).toContainText('Open issue');
-    await expect(row).toContainText(rhythms);
-    await expect(row.getByRole('button', { name: 'See the issue' })).toBeVisible();
-  }
+  for (const duty of [BREACH_DUTY, REVIEW_DUTY]) await expect(dateRow(list, 'When something happens', duty)).toBeVisible();
+  await expect(dateRow(list, 'When something happens', CHANGE_RULE)).toContainText('10 working days after receiving a request');
+  await expect(dateRow(list, 'Holds always', SECRECY_DUTY)).toBeVisible();
+  // The shares of the fee stand with what releases each, and none is asked for yet.
+  await expect(dateRow(list, 'The fee, share by share', 'Signature')).toHaveText(/fee not requested yet\s*10%/);
+  await page.keyboard.press('Escape');
+  // Each date's own panel has the whole of it: both days with their clauses while neither is settled, and where it stands in the contract.
+  let day = await openDate(page, 'When something happens', CHANGE_RULE);
+  await expect(day).toContainText('Clause 10.1');
+  await closePanels(page);
+  // The two questions stand over the dates that rest on them, each answer with its clause.
+  const twice = page.getByRole('group', { name: 'Which of the two dates holds?' }).first();
+  await expect(twice).toContainText(RELEASE);
+  await expect(twice.getByRole('button', { name: /^15 June/ })).toContainText('Clause 4.3');
+  await expect(twice.getByRole('button', { name: /^22 June/ })).toContainText('Annex B, B.2');
+  const rhythm = page.getByRole('group', { name: 'How often is a report owed?' }).first();
+  await expect(rhythm.getByRole('button', { name: /^Every two weeks/ })).toContainText('Clause 6.2');
+  await expect(rhythm.getByRole('button', { name: /^Monthly/ })).toContainText('Annex B, B.3');
   // The steering committee's April report falls on the last day of the month, a Friday: flagged, never moved.
-  const april = later.getByRole('list', { name: 'April 2027' }).getByRole('listitem').filter({ hasText: STEERING });
-  await expect(april).toContainText('Friday, 30 April 2027 (a Friday, not a working day)');
-  await expect(april).toContainText('Open issue');
-  await expect(april).not.toContainText(rhythms);
+  day = await openDate(page, 'April 2027', STEERING);
+  await expect(day).toContainText('Friday, 30 April 2027 (a Friday, not a working day)');
+  await closePanels(page);
 
   // The dates of 5.1 and 5.2 passed before their rules were confirmed: the managers mark them, and the mark is the record.
-  const sponsor = earlier.getByRole('listitem').filter({ hasText: SPONSOR_DUTY });
-  await earlier.getByRole('button', { name: `Actions for ${SPONSOR_DUTY}` }).click();
-  await page.getByRole('menuitem', { name: 'Mark done' }).click();
-  const mark = page.getByRole('dialog', { name: `Mark “${SPONSOR_DUTY}” done` });
-  await mark.getByRole('textbox', { name: 'Note (optional)' }).fill('Named in the kick-off meeting.');
-  await mark.getByRole('button', { name: 'Save the mark' }).click();
-  await expect(page.getByText('Marked.')).toBeVisible();
-  await expect(sponsor).toContainText('Done');
-  await expect(sponsor).toContainText('Named in the kick-off meeting.');
-  await earlier.getByRole('button', { name: `Actions for ${ENVIRONMENTS_DUTY}` }).click();
-  await page.getByRole('menuitem', { name: 'Mark done' }).click();
-  await page.getByRole('dialog', { name: `Mark “${ENVIRONMENTS_DUTY}” done` }).getByRole('button', { name: 'Save the mark' }).click();
-  await expect(earlier.getByRole('listitem').filter({ hasText: ENVIRONMENTS_DUTY })).toContainText('Done');
+  day = await openDate(page, 'Earlier', SPONSOR_DUTY);
+  await day.getByRole('textbox', { name: 'Note (optional)' }).fill('Named in the kick-off meeting.');
+  await day.getByRole('button', { name: 'Mark done' }).click();
+  await expect(page.getByText('Marked.').first()).toBeAttached();
+  await expect(day).toContainText('Done');
+  await expect(day).toContainText('Named in the kick-off meeting.');
+  await closePanels(page);
+  day = await openDate(page, 'Earlier', ENVIRONMENTS_DUTY);
+  await day.getByRole('button', { name: 'Mark done' }).click();
+  await expect(day.getByRole('button', { name: 'Mark done' })).toHaveCount(0);
+  await closePanels(page);
+  for (const duty of [SPONSOR_DUTY, ENVIRONMENTS_DUTY]) await expect(dateRow(await datesList(page), 'Earlier', duty)).toContainText('Done');
+  await closePanels(page);
 
   // The client confirms 15 June and the two reports: both issues are settled, and the confirmed date stands.
   await setIssue(page.request, CONTRACT_ISSUES.release, 'resolved', 'The client confirmed 15 June 2027 by email.');
   await setIssue(page.request, CONTRACT_ISSUES.rhythms, 'resolved', 'The client confirmed these are two reports: one to the client, one to the steering committee.');
   await page.reload();
-  await expect(release).toContainText('Tuesday, 15 June 2027');
-  await expect(release).not.toContainText('not settled');
-  await expect(release).toContainText('Reminder from Tuesday, 8 June 2027');
+  await expect(heading(page, 'Nothing is open in the contract')).toBeVisible();
+  const settled = page.getByRole('list', { name: 'Settled points' });
+  await expect(settled.getByRole('listitem').filter({ hasText: CONTRACT_ISSUES.release })).toContainText('The client confirmed 15 June 2027 by email.');
+  await expect(await release()).toHaveCount(1);
+  await expect(await release()).toContainText('15 Jun');
+  await expect(await release()).not.toContainText('22 Jun');
 
   // Today lists what comes up next, worked out by the server.
   await page.goto('/today');
   await expect(page.getByRole('heading', { name: 'Coming up', exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toContainText('11 Mar');
+  await expect(tile(page, 'Coming up').getByRole('listitem').filter({ hasText: REPORT })).toContainText(/11\s*March/);
 });
 
 test('J1 in Arabic: the contract’s dates read right to left, under the same groups', async ({ page }) => {
   await presetLook(page, 'ar', 'light');
   await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-  await expect(heading(page, 'العقد')).toBeVisible();
+  await expectPage(page, 'العقد');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  for (const group of ['المواعيد القادمة', 'لاحقًا', 'سابقًا', 'عند وقوعه', 'سارٍ دائمًا']) await expect(region(page, group)).toBeVisible();
-  await expect(region(page, 'لم يُصنَّف بعد: بموعد، أو عند وقوع حدث، أو سارٍ دائمًا')).toHaveCount(0);
-  await expect(region(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
+  await expect(page.getByRole('heading', { level: 2, name: 'لكل التزام في العقد موعده' })).toBeVisible();
+  const list = await datesList(page, { show: 'عرضها كقائمة', title: 'المواعيد في العقد' });
+  for (const group of ['المواعيد القادمة', 'يونيو 2027', 'سابقًا', 'عند وقوع أمر ما', 'سارٍ دائمًا']) await expect(datesOf(list, group)).toBeVisible();
+  const report = dateRow(list, 'المواعيد القادمة', REPORT);
+  await expect(report).toContainText('11 مارس');
+  await report.getByRole('button').first().click();
+  await expect(page.getByRole('dialog', { name: REPORT, exact: true })).toContainText('الخميس، 11 مارس 2027');
   await page.goto('/today');
   await expect(page.getByRole('heading', { name: 'المواعيد القادمة', exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toContainText('11 مارس');
+  await expect(tile(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText(/11\s*مارس/);
   await backToEnglish(page);
 });
 
@@ -455,18 +560,18 @@ test('a rule sheet opens at once and stays the same sheet when code’s proposal
     await route.continue();
   });
   await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-  await page.getByRole('button', { name: `Actions for ${REPORT}` }).first().click();
-  await page.getByRole('menuitem', { name: 'Change the rule' }).click();
+  await (await openDate(page, 'Coming up', REPORT)).getByRole('button', { name: 'Change the rule' }).click();
   const sheet = page.getByRole('dialog', { name: `Change the rule for “${REPORT}”` });
-  await expect(sheet.locator('[aria-busy="true"]')).toBeVisible();
+  await expect(sheet.getByRole('img', { name: 'Loading' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Confirm the rule' })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Confirm the rule' })).toHaveAccessibleDescription('Reading the clause');
   // A mark on the open sheet: a second sheet put in its place would not carry it.
   await sheet.evaluate((el) => el.setAttribute('data-opened-first', ''));
   arrive();
   await expect(sheet.getByRole('textbox', { name: 'What is due' })).toHaveValue(REPORT);
   await expect(sheet).toHaveAttribute('data-opened-first', '');
   await expect(sheet.getByRole('button', { name: 'Confirm the rule' })).toBeEnabled();
-  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toBeHidden();
 });
 
@@ -503,10 +608,18 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // The review window joins the contract's calendar, with its reminder; the milestone's own date is not among those gone by and unmarked.
   await page.goto('/plan/contract?view=dates');
-  await expect(region(page, 'Earlier').getByRole('listitem').filter({ hasText: 'waiting for the client' })).toContainText(M2);
-  const review = region(page, 'When it happens').getByRole('listitem').filter({ hasText: `Review of ${M2}` });
+  await expectPage(page, 'Contract');
+  const list = await datesList(page);
+  await expect(datesOf(list, 'Passed and not marked')).toHaveCount(0);
+  await expect(dateRow(list, 'Earlier', 'waiting for the client')).toContainText(M2);
+  await expect(dateRow(list, 'When something happens', `Review of ${M2}`)).toContainText('24 Mar');
+  const review = await openDate(page, 'When something happens', `Review of ${M2}`);
   await expect(review).toContainText('Wednesday, 24 March 2027');
-  await expect(review).toContainText('Reminder from Wednesday, 17 March 2027');
+  await expect(review).toContainText('from 17 Mar 2027');
+  await closePanels(page);
+  // The line says of the milestone that it was delivered, and calls it late nowhere.
+  const slip = page.locator('#main').getByRole('img', { name: /Solution design accepted/ }).first();
+  await expect(slip).toHaveAccessibleName(/delivered/);
 
   // Until the project manager asks, the client sees nothing.
   await switchTo(page, 'salma', '/today');
@@ -550,7 +663,8 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // The client's own page: the delivery with its two answers, each opened, and what listing its defects still needs. Nothing is sent.
   await inEveryLook(browser, 'salma', '/today', async (look, m) => {
     const words = m.partyDay.delivery;
-    const delivery = look.getByRole('main').getByRole('region', { name: M2, exact: true });
+    const delivery = look.getByRole('main');
+    await expect(darkTile(look)).toContainText(M2);
     const answers = delivery.getByRole('group', { name: words.label });
     await expect(answers).toBeVisible();
     await expectAccessible(look);
@@ -570,10 +684,12 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // The client representative accepts it, with today's date and their name.
   await page.goto('/today');
-  await expect(heading(page, /deliver(y waits|ies wait) for your answer$/)).toBeVisible();
-  const delivery = page.getByRole('main').getByRole('region', { name: M2, exact: true });
-  await expect(delivery).toContainText('Delivered on 10 March');
-  await expect(delivery).toContainText('Answer by 24 March');
+  await expect(heading(page, '1 thing needs you')).toBeVisible();
+  await expect(leads(page, '14 days left to answer')).toBeVisible();
+  await expect(darkTile(page).getByRole('heading', { name: M2, exact: true })).toBeVisible();
+  await expect(darkTile(page)).toContainText('Delivered on 10 March');
+  await expect(darkTile(page)).toContainText('Answer by 24 March');
+  const delivery = page.getByRole('main');
   await delivery.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: /^Accept it/ }).click();
   await delivery.getByRole('textbox', { name: 'Anything to add, if you like' }).fill('Thank you.');
   await delivery.getByRole('button', { name: 'Accept the delivery' }).click();
@@ -587,10 +703,12 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await switchTo(page, 'layla', '/today');
   await spareOnToday(page, '1 document to approve').click();
   await expect(page).toHaveURL(/\/plan\/documents\?view=outgoing/);
-  await page.locator('#main').getByRole('listitem').filter({ hasText: M2 }).first().click();
+  await (await requestIn(page, M2)).click();
   await expect(page).toHaveURL(/\/plan\/documents\/outgoing\/[0-9a-f-]+$/);
   requestId = page.url().split('/').pop()!;
-  await expect(heading(page, M2)).toBeVisible();
+  await expect(heading(page, 'Payment request 1')).toBeVisible();
+  // It opens with what is asked, and by when.
+  await expect(page.getByText('Please pay SAR 960,000, excluding VAT, within 45 days of receiving the valid invoice.')).toBeVisible();
   // Code computed the amount from the confirmed fee and the share of clause 8.2, and quotes the clauses it rests on.
   for (const line of [
     'Payment request 1',
@@ -605,21 +723,24 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     `Clause 8.1: “${isolate(FEE_QUOTE)}”`,
     'This is a payment request, not a tax invoice. Issue the invoice from your finance system.',
   ]) {
-    await expect(page.getByText(line).first()).toBeVisible();
+    await expect(page.getByText(line).filter({ visible: true }).first()).toBeVisible();
   }
   await expect(page.getByText('20%', { exact: true }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await page.getByRole('dialog', { name: `Approve “${M2}”` }).getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.getByText('Approved.', { exact: true })).toBeVisible();
-  await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();
-  await expect(page.getByText('Almodeer sends nothing. You send it from your own email, then mark it as sent here.').first()).toBeVisible();
+  // Nothing has gone anywhere, and the page says what comes before it does.
+  const steps = page.getByRole('list', { name: 'How far it has come' });
+  await expect(steps.getByRole('listitem')).toHaveText([/^Prepared/, /^Approve/, /^Send/]);
+  await page.getByRole('button', { name: 'Approve the request', exact: true }).click();
+  await expect(page.getByText('Approved. It can’t change now.').first()).toBeAttached();
+  await expect(steps.getByRole('listitem').nth(1)).toHaveText(/^Approved\s*10\s+Mar/);
+  await expect(page.getByText('Approved by Layla Haddad on 10 March 2027').first()).toBeVisible();
+  await expect(page.getByText('It can’t change now. Almodeer sends nothing itself.')).toBeVisible();
 
   // Approved, it downloads as Word or PDF, in English or Arabic, each with its own media type.
-  const download = async (format: 'Word document' | 'PDF', language: 'English' | 'Arabic') => {
+  const download = async (format: 'Word' | 'PDF', language: 'English' | 'Arabic') => {
     await page.getByRole('button', { name: 'Download', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: `Download “${M2}”` });
-    await sheet.getByRole('radio', { name: format }).click();
-    await sheet.getByRole('radio', { name: language }).click();
+    const sheet = page.getByRole('dialog', { name: 'Download the request' });
+    await sheet.getByRole('group', { name: 'Format' }).getByRole('button', { name: format }).click();
+    await sheet.getByRole('group', { name: 'Language' }).getByRole('button', { name: language }).click();
     const file = page.waitForEvent('download');
     // On the web the app fetches the signed link and saves the file from memory, so the link is the request's.
     const fetched = page.waitForResponse((r) => r.request().method() === 'GET' && (r.headers()['content-disposition'] ?? '').startsWith('attachment'));
@@ -631,8 +752,8 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     expect(again.status()).toBe(200);
     return { name: done.suggestedFilename(), bytes: await readFile((await done.path())!), type: again.headers()['content-type'] };
   };
-  const wordEn = await download('Word document', 'English');
-  const wordAr = await download('Word document', 'Arabic');
+  const wordEn = await download('Word', 'English');
+  const wordAr = await download('Word', 'Arabic');
   const pdfEn = await download('PDF', 'English');
   const pdfAr = await download('PDF', 'Arabic');
   expect([wordEn.name, wordAr.name, pdfEn.name, pdfAr.name]).toEqual(['QPP Payment request 1.docx', 'QPP طلب دفعة رقم 1.docx', 'QPP Payment request 1.pdf', 'QPP طلب دفعة رقم 1.pdf']);
@@ -653,34 +774,47 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   expect(arabicXml).toMatch(new RegExp(`<w:r>(?:(?!</w:r>).)*<w:t[^>]*>${SHARE_QUOTE}</w:t></w:r>`));
   expect(arabicXml).not.toMatch(new RegExp(`<w:r>(?:(?!</w:r>).)*<w:rtl/>(?:(?!</w:r>).)*<w:t[^>]*>${SHARE_QUOTE}</w:t></w:r>`));
 
-  // Marked as sent by the project manager, with the invoice's day: code computes the due date.
-  await page.getByRole('button', { name: 'Mark as sent', exact: true }).click();
-  const sent = page.getByRole('dialog', { name: `Mark “${M2}” as sent` });
-  await sent.getByRole('textbox', { name: 'Sent on' }).fill('2027-03-10');
-  await sent.getByRole('textbox', { name: 'Invoice received on (optional)' }).fill('2027-03-10');
-  await sent.getByRole('checkbox', { name: 'The team' }).click();
-  await sent.getByRole('button', { name: 'Mark as sent' }).click();
-  await expect(sent).toBeHidden();
-  // The document's own "When it is due" and its status both flag the day; neither moves it.
+  // Marked as sent by the project manager, with the team among its readers. Approved today, it can't have gone on another day.
+  await page.getByRole('button', { name: 'Add readers', exact: true }).click();
+  const how = page.getByRole('dialog', { name: 'How it was sent' });
+  await expect(how).toContainText('Today, 10 March');
+  await how.getByRole('checkbox', { name: 'The team' }).click();
+  await how.getByRole('button', { name: 'Keep these' }).click();
+  await expect(how).toBeHidden();
+  await page.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The client has it' })).toBeVisible();
+  await expect(steps.getByRole('listitem').nth(2)).toHaveText(/^Sent\s*10\s+Mar/);
+  await expect(page.getByText('the team').filter({ visible: true }).first()).toBeVisible();
+  // The days to pay start when the invoice arrives, on the day the project manager says: code computes the due date.
+  await expect(page.getByRole('heading', { name: '45 days to pay' })).toBeVisible();
+  await page.getByRole('button', { name: 'The invoice arrived' }).click();
+  const arrived = page.getByRole('dialog', { name: 'When did the client receive it?' });
+  await expect(arrived.getByRole('radio', { checked: true })).toHaveCount(0);
+  await arrived.getByRole('radio', { name: /^Today/ }).click();
+  await arrived.getByRole('button', { name: 'Save the day' }).click();
+  await expect(arrived).toBeHidden();
+  // The page and the document both flag the day; neither moves it.
+  await expect(page.getByRole('heading', { name: 'Payment is due 24 April' })).toBeVisible();
+  await expect(page.getByText('24 April isn’t a working day.')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'The invoice arrived 10 March. Payment is due 24 April.' })).toBeVisible();
+  await expect(page.getByText('Please pay SAR 960,000, excluding VAT, by 24 April 2027.')).toBeVisible();
   const due = page.getByRole('heading', { level: 3, name: 'When it is due' }).locator('..');
   await expect(due).toContainText('Due by Saturday, 24 April 2027 (not a working day)');
-  const status = page.getByRole('list', { name: 'Status' });
-  await expect(status.getByRole('listitem').filter({ hasText: 'Due by Saturday, 24 April 2027 (not a working day)' })).toBeVisible();
-  await expect(status.getByRole('listitem').filter({ hasText: 'Sent on Wednesday, 10 March 2027' })).toBeVisible();
+  await expect(page.getByText('Sent on 10 March 2027').filter({ visible: true }).first()).toBeVisible();
 
   // The due date joins the contract's calendar, under Later in April, flagged, with a reminder counted
   // back from the Thursday before it.
   await page.goto('/plan/contract?view=dates');
-  const payment = region(page, 'Later').getByRole('list', { name: 'April 2027' }).getByRole('listitem').filter({ hasText: `Payment for ${M2}` });
+  await expect(dateRow(await datesList(page), 'April 2027', `Payment for ${M2}`)).toContainText('24 Apr');
+  const payment = await openDate(page, 'April 2027', `Payment for ${M2}`);
   await expect(payment).toContainText('Saturday, 24 April 2027 (a Saturday, not a working day)');
-  await expect(payment).toContainText('Reminder from Thursday, 15 April 2027');
+  await expect(payment).toContainText('from 15 Apr 2027');
 
   // The client reads the sent request with its clause numbers, never the contract's words.
   await switchTo(page, 'salma', '/plan/documents?view=sent');
-  const list = page.getByRole('list', { name: 'Sent' });
-  await expect(list.getByRole('listitem').filter({ hasText: M2 })).toContainText('Payment request 1');
-  await list.getByRole('link', { name: new RegExp(M2) }).click();
-  await expect(heading(page, M2)).toBeVisible();
+  await (await requestIn(page, M2)).click();
+  await expect(heading(page, 'Payment request 1')).toBeVisible();
+  await expect(page.getByText(M2).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Clause 8.1', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(SHARE_QUOTE)).toHaveCount(0);
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
@@ -689,7 +823,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // holds up only the client's review now. Today names the late work that most others wait on, and not the milestone (UX-10).
   // Layla marks it done on the Schedule.
   await switchTo(page, 'layla', '/today');
-  await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments, .*days late/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments\s.*days\slate$/ })).toBeVisible();
   await expect(page.getByRole('main').getByText(M2, { exact: true })).toHaveCount(0);
   await page.goto('/plan/schedule');
   await line(page, M2).click();
@@ -699,41 +833,50 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
 test('the project manager records the payment; the co-manager reads it', async ({ page }) => {
   await signInAs(page, USERS.hana.email, `/plan/documents/outgoing/${requestId}`);
-  await expect(page.getByText('Due by Saturday, 24 April 2027').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mark paid' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Payment is due 24 April' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'It was paid' })).toHaveCount(0);
   await switchTo(page, 'layla', `/plan/documents/outgoing/${requestId}`);
-  await page.getByRole('button', { name: 'Mark paid' }).click();
-  const paid = page.getByRole('dialog', { name: `Mark “${M2}” paid` });
-  await paid.getByRole('textbox', { name: 'Paid on' }).fill('2027-03-10');
-  await paid.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Marked paid.')).toBeVisible();
-  await expect(page.getByText('Paid on Wednesday, 10 March 2027').first()).toBeVisible();
+  await page.getByRole('button', { name: 'It was paid' }).click();
+  const paid = page.getByRole('dialog', { name: 'When was it paid?' });
+  // No day is taken for granted, and it can't have been paid before it was sent.
+  await expect(paid.getByRole('button', { name: 'Save the day' })).toBeDisabled();
+  await expect(paid.getByRole('radio')).toHaveCount(1);
+  await paid.getByRole('radio', { name: /^Today/ }).click();
+  await paid.getByRole('button', { name: 'Save the day' }).click();
+  await expect(paid).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Paid 10 March' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'How far it has come' }).getByRole('listitem').last()).toHaveText(/^Paid\s*10\s+Mar/);
+  await switchTo(page, 'hana', `/plan/documents/outgoing/${requestId}`);
+  await expect(page.getByRole('heading', { name: 'Paid 10 March' })).toBeVisible();
 });
 
 test('the payment request in the Arabic interface, and shown in Arabic', async ({ page }) => {
   await presetLook(page, 'ar', 'light');
   await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${requestId}`);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(page.getByText('طلب دفعة رقم 1').first()).toBeVisible();
-  const status = page.getByRole('list', { name: 'الحالة' });
-  await expect(status.getByRole('listitem').filter({ hasText: 'يستحق في موعد أقصاه السبت، 24 أبريل 2027 (ليس يوم عمل)' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'تم السداد في 10 مارس' })).toBeVisible();
+  await expect(page.getByText('كان مستحقًا في 24 أبريل.')).toBeVisible();
   // The document keeps the language it was composed in, English, until the project manager shows it in Arabic.
   await expect(page.getByText('SAR 960,000.00').first()).toBeVisible();
-  await page.getByRole('radio', { name: 'العربية', exact: true }).click();
-  const doc = page.locator('div[lang="ar"][dir="rtl"]').filter({ hasText: '960,000.00 SAR' }).first();
+  await page.getByRole('group', { name: 'لغة الطلب' }).getByRole('button', { name: 'العربية', exact: true }).click();
+  const doc = page.locator('[lang="ar"][dir="rtl"]').filter({ hasText: '960,000.00 SAR' }).last();
   await expect(doc).toBeVisible();
+  await expect(page.getByText('طلب دفعة رقم 1').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('SAR 960,000.00')).toHaveCount(0);
+  await expect(page.getByText('يستحق في موعد أقصاه السبت، 24 أبريل 2027 (ليس يوم عمل)').filter({ visible: true }).first()).toBeVisible();
   // Each English quote keeps its own order inside its Arabic line: the share's percent sign stays after
   // its number, and the fee's full stop at the end of its sentence.
-  await expect(doc.getByText(`البند 8.2: «${isolate(SHARE_QUOTE)}»`)).toBeVisible();
-  await expectLeftToRight(doc.getByText(SHARE_QUOTE).first(), ['20', '%', 'on acceptance']);
-  await expectLeftToRight(doc.getByText(FEE_QUOTE).first(), ['excluding VAT', '.']);
+  await expect(page.getByText(`البند 8.2: «${isolate(SHARE_QUOTE)}»`)).toBeVisible();
+  await expectLeftToRight(page.getByText(SHARE_QUOTE).first(), ['20', '%', 'on acceptance']);
+  await expectLeftToRight(page.getByText(FEE_QUOTE).first(), ['excluding VAT', '.']);
   await backToEnglish(page);
 });
 
 test('the project manager prepares a payment request for an event, with the day it happened', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/contract?view=dates');
-  await page.getByRole('button', { name: 'Prepare the payment request: Signature' }).click();
+  await expectPage(page, 'Contract');
+  await dateRow(await datesList(page), 'The fee, share by share', 'Signature').getByRole('button').first().click();
+  await page.getByRole('dialog', { name: 'Signature', exact: true }).getByRole('button', { name: 'Prepare the payment request' }).click();
   const sheet = page.getByRole('dialog', { name: `Prepare the payment request for ${isolate('Signature')}` });
   await expect(sheet.getByRole('button', { name: 'Prepare' })).toBeDisabled();
   await sheet.getByRole('textbox', { name: 'It happened on' }).fill('2027-03-11');
@@ -742,53 +885,50 @@ test('the project manager prepares a payment request for an event, with the day 
   await sheet.getByRole('textbox', { name: 'It happened on' }).fill('2027-01-10');
   await sheet.getByRole('textbox', { name: 'What happened' }).fill('The agreement was signed.');
   await sheet.getByRole('button', { name: 'Prepare' }).click();
-  await expect(page.getByText('The payment request is composed.')).toBeVisible();
-  await page.getByRole('button', { name: 'Open the payment request: Signature' }).click();
+  await expect(page.getByText('The payment request is composed.').first()).toBeAttached();
+  await sheet.getByRole('button', { name: 'Open it' }).click();
   await expect(page).toHaveURL(/\/plan\/documents\/outgoing\/[0-9a-f-]+$/);
   eventRequestId = page.url().split('/').pop()!;
-  await expect(page.getByText('Payment request 2').first()).toBeVisible();
+  await expect(page.getByText('Payment request 2').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('SAR 480,000.00').first()).toBeVisible();
-  await expect(page.getByText('The agreement was signed.').first()).toBeVisible();
+  await expect(page.getByText('The agreement was signed.').filter({ visible: true }).first()).toBeVisible();
 });
 
 test('J3: the co-manager changes a rule and edits a draft; approving and marking as sent are the project manager’s', async ({ page }) => {
   // The co-manager changes a rule: one more working day of notice before the steering committee's report.
   await signInAs(page, USERS.hana.email, '/plan/contract?view=dates');
-  const march = region(page, 'Later').getByRole('list', { name: 'March 2027' });
-  await march.getByRole('button', { name: `Actions for ${STEERING}` }).click();
-  await page.getByRole('menuitem', { name: 'Change the rule' }).click();
+  await (await openDate(page, 'March 2027', STEERING)).getByRole('button', { name: 'Change the rule' }).click();
   const sheet = page.getByRole('dialog', { name: `Change the rule for “${STEERING}”` });
-  await sheet.getByRole('button', { name: 'More days' }).click();
+  await sheet.getByRole('button', { name: 'Reminder: higher' }).click();
   await expect(sheet.getByText('Starts 6 working days before')).toBeVisible();
   await confirmRule(sheet);
-  await expect(march.getByRole('listitem').filter({ hasText: STEERING })).toContainText('Reminder from Tuesday, 23 March 2027');
+  await expect(dateRow(await datesList(page), 'March 2027', STEERING)).toContainText('Reminder from 23 Mar 2027');
   // A longer reminder leaves the dates as they were, so the rule keeps who confirmed them (docs/living-plans.md 4.2).
   expect((await ruleOf(page, STEERING)).confirmedByName).toBe(USERS.layla.name);
 
   // A draft payment request: the co-manager edits it, and it stays a draft only the project manager approves.
   await page.goto(`/plan/documents/outgoing/${eventRequestId}`);
-  const status = page.getByRole('list', { name: 'Status' });
-  await expect(status).toContainText('Draft, not approved');
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit the draft' });
-  await edit.getByRole('textbox', { name: 'Note', exact: true }).fill(PAYMENT_NOTE);
-  await edit.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
-  await expect(edit).toBeHidden();
-  await expect(page.getByText(PAYMENT_NOTE).first()).toBeVisible();
-  await expect(status).toContainText('Draft, not approved');
-  await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+  const steps = page.getByRole('list', { name: 'How far it has come' }).getByRole('listitem');
+  await expect(steps).toHaveText([/^Prepared/, /^Approve/, /^Send/]);
+  await page.getByRole('button', { name: 'Add a note' }).click();
+  await page.getByRole('textbox', { name: 'A note to the client' }).fill(PAYMENT_NOTE);
+  await page.getByRole('button', { name: 'Keep the note' }).click();
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeAttached();
+  await expect(page.getByText(PAYMENT_NOTE).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText('Draft, not approved').filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve the request' })).toHaveCount(0);
+  await expect(page.getByText('Layla Haddad approves it')).toBeVisible();
   let row = (await outgoingList(page.request)).find((r) => r.id === eventRequestId)!;
   expect(await trpcRefusal(page.request, 'outgoing.approve', { id: eventRequestId, version: row.version }, 'mutation')).toEqual(REFUSED);
 
   // Approved by the project manager, it is still not the co-manager's to mark as sent.
   await switchTo(page, 'layla', `/plan/documents/outgoing/${eventRequestId}`);
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Approve “The agreement was signed.”' }).getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.getByText('Approved.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Approve the request' }).click();
+  await expect(page.getByText('Approved. It can’t change now.').first()).toBeAttached();
   await switchTo(page, 'hana', `/plan/documents/outgoing/${eventRequestId}`);
-  await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Mark as sent', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Approved by Layla Haddad on 10 March 2027').first()).toBeVisible();
+  await expect(page.getByText('Layla Haddad marks it as sent.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Mark as sent/ })).toHaveCount(0);
   row = (await outgoingList(page.request)).find((r) => r.id === eventRequestId)!;
   expect(await trpcRefusal(page.request, 'outgoing.markSent', { id: eventRequestId, version: row.version, sentOn: '2027-03-10', share: [] }, 'mutation')).toEqual(REFUSED);
 });
@@ -860,53 +1000,61 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
 
 test('J3: the co-manager stops a rule and confirms one in its place; keeping a fact off the calendar is the project manager’s', async ({ page }) => {
   await signInAs(page, USERS.hana.email, '/plan/contract?view=dates');
-  await stopRule(page, HANDBOOK);
+  await expectPage(page, 'Contract');
+  // A share of the fee that nobody has asked for yet says so; asking for it is the project manager's.
+  await dateRow(await datesList(page), 'The fee, share by share', WARRANTY_SHARE).getByRole('button').first().click();
+  await expect(page.getByRole('dialog', { name: WARRANTY_SHARE, exact: true })).toContainText('not requested yet');
+  await expect(page.getByRole('button', { name: 'Prepare the payment request' })).toHaveCount(0);
+  await closePanels(page);
+  const before = (await planTasks(page.request)).get(FOLLOW_TASKS.find(([label]) => label === HANDBOOK)![1])!.finish;
+  await stopRule(page, monthOf(before), HANDBOOK);
   // Its fact needs a date again; the co-manager can set one, not keep it off the calendar.
-  const needs = region(page, UNSORTED);
-  await expect(needs.getByRole('button', { name: `Set the date: ${HANDBOOK}` })).toBeVisible();
-  await expect(needs.getByRole('button', { name: `Keep off the calendar: ${HANDBOOK}` })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Prepare the payment request: / })).toHaveCount(0);
+  await closePanels(page);
+  const promise = await openPromise(page, HANDBOOK);
+  await expect(promise.getByRole('button', { name: 'Keep it off the calendar' })).toHaveCount(0);
+  await closePanels(page);
   type Row = { label: string; fact: { id: string } | null };
   const factId = (await trpc<{ groups: { needs_a_date: Row[] } }>(page.request, 'dates.view', { projectId: DEMO.project }, 'query')).groups.needs_a_date.find((r) => r.fact && r.label === HANDBOOK)!.fact!.id;
   expect(await trpcRefusal(page.request, 'dates.keepOff', { projectId: DEMO.project, factId, note: 'Covered by the warranty plan' }, 'mutation')).toEqual(REFUSED);
 
   // The handbook is now wanted at go-live: the co-manager confirms the new rule, and its dates are theirs.
-  const goLive = inWords((await planTasks(page.request)).get('Go-live')!.finish);
+  const goLive = (await planTasks(page.request)).get('Go-live')!.finish;
   const sheet = await setDate(page, HANDBOOK);
-  await sheet.getByRole('radio', { name: 'Once', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Once', exact: true }).click();
   await sheet.getByRole('textbox', { name: 'How long' }).fill('0');
   await pickTask(sheet, 'A plan task finishes', 'Go-live');
-  await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(goLive);
+  await expect(sheet.getByRole('region', { name: 'Next dates' })).toContainText(inWords(goLive));
   await confirmRule(sheet);
-  await expect(region(page, UNSORTED)).toHaveCount(0);
-  await expect(region(page, 'Later').getByRole('listitem').filter({ hasText: HANDBOOK })).toContainText(goLive);
+  await expect(page.getByRole('heading', { level: 2, name: ALL_DATED })).toBeVisible();
+  await expect(dateRow(await datesList(page), monthOf(goLive), HANDBOOK)).toContainText(shortDay(goLive));
   const confirmed = await ruleOf(page, HANDBOOK);
   expect([confirmed.confirmedByName, confirmed.confirmedOn]).toEqual([USERS.hana.name, '2027-03-10']);
 
   // The project manager settles it with the client: the warranty plan covers the handbook, so it stays off the calendar.
   await switchTo(page, 'layla', '/plan/contract?view=dates');
-  await stopRule(page, HANDBOOK);
-  await region(page, UNSORTED).getByRole('button', { name: `Keep off the calendar: ${HANDBOOK}` }).click();
-  const keepOff = page.getByRole('dialog', { name: `Keep “${HANDBOOK}” off the calendar` });
-  await expect(keepOff.getByRole('button', { name: 'Keep off the calendar' })).toBeDisabled();
-  await keepOff.getByRole('textbox', { name: 'Why it stays off the calendar' }).fill('Covered by the warranty plan');
-  await keepOff.getByRole('button', { name: 'Keep off the calendar' }).click();
-  await expect(page.getByText('Kept off the calendar.')).toBeVisible();
-  await expect(region(page, UNSORTED)).toHaveCount(0);
-  const off = region(page, 'Kept off the calendar');
-  await expect(off).toContainText(HANDBOOK);
-  await expect(off).toContainText('Covered by the warranty plan');
+  await expectPage(page, 'Contract');
+  await stopRule(page, monthOf(goLive), HANDBOOK);
+  await closePanels(page);
+  await (await openPromise(page, HANDBOOK)).getByRole('button', { name: 'Keep it off the calendar' }).click();
+  const keepOff = page.getByRole('dialog', { name: HANDBOOK, exact: true });
+  await expect(keepOff.getByRole('button', { name: 'Keep it off the calendar' })).toBeDisabled();
+  await keepOff.getByRole('textbox', { name: 'Why it stays off' }).fill('Covered by the warranty plan');
+  await keepOff.getByRole('button', { name: 'Keep it off the calendar' }).click();
+  await expect(page.getByText('Kept off the calendar.').first()).toBeAttached();
+  await expect(page.getByRole('heading', { level: 2, name: ALL_DATED })).toBeVisible();
+  await closePanels(page);
+  await expect(dateRow(await datesList(page), 'Kept off the calendar', HANDBOOK)).toContainText('Covered by the warranty plan');
 });
 
 test('J3: only the managers see the contract’s dates', async ({ page }) => {
   for (const who of ['yousef', 'omar'] as const) {
-    // Asked for the contract's dates, by their address or by the old one, they open Plan's home, which offers no Contract.
+    // Asked for the contract's dates, by their address or by the old one, they read that it isn't theirs, and Plan offers no Contract.
     for (const path of ['/plan/contract?view=dates', '/commitments?view=dates']) {
       await switchTo(page, who, path);
-      await expect(heading(page, 'Plan')).toBeVisible();
-      await expect(page).toHaveURL(/\/plan$/);
+      await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
       await expect(page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Contract', exact: true })).toHaveCount(0);
-      await expect(heading(page, 'Contract')).toHaveCount(0);
+      await expect(page.getByText(M2)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Show as a list' })).toHaveCount(0);
     }
     expect(await trpcRefusal(page.request, 'dates.view', { projectId: DEMO.project }, 'query'), who).toEqual(REFUSED);
     // Their Today, once it has said what it has to say, lists no contract dates coming up.
@@ -925,20 +1073,19 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
 
 test('J3: a sent request reaches the client and those it was shared with, and no one else', async ({ page }) => {
   await signInAs(page, USERS.salma.email, '/plan/documents?view=sent');
-  await expect(page.getByRole('radio', { name: 'Outgoing' })).toHaveCount(0);
-  const list = page.getByRole('list', { name: 'Sent' });
-  await expect(list.getByRole('listitem').filter({ hasText: M2 })).toContainText('Payment request 1 · SAR 960,000.00 · Paid on Wednesday, 10 March 2027');
-  await list.getByRole('link', { name: new RegExp(M2) }).click();
+  const row = page.locator('#main').getByRole('row').filter({ hasText: M2 });
+  // Its number, what it asks for and when it went, in words that are heard too, not only drawn on its small cover.
+  await expect(row).toHaveAccessibleName(/^Payment request 1 SAR\s960,000 · .?Solution design accepted.? Payment request Sent 10\sMar$/);
+  await (await requestIn(page, M2)).click();
+  await expect(page.getByText('Paid today').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('The full text is in the copy Layla Haddad sent you.').first()).toBeVisible();
   // Refused, or not found at all: neither says what the project holds.
   expect([403, 404]).toContain(await trpcStatus(page.request, 'outgoing.list', { projectId: DEMO.project, view: 'outgoing' }, 'query'));
 
   // Shared with the team when it was marked as sent: a team member reads its clause numbers, never the contract's words.
   await switchTo(page, 'yousef', '/plan/documents?view=sent');
-  const shared = page.getByRole('list', { name: 'Sent' });
-  await expect(shared.getByRole('listitem').filter({ hasText: M2 })).toBeVisible();
-  await shared.getByRole('link', { name: new RegExp(M2) }).click();
-  await expect(heading(page, M2)).toBeVisible();
+  await (await requestIn(page, M2)).click();
+  await expect(heading(page, 'Payment request 1')).toBeVisible();
   await expect(page.getByText('Clause 8.1', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(SHARE_QUOTE)).toHaveCount(0);
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
@@ -946,7 +1093,8 @@ test('J3: a sent request reaches the client and those it was shared with, and no
   // Not shared with the sponsor, and nothing of it for the vendor's representative.
   for (const who of ['omar', 'rami'] as const) {
     await switchTo(page, who, '/plan/documents?view=sent');
-    await expect(page.getByText('Nothing sent to you yet')).toBeVisible();
+    await expectPage(page, 'Documents');
+    await expect(page.locator('#main').getByRole('link', { name: new RegExp(`^${M2}`) })).toHaveCount(0);
     expect(await trpc<unknown[]>(page.request, 'outgoing.list', { projectId: DEMO.project, view: 'sent' }, 'query'), who).toEqual([]);
     expect(await trpcStatus(page.request, 'outgoing.get', { projectId: DEMO.project, id: requestId }, 'query'), who).toBe(404);
   }

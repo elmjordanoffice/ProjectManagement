@@ -8,6 +8,7 @@
  */
 import {
   addOffset,
+  calendarDaysBetween,
   changeLabel,
   ChangeRequestContent,
   changeStatus,
@@ -27,6 +28,7 @@ import type { ExportBlock, ExportDoc } from '../exports/render';
 import type { QuoteView } from '../living/export';
 import { loadDue } from '../living/load';
 import { approvalDay } from '../living/outgoing';
+import { calendarOf } from '../plan/snapshot';
 import { personRef } from '../registers/load';
 import { readingOf, type DecisionRow } from './load';
 
@@ -151,6 +153,22 @@ export function changeItem(row: ChangeRow, decisions: readonly DecisionRow[], do
     document: doc ? { id: doc.id, status: doc.status, outcome: doc.outcome, sentOn: doc.sent_on, outcomeOn: doc.outcome_on, effects: doc.content.effects } : null,
     version: row.version,
   };
+}
+
+/**
+ * How long is left for the answer to a request, counted as the contract's rule for it counts: on the project's own working
+ * days, or on every day. Null where it has no day, or that day has come.
+ */
+export async function daysLeft(tx: Tx, row: ChangeRow, today: string): Promise<{ n: number; unit: 'working_days' | 'calendar_days' } | null> {
+  if (!row.assess_by || row.assess_by <= today) return null;
+  const counts = (
+    await tx.execute<{ working_weekdays: number[]; holidays: string[]; unit: string | null }>(
+      sql`select pr.working_weekdays, pr.holidays::text[] as holidays, r.offset_unit as unit
+          from project pr left join due_rule r on r.id = ${row.assess_rule_id} where pr.id = ${row.project_id}`,
+    )
+  ).rows[0]!;
+  const working = counts.unit === 'working_days' ? calendarOf(counts).workdaysBetween(today, row.assess_by) : 0;
+  return working > 0 ? { n: working, unit: 'working_days' } : { n: calendarDaysBetween(today, row.assess_by), unit: 'calendar_days' };
 }
 
 /** The three options of a client request, worded by code in the language of the person who records it. */

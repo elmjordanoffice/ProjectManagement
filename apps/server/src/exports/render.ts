@@ -73,10 +73,13 @@ export const accentForHeadings = (accent: string) => contrastRatio(`#${accent}`,
 export interface ExportDoc {
   language: Locale;
   title: string;
+  /** The one line that says what the document asks of its reader, under its title. */
+  lead?: string | null;
   meta: string[];
   /** Said in bold under the details, before the sections: for a Schedule baseline whose dates assume late work catches up. */
   warning?: string | null;
-  sections: { heading: string; blocks: ExportBlock[] }[];
+  /** `key` names a section to the app, which can say something beside it. */
+  sections: { key?: string; heading: string; blocks: ExportBlock[] }[];
   footer: string;
   /** Printed across the page, for a table too wide to read upright (a matrix with many people). */
   landscape: boolean;
@@ -350,6 +353,7 @@ const DOCX_STYLES = { default: { document: { run: { font: { ascii: 'Calibri', hA
 function docxHead(doc: ExportDoc, base: 'ltr' | 'rtl'): Paragraph[] {
   return [
     para(doc.title, base, { heading: HeadingLevel.TITLE, bold: true, size: 40, after: 160 }),
+    ...(doc.lead ? [para(doc.lead, base, { bold: true, size: 26, after: 200 })] : []),
     ...doc.meta.map((line) => para(line, base, { color: MUTED, size: 19, after: 40 })),
     ...(doc.warning ? [para(doc.warning, base, { bold: true, size: 21, before: 160, after: 120 })] : []),
   ];
@@ -486,7 +490,7 @@ function htmlBlock(b: ExportBlock, base: 'ltr' | 'rtl', sourceLabel: string): st
 
 function htmlHead(doc: ExportDoc, base: 'ltr' | 'rtl'): string {
   const dir = (text: string) => directionOf(text, base);
-  return `<h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.meta.map((line) => `<p dir="${dir(line)}" class="meta">${escapeHtml(line)}</p>`).join('')}${doc.warning ? `<p dir="${dir(doc.warning)}" class="warning">${escapeHtml(doc.warning)}</p>` : ''}`;
+  return `<h1 dir="${dir(doc.title)}">${escapeHtml(doc.title)}</h1>${doc.lead ? `<p dir="${dir(doc.lead)}" class="lead">${escapeHtml(doc.lead)}</p>` : ''}${doc.meta.map((line) => `<p dir="${dir(line)}" class="meta">${escapeHtml(line)}</p>`).join('')}${doc.warning ? `<p dir="${dir(doc.warning)}" class="warning">${escapeHtml(doc.warning)}</p>` : ''}`;
 }
 
 const htmlHeading = (heading: string, base: 'ltr' | 'rtl') => (heading ? `<h2 dir="${directionOf(heading, base)}">${escapeHtml(heading)}</h2>` : '');
@@ -514,6 +518,7 @@ body{margin:0;font-family:'Plex Arabic',sans-serif;font-size:10.5pt;line-height:
 h1{font-size:22pt;font-weight:600;margin:0 0 6pt}
 h2{font-size:13.5pt;font-weight:600;margin:16pt 0 6pt;padding-bottom:3pt;border-bottom:1px solid #${RULE};break-after:avoid}
 p{margin:0 0 6pt;text-align:start}
+.lead{font-size:13.5pt;font-weight:600;line-height:1.5;margin:0 0 10pt}
 .meta{color:#${MUTED};font-size:9.5pt;margin:0 0 2pt}
 .warning{font-weight:600;margin:8pt 0 6pt}
 .note{color:#${MUTED}}

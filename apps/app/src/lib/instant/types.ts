@@ -8,6 +8,11 @@ import type { useTRPC, useTRPCClient } from '../trpc';
 /** The answers a person's own changes are drawn over, by the path they are asked at. Another page's answer joins with one line here. */
 export interface Drawn {
   'plan.get': DrawnPlan;
+  'sprints.board': AppRouterOutputs['sprints']['board'];
+  'flow.board': AppRouterOutputs['flow']['board'];
+  'sprints.planning': AppRouterOutputs['sprints']['planning'];
+  'backlog.page': AppRouterOutputs['backlog']['page'];
+  'backlog.shared': AppRouterOutputs['backlog']['shared'];
   'registers.entries': AppRouterOutputs['registers']['entries'];
 }
 

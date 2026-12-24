@@ -12,7 +12,7 @@ import { Words } from '../Words';
 import { Acts, pressedIn } from './Buttons';
 import type { AnswersProps, ChoicesProps, FilterProps, StepperProps, TriesProps } from './contract';
 import type { KeyPress } from './Floating';
-import { Gauge, useWidths } from './Gauge';
+import { Gauge, Room, useWidths } from './Gauge';
 import { moveTo } from './keys';
 import { useTell } from './tell';
 
@@ -110,7 +110,7 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
   };
   return (
     <View role="radiogroup" aria-label={label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      {choices.map(({ id, words, note, date }, i) => {
+      {choices.map(({ id, words, note, date, picture }, i) => {
         const on = id === chosen;
         return (
           <Target
@@ -121,11 +121,16 @@ export function Choices<Id extends string>({ label, choices, chosen, onChoose, a
             tabIndex={i === at ? 0 : -1}
             gives
             style={({ hovered }) => [
-              { justifyContent: 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(120) } : whole ? { flexBasis: '100%' } : null) },
+              { justifyContent: picture ? 'flex-start' : 'center', minHeight: 52, borderRadius: corners.choice, paddingVertical: date ? 14 : 10, paddingStart: PAD, paddingEnd: PAD + TICK, minWidth: date ? room(across ? 120 : 148) : undefined, maxWidth: '100%', ...(across ? { flexGrow: 1, flexBasis: room(120) } : whole ? { flexBasis: '100%' } : null) },
               on ? edge(c.ink, 2) : settled ? edge(c.hair, 1) : { boxShadow: hovered ? `${edge(c.control).boxShadow as string}, ${lift}` : lift },
               settled && !on ? null : { backgroundColor: c.raised },
             ]}
           >
+            {picture ? (
+              <View aria-hidden style={{ paddingTop: 4, paddingBottom: 10 }}>
+                {picture}
+              </View>
+            ) : null}
             <Words as={date ? 'title' : 'body'} weight="600" tight={!date} tone={settled && !on ? 'mute' : 'ink'} record={written(words)}>
               {words}
             </Words>
@@ -222,13 +227,15 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose, smal
                 const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number];
                 return (
                   <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
-                    <Words as={as} weight={on ? '600' : '500'} tight={!small} figures tone={on || hovered ? 'ink' : 'mute'}>
+                    <Words as={as} weight={on ? '600' : '500'} tight={!small} figures={number !== null} tone={on || hovered ? 'ink' : 'mute'}>
                       {said(on)}
                     </Words>
                     {/* The bolder letters are wider: their room is kept, so choosing one moves none of the others. */}
-                    <Words as={as} weight="600" tight={!small} figures hidden style={{ height: 0, overflow: 'hidden' }}>
-                      {said(true)}
-                    </Words>
+                    <Room>
+                      <Words as={as} weight="600" tight={!small} figures={number !== null}>
+                        {said(true)}
+                      </Words>
+                    </Room>
                   </View>
                 );
               }}

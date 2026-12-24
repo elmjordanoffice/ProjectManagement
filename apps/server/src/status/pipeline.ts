@@ -127,18 +127,23 @@ export async function runStatus(tx: Tx, projectId: string, userId: string, pinne
   const today = todayIn(project.time_zone, pinned);
   const day = project.archived_on && project.archived_on < today ? project.archived_on : today;
   if (project.archived_on) options = { record: false };
-  const read = await readStatusEvidence(tx, projectId, day, userId, pinned);
+  // The outside view is kept apart for the managers, and only a run that is recorded keeps one.
+  const [read, latest, history, view] = await Promise.all([
+    readStatusEvidence(tx, projectId, day, userId, pinned),
+    latestSnapshot(tx, projectId),
+    readHistory(tx, projectId, day),
+    options.record ? tx.execute<{ v: unknown }>(sql`select app.outside_view(${projectId}) as v`) : null,
+  ]);
   if (!read) return null;
   const calendar = calendarFor(read.evidence.schedule);
-  const latest = await latestSnapshot(tx, projectId);
   const previous = latest && latest.computed_on <= day ? storedOf(latest, calendar) : null;
   const result = projectStatus({ day, evidence: read.evidence, previous });
-  const replay = workOutReplay(read, result, await readHistory(tx, projectId, day));
+  const replay = workOutReplay(read, result, history);
   const asStored = latest ? { id: latest.id, computedOn: latest.computed_on, computedAt: new Date(latest.computed_at).toISOString(), appended: false } : null;
   if (!options.record || (latest && latest.computed_on > day)) return { day, timeZone: project.time_zone, read, result, previous, snapshot: asStored, replay };
   const s = result.stored;
   // A snapshot keeps the replay of its day, and the outside view apart for the managers: both go in with the row.
-  const outside = (await tx.execute<{ v: unknown }>(sql`select app.outside_view(${projectId}) as v`)).rows[0]?.v ?? null;
+  const outside = view?.rows[0]?.v ?? null;
   await tx.execute(sql`select set_config('app.status_replay', ${JSON.stringify(replay)}, true), set_config('app.status_replay_managers', ${outside === null ? '' : JSON.stringify({ outside })}, true)`);
   const recorded = (
     await tx.execute<{ snapshot_id: string; appended: boolean }>(

@@ -40,9 +40,9 @@ const answered = (answers: Answers) =>
       if (answer === undefined && asked?.method !== 'POST') return new Promise<never>(() => undefined);
       const say = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
       const input = superjson.parse(String((asked?.method === 'POST' ? asked.body : searchParams.get('input')) ?? '{"json":null}'));
-      const given = typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : (answer ?? {});
+      const given = typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : answer;
       if (given instanceof Refused) return say(given.status, { error: superjson.serialize({ message: given.code, code: -32600, data: { code: given.code, httpStatus: given.status, path: name } }) });
-      return say(200, { result: { data: superjson.serialize(given) } });
+      return say(200, { result: { data: superjson.serialize(given ?? {}) } });
     },
   });
 
@@ -60,7 +60,7 @@ interface Place {
   /** The page's own address, and what stands in it. */
   at: string;
   params?: Record<string, string>;
-  /** It is opened from a link, by somebody with no account. */
+  /** It is opened by somebody the app doesn't know: signing in, or a link for people without an account. */
   outside?: boolean;
   answers: Answers;
 }
@@ -77,12 +77,14 @@ function Served({ at, params, outside = false, answers, children }: Place & { ch
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={client} queryClient={queryClient}>
         <ToastProvider>
-          {outside ? children : (
-          <SessionProvider me={{ ...me, user: { ...me.user, locale: local.get('locale') === 'ar' ? 'ar' : 'en', appearance: local.get('appearance') === 'dark' ? 'dark' : 'light' } }}>
-            <InstantProvider>
-              <Shell>{children}</Shell>
-            </InstantProvider>
-          </SessionProvider>
+          {outside ? (
+            children
+          ) : (
+            <SessionProvider me={{ ...me, user: { ...me.user, locale: local.get('locale') === 'ar' ? 'ar' : 'en', appearance: local.get('appearance') === 'dark' ? 'dark' : 'light' } }}>
+              <InstantProvider>
+                <Shell>{children}</Shell>
+              </InstantProvider>
+            </SessionProvider>
           )}
         </ToastProvider>
       </TRPCProvider>

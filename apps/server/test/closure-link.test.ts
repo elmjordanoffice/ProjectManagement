@@ -60,6 +60,11 @@ describe('the pack link (gate item 7)', () => {
       'Sarab Systems', 'Qamar Health Cluster', 'Hana Aziz', '2027-03-10', '2027-04-09', 9, ['en', 'ar', 'both'],
     ]);
     const links = await p.api('hana').closurePack.links.query({ id: pack1 });
+    // The page draws the pack from the same records, with nothing that the managers alone see.
+    expect(opened.id).toBe(pack1);
+    expect([opened.sheet.items.length, opened.sheet.items.some((i) => i.flagged), opened.sheet.milestones[0]!.name]).toEqual([9, false, 'Go-live']);
+    // Each file on the sheet has its own copy to take.
+    expect(opened.items.map((i) => i.record).sort()).toEqual(opened.sheet.items.map((i) => i.id).sort());
     expect(links.links).toMatchObject([{ madeBy: 'Hana Aziz', madeOn: '2027-03-10', expiresOn: '2027-04-09', opens: 1, state: 'live' }]);
   });
 
@@ -75,6 +80,14 @@ describe('the pack link (gate item 7)', () => {
     expect((await fetchPath(photo.url.replace(/s=[^&]+/, 's=AAAA'))).status).toBe(403);
     expect((await fetchPath(`/api/p/${token}/items/${p.qlr.files.photo}`)).status).toBe(403);
     expect((await p.owner.query('select download_count from closure_pack_link where pack_id = $1', [pack1])).rows[0].download_count).toBe(3);
+
+    // Someone who reads for longer than that is given a fresh address, which counts as nothing until the file is taken.
+    const again = (language: 'en' | 'ar' | 'both', item: string | null) => anonymous().closurePack.linkFile.mutate({ token, language, item });
+    const before = (await p.owner.query('select open_count, download_count from closure_pack_link where pack_id = $1', [pack1])).rows[0];
+    const [whole, one] = [await again('ar', null), await again('en', photo.id)];
+    expect((await p.owner.query('select open_count, download_count from closure_pack_link where pack_id = $1', [pack1])).rows[0]).toEqual(before);
+    expect([(await fetchPath(whole!.url)).status, (await fetchPath(one!.url)).status]).toEqual([200, 200]);
+    expect([await again('en', p.qlr.files.photo), await anonymous().closurePack.linkFile.mutate({ token: 'x'.repeat(43), language: 'en', item: null })]).toEqual([null, null]);
   });
 });
 
@@ -111,7 +124,7 @@ describe('a return, a new pack, and a signed copy on paper (gate items 5 and 9)'
     expect(message(empty)).toBe('reasonNeeded');
     await p.api('salma').closurePack.answer.mutate({ projectId: p.qlr.project, id: pack1, accept: false, reason: 'The user guide has no Arabic edition.' });
     const v = await manager(pack1);
-    expect([v.state, v.answer, v.actions.prepareFrom]).toEqual(['returned', { outcome: 'declined', on: '2027-03-15', by: 'Salma Rahman', via: 'app', reason: 'The user guide has no Arabic edition.' }, true]);
+    expect([v.state, v.answer, v.actions.prepareFrom]).toEqual(['returned', { outcome: 'declined', on: '2027-03-15', by: 'Salma Rahman', role: 'Director of digital health', via: 'app', reason: 'The user guide has no Arabic edition.' }, true]);
     const readiness = await p.api('hana').readiness.get.query({ projectId: p.qlr.project });
     if (!readiness.visible) throw new Error('Hana reads readiness');
     expect(readiness.lists.find((l) => l.stage === 'closing')!.items.find((i) => i.key === 'handover')).toMatchObject({ status: 'missing', reason: 'handover_waiting', count: 1 });

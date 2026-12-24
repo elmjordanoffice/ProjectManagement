@@ -1,3 +1,6 @@
-import OutgoingScreen from '../../../../../src/living/OutgoingScreen';
+import { useLocalSearchParams } from 'expo-router';
+import { OutgoingPage } from '../../../../../src/living/outgoing/OutgoingPage';
 
-export default OutgoingScreen;
+export default function Outgoing() {
+  return <OutgoingPage id={String(useLocalSearchParams<{ id: string }>().id ?? '')} />;
+}

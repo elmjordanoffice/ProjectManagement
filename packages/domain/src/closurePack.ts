@@ -110,6 +110,8 @@ export const PackItem = z.object({
   /** The name of its file in the package. */
   file: z.string().min(1).max(300),
   flagged: z.boolean(),
+  /** Of a paper that both sides signed: whether a signed copy of it is kept. A pack from before this was recorded says nothing of it. */
+  copyHeld: z.boolean().optional(),
 });
 export type PackItem = z.infer<typeof PackItem>;
 
@@ -122,10 +124,13 @@ export const PackPayment = z.object({
   currency: z.string().max(8),
   sentOn: day,
   paidOn: day.nullable(),
+  /** What part of the fee it is, and the clause that says so, where the request names them. */
+  percentage: z.number().nullable().optional(),
+  clause: z.string().max(200).nullable().optional(),
 });
 export type PackPayment = z.infer<typeof PackPayment>;
 
-/** A line of "Still open and handed on": an open commitment, a change request with no outcome, a contract duty still to come, an entry a manager added. */
+/** A line of "Still open": an open commitment, a change request with no outcome, a contract duty still to come, an entry a manager added. */
 export const PackOpenLine = z.object({
   type: z.enum(['commitment', 'change', 'duty', 'entry']),
   id,
@@ -172,6 +177,8 @@ export const ClosurePackContent = z.object({
   preparedBy: z.string().max(200),
   /** The project manager, who hands over for the organisation. */
   manager: z.string().max(200).nullable(),
+  /** Their role, as the project's people records it, for the certificate. */
+  managerRole: z.string().max(200).nullable().optional(),
   answerBy: day,
   milestones: z.array(PackMilestone).max(200),
   items: z.array(PackItem).max(500),

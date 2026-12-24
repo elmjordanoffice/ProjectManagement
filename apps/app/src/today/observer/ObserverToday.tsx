@@ -1,21 +1,24 @@
-import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { deliveredOf } from '@almodeer/domain';
+import { calendarDaysBetween, deliveredOf, finishOf } from '@almodeer/domain';
 import { deliveryWords, headlines, slipWords } from '@almodeer/i18n';
-import { Countdown } from '../../drawings';
-import { Act, Band, Brief, LargeThing, NotLoaded, useInFrame, useLook, Words } from '../../kit';
+import { FigureLine, PageHead, PinGrid, Tile, TilePage, useLook, useTilesInFrame, Words, type PageHeadProps } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
+import { useAsk } from '../../shell/useAsk';
 import { useSession } from '../../state/session';
 import { HowWeKnow } from '../../status/HowWeKnow';
 import type { StatusView } from '../../status/data';
 import { DayProvider, useDayPage } from '../day';
 import { useDay, type Day } from '../dayData';
 import { Panels } from '../Panels';
-import { NoDay, SmallFoot } from '../Parts';
+import { FootWays, NoDay, useOutWays, useSinceWay } from '../Parts';
 import { Around } from '../party/Around';
-import { ANY_DAY, usePartyWords } from '../party/usePartyDay';
+import { usePartyWords } from '../party/usePartyDay';
+import { spoken } from '../says';
+import { useSponsorWords } from '../sponsor/Decide';
 import { stoodOf } from '../sponsor/sponsor';
-import { Standing, useStanding } from '../sponsor/Standing';
+import { StatusTile, useStanding } from '../sponsor/Standing';
+import { GoLiveTile, Waits } from '../Stands';
+import { goLiveOf } from '../standing';
 
 /** What someone who follows the project may read of it, each part waiting or failing by itself. */
 function useFollowed(projectId: string) {
@@ -55,55 +58,76 @@ export function ObserverToday({ projectId }: { projectId: string }) {
   );
 }
 
+/** How the project stands and why, and when it goes live; or for an outsider the contract's date alone. */
 function TheDay({ reads }: { reads: Followed }) {
   const { layout, m } = useLook();
   const { go, me, over, say, shut, today } = useDayPage();
   const words = usePartyWords();
-  useInFrame({ name: m.nav.spaces.today });
-  const status = reads.status.data;
-  const stands = !!status || reads.status.isError;
+  const sponsor = useSponsorWords();
+  useTilesInFrame({ name: m.nav.spaces.today });
+  const { data: status, isError, error, refetch } = reads.status;
+  const goLive = goLiveOf(status?.forecast ? finishOf(status.forecast) : null);
+  const stands = goLive ? 'half' : 'full';
+  const date = say.day(today);
+  const head = { on: today, line: layout === 'phone' ? date : say.under(say.greet(new Date().getHours(), me), date), onAsk: useAsk() };
+  const foot = [useSinceWay(), { words: words.stageIs(m.stages[reads.project.data!.phase]), ...go({ href: '/report/stages' }) }, ...useOutWays()];
   return (
     <>
-      <Brief name={say.greet(new Date().getHours(), me)} beside={say.day(today)} home ends={stands ? 'paper' : 'quiet'} end={layout === 'phone' ? <View /> : undefined} top={status ? <Stands status={status} /> : <GoLive reads={reads} />}>
-        {stands ? <Band ground="quiet">{status ? <Standing home={stoodOf(status, today)} leads /> : <NotLoaded error={reads.status.error} onRetry={() => void reads.status.refetch()} />}</Band> : null}
-        <Band ground={stands ? undefined : 'quiet'}>
-          <Around reads={reads} />
-          <SmallFoot>
-            <Act small {...go({ href: '/report/stages' })}>
-              {words.stageIs(m.stages[reads.project.data!.phase])}
-            </Act>
-          </SmallFoot>
-        </Band>
-      </Brief>
+      <TilePage head={status ? <StandsHead {...head} status={status} /> : <DateHead {...head} reads={reads} />}>
+        {status ? <StatusTile home={stoodOf(status)} leads size={stands} /> : isError ? <Waits size="full" name={sponsor.status.title} read={{ data: status, isLoading: false, isError, error, refetch }} /> : null}
+        {goLive ? <GoLiveTile of={goLive} size="half" /> : null}
+        {status ? null : <ContractTile reads={reads} />}
+        <Around reads={reads} />
+        <FootWays ways={foot} />
+      </TilePage>
       {status ? <HowWeKnow open={over === 'know'} onClose={shut} view={status} budget={null} talk={false} /> : null}
     </>
   );
 }
 
-const Stands = ({ status }: { status: StatusView }) => <LargeThing says={useStanding(stoodOf(status, useDayPage().today))} />;
+type Head = Omit<PageHeadProps, 'title'>;
 
-/** The contract's date for go-live with the days until it, or the day the project went live. That there is a forecast isn't said. */
-function GoLive({ reads }: { reads: Followed }) {
-  const { layout, locale } = useLook();
-  const { say, today } = useDayPage();
+function StandsHead({ status, ...head }: Head & { status: StatusView }) {
+  return <PageHead {...head} title={spoken(useStanding(stoodOf(status)))} />;
+}
+
+/** The contract's date for go-live, or the day it went live. */
+function useGoLive(reads: Followed) {
+  const { today } = useDayPage();
   const { finishesOn, keyDate } = reads.project.data!;
-  const at = { locale, today };
   const live = keyDate?.done ? (keyDate.doneOn ?? finishesOn) : null;
   const waits = !live && keyDate?.deliveredOn ? deliveredOf({ status: 'not_started', deliveredOn: keyDate.deliveredOn, deliveredTo: keyDate.deliveredTo, dates: finishesOn ? [finishesOn] : [] }) : null;
+  return { finishesOn, live, waits, days: finishesOn && !live && !waits ? calendarDaysBetween(today, finishesOn) : 0 };
+}
+
+/** What the page says to an outsider. That there is a forecast isn't said. */
+function DateHead({ reads, ...head }: Head & { reads: Followed }) {
+  const { locale } = useLook();
+  const at = { locale, today: useDayPage().today };
+  const { finishesOn, live, waits } = useGoLive(reads);
+  return <PageHead {...head} title={spoken(live ? headlines.project.live(at, { on: live }) : waits ? headlines.project.delivered(at, { on: waits.on }) : finishesOn ? headlines.project.goLive(at, { on: finishesOn }) : headlines.project.undated(at))} />;
+}
+
+/** The days until the contract's date, or what a delivered go-live waits for. A page whose own line says all of it has no such tile. */
+function ContractTile({ reads }: { reads: Followed }) {
+  const { locale } = useLook();
+  const { say, today } = useDayPage();
+  const { finishesOn, waits, days } = useGoLive(reads);
   const delivery = waits && deliveryWords(locale, today, waits);
-  return (
-    <>
-      <LargeThing says={live ? headlines.project.live(at, { on: live }) : waits ? headlines.project.delivered(at, { on: waits.on }) : finishesOn ? headlines.project.goLive(at, { on: finishesOn }) : headlines.project.undated(at)} />
-      {delivery ? (
-        <Words as="note" tone="mute" style={{ marginTop: 12 }}>
-          {[delivery.after, delivery.waits].filter((bit) => bit !== null).join(slipWords(locale).comma)}
+  const told = delivery ? [delivery.after, delivery.waits].filter((bit) => bit !== null).join(slipWords(locale).comma) : null;
+  if (told)
+    return (
+      <Tile size="full" name={say.tiles.goLive}>
+        <Words tone="mute" style={{ marginTop: 6 }}>
+          {told}
         </Words>
-      ) : null}
-      {finishesOn && !live && !waits && finishesOn > today ? (
-        <View style={{ marginTop: layout === 'phone' ? 28 : 32 }}>
-          <Countdown today={today} until={finishesOn} calendar={ANY_DAY} notes={[{ on: finishesOn, words: say.clear.contract }]} />
-        </View>
-      ) : null}
-    </>
+      </Tile>
+    );
+  if (!finishesOn || days <= 0) return null;
+  return (
+    <Tile size="full" name={say.tiles.goLive}>
+      <FigureLine {...say.daysLeft(days)} />
+      <PinGrid today={today} pins={[{ id: 'contract', on: finishesOn, words: say.pinContract(finishesOn) }]} said={`${say.clear.contract}: ${say.date(finishesOn)}.`} />
+    </Tile>
   );
 }

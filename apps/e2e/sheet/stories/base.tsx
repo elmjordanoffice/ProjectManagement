@@ -274,7 +274,7 @@ function PlanBrief() {
   const { layout } = useLook();
   const groups: [string, [string, string, boolean?][]][] = [
     [say('What we promised', 'ما التزمنا به'), [[say('Contract', 'العقد'), say('13 dates to set', '13 موعدًا ينتظر التحديد')], [say('Documents', 'المستندات'), say('Annex A is missing', 'الملحق A مفقود')]]],
-    [say('How we get there', 'كيف نصل إليه'), [[say('Schedule', 'الجدول الزمني'), say('28 tasks, 4 done, 5 past their planned finish', '28 مهمة: أُنجزت 4، و5 تجاوزت موعد انتهائها المخطط')], [say('Budget', 'الميزانية'), say('SAR 308,654 over, at the cost so far', 'تجاوز 308,654 ريالًا بمعدل الإنفاق الحالي')]]],
+    [say('How we get there', 'كيف نصل إليه'), [[say('Schedule', 'الجدول الزمني'), say('28 tasks, 4 done, 5 past their planned finish', '28 مهمة: أُنجزت 4، و5 تجاوزت موعد انتهائها المخطط')], [say('Budget', 'الميزانية'), say('SAR 308,654 over if costs carry on', 'تجاوز بمبلغ 308,654 ريالًا إذا استمرت التكاليف هكذا')]]],
     [say('What could change it', 'ما قد يغيّره'), [[say('Risks and issues', 'المخاطر والمشكلات'), say('5 of 6 need attention', '5 من 6 بحاجة إلى انتباه'), true]]],
   ];
   return (

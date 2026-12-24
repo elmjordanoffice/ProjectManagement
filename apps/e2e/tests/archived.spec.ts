@@ -45,13 +45,17 @@ test.beforeAll(async ({ browser }) => {
 
 test('H8: Hana archives QLR: every space says so, offers no main action, and Salma loses it', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages/archive');
-  await page.getByRole('button', { name: 'Archive the project' }).first().click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByText(/Qamar Health Cluster’s representatives lose access: Salma Rahman\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Archive the project' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Archive the project' });
+  const guest = sheet.getByRole('list', { name: 'Lose access' }).getByRole('listitem');
+  await expect(guest).toHaveCount(1);
+  await expect(guest).toContainText('Salma Rahman');
+  await expect(guest).toContainText('Qamar Health Cluster');
   await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Archive', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Archive it' }).click();
   const banner = 'Read-only. Archived on 10 March 2027 · Hana Aziz.';
   await expect(page.getByText(banner)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Archived on 10 March' })).toBeVisible();
   for (const at of ['/today', '/plan/documents', '/run/tasks', '/report']) {
     await page.goto(at);
     await expect(page.getByText(banner)).toBeVisible();
@@ -72,9 +76,9 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
 test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sits under Finished in the project’s menu, and is marked in search', async ({ browser }) => {
   for (const who of ['yousef', 'omar'] as const) {
     const page = await open(browser, who, '/plan/documents');
-    await expect(page.getByRole('status').filter({ hasText: /files you can read/ })).toBeVisible();
-    await page.getByRole('list', { name: 'Files' }).getByRole('link', { name: /^User guide/ }).first().click();
-    await expect(page.getByRole('img', { name: 'Page 1' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^\d+ files you can open$/ })).toBeVisible();
+    await page.getByRole('listitem').getByRole('link', { name: /^User guide/ }).first().click();
+    await expect(page.getByRole('img', { name: 'User guide, page 1 of 6' })).toBeVisible();
     await page.context().close();
   }
   // Gate item 9: Yousef's search for "released", with "All my projects", finds the user guide under QLR, marked Archived.
@@ -103,11 +107,11 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
 test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and archives it again', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages/archive');
   await page.getByRole('button', { name: 'Restore the project' }).click();
-  const sheet = page.getByRole('dialog');
+  const sheet = page.getByRole('dialog', { name: 'Restore the project' });
   await sheet.getByRole('textbox', { name: 'Why restore it?' }).fill('Warranty fix for the results screen.');
-  await expect(sheet.getByRole('switch', { name: /Salma Rahman/ })).not.toBeChecked();
+  await expect(sheet.getByRole('checkbox', { name: /Salma Rahman/ })).not.toBeChecked();
   await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Restore', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Restore it' }).click();
   await expect(page.getByText('Read-only. Archived on 10 March 2027 · Hana Aziz.')).toHaveCount(0);
   const letter = (await trpc<{ items: { id: string; title: string }[] }>(page.request, 'archive.items', { projectId: QLR }, 'query')).items.find((i) => i.title === 'Hosting approval letter')!;
   const file = await trpc<{ version: number; tags: string[] }>(page.request, 'archive.file', { id: letter.id }, 'query');
@@ -122,18 +126,24 @@ test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and arch
 
 test('H11: Hana exports QLR’s archive in English and Arabic, each naming its 19 items; Yousef is offered no export', async ({ browser }) => {
   const page = await open(browser, 'hana', '/plan/documents');
+  await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Download every file' }).click();
+  const all = page.getByRole('dialog', { name: 'Download every file' });
   for (const language of ['English', 'Arabic'] as const) {
-    await page.getByRole('radio', { name: language }).click();
-    await page.getByRole('button', { name: 'Make the export' }).click();
-    await expect(page.getByText(new RegExp(`^${language}, made on .*: 19 items`))).toBeVisible({ timeout: 60_000 });
+    await all.getByRole('radiogroup', { name: 'The list in' }).getByRole('radio', { name: language }).click();
+    await all.getByRole('button', { name: 'Prepare it' }).click();
+    await expect(all.getByRole('list', { name: 'Earlier copies' }).getByRole('listitem').filter({ hasText: language })).toContainText(/19 files, until/, { timeout: 60_000 });
   }
+  await expectAccessible(page);
   // The package downloads through its signed link as a ZIP; apps/server/test/archiving.test.ts opens it and checks every item's SHA-256.
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download' }).first().click();
+  await all.getByRole('button', { name: /^Download the copy of 10 Mar/ }).first().click();
   const saved = await download;
   expect(saved.suggestedFilename()).toMatch(/^QLR archive \((en|ar)\)\.zip$/);
   expect(readFileSync((await saved.path())!).subarray(0, 2).toString('latin1')).toBe('PK');
   const yousef = await open(browser, 'yousef', '/plan/documents');
-  await expect(yousef.getByRole('button', { name: 'Make the export' })).toHaveCount(0);
+  await expect(yousef.getByRole('heading', { level: 1, name: /^\d+ files you can open$/ })).toBeVisible();
+  await expect(yousef.getByRole('button', { name: 'Download every file' })).toHaveCount(0);
+  await expect(yousef.getByRole('main').getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
   expect((await trpcRefusal(yousef.request, 'archive.requestExport', { projectId: QLR, language: 'en' }, 'mutation')).status).toBe(403);
 });

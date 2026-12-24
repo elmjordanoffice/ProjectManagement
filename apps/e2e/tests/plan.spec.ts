@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page, type Rou
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, heading, mainNav, openSpace, presetLook, projectButton, setLanguage, signInAs, trpc, expectPage, tile } from './helpers';
 import { asTable, cell, closePanel, editCell, fact, line, openLength, openMore, openTask, panelOf, row, rowNumber, told, type, undoBeside, undoOf, unfold } from './plan-pages';
 
 /**
@@ -670,8 +670,8 @@ test('Undo never reaches back into a project left by switching organisation', as
     await projectButton(page, 'Qamar patient portal').click();
     await page.getByRole('menuitem', { name: 'Personal' }).click();
     // Its owner, with no project there, lands on Organisation → Projects (docs/delivery-and-agile.md section 4.7), the
-    // portfolio since Phase 5c, which says "No project yet" (docs/closure-and-portfolio.md section 3.5).
-    await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+    // portfolio since Phase 5c, which says "No projects yet" (docs/closure-and-portfolio.md section 3.5).
+    await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
     await projectButton(page, 'Personal').click();
     await page.getByRole('menuitem', { name: 'Sarab Systems' }).click();
     // Plan opens on its home, and the Schedule is one click from it.
@@ -720,6 +720,8 @@ test('Undo does not overwrite a teammate’s later change, and says why', async 
   const length = cell(page, UX, 'Length');
   await type(page, UX, 'Length', '18');
   await expect(length).toHaveText(days(18));
+  // The cell says it from the press on. The teammate changes it once it is saved.
+  await expect.poll(async () => (await taskNamed(page.request, UX)).duration).toBe(18);
   try {
     await changeElsewhere(page, UX, { duration: 20 });
     await expect(length).toHaveText(days(20));
@@ -1125,12 +1127,9 @@ test('Today offers the project manager to move unfinished work, says where Go-li
   await signInAs(page, USERS.layla.email, '/today');
   await expectPage(page, 'Today');
   const main = page.getByRole('main');
-  const offer = main.getByRole('region', { name: /^\d+ tasks are still planned before today$/ });
-  // What the Schedule says of Go-live now, and what it would say, beside the contract.
-  await expect(offer).toContainText(/go-\u2060?live in the Schedule moves/);
-  await expect(offer).toContainText('22 August');
-  await expect(offer).toContainText('26 September');
-  await expect(offer).toContainText('26 days after the contract');
+  const offer = tile(page, /^\d+ tasks are still planned before today$/);
+  // What the Schedule says of Go-live now, and what it would say.
+  await expect(offer).toContainText(/takes go-\u2060?live from 22\sAugust to 26\sSeptember\./);
   await offer.getByRole('button', { name: /^See all \d+$/ }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
   await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();
@@ -1155,7 +1154,9 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await signInAs(page, USERS.omar.email, '/today');
   await expect(page).toHaveURL(/\/sponsor$/);
   await expectPage(page, 'Today');
-  await expect(page.getByRole('main')).toContainText(/What we promised: 31\sAugust\..* at the pace so far\. 26\sSeptember, 26\sdays late if the rest goes to plan\./);
+  const golive = tile(page, 'Go-live');
+  await expect(golive).toContainText(/99\s*days late\s*at the pace so far/);
+  await expect(golive.getByRole('img', { name: 'Go-live: 31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far.' })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/planned before today|would move/);
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();

@@ -1,189 +1,161 @@
-import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { headlines } from '@almodeer/i18n';
 import type { Matter } from '@almodeer/domain';
-import { Chain, Countdown, Stones } from '../../drawings';
-import { Act, Acts, Go, LargeThing, Loading, NotLoaded, useLook, usePage, Words, type Headline } from '../../kit';
+import { headlines } from '@almodeer/i18n';
+import type { TileSize } from '@almodeer/tokens';
+import { Done, Go, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, usePage, Words } from '../../kit';
 import { Target } from '../../kit/Target';
 import { useTRPC } from '../../lib/trpc';
 import { useOutgoing } from '../../living/data';
 import { useReadableContract } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/navOrder';
-import { AsideActs, AsideBody } from '../AsideParts';
+import { AsideTile } from '../AsideParts';
 import { isAside } from '../aside';
 import type { DateMet } from '../chain';
 import { useDayPage, useSays } from '../day';
 import { spoken } from '../says';
-import { AskForDate, LateWork } from './Late';
+import { LateTile } from './Late';
 import type { Lead } from './leading';
-import { factsByKind, nextInContract } from './ready';
+import { factsByKind } from './ready';
 
-/** The words of what the page opens with. */
-export function useLeadSays(): (lead: Lead) => Headline {
-  const { locale } = useLook();
-  const { today, visit } = useDayPage();
-  const says = useSays();
-  const at = { locale, today };
-  return (lead) => {
-    switch (lead.kind) {
-      case 'due':
-        return headlines.today.due(at, { n: lead.days });
-      case 'met':
-        return headlines.today.met(at, { early: lead.met.early });
-      case 'contract':
-        return headlines.today.contract(at);
-      case 'open':
-        return headlines.today.open(at, { n: lead.n });
-      case 'clear':
-        return headlines.today.clear(at);
-      default:
-        return says(visit.shown.find((m) => m.key === lead.key)!);
-    }
-  };
+/** The page's one dark tile: what matters most today, and the one thing to do about it. */
+export function LeadTile({ lead, matter }: { lead: Lead; matter: Matter | undefined }) {
+  if (matter?.kind === 'chain' || matter?.kind === 'late') return <LateTile matter={matter} lead />;
+  if (matter && isAside(matter)) return <AsideTile matter={matter} lead />;
+  if (lead.kind === 'facts') return <FactsLead count={lead.count} />;
+  if (lead.kind === 'met') return <MetTile met={lead.met} />;
+  return <ContractTile />;
 }
 
-/** The page's one large true thing: said, drawn, and what can be done about it. */
-export function LeadPart({ lead }: { lead: Lead }) {
-  const { layout, rtl } = useLook();
-  const { visit } = useDayPage();
-  const says = useLeadSays()(lead);
-  const matter = 'key' in lead ? visit.shown.find((m) => m.key === lead.key) : undefined;
-  const phone = layout === 'phone';
-  const late = lead.kind === 'chain' || lead.kind === 'late' || lead.kind === 'aside';
-  const acts = <LeadActs lead={lead} matter={matter} />;
-  return (
-    <>
-      <LargeThing says={says} />
-      {lead.kind === 'contract' ? null : (
-        <View style={{ marginTop: phone ? 28 : late ? (rtl ? 10 : 18) : 40 }}>
-          <LeadDrawing lead={lead} matter={matter} />
-        </View>
-      )}
-      <View style={{ marginTop: phone ? 24 : late ? 28 : 32 }}>{acts}</View>
-    </>
-  );
-}
-
-/** What the lead rests on, drawn. */
-export function LeadDrawing({ lead, matter }: { lead: Lead; matter: Matter | undefined }) {
-  if (matter?.kind === 'chain' || matter?.kind === 'late') return <LateWork matter={matter} />;
-  if (matter && isAside(matter)) return <AsideBody matter={matter} lead />;
-  if (lead.kind === 'facts') return <Facts />;
-  if (lead.kind === 'met') return <Met met={lead.met} />;
-  return <ToDate lead={lead} />;
-}
-
-export function LeadActs({ lead, matter }: { lead: Lead; matter: Matter | undefined }) {
-  const { say, go } = useDayPage();
+/** What was read in the contract, by kind, for whoever hasn't checked it yet. */
+function FactsLead({ count }: { count: number }) {
+  const { layout } = useLook();
+  const { go, say } = useDayPage();
   const contract = useReadableContract();
-  if (matter?.kind === 'chain' || matter?.kind === 'late') return <AskForDate matter={matter} />;
-  if (matter && isAside(matter)) return <AsideActs matter={matter} lead />;
-  if (lead.kind === 'met') return <MetActs met={lead.met} />;
-  if (lead.kind === 'facts') {
-    return (
-      <First words={say.facts.first} to={`${PAGE_HREF.documents}/review`} note={say.facts.note}>
-        {contract ? <Act {...go({ href: `${PAGE_HREF.documents}/${contract.id}` })}>{say.facts.contract}</Act> : null}
-      </First>
-    );
-  }
-  return lead.kind === 'contract' ? <First words={say.contract.add} to={`${PAGE_HREF.documents}?add=1`} note={say.contract.note} /> : null;
-}
-
-/** The one action, what stands beside it, and a line on why. */
-function First({ words, to, note, children }: { words: string; to: string; note?: string; children?: ReactNode }) {
-  const { layout } = useLook();
-  const { go } = useDayPage();
-  const phone = layout === 'phone';
-  const button = (
-    <Go {...go({ href: to })} wide={phone}>
-      {words}
-    </Go>
+  const wide = layout === 'phone';
+  const kinds = <Kinds />;
+  const foot = (
+    <LeadFoot>
+      <Go arrow {...go({ href: `${PAGE_HREF.documents}/review` })} wide={wide}>
+        {say.facts.first}
+      </Go>
+      {contract ? (
+        <Second {...go({ href: `${PAGE_HREF.documents}/${contract.id}` })} wide={wide}>
+          {say.facts.contract}
+        </Second>
+      ) : null}
+    </LeadFoot>
   );
-  const line = note ? (
-    <Words as="note" tone="mute">
-      {note}
-    </Words>
-  ) : null;
-  return phone ? (
-    <View style={{ gap: 8 }}>
-      {button}
-      {children ? <Acts>{children}</Acts> : null}
-      {line}
-    </View>
-  ) : (
-    <Acts>
-      {button}
-      {children}
-      {line}
-    </Acts>
+  return (
+    <Tile tone="lead" size="lead">
+      <LeadLine {...say.factsToCheck(count)} />
+      <Words tone="mute" style={{ marginTop: 10 }}>
+        {say.facts.note}
+      </Words>
+      {/* On a phone the action would fall under the tab bar after them. */}
+      {wide ? foot : kinds}
+      {wide ? kinds : foot}
+    </Tile>
   );
 }
 
-/** A tick a day to the next day that matters: the one an answer is needed by, or the contract's next date and where the Schedule has it. */
-function ToDate({ lead }: { lead: Lead }) {
-  const { day, say, today, visit } = useDayPage();
-  const says = useSays();
-  const { calendar, plan, work } = day;
-  const failed = [plan, work].find((read) => read.isError && !read.data);
-  if (failed) return <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} />;
-  if (!calendar || !work.data) return <Loading blocks={[{ kind: 'drawing', height: 120 }]} />;
-  if (lead.kind === 'due') {
-    const due = visit.shown.find((m) => m.on === lead.on);
-    return <Countdown today={today} until={lead.on} calendar={calendar} notes={due ? [{ on: lead.on, words: spoken(says(due)) }] : []} />;
-  }
-  const next = nextInContract(work.data.commitments, today);
-  return next ? (
-    <Countdown today={today} until={next.due} calendar={calendar} notes={[...(next.finish < next.due && next.finish >= today ? [{ on: next.finish, words: say.inSchedule(next.name) }] : []), { on: next.due, words: next.finish < next.due ? say.clear.contract : say.dateOf(next.name) }]} />
-  ) : null;
-}
-
-/** The late work resolved: the same people in the same places, and the days left before the contract's date. */
-function Met({ met }: { met: DateMet }) {
-  const { today } = useDayPage();
-  return <Chain today={today} late={met.late} then={met.then} waiting={met.waiting} onList={() => undefined} />;
-}
-
-function MetActs({ met }: { met: DateMet }) {
-  const { say, openTask, pm } = useDayPage();
-  const outgoing = useOutgoing('outgoing', pm);
-  const request = outgoing.data?.find((d) => d.kind === 'payment_request' && d.status === 'draft');
-  const read = <Act {...openTask(met.taskId)}>{say.met.acceptance}</Act>;
-  return request ? (
-    <First words={say.met.request} to={`${PAGE_HREF.documents}/outgoing/${request.id}`}>
-      {read}
-    </First>
-  ) : (
-    read
+/** The same where something late comes first: a tile among the others. */
+export function FactsTile({ matter, size }: { matter: Extract<Matter, { kind: 'facts' }>; size?: TileSize }) {
+  const { acts, go, say, visit } = useDayPage();
+  const name = spoken(useSays()(matter));
+  const { did, busy, error } = visit.of(matter.key);
+  return (
+    <Tile name={name} size={size}>
+      <Words tone="mute">{say.facts.note}</Words>
+      <Kinds />
+      {error ? <NotSaved error={error} /> : null}
+      <TileActs>
+        {did ? (
+          <Done {...did} landing={matter.key} />
+        ) : (
+          <>
+            <Second {...go({ href: `${PAGE_HREF.documents}/review` })}>{say.facts.first}</Second>
+            <Third landing={matter.key} onPress={() => (busy ? undefined : void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) })))}>
+              {say.notNow.act}
+            </Third>
+          </>
+        )}
+      </TileActs>
+    </Tile>
   );
 }
 
-/** What was read in the contract, by kind, a stone for each fact nobody has checked yet. */
-function Facts() {
-  const { layout } = useLook();
+function Kinds() {
+  const { scale } = useLook();
   const { width } = usePage();
   const { projectId, say, go } = useDayPage();
   const trpc = useTRPC();
   const read = useQuery(trpc.reading.items.queryOptions({ projectId }));
   if (read.isError) return <NotLoaded error={read.error} onRetry={() => void read.refetch()} />;
-  if (!read.data) return <Loading blocks={[{ kind: 'drawing', height: 140 }]} />;
-  const kinds = factsByKind(read.data);
-  const beside = layout === 'phone' ? 2 : width >= 900 ? 4 : 3;
+  if (!read.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
+  // By the room their letters leave: a kind never runs into the next.
+  const beside = width / scale >= 480 ? 3 : width / scale >= 240 ? 2 : 1;
   return (
-    <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: layout === 'phone' ? 24 : 32 }}>
-      {kinds.map(({ kind, count }) => (
-        <View key={kind} role="listitem" style={{ width: `${100 / beside}%`, paddingEnd: 24 }}>
-          <Target to={go({ href: `${PAGE_HREF.documents}/review` })} aria-label={say.toCheck(say.facts.kinds[kind], count)} style={{ gap: 10, minHeight: 44 }}>
-            <Words as="note" weight="600">
-              {say.facts.kinds[kind]}{' '}
-              <Words as="note" tone="mute" figures>
-                {String(count)}
-              </Words>
+    <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, rowGap: 4 }}>
+      {factsByKind(read.data).map(({ kind, count }) => (
+        <View key={kind} role="listitem" style={{ width: `${100 / beside}%`, paddingEnd: 12 }}>
+          <Target to={go({ href: `${PAGE_HREF.documents}/review` })} aria-label={say.toCheck(say.facts.kinds[kind], count)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+            <Words weight="600" figures>
+              {String(count)}
             </Words>
-            <Stones of={Array.from({ length: count }, () => 'open' as const)} />
+            <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
+              {say.facts.kinds[kind]}
+            </Words>
           </Target>
         </View>
       ))}
     </View>
+  );
+}
+
+/** A contract date met in the last days, whose work it was, and what it allows. */
+function MetTile({ met }: { met: DateMet }) {
+  const { layout } = useLook();
+  const { say, go, me, openTask, pm } = useDayPage();
+  const request = useOutgoing('outgoing', pm).data?.find((d) => d.kind === 'payment_request' && d.status === 'draft');
+  const wide = layout === 'phone';
+  const people = met.late.flatMap(({ who }) => (who.name ? [who] : [])).filter((who, i, all) => all.findIndex((one) => one.name === who.name) === i);
+  const others = people.filter((who) => who.name !== me);
+  return (
+    <Tile tone="lead" size="lead">
+      <LeadLine {...say.dateMet(met.early)} />
+      <Words weight="600" record="longer" style={{ marginTop: 14 }}>
+        {met.name}
+      </Words>
+      <LeadFoot behind={others.length ? { people: others, words: say.workOf(others.map((who) => who.name)) } : undefined}>
+        {request ? (
+          <Go arrow {...go({ href: `${PAGE_HREF.documents}/outgoing/${request.id}` })} wide={wide}>
+            {say.met.request}
+          </Go>
+        ) : null}
+        <Second {...openTask(met.taskId)} wide={wide}>
+          {say.met.acceptance}
+        </Second>
+      </LeadFoot>
+    </Tile>
+  );
+}
+
+/** A project with nothing to read yet. */
+function ContractTile() {
+  const { layout, locale } = useLook();
+  const { go, say, today } = useDayPage();
+  return (
+    <Tile tone="lead" size="full">
+      <LeadLine words={spoken(headlines.today.contract({ locale, today }))} />
+      <Words tone="mute" style={{ marginTop: 8 }}>
+        {say.contract.note}
+      </Words>
+      <LeadFoot>
+        <Go arrow {...go({ href: `${PAGE_HREF.documents}?add=1` })} wide={layout === 'phone'}>
+          {say.contract.add}
+        </Go>
+      </LeadFoot>
+    </Tile>
   );
 }

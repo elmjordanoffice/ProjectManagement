@@ -226,6 +226,19 @@ describe('lessons offered to the Qamar patient portal (section 14)', () => {
       [k.lessons.L2, 'not_relevant'],
     ]);
   });
+
+  it('offers a lesson again once its answer is taken back, by whoever gave it', async () => {
+    const answerOf = async (lessonId: string) => (await api('layla').lessons.offers.query({ projectId: DEMO.project })).offers.find((o) => o.lessonId === lessonId)!.answer;
+    const back = (who: 'layla' | 'hana' | 'yousef', lessonId: string) => api(who).lessons.takeBack.mutate({ projectId: DEMO.project, lessonId });
+    await api('layla').lessons.answer.mutate({ projectId: DEMO.project, lessonId: k.lessons.L3, answer: 'useful' });
+    for (const who of ['hana', 'yousef'] as const) await expect(back(who, k.lessons.L3)).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
+    await back('layla', k.lessons.L3);
+    expect(await answerOf(k.lessons.L3)).toBeNull();
+    await expect(back('layla', k.lessons.L3)).rejects.toSatisfy((e) => code(e) === 'NOT_FOUND');
+    // One made into a risk stands in the register, so there is nothing to take back here.
+    await expect(back('layla', k.lessons.L1)).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    expect(await answerOf(k.lessons.L1)).toBe('made_risk');
+  });
 });
 
 describe('the Library (section 15)', () => {

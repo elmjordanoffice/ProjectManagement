@@ -6,13 +6,15 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
 import { ways } from '../kit/ways';
+import { getPart, type PartLost } from '../lib/part';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { isWeb } from '../ui/web';
+import { isBeside } from './beside';
 import { Fetched } from './fetched';
 import { pageAt, PAGES } from './pages';
 
-const fetched = new Fetched((page) => PAGES[page]!.code());
+const fetched = new Fetched((page) => getPart(PAGES[page]!.code));
 
 /** The browser was told to be sparing: only what is pressed is fetched. */
 export const sparing = () => isWeb && (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
@@ -33,6 +35,14 @@ export function useComing(pathname: string): 'press' | 'page' | null {
   );
 }
 
+/** Whether the code of the page that is open is here to be drawn, and what kept it if it couldn't be had. The router would only try once. */
+export function usePageCode(pathname: string): { there: boolean; lost: PartLost | null; again: () => void } {
+  const page = isWeb ? pageAt(pathname) : null;
+  const is = () => page === null || (fetched.there(page) ? true : (fetched.lost(page) ?? false));
+  const now = useSyncExternalStore(fetched.listen, is, is);
+  return { there: now === true, lost: typeof now === 'object' ? now : null, again: () => void (page && fetched.fetch(page)) };
+}
+
 /** The person stays on the page a press was made on. */
 export const stayHere = fetched.stay;
 
@@ -50,13 +60,21 @@ export function useHeading(): string {
 /** This long after a page has opened, the ones likely next are fetched, one at a time. */
 export const STILL = 1000;
 
-/** Fetches pages as presses on their links come near, for the project that is open, and `likely` ones when there is nothing else to do. */
-export function usePagesAhead(likely: readonly string[]): void {
+/**
+ * Fetches pages as presses on their links come near, for the project that is open. When there is nothing else to do it
+ * fetches the `likely` ones, and before and after them what opens `over` any page.
+ */
+export function usePagesAhead(likely: readonly string[], over: readonly { ahead: () => Promise<void> }[]): void {
   const trpc = useTRPC();
   const client = useQueryClient();
-  const { project, projectRole: role } = useSession();
+  const { project, projectRole: role, orgRole } = useSession();
   const projectId = project?.id;
   const pathname = usePathname();
+  const asked = useGlobalSearchParams();
+
+  useEffect(() => {
+    ways.beside = (href) => isBeside(href, pathname, asked);
+  });
 
   useEffect(() => {
     ways.near = (href, how) => {
@@ -64,13 +82,13 @@ export function usePagesAhead(likely: readonly string[]): void {
       if (page === null || (how === 'rests' && sparing())) return;
       if (isWeb) void fetched.fetch(page);
       if (!projectId) return;
-      for (const ask of PAGES[page]!.asks?.(trpc, { projectId, role }) ?? []) void client.prefetchQuery(ask as FetchQueryOptions);
+      for (const ask of PAGES[page]!.asks?.(trpc, { projectId, role, orgRole }) ?? []) void client.prefetchQuery(ask as FetchQueryOptions);
     };
     ways.go = (href, leave) => fetched.go(isWeb ? pageAt(href) : null, leave);
-  }, [trpc, client, projectId, role]);
+  }, [trpc, client, projectId, role, orgRole]);
 
   // There, or somewhere else, which may be the same page read another way.
-  const read = Object.entries(useGlobalSearchParams()).join('&');
+  const read = Object.entries(asked).join('&');
   useEffect(() => fetched.arrive(pageAt(pathname)), [pathname, read]);
 
   const next = likely.join();
@@ -78,14 +96,17 @@ export function usePagesAhead(likely: readonly string[]): void {
     if (!isWeb || sparing()) return;
     let on = true;
     const wait = setTimeout(async () => {
-      for (const href of next.split(',')) {
+      const [first, ...rest] = over.map((part) => part.ahead);
+      const pages = next.split(',').map((href) => async () => {
         const page = pageAt(href);
-        if (on && page && !fetched.there(page)) await fetched.fetch(page);
-      }
+        // One that couldn't be had is asked for again by a press, not over what is being said of it.
+        if (page && !fetched.there(page) && !fetched.lost(page)) await fetched.fetch(page);
+      });
+      for (const fetch of [...(first ? [first] : []), ...pages, ...rest]) if (on) await fetch();
     }, STILL);
     return () => {
       on = false;
       clearTimeout(wait);
     };
-  }, [next, pathname]);
+  }, [next, pathname, over]);
 }

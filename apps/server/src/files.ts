@@ -4,8 +4,12 @@
  * document that expire after five minutes (docs/architecture.md section 8).
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { PlainError } from './plain';
+
+/** Something wrong with where files are kept. */
+export class StorageError extends PlainError {}
 
 export interface FileStore {
   put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }>;
@@ -20,6 +24,14 @@ export interface FileStore {
   remove(key: string, untouchedSince?: Date): Promise<boolean>;
 }
 
+/** A store a server keeps its files in: on disk (LocalEncryptedStore) or in object storage (ObjectStore, objectStore.ts). */
+export interface ServerFileStore extends FileStore {
+  /** Writes, reads and removes a file of its own, as a server does before it starts. Throws a StorageError when it can't. */
+  check(): Promise<void>;
+  /** The key of every file stored, each once. */
+  keys(): AsyncIterable<string>;
+}
+
 /**
  * How long a file no row uses any more must have gone unstored before it is removed: longer than any
  * upload takes between storing its bytes and saving the row that uses them (docs/architecture.md section 8).
@@ -32,26 +44,58 @@ const TAG_BYTES = 16;
 
 export const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
+/** The organisation and the hash a file key names. A key of any other form is refused, so it never becomes a path. */
+export function keyParts(key: string): { orgId: string; hash: string } {
+  const m = KEY_PATTERN.exec(key);
+  if (!m) throw new Error('Invalid file key');
+  return { orgId: m[1]!, hash: m[2]! };
+}
+
+export const isFileKey = (key: string) => KEY_PATTERN.test(key);
+
 /**
- * Files on local disk, encrypted with AES-256-GCM. Each file has its own random IV; the key names
- * the organisation and the hash, and is bound to the ciphertext as associated data, so a file
- * copied under another organisation's key fails to decrypt.
+ * How every store encrypts a file before it is kept: AES-256-GCM, a random IV for each file, and the
+ * file's key bound to the ciphertext as associated data, so a file copied under another organisation's
+ * key fails to decrypt. What is stored is the IV, the tag, then the ciphertext, the same in both stores.
  */
-export class LocalEncryptedStore implements FileStore {
-  private readonly key: Buffer;
+export class Sealer {
+  private readonly secret: Buffer;
+
+  constructor(keyBase64: string) {
+    this.secret = Buffer.from(keyBase64, 'base64');
+    if (this.secret.length !== 32) throw new Error('The file encryption key must be 32 bytes.');
+  }
+
+  seal(key: string, bytes: Uint8Array): Buffer {
+    const iv = randomBytes(IV_BYTES);
+    const cipher = createCipheriv('aes-256-gcm', this.secret, iv);
+    cipher.setAAD(Buffer.from(key));
+    const body = Buffer.concat([cipher.update(bytes), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), body]);
+  }
+
+  open(key: string, data: Buffer): Uint8Array {
+    const decipher = createDecipheriv('aes-256-gcm', this.secret, data.subarray(0, IV_BYTES));
+    decipher.setAAD(Buffer.from(key));
+    decipher.setAuthTag(data.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
+    return new Uint8Array(Buffer.concat([decipher.update(data.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]));
+  }
+}
+
+/** Files on local disk, encrypted (Sealer). */
+export class LocalEncryptedStore implements ServerFileStore {
+  private readonly sealer: Sealer;
 
   constructor(
     private readonly dir: string,
     keyBase64: string,
   ) {
-    this.key = Buffer.from(keyBase64, 'base64');
-    if (this.key.length !== 32) throw new Error('The file encryption key must be 32 bytes.');
+    this.sealer = new Sealer(keyBase64);
   }
 
   private location(key: string): string {
-    const m = KEY_PATTERN.exec(key);
-    if (!m) throw new Error('Invalid file key');
-    return path.join(this.dir, m[1]!, `${m[2]!}.bin`);
+    const { orgId, hash } = keyParts(key);
+    return path.join(this.dir, orgId, `${hash}.bin`);
   }
 
   async put(orgId: string, bytes: Uint8Array): Promise<{ key: string; sha256: string }> {
@@ -64,25 +108,17 @@ export class LocalEncryptedStore implements FileStore {
       () => false,
     );
     if (!exists) {
-      const iv = randomBytes(IV_BYTES);
-      const cipher = createCipheriv('aes-256-gcm', this.key, iv);
-      cipher.setAAD(Buffer.from(key));
-      const body = Buffer.concat([cipher.update(bytes), cipher.final()]);
       await mkdir(path.dirname(file), { recursive: true });
       // Written whole, then renamed into place, so a reader never sees half a file.
       const temp = `${file}.${randomBytes(6).toString('hex')}.tmp`;
-      await writeFile(temp, Buffer.concat([iv, cipher.getAuthTag(), body]));
+      await writeFile(temp, this.sealer.seal(key, bytes));
       await rename(temp, file);
     }
     return { key, sha256: hash };
   }
 
   async get(key: string): Promise<Uint8Array> {
-    const data = await readFile(this.location(key));
-    const decipher = createDecipheriv('aes-256-gcm', this.key, data.subarray(0, IV_BYTES));
-    decipher.setAAD(Buffer.from(key));
-    decipher.setAuthTag(data.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
-    return new Uint8Array(Buffer.concat([decipher.update(data.subarray(IV_BYTES + TAG_BYTES)), decipher.final()]));
+    return this.sealer.open(key, await readFile(this.location(key)));
   }
 
   async has(key: string): Promise<boolean> {
@@ -118,6 +154,35 @@ export class LocalEncryptedStore implements FileStore {
     }
     await rm(aside, { force: true });
     return true;
+  }
+
+  async check(): Promise<void> {
+    const file = path.join(this.dir, `check-${randomBytes(6).toString('hex')}.tmp`);
+    try {
+      await mkdir(this.dir, { recursive: true });
+      await writeFile(file, 'ok');
+      await readFile(file);
+      await rm(file);
+    } catch (error) {
+      const code = (error as { code?: string }).code ?? 'unknown';
+      throw new StorageError(
+        `Uploaded files can't be kept in ${path.resolve(this.dir)} (${code}). FILE_STORAGE_DIR must name a folder this server may write to, on a disk that lasts when the server is replaced.`,
+      );
+    }
+  }
+
+  async *keys(): AsyncIterable<string> {
+    const orgs = await readdir(this.dir, { withFileTypes: true }).catch((error: { code?: string }) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    for (const org of orgs) {
+      if (!org.isDirectory()) continue;
+      for (const file of await readdir(path.join(this.dir, org.name))) {
+        const key = `${org.name}/${file.replace(/\.bin$/, '')}`;
+        if (file.endsWith('.bin') && isFileKey(key)) yield key;
+      }
+    }
   }
 }
 

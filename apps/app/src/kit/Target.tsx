@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useId, useImperativeHandle, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type PressableStateCallbackType, type StyleProp, type View, type ViewStyle } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { corner, movement } from '@almodeer/tokens';
@@ -34,6 +34,8 @@ export interface TargetProps extends Omit<PressableProps, 'style' | 'children' |
   ring?: 'around' | 'inside' | 'none';
   /** A button gives a little under a press. A row doesn't. */
   gives?: boolean;
+  /** It is some of the words of a sentence, and runs on with them over as many lines as they need. */
+  inWords?: boolean;
   style?: StyleProp<ViewStyle> | ((state: TargetState) => StyleProp<ViewStyle>);
   children?: ReactNode | ((state: TargetState) => ReactNode);
   ref?: Ref<TargetNode>;
@@ -48,7 +50,7 @@ type Click = GestureResponderEvent & { metaKey?: boolean; ctrlKey?: boolean; shi
 const forBrowser = (e: Click) => isWeb && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e.button ?? 0) !== 0);
 
 /** Whatever is pressed in the new look: every button, link, row and mark is one of these, so a pointer, a finger and the keyboard find them all alike. */
-export function Target({ to, off = false, lacks, ring = 'around', gives = false, style, children, role, ref, ...rest }: TargetProps) {
+export function Target({ to, off = false, lacks, ring = 'around', gives = false, inWords = false, style, children, role, ref, ...rest }: TargetProps) {
   const { c, focusRing, keyboard, still } = useLook();
   const router = useRouter();
   const link = to.href !== undefined;
@@ -65,6 +67,10 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     element?.setAttribute('aria-disabled', 'true');
     return () => element?.removeAttribute('aria-disabled');
   }, [off, link]);
+  // A browser never breaks its own button over two lines, so in a sentence it is one by its role alone, written here.
+  useLayoutEffect(() => {
+    if (isWeb && inWords) (node.current as unknown as HTMLElement | null)?.setAttribute('role', 'button');
+  }, [inWords]);
   const near = useNear(off ? undefined : to.href);
   const read = (s: PressableStateCallbackType): TargetState => {
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
@@ -85,12 +91,12 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     if (to.back && cameFrom.there(to.href)) return window.history.back();
     // A place on this page is one the press has gone to already.
     const { href } = to;
-    if (!href.startsWith('#')) ways.go(href, (ready) => router.navigate(href as Href, { inTransition: ready }));
+    if (!href.startsWith('#')) ways.go(href, (ready) => router[ways.beside(href) ? 'push' : 'navigate'](href as Href, { inTransition: ready }));
   });
   return (
     <Pressable
       ref={node}
-      role={role ?? (link ? 'link' : 'button')}
+      role={isWeb && inWords ? undefined : (role ?? (link ? 'link' : 'button'))}
       aria-disabled={off || undefined}
       tabIndex={byArrows ? -1 : undefined}
       {...(link ? ({ href: to.href } as object) : null)}
@@ -107,6 +113,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
             transitionDuration: still ? '0ms' : `${movement.quick}ms, ${movement.quick}ms, ${movement.quick}ms, ${movement.quick}ms, ${movement.press}ms`,
           }),
           corner,
+          inWords ? web({ display: 'inline' }) : null,
           state.focused && ring !== 'none' ? { borderRadius: 6 } : null,
           typeof style === 'function' ? style(state) : style,
           state.focused && ring !== 'none' ? { outlineStyle: 'solid', outlineWidth: focusRing, outlineColor: c.focus, outlineOffset: ring === 'around' ? 3 : -focusRing } : null,

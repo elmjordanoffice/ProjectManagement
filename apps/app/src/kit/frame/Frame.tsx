@@ -8,7 +8,9 @@ import { Ground } from '../Ground';
 import { LookProvider, useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
+import { AskingDeputy } from './asking';
 import type { ByPath, FrameProps, InFrame, Opened, Scroller } from './contract';
+import { DeputyButton } from './DeputyButton';
 import { barForm, isFolded } from './fold';
 import { MovedContext, OpenersContext, useOpeners } from './openers';
 import { PageBar, useHeadLine } from './PageBar';
@@ -28,8 +30,9 @@ export function Frame(props: FrameProps) {
   const [told, tell] = useState<InFrame | null>(null);
   const page: ByPath | null = told ?? byPath;
   const own = useRef<ComponentRef<typeof ScrollView>>(null);
-  const shared = page?.shared ?? false;
-  // A press on a page that is read beside someone else holds for that visit, and changes nothing the person chose for the rest.
+  // A page read beside someone else, or one that needs the whole width. A press on the fold there holds for that visit, and
+  // changes nothing the person chose for the rest.
+  const shared = (page?.shared ?? false) || (page?.wide ?? false);
   const [visit, setVisit] = useState<boolean | null>(null);
   const [was, setWas] = useState(shared);
   if (was !== shared) {
@@ -43,6 +46,7 @@ export function Frame(props: FrameProps) {
   }, [shared, folded, onKept]);
   const toggle = useCallback((what: Exclude<Opened, null>) => onOpen(opened === what ? null : what), [onOpen, opened]);
   const deputy = facts.deputy !== null;
+  const ask = useMemo(() => (deputy ? () => onOpen('deputy') : null), [deputy, onOpen]);
 
   useEffect(() => {
     if (!isWeb) return;
@@ -61,8 +65,10 @@ export function Frame(props: FrameProps) {
   }, [toggle, fold, deputy, layout]);
 
   return (
-    <LookProvider railed={folded}>
-      <Inside {...props} beside={beside} page={page} told={told} tell={tell} scroller={scroller ?? own} folded={folded} onFold={fold} />
+    <LookProvider railed={folded} alone={page?.alone === 'always'}>
+      <AskingDeputy onOpen={ask}>
+        <Inside {...props} beside={beside} page={page} told={told} tell={tell} scroller={scroller ?? own} folded={folded} onFold={fold} />
+      </AskingDeputy>
     </LookProvider>
   );
 }
@@ -71,7 +77,7 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
   const insets = useSafeAreaInsets();
   const { layout, window, scale, dir, keyboard } = useLook();
   const phone = layout === 'phone';
-  const bare = phone && !!page?.alone;
+  const bare = page?.alone === 'always' || (phone && !!page?.alone);
   const openers = useOpeners();
   const panel = opened === 'deputy' || beside;
   const moved = useKeyboardBack(opened, openers);
@@ -86,6 +92,8 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
     setCleared((n) => n + 1);
     return () => setCleared((n) => n - 1);
   }, []);
+  const waiting = facts.deputy?.waiting ?? null;
+  const dock = useMemo(() => (bare && waiting !== null ? <DeputyButton form="dock" waiting={waiting} opened={opened} onOpen={onOpen} /> : null), [bare, waiting, opened, onOpen]);
   // Over the keys of a phone it would stand on what is being written.
   const writing = useKeysRoom(phone).open;
   const [staying, setStaying] = useState(0);
@@ -95,7 +103,7 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
   }, []);
   // Whatever hangs from the bar at the head goes with it: its veil too, which ends a little under it.
   const { away, small, unfold, follow } = useFolding(phone && !bare && !staying && !keyboard && !opened, covered + VEIL);
-  const inFrame = useMemo<PageInFrame>(() => ({ page: told, tell, line: apart ? line : null, scroller, covered, inset, clears, away, follow, stays }), [told, tell, apart, line, scroller, covered, inset, clears, away, follow, stays]);
+  const inFrame = useMemo<PageInFrame>(() => ({ page: told, tell, line: apart ? line : null, scroller, covered, inset, dock, clears, away, follow, stays }), [told, tell, apart, line, scroller, covered, inset, dock, clears, away, follow, stays]);
   const bars = { facts, opened, onOpen };
   return (
     <OpenersContext.Provider value={openers}>
@@ -105,8 +113,8 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
           {notice ? <View style={{ paddingHorizontal: 20 }}>{notice}</View> : null}
           <View style={{ flex: 1, minHeight: 0 }}>
             <PageInFrameContext.Provider value={inFrame}>
-              {phone ? (
-                bare ? null : <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
+              {bare ? null : phone ? (
+                <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
               ) : (
                 <>
                   {page?.lit ? null : <SideLight />}

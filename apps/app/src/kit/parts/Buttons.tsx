@@ -62,7 +62,7 @@ const patch = ({ soft, softHover, line }: Tiled, hovered: boolean): ViewStyle =>
 /** The lead tile's two buttons are this high, with room in the first for its arrow. */
 const LED = { height: 52, arrow: 38 } as const;
 
-function Button({ look, children, wide = false, waiting = false, notYet, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+function Button({ look, children, wide = false, small = false, on, waiting = false, notYet, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { appearance, c, layout } = useLook();
   const tile = useInTile();
   const led = tile?.tone === 'lead';
@@ -80,14 +80,15 @@ function Button({ look, children, wide = false, waiting = false, notYet, missing
       lacks={missing}
       gives={!waiting}
       aria-label={said}
+      {...(on === undefined ? null : pressedIn(on))}
       aria-busy={waiting || undefined}
       accessibilityHint={notYet ?? undefined}
       {...domProps({ 'aria-describedby': notYet ? why : undefined })}
       style={({ hovered }) => [
         {
-          minHeight: led ? LED.height : layout === 'phone' && !tile ? 50 : 44,
-          paddingVertical: arrow ? 7 : 9,
-          paddingHorizontal: 20,
+          minHeight: small ? (layout === 'desktop' ? 36 : 44) : led ? LED.height : layout === 'phone' && !tile ? 50 : 44,
+          paddingVertical: small ? 6 : arrow ? 7 : 9,
+          paddingHorizontal: small ? 14 : 20,
           ...(arrow ? { paddingStart: 24, paddingEnd: 7 } : null),
           borderRadius: corners.full,
           flexDirection: 'row',
@@ -98,11 +99,11 @@ function Button({ look, children, wide = false, waiting = false, notYet, missing
           maxWidth: '100%',
           zIndex: 2,
         },
-        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill },
+        look === 'go' ? { backgroundColor: hovered ? c.accentHover : c.accent, backgroundImage: hovered ? litAction[appearance].held : litAction[appearance].ground, boxShadow: litAction[appearance].edges } : on ? { backgroundColor: c.ink } : look === 'line' ? (tile ? patch(tile, hovered) : edge(hovered ? c.ink : c.control)) : { backgroundColor: c.fill },
       ]}
     >
       {waiting ? <Working colour={look === 'go' ? c.onAccent : c.ink} /> : null}
-      <Words weight="600" tight align={arrow ? 'start' : 'center'} tone={look === 'go' ? 'onAccent' : look === 'line' ? 'ink' : 'mute'} style={arrow && across ? { flex: 1 } : { flexShrink: 1 }}>
+      <Words as={small ? 'note' : 'body'} weight="600" tight={!small} align={arrow ? 'start' : 'center'} tone={look === 'go' ? 'onAccent' : on ? 'paper' : look === 'line' ? 'ink' : 'mute'} style={arrow && across ? { flex: 1 } : { flexShrink: 1 }}>
         {children}
       </Words>
       {arrow ? (
@@ -137,11 +138,13 @@ function Working({ colour }: { colour: string }) {
 }
 
 /** A plain action: ink words with a line under them. */
-export function Act({ children, small = false, opens, on, said, landing, leaves, waiting = false, ...to }: ActProps & {
+export function Act({ children, small = false, opens, on, said, landing, leaves, waiting = false, ends = false, ...to }: ActProps & {
   /** It only hands its place on: "Undo". */
   leaves?: boolean;
   /** The first press is still being answered. */
   waiting?: boolean;
+  /** It stands at the end of a line, so a word shorter than its target ends where the line does. */
+  ends?: boolean;
 }) {
   const { c, rtl } = useLook();
   const beside = useContext(Beside);
@@ -155,7 +158,7 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
       aria-expanded={opens?.open}
       {...domProps({ 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
       {...(on === undefined ? null : pressedIn(on))}
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: beside === 'centred' ? 'center' : beside === 'end' ? 'flex-end' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: ends || beside === 'end' ? 'flex-end' : beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
         <>
@@ -185,9 +188,9 @@ export function WayOut({ way, small }: { way: Way; small?: boolean }) {
 }
 
 /** Actions beside each other, 24 apart. They take lines of their own where a line is too narrow. */
-export function Acts({ centred = false, children }: { centred?: boolean; children: ReactNode }) {
+export function Acts({ centred = false, close = false, children }: { centred?: boolean; /** On a card beside a paper, where three small ones share a line. */ close?: boolean; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: 24, rowGap: 8, maxWidth: '100%' }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: centred ? 'center' : 'flex-start', columnGap: close ? 16 : 24, rowGap: close ? 0 : 8, maxWidth: '100%' }}>
       <Beside.Provider value={centred ? 'centred' : true}>{children}</Beside.Provider>
     </View>
   );

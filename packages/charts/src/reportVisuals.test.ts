@@ -109,7 +109,7 @@ describe('budget against work done with the forecast to completion', () => {
   });
 
   it('draws 12-thick bars with labels beneath on a phone width and 16-thick bars elsewhere', () => {
-    const words = { spent: 'SAR 406,500.00 spent', earned: 'SAR 374,400.00 of work done', budget: 'Budget SAR 3,600,000.00', forecast: 'At the rate so far: SAR 3,908,653.85', over: 'Likely to go over by SAR 308,653.85 at the pace so far' };
+    const words = { spent: 'SAR 406,500.00 spent', earned: 'SAR 374,400.00 of work done', budget: 'Budget SAR 3,600,000.00', forecast: 'If costs carry on: SAR 3,908,653.85', over: 'Likely to go over by SAR 308,653.85 at the pace so far' };
     const input = { plannedMinor: '360000000', spentMinor: '40650000', earnedMinor: '37440000', forecastMinor: '390865385', words, title: 'Budget', dir: 'ltr' as const };
     const phone = budgetForecastSvg({ ...input, width: 470 });
     const tablet = budgetForecastSvg({ ...input, width: 640 });

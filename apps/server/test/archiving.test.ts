@@ -129,6 +129,8 @@ describe('the export', () => {
     await p.api('hana').archive.requestExport.mutate({ projectId: P(), language: 'ar' });
     await p.built.worker.drain();
     const arabic = (await p.api('hana').archive.exports.query({ projectId: P() })).exports.find((e) => e.language === 'ar')!;
+    // Its report was written in English alone, and is there as it was written: no file is left out of the copy.
+    expect([arabic.state, arabic.items]).toEqual(['ready', 19]);
     const arZip = unzipSync(new Uint8Array(await (await p.built.app.fetch(new Request(`http://localhost:8787${arabic.download!}`))).arrayBuffer()));
     expect(Object.keys(arZip).some((n) => n.startsWith('1 الانطلاق/'))).toBe(true);
   });

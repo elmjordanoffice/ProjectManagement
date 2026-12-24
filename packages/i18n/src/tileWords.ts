@@ -6,12 +6,12 @@ const en = {
   /** In the line at a page's head: it opens Deputy. */
   ask: 'Ask Deputy anything',
   /** A card behind the front one of a stack, as a screen reader hears it. */
-  bringForward: '{words}. Show it first',
+  bringForward: 'Show it first: {words}',
 };
 
 const words: Record<Locale, typeof en> = {
   en,
-  ar: { today: 'اليوم', ask: 'سؤال النائب عن أي شيء', bringForward: '{words}، عرضه أولًا' },
+  ar: { today: 'اليوم', ask: 'سؤال النائب عن أي شيء', bringForward: 'عرضه أولًا: {words}' },
 };
 
 export const tileWords = (locale: Locale): typeof en => words[locale];

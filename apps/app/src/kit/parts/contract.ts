@@ -29,6 +29,8 @@ export interface LargeThingProps {
   level?: 1 | 2;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
+  /** The key `useLanding` finds it by, where a press leads to it. */
+  landing?: string;
 }
 
 /** `Heading`: the name of a part, with the ways on from it at the end of its line, or under it on a phone. */
@@ -53,6 +55,10 @@ export type SecondProps = Press & {
   children: string;
   /** The page's width: in a card and at the foot of a phone's first screen. */
   wide?: boolean;
+  /** Where it stands among small words, as on a card beside a paper: 14, and 36 high to a pointer. */
+  small?: boolean;
+  /** One of several answers, and whether it is the one that was chosen. */
+  on?: boolean;
   waiting?: boolean;
   /** What a screen reader hears when the words alone don't say what it does. */
   said?: string;
@@ -140,6 +146,8 @@ export interface MessageButtonProps {
   wide?: boolean;
   /** An `act` in the letters of a note, in a list of them. */
   small?: boolean;
+  /** A `go` on a page of tiles has its arrow. */
+  arrow?: boolean;
   onDraft: () => void;
   onRead: () => void;
   onUndo: () => void;
@@ -177,7 +185,7 @@ export interface ReasonProps {
 /** `Choices`: things to choose one from, each on a card of its own. A date is its own large words. */
 export interface ChoicesProps<Id extends string = string> {
   label: string;
-  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean }[];
+  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
   /** Side by side, they share the width they stand in. */
@@ -263,6 +271,7 @@ export interface ToolProps {
   /** Its keys, as `aria-keyshortcuts` has them: "Control+Z". */
   keys?: string;
   opens?: { menu: true; open: boolean };
+  landing?: string;
 }
 
 /** `Drop`: words that open a menu under themselves, for `Menu`'s button. */
@@ -271,6 +280,8 @@ export interface DropProps {
   icon?: IconComponent;
   /** What a screen reader hears before the words: what is chosen here. */
   label?: string;
+  /** Or all it hears, where the words come first. */
+  said?: string;
   opens: { menu: true; open: boolean };
   onPress: () => void;
 }
@@ -281,6 +292,15 @@ export interface EitherProps<Id extends string = string> {
   ways: readonly { id: Id; words: string }[];
   chosen: Id;
   onChoose: (id: Id) => void;
+}
+
+/** `Toggle`: something that is on or off and takes effect at once. */
+export interface ToggleProps {
+  label: string;
+  /** What it does, under its name. */
+  note?: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
 }
 
 /** `FootBar`: what waits for a decision at a workbench's foot: its words at the reading side, its one action at the far one. */
@@ -296,10 +316,14 @@ export interface FootBarProps {
 /** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */
 export interface FieldProps {
   label: string;
+  /** Beside its label, pressed by itself: the clause that its value stands in. */
+  beside?: ReactNode;
   value: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
   kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'password';
+  /** With `lines`: it begins as one line and grows with what is typed. */
+  low?: boolean;
   placeholder?: string;
   help?: string;
   error?: string | null;
@@ -310,10 +334,12 @@ export interface FieldProps {
   focused?: boolean;
   /** The person has left it: what they typed can be judged now. */
   onLeave?: () => void;
+  /** One line that wraps where it is longer than the field is wide, and is still left with Enter. */
+  grows?: boolean;
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
-export type DayFieldProps = Pick<FieldProps, 'label' | 'value' | 'onChange' | 'help' | 'error'>;
+export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'>;
 
 /** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */
 export interface PickFieldProps<Id extends string = string> {
@@ -326,6 +352,18 @@ export interface PickFieldProps<Id extends string = string> {
   none?: string;
   help?: string;
   error?: string | null;
+  /** It is read more than it is changed: a line of facts, the label at its start and what is chosen at its end. */
+  fact?: boolean;
+}
+
+/** `Fact`: one thing that is known, on a line of its own in a panel: what it is at its start, what it holds at its end. */
+export interface FactProps {
+  label: string;
+  words: string;
+  /** A name a person typed. */
+  record?: boolean;
+  /** Where a press on it leads. */
+  open?: Press;
 }
 
 /** `Stepper`: two rings, and the word between them. */
@@ -351,6 +389,8 @@ export interface MenuProps {
   groups: readonly (readonly MenuWay[])[];
   /** Any number of those with `on` can be on together, so it stays open while they are chosen. */
   many?: boolean;
+  /** Its button is one of the words of a sentence, and runs on with them. */
+  inWords?: boolean;
 }
 
 /** One way of a menu. */
@@ -419,7 +459,8 @@ export interface RowProps {
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
 export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
-  when: Due;
+  /** Null where it should have a date and has none, which the column says. */
+  when: Due | null;
   /** The project's day: a date in another year says its year. */
   today: Day;
   /** The column is wide enough for two dates, or a date with its year, because one of this list's rows has one. */
@@ -650,7 +691,7 @@ export interface PanelProps {
 }
 
 /** `ListPanel`: a drawing as a list: the same names and dates, all of them, in the drawing's order. */
-export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'title'> {
+export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'title' | 'foot'> {
   note?: string;
   groups: readonly {
     id: string;
@@ -680,7 +721,7 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
 
 /** `Loading`: after 300 ms, blocks the size of what is coming. */
 export interface LoadingProps {
-  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | { kind: 'drawing'; height: number })[];
+  blocks: readonly ({ kind: 'large' | 'title' | 'button' } | { kind: 'rows'; count: number } | /** Paragraphs of a paper, of three lines each. */ { kind: 'words'; count: number } | { kind: 'drawing'; height: number })[];
 }
 /** `NotLoaded`: in the place of that part only. It says why, and offers to try again only where that could help. */
 export interface NotLoadedProps {

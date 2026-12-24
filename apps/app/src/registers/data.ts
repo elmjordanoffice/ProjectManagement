@@ -95,6 +95,14 @@ export function useEntry(entryId: string | null) {
   return useQuery(trpc.registers.entry.queryOptions({ entryId: entryId ?? '' }, { enabled: !!entryId }));
 }
 
+/** Every draft of an entry that waits for the managers, in its own words. Asked for while Deputy's panel is open. */
+export function useWaitingDrafts() {
+  const trpc = useTRPC();
+  const q = useProjectQuery();
+  const manages = useManagesRegisters();
+  return useQuery(trpc.registers.drafts.queryOptions({ projectId: q.projectId }, { enabled: q.enabled && manages }));
+}
+
 export function useLinks() {
   const trpc = useTRPC();
   const q = useProjectQuery();

@@ -5,10 +5,10 @@ import type { Quoted } from '../kit';
 const ROUND = 220;
 
 /** A clause's text with the words that prove a fact set apart. Words that are no longer there leave the clause as it is. */
-export function quotedIn(text: string, quote: string, language: Locale): Quoted {
+export function quotedIn(text: string, quote: string, language: Locale, round = ROUND): Quoted {
   const at = quote ? text.indexOf(quote) : -1;
-  if (at < 0) return { before: cut(text, 'end', ROUND * 2), key: '', after: '', language };
-  return { before: cut(text.slice(0, at), 'start', ROUND), key: quote, after: cut(text.slice(at + quote.length), 'end', ROUND), language };
+  if (at < 0) return { before: cut(text, 'end', round * 2), key: '', after: '', language };
+  return { before: cut(text.slice(0, at), 'start', round), key: quote, after: cut(text.slice(at + quote.length), 'end', round), language };
 }
 
 function cut(text: string, side: 'start' | 'end', most: number): string {

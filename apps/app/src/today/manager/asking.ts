@@ -90,14 +90,6 @@ export function questionText(say: DayWords, q: OpenQuestion): string {
   return kind === 'dates' ? say.questions.dates : kind === 'rhythm' ? say.questions.rhythm : (q.findings[0]?.title ?? '');
 }
 
-/** Its line on a phone, while the questions stand under each other: when it is needed, or the two answers the contract gives. */
-export function questionShort(locale: Locale, say: DayWords, q: OpenQuestion, today: string): string {
-  const needed = neededOf(say, q);
-  if (needed) return say.needed(daysUntil(today, needed.on));
-  const given = givenAnswers(locale, say, q).filter((a) => a.source);
-  return given.length > 1 ? say.either(given.map((a) => a.words)) : sourcesOf(locale, q).map((s) => s.label).join(say.comma);
-}
-
 /** The question as the letter to the client asks it, in the contract's language. */
 export function forLetter(locale: Locale, say: DayWords, q: OpenQuestion, answer: string | null = null): LetterQuestion {
   return { text: questionText(say, q), clauses: sourcesOf(locale, q).map((s) => s.label), neededBy: q.neededBy, answer };

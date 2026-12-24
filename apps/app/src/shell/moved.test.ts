@@ -55,7 +55,8 @@ const CASES: [old: string, query: Record<string, string>, role: ProjectRole | nu
   // The redesign's phone homes moved to each space's own address.
   ['/space/plan', {}, 'manager', '/plan'],
   ['/space/run', {}, 'team', '/run'],
-  ['/space/report', {}, 'manager', '/report/stages'],
+  ['/space/report', {}, 'manager', '/report'],
+  ['/space/unknown', {}, 'manager', '/today'],
 ];
 
 describe('every old route (docs/spaces-and-registers.md section 3.5)', () => {

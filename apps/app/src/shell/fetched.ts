@@ -1,12 +1,19 @@
 /** The code of the pages, fetched once each, and what is on its way. Kept free of the browser and of React, so it can be tested. */
+import { PartLost } from '../lib/part';
 
 /** A press on the page that is open already leads nowhere, and is over by then. */
 const OVER = 1000;
 /** One that leads somewhere else is over when that page is there. A slow phone can take seconds to draw it; one that has not come by then won't. */
 const GIVEN_UP = 15_000;
 
+interface One {
+  is: 'coming' | 'there' | 'lost';
+  why?: PartLost;
+  done: Promise<void>;
+}
+
 export class Fetched {
-  private readonly pages = new Map<string, { is: 'coming' | 'there' | 'lost'; done: Promise<void> }>();
+  private readonly pages = new Map<string, One>();
   private readonly tells = new Set<() => void>();
   /** The press that hasn't arrived yet. */
   private going: { page: string; waits: boolean; gone: boolean } | null = null;
@@ -26,6 +33,11 @@ export class Fetched {
     return (this.pages.get(page)?.is ?? 'coming') === 'coming';
   }
 
+  /** Why it couldn't be had. */
+  lost(page: string): PartLost | null {
+    return this.pages.get(page)?.why ?? null;
+  }
+
   /** The page that a press is on its way to. */
   onTheWay(): string | null {
     return this.going?.page ?? null;
@@ -38,12 +50,23 @@ export class Fetched {
     const known = this.pages.get(page);
     // What was lost is asked for again.
     if (known && known.is !== 'lost') return known.done;
-    const came = (is: 'there' | 'lost') => () => {
-      one.is = is;
-      this.tell();
+    const one: One = {
+      is: 'coming',
+      done: this.code(page).then(
+        () => {
+          one.is = 'there';
+          this.tell();
+        },
+        (error: unknown) => {
+          one.is = 'lost';
+          one.why = error instanceof PartLost ? error : new PartLost('ours', error);
+          this.tell();
+        },
+      ),
     };
-    const one: { is: 'coming' | 'there' | 'lost'; done: Promise<void> } = { is: 'coming', done: this.code(page).then(came('there'), came('lost')) };
     this.pages.set(page, one);
+    // One that is asked for again is on its way once more.
+    if (known) this.tell();
     return one.done;
   }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
 import type { BriefListItem, Draft } from '../commitments/data';
 import type { KickoffState, PlanList } from '../plans/data';
-import { deputyItems, narrowTo, planOnPage, waitingCount } from './deputyWork';
+import { deputyItems, entryDrafts, narrowTo, planOnPage, waitingCount } from './deputyWork';
 
 const plan = (kind: string, review: { status: string; open: number } | null, status: 'draft' | 'approved' = 'draft') => ({
   kind,
@@ -72,7 +72,8 @@ describe('narrowing the panel to the page that is open', () => {
   });
 
   it('shows only the open plan’s item, with the rest elsewhere', () => {
-    const { here, elsewhere } = narrowTo(items, { plan: 'risks' });
+    const { onPage, here, elsewhere } = narrowTo(items, { plan: 'risks' });
+    expect(onPage).toBe(true);
     expect(here.map((i) => i.key)).toEqual(['review-risks']);
     expect(elsewhere.map((i) => i.key)).toEqual(['review-scope', 'progress-t1']);
   });
@@ -87,7 +88,7 @@ describe('narrowing the panel to the page that is open', () => {
 
   it('shows the open task’s draft, and everything when the page has nothing of its own', () => {
     expect(narrowTo(items, { task: 't1' }).here.map((i) => i.key)).toEqual(['progress-t1']);
-    expect(narrowTo(items, { plan: 'charter' })).toEqual({ here: items, elsewhere: [] });
+    expect(narrowTo(items, { plan: 'charter' })).toEqual({ onPage: false, here: items, elsewhere: [] });
     expect(narrowTo(items, null).elsewhere).toEqual([]);
   });
 });
@@ -95,15 +96,18 @@ describe('narrowing the panel to the page that is open', () => {
 describe('the registers in the Deputy panel', () => {
   const none = { risk: 0, assumption: 0, issue: 0, dependency: 0, lesson: 0, benefit: 0, stakeholder: 0, letter: 0, message: 0, check: 0 };
 
-  it('lists each register with drafts, opening it, then the proposed changes, opening Plan’s home at the list of them', () => {
-    const items = deputyItems(en, 'en', { registers: { drafts: { ...none, issue: 1, dependency: 2 }, proposals: 2, running: false }, taskName });
+  it('lists each register that holds no entries, opening it, then the proposed changes, opening Plan’s home at the list of them', () => {
+    const drafts = { ...none, issue: 1, dependency: 2, stakeholder: 1, letter: 2 };
+    const items = deputyItems(en, 'en', { registers: { drafts, proposals: 2, running: false }, taskName });
     expect(items.map((i) => [i.key, i.state, i.title, i.why, i.target])).toEqual([
-      ['register-issue', 'ready', 'Issues', '1 draft waits for you to confirm, correct or set aside. It counts nowhere until it is confirmed.', { href: '/plan/risks?view=raid&filter=issues' }],
-      ['register-dependency', 'ready', 'Dependencies', '2 drafts wait for you to confirm, correct or set aside. None counts until it is confirmed.', { href: '/plan/risks?view=raid&filter=dependencies' }],
+      ['register-stakeholder', 'ready', 'Stakeholders', '1 draft waits for you to confirm, correct or set aside. It counts nowhere until it is confirmed.', { href: '/plan/stakeholders' }],
+      ['register-letter', 'ready', en.drafting.kinds.letter, '2 drafts wait for you to confirm, correct or set aside. None counts until it is confirmed.', { href: '/plan/team?view=responsibilities' }],
       ['register-proposals', 'ready', '2 proposed changes', 'A proposed change edits a confirmed entry. Apply it or set it aside; the entry stays as it is until you do.', { href: '/plan?focus=drafts-to-confirm' }],
     ]);
-    // Each waits for the person, so the Deputy button counts it.
-    expect(waitingCount(items)).toBe(3);
+    // The drafts of entries stand in the panel one by one, so the Deputy button counts each of them.
+    expect(entryDrafts(drafts)).toBe(3);
+    expect(waitingCount(items, entryDrafts(drafts))).toBe(6);
+    expect(entryDrafts(undefined)).toBe(0);
   });
 
   it('says Deputy is drafting while it is, and lists nothing when nothing waits', () => {
@@ -114,10 +118,10 @@ describe('the registers in the Deputy panel', () => {
   });
 
   it('words the registers in Arabic with the plural forms', () => {
-    const items = deputyItems(ar, 'ar', { registers: { drafts: { ...none, stakeholder: 2, risk: 11 }, proposals: 1, running: false }, taskName });
+    const items = deputyItems(ar, 'ar', { registers: { drafts: { ...none, stakeholder: 2, message: 11 }, proposals: 1, running: false }, taskName });
     expect(items.map((i) => [i.title, i.why])).toEqual([
-      ['المخاطر', '11 مسودةً تنتظر أن تؤكّدها أو تصحّحها أو تستبعدها، ولا يُحتسب شيء منها قبل تأكيده.'],
       ['أصحاب المصلحة', 'مسودتان تنتظران أن تؤكّدهما أو تصحّحهما أو تستبعدهما، ولا تُحتسبان قبل تأكيدهما.'],
+      [ar.drafting.kinds.message, '11 مسودةً تنتظر أن تؤكّدها أو تصحّحها أو تستبعدها، ولا يُحتسب شيء منها قبل تأكيده.'],
       ['تعديل مقترح واحد', 'التعديل المقترح يغيّر بندًا مؤكَّدًا. طبّقه أو استبعده، ويبقى البند كما هو حتى تفعل.'],
     ]);
   });

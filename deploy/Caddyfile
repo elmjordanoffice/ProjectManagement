@@ -1,0 +1,5 @@
+# HTTPS for the address in ALMODEER_HOST, and everything passed on to the app. Live updates pass straight
+# through: Caddy never gathers an event stream.
+{$ALMODEER_HOST} {
+	reverse_proxy app:8787
+}

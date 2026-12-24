@@ -3,10 +3,11 @@ import { View, type LayoutChangeEvent } from 'react-native';
 import { leadAir } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { useLook } from '../look';
-import { scriptOf, Words } from '../Words';
+import { scriptOf, Words, type TextNode } from '../Words';
 import type { Headline, HeadingProps, LargeThingProps } from './contract';
 import { Acts } from './Buttons';
 import { Gauge, useWidths } from './Gauge';
+import { usePlace } from './landing';
 import { fitLead } from './lead';
 
 /** Large things that stand as one, such as those over a deck's cards: each tells what it needs, and all of them take the smallest. */
@@ -57,8 +58,9 @@ export function useFit(says: Headline, room: number | null, record = false) {
  * they stay two at every width and text size that can hold them. A forecast has its basis in the line under it, red
  * only where it is late.
  */
-export function LargeThing({ says, level = 1, record = false, end }: LargeThingProps) {
+export function LargeThing({ says, level = 1, record = false, end, landing }: LargeThingProps) {
   const look = useLook();
+  const node = usePlace<TextNode>(landing);
   const [room, setRoom] = useState<number | null>(null);
   const { fit, lines, gauge } = useFit(says, room, record);
   const all = useContext(Together);
@@ -78,6 +80,7 @@ export function LargeThing({ says, level = 1, record = false, end }: LargeThingP
         as="lead"
         heading={level}
         landing
+        ref={node}
         balance={fit.stands === 'flow'}
         {...(record ? { record: 'whole' as const } : null)}
         style={{ marginVertical: -leadAir(script, look.layout), fontSize: letters.fontSize * size, lineHeight: letters.lineHeight * size, letterSpacing: letters.letterSpacing * size }}

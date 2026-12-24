@@ -1,6 +1,6 @@
-import { LibraryItemPage } from '../../../../src/knowledge/LibraryItemPage';
+import { KnowledgePage } from '../../../../src/knowledge/page/KnowledgePage';
 
-/** One Library item. */
+/** One Library item, open beside Knowledge. */
 export default function LibraryItemRoute() {
-  return <LibraryItemPage />;
+  return <KnowledgePage at="item" />;
 }

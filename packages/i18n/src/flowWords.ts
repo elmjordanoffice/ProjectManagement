@@ -32,13 +32,6 @@ export function flowPhrase(locale: Locale, kind: keyof ReturnType<typeof words>[
 // Run → Flow
 // ---------------------------------------------------------------------------------------------
 
-/** The Board view's sentence: what is in progress, then what was done in the last two weeks. */
-export function flowBoardSentence(locale: Locale, f: { inProgress: number; doneRecently: number }): string {
-  const b = words(locale).board;
-  const first = f.inProgress === 0 ? b.nothingInProgress : pluralise(locale, b.inProgress, f.inProgress);
-  return `${first} ${countOrNone(locale, b.doneRecently, f.doneRecently)}`;
-}
-
 /** Flow over time's title (section 14.2): the column that grew most in two weeks, or none, or what is missing to draw it. */
 export function flowOverTimeTitle(locale: Locale, f: { drawn: boolean; growth: { column: string; from: number; to: number } | null }): string {
   const w = words(locale).overTime;
@@ -79,11 +72,6 @@ export function itemAgeTitle(locale: Locale, oldest: { name: string; days: numbe
   if (!oldest) return w.none;
   // In Arabic the quotation marks sit inside the name's own direction, so a name that wraps keeps them at its ends.
   return interpolate(w.title, { name: locale === 'ar' ? `${FSI}«${oldest.name}»${PDI}` : oldest.name, days: flowPhrase(locale, 'workingDaysOf', oldest.days) });
-}
-
-/** "6 working days · In progress", at an item's bar. */
-export function itemAgeValue(locale: Locale, days: number, column: string): string {
-  return interpolate(words(locale).age.value, { days: countPhrase(locale, 'workingDays', days), column: own(locale, column) });
 }
 
 /** The reference line's words, once ten items have finished; before, how many have. */

@@ -10,6 +10,7 @@ import { ANNEX, ANNEX_TITLE, CONTRACT, CONTRACT_TITLE, assemble, type DemoClause
 import { planId, seedPlan } from './plan';
 import { seedRegisters } from './registers';
 import { seedSponsor } from './sponsor';
+import { clientConfig, type Connection } from '../src/connection';
 
 export const DEMO = {
   org: '01a2309e-2400-7474-937c-3092767fea7f',
@@ -189,8 +190,8 @@ export const AUDITED = [
 ] as const;
 
 /** Replaces the demo organisation and its users. Safe to run repeatedly. */
-export async function seedDemo(ownerUrl: string): Promise<void> {
-  const client = new pg.Client({ connectionString: ownerUrl });
+export async function seedDemo(owner: Connection): Promise<void> {
+  const client = new pg.Client(clientConfig(owner));
   await client.connect();
   try {
     await client.query('begin');

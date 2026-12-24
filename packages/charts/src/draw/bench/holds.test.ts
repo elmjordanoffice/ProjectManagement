@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import type { WorkRoom } from '../work';
+import { layHold, layLying, stepOf, type HoldData } from './holds';
+
+const room = (width: number): WorkRoom => ({ width, scale: 1, note: 21, small: 18, sizeOf: () => undefined });
+const back = [
+  { key: 'approve', size: 5, dashed: true },
+  { key: 'branch', size: 3, dashed: true },
+  { key: 'hours', size: 1, dashed: true },
+];
+const past = [
+  { key: '1', done: 13 },
+  { key: '2', done: 18 },
+  { key: '3', done: 17 },
+];
+const empty: HoldData = { items: back, average: 16, past };
+const chosen: HoldData = { ...empty, items: [...back, { key: 'code', size: 3, dashed: false }, { key: 'cancel', size: 3, dashed: false }] };
+const over: HoldData = { ...empty, items: [...back, { key: 'family', size: 8, dashed: false }, { key: 'card', size: 5, dashed: false }] };
+const place = (laid: { places: { key: string; y: number }[] }, key: string) => laid.places.find((p) => p.key === key);
+
+describe('what a sprint can hold', () => {
+  it('gives each item the height of its points, one on another', () => {
+    const laid = layHold(room(400), empty, 26);
+    const [approve, branch, hours] = laid.slots;
+    expect(approve!.h + 4).toBeCloseTo(5 * 26, 5);
+    expect(branch!.h + 4).toBeCloseTo(3 * 26, 5);
+    expect(branch!.y).toBeLessThan(approve!.y);
+    expect(hours!.y).toBeLessThan(branch!.y);
+    // The line at the average is as far over the foot as sixteen points are tall.
+    expect(place(laid, 'average')!.y).toBeCloseTo(approve!.y + approve!.h + 3 - 16 * 26, 0);
+  });
+
+  it('draws what may come back in a dashed line and what was chosen in a whole one', () => {
+    const laid = layHold(room(400), chosen, 26);
+    const slots = laid.shapes.filter((s) => s.width === 1.5 && /a/.test(s.d));
+    expect(slots.filter((s) => s.dash)).toHaveLength(3);
+    expect(slots.filter((s) => !s.dash && s.fill === 'raised')).toHaveLength(2);
+  });
+
+  it('grows with what is in it, and is never late or at risk', () => {
+    const laid = layHold(room(400), over, 26);
+    expect(laid.height).toBeGreaterThan(layHold(room(400), empty, 26).height);
+    expect(laid.shapes.some((s) => s.line === 'late' || s.fill === 'late')).toBe(false);
+    expect(laid.slots.every((s) => s.y >= 0)).toBe(true);
+  });
+
+  it('keeps the words on its edge off each other and beside the box', () => {
+    const laid = layHold(room(300), empty, 26);
+    const rows = [...laid.places].sort((a, b) => a.y - b.y);
+    for (let i = 1; i < rows.length; i++) expect(rows[i]!.y - rows[i - 1]!.y).toBeGreaterThanOrEqual(18);
+    for (const p of rows) expect(p.s + p.w).toBeLessThanOrEqual(300);
+  });
+
+  it('gives an item with no estimate a line of its own that counts for nothing', () => {
+    const without = layHold(room(400), empty, 26);
+    const laid = layHold(room(400), { ...empty, items: [...back, { key: 'pipeline', size: null, dashed: false }] }, 26);
+    expect(laid.slots.find((s) => s.key === 'pipeline')!.h).toBeGreaterThanOrEqual(18);
+    expect(laid.height).toBeCloseTo(without.height + 24, 0);
+  });
+
+  it('makes a point less tall for a team that finishes many', () => {
+    expect(stepOf(empty, 26, 560)).toBe(26);
+    expect(stepOf({ items: [], average: 60, past: [] }, 26, 560)).toBeCloseTo(560 / 61, 5);
+  });
+
+  it('stands with nothing in it and no average yet', () => {
+    const laid = layHold(room(400), { items: [], average: null, past: [] }, 26);
+    expect(laid.slots).toEqual([]);
+    expect(laid.places).toEqual([]);
+  });
+});
+
+describe('the same box lying down', () => {
+  it('stays within its width, each item as long as its points', () => {
+    for (const data of [empty, chosen, over]) {
+      const laid = layLying(room(350), data);
+      for (const p of laid.places) expect(p.s + (p.a === 'mid' ? p.w / 2 : p.w)).toBeLessThanOrEqual(351);
+    }
+    const sizes = layLying(room(350), empty).places.filter((p) => p.key.startsWith('size:'));
+    expect(sizes.map((p) => p.key)).toEqual(['size:approve', 'size:branch', 'size:hours']);
+  });
+});

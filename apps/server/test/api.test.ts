@@ -52,7 +52,7 @@ describe('configuration and sign-in', () => {
   it('reports which sign-in methods are available', async () => {
     const res = await app.fetch(new Request('http://localhost:8787/api/config'));
     const body = (await res.json()) as { providers: Record<string, boolean>; devSignIn: boolean; devUsers: unknown[] };
-    expect(body.providers).toEqual({ google: false, microsoft: false });
+    expect(body.providers).toEqual({ google: false, microsoft: false, oidc: null });
     expect(body.devSignIn).toBe(true);
     expect(body.devUsers.length).toBe(Object.keys(DEMO.users).length);
   });

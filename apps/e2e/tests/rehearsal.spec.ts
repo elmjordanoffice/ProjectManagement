@@ -148,22 +148,21 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   const hosting = await openWay(page, 'Hosting approval takes weeks');
   await hosting.getByRole('button', { name: /^Open in What if…/ }).click();
   await expect(page).toHaveURL(/\/plan\/what-if\/new\?name=Hosting\+approval\+takes\+weeks%2C\+not\+days&change=dependency&task=[0-9a-f-]+&entry=[0-9a-f-]+&on=2027-05-03&rehearsal=[0-9a-f-]+$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'New scenario' })).toBeVisible();
-  await expect(page.getByLabel('Name')).toHaveValue('Hosting approval takes weeks, not days');
-  await expect(page.getByRole('button', { name: `Dependency: ${DEPENDENCY}` })).toBeVisible();
-  // The app's date picker shows the date in words: the approval seven weeks after it is needed, as the lesson says.
-  await expect(page.getByRole('textbox', { name: 'Arrives on', exact: true })).toHaveValue('3 May 2027');
+  await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
+  // The dependency, and the approval seven weeks after it is needed, as the lesson says, both in the change's sentence.
+  await expect(page.getByRole('group', { name: new RegExp(`${DEPENDENCY.replace(/\.$/, '')}.* arrives on 3 May`) }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^When it arrives: 3\sMay/ })).toBeVisible();
   // The server's figures have replaced the app's: the answer is no longer busy.
-  await expect(page.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
-  expect((await trpc<{ scenarios: unknown[] }>(page.request, 'whatIf.list', { projectId: DEMO.project }, 'query')).scenarios).toHaveLength(0);
+  await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Keep it', exact: true })).toBeEnabled();
+  await expect(page.getByRole('main').getByText('Not in the plan', { exact: true })).toBeVisible();
+  expect((await trpc<{ kept: unknown[] }>(page.request, 'whatIf.dates', { projectId: DEMO.project }, 'query')).kept).toHaveLength(0);
   await expectAccessible(page);
-  // Kept with the approval seven weeks after it is needed, the scenario is the one the answer opened.
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Scenario saved.')).toBeVisible();
+  // Kept, it is the one the answer opened, under the way's own name.
+  await page.getByRole('button', { name: 'Keep it', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/what-if\/[0-9a-f-]{36}$/);
   const scenario = page.url().split('/').at(-1)!;
-  await expect(page.getByRole('heading', { level: 1, name: 'Hosting approval takes weeks, not days' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Hosting approval takes weeks, not days' })).toBeVisible();
 
   // Back in the room every way is answered, the tried one opens its scenario, and the draft risk is in the risk register to confirm.
   await page.goto('/plan/rehearsal');
@@ -231,7 +230,8 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   await setup.context().close();
   const page = await open(browser, 'layla', '/report/stages', created.projectId);
   const item = page.getByRole('listitem').filter({ hasText: 'Rehearse how the project could fail' });
-  await expect(item).toContainText('Not held yet: rehearse the project and answer each way or sign.');
+  await expect(item).toContainText('Not held yet: rehearse the project and answer each way or sign');
+  await expect(item.getByRole('link', { name: /^Open the rehearsal room/ })).toBeVisible();
   await page.goto('/today');
   await expectPage(page, 'Today');
   const offer = spareOnToday(page, '1 rehearsal of how this could fail');
@@ -247,7 +247,7 @@ test('F6: a new project in Starting up lists the rehearsal in its readiness and 
   // A blank project holds no sign; the rehearsal is held all the same.
   await expect(large(page, 'No sign found of this failing')).toBeVisible();
   await page.goto('/report/stages');
-  await expect(page.getByRole('listitem').filter({ hasText: 'Rehearse how the project could fail' })).toContainText('A rehearsal is held, and each of its ways or signs answered.');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Rehearse how the project could fail' })).toContainText('A rehearsal is held, and each of its ways or signs answered');
   await page.goto('/today');
   await expectPage(page, 'Today');
   await expect(spareOnToday(page, /rehearsal/)).toHaveCount(0);

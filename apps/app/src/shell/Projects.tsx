@@ -14,7 +14,7 @@ import { offersProjectSettings } from '../settings/projectDetails';
 import { useSession } from '../state/session';
 import { BookOpenTextIcon, BuildingsIcon, GearSixIcon, PlusIcon, SquaresFourIcon, StackIcon } from '../ui/icons';
 import { goLiveOf, stateStone } from './frameFacts';
-import { PORTFOLIO } from './navOrder';
+import { NEW_PROJECT, PORTFOLIO } from './navOrder';
 import { useAllProjectsShown, useInOrganisation } from './nav';
 import { orgName } from './useFrameFacts';
 
@@ -40,7 +40,7 @@ function useProjectChoices(): ProjectChoice[] {
   });
 }
 
-export function Projects({ onNewProject, onClose }: { onNewProject: () => void; onClose: () => void }) {
+export function Projects({ onClose }: { onClose: () => void }) {
   const { layout, locale, m } = useLook();
   const { project, projectRole, setProject, chooseAllProjects, held, me, org, orgRole, setOrg } = useSession();
   const inOrganisation = useInOrganisation();
@@ -60,7 +60,7 @@ export function Projects({ onNewProject, onClose }: { onNewProject: () => void; 
       ways={{
         together: held.offered ? { onPress: chooseAllProjects, words: m.todayAll.allProjects, icon: StackIcon, chosen: allShown } : null,
         all: pages.includes('projects') ? { href: PORTFOLIO, words: w.all, icon: SquaresFourIcon } : null,
-        start: creates ? { onPress: onNewProject, words: m.projects.newProject.title, icon: PlusIcon } : null,
+        start: creates ? { href: NEW_PROJECT, words: m.projects.newProject.title, icon: PlusIcon } : null,
         settings: named && offersProjectSettings(projectRole) ? { href: '/settings/project', words: w.settings, icon: GearSixIcon } : null,
         organisation: pages.length ? { href: ORGANISATION_HOME, words: orgName(m, org), icon: BuildingsIcon } : null,
         // A phone has no sidebar to hold it (docs/knowledge-and-archive.md section 3.4).

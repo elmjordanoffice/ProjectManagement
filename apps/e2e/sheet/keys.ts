@@ -55,7 +55,30 @@ const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard:
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
 /** The stories that are a whole page of tiles, each with its lead tile. A page made of tiles adds its own. */
-const TILE_PAGES = ['look-today/page', 'look-today/long', 'p3-run/late', 'p3-run/long', 'p3-run/member', 'p3-run/sponsor', 'p3-run/unheard', 'p3-run/none'];
+const TILE_PAGES = [
+  ...['look-today/page', 'look-today/long'],
+  ...['p3-run/late', 'p3-run/long', 'p3-run/member', 'p3-run/sponsor', 'p3-run/unheard', 'p3-run/none'],
+  ...['p5-budget/budget', 'p5-budget/many', 'p5-budget/behind', 'p5-budget/none'],
+  ...['p5-health/health', 'p5-health/one', 'p5-health/empty'],
+  ...['p5-stages/start', 'p5-stages/ready', 'p5-stages/closing', 'p5-stages/lead-mark'],
+  ...['p5-benefits/due', 'p5-benefits/drafts', 'p5-benefits/empty', 'p5-benefits/gaps'],
+  ...['p5-benefit/due', 'p5-benefit/unset', 'p5-benefit/met'],
+  ...['p5-portfolio/risk', 'p5-portfolio/many', 'p5-portfolio/empty'],
+  ...['p5-project/risk', 'p5-project/unmanaged'],
+  ...['p4-reports/waiting', 'p4-reports/next', 'p4-reports/late'],
+  ...['p4-contract/points', 'p4-contract/asks'],
+  ...['p4-facts/toCheck'],
+  ...['p4-documents/missing', 'p4-documents/found'],
+  ...['p4-plans/drafts', 'p4-plans/ready'],
+  ...['p4-knowledge/offered'],
+  ...['p4-archive/one'],
+  ...['p1-today/trouble', 'p1-today/many', 'p1-today/asides', 'p1-today/new', 'p1-today/contract'],
+  ...['p1-mine/late', 'p1-mine/two', 'p1-mine/word', 'p1-mine/standup', 'p1-mine/long'],
+  ...['p1-sponsor/decide', 'p1-sponsor/own', 'p1-sponsor/value'],
+  ...['p1-all/day', 'p1-all/longer', 'p1-all/team', 'p1-all/sponsor'],
+  ...['p1-party/client', 'p1-party/delivery', 'p1-party/late', 'p1-party/said'],
+  ...['p1-observer/value'],
+];
 /** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
 const SAFARI = [
   { width: 390, height: 664 },
@@ -440,6 +463,52 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'knowledge: its field keeps the keyboard while the page becomes what was found, and when it is emptied',
+    story: 'p4-knowledge/offered',
+    width: 1440,
+    run: async (page) => {
+      const field = page.getByRole('searchbox').or(page.getByRole('main').getByRole('textbox')).first();
+      await field.click();
+      const before = await focused(page);
+      await page.keyboard.type('hosting', { delay: 20 });
+      await page.waitForTimeout(400);
+      const found = await focused(page);
+      if (found.tag !== 'INPUT') return `while it looks, the keyboard is on ${found.tag} "${found.name}"`;
+      if ((await page.locator('h1, [role=heading][aria-level="1"]').count()) !== 1) return 'what was found has no heading of its own';
+      const top = await standsAt(page);
+      if (top === null || top < 0 || top > HEIGHT) return `the field stands at ${top}`;
+      for (let i = 0; i < 'hosting'.length; i++) await page.keyboard.press('Backspace');
+      await page.waitForTimeout(400);
+      const after = await focused(page);
+      return after.tag === 'INPUT' && after.name === before.name ? null : `once emptied, the keyboard is on ${after.tag} "${after.name}"`;
+    },
+  },
+  {
+    name: 'contract: each date that is answered brings the next one and puts the keyboard on its title, and the last says what was kept',
+    story: 'p4-contract/noReader',
+    width: 1440,
+    run: async (page, lang) => {
+      await listen(page);
+      await page.getByRole('button', { name: pick(lang, 'Go through the dates', 'مراجعة المواعيد') }).click();
+      const panel = page.getByRole('dialog');
+      const title = () => panel.locator('h1, h2, [role=heading]').first().textContent();
+      await panel.getByRole('radio', { name: pick(lang, 'A milestone', 'مَعلَم') }).click();
+      const seen = new Set<string>();
+      for (let i = 0; i < 10; i++) {
+        const now = asWritten((await title()) ?? '');
+        if (seen.has(now)) return `"${now}" was asked twice`;
+        seen.add(now);
+        await panel.getByRole('button', { name: i ? pick(lang, 'Not one of ours', 'لا يخص المشروع') : pick(lang, 'Keep this date', 'الاحتفاظ بهذا الموعد') }).click();
+        if (i < 9) await page.waitForFunction((was) => !document.querySelector('[role=dialog]')?.textContent?.includes(was), pick(lang, `Date ${i + 1} of 10`, `الموعد ${i + 1} من 10`), { timeout: 3000 });
+        const on = await focused(page);
+        if (i < 9 && !(await panel.evaluate((el) => el.contains(document.activeElement)))) return `after the date ${i + 1} the keyboard is outside, on ${on.tag} "${on.name}"`;
+      }
+      await panel.waitFor({ state: 'detached', timeout: 3000 });
+      const told = await heard(page);
+      return told.includes(pick(lang, '1 date kept', 'حُفظ موعد واحد')) ? null : `what was kept isn’t told: ${told || 'silence'}`;
+    },
+  },
+  {
     name: 'search: what an answer says is told, and none of its buttons',
     story: 'frame/search-answer',
     width: 1440,
@@ -479,6 +548,17 @@ const seen = (page: Page) =>
     return [document.documentElement.dataset.went ?? '', document.activeElement ? says(document.activeElement) : '', document.body.innerText, ...there.map(says)].join('\n');
   });
 
+/** What a press did, in the first words that the page has more of than before and the first it has fewer of. */
+function changed(before: string, now: string): string {
+  const more = (of: string, than: string) => {
+    const left = than.split('\n');
+    return of.split('\n').find((line) => line.trim() && (left.includes(line) ? void left.splice(left.indexOf(line), 1) : true))?.trim().slice(0, 80);
+  };
+  const [came, went] = [more(now, before), more(before, now)];
+  if (before === now) return 'did nothing';
+  return [came && `brought "${came}"`, went && `took away "${went}"`].filter(Boolean).join(' and ') || 'changed the order of things';
+}
+
 /** Enter and Space on one of each kind in a story, each on a page nothing was done to yet: they do the same, and neither breaks. */
 async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Set<string>, wait = 400): Promise<string[]> {
   const faults: string[] = [];
@@ -493,14 +573,17 @@ async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Se
   try {
     for (const kind of await stand(page, null)) {
       const after: string[] = [];
+      const did: string[] = [];
       for (const key of ['Enter', 'Space']) {
         if (!(await stand(page, kind)).length) continue;
         holds.add(kind);
         const before = await seen(page);
+        const called = await page.evaluate(() => `"${(document.activeElement!.getAttribute('aria-label') ?? (document.activeElement as HTMLElement).innerText).replace(/\s+/g, ' ').slice(0, 60)}"`);
         await page.keyboard.press(key);
         await page.waitForTimeout(wait);
         const now = await seen(page);
         after.push(now);
+        did.push(`${key} on ${called} ${changed(before, now)}`);
         if (now !== before) does.add(`${key} on a ${kind}`);
         if (broke.length) faults.push(`${key} on a ${kind}: ${broke[0]}`);
         // Where the press led nowhere, the page is as it was.
@@ -509,7 +592,7 @@ async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Se
         await page.close();
         page = await fresh();
       }
-      if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things`);
+      if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things: ${did.join('; ')}`);
     }
   } finally {
     await page.close();

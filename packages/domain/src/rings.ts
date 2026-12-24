@@ -173,8 +173,8 @@ export interface RingRecords {
   payments: readonly { id: string; label: string; amountMinor: bigint; dueOn: string; paid: boolean }[];
   /** Report rules: how many are confirmed, and the reports due and not sent. */
   reports: { rules: number; late: readonly { id: string; name: string; due: string }[] };
-  /** Commitments owed to the client: whether each is late, and why it is late or at risk. */
-  owedToClient: readonly { taskId: string; name: string; late: boolean; reasons: readonly RiskReason[] }[];
+  /** Commitments owed to the client: whether each is late, why it is late or at risk, and when it is due, with the contract's second date while neither is settled. */
+  owedToClient: readonly { taskId: string; name: string; late: boolean; due: string; otherDue: string | null; reasons: readonly RiskReason[] }[];
   /** Communication items confirmed, and the parties none of them reaches. */
   communication: { items: number; unreached: readonly { id: string; name: string }[] };
   /**
@@ -205,7 +205,7 @@ function check(key: RingCheckKey, items: RingItem[] | null, when: 'attention' | 
   return { key, state: items.length > 0 ? when : 'fine', count: items.length, items };
 }
 
-/** The same for work that is late or at risk: red when any is late, else amber. The late work comes first, and its reason counts the two apart (`checkReason`). */
+/** The same for work that is late or at risk: red when any is late, else amber. The late work comes first, and its words count the two apart. */
 function troubleCheck(key: RingCheckKey, items: RingItem[] | null): RingCheck {
   const sorted = items && [...items.filter((i) => i.late).sort(byDate), ...items.filter((i) => !i.late)];
   return check(key, sorted, sorted?.some((i) => i.late) ? 'late' : 'attention');
@@ -215,6 +215,9 @@ function countCheck(key: RingCheckKey, count: number | null, when: 'attention' |
   if (count === null) return { key, state: 'no_data', count: 0, items: [] };
   return { key, state: count > 0 ? when : 'fine', count, items: [] };
 }
+
+/** Work past its due date, with that date. */
+const pastDue = ({ due, otherDue }: { due: string; otherDue: string | null }) => ({ late: true as const, date: due, other: otherDue ? { date: otherDue, source: null } : null });
 
 const byDate = (a: RingItem, b: RingItem) => (a.date ?? '').localeCompare(b.date ?? '') || a.name.localeCompare(b.name);
 
@@ -260,7 +263,7 @@ export function scheduleChecks(r: RingRecords): RingCheck[] {
       kind: 'task',
       id: c.taskId,
       name: c.name,
-      ...(c.late ? { late: true as const, date: c.due, other: c.otherDue ? { date: c.otherDue, source: null } : null } : {}),
+      ...(c.late ? pastDue(c) : {}),
       owners: c.owners.filter((o) => o.confidence !== null && LOW.includes(o.confidence) && o.on !== null).map((o) => ({ name: o.name, confidence: o.confidence!, on: o.on! })),
     }));
   const anyCheckin = onPath.some((c) => c.owners.some((o) => o.confidence !== null));
@@ -297,7 +300,7 @@ export function financeChecks(r: RingRecords): RingCheck[] {
 
 export function stakeholderChecks(r: RingRecords): RingCheck[] {
   const late = r.reports.late.map((x): RingItem => ({ kind: 'report', id: x.id, name: x.name, date: x.due })).sort(byDate);
-  const owed = r.owedToClient.filter((c) => c.reasons.length > 0).map((c): RingItem => ({ kind: 'task', id: c.taskId, name: c.name, ...(c.late ? { late: true as const } : {}), reasons: [...c.reasons] }));
+  const owed = r.owedToClient.filter((c) => c.reasons.length > 0).map((c): RingItem => ({ kind: 'task', id: c.taskId, name: c.name, ...(c.late ? pastDue(c) : {}), reasons: [...c.reasons] }));
   const unreached = r.communication.unreached.map((p): RingItem => ({ kind: 'party', id: p.id, name: p.name }));
   return [
     check('reports_late', r.reports.rules === 0 ? null : late, 'late'),
@@ -369,6 +372,12 @@ export function healthRings(records: RingRecords): Ring[] {
     };
   });
 }
+
+/** The weeks the resources ring looks over: this one and the next. */
+export const LOAD_WEEKS = 2;
+
+/** Whether somebody has more work than days in the weeks the ring looks over, from their weeks in order. */
+export const overCapacity = (weeks: readonly { assignedDays: number; capacityDays: number }[]): boolean => weeks.slice(0, LOAD_WEEKS).some((week) => week.assignedDays > week.capacityDays);
 
 /** How many rings need attention: Report's "Show more" line for Health. */
 export function ringsNeedingAttention(rings: readonly Ring[]): number {

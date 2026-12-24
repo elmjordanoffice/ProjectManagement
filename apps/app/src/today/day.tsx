@@ -5,6 +5,7 @@ import type { Matter } from '@almodeer/domain';
 import { useLook, type Headline, type Press } from '../kit';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useReadableContract } from '../screens/hooks';
+import { useDid } from '../state/history';
 import { useSession } from '../state/session';
 import { useClientLetter, type Letter } from './letter';
 import { useVisit, type Visit } from './visit';
@@ -16,7 +17,7 @@ import type { Opens } from './manager/rows';
 import { matterSays } from './says';
 
 /** What opens over the page. One at a time. */
-export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | { value: string } | { ask: string };
+export type Over = 'chain' | 'moves' | 'message' | 'people' | 'since' | 'meeting' | 'standup' | 'accept' | 'dates' | 'ends' | 'know' | 'coming' | 'spare' | 'private' | { value: string } | { ask: string } | { write: string };
 
 export interface DayPage {
   projectId: string;
@@ -42,6 +43,9 @@ export interface DayPage {
   /** The unfinished work and where it would go. Once it was moved there is nothing left to show, so what the move showed is kept. */
   moves: { of: MovePreview; drawn: Moves } | null;
   keepMoves: (moved: MovePreview | null) => void;
+  /** Of the questions asked one at a time, the one the reader chose. */
+  picked: string | null;
+  pick: (key: string) => void;
   openTask: (taskId: string) => Press;
   go: (opens: Opens) => Press;
   over: Over | null;
@@ -67,7 +71,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
   const sheet = useTaskSheet();
   const { project, today, role, matters } = day.list!;
   const acts = useDayActs(project.id, today);
-  const here = useVisit(matters ?? NONE);
+  const here = useVisit(matters ?? NONE, useDid());
   const visit = elsewhere ?? here;
   const [over, setOver] = useState<Over | null>(null);
   // It opens once for each time it is asked for, so the same address opens it again.
@@ -77,6 +81,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
     router.setParams({ people: undefined, accept: undefined, brief: undefined, moves: undefined });
   }, [asked, router]);
   const [moved, keepMoves] = useState<MovePreview | null>(null);
+  const [picked, pick] = useState<string | null>(null);
   const say = useMemo(() => dayWords(locale, today), [locale, today]);
   const openTask = (taskId: string): Press => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined) });
   const goTo = (href: string): Press => {
@@ -90,7 +95,9 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
   };
   const work = day.work.data;
   const from = work ? { list: work, length: day.lengthOf, me: me.user.name, open: openTask } : null;
-  const preview = moved ?? day.moves.data;
+  // Work that was moved is drawn as it moved, until it is put back.
+  const replan = visit.shown.find((matter) => matter.kind === 'replan');
+  const preview = (replan && (visit.of(replan.key).busy || visit.settled(replan.key)) ? moved : null) ?? day.moves.data;
   const asking = visit.shown.find((matter) => matter.kind === 'questions');
   const language = useReadableContract()?.language ?? locale;
   const theirs = useMemo(() => dayWords(language, today), [language, today]);
@@ -123,6 +130,8 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
     from,
     moves: preview && from ? { of: preview, drawn: movesOf(preview, from) } : null,
     keepMoves,
+    picked,
+    pick,
     openTask,
     go: (opens) => ('task' in opens ? openTask(opens.task) : goTo(opens.href)),
     over,

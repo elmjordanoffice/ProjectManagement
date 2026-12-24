@@ -1,7 +1,9 @@
+import { sprintPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 import { DEMO_DAY, FLOW_ITEMS, FLOW_MOVES, JABAL_SAHR, makeJabalSahr, moveItem } from './jabal-sahr';
+import { spaced } from './agile-pages';
 import { onProject } from './new-projects';
 import { moveDay } from './wadi-ghaim';
 
@@ -9,7 +11,7 @@ import { moveDay } from './wadi-ghaim';
  * Step 3f-b's journeys of continuous flow (docs/delivery-and-agile.md section 22.3), on Jabal Sahr
  * clinics booking, step 3c's fixture project, made afresh on 10 March 2027:
  *
- * - F16: Layla converts Jabal Sahr to Continuous flow from Project settings → How the work runs. The
+ * - F16: Layla converts Jabal Sahr to Continuous flow from the project's Settings → Way of working. The
  *   preview lists its two tasks becoming items and its two milestones staying; Run → Flow shows the
  *   board, and Flow over time says it shows once five working days hold a move.
  * - F17: with the database clock moved over six working days while Layla moves items, Flow over time
@@ -45,8 +47,8 @@ test.beforeAll(async ({ browser }) => {
 
 test('F16: Layla converts Jabal Sahr to Continuous flow, and Run → Flow shows the board', async ({ browser }) => {
   const page = await open(browser, 'layla', '/settings/project');
-  await page.getByTestId('convert-open').click();
-  const sheet = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Change: Way of working' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Way of working' });
   await sheet.getByRole('radio', { name: /^Continuous flow/ }).check();
   const preview = sheet.getByTestId('convert-preview');
   await expect(preview).toBeVisible();
@@ -55,17 +57,17 @@ test('F16: Layla converts Jabal Sahr to Continuous flow, and Run → Flow shows 
   await expect(preview.getByText('2 milestones at the top stay where they are.')).toBeVisible();
   await expect(sheet.getByTestId('convert-summary')).toHaveText('2 rows of the plan change. Nothing is deleted.');
   await expectAccessible(page);
-  await sheet.getByTestId('convert-confirm').click();
+  await sheet.getByRole('button', { name: 'Change to Continuous flow' }).click();
   // The conversion is listed for the managers.
   await expect(page.getByText(/Step by step to Continuous flow/)).toBeVisible();
 
   await page.goto('/run/flow');
-  await expect(page.getByTestId('flow-sentence')).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Board', exact: true })).toBeChecked();
   for (const name of ['Load the clinic list', 'Open booking to patients']) await expect(page.getByText(name).first()).toBeVisible();
   await expectAccessible(page);
 
   await page.goto('/run/flow?view=over-time');
-  await expect(page.getByTestId('flow-over-time-title')).toHaveText('Flow over time shows once five working days hold a move.');
+  await expect(page.getByRole('heading', { level: 2, name: spaced('Flow over time shows once five working days hold a move.') })).toBeVisible();
   await page.context().close();
 });
 
@@ -82,27 +84,50 @@ test('F17: over six working days of moves, Flow over time draws, Item age lists 
   }
   await setup.context().close();
 
-  const page = await open(browser, 'layla', '/run/flow?view=over-time');
-  await expect(page.getByTestId('flow-over-time-title')).toHaveText(/has grown from \d+ to \d+ items? in two weeks\.$/);
-  await expect(page.getByRole('img', { name: /^.+ has grown from/ })).toBeVisible();
+  // What nobody has yet is an empty circle, and pressing it gives the item to someone.
+  const page = await open(browser, 'layla', '/run/flow');
+  await page.getByRole('button', { name: 'Give to someone: Book a slot', exact: true }).click();
+  const give = page.getByRole('dialog', { name: 'Give this to someone' });
+  await give.getByRole('radio', { name: new RegExp(`^${USERS.layla.name}`) }).click();
+  await give.getByRole('button', { name: /^Give to / }).click();
+  await expect(give).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Give to someone: Book a slot', exact: true })).toHaveCount(0);
+
+  // What is finished waits for a product owner: where the board says there is none, the project manager names one, and can take it back.
+  const main = page.getByRole('main');
+  await expect(main.getByText('1 waits to be accepted')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Accept or return', exact: true })).toBeVisible();
+  await main.getByRole('button', { name: 'Name the product owner', exact: true }).click();
+  const naming = page.getByRole('dialog', { name: 'Name the product owner' });
+  await naming.getByRole('radio', { name: USERS.layla.name, exact: true }).click();
+  await naming.getByRole('button', { name: `Name ${USERS.layla.name.split(' ')[0]!}`, exact: true }).click();
+  await expect(naming).toBeHidden();
+  await expect(main.getByText('You are the product owner')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Name the product owner', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect(main.getByText('No product owner is named yet')).toBeVisible();
+
+  await page.goto('/run/flow?view=over-time');
+  await expect(page.getByRole('heading', { level: 2, name: 'What each column held, day by day' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^In the last .+On the last day: .*In progress \d/ })).toBeVisible();
   await expectAccessible(page);
 
   await page.goto('/run/flow?view=age');
-  const age = page.getByTestId('item-age');
-  await expect(page.getByTestId('item-age-title')).toHaveText(/ has been in progress for .+, the longest\.$/);
+  const age = page.getByRole('main');
+  await expect(page.getByRole('list', { name: 'In progress, the longest first' }).getByRole('listitem').first()).toContainText(/\d\sworking days/);
   // Every item in progress, by item and never by person.
   for (const name of ['Load the clinic list', 'List the doctors', 'Book a slot', 'Cancel a slot']) await expect(page.getByRole('button', { name: new RegExp(name) }).first()).toBeVisible();
   await expect(age.getByText(USERS.layla.name)).toHaveCount(0);
   await expectAccessible(page);
 
-  await page.goto('/report/health');
-  await expect(page.getByTestId('release-1-title')).toHaveText(/^Too early to forecast/);
+  await page.goto('/report/health?ring=schedule');
+  await expect(page.getByTestId('health-releases')).toContainText('Too early for a likely date');
   await page.context().close();
 });
 
 test('Run → Flow on a phone, in Arabic and dark, and what the sponsor is offered', async ({ browser }) => {
   const phone = await open(browser, 'layla', '/run/flow?view=age', { phone: true, look: ['ar', 'dark'] });
-  await expect(phone.getByTestId('item-age-title')).toBeVisible();
+  await expect(phone.getByRole('list', { name: sprintPageWords('ar', '2027-03-10').board.inProgress })).toBeVisible();
   const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await expectAccessible(phone);
@@ -110,8 +135,11 @@ test('Run → Flow on a phone, in Arabic and dark, and what the sponsor is offer
 
   // The sponsor reads the board and the charts, with no stand-up and no retrospective (section 3.4).
   const omar = await open(browser, 'omar', '/run/flow');
-  await expect(omar.getByTestId('flow-sentence')).toBeVisible();
-  await expect(omar.getByText('Today’s stand-up')).toHaveCount(0);
+  const views = omar.getByRole('radiogroup', { name: 'How to see it' });
+  await expect(views.getByRole('radio', { name: 'Over time', exact: true })).toBeVisible();
+  await expect(views.getByRole('radio', { name: 'Stand-up' })).toHaveCount(0);
+  const more = omar.getByRole('main').getByRole('button', { name: 'More', exact: true });
+  if (await more.count()) await more.click();
   await expect(omar.getByText('Retrospectives', { exact: true })).toHaveCount(0);
   await omar.context().close();
 });

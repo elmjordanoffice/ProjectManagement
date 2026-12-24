@@ -5,9 +5,10 @@
 import { useEffect, type ComponentRef, type RefObject } from 'react';
 import { View, type ScrollView, type ViewStyle } from 'react-native';
 import { Ground } from '../kit';
-import { useLongWait, Waited } from '../kit/longWait';
+import { useLongWait } from '../kit/longWait';
 import { useWayBack } from '../kit/parts/wayBack';
 import { PageSkeleton } from '../ui';
+import { PartComing } from './Missing';
 
 export function Coming({ over, of, room, onBack }: {
   /** The page before. */
@@ -35,9 +36,9 @@ export function Coming({ over, of, room, onBack }: {
   return (
     <Ground of={of} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
       <View style={room}>
-        <Waited.Provider value>
+        <PartComing>
           <PageSkeleton rows={3} />
-        </Waited.Provider>
+        </PartComing>
       </View>
     </Ground>
   );

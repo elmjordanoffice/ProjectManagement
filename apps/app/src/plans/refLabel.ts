@@ -28,3 +28,13 @@ export function refLabel(locale: Locale, m: Messages, label: string): string {
   }
   return label;
 }
+
+/** The clause that a stored label names, and its document where that isn't the contract itself. Null for a label that names no clause. */
+export function clauseIn(label: string): { clause: string; title: string | null } | null {
+  for (const { key, pattern } of PATTERNS) {
+    if (key !== 'clause' && key !== 'documentClause') continue;
+    const parts = pattern.exec(label)?.groups;
+    if (parts?.ref) return { clause: parts.ref, title: parts.title ?? null };
+  }
+  return null;
+}

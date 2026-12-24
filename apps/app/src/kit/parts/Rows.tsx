@@ -174,8 +174,8 @@ const COLUMN_OF_TWO = { en: 108, ar: 124 };
 export function DatedRow({ when, today, two = false, who = [], name, note, acts, end, open, caret = false, here = false, landing }: DatedRowProps) {
   const { c, locale, layout, scale } = useLook();
   const stacked = useStacked();
-  const day = columnDate(locale, today, { on: when.on, ...(when.or ? { or: when.or } : {}) });
-  const wide = two || !!when.or || when.on.slice(0, 4) !== today.slice(0, 4);
+  const day = when ? columnDate(locale, today, { on: when.on, ...(when.or ? { or: when.or } : {}) }) : partsWords(locale).noDate;
+  const wide = two || !!when?.or || (when?.on ?? today).slice(0, 4) !== today.slice(0, 4);
   const column = (wide ? COLUMN_OF_TWO[locale] : COLUMN[locale][layout === 'phone' ? 'phone' : 'other']) * scale;
   const facts = [who.length ? rowPeople(locale, who.map((person) => person.name)) : null, note].filter((fact) => fact !== null && fact !== undefined && fact !== '');
   return (

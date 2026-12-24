@@ -192,7 +192,7 @@ const WRITES = new Set([
   // Step 3f-b: converting the project, and the stand-up of continuous flow.
   'convert_approach', 'answer_flow_standup',
   // Step 3h-b: who may learn from a lesson, and the answers to a lesson offered (each refuses the sponsor).
-  'set_lesson_scope', 'answer_lesson_offer', 'lesson_to_risk', 'check_lesson_offer',
+  'set_lesson_scope', 'answer_lesson_offer', 'take_back_lesson_answer', 'lesson_to_risk', 'check_lesson_offer', 'put_back_draft',
   // Step 3h-b: the sweep deleting Ask's questions past their seven days (it refuses anyone signed in).
   'expire_questions',
   // Step 3h-a: the archive's files, its export, archiving, restoring, keeping and deleting, and the read-only guard's own grant.
@@ -209,7 +209,7 @@ const WRITES = new Set([
   // Phase 4b: answering Not heard yet and asking for word (each refuses all but the managers), and the private review's
   // own saving and deleting, which touch only the caller's own reviews, and the names a review cannot hold, asked by
   // the project manager alone (it refuses the sponsor).
-  'answer_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review', 'review_names_someone',
+  'answer_not_heard', 'take_back_not_heard', 'ask_for_word', 'save_private_review', 'delete_private_review', 'review_names_someone',
   // Phase 5c: recording a project's portfolio figures, its managers' alone (it refuses the sponsor).
   'record_portfolio_figures',
   // Phase 5b: how a benefit is measured (the managers'), and its values, imports and verdicts: the sponsor writes only those of
@@ -330,6 +330,7 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     report_comment_readers: each('select * from app.report_comment_readers($1, $2)', reports, [project]),
     report_share_refusals: each('select * from app.report_share_refusals($1)', reports),
     report_by_link: one('select * from app.report_by_link($1)', [REPORTS.token]),
+    report_file_by_link: one('select * from app.report_file_by_link($1)', [REPORTS.token]),
     report_rules_to_sweep: one('select * from app.report_rules_to_sweep()'),
     manages_any_project: one('select app.manages_any_project() as r'),
     valid_recipients: one(`select app.valid_recipients('[{"name": "Omar Saleh", "party": "Sarab Systems"}]') as r`),
@@ -441,6 +442,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     pack_by_link: one('select * from app.pack_by_link($1)', [REPORTS.token]),
     pack_item_by_link: one('select * from app.pack_item_by_link($1, $2)', [REPORTS.token, project]),
     pack_document_by_link: one('select * from app.pack_document_by_link($1)', [REPORTS.token]),
+    pack_link_holds: one('select * from app.pack_link_holds($1)', [REPORTS.token]),
+    pack_approval: each('select * from app.pack_approval($1)', reports),
     // Step 3g-a: the team channel is not the sponsor's: a no each, no name of who reads it, and nothing found in it.
     reads_team_channel: one('select app.reads_team_channel($1) as r', [project]),
     reads_channel: one('select app.reads_channel($1) as r', [TALK.channel]),

@@ -9,6 +9,7 @@ import { orgProcedure, router } from '../trpc';
 import { signFileLink } from '../files';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
+import { agreedFinishOf, agreeFinish } from '../projects/agreedFinish';
 import { keyDeliveredJson } from '../status/doneDays';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -91,6 +92,9 @@ export const projectsRouter = router({
         // a vendor or the organisation's leaders), and while it is delivered and waits for its party, that day and whom it
         // waits for: null when it is not theirs to read, which is not "not done".
         keyDate: r.key_date,
+        // The change of the contract's date both sides agreed to, which the date rests on now, with the contract's own date
+        // beside it: for those who read its decision.
+        agreedFinish: await agreedFinishOf(tx, input.projectId, r.finishes_on),
         // The project row's version, which a change to its details is made against.
         version: r.version,
         // The project's own date, in its time zone: the same day the plan judges progress against.
@@ -134,6 +138,23 @@ export const projectsRouter = router({
         return { version };
       }),
     ),
+
+  /**
+   * Records a change of the contract's finish date that both sides agreed to: a decision with who agreed for the client and
+   * what was agreed, after which the project and its key milestone work to the date agreed and the contract's own date is
+   * kept beside it. The project manager only.
+   */
+  agreeFinish: orgProcedure
+    .input(
+      projectInput.extend({
+        version: z.number().int(),
+        finishesOn: z.iso.date(),
+        agreedBy: z.union([z.strictObject({ personId: z.uuid() }), z.strictObject({ name: z.string().trim().min(1).max(200) })]),
+        said: z.string().trim().min(1).max(2000),
+        language: z.enum(['en', 'ar']),
+      }),
+    )
+    .mutation(({ ctx, input }) => ctx.run((tx) => agreeFinish(tx, { orgId: ctx.orgId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY }, input))),
 
   /**
    * Saves the project's outline as one of the organisation's templates (docs/delivery-and-agile.md

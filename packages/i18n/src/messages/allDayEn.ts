@@ -17,6 +17,7 @@ export const allDayEn = {
   lateBy: '{name}, {late}',
   due: { on: 'Due {date}', or: 'Due {date} or {other}' },
   more: plural({ one: 'and 1 more', other: 'and {count} more' }),
+  moreThings: plural({ one: '1 more', other: '{count} more' }),
   /** Which question is asked before the others. */
   first: 'First: {question}',
   askedBy: { today: '{name} asked today', on: '{name} asked on {date}' },
@@ -54,7 +55,6 @@ export const allDayEn = {
     word: { since: 'Nothing since {date}', never: 'Nothing heard yet' },
     reply: 'Sent {date}, no answer yet',
     look: 'Not looked at again yet',
-    more: plural({ one: 'One more', other: '{count} more' }),
   },
   lesson: {
     title: 'From an earlier project',

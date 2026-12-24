@@ -17,8 +17,6 @@ export { assignLanes, dayWindow, groupByDay, layoutTimeBlocks } from './timeBloc
 export type { DayWindow, PlacedBlock, TimeBlocksLayout, TimeEvent } from './timeBlocks';
 export { chainLevels, layoutChain, longestChain } from './chain';
 export type { ChainLayout, ChainLinkInput, PlacedChainLink, PlacedChainNode } from './chain';
-export { layoutLifecycle, stageStates } from './lifecycle';
-export type { LifecycleLayout, LifecycleStage, StageState } from './lifecycle';
 export { foldLevel, layoutRiskMap, listBeside, riskGridFor, spreadMarkers } from './riskMap';
 export type { RiskCell, RiskInput, RiskMapLayout, RiskMarker, RiskScale } from './riskMap';
 export { layoutPeople, orderPeople } from './people';
@@ -60,9 +58,5 @@ export { FLOW_HEIGHTS, FLOW_WEEKS, flowRoles, layoutFlowOverTime, layoutItemAge 
 export type { FlowOverTimeInput, FlowOverTimeLayout, ItemAgeInput, ItemAgeLayout } from './flow';
 export { flowDaysShown, flowOverTimeSvg, itemAgeSvg } from './svgFlow';
 export type { FlowOverTimeWords, ItemAgeWords } from './svgFlow';
-export { layoutFinishBars, layoutFinishRows } from './finishRows';
-export type { FinishBarLayout, FinishRowInput, FinishRowLayout, FinishRowsLayout, FinishState } from './finishRows';
-export { BENEFIT_TRACK, BENEFIT_VALUES_HEIGHT, labelAt, layoutBenefitTrack, layoutBenefitValues, placeLabel, trackPosition, VALUE_DOT } from './benefits';
-export type { BenefitPointInput, BenefitTrackInput, BenefitTrackLayout, BenefitValuesInput, BenefitValuesLayout, LabelBox, PlacedBenefitPoint } from './benefits';
 export * from './draw';
 export * from './draw/tile';

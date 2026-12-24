@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc, leads, darkTile } from './helpers';
 import { chosenBar, closePanel, fact, line, openMore, panelOf, show, shownBy, told, unfold } from './plan-pages';
 
 /**
@@ -127,8 +127,17 @@ test.describe('on a phone', () => {
     // Who has it and how it stands come first, then the one thing to do, then how much is done.
     await expect(panel.getByRole('button', { name: `${USERS.yousef.name}. Press to change who does it` })).toBeInViewport();
     await expect(panel.getByText(/^24\sdays\slate$/).first()).toBeInViewport();
-    await expect(panel.getByRole('button', { name: 'Ask for a date' })).toBeInViewport();
-    await expect(panel.getByRole('group', { name: 'How much of it is done' })).toBeInViewport();
+    // An earlier journey gives Yousef's day: then it is taken into the plan, where without one he is asked for it.
+    await expect(panel.getByRole('button', { name: /^(Ask for a date|Use 21\sMar in the plan)$/ })).toBeInViewport();
+    // A day that was given brings what it moves with it: that is in sight as the panel opens, and how much is done comes after it.
+    const howMuch = panel.getByRole('group', { name: 'How much of it is done' });
+    const moves = panel.getByText('Then, by the Schedule');
+    if (await panel.getByRole('button', { name: /^Use 21\sMar in the plan$/ }).isVisible()) {
+      await expect(moves).toBeInViewport();
+      expect((await howMuch.boundingBox())!.y).toBeGreaterThan((await moves.boundingBox())!.y);
+      await howMuch.scrollIntoViewIfNeeded();
+    }
+    await expect(howMuch).toBeInViewport();
     // The comment box stays at the foot of the panel.
     await expect(panel.getByRole('combobox', { name: 'Write a comment' })).toBeInViewport();
 
@@ -275,25 +284,25 @@ test.describe('on an upright tablet', () => {
     await expect(line(page, SDD)).toBeVisible();
   });
 
-  test('Today draws each late task with how late it is beside it, and what waits for them in one row under them', async ({ page }) => {
+  test('Today draws each late task with how late it is beside it, and says under them what waits for them', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/today');
-    await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+    await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
     const main = page.getByRole('main');
     const boxOf = async (words: string) => (await main.getByText(words, { exact: true }).first().boundingBox())!;
     for (const [task, late] of [
       [SDD, '24 days late'],
       ['UX design and clickable prototype', '28 days late'],
     ] as const) {
-      const row = (await main.getByRole('button', { name: new RegExp(`^${task}, `) }).first().boundingBox())!;
+      const row = (await main.getByRole('button', { name: new RegExp(`^${task} `) }).first().boundingBox())!;
       const [name, days] = [await boxOf(task), await boxOf(late)];
       expect(days.x, late).toBeGreaterThan(name.x + name.width);
       for (const box of [name, days]) expect(box.y >= row.y && box.y + box.height <= row.y + row.height, task).toBe(true);
     }
-    const [review, accepted, more] = [await boxOf('Client review of the design'), await boxOf('Solution design accepted'), await boxOf('15 more')];
-    expect(Math.abs(review.y - accepted.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(accepted.y - more.y)).toBeLessThanOrEqual(1);
-    expect(more.x).toBeGreaterThan(accepted.x + accepted.width);
-    expect(more.x + more.width).toBeLessThanOrEqual(UPRIGHT_TABLET.width);
+    const waits = (await darkTile(page).getByText(/^Waiting behind them: Client review of the design, Solution design accepted and \d+ more\.$/).boundingBox())!;
+    const last = await boxOf('UX design and clickable prototype');
+    expect(waits.y).toBeGreaterThan(last.y + last.height);
+    expect(waits.x).toBeGreaterThanOrEqual(0);
+    expect(waits.x + waits.width).toBeLessThanOrEqual(UPRIGHT_TABLET.width);
   });
 
   test('a meeting’s day is the next working day until another is typed, which is said back with its weekday and whether it has a brief', async ({ page }) => {

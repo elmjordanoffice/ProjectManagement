@@ -1,46 +1,43 @@
-import { View } from 'react-native';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { space } from '@almodeer/tokens';
-import { saveErrorText } from '../lib/readErrorText';
-import { useTRPC } from '../lib/trpc';
+import { useQueryClient } from '@tanstack/react-query';
+import { settingsPageWords } from '@almodeer/i18n';
+import { Toggle, useLook } from '../kit';
+import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useSession } from '../state/session';
-import { useTheme } from '../theme/ThemeProvider';
-import { Switch, useToast } from '../ui';
-import { SettingsCard } from './parts';
+import { Section } from './Section';
+import { useKeeping } from './useKeeping';
 
-/** When the phone vibrates, and the switch that stops it. The switch moves in the press; a refusal puts it back and says why. */
+/** Whether the phone answers a hand with a light tap, in the apps for iPhone and Android. The switch moves in the press; a refusal puts it back and says why. */
 export function Vibration() {
-  const t = useTheme();
-  const w = t.m.feel;
+  const { locale } = useLook();
+  const { phone: w } = settingsPageWords(locale);
+  const { vibration } = useSession().me.user;
   const trpc = useTRPC();
   const qc = useQueryClient();
-  const toast = useToast();
-  const { vibration } = useSession().me.user;
+  const client = useTRPCClient();
+  const { keep, under } = useKeeping<'vibration'>();
   const own = trpc.me.get.queryOptions().queryKey;
   const put = (on: boolean) => qc.setQueryData(own, (me) => me && { ...me, user: { ...me.user, vibration: on } });
-  const save = useMutation(
-    trpc.me.updatePreferences.mutationOptions({
-      meta: { saysWhy: true },
-      onError: (error, { vibration: on }) => {
-        put(!on);
-        toast.error(saveErrorText(t, error));
-      },
-      onSettled: () => qc.invalidateQueries({ queryKey: own }),
-    }),
-  );
+  const set = async (on: boolean) => {
+    put(on);
+    try {
+      await client.me.updatePreferences.mutate({ vibration: on });
+    } catch (error) {
+      put(!on);
+      throw error;
+    }
+  };
   return (
-    <SettingsCard title={w.vibration} body={w.vibrationBody}>
-      {/* Its words begin where those above them do; what a pointer lights goes past them. */}
-      <View style={{ marginHorizontal: -space[3] }}>
-        <Switch
-          label={w.vibrationSwitch}
-          value={vibration}
-          onChange={(on) => {
-            put(on);
-            save.mutate({ vibration: on });
-          }}
-        />
-      </View>
-    </SettingsCard>
+    <Section name={w.title}>
+      <Toggle
+        label={w.vibration}
+        note={w.vibrationIs}
+        on={vibration}
+        onChange={(on) => {
+          put(on);
+          keep('vibration', w.vibration, () => set(on), () => set(!on));
+        }}
+      />
+      {under('vibration')}
+    </Section>
   );
 }

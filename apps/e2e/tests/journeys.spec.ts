@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, mainNav, openSpace, searchField, setLanguage, signInAs, todayLink, trpc, projectButton, expectPage } from './helpers';
+import { DEMO, USERS, expectPage, heading, leads, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, tile, todayLink, trpc } from './helpers';
 import { line } from './plan-pages';
 
 /**
@@ -12,8 +12,11 @@ import { line } from './plan-pages';
 test('signs in from the sign-in screen: a manager lands on Today', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in/);
-  await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
-  await page.getByRole('button', { name: new RegExp(`^${USERS.layla.name}`) }).click();
+  await expect(page).toHaveTitle('Sign in to Almodeer');
+  await expect(page.getByRole('heading', { level: 1, name: 'Every project needs a manager' })).toBeVisible();
+  // The people of the demo organisation stand folded: they are for those who build the app.
+  await page.getByRole('button', { name: 'Development sign-in' }).click();
+  await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
   await expectPage(page, 'Today');
   await expect(page).toHaveURL(/\/today/);
   await expect(todayLink(mainNav(page))).toHaveAttribute('aria-current', 'page');
@@ -22,15 +25,15 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName('Qamar patient portal, 31 Aug in the contract, 8 Dec at the pace so far');
   await expect(page.getByText('Your role: Project manager')).toHaveCount(0);
   // The page is headed by the one thing that matters most, delivery before setup (UX-10): Layla's own contract milestone waits
-  // for two late pieces, so it is those two, each with who owns it, how far it is and how late, and what waits behind them.
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  // for two late pieces, so it is those two, each with who owns it and how late it is, and what waits behind them.
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
-  await expect(main.getByRole('button', { name: /^Write the solution design document, Yousef Karim, .+, 24 days late, due 14 February$/ })).toBeVisible();
-  await expect(main.getByRole('button', { name: /^UX design and clickable prototype, Dana Yassin, .+, 28 days late, due 10 February$/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Write the solution design document\s*Yousef Karim\s*24\sdays\slate$/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^UX design and clickable prototype\s*Dana Yassin\s*28\sdays\slate$/ })).toBeVisible();
   // It asks whoever hasn't said when: both, or one of them where an earlier journey gave the other's day.
   await expect(main.getByRole('button', { name: /^Ask (both|Yousef|Dana) for a date$/ })).toBeVisible();
-  // Everything that waits can be read as a list, from the drawing itself.
-  await main.getByRole('button', { name: 'Show as a list', exact: true }).click();
+  // Everything that waits can be read as a list, from the tile itself.
+  await main.getByRole('button', { name: 'See what waits', exact: true }).click();
   const list = page.getByRole('dialog');
   await expect(list.getByText('Client review of the design', { exact: true }).first()).toBeVisible();
   await page.keyboard.press('Escape');
@@ -78,10 +81,27 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   }
 });
 
-test('says plainly when Google or Microsoft sign-in is not set up', async ({ page }) => {
+test('a link opened by somebody who isn’t signed in leads to its page after they are', async ({ page }) => {
+  await page.goto('/plan/schedule?filter=late');
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
+  await page.getByRole('button', { name: 'Development sign-in' }).click();
+  await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
+  await expectPage(page, 'Schedule');
+  await expect(page).toHaveURL(/\/plan\/schedule\?filter=late$/);
+});
+
+test('says plainly when signing in with a work account is not set up, and offers no button for it', async ({ page }) => {
   await page.goto('/sign-in');
-  await page.getByRole('button', { name: 'Continue with Google' }).click();
-  await expect(page.getByRole('alert')).toHaveText(/Google sign-in isn’t set up on this server yet/);
+  await expect(page.getByText('Signing in with a work account isn’t set up on this server yet.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Continue with/ })).toHaveCount(0);
+});
+
+test('says why no account was opened, in the person’s language', async ({ page }) => {
+  await page.goto('/sign-in?error=not_invited&error_description=not_invited');
+  const why = page.getByRole('alert');
+  await expect(why).toHaveText(/^Almodeer is open to invited people here/);
+  await page.getByRole('button', { name: 'العربية', exact: true }).click();
+  await expect(why).toHaveText(/^الدخول إلى «المدير» هنا بدعوة/);
 });
 
 test('switches language and appearance in Settings, and remembers both on the account', async ({ page, browser }) => {
@@ -116,41 +136,42 @@ test('switches language and appearance in Settings, and remembers both on the ac
 
 test('shows the stages: current stage, the monitoring band and what should be ready', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/report/stages');
-  await expect(heading(page, 'Stages')).toBeVisible();
-  // The lifecycle track, titled with where the project is, has each stage's readiness beside it, and its stages open their own lists.
-  await expect(page.getByRole('heading', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Starting up: Now, \d+ of \d+ ready$/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('The contract read and understood')).toBeVisible();
-  // Almodeer's own note on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
-  const note = page.getByText(/^Almodeer checks the items it can see in the project/).locator('..');
-  await expect(note.locator('svg')).toHaveCount(1);
-  await expect(note.locator('svg [fill="#FF5F1A"]')).toHaveCount(0);
-  // An item not ready yet links to the page that clears it (UX-25).
-  await page.getByRole('button', { name: 'Open the documents' }).first().click();
-  await expect(heading(page, 'Documents')).toBeVisible();
+  await expectPage(page, 'Stages');
+  // The way from start to close says where the project is and what is ready at each stage, and each other stage opens a page of its own checks.
+  const path = page.getByRole('group', { name: 'The project’s stages' });
+  await expect(page.getByText(/Management\s+stage:\s+Starting\s+up$/)).toBeVisible();
+  await expect(path.getByRole('img', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
+  // The first check still open stands on the page's own tile as what there is to do, with the same way to say it isn't needed as every other.
+  await expect(page.getByRole('heading', { level: 2, name: 'Finish reading the contract and review its facts' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Not needed here: The contract read and understood', exact: true })).toBeVisible();
+  // Almodeer's own line on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
+  const note = page.getByText(/^Almodeer\s+checks\s+what\s+it\s+can\s+see/);
+  await expect(note).toBeVisible();
+  await expect(note.locator('..').locator('svg')).toHaveCount(0);
+  // A check still open leads to the page that settles it (UX-25).
+  await page.getByRole('link', { name: /^Open Documents, for: / }).first().click();
+  await expectPage(page, 'Documents');
   await page.goBack();
-  await page.getByRole('button', { name: /^Planning: Ahead/ }).click();
-  await expect(page.getByRole('button', { name: /^Planning: Ahead/ })).toHaveAttribute('aria-pressed', 'true');
+  await path.getByRole('link', { name: /^Planning, / }).click();
+  await expectPage(page, 'Stages, Planning');
   await expect(page.getByText('Acceptance criteria for every deliverable')).toBeVisible();
-  await page.getByRole('button', { name: /^Keeping on course/ }).click();
+  await page.goBack();
+  await path.getByRole('link', { name: /^Keeping on course/ }).click();
   await expect(page.getByText('Early warning on slipping commitments')).toBeVisible();
 });
 
 test('a client or vendor representative sees the stage strip alone, never the project team’s readiness list', async ({ page }) => {
   for (const who of [USERS.salma, USERS.rami]) {
     await signInAs(page, who.email, '/report/stages');
-    await expect(heading(page, 'Stages')).toBeVisible();
-    // The lifecycle track says where the project is, with no readiness beside the stages.
-    await expect(page.getByRole('heading', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-    await expect(page.getByText('Starting up').first()).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' }).getByLabel('Starting up: Now', { exact: true })).toBeVisible();
-    // No checklist, no heading for it, and the stages are not buttons that would only change it.
-    await expect(page.getByText('What a strong project manager has ready')).toHaveCount(0);
+    await expectPage(page, 'Stages');
+    // The path says where the project is, with nothing said of what is ready.
+    await expect(page.getByText(/^The\s+management\s+stage\s+is\s+Starting\s+up$/)).toBeVisible();
+    await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('img', { name: 'Starting up, the management stage now', exact: true })).toBeVisible();
+    // No checks, and the stages are not links that would open nothing.
+    await expect(page.getByText(/\d+\s+of\s+\d+\s+ready/)).toHaveCount(0);
     await expect(page.getByText('The contract read and understood')).toHaveCount(0);
     await expect(page.getByText('The client’s real objective in one sentence')).toHaveCount(0);
-    await expect(page.locator('[aria-pressed]')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('link')).toHaveCount(0);
     await page.context().clearCookies();
   }
 });
@@ -184,19 +205,27 @@ test('words the Team page for a client or vendor from their own side', async ({ 
   // Deputy works for the project team, so nothing of it stands round a client's page. Their Settings say what it is.
   await expect(page.getByRole('button', { name: /^Deputy/ })).toHaveCount(0);
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'About Almodeer' }).click();
+  await page.getByRole('button', { name: 'What Deputy does, and never does' }).click();
   await expect(page.getByRole('dialog').getByText('It does nothing on your behalf on this project, and it never writes to you.')).toBeVisible();
 });
 
-test('reads source passages, filters them and finds them from search', async ({ page }) => {
+test('reads the contract, goes through the places a word stands in and finds a clause from search', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/documents');
-  await page.getByRole('link', { name: /Services agreement/ }).click();
+  await page.getByRole('link', { name: /Services agreement/ }).first().click();
   await expect(heading(page, 'Services agreement: Qamar patient portal')).toBeVisible();
   await expect(page.getByText('The release for user acceptance testing is due on 15 June 2027.')).toBeVisible();
 
-  await page.getByRole('searchbox', { name: 'Find in this document' }).fill('acceptance');
-  await expect(page.getByText('Clause 4.3')).toBeVisible();
-  await expect(page.getByText('Clause 1.1')).toHaveCount(0);
+  // The contract stays whole: every place the word stands in is counted, and Enter goes to the next one.
+  const contract = await trpc<{ passages: { heading: string | null; text: string }[] }>(page.request, 'projects.document', { documentId: DEMO.contract }, 'query');
+  // A heading stands once over all its clauses.
+  const words = [...new Set(contract.passages.map((p) => p.heading ?? '')), ...contract.passages.map((p) => p.text)];
+  const count = words.flatMap((w) => [...w.matchAll(/acceptance/gi)]).length;
+  expect(count).toBeGreaterThan(2);
+  const find = page.getByRole('searchbox', { name: 'Find in the contract' });
+  await find.fill('acceptance');
+  await expect(page.getByText(new RegExp(`^1\\sof\\s${count}$`))).toBeVisible();
+  await find.press('Enter');
+  await expect(page.getByText(new RegExp(`^2\\sof\\s${count}$`))).toBeVisible();
 
   await page.keyboard.press('Control+k');
   const field = searchField(page);
@@ -252,13 +281,16 @@ test('invites a client representative whose view is limited to what the client i
 
   // The contract is shared with the client, so they can read it.
   await g.goto('/plan/documents?view=reading');
-  await expect(g.getByText('Contract · 4 pages · 38 passages')).toBeVisible();
+  await g.getByRole('link', { name: /Services agreement/ }).first().click();
+  await expect(heading(g, 'Services agreement: Qamar patient portal')).toBeVisible();
+  await expect(g.getByText('Page 4', { exact: true })).toBeAttached();
+  await expect(g.getByText('The release for user acceptance testing is due on 15 June 2027.')).toBeVisible();
   await ctx.close();
 });
 
 test('a vendor representative sees only what is shared with their company', async ({ page }) => {
   await signInAs(page, USERS.rami.email, '/plan/documents');
-  await expect(page.getByRole('link', { name: /Annex B: delivery schedule/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Annex B: delivery schedule/ }).first()).toBeVisible();
   await expect(page.getByRole('link', { name: /Services agreement/ })).toHaveCount(0);
   await page.goto('/plan/team');
   await expect(page.getByRole('heading', { name: 'Bayan Hosting' })).toBeVisible();
@@ -269,13 +301,13 @@ test('an organisation owner without a project role lands on the portfolio, and s
   await signInAs(page, USERS.faris.email);
   // With no project role, the owner lands on the portfolio (Phase 5c, decision E125), and opens the project's Today from there.
   await expect(page).toHaveURL(/\/organisation\/projects$/);
-  await expect(page.getByTestId('organisation-sentence')).toHaveText('1 project: 1 at risk; 1 likely to finish after its contract date.');
+  await expect(heading(page, 'One project needs attention')).toBeVisible();
   await page.goto('/today');
   await expectPage(page, 'Today');
   // The owner reads neither the plan nor the commitments, so the page is how the project stands, since when, and whom to ask.
   await expect(heading(page, 'At risk since 8 March')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link', { name: 'Stage: Starting up', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Who to ask' }).getByText(USERS.layla.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Management stage: Starting up', exact: true })).toBeVisible();
+  await expect(tile(page, 'Who to ask').getByText(USERS.layla.name, { exact: true })).toBeVisible();
   // Nothing on the project needs them, so nothing is counted and nothing is there to answer.
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await expect(page.getByText(/things? needs? you/)).toHaveCount(0);
@@ -286,9 +318,9 @@ test('an organisation owner without a project role lands on the portfolio, and s
   await expect(page.getByRole('link', { name: /^Documents/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: /^Commitments/ })).toHaveCount(0);
   await page.goto('/plan/documents?view=reading');
-  await expect(page.getByText('Contract · 4 pages · Text not shared with you')).toBeVisible();
-  await page.getByRole('link', { name: /Services agreement/ }).click();
-  await expect(page.getByText('You can see that this document exists, but not its text.')).toBeVisible();
+  await expect(page.getByText('Not shared with you').first()).toBeVisible();
+  await page.getByRole('link', { name: /Services agreement/ }).first().click();
+  await expect(page.getByText('Its words aren’t shared with you')).toBeVisible();
   await expect(page.getByText('15 June 2027')).toHaveCount(0);
 });
 
@@ -345,19 +377,19 @@ const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
   layla: {
     Today: [],
     Plan: ['Contract', 'Scope and quality', 'Charter and plans', 'Documents', 'Schedule', 'Budget', 'Stakeholders', 'Team and roles', 'Risks and issues', 'Rehearsal room', 'Decisions and lessons', 'What if…'],
-    Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
+    Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions', 'Not heard yet'],
     // Report → Reports is the managers' always; Health and What the sponsor sees are theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
-    Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
+    Report: ['Stages', 'Reports', 'Project health', 'What the sponsor sees'],
   },
   hana: {
     Today: [],
     Plan: ['Contract', 'Scope and quality', 'Charter and plans', 'Documents', 'Schedule', 'Budget', 'Stakeholders', 'Team and roles', 'Risks and issues', 'Rehearsal room', 'Decisions and lessons', 'What if…'],
-    Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
-    Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
+    Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions', 'Not heard yet'],
+    Report: ['Stages', 'Reports', 'Project health', 'What the sponsor sees'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
   // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
-  yousef: { Today: [], Plan: ['Charter and plans', 'Documents', 'Schedule', 'Team and roles', 'Decisions and lessons'], Run: ['Tasks', 'Commitments', 'Decisions'], Report: ['Stages'] },
+  yousef: { Today: [], Plan: ['Charter and plans', 'Documents', 'Schedule', 'Team and roles', 'Decisions and lessons'], Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions'], Report: ['Stages'] },
   // The sponsor is assigned no work, so their Run holds no Tasks. They read the two questions the seed asks of them
   // (docs/reports-and-sponsor.md section 18.1), so the decision pages are theirs.
   omar: { Today: [], Plan: ['Charter and plans', 'Documents', 'Schedule', 'Team and roles', 'Decisions and lessons'], Run: ['Commitments', 'Decisions'], Report: ['Stages'] },
@@ -425,7 +457,8 @@ const DEAD_ENDS = [
   'Commitments are for the project team',
   'The Schedule and tasks are for the project team',
   'Nothing assigned to you',
-  'Text not shared with you',
+  'Not shared with you',
+  'Its words aren’t shared with you',
   'This isn’t here, or it isn’t shared with you.',
   'No task has your name on it yet',
   'You aren’t on this project’s team',
@@ -448,7 +481,7 @@ async function landOnToday(page: Page, who: Who) {
   await signInFresh(page, who);
   if (who === 'faris') {
     await expect(page, who).toHaveURL(/\/organisation\/projects$/);
-    await expect(page.getByTestId('organisation-sentence'), who).toBeVisible();
+    await expect(heading(page, 'One project needs attention'), who).toBeVisible();
     await page.goto('/today');
   }
   await expectPage(page, 'Today', who);
@@ -586,16 +619,17 @@ test('every old address opens its page’s new home and keeps its parameters', a
     ['/commitments?view=people', '/run/commitments?view=people', 'Commitments'],
     ['/commitments?view=dates', '/plan/contract?view=dates', 'Contract'],
     ['/documents?view=outgoing', '/plan/documents?view=outgoing', 'Documents'],
-    ['/documents/review?tab=issues', '/plan/documents/review?tab=issues', 'Review'],
+    ['/documents/review?tab=issues', '/plan/documents/review?tab=issues', 'Contract'],
     [`/documents/${DEMO.contract}?passage=${passage}`, `/plan/documents/${DEMO.contract}?passage=${passage}`, /^Services agreement/],
     ['/plans', '/plan/plans', 'Charter and plans'],
     ['/plans/charter?focus=second-opinion', '/plan/plans/charter?focus=second-opinion', 'Charter'],
-    ['/plans/kickoff', '/plan/plans/kickoff', 'Kickoff drafts'],
+    ['/plans/kickoff', '/plan/plans/kickoff', 'Kick-off'],
     ['/team?invite=1', '/plan/team?invite=1', 'Team and roles'],
     [`/team/${client.id}`, `/plan/team/${client.id}`, client.name],
     ['/stages', '/report/stages', 'Stages'],
     ['/space/plan', '/plan', 'Plan'],
     ['/space/run', '/run', /past their dates$/],
+    ['/space/report', '/report', 'Report'],
   ];
   // Every address the page passes through: a page may tidy its address once it has used a parameter
   // (Team opens the invitation sheet and drops `invite`), so the new home is looked for among them.
@@ -718,12 +752,14 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await expect(heading(page, 'Plan')).toBeVisible();
   await homeOffers(page, 'layla', 'Plan');
   await homeLink(page, 'Plan', 'Documents').click();
-  await expect(heading(page, 'Documents')).toBeVisible();
+  await expectPage(page, 'Documents');
   await expect(bar.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute('aria-current', 'true');
-  // The page's main action stands over its title, not floating over the page: on Documents, which opens on the archive's
-  // Files (step 3h-a), Add a file.
-  const add = await box(page.getByRole('button', { name: 'Add a file', exact: true }));
-  expect(add.y + add.height).toBeLessThanOrEqual((await box(heading(page, 'Documents'))).y + 1);
+  // The page's one action stands in the page under what it is about, not floating over it, and adding a file after the files.
+  const [says, reads, adds] = [heading(page, /files? to read$/), page.getByRole('button', { name: 'Have Deputy read them', exact: true }), page.getByRole('button', { name: 'Add a file', exact: true })];
+  const at = { says: await box(says), reads: await box(reads), adds: await box(adds) };
+  expect(at.reads.y).toBeGreaterThanOrEqual(at.says.y + at.says.height);
+  expect(at.adds.y).toBeGreaterThan(at.reads.y + at.reads.height);
+  for (const action of [at.reads, at.adds]) expect(action.height).toBeGreaterThanOrEqual(44);
   // The bar is the screen's banner and comes before the page in the document, so its way back is reached before the page by
   // screen readers and by the keyboard (after the skip link).
   const back = page.getByRole('banner').getByRole('link', { name: 'Back to Plan', exact: true });
@@ -785,17 +821,18 @@ test('on a phone, a deeper page has one back button, in the bar, keeps the facts
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
   const backs = page.getByRole('link', { name: /^Back to / });
-  // A document goes back to Documents from the bar alone, and says under its title what kind of file it is.
+  // A manager's contract goes back to Contract from the bar alone, and says under its title how far its reading is and how long it is.
   await page.goto(`/plan/documents/${DEMO.contract}`);
   await expect(heading(page, /^Services agreement/)).toBeVisible();
   await expect(backs).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'Back to Documents', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Documents', exact: true })).toHaveCount(0);
-  await expect(page.getByText(/^Contract · \d+ pages · \d+ passages$/)).toBeVisible();
-  // Charter and plans: how many are approved.
+  await expect(page.getByRole('link', { name: 'Back to Contract', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Contract', exact: true })).toHaveCount(0);
+  await expect(page.getByText(/^(Not read yet|\d+ (to check|to settle|confirmed|settled))$/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /^\d+\sclauses$/ })).toBeVisible();
+  // Charter and plans: what the plans wait for.
   await page.goto('/plan/plans');
-  await expect(heading(page, 'Charter and plans')).toBeVisible();
-  await expect(page.getByTestId('plans-sentence')).toHaveText(/^\d+ of 7 plans approved(; \d+ changed since approval)?\.$/);
+  await expectPage(page, 'Charter and plans');
+  await expect(heading(page, /^(The plans wait for the contract|\w+ plans? (is|are) not (written|approved) yet)$/)).toBeVisible();
   // Team: what is said of somebody stands in their row, once.
   await page.goto('/plan/team');
   await expectPage(page, 'Team and roles');
@@ -821,7 +858,7 @@ test('in Arabic, a sentence the app writes runs right to left even when it opens
     await expectPage(page, 'اليوم');
     // What the page says first, and the line the app writes under a row whose name is English: the row keeps the name's own
     // direction, and the line runs right to left.
-    const says = heading(page, /^\d+ التزامًا بانتظار مهمتين متأخرتين$/);
+    const says = leads(page, /^\d+ التزامًا بانتظار مهمتين فات موعدهما$/);
     await expect(says).toBeVisible();
     expect(await direction(says)).toBe('rtl');
     const under = page.getByRole('listitem').filter({ hasText: 'Build secure messaging' }).getByText('لا تقدير بعد');
@@ -847,7 +884,7 @@ test('on a tablet, the rail names each space under its icon, and the space’s o
   await openSpace(page, 'Plan');
   await expect(heading(page, 'Plan')).toBeVisible();
   await homeList(page, 'Plan').getByRole('link', { name: 'Charter and plans', exact: true }).click();
-  await expect(heading(page, 'Charter and plans')).toBeVisible();
+  await expectPage(page, 'Charter and plans');
 });
 
 test('an invitation to the person’s account waits in their account menu, not on a project page', async ({ page, browser }) => {
@@ -890,7 +927,7 @@ test.describe('on a wide screen', () => {
       return null;
     });
 
-  test('every page starts at the same edge, a page made for reading is narrower, and a working page has the compact header with its count (UX-61, UX-62)', async ({ page }) => {
+  test('every page starts at the same edge, a paper stands narrower in the middle, and a working page has the compact header with its count (UX-61, UX-62)', async ({ page }) => {
     await signInAs(page, USERS.layla.email, null);
     await setLanguage(page.request, 'en');
 
@@ -910,13 +947,21 @@ test.describe('on a wide screen', () => {
     await expect(heading(page, 'Commitments')).toBeVisible();
     await expect(page.getByText(/^\d+ open: \d+ late, \d+ at risk$/)).toBeVisible();
 
-    // A page made for reading: narrower, from the same edge, with the large title.
-    await page.goto('/plan/plans/scope');
-    const scope = heading(page, 'Scope statement');
-    await expect(scope).toBeVisible();
-    const reading = (await column(scope))!;
-    expect(reading.width).toBe(1240);
-    expect(Math.abs(reading.left - working.left)).toBeLessThan(1);
-    expect(await scope.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(compact);
+    // A page headed by its large thing: from the same edge, in letters larger than a title's.
+    await page.goto('/plan/documents');
+    const files = heading(page, /files? to read$/);
+    await expect(files).toBeVisible();
+    expect(Math.abs((await column(files))!.left - working.left)).toBeLessThan(1);
+    expect(await files.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThan(compact);
+
+    // A paper: narrower, and in the middle of the room beside the sidebar, which folds for it.
+    await page.goto(`/plan/documents/${DEMO.contract}`);
+    const contract = heading(page, /^Services agreement/);
+    await expect.poll(async () => (await column(contract))?.width).toBe(1240);
+    const paper = (await column(contract))!;
+    const rail = (await page.getByRole('navigation', { name: 'Main navigation' }).boundingBox())!;
+    const start = rail.x + rail.width;
+    expect(start).toBeLessThan(120);
+    expect(Math.abs(paper.left + paper.width / 2 - (start + 1920) / 2)).toBeLessThan(24);
   });
 });

@@ -4,7 +4,6 @@ export const shellEn = {
     appName: 'Almodeer',
     /** Under an empty date field: the forms it reads. */
     dateHint: 'For example 24 March 2027 or 2027-03-24',
-    tagline: 'Every project needs a manager.',
     cancel: 'Cancel',
     close: 'Close',
     /** How much of Deputy’s draft passed code’s checks (`keptDroppedText`): the second part only when something was dropped. */
@@ -30,11 +29,11 @@ export const shellEn = {
     notAllowed: 'Your role doesn’t allow this.',
     notFound: 'This isn’t here, or it isn’t shared with you.',
   },
-  /** An address that is no page of Almodeer. */
+  /** An address that is no page of Almodeer: what looks for it, and the pages this person had open last. */
   unknownPage: {
-    title: 'There is no page at this address',
-    body: 'The link may be old, or mistyped.',
-    open: 'Go to Today',
+    search: 'Search for it',
+    were: 'Where you were',
+    today: 'Back to Today',
   },
   palette: {
     goTo: 'Go to',
@@ -57,26 +56,8 @@ export const shellEn = {
   /** The person's own settings, from the account menu (UX-59). */
   settings: {
     title: 'Settings',
-    /** The way to About from the person's own settings, beside what it says. */
-    aboutBody: 'What Almodeer is, what Deputy does for you, and what it never does.',
-    tagline: 'Your profile, language and appearance. They follow you to every project and device.',
-    taglineKeys: 'Your profile, language and appearance, and keyboard shortcuts. They follow you to every project and device.',
     paletteDetail: 'Profile, language, appearance and keyboard shortcuts',
     paletteDetailPhone: 'Profile, language and appearance',
-    profile: 'Profile',
-    profileBody: 'Your name is shown with your comments, approvals and invitations. Each project’s team list keeps the name its project manager entered.',
-    name: 'Name',
-    email: 'Email',
-    emailHelp: 'You sign in with this address.',
-    saveName: 'Save name',
-    nameSaved: 'Name saved.',
-    nameNeeded: 'Write your name.',
-    nameRefused: 'This name could not be used. Write it in up to 200 characters.',
-    look: 'Language and appearance',
-    lookBody: 'Saved to your account, so your other devices open the same way.',
-    shortcuts: 'Keyboard shortcuts',
-    shortcutsBody: 'Every shortcut on one sheet. Press ? anywhere to open it.',
-    showShortcuts: 'Show keyboard shortcuts',
   },
   shell: {
     collapseSidebar: 'Collapse sidebar',

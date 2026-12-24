@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, setLanguage, signInAs, trpc, leads } from './helpers';
 import { line } from './plan-pages';
 
 /**
@@ -125,12 +125,12 @@ test('Today keeps no score of what a person has handled: none on the page, none 
   });
   // Yousef Karim's own overdue commitment leads their Today on the seed. The page says what is left, never how much is done.
   await openAs(page, 'yousef', 'en', '/today');
-  await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  await expect(leads(page, /^\d+ commitments wait on your late task$/)).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/handled|\d+\sof\s\d+/i);
   await page.goto('/plan');
   await expect(heading(page, 'Plan')).toBeVisible();
   await page.goto('/today');
-  await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  await expect(leads(page, /^\d+ commitments wait on your late task$/)).toBeVisible();
   const kept = await page.evaluate(() => Object.entries(localStorage).flat().join(' '));
   expect(kept).not.toMatch(/todayRing|handled/i);
   expect(traffic.length).toBeGreaterThan(0);

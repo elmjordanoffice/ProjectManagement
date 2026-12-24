@@ -101,25 +101,58 @@ export function heading(page: Page, name: string | RegExp) {
 export async function expectPage(page: Page, name: string, why?: string) {
   const headed = page.getByRole('heading', { level: 1 });
   await expect(headed.first(), why).toBeVisible();
+  // A page on its way has its name for a heading already; it is there once its first part is.
+  await expect(page.getByRole('main').getByTestId('loading').first(), why).toBeHidden();
   await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: asWritten(name) }).count()) > 0, why).toBe(true);
 }
+
+/** Words as a page draws them: a word joined by a hyphen stays on one line. */
+export const drawn = (words: string) => words.replaceAll('-', '-\u2060');
+
+/** A short message the page says. A panel that is on its way out keeps the words it had, and nobody can read them there. */
+export const said = (page: Page, words: string, exact = false): Locator => page.getByText(words, { exact }).and(page.locator(':not([data-leaving] *)'));
+
+/** The tiles of a page of that name: a part of it, headed by what it is about. */
+export const tile = (page: Page, name: string | RegExp): Locator =>
+  page
+    .getByRole('main')
+    .getByTestId(/^tile/)
+    .filter({ has: page.getByRole('heading', { level: 2, ...(typeof name === 'string' ? { name: drawn(name), exact: true } : { name }) }) });
+
+/** The page's one dark tile, which says first what matters most and holds what to do about it. */
+export const darkTile = (page: Page): Locator => page.getByRole('main').getByTestId('tile-lead');
+
+/** What the dark tile says, as its heading. */
+export const leads = (page: Page, name: string | RegExp): Locator => darkTile(page).getByRole('heading', { level: 2, name });
+
+/** What only the reader may see, closed each time Today opens, in the panel that the button at the page's foot opens. */
+export async function openPrivate(page: Page): Promise<Locator> {
+  await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Private to you' });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** Where a person's projects are heading, on one calendar: the tile that draws them under that name, each a press that opens it. */
+export const projectsTile = (page: Page, name: string | RegExp): Locator =>
+  page
+    .getByRole('main')
+    .getByTestId(/^tile/)
+    .filter({ has: page.getByRole('img', { name }) });
 
 /** Work with no date that waits for a manager on Today: its number and what it is, as in "2 documents to approve", which opens it. */
 export const spareOnToday = (page: Page, name: string | RegExp) => page.getByRole('main').getByRole('listitem').getByRole('link', { name });
 
 /** The manager's Today on the demo leads with the two late designs, each with who has it and how late it is, and what waits for them. */
 export async function twoLateLead(page: Page): Promise<void> {
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   for (const [task, owner] of [
     ['Write the solution design document', 'Yousef Karim'],
     ['UX design and clickable prototype', 'Dana Yassin'],
   ]) {
-    await expect(page.getByRole('main').getByRole('button', { name: new RegExp(`^${task}, ${owner}, [^,]+ done, \\d+ days late, due `) }).first()).toBeVisible();
+    await expect(darkTile(page).getByRole('button', { name: new RegExp(`^${task} ${owner} \\d+ days late$`) })).toBeVisible();
   }
 }
-
-/** Words as a page draws them: a word joined by a hyphen stays on one line. */
-export const drawn = (words: string) => words.replaceAll('-', '-\u2060');
 
 /** The main navigation: the sidebar on a wide screen, the rail on a tablet and the tab bar on a phone. */
 export function mainNav(page: Page) {

@@ -15,9 +15,60 @@ export const contractPageEn = {
   startReading: 'Have Deputy read it',
   /** Under the large thing while facts wait. */
   waitFacts: 'Dates and money rest only on facts that you have checked.',
+  /** The dates the contract writes, before anybody has read it. */
+  written: {
+    next: 'The next is {date}, {clause}.',
+    nextBare: 'The next is {date}.',
+    allPassed: 'All of them have passed.',
+    copied: 'Copied from the text as it stands.',
+    title: 'The dates it writes',
+    passed: 'Passed',
+    showAll: 'Show all {count}',
+    also: 'also in {clause}',
+    /** They are never converted, and never passed over in silence. */
+    hijri: plural({ one: '1 date is in the Hijri calendar and isn’t converted: {clauses}.', other: '{count} dates are in the Hijri calendar and aren’t converted: {clauses}.' }),
+    hijriBare: plural({ one: '1 date is in the Hijri calendar and isn’t converted.', other: '{count} dates are in the Hijri calendar and aren’t converted.' }),
+    /** What Deputy is doing, a line for each step that is really under way. */
+    steps: {
+      extract: 'Deputy is finding who owes what, and by when.',
+      issues: plural({ one: '1 fact found. Looking for what contradicts itself or is missing.', other: '{count} facts found. Looking for what contradicts itself or is missing.' }),
+      questions: plural({ one: '1 point found. Writing the questions only the client can answer.', other: '{count} points found. Writing the questions only the client can answer.' }),
+      noPoints: 'Nothing contradicts itself. Writing the questions only the client can answer.',
+    },
+    leave: 'You can leave this page. The reading goes on.',
+    /** Nobody to read with: a person goes through the dates themselves. */
+    alone: 'Deputy isn’t connected here, so these are the contract’s own dates and nothing more. Keep the ones that matter.',
+    through: 'Go through the dates',
+    rest: plural({ one: 'Go through the last date', other: 'Go through the other {count} dates' }),
+  },
+  /** Deputy stopped after it had found the facts. */
+  partly: {
+    issues: 'It hasn’t looked for contradictions yet.',
+    questions: 'It hasn’t written the questions for the client yet.',
+    goOn: 'Go on from there',
+  },
+  /** Dates kept by a person, and nothing read by Deputy. */
+  byHand: 'Nobody has looked for what the contract leaves out or contradicts.',
+  /** One date of the contract, and what it is. */
+  keep: {
+    title: 'What is due on {date}?',
+    at: 'Date {n} of {count}',
+    what: 'What it is',
+    as: { milestone: 'A milestone', delivery: 'A delivery', owed: 'Something owed by then' },
+    name: 'Its name',
+    owedName: 'What is owed',
+    needsWhat: 'Say what it is first.',
+    needsWho: 'Say who owes it first.',
+    needsName: 'Give it a name.',
+    who: 'Who owes it',
+    side: { supplier: 'Us', client: 'The client', other: 'Someone else' },
+    keep: 'Keep this date',
+    not: 'Not one of ours',
+    done: plural({ one: '1 date kept', other: '{count} dates kept' }),
+    doneNone: 'Every date is gone through',
+  },
   /** A clause's own card. */
   clause: { place: '{title}, page {page}', open: 'Read it in the document', gone: 'These words are no longer in the document.' },
-  open: 'Points to settle',
   settled: 'Settled points',
   change: 'Change',
   openAgain: 'This point is open again',
@@ -28,6 +79,8 @@ export const contractPageEn = {
     alone: 'Dates in the contract',
     late: plural({ one: '1 day late', other: '{count} days late' }),
     done: 'done',
+    /** Delivered, and waiting for whom it is owed to. */
+    delivered: 'delivered',
     notRequested: 'fee not requested yet',
     requested: 'requested',
     paid: 'paid',
@@ -74,6 +127,10 @@ export const contractPageEn = {
     readOnly: 'The project manager confirms these.',
     check: 'This changed in the latest reading. Check it again.',
   },
+  /** Why a rule can't be confirmed yet: its clause is still being read. */
+  readingClause: 'Reading the clause',
+  /** What a field of a rule says until one is chosen. */
+  pick: { fact: 'Choose a date', task: 'Choose a task', event: 'Choose what it counts from', unit: 'Choose a unit', clause: 'Choose a clause' },
   late: {
     goLive: 'If go-live is late',
     other: 'If a date is missed',
@@ -141,5 +198,4 @@ export const contractPageEn = {
     reason: 'Why it stays off',
     stopRule: 'Stop its reminders',
   },
-  hidden: 'The project manager and the co-manager keep the contract’s dates.',
 };

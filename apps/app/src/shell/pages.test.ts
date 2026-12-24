@@ -5,7 +5,8 @@ import { pageAt, PAGES } from './pages';
 
 const ROOT = path.resolve(import.meta.dirname, '../../app/(app)');
 const routes = readdirSync(ROOT, { recursive: true, withFileTypes: true })
-  .filter((file: Dirent) => file.isFile() && !file.name.startsWith('_'))
+  // `_layout` is the frame, and `+not-found` stands for every address that is none: no link leads to either.
+  .filter((file: Dirent) => file.isFile() && !/^[_+]/.test(file.name))
   .map((file) => path.join(file.parentPath, file.name))
   // Where an old address leads on, or the start does, nothing is drawn.
   .filter((file) => !readFileSync(file, 'utf8').includes('shell/Moved') && path.relative(ROOT, file) !== 'index.tsx')

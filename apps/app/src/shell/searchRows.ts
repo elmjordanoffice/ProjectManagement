@@ -44,6 +44,7 @@ import {
   WarningIcon,
 } from '../ui/icons';
 import { PAGE_HREF, useNav } from './nav';
+import { NEW_PROJECT } from './navOrder';
 import { hitRow, type Row, type SearchHit } from './paletteGroups';
 import { useShell } from './ShellContext';
 import { orgName } from './useFrameFacts';
@@ -61,7 +62,7 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
   const { layout, locale, m, touch } = useLook();
   const router = useRouter();
   const { orgRole, project, projectRole } = useSession();
-  const { openNewProject, openShortcuts } = useShell();
+  const { openShortcuts } = useShell();
   const { pages } = useNav();
   const sees = useSeesPlan();
   const plan = usePlan().data;
@@ -92,12 +93,12 @@ export function useActions(add: (what: 'risk' | 'decision') => void): Row[] {
       [sees && has('tasks') && (manages || (plan?.myRole === 'team' && !!plan.myPersonId)), 'workload', m.tasks.tabs.workload, ChartBarHorizontalIcon, go(`${PAGE_HREF.tasks}?view=workload`)],
       [sees && has('schedule'), 'today', m.find.palette.today, CalendarCheckIcon, go(`${PAGE_HREF.schedule}?at=today`)],
       [sees && has('commitments'), 'at-risk', m.find.palette.atRisk, WarningCircleIcon, go(`${PAGE_HREF.commitments}?view=list&filter=risk`)],
-      [creates, 'new-project', m.projects.newProject.title, PlusIcon, doing(openNewProject)],
+      [creates, 'new-project', m.projects.newProject.title, PlusIcon, go(NEW_PROJECT)],
       // The keys are named only where there is a keyboard to press them.
       [isWeb && !touch, 'shortcuts', m.find.shortcuts.title, KeyboardIcon, doing(openShortcuts)],
     ];
     return all.flatMap(([offered, id, label, icon, target]) => (offered ? [{ id: `action-${id}`, group: 'actions' as const, label, mark: { icon }, target }] : []));
-  }, [add, addTask, creates, layout, locale, m, manages, open, openNewProject, openShortcuts, orgRole, pages, plan, project, projectRole, router, sees, touch]);
+  }, [add, addTask, creates, layout, locale, m, manages, open, openShortcuts, orgRole, pages, plan, project, projectRole, router, sees, touch]);
 }
 
 /** The person's spaces, then each page with its space beside it, only those they are offered; and the settings, found by what they hold too. */

@@ -37,7 +37,6 @@ export const questionEn = {
     rhythm: 'The answer is kept with the contract’s other points, for everyone who reads them.',
     yes: 'The answer joins the project’s sources, dated today.',
     not_yet: 'It is kept as asked and not answered yet. The point stays open.',
-    words: 'The answer joins the project’s sources, dated today.',
   },
   record: 'Record this answer',
   recorded: 'Recorded today',

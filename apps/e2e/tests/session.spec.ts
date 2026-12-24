@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, openFromSidebar, presetLook, projectButton, searchField, signInAs, trpc, expectPage } from './helpers';
+import { DEMO, USERS, expectPage, heading, leads, openFromSidebar, openPrivate, presetLook, projectButton, searchField, signInAs, trpc } from './helpers';
 
 /**
  * The frame around every page: signing in and out, which organisation and project a person is
@@ -52,9 +52,9 @@ test('someone who joins a company from their personal organisation lands in it, 
   const email = 'noor.hamdan@example.test';
   await signInAs(page, email, '/');
   // The owner of their personal organisation, with no project in it, lands on Organisation → Projects in Today's place
-  // (docs/delivery-and-agile.md section 4.7), the portfolio since Phase 5c: its empty state, "No project yet", with "New
+  // (docs/delivery-and-agile.md section 4.7), the portfolio since Phase 5c: its empty state, "No projects yet", with "New
   // project" under it (docs/closure-and-portfolio.md section 3.5).
-  await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(page).toHaveURL(/\/organisation\/projects$/);
 
   // The app keeps the personal organisation's empty project list. They open the invitation link at
@@ -71,7 +71,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   await projectButton(page, 'Qamar patient portal').click();
   await page.getByRole('menuitem', { name: 'Personal' }).click();
   await expect(projectButton(page, 'Personal')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(page.getByText('Qamar patient portal')).toHaveCount(0);
 
   // And back again, from search.
@@ -86,7 +86,7 @@ test('someone who joins a company from their personal organisation lands in it, 
   // organisation: a page not seen before loads.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('Qamar patient portal');
   await page.goto('/report/stages');
-  await expect(heading(page, 'Stages')).toBeVisible();
+  await expectPage(page, 'Stages');
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
@@ -134,7 +134,7 @@ test('on a phone, the project’s name in the bar switches organisation, by poin
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main').getByRole('progressbar', { name: 'Loading' })).toBeVisible();
   await page.context().setOffline(false);
-  await expect(page.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   // With no project there, focus goes to the first thing the menu holds: the way back.
   await projectButton(page, 'Personal').focus();
   await page.keyboard.press('Enter');
@@ -155,7 +155,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
   await expectPage(other, 'Today');
   await projectButton(other, 'Qamar patient portal').click();
   await other.getByRole('menuitem', { name: 'Personal' }).click();
-  await expect(other.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
 
   // The first tab stays in the company. Changing its appearance asks the server for nothing else:
   // the answers it holds are still the company's, so none is forgotten and fetched again.
@@ -186,7 +186,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
   await other.reload();
-  await expect(other.getByRole('heading', { name: 'No project yet' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'No projects yet' })).toBeVisible();
   await expect(projectButton(other, 'Personal')).toBeVisible();
   expect(await other.evaluate(() => (window as unknown as { sawCompany: boolean }).sawCompany)).toBe(false);
 });
@@ -194,8 +194,7 @@ test('two tabs of one browser stay in different organisations without undoing ea
 test('a failed check of who is signed in never falls back to what was kept for the person before', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
   // The prompts about people are Layla's alone, folded away on Today and opened in a panel that says so.
-  await page.getByRole('button', { name: 'Private to you', exact: true }).click();
-  await page.getByRole('main').getByRole('button', { name: /^Prompts about people/ }).click();
+  await (await openPrivate(page)).getByRole('button', { name: /^Prompts about people/ }).click();
   await expect(page.getByRole('dialog', { name: 'People to talk to' }).getByText('Only you can see these.')).toBeVisible();
   // Wait until the offline copy holds the project manager's private people prompts.
   await expect.poll(() => keptCopy(page), { timeout: 10_000 }).toContain('"overloaded"');
@@ -219,7 +218,7 @@ test('a failed check of who is signed in never falls back to what was kept for t
   // Once the server answers, the co-manager sees their own Today.
   await page.unroute(/\/trpc\/[^?]*me\.get/);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Hana Aziz/ })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { sawPrevious: boolean }).sawPrevious)).toBe(false);
 });
@@ -241,15 +240,15 @@ test('a Google or Microsoft sign-in that is cancelled or fails comes back to the
   await presetLook(page, 'ar', 'light');
   // Where Better Auth sends someone who cancels on Google's consent screen (apps/server/test/auth.test.ts).
   await page.goto('/sign-in?error=access_denied');
-  await expect(page.getByRole('alert')).toHaveText('أُلغي تسجيل الدخول. اختر حسابًا للمتابعة.');
+  await expect(page.getByRole('alert')).toHaveText('أُلغي تسجيل الدخول. يمكن اختيار حساب للمتابعة.');
   // The library's own error page leads to the same screen.
   await page.goto('/api/auth/error?error=state_mismatch');
   await expect(page).toHaveURL(/\/sign-in\?error=state_mismatch/);
-  await expect(page.getByRole('alert')).toHaveText('تعذّر تسجيل الدخول. حاول مرة أخرى.');
+  await expect(page.getByRole('alert')).toHaveText('تعذّر تسجيل الدخول. يمكن اختيار حساب وإعادة المحاولة.');
   // A sign-in on an address that already has an account, opened another way, is joined to it only
   // when both confirmed the address; the person is sent back to the way they signed in before.
   await page.goto('/sign-in?error=account_not_linked');
-  await expect(page.getByRole('alert')).toHaveText('لهذا البريد الإلكتروني حساب هنا أُنشئ بطريقة دخول أخرى. سجّل الدخول بالطريقة التي استخدمتها من قبل.');
+  await expect(page.getByRole('alert')).toHaveText('لهذا العنوان حساب هنا أُنشئ بطريقة دخول أخرى. يكون الدخول إليه بالطريقة نفسها كما في السابق.');
 });
 
 test('the account menu holds the appearance and the language, Settings and signing out; Settings holds them too', async ({ page, browser }) => {
@@ -297,9 +296,9 @@ test('every page has its own title, in the interface language', async ({ page, b
   await expect(page).toHaveTitle('Tasks · Qamar patient portal · Almodeer');
   await openFromSidebar(page, 'Plan', 'Team and roles');
   await expect(page).toHaveTitle('Team and roles · Qamar patient portal · Almodeer');
-  // A page inside a section takes its own heading, not the section's name.
+  // A page inside a section takes its own name, not the section's. The team reads the charter once it is approved, and the page says so.
   await page.goto('/plan/plans/charter');
-  await expect(heading(page, 'Charter')).toBeVisible();
+  await expect(heading(page, /^You read it here once .*Layla Haddad.* approves it\.$/)).toBeVisible();
   await expect(page).toHaveTitle('Charter · Qamar patient portal · Almodeer');
 
   await page.getByRole('button', { name: /^Title Check/ }).click();

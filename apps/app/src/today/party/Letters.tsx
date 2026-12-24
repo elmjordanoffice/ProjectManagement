@@ -9,7 +9,7 @@ import { usePartySides, usePartyWords } from './usePartyDay';
 type About = { name: string } & ({ needs: number; deliveredOn?: undefined } | { needs?: undefined; deliveredOn: string });
 
 /** A question to whoever runs the project, from the reader's own email: what they need first, or a delivery. */
-export function AskThem({ id, about, words, ...as }: { id: string; about: About; words: string } & Pick<MessageButtonProps, 'as' | 'wide'>) {
+export function AskThem({ id, about, words, ...as }: { id: string; about: About; words: string } & Pick<MessageButtonProps, 'as' | 'wide' | 'arrow'>) {
   const { locale } = useLook();
   const { me, projectId, projectName, today } = useDayPage();
   const { between, manager } = usePartySides();

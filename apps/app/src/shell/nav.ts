@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
-import { agileNav, PLAN_KINDS, runsProject, type AgileNav } from '@almodeer/domain';
+import { agileNav, PLAN_KINDS, readsTeamChannel, runsProject, type AgileNav } from '@almodeer/domain';
 import { pluralise, type Locale, type Messages } from '@almodeer/i18n';
 import { useRegisterReach } from '../registers/data';
 import { useDocuments } from '../screens/hooks';
@@ -16,6 +16,7 @@ import {
   HourglassIcon,
   ArrowsClockwiseIcon,
   ChartBarHorizontalIcon,
+  ChatCircleTextIcon,
   CheckSquareOffsetIcon,
   ClipboardTextIcon,
   EyeIcon,
@@ -87,6 +88,7 @@ export const PAGES: Record<Section, PageItem> = {
   documents: { key: 'documents', href: PAGE_HREF.documents, label: (m) => m.nav.documents, icon: FilesIcon, line: (m) => m.documents.intro },
   tasks: { key: 'tasks', href: PAGE_HREF.tasks, label: (m) => m.nav.tasks, icon: CheckSquareOffsetIcon, line: (m) => m.nav.pageLines.tasks },
   commitments: { key: 'commitments', href: PAGE_HREF.commitments, label: (m) => m.nav.commitments, icon: HandshakeIcon, line: (m) => m.nav.pageLines.commitments },
+  conversation: { key: 'conversation', href: PAGE_HREF.conversation, label: (m) => m.conversation.title, icon: ChatCircleTextIcon, line: (m) => m.conversation.pageLine },
   runDecisions: { key: 'runDecisions', href: PAGE_HREF.runDecisions, label: (m) => m.money.nav.decisions, icon: SignpostIcon, line: (m) => m.money.nav.lines.decisions },
   notHeard: { key: 'notHeard', href: PAGE_HREF.notHeard, label: (m) => m.notHeard.title, icon: HourglassIcon, line: (m) => m.notHeard.question },
   stages: { key: 'stages', href: PAGE_HREF.stages, label: (m) => m.nav.stages, icon: PathIcon, line: (m) => m.stagesPage.intro },
@@ -132,7 +134,7 @@ export function useAgileNav(): AgileNav | null {
 
 /** What decides, from the project's contents, whether a page is offered right now. */
 function useNavFacts(): NavFacts {
-  const { projectRole } = useSession();
+  const { projectRole, orgRole } = useSession();
   const offers = useAgileNav();
   const agile = useMemo(() => (offers ? { backlog: offers.backlog, sprint: offers.sprint, flow: offers.flow } : null), [offers]);
   const documents = useDocuments();
@@ -143,8 +145,9 @@ function useNavFacts(): NavFacts {
   const readsReports = reports.data ? reports.data.offered : null;
   // The decision log is a view of Decisions and lessons, held while a decision involves the person.
   const registers = reach.data ? { ...reach.data.views, log: readsDecisions === true } : null;
-  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports, agile };
-  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports, agile };
+  const readsChannel = readsTeamChannel({ orgRole, projectRole });
+  if (runsProject(projectRole)) return { readsDocuments: true, registers, readsDecisions, readsReports, agile, readsChannel };
+  return { readsDocuments: documents.data ? documents.data.some((d) => d.access === 'content') : null, registers, readsDecisions, readsReports, agile, readsChannel };
 }
 
 /**
@@ -154,9 +157,9 @@ function useNavFacts(): NavFacts {
  */
 export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
   const { projectRole, todayHref } = useSession();
-  const { readsDocuments, registers, readsDecisions, readsReports, agile } = useNavFacts();
+  const { readsDocuments, registers, readsDecisions, readsReports, agile, readsChannel } = useNavFacts();
   return useMemo(() => {
-    const offered = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports, agile });
+    const offered = spacesFor(projectRole, { readsDocuments, registers, readsDecisions, readsReports, agile, readsChannel });
     const spaces = offered.map((s) => ({
       key: s.key,
       ...SPACE_LOOK[s.key],
@@ -166,7 +169,7 @@ export function useNav(): { spaces: SpaceItem[]; pages: PageItem[] } {
     }));
     const pages = offered.flatMap((s) => (s.pages.length ? s.pages.map((p) => PAGES[p]) : [s.href === PAGE_HREF.sponsorHome ? PAGES.sponsorHome : PAGES.today]));
     return { spaces, pages };
-  }, [projectRole, todayHref, readsDocuments, registers, readsDecisions, readsReports, agile]);
+  }, [projectRole, todayHref, readsDocuments, registers, readsDecisions, readsReports, agile, readsChannel]);
 }
 
 /**

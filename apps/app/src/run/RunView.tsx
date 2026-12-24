@@ -180,7 +180,7 @@ function Late(props: RunViewProps) {
     return c.owners.length === 0 || phone ? undefined : w.noDate;
   };
   const person = (c: Piece): Person => (c.owners[0] ? { ...c.owners[0], name: whose(props, c)! } : { name: w.nobody, initials: '?', side: 'none' });
-  const row = (c: Piece): LateRow => ({ id: c.id, who: person(c), name: c.name, days: c.lateBy, late: cw.lateBy(c.lateBy), note: since(c), open: { onPress: () => onOpen(c.id) } });
+  const row = (c: Piece): LateRow => ({ id: c.id, who: person(c), name: c.name, days: c.lateBy, late: cw.lateBy(c.lateBy), since: since(c), open: { onPress: () => onOpen(c.id) } });
   const shown = (first.length > 0 ? first : behind).slice(0, 2);
   const says = held.length > 0 ? w.waitOn(held.length, all, roots.length) : { words: first.length > 0 ? w.alone(all) : w.earlierWork(all) };
   const heading = behind.length === 0 ? undefined : first.length === 0 ? w.also : w.behindThem(behind.length, first.length);

@@ -36,6 +36,10 @@ describe('the private review', () => {
     // The page says a milestone "is not done" from the plan as it is, not from the day the review was prepared, and knows what day it is.
     const design = await l.api('layla').privateReview.get.query({ id: list[0]!.id });
     expect([design.milestoneOpen, design.today]).toEqual([true, '2027-03-10']);
+    // Each keeps the date its milestone had, so the page can say how late it came, and the next to come is the project manager's alone.
+    expect(list.map((r) => r.milestoneDue)).toEqual(['2027-03-07', '2027-01-17']);
+    expect(await l.api('layla').privateReview.next.query({ projectId: P })).toEqual({ name: 'Integration complete', on: '2027-04-30', from: '2027-01-10', today: '2027-03-10' });
+    expect(await l.api('hana').privateReview.next.query({ projectId: P })).toBeNull();
     await l.owner.query(`update plan_task set status = 'done', percent_complete = 100 where id = $1`, [design.milestoneTaskId]);
     expect((await l.api('layla').privateReview.get.query({ id: list[0]!.id })).milestoneOpen).toBe(false);
     await l.owner.query(`update plan_task set status = 'not_started', percent_complete = 0 where id = $1`, [design.milestoneTaskId]);
@@ -47,7 +51,7 @@ describe('the private review', () => {
   it('holds its sections as lists of records with their dates, and names no one but Layla', async () => {
     const [passed] = await l.api('layla').privateReview.list.query({ projectId: P });
     const review = await l.api('layla').privateReview.get.query({ id: passed!.id });
-    expect(review.facts.milestone).toEqual({ taskId: planId('m2'), name: 'Solution design accepted', occasion: 'passed', on: '2027-03-07' });
+    expect(review.facts.milestone).toEqual({ taskId: planId('m2'), name: 'Solution design accepted', occasion: 'passed', on: '2027-03-07', due: '2027-03-07' });
     expect(review.facts.from).toBe('2027-01-21');
     // Caught late, as section 14.4 lists them; nothing caught early.
     expect(review.facts.early).toEqual([]);

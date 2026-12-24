@@ -206,12 +206,22 @@ export interface ApproachPassage {
   text: string;
 }
 
-/** The passages that use a word of the list, in the contract's order, each with the words found in it (lower case English, folded Arabic). */
-export function approachPassages(passages: readonly ApproachPassage[]): { passage: ApproachPassage; words: string[] }[] {
+/** The passages that use a word of the list, in the contract's order, each with the words found in it (lower case English, folded Arabic) and the first of them as the passage writes it. */
+export function approachPassages(passages: readonly ApproachPassage[]): { passage: ApproachPassage; words: string[]; quote: string }[] {
   return passages.flatMap((passage) => {
-    const english = [...passage.text.matchAll(EN_WORDS)].map((m) => m[1]!.toLowerCase().replace(/\s+/g, ' '));
+    const english = [...passage.text.matchAll(EN_WORDS)].map((m) => m[1]!);
     const arabic = [...foldArabic(passage.text).matchAll(AR_WORDS)].map((m) => m[1]!.replace(/\s+/g, ' '));
-    const words = [...new Set([...english, ...arabic])];
-    return words.length > 0 ? [{ passage, words }] : [];
+    const words = [...new Set([...english.map((w) => w.toLowerCase().replace(/\s+/g, ' ')), ...arabic])];
+    if (words.length === 0) return [];
+    return [{ passage, words, quote: english[0] ?? asWritten(passage.text, arabic[0]!) }];
   });
+}
+
+/** Folding takes marks out of an Arabic word, so where it stands is found again: from the first of its words to the last, as they are written. */
+function asWritten(text: string, folded: string): string {
+  const parts = folded.split(' ');
+  const written = [...text.matchAll(/\S+/g)].map((m) => ({ from: m.index, word: m[0].replace(/[،؛.:؟!»)]+$/, '') }));
+  const at = written.findIndex((_, i) => parts.every((part, n) => foldArabic(written[i + n]?.word ?? '').includes(part)));
+  const last = written[at + parts.length - 1];
+  return last ? text.slice(written[at]!.from, last.from + last.word.length) : '';
 }
