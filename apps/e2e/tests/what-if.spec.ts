@@ -162,7 +162,7 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   // The forecast's chances stand with the forecast they are of: the project has five of the eight four-week stretches they need.
   await page.getByRole('button', { name: 'At the pace so far', exact: true }).click();
   expect(await rested(page)).toMatch(words('Go-live stays on 8 December'));
-  await expect(main(page).getByText('Too early for chances: they need eight four-week stretches of work, and this project has 5.')).toBeVisible();
+  await expect(main(page).getByText(drawn('Too early for chances: they need eight four-week stretches of work, and this project has 5.'))).toBeVisible();
   await page.getByRole('button', { name: 'If the rest goes to plan', exact: true }).click();
 
   // Three of the five instalments have no milestone or no share of the fee to compare, so the page doesn't say that none moves.

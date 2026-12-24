@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ar, en, jiraLeftOutText, sprintPageWords, type Messages } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { E2E_DB } from '../server-env';
@@ -240,7 +240,7 @@ test.describe('F14 and F15', () => {
     // A banner says what came in and offers its undo until it is dismissed; each imported row says it is from Jira.
     await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
     await expect(sheet).toBeHidden();
-    await expect(page.getByText('From Jira, WGA-6', { exact: true })).toBeVisible();
+    await expect(page.getByText(drawn('From Jira, WGA-6'), { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByTestId('jira-banner')).toContainText('24 items imported from Jira.');
 

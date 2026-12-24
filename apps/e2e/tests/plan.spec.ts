@@ -1188,7 +1188,7 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await expect(owed).not.toContainText(/8\sDec/);
   // What is done stands apart from what is still owed, so the count in the page's words is the list's.
   await expect(owed.getByRole('list', { name: 'Sarab Systems owes you' }).getByRole('listitem')).toHaveCount(7);
-  await expect(owed.getByRole('list', { name: 'Done' })).toContainText(/Project kick-off\s*17\sJan/);
+  await expect(owed.getByRole('list', { name: 'Done' })).toContainText(/Project kick-\u2060?off\s*17\sJan/);
 });
 
 test('the plan reads right to left in Arabic', async ({ page }) => {
