@@ -6,7 +6,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { isolate, textDirection } from '@almodeer/i18n';
-import { isolatedParts, renderDocx, renderHtml, type ExportDoc } from './render';
+import { directionOf, isolatedParts, renderDocx, renderHtml, type ExportDoc } from './render';
 
 const QUOTE = '10% on signature';
 const LINE = `البند 8.2: «${isolate(QUOTE)}»`;
@@ -59,5 +59,16 @@ describe('a quote in the other language', () => {
 
   it('keeps its marks in the page printed to PDF, in a right-to-left paragraph', () => {
     expect(renderHtml(doc)).toContain(`<p dir="rtl">${LINE}</p>`);
+  });
+});
+
+describe('a line of an Arabic document', () => {
+  it('runs right to left also where it opens with an English name, and a line that is English does not', () => {
+    expect(directionOf('Integration complete هو المَعلَم التالي، وموعده 30 أبريل 2027.', 'rtl')).toBe('rtl');
+    expect(directionOf('The Supplier shall deliver the portal.', 'rtl')).toBe('ltr');
+    expect(directionOf(`Clause 8.2: ${isolate('عند قبول وثيقة تصميم الحل')}`, 'rtl')).toBe('ltr');
+    // In an English document the words themselves decide, as before.
+    expect(directionOf('HL7 هو المعيار', 'ltr')).toBe('ltr');
+    expect(directionOf('يلتزم المورّد بمعيار HL7', 'ltr')).toBe('rtl');
   });
 });
