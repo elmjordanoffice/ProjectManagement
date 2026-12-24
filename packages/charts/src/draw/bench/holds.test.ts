@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { outside, setWords, settle } from '../test/laws';
 import type { WorkRoom } from '../work';
 import { layHold, layLying, stepOf, type HoldData } from './holds';
 
@@ -16,6 +17,8 @@ const past = [
 const empty: HoldData = { items: back, average: 16, past };
 const chosen: HoldData = { ...empty, items: [...back, { key: 'code', size: 3, dashed: false }, { key: 'cancel', size: 3, dashed: false }] };
 const over: HoldData = { ...empty, items: [...back, { key: 'family', size: 8, dashed: false }, { key: 'card', size: 5, dashed: false }] };
+/** The places with the words in them, as they come out on a page. */
+const says = (key: string) => [{ text: key.startsWith('size:') ? '5' : key === 'average' ? '16 on average' : 'Sprint 3: 17', size: 13, line: 18 }];
 const place = (laid: { places: { key: string; y: number }[] }, key: string) => laid.places.find((p) => p.key === key);
 
 describe('what a sprint can hold', () => {
@@ -45,10 +48,11 @@ describe('what a sprint can hold', () => {
   });
 
   it('keeps the words on its edge off each other and beside the box', () => {
-    const laid = layHold(room(300), empty, 26);
+    const { laid, room: set } = settle(300, 1, says, (room) => layHold(room, empty, 26));
     const rows = [...laid.places].sort((a, b) => a.y - b.y);
+    expect(rows).toHaveLength(4);
     for (let i = 1; i < rows.length; i++) expect(rows[i]!.y - rows[i - 1]!.y).toBeGreaterThanOrEqual(18);
-    for (const p of rows) expect(p.s + p.w).toBeLessThanOrEqual(300);
+    for (const words of setWords(rows, set)) expect(words.right).toBeLessThanOrEqual(300);
   });
 
   it('gives an item with no estimate a line of its own that counts for nothing', () => {
@@ -73,8 +77,9 @@ describe('what a sprint can hold', () => {
 describe('the same box lying down', () => {
   it('stays within its width, each item as long as its points', () => {
     for (const data of [empty, chosen, over]) {
-      const laid = layLying(room(350), data);
-      for (const p of laid.places) expect(p.s + (p.a === 'mid' ? p.w / 2 : p.w)).toBeLessThanOrEqual(351);
+      const { laid, room: set } = settle(350, 1, says, (room) => layLying(room, data));
+      expect(laid.places.length).toBeGreaterThan(1);
+      expect(outside(setWords(laid.places, set), 350, laid.height)).toEqual([]);
     }
     const sizes = layLying(room(350), empty).places.filter((p) => p.key.startsWith('size:'));
     expect(sizes.map((p) => p.key)).toEqual(['size:approve', 'size:branch', 'size:hours']);
