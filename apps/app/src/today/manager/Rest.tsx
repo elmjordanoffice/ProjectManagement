@@ -5,6 +5,7 @@ import { Act, Cols, CountRow, DatedRow, Facts, Heading, Loading, Locked, NotLoad
 import { addCalendarDays } from '@almodeer/domain';
 import type { Commitment } from '../../commitments/data';
 import { usePeoplePrompts } from '../../commitments/peoplePrompts';
+import { usePrivateReviews } from '../../foresight/data';
 import { faceOf, sideOf } from '../faces';
 import type { Lead } from './leading';
 import { useDayPage } from '../day';
@@ -122,10 +123,17 @@ export function NextUp({ lead }: { lead: Lead }) {
   );
 }
 
+/** The private reviews, and how many of them the reader hasn't opened yet. */
+function Reviews() {
+  const { go, say } = useDayPage();
+  const unread = usePrivateReviews().data?.filter((one) => !one.read).length ?? 0;
+  return <Row name={<Words weight="500">{say.foot.reviews}</Words>} note={unread ? say.unread(unread) : undefined} open={go({ href: '/today/review' })} caret />;
+}
+
 /** What is for the manager alone stays folded, for a screen that is shared; the two small ways out stand beside it. */
 export function Foot({ rule }: { rule: boolean }) {
   const { c, layout } = useLook();
-  const { go, open, pm, say } = useDayPage();
+  const { open, pm, say } = useDayPage();
   // Opening the page records any new prompt, in the project manager's own name, so the database says who may hold it.
   const prompts = usePeoplePrompts();
   const ways = (
@@ -143,7 +151,7 @@ export function Foot({ rule }: { rule: boolean }) {
         <View style={{ paddingStart: 32 }}>
           <Rows>
             {pm ? <Row name={<Words weight="500">{say.foot.people}</Words>} note={prompts.loading || prompts.failed || prompts.list.length ? undefined : say.foot.nobody} open={{ onPress: () => open('people') }} caret /> : null}
-            <Row name={<Words weight="500">{say.foot.reviews}</Words>} open={go({ href: '/today/review' })} caret />
+            <Reviews />
           </Rows>
         </View>
       </Locked>

@@ -83,6 +83,7 @@ export function dayWords(locale: Locale, today: string) {
     turnedOut: (outcome: string) => interpolate(w.look.did, { outcome: locale === 'en' ? outcome.toLowerCase() : outcome }),
     fill: (text: string, values: Record<string, string>) => interpolate(text, values),
     person: (name: string) => personName(locale, name),
+    unread: (n: number) => plural(w.foot.unread, n),
     toCheck: (kind: string, n: number) => interpolate(w.facts.toCheck, { kind, count: String(n) }),
     /** Undated work, after its own number. */
     laterOf: (kind: keyof typeof w.later, n: number, plan?: string) => plural(w.later[kind], n, plan ? { plan } : undefined),

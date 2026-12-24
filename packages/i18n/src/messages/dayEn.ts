@@ -175,6 +175,7 @@ export const dayEn = {
     people: 'Prompts about people',
     nobody: 'Nobody today',
     reviews: 'Private reviews',
+    unread: plural({ one: '1 to read', other: '{count} to read' }),
     meeting: 'Prepare another meeting',
     since: 'What changed since you last looked',
     /** Shown for the rest of the day once theirs is in. */

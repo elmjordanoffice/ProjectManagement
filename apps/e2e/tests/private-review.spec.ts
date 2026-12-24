@@ -4,8 +4,8 @@ import { moveDay } from './wadi-ghaim';
 
 /**
  * Journey F8, the private milestone review (docs/foresight.md section 1.2, items 26 to 31; section
- * 14.3). On 10 March 2027, Layla Haddad's Today leads, from under its lock, to "Your private review of Project
- * kick-off is ready. Only you can see it." and a second for Solution design accepted, whose date,
+ * 14.3). On 10 March 2027, Layla Haddad's Today leads, from under its lock, to a review of Project
+ * kick-off, done on 21 January, and a second of Solution design accepted, whose date,
  * 7 March 2027, has passed with it not done. Layla opens the second: its sections are lists of records
  * with their dates, with no count, ratio or score; Layla writes a habit of their own and their own
  * words, and saves them; asks Deputy to suggest a habit, reads its hand-written suggestion with the facts
@@ -14,8 +14,8 @@ import { moveDay } from './wadi-ghaim';
  * no card, an empty list, no What Deputy did row of Layla's, and a refusal for Layla's review.
  */
 
-const KICKOFF = 'Your private review of Project kick-off is ready. Only you can see it.';
-const DESIGN = 'Your private review of Solution design accepted is ready. Only you can see it.';
+const KICKOFF = /^Project kick-off Done on 21 January 2027/;
+const DESIGN = /^Solution design accepted Not done by its date, 7 March 2027/;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -30,11 +30,12 @@ test('F8: Layla’s Today keeps the reviews under its lock and opens them, one f
   await expect(main.getByRole('button', { name: 'Private to you', exact: true })).toBeVisible();
   await expect(main).not.toContainText(/private review/i);
   await main.getByRole('button', { name: 'Private to you', exact: true }).click();
-  await main.getByRole('link', { name: 'Private reviews', exact: true }).click();
+  // Opening Today prepared them, and under the lock it says how many are still to read.
+  await expect(main.getByText('2 to read', { exact: true })).toBeVisible();
+  await main.getByRole('link', { name: /^Private reviews/ }).click();
   await expect(page).toHaveURL(/\/today\/review$/);
-  await expect(page.getByText(KICKOFF)).toBeVisible();
-  await expect(page.getByText(DESIGN)).toBeVisible();
-  await page.getByRole('button', { name: 'Open your review: Solution design accepted', exact: true }).click();
+  await expect(page.getByRole('link', { name: KICKOFF })).toBeVisible();
+  await page.getByRole('link', { name: DESIGN }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Your private review' })).toBeVisible();
   await expect(page.getByText('Only you can see this review.', { exact: false })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Solution design accepted was due on 7 March 2027 and is not done.');
@@ -125,10 +126,10 @@ test('F8: Hana sees no card and no review, and a direct call is refused', async 
   const reviews = await trpc<{ id: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
   await signInAs(page, USERS.hana.email, '/today');
   await page.getByRole('main').getByRole('button', { name: 'Private to you', exact: true }).click();
-  await page.getByRole('main').getByRole('link', { name: 'Private reviews', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: /^Private reviews/ }).click();
   await expect(page).toHaveURL(/\/today\/review$/);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await expect(page.getByText(/Your private review of/)).toHaveCount(0);
+  await expect(page.getByText('A review is prepared for you when a milestone is done, or its date passes with it not done.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: /Project kick-off|Solution design accepted/ })).toHaveCount(0);
   expect(await trpc<unknown[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query')).toEqual([]);
   for (const r of reviews) expect(await trpcStatus(page.request, 'privateReview.get', { id: r.id }, 'query')).toBe(404);
 });
