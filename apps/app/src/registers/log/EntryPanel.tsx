@@ -1,33 +1,30 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { currencyDigits, ENTRY_STATUSES_3B, emptyFields, isIsoDate, RAID_KINDS, type RaidKind, type Sharing } from '@almodeer/domain';
+import { currencyDigits, ENTRY_STATUSES_3B, RAID_KINDS, type RaidKind, type Sharing } from '@almodeer/domain';
 import { formatDate, interpolate, slipSum, type RiskPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { calendarOf, lastDay } from '../../commitments/page/useSayWhen';
-import { DayRuler, RatingPick, type Grade, type RatingSoFar } from '../../drawings';
+import { DayRuler, RatingPick, useRatingWords } from '../../drawings';
 import { Act, Answers, DayField, Field, Filter, Go, NotSaved, Panel, PickField, useLook, useTell, Words } from '../../kit';
 import { own } from '../../knowledge/words';
 import { parseDay } from '../../lib/dates';
 import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { useDraft } from '../../task/drafts';
-import { useRefreshRegisters, type Entry } from '../data';
+import { useReadEntriesAgain, type Entry } from '../data';
+import { useStands } from '../Stands';
+import { useCorrection } from '../useCorrection';
 import { statusWord } from '../words';
+import { asNew, asSent, DAY, draftOf, TEXTS, type EntryDraft, type TextId } from './draft';
 import { ownersOf, peopleOf, workOf } from './pick';
 import type { EntryChanges, LogPage } from './useLog';
 import { WhoPick } from './WhoPick';
 
-/** What is written about an entry of each kind, in the order it is asked. */
-const TEXTS = { risk: ['response', 'earlySign', 'cause', 'effect'], issue: ['action', 'impact'], assumption: ['restsOn'], dependency: ['needed'] } as const satisfies Record<RaidKind, readonly string[]>;
-type TextId = (typeof TEXTS)[RaidKind][number];
-/** The field of a kind that holds the day it bites on; a risk and an issue are looked at again on theirs. */
-const DAY = { risk: null, issue: null, assumption: 'confirmBy', dependency: 'neededBy' } as const;
 /** How a kind is tied to the work it is about. */
 export const RELATION = { risk: 'threatens', issue: 'affects', assumption: 'depends_on', dependency: 'depends_on' } as const satisfies Record<RaidKind, string>;
 
 const EVERY_DAY = { isWorkday: () => true };
-const text = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** What a panel starts from: a new entry of a kind, perhaps about a task, or one to correct. */
 export type EntryAsked = { kind: RaidKind; entry?: undefined; taskId?: string | null } | { entry: Entry; kind?: undefined; taskId?: undefined };
@@ -45,47 +42,28 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   const p = w.panel;
   const tell = useTell();
   const client = useTRPCClient();
-  const refresh = useRefreshRegisters();
+  const refresh = useReadEntriesAgain();
   const { project } = useSession();
   const { today } = page.log;
-  const entry = asked.entry ?? null;
+  const of = asked.entry ?? null;
+  // As it stands now: somebody else may change it while the panel is open.
+  const entry = of && ([...page.log.entries, ...page.log.drafts].find((e) => e.id === of.id) ?? of);
   const [kind, setKind] = useState<RaidKind>(entry ? (entry.kind as RaidKind) : asked.kind!);
-  const start = (entry?.fields ?? {}) as Record<string, unknown>;
-  const [draft, setDraft] = useDraft('entry:new');
-  const [title, setTitle] = useState(entry?.title ?? draft);
-  const [about, setAbout] = useState(entry?.description ?? '');
-  const [texts, setTexts] = useState<Partial<Record<TextId, string>>>(() => Object.fromEntries(Object.values(TEXTS).flat().map((k) => [k, text(start[k])])));
-  const grade = (v: unknown) => (typeof v === 'number' ? (v as Grade) : null);
-  const [rating, setRating] = useState<RatingSoFar>({ likelihood: grade(start.likelihood), impact: grade(start.impact) });
-  const [owner, setOwner] = useState<string | null>(entry?.owner?.id ?? null);
-  const [checker, setChecker] = useState<string | null>(entry?.verifier?.id ?? null);
-  const [direction, setDirection] = useState<'we_wait' | 'they_wait'>(start.direction === 'they_wait' ? 'they_wait' : 'we_wait');
-  const [party, setParty] = useState<string | null>(text(start.onPartyId) || null);
-  const [day, setDay] = useState<string | null>(entry ? (DAY[kind] ? text(start[DAY[kind]!]) || null : entry.reviewOn) : null);
-  const [sharing, setSharing] = useState<Sharing>(entry?.sharing ?? 'internal');
-  const [status, setStatus] = useState(entry?.status ?? '');
-  const [closedOn, setClosedOn] = useState(entry?.closedOn ? formatDate(locale, entry.closedOn, 'long') : '');
   const ties = entry ? page.log.links.filter((l) => l.from.id === entry.id && l.to.type === 'plan_task') : [];
-  const [task, setTask] = useState<string | null>(ties[0]?.to.id ?? asked.taskId ?? null);
+  const [written, setWritten] = useDraft('entry:new');
+  const correction = useCorrection<EntryDraft>(
+    entry?.version ?? 0,
+    draftOf(kind, entry, ties[0]?.to.id ?? asked.taskId ?? null, (day) => formatDate(locale, day, 'long')),
+    entry ? undefined : { title: written },
+  );
+  const { draft, set } = correction;
+  const { rating, day, status, task } = draft;
   const [more, setMore] = useState(!!entry);
   const [tried, setTried] = useState(false);
 
   const closing = !!entry && status !== ENTRY_STATUSES_3B[kind][0];
-  const closedDay = closedOn.trim() ? parseDay(closedOn) : null;
-  const badClosed = closing && !!closedOn.trim() && !closedDay;
-
-  const fields = (): Record<string, unknown> => {
-    const out: Record<string, unknown> = { ...emptyFields(kind), ...start };
-    for (const k of TEXTS[kind]) out[k] = texts[k]?.trim() || null;
-    const on = DAY[kind];
-    if (on) out[on] = day && isIsoDate(day) ? day : null;
-    // A rating kept on three levels stays until both sides are rated on five.
-    if (kind === 'risk' && (rating.likelihood || rating.impact || !entry)) Object.assign(out, { likelihood: rating.likelihood, impact: rating.impact });
-    if (kind === 'dependency') Object.assign(out, { direction, onPartyId: party });
-    if (kind === 'assumption') out.whoCanConfirm = checker;
-    return out;
-  };
-  const input = () => ({ title: title.trim(), description: about.trim() || null, ownerPersonId: owner, reviewOn: DAY[kind] ? (entry?.reviewOn ?? null) : day, sharing });
+  const closedDay = draft.closedOn.trim() ? parseDay(draft.closedOn) : null;
+  const badClosed = closing && !!draft.closedOn.trim() && !closedDay;
 
   /** What it is tied to in the Schedule, one of them; an entry tied to several keeps them all. */
   const tie = async (id: string) => {
@@ -97,12 +75,15 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
     meta: { saysWhy: true },
     mutationFn: async () => {
       if (entry) {
-        await changes.correct.mutateAsync({ of: entry, entry: input(), fields: fields(), status, closedOn: closing ? (closedDay ?? entry.closedOn ?? today) : null });
+        const { changed, version } = correction;
+        const sent = asSent(kind, changed);
+        const state = 'status' in changed || (closing && 'closedOn' in changed) ? { status, closedOn: closing ? (closedDay ?? entry.closedOn ?? today) : null } : null;
+        if (state || Object.keys({ ...sent.entry, ...sent.fields }).length) await changes.correct.mutateAsync({ of: { id: entry.id, version }, ...sent, ...state });
         await tie(entry.id);
         await refresh();
         return null;
       }
-      const row = await client.registers.create.mutate({ projectId: project!.id, kind, entry: { ...input(), namedPersonIds: [] }, fields: fields(), tags: [] });
+      const row = await client.registers.create.mutate({ projectId: project!.id, kind, ...asNew(kind, draft), tags: [] });
       // The entry is kept whether or not what it is tied to is: a second press would add it twice.
       await tie(row.id).catch(() => undefined);
       await refresh();
@@ -110,20 +91,48 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
     },
     onSuccess: (row) => {
       if (row) {
-        setDraft('');
+        setWritten('');
         onAdded({ ...row, kind });
       } else tell(p.saved);
       onClose();
     },
+    onError: (why) => {
+      if (!entry || httpStatus(why) !== 409) return;
+      correction.refused();
+      // What stands now may be under a field that is folded away.
+      setMore(true);
+    },
   });
   const type = (words: string) => {
-    setTitle(words);
-    if (!entry) setDraft(words);
+    set({ title: words });
+    if (!entry) setWritten(words);
   };
   const press = () => {
     setTried(true);
-    if (title.trim() && !badClosed && project && !save.isPending) save.mutate();
+    if (draft.title.trim() && !badClosed && project && !save.isPending) save.mutate();
   };
+
+  const nameOf = (id: string | null) => page.parties.flatMap((x) => x.people).find((x) => x.id === id)?.name ?? p.nobody;
+  const LABELS: Record<TextId, string> = { response: p.response, earlySign: p.sign, cause: p.cause, effect: p.effect, impact: p.issueImpact, action: p.action, restsOn: p.restsOn, needed: p.needed };
+  const now = correction.stands;
+  const party = page.parties.find((x) => x.id === now.party)?.name;
+  const work = page.plan?.tasks.find((t) => t.id === now.task)?.name;
+  const rated = useRatingWords();
+  const stands = useStands<EntryDraft>(correction, {
+    ...(Object.fromEntries((Object.keys(LABELS) as TextId[]).map((id) => [id, { label: LABELS[id], said: now[id].trim() }])) as Record<TextId, { label: string; said: string | null }>),
+    title: { label: p.first[kind], said: now.title },
+    about: { label: p.description, said: now.about.trim() },
+    rating: { label: p.bad, said: now.rating.likelihood && now.rating.impact ? rated.said({ likelihood: now.rating.likelihood, impact: now.rating.impact }) : null },
+    owner: { label: kind === 'assumption' ? w.whoOwns : p.who[kind], said: nameOf(now.owner) },
+    checker: { label: p.who.assumption, said: nameOf(now.checker) },
+    direction: { label: p.waits.label, said: p.waits[now.direction] },
+    party: { label: p.party, said: party ?? p.nobody },
+    day: { label: p.by[kind], said: now.day && w.day(now.day) },
+    sharing: { label: p.share.label, said: p.share[now.sharing] },
+    status: { label: p.status, said: statusWord({ m, locale }, kind, now.status) },
+    closedOn: { label: p.closedOn, said: now.closedOn || null },
+    task: { label: p.threatens[kind], said: work ?? p.nothing },
+  });
 
   const calendar = page.plan?.calendar;
   const ruler = (
@@ -132,8 +141,8 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       <DayRuler
         today={today}
         value={day && day > today ? day : null}
-        onChange={setDay}
-        {...(day ? { onClear: () => setDay(null) } : null)}
+        onChange={(on) => set({ day: on })}
+        {...(day ? { onClear: () => set({ day: null }) } : null)}
         label={p.by[kind]}
         last={lastDay(today)}
         calendar={calendar ? calendarOf(calendar.workingWeekdays, calendar.holidays) : EVERY_DAY}
@@ -144,12 +153,23 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
           {w.day(day)}
         </Words>
       ) : null}
+      {stands.under('day')}
     </View>
   );
-  const people = kind === 'assumption' ? peopleOf(page.parties) : ownersOf(page.parties);
-  const lines = (label: string, id: TextId) => <Field key={id} kind="lines" label={label} value={texts[id] ?? ''} onChange={(v) => setTexts((x) => ({ ...x, [id]: v }))} />;
-  const LABELS: Record<TextId, string> = { response: p.response, earlySign: p.sign, cause: p.cause, effect: p.effect, impact: p.issueImpact, action: p.action, restsOn: p.restsOn, needed: p.needed };
-  const refused = httpStatus(save.error) === 409 ? p.changed : httpStatus(save.error) === 400 ? m.contractErrors.invalid : undefined;
+  const lines = (label: string, id: TextId | 'about') => (
+    <View key={id}>
+      <Field kind="lines" label={label} value={draft[id]} onChange={(v) => set({ [id]: v })} help={stands.help(id)} />
+      {stands.under(id, true)}
+    </View>
+  );
+  const who = (id: 'owner' | 'checker', label: string) => (
+    <View>
+      <Label>{label}</Label>
+      <WhoPick label={label} people={id === 'checker' ? peopleOf(page.parties) : ownersOf(page.parties)} chosen={draft[id]} onChoose={(person) => set({ [id]: person })} others={p.others} />
+      {stands.under(id)}
+    </View>
+  );
+  const refused = httpStatus(save.error) === 409 ? stands.why : httpStatus(save.error) === 400 ? m.contractErrors.invalid : undefined;
   return (
     <Panel
       open
@@ -168,35 +188,45 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       <View style={{ gap: 28, paddingBottom: 12 }}>
         <View style={{ gap: 14 }}>
           {entry ? null : <Filter label={p.kind} kinds={RAID_KINDS.map((id) => ({ id, words: m.registerPages.kinds[id] }))} chosen={kind} onChoose={setKind} />}
-          <Field key={kind} kind="lines" label={p.first[kind]} value={title} onChange={type} focused={!entry} error={tried && !title.trim() ? p.firstMissing : null} />
-          {kind === 'risk' && !entry ? <Learned title={title} w={w} /> : null}
+          <View>
+            <Field key={kind} kind="lines" label={p.first[kind]} value={draft.title} onChange={type} focused={!entry} error={tried && !draft.title.trim() ? p.firstMissing : null} help={stands.help('title')} />
+            {stands.under('title', true)}
+          </View>
+          {kind === 'risk' && !entry ? <Learned title={draft.title} w={w} /> : null}
         </View>
         {kind === 'risk' ? (
           <View>
             <Label help={p.badHelp}>{p.bad}</Label>
-            <RatingPick value={rating} onChange={setRating} />
+            <RatingPick value={rating} onChange={(to) => set({ rating: to })} />
+            {stands.under('rating')}
           </View>
         ) : null}
         {kind === 'dependency' ? (
           <View style={{ gap: 16 }}>
-            <Answers
-              label={p.waits.label}
-              answers={[
-                { id: 'we_wait', words: p.waits.we_wait },
-                { id: 'they_wait', words: p.waits.they_wait },
-              ]}
-              chosen={direction}
-              onAnswer={(id) => setDirection(id as typeof direction)}
-            />
-            <PickField label={p.party} groups={[page.parties.filter((x) => x.kind !== 'internal').map((x) => ({ id: x.id, words: x.name, record: true })), ...(party ? [[{ id: '', words: p.nobody }]] : [])]} chosen={party} onChoose={(id) => setParty(id || null)} none={p.nobody} />
+            <View>
+              <Answers
+                label={p.waits.label}
+                answers={[
+                  { id: 'we_wait', words: p.waits.we_wait },
+                  { id: 'they_wait', words: p.waits.they_wait },
+                ]}
+                chosen={draft.direction}
+                onAnswer={(id) => set({ direction: id as EntryDraft['direction'] })}
+              />
+              {stands.under('direction')}
+            </View>
+            <View>
+              <PickField label={p.party} groups={[page.parties.filter((x) => x.kind !== 'internal').map((x) => ({ id: x.id, words: x.name, record: true })), ...(draft.party ? [[{ id: '', words: p.nobody }]] : [])]} chosen={draft.party} onChoose={(id) => set({ party: id || null })} none={p.nobody} help={stands.help('party')} />
+              {stands.under('party', true)}
+            </View>
           </View>
         ) : null}
-        <View>
-          <Label>{p.who[kind]}</Label>
-          <WhoPick label={p.who[kind]} people={people} chosen={kind === 'assumption' ? checker : owner} onChoose={kind === 'assumption' ? setChecker : setOwner} others={p.others} />
-        </View>
+        {who(kind === 'assumption' ? 'checker' : 'owner', p.who[kind])}
         {page.plan && ties.length < 2 ? (
-          <PickField label={p.threatens[kind]} groups={[...(task ? [[{ id: '', words: p.nothing }]] : []), ...workOf(page.plan, task)]} chosen={task} onChoose={(id) => setTask(id || null)} none={p.nothing} />
+          <View>
+            <PickField label={p.threatens[kind]} groups={[...(task ? [[{ id: '', words: p.nothing }]] : []), ...workOf(page.plan, task)]} chosen={task} onChoose={(id) => set({ task: id || null })} none={p.nothing} help={stands.help('task')} />
+            {stands.under('task', true)}
+          </View>
         ) : null}
         {DAY[kind] ? ruler : null}
         <View style={{ gap: 20 }}>
@@ -208,14 +238,9 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
           {more ? (
             <View id="entry-more" style={{ gap: 20 }}>
               {TEXTS[kind].map((id) => lines(LABELS[id], id))}
-              <Field kind="lines" label={p.description} value={about} onChange={setAbout} />
+              {lines(p.description, 'about')}
               {DAY[kind] ? null : ruler}
-              {kind === 'assumption' ? (
-                <View>
-                  <Label>{w.whoOwns}</Label>
-                  <WhoPick label={w.whoOwns} people={ownersOf(page.parties)} chosen={owner} onChoose={setOwner} others={p.others} />
-                </View>
-              ) : null}
+              {kind === 'assumption' ? who('owner', w.whoOwns) : null}
               <View>
                 <Label>{p.share.label}</Label>
                 <Answers
@@ -224,14 +249,23 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
                     { id: 'internal', words: p.share.internal },
                     { id: 'external_safe', words: p.share.external_safe },
                   ]}
-                  chosen={sharing}
-                  onAnswer={(id) => setSharing(id as Sharing)}
+                  chosen={draft.sharing}
+                  onAnswer={(id) => set({ sharing: id as Sharing })}
                 />
+                {stands.under('sharing')}
               </View>
               {entry && entry.state === 'confirmed' ? (
                 <>
-                  <PickField label={p.status} groups={[(ENTRY_STATUSES_3B[kind] as readonly string[]).map((s) => ({ id: s, words: statusWord({ m, locale }, kind, s) }))]} chosen={status} onChoose={setStatus} />
-                  {closing ? <DayField label={p.closedOn} value={closedOn} onChange={setClosedOn} error={tried && badClosed ? m.dates.rule.errors.anchorDate : null} /> : null}
+                  <View>
+                    <PickField label={p.status} groups={[(ENTRY_STATUSES_3B[kind] as readonly string[]).map((s) => ({ id: s, words: statusWord({ m, locale }, kind, s) }))]} chosen={status} onChoose={(to) => set({ status: to })} help={stands.help('status')} />
+                    {stands.under('status', true)}
+                  </View>
+                  {closing ? (
+                    <View>
+                      <DayField label={p.closedOn} value={draft.closedOn} onChange={(v) => set({ closedOn: v })} error={tried && badClosed ? m.dates.rule.errors.anchorDate : null} help={stands.help('closedOn')} />
+                      {stands.under('closedOn', true)}
+                    </View>
+                  ) : null}
                 </>
               ) : null}
             </View>

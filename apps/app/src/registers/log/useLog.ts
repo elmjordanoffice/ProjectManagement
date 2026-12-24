@@ -9,7 +9,7 @@ import { httpStatus, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../../plan/data';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
-import { useClauses, useDraftingState, useEntries, useGaps, useLinks, useManagesRegisters, useProposals, useRefreshRegisters, type Entry, type EntriesData, type OpenGap, type Proposal } from '../data';
+import { useClauses, useDraftingState, useEntries, useGaps, useLinks, useManagesRegisters, useProposals, useReadEntriesAgain, type Entry, type EntriesData, type OpenGap, type Proposal } from '../data';
 import type { OpenQuestions } from '../../matters/questions';
 import type { Log } from './view';
 
@@ -73,42 +73,42 @@ export function useLog(reads: boolean): { page: LogPage | null; failed: { error:
   return { page, failed: entries.isError && !data ? { error: entries.error, retry: () => void entries.refetch() } : null };
 }
 
-type Written = AppRouterInputs['registers']['correct'];
-/** An entry as `correct` takes it, with only what a person changed. */
-export const written = (e: Entry, over: { entry?: Partial<Written['entry']>; fields?: Record<string, unknown>; status?: string; closedOn?: string | null } = {}): Omit<Written, 'version'> => ({
-  entryId: e.id,
-  entry: { title: e.title, description: e.description, ownerPersonId: e.owner?.id ?? null, namedPersonIds: e.named.map((n) => n.id), reviewOn: e.reviewOn, sharing: e.sharing, ...over.entry },
-  fields: { ...(e.fields as Record<string, unknown>), ...over.fields },
-  status: over.status ?? e.status,
-  closedOn: over.closedOn === undefined ? e.closedOn : over.closedOn,
-});
-
+type Set = Omit<AppRouterInputs['registers']['change'], 'entryId' | 'version'>;
+type Of = Pick<Entry, 'id' | 'version'>;
 
 /** Every change a person makes to an entry from its own page. Each reads the registers again before it says that it is done. */
 export function useEntryChanges() {
   const client = useTRPCClient();
-  const refresh = useRefreshRegisters();
+  const refresh = useReadEntriesAgain();
   /** The version each entry was last kept at, for a change that comes before the page has read it again. */
   const versions = useRef(new Map<string, number>());
-  const versionOf = (e: Pick<Entry, 'id' | 'version'>) => Math.max(e.version, versions.current.get(e.id) ?? 0);
-  // Someone changed it first: it is read again, so the next try starts from what it says now.
-  const saysWhy = { meta: { saysWhy: true }, onError: (why: unknown) => void (httpStatus(why) === 409 && refresh()) } as const;
+  const versionOf = (e: Of) => Math.max(e.version, versions.current.get(e.id) ?? 0);
+  // Someone changed it first: it is read again before the person is told, so the next try starts from what it says now.
+  const change = <V, T>(does: (given: V) => Promise<T>) => ({
+    meta: { saysWhy: true },
+    mutationFn: (given: V) =>
+      does(given).catch(async (why: unknown) => {
+        if (httpStatus(why) === 409) await refresh();
+        throw why;
+      }),
+  });
   const kept = (id: string) => ({ version }: { version: number }) => {
     versions.current.set(id, version);
     return refresh();
   };
   return {
-    correct: useMutation({ ...saysWhy, mutationFn: ({ of, ...over }: { of: Entry } & NonNullable<Parameters<typeof written>[1]>) => client.registers.correct.mutate({ ...written(of, over), version: versionOf(of) }).then(kept(of.id)) }),
-    status: useMutation({
-      ...saysWhy,
-      mutationFn: ({ of, status, reviewOn = null, note = null }: { of: Entry; status: string | null; reviewOn?: string | null; note?: string | null }) =>
+    /** What a person changed of it, and that alone. */
+    correct: useMutation(change(({ of, ...set }: { of: Of } & Set) => client.registers.change.mutate({ entryId: of.id, version: versionOf(of), ...set }).then(kept(of.id)))),
+    status: useMutation(
+      change(({ of, status, reviewOn = null, note = null }: { of: Entry; status: string | null; reviewOn?: string | null; note?: string | null }) =>
         client.registers.setStatus.mutate({ entryId: of.id, version: versionOf(of), status, reviewed: status === null, reviewOn, note }).then(kept(of.id)),
-    }),
-    confirm: useMutation({ ...saysWhy, mutationFn: ({ of }: { of: Entry }) => client.registers.confirm.mutate({ table: 'register_entry', id: of.id, version: versionOf(of) }).then(kept(of.id)) }),
-    confirmAll: useMutation({ ...saysWhy, mutationFn: ({ of }: { of: readonly Entry[] }) => client.registers.confirmAll.mutate({ table: 'register_entry', rows: of.map((e) => ({ id: e.id, version: versionOf(e) })) }).then(refresh) }),
-    aside: useMutation({ ...saysWhy, mutationFn: ({ of, reason }: { of: Pick<Entry, 'id' | 'version'>; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: of.id, version: versionOf(of), reason }).then(refresh) }),
-    apply: useMutation({ ...saysWhy, mutationFn: ({ id, reason }: { id: string; reason: string | null }) => client.registers.applyProposal.mutate({ proposalId: id, reason }).then(async (done) => (await refresh(), done)) }),
-    leave: useMutation({ ...saysWhy, mutationFn: ({ id }: { id: string }) => client.registers.setAsideProposal.mutate({ proposalId: id }).then(refresh) }),
+      ),
+    ),
+    confirm: useMutation(change(({ of }: { of: Entry }) => client.registers.confirm.mutate({ table: 'register_entry', id: of.id, version: versionOf(of) }).then(kept(of.id)))),
+    confirmAll: useMutation(change(({ of }: { of: readonly Entry[] }) => client.registers.confirmAll.mutate({ table: 'register_entry', rows: of.map((e) => ({ id: e.id, version: versionOf(e) })) }).then(refresh))),
+    aside: useMutation(change(({ of, reason }: { of: Of; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: of.id, version: versionOf(of), reason }).then(refresh))),
+    apply: useMutation(change(({ id, reason }: { id: string; reason: string | null }) => client.registers.applyProposal.mutate({ proposalId: id, reason }).then(async (done) => (await refresh(), done)))),
+    leave: useMutation(change(({ id }: { id: string }) => client.registers.setAsideProposal.mutate({ proposalId: id }).then(refresh))),
   };
 }
 export type EntryChanges = ReturnType<typeof useEntryChanges>;

@@ -40,7 +40,7 @@ const words = {
       others: 'Someone else',
       about: 'More about it',
       save: 'Save',
-      changed: 'Someone changed this lesson since you opened it. Close it and open it again.',
+      changed: 'Someone changed this lesson a moment ago. It stands here as it is now: try again.',
     },
     offered: {
       none: 'What other projects learned stands here when it fits this one: the same client, the same words in the registers, or the same way of working.',
@@ -86,7 +86,7 @@ const words = {
       others: 'شخص آخر',
       about: 'المزيد عنه',
       save: 'حفظ',
-      changed: 'تغيّر هذا الدرس بعد فتحه. يلزم إغلاقه وفتحه من جديد.',
+      changed: 'غيّر شخص آخر هذا الدرس قبل لحظات. يظهر هنا كما هو الآن، ويمكن إعادة المحاولة.',
     },
     offered: {
       none: 'يظهر هنا ما تعلّمته مشاريع أخرى حين يناسب هذا المشروع: العميل نفسه، أو الكلمات نفسها في السجلات، أو طريقة العمل نفسها.',

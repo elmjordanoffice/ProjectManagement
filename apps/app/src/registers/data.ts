@@ -16,7 +16,7 @@ import { useDecisionLog } from '../money/data';
 import { useSession } from '../state/session';
 import { stepRan } from '../today/prepared';
 import { useTheme } from '../theme/ThemeProvider';
-import { refreshRegisters } from './refresh';
+import { readEntriesAgain, refreshRegisters } from './refresh';
 import { managesRegisters, viewsOffered, type RegisterView } from './views';
 
 export type EntriesData = AppRouterOutputs['registers']['entries'];
@@ -171,6 +171,12 @@ export function useRefreshRegisters(): () => Promise<unknown> {
   const qc = useQueryClient();
   const trpc = useTRPC();
   return useCallback(() => refreshRegisters(qc, trpc), [qc, trpc]);
+}
+
+export function useReadEntriesAgain(): () => Promise<void> {
+  const qc = useQueryClient();
+  const trpc = useTRPC();
+  return useCallback(() => readEntriesAgain(qc, trpc), [qc, trpc]);
 }
 
 /** The registers' drafting state, for the managers, asked again every two seconds while Deputy drafts. */

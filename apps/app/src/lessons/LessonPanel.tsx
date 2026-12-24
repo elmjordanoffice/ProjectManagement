@@ -3,18 +3,23 @@ import { View } from 'react-native';
 import { DEFAULT_LESSON_SCOPE, type CostKind, type LessonScope } from '@almodeer/domain';
 import type { LessonPageWords } from '@almodeer/i18n';
 import { Act, Acts, Answers, Facts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
-import { costDraftOf, costFromDraft, useProjectCurrency } from '../knowledge/cost';
-import { costLines, tagsFrom } from '../knowledge/words';
+import { useProjectCurrency } from '../knowledge/cost';
+import { costFromDraft } from '../knowledge/costDraft';
+import { costLines } from '../knowledge/words';
 import { httpStatus } from '../lib/trpc';
 import { useSaid } from '../plan/said';
 import { useEntry, type Entry } from '../registers/data';
 import { Drafted } from '../registers/log/Part';
 import { ownersOf } from '../registers/log/pick';
 import { WhoPick } from '../registers/log/WhoPick';
+import { useStands } from '../registers/Stands';
+import { useCorrection } from '../registers/useCorrection';
 import { usePeople } from '../screens/hooks';
 import { useDid } from '../state/history';
 import { useDraft } from '../task/drafts';
-import { costOf, useOrigins, written, type LessonActs, type LessonsRead } from './useLessons';
+import { asSent, draftOf, type LessonDraft } from './draft';
+import { costOf, written } from './read';
+import { useOrigins, type LessonActs, type LessonsRead } from './useLessons';
 
 interface Base {
   w: LessonPageWords;
@@ -300,16 +305,11 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
   const k = m.knowledge;
   const people = usePeople();
   const currency = useProjectCurrency();
-  const [draft, setDraft] = useDraft('lesson:new');
-  const [title, setTitle] = useState(of?.title ?? draft);
-  const [happened, setHappened] = useState(of ? written(of, 'whatHappened') : '');
-  const [learned, setLearned] = useState(of ? written(of, 'learned') : '');
-  const [next, setNext] = useState(of ? written(of, 'nextTime') : '');
-  const [about, setAbout] = useState(of?.description ?? '');
-  const [cost, setCost] = useState(() => costDraftOf(of ? costOf(of) : null));
-  const [tags, setTags] = useState(both(of?.tags ?? [], locale === 'ar'));
+  const [kept, setKept] = useDraft('lesson:new');
+  const correction = useCorrection<LessonDraft>(of?.version ?? 0, draftOf(of ?? null, (list) => both(list, locale === 'ar')), of ? undefined : { title: kept });
+  const { draft, set } = correction;
+  const { cost } = draft;
   const [scope, setScope] = useState<LessonScope>(DEFAULT_LESSON_SCOPE);
-  const [owner, setOwner] = useState<string | null>(of?.owner?.id ?? null);
   const [more, setMore] = useState(!!of);
   const [tried, setTried] = useState(false);
   const sum = costFromDraft(cost, currency);
@@ -317,19 +317,52 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
   const press = () => {
     setTried(true);
     if (sum === undefined) setMore(true);
-    if (!title.trim() || sum === undefined || save.isPending) return;
-    const given = {
-      entry: { title: title.trim(), description: about.trim() || null, ownerPersonId: owner, namedPersonIds: of ? of.named.map((n) => n.id) : [], reviewOn: of?.reviewOn ?? null, sharing: of?.sharing ?? ('internal' as const) },
-      fields: { ...((of?.fields ?? {}) as Record<string, unknown>), whatHappened: happened.trim() || null, learned: learned.trim() || null, nextTime: next.trim() || null, costOrSaving: sum },
-      tags: tagsFrom(tags),
-    };
-    const done = { onSuccess: () => (setDraft(''), onDone(), onClose()) };
-    if (of) acts.correct.mutate({ e: of, ...given }, done);
-    else acts.write.mutate({ ...given, scope }, done);
+    if (!draft.title.trim() || sum === undefined || save.isPending) return;
+    const done = () => (setKept(''), onDone(), onClose());
+    if (!of) {
+      const { entry, fields, tags } = asSent(draft, sum);
+      acts.write.mutate({ entry: { title: '', description: null, ownerPersonId: null, namedPersonIds: [], reviewOn: null, sharing: 'internal', ...entry }, fields, tags: tags ?? [], scope }, { onSuccess: done });
+      return;
+    }
+    const { changed, version } = correction;
+    if (!Object.keys(changed).length) return done();
+    acts.correct.mutate(
+      { e: { id: of.id, version }, ...asSent(changed, sum) },
+      {
+        onSuccess: done,
+        onError: (why) => {
+          if (httpStatus(why) !== 409) return;
+          correction.refused();
+          // What stands now may be under a field that is folded away.
+          setMore(true);
+        },
+      },
+    );
   };
-  const type = (words: string) => {
-    setTitle(words.slice(0, 300));
-    if (!of) setDraft(words.slice(0, 300));
+  const now = correction.stands;
+  const known = costFromDraft(now.cost, currency);
+  const costSaid = known ? costLines(locale, known) : null;
+  const holder = (people.data?.parties ?? []).flatMap((x) => x.people).find((x) => x.id === now.owner)?.name;
+  const stands = useStands<LessonDraft>(correction, {
+    title: { label: p.first, said: now.title.trim() },
+    happened: { label: p.happened, said: now.happened.trim() },
+    learned: { label: p.learned, said: now.learned.trim() },
+    next: { label: p.next, said: now.next.trim() },
+    about: { label: p.about, said: now.about.trim() },
+    cost: { label: k.costOrSaving.label, said: costSaid && [costSaid.amount, costSaid.how].filter(Boolean).join(' · ') },
+    tags: { label: k.tags.label, said: now.tags.trim() },
+    owner: { label: p.owner, said: holder ?? null },
+  });
+  const lines = (id: 'happened' | 'learned' | 'next' | 'about', label: string, most: number) => (
+    <View>
+      <Field kind="lines" label={label} value={draft[id]} onChange={(v) => set({ [id]: v.slice(0, most) })} help={stands.help(id)} />
+      {stands.under(id, true)}
+    </View>
+  );
+  const type = (typed: string) => {
+    const title = typed.slice(0, 300);
+    set({ title });
+    if (!of) setKept(title);
   };
   const c = k.costOrSaving;
   return (
@@ -340,7 +373,7 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
       title={of ? p.correct : p.title}
       foot={
         <View style={{ gap: 10 }}>
-          <Refused error={save.error} w={w} />
+          {save.error ? httpStatus(save.error) === 409 && of ? <NotSaved error={save.error} why={stands.why} /> : <Refused error={save.error} w={w} /> : null}
           <Go wide onPress={press} waiting={save.isPending}>
             {of ? p.save : w.add}
           </Go>
@@ -348,10 +381,13 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
       }
     >
       <View style={{ gap: 24, paddingBottom: 12 }}>
-        <Field kind="lines" label={p.first} value={title} onChange={type} focused={!of} error={tried && !title.trim() ? p.firstMissing : null} />
-        <Field kind="lines" label={p.happened} value={happened} onChange={(v) => setHappened(v.slice(0, 1000))} />
-        <Field kind="lines" label={p.learned} value={learned} onChange={(v) => setLearned(v.slice(0, 1000))} />
-        <Field kind="lines" label={p.next} value={next} onChange={(v) => setNext(v.slice(0, 1000))} />
+        <View>
+          <Field kind="lines" label={p.first} value={draft.title} onChange={type} focused={!of} error={tried && !draft.title.trim() ? p.firstMissing : null} help={stands.help('title')} />
+          {stands.under('title', true)}
+        </View>
+        {lines('happened', p.happened, 1000)}
+        {lines('learned', p.learned, 1000)}
+        {lines('next', p.next, 1000)}
         {of ? null : (
           <View>
             <Label>{k.scope.question}</Label>
@@ -369,7 +405,7 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
               <View style={{ gap: 14 }}>
                 <View>
                   <Label>{c.label}</Label>
-                  <Answers label={c.label} answers={(['none', 'cost', 'saving'] as const).map((id) => ({ id, words: c.kinds[id] }))} chosen={cost.kind} onAnswer={(id) => setCost({ ...cost, kind: id as CostKind | 'none' })} />
+                  <Answers label={c.label} answers={(['none', 'cost', 'saving'] as const).map((id) => ({ id, words: c.kinds[id] }))} chosen={cost.kind} onAnswer={(id) => set({ cost: { ...cost, kind: id as CostKind | 'none' } })} />
                 </View>
                 {cost.kind === 'none' ? null : (
                   <>
@@ -377,7 +413,7 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
                       kind="number"
                       label={c.amount}
                       value={cost.amount}
-                      onChange={(amount) => setCost({ ...cost, amount })}
+                      onChange={(amount) => set({ cost: { ...cost, amount } })}
                       end={
                         <Words tone="mute">
                           {currency}
@@ -385,19 +421,24 @@ export function LessonForm({ of, w, acts, onClose, onDone }: Base & { of?: Entry
                       }
                       error={tried && sum === undefined ? c.invalid : null}
                     />
-                    <Field label={c.how} help={c.howHint} value={cost.how} onChange={(how) => setCost({ ...cost, how: how.slice(0, 200) })} />
+                    <Field label={c.how} help={c.howHint} value={cost.how} onChange={(how) => set({ cost: { ...cost, how: how.slice(0, 200) } })} />
                   </>
                 )}
+                {stands.under('cost')}
                 <Words as="note" tone="mute">
                   {c.typedOnly}
                 </Words>
               </View>
-              <Field label={k.tags.label} help={k.tags.hint} value={tags} onChange={(v) => setTags(v.slice(0, 440))} />
+              <View>
+                <Field label={k.tags.label} help={stands.help('tags') ?? k.tags.hint} value={draft.tags} onChange={(v) => set({ tags: v.slice(0, 440) })} />
+                {stands.under('tags', true)}
+              </View>
               <View>
                 <Label>{p.owner}</Label>
-                <WhoPick label={p.owner} people={ownersOf(people.data?.parties ?? [])} chosen={owner} onChoose={setOwner} others={p.others} />
+                <WhoPick label={p.owner} people={ownersOf(people.data?.parties ?? [])} chosen={draft.owner} onChoose={(owner) => set({ owner })} others={p.others} />
+                {stands.under('owner')}
               </View>
-              <Field kind="lines" label={p.about} value={about} onChange={(v) => setAbout(v.slice(0, 4000))} />
+              {lines('about', p.about, 4000)}
             </View>
           ) : null}
         </View>

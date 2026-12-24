@@ -9,6 +9,15 @@ const long = 'The production environment for the patient portal of every hospita
 /** Forty entries, some with very long names. */
 const many = { ...entries, entries: Array.from({ length: 40 }, (_, i) => ({ ...entries.entries[i % entries.entries.length]!, id: `${entries.entries[i % entries.entries.length]!.id.slice(0, -3)}${100 + i}`, number: i + 1, ...(i % 4 === 1 ? { title: long } : {}) })) };
 const visible = said['drafting.state'];
+/** The server where somebody else's change of one risk arrives just before the reader's own. */
+const meanwhile = (change: Parameters<typeof with_>[0]): Answers => {
+  let arrived = false;
+  return {
+    'registers.entries': () => (arrived ? with_((e) => (e.label === 'R3' ? { ...change(e), version: e.version + 1 } : {})) : entries),
+    'registers.change': ({ version }: { version: number }) => (arrived ? { version: version + 1 } : ((arrived = true), new Refused('changedElsewhere', 409))),
+  };
+};
+const hana = { id: said['projects.people'].parties.flatMap((p) => p.people).find((p) => p.name === 'Hana Aziz')!.id, name: 'Hana Aziz', onProject: true };
 
 export default {
   /** What bites first is open: the approval, five days away, with what a late one does to the work. */
@@ -24,8 +33,9 @@ export default {
   draft: page({ entry: draft.id }),
   closed: at('R5', { 'registers.entries': with_((e) => (e.label === 'R5' ? { status: 'closed', open: false, closedOn: '2027-03-02', needsAttention: false, note: 'The client agreed to take the penalty clause out.' } : {})) }),
   adding: page({ entry: idOf('R3'), add: 'risk' }),
-  /** What is corrected in its panel is refused: someone else's stands since. */
-  refused: at('R3', { 'registers.correct': new Refused('changedElsewhere', 409) }),
+  /** Someone else changes it while it is corrected in its panel: what we do about it, and who watches it; or only who watches it and who may see it. */
+  meanwhile: at('R3', meanwhile((e) => ({ fields: { ...e.fields, response: 'Ask the client’s sponsor for the approval in writing, and hold the order for the environment until it comes.' } as typeof e.fields, owner: hana }))),
+  besides: at('R3', meanwhile(() => ({ owner: hana, sharing: 'external_safe' }))),
   none: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: false } }),
   drafting: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: true, deputy: { ...visible.deputy, running: true } } }),
   /** This server has nobody to draft with. */

@@ -4,13 +4,13 @@
  */
 import { useCallback, useMemo } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import type { CostOrSaving, LessonScope } from '@almodeer/domain';
+import type { LessonScope } from '@almodeer/domain';
 import { lessonPageWords } from '@almodeer/i18n';
 import type { AppRouterInputs } from '@almodeer/server/router';
 import { useLook } from '../kit';
 import { useRefreshKnowledge } from '../knowledge/data';
-import { useTRPCClient } from '../lib/trpc';
-import { useClauses, useEntries, useLinks, useManagesRegisters, useRefreshRegisters, type Entry } from '../registers/data';
+import { httpStatus, useTRPCClient } from '../lib/trpc';
+import { useClauses, useEntries, useLinks, useManagesRegisters, useReadEntriesAgain, type Entry } from '../registers/data';
 import { linksOf } from '../registers/compute';
 import { sourcesText, type Words } from '../registers/words';
 import { useSession } from '../state/session';
@@ -49,14 +49,6 @@ export function useLessonWords(today: string) {
   return useMemo(() => lessonPageWords(locale, today), [locale, today]);
 }
 
-/** A field of the lesson's own, as text. */
-export const written = (e: Pick<Entry, 'fields'>, key: 'whatHappened' | 'learned' | 'nextTime'): string => {
-  const v = (e.fields as Record<string, unknown>)[key];
-  return typeof v === 'string' ? v : '';
-};
-
-export const costOf = (e: Pick<Entry, 'fields'>): CostOrSaving | null => (e.fields as { costOrSaving?: CostOrSaving | null }).costOrSaving ?? null;
-
 /** What a lesson came from: the decision, the risk or the change it was drawn from, and what it cites. */
 export function useOrigins(): { of: (e: Entry) => { id: string; label: string; href: string | null }[]; sources: (w: Words, e: Entry) => string } {
   const links = useLinks().data?.links;
@@ -72,23 +64,37 @@ export function useOrigins(): { of: (e: Entry) => { id: string; label: string; h
   return { of, sources };
 }
 
-type Written = AppRouterInputs['registers']['correct'];
-export type LessonWords = Pick<Written, 'entry' | 'fields'> & { tags: string[] };
+type Of = Pick<Entry, 'id' | 'version'>;
+export type LessonWords = Pick<AppRouterInputs['registers']['create'], 'entry' | 'fields'> & { tags: string[] };
+type Changed = Omit<AppRouterInputs['registers']['change'], 'entryId' | 'version'>;
 
 export function useLessonActs() {
   const client = useTRPCClient();
-  const refresh = useRefreshRegisters();
+  const refresh = useReadEntriesAgain();
   const knowledge = useRefreshKnowledge();
   const { project } = useSession();
-  const both = <T,>(done: T) => Promise.all([refresh(), knowledge()]).then(() => done);
-  const says = { meta: { saysWhy: true } } as const;
+  const read = async <T,>(done: T) => {
+    void knowledge();
+    await refresh();
+    return done;
+  };
+  // Someone changed it first: it is read again before the person is told, so the next try starts from what it says now.
+  const act = <V, T>(does: (given: V) => Promise<T>) => ({
+    meta: { saysWhy: true },
+    mutationFn: (given: V) =>
+      does(given).then(read, async (why: unknown) => {
+        if (httpStatus(why) === 409) await read(null);
+        throw why;
+      }),
+  });
   return {
-    write: useMutation({ ...says, mutationFn: ({ scope, ...of }: LessonWords & { scope: LessonScope }) => client.registers.create.mutate({ projectId: project!.id, kind: 'lesson', ...of, scope }).then(both) }),
-    correct: useMutation({ ...says, mutationFn: ({ e, ...of }: LessonWords & { e: Entry }) => client.registers.correct.mutate({ entryId: e.id, version: e.version, ...of, status: e.status, closedOn: e.closedOn }).then(both) }),
-    confirm: useMutation({ ...says, mutationFn: ({ e, scope }: { e: Entry; scope: LessonScope }) => client.registers.confirm.mutate({ table: 'register_entry', id: e.id, version: e.version, scope }).then(both) }),
-    share: useMutation({ ...says, mutationFn: ({ id, version, scope }: { id: string; version: number; scope: LessonScope }) => client.lessons.setScope.mutate({ entryId: id, version, scope }).then(both) }),
-    status: useMutation({ ...says, mutationFn: ({ id, version, status }: { id: string; version: number; status: string }) => client.registers.setStatus.mutate({ entryId: id, version, status, reviewed: false, reviewOn: null, note: null }).then(both) }),
-    aside: useMutation({ ...says, mutationFn: ({ e, reason }: { e: Entry; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: e.id, version: e.version, reason }).then(both) }),
+    write: useMutation(act(({ scope, ...of }: LessonWords & { scope: LessonScope }) => client.registers.create.mutate({ projectId: project!.id, kind: 'lesson', ...of, scope }))),
+    /** What a person changed of it, and that alone. */
+    correct: useMutation(act(({ e, ...set }: Changed & { e: Of }) => client.registers.change.mutate({ entryId: e.id, version: e.version, ...set }))),
+    confirm: useMutation(act(({ e, scope }: { e: Of; scope: LessonScope }) => client.registers.confirm.mutate({ table: 'register_entry', id: e.id, version: e.version, scope }))),
+    share: useMutation(act(({ id, version, scope }: Of & { scope: LessonScope }) => client.lessons.setScope.mutate({ entryId: id, version, scope }))),
+    status: useMutation(act(({ id, version, status }: Of & { status: string }) => client.registers.setStatus.mutate({ entryId: id, version, status, reviewed: false, reviewOn: null, note: null }))),
+    aside: useMutation(act(({ e, reason }: { e: Of; reason: string | null }) => client.registers.setAside.mutate({ table: 'register_entry', id: e.id, version: e.version, reason }))),
   };
 }
 export type LessonActs = ReturnType<typeof useLessonActs>;

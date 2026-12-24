@@ -13,7 +13,7 @@ import { errorCode, useTRPC } from '../lib/trpc';
 import { useRefreshRegisters, type Entry } from '../registers/data';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, RadioGroup, Segmented, Sheet, Tag, Text, TextField, useToast } from '../ui';
-import { costFromDraft, type CostDraft } from './cost';
+import { costFromDraft, type CostDraft } from './costDraft';
 import { useRefreshKnowledge } from './data';
 import { costLines } from './words';
 

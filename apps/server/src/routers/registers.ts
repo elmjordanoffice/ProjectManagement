@@ -216,14 +216,22 @@ export const registersRouter = router({
     ),
 
   /**
-   * One thing of an entry, changed where it stands in a table: what isn't named stays as it is here, so two people who
-   * change two things of one entry, one after the other, both keep theirs.
+   * What a manager changed of an entry, and that alone, in a table or in the panel that corrects it: what isn't named stays
+   * as it is here, so two people who change two things of one entry, one after the other, both keep theirs.
    */
   change: orgProcedure
     .input(
       z
-        .object({ entryId: z.uuid(), version: z.number().int(), entry: EntryInputSchema.partial().default({}), fields: z.record(z.string(), z.unknown()).default({}) })
-        .refine(({ entry, fields }) => Object.keys({ ...entry, ...fields }).length > 0),
+        .object({
+          entryId: z.uuid(),
+          version: z.number().int(),
+          entry: EntryInputSchema.partial().default({}),
+          fields: z.record(z.string(), z.unknown()).default({}),
+          status: z.string().min(1).max(40).optional(),
+          closedOn: isoDate.nullable().optional(),
+          tags: TagsSchema.optional(),
+        })
+        .refine(({ entry, fields, status, closedOn, tags }) => Object.keys({ ...entry, ...fields }).length > 0 || [status, closedOn, tags].some((x) => x !== undefined)),
     )
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
@@ -234,8 +242,9 @@ export const registersRouter = router({
           version: input.version,
           entry: { title, description, ownerPersonId, namedPersonIds, reviewOn, sharing, ...input.entry },
           fields: { ...row.fields, ...input.fields },
-          status: row.status,
-          closedOn: row.closed_on,
+          status: input.status ?? row.status,
+          closedOn: input.closedOn === undefined ? row.closed_on : input.closedOn,
+          tags: input.tags,
         });
       }),
     ),

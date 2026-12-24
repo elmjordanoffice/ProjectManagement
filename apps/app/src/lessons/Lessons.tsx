@@ -10,7 +10,8 @@ import { ExportOf } from '../registers/log/ExportOf';
 import type { Entry } from '../registers/data';
 import { PlusIcon } from '../ui/icons';
 import { ConfirmLesson, LessonAside, LessonForm, OpenLesson } from './LessonPanel';
-import { costOf, useLessonActs, useLessons, useLessonWords, written, type LessonsRead } from './useLessons';
+import { costOf, written } from './read';
+import { useLessonActs, useLessons, useLessonWords, type LessonsRead } from './useLessons';
 
 type Views = Parameters<typeof Framed>[0]['views'];
 
@@ -35,7 +36,9 @@ function Loaded({ read, views }: { read: LessonsRead; views: Views }) {
   const log = useDecisionWords('');
   const acts = useLessonActs();
   const [panel, setPanel] = useState<'add' | 'export' | null>(null);
-  const [asked, setAsked] = useState<{ of: Entry; what: 'confirm' | 'correct' | 'aside' } | null>(null);
+  const [pressed, setAsked] = useState<{ of: Entry; what: 'confirm' | 'correct' | 'aside' } | null>(null);
+  // As it stands now: somebody else may change it while its panel is open.
+  const asked = pressed && { ...pressed, of: [...read.drafts, ...read.lessons].find((e) => e.id === pressed.of.id) ?? pressed.of };
   const at: HeadlineAt = { locale, today };
   const waiting = edits ? drafts : [];
   const says = waiting.length ? headlines.knowledge.toConfirm(at, { n: waiting.length }) : lessons.length ? headlines.knowledge.kept(at, { n: lessons.length }) : headlines.knowledge.none(at);

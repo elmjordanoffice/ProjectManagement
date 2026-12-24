@@ -6,7 +6,8 @@ import { BackTo, Either, FullTable, Loading, Menu, NotLoaded, Nothing, NotShared
 import type { Column } from '../kit/parts/contract';
 import { costLines, own } from '../knowledge/words';
 import { useTRPCClient } from '../lib/trpc';
-import { costOf, useLessons, useLessonWords, useOrigins, written } from '../lessons/useLessons';
+import { costOf, written } from '../lessons/read';
+import { useLessons, useLessonWords, useOrigins } from '../lessons/useLessons';
 import { useDecisionLog, type DecisionItem, type DecisionLog } from '../money/data';
 import { optionLabel, questionOf } from '../money/decisionWords';
 import { ExportPanel } from '../registers/ExportPanel';

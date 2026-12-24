@@ -17,7 +17,8 @@ const GRADES = [1, 2, 3, 4, 5] as const;
 const OF = ['likelihood', 'impact'] as const;
 const needs = ({ likelihood, impact }: RatingPlace) => ratingNeedsAttention(likelihood as Grade, impact as Grade);
 
-function useRatingWords() {
+/** The words of a rating: each grade's own, and both as one sentence. */
+export function useRatingWords() {
   const { m } = useLook();
   const say = useChainWords('');
   const words = { likelihood: (n: Grade) => m.registerPages.likelihood[likelihoodWord(n)], impact: (n: Grade) => m.registerPages.impact[impactWord(n)] };

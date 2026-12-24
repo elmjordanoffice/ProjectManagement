@@ -14,6 +14,6 @@ export { Steps } from './Steps';
 export { DayRuler } from './DayRuler';
 export { Lates } from './Lates';
 export { Months } from './Months';
-export { RatingPick, RatingSquare } from './RatingSquare';
+export { RatingPick, RatingSquare, useRatingWords } from './RatingSquare';
 export { WaitsRuns, WaitsWeb, type WaitsWebProps, type WebPiece } from './WaitsWeb';
 export { TaskTime } from './TaskTime';

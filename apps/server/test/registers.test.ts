@@ -221,6 +221,30 @@ describe('adding, confirming, correcting and setting aside', () => {
     expect((await read()).find((e) => e.id === before.id)).toEqual(after);
   });
 
+  it('two people correct one entry at once: the later is refused, sends only their own again, and nothing of the first is undone', async () => {
+    const read = async () => (await api('layla').registers.entries.query({ projectId: P, view: 'raid' })).entries;
+    const before = (await read()).find((e) => e.kind === 'issue' && e.open)!;
+    const at = { entryId: before.id, version: before.version };
+    // Hana settles the issue and says what was done; Layla's panel has been open since before.
+    await api('hana').registers.change.mutate({ ...at, entry: { reviewOn: null }, fields: { action: 'The clinicians saw it on Tuesday.' }, status: 'resolved', closedOn: '2027-03-09' });
+    const hers = { entry: { description: 'Two rounds, with the clinicians of both clinics.' }, fields: { impact: 'Two weeks of design.' } };
+    await expect(api('layla').registers.change.mutate({ ...at, ...hers })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    const theirs = (await read()).find((e) => e.id === before.id)!;
+    expect(theirs).toMatchObject({ description: before.description, status: 'resolved', closedOn: '2027-03-09', reviewOn: null });
+    const { version } = await api('layla').registers.change.mutate({ entryId: before.id, version: theirs.version, ...hers });
+    const after = (await read()).find((e) => e.id === before.id)!;
+    expect(after).toEqual({ ...theirs, version, description: hers.entry.description, fields: { ...theirs.fields, ...hers.fields } });
+    expect((after.fields as { action: string }).action).toBe('The clinicians saw it on Tuesday.');
+    // The same thing changed by both: at the version Layla has seen since, hers takes its place, and the rest of Hana's stands.
+    await api('layla').registers.change.mutate({ entryId: before.id, version, fields: { action: 'They see it again on Sunday.' } });
+    expect((await read()).find((e) => e.id === before.id)).toMatchObject({ status: 'resolved', closedOn: '2027-03-09', fields: { ...after.fields, action: 'They see it again on Sunday.' } });
+    // A state by itself is a change too, one of another kind is none, and an open entry has no day it was closed on.
+    const open = (await read()).find((e) => e.id === before.id)!;
+    for (const wrong of [{ status: 'met' }, { closedOn: 'soon' }]) await expect(api('layla').registers.change.mutate({ entryId: before.id, version: open.version, ...wrong })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    await api('layla').registers.change.mutate({ entryId: before.id, version: open.version, status: before.status, closedOn: null, entry: { reviewOn: before.reviewOn, description: before.description }, fields: before.fields });
+    expect((await read()).find((e) => e.id === before.id)).toMatchObject({ status: before.status, closedOn: null, fields: before.fields });
+  });
+
   it('who can see the entries someone chose changes for all of them at once, by a manager, and nothing else about them does', async () => {
     const read = async () => (await api('layla').registers.entries.query({ projectId: P, view: 'risks' })).entries;
     const before = (await read()).slice(0, 2);

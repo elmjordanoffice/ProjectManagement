@@ -365,6 +365,33 @@ test('One thing of an entry is changed where it stands in the full table, from t
   await expect(cell).toHaveText(says(before));
   await kept;
 
+  // Someone else's change arrives first: theirs stands, the cell says that this one wasn't saved, and its words are in it again.
+  const theirs = 'The client answers by Sunday.';
+  const { id: entryId, version } = (await entriesOf(page.request, 'risks')).find((e) => e.title === T.hosting)!;
+  let go!: () => void;
+  const seen = new Promise<void>((resolve) => (go = resolve));
+  await page.route(
+    /registers\.change/,
+    async (route) => {
+      await seen;
+      await trpc(page.request, 'registers.change', { entryId, version, entry: {}, fields: { response: theirs } }, 'mutation');
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await retype(after);
+  go();
+  await expect(cell).toContainText(theirs);
+  await expect(cell).toContainText('Not saved. Open it to see your words.');
+  await page.keyboard.press('Enter');
+  const again = page.getByRole('textbox', { name: /^What we do/ });
+  await expect(again).toHaveValue(after);
+  await page.keyboard.press('Escape');
+  await expect(cell).toHaveText(says(theirs));
+  kept = landed();
+  await retype(before);
+  await kept;
+
   // Escape goes back to the row's name, whose Enter still opens the entry.
   await cell.focus();
   await page.keyboard.press('Escape');
@@ -455,6 +482,30 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   await correct.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(correct).toHaveCount(0);
   await expect(main.getByText('Safe to share outside the team', { exact: true })).toBeVisible();
+
+  // Someone else changes the same words, and another thing, while the panel is open: what theirs says now is under the field, and
+  // the manager's own take its place once that was seen. What the manager didn't touch stays as they left it.
+  type Said = { response: string | null; earlySign: string | null };
+  const stands = async () => (await trpc<{ entries: (Entry & { fields: Said })[] }>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'risks' }, 'query')).entries.find((e) => e.title === T.annex)!;
+  const change = async (fields: Partial<Said>) => {
+    const { id: entryId, version } = await stands();
+    await trpc(page.request, 'registers.change', { entryId, version, fields }, 'mutation');
+  };
+  const { response, earlySign } = (await stands()).fields;
+  const [mine, theirs, sign] = ['Agree the scope line by line with the client.', 'Ask the client for Annex A by Sunday.', 'The client asks for something the agreement doesn’t name.'];
+  await main.getByRole('button', { name: 'Correct', exact: true }).click();
+  const field = correct.getByRole('textbox', { name: 'What we’ll do about it' });
+  await field.fill(mine);
+  await change({ response: theirs, earlySign: sign });
+  await correct.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(correct.getByRole('alert')).toContainText('Someone changed “What we’ll do about it” while you were writing.');
+  await expect(correct.getByText(`Now: ${theirs}`, { exact: true })).toBeVisible();
+  await expect(field).toHaveValue(mine);
+  await expect(correct.getByRole('textbox', { name: 'The first sign of it' })).toHaveValue(sign);
+  await correct.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(correct).toHaveCount(0);
+  expect((await stands()).fields).toMatchObject({ response: mine, earlySign: sign });
+  await change({ response, earlySign });
 });
 
 test('an open issue is decided from its page: the decision opens on its page beside the issue, and the same one opens again while it is open', async ({ page }) => {

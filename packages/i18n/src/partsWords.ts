@@ -45,7 +45,8 @@ const words = {
     waiting: 'One moment',
     /** The week from Sunday, as a column of days is headed: whole where it fits, then shorter. */
     week: { long: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], letter: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] },
-    notSaved: 'It wasn’t saved. Try again.',
+    notSaved: 'It wasn’t saved.',
+    tryAgain: 'Try again.',
     /** A table that is worked by keyboard: what a cell that can be changed is called, and the keys, said once. */
     table: {
       cell: '{column}: {words}',
@@ -104,7 +105,8 @@ const words = {
       short: ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'],
       letter: ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'],
     },
-    notSaved: 'لم يُحفظ. يُرجى المحاولة مرة أخرى.',
+    notSaved: 'لم يُحفظ.',
+    tryAgain: 'يُرجى المحاولة مرة أخرى.',
     table: {
       cell: '{column}: {words}',
       nothing: 'لا شيء بعد',
