@@ -28,6 +28,7 @@ import {
   zipEntry,
   darkTile,
   leads,
+  tile,
 } from './helpers';
 import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
@@ -431,7 +432,7 @@ test('J1: the project manager confirms About the contract and every date the con
   // Today lists what comes up next, worked out by the server.
   await page.goto('/today');
   await expect(page.getByRole('heading', { name: 'Coming up', exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toContainText('11 Mar');
+  await expect(tile(page, 'Coming up').getByRole('listitem').filter({ hasText: REPORT })).toContainText(/11\s*March/);
 });
 
 test('J1 in Arabic: the contract’s dates read right to left, under the same groups', async ({ page }) => {
@@ -444,7 +445,7 @@ test('J1 in Arabic: the contract’s dates read right to left, under the same gr
   await expect(region(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
   await page.goto('/today');
   await expect(page.getByRole('heading', { name: 'المواعيد القادمة', exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toContainText('11 مارس');
+  await expect(tile(page, 'المواعيد القادمة').getByRole('listitem').filter({ hasText: REPORT })).toContainText(/11\s*مارس/);
   await backToEnglish(page);
 });
 
@@ -693,7 +694,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // holds up only the client's review now. Today names the late work that most others wait on, and not the milestone (UX-10).
   // Layla marks it done on the Schedule.
   await switchTo(page, 'layla', '/today');
-  await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments .*days late$/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments\s.*days\slate$/ })).toBeVisible();
   await expect(page.getByRole('main').getByText(M2, { exact: true })).toHaveCount(0);
   await page.goto('/plan/schedule');
   await line(page, M2).click();

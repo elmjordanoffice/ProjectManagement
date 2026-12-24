@@ -8,13 +8,13 @@ import { resetDatabase } from '../global-setup';
  * 10 March 2027, with the contract read and its dates confirmed as journey J1 confirms them and the
  * dependency register confirmed from step 3b's hand-written fixtures, Layla Haddad reads Run → Not
  * heard yet: the dependency on the client's written approval of the hosting company and the contract's
- * duty under clause 5.2, and nothing about Client review of the design, which waits for two late designs
- * of ours. Layla answers a line "We heard; nothing to record" and another "Not needed". On 24 March,
- * Layla asks Yousef Karim for word on Write the solution design document, and Yousef reads the ask on
- * Today. Once both designs are done, Qamar Health Cluster has its line with the review beneath it: Layla
- * opens it from the stakeholders ring's "Parties gone quiet", prepares a message to Qamar, approves it
- * and marks it sent. Yousef, Omar Saleh, Salma Rahman and Rami Aoun are offered no Not heard yet, and a
- * direct call is refused.
+ * duties under clauses 5.1 and 5.2, and nothing about Client review of the design, which waits for two late
+ * designs of ours. Layla says that one was heard by phone and another isn't needed, and takes the first back. On
+ * 24 March, Layla asks Yousef Karim for word on Write the solution design document, and Yousef reads the
+ * ask on Today. Once both designs are done, Qamar Health Cluster has its silence with the review in it:
+ * Layla opens it from the stakeholders ring's "Parties gone quiet", writes to Qamar, opens the message in
+ * their own email and marks it sent. Yousef, Omar Saleh, Salma Rahman and Rami Aoun are offered no Not
+ * heard yet, and a direct call is refused.
  */
 
 const QAMAR = 'Qamar Health Cluster';
@@ -33,8 +33,13 @@ async function prepare(request: APIRequestContext): Promise<void> {
 
 async function openNotHeard(page: Page): Promise<void> {
   await page.goto('/run/not-heard');
-  await expect(page.getByRole('heading', { level: 1, name: 'Not heard yet' })).toBeVisible();
+  await expect(page.getByRole('main').getByText('Not heard yet', { exact: true })).toBeVisible();
 }
+
+/** One silence, by its record's or its company's name. */
+const silence = (page: Page, name: string) => page.getByRole('main').getByRole('group', { name });
+/** The contract's duty, whose name is the contract's own words. */
+const duty = (page: Page) => page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.2' });
 
 test.describe.configure({ mode: 'serial' });
 
@@ -53,46 +58,60 @@ test.beforeAll(async ({ browser }) => {
   await ctx.close();
 });
 
-test('F7: the lines on 10 March 2027 name records, the soonest needed first, and ask no one about work that waits for something late', async ({ page }) => {
+test('F7: the silences on 10 March 2027 name records, the soonest needed first, and ask no one about work that waits for something late', async ({ page }) => {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
   await openNotHeard(page);
-  await expect(page.getByRole('status').filter({ hasText: '3 things we have not heard about, the soonest needed first.' })).toBeVisible();
-  // The client's review cannot start before two late designs of ours are done, so nobody is asked about it, and Qamar has no line of its own.
+  // Two of them were needed by today: the contract's duties under clauses 5.1 and 5.2.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Two\sanswers\s*are due to you$/);
+  await expect(page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.1' })).toContainText('It was due by 17 January, and nothing says it was done.');
+  // The client's review cannot start before two late designs of ours are done, so nobody is asked about it, and Qamar has no silence of its own.
   await expect(page.getByText(REVIEW)).toHaveCount(0);
-  await expect(page.getByText(new RegExp(`Nothing recorded from ${QAMAR}`))).toHaveCount(0);
-  // A record is named once: its title, then what has not been heard, with the day of its last word, never today.
-  const dependency = page.getByRole('listitem').filter({ hasText: DEPENDENCY });
-  await expect(dependency).toContainText('Needed by 15 March 2027; nothing recorded since 24 February 2027.');
-  await expect(dependency.getByText(DEPENDENCY)).toHaveCount(1);
-  // The duty under clause 5.2 stands alone, so it says who owes it. Its date has passed: it says so in words beside the red.
-  const duty = page.getByRole('listitem').filter({ hasText: `Owed by ${QAMAR} under clause 5.2, due by 7 February 2027; nothing records that it was done.` });
-  await expect(duty).toBeVisible();
-  await expect(duty.getByText('Overdue', { exact: true })).toBeVisible();
-  // Each line's answers are buttons with their words, a fingertip tall on a touch screen and never behind a "⋯".
-  await expect(dependency.getByRole('button', { name: `We heard; nothing to record: ${DEPENDENCY}.` })).toBeVisible();
-  await expect(dependency.getByRole('button', { name: `Not needed: ${DEPENDENCY}.` })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: QAMAR })).toHaveCount(0);
+  // A record is named once, then what kind of thing it is, what was expected, and the day of its last word, never today.
+  const dependency = silence(page, DEPENDENCY);
+  await expect(dependency.getByRole('heading', { level: 2, name: DEPENDENCY })).toBeVisible();
+  await expect(dependency).toContainText('It is needed by 15 March.');
+  await expect(dependency).toContainText(/Last word 24 February, 14 days ago/);
+  // The duty under clause 5.2 stands alone, so it says who owes it. Its silence is counted, and never called late.
+  await expect(duty(page)).toContainText(QAMAR);
+  await expect(duty(page)).toContainText('It was due by 7 February, and nothing says it was done.');
+  await expect(page.getByRole('main')).not.toContainText(/overdue/i);
+  // The first ask is the page's one lead, and each way to settle a silence is named with it.
+  await expect(dependency.getByRole('button', { name: `We heard, about ${DEPENDENCY}` })).toBeVisible();
+  await expect(dependency.getByRole('button', { name: `Not needed, about ${DEPENDENCY}` })).toBeVisible();
+  // What others owe next stands under them, with its day.
+  await expect(page.getByRole('list', { name: 'Expected next' }).getByRole('listitem').first()).toBeVisible();
   // No control by person: no filter, sort or group by anyone.
   await expect(page.getByRole('combobox')).toHaveCount(0);
   await expectAccessible(page);
 });
 
-test('F7: "We heard; nothing to record" and "Not needed" each take their words, and the line goes', async ({ page }) => {
+test('F7: "We heard" and "Not needed" each take one press, stay where the silence stood, and can be taken back', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await openNotHeard(page);
-  const dependency = page.getByRole('listitem').filter({ hasText: DEPENDENCY });
-  await dependency.getByRole('button', { name: /^We heard; nothing to record: / }).click();
-  const heard = page.getByRole('dialog', { name: 'We heard; nothing to record' });
-  await heard.getByRole('textbox', { name: 'What we heard' }).fill('Salma confirmed by phone that the approval is signed this week.');
-  await heard.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText(DEPENDENCY)).toHaveCount(0);
-  const duty = page.getByRole('listitem').filter({ hasText: /under clause 5\.2/ });
-  await duty.getByRole('button', { name: /^Not needed: / }).click();
-  const notNeeded = page.getByRole('dialog', { name: 'Not needed' });
-  await notNeeded.getByRole('textbox', { name: 'Why it is not needed' }).fill('The test environments were handed over at kick-off.');
-  await notNeeded.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText(/under clause 5\.2/)).toHaveCount(0);
+  const dependency = silence(page, DEPENDENCY);
+  await dependency.getByRole('button', { name: /^We heard, about / }).click();
+  await expect(dependency.getByText('How did you hear?')).toBeFocused();
+  await dependency.getByRole('button', { name: 'By phone', exact: true }).click();
+  await expect(dependency).toContainText('Heard today, by phone');
+  await expect(dependency.getByRole('button', { name: /^We heard/ })).toHaveCount(0);
+  await dependency.getByRole('button', { name: /^Undo/ }).click();
+  await expect(dependency.getByRole('button', { name: /^We heard, about / })).toBeVisible();
+  await dependency.getByRole('button', { name: /^We heard, about / }).click();
+  await dependency.getByRole('button', { name: 'In a meeting', exact: true }).click();
+  await expect(dependency).toContainText('Heard today, in a meeting');
+
+  await duty(page).getByRole('button', { name: /^Not needed, about / }).click();
+  const settled = page.getByRole('main').getByRole('group').filter({ hasText: 'Contract duty, clause 5.2' });
+  await expect(settled.getByRole('button', { name: /^Undo/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^One\sanswer\s*is due to you$/);
+  // Read again, neither is there.
+  await openNotHeard(page);
+  await expect(page.getByRole('list', { name: 'Expected next' })).toBeVisible();
+  await expect(silence(page, DEPENDENCY)).toHaveCount(0);
+  await expect(duty(page)).toHaveCount(0);
 });
 
 test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, beside the commitment', async ({ page, browser }) => {
@@ -100,9 +119,11 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
   await moveDay(page.request, '2027-03-24');
   try {
     await openNotHeard(page);
-    const line = page.getByRole('listitem').filter({ hasText: SDD }).filter({ hasText: 'No check-in since 2 March 2027.' });
-    await line.getByRole('button', { name: `Ask for word: ${SDD}`, exact: true }).click();
-    await expect(line).toContainText('Asked on 24 March 2027');
+    const line = silence(page, SDD);
+    await expect(line).toContainText('Our own work');
+    await expect(line).toContainText(/Last word 2 March, 22 days ago/);
+    await line.getByRole('button', { name: `Ask for word, about ${SDD}`, exact: true }).click();
+    await expect(line).toContainText('Asked today');
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const yousef = await ctx.newPage();
     await signInAs(yousef, USERS.yousef.email, '/today');
@@ -117,33 +138,38 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
   }
 });
 
-test('F7: once both designs are done, the stakeholders ring counts Qamar among the parties gone quiet, and a message to them waits for Layla’s approval', async ({ page }) => {
+test('F7: once both designs are done, the stakeholders ring counts Qamar among the parties gone quiet, and a message to them goes from Layla’s own email', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   const putBack = await finishDesigns(page.request);
   try {
-    // The ring counts the party, and its line opens Not heard yet on it.
+    // The ring counts the party, and its line opens Not heard yet with it first.
     await page.goto('/report/health');
     await expect(page.getByText(/party gone quiet while it owes work soon/)).toBeVisible();
     await page.getByRole('button', { name: /Qamar Health Cluster, nothing recorded since 17 February 2027/ }).click();
     await expect(page).toHaveURL(/\/run\/not-heard\?party=/);
-    const party = page.getByRole('listitem').filter({ hasText: `Nothing recorded from ${QAMAR} since 17 February 2027. Needed by 28 February 2027.` });
-    await expect(party).toBeVisible();
-    await expect(party.getByText('Overdue', { exact: true }).first()).toBeVisible();
-    // The party's records stand beneath its line.
-    const card = page.locator('div').filter({ has: party }).filter({ hasText: REVIEW }).last();
-    await expect(card.getByRole('listitem').filter({ hasText: REVIEW })).toContainText('No check-in since 17 February 2027.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^No word for 21\sdays\s*from the client$/);
+    const party = page.getByRole('main').getByRole('group').first();
+    await expect(party.getByRole('heading', { level: 2, name: QAMAR })).toBeVisible();
+    await expect(party).toContainText('The client');
+    // All that waits for them stands under their name: the duty that is still open, and the review.
+    await expect(party).toContainText('2 things wait for their word.');
+    await expect(party).toContainText(REVIEW);
+    await expect(party).toContainText('Their work. It was due 28 February');
+    await expect(party).toContainText(/Last word 17 February, 21 days ago/);
 
-    // A message to Qamar reaches no one until Layla approves it and marks it sent; then the line reads "Asked on".
-    await party.getByRole('button', { name: `Prepare a message: ${QAMAR}`, exact: true }).first().click();
-    const sheet = page.getByRole('dialog', { name: `Request for word: ${QAMAR}` });
-    await expect(sheet).toContainText('We have not yet had word on the following');
-    await expect(sheet).toContainText(REVIEW);
-    await expect(sheet).toContainText('Draft');
-    await sheet.getByRole('button', { name: 'Approve', exact: true }).click();
-    await sheet.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
-    await expect(sheet).toContainText('Asked on 10 March 2027');
-    await page.keyboard.press('Escape');
-    await expect(party).toContainText('Asked on 10 March 2027');
+    // The message reaches no one until Layla opens it in their own email and says that it went; then the silence says when they asked.
+    await party.getByRole('button', { name: `Write to ${QAMAR}, about ${QAMAR}`, exact: true }).click();
+    const letter = page.getByRole('dialog', { name: `Message to ${QAMAR}` });
+    await expect(letter).toContainText('We have not yet had word on the following');
+    await expect(letter).toContainText(REVIEW);
+    await expect(letter).toContainText('Almodeer sends nothing.');
+    await expect(letter.getByRole('button', { name: 'Mark as sent', exact: true })).toHaveCount(0);
+    await letter.getByRole('button', { name: 'Open in your email', exact: true }).click();
+    await letter.getByRole('button', { name: 'Mark as sent', exact: true }).click({ delay: 700 });
+    await expect(letter).toHaveCount(0);
+    await expect(party).toContainText('Asked today');
+    await party.getByRole('button', { name: 'Read what was sent', exact: true }).click();
+    await expect(letter).toContainText('Sent 10 March');
   } finally {
     await putBack(page.request);
   }

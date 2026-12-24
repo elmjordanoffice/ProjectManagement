@@ -206,10 +206,10 @@ test('TA4: a date gone by stands under its own heading, and Coming up starts tod
   const main = page.getByRole('main');
   await darkTile(page).getByRole('button', { name: 'See what waits', exact: true }).click();
   const behind = page.getByRole('dialog', { name: 'What waits on two late tasks' });
-  await expect(behind.getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\sMar.*3 days late/);
+  await expect(behind.getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\sMar\s*3\sdays late/);
   await behind.getByRole('button', { name: 'Close', exact: true }).click();
   const ahead = main.getByRole('list').filter({ hasText: 'Build secure messaging' });
-  await expect(ahead.getByRole('listitem').first()).toContainText('15 March');
+  await expect(ahead.getByRole('listitem').first()).toContainText(/15\s*March/);
   await expect(ahead).not.toContainText('Solution design accepted');
   await page.goto('/today/all');
   const waited = tile(page, 'Others wait on you').getByRole('listitem').filter({ hasText: 'Solution design accepted' });

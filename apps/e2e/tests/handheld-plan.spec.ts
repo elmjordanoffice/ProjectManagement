@@ -127,7 +127,8 @@ test.describe('on a phone', () => {
     // Who has it and how it stands come first, then the one thing to do, then how much is done.
     await expect(panel.getByRole('button', { name: `${USERS.yousef.name}. Press to change who does it` })).toBeInViewport();
     await expect(panel.getByText(/^24\sdays\slate$/).first()).toBeInViewport();
-    await expect(panel.getByRole('button', { name: 'Ask for a date' })).toBeInViewport();
+    // An earlier journey gives Yousef's day: then it is taken into the plan, where without one he is asked for it.
+    await expect(panel.getByRole('button', { name: /^(Ask for a date|Use 21\sMar in the plan)$/ })).toBeInViewport();
     await expect(panel.getByRole('group', { name: 'How much of it is done' })).toBeInViewport();
     // The comment box stays at the foot of the panel.
     await expect(panel.getByRole('combobox', { name: 'Write a comment' })).toBeInViewport();

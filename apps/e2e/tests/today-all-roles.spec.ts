@@ -102,7 +102,20 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   await expect(row).toContainText('24 days late');
   await expectAccessible(yousef);
   // Layla's question is something new in it, so it is back.
-  await trpc(layla.request, 'notHeard.askForDate', { projectId: DEMO.project, taskIds: [await taskId(layla, sdd)] }, 'mutation');
+  await layla.goto(`/tasks?task=${await taskId(layla, sdd)}`);
+  const asks = layla.getByRole('button', { name: 'Ask Yousef for a date', exact: true });
+  await asks.click();
+  await expect(layla.getByText('Asked today for a date', { exact: true })).toBeVisible();
+  await yousef.reload();
+  await expect(own.getByText('Layla asked today', { exact: true })).toBeVisible();
+  // Taken back, it was never asked, and his work waits as he left it.
+  await layla.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(asks).toBeVisible();
+  await yousef.reload();
+  await expect(row).toContainText('24 days late');
+  await expect(own.getByText('Layla asked today', { exact: true })).toHaveCount(0);
+  await asks.click();
+  await expect(layla.getByText('Asked today for a date', { exact: true })).toBeVisible();
   await yousef.reload();
   await expect(leads(yousef, /^\d+ commitments wait on your late task$/)).toBeVisible();
   await expect(own.getByText('Layla asked today', { exact: true })).toBeVisible();
@@ -110,10 +123,10 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   await yousef.context().close();
 
   const omar = await open(browser, 'omar', `/sponsor?project=${DEMO.project}`);
-  const asks = omar.getByRole('main');
+  const his = omar.getByRole('main');
   await expect(heading(omar, '2 things need you')).toBeVisible();
   // One question is asked at a time: this one waits in a row, and a press brings it up.
-  await asks.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
+  await his.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
   await darkTile(omar)
     .getByRole('button', { name: /^Not this week: Ask Qamar for the interface specification/ })
     .click();
@@ -121,12 +134,12 @@ test('T2: “Not this week” lets Yousef’s late work go from what needs him u
   await omar.reload();
   await expect(heading(omar, '1 thing needs you')).toBeVisible();
   await expect(darkTile(omar).getByRole('heading', { name: /^Add a second developer/ })).toBeVisible();
-  await expect(asks.getByRole('button', { name: /^Ask Qamar for the interface specification/ })).toHaveCount(0);
+  await expect(his.getByRole('button', { name: /^Ask Qamar for the interface specification/ })).toHaveCount(0);
   const { decisions } = await trpc<{ decisions: { id: string; question: string }[] }>(layla.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   await trpc(layla.request, 'decisions.remind', { id: decisions.find((d) => d.question.startsWith('Ask Qamar for the interface specification'))!.id, on: true }, 'mutation');
   await omar.reload();
   await expect(heading(omar, '2 things need you')).toBeVisible();
-  await asks.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
+  await his.getByRole('listitem').getByRole('button', { name: /^Ask Qamar for the interface specification/ }).click();
   await expect(darkTile(omar)).toContainText('Reminded 10 March');
   await omar.context().close();
   await layla.context().close();

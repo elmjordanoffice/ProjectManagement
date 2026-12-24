@@ -1074,7 +1074,7 @@ test('Today offers the project manager to move unfinished work, says where Go-li
   const main = page.getByRole('main');
   const offer = tile(page, /^\d+ tasks are still planned before today$/);
   // What the Schedule says of Go-live now, and what it would say.
-  await expect(offer).toContainText(/takes go-\u2060?live from 22 August to 26 September\./);
+  await expect(offer).toContainText(/takes go-\u2060?live from 22\sAugust to 26\sSeptember\./);
   await offer.getByRole('button', { name: /^See all \d+$/ }).click();
   const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
   await expect(list.getByRole('heading', { name: /^Planned before today/ })).toBeVisible();
@@ -1099,7 +1099,9 @@ test('the sponsor sees Go-live’s forecast but is not offered the move; a clien
   await signInAs(page, USERS.omar.email, '/today');
   await expect(page).toHaveURL(/\/sponsor$/);
   await expectPage(page, 'Today');
-  await expect(page.getByRole('main')).toContainText(/What we promised: 31\sAugust\..* at the pace so far\. 26\sSeptember, 26\sdays late if the rest goes to plan\./);
+  const golive = tile(page, 'Go-live');
+  await expect(golive).toContainText(/99\s*days late at the pace so far/);
+  await expect(golive.getByRole('img', { name: 'Go-live: 31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far.' })).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/planned before today|would move/);
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();

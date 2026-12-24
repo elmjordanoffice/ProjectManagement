@@ -22,15 +22,15 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName('Qamar patient portal, 31 Aug in the contract, 8 Dec at the pace so far');
   await expect(page.getByText('Your role: Project manager')).toHaveCount(0);
   // The page is headed by the one thing that matters most, delivery before setup (UX-10): Layla's own contract milestone waits
-  // for two late pieces, so it is those two, each with who owns it, how far it is and how late, and what waits behind them.
+  // for two late pieces, so it is those two, each with who owns it and how late it is, and what waits behind them.
   await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
-  await expect(main.getByRole('button', { name: /^Write the solution design document, Yousef Karim, .+, 24 days late, due 14 February$/ })).toBeVisible();
-  await expect(main.getByRole('button', { name: /^UX design and clickable prototype, Dana Yassin, .+, 28 days late, due 10 February$/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Write the solution design document\s*Yousef Karim\s*24\sdays\slate$/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^UX design and clickable prototype\s*Dana Yassin\s*28\sdays\slate$/ })).toBeVisible();
   // It asks whoever hasn't said when: both, or one of them where an earlier journey gave the other's day.
   await expect(main.getByRole('button', { name: /^Ask (both|Yousef|Dana) for a date$/ })).toBeVisible();
-  // Everything that waits can be read as a list, from the drawing itself.
-  await main.getByRole('button', { name: 'Show as a list', exact: true }).click();
+  // Everything that waits can be read as a list, from the tile itself.
+  await main.getByRole('button', { name: 'See what waits', exact: true }).click();
   const list = page.getByRole('dialog');
   await expect(list.getByText('Client review of the design', { exact: true }).first()).toBeVisible();
   await page.keyboard.press('Escape');
@@ -754,7 +754,7 @@ test('in Arabic, a sentence the app writes runs right to left even when it opens
     await expectPage(page, 'اليوم');
     // What the page says first, and the line the app writes under a row whose name is English: the row keeps the name's own
     // direction, and the line runs right to left.
-    const says = heading(page, /^\d+ التزامًا بانتظار مهمتين متأخرتين$/);
+    const says = leads(page, /^\d+ التزامًا بانتظار مهمتين فات موعدهما$/);
     await expect(says).toBeVisible();
     expect(await direction(says)).toBe('rtl');
     const under = page.getByRole('listitem').filter({ hasText: 'Build secure messaging' }).getByText('لا تقدير بعد');

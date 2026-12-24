@@ -218,7 +218,8 @@ test('M5: on 2 April 2027 Omar’s home asks for B1’s March value and Hana’s
     // Omar is the sponsor of the Qamar patient portal too, so their home opens on all their projects; QLR's own is named.
     const omar = await open(browser, 'omar', `/sponsor?project=${QLR}`);
     const needs = omar.getByRole('main');
-    await expect(heading(omar, 'A benefit’s value to record')).toBeVisible();
+    await expect(heading(omar, '1 thing needs you')).toBeVisible();
+    await expect(needs.getByRole('heading', { level: 2, name: 'A benefit’s value to record', exact: true })).toBeVisible();
     await expect(needs.getByText(`${B1_TITLE.replace(/\.$/, '')}: the value for March 2027 is due.`)).toBeVisible();
     await expect(mainNav(omar).getByRole('link', { name: 'Today, 1 thing needs you', exact: true })).toBeVisible();
     await expectAccessible(omar);

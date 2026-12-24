@@ -198,11 +198,11 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await expect(home.getByText('Solution design accepted was due 7 March and isn’t done')).toBeVisible();
   await expect(home.getByText(NOTE, { exact: true })).toBeVisible();
   // Where it is heading, both dates with what each rests on, and the money against its budget.
-  await expect(tile(omar, 'Go-live')).toContainText(/99\s*days late at the pace so far/);
+  await expect(tile(omar, 'Go-live')).toContainText(/99\s*days late\s*at the pace so far/);
   await expect(tile(omar, 'Go-live').getByRole('img', { name: /31 August in the contract, 26 September if the rest goes to plan, 8 December at the pace so far\.$/ })).toBeVisible();
   await expect(tile(omar, 'Final cost').getByRole('img', { name: /is spent of a budget of SAR 3,600,000/ })).toBeVisible();
   // The contract's other dates, each with how late it lands.
-  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7 March.*28 days late when it lands/);
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Solution design accepted' })).toContainText(/7\s*March.*28\sdays late when it lands/);
   // No risk is confirmed yet, so nothing is said of any.
   await expect(tile(omar, 'What could make it worse')).toHaveCount(0);
   // The same words of the rule as on Layla's screen, and when the status last changed.
@@ -307,9 +307,9 @@ test('C9: on Jabal Sahr clinics booking, Layla’s Today says the day the sponso
   const layla = await open(browser, 'layla', '/today', { project: JABAL_SAHR.project });
   // Among what is coming up: the milestone's own day, and the day after it, on which the sponsor would see At risk.
   const ahead = layla.getByRole('main').getByRole('listitem');
-  await expect(ahead.filter({ hasText: 'Clinic list loaded' })).toContainText('14 March');
+  await expect(ahead.filter({ hasText: 'Clinic list loaded' })).toContainText(/14\s*March/);
   const warned = ahead.filter({ hasText: 'The status the sponsor will see' });
-  await expect(warned).toContainText('15 March');
+  await expect(warned).toContainText(/15\s*March/);
   await warned.getByRole('link', { name: /At risk, unless the dates come back/ }).click();
   // It opens what the sponsor sees today.
   await expect(layla).toHaveURL(/\/report\/sponsor$/);
@@ -332,7 +332,7 @@ test('C10: a sponsor of several projects opens on all of them, worst first, Qama
   // A project opens its own page.
   await rows.nth(1).click();
   await expect(omar).toHaveURL(new RegExp(`/sponsor\\?project=${JABAL_SAHR.project}$`));
-  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Clinic list loaded' })).toContainText('14 March');
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'Clinic list loaded' })).toContainText(/14\s*March/);
   await omar.context().close();
 });
 

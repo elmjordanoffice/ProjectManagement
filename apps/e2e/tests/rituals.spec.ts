@@ -1,7 +1,7 @@
 import { ar, en } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, trpcStatus, leads, projectsTile } from './helpers';
+import { USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, trpcStatus, leads, projectsTile, tile } from './helpers';
 import { onProject } from './new-projects';
 import { playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 
@@ -86,7 +86,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(rows.nth(0)).toHaveAccessibleName(/^Qamar patient portal: At risk, /);
   await expect(rows.nth(1)).toHaveAccessibleName(/^Wadi Ghaim refill app: On track, /);
   await rows.nth(1).click();
-  await expect(omar.getByRole('img', { name: /First release accepted: 29 Apr to 22 Apr, 7 days early, At the pace so far/ })).toBeVisible();
+  await expect(tile(omar, 'The contract’s other dates').getByRole('listitem').filter({ hasText: 'First release accepted' })).toHaveText(/^29\s*April\s*First release accepted\s*7\sdays early\. At the pace so far$/);
   // How many of its points are done is on the backlog, which the sponsor reads.
   await omar.goto('/plan/backlog');
   await expect(omar.getByText('Release 1: 60 of 96 points', { exact: true })).toBeVisible();
