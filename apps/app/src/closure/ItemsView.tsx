@@ -89,7 +89,7 @@ export function ItemsView({ pack, documentsInHeader = false }: { pack: ManagerPa
   if (offers.isPending)
     return (
       // Shaped like what it stands for: tiles on a computer and a tablet, rows 44 high on a phone.
-      <View aria-label={w.loading} style={phone ? { gap: space[2] } : { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
+      <View aria-busy aria-label={w.loading} role="progressbar" style={phone ? { gap: space[2] } : { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
         {[0, 1, 2].map((i) =>
           phone ? (
             <Skeleton key={i} height={44} />

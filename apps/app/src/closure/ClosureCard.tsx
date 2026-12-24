@@ -75,7 +75,7 @@ export function ClosureCard() {
   );
   if (card.isPending)
     return frame(
-      <View aria-label={w.card.loading} style={{ gap: space[2] }}>
+      <View aria-busy aria-label={w.card.loading} role="progressbar" style={{ gap: space[2] }}>
         <Skeleton width="80%" height={18} />
         <Skeleton width="60%" height={18} />
         <Skeleton width={180} height={40} />
