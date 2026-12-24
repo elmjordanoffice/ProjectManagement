@@ -9,7 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { FilePage } from '../../documents/file/FilePage';
 import { OnlyItsName } from '../../documents/file/OnlyItsName';
-import { Act, Acts, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
+import { Act, Acts, BackTo, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
 import { Clause, FindField, OnFoot, Outline, OutlineChip, PageStart, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots, type ClauseNote, type Hit } from '../../kit/sheet';
 import { usePlace } from '../../kit/parts/landing';
 import { openFileLink } from '../../lib/files';
@@ -65,7 +65,7 @@ function NotHere({ name, document }: { name: string; document: ReturnType<typeof
       </Paper>
     );
   }
-  return <Brief name={name} top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
+  return <Brief name={name} back={<BackTo {...back} />} top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
 }
 
 function Unshared({ document }: { document: PaperDocument }) {

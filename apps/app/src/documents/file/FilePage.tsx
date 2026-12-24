@@ -9,7 +9,7 @@ import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { contractPaperWords, fileOn, filePageWords, fileSize, formatNumber, interpolate, isolate, pluralise, slipDay } from '@almodeer/i18n';
 import { fileUrl, useArchiveFile, useArchiveItems, type ArchiveFile } from '../../archive/data';
-import { Brief, Go, Loading, NotLoaded, NotShared, Paper, Part, useInFrame, useLook, Words, type Way } from '../../kit';
+import { BackTo, Brief, Go, Loading, NotLoaded, NotShared, Paper, Part, useInFrame, useLook, Words, type Way } from '../../kit';
 import { Clause, PaperMore, SheetHeading, SheetTitle, StoredPages } from '../../kit/sheet';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
@@ -43,7 +43,7 @@ export function FilePage({ id, name }: { id: string; name: string }) {
 function NotHere({ name, back, read }: { name: string; back: Back; read: ReturnType<typeof useArchiveFile> }) {
   const failed = !!read.error && !read.data;
   useInFrame({ name, back, wide: !failed, alone: !failed, quiet: !failed });
-  if (failed) return <Brief name={name} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+  if (failed) return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   return (
     <Paper name={name} back={back}>
       <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />

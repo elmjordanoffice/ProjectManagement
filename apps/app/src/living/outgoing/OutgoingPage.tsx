@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { contractPaperWords, interpolate, outgoingPageWords, paperNamed, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { OnFoot, PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { errorCode } from '../../lib/trpc';
 import { ExportPanel } from '../../registers/ExportPanel';
@@ -35,7 +35,7 @@ export function OutgoingPage({ id }: { id: string }) {
         </Paper>
       );
     }
-    return <Brief name={m.nav.documents} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={m.nav.documents} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const shown = { language, onLanguage: setLanguage };
   return page.view === 'manager' ? <Managed key={page.id} page={page} {...shown} /> : <ToRead page={page} {...shown} />;

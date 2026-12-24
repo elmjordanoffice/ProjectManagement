@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
 import { daysLate, formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, slipLateness, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
 import { DotsThreeIcon } from '../../ui/icons';
@@ -54,7 +54,7 @@ export function ReportPage({ id }: { id: string }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
         </Paper>
       );
-    return <Brief name={name} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const laid = page.laid.find((l) => l.language === (chosen ?? locale)) ?? page.laid[0]!;
   if (today && page.status === 'sent' && (page.view === 'manager' || page.live))

@@ -3,11 +3,12 @@
  * has made several: which waits, each with where it stands, and the parties that are owed one. Whoever isn't a manager finds
  * the packs that were sent to them.
  */
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { closurePaperWords, interpolate, isolateName, packTitle, pluralise, type Locale } from '@almodeer/i18n';
-import { Act, Band, Brief, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, Row, Rows, useInFrame, useLook, Words } from '../../kit';
+import { Act, BackTo, Band, Brief, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, Row, Rows, useInFrame, useLook, Words } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { packLine } from '../packLine';
@@ -20,10 +21,12 @@ type Packs = NonNullable<ReturnType<typeof useClosureList>['data']>;
 export function PacksPage() {
   const { locale, m } = useLook();
   const w = closurePaperWords(locale).all;
-  useInFrame({ name: w.name, back: { words: m.nav.stages, href: STAGES } });
+  const way = { words: m.nav.stages, href: STAGES };
+  const back = <BackTo {...way} />;
+  useInFrame({ name: w.name, back: way });
   const list = useClosureList();
-  if (!list.data) return <Brief name={w.name} top={list.error ? <NotLoaded error={list.error} onRetry={() => void list.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 3 }]} />} />;
-  return <Listed of={list.data} />;
+  if (!list.data) return <Brief name={w.name} back={back} top={list.error ? <NotLoaded error={list.error} onRetry={() => void list.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 3 }]} />} />;
+  return <Listed of={list.data} back={back} />;
 }
 
 /** The one thing to know first: what waits for an answer, then what waits to be sent. */
@@ -37,7 +40,7 @@ function saidOf(locale: Locale, { packs, view }: Packs): string {
   return answered ? pluralise(locale, w.answered, answered) : w.cancelled;
 }
 
-function Listed({ of }: { of: Packs }) {
+function Listed({ of, back }: { of: Packs; back: ReactNode }) {
   const { locale, layout } = useLook();
   const phone = layout === 'phone';
   const words = closurePaperWords(locale);
@@ -57,7 +60,7 @@ function Listed({ of }: { of: Packs }) {
   });
   const owed = of.parties.filter((p) => !of.packs.some((x) => x.partyId === p.id));
   return (
-    <Brief name={w.name} top={<LargeThing says={{ lines: [saidOf(locale, of)] }} />}>
+    <Brief name={w.name} back={back} top={<LargeThing says={{ lines: [saidOf(locale, of)] }} />}>
       {of.packs.length || owed.length ? (
         <Band ground="quiet">
           {of.packs.length ? (
