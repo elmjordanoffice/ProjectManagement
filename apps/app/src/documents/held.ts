@@ -3,7 +3,7 @@
  * and its day are the server's (`archive.items`); this names it, says which shelf it stands on and orders the shelves.
  */
 import { FILE_LIFECYCLES, filesOrder, foldTag, foldText } from '@almodeer/domain';
-import { documentsPageWords, interpolate, type FileState, type Locale, type Messages } from '@almodeer/i18n';
+import { documentsPageWords, interpolate, isolate, sumWords, type FileState, type Locale, type Messages } from '@almodeer/i18n';
 import type { ArchiveItem } from '../archive/data';
 import type { CoverLine, CoverOf } from '../kit/sheet';
 
@@ -20,7 +20,7 @@ export interface Held {
   name: string;
   /** Somebody typed the name, so it keeps its own language's direction. */
   record: boolean;
-  /** What a paper that is only numbered is for: the milestone a payment request asks for. */
+  /** What a paper that is only numbered is for: the sum a payment request asks for, and the milestone it is due by. */
   about: string | null;
   state: FileState;
   /** It was approved and hasn't gone yet. */
@@ -38,6 +38,7 @@ export interface Held {
 /** The covers' first words, as `shelf.covers` has them. */
 export interface FirstWords extends CoverOf {
   about?: string | undefined;
+  sum?: { minor: string; digits: number; currency: string } | undefined;
 }
 
 const SHELF_OF: Record<string, Shelf> = {
@@ -90,7 +91,7 @@ export function heldOf(locale: Locale, m: Messages, i: ArchiveItem, cover?: Firs
     shelf: i.type === 'source' ? 'agreed' : i.type === 'plan' ? 'plans' : i.type === 'task_file' || i.type === 'conversation_file' ? 'other' : (SHELF_OF[i.subKind ?? ''] ?? 'other'),
     what: documentsPageWords(locale).what[what],
     ...nameOf(locale, m, i, cover),
-    about: i.type === 'outgoing' && i.subKind === 'payment_request' ? i.title : null,
+    about: i.type === 'outgoing' && i.subKind === 'payment_request' ? [cover?.sum && sumWords(locale, cover.sum.minor, cover.sum.digits, cover.sum.currency), isolate(i.title)].filter(Boolean).join(' · ') : null,
     state: i.lifecycle,
     toSend: i.type === 'outgoing' && i.lifecycle === 'approved',
     on: i.datedOn,

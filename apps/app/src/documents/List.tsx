@@ -1,7 +1,7 @@
 /** The same files as rows, for a person who knows the name and wants the date. What nobody has sent keeps its row, first. */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { documentsPageWords, fileOn, isolate, pluralise, slipDay } from '@almodeer/i18n';
+import { documentsPageWords, fileOn, pluralise, slipDay } from '@almodeer/i18n';
 import { Act, Acts, HEARD, Heading, Target, useLook, Words, type Press } from '../kit';
 import { Cover, FiledRow, NoCover } from '../kit/sheet';
 import { Icon } from '../ui/Icon';
@@ -61,7 +61,7 @@ export function List({ of, files, open, gaps, only = null }: ListProps) {
           ))}
           {shown.map((f, i) => (
             <Line key={f.id} first={!i && !gaps.length} role="listitem">
-              <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={40} />} name={f.name} record={f.record} notes={[...(f.about ? [isolate(f.about)] : []), [f.what, of.readingOf(f) ?? (f.toSend ? w.state.toSend : fileOn(at, f.state, f.on))].join(locale === 'ar' ? '، ' : ', ')]} to={open(f)} />
+              <FiledRow cover={() => <Cover {...of.cover(f)} photo={f.photo} width={40} />} name={f.name} record={f.record} notes={[...(f.about ? [f.about] : []), [f.what, of.readingOf(f) ?? (f.toSend ? w.state.toSend : fileOn(at, f.state, f.on))].join(locale === 'ar' ? '، ' : ', ')]} to={open(f)} />
             </Line>
           ))}
         </View>
@@ -149,7 +149,7 @@ function TableRow({ cover, name, record = false, about = null, what, state, stro
             words(false)
           )}
           {about ? (
-            <Words as="note" tone="mute" record>
+            <Words as="note" tone="mute">
               {about}
             </Words>
           ) : null}

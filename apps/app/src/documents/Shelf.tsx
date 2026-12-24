@@ -34,7 +34,7 @@ function useNotes(of: Shelved, brief = false) {
   const w = documentsPageWords(locale);
   return {
     lines: (f: Held): readonly string[] => (!f.shared ? [w.reading.notShared] : f.toSend ? [w.state.toSend] : fileOnLines(at, f.state, f.on, brief)),
-    line: (f: Held): readonly string[] => (!f.shared ? [w.reading.notShared] : [f.toSend ? w.state.toSend : fileOn(at, f.state, f.on)]),
+    line: (f: Held): readonly string[] => (!f.shared ? [w.reading.notShared] : [...(f.about ? [f.about] : []), f.toSend ? w.state.toSend : fileOn(at, f.state, f.on)]),
   };
 }
 
@@ -57,7 +57,7 @@ export function Files({ of, open, files }: OnShelf & { files: readonly Held[] })
     <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: LINE, rowGap: 24 }}>
       {files.map((f) => (
         <View key={f.id} role="listitem">
-          <Filed width={Math.floor(width)} cover={() => <Cover {...of.cover(f)} photo={f.photo} width={Math.floor(width)} peek />} name={f.name} record={f.record} notes={notes.lines(f)} to={open(f)} />
+          <Filed width={Math.floor(width)} cover={() => <Cover {...of.cover(f)} photo={f.photo} width={Math.floor(width)} peek />} name={f.name} record={f.record} notes={notes.lines(f)} heard={f.shared ? f.about : null} to={open(f)} />
         </View>
       ))}
     </View>

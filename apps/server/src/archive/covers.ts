@@ -29,6 +29,8 @@ export interface Cover {
   lines: CoverLine[];
   /** What a change request changes, in its own words: its number alone names it for nobody. */
   about?: string;
+  /** What a payment request asks for, which a list says in its reader's own words. */
+  sum?: { minor: string; digits: number; currency: string };
 }
 
 /** As many lines and letters as the head of a page holds. */
@@ -148,13 +150,15 @@ function ofRequest(o: SentRow, from: string, guest: boolean): Cover {
   const on: CoverLine = { as: 'note', text: formatDate(language, o.on, 'long') };
   if (o.kind === 'payment_request') {
     const c = o.content as LaidOutContent;
-    return cover(language, [
+    const sum = { minor: c.amountMinor, digits: c.basis.digits, currency: c.basis.currency };
+    const page = cover(language, [
       { as: 'title', text: interpolate(m.outgoingDoc.paymentRequest, { number: formatNumber(language, o.sequence) }) },
       on,
-      { as: 'large', text: sumWords(language, c.amountMinor, c.basis.digits, c.basis.currency) },
+      { as: 'large', text: sumWords(language, sum.minor, sum.digits, sum.currency) },
       { as: 'text', text: c.milestone?.label ?? c.event?.note ?? '' },
       { as: 'text', text: c.note },
     ], head('payment_request'));
+    return { ...page, sum };
   }
   if (o.kind === 'change_request') {
     const c = ChangeRequestContent.parse(o.content);

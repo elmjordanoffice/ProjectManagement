@@ -27,6 +27,7 @@ describe('the first words of what is on the shelf', () => {
       { as: 'large', text: expect.stringMatching(/360,000/) as string },
       { as: 'text', text: 'The agreement was signed.' },
     ]);
+    expect(of('The agreement was signed.').sum).toEqual({ minor: '36000000', digits: 2, currency: 'SAR' });
     expect(of('Change request 2').lines.slice(0, 3)).toEqual([
       { as: 'title', text: 'CR-2' },
       { as: 'note', text: '22 October 2026' },

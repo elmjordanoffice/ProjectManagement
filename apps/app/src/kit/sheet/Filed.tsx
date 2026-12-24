@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Stone } from '../../drawings/marks';
 import { web } from '../../ui/web';
 import type { Press } from '../hand';
+import { Heard } from '../Heard';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -15,6 +16,8 @@ export interface FiledProps {
   record?: boolean;
   /** What happened to it and when, each on a line of its own. */
   notes: readonly string[];
+  /** What its page shows large enough to read, for who only hears it. */
+  heard?: string | null | undefined;
   /** What it waits for, in ink beside an open stone. */
   waits?: string | null | undefined;
   /** Where it opens. A file that holds nothing for this reader opens nothing. */
@@ -45,7 +48,7 @@ function Lifted({ on, children }: { on: boolean; children: ReactNode }) {
 }
 
 /** A file on its shelf: its page, its name under it, and what happened to it. The whole of it is pressed. */
-export function Filed({ cover, name, record = false, notes, waits, to, width, tall }: FiledProps & { width: number; /** The highest page on its line: they all stand on one foot. */ tall?: number }) {
+export function Filed({ cover, name, record = false, notes, heard, waits, to, width, tall }: FiledProps & { width: number; /** The highest page on its line: they all stand on one foot. */ tall?: number }) {
   const { scale } = useLook();
   // In large letters a date is wider than its page, so it may turn a line between its words.
   const turns = (note: string) => (scale >= 1.5 ? note.replaceAll('\u00a0', ' ') : note);
@@ -58,6 +61,7 @@ export function Filed({ cover, name, record = false, notes, waits, to, width, ta
         <Words as="note" weight="600" record={record ? 'longer' : false} balance={false} style={on ? [{ textDecorationLine: 'underline' }, UNDERLINED] : null}>
           {name}
         </Words>
+        {heard ? <Heard>{heard}</Heard> : null}
         {notes.map((note) => (
           <Words key={note} as="note" tone="mute">
             {turns(note)}
