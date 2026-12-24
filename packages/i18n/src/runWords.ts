@@ -35,7 +35,7 @@ const words = {
     seeAll: 'See all {count}',
     or: 'or {date}, the contract gives two dates',
     next: 'Next dates',
-    tasks: { planned: plural({ one: 'was planned to start by now', other: 'were planned to start by now' }), started: plural({ one: '{count} was planned to start by now: {parts}', other: '{count} were planned to start by now: {parts}' }), none: 'None was planned to start by now', done: '{count} done', onTrack: '{count} on track', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: '{count} held up', parts: { done: 'Done', onTrack: 'On track', late: 'Past their dates', held: 'Held up', risk: 'At risk' } },
+    tasks: { planned: plural({ one: 'was planned to start by now', other: 'were planned to start by now' }), none: 'None was planned to start by now', parts: { done: 'Done', onTrack: 'On track', late: 'Past their dates', held: 'Held up', risk: 'At risk' } },
     decisions: { lookBack: plural({ one: '{count} to look back on today', other: '{count} to look back on today' }), make: '{count} to make', open: '{count} still open', yours: '{count} for you to answer', with: '{count} with {name}', sponsor: '{count} with the sponsor', none: 'None is waiting', note: { lookBack: 'How did it turn out?', make: 'Yours to decide', open: 'Still open', mine: 'Yours to answer', named: '{name} decides', sponsor: 'The sponsor decides' } },
     heard: { since: '{name} since {date}', never: '{name}, no word yet', and: plural({ one: '{first}, and 1 more', other: '{first}, and {count} more' }), none: 'Nothing is waiting for word', count: plural({ one: '{count} waits for word', other: '{count} wait for word' }), last: 'Last word on {date}' },
     unheard: { said: 'No word yet', why: plural({ one: 'Nobody has said when it will land', other: 'Nobody has said when they will land' }), go: 'See what to ask about' },
@@ -67,7 +67,7 @@ const words = {
     seeAll: 'عرض الـ{count} كلها',
     or: 'أو {date}، وفي العقد موعدان',
     next: 'المواعيد التالية',
-    tasks: { planned: plural({ one: 'التزام خُطط لبدئه حتى الآن', two: 'التزامان خُطط لبدئهما حتى الآن', few: 'التزامات خُطط لبدئها حتى الآن', many: 'التزامًا خُطط لبدئها حتى الآن', other: 'التزام خُطط لبدئها حتى الآن' }), started: plural({ one: 'التزام واحد خُطط لبدئه حتى الآن: {parts}', two: 'التزامان خُطط لبدئهما حتى الآن: {parts}', few: '{count} التزامات خُطط لبدئها حتى الآن: {parts}', many: '{count} التزامًا خُطط لبدئها حتى الآن: {parts}', other: '{count} التزام خُطط لبدئها حتى الآن: {parts}' }), none: 'لم يحن بدء أي منها بعد', done: '{count} منجزة', onTrack: '{count} تسير حسب الخطة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: '{count} معطّلة', parts: { done: 'المنجزة', onTrack: 'حسب الخطة', late: 'تجاوزت مواعيدها', held: 'المعطّلة', risk: 'المعرّضة للخطر' } },
+    tasks: { planned: plural({ one: 'التزام خُطط لبدئه حتى الآن', two: 'التزامان خُطط لبدئهما حتى الآن', few: 'التزامات خُطط لبدئها حتى الآن', many: 'التزامًا خُطط لبدئها حتى الآن', other: 'التزام خُطط لبدئها حتى الآن' }), none: 'لم يحن بدء أي منها بعد', parts: { done: 'المنجزة', onTrack: 'حسب الخطة', late: 'تجاوزت مواعيدها', held: 'المعطّلة', risk: 'المعرّضة للخطر' } },
     decisions: { lookBack: plural({ one: 'قرار واحد للمراجعة اليوم', two: 'قراران للمراجعة اليوم', few: '{count} قرارات للمراجعة اليوم', many: '{count} قرارًا للمراجعة اليوم', other: '{count} قرار للمراجعة اليوم' }), make: '{count} بانتظار اتخاذها', open: '{count} لم تُحسم بعد', yours: '{count} بانتظار ردك', with: '{count} لدى {name}', sponsor: '{count} لدى الراعي', none: 'لا قرارات منتظرة', note: { lookBack: 'كيف كانت نتيجته؟', make: 'بانتظار قرارك', open: 'لم يُحسم بعد', mine: 'بانتظار ردك', named: 'القرار لدى {name}', sponsor: 'القرار لدى الراعي' } },
     heard: { since: '{name} منذ {date}', never: '{name} بلا خبر بعد', and: plural({ one: '{first}، وواحد آخر', two: '{first}، واثنان آخران', few: '{first}، و{count} أخرى', many: '{first}، و{count} أخرى', other: '{first}، و{count} أخرى' }), none: 'لا شيء ينتظر خبرًا', count: plural({ one: 'واحد بانتظار خبر', two: 'اثنان بانتظار خبر', other: '{count} بانتظار خبر' }), last: 'آخر خبر {date}' },
     unheard: { said: 'لا خبر بعد', why: plural({ one: 'لم يُعرف بعد متى يُنجَز', two: 'لم يُعرف بعد متى يُنجَزان', other: 'لم يُعرف بعد متى تُنجَز' }), go: 'عرض ما يُسأل عنه' },
@@ -171,7 +171,7 @@ export function runWords(locale: Locale, today: string) {
         { id: 'risk' as const, is: 'risk' as const },
         { id: 'onTrack' as const },
       ];
-      return { count: all, words: pluralise(locale, w.tasks.planned, all), parts: parts.flatMap((part) => (c[part.id] > 0 ? [{ ...part, name: w.tasks.parts[part.id], amount: count(c[part.id]), share: c[part.id] / all }] : [])) };
+      return { count: all, words: pluralise(locale, w.tasks.planned, all), parts: parts.flatMap((part) => (c[part.id] > 0 ? [{ ...part, name: w.tasks.parts[part.id], amount: count(c[part.id]), share: c[part.id] / all }] : [])), none: w.tasks.none };
     },
     /** What stands on a decision's day: whose it is to make or to answer. */
     decisionNote: (is: 'lookBack' | 'make' | 'open' | 'asked', of: { name: string; me: boolean } | null) =>
@@ -179,13 +179,6 @@ export function runWords(locale: Locale, today: string) {
     nobodySaid: (n: number) => pluralise(locale, w.unheard.why, n),
     heardCount: (n: number) => pluralise(locale, w.heard.count, n),
     lastWord: (on: string | null) => (on ? interpolate(w.heard.last, { date: day(on) }) : w.unheard.said),
-    startedBy: (c: RunCounts) => {
-      const all = c.done + c.onTrack + c.late + c.risk + c.held;
-      if (all === 0) return w.tasks.none;
-      if (all === c.done) return of(w.tasks.done, all);
-      const late = pluralise(locale, w.tasks.late, c.late);
-      return pluralise(locale, w.tasks.started, all, { parts: some([c.done && of(w.tasks.done, c.done), c.late && late, c.held && of(w.tasks.held, c.held), c.risk && of(w.tasks.risk, c.risk), c.onTrack && of(w.tasks.onTrack, c.onTrack)]) });
-    },
     decisionsOf: ({ lookBack, open, decides, withSponsor, sponsor }: { lookBack: number; open: number; /** The reader decides them. */ decides: boolean; withSponsor: number; sponsor: { name: string | null; me: boolean } | null }) =>
       some([
         lookBack > 0 && pluralise(locale, w.decisions.lookBack, lookBack),
