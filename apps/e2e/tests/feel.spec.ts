@@ -22,6 +22,12 @@ const keptCopy = (page: Page) =>
 /** What this device keeps for whoever used it: nothing but how the app looks may stay. */
 const leftOver = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => !/^almodeer\.(locale|appearance|justSignedIn|sidebar|deputyPanel|org|project:.*)$/.test(key)));
 
+/** Today is there: its largest words are what needs the reader, so its name is the tab's. */
+async function onToday(page: Page) {
+  await expect(page).toHaveTitle(/^Today/);
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+}
+
 async function signOut(page: Page) {
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
@@ -30,7 +36,7 @@ async function signOut(page: Page) {
 test.describe('signing out', () => {
   test('every open tab goes to sign-in, and none of them puts the kept pages back', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/today');
-    await expect(heading(page, 'Today')).toBeVisible();
+    await onToday(page);
     const other = await page.context().newPage();
     await other.goto('/plan/schedule');
     await expect(other).toHaveTitle(/^Schedule/);
@@ -54,7 +60,7 @@ test.describe('signing out', () => {
 
   test('without a connection this device forgets them at once, says what is still to come, and finishes it when it is online', async ({ page, context }) => {
     await signInAs(page, USERS.layla.email, '/today');
-    await expect(heading(page, 'Today')).toBeVisible();
+    await onToday(page);
     await expect.poll(() => keptCopy(page), { timeout: 15_000 }).toContain('Qamar patient portal');
     await context.setOffline(true);
     await signOut(page);
@@ -139,7 +145,7 @@ test.describe('a tick', () => {
     // Put back as it was, by the keyboard this time.
     await page.keyboard.press('ControlOrMeta+z');
     await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'false');
-    await expect(page.getByText(`Undone: ${HANDBOOK} is done`)).toBeVisible();
+    await expect(page.getByText(`Undone: ${HANDBOOK} is done`).first()).toBeVisible();
     await expect.poll(() => save.answered).toBe(3);
   });
 
@@ -170,14 +176,15 @@ test('Ctrl+Z on another page changes nothing out of sight: it says where the las
   save.open();
   await circle(page, HANDBOOK).click();
   await expect.poll(() => save.answered).toBe(1);
-  await page.getByRole('navigation').getByRole('link', { name: 'Schedule', exact: true }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true }).click();
+  await page.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Schedule', exact: true }).click();
   await expect(heading(page, 'Schedule')).toBeVisible();
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByText('Your last change was on Tasks.')).toBeVisible();
   await page.waitForTimeout(500);
   expect(save.sent).toBe(1);
   await page.getByRole('button', { name: 'Undo it' }).click();
-  await expect(page.getByText(`Undone: ${HANDBOOK} is done`)).toBeVisible();
+  await expect(page.getByText(`Undone: ${HANDBOOK} is done`).first()).toBeVisible();
   await expect.poll(() => save.answered).toBe(2);
 });
 
@@ -205,6 +212,8 @@ const barAt = async (page: Page, name: string) => {
   const { x, width } = (await row(page, name).locator('[data-hand="bar"]').boundingBox())!;
   return { x, width };
 };
+/** Where a bar's own days are drawn, without the marks round it: where those that follow the hand go to. */
+const daysAt = async (page: Page, name: string) => (await row(page, name).locator('[data-grip^="bar:"]').boundingBox())!;
 /** Points to a day with the weeks in sight. */
 const DAY = 13;
 
@@ -242,15 +251,15 @@ test.describe('a bar on the Schedule', () => {
   test('is under the pointer all the way, takes along what follows, and stays where it is put while the plan is worked out', async ({ page }) => {
     const grip = await openWeeks(page);
     const save = await held(page, 'plan.updateTask');
-    const handover = await barAt(page, HANDOVER);
+    const handover = await daysAt(page, HANDOVER);
     // Seven days and a little over: it lands on the day itself.
     const was = await pull(page, grip, 7 * DAY + 5);
-    await expect.poll(async () => near(await barAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
+    await expect.poll(async () => near(await daysAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
     await page.mouse.up();
     for (const wait of [120, 200, 500]) {
       await page.waitForTimeout(wait);
       expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
-      expect(near(await barAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
+      expect(near(await daysAt(page, HANDOVER), { x: handover.x + 7 * DAY })).toBe(true);
     }
     // Nothing says that it is done until the server has it.
     expect(save.answered).toBe(0);
@@ -262,8 +271,8 @@ test.describe('a bar on the Schedule', () => {
     expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
     await page.getByRole('button', { name: 'Undo', exact: true }).last().click();
     await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
-    await expect.poll(async () => near(await barAt(page, HANDOVER), handover)).toBe(true);
-    await expect(page.getByText(`Undone: ${HYPERCARE} now starts`)).toBeVisible();
+    await expect.poll(async () => near(await daysAt(page, HANDOVER), handover)).toBe(true);
+    await expect(page.getByText(`Undone: ${HYPERCARE} now starts`).first()).toBeVisible();
   });
 
   test('goes back to its days when the server refuses, with the reason where its words would be, and with Escape', async ({ page }) => {
@@ -304,10 +313,14 @@ test.describe('a bar on the Schedule', () => {
       const was = await barAt(page, HYPERCARE);
       const id = (await grip.getAttribute('data-grip'))!.split(':')[1]!;
       await page.locator(`[data-row="${id}"]`).focus();
-      // On an Arabic keyboard the key beside P types another letter; its place is what counts.
+      // The keyboard on a row leaves the days where they are.
+      expect(near(await barAt(page, HYPERCARE), was)).toBe(true);
+      // Later days are to the right in English and to the left in Arabic, and so is their key. On an Arabic keyboard it types
+      // another letter; its place is what counts.
+      const [way, code] = locale === 'en' ? [1, 'BracketRight'] : [-1, 'BracketLeft'];
       for (let i = 0; i < 3; i += 1)
-        await page.evaluate(() => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'د', code: 'BracketRight', bubbles: true, cancelable: true })));
-      await expect.poll(async () => (await barAt(page, HYPERCARE)).x - was.x).toBeGreaterThan(2 * DAY);
+        await page.evaluate((at) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'د', code: at, bubbles: true, cancelable: true })), code);
+      await expect.poll(async () => way * ((await barAt(page, HYPERCARE)).x - was.x)).toBeGreaterThan(2 * DAY);
       await expect.poll(() => save.answered).toBe(1);
       expect(save.sent).toBe(1);
       await expect(page.getByRole('button', { name: locale === 'en' ? 'Undo' : 'تراجع', exact: true }).last()).toBeVisible();
@@ -370,7 +383,7 @@ test.describe('the way back on a phone', () => {
     const task = page.getByRole('main').getByRole('button', { name: /Write the solution design document/ }).first();
     await task.click();
     const panel = page.getByRole('dialog', { name: 'Write the solution design document' });
-    const field = panel.getByRole('textbox', { name: /comment/i });
+    const field = panel.getByRole('combobox', { name: 'Write a comment' });
     await field.fill('The vendor has asked for one more day.');
     await page.goBack();
     await expect(panel).toHaveCount(0);
@@ -391,7 +404,7 @@ test.describe('the way back on a phone', () => {
 
   test('closes search, and a second press leaves the page', async ({ page }) => {
     await signInAs(page, USERS.layla.email, '/today');
-    await expect(heading(page, 'Today')).toBeVisible();
+    await onToday(page);
     await page.getByRole('navigation').getByRole('link', { name: 'Run' }).click();
     await expect(page).toHaveURL(/\/run$/);
     await page.getByRole('button', { name: 'Search' }).click();
@@ -463,7 +476,9 @@ test.describe('the first thing to do on a phone', () => {
         await expect(less).toBeFocused();
         await expect.poll(async () => await footOf(first)).toBeGreaterThan(before + 40);
         await less.click();
-        await expect.poll(async () => Math.abs((await footOf(first)) - before)).toBeLessThanOrEqual(1);
+        // The page may have been scrolled on the way, so the card is as short again, and its action as clear.
+        await expect.poll(async () => await footOf(first)).toBeLessThanOrEqual(before + 1);
+        expect(await bare(first)).toBe(true);
       });
 
   test('stays where it is whatever day is chosen', async ({ page }) => {

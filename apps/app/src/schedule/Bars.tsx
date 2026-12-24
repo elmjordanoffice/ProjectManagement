@@ -181,7 +181,8 @@ export function SaidBar({ said, w, onGone, onBack }: { said: PlanSaid; w: Schedu
     gone.current = onGone;
   });
   useEffect(() => {
-    if (said.tone === 'success') tell(said.words);
+    // What was said of a change goes with it when the change is refused.
+    tell(said.tone === 'success' ? said.words : '');
     const wait = setTimeout(() => gone.current(), said.undo || said.tone === 'error' ? STAYS * 2 : STAYS);
     return () => clearTimeout(wait);
   }, [said, tell]);
