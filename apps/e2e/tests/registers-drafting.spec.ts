@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, preparePlanSet, said, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, tile, trpc } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, drawn, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, preparePlanSet, said, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, tile, trpc } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -112,7 +112,8 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
 
   // Drafted assumptions count for nothing until they are confirmed.
   let things = await gapChecks(page);
-  await expect(things.getByText(/^\d+ assumptions are past their verify-by date/)).toHaveCount(0);
+  const past = /^\d+ assumptions are past their verify-\u2060?by date/;
+  await expect(things.getByText(past)).toHaveCount(0);
   await expect(things.getByText(`No date is set to verify the assumption “${ANNEX}”`)).toHaveCount(0);
 
   // Confirmed, the one whose verify-by date has passed and the one with no date are one grouped line. The
@@ -121,7 +122,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
   things = await gapChecks(page);
   const two = '2 assumptions are past their verify-by date or have none, 1 of them past it.';
   const held = `The work that rests on this assumption is done. Did it hold? “${SPONSOR}”`;
-  await expect(things.getByText(two)).toBeVisible();
+  await expect(things.getByText(past)).toHaveText(two);
   await expect(things.getByText(held)).toBeVisible();
   await things.getByRole('button', { name: 'Show the 2 assumptions' }).click();
   await expect(things.getByText(`No date is set to verify the assumption “${ANNEX}”`)).toBeVisible();
@@ -183,7 +184,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await draft.click();
   await expect(heading(page, APPROVAL)).toBeVisible();
   await expect(page.getByText('Drafted by Deputy', { exact: true })).toBeVisible();
-  await expect(page.getByText('Hand-written test answer', { exact: true })).toBeVisible();
+  await expect(page.getByText(drawn('Hand-written test answer'), { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText(/^Confirmed as D\d+$/)).toBeVisible();
   await expect(draft).toHaveCount(0);
@@ -224,7 +225,7 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await draftOf.getByRole('button').click();
   const one = page.getByRole('complementary', { name: 'An issue' });
   await expect(one.getByRole('heading', { level: 3, name: BOOKING })).toBeVisible();
-  await expect(one).toContainText('From Dana Yassin’s check-in, 4 March');
+  await expect(one).toContainText(drawn('From Dana Yassin’s check-in, 4 March'));
   await expect(one).toContainText(DANA_NOTE);
   await expect(one.getByRole('button', { name: 'Owner: Dana Yassin' })).toBeVisible();
   await expect(one.getByText('Put together from the project’s own records. You record it in your own name.')).toBeVisible();
@@ -292,7 +293,9 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   await expect(page.getByText(/^Confirmed as I\d+$/)).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByText('Dana Yassin, owner', { exact: true })).toBeVisible();
-  await expect(main.getByText('Dana Yassin’s check-in of 4 March 2027', { exact: true })).toBeVisible();
+  await expect(main.getByText(drawn('Dana Yassin’s check-in of 4 March 2027'), { exact: true })).toBeVisible();
+  const checkIn = main.getByText(/check-\u2060?in/);
+  await expect(checkIn.first()).toBeVisible();
 
   // Omar, the sponsor, opens it and reads neither the check-in nor its words.
   await page.context().clearCookies();
@@ -301,7 +304,7 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   await page.goto('/plan/risks?view=raid&filter=issues');
   await listedEntry(page, BOOKING).click();
   await expect(main.getByText('Dana Yassin, owner', { exact: true })).toBeVisible();
-  await expect(main.getByText(/check-in/)).toHaveCount(0);
+  await expect(checkIn).toHaveCount(0);
   await expect(main).not.toContainText(DANA_NOTE.slice(0, -1));
   await expect(main).not.toContainText('another round');
   await expect(main).not.toContainText(/at risk|will miss/i);

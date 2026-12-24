@@ -192,7 +192,7 @@ async function switchTo(page: Page, who: keyof typeof USERS, path: string | null
 /** What Stakeholders opens on once Qamar has its report and Bayan nothing. */
 const UNREACHED = /^No message planned\s*for one party$/;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const row = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${escape(title)}`) }).first();
+const row = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${escape(drawn(title))}`) }).first();
 /** The names of a list's links or buttons, in order. */
 const namesIn = async (page: Page, list: string, role: 'link' | 'button' = 'link') => (await page.getByRole('main').getByRole('list', { name: list }).getByRole(role).allInnerTexts()).map((t) => t.split('\n')[0]!.trim());
 
@@ -230,7 +230,7 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await expect(told('Bayan Hosting').getByText('No message planned', { exact: true })).toBeVisible();
   await expect(page.getByRole('list', { name: 'How to deal with each person' }).getByRole('listitem').filter({ hasText: 'Salma Rahman' })).toContainText('Manage closely');
   await page.goto('/plan/stakeholders/table?view=messages');
-  await expect(page.getByRole('table', { name: 'Messages' })).toContainText(T.standup);
+  await expect(page.getByRole('table', { name: 'Messages' })).toContainText(drawn(T.standup));
 });
 
 test('a full table is found again as it was left, once a decision was opened from it', async ({ page }) => {

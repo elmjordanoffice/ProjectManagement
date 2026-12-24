@@ -506,7 +506,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await day.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByText('Marked.').first()).toBeAttached();
   await expect(day).toContainText('Done');
-  await expect(day).toContainText('Named in the kick-off meeting.');
+  await expect(day).toContainText(drawn('Named in the kick-off meeting.'));
   await closePanels(page);
   day = await openDate(page, 'Earlier', ENVIRONMENTS_DUTY);
   await day.getByRole('button', { name: 'Mark done' }).click();
