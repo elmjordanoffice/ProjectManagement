@@ -14,7 +14,7 @@ const GAP = 4;
 
 /** The days left over what it took last time, on one scale, each with its source after its words. */
 export function TwoWaits({ items }: TwoWaitsProps) {
-  const { scale } = useLook();
+  const { locale, scale } = useLook();
   const roomOf = useWorkRoom();
   const byId = new Map(items.map((item) => [item.id, item]));
   const words = (key: string): ReactNode => {
@@ -37,7 +37,7 @@ export function TwoWaits({ items }: TwoWaitsProps) {
   };
   return (
     <Drawing
-      said={items.map((item) => `${item.long} ${item.words}${item.more ? `, ${item.more.words}` : ''}`).join('. ')}
+      said={items.map((item) => `${item.long} ${item.words}${item.more ? `${locale === 'ar' ? '، ' : ', '}${item.more.words}` : ''}`).join('. ')}
       draw={(room) => {
         const laid = layTwoWaits(
           roomOf(room),

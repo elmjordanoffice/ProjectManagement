@@ -10,7 +10,7 @@ const plural = (p: Plural): Plural => p;
 export const callDayAr = {
   toAnswer: plural({ one: 'سؤال واحد بلا إجابة', two: 'سؤالان بلا إجابة', few: '{count} أسئلة بلا إجابة', many: '{count} سؤالًا بلا إجابة', other: '{count} سؤال بلا إجابة' }),
   allAnswered: 'أُجيب عنها كلها',
-  copy: { act: 'نسخ كنص', done: 'تم النسخ', failed: 'تعذّر النسخ. إعادة المحاولة' },
+  copy: { act: 'نسخ كنص', done: 'تم النسخ' },
   print: 'طباعة',
   writeBack: plural({
     one: 'الإجابة وبنودها، مكتوبة إلى العميل.',

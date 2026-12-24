@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { KNOWLEDGE_KINDS, type KnowledgeKind } from '@almodeer/domain';
-import { interpolate, isolateName, knowledgePageWords, lacksLine } from '@almodeer/i18n';
+import { interpolate, isolateName, knowledgePageWords, lacksLine, messages } from '@almodeer/i18n';
 import { Acts, Go, NotSaved, Panel, Row, Rows, useLook, Words } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
 import { useSaid } from '../../plan/said';
@@ -13,7 +13,8 @@ import { ItemFields, useItemForm, type ItemForm } from './ItemForm';
 /** What stops the form from being kept, in words. */
 export const stops = (locale: 'en' | 'ar', form: ItemForm): string | null => {
   const w = knowledgePageWords(locale).add;
-  return form.lacks.length ? lacksLine(locale, form.lacks) : form.wrong.email ? w.badEmail : form.wrong.phone ? w.badPhone : null;
+  if (form.lacks.length) return lacksLine(locale, form.lacks);
+  return form.wrong.email ? w.badEmail : form.wrong.phone ? w.badPhone : form.wrong.reviewOn ? messages(locale).dates.rule.errors.anchorDate : null;
 };
 
 export function AddPanel({ kind: known, tags, onAdded, onClose }: { kind: KnowledgeKind | null; tags: string[]; onAdded: (id: string) => void; onClose: () => void }) {

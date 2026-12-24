@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Linking } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { MessageButton, MessagePanel, useLook, type Person } from '../kit';
 import { kept } from '../lib/kept';
-import { useKeptKey } from '../lib/useKept';
+import type { KeptKey } from '../lib/local';
 
 interface Letter {
   subject: string;
@@ -15,9 +14,8 @@ interface Letter {
  * the reader's own email or copies them, and then they say that it went. That is kept on this device for these words, so
  * once the benefit says something else the message is new.
  */
-export function useLetter(key: string, name: string, to: Person, letter: Letter): { button: ReactNode; panel: ReactNode } {
+export function useLetter(place: KeptKey, name: string, to: Person, letter: Letter): { button: ReactNode; panel: ReactNode } {
   const { locale } = useLook();
-  const place = useKeptKey(`letter.benefit.${key}`);
   const written = JSON.stringify([letter.subject, letter.body]);
   const [mine, setMine] = useState<(Letter & { from: string }) | null>(null);
   const [sent, setSent] = useState(() => kept.get(place));
@@ -66,7 +64,6 @@ export function useLetter(key: string, name: string, to: Person, letter: Letter)
           keep(written);
           setOpen(false);
         }}
-        onCopy={() => void Clipboard.setStringAsync(`${subject}\n\n${body}`)}
       />
     ),
   };

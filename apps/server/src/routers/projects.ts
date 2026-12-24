@@ -10,6 +10,7 @@ import { signFileLink } from '../files';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { agreedFinishOf, agreeFinish } from '../projects/agreedFinish';
+import { whereIs } from '../projects/whereIs';
 import { keyDeliveredJson } from '../status/doneDays';
 
 const projectInput = z.object({ projectId: z.uuid() });
@@ -53,6 +54,9 @@ export const projectsRouter = router({
       );
     }),
   ),
+
+  /** The project of the record an address names, or null where this person reads no such record. */
+  whereIs: orgProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) => ctx.run(async (tx) => ({ projectId: await whereIs(tx, input.id) }))),
 
   get: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {

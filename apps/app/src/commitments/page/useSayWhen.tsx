@@ -7,7 +7,7 @@ import type { PlanSnapshot } from '../../plan/data';
 import { useSession } from '../../state/session';
 import { useManages } from '../../status/data';
 import { letGo } from '../../task/drafts';
-import { useRefreshCommitments } from '../CheckIn';
+import { useRefreshCommitments } from '../data';
 import type { SayFor } from './asks';
 import { Say } from './Say';
 import { landNote, SayWhen } from './SayWhen';

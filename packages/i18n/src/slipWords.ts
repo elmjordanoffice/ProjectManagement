@@ -232,10 +232,13 @@ export function slipLargeSum(locale: Locale, minor: bigint | string, digits: num
   return locale === 'en' ? `${currency}${NBSP}${figure}M` : `${figure}${NBSP}مليون${NBSP}${(ar.money.budget.currency as Record<string, string>)[currency] ?? currency}`;
 }
 
-/** A share in whole hundredths. The sign keeps to the figure's right in both languages. What isn't whole is never rounded up to all of it. */
-export function slipShare(locale: Locale, share: number): string {
-  const rounded = Math.round(share * 100);
-  const figure = `${formatNumber(locale, rounded === 100 && share < 1 ? 99 : rounded)}%`;
+/**
+ * A share in whole hundredths. The sign keeps to the figure's right in both languages. A share that is still under `limit` is never
+ * rounded up to it, or a sentence would say that it waits for what it has already reached: what isn't whole is never all of it.
+ */
+export function slipShare(locale: Locale, share: number, limit = 1): string {
+  const [rounded, whole] = [Math.round(share * 100), Math.round(limit * 100)];
+  const figure = `${formatNumber(locale, rounded >= whole && share < limit ? whole - 1 : rounded)}%`;
   return locale === 'ar' ? `\u2066${figure}\u2069` : figure;
 }
 

@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { groupGaps, type RaidKind } from '@almodeer/domain';
 import { commentMeta, commentReaders, formatDate, interpolate, type RiskPageWords } from '@almodeer/i18n';
 import { Face } from '../../drawings';
-import { Act, Acts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLanding, useLook, useTell, Words } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { useComments, useRefreshStatus } from '../../status/data';
@@ -110,6 +110,13 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
   const tell = useTell();
   const [body, setBody] = useDraft(`${of.subjectId} comment`);
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
+  const box = `comment ${of.subjectId}`;
+  const land = useLanding();
+  /** The box is under everything that was said, so whoever answers one of them is taken to it. */
+  const answer = (one: typeof to) => {
+    setTo(one);
+    land(box);
+  };
   const add = useMutation({
     meta: { saysWhy: true },
     mutationFn: () => client.comments.add.mutate({ ...of, replyTo: to?.id ?? null, body: body.trim().slice(0, MOST) }),
@@ -132,7 +139,7 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
         thread.data?.canWrite ? (
           <View style={{ gap: 10 }}>
             {add.error ? <NotSaved error={add.error} /> : null}
-            <Go wide onPress={() => body.trim() && !add.isPending && add.mutate()} waiting={add.isPending}>
+            <Go wide onPress={() => add.mutate()} waiting={add.isPending} notYet={body.trim() ? null : to ? c.replyFirst : c.first} missing={() => land(box)}>
               {to ? c.reply : c.add}
             </Go>
           </View>
@@ -159,7 +166,7 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
                     {commentMeta(locale, x)}
                   </Words>
                   {!x.mine && thread.data?.canWrite ? (
-                    <Act small said={interpolate(c.replyLabel, { name: x.authorName })} onPress={() => setTo({ id: x.id, name: x.authorName })}>
+                    <Act small said={interpolate(c.replyLabel, { name: x.authorName })} onPress={() => answer({ id: x.id, name: x.authorName })}>
                       {c.reply}
                     </Act>
                   ) : null}
@@ -171,10 +178,10 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
       ) : null}
       {thread.data?.canWrite ? (
         <View style={{ marginTop: 20, gap: 8 }}>
-          <Field kind="lines" label={to ? interpolate(c.replyLabel, { name: to.name }) : c.label} help={commentReaders(locale, { kind: 'risk' })} value={body} onChange={setBody} />
+          <Field landing={box} kind="lines" label={to ? interpolate(c.replyLabel, { name: to.name }) : c.label} help={commentReaders(locale, { kind: 'risk' })} value={body} onChange={setBody} />
           {to ? (
             <View style={{ alignItems: 'flex-start' }}>
-              <Act small onPress={() => setTo(null)}>
+              <Act small onPress={() => answer(null)}>
                 {c.cancelReply}
               </Act>
             </View>

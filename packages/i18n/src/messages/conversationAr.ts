@@ -112,6 +112,7 @@ export const conversationAr: typeof conversationEn = {
   },
   files: {
     uploading: 'جارٍ رفع {name}',
+    attached: 'أُرفق {name}.',
     download: 'تنزيل {name}',
     photo: 'صورة: {name}',
     takeOut: 'إخراج {name}',
@@ -160,7 +161,7 @@ export const conversationAr: typeof conversationEn = {
     badReferences: 'تعذّرت قراءة السجلات المشار إليها، ويلزم اختيارها من جديد، 20 سجلًا كحد أقصى.',
     recordNotReadable: 'في الرسالة إشارة إلى سجل لم يعد يمكن فتحه، وتلزم إزالتها.',
     badSaid: 'يلزم تحديد صاحب الكلام، ومكانه، ويوم لا يتجاوز اليوم.',
-    badLastDay: 'اليوم الأخير بين اليوم و 14 يومًا من الآن.',
+    badLastDay: 'اليوم الأخير بين اليوم و14 يومًا من الآن.',
     tooManyAnnouncements: 'في الأعلى 3 إعلانات، ويلزم إنهاء أحدها أولًا.',
     notAnAnnouncement: 'هذه الرسالة ليست إعلانًا.',
     tooManyPins: 'هناك 10 رسائل مثبَّتة، ويلزم إلغاء تثبيت إحداها أولًا.',

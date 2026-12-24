@@ -5,6 +5,7 @@
  * which is approved and sent from Not heard yet.
  */
 import { useState } from 'react';
+import { View } from 'react-native';
 import { contractPaperWords, interpolate, outgoingPageWords, paperNamed, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { Act, Acts, BackTo, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
@@ -14,7 +15,7 @@ import { ExportPanel } from '../../registers/ExportPanel';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
 import type { ManagerPage, OutgoingPage as Served } from '../data';
-import { useDraftNotes, waitingParts } from './DraftNotes';
+import { offersAgain, useDraftNotes, waitingParts } from './DraftNotes';
 import { Given } from './Given';
 import { RequestSheet } from './RequestSheet';
 import { usePaperOut, useProjectManager, useSignedCopy, useSteps, type Steps } from './useOutgoingPage';
@@ -126,6 +127,10 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
   const noteOf = useDraftNotes({ page, steps, isManager: projectRole === 'manager', manager, readOnly });
   const draft = page.status === 'draft';
   const shut = () => setOpen(null);
+  const sends = page.actions.approve && !readOnly ? <SendsNothing /> : null;
+  // Composed again from the page's menu.
+  const failed = steps.again.error && !offersAgain(page) ? <NotSaved error={steps.again.error} why={steps.why(steps.again.error)} /> : null;
+  const head = sends || failed ? <View style={{ gap: 8 }}>{sends}{failed}</View> : undefined;
 
   return (
     <>
@@ -142,7 +147,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
             {draft && !phone ? <Approve page={page} steps={steps} manager={manager} readOnly={readOnly} onSettle={settle} /> : null}
           </>
         }
-        aside={draft ? page.actions.approve && !readOnly ? <SendsNothing /> : undefined : <Given page={page} steps={steps} language={shown.language} manager={manager} signed={signed} readOnly={readOnly} taken={taken === page.version} onTaken={() => setTaken(page.version)} onDownload={() => setOpen('download')} />}
+        aside={draft ? head : <Given page={page} steps={steps} language={shown.language} manager={manager} signed={signed} readOnly={readOnly} taken={taken === page.version} onTaken={() => setTaken(page.version)} onDownload={() => setOpen('download')} />}
         foot={draft && phone && !readOnly ? <Approve page={page} steps={steps} manager={manager} readOnly={readOnly} onSettle={settle} /> : undefined}
       >
         <RequestSheet page={page} noteOf={noteOf} spot={spots.spot} />
@@ -178,7 +183,7 @@ function More({ page, steps, readOnly, language, onOpen }: { page: ManagerPage; 
   const { edit, composeAgain, reopen, cancel } = page.actions;
   const spoken = language ? (['en', 'ar'] as const).map((id) => ({ words: w.languages[id], on: language.language === id, onPress: () => language.onLanguage(id) })) : [];
   const ways = readOnly ? [] : [
-    ...(composeAgain ? [{ words: w.menu.again, onPress: () => steps.again.mutate(undefined, { onSuccess: (ok) => ok && tell(w.told.again) }) }] : []),
+    ...(composeAgain ? [{ words: w.menu.again, onPress: () => steps.again.mutate(undefined, { onSuccess: () => tell(w.told.again) }) }] : []),
     ...(edit ? [{ words: w.menu.name, onPress: () => onOpen('name') }] : []),
     ...(reopen ? [{ words: w.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(w.told.reopened) }) }] : []),
   ];
@@ -224,8 +229,7 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
     edit.mutate(
       { title: name.trim() },
       {
-        onSuccess: (ok) => {
-          if (!ok) return;
+        onSuccess: () => {
           tell(w.told.saved);
           onClose();
         },

@@ -34,7 +34,7 @@ export function Deputy({ work, page, onAsk, onHow, onClose }: {
   // Beside a desktop's page the panel stays while the person acts on what it lists; over a page it makes room for it.
   const leave = layout === 'desktop' ? undefined : onClose;
   const opens = (target: DeputyItem['target']): Press =>
-    'task' in target ? { onPress: () => task(target.task) } : { href: target.href as string, onPress: leave };
+    'task' in target ? { onPress: () => task(target.task) } : { href: target.href as string, before: leave };
   const land = useLanding();
   const waiting = useWaitingDrafts();
   const [chosen, setChosen] = useState<{ of: string | undefined; draft: WaitingDraft; stood: string[] } | null>(null);

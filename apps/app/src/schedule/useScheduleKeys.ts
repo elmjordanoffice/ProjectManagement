@@ -56,6 +56,8 @@ export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef
     if ((e.key === 'Escape' || turnBack(e) === 'undo') && page.giveUp()) return take();
     if (e.key === 'Escape') {
       if (!page.chosen.size && !page.several) return;
+      // It lets the rows go, and Deputy beside the page stays: the next Escape is for that.
+      take();
       // Its bar goes with the choice, and the keyboard with it to the row it was on.
       if (!onRows(target)) page.setReturnTo(page.current);
       page.chooseNone();

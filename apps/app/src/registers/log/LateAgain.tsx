@@ -1,7 +1,11 @@
+import { View } from 'react-native';
 import { interpolate, type RiskPageWords } from '@almodeer/i18n';
 import { Wait } from '../../drawings';
 import { Target, useLook, Words } from '../../kit';
 import type { ComesLater } from '../../whatIf/comesLater';
+
+/** What a finger gets over and under the project's name. */
+const ROOM = 13;
 
 /** What the work does if what it waits for comes in time, and if it takes as long as it did on an earlier project. On its entry, and on the way to fail that rests on it. */
 export function LateAgain({ of, lesson, due, today, w }: { of: ComesLater; lesson: { id: string; project: string } | null; /** The day the work is due. */ due: string | null; today: string; w: RiskPageWords }) {
@@ -20,7 +24,9 @@ export function LateAgain({ of, lesson, due, today, w }: { of: ComesLater; lesso
                 id: 'again',
                 words: w.takesAgain(of.again.waited),
                 source: lesson ? (
-                  <Target to={{ href: `/knowledge/lessons/${lesson.id}` }} aria-label={interpolate(w.record.lesson, { project: lesson.project })} hitSlop={13} style={{ borderRadius: 6 }}>
+                  <Target to={{ href: `/knowledge/lessons/${lesson.id}` }} aria-label={interpolate(w.record.lesson, { project: lesson.project })} hitSlop={ROOM} style={{ borderRadius: 6 }}>
+                    {/* A browser takes no `hitSlop`, so the room round the words is laid out. */}
+                    <View style={{ position: 'absolute', top: -ROOM, bottom: -ROOM, start: -4, end: -4 }} />
                     <Words as="small" tone="mute" record style={{ borderBottomWidth: 1.5, borderStyle: 'dotted', borderColor: c.control }}>
                       {lesson.project}
                     </Words>

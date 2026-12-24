@@ -4,15 +4,17 @@
  */
 import { ISOLATE_END, ISOLATE_START } from './format';
 
-const STARTS_LATIN_OR_DIGIT = /[A-Za-z0-9\u00C0-\u024F]/;
+/** A bare name in Latin letters, whatever figures it begins with: "SAR", "3PL". */
+const LATIN = /^\u2068?\d*[A-Za-z\u00C0-\u024F]/;
+export const startsLatin = (text: string): boolean => LATIN.test(text);
 /** What may come before the word "and" when it stands as a word of its own. */
 const BEFORE_AND = /[\s(«،؛:\u2068\u2069]/;
 
 /**
- * "And" «و» joins the next word, but stands apart before Latin letters or digits, as `joinList` writes
- * it: «و24 التزامًا» reads «و 24 التزامًا», «وAnnex» «و Annex», «وSAR» «و SAR». A filled-in Arabic
- * template writes «و{value}» whatever the value starts with, so the space is put in here. Only the
- * sentence's own words change: text set apart in it (a quoted name, isolated) is left as written.
+ * "And" «و» joins the next word and the next figure, «و24 التزامًا», and stands apart before a bare name in Latin letters,
+ * as `joinList` writes it: «و Annex B», «و SAR». A filled-in Arabic template writes «و{value}» whatever the value starts
+ * with, so the space is put in here. Only the sentence's own words change: text set apart in it (a quoted name, isolated)
+ * is left as written.
  */
 export function detachWaw(text: string): string {
   let out = '';
@@ -25,9 +27,7 @@ export function detachWaw(text: string): string {
     else if (ch === ISOLATE_END) depth = Math.max(0, depth - 1);
     if (depth > 0 || ch !== 'و') continue;
     const before = i === 0 ? ' ' : chars[i - 1]!;
-    let next = chars[i + 1] ?? '';
-    if (next === ISOLATE_START) next = chars[i + 2] ?? '';
-    if (BEFORE_AND.test(before) && STARTS_LATIN_OR_DIGIT.test(next)) out += ' ';
+    if (BEFORE_AND.test(before) && startsLatin(chars.slice(i + 1).join(''))) out += ' ';
   }
   return out;
 }

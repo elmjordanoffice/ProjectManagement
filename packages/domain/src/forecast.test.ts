@@ -96,6 +96,76 @@ describe('the finish forecast', () => {
     expect(finishForecast(evidence, FEB_1).pace).toEqual({ doneDays: 12, plannedDays: 21, value: 12 / 21 });
   });
 
+  describe('work that was freed (E180)', () => {
+    // The build was to be done by 11 February, and the test, 20 days, by 11 March. The build takes until Monday 8 March.
+    const MAR_8 = '2027-03-08';
+    const built = { ...progress(100), startedOn: '2027-01-03', finishedOn: MAR_8 };
+    const at = (build: Partial<ScheduleTaskEvidence>, test: Partial<ScheduleTaskEvidence> = {}, type: 'FS' | 'SS' = 'FS') =>
+      project(build, {
+        tasks: [task('build', 30, build), task('test', 20, test), task('live', 0, { name: 'Live', deadline: '2027-03-31', deadlineSource: 'Clause 3' })],
+        links: [
+          { id: 'l1', predecessorId: 'build', successorId: 'test', type, lag: 0, lagUnit: 'd' },
+          { id: 'l2', predecessorId: 'test', successorId: 'live', type: 'FS', lag: 0, lagUnit: 'd' },
+        ],
+        baseline: { savedOn: '2027-01-01', tasks: { build: { start: '2027-01-03', finish: '2027-02-11', duration: 30 }, test: { start: '2027-02-14', finish: '2027-03-11', duration: 20 } } },
+      });
+
+    it('owes only the days since what it waited for was done, so finishing that never makes the date later', () => {
+      const before = finishForecast(at({ ...progress(90), startedOn: '2027-01-03' }), MAR_8);
+      expect(before.pace).toEqual({ doneDays: 27, plannedDays: 30, value: 0.9 });
+      // The baseline planned 16 of the test's days by 8 March; it could not have had one of them.
+      const done = finishForecast(at(built), MAR_8);
+      expect(done.pace).toEqual({ doneDays: 30, plannedDays: 30, value: 1 });
+      expect(done.likely! <= before.likely!).toBe(true);
+    });
+
+    it('owes a day more for each day it is left alone, up to what the baseline planned, and the date moves later by more than the days that passed', () => {
+      // From Tuesday 9 March, the first working day after the build. On Sunday 14 March three days are gone.
+      expect(finishForecast(at(built), '2027-03-09').pace!.plannedDays).toBe(30);
+      expect(finishForecast(at(built), '2027-03-10').pace!.plannedDays).toBe(31);
+      const later = finishForecast(at(built), '2027-03-14');
+      expect(later.pace).toEqual({ doneDays: 30, plannedDays: 33, value: 30 / 33 });
+      const first = finishForecast(at(built), '2027-03-09');
+      expect(first.likely).toBe(first.earliest);
+      expect(saudi.workdaysBetween(first.earliest!, later.earliest!)).toBe(3);
+      expect(saudi.workdaysBetween(first.likely!, later.likely!)).toBeGreaterThan(3);
+      expect(finishForecast(at(built), '2027-06-01').pace!.plannedDays).toBe(50);
+    });
+
+    it('owes no more once it is begun or done than it did before, and what it got done counts', () => {
+      const on = '2027-03-14';
+      expect(finishForecast(at(built, { ...progress(10), startedOn: on }), on).pace).toEqual({ doneDays: 32, plannedDays: 33, value: 32 / 33 });
+      expect(finishForecast(at(built, { ...progress(100), startedOn: on, finishedOn: on }), on).pace).toEqual({ doneDays: 50, plannedDays: 33, value: 1 });
+    });
+
+    it('counts from its own start where it was begun before what it waited for was done', () => {
+      // Begun on Monday 1 March, a week before the build was done: five days gone by 8 March, 1 March not among them.
+      expect(finishForecast(at({ ...progress(90), startedOn: '2027-01-03' }, { ...progress(20), startedOn: '2027-03-01' }), MAR_8).pace).toEqual({ doneDays: 31, plannedDays: 34, value: 31 / 34 });
+      expect(finishForecast(at(built, { ...progress(20), startedOn: '2027-03-01' }), MAR_8).pace!.plannedDays).toBe(34);
+    });
+
+    it('is free from the day the work before began, across a start-to-start link', () => {
+      expect(finishForecast(at({ ...progress(90), startedOn: '2027-03-01' }, {}, 'SS'), MAR_8).pace!.plannedDays).toBe(34);
+      // Done with no day of its start recorded: it had begun by the day it was done.
+      expect(finishForecast(at({ ...progress(100), finishedOn: '2027-03-01' }, {}, 'SS'), MAR_8).pace!.plannedDays).toBe(34);
+    });
+
+    it('is never blamed where no day is recorded for what it waited for', () => {
+      expect(finishForecast(at({ ...progress(100), startedOn: null, finishedOn: null }), MAR_8).pace).toEqual({ doneDays: 30, plannedDays: 30, value: 1 });
+      // Months later there is still nothing to say how long it has been free.
+      expect(finishForecast(at(progress(100)), '2027-06-01').pace!.plannedDays).toBe(30);
+      // Work that was under way before its record began counts as it was planned: 16 days by 8 March.
+      expect(finishForecast(at(progress(100), progress(20)), MAR_8).pace!.plannedDays).toBe(46);
+    });
+
+    it('is free from the day a milestone was accepted, not from the day it was delivered (E164)', () => {
+      const delivered = { ...progress(100), startedOn: '2027-01-03', finishedOn: '2027-02-28', countedDoneOn: MAR_8 };
+      expect(finishForecast(at(delivered), MAR_8).pace!.plannedDays).toBe(30);
+      // Accepted with no day on record, or marked done with none.
+      expect(finishForecast(at({ ...delivered, countedDoneOn: null }), MAR_8).pace!.plannedDays).toBe(30);
+    });
+  });
+
   it('measures the Schedule against the project finish date when no milestone carries it', () => {
     const evidence = project(progress(40), { tasks: [task('build', 30, progress(40)), task('live', 0, { name: 'Live' })] });
     const f = finishForecast(evidence, FEB_1);
@@ -163,6 +233,23 @@ describe('the seeded patient portal on 10 March 2027 (section 6.4)', () => {
       // How late is said in calendar days; the working days between are an amount of work.
       against: { side: 'after', days: 99, workingDays: saudi.workdaysBetween('2027-08-31', '2027-12-08') },
     });
+  });
+
+  it('is never likely to finish later for work done today: the design document, the prototype, the review, the acceptance (E180)', async () => {
+    const seed = await seedProject();
+    const today = seed.plan.today;
+    const on = (done: string[], day = today) =>
+      finishForecast({ ...seed.schedule, tasks: seed.schedule.tasks.map((t) => (done.some((k) => planId(k) === t.id) ? { ...t, ...progress(100), finishedOn: today } : t)) }, day);
+    // Before, these gave 16 December, 29 November, 30 September, 9 November and, for the milestone alone, 22 February 2028: what each
+    // freed brought in all the days the baseline had planned for it by today, though nobody could have begun it.
+    expect(on([]).likely).toBe('2027-12-08');
+    expect(on(['sdd']).likely).toBe('2027-11-01');
+    expect(on(['sdd', 'ux']).likely).toBe('2027-09-14');
+    expect(on(['sdd', 'ux', 'review']).likely).toBe('2027-09-01');
+    expect(on(['sdd', 'ux', 'review', 'm2']).likely).toBe('2027-08-31');
+    expect(on(['m2']).likely).toBe('2027-12-08');
+    // The build is free from then on. Left alone for two weeks, it makes the date later: 29 November.
+    expect(on(['sdd', 'ux', 'review', 'm2'], '2027-03-24')).toMatchObject({ earliest: '2027-09-14', likely: '2027-11-29' });
   });
 
   it('would double count the build delay with earned schedule over the whole baseline: a pace of 0.424, 335 days and 21 June 2028', async () => {

@@ -13,6 +13,7 @@ import {
   contractPaperWords,
   factLine,
   feeLine,
+  firstName,
   formatDate,
   interpolate,
   isolate,
@@ -222,7 +223,7 @@ function AskOne({ asked, data, language }: { asked: AskedQuestion; data: Contrac
   const { button, panel } = useLetter(`contract:${project!.id}:${asked.key}`, { to: { name: called, initials: initialsOf(called), side: 'client' }, language, ...letter });
   return (
     <>
-      {button({ as: 'act', small: true, name: person ? interpolate(ask[asked.answers.length ? 'which' : asked.by === 'file' ? 'file' : 'any'], { name: isolateName(locale, person.split(' ')[0]!) }) : ask.anyone })}
+      {button({ as: 'act', small: true, name: person ? interpolate(ask[asked.answers.length ? 'which' : asked.by === 'file' ? 'file' : 'any'], { name: isolateName(locale, firstName(person)) }) : ask.anyone })}
       {panel}
     </>
   );
@@ -291,11 +292,14 @@ function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () =
       onClose={onClose}
       title={w.asideTitle}
       foot={
-        <Acts>
-          <Go waiting={setFinding.isPending || setQuestion.isPending} onPress={() => void save().catch(() => undefined)}>
-            {w.asideDo}
-          </Go>
-        </Acts>
+        <>
+          {error ? <NotSaved error={error} /> : null}
+          <Acts>
+            <Go waiting={setFinding.isPending || setQuestion.isPending} onPress={() => void save().catch(() => undefined)}>
+              {w.asideDo}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 20 }}>
@@ -303,7 +307,6 @@ function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () =
           {asked.says.title}
         </Words>
         <Field label={contractPaperWords(locale).change.why} help={w.asideHelp} kind="lines" value={why} onChange={setWhy} focused />
-        {error ? <NotSaved error={error} /> : null}
       </View>
     </Panel>
   );
@@ -405,6 +408,7 @@ function FactsPart({ of, alone }: { of: CardOf; alone: boolean }) {
   const { beside, data, facts, passage, readOnly } = of;
   const w = contractPaperWords(locale).fact;
   const { today } = data.dates;
+  const tell = useTell();
   const all = beside.facts;
   const toCheck = all.filter((f) => isOpen(f.fact)).map((f) => f.fact);
   const [picked, setPicked] = useState<string | null>(null);
@@ -419,7 +423,9 @@ function FactsPart({ of, alone }: { of: CardOf; alone: boolean }) {
   );
   const keep = async (these: readonly Fact[]) => {
     const left = toCheck.length - these.length;
-    if ((await facts.say(these, { action: 'confirm' })) && !left) of.onChecked();
+    if (!(await facts.say(these, { action: 'confirm' }))) return;
+    if (left) tell(contractPaperWords(locale).told.confirmed);
+    else of.onChecked();
   };
   return (
     <View style={{ gap: 8, ...(alone ? null : { borderTopWidth: 1, borderColor: c.hair, paddingTop: 12 }) }}>

@@ -3,10 +3,11 @@
  * saved as it is pressed. It counts how many have answered and never says who hasn't. Somebody with an account gives their
  * own word; for one without, whoever runs the stand-up presses what they said, and it reads as told by them.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Confidence } from '@almodeer/domain';
+import { inMarks } from '@almodeer/i18n';
 import { Face, Stone } from '../drawings/marks';
 import { useLook } from '../kit/look';
 import { Act, Acts, Answers, Field, Go, Loading, NotLoaded, NotSaved, Panel, Second } from '../kit/parts';
@@ -157,7 +158,7 @@ function Meanwhile({ page, words, by }: { page: Pick<Work, 'w'>; words: string |
   return (
     <Words as="note" tone="mute">
       <Words as="note" tone="ink" record="whole">
-        {`“${words}”`}
+        {inMarks(words)}
       </Words>
       {` · ${by ? w.person(w.standup.toldTo, by) : w.standup.yoursToday}`}
     </Words>
@@ -348,7 +349,7 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
       <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
         {line ? (
           <Words as="note" tone="ink" record="whole">
-            {`“${line}”`}
+            {inMarks(line)}
           </Words>
         ) : null}
         {line ? ' · ' : ''}
@@ -493,9 +494,15 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
     });
   }, []);
   const stuck = [...unsent].filter(([, { said }]) => said === 'stuck');
+  /** What a try that was refused further on has kept already: it goes once, however often the button is pressed. */
+  const kept = useRef(new Map<string, string>());
   const save = useMutation({
     mutationFn: async () => {
-      for (const [taskId, { said, words }] of unsent) if (said !== 'stuck') await client.commitments.checkIn.mutate({ projectId, taskId, personId, confidence: said, note: words });
+      for (const [taskId, { said, words }] of unsent) {
+        if (said === 'stuck' || kept.current.get(taskId) === `${said} ${words}`) continue;
+        await client.commitments.checkIn.mutate({ projectId, taskId, personId, confidence: said, note: words });
+        kept.current.set(taskId, `${said} ${words}`);
+      }
       return client.standup.answer.mutate({ projectId, sprintId, personId: null, ...answerOf(withTyped(today, { line, stuck: Object.fromEntries(stuck.map(([id, { words }]) => [id, words])) })) });
     },
     meta: { saysWhy: true },
@@ -521,9 +528,12 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
       }
       fills
       foot={
-        <Go wide waiting={save.isPending} notYet={stuck.some(([, { words }]) => !words) ? w.standup.sayWhy : null} onPress={() => save.mutate()}>
-          {w.standup.save}
-        </Go>
+        <>
+          {save.error ? <NotSaved why={ritualsErrorText(m, save.error)} /> : null}
+          <Go wide waiting={save.isPending} notYet={stuck.some(([, { words }]) => !words) ? w.standup.sayWhy : null} onPress={() => save.mutate()}>
+            {w.standup.save}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
@@ -540,7 +550,6 @@ function OwnPanel({ view, projectId, onClose }: { view: StandupCardView; project
           <Field label={w.standup.today} value={line ?? today.todayLine ?? ''} onChange={(v) => setLine(v.slice(0, LINE))} />
           <Meanwhile page={page} words={saidMeanwhile(today.todayLine, before.todayLine, line)} by={null} />
         </View>
-        {save.error ? <NotSaved why={ritualsErrorText(m, save.error)} /> : null}
       </View>
     </Panel>
   );
@@ -577,9 +586,12 @@ function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; pe
       }
       fills
       foot={
-        <Go wide waiting={save.isPending} onPress={send}>
-          {w.first(w.standup.recordSave, person.name)}
-        </Go>
+        <>
+          {why ? <NotSaved why={why} /> : null}
+          <Go wide waiting={save.isPending} onPress={send}>
+            {w.first(w.standup.recordSave, person.name)}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
@@ -605,7 +617,6 @@ function WritePanel({ page, person, today, sprintId, onClose }: { page: Work; pe
             {w.standup.theirs}
           </Words>
         ) : null}
-        {why ? <NotSaved why={why} /> : null}
       </View>
     </Panel>
   );
@@ -706,14 +717,16 @@ function IssuePanel({ page, at, onClose }: { page: Work; at: { answerId: string;
       title={w.standup.issue}
       fills
       foot={
-        <Go wide waiting={make.isPending} notYet={title.trim() ? null : w.standup.issueTitle} onPress={() => make.mutate()}>
-          {w.standup.issue}
-        </Go>
+        <>
+          {make.error ? <NotSaved why={ritualsErrorText(m, make.error)} /> : null}
+          <Go wide waiting={make.isPending} notYet={title.trim() ? null : w.standup.issueTitle} onPress={() => make.mutate()}>
+            {w.standup.issue}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 14 }}>
         <Field label={w.standup.issueTitle} kind="lines" value={title} onChange={(v) => setTitle(v.slice(0, 300))} focused />
-        {make.error ? <NotSaved why={ritualsErrorText(m, make.error)} /> : null}
       </View>
     </Panel>
   );

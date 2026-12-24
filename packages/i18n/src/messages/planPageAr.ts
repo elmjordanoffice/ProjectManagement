@@ -12,6 +12,11 @@ export const planPageAr: typeof planPageEn = {
   saving: 'جارٍ الحفظ',
   unsaved: 'لم يُحفظ بعد',
   saveAgain: 'إعادة الحفظ',
+  back: {
+    saved: 'عاد ما كُتب ولم يُحفظ من قبل، وحُفظ الآن',
+    unsaved: 'عاد ما كُتب، ولم يُحفظ بعد',
+    behind: 'اعتُمدت هذه النسخة قبل حفظ آخر ما كُتب، وسيعود ما كُتب عند بدء النسخة التالية.',
+  },
   both: 'عرض النصين',
   go: {
     settle: { zero: 'لا ملاحظات للحسم', one: 'حسم الملاحظة الأخيرة', two: 'حسم الملاحظتين', few: 'حسم {count} ملاحظات', many: 'حسم {count} ملاحظة', other: 'حسم {count} ملاحظة' },
@@ -47,7 +52,9 @@ export const planPageAr: typeof planPageEn = {
     line: '{section}، السطر {number}',
     text: '{section}، النص',
     up: 'نقله إلى أعلى',
+    moved: 'نُقل إلى أعلى',
     out: 'حذفه',
+    took: 'حُذف السطر {number} من «{section}»',
     add: 'إضافة سطر',
     done: 'تم',
     meanwhile: 'غيّر شخص آخر «{section}» أثناء كتابتك فيه.',

@@ -183,7 +183,7 @@ export function FileLine({ file }: { file: Pick<Said['files'][number], 'id' | 'n
   const why = acts.why(file.id);
   return (
     <View>
-      <Target to={{ onPress: () => void acts.save(file.id) }} aria-label={`${interpolate(w.conversation.files.download, { name: isolate(file.name) })}, ${size}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start' }}>
+      <Target to={{ onPress: () => void acts.save(file.id) }} aria-label={`${interpolate(w.conversation.files.download, { name: isolate(file.name) })}${locale === 'ar' ? '، ' : ', '}${size}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start' }}>
         {({ hovered }) => (
           <>
             <Icon icon={FileIcon} size={18} color={c.mute} />

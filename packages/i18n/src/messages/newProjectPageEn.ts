@@ -141,6 +141,16 @@ export const newProjectPageEn = {
     inviteFailed: 'The invitation for {name} wasn’t made',
     again: 'Try again',
   },
+  /** Said wherever the person is once they left the page before it was through. */
+  away: {
+    started: '{project} has started',
+    without: '{project} has started without {list}',
+    withoutMany: { one: '{project} has started. One thing didn’t follow it', other: '{project} has started. {count} of its files and invitations didn’t follow it' } as Plural,
+    invitation: 'the invitation for {name}',
+    see: 'See what’s left',
+    refused: '{project} wasn’t started. {why}',
+    back: 'Go back to it',
+  },
   refused: {
     notAllowed: 'Your organisation lists who starts projects, and you aren’t on its list. An owner or an administrator can add you.',
     guest: 'Guests don’t start projects. Someone in the organisation can start it and add you.',

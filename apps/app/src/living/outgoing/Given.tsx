@@ -7,7 +7,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { dayNumber } from '@almodeer/charts';
 import { alsoReads, interpolate, outgoingPageWords, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Go, NotSaved, Second, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
+import { Act, Acts, Go, NotSaved, Second, useCopy, useLanding, useLook, useTell, Words, type TextNode } from '../../kit';
 import { PayTerm } from '../../drawings';
 import { usePlace } from '../../kit/parts/landing';
 import { PAGE_HREF } from '../../shell/nav';
@@ -52,11 +52,11 @@ const Note = ({ children }: { children: string }) => (
 );
 
 /** Its file and its words, to take along. The first of them is orange until one has been taken. */
-function Take({ go, steps: { copy, copyWhy }, language, onTaken, onDownload }: { go: boolean } & Pick<GivenProps, 'steps' | 'language' | 'onTaken' | 'onDownload'>) {
+function Take({ go, steps: { text, why }, language, onTaken, onDownload }: { go: boolean } & Pick<GivenProps, 'steps' | 'language' | 'onTaken' | 'onDownload'>) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale).give;
-  const tell = useTell();
-  const land = useLanding();
+  const { copy, byHand } = useCopy();
+  const [copied, setCopied] = useState(false);
   return (
     <View style={{ marginTop: 10, gap: 8 }}>
       <Acts>
@@ -72,20 +72,20 @@ function Take({ go, steps: { copy, copyWhy }, language, onTaken, onDownload }: {
         <Act
           landing="copy"
           onPress={() =>
-            copy.mutate(language, {
-              onSuccess: () => {
-                tell(w.copied);
-                onTaken();
-                // Some browsers copy from a field of their own, which takes the keyboard with it.
-                land('copy');
+            void copy(text.mutateAsync(language), w.copied).then(
+              (ok) => {
+                setCopied(ok);
+                if (ok) onTaken();
               },
-            })
+              () => undefined,
+            )
           }
         >
-          {copy.isSuccess ? w.copied : w.copy}
+          {copied ? w.copied : w.copy}
         </Act>
       </Acts>
-      {copy.error ? <NotSaved error={copy.error} why={copyWhy(copy.error)} /> : null}
+      {byHand}
+      {text.error ? <NotSaved error={text.error} why={why(text.error)} /> : null}
     </View>
   );
 }
@@ -115,7 +115,13 @@ export function Given(props: GivenProps) {
         ) : null}
       </Block>
     );
-  return page.status === 'approved' ? <ToGive {...props} manager={manager} /> : <Has {...props} />;
+  return (
+    <>
+      {/* "Reopen" is in the page's menu. */}
+      {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={steps.why(steps.reopen.error)} /> : null}
+      {page.status === 'approved' ? <ToGive {...props} manager={manager} /> : <Has {...props} />}
+    </>
+  );
 }
 
 function ToGive({ page, steps, manager, readOnly, taken, ...take }: GivenProps) {

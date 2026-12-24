@@ -13,7 +13,7 @@ import { edge } from '../kit/edge';
 import { Ground } from '../kit/Ground';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
-import { Act, Acts, Answers, Drop, Go, Loading, Menu, NotSaved, Panel, Second, Tool } from '../kit/parts';
+import { Act, Acts, Answers, Drop, Go, Loading, Menu, NotSaved, Panel, Second, Tool, useTell } from '../kit/parts';
 import { Facts } from '../kit/parts/Rows';
 import { Words } from '../kit/Words';
 import { pickDocument } from '../lib/files';
@@ -57,6 +57,7 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
   const trpc = useTRPC();
   const queries = useQueryClient();
   const refresh = useRefreshSprints();
+  const tell = useTell();
   const { project } = useSession();
   const [step, setStep] = useState<Step>({ at: 'choose' });
   const [choices, setChoices] = useState<JiraChoices>(NO_CHOICES);
@@ -83,9 +84,10 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
       return client.jira.importIssues.mutate({ projectId: project.id, file: step.file, choices });
     },
     // The backlog says what came in and offers to undo it, until that is dismissed.
-    onSuccess: async () => {
+    onSuccess: async ({ imported }) => {
       await Promise.all([refresh(), queries.invalidateQueries(trpc.jira.latest.pathFilter())]);
       onClose();
+      tell(pluralise(locale, w.imported, imported));
     },
   });
   const limit = { size: formatNumber(locale, MAX_JIRA_MB), max: formatNumber(locale, MAX_JIRA_ISSUES) };
@@ -112,9 +114,12 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
             {step.at === 'failed' ? w.chooseAnother : w.choose}
           </Go>
         ) : preview.issues ? (
-          <Go wide={layout === 'phone'} waiting={bringIn.isPending} notYet={waits || null} onPress={() => bringIn.mutate()}>
-            {jiraImportLabel(locale, preview.issues)}
-          </Go>
+          <>
+            {bringIn.isError ? <NotSaved why={sprintsErrorText({ m }, bringIn.error)} /> : null}
+            <Go wide={layout === 'phone'} waiting={bringIn.isPending} notYet={waits || null} onPress={() => bringIn.mutate()}>
+              {jiraImportLabel(locale, preview.issues)}
+            </Go>
+          </>
         ) : (
           <Second wide={layout === 'phone'} onPress={onClose}>
             {m.common.close}
@@ -124,7 +129,6 @@ export function JiraPanel({ onClose }: { onClose: () => void }) {
     >
       {step.at === 'preview' ? (
         <View style={{ gap: 26 }}>
-          {bringIn.isError ? <NotSaved why={sprintsErrorText({ m }, bringIn.error)} /> : null}
           <Preview step={step} choices={choices} onChoices={setChoices} onAnother={() => void choose()} undecided={left!} />
         </View>
       ) : step.at === 'reading' ? (
@@ -395,7 +399,7 @@ export function JiraBanner({ projectId }: { projectId: string }) {
   });
   if (!latest.data || !importId || dismissed[importId] || kept.get(dismissedKey(me.user.id, projectId, importId)) === '1') return null;
   return (
-    <Ground of="quiet" role="status" testID="jira-banner" style={{ borderRadius: corners.field, paddingVertical: 4, paddingStart: 16, paddingEnd: 6, marginTop: 8, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+    <Ground of="quiet" testID="jira-banner" style={{ borderRadius: corners.field, paddingVertical: 4, paddingStart: 16, paddingEnd: 6, marginTop: 8, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
       <Words weight="600" style={{ flex: 1 }}>
         {pluralise(locale, w.imported, latest.data.imported)}
       </Words>

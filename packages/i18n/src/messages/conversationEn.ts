@@ -113,6 +113,7 @@ export const conversationEn = {
   },
   files: {
     uploading: 'Uploading {name}',
+    attached: '{name} is attached.',
     download: 'Download {name}',
     photo: 'Photo: {name}',
     takeOut: 'Take {name} out',

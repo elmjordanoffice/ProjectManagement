@@ -8,6 +8,8 @@ import { Choices, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, Pick
 import { Words } from '../kit/Words';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { useStands } from '../registers/Stands';
+import { useCorrection } from '../registers/useCorrection';
 import { useSession } from '../state/session';
 import type { ReleasePage } from './data';
 import { deliveryOf, NO_REVIEW, ruleOf } from './deliver';
@@ -25,22 +27,28 @@ export interface ReleaseFields {
   version: number;
 }
 
-export function ReleasePanel({ w, milestones, release, nextNumber, onClose }: { w: SprintPageWords; milestones: readonly { id: string; name: string; due: string | null }[]; /** The one to change; nothing to add one. */ release: ReleaseFields | null; nextNumber: number; onClose: () => void }) {
+export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClose }: { w: SprintPageWords; /** Nothing while they are on their way. */ milestones: readonly { id: string; name: string; due: string | null }[] | undefined; /** They couldn't be loaded. */ failed?: { error: unknown; onRetry: () => void } | undefined; /** The one to change; nothing to add one. */ release: ReleaseFields | null; nextNumber: number; onClose: () => void }) {
   const { locale } = useLook();
   const client = useTRPCClient();
   const { project } = useSession();
   const save = useSave();
   const { one, addRelease } = w.backlog;
-  const [name, setName] = useState(release?.name ?? '');
-  const [milestone, setMilestone] = useState(release?.milestone?.id ?? 'none');
-  const [planned, setPlanned] = useState(release?.plannedOn ?? '');
+  // What somebody else changes meanwhile stays, and stands under what the person wrote over it.
+  const correction = useCorrection(release?.version ?? 0, { name: release?.name ?? '', milestone: release?.milestone?.id ?? 'none', planned: release?.plannedOn ?? '' });
+  const { draft, set, stands: now } = correction;
+  const { name, milestone, planned } = draft;
+  const stands = useStands(correction, {
+    name: { label: one.name, said: now.name },
+    milestone: { label: one.milestone, said: release?.milestone?.name ?? one.noMilestone },
+    planned: { label: one.plannedOn, said: now.planned && w.long(now.planned) },
+  });
   const day = planned.trim() ? parseDay(planned) : null;
   const wrong = planned.trim() !== '' && day === null;
   const number = release?.number ?? nextNumber;
   const label = releaseLabel(locale, { number, name: name.trim() || null });
   const keep = () => {
     const fields = { projectId: project!.id, name: name.trim() || null, milestoneId: milestone === 'none' ? null : milestone, plannedOn: day };
-    save.run(() => (release ? client.releases.update.mutate({ ...fields, releaseId: release.id, version: release.version }) : client.releases.create.mutate(fields)), w.fill(release ? one.saved : one.added, { release: label }), onClose);
+    save.run(() => (release ? client.releases.update.mutate({ ...fields, releaseId: release.id, version: correction.version }) : client.releases.create.mutate(fields)), w.fill(release ? one.saved : one.added, { release: label }), onClose, correction.refused);
   };
   return (
     <Panel
@@ -49,27 +57,42 @@ export function ReleasePanel({ w, milestones, release, nextNumber, onClose }: { 
       title={release ? one.change : addRelease}
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={wrong ? one.plannedOn : null} onPress={keep}>
-          {release ? one.save : w.add.add}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={stands.why ?? save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={wrong ? one.plannedOn : null} onPress={keep}>
+            {release ? one.save : w.add.add}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
-        <Field label={one.name} help={w.fill(one.nameHelp, { number: w.n(number) })} value={name} onChange={(v) => setName(v.slice(0, 80))} focused />
+        <View>
+          <Field label={one.name} help={stands.help('name') ?? w.fill(one.nameHelp, { number: w.n(number) })} value={name} onChange={(v) => set({ name: v.slice(0, 80) })} focused />
+          {stands.under('name', true)}
+        </View>
         {release?.deliveredOn ? (
           <Rows label={one.facts.milestone}>
             <Row plain name={<>{one.facts.milestone}</>} end={release.milestone ? w.own(release.milestone.name) : one.noMilestone} />
           </Rows>
+        ) : failed ? (
+          <NotLoaded {...failed} />
+        ) : !milestones ? (
+          <Loading blocks={[{ kind: 'rows', count: 1 }]} />
         ) : milestones.length ? (
-          <PickField
-            label={one.milestone}
-            groups={[milestones.map((m) => ({ id: m.id, words: m.due ? `${w.own(m.name)}${w.comma}${w.day(m.due)}` : m.name, record: !m.due })), [{ id: 'none', words: one.noMilestone }]]}
-            chosen={milestone}
-            onChoose={setMilestone}
-          />
+          <View>
+            <PickField
+              label={one.milestone}
+              groups={[milestones.map((m) => ({ id: m.id, words: m.due ? `${w.own(m.name)}${w.comma}${w.day(m.due)}` : m.name, record: !m.due })), [{ id: 'none', words: one.noMilestone }]]}
+              chosen={milestone}
+              onChoose={(id) => set({ milestone: id })}
+            />
+            {stands.under('milestone')}
+          </View>
         ) : null}
-        <DayField label={one.plannedOn} value={planned} onChange={setPlanned} />
-        {save.why ? <NotSaved why={save.why} /> : null}
+        <View>
+          <DayField label={one.plannedOn} value={planned} onChange={(v) => set({ planned: v })} />
+          {stands.under('planned')}
+        </View>
       </View>
     </Panel>
   );
@@ -107,9 +130,12 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
       title={title}
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={waits && { rules: one.rulesComing, rulesFailed: one.rulesFailed, day: one.on, review: one.chooseReview }[waits]} onPress={deliver}>
-          {title}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={waits && { rules: one.rulesComing, rulesFailed: one.rulesFailed, day: one.on, review: one.chooseReview }[waits]} onPress={deliver}>
+            {title}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
@@ -134,7 +160,6 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
         ) : (
           <Loading blocks={[{ kind: 'rows', count: 2 }]} />
         )}
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );

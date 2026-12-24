@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beganAt, clashes, letGo, set, tell, toSend, versionFor } from './correction';
+import { beganAt, clashes, letGo, saved, set, tell, toSend, versionFor } from './correction';
 
 const one = { title: 'Hosting is late', response: 'Ask Rami', owner: 'layla' as string | null, rating: { likelihood: 3, impact: 4 } };
 const theirs = { ...one, response: 'Write to the client' };
@@ -39,6 +39,20 @@ describe('what a person corrects while somebody else does', () => {
     const mine = set(start, { response: 'Write to the client' }, one);
     expect(clashes(mine, theirs)).toEqual([]);
     expect(tell(mine, 2, theirs).news).toEqual({ both: [], theirs: [] });
+  });
+
+  it('once it is saved lets go of what still says so, and keeps what was typed since over the record as it is now', () => {
+    const sent = { response: 'Ask Rami for a day' };
+    const mine = set(start, sent, one);
+    const kept = { ...one, ...sent };
+    expect(saved(mine, sent, 2, kept)).toEqual(beganAt(2, kept));
+    const on = saved(set(mine, { response: 'Ask Rami for a day or two' }, one), sent, 2, kept);
+    expect(toSend(on, kept)).toEqual({ response: 'Ask Rami for a day or two' });
+    // Their own first change isn't somebody else's.
+    expect(clashes(on, kept)).toEqual([]);
+    expect(versionFor(on, 2, kept)).toBe(2);
+    // What somebody else writes after it still is.
+    expect(versionFor(on, 3, { ...kept, response: 'Call the client' })).toBe(2);
   });
 
   it('has seen what stood when a thing was first set, however late that was', () => {

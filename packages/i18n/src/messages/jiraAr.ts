@@ -83,7 +83,7 @@ export const jiraAr: typeof jiraEn = {
   noPeople: 'لا يكلّف الملف أحدًا.',
 
   itemsTitle: 'أول البنود',
-  moreItems: plural({ one: 'وبند آخر', two: 'وبندان آخران', few: 'و {count} بنود أخرى', many: 'و {count} بندًا آخر', other: 'و {count} بند آخر' }),
+  moreItems: plural({ one: 'وبند آخر', two: 'وبندان آخران', few: 'و{count} بنود أخرى', many: 'و{count} بندًا آخر', other: 'و{count} بند آخر' }),
 
   dueTitle: 'مواعيد الاستحقاق',
   dueSwitch: 'اعتماد مواعيد Jira مواعيد نهائية',

@@ -3,7 +3,7 @@ import { interpolate, isolate, isolateName, reportPaperWords } from '@almodeer/i
 import { linkMadeDaysAgo } from './database-clock';
 import { DEMO, USERS, drawn, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
-import { ANNEX, TEMPLATE, approveOnPage, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
+import { ANNEX, TEMPLATE, approveHere, approveOnPage, copyLink, fromMore, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
 /**
  * Delivering reports (docs/reports-and-sponsor.md section 18.3), on reports prepared from the project
@@ -57,7 +57,7 @@ const WORDS = {
     settingsPage: 'الإعدادات',
     add: 'إضافة قالب',
     choose: 'اختيار الملف',
-    templates: 'ملفات Word وPowerPoint',
+    templates: 'ملفات Word و PowerPoint',
     logo: `شعار ${isolate('Sarab Systems')}`,
     download: 'تنزيل',
     more: 'المزيد',
@@ -399,6 +399,50 @@ test.describe('C5: the live link', () => {
     await expect(links.getByText(/^Made on 2\sMarch by Layla Haddad\. Opened \d+ times, the last on 10\sMarch\.$/)).toBeVisible();
     // An expired link can no longer be stopped.
     await expect(links.getByRole('button', { name: /^Stop/ })).toHaveCount(0);
+  });
+
+  test('a link that was stopped, or made before the report was opened and approved again, is not copied again as if it opened', async ({ page, browser }) => {
+    await presetLook(page, 'en', 'light');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await signInAs(page, USERS.layla.email, `/report/reports/${ids.steering}`);
+    const again = page.getByRole('button', { name: 'Copy the link again', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'Links to this report' });
+    const links = dialog.getByRole('list', { name: 'Links made before' });
+    const first = await copyLink(page, 'Copy a link');
+    expect(await copyLink(page, 'Copy the link again')).toBe(first);
+
+    await fromMore(page, 'Its links');
+    await links.getByRole('button', { name: /^Stop/ }).click();
+    await expect(links.getByText(/^Stopped on/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(again).toHaveCount(0);
+    const second = await copyLink(page, 'Copy a link');
+    expect(second).not.toBe(first);
+
+    // Opened again, changed and approved again without leaving the page.
+    await fromMore(page, 'Reopen it');
+    await page.getByRole('button', { name: 'Change it', exact: true }).click();
+    const words = page.getByRole('dialog', { name: 'The opening words' });
+    await words.getByRole('textbox', { name: 'What the reader gets first' }).fill('The committee is asked to agree the new date of the solution design.');
+    await words.getByRole('button', { name: 'Keep the words' }).click();
+    await expect(words).toBeHidden();
+    await approveHere(page);
+    await expect(again).toHaveCount(0);
+    const third = await copyLink(page, 'Copy a link');
+    expect(third).not.toBe(second);
+    await fromMore(page, 'Its links');
+    await expect(links.getByRole('listitem')).toHaveCount(3);
+    await expect(links.getByText('No longer opens, since the report was approved again', { exact: true })).toHaveCount(1);
+    await expect(links.getByText(/^Opens until/)).toHaveCount(1);
+    await expect(links.getByRole('button', { name: /^Stop/ })).toHaveCount(1);
+    await outside(browser, async (reader) => {
+      for (const gone of [first, second]) {
+        await reader.goto(new URL(gone).pathname);
+        await expect(reader.getByRole('heading', { level: 1, name: 'This link no longer opens' })).toBeVisible();
+      }
+      await reader.goto(new URL(third).pathname);
+      await expect(reader.getByText('The committee is asked to agree the new date of the solution design.')).toBeVisible();
+    });
   });
 });
 

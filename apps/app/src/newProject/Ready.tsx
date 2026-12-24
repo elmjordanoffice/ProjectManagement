@@ -10,19 +10,11 @@ import { Icon, type IconComponent } from '../ui/Icon';
 import { CalendarBlankIcon, FileTextIcon, LinkSimpleIcon, ListChecksIcon, PathIcon } from '../ui/icons';
 import { Spinner } from '../ui/Spinner';
 import { useReadingOf, useStartProject, type Made, type ReadingStands } from './data';
-import type { Form } from './draft';
+import type { Started } from './going';
 import type { SoFarFacts } from './SoFar';
 
 /** Where what the reading found is settled. */
 const REVIEW = `${PAGE_HREF.documents}/review`;
-
-export interface Started {
-  made: Made;
-  form: Form;
-  way: SoFarFacts['way'];
-  sprints: boolean;
-  manager: SoFarFacts['manager'];
-}
 
 /** The project has begun: what waits for the person now, and what can follow when they are ready. */
 export function Ready({ w, today, started, onChanged }: Pick<SoFarFacts, 'w'> & { today: string; started: Started; onChanged: (made: Made) => void }) {

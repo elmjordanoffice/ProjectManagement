@@ -10,7 +10,6 @@ export const STAYS = {
   locale: 'the language of sign-in, before anybody is known',
   appearance: 'light or dark there, before anybody is known',
   sidebar: 'whether the frame stands folded',
-  deputyPanel: 'whether the panel beside a page stands open',
   letters: 'which of the app’s own font files this browser has fetched, so that the next page waits for them',
   lastWayIn: 'which way of signing in worked here last, for sign-in to put first',
   justSignedIn: 'that somebody is signing in, until the account has opened',

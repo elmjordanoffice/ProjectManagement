@@ -21,7 +21,7 @@ const keptCopy = (page: Page) =>
 
 /** What this device still keeps of whoever used it: nothing may be left but the few names that say nothing of anybody (`STAYS` in lib/local.ts). */
 const leftOver = (page: Page) => page.evaluate((stays) => Object.keys(localStorage).filter((key) => !stays.includes(key.replace(/^almodeer\./, ''))), STAYS);
-const STAYS = ['locale', 'appearance', 'sidebar', 'deputyPanel', 'letters', 'lastWayIn', 'justSignedIn', 'signOutOwed', 'sessionEnded'];
+const STAYS = ['locale', 'appearance', 'sidebar', 'letters', 'lastWayIn', 'justSignedIn', 'signOutOwed', 'sessionEnded'];
 
 /** Today is there: its largest words are what needs the reader, so its name is the tab's. */
 async function onToday(page: Page) {

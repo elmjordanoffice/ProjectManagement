@@ -64,14 +64,14 @@ export type SecondProps = Press & {
   said?: string;
   /** The key `useLanding` finds it by. */
   landing?: string;
-};
-export type GoProps = SecondProps & {
-  /** On a tile: a round dark arrow at its end, for the action a page leads with. */
-  arrow?: boolean;
   /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
   notYet?: string | null;
   /** Where a press goes until then: to what is missing. */
   missing?: () => void;
+};
+export type GoProps = SecondProps & {
+  /** On a tile: a round dark arrow at its end, for the action a page leads with. */
+  arrow?: boolean;
 };
 
 /** `Act`: the plain underlined action. */
@@ -332,6 +332,8 @@ export interface FieldProps {
   /** The label is heard and not seen, where the field's place says it. */
   unlabelled?: boolean;
   focused?: boolean;
+  /** Where `useLanding` finds it. */
+  landing?: string;
   /** The person has left it: what they typed can be judged now. */
   onLeave?: () => void;
   /** One line that wraps where it is longer than the field is wide, and is still left with Enter. */
@@ -395,6 +397,8 @@ export interface MenuProps {
 
 /** One way of a menu. */
 export type MenuWay = Way & {
+  /** Its words are a name somebody typed, which keeps its own direction. */
+  record?: boolean;
   on?: boolean;
   quiet?: boolean;
   /** A second line, quieter: what it holds now. */
@@ -574,6 +578,8 @@ export interface FullTableProps<R> {
   /** What a phone shows of a row with its name, which is the first column's: its stone or its face, what is said under it, and what stands at its end. */
   entry: (row: R) => Pick<RowProps, 'mark' | 'face' | 'note' | 'end'>;
   onOpen?: (row: R) => void;
+  /** Whether this row opens anything, where only some do. One that doesn't is no button, and the arrows still go through it. */
+  opens?: (row: R) => boolean;
   chosen?: string | null;
   /** The rows under heads of their own. They then take the place of `rows`, and a sort orders each group within itself. */
   groups?: readonly TableGroup<R>[];
@@ -714,7 +720,26 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
   mailed: boolean;
   onMail: () => void;
   onSent: () => void;
-  onCopy: () => void;
+}
+
+/** `ByHand`: words the browser wouldn't copy, chosen, to copy by hand. */
+export interface ByHandProps {
+  words: string;
+  /** What stands over them where the page has words of its own for it. */
+  says?: string;
+  /** They are a link. */
+  link?: boolean;
+}
+
+/** `useCopy`: a press that copies. */
+export interface Copying {
+  /**
+   * Whether the words were copied; then `said` is told. Words that come from the server are given as the promise of them,
+   * made in the press itself, and never waited for first. Where they don't come, this fails as they did.
+   */
+  copy: (words: string | Promise<string>, said?: string) => Promise<boolean>;
+  /** The words the browser wouldn't copy, chosen: it stands beside the button that was pressed. */
+  byHand: ReactNode;
 }
 
 /* ---------------------------------------------------------------- when a part can't show itself; `NoConnection`, the line at the top of the page, takes nothing */

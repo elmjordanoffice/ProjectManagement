@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon';
 import { CheckIcon, ClockCounterClockwiseIcon, MagnifyingGlassIcon } from '../../ui/icons';
 import { domProps, web } from '../../ui/web';
 import { edge } from '../edge';
+import { useFollow } from '../follow';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { closing, MenuRow, MenuRule } from '../MenuRow';
@@ -35,6 +36,7 @@ const FIND_FROM = 8;
 export function ProjectMenu({ open, projects, onProject, organisations, onOrganisation, ways, onClose }: ProjectMenuProps) {
   const { c, locale, window, scale, letters, rtl } = useLook();
   const w = frameWords(locale);
+  const follow = useFollow();
   const [find, setFind] = useState('');
   const [past, setPast] = useState(false);
   const running = projects.filter((p) => !p.finished);
@@ -65,7 +67,7 @@ export function ProjectMenu({ open, projects, onProject, organisations, onOrgani
             placeholder={w.menu.find}
             placeholderTextColor={c.mute}
             autoCorrect={false}
-            onSubmitEditing={() => (sought && shown[0] ? choose(shown[0].id).onPress?.() : undefined)}
+            onSubmitEditing={() => (sought && shown[0] ? follow(choose(shown[0].id)) : undefined)}
             style={[letters('body'), { flex: 1, minWidth: 0, minHeight: 44, padding: 0, color: c.ink, textAlign: rtl ? 'right' : 'left' }, web({ outlineStyle: 'none' })]}
           />
         </View>

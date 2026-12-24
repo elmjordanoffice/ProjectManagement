@@ -27,6 +27,20 @@ const LINKS: Detail['links'] = [
 ];
 const keeper = keepers.find((k) => k.name === 'Layla Haddad')!;
 
+/** A guide that a colleague writes in while its form is open here: what is sent over the older one is refused, and what is sent over theirs is kept. */
+const changedMeanwhile = (): [Answers, Place] => {
+  const [answers, place] = item('guide', { canEdit: true, keeper });
+  const { item: first, links } = answers['knowledge.item'] as Detail;
+  let now: Item = first;
+  const save = ({ version, item: to }: { version: number; item: Pick<Item, 'title' | 'body' | 'tags'> }) => {
+    if (now === first) now = { ...first, version: first.version + 1, title: 'Hosting: what to ask for first', body: 'Ask for the environment in the first month.' };
+    if (version !== now.version) return new Refused('changedElsewhere', 409);
+    now = { ...now, title: to.title, body: to.body, tags: to.tags, version: version + 1 };
+    return { id: now.id, version: now.version };
+  };
+  return [{ ...answers, 'knowledge.item': () => ({ item: now, links }), 'knowledge.save': save as (input: unknown) => unknown }, place];
+};
+
 /** An organisation that has kept what it learned for years: its real things again, under other names. */
 const many = (): Answers => {
   const clients = ['Qamar Health Cluster', 'Sadu Municipality', 'Wadi Water'];
@@ -59,6 +73,7 @@ export default {
   keeperAsked: page(...item('client_question', { canEdit: true, keeper, asked: { by: 'Omar Saleh', byMe: false, on: '2027-03-08' } })),
   contact: page(...item('contact')),
   question: page(...item('client_question', { canEdit: true, keeper })),
+  changedMeanwhile: page(...changedMeanwhile()),
   term: page(...item('term')),
   template: page(...item('template_file')),
   itemGone: page({ 'knowledge.item': new Refused('notFound', 404) }, { at: 'item', params: { id: 'gone' } }),

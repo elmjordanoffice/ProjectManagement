@@ -57,7 +57,8 @@ export function usePackSteps(pack: ManagerPack) {
     cancel: useMutation({ mutationFn: () => client.cancel.mutate(at), ...said }),
     fresh: useMutation({ mutationFn: () => onNow((on) => client.composeAgain.mutate(on)), ...said }),
     write: useMutation({ mutationFn: () => client.draftLetter.mutate({ id: pack.id }), ...said }),
-    letter: useMutation({ mutationFn: ({ language, sentences }: { language: Locale; sentences: Sentences }) => client.editLetter.mutate({ ...at, language, sentences }), ...said }),
+    /** `version`: the one it was written over. */
+    letter: useMutation({ mutationFn: (of: { language: Locale; sentences: Sentences; version: number }) => client.editLetter.mutate({ id: pack.id, ...of }), ...said }),
     answerBy: useMutation({ mutationFn: (on: string) => onNow((was) => client.setAnswerBy.mutate({ ...was, on })), ...said }),
     files: useMutation({ mutationFn: ({ items, adds }: { items: readonly PickedItem[]; adds: boolean }) => onNow(put(items, adds)), ...said }),
     newer: useMutation({ mutationFn: (of: { itemId: string; newerId: string }) => onNow((on) => client.useNewerVersion.mutate({ ...on, ...of })), ...said }),

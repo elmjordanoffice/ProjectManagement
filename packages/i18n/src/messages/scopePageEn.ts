@@ -31,6 +31,7 @@ export const scopePageEn = {
     from: { deputy: 'Drafted by Deputy', code: 'Drafted from the contract' },
     confirmed: plural({ one: '1 check confirmed', other: '{count} checks confirmed' }),
     setAside: 'Set aside',
+    asideDone: 'Set aside',
   },
   notBegun: 'Criteria, checks, delivery, acceptance: none of the four has begun for any of them.',
   board: {

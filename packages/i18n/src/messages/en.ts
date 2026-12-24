@@ -153,14 +153,6 @@ export const en = {
    * What needs the project's managers and what is coming (docs/spaces-and-registers.md sections 3.2, 4
    * and 12), as the spaces and the stand-up say it: the one button on each card, and the visuals' titles.
    */
-  todayScreen: {
-    /** The people card's title, its two sets each with its own count, never one count of both. The first is Run's sentence's, the second the people prompts'. */
-    peopleWaiting: plural({ one: '1 person is waiting on you', other: '{count} people are waiting on you' }),
-    peopleBoth: '{waiting}; {talk}',
-    peopleTalk: plural({ one: '1 to talk to', other: '{count} to talk to' }),
-    showMore: 'Show more',
-    showLess: 'Show less',
-  },
   /** The sentences Plan's and Run's homes open with (docs/spaces-and-registers.md section 3.2). */
   spaceHomes: {
     /** `sides` is the two parties, joined as the language joins a list ("Qamar Health Cluster and Sarab Systems"). */
@@ -274,8 +266,6 @@ export const en = {
     pendingLevel: '{level}, tap to save {percent}',
     setThenTap: 'Set how much is done, then tap how sure you are.',
     setPercent: 'Set to {percent}',
-    /** One tap that gives the same answer again, so it is dated today. */
-    still: { sure: 'Still sure', likely: 'Still likely', at_risk: 'Still at risk', will_miss: 'Still going to miss' },
     saveAs: 'Save as {level}',
     notSaved: 'Not saved: {percent} done on {name}.',
     notSavedHow: 'Not saved: {percent} done on {name}. Tap how sure you are to save it.',
@@ -315,8 +305,6 @@ export const en = {
     laterHeld: 'Waiting for earlier work, so nothing is asked of you yet.',
   },
   today: {
-    facts: plural({ one: '1 fact to review', other: '{count} facts to review' }),
-    people: plural({ one: '1 person to talk to', other: '{count} people to talk to' }),
     comingUpTitle: 'Coming up',
     comingUpNone: 'No contract date is coming up.',
     comingUpSeeAll: 'See all contract dates',
@@ -775,10 +763,6 @@ export const en = {
     columns: { name: 'Task', people: 'Person', start: 'Start', due: 'Due', status: 'Status', done: '% done', choose: 'Choose', tick: 'Done' },
     taskName: 'Task name',
     add: 'Add',
-    /** A week's work against the days the person can work (`weekLoad` in src/visuals/names.ts). More work than days is never "10 of 5" (UX-69), and capacity is never called free. */
-    capacity: plural({ one: '1 of {capacity} working days', other: '{count} of {capacity} working days' }),
-    overCapacity: plural({ one: '1 day of work in a {capacity}-day week', other: '{count} days of work in a {capacity}-day week' }),
-    noWorkingDays: plural({ one: '1 day of work in a week with no working days', other: '{count} days of work in a week with no working days' }),
     weekOf: 'Week of {date}',
     over: 'Over capacity',
     /** A week given exactly its working days; and one with less (UX-63). */
@@ -786,8 +770,6 @@ export const en = {
     room: 'Has room',
     peak: 'Busiest day {percent}',
     earlyWarning: 'Early warning',
-    warningLine: '{name} has {days} of work in the week of {date}, with {capacity} available.',
-    warningMine: 'You have {days} of work in the week of {date}, with {capacity} available.',
     /** Follows a week with more work than days, in a warning or a prompt: how much of that work cannot start by then. */
     warningWaits: plural({ one: '1 day of it waits for earlier work.', other: '{count} days of it wait for earlier work.' }),
   },
@@ -1279,7 +1261,6 @@ export const en = {
     methodChoices: { percentage: '{percent} of the total fee: {amount}', amount: 'The amount the payment term states: {amount}' },
     documentLanguage: 'Show it in',
     nothingSent: 'Almodeer sends nothing. You send it from your own email, then mark it as sent here.',
-    copyFailed: 'It wasn’t copied. Try again.',
     markSentTitle: 'Mark “{title}” as sent',
     markSentBody: 'Record the day you sent it from your own email.',
     sentField: 'Sent on',
@@ -2121,56 +2102,9 @@ export const en = {
     late: 'Late',
     /** A mark's name followed by a word that needs attention ("Likelihood 3, impact 3: 2 risks · Overdue"). */
     withWord: '{text} · {word}',
-    todayRing: {
-      /** In the ring's middle. */
-      value: '{handled} of {total}',
-      name: '{handled} of {total} handled today',
-    },
-    stack: {
-      more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
-      fewer: 'Show fewer',
-    },
-    people: {
-      name: '{name}: {load}',
-      noLoad: 'No work this week',
-      load: 'this week, {load}',
-      loadBoth: 'this week, {load}; next week, {next}',
-      noWork: 'no work',
-      /** The word under a person's ring, always with the week it is about. */
-      full: 'Full this week',
-      over: 'Over capacity this week',
-      fullThenOver: 'Full this week, over next week',
-      overBoth: 'Over capacity this week and next',
-      overNext: 'Over capacity next week',
-    },
-    timeBlocks: {
-      allDay: 'All day',
-      nothing: 'Nothing on this day',
-      block: '{time}, {title}',
-      span: '{start}–{end}',
-    },
-    chain: {
-      item: '{name}, {owner}, {date}',
-      itemNoDate: '{name}, {owner}',
-      itemLate: '{name}, {owner}, {date}: late',
-      itemWaiting: '{name}, {owner}, {date}: waiting',
-    },
     riskMap: {
-      likelihood: 'Likelihood',
-      impact: 'Impact',
-      bands: { low: 'Low', medium: 'Medium', high: 'High' },
       incomplete: 'Incomplete',
       overdue: 'Overdue',
-      cell: plural({ one: 'Likelihood {likelihood}, impact {impact}: 1 risk', other: 'Likelihood {likelihood}, impact {impact}: {count} risks' }),
-      summary: plural({ one: '1 risk on the map.', other: '{count} risks on the map.' }),
-      numbered: '{number}. {title}',
-      /** Beside a cell's numbered risks, how many more it holds. */
-      others: '+{count}',
-      empty: 'No risks in the register yet.',
-    },
-    thumbnails: {
-      tile: '{title}, {kind}, {state}',
-      tileNoState: '{title}, {kind}',
     },
   },
   money: moneyEn,

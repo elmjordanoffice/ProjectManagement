@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { DUE_EVENTS, itemTitle, SIDES, type AnyItem, type DueRule, type DueRuleSource, type DueUnit } from '@almodeer/domain';
-import { contractPageWords, interpolate, pluralise } from '@almodeer/i18n';
+import { contractPageWords, inMarks, interpolate, pluralise } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Act, Acts, Answers, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Quote, Stepper, useLook, useTell, Words } from '../kit';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
@@ -360,7 +360,9 @@ function Unread({ unread, conflict, notice }: Pick<Parameters<typeof Read>[0], '
             {r.couldNotRead}
           </Words>
           {unread.map((words) => (
-            <Words key={words} as="note" record="whole">{`“${words}”`}</Words>
+            <Words key={words} as="note" record="whole">
+              {inMarks(words)}
+            </Words>
           ))}
         </View>
       ) : null}

@@ -9,13 +9,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import * as Clipboard from 'expo-clipboard';
 import { commitmentPageWords, type CommitmentPageWords, type TeamPageWords } from '@almodeer/i18n';
 import { Say } from '../commitments/page/Say';
 import { piecesOf, standing, type Piece } from '../commitments/page/view';
 import { useCommitments, type CommitmentsData } from '../commitments/data';
 import { Face } from '../drawings';
-import { Act, Acts, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, useCopy, useLook, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { usePlan, useSeesPlan, type PlanSnapshot } from '../plan/data';
 import { useTaskSheet } from '../plan/TaskSheet';
@@ -67,7 +66,7 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
   const sees = useSeesPlan();
   const project = useProject();
   const invitations = useInvitations();
-  const tell = useTell();
+  const { copy, byHand } = useCopy();
   const [beside, setBeside] = useState<{ what: 'invite' } | { what: 'invitation'; id: string } | null>(null);
   const invites = !!project.data?.can.invite && !here?.archivedOn;
   // Whoever may invite reads who was invited already: until that is there, nobody is said to have no way in, or invited again.
@@ -114,17 +113,18 @@ function Shown({ person, party, parties, w, onClose }: { person: Member; party: 
                 </Act>
               ) : null}
               {email ? (
-                <Act small onPress={() => void Clipboard.setStringAsync(email).then(() => tell(p.copied))}>
+                <Act small onPress={() => void copy(email, p.copied)}>
                   {p.copy}
                 </Act>
               ) : null}
               {sees && party.kind !== 'internal' ? (
-                <Act small href={`/plan/team/${party.id}`} onPress={onClose} said={w.actOf(w.theirPage, party.name)}>
+                <Act small href={`/plan/team/${party.id}`} before={onClose} said={w.actOf(w.theirPage, party.name)}>
                   {w.theirPage}
                 </Act>
               ) : null}
             </Acts>
           )}
+          {byHand}
         </View>
         {sees ? <Work person={person} ours={party.kind === 'internal'} w={w} onClose={onClose} /> : null}
       </View>

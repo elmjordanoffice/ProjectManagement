@@ -163,13 +163,15 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
   const changes = await trpc<{ log: { id: string; number: number }[] }>(page.request, 'changes.list', { projectId: QLR }, 'query');
   const cr2 = changes.log.find((r) => r.number === 2)!;
   await page.goto(`/plan/scope/changes/${cr2.id}`);
-  await page.getByRole('button', { name: 'Attach the signed copy' }).click();
-  const sheet = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Add the signed copy' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add the signed copy' });
+  // Who can read it is asked here too, the project's parties among them.
+  for (const reader of ['Team members', 'The sponsor', 'Observers', /Qamar/]) await expect(sheet.getByRole('checkbox', { name: reader })).not.toBeChecked();
   const chooser = page.waitForEvent('filechooser');
-  await sheet.getByRole('button', { name: 'Choose a file' }).click();
+  await sheet.getByRole('button', { name: /^Choose the file/ }).click();
   await (await chooser).setFiles(`${FIXTURES}qlr-cr2-signed-scan.pdf`);
-  await sheet.getByRole('textbox', { name: 'Description' }).fill('CR-2, Add a results history screen, signed by both parties.');
-  await sheet.getByRole('button', { name: 'Attach it' }).click();
+  await sheet.getByRole('textbox', { name: 'In a few words, what is it?' }).fill('CR-2, Add a results history screen, signed by both parties.');
+  await sheet.getByRole('button', { name: 'Add it', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open the signed copy' })).toBeVisible();
   await page.goto('/report/stages/archive');
   await expect(page.getByRole('heading', { level: 1, name: 'Everything is kept and ready to archive' })).toBeVisible();
@@ -223,6 +225,27 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   }
   await sheet.getByRole('button', { name: 'Save the tags' }).click();
   await expect(page.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveCount(2);
+  // Its date is typed as people write one, and kept as the calendar has it. What is no day is said, and the same day in other words is no change.
+  const place = async () => {
+    await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Rename it or change its stage' }).click();
+    const panel = page.getByRole('dialog', { name: 'Its name and its place' });
+    return { panel, date: panel.getByRole('textbox', { name: 'The date it carries' }), save: panel.getByRole('button', { name: 'Save these' }) };
+  };
+  const { panel, date, save } = await place();
+  await date.fill('soon');
+  await expect(save).toHaveAccessibleDescription('Enter a date such as 24 March 2027.');
+  await date.fill('24 March 2027');
+  await save.click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByText(/dated 24\sMarch/)).toBeVisible();
+  await place();
+  await date.fill('24/3/2027');
+  await expect(save).toHaveAccessibleDescription('Nothing has changed');
+  await panel.getByRole('button', { name: 'Close' }).click();
+  // What was said of the tags can still stand above it: the newest is the last.
+  await page.getByRole('button', { name: 'Undo' }).last().click();
+  await expect(page.getByText(/dated 24\sMarch/)).toHaveCount(0);
   // Whoever loses it loses it everywhere, so the panel says so before anything is kept.
   await page.getByRole('button', { name: 'Change who can see it' }).click();
   const seers = page.getByRole('dialog', { name: 'Who can see it' });

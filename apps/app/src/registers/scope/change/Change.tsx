@@ -1,9 +1,9 @@
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
+import { SignedPanel } from '../../../documents/SignedPanel';
 import { errorCode } from '../../../lib/trpc';
 import { useManagesProject } from '../../../money/data';
 import { useSession } from '../../../state/session';
 import { ChangeView } from './ChangeView';
-import { SignedPanel } from './SignedPanel';
 import { useChange } from './useChange';
 import { Waiting } from './Waiting';
 
@@ -24,7 +24,7 @@ export default function Change() {
       key={`${project?.id} ${id}`}
       seen={seen}
       acts={acts}
-      attach={(onClose) => (document ? <SignedPanel of={{ id: document.id, label: `CR-${request.number}` }} onClose={onClose} /> : null)}
+      attach={(onClose) => (document ? <SignedPanel id={document.id} name={`CR-${request.number}`} onDone={onClose} onClose={onClose} /> : null)}
     />
   );
 }

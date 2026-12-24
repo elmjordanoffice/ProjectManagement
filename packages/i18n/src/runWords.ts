@@ -5,7 +5,7 @@
 import { askDateWords } from './askDateWords';
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
-import { isolateName, joinList, personName } from './names';
+import { firstName, isolateName, joinList, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -172,7 +172,7 @@ export function runWords(locale: Locale, today: string) {
     },
     /** What stands on a decision's day: whose it is to make or to answer. */
     decisionNote: (is: 'lookBack' | 'make' | 'open' | 'asked', of: { name: string; me: boolean } | null) =>
-      is !== 'asked' ? w.decisions.note[is] : of?.me ? w.decisions.note.mine : of ? interpolate(w.decisions.note.named, { name: personName(locale, of.name.split(/\s+/)[0]!) }) : w.decisions.note.sponsor,
+      is !== 'asked' ? w.decisions.note[is] : of?.me ? w.decisions.note.mine : of ? interpolate(w.decisions.note.named, { name: personName(locale, firstName(of.name)) }) : w.decisions.note.sponsor,
     nobodySaid: (n: number) => pluralise(locale, w.unheard.why, n),
     heardCount: (n: number) => pluralise(locale, w.heard.count, n),
     lastWord: (on: string | null) => (on ? interpolate(w.heard.last, { date: day(on) }) : w.unheard.said),
@@ -180,7 +180,7 @@ export function runWords(locale: Locale, today: string) {
       some([
         lookBack > 0 && pluralise(locale, w.decisions.lookBack, lookBack),
         open > 0 && of(decides ? w.decisions.make : w.decisions.open, open),
-        withSponsor > 0 && (sponsor?.me ? of(w.decisions.yours, withSponsor) : sponsor?.name ? interpolate(w.decisions.with, { count: count(withSponsor), name: personName(locale, sponsor.name.split(/\s+/)[0]!) }) : of(w.decisions.sponsor, withSponsor)),
+        withSponsor > 0 && (sponsor?.me ? of(w.decisions.yours, withSponsor) : sponsor?.name ? interpolate(w.decisions.with, { count: count(withSponsor), name: personName(locale, firstName(sponsor.name)) }) : of(w.decisions.sponsor, withSponsor)),
       ]) || w.decisions.none,
     /** Who or what nothing has been heard of, the first by name and how many more. */
     notHeard: (lines: readonly { name: string; last: string | null }[]) => {

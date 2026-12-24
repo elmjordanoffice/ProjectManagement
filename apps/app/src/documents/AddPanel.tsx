@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DOCUMENT_KINDS, type DocumentKind } from '@almodeer/domain';
 import { clauseLabel, documentsPageWords, interpolate, isolate } from '@almodeer/i18n';
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh } from '../archive/data';
-import { Act, Acts, Choices, Field, Go, NotSaved, Panel, PickField, useGrows, useLanding, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Choices, Field, Go, Lands, NotSaved, Panel, PickField, useLanding, useLook, useRest, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, uploadDocument, type PickedFile } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
@@ -64,7 +64,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const [read, setRead] = useState<'yes' | 'no' | null>(adding.is === 'other' && !adding.kind ? null : 'yes');
   const [kind, setKind] = useState<(typeof READ_KINDS)[number]>((adding.is === 'other' && adding.kind) || 'annex');
   const [more, setMore] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const form = useKeptFields('correspondence');
   const [refused, setRefused] = useState<{ words: string; open?: string; needsWords?: boolean } | null>(null);
   const readable = !file || WORDED.test(file.name);
@@ -130,11 +130,14 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
       onClose={onClose}
       title={title}
       foot={
-        <Acts>
-          <Go waiting={send.isPending} notYet={adding.is === 'other' && file && read === null && readable ? asks.read : wait} onPress={() => send.mutate()}>
-            {w.add.go}
-          </Go>
-        </Acts>
+        <>
+          {send.error ? <NotSaved error={send.error} /> : null}
+          <Acts>
+            <Go waiting={send.isPending} notYet={adding.is === 'other' && file && read === null && readable ? asks.read : wait} onPress={() => send.mutate()}>
+              {w.add.go}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
@@ -150,7 +153,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
             </Words>
             {refused.open ? (
               <Acts>
-                <Act small href={refused.open} onPress={onClose}>
+                <Act small href={refused.open} before={onClose}>
                   {w.add.open}
                 </Act>
               </Acts>
@@ -187,14 +190,14 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
             <KindField form={form} />
             <WordsField form={form} needed={needsWords} />
             {more ? (
-              <>
+              <Lands at="more-fields" style={{ gap: 24 }}>
                 <StateFields form={form} />
                 <TagsField form={form} tags={tags} />
                 <ReaderFields form={form} parties={parties} />
-              </>
+              </Lands>
             ) : (
               <Acts>
-                <Act small onPress={() => grows(() => setMore(true))}>
+                <Act small onPress={() => rest('more-fields', () => setMore(true))}>
                   {w.add.more}
                 </Act>
               </Acts>
@@ -202,7 +205,6 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
           </>
         ) : null}
         {needsWords && adding.is === 'named' ? <WordsField form={form} needed /> : null}
-        {send.error ? <NotSaved error={send.error} /> : null}
       </View>
     </Panel>
   );

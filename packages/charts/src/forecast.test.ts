@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutBudgetChart } from './budget';
-import { layoutFinishForecast, layoutTrend } from './forecast';
+import { layoutFinishForecast } from './forecast';
 
 describe('the finish forecast', () => {
   const demo = { today: '2027-03-10', earliest: '2027-09-26', likely: '2027-12-08', latest: '2027-12-08', contract: '2027-08-31', width: 600 };
@@ -60,20 +60,6 @@ describe('the finish forecast', () => {
     const within = layoutFinishForecast({ ...demo, labelWidths: widths, monthWidth });
     expect(within.ticks.some((t) => t.year)).toBe(false);
     expect(within.slowest).toBeNull();
-  });
-});
-
-describe('the confidence trend', () => {
-  it('draws one point a week on a count axis from 0, with whole-number gridlines', () => {
-    const l = layoutTrend({ counts: [0, 0, 1, 1], width: 300, height: 120 });
-    expect(l.points.map((p) => p.count)).toEqual([0, 0, 1, 1]);
-    expect(l.grid.map((g) => g.value)).toEqual([0, 1]);
-    expect(l.points[0]!.y).toBe(l.grid[0]!.y);
-    expect(l.points[3]!.y).toBe(l.grid[1]!.y);
-    expect(l.path.startsWith('M')).toBe(true);
-    const rtl = layoutTrend({ counts: [0, 2], width: 300, height: 120, dir: 'rtl' });
-    expect(rtl.points[0]!.x).toBeGreaterThan(rtl.points[1]!.x);
-    expect(layoutTrend({ counts: [3, 9], width: 300, height: 120 }).grid.map((g) => g.value)).toEqual([0, 3, 6, 9]);
   });
 });
 

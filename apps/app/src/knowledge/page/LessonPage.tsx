@@ -7,8 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { headlines, interpolate, isolateName, joinList, knowledgePageWords, opening, recordedLine, slipDay, type HeadlineSum } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useInFrame, useLook, useTell, Words, type MenuProps } from '../../kit';
-import { copied } from '../../links/giving';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotSaved, NotShared, Row, Rows, Tool, useCopy, useInFrame, useLook, Words, type MenuProps } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui/Icon';
@@ -62,7 +61,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
   const w = knowledgePageWords(locale);
   const { setProject } = useSession();
   const phone = layout === 'phone';
-  const tell = useTell();
+  const { copy, byHand } = useCopy(true);
   const library = useLibrary();
   const org = useOrgLessons();
   const [open, setOpen] = useState<{ is: 'owner'; of: Touch } | { is: 'item'; id: string } | null>(null);
@@ -82,7 +81,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
     [
       // Where the page already offers it, or it worked, or it has its answer, there is no risk to make of it.
       ...(offer && !offer.answer && cost?.kind !== 'saving' && stepOf(offer.touches, cost).is !== 'risk' ? [{ words: w.more.risk, onPress: () => again.mutate('made_risk') }] : []),
-      { words: w.more.copy, onPress: () => void copied(globalThis.location?.href ?? '').then((ok) => tell(ok ? w.lesson.copied : w.library.notCopied)) },
+      { words: w.more.copy, onPress: () => void copy(globalThis.location?.href ?? '', w.lesson.copied) },
     ],
     l.tags.map((tag) => ({ words: interpolate(w.more.about, { tag }), href: `${KNOWLEDGE_HOME}?tag=${encodeURIComponent(tag)}` })),
   ].filter((group) => group.length);
@@ -102,6 +101,12 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
       end={<Menu label={w.more.label} button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={w.more.label} opens={opens} onPress={onPress} />} groups={more} />}
       top={
         <>
+          {byHand || again.error ? (
+            <View style={{ marginBottom: 20, maxWidth: 560, gap: 12 }}>
+              {byHand}
+              {again.error ? <NotSaved error={again.error} /> : null}
+            </View>
+          ) : null}
           <LargeThing says={says} />
           {cost?.how ? (
             <Words tone="mute" record="whole" style={{ marginTop: 8, maxWidth: 640 }}>
@@ -144,7 +149,7 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
                 </Words>
                 {readsInProject ? (
                   <Acts>
-                    <Act href={`/plan/decisions?view=lessons&entry=${l.id}`} onPress={() => setProject(l.projectId, { stay: true })}>
+                    <Act href={`/plan/decisions?view=lessons&entry=${l.id}`} before={() => setProject(l.projectId, { stay: true })}>
                       {interpolate(w.lesson.openIn, { project })}
                     </Act>
                   </Acts>

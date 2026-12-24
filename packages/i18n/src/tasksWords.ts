@@ -6,7 +6,7 @@
 import { interpolate, pluralise, type Locale, type Plural } from './format';
 import { tasksPageAr } from './messages/tasksPageAr';
 import { tasksPageEn } from './messages/tasksPageEn';
-import { isolateName, joinList, names as nameList, personName } from './names';
+import { firstName, isolateName, joinList, names as nameList, personName } from './names';
 import { scheduleWords } from './scheduleWords';
 
 export function tasksWords(locale: Locale, today: string) {
@@ -27,8 +27,8 @@ export function tasksWords(locale: Locale, today: string) {
     named,
     person: (text: string, name: string) => interpolate(text, { name: personName(locale, name) }),
     /** People beside their faces, where there is little room: their first names, one after another. */
-    briefly: (list: readonly string[]) => (list.length === 1 ? nameList(locale, list) : list.map((name) => personName(locale, name.trim().split(/\s+/)[0]!)).join(s.comma)),
-    names: (list: readonly string[], short = false) => nameList(locale, short ? list.map((name) => name.trim().split(/\s+/)[0]!) : list),
+    briefly: (list: readonly string[]) => (list.length === 1 ? nameList(locale, list) : list.map((name) => personName(locale, firstName(name))).join(s.comma)),
+    names: (list: readonly string[], short = false) => nameList(locale, short ? list.map(firstName) : list),
     join: (items: readonly string[]) => joinList(locale, items),
     /** One's own work beside the page's name: "1 late, 2 later", or how much is left while none of it is late. */
     ownCount: ({ late, later, waiting }: { late: number; later: number; waiting: number }): string => {
