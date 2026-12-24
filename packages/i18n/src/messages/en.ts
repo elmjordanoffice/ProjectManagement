@@ -1846,7 +1846,6 @@ export const en = {
     },
     /** Exports (section 14). */
     exports: {
-      title: 'Export: {name}',
       format: 'Format',
       excel: 'Excel',
       word: 'Word',

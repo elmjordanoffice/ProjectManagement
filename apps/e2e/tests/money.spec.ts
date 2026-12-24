@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isolate } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
 import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry } from './helpers';
