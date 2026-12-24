@@ -141,7 +141,7 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   await expect(main.getByText('28 days late')).toBeVisible();
   await expect(heading(page, 'Closure')).toBeVisible();
   await expect(main.getByText('2 of 4 done')).toBeVisible();
-  await expect(main.getByText('None sent yet')).toBeVisible();
+  await expect(main.getByText('None given yet')).toBeVisible();
   await expect(main.getByText('3 benefits: 1 met, 1 short of its target, 1 too early to say.')).toBeVisible();
   await expect(main.getByText('4 confirmed in the project')).toBeVisible();
   // Counts only: no benefit's title, and no one but the project manager.

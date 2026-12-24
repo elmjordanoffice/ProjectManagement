@@ -111,7 +111,7 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     expect(qpp.budget).toEqual({ currency: 'SAR', digits: 2, spentMinor: 40_650_000n, workDoneMinor: 37_440_000n, forecastMinor: 390_865_385n });
     expect(qpp.manager).toBe('Layla Haddad');
     // Phase 5's join: in Starting up with no pack, and on the seed alone no benefit confirmed.
-    expect(closureLines('en', qpp.row.counts!)).toEqual({ work: '0 of 4 done', packs: 'None sent yet' });
+    expect(closureLines('en', qpp.row.counts!)).toEqual({ work: '0 of 4 done', packs: 'None given yet' });
     expect([qpp.row.benefits, portfolioBenefitsLine('en', qpp.row.benefits)]).toEqual([[], 'No benefit confirmed yet.']);
   });
 
@@ -122,7 +122,7 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     expect([qlr.budget, qlr.manager]).toEqual([null, 'Hana Aziz']);
     // Phase 5's join: closure work is Closing's readiness, 2 of 4 before any pack, and its benefits by state, as the Benefits page counts them.
     expect(qlr.row.counts).toMatchObject({ closureDone: 2, closureTotal: 4, packsSent: 0, packsAnswered: 0, packsAccepted: 0 });
-    expect(closureLines('en', qlr.row.counts!)).toEqual({ work: '2 of 4 done', packs: 'None sent yet' });
+    expect(closureLines('en', qlr.row.counts!)).toEqual({ work: '2 of 4 done', packs: 'None given yet' });
     expect(portfolioBenefitsLine('en', qlr.row.benefits)).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
     const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });
     expect(qlr.row.benefits).toEqual(stateCounts(page.benefits.map((b) => b.state)));
@@ -202,7 +202,7 @@ describe('the export (gate item 31)', () => {
       expect(qpp[language === 'en' ? 'At risk by their dates' : 'في خطر بحسب مواعيدها']).toBe('3');
       // Phase 5's join: closure work, the packs and the benefits by state, as counts.
       const qlr = Object.fromEntries(header.map((h, i) => [h, body[1]![i]]));
-      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Met', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
+      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs given', benefits: 'Benefits', realised: 'Met', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُسلَّمة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
       expect([qlr[h.work], qlr[h.sent], qlr[h.benefits], qlr[h.realised], qlr[h.short]]).toEqual(['2', '0', '3', '1', '1']);
     }
   });

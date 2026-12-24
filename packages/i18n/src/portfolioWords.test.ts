@@ -76,14 +76,14 @@ describe('a project’s page', () => {
 describe('closure and benefits on a project’s page (Phase 5’s join)', () => {
   const none = { closureDone: 0, closureTotal: 0, packsSent: 0, packsAnswered: 0, packsAccepted: 0 };
 
-  it('counts closure work and the closure packs sent, each part with none left out', () => {
-    expect(closureLines('en', { ...none, closureDone: 2, closureTotal: 4 })).toEqual({ work: '2 of 4 done', packs: 'None sent yet' });
-    expect(closureLines('en', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: '3 of 4 done', packs: '1 sent, 1 accepted' });
-    expect(closureLines('en', { ...none, closureDone: 2, closureTotal: 4, packsSent: 1 }).packs).toBe('1 sent, 1 awaiting an answer');
-    expect(closureLines('en', { ...none, packsSent: 3, packsAnswered: 2, packsAccepted: 1 })).toEqual({ work: null, packs: '3 sent, 1 accepted, 1 returned, 1 awaiting an answer' });
-    expect(closureLines('ar', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: 'أُنجز 3 من 4', packs: 'واحدة مُرسَلة، واحدة مقبولة' });
-    expect(closureLines('ar', { ...none, packsSent: 2, packsAnswered: 1 }).packs).toBe('اثنتان مُرسَلتان، واحدة مُعادة، واحدة بانتظار الرد');
-    expect(closureLines('ar', none).packs).toBe('لم يُرسَل أيٌّ منها بعد');
+  it('counts closure work and the closure packs given, each part with none left out', () => {
+    expect(closureLines('en', { ...none, closureDone: 2, closureTotal: 4 })).toEqual({ work: '2 of 4 done', packs: 'None given yet' });
+    expect(closureLines('en', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: '3 of 4 done', packs: '1 given, 1 accepted' });
+    expect(closureLines('en', { ...none, closureDone: 2, closureTotal: 4, packsSent: 1 }).packs).toBe('1 given, 1 awaiting an answer');
+    expect(closureLines('en', { ...none, packsSent: 3, packsAnswered: 2, packsAccepted: 1 })).toEqual({ work: null, packs: '3 given, 1 accepted, 1 returned, 1 awaiting an answer' });
+    expect(closureLines('ar', { ...none, closureDone: 3, closureTotal: 4, packsSent: 1, packsAnswered: 1, packsAccepted: 1 })).toEqual({ work: 'أُنجز 3 من 4', packs: 'واحدة مُسلَّمة، واحدة مقبولة' });
+    expect(closureLines('ar', { ...none, packsSent: 2, packsAnswered: 1 }).packs).toBe('اثنتان مُسلَّمتان، واحدة مُعادة، واحدة بانتظار الرد');
+    expect(closureLines('ar', none).packs).toBe('لم يُسلَّم أيٌّ منها بعد');
   });
 
   it('says the benefits as the Benefits page does, counted by state, with a sentence for none and for none measured yet', () => {
