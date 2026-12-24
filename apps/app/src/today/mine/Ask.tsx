@@ -34,8 +34,6 @@ export interface Asker {
   sees?: string;
   /** Whether a day is asked for, where how sure they are would say nothing. Late work is always asked for one. */
   dated?: (c: OwnPiece) => boolean;
-  /** Closes a question that nobody had to answer. */
-  onLeave?: { words: string; onPress: () => void };
 }
 
 /** Somebody on the team, as the plan has them. */
@@ -373,10 +371,6 @@ export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: As
           {leave ? (
             <Act small onPress={leave} waiting={busy && chosen === LEFT} landing={key}>
               {words.notNow.act}
-            </Act>
-          ) : by.onLeave ? (
-            <Act small onPress={by.onLeave.onPress}>
-              {by.onLeave.words}
             </Act>
           ) : null}
         </Acts>

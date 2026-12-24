@@ -53,7 +53,7 @@ const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard:
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
 /** The stories that are a whole page of tiles, each with its lead tile. A page made of tiles adds its own. */
-const TILE_PAGES = ['look-today/page', 'look-today/long', 'p1-today/trouble', 'p1-today/many', 'p1-today/asides', 'p1-today/new', 'p1-today/contract', 'p1-mine/late', 'p1-mine/two', 'p1-mine/word', 'p1-mine/standup', 'p1-mine/long', 'p1-sponsor/decide', 'p1-sponsor/own', 'p1-sponsor/value', 'p1-all/day', 'p1-all/longer', 'p1-all/team', 'p1-all/sponsor'];
+const TILE_PAGES = ['look-today/page', 'look-today/long', 'p1-today/trouble', 'p1-today/many', 'p1-today/asides', 'p1-today/new', 'p1-today/contract', 'p1-mine/late', 'p1-mine/two', 'p1-mine/word', 'p1-mine/standup', 'p1-mine/long', 'p1-sponsor/decide', 'p1-sponsor/own', 'p1-sponsor/value', 'p1-all/day', 'p1-all/longer', 'p1-all/team', 'p1-all/sponsor', 'p1-party/client', 'p1-party/delivery', 'p1-party/late', 'p1-observer/value'];
 /** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
 const SAFARI = [
   { width: 390, height: 664 },

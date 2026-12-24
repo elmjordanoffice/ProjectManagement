@@ -10,7 +10,7 @@ import { useTell } from './tell';
  * One place for one message: the button that asks for it, "Read and send" in the same weight once it is drafted, and
  * what was done once it was sent, each with its way back.
  */
-export function MessageButton({ name, step, as, wide, onDraft, onRead, onUndo }: MessageButtonProps) {
+export function MessageButton({ name, step, as, wide, arrow, onDraft, onRead, onUndo }: MessageButtonProps) {
   const { locale } = useLook();
   const w = partsWords(locale);
   const tell = useTell();
@@ -31,7 +31,7 @@ export function MessageButton({ name, step, as, wide, onDraft, onRead, onUndo }:
         {words}
       </Act>
     ) : as === 'go' ? (
-      <Go onPress={press} wide={wide} waiting={waiting} landing={place}>
+      <Go onPress={press} arrow={arrow} wide={wide} waiting={waiting} landing={place}>
         {words}
       </Go>
     ) : (

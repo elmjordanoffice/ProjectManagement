@@ -18,6 +18,8 @@ export const sponsorDayEn = {
   over: plural({ one: 'day since your decision was needed', other: 'days since your decision was needed' }),
   isToday: 'Your decision is needed today',
   undated: 'A decision waits for you',
+  /** The dark tile once it is sent. */
+  isIn: 'Your decision is in',
   decide: 'Give your decision',
   decided: 'What you decided',
   /** The answers code gives, and what each is called once it is given. A question with its own options has them as they were written. */
@@ -41,5 +43,5 @@ export const sponsorDayEn = {
   since: { title: 'Since you last looked', all: 'All that changed' },
   others: { title: plural({ one: 'Your other project', other: 'Your other {count} projects' }), waiting: plural({ one: '1 thing needs you', other: '{count} things need you' }) },
   /** The managers' view of it, from Report. */
-  preview: { name: 'What the sponsor sees', banner: 'As the sponsor sees it', inert: 'The buttons on this page are the sponsor’s and do nothing here.', none: 'The project has no sponsor yet', invite: 'Invite the sponsor' },
+  preview: { inert: 'The buttons on this page are the sponsor’s and do nothing here.', none: 'The project has no sponsor yet', invite: 'Invite the sponsor' },
 };

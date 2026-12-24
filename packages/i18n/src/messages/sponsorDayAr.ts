@@ -13,6 +13,7 @@ export const sponsorDayAr: typeof sponsorDayEn = {
   over: plural({ one: 'مضى يوم على موعد قرارك', two: 'مضى يومان على موعد قرارك', few: 'أيام مضت على موعد قرارك', many: 'يومًا مضى على موعد قرارك', other: 'يوم مضى على موعد قرارك' }),
   isToday: 'قرارك مطلوب اليوم',
   undated: 'قرار بانتظارك',
+  isIn: 'وصل قرارك',
   decide: 'اتخاذ القرار',
   decided: 'ما قررته',
   options: { approve: 'اعتماد', decline: 'رفض', take_on: 'أتولّى الأمر', back_to_project: 'إعادته إلى المشروع' },
@@ -35,5 +36,5 @@ export const sponsorDayAr: typeof sponsorDayEn = {
     title: plural({ one: 'مشروعك الآخر', two: 'مشروعاك الآخران', few: 'مشاريعك الـ{count} الأخرى', other: 'مشاريعك الـ{count} الأخرى' }),
     waiting: plural({ one: 'أمر واحد بحاجة إليك', two: 'أمران بحاجة إليك', few: '{count} أمور بحاجة إليك', many: '{count} أمرًا بحاجة إليك', other: '{count} أمر بحاجة إليك' }),
   },
-  preview: { name: 'ما يراه الراعي', banner: 'كما يراها الراعي', inert: 'أزرار هذه الصفحة تخص الراعي، ولا تعمل هنا.', none: 'لا راعي للمشروع بعد', invite: 'دعوة الراعي' },
+  preview: { inert: 'أزرار هذه الصفحة تخص الراعي، ولا تعمل هنا.', none: 'لا راعي للمشروع بعد', invite: 'دعوة الراعي' },
 };

@@ -135,6 +135,8 @@ export interface MessageButtonProps {
   step: MessageStep;
   as: 'go' | 'second' | 'act';
   wide?: boolean;
+  /** A `go` on a page of tiles has its arrow. */
+  arrow?: boolean;
   onDraft: () => void;
   onRead: () => void;
   onUndo: () => void;

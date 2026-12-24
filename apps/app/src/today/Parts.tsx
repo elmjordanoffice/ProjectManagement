@@ -1,14 +1,9 @@
-import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { Matter } from '@almodeer/domain';
-import type { TileSize } from '@almodeer/tokens';
 import { mineDayWords } from '@almodeer/i18n';
 import { FootLinks, Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame, type Way } from '../kit';
 import { usePrivateReviews } from '../foresight/data';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
-import { AsideTile } from './AsideParts';
-import { isAside } from './aside';
 import { useDayPage } from './day';
 
 /** What a page's reads have in common, as far as waiting for them goes. */
@@ -36,11 +31,6 @@ export function NoDay({ name, read }: { name: string; read: Read }) {
       )}
     </TilePage>
   );
-}
-
-/** A moment of the sprint or a benefit's value, for whoever has one beside what leads their page. */
-export function AsidePart({ matter, lead, size }: { matter: Matter; /** It is the page's dark tile. */ lead?: boolean; size?: TileSize }): ReactNode {
-  return isAside(matter) ? <AsideTile matter={matter} lead={lead} size={size} /> : null;
 }
 
 /** Once their own stand-up is in, the way to change it until the day ends. */

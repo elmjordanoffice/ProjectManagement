@@ -12,6 +12,8 @@ export const partyDayEn = {
   /** Who runs the project, where nobody is named or the name is in other letters. */
   manager: 'the project manager',
   steps: {
+    /** The tile of what a piece of theirs needs first. */
+    first: 'Before you can start',
     /** The pieces of our side's work that theirs can't start without. */
     needs: plural({ one: 'The delivery you need first', other: 'The {count} deliveries you need first' }),
     ask: plural({ one: '{name} can say when to expect it', other: '{name} can say when to expect them' }),
@@ -23,8 +25,6 @@ export const partyDayEn = {
     due: 'Due {date}',
     contract: 'Due {date} in the contract, after your part',
     follows: '{date}, after your part',
-    more: plural({ one: '1 more date', other: '{count} more dates' }),
-    after: 'after these',
   },
   ask: {
     when: plural({ one: 'Ask {name} when to expect it', other: 'Ask {name} when to expect them' }),
@@ -41,21 +41,16 @@ export const partyDayEn = {
     ends: 'Kind regards,',
   },
   time: {
-    /** The days the contract gives them for each delivery. */
-    title: plural({ one: '1 working day to answer', other: '{count} working days to answer' }),
     from: 'The day it arrives',
     to: 'Your answer',
     give: 'Give a day already',
-    notNow: 'Not now',
     /** What they last said of their next piece. */
     last: 'What you last said',
     level: '{level}, on {date}',
     day: '{day}, said on {date}',
     done: '{percent} done',
-    none: 'How sure are you of {date}?',
     change: 'Change your answer',
     say: 'Say how sure you are',
-    itsDate: 'your date',
     sees: '{name} and the project team see it.',
     seesManager: 'The project manager and the team see it.',
   },
@@ -84,9 +79,15 @@ export const partyDayEn = {
   delivery: {
     round: plural({ one: 'Delivered on {date}', other: 'Delivered again on {date}, round {count}' }),
     by: 'Answer by {date}',
-    left: plural({ one: '1 day left', other: '{count} days left' }),
-    today: 'today is the last day',
-    over: plural({ one: 'the review ended yesterday', other: 'the review ended {count} days ago' }),
+    /** After the days that are left of their review: "11 days left to answer". */
+    left: plural({ one: 'day left to answer', other: 'days left to answer' }),
+    today: 'Today is the last day to answer',
+    over: plural({ one: 'day since the review ended', other: 'days since the review ended' }),
+    undated: 'A delivery waits for your answer',
+    /** The dark tile once it is sent. */
+    isIn: 'Your answer is in',
+    give: 'Give your answer',
+    given: 'What you answered',
     label: 'Your answer',
     accept: 'Accept it',
     acceptDoes: 'dated today, in your name',
@@ -101,7 +102,9 @@ export const partyDayEn = {
     sentBack: 'Your list is with the project manager',
   },
   papers: { title: 'Shared with you', all: 'All {count} documents' },
-  people: { title: 'Who to ask', message: 'Message', to: 'Message {name}', everyone: 'Everyone on the project' },
+  people: { title: 'Who to ask', message: 'Message', to: 'Message {name}' },
+  /** What a button is about, for whoever hears two of them one after the other. */
+  about: '{act}: {name}',
   stage: 'Stage: {stage}',
 };
 

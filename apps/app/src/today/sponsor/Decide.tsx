@@ -44,8 +44,11 @@ function Place({ id, children }: { id: string; children: ReactNode }) {
 /** Leaving it for this week. */
 function useLeave(matter: DecideMatter) {
   const { acts, say, visit } = useDayPage();
-  return () => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }));
+  return () => void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }), LEFT);
 }
+
+/** What "Not this week" is kept as among the answers. */
+const LEFT = 'left';
 
 /** What waits for them: how many days are left for it, what is asked and why, and on a phone the way to answer it. */
 export function DecideTile({ of: { one, waits }, managerName }: { of: Decisions; managerName: string | null }) {
@@ -56,7 +59,7 @@ export function DecideTile({ of: { one, waits }, managerName }: { of: Decisions;
   const leave = useLeave(one);
   const { ask } = one;
   const phone = layout === 'phone';
-  const { did } = visit.of(one.key);
+  const { chosen, did } = visit.of(one.key);
   const first = (
     <Second wide={phone} onPress={() => open({ ask: ask.id })} said={say.about(say.ask, ask.question)}>
       {say.ask}
@@ -64,7 +67,7 @@ export function DecideTile({ of: { one, waits }, managerName }: { of: Decisions;
   );
   return (
     <Tile tone="lead" size="lead">
-      <LeadLine {...say.forDecision(ask.decideBy ? calendarDaysBetween(today, ask.decideBy) : null)} />
+      <LeadLine {...(waits ? say.forDecision(ask.decideBy ? calendarDaysBetween(today, ask.decideBy) : null) : { words: chosen === LEFT ? say.undated : say.isIn })} />
       <View style={{ marginTop: phone ? 12 : 18, gap: 6 }}>
         <Place id={ask.id}>
           <Words as="name" record="whole" heading={3} balance>
@@ -91,7 +94,7 @@ export function DecideTile({ of: { one, waits }, managerName }: { of: Decisions;
             {words.matter.openDecision}
           </Third>
           {waits ? (
-            <Third onPress={leave} landing={phone ? undefined : `${one.key}:later`} said={say.about(words.notNow.act, ask.question)}>
+            <Third onPress={leave} landing={one.key} said={say.about(words.notNow.act, ask.question)}>
               {words.notNow.act}
             </Third>
           ) : null}
@@ -189,7 +192,7 @@ function Deciding({ matter, managerName, onSent }: { matter: DecideMatter; manag
   const { ask } = matter;
   const [chosen, setChosen] = useState<string | null>(null);
   const [reason, setReason] = useState('');
-  const { busy, error } = visit.of(matter.key);
+  const { busy, chosen: pressed, error } = visit.of(matter.key);
   const options = ask.options.map((option) => ({ id: option.id, ...say.option(option) }));
   const guides = chosen === 'back_to_project';
   const opened = useBringUp(chosen);
@@ -214,7 +217,7 @@ function Deciding({ matter, managerName, onSent }: { matter: DecideMatter; manag
         <View ref={opened} style={{ marginTop: 14, gap: 14 }}>
           <Field label={guides ? say.guidance : say.reason} value={reason} onChange={(typed) => setReason(typed.replace(ONE_LINE, ' ').slice(0, MAX))} onSubmit={send} error={oneLine ? (guides ? say.notYet.guidance : say.notYet.reason) : null} />
           <Acts>
-            <Go onPress={send} waiting={busy} wide={layout === 'phone'} landing={matter.key} notYet={reason.trim() ? undefined : guides ? say.notYet.guidance : say.notYet.reason} said={say.about(say.send(managerName), ask.question)}>
+            <Go onPress={send} waiting={busy && pressed !== LEFT} wide={layout === 'phone'} landing={matter.key} notYet={reason.trim() ? undefined : guides ? say.notYet.guidance : say.notYet.reason} said={say.about(say.send(managerName), ask.question)}>
               {say.send(managerName)}
             </Go>
           </Acts>
@@ -249,7 +252,7 @@ export function DecideHere({ matter, managerName }: { matter: DecideMatter; mana
         <Act small {...go({ href: `/run/decisions/${ask.id}` })}>
           {words.matter.openDecision}
         </Act>
-        <Act small landing={`${matter.key}:later`} onPress={leave}>
+        <Act small landing={matter.key} onPress={leave}>
           {words.notNow.act}
         </Act>
       </Acts>

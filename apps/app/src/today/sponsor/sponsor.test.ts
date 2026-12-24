@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SponsorHome } from '../../status/data';
-import { everyDate, goLiveDelivered, inTurn, lanesOf, nextDates, otherDates, statusSaid, stoodOf, valueDue } from './sponsor';
+import { everyDate, inTurn, nextDates, otherDates, statusSaid, stoodOf, valueDue } from './sponsor';
 
 type Milestone = SponsorHome['milestones'][number];
 const milestone = (over: Partial<Milestone> & Pick<Milestone, 'id'>): Milestone => ({ name: over.id, key: false, done: false, doneOn: null, due: null, source: null, other: null, restToPlan: null, atPace: null, late: false, after: false, ...over });
@@ -11,18 +11,11 @@ const live = milestone({ id: 'live', key: true, due: '2027-08-31', restToPlan: '
 const all = [live, release, kickOff, design];
 
 const status = (over: Partial<SponsorHome['status']> = {}) => ({ shown: 'at_risk', since: '2027-03-08', forecast: null, reasons: [], ...over }) as unknown as SponsorHome['status'];
-const budget = (over: Record<string, unknown> = {}) =>
-  ({ money: { currency: 'SAR', digits: 2 }, forecast: { case: 'over', plannedMinor: 360000000n, spentMinor: 40650000n, asBudgetedMinor: 363210000n, atRateMinor: 390865385n, costsTo: '2027-02-28', ...over } }) as unknown as SponsorHome['budget'];
 
 describe('how it stands, for someone who only follows the project', () => {
-  const read = (over: object) => statusSaid(stoodOf(status({ shown: 'on_track', ...over }), '2027-03-10'), '2027-01-10').kind;
+  const read = (over: object) => statusSaid(stoodOf(status({ shown: 'on_track', ...over })), '2027-01-10').kind;
   it('says the status they were given, though no milestone was given with it', () => {
     expect([read({}), read({ forecast: null }), read({ shown: 'at_risk' }), read({ forecast: { case: 'no_schedule' } })]).toEqual(['track', 'track', 'trouble', 'began']);
-  });
-  it('draws the time against the contract, and never says that the money isn’t theirs', () => {
-    const lanes = lanesOf(stoodOf(status({ forecast: { case: 'range', contract: { date: '2027-08-31', source: 'Clause 4.4' }, earliest: '2027-09-26', likely: '2027-12-08' } as SponsorHome['status']['forecast'] }), '2027-03-10'), '2027-01-10');
-    expect(lanes).toEqual([{ kind: 'time', start: '2027-01-10', today: '2027-03-10', due: { on: '2027-08-31' }, lands: { plan: '2027-09-26', pace: '2027-12-08' } }]);
-    expect(lanesOf(stoodOf(status({ forecast: null }), '2027-03-10'), '2027-01-10')).toEqual([]);
   });
 });
 
@@ -50,32 +43,6 @@ describe('how it stands, in the page’s words', () => {
     expect(statusSaid({ status: status({ shown: 'on_track' }), milestones: all }, '2027-01-10')).toEqual({ kind: 'track', on: '2027-03-08' });
     expect(statusSaid({ status: status({ shown: 'off_track' }), milestones: all }, null)).toEqual({ kind: 'trouble', status: 'off', on: '2027-03-08' });
     expect(statusSaid({ status: status({ shown: 'finished' }), milestones: [{ ...live, done: true, doneOn: '2027-08-25' }] }, null)).toEqual({ kind: 'live', on: '2027-08-25' });
-  });
-});
-
-describe('the promises', () => {
-  const home = { status: status(), milestones: all, budget: budget(), today: '2027-03-10' };
-  it('are go-live’s date in the contract and the budget, with sums to the smallest part', () => {
-    expect(lanesOf(home, '2027-01-10')).toEqual([
-      { kind: 'time', start: '2027-01-10', today: '2027-03-10', due: { on: '2027-08-31' }, lands: { plan: '2027-09-26', pace: '2027-12-08' } },
-      { kind: 'money', currency: 'SAR', digits: 2, budget: '360000000', spent: '40650000', spentTo: '2027-02-28', lands: { plan: '363210000', pace: '390865385' } },
-    ]);
-  });
-  it('are left out where nobody has given them, and time once the project is live', () => {
-    expect(lanesOf({ ...home, milestones: [design], budget: null }, '2027-01-10')).toEqual([]);
-    expect(lanesOf(home, null).map((lane) => lane.kind)).toEqual(['money']);
-    expect(lanesOf({ ...home, status: status({ shown: 'finished' }) }, '2027-01-10').map((lane) => lane.kind)).toEqual(['money']);
-    expect(lanesOf({ ...home, budget: budget({ case: 'no_lines' }) }, null)).toEqual([]);
-  });
-});
-
-describe('go-live delivered and waiting to be accepted', () => {
-  const delivered = { on: '2027-08-20', daysAfter: 0, to: 'client' as const };
-  const home = { status: status(), milestones: all.map((m) => (m.key ? { ...m, restToPlan: null, atPace: null, delivered } : m)), budget: null, today: '2027-08-25' };
-  it('is a fact in words, with no lane that would still be running to it', () => {
-    expect(goLiveDelivered(home)).toEqual(delivered);
-    expect(lanesOf(home, '2027-01-10')).toEqual([]);
-    expect(goLiveDelivered({ status: status(), milestones: all })).toBeNull();
   });
 });
 

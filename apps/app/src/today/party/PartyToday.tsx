@@ -1,24 +1,25 @@
-import { useMemo, useState } from 'react';
-import { View } from 'react-native';
-import { headlines } from '@almodeer/i18n';
-import { calendarDaysBetween } from '@almodeer/domain';
-import { Countdown, Stone, Steps, Tick } from '../../drawings';
-import { Act, Band, Brief, LargeThing, Pile, useInFrame, useLook, Words, type Headline } from '../../kit';
+import { useMemo } from 'react';
+import { headlines, partsWords } from '@almodeer/i18n';
+import { GroupHeading, PageHead, TilePage, useLook, useTilesInFrame } from '../../kit';
+import { useAsk } from '../../shell/useAsk';
 import { useSession } from '../../state/session';
-import { AsideActs, AsideBody } from '../was/AsideParts';
 import { isAside } from '../aside';
-import { DayProvider, useDayPage, useSays } from '../day';
+import { AsideTile } from '../AsideParts';
+import { DayProvider, useDayPage } from '../day';
 import { useDay, type Day } from '../dayData';
-import { faceOf } from '../faces';
+import { firstGroup } from '../manager/layout';
+import { OthersTile } from '../manager/Others';
+import { AskTile } from '../mine/Ask';
+import { lastWord } from '../mine/mine';
 import { Panels } from '../Panels';
-import { AsidePart, NoDay, SmallFoot, useStrip } from '../was/Parts';
+import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
+import { spoken } from '../says';
 import { Around } from './Around';
-import { Deliveries } from './Deliveries';
-import { AskThem } from './Letters';
-import { Owed } from './Owed';
-import { dayOf, partyLead, pathOf, sidesOf, whoToAsk, type AnswerMatter, type Owe, type PartyLead } from './party';
-import { ClauseCards } from './Rights';
-import { Time } from './Time';
+import { DeliveryTile, ReplyTile, useDeliveries } from './Deliveries';
+import { FirstTile, LateRow, NextTile, OursTile, PastTile, useAsker } from './Lead';
+import { OwedTile } from './Owed';
+import { askedOf, dayOf, ownPiece, partyLead, sidesOf, whoToAsk, type AnswerMatter, type PartyLead } from './party';
+import { ClauseCards, RightsTile } from './Rights';
 import { ANY_DAY, PartyContext, useParty, usePartySides, usePartyWords, type PartySides } from './usePartyDay';
 
 /**
@@ -47,194 +48,86 @@ export function PartyToday({ projectId }: { projectId: string }) {
   );
 }
 
-function useLeadSays(lead: PartyLead): Headline {
+/** What the page says of itself: how many things need them, or their next date when nothing does. */
+function useLeadSays(lead: PartyLead): string {
   const { locale } = useLook();
-  const { today, visit } = useDayPage();
-  const says = useSays();
+  const { say, today, visit } = useDayPage();
   const at = { locale, today };
+  const n = visit.open.length;
+  if (n) return partsWords(locale).needs(n);
   switch (lead.kind) {
-    case 'answer':
-      return headlines.client.answer(at, { n: lead.n });
-    case 'past':
-      return headlines.mine.past(at, { n: lead.late.length });
-    case 'aside':
-      return says(visit.shown.find((m) => m.key === lead.key)!);
-    case 'ours':
-      return headlines.client.ours(at, { n: lead.next.needs });
     case 'first':
     case 'next':
-      return headlines.client[lead.kind](at, { on: dayOf(lead.next, today) });
+      return spoken(headlines.client[lead.kind](at, { on: dayOf(lead.next, today) }));
+    case 'done':
+    case 'clear':
+    case 'rest':
+      return spoken(headlines.client[lead.kind](at));
     default:
-      return headlines.client[lead.kind](at);
+      return say.tiles.clear;
   }
 }
 
 function TheDay() {
   const { layout, m } = useLook();
   const { go, me, say, today, visit } = useDayPage();
-  const { between, reads, sides } = usePartySides();
+  const { between, reads, sides, us } = usePartySides();
   const party = usePartyWords();
+  const by = useAsker();
   const phone = layout === 'phone';
-  useInFrame({ name: m.nav.spaces.today });
-  const strip = useStrip();
-  const [giving, setGiving] = useState(false);
+  useTilesInFrame({ name: m.nav.spaces.today });
   const lead = partyLead(sides, today, visit.shown, visit.settled);
-  const deliveries = visit.shown.filter((matter): matter is AnswerMatter => matter.kind === 'answer');
-  const asides = visit.shown.filter((matter) => isAside(matter) && !(lead.kind === 'aside' && lead.key === matter.key));
-  const time = lead.kind !== 'answer' && (lead.kind === 'past' || 'next' in lead || (!deliveries.length && between.terms.length > 0));
-  const owed = between.youOwe.length + between.youAreOwed.length > 0;
+  const deliveries = useDeliveries(visit.shown.filter((matter): matter is AnswerMatter => matter.kind === 'answer'));
+  const asked = askedOf(sides, visit.shown);
+  // Late work of somebody else on their side is named on the dark tile, and only its own people are asked about it.
+  const asks = [...(lead.kind === 'past' ? lead.late.filter((p) => lastWord(between, p) !== null) : []), ...asked].filter((p, i, all) => all.indexOf(p) === i);
+  const leading = lead.kind === 'aside' ? visit.shown.find((matter) => matter.key === lead.key) : undefined;
+  const dark = deliveries !== null || lead.kind === 'past' || lead.kind === 'ours' || leading !== undefined;
+  // Beside a delivery the reader's own work is a row, or two buttons would be the page's action at once. On a phone the dark tile asks about it.
+  const late = deliveries ? asks : [];
+  const asking = !deliveries && asks.length > 0 && !(phone && lead.kind === 'past');
+  const next = !deliveries && (lead.kind === 'first' || lead.kind === 'next') ? lead.next : null;
+  const ours = !deliveries && lead.kind === 'ours' ? lead.next : null;
+  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), Number(dark) + Number(deliveries !== null || asking) + Number(next !== null));
+  const rights = between.terms.length > 0;
+  const needs = next !== null && next.needs > 0;
+  // What stands beside the first tile, when nothing else does: the days the contract gives them.
+  const beside = dark && !deliveries && !asking;
+  const first = dark || asking || next !== null || own.length > 0 || stacked.length > 0;
+  const contract = rights ? <RightsTile size={beside && !own.length ? 'beside' : next && !needs && !asking ? 'half' : 'full'} give={ours && !asks.includes(ours) ? ours : null} /> : null;
   const stage = reads.project.data?.phase;
-  const rest = (
-    <>
-      <Pile>
-        {asides.map((matter) => (
-          <AsidePart key={matter.key} matter={matter} />
-        ))}
-        <Around reads={reads} />
-      </Pile>
-      <SmallFoot>
-        {stage ? (
-          <Act small {...go({ href: '/report/stages' })}>
-            {party.stageIs(m.stages[stage])}
-          </Act>
-        ) : null}
-      </SmallFoot>
-    </>
-  );
+  const date = say.day(today);
+  const foot = [useSinceWay(), useStandupWay(), stage ? { words: party.stageIs(m.stages[stage]), ...go({ href: '/report/stages' }) } : null, ...useOutWays()];
   return (
-    <Brief name={say.greet(new Date().getHours(), me)} beside={say.day(today)} home end={strip ?? (phone ? <View /> : undefined)} top={<Lead lead={lead} deliveries={deliveries} asking={giving} />}>
-      {time ? (
-        <Band ground="quiet">
-          <Time lead={lead} rights={!deliveries.length} giving={giving} onGive={setGiving} />
-        </Band>
-      ) : null}
-      {owed ? (
-        <Band ground={time ? undefined : 'quiet'}>
-          <Owed />
-        </Band>
-      ) : null}
-      <Band>{rest}</Band>
-    </Brief>
-  );
-}
-
-function Lead({ lead, deliveries, asking }: { lead: PartyLead; deliveries: readonly AnswerMatter[]; /** The question under it is open, and its button is the page's action. */ asking: boolean }) {
-  const { layout } = useLook();
-  const { visit } = useDayPage();
-  const phone = layout === 'phone';
-  const says = useLeadSays(lead);
-  const matter = lead.kind === 'aside' ? visit.shown.find((m) => m.key === lead.key) : undefined;
-  return (
-    <>
-      <LargeThing says={says} />
-      {deliveries.length ? <Deliveries of={deliveries} /> : null}
-      {lead.kind === 'past' ? <Late of={lead.late} /> : null}
-      {matter && isAside(matter) ? (
+    <TilePage head={<PageHead on={today} title={useLeadSays(lead)} line={phone ? date : say.under(say.greet(new Date().getHours(), me), date)} onAsk={useAsk()} />}>
+      {deliveries ? (
         <>
-          <AsideBody matter={matter} lead above={phone ? 28 : 18} />
-          <View style={{ marginTop: phone ? 24 : 28 }}>
-            <AsideActs matter={matter} lead />
-          </View>
+          <DeliveryTile of={deliveries} />
+          <ReplyTile of={deliveries} more={late.length}>
+            {late.map((p) => (
+              <LateRow key={p.taskId} c={p} />
+            ))}
+          </ReplyTile>
         </>
       ) : null}
-      {'next' in lead ? lead.next.needs > 0 ? <Way next={lead.next} leads={lead.kind === 'ours'} asking={asking} /> : <Until next={lead.next} /> : null}
-    </>
-  );
-}
-
-/** The reader's own late work: a tick for each day of it. */
-function Late({ of }: { of: readonly Owe[] }) {
-  const { today } = useDayPage();
-  const say = usePartyWords();
-  return (
-    <View style={{ marginTop: 16, gap: 18 }}>
-      {of.map((p) => {
-        const days = calendarDaysBetween(p.due, today);
-        return (
-          <View key={p.taskId}>
-            <Words as="name" record="longer">
-              {p.name}
-            </Words>
-            <Words as="note" tone="mute">
-              <Words weight="600" tone="lateInk" piece>
-                {say.late(days)}
-              </Words>
-              {` · ${say.mine(p.due, p.agreed)}`}
-            </Words>
-            <View style={{ marginTop: 12 }}>
-              <Tick days={days} tone="late" />
-            </View>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-/** The days from today to the reader's next date. */
-function Until({ next }: { next: Owe }) {
-  const { layout } = useLook();
-  const { today } = useDayPage();
-  const on = dayOf(next, today);
-  return (
-    <View style={{ marginTop: layout === 'phone' ? 28 : 40 }}>
-      <Countdown today={today} until={on} calendar={ANY_DAY} notes={[{ on, words: next.name }]} />
-    </View>
-  );
-}
-
-/** What the reader's next piece needs first, the piece itself, and what comes after their part. */
-function Way({ next, leads, asking }: { next: Owe; leads: boolean; asking: boolean }) {
-  const { layout } = useLook();
-  const { me } = useDayPage();
-  const { between, sides } = usePartySides();
-  const say = usePartyWords();
-  const phone = layout === 'phone';
-  const { then, more } = pathOf(sides, next);
-  const us = faceOf({ name: between.managerName ?? say.manager, side: 'internal' }, me);
-  const note = (words: string) => (
-    <Words as="note" tone="mute">
-      {words}
-    </Words>
-  );
-  const steps = (
-    <Steps
-      steps={[
-        { id: 'needs', who: us, wide: 1.3, name: say.needs(next.needs), note: note(say.canSay(next.needs, between.managerName)) },
-        {
-          id: next.taskId,
-          who: { ...faceOf({ name: me, side: 'client' }, me), side: 'you' },
-          wide: 1.25,
-          name: next.name,
-          note: (
-            <>
-              {leads ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Stone state="risk" />
-                  <Words as="note" weight="600" tone="riskInk">
-                    {say.waits(next.needs, true)}
-                  </Words>
-                </View>
-              ) : null}
-              {note(say.mine(next.due, next.agreed))}
-            </>
-          ),
-        },
-        ...(then ? [{ id: then.taskId, who: us, name: then.name, note: note(say.follows(then.due, then.agreed)) }] : []),
-      ]}
-      after={more ? { count: more, words: say.more(more), rest: say.steps.after } : null}
-    />
-  );
-  const ask = <AskThem id={`when.${next.taskId}`} about={{ name: next.name, needs: next.needs }} words={say.askWhen(next.needs, between.managerName)} as={leads && !asking ? 'go' : 'second'} wide={phone} />;
-  return phone ? (
-    <>
-      <View style={{ marginTop: 20 }}>{ask}</View>
-      <View style={{ marginTop: 28 }}>{steps}</View>
-    </>
-  ) : (
-    <>
-      <View style={{ marginTop: 32 }}>{steps}</View>
-      <View style={{ marginTop: 26 }}>{ask}</View>
-    </>
+      {!deliveries && lead.kind === 'past' ? <PastTile late={lead.late} asks={asks} /> : null}
+      {leading && isAside(leading) ? <AsideTile matter={leading} lead /> : null}
+      {ours ? <OursTile next={ours} leads={!asking} /> : null}
+      {asking ? <AskTile of={asks.map(ownPiece)} by={by} size={dark ? 'beside' : 'full'} named={lead.kind !== 'past'} /> : null}
+      {next ? <NextTile next={next} size={rights || needs ? 'half' : 'full'} /> : null}
+      {next && needs ? <FirstTile next={next} size="half" /> : null}
+      {own.map((matter, i) => (isAside(matter) ? <AsideTile key={matter.key} matter={matter} size={beside && !i ? 'beside' : undefined} /> : null))}
+      {stacked.length ? <OthersTile matters={stacked} size={beside && !own.length ? 'beside' : undefined} /> : null}
+      {first ? contract : null}
+      {between.youOwe.length + between.youAreOwed.length ? (
+        <>
+          {first ? <GroupHeading>{party.between(us)}</GroupHeading> : null}
+          <OwedTile />
+        </>
+      ) : null}
+      {first ? null : contract}
+      <Around reads={reads} />
+      <FootWays ways={foot} />
+    </TilePage>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
-import { askable, partyLead, pathOf, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
+import { afterOf, askedOf, partyLead, sidesOf, whoToAsk, type Between, type Owe, type Owed, type Sides } from './party';
 
 const TODAY = '2027-03-10';
 const owe = (name: string, due: string, more: Partial<Owe> = {}): Owe => ({ taskId: name, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, overdue: false, waitsToStart: false, needs: 0, percentComplete: 0, version: 1, owners: [], ...more });
@@ -46,20 +46,22 @@ describe('what a guest’s page leads with', () => {
     expect(lead(sides([owe('Waits for a third party', '2027-03-01', { waitsToStart: true })])).kind).toBe('clear');
   });
 
-  it('asks about their late work, or about the next piece', () => {
-    expect(askable(lead(sides([REVIEW, DATA])))).toEqual([REVIEW]);
-    expect(askable(lead(sides([])))).toEqual([]);
+  it('asks about their late work and what they were asked about, once each and in the order they need it', () => {
+    const about = (kind: 'own' | 'asked', p: Owe) => ({ kind, key: `own:${p.taskId}`, parts: [], state: 'open', on: p.due }) as unknown as Matter;
+    const other = { kind: 'answer', key: 'answer:d1', parts: [], state: 'open', on: null } as unknown as Matter;
+    expect(askedOf(sides([REVIEW, DATA]), [about('asked', DATA), other, about('own', REVIEW)])).toEqual([DATA, REVIEW]);
+    expect(askedOf(sides([REVIEW]), [about('asked', DATA), other])).toEqual([]);
   });
 });
 
 describe('the way from what they need to what follows', () => {
-  it('names what comes after their part, and counts the dates left on both sides', () => {
+  it('names what comes after their part', () => {
     const release = owed('Release', '2027-06-15');
-    expect(pathOf(sides([REVIEW, DATA], [owed('Kick-off', '2027-01-17', { kept: true }), ACCEPTED, release]), REVIEW)).toEqual({ then: ACCEPTED, more: 2 });
+    expect(afterOf(sides([REVIEW, DATA], [owed('Kick-off', '2027-01-17', { kept: true }), ACCEPTED, release]), REVIEW)).toEqual(ACCEPTED);
   });
 
   it('names nothing that could be waiting for another piece of theirs', () => {
-    expect(pathOf(sides([REVIEW, DATA], [owed('Testing complete', '2027-08-03', { needsYou: true })]), REVIEW)).toEqual({ then: null, more: 2 });
+    expect(afterOf(sides([REVIEW, DATA], [owed('Testing complete', '2027-08-03', { needsYou: true })]), REVIEW)).toBeNull();
   });
 });
 
@@ -69,7 +71,7 @@ describe('a delivery that waits', () => {
     expect(lead(sides([handed]))).toEqual({ kind: 'clear' });
     expect(lead(sides([handed, DATA]))).toMatchObject({ next: DATA });
     const accepted = owed('Solution design accepted', '2027-03-20', { needsYou: true, delivered: { on: TODAY, daysAfter: 0, answerBy: '2027-03-24' } });
-    expect(pathOf(sides([REVIEW], [accepted, owed('Release', '2027-06-15')]), REVIEW)).toEqual({ then: null, more: 1 });
+    expect(afterOf(sides([REVIEW], [accepted, owed('Release', '2027-06-15')]), REVIEW)).toBeNull();
     // Put off, it still waits for them: the page says nothing else does.
     expect(lead(sides([], [accepted]))).toEqual({ kind: 'rest' });
     expect(lead(sides([], [accepted]), [answer], true)).toEqual({ kind: 'clear' });

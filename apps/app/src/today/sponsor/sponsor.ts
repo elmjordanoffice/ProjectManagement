@@ -1,6 +1,6 @@
 import type { Matter } from '@almodeer/domain';
 import type { ContractDay } from '../../drawings/chain/contract';
-import type { Landings, Lane, Milestone } from '../../drawings/slip/contract';
+import type { Landings, Milestone } from '../../drawings/slip/contract';
 import type { SponsorHome } from '../../status/data';
 
 export type DecideMatter = Extract<Matter, { kind: 'decide' }>;
@@ -27,47 +27,19 @@ export function inTurn<T extends { key: string }>(of: readonly T[], answered: (k
 }
 
 /** What the page knows of how the project stands. The sponsor's own read holds all of it; whoever only follows the project reads the status. */
-export type Stood = Pick<SponsorHome, 'status' | 'milestones' | 'budget' | 'today'> & { /** Whether the plan is in, where the milestones can't tell. */ planned?: boolean };
+export type Stood = Pick<SponsorHome, 'status' | 'milestones'> & { /** Whether the plan is in, where the milestones can't tell. */ planned?: boolean };
 
-/** The same from the status alone, for someone who isn't given the milestones or the money. */
-export const stoodOf = (status: SponsorHome['status'], today: string): Stood => ({ status, today, milestones: [], budget: null, planned: status.forecast?.case !== 'no_schedule' });
+/** The same from the status alone, for someone who isn't given the milestones. */
+export const stoodOf = (status: SponsorHome['status']): Stood => ({ status, milestones: [], planned: status.forecast?.case !== 'no_schedule' });
 
 /** How the status is said large: a project whose plan isn't in yet has only begun. */
-export function statusSaid({ status, milestones, planned = milestones.length > 0 }: Pick<Stood, 'status' | 'milestones' | 'planned'>, start: string | null): { kind: 'began'; on: string } | { kind: 'live'; on: string } | { kind: 'track'; on: string } | { kind: 'trouble'; status: 'risk' | 'off'; on: string } {
+export function statusSaid({ status, milestones, planned = milestones.length > 0 }: Stood, start: string | null): { kind: 'began'; on: string } | { kind: 'live'; on: string } | { kind: 'track'; on: string } | { kind: 'trouble'; status: 'risk' | 'off'; on: string } {
   if (status.shown === 'finished') return { kind: 'live', on: status.forecast?.done?.on ?? milestones.find((m) => m.key)?.doneOn ?? status.since };
   if (status.shown !== 'on_track') return { kind: 'trouble', status: status.shown === 'at_risk' ? 'risk' : 'off', on: status.since };
   return start && !planned ? { kind: 'began', on: start } : { kind: 'track', on: status.since };
 }
 
 const due = (m: SponsorHome['milestones'][number]) => ({ on: m.due!, ...(m.other ? { or: m.other.date } : {}) });
-
-/** What was promised, a lane each: the contract's date for go-live, and the budget. A lane whose promise nobody has given isn't drawn. */
-export function lanesOf({ status, milestones, budget, today }: Stood, start: string | null): Lane[] {
-  const key = milestones.find((m) => m.key);
-  const { forecast } = status;
-  const promised = key?.due ? due(key) : forecast?.contract ? { on: forecast.contract.date } : null;
-  const lands = key ? { plan: key.restToPlan, pace: key.atPace } : { plan: forecast?.earliest ?? null, pace: forecast?.likely ?? null };
-  const money = budget && budget.forecast.case !== 'no_lines' && budget.forecast.costsTo ? { ...budget.money, ...budget.forecast, costsTo: budget.forecast.costsTo } : null;
-  return [
-    ...(start && promised && status.shown !== 'finished' && !goLiveDelivered({ status, milestones }) ? [{ kind: 'time' as const, start, today, due: promised, lands }] : []),
-    ...(money
-      ? [
-          {
-            kind: 'money' as const,
-            currency: money.currency,
-            digits: money.digits,
-            budget: String(money.plannedMinor),
-            spent: String(money.spentMinor),
-            spentTo: money.costsTo,
-            lands: { plan: String(money.asBudgetedMinor), pace: money.atRateMinor === null ? null : String(money.atRateMinor) },
-          },
-        ]
-      : []),
-  ];
-}
-
-/** Go-live's own delivery, while it waits to be accepted: what is said of it then stands in place of its lane and its forecast. */
-export const goLiveDelivered = ({ status, milestones }: Pick<Stood, 'status' | 'milestones'>) => status.forecast?.delivered ?? milestones.find((m) => m.key)?.delivered ?? null;
 
 /** Each date of the contract but go-live, soonest first, with where it lands. One that rests on the pace alone says so, since the others rest on the plan. */
 export function otherDates(milestones: SponsorHome['milestones'], paceWords: string): ContractDay[] {

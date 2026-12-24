@@ -1,8 +1,8 @@
 import { formatDate, headlines } from '@almodeer/i18n';
-import { View } from 'react-native';
-import { Brief, LargeThing, Nothing, useInFrame, useLook } from '../kit';
+import { Go, LeadFoot, LeadLine, PageHead, Tile, TilePage, useLook, useTilesInFrame, Words } from '../kit';
 import { useCreateAccess } from '../newProject/data';
 import { useShell } from '../shell/ShellContext';
+import { spoken } from './says';
 
 /** Today for someone who is on no project yet: how the first one starts, for whoever may start it. */
 export function NoProjects() {
@@ -10,21 +10,24 @@ export function NoProjects() {
   const { openNewProject } = useShell();
   const creates = useCreateAccess().data?.canCreate === true;
   const now = new Date();
-  useInFrame({ name: m.nav.spaces.today });
+  const { title, noProjectsBody } = m.projects.newProject;
+  useTilesInFrame({ name: m.nav.spaces.today });
   return (
-    <Brief
-      name={m.nav.spaces.today}
-      beside={formatDate(locale, now, 'full', 'local')}
-      home
-      end={layout === 'phone' ? <View /> : undefined}
-      top={
-        <>
-          <LargeThing says={headlines.portfolio.none({ locale, today: now.toISOString().slice(0, 10) })} />
-          <View style={{ marginTop: 16 }}>
-            <Nothing words={creates ? m.projects.newProject.noProjectsBody : m.overview.noProjectsBody} start={creates ? { words: m.projects.newProject.title, onPress: openNewProject } : undefined} />
-          </View>
-        </>
-      }
-    />
+    <TilePage head={<PageHead title={spoken(headlines.portfolio.none({ locale, today: now.toISOString().slice(0, 10) }))} line={formatDate(locale, now, 'full', 'local')} />}>
+      {creates ? (
+        <Tile tone="lead" size="full">
+          <LeadLine words={noProjectsBody} />
+          <LeadFoot>
+            <Go arrow wide={layout === 'phone'} onPress={openNewProject}>
+              {title}
+            </Go>
+          </LeadFoot>
+        </Tile>
+      ) : (
+        <Tile size="full">
+          <Words>{m.overview.noProjectsBody}</Words>
+        </Tile>
+      )}
+    </TilePage>
   );
 }
