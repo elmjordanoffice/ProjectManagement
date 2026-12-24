@@ -66,7 +66,7 @@ test('F18: Jabal Sahr from Step by step to Mixed and back, everything as it was,
   await expect(preview.getByText(`What changes in ${BOOKING}`)).toBeVisible();
   // A row's subtitle is drawn once on screen and once more for its accessible description.
   await expect(preview.getByText(/^In sprints: 3 sprints/).first()).toBeVisible();
-  await expect(preview.getByText(/^3 sprints are laid out: Sprint 1, 14–25 March 2027/)).toBeVisible();
+  await expect(preview.getByText(/^3 sprints are laid out: Sprint\s1, 14–25\sMarch\s2027/)).toBeVisible();
   await expect(sheet.getByTestId('convert-summary')).toHaveText('1 row of the plan changes. Nothing is deleted.');
   await sheet.getByRole('button', { name: 'Change to Mixed' }).click();
   await expect(page.getByText(/^From Step by step to Mixed, on 10\sMarch\s2027 by Layla Haddad/)).toBeVisible();

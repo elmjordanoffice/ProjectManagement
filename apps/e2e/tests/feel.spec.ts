@@ -587,10 +587,10 @@ test.describe('Enter and Space', () => {
       await expect(row).toBeVisible();
       await row.focus();
       await page.keyboard.press(key);
-      const sheet = page.getByRole('dialog', { name: 'New project' });
-      await expect(sheet).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(sheet).toHaveCount(0);
+      await expect(page).toHaveURL(/\/projects\/new$/);
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+      await page.goBack();
+      await expect(task).toBeVisible();
     }
     await page.goto('/plan/team');
     await page.getByRole('button', { name: 'Invite someone' }).focus();
