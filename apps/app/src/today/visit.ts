@@ -62,8 +62,8 @@ const questionKey = (q: OpenQuestion) => q.key;
 
 /**
  * What the reader has done on this visit. A matter that is settled leaves the count as soon as the server says so, and
- * keeps its place on the page, with what was done and the way back, until the page is left (docs/ui/house-style.md
- * section 8). The count is always the server's: what is drawn here never adds to it or takes from it.
+ * keeps its place on the page, with what was done and the way back, until the page is left (docs/one-today.md
+ * section 5.3). The count is always the server's: what is drawn here never adds to it or takes from it.
  */
 export function useVisit(live: readonly Matter[], /** Keeps the way back in the app's one history. */ keep: ReturnType<typeof useDid>) {
   const [handled, setHandled] = useState<Record<string, Handled & { at: readonly Matter[] }>>({});

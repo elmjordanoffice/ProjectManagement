@@ -25,7 +25,7 @@ export function useToToday(): Way {
 }
 
 /**
- * The brief for a call with the client (docs/ui/house-style.md sections 7 and 20): one page to talk from. What to ask, with
+ * The brief for a call with the client (docs/commitments.md section 7): one page to talk from. What to ask, with
  * room for each answer as it comes, and what each side owes the other. It is read where someone else may be looking, so the
  * sidebar is folded, a phone's bar has no forecast, and nothing that stands open is about a colleague or counts anyone's
  * days late. What the client may raise is behind the locked row, and isn't asked for until that is opened.

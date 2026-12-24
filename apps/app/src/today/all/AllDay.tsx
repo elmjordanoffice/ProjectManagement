@@ -16,7 +16,7 @@ import { Rest } from './Rest';
 import { useAllDay } from './useAllDay';
 
 /**
- * Today over all of the reader's projects (docs/ui/house-style.md section 8): everything that needs them, by day, whichever
+ * Today over all of the reader's projects (docs/one-today.md): everything that needs them, by day, whichever
  * project it stands on, the first of it in the dark tile; then where the projects are heading, and what is quieter. What is
  * done here is done on one project at a time, and each thing says which.
  */
