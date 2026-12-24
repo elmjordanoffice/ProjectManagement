@@ -28,7 +28,7 @@ describe('the words of a decision', () => {
 
   it('say what stays as it is when nothing is changed', () => {
     expect(bare(en.staysAt('Integration complete', '2027-05-30', 30))).toBe('Integration complete stays at 30 May, 30 days past its date.');
-    expect(bare(ar.staysAt('Integration complete', '2027-05-30', 2))).toContain('يومين');
+    expect([1, 2, 30].map((late) => bare(ar.staysAt('Integration complete', '2027-05-30', late)).split('، ')[1])).toEqual(['بعد موعده بيوم واحد.', 'بعد موعده بيومين.', 'بعد موعده بـ30 يومًا.']);
   });
 
   it('name who decided, and who agreed', () => {

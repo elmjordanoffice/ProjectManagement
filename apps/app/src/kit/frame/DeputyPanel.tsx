@@ -9,7 +9,8 @@ import type { Press } from '../hand';
 import { useLook } from '../look';
 import { usePlace } from '../parts/landing';
 import { Opened } from '../parts/Panel';
-import { Unfolds, useGrows } from '../parts/Unfolds';
+import { useRest } from '../parts/Fold';
+import { Unfolds } from '../parts/Unfolds';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import { AskField } from './AskField';
@@ -23,7 +24,7 @@ export function DeputyPanel({ onClose, drafts, reading, questions, onAsk, did, h
   const { c, locale, m } = useLook();
   const w = frameWords(locale).deputy;
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const ready = drafts.filter((d) => d.open);
   const working = drafts.filter((d) => !d.open);
   const shown = all ? ready : ready.slice(0, MOST);
@@ -61,7 +62,7 @@ export function DeputyPanel({ onClose, drafts, reading, questions, onAsk, did, h
               {shown.map((draft, i) => (
                 <DraftRow key={draft.id} draft={draft} first={i === 0} />
               ))}
-              {ready.length > shown.length ? <Row to={{ onPress: () => grows(() => setAll(true)) }} words={pluralise(locale, w.more, ready.length - shown.length)} icon={CaretDownIcon} /> : null}
+              {ready.length > shown.length ? <Row to={{ onPress: () => rest(ready[shown.length]!.landing, () => setAll(true)) }} words={pluralise(locale, w.more, ready.length - shown.length)} icon={CaretDownIcon} /> : null}
             </Group>
           ) : null}
           {reading}

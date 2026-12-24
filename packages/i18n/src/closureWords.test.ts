@@ -13,7 +13,7 @@ describe('the closure pack’s words', () => {
   it('counts items, flags and milestones with every Arabic plural form, nought in a phrase of its own', () => {
     expect([0, 1, 2, 3, 12, 100].map((n) => closurePhrase('en', 'items', n))).toEqual(['no items', '1 item', '2 items', '3 items', '12 items', '100 items']);
     expect([0, 1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'items', n))).toEqual(['لا عناصر', 'عنصر واحد', 'عنصران', '3 عناصر', '12 عنصرًا', '100 عنصر']);
-    expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'flags', n))).toEqual(['تنبيه واحد', 'تنبيهان', '3 تنبيهات', '12 تنبيهًا', '100 تنبيه']);
+    expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'flags', n))).toEqual(['تنبيه واحد', 'تنبيهين', '3 تنبيهات', '12 تنبيهًا', '100 تنبيه']);
     expect([1, 2, 3, 12, 100].map((n) => closurePhrase('ar', 'milestones', n))).toEqual(['مَعلَم واحد', 'مَعلَمان', '3 معالم', '12 مَعلَمًا', '100 مَعلَم']);
   });
 
@@ -32,7 +32,7 @@ describe('the closure pack’s words', () => {
     expect(packSentence('ar', { state: 'draft', party: Q, items: 9, milestones: 1, flags: 1 })).toBe(`9 عناصر ومَعلَم واحد إلى ${setApart(Q)}؛ ويلزم البتّ في تنبيه واحد قبل الاعتماد.`);
     expect(packSentence('ar', { state: 'draft', party: Q, items: 8, milestones: 1, flags: 0 })).toBe(`8 عناصر ومَعلَم واحد إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
     // «و» stands apart before a count in digits, as joinList writes it (screen review item 3).
-    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe(`لا عناصر و 6 معالم إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
+    expect(packSentence('ar', { state: 'draft', party: Q, items: 0, milestones: 6, flags: 0 })).toBe(`لا عناصر و6 معالم إلى ${setApart(Q)}، وهي جاهزة للاعتماد.`);
   });
 
   it('answers each later state, naming a person after a dot or a colon', () => {

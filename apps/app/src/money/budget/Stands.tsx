@@ -1,7 +1,7 @@
-import { COST_FORECAST_MIN_PERCENT } from '@almodeer/domain';
 import { budgetAmounts, budgetPageWords, interpolate, moneyUnit, slipShare, slipSum } from '@almodeer/i18n';
 import { Figure, FigureLine, SumBar, Tile, TrackBars, useLook, Words } from '../../kit';
 import type { BudgetSeen } from './contract';
+import { budgetWaits } from './waits';
 
 /** Where the cost ends, drawn against the budget: what is spent, what is left, and what goes over it. Too early for a forecast, it says what the forecast waits for. */
 export function FinalCost({ seen: { page, forecast }, href }: { seen: BudgetSeen; href: string }) {
@@ -11,7 +11,6 @@ export function FinalCost({ seen: { page, forecast }, href }: { seen: BudgetSeen
   const { atRateMinor: ends, plannedMinor: planned, spentMinor: spent } = forecast;
   const write = budgetAmounts(locale, page.digits, [planned]);
   const said = (minor: bigint) => slipSum(locale, minor, page.digits, page.currency);
-  const share = (percent: number | bigint) => slipShare(locale, Number(percent) / 100);
   const over = ends !== null && ends > planned ? ends - planned : 0n;
   const inside = ends !== null && ends < planned ? planned - ends : 0n;
   // Money already past the budget is over it whatever the forecast says.
@@ -26,7 +25,7 @@ export function FinalCost({ seen: { page, forecast }, href }: { seen: BudgetSeen
       <Figure size="sum" value={write(ends ?? planned)} unit={moneyUnit(locale, page.currency)} />
       <Words as="note" weight={over > 0n ? '600' : '400'} tone={over > 0n ? 'lateInk' : 'mute'} style={{ marginTop: 6 }}>
         {ends === null
-          ? interpolate(forecast.case === 'no_costs' ? t.unspent : w.tooEarly, { percent: share(COST_FORECAST_MIN_PERCENT), done: share((forecast.earnedShare ?? 0) * 100) })
+          ? interpolate(forecast.case === 'no_costs' ? t.unspent : w.tooEarly, budgetWaits(locale, forecast))
           : over > 0n
             ? interpolate(t.overBudget, { amount: write(over) })
             : inside > 0n

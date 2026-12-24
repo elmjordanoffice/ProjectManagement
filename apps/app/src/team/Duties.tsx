@@ -373,7 +373,7 @@ function Answers({ of: duty, leads, changes, read, who, w, onChange, onNeeded }:
 
 /** Parts that Deputy or the contract drafted for people. None counts until a manager confirms it. */
 function Drafts({ of, me, w, acts, onAside }: { of: DutiesRead; me: string; w: TeamPageWords; acts: DutyActs; onAside: (draft: Letter) => void }) {
-  const { m } = useLook();
+  const { locale, m } = useLook();
   const tell = useTell();
   const { drafts } = of;
   const { confirm, all } = acts;
@@ -395,7 +395,7 @@ function Drafts({ of, me, w, acts, onAside }: { of: DutiesRead; me: string; w: T
         {drafts.map((draft) => {
           const { id, version, person, letter, subject, origin } = draft;
           const at = of.who(person.id);
-          const about = `${person.name}, ${subject}`;
+          const about = `${person.name}${locale === 'ar' ? '، ' : ', '}${subject}`;
           return (
             <Row
               key={id}

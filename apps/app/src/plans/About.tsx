@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { isRegisterPlan, PLAN_REGISTER, planGaps } from '@almodeer/domain';
 import { interpolate, isolate, personName, planLacks, planMarkNote, planPageWords, pluralise, slipDay } from '@almodeer/i18n';
-import { Act, Go, NotSaved, Second, useGrows, useLook, useTell, Words } from '../kit';
+import { Act, Go, Lands, NotSaved, Second, useLook, useRest, useTell, Words } from '../kit';
 import { isRunning, runErrorText } from './data';
 import { registerHref } from '../registers/registerHref';
 import { Head, Say } from './Head';
@@ -230,7 +230,7 @@ function ChangedSince({ desk }: Pick<AboutProps, 'desk'>) {
 function Listed({ title, body, lines }: { title: string; body?: string; lines: readonly string[] }) {
   const { locale } = useLook();
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const shown = all || lines.length <= FEW + 1 ? lines : lines.slice(0, FEW);
   return (
     <View>
@@ -239,16 +239,16 @@ function Listed({ title, body, lines }: { title: string; body?: string; lines: r
       </Words>
       <View role="list" aria-label={title} style={{ marginTop: 4, rowGap: 4 }}>
         {shown.map((l) => (
-          <View key={l} role="listitem">
+          <Lands key={l} at={`line:${l}`} role="listitem">
             <Words as="note" record="whole" balance={false}>
               {l}
             </Words>
-          </View>
+          </Lands>
         ))}
       </View>
       {shown.length < lines.length ? (
         <Ways>
-          <Act small onPress={() => grows(() => setAll(true))}>
+          <Act small onPress={() => rest(`line:${lines[shown.length]!}`, () => setAll(true))}>
             {pluralise(locale, planPageWords(locale).more, lines.length - shown.length)}
           </Act>
         </Ways>

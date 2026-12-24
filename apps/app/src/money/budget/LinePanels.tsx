@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { budgetDay, budgetExtra, budgetPageWords, interpolate, isolate, slipShare } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Field, Go, Heading, NotSaved, Panel, PickField, Row, Rows, Second, useLook, Words } from '../../kit';
 import type { BudgetActs, BudgetLine, BudgetSeen, OnDone } from './contract';
 import { Amount, Said, useSums } from './sums';
 import { typedMinor, typedOf } from './typed';
+import { httpStatus } from '../../lib/trpc';
 import { useSaving } from '../../lib/useSaving';
+import { useStands } from '../../registers/Stands';
+import { useCorrection } from '../../registers/useCorrection';
 import { whyNot } from '../why';
 
 interface LinePanelProps {
@@ -92,16 +96,40 @@ interface LineFormProps {
   onDone: OnDone;
 }
 
+/** What is typed of a line. */
+interface LineDraft {
+  name: string;
+  planned: string;
+  category: string;
+  role: string;
+  task: string;
+}
+
+const REST = 'rest';
+const draftOf = (line: BudgetLine | null, digits: number): LineDraft => ({
+  name: line?.name ?? '',
+  planned: line ? typedOf(line.plannedMinor, digits) : '',
+  category: line?.category ?? '',
+  role: line?.role ?? '',
+  task: line?.taskId ?? REST,
+});
+
 /** A line to add or change: a phase, a role or a supplier, never a person, with the task whose progress counts as its work done. */
 export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFormProps) {
   const { locale, m } = useLook();
   const b = m.money.budget;
   const w = budgetPageWords(locale);
-  const [name, setName] = useState(line?.name ?? '');
-  const [planned, setPlanned] = useState(line ? typedOf(line.plannedMinor, page.digits) : '');
-  const [category, setCategory] = useState(line?.category ?? '');
-  const [role, setRole] = useState(line?.role ?? '');
-  const [task, setTask] = useState(line?.taskId ?? 'rest');
+  const sums = useSums(page);
+  const correction = useCorrection<LineDraft>('budgetLine', line?.id ?? null, line?.version ?? 0, draftOf(line, page.digits));
+  const { draft, set } = correction;
+  const { name, planned, category, role, task } = draft;
+  const stands = useStands<LineDraft>(correction, {
+    name: { label: b.lineName, said: line?.name ?? null },
+    planned: { label: b.planned, said: line && sums.exact(line.plannedMinor) },
+    category: { label: b.category, said: line?.category ?? null },
+    role: { label: b.role, said: line?.role ?? null },
+    task: { label: b.countsField, said: line && (line.countsRest ? b.countsRest : line.taskName) },
+  });
   const [removing, setRemoving] = useState(false);
   const { busy, error, save } = useSaving();
   const minor = typedMinor(planned, page.digits);
@@ -109,15 +137,22 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
   const own = name.trim();
   const counted = new Set(page.lines.filter((other) => other.id !== line?.id).map((other) => other.taskId));
   const costless = !!line && page.costs.every((cost) => cost.lineId !== line.id);
+  /** Somebody else changed the line meanwhile: what they changed is told, and nothing of theirs is written over. */
+  const refused = (why: unknown): never => {
+    if (httpStatus(why) === 409) correction.refused();
+    throw why;
+  };
   const keep = () =>
     save(async () => {
-      const input = { name: own, category: category.trim() || null, role: role.trim() || null, plannedMinor: minor!.toString(), taskId: task === 'rest' ? null : task };
-      await (line ? acts.saveLine(line, input) : acts.addLine(input));
+      const input = { name: own, category: category.trim() || null, role: role.trim() || null, plannedMinor: minor!.toString(), taskId: task === REST ? null : task };
+      await (line ? acts.saveLine({ id: line.id, version: correction.version }, input).catch(refused) : acts.addLine(input));
+      correction.done();
       onDone(interpolate(line ? w.done.lineSaved : w.done.lineAdded, { line: isolate(own) }));
     });
   const remove = () =>
     save(async () => {
       await acts.removeLine(line!);
+      correction.done();
       onDone(interpolate(w.done.lineRemoved, { line: isolate(line!.name) }));
     });
   return (
@@ -128,7 +163,7 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
       title={line ? b.editLine : b.addLine}
       foot={
         <>
-          {error ? <NotSaved error={error} why={whyNot(m, error)} /> : null}
+          {error ? <NotSaved error={error} why={stands.why ?? whyNot(m, error)} /> : null}
           {removing ? (
             <View style={{ gap: 6 }}>
               <Words weight="600" landing>
@@ -160,17 +195,33 @@ export function LineForm({ seen: { page }, line, acts, onClose, onDone }: LineFo
       }
     >
       <View style={{ gap: 20 }}>
-        <Field label={b.lineName} help={b.lineNameHelp} value={name} onChange={setName} />
-        <Field label={b.planned} kind="number" end={page.currency} value={planned} onChange={setPlanned} />
-        <PickField
-          label={b.countsField}
-          help={b.countsHelp}
-          chosen={task}
-          onChoose={setTask}
-          groups={[[{ id: 'rest', words: b.countsRest }], page.tasks.filter((one) => one.level <= 2 && !counted.has(one.id)).map((one) => ({ id: one.id, words: one.name, record: true, under: one.level > 1 }))]}
-        />
-        <Field label={b.category} value={category} onChange={setCategory} />
-        <Field label={b.role} help={b.roleHelp} value={role} onChange={setRole} />
+        <Brought of={correction} changed={correction.clashes.length > 0} />
+        <View>
+          <Field label={b.lineName} help={stands.help('name') ?? b.lineNameHelp} value={name} onChange={(text) => set({ name: text })} />
+          {stands.under('name', true)}
+        </View>
+        <View>
+          <Field label={b.planned} kind="number" end={page.currency} help={stands.help('planned')} value={planned} onChange={(text) => set({ planned: text })} />
+          {stands.under('planned', true)}
+        </View>
+        <View>
+          <PickField
+            label={b.countsField}
+            help={stands.help('task') ?? b.countsHelp}
+            chosen={task}
+            onChoose={(id) => set({ task: id })}
+            groups={[[{ id: REST, words: b.countsRest }], page.tasks.filter((one) => one.level <= 2 && !counted.has(one.id)).map((one) => ({ id: one.id, words: one.name, record: true, under: one.level > 1 }))]}
+          />
+          {stands.under('task', true)}
+        </View>
+        <View>
+          <Field label={b.category} help={stands.help('category')} value={category} onChange={(text) => set({ category: text })} />
+          {stands.under('category', true)}
+        </View>
+        <View>
+          <Field label={b.role} help={stands.help('role') ?? b.roleHelp} value={role} onChange={(text) => set({ role: text })} />
+          {stands.under('role', true)}
+        </View>
       </View>
     </Panel>
   );

@@ -399,6 +399,8 @@ export interface MenuProps {
 
 /** One way of a menu. */
 export type MenuWay = Way & {
+  /** Its words are a name somebody typed, which keeps its own direction. */
+  record?: boolean;
   on?: boolean;
   quiet?: boolean;
   /** A second line, quieter: what it holds now. */

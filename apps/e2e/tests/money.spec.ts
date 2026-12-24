@@ -175,6 +175,81 @@ test('R5: the budget, a finance import left out where it matches no line, and it
   }
 });
 
+type Line = { id: string; version: number; name: string; category: string | null; role: string | null; plannedMinor: string; taskId: string | null };
+type Cost = { id: string; version: number; lineId: string; amountMinor: string; incurredOn: string; description: string; reference: string | null };
+
+test('R5, two managers at once: a name put right leaves a colleague’s new amount alone, and an amount both changed is told before either is lost', async ({ browser }) => {
+  const [layla, hana] = [await (await browser.newContext()).newPage(), await (await browser.newContext()).newPage()];
+  await switchTo(layla, 'layla', '/plan/budget');
+  await switchTo(hana, 'hana', null);
+  const read = () => trpc<{ lines: Line[]; costs: Cost[] }>(hana.request, 'budget.page', { projectId: DEMO.project }, 'query');
+  const line = async () => (await read()).lines.find(({ id }) => id === first.id)!;
+  const first = (await read()).lines.find(({ name }) => name === 'Design')!;
+  /** Hana changes the line from her own window: what she says of it, and the rest as it stands. */
+  const hanaSets = async (to: Partial<Line>) => {
+    const { id, version, name, category, role, plannedMinor, taskId } = { ...(await line()), ...to };
+    await trpc(hana.request, 'budget.updateLine', { id, version, line: { name, category, role, plannedMinor, taskId } }, 'mutation');
+  };
+  /** Layla comes back to this window from another a while later, and the page is read again. */
+  const comesBack = () =>
+    layla.evaluate(() => {
+      const now = Date.now.bind(Date);
+      Date.now = () => now() + 60_000;
+      window.dispatchEvent(new Event('visibilitychange'));
+    });
+  const opens = async (name: RegExp) => {
+    await layla.getByRole('main').getByRole('button', { name }).first().click();
+    await layla.getByRole('dialog').getByRole('button', { name: 'Change', exact: true }).click();
+  };
+
+  // Layla has the line open when Hana raises its budget. What Layla hasn't touched follows it, and what she puts right is all she changes.
+  await opens(/^Design/);
+  const form = layla.getByRole('dialog', { name: 'Edit the line' });
+  await expect(form.getByRole('textbox', { name: 'Budget' })).toHaveValue('480,000');
+  await hanaSets({ plannedMinor: '50000000' });
+  await comesBack();
+  await expect(form.getByRole('textbox', { name: 'Budget' })).toHaveValue('500,000');
+  await form.getByRole('textbox', { name: 'Line' }).fill('Design and prototype');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toHaveCount(0);
+  expect(await line()).toMatchObject({ name: 'Design and prototype', plannedMinor: '50000000' });
+
+  // Both change the amount, and Layla's window hasn't read Hana's yet. Hers isn't kept over it unseen: she is told, and keeps hers knowing it.
+  await opens(/^Design and prototype/);
+  await form.getByRole('textbox', { name: 'Budget' }).fill('490000');
+  await hanaSets({ plannedMinor: '51000000', category: 'Design' });
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form.getByRole('alert')).toContainText('Someone changed “Budget” while you were writing.');
+  await expect(form.getByText(/^Now: SAR\s510,000$/)).toBeVisible();
+  await expect(form.getByRole('textbox', { name: 'Category (optional)' })).toHaveValue('Design');
+  expect((await line()).plannedMinor).toBe('51000000');
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toHaveCount(0);
+  expect(await line()).toMatchObject({ plannedMinor: '49000000', category: 'Design' });
+
+  // A cost the same: its reference is added, and the amount that Hana put right meanwhile stays.
+  const { id } = await trpc<{ id: string }>(layla.request, 'budget.addCost', { projectId: DEMO.project, cost: { lineId: first.id, amountMinor: '120000', incurredOn: '2027-03-09', description: 'Printed prototypes', reference: null } }, 'mutation');
+  const cost = async () => (await read()).costs.find((one) => one.id === id)!;
+  await layla.goto('/plan/budget?view=costs');
+  await opens(/^Printed prototypes/);
+  const paid = layla.getByRole('dialog', { name: 'Cost', exact: true });
+  await expect(paid.getByRole('textbox', { name: 'Amount' })).toHaveValue('1,200');
+  const { version, ...was } = await cost();
+  await trpc(hana.request, 'budget.updateCost', { id, version, cost: { lineId: was.lineId, amountMinor: '130000', incurredOn: was.incurredOn, description: was.description, reference: null } }, 'mutation');
+  await comesBack();
+  await expect(paid.getByRole('textbox', { name: 'Amount' })).toHaveValue('1,300');
+  await paid.getByRole('textbox', { name: 'Finance’s reference (optional)' }).fill('INV-88');
+  await paid.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(paid).toHaveCount(0);
+  const kept = await cost();
+  expect(kept).toMatchObject({ amountMinor: '130000', reference: 'INV-88' });
+
+  // The budget as it was, for the journeys after this one.
+  await trpc(hana.request, 'budget.removeCost', { id, version: kept.version }, 'mutation');
+  await hanaSets({ name: first.name, category: first.category, plannedMinor: first.plannedMinor });
+  await Promise.all([layla, hana].map((page) => page.context().close()));
+});
+
 type ChangePage = {
   request: { id: string; label: string; status: string; assessBy: string | null };
   currentDecisionId: string | null;

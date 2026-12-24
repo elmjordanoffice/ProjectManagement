@@ -4,7 +4,7 @@
  * before the project is archived, and what is in place. Once everything is kept, archiving is the page's action. An archived
  * project says since when, and is restored from here.
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { archiveCheckLine, archivePageWords, documentsPageWords, formatNumber, interpolate, isolate, packTitle, pluralise, slipDay, thingsSaidOnToday } from '@almodeer/i18n';
@@ -12,7 +12,7 @@ import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useGrows, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useInFrame, useLook, useRest, useTell, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
@@ -220,7 +220,8 @@ function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonl
   const { locale } = useLook();
   const w = archivePageWords(locale);
   const [all, setAll] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
+  const id = useId();
   const words = archiveCheckLine(locale, of);
   const shown = all ? ways : ways.slice(0, NAMED);
   return (
@@ -229,12 +230,12 @@ function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonl
       <Came of={of} />
       <Acts>
         {shown.map((to) => (
-          <Act key={to.key} small {...press(to)}>
+          <Act key={to.key} small landing={id + to.key} {...press(to)}>
             {to.words}
           </Act>
         ))}
         {ways.length > shown.length ? (
-          <Act small onPress={() => grows(() => setAll(true))}>
+          <Act small onPress={() => rest(id + ways[shown.length]!.key, () => setAll(true))}>
             {pluralise(locale, w.ways.more, ways.length - shown.length)}
           </Act>
         ) : null}

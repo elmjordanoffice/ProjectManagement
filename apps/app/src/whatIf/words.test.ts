@@ -22,7 +22,7 @@ describe('a scenario’s first sentence (section 3.2)', () => {
   it('reads in Arabic with the plural forms and agreement, «و» apart from the digits after it', () => {
     const r = { key, base: 'plan' as const, headline: { date: '2027-10-08', asIs: '2027-09-26' }, late: 24 };
     const s = strip(firstSentence(ar.whatIf, 'ar', r));
-    expect(s).toBe('«Go-live» في 8 أكتوبر 2027 إذا سار باقي العمل وفق الخطة، أي بعد الخطة كما هي بـ12 يومًا؛ و 24 التزامًا تقع بعد مواعيد استحقاقها.');
+    expect(s).toBe('«Go-live» في 8 أكتوبر 2027 إذا سار باقي العمل وفق الخطة، أي بعد الخطة كما هي بـ12 يومًا؛ و24 التزامًا تقع بعد مواعيد استحقاقها.');
     expect(strip(firstSentence(ar.whatIf, 'ar', { ...r, late: 3 }))).toContain('و 3 التزامات تقع بعد مواعيد استحقاقها');
     expect(strip(firstSentence(ar.whatIf, 'ar', { ...r, late: 0 }))).toContain('وكل التزام يقع في موعده');
   });

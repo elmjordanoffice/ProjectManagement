@@ -109,7 +109,7 @@ function One({ point, label, first, given, offered, language, onPut }: { point: 
             return (
               <View key={a.id}>
                 <Words as="note" tone="mute">
-                  {place ? `${w.fill.from}, ${place}` : w.fill.from}
+                  {place ? `${w.fill.from}${locale === 'ar' ? '، ' : ', '}${place}` : w.fill.from}
                 </Words>
                 <Quote of={{ before: '', key: a.text, after: '', language }} />
                 <Acts>

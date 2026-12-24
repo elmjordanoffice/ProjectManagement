@@ -1,12 +1,15 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import { budgetPageWords, formatDate, interpolate, isolate } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Act, Acts, DayField, Field, Go, NotSaved, Panel, PickField, Second, useLook, Words } from '../../kit';
 import { parseDay } from '../../lib/dates';
 import type { BudgetActs, BudgetCost, BudgetSeen, OnDone } from './contract';
 import { Said, useSums } from './sums';
 import { typedMinor, typedOf } from './typed';
+import { httpStatus } from '../../lib/trpc';
 import { useSaving } from '../../lib/useSaving';
+import { useStands } from '../../registers/Stands';
+import { useCorrection } from '../../registers/useCorrection';
 import { whyNot } from '../why';
 
 interface CostPanelProps {
@@ -80,30 +83,59 @@ interface CostFormProps {
   onDone: OnDone;
 }
 
+/** What is typed of a cost. */
+interface CostDraft {
+  lineId: string | null;
+  on: string;
+  description: string;
+  amount: string;
+  reference: string;
+}
+
+const draftOf = (cost: BudgetCost | null, line: string | null, digits: number): CostDraft => ({
+  lineId: cost?.lineId ?? line,
+  on: cost?.incurredOn ?? '',
+  description: cost?.description ?? '',
+  amount: cost ? typedOf(cost.amountMinor, digits) : '',
+  reference: cost?.reference ?? '',
+});
+
 /** A cost to type: its line, its day, what it was for and never who, the amount, and finance's reference. */
 export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }: CostFormProps) {
   const { locale, m } = useLook();
   const b = m.money.budget;
   const w = budgetPageWords(locale);
   const sums = useSums(page);
-  const [lineId, setLine] = useState(cost?.lineId ?? onLine ?? (page.lines.length === 1 ? page.lines[0]!.id : null));
-  const [on, setOn] = useState(cost?.incurredOn ?? '');
-  const [description, setDescription] = useState(cost?.description ?? '');
-  const [amount, setAmount] = useState(cost ? typedOf(cost.amountMinor, page.digits) : '');
-  const [reference, setReference] = useState(cost?.reference ?? '');
+  const correction = useCorrection<CostDraft>('cost', cost?.id ?? null, cost?.version ?? 0, draftOf(cost, onLine ?? (page.lines.length === 1 ? page.lines[0]!.id : null), page.digits));
+  const { draft, set } = correction;
+  const { lineId, on, description, amount, reference } = draft;
+  const stands = useStands<CostDraft>(correction, {
+    lineId: { label: b.costLine, said: page.lines.find(({ id }) => id === cost?.lineId)?.name ?? null },
+    on: { label: b.incurredOn, said: cost && formatDate(locale, cost.incurredOn, 'long') },
+    description: { label: b.description, said: cost?.description ?? null },
+    amount: { label: b.amount, said: cost && sums.exact(cost.amountMinor) },
+    reference: { label: b.reference, said: cost?.reference ?? null },
+  });
   const { busy, error, save } = useSaving();
   const day = parseDay(on);
   const minor = typedMinor(amount, page.digits);
   const ready = lineId && day && description.trim() && minor;
+  /** Somebody else changed the cost meanwhile: what they changed is told, and nothing of theirs is written over. */
+  const refused = (why: unknown): never => {
+    if (httpStatus(why) === 409) correction.refused();
+    throw why;
+  };
   const keep = () =>
     save(async () => {
       const input = { lineId: lineId!, amountMinor: minor!.toString(), incurredOn: day!, description: description.trim(), reference: reference.trim() || null };
       if (cost) {
-        await acts.saveCost(cost, input);
+        await acts.saveCost({ id: cost.id, version: correction.version }, input).catch(refused);
+        correction.done();
         onDone(w.done.costSaved);
         return;
       }
       const back = await acts.addCost(input);
+      correction.done();
       onDone(interpolate(w.done.costAdded, { amount: sums.exact(minor!) }), back);
     });
   return (
@@ -114,7 +146,7 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
       title={cost ? b.costSheet : b.addCost}
       foot={
         <>
-          {error ? <NotSaved error={error} why={whyNot(m, error)} /> : null}
+          {error ? <NotSaved error={error} why={stands.why ?? whyNot(m, error)} /> : null}
           <Go onPress={keep} waiting={busy} notYet={ready ? null : w.cost.missing}>
             {cost ? b.save : b.addCost}
           </Go>
@@ -122,11 +154,27 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
       }
     >
       <View style={{ gap: 20 }}>
-        <PickField label={b.costLine} chosen={lineId} onChoose={setLine} none={w.cost.pick} groups={[page.lines.map((line) => ({ id: line.id, words: line.name, record: true }))]} />
-        <Field label={b.description} help={b.descriptionHelp} value={description} onChange={setDescription} />
-        <DayField label={b.incurredOn} value={on} onChange={setOn} />
-        <Field label={b.amount} kind="number" help={w.cost.credit} end={page.currency} value={amount} onChange={setAmount} />
-        <Field label={b.reference} value={reference} onChange={setReference} />
+        <Brought of={correction} changed={correction.clashes.length > 0} />
+        <View>
+          <PickField label={b.costLine} help={stands.help('lineId')} chosen={lineId} onChoose={(id) => set({ lineId: id })} none={w.cost.pick} groups={[page.lines.map((line) => ({ id: line.id, words: line.name, record: true }))]} />
+          {stands.under('lineId', true)}
+        </View>
+        <View>
+          <Field label={b.description} help={stands.help('description') ?? b.descriptionHelp} value={description} onChange={(text) => set({ description: text })} />
+          {stands.under('description', true)}
+        </View>
+        <View>
+          <DayField label={b.incurredOn} help={stands.help('on')} value={on} onChange={(text) => set({ on: text })} />
+          {stands.under('on', true)}
+        </View>
+        <View>
+          <Field label={b.amount} kind="number" help={stands.help('amount') ?? w.cost.credit} end={page.currency} value={amount} onChange={(text) => set({ amount: text })} />
+          {stands.under('amount', true)}
+        </View>
+        <View>
+          <Field label={b.reference} help={stands.help('reference')} value={reference} onChange={(text) => set({ reference: text })} />
+          {stands.under('reference', true)}
+        </View>
       </View>
     </Panel>
   );

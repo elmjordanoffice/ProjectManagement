@@ -373,7 +373,7 @@ function ByMonth(props: RunViewProps) {
       <View style={{ marginTop: 16 }}>
         <Months
           today={pieces.today}
-          said={interpolate(w.months.said, { all: title, states: states.map((s) => s.words).join(', ') })}
+          said={interpolate(w.months.said, { all: title, states: states.map((s) => s.words).join(locale === 'ar' ? '، ' : ', ') })}
           items={stones}
           contract={new Map([...contract].map(([month, days]) => [month, { words: w.daysIn(days), heard: cw.inContract.replace('{date}', '').trim() }]))}
         />

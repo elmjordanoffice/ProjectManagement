@@ -10,9 +10,8 @@ import { day, personName, weekdayName } from '../plan/format';
 type M = Messages['whatIf'];
 
 /**
- * A sentence filled in, with «و» kept apart from Latin text and digits in Arabic (design-system
- * section 11): «و 24 التزامًا», never «و24 التزامًا»; and a long quoted name keeping «…» at its own
- * ends if it wraps.
+ * A sentence filled in, with «و» kept apart from a bare name in Latin letters in Arabic (design-system
+ * section 11), «و Annex B»; and a long quoted name keeping «…» at its own ends if it wraps.
  */
 export function say(locale: Locale, template: string, params: Record<string, string | number> = {}): string {
   return arabic(locale, interpolate(template, params));

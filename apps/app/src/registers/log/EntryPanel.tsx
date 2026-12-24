@@ -83,8 +83,9 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   /** What it is tied to in the Schedule, one of them; an entry tied to several keeps them all. */
   const tie = async (id: string) => {
     if (ties.length > 1 || (ties[0]?.to.id ?? null) === task || !project) return;
-    if (ties[0]) await client.registers.unlink.mutate({ linkId: ties[0].id });
-    if (task) await client.registers.link.mutate({ projectId: project.id, from: { type: 'register_entry', id }, to: { type: 'plan_task', id: task }, relation: RELATION[kind] });
+    const was = ties[0]?.id;
+    if (task) await client.registers.link.mutate({ projectId: project.id, from: { type: 'register_entry', id }, to: { type: 'plan_task', id: task }, relation: RELATION[kind], instead: was });
+    else if (was) await client.registers.unlink.mutate({ linkId: was });
   };
   const addedSaid = (row: Untied['row']) => interpolate(p.added[row.kind], { label: entryLabel(row.kind, row.number) ?? '' });
   const untiedSaid = (to: Untied['to']) => interpolate(p.untied, { task: isolate(to.name) });
@@ -108,8 +109,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
         const sent = asSent(kind, changed);
         const state = 'status' in changed || (closing && 'closedOn' in changed) ? { status, closedOn: closing ? (closedDay ?? entry.closedOn ?? today) : null } : null;
         if (state || Object.keys({ ...sent.entry, ...sent.fields }).length) await changes.correct.mutateAsync({ of: { id: entry.id, version }, ...sent, ...state });
-        await tie(entry.id);
-        await refresh();
+        await tie(entry.id).finally(refresh);
         return null;
       }
       const row = await client.registers.create.mutate({ projectId: project!.id, kind, ...asNew(kind, draft), tags: [] });

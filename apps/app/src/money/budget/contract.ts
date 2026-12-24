@@ -42,11 +42,13 @@ export type OnDone = (words: string, back?: Back) => void;
 export interface BudgetActs {
   did: Keep;
   addLine: (input: LineInput) => Promise<void>;
-  saveLine: (line: BudgetLine, input: LineInput) => Promise<void>;
+  /** At the version that the change was made on: the server refuses an older one, and the page is read again. */
+  saveLine: (line: Pick<BudgetLine, 'id' | 'version'>, input: LineInput) => Promise<void>;
   removeLine: (line: BudgetLine) => Promise<void>;
   /** Gives the way back. */
   addCost: (input: CostInput) => Promise<() => Promise<void>>;
-  saveCost: (cost: BudgetCost, input: CostInput) => Promise<void>;
+  /** At the version that the change was made on, as a line. */
+  saveCost: (cost: Pick<BudgetCost, 'id' | 'version'>, input: CostInput) => Promise<void>;
   removeCost: (cost: BudgetCost) => Promise<() => Promise<void>>;
   /** Nothing where no file was chosen. */
   readFile: () => Promise<FinanceRead | null>;

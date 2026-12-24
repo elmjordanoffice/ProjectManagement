@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { formatDate, interpolate, portfolioBenefitsLine, portfolioPageWords } from '@almodeer/i18n';
+import { archivedOnLine, formatDate, interpolate, portfolioBenefitsLine, portfolioPageWords } from '@almodeer/i18n';
 import { useArchiveRefresh } from '../archive/data';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
@@ -72,7 +72,7 @@ function See({ row, list: { canRestore, canDelete }, onClose, onAgain, onStep }:
     >
       <View style={{ gap: 14 }}>
         {deletion ? <Words weight="600">{interpolate(w.requested, { date: day(deletion.on), after: day(deletion.after) })}</Words> : null}
-        <Words>{interpolate(w.archivedOn, { date: day(row.archivedOn), name: row.archivedBy ?? '' })}</Words>
+        <Words>{archivedOnLine(locale, { on: row.archivedOn, by: row.archivedBy })}</Words>
         <Words>{row.keepUntil ? interpolate(w.keepUntil, { date: day(row.keepUntil) }) : w.keptUntilDeleted}</Words>
         <Words>{portfolioBenefitsLine(locale, row.benefits)}</Words>
         {canDelete && !deletion ? (

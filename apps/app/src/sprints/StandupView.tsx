@@ -7,6 +7,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Confidence } from '@almodeer/domain';
+import { inMarks } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { Face, Stone } from '../drawings/marks';
 import { useLook } from '../kit/look';
@@ -158,7 +159,7 @@ function Meanwhile({ page, words, by }: { page: Pick<Work, 'w'>; words: string |
   return (
     <Words as="note" tone="mute">
       <Words as="note" tone="ink" record="whole">
-        {`“${words}”`}
+        {inMarks(words)}
       </Words>
       {` · ${by ? w.person(w.standup.toldTo, by) : w.standup.yoursToday}`}
     </Words>
@@ -363,7 +364,7 @@ function SayRow({ page, who, item, today, sprintId, first, asks, lead = null, en
       <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
         {line ? (
           <Words as="note" tone="ink" record="whole">
-            {`“${line}”`}
+            {inMarks(line)}
           </Words>
         ) : null}
         {line ? ' · ' : ''}
