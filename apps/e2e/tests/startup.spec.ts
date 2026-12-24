@@ -280,7 +280,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(page).toHaveURL(/\/plan\/risks\?entry=/);
   await expect(heading(page, 'The testing release is planned for the wrong one of its two dates.')).toBeVisible();
   await expect(page.getByRole('main')).toContainText('Early sign');
-  await expect(page.getByRole('main')).toContainText('Owner');
+  await expect(page.getByRole('main')).toContainText(/Layla\sHaddad, owner/);
   await page.goto('/today');
   await twoLateLead(page);
   await expect(page.getByRole('main')).not.toContainText('The testing release is planned for the wrong one of its two dates');

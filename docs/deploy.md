@@ -60,7 +60,7 @@ The same on every such host:
 4. **Put the secrets** in the host's place for secrets. `docs/settings.md` has each setting and the command that makes it.
 5. **Prepare the database**, once now and again before every new version: run the image with the command `prepare`, and `DATABASE_OWNER_URL`, `DATABASE_CA_CERT`, `ALMODEER_APP_DB_PASSWORD` and `ALMODEER_AUTH_DB_PASSWORD`. It makes the two users the server works as, and the tables. Only this step needs the owner's address.
 6. **Run the server** with the command `serve`, one or more of it, with `DATABASE_URL` and `AUTH_DATABASE_URL`: the owner's address with the users `almodeer_app` and `almodeer_auth` and their two passwords. Set `ALMODEER_WORKER=0`.
-7. **Run one worker** with the command `worker` and the same settings. It reads documents and prepares reports. More than one is fine: no work is done twice. For a small copy leave the worker out, and leave `ALMODEER_WORKER` unset.
+7. **Run one worker** with the command `worker` and the same settings. It reads documents and prepares reports. More than one is fine: no work is done twice. It looks for new work every two seconds, so a file waits at most that long before it is read. For a small copy leave the worker out, and leave `ALMODEER_WORKER` unset.
 8. **Put the host's load balancer in front**, with `https://`, and set `TRUSTED_PROXIES` to the range it sits in, or `private`.
 
 What the load balancer and the host need to know:

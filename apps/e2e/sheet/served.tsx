@@ -43,7 +43,7 @@ const answered = (answers: Answers) =>
       const input = superjson.parse(String((asked?.method === 'POST' ? asked.body : searchParams.get('input')) ?? '{"json":null}'));
       const given = typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : answer;
       if (given instanceof Refused) return say(given.status, { error: superjson.serialize({ message: given.code, code: -32600, data: { code: given.code, httpStatus: given.status, path: name } }) });
-      return say(200, { result: { data: superjson.serialize(given ?? {}) } });
+      return say(200, { result: { data: superjson.serialize(given === undefined ? {} : given) } });
     },
   });
 

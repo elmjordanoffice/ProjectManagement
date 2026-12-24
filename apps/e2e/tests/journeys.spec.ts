@@ -14,8 +14,7 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(page).toHaveURL(/\/sign-in/);
   await expect(page).toHaveTitle('Sign in to Almodeer');
   await expect(page.getByRole('heading', { level: 1, name: 'Every project needs a manager' })).toBeVisible();
-  // The people of the demo organisation stand folded: they are for those who build the app.
-  await page.getByRole('button', { name: 'Development sign-in' }).click();
+  // No work account is set up here, so the people of the demo organisation are the way in, and nothing folds them away.
   await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
   await expectPage(page, 'Today');
   await expect(page).toHaveURL(/\/today/);
@@ -99,7 +98,6 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
 test('a link opened by somebody who isn’t signed in leads to its page after they are', async ({ page }) => {
   await page.goto('/plan/schedule?filter=late');
   await expect(page).toHaveURL(/\/sign-in\?next=/);
-  await page.getByRole('button', { name: 'Development sign-in' }).click();
   await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
   await expectPage(page, 'Schedule');
   await expect(page).toHaveURL(/\/plan\/schedule\?filter=late$/);
@@ -732,9 +730,10 @@ test('one number stands in the navigation, beside Today: what needs you on the p
   // The design document is late and theirs to act on, so Run's home names it first, as theirs. Their integration work waits
   // for that document and for Dana's designs, so nothing calls it late.
   await openSpace(page, 'Run');
-  const theirs = page.getByRole('main').getByRole('button', { name: /, You, due / });
+  // An earlier journey gives the day they expect it.
+  const theirs = page.getByRole('main').getByRole('button', { name: /\sYou\s·\s/ });
   await expect(theirs).toHaveCount(1);
-  await expect(theirs).toHaveAccessibleName(/^Write the solution design document, You, due 14 Feb, 60% done, 24 days late/);
+  await expect(theirs).toHaveAccessibleName(/^Write\sthe\ssolution\sdesign\sdocument\s+You\s·\s(No\snew\sdate\syet|Expected\s21\sMar)\s+24\s+days\s+late$/);
 });
 
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every sub-page is two taps from it: its tab, then its row', async ({ page }) => {

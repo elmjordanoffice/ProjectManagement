@@ -51,6 +51,7 @@ import {
   pluralise,
   raidSentence,
   risksSentence,
+  sourceLabel,
   stakeholdersSentence,
   type Locale,
   type Messages,
@@ -139,7 +140,7 @@ function linksOf(links: Links, id: string, pick: (other: Links[number]['to'], re
 
 /** Sources by clause number and task, never by quote. */
 function entrySources(m: Messages, language: Locale, e: RegisterEntryView, clauses: Record<string, string[]>): string {
-  return join(language, [...(clauses[e.id] ?? []).map((c) => interpolate(m.outgoingDoc.clause, { clause: c })), ...e.refs.map((r) => r.label)]);
+  return join(language, [...(clauses[e.id] ?? []).map((c) => interpolate(m.outgoingDoc.clause, { clause: c })), ...e.refs.map((r) => sourceLabel(language, r))]);
 }
 
 function visual(svg: SvgVisual, alt: string): SvgVisual & { alt: string } {

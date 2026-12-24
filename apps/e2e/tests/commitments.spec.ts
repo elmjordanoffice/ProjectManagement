@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, USERS, heading, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
+import { DEMO, USERS, drawn, heading, signInAs, trpc, expectPage, tile, leads, openPrivate } from './helpers';
 import { closePanel, exactly, fact, mine, openTask, panelOf, typeTheDay, unfold } from './plan-pages';
 
 /**
@@ -254,7 +254,7 @@ test('a client representative sees the commitments between their side and ours, 
   await data.getByRole('button', { name: /^(Say how sure you are|Change it)/ }).click();
   const how = page.getByRole('dialog', { name: 'How sure are you it lands by 23 May?' });
   await how.getByRole('button', { name: 'At risk', exact: true }).click();
-  await expect(how.getByText('Layla Haddad will see it beside your check-in.')).toBeVisible();
+  await expect(how.getByText(drawn('Layla Haddad will see it beside your check-in.'))).toBeVisible();
   await how.getByRole('textbox', { name: 'What would help? (optional)' }).fill(HELP);
   await how.getByRole('button', { name: 'Save as At risk' }).click();
   // What was said stands on the commitment itself, and so do the thanks.
@@ -602,12 +602,12 @@ test('every brief for the meetings ahead is listed, and briefs for earlier meeti
     const meeting = await openMeeting(page);
     const briefs = meeting.getByRole('list');
     await expect(briefs.getByRole('listitem')).toHaveCount(6);
-    await expect(briefs.getByRole('link', { name: 'Stand-up 15 March', exact: true })).toBeVisible();
+    await expect(briefs.getByRole('link', { name: drawn('Stand-up 15 March'), exact: true })).toBeVisible();
     // Those ahead come first, the nearest of them at the top, and the one that was held is last, with its day.
-    await expect(briefs.getByRole('listitem').first()).toContainText('Stand-up 11 March');
-    await expect(briefs.getByRole('listitem').last()).toContainText('Kick-off review');
+    await expect(briefs.getByRole('listitem').first()).toContainText(drawn('Stand-up 11 March'));
+    await expect(briefs.getByRole('listitem').last()).toContainText(drawn('Kick-off review'));
     await expect(briefs.getByRole('listitem').last()).toContainText('1 March');
-    await briefs.getByRole('link', { name: 'Kick-off review', exact: true }).click();
+    await briefs.getByRole('link', { name: drawn('Kick-off review'), exact: true }).click();
     await expectPage(page, 'Kick-off review');
     await deleteBrief(page);
     await expect((await openMeeting(page)).getByRole('listitem')).toHaveCount(5);

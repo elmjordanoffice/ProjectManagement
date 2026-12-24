@@ -15,6 +15,7 @@ import type { Env } from '../env';
 import type { FileStore } from '../files';
 import { log } from '../logger';
 import { signLink, verifyLink } from '../transfer/links';
+import { fromDatabase } from '../trpc';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -171,7 +172,17 @@ export function archiveRoutes({ env, db, files, session, orgHeader }: Deps) {
           await tx.execute(sql`insert into job (id, org_id, kind, subject_id, requested_by) values (app.uuidv7(), ${orgId}, 'make_thumbnail', ${id}, app.user_id())`);
         }
         return { id };
+      }).catch(async (error: unknown) => {
+        // Stored, and no row took it: the sweep takes it out of storage, unless another row uses the same file.
+        await withContext(db, ctx, (tx) => tx.execute(sql`select app.let_file_go(${stored.key})`));
+        const refused = fromDatabase(error);
+        if (!refused) throw error;
+        return { refused: refused.message };
       });
+      if ('refused' in result) {
+        if (result.refused === 'projectArchived') return refuse(c, 403, 'project_archived');
+        return refuse(c, 409, result.refused === 'alreadyReplaced' ? 'already_replaced' : result.refused);
+      }
       if ('duplicate' in result) return refuse(c, 409, 'duplicate', { documentId: result.duplicate });
       log('info', 'archive.file_add', { document: result.id, format: kind.format, bytes: bytes.byteLength });
       return c.json({ id: result.id, textState: kind.textState }, 201);

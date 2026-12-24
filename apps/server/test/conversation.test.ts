@@ -561,6 +561,17 @@ describe('files', () => {
     await c.built.worker.drain();
     expect((await c.owner.query('select status, last_error as error from job where subject_id = $1', [broken.id])).rows).toEqual([{ status: 'failed', error: 'preview.failed' }]);
     await c.talk('yousef').dropFile.mutate({ fileId: broken.id });
+    // One that can be drawn, asked for while the store of files doesn't answer, is drawn a little later.
+    const late = await uploaded('yousef', FILES.png, 'late.png');
+    const store = vi.spyOn(c.built.files, 'get').mockRejectedValueOnce(new Error('no answer'));
+    await c.built.worker.drain();
+    store.mockRestore();
+    const job = async () => (await c.owner.query('select status, last_error as error from job where subject_id = $1', [late.id])).rows[0];
+    expect(await job()).toEqual({ status: 'queued', error: 'internal' });
+    await c.owner.query('update job set run_after = now() where subject_id = $1', [late.id]);
+    await c.built.worker.drain();
+    expect(await job()).toEqual({ status: 'done', error: null });
+    await c.talk('yousef').dropFile.mutate({ fileId: late.id });
   }, 90_000);
 
   it('are taken back before they are sent, by their sender alone, and refused past 20 MB or with nothing in them', async () => {

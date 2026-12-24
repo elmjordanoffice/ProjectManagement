@@ -254,6 +254,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     is_project_manager: one('select app.is_project_manager($1) as r', [project]),
     manages_document_project: each('select app.manages_document_project($1) as r', docs),
     manages_project: one('select app.manages_project($1) as r', [project]),
+    // The names of the migration files the database has had, for the server's own check that it is ready (0166): never a row of anyone's.
+    migrations_applied: one('select * from app.migrations_applied() as name'),
     my_org_ids: one('select * from app.my_org_ids()'),
     my_party_acceptances: one('select * from app.my_party_acceptances($1)', [project]),
     my_party_commitments: one('select * from app.my_party_commitments($1)', [project]),

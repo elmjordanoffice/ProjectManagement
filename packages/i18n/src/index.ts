@@ -78,6 +78,7 @@ export * from './commitmentPageWords';
 export * from './runWords';
 export * from './decisionPageWords';
 export * from './correctionWords';
+export * from './sourceLabel';
 export * from './lessonPageWords';
 export * from './riskPageWords';
 export * from './stakeholderPageWords';
