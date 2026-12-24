@@ -1061,12 +1061,12 @@ describe('the client in agile work (section 13, decision D11)', () => {
     await app.as(U.reem.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const ask = 'Show the pharmacist’s name on the refill.';
-      const request = (await q('select app.client_request($1, $2, $3) as id', [WG.project, ask, TODAY]))[0]!.id as string;
+      const request = (await q('select app.client_request($1, $2, $3, null, null) as id', [WG.project, ask, TODAY]))[0]!.id as string;
       expect(await q('select number, request, state from app.my_requests($1)', [WG.project])).toEqual([{ number: 1, request: ask, state: 'looking' }]);
       expect(await count(q, 'select count(*) as n from change_request')).toBe(0);
       for (const id of [U.rami.id, U.lina.id, U.layla.id]) {
         await actAs(q, id);
-        await expect(q("select app.client_request($1, 'More.', $2)", [WG.project, TODAY])).rejects.toThrow(/product owner asks/);
+        await expect(q("select app.client_request($1, 'More.', $2, null, null)", [WG.project, TODAY])).rejects.toThrow(/product owner asks/);
       }
       await actAs(q, U.layla.id);
       expect((await q('select origin, from_person_id, created_by from change_request where id = $1', [request]))[0]).toEqual({ origin: 'client', from_person_id: P.reem, created_by: U.reem.id });
@@ -1091,8 +1091,8 @@ describe('the client in agile work (section 13, decision D11)', () => {
 });
 
 describe('the stand-up (section 10.1, decision D6)', () => {
-  const answer = (q: Query, person: string, line: string | null, stuck: unknown[] = [], on = TODAY) =>
-    q('select answer_id, version from app.answer_standup($1, $2, $3, $4, $5)', [S.s4, person, line, JSON.stringify(stuck), on]);
+  const answer = (q: Query, person: string, line: string | null, stuck: unknown[] = [], on = TODAY, over: number | null = null) =>
+    q('select answer_id, version from app.answer_standup($1, $2, $3, $4, $5, $6)', [S.s4, person, line, JSON.stringify(stuck), on, over]);
 
   it('the summary counts the answers still to come and never names who has not answered, for anyone who reads it', async () => {
     const summary = await app.as(U.yousef.id, DEMO.org, async (q) => (await q('select * from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]!);
@@ -1111,13 +1111,16 @@ describe('the stand-up (section 10.1, decision D6)', () => {
     await app.as(U.yousef.id, DEMO.org, async (q) => {
       await answer(q, P.dana, null);
       expect((await q('select answered, expected, still_to_come from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]).toEqual({ answered: 4, expected: 4, still_to_come: 0 });
+      expect(((await q('select answers from app.standup_summary($1, $2)', [S.s4, TODAY]))[0]!.answers as { version: number }[]).map((a) => a.version)).toEqual([1, 1, 1, 1]);
     });
   });
 
   it('a person answers their own, until the day ends; the team lead records one "as told" for someone, never over their own', async () => {
     await app.as(U.lina.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      expect((await answer(q, P.lina, 'The fix is on the old phones too.'))[0]).toEqual({ answer_id: WG.answers.lina, version: 2 });
+      expect((await answer(q, P.lina, 'The fix is on the old phones too.', [], TODAY, 1))[0]).toEqual({ answer_id: WG.answers.lina, version: 2 });
+      // Over the answer as it was before, or as though there were none: somebody else's change would be lost unseen.
+      for (const over of [1, null]) await expect(answer(q, P.lina, 'Old words.', [], TODAY, over)).rejects.toThrow(/version_conflict/);
       await expect(answer(q, P.dana, 'Dana’s day.')).rejects.toThrow(/answers their own stand-up/);
       await expect(answer(q, P.lina, null, [{ taskId: I.hours, line: 'Not mine.' }])).rejects.toThrow(/stuckNotTheirs/);
       await expect(answer(q, P.lina, null, [], '2027-03-12')).rejects.toThrow(/notASprintDay/);
@@ -1148,17 +1151,29 @@ describe('the stand-up (section 10.1, decision D6)', () => {
   it('a stuck item becomes an issue owned by the team lead: a draft from the team lead, confirmed from a manager; the stuck line is not copied', async () => {
     await app.as(U.yousef.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
-      const make = (task: string) => q("select app.stuck_to_issue($1, $2, 'Show each branch’s opening hours is held up', $3) as id", [WG.answers.sami, task, TODAY]);
+      const make = (task: string, of: string = WG.answers.sami!) => q("select app.stuck_to_issue($1, $2, 'Show each branch’s opening hours is held up', $3) as id", [of, task, TODAY]);
       await expect(make(I.approve)).rejects.toThrow(/notStuck/);
       const draft = (await make(I.hours))[0]!.id as string;
+      const dana = (await answer(q, P.dana, null, [{ taskId: I.ready, line: 'The scanner is late.' }]))[0]!.answer_id as string;
       await actAs(q, U.layla.id);
       expect((await q('select state, origin, owner_person_id, kind, title from register_entry where id = $1', [draft]))[0]).toEqual({
         state: 'draft', origin: 'team', owner_person_id: P.yousef, kind: 'issue', title: 'Show each branch’s opening hours is held up',
       });
-      const confirmed = (await make(I.hours))[0]!.id as string;
+      // Once: which stuck item became which entry is kept, for those who can make one, and nobody writes it themselves.
+      await expect(make(I.hours)).rejects.toThrow(/alreadyBecame/);
+      const kept = [{ answer_id: WG.answers.sami, task_id: I.hours, entry_id: draft }];
+      expect(await q('select answer_id, task_id, entry_id from standup_issue')).toEqual(kept);
+      await expect(q('delete from standup_issue')).rejects.toThrow(/permission denied/);
+      const confirmed = (await make(I.ready, dana))[0]!.id as string;
       expect((await q('select state, origin from register_entry where id = $1', [confirmed]))[0]).toEqual({ state: 'confirmed', origin: 'manager' });
-      expect(await q('select relation from record_link where from_id = $1 and to_id = $2', [confirmed, I.hours])).toEqual([{ relation: 'affects' }]);
+      expect(await q('select relation from record_link where from_id = $1 and to_id = $2', [confirmed, I.ready])).toEqual([{ relation: 'affects' }]);
       expect(JSON.stringify(await q('select title, description, note, fields from register_entry where id in ($1, $2)', [draft, confirmed]))).not.toContain(TEAM_WORDS.samiStuck);
+      await actAs(q, U.yousef.id);
+      expect(await count(q, 'select count(*) as n from standup_issue')).toBe(2);
+      for (const id of [U.lina.id, U.omar.id, U.reem.id, U.rami.id]) {
+        await actAs(q, id);
+        expect(await q('select * from standup_issue')).toEqual([]);
+      }
       await actAs(q, U.lina.id);
       await expect(make(I.hours)).rejects.toThrow(/only the managers and the team lead/);
     });
@@ -1281,7 +1296,7 @@ describe('how agile work joins the rest (section 17)', () => {
     const lines = (id: string) => app.as(id, DEMO.org, (q) => q('select subject_type, subject_id, action, actor_name, events from app.changes_since($1, null)', [WG.project]));
     await app.as(U.reem.id, DEMO.org, async (q) => {
       await q('select app.order_shared($1, $2)', [WG.project, [I.pay, I.ready]]);
-      await q("select app.client_request($1, 'A loyalty card.', $2)", [WG.project, TODAY]);
+      await q("select app.client_request($1, 'A loyalty card.', $2, null, null)", [WG.project, TODAY]);
       const mine = await q('select subject_type, action from app.changes_since($1, null)', [WG.project]);
       expect(mine).toEqual(expect.arrayContaining([
         { subject_type: 'backlog_share', action: 'backlog_share.share' },
@@ -1386,6 +1401,35 @@ describe('writes that meet (sections 6.2 and 7.3)', () => {
       expect(waited).toBe('waiting');
       await expect(second).rejects.toThrow(/sprintNotOpen/);
       expect((await owner.query('select count(*)::int as n from plan_task where sprint_id = $1', [s6])).rows[0].n).toBe(0);
+    } finally {
+      await other.close();
+      await owner.query('delete from sprint where id = $1', [s6]);
+    }
+  });
+
+  it('a retrospective’s note takes the sprint before checking it, so it never becomes a task in one cancelled at the same moment', async () => {
+    const s6 = agileId('sprint:6-cancelled-while-tried');
+    await app.commitAs(U.yousef.id, DEMO.org, (q) =>
+      q("insert into sprint (id, org_id, project_id, starts_on, ends_on, phase_id) values ($1, $2, $3, '2027-03-28', '2027-04-08', $4)", [s6, DEMO.org, WG.project, WG.tasks.build]),
+    );
+    const other = await Conn.open('app');
+    try {
+      let release!: () => void;
+      const held = new Promise<void>((r) => (release = r));
+      let cancelled!: () => void;
+      const didCancel = new Promise<void>((r) => (cancelled = r));
+      const first = other.commitAs(U.layla.id, DEMO.org, async (q) => {
+        await q("select app.cancel_sprint($1, $2, 'Release 2 moved.', $3)", [s6, await version(q, 'sprint', s6), TODAY]);
+        cancelled();
+        await held;
+      });
+      await didCancel;
+      const second = app.as(U.yousef.id, DEMO.org, (q) => q('select app.note_to_task($1, $2, $3, $4)', [WG.notes.tryNext, s6, P.tariq, TODAY]));
+      const waited = await Promise.race([second.then(() => 'done', () => 'done'), new Promise((r) => setTimeout(() => r('waiting'), 300))]);
+      release();
+      await first;
+      expect(waited).toBe('waiting');
+      await expect(second).rejects.toThrow(/sprintNotOpen/);
     } finally {
       await other.close();
       await owner.query('delete from sprint where id = $1', [s6]);

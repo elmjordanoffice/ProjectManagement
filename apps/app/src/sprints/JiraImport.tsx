@@ -278,6 +278,7 @@ function Preview({ step, choices, onChoices, onAnother, undecided: still }: { st
     counted(w.linksLooping, x.linksLooping),
     counted(w.parentsMissing, x.parentsMissing),
     counted(w.moreVersions, x.moreVersions),
+    ...x.delivered.map((d) => pluralise(locale, w.delivered, d.items, { release: releaseLabel(locale, p.releases.find((r) => r.id === d.releaseId)!) })),
     x.unreadableDates > 0 ? pluralise(locale, w.unreadableDates, x.unreadableDates, { example: x.unreadableExample ?? '' }) : null,
     counted(w.skipped, p.skipped),
   ].filter((words) => words !== null);

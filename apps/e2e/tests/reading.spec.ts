@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, drawn, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, tile, trpc, twoLateLead } from './helpers';
+import { DEMO, USERS, confirmFacts, drawn, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, tile, trpc, twoLateLead } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -295,4 +295,79 @@ test('when the original can’t be downloaded, the document stays open and says 
   // It can be tried again from the same place.
   await open();
   await expect(page).toHaveURL(at);
+});
+
+test('a rule says that the facts and the plan are on their way, or that they did not load, never that there is nothing to count from', async ({ page }) => {
+  test.setTimeout(120_000);
+  const DUTY = 'Provide anonymised test data for user acceptance testing';
+  await signInAs(page, USERS.layla.email, null);
+  await ensureReading(page.request);
+  // A promise is given its rule once every fact is checked.
+  type Item = { id: string; version: number; reviewStatus: string };
+  const facts = () => trpc<Item[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query');
+  const unchecked = new Set((await facts()).filter((f) => f.reviewStatus === 'proposed').map((f) => f.id));
+  await confirmFacts(page.request);
+
+  // The facts and the plan fail while the page opens; from there on each is held back, then fails, then comes.
+  const refused = ['reading.items', 'plan.get'];
+  let failing = refused;
+  let arrive = () => {};
+  let held = Promise.resolve();
+  const hold = () => (held = new Promise<void>((resolve) => (arrive = resolve)));
+  await page.route(
+    (url) => refused.some((p) => url.pathname.includes(p)),
+    async (route) => {
+      await held;
+      const response = await route.fetch();
+      const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
+      if (!procedures.some((p) => failing.includes(p))) return route.fulfill({ response });
+      const failed = (path: string) => ({ error: { json: { message: 'unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path } } } });
+      const body = (await response.json()) as unknown;
+      const json = Array.isArray(body) ? body.map((item, i) => (failing.includes(procedures[i]!) ? failed(procedures[i]!) : item)) : failed(procedures[0]!);
+      await route.fulfill({ response, json });
+    },
+  );
+  await page.goto('/plan/contract?view=dates');
+  await page.locator('#main').getByRole('button', { name: new RegExp(`^${DUTY}`) }).first().click({ timeout: 30_000 });
+  const promise = page.getByRole('dialog', { name: DUTY });
+  await expect(promise.getByRole('button', { name: 'Set the date' })).toBeVisible();
+  hold();
+  await promise.getByRole('button', { name: 'Set the date' }).click();
+  const sheet = page.getByRole('dialog', { name: `Set the date for “${DUTY}”` });
+  await expect(sheet.getByRole('textbox', { name: 'What is due' })).toHaveValue(/\S/);
+
+  const none = sheet.getByText(/No other confirmed milestone|The plan has no task/);
+  const alert = sheet.getByRole('alert').filter({ hasText: 'This didn’t load' });
+  const from = (kind: string) => sheet.getByRole('button', { name: kind, exact: true }).click();
+  await from('A date in the contract');
+  await expect(sheet.getByRole('img', { name: 'Loading' }).first()).toBeVisible();
+  await expect(none).toHaveCount(0);
+  await from('A plan task starts');
+  await expect(sheet.getByRole('img', { name: 'Loading' }).first()).toBeVisible();
+  await expect(none).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: /^The plan task/ })).toHaveCount(0);
+
+  // Neither came: each says so where it is chosen from.
+  arrive();
+  await expect(alert).toBeVisible({ timeout: 20_000 });
+  await expect(none).toHaveCount(0);
+  await from('A date in the contract');
+  await expect(alert).toBeVisible({ timeout: 20_000 });
+  await expect(none).toHaveCount(0);
+
+  // Asked for again, they are there to choose from.
+  failing = [];
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await expect(sheet.getByRole('button', { name: /^The contract date/ })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  await from('A plan task starts');
+  await alert.getByRole('button', { name: 'Try again' }).click();
+  await sheet.getByRole('button', { name: /^The plan task/ }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Release for user acceptance testing' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // The facts wait to be checked again, as the journeys that follow find them.
+  for (const f of (await facts()).filter((x) => unchecked.has(x.id))) await trpc(page.request, 'reading.review', { action: 'reopen', itemId: f.id, version: f.version }, 'mutation');
+  expect((await facts()).filter((f) => f.reviewStatus === 'proposed')).toHaveLength(unchecked.size);
 });

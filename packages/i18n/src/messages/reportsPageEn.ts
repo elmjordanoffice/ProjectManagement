@@ -111,9 +111,7 @@ export const reportsPageEn = {
     by: 'Kept by {name}',
   },
   reader: {
-    latest: 'The latest one',
     earlier: 'Earlier ones',
-    noEarlier: 'There are no earlier ones.',
     empty: 'The project’s reports come here once they have been sent to you.',
   },
   groups: { out: 'What went out, and what comes', time: 'When you have time' },

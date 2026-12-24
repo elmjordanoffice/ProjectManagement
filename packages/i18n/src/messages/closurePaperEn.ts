@@ -102,7 +102,7 @@ export const closurePaperEn = {
     dropped: plural({ one: 'One line that no record bears out was left out.', other: '{count} lines that no record bears out were left out.' }),
     writing: 'Deputy is writing the opening words.',
     failed: 'Deputy couldn’t write them. The words it had stay.',
-    off: 'Deputy is off.',
+    off: 'Deputy isn’t set up here.',
     change: 'Change it',
     write: 'Have Deputy write it',
     again: 'Write it again',

@@ -50,6 +50,8 @@ export default {
   /** What the contract gives for the four is still on its way, or didn't come: nothing stands where it can be confirmed. */
   asking: page({ 'contract.propose': undefined }),
   notAsked: page({ 'contract.propose': new Refused('INTERNAL_SERVER_ERROR', 500) }),
+  /** The dates that it writes didn't come: the page says so, and stands. */
+  notWritten: page({ 'reading.state': noneRead, 'reading.written': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   /** Nobody to read with: its dates are gone through by hand. */
   noReader: page({ 'reading.state': { ...noneRead, ai: noDeputy } }),
   /** Some of them were kept, and nobody has looked for what the contract leaves out. */

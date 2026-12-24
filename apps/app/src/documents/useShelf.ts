@@ -15,6 +15,7 @@ import { useTRPC } from '../lib/trpc';
 import { useManages } from '../living/data';
 import { useDocuments, useReadingState } from '../screens/hooks';
 import { useSession } from '../state/session';
+import { lostOf } from '../ui/untilHere';
 import { changeCode, heldOf, plainCover, type FirstWords, type Held } from './held';
 
 export type MissingFile = AppRouterOutputs['contractPage']['missing'][number];
@@ -76,13 +77,14 @@ export function useShelf() {
   const check = useArchiveCheck();
   const packs = useClosureList();
 
+  // While a project closes, what the archive still lacks decides what the page asks for.
+  const lacks = closing && manages;
   // A cover that isn't here yet leaves the page's shape as it is; only the files themselves are waited for.
-  const main = [items, documents, covers, ...(manages ? [missing, state] : [])] as const;
+  const main = [items, documents, covers, ...(manages ? [missing, state] : []), ...(lacks ? [check, packs] : [])] as const;
   const failed = main.find((q) => q.isError && !q.data);
   const data = useMemo<Shelved | null>(() => {
     if (!items.data || !documents.data || !covers.data || (manages && (!missing.data || !state.data))) return null;
-    // While a project closes, what the archive still lacks decides what the page asks for.
-    if (closing && manages && check.isPending) return null;
+    if (lacks && (!check.data || !packs.data)) return null;
     const words = covers.data.covers as Record<string, FirstWords | undefined>;
     const files = items.data.items.map((i) => heldOf(locale, m, i, words[i.id]));
     const sourceOf = new Map(documents.data.map((d) => [d.id, d]));
@@ -92,7 +94,7 @@ export function useShelf() {
     const running = state.data?.run?.status === 'queued' || state.data?.run?.status === 'running';
     const waiting = documents.data.some((d) => d.status === 'uploaded' || d.status === 'parsing');
     const unread = sources.filter(({ of }) => of.status === 'parsed' && of.access === 'content' && !of.readOn).map(({ file }) => file);
-    const gap = closing && manages ? check.data?.lines.find((l) => l.check === 'signed_copy_missing' && l.state === 'gap')?.items[0] : undefined;
+    const gap = lacks ? check.data?.lines.find((l) => l.check === 'signed_copy_missing' && l.state === 'gap')?.items[0] : undefined;
     const unsigned = gap ? files.find((f) => f.id === gap.id) : undefined;
     const named = missing.data ?? [];
     const toRead = running || waiting ? [] : unread;
@@ -137,10 +139,10 @@ export function useShelf() {
         return readingOf(locale, { status: d.status, shared: d.access === 'content', reading: manages ? { now: running, read: !!d.readOn, toCheck: Math.max(0, d.facts.total - d.facts.confirmed), confirmed: d.facts.confirmed } : null })?.words ?? null;
       },
       read: manages && facts.total ? { toCheck: counts?.proposed ?? 0, confirmed: facts.confirmed, toSettle: questions.data?.questions.length ?? 0 } : null,
-      before: closing && manages && check.data ? { met: check.data.summary.met, total: check.data.summary.total, pack: pack ? { id: pack.id, files: pack.items } : null } : null,
+      before: lacks && check.data ? { met: check.data.summary.met, total: check.data.summary.total, pack: pack ? { id: pack.id, files: pack.items } : null } : null,
       person: signer ? { name: signer.person?.name ?? '', client: signer.partyName ?? '' } : null,
     };
-  }, [items.data, documents.data, covers.data, pictures.data, missing.data, questions.data, state.data, check.data, check.isPending, packs.data, manages, archived, closing, locale, m]);
+  }, [items.data, documents.data, covers.data, pictures.data, missing.data, questions.data, state.data, check.data, packs.data, manages, archived, closing, lacks, locale, m]);
 
-  return { manages, data, failed: failed ? { error: failed.error, retry: () => main.forEach((q) => void (q.isError && q.refetch())) } : null };
+  return { manages, data, lost: lostOf(questions), failed: failed ? { error: failed.error, retry: () => main.forEach((q) => void (q.isError && q.refetch())) } : null };
 }

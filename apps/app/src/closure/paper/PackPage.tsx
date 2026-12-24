@@ -24,6 +24,7 @@ import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { REPORTS_PAGE } from '../../reports/page/hrefs';
 import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';
+import { lostOf } from '../../ui/untilHere';
 import { useClosureList, usePack, usePackOffers, type ManagerPack, type SharedPack } from '../data';
 import { ItemChanged, usePackRefusal } from '../refusals';
 import { Answering, type Choice } from './Answering';
@@ -211,6 +212,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
     steps,
     settling,
     offers: offers.data?.offers ?? null,
+    offersLost: lostOf(offers),
     onWords: () => setOpen({ is: 'words' }),
     onAdd: () => setOpen({ is: 'add' }),
     onBy: () => setOpen({ is: 'by' }),
@@ -239,6 +241,8 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
     land(`note:${key}`);
   };
   const rest = offers.data?.offers.filter((o) => !o.picked).length ?? 0;
+  // While what could go with it isn't here, there is something to add for all anyone knows; the panel for it says how that stands.
+  const some = rest > 0 || (edits && !offers.data);
   const empty = pack.sheet.items.length === 0;
   const approve = () =>
     steps.approve.mutate(pack.flagged.length > 0, {
@@ -247,7 +251,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
         land('link');
       },
     });
-  const go = <Approve pack={pack} steps={steps} settling={settling} manager={manager} first={!empty ? null : rest ? { words: words.menu.add, to: { onPress: () => setOpen({ is: 'add' }) } } : { words: words.empty.documents, to: { href: '/plan/documents' } }} onSettle={settle} onApprove={approve} />;
+  const go = <Approve pack={pack} steps={steps} settling={settling} manager={manager} first={!empty ? null : some ? { words: words.menu.add, to: { onPress: () => setOpen({ is: 'add' }) } } : { words: words.empty.documents, to: { href: '/plan/documents' } }} onSettle={settle} onApprove={approve} />;
   const menuOf: PackSheetProps['menuOf'] = (part, heading) => {
     const lines = part === 'payments' ? partOf(pack.sheet.payments).shown : part === 'open' ? partOf(pack.sheet.open).shown : [];
     const label = interpolate(words.menu.more, { part: heading });

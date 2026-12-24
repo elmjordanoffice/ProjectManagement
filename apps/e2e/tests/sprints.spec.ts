@@ -389,10 +389,44 @@ test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 
   await expect(how.getByText(spaced('Done per sprint: 16 points.'))).toBeVisible();
   await how.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Refill ordering', exact: true })).toBeVisible();
+  // Nothing is delivered before the contract's review rules are there: while they are on their way it says so, and a failure too, with a way to ask again.
+  const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
+  const mark = deliver.getByRole('button', { name: 'Mark Release 1 delivered', exact: true });
+  const waits = async (why: string) => {
+    await expect(mark).toHaveAccessibleDescription(spaced(why));
+    await expect(mark).toHaveAttribute('aria-disabled', 'true');
+    await expect(deliver.getByText('Nobody is owed this milestone', { exact: false })).toHaveCount(0);
+  };
+  let fail = () => {};
+  const held = new Promise<void>((done) => (fail = done));
+  const RULES = /\/trpc\/[^?]*releases\.deliverSheet/;
+  await page.route(RULES, async (route) => {
+    await held;
+    await route.fulfill({ status: 503, json: { error: 'unavailable' } });
+  });
   // With work left in it, delivering is an outlined button, and its panel says how many items are not finished and how many wait for the product owner, never their sum.
   await page.getByRole('main').getByRole('button', { name: 'Mark Release 1 delivered', exact: true }).click();
-  const deliver = page.getByRole('dialog', { name: 'Mark Release 1 delivered' });
   await expect(deliver.getByText(/^\d+\sitems are not finished and \d+\swait for the product owner\.$/)).toBeVisible();
+  await waits('The contract’s review rules are on their way.');
+  fail();
+  const again = deliver.getByRole('alert').getByRole('button', { name: 'Try again', exact: true });
+  await expect(again).toBeVisible({ timeout: 20_000 });
+  await waits('It waits for the contract’s review rules, which didn’t load.');
+  // Where the contract gives a rule, none is chosen beforehand: the person picks one, or no review.
+  await page.unroute(RULES);
+  await page.route(RULES, async (route) => {
+    const response = await route.fetch();
+    const [sheet] = (await response.json()) as [{ result: { data: { json: { rules: { id: string; label: string }[] } } } }];
+    sheet.result.data.json.rules = [{ id: '00000000-0000-7000-8000-000000000005', label: '5 working days' }];
+    await route.fulfill({ response, json: [sheet] });
+  });
+  await again.click();
+  const review = deliver.getByRole('radiogroup', { name: 'How long may they review it?' });
+  await expect(review.getByRole('radio')).toHaveCount(2);
+  await expect(review.getByRole('radio', { checked: true })).toHaveCount(0);
+  await waits('Choose how long they may review it, or no review period.');
+  await review.getByRole('radio', { name: 'No review period', exact: true }).click();
+  await expect(mark).not.toHaveAttribute('aria-disabled', 'true');
   await deliver.getByRole('button', { name: 'Close', exact: true }).click();
   await page.context().close();
   // On a phone it is a labelled button on the page, never an icon alone in the navigation bar.

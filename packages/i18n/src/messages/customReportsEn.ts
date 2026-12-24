@@ -13,7 +13,7 @@ export const customReportsEn = {
   title: 'A report of your own',
   intro: 'Every figure is counted from the project’s records.',
   introReader: 'Reports that the project’s managers kept. Each shows what you may read.',
-  notYours: 'These reports are for our side of the project.',
+  notYours: 'Only the project’s managers, its team and its sponsor read these reports.',
   ask: {
     title: 'Ask in your own words',
     label: 'Ask in words',
@@ -25,7 +25,7 @@ export const customReportsEn = {
     working: 'Deputy is reading your question…',
     failed: 'Deputy couldn’t turn this question into a report. Choose what it counts instead.',
     choose: 'Choose what it counts',
-    deputyOff: 'Deputy is off in this project.',
+    deputyOff: 'Deputy isn’t set up here.',
   },
   form: {
     title: 'What the report counts',

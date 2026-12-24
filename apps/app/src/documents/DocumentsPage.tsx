@@ -3,7 +3,7 @@
  * themselves, and under it every other file on its shelf. A brief, for everyone on the project; each reads what is shared
  * with them. The managers add files here, have them read, and take them all with them.
  */
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type TextInput } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
@@ -44,18 +44,18 @@ export default function DocumentsPage({ list = false }: { list?: boolean }) {
   const { m } = useLook();
   const name = m.nav.documents;
   useInFrame({ name, back: { words: m.nav.spaces.plan, href: '/plan' } });
-  const { manages, data, failed } = useShelf();
+  const { manages, data, lost, failed } = useShelf();
   if (failed) return <Brief name={name} top={<NotLoaded error={failed.error} onRetry={failed.retry} />} />;
   if (!data) return <Brief name={name} top={<Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 330 }, { kind: 'button' }]} />} />;
   return (
     <ClauseSources>
-      <Kept name={name} data={data} manages={manages && !data.archived} sees={manages} list={list} />
+      <Kept name={name} data={data} lost={lost} manages={manages && !data.archived} sees={manages} list={list} />
     </ClauseSources>
   );
 }
 
-/** `manages`: they can change something here. `sees`: they are told what is missing and what was read. */
-function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved; manages: boolean; sees: boolean; list: boolean }) {
+/** `manages`: they can change something here. `sees`: they are told what is missing and what was read. `lost`: the points to settle didn't come. */
+function Kept({ name, data, lost, manages, sees, list }: { name: string; data: Shelved; lost: ReactNode; manages: boolean; sees: boolean; list: boolean }) {
   const { locale, layout } = useLook();
   const w = documentsPageWords(locale);
   const phone = layout === 'phone';
@@ -85,7 +85,7 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
     return { onPress: () => (manages ? setOpen({ is: 'keep', file: f }) : task.open(taskId)) };
   };
 
-  const panel = open?.is === 'add' ? <AddPanel adding={open.adding} first={open.first ?? null} parties={data.parties} tags={data.tags} hasContract={hasContract} onAdded={(a) => (setAdded(a), shut())} onClose={shut} /> : null;
+  const panel = open?.is === 'add' ? <AddPanel adding={open.adding} first={open.first ?? null} parties={data.parties} tags={data.tags} hasContract={hasContract} deputy={data.canRead} onAdded={(a) => (setAdded(a), shut())} onClose={shut} /> : null;
 
   if (asks.is === 'none') {
     return (
@@ -117,6 +117,7 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
             ...(facts.confirmed ? [{ count: facts.confirmed, words: pluralise(locale, w.read.confirmed, facts.confirmed), open: { href: '/plan/documents/review' } }] : []),
             ...(facts.toSettle ? [{ count: facts.toSettle, words: pluralise(locale, w.read.settle, facts.toSettle), open: { href: '/plan/contract' } }] : []),
           ].slice(0, 3),
+          lost,
         }
       : null;
   // What an archived project holds can still be taken out of it whole.

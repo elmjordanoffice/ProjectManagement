@@ -154,6 +154,8 @@ export const planPageEn = {
     write: 'It isn’t written yet. {plan} starts from the facts you confirmed, and you approve it.',
     /** While no fact is confirmed, before what comes first (`plansPageEn.line.first`). */
     from: 'It isn’t written yet. {plan} is written from the contract’s facts.',
+    /** One of the four that are kept in a register. */
+    empty: 'It isn’t written yet. It is written from its register, where nothing is confirmed so far.',
     wait: 'You read it here once {name} approves it.',
     waitAnyone: 'You read it here once the project manager approves it.',
     register: 'It is kept live in its register, where you see the entries you own or are named in.',

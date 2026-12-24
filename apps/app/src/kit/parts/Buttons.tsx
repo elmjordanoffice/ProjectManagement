@@ -196,9 +196,15 @@ export function Acts({ centred = false, close = false, children }: { centred?: b
   );
 }
 
+/**
+ * What stands between a row and its link, or between the row and a button at its end: it holds nothing of its own up, so the
+ * link's whole-row target covers all of it and what is pressed by itself in the row stands above that.
+ */
+export const LEVEL = [{ position: 'static' as const }, web({ zIndex: 'auto' })];
+
 /** An action at the end of a row, whose words end where the row does, however short they are. */
 export const AtEnd = ({ children }: { children: ReactNode }) => (
-  <View style={{ alignItems: 'flex-end', maxWidth: '100%' }}>
+  <View style={[LEVEL, { alignItems: 'flex-end', maxWidth: '100%' }]}>
     <Beside.Provider value="end">{children}</Beside.Provider>
   </View>
 );

@@ -226,6 +226,7 @@ export const scopePageAr: typeof scopePageEn = {
     from: 'خلال {days} من يوم وروده',
     fromToday: 'خلال {days} من اليوم',
     noRule: 'لا يحدد العقد مدة للرد.',
+    noDay: 'لم يُحدَّد له يوم بعد.',
     set: 'تحديد يوم',
     setTitle: 'آخر يوم للرد',
     keep: 'اعتماد هذا اليوم',

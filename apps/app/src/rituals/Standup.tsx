@@ -16,6 +16,7 @@ import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, ErrorState, Sheet, Skeleton, Switch, Text, TextField, useToast } from '../ui';
 import { ConfidenceChips } from '../commitments/CheckIn';
+import { NOTHING_SAID, saidMeanwhile, whyOf, withTyped, type SaidToday } from './answer';
 import { ritualsErrorText, useProjectId, useRefreshRituals, type StandupCardView, type StandupSummaryView, type StandupTeamView } from './data';
 
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
@@ -46,7 +47,8 @@ function AnswerForm({
   sprintId: string | null;
   person: { id: string; recordedFor: boolean };
   items: readonly AnswerItem[];
-  initial: { todayLine: string | null; stuck: readonly { taskId: string; line: string }[] } | null;
+  /** The answer as it is now, which this one is saved over; null when there is none yet. */
+  initial: SaidToday | null;
   levels: boolean;
   onSaved: (stuck: number, lead: string | null) => void;
 }) {
@@ -58,8 +60,12 @@ function AnswerForm({
   const w = t.m.agile.standup;
   const r = t.m.rituals.standup;
   const [chosen, setChosen] = useState<Record<string, Confidence | null>>(Object.fromEntries(items.map((i) => [i.id, i.confidence])));
-  const [stuck, setStuck] = useState<Record<string, string | null>>(Object.fromEntries((initial?.stuck ?? []).map((s) => [s.taskId, s.line])));
-  const [line, setLine] = useState(initial?.todayLine ?? '');
+  const now = initial ?? NOTHING_SAID;
+  /** The answer as it stood when the form opened, and what was typed since; a field nobody touched follows the answer. */
+  const [before] = useState(now);
+  const [stuck, setStuck] = useState<Record<string, string | null>>({});
+  const [line, setLine] = useState<string | null>(null);
+  const whyNow = (taskId: string) => (stuck[taskId] === undefined ? whyOf(now, taskId) : stuck[taskId]);
   const open = items.filter((i) => !i.done);
   const level = useMutation({
     mutationFn: (v: { taskId: string; confidence: Confidence }) => client.commitments.checkIn.mutate({ projectId, taskId: v.taskId, personId: person.id, confidence: v.confidence }),
@@ -67,20 +73,23 @@ function AnswerForm({
     onError: (e) => toast.error(ritualsErrorText(t.m, e)),
   });
   const save = useMutation({
-    mutationFn: () =>
-      client.standup.answer.mutate({
-        projectId,
-        sprintId,
-        personId: person.recordedFor ? person.id : null,
-        todayLine: line.trim() || null,
-        stuck: Object.entries(stuck).flatMap(([taskId, l]) => (l !== null && l.trim() ? [{ taskId, line: l.trim() }] : [])),
-      }),
+    mutationFn: () => {
+      const answer = withTyped(now, { line, stuck });
+      return client.standup.answer.mutate({ projectId, sprintId, personId: person.recordedFor ? person.id : null, todayLine: answer.todayLine, stuck: [...answer.stuck], version: answer.version });
+    },
     onSuccess: async (d) => {
       await refresh();
       onSaved(d.stuck, d.teamLead);
     },
     onError: (e) => toast.error(ritualsErrorText(t.m, e)),
   });
+  /** What somebody else wrote in a field meanwhile, under what is being typed over it. */
+  const meanwhile = (words: string | null) =>
+    words ? (
+      <Text variant="footnote" tone="muted" autoDirection>
+        {interpolate(r.stuckWhy, { line: words })}
+      </Text>
+    ) : null;
   return (
     <View style={{ gap: space[4] }}>
       {open.length === 0 ? (
@@ -94,14 +103,16 @@ function AnswerForm({
               {i.name}
             </Text>
             {levels ? <ConfidenceChips value={chosen[i.id] ?? null} label={interpolate(r.item, { item: own(t.locale, i.name) })} disabled={level.isPending} onPick={(c) => level.mutate({ taskId: i.id, confidence: c })} /> : null}
-            <Switch label={w.stuck} value={stuck[i.id] !== undefined && stuck[i.id] !== null} onChange={(on) => setStuck((s) => ({ ...s, [i.id]: on ? (s[i.id] ?? '') : null }))} row />
-            {stuck[i.id] !== undefined && stuck[i.id] !== null ? (
-              <TextField label={interpolate(r.stuckLine, { item: quoted(t.locale, i.name) })} value={stuck[i.id] ?? ''} onChangeText={(v) => setStuck((s) => ({ ...s, [i.id]: v }))} maxLength={500} multiline />
+            <Switch label={w.stuck} value={whyNow(i.id) !== null} onChange={(on) => setStuck((s) => ({ ...s, [i.id]: on ? (s[i.id] ?? '') : null }))} row />
+            {whyNow(i.id) !== null ? (
+              <TextField label={interpolate(r.stuckLine, { item: quoted(t.locale, i.name) })} value={whyNow(i.id) ?? ''} onChangeText={(v) => setStuck((s) => ({ ...s, [i.id]: v }))} maxLength={500} multiline />
             ) : null}
+            {meanwhile(saidMeanwhile(whyOf(now, i.id), whyOf(before, i.id), stuck[i.id] === null ? '' : (stuck[i.id] ?? null)))}
           </View>
         ))
       )}
-      <TextField label={w.today} value={line} onChangeText={setLine} maxLength={280} />
+      <TextField label={w.today} value={line ?? now.todayLine ?? ''} onChangeText={setLine} maxLength={280} />
+      {meanwhile(saidMeanwhile(now.todayLine, before.todayLine, line))}
       <View style={{ alignItems: t.layout === 'phone' ? 'stretch' : 'flex-start' }}>
         <Button label={w.save} variant="secondary" block={t.layout === 'phone'} loading={save.isPending} onPress={() => save.mutate()} />
       </View>

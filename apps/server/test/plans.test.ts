@@ -64,6 +64,15 @@ describe('drafting the plan set', () => {
     expect((await api('layla').plans.list.query({ projectId: P })).visible && (await api('layla').plans.list.query({ projectId: P }))).toMatchObject({ factCount: 4 });
   });
 
+  it('opening a plan whose register has nothing confirmed writes none, so nothing waits to be checked or approved', async () => {
+    for (const kind of ['stakeholders', 'risks', 'communication'] as const) expect(await plan('layla', kind)).toMatchObject({ version: null, versions: [], fromRegister: true });
+    // The matrix has the contract's deliverable in it already, so opening it draws it up.
+    expect(await plan('layla', 'responsibilities')).toMatchObject({ version: { status: 'draft', composed: true, summary: { filled: 1 } } });
+    const list = await api('layla').plans.list.query({ projectId: P });
+    if (!list.visible) throw new Error('hidden');
+    expect(list.plans.filter((p) => p.fromRegister).map((p) => [p.kind, p.status])).toEqual([['stakeholders', 'none'], ['responsibilities', 'draft'], ['risks', 'none'], ['communication', 'none']]);
+  });
+
   it('without Deputy, every plan still gets the sections that come from the facts, the team and the Project plan', async () => {
     deputyOff();
     const result = await api('hana').plans.draft.mutate({ projectId: P, kinds: [...PLAN_KINDS], language: 'en' });
