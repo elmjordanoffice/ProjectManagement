@@ -1,0 +1,51 @@
+/** What the demo's server said of the project's reports on 10 March 2027: before any was written, with the ones that wait, and after the client's was given to its two readers. */
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import captured from '../answers/reports.json';
+import type { Answers } from '../served';
+import { around } from './outgoing';
+
+export type List = AppRouterOutputs['reports']['list'];
+export type ListedReport = List['reports'][number];
+export type Rule = List['rules'][number];
+type Lists = { drafts: List; scheduled: List | null; sent: List };
+export type ReportPage = AppRouterOutputs['reports']['get'];
+export type Managed = Extract<ReportPage, { view: 'manager' }>;
+export type Shared = Extract<ReportPage, { view: 'shared' }>;
+export type Both<P> = Record<'en' | 'ar', P>;
+
+const all = captured as unknown as {
+  offer: AppRouterOutputs['reports']['offer'];
+  items: AppRouterOutputs['communication']['items'];
+  rules: AppRouterOutputs['reports']['rules'];
+  rulesNone: AppRouterOutputs['reports']['rules'];
+  lists: Record<'waiting' | 'approved' | 'sent' | 'scheduled' | 'salma' | 'omar', Lists>;
+  pages: Record<'draft' | 'approved' | 'sent' | 'monthly' | 'weekly' | 'steering' | 'sponsor' | 'closure', Both<Managed>> & Record<'salma' | 'omar', Both<Shared>>;
+  live: Both<AppRouterOutputs['reports']['live']>;
+  open: AppRouterOutputs['liveLink']['open'];
+  links: Record<'none' | 'live', AppRouterOutputs['reportDelivery']['links']>;
+  send: AppRouterOutputs['reportDelivery']['sendOptions'];
+  export: AppRouterOutputs['reportDelivery']['exportOptions'];
+  questions: AppRouterOutputs['matters']['questions'];
+};
+export const { lists, pages, live, open, links, rules, rulesNone, questions } = all;
+
+export const project: Answers = {
+  ...around,
+  'reports.reach': { offered: true, manages: true },
+  'reports.offer': all.offer,
+  'communication.items': all.items,
+  'matters.questions': questions,
+  'customReports.saved': { canManage: true, reports: [] },
+  'reportDelivery.sendOptions': all.send,
+  'reportDelivery.exportOptions': all.export,
+  'reportDelivery.links': links.none,
+};
+/** Someone else on the project. */
+export const as = (over: Partial<AppRouterOutputs['projects']['list'][number]>): Answers => ({ 'projects.list': (around['projects.list'] as AppRouterOutputs['projects']['list']).map((p) => ({ ...p, ...over })) });
+/** The lists of the page, as each view asks them. */
+export const listed = (of: Lists, over: { waiting?: readonly ListedReport[]; sent?: readonly ListedReport[]; rules?: readonly Rule[]; others?: List['others'] } = {}): Answers => ({
+  'reports.list': ({ view }: { view: 'drafts' | 'sent' }) => {
+    const answer = of[view];
+    return view === 'drafts' ? { ...answer, reports: over.waiting ?? answer.reports, rules: over.rules ?? answer.rules } : { ...answer, reports: over.sent ?? answer.reports, others: over.others ?? answer.others };
+  },
+});

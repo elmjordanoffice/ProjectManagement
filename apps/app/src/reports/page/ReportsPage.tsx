@@ -1,0 +1,47 @@
+/**
+ * The project's reports as a page of tiles (docs/design-system.md section 15): which report comes next, for whom and by which
+ * day, and what still needs the manager; then what has gone out; then a report of one's own. Whoever a report was sent to
+ * finds the ones sent to them. Nothing goes out until the project manager approves it.
+ */
+import { useState } from 'react';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../../kit';
+import { useManages } from '../../living/data';
+import { useReportsList } from '../data';
+import { CUSTOM_PAGE } from './hrefs';
+import { ListOfReports } from './ListOfReports';
+import { NewReport } from './NewReport';
+import { ReportsView } from './ReportsView';
+import { ToYou } from './ToYou';
+
+export function ReportsPage() {
+  const { m } = useLook();
+  const manages = useManages();
+  const router = useRouter();
+  const params = useLocalSearchParams<{ view?: string; new?: string }>();
+  const name = m.reports.page.title;
+  useTilesInFrame({ name, back: { words: m.nav.spaces.report, href: '/report' } });
+  const drafts = useReportsList('drafts', manages);
+  const sent = useReportsList('sent');
+  const [making, setMaking] = useState(params.new === '1');
+  if (params.view === 'custom') return <Redirect href={CUSTOM_PAGE} />;
+  const failed = drafts.error ?? sent.error;
+  if (!sent.data || (manages && !drafts.data))
+    return (
+      <TilePage head={<PageHead title={name} />}>
+        <Tile size="full" name={failed ? undefined : name}>
+          {failed ? <NotLoaded error={failed} onRetry={() => void Promise.all([sent.refetch(), manages ? drafts.refetch() : null])} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 3 }]} />}
+        </Tile>
+      </TilePage>
+    );
+  const shown = params.view === 'drafts' || params.view === 'sent' || params.view === 'others' ? params.view : null;
+  const show = (view: typeof shown) => router.setParams({ view: view ?? undefined });
+  const of = { today: sent.data.today, waiting: drafts.data?.reports ?? [], sent: sent.data.reports, rules: drafts.data?.rules ?? [] };
+  return (
+    <>
+      {manages ? <ReportsView of={of} others={sent.data.others} onNew={() => setMaking(true)} /> : <ToYou of={of} others={sent.data.others} />}
+      <ListOfReports open={shown} of={of} others={sent.data.others} onClose={() => show(null)} />
+      {making ? <NewReport today={of.today} onClose={() => (setMaking(false), router.setParams({ new: undefined }))} /> : null}
+    </>
+  );
+}

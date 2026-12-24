@@ -91,18 +91,18 @@ export function ReaderFields({ form: { of, put }, parties }: { form: KeptForm; p
   );
 }
 
-/** Things that can each be on, a line between them. */
-export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id: string; words: string; record?: boolean; on: boolean }[]; onFlip: (id: string) => void }) {
+/** Things that can each be on, a line between them. `off`: no more can be chosen now. */
+export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id: string; words: string; record?: boolean; on: boolean; off?: boolean }[]; onFlip: (id: string) => void }) {
   const { c, scale } = useLook();
   const size = 22 * Math.min(scale, 1.3);
   return (
     <View role="group" aria-label={label}>
-      {of.map(({ id, words, record = false, on }, i) => (
+      {of.map(({ id, words, record = false, on, off = false }, i) => (
         <View key={id} style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
-          <Target to={{ onPress: () => onFlip(id) }} role="checkbox" aria-checked={on} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 }}>
+          <Target to={{ onPress: () => (off ? undefined : onFlip(id)) }} role="checkbox" aria-checked={on} aria-disabled={off || undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 }}>
             <View style={[{ width: size, height: size, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }, on ? { backgroundColor: c.ink } : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}</View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Words weight="500" record={record}>
+              <Words weight="500" record={record} tone={off ? 'mute' : 'ink'}>
                 {words}
               </Words>
             </View>

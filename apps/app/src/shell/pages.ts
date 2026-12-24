@@ -85,7 +85,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/report/stages/archive': { code: () => import('../../app/(app)/report/stages/archive') },
   '/report/stages/closure': { code: () => import('../../app/(app)/report/stages/closure/index') },
   '/report/stages/closure/[id]': { code: () => import('../../app/(app)/report/stages/closure/[id]') },
-  '/report/reports': { code: () => import('../../app/(app)/report/reports/index'), asks: (t, { projectId }) => [t.reports.list.queryOptions({ projectId, view: 'sent' })] },
+  '/report/reports': { code: () => import('../../app/(app)/report/reports/index'), asks: (t, reader) => [...(manages(reader) ? [t.reports.list.queryOptions({ projectId: reader.projectId, view: 'drafts' })] : []), t.reports.list.queryOptions({ projectId: reader.projectId, view: 'sent' })] },
   '/report/reports/custom': { code: () => import('../../app/(app)/report/reports/custom/index') },
   '/report/reports/custom/[id]': { code: () => import('../../app/(app)/report/reports/custom/[id]') },
   '/report/reports/[id]': { code: () => import('../../app/(app)/report/reports/[id]') },
