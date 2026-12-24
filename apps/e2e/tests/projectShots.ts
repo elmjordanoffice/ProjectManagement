@@ -1,12 +1,14 @@
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { newProjectPageWords } from '@almodeer/i18n';
-import { setLook, trpc } from './helpers';
+import { approachName, newProjectPageWords, organisationPageWords, settingsPageWords, type Messages } from '@almodeer/i18n';
+import { setLook, trpc, whole } from './helpers';
 import { choose, makeProject } from './new-projects';
+import { localeOf, toTop, wordsOf } from './shot-page';
 
 /**
  * The screenshot matrix's shots of step 3f-a's new projects (docs/delivery-and-agile.md sections 4, 5
- * and 4.7): a new project's three steps, Today's card with Deputy's suggested approach, How
- * the work runs in Project settings, and the Organisation area's four pages. The suggestion is the
+ * and 4.7): a new project's three steps, the project's settings with Deputy's suggested
+ * approach and once one is chosen, and the Organisation area's pages; its projects are the portfolio, which has shots of
+ * its own (portfolioShots.ts). The suggestion is the
  * HAND-WRITTEN answer of fixtures/wadi-ghaim-reading.ts, about the fictional Wadi Ghaim contract.
  */
 export interface ProjectShot {
@@ -46,7 +48,7 @@ const mixedProject = (request: APIRequestContext) =>
 
 /** A new project at one of its steps, with what the steps before it need filled in. */
 async function startAt(page: Page, ar: boolean, step: 'start' | 'about' | 'people') {
-  const w = newProjectPageWords(ar ? 'ar' : 'en');
+  const w = newProjectPageWords(localeOf(ar));
   await expect(page.getByRole('button', { name: w.contract.choose })).toBeVisible();
   if (step === 'start') return;
   await page.getByRole('button', { name: w.contract.blank }).click();
@@ -62,16 +64,26 @@ async function startAt(page: Page, ar: boolean, step: 'start' | 'about' | 'peopl
   await expect(person).toHaveCount(0);
 }
 
-/** An Organisation page as Maha Qasim, the admin, once its sentence or form has arrived. */
-const organisation = (name: string, path: string, ready: string): ProjectShot => ({
-  name,
+/** An Organisation page as Maha Qasim, an owner of the organisation, once it holds what it lists. */
+const organisation = (page: 'members' | 'templates' | 'settings', shows: (w: ReturnType<typeof organisationPageWords>, m: Messages) => readonly string[]): ProjectShot => ({
+  name: `organisation-${page}`,
   signedIn: true,
   as: 'maha',
-  path,
-  ready: async (p) => {
-    await expect(p.getByTestId(ready)).toBeVisible();
+  path: `/organisation/${page}`,
+  ready: async (p, ar) => {
+    const { m, locale } = wordsOf(ar);
+    await whole(p, m.projects.organisation.pages[page]);
+    const [first, ...others] = shows(organisationPageWords(locale), m).map((name) => p.getByRole('main').getByRole('list', { name, exact: true }).or(p.getByRole('main').getByRole('region', { name, exact: true })));
+    await expect(others.reduce((a, b) => a.or(b), first!).first()).toBeVisible();
   },
 });
+
+/** The part of a project's settings that says how the work runs. */
+const wayOfWorking = async (page: Page, ar: boolean) => {
+  const { m, locale } = wordsOf(ar);
+  await whole(page, m.settings.title);
+  return page.getByRole('main').getByRole('region', { name: settingsPageWords(locale).way.title, exact: true });
+};
 
 export function projectShots(): ProjectShot[] {
   return [
@@ -81,15 +93,12 @@ export function projectShots(): ProjectShot[] {
     {
       name: 'approach-suggestion',
       signedIn: true,
-      path: '/today',
+      path: '/settings/project',
       project: suggestedProject,
-      ready: async (p) => {
-        await expect(p.getByTestId('approach-suggestion')).toBeVisible();
-        const card = p.getByTestId('choose-approach');
-        await card.evaluate((el) => {
-          (el as HTMLElement).style.scrollMarginTop = '96px';
-          el.scrollIntoView({ block: 'start' });
-        });
+      ready: async (p, ar) => {
+        const way = await wayOfWorking(p, ar);
+        await expect(way.getByTestId('approach-suggestion')).toBeVisible();
+        await toTop(way.getByTestId('choose-approach'));
       },
     },
     {
@@ -97,18 +106,15 @@ export function projectShots(): ProjectShot[] {
       signedIn: true,
       path: '/settings/project',
       project: mixedProject,
-      ready: async (p) => {
-        const card = p.getByTestId('settings-how-the-work-runs');
-        await expect(card.getByTestId('agile-setup')).toBeVisible();
-        await card.evaluate((el) => {
-          (el as HTMLElement).style.scrollMarginTop = '96px';
-          el.scrollIntoView({ block: 'start' });
-        });
+      ready: async (p, ar) => {
+        const way = await wayOfWorking(p, ar);
+        await expect(way.getByText(approachName(localeOf(ar), 'mixed'), { exact: true }).first()).toBeVisible();
+        await toTop(way);
       },
     },
-    organisation('organisation-members', '/organisation/members', 'organisation-sentence'),
-    organisation('organisation-projects', '/organisation/projects', 'organisation-sentence'),
-    organisation('organisation-templates', '/organisation/templates', 'organisation-sentence'),
-    organisation('organisation-settings', '/organisation/settings', 'organisation-settings-form'),
+    organisation('members', (_, m) => [m.projects.organisation.pages.members]),
+    // Those offered, or how the first one is made.
+    organisation('templates', (w) => [w.templates.offered, w.templates.none]),
+    organisation('settings', (w) => [w.settings.name]),
   ];
 }

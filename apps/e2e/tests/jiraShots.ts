@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { ar, en } from '@almodeer/i18n';
-import { DEMO, trpc, USERS } from './helpers';
+import { sprintPageWords } from '@almodeer/i18n';
+import { opens } from './agile-pages';
+import { DEMO, trpc, USERS, whole } from './helpers';
+import { DAY, localeOf, toTop, wordsOf } from './shot-page';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
 /**
@@ -27,14 +29,21 @@ export interface JiraShot {
 }
 
 const phoneSized = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
-const words = (isAr: boolean) => (isAr ? ar : en);
+const words = (isAr: boolean) => wordsOf(isAr).m;
 
-/** Opens the backlog's "⋯", then "Import from Jira", and chooses the CSV fixture. */
+/** The backlog, with its items on it. */
+async function backlog(page: Page, isAr: boolean) {
+  await whole(page, sprintPageWords(localeOf(isAr), DAY).backlog.title);
+  await expect(page.getByTestId('backlog-list')).toBeVisible();
+}
+
+/** Opens the backlog's "⋯", then the import from Jira, and chooses the CSV fixture. */
 async function openPreview(page: Page, isAr: boolean) {
   const m = words(isAr);
-  await expect(page.getByTestId('backlog-sentence')).toBeVisible();
-  await page.getByRole('button', { name: m.jira.menu }).click();
-  await page.getByRole('menuitem', { name: m.jira.open }).click();
+  const w = sprintPageWords(localeOf(isAr), DAY);
+  await backlog(page, isAr);
+  await page.getByRole('main').getByRole('button', { name: w.more, exact: true }).click();
+  await page.getByRole('menuitem', { name: w.backlog.menu.jira }).click();
   const sheet = page.getByRole('dialog', { name: m.jira.title });
   const chooser = page.waitForEvent('filechooser');
   await sheet.getByRole('button', { name: m.jira.choose }).click();
@@ -126,7 +135,8 @@ export function jiraShots(): JiraShot[] {
       path: '/plan/backlog',
       project: wadi,
       prepare: imported,
-      ready: async (p) => {
+      ready: async (p, isAr) => {
+        await backlog(p, isAr);
         const last = p.getByText('The points balance shows Latin digits in Arabic', { exact: true });
         await expect(last).toBeVisible();
         const block: ScrollLogicalPosition = phoneSized(p) ? 'center' : 'end';
@@ -140,9 +150,10 @@ export function jiraShots(): JiraShot[] {
       path: '/plan/backlog',
       project: wadi,
       prepare: imported,
-      ready: async (p) => {
+      ready: async (p, isAr) => {
+        await backlog(p, isAr);
         await expect(p.getByTestId('jira-banner')).toBeVisible();
-        await p.evaluate(() => window.scrollTo(0, 0));
+        await toTop(p.getByTestId('jira-banner'));
       },
     },
     {
@@ -165,7 +176,8 @@ export function jiraShots(): JiraShot[] {
       project: wadi,
       prepare: imported,
       ready: async (p, isAr) => {
-        await p.getByRole('button', { name: /Spend points at the counter/ }).first().click();
+        await backlog(p, isAr);
+        await opens(p, 'Spend points at the counter').click();
         const history = p.getByRole('dialog', { name: 'Spend points at the counter' }).getByTestId('jira-history');
         await expect(history).toContainText(isAr ? 'في Jira' : 'In Jira');
         await history.evaluate((el) => el.scrollIntoView({ block: 'center' }));
