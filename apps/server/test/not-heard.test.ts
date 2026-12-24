@@ -208,6 +208,20 @@ describe('on 24 March 2027', () => {
     expect(await read()).toEqual(before);
   });
 
+  it('is taken back whole though a part of it went back on its own before, and not when all of it has', async () => {
+    const layla = l.api('layla');
+    const read = async () => (await layla.notHeard.list.query({ projectId: P })).lines;
+    const before = await read();
+    const { answerIds } = await layla.notHeard.answer.mutate({ projectId: P, key: `party:${QAMAR}`, answer: 'heard', how: 'phone' });
+    const [first, ...others] = answerIds;
+    expect(others.length).toBeGreaterThan(0);
+    const back = (ids: string[]) => layla.notHeard.takeBack.mutate({ projectId: P, answerIds: ids });
+    expect(await back([first!])).toEqual({ takenBack: [first] });
+    expect(await back(answerIds)).toEqual({ takenBack: others });
+    expect(await read()).toEqual(before);
+    expect(code(await back(answerIds).catch((x: unknown) => x))).toBe('NOT_FOUND');
+  });
+
   it('"We heard" quiets a line for 10 working days; "Not needed" closes it; both are kept with who answered', async () => {
     const { lines } = await l.api('layla').notHeard.list.query({ projectId: P });
     const [first, second] = lines.filter((x) => x.parentKey === null && x.kind !== 'party' && !x.asked);

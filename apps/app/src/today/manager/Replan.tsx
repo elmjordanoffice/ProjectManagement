@@ -99,7 +99,7 @@ function MovesList({ moves, preview }: { moves: Moves; preview: MovePreview }) {
   const { go, over, openTask, shut, say } = useDayPage();
   const { keyDate } = preview;
   const { groups, ...list } = useMovingWorkList(moves.list);
-  const more = useMoveGroups(preview, openTask);
+  const more = useMoveGroups(preview, openTask, say.date);
   const back = keyDate && keyDate.after > keyDate.deadline ? <Second {...go({ href: PAGE_HREF.whatIf })}>{say.bringsBack(keyDate.deadline, false)}</Second> : undefined;
   return <ListPanel {...list} groups={[...groups, ...more]} open={over === 'moves'} onClose={shut} foot={back} />;
 }

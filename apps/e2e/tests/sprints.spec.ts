@@ -70,7 +70,7 @@ test('the screens of work in sprints pass the accessibility checks in both langu
         await expect(p.getByTestId('backlog-list')).toBeVisible();
         await opens(p, BRANCH).click();
         await expect(p.getByRole('dialog', { name: BRANCH })).toBeVisible();
-        await expect(p.getByRole('dialog', { name: BRANCH }).getByRole('heading', { name: 'Estimate' })).toBeVisible();
+        await expect(p.getByRole('dialog', { name: BRANCH }).getByRole('heading', { name: /^(Estimate|التقدير)$/ })).toBeVisible();
       },
     },
     { who: 'layla', at: '/plan/backlog/releases/1', ready: (p) => expect(p.getByTestId('release-days')).toBeVisible() },
