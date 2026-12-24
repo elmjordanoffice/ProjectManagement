@@ -129,7 +129,9 @@ test('shows the stages: current stage, the monitoring band and what should be re
   const path = page.getByRole('group', { name: 'The project’s stages' });
   await expect(page.getByText(/Management\s+stage:\s+Starting\s+up$/)).toBeVisible();
   await expect(path.getByRole('img', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
-  await expect(page.getByText('The contract read and understood')).toBeVisible();
+  // The first check still open stands on the page's own tile as what there is to do, with the same way to say it isn't needed as every other.
+  await expect(page.getByRole('heading', { level: 2, name: 'Finish reading the contract and review its facts' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Not needed here: The contract read and understood', exact: true })).toBeVisible();
   // Almodeer's own line on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
   const note = page.getByText(/^Almodeer\s+checks\s+what\s+it\s+can\s+see/);
   await expect(note).toBeVisible();
