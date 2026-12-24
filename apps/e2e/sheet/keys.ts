@@ -1207,9 +1207,11 @@ const checks: Check[] = [
       await use.click();
       const now = await on();
       if (now.filter(Boolean).length !== 1) return `${now.filter(Boolean).length} may see it, and the colleague left one`;
-      // Its own button has gone, and nothing takes its place: the keyboard comes to the panel's name, and not at once.
-      const lands = await page.waitForFunction(() => !!document.activeElement?.closest('[role=dialog]'), null, { timeout: 2000 }).then(() => true, () => false);
-      return lands ? null : 'once what stands is taken, the keyboard isn’t in the panel';
+      // Its own button has gone, and the keyboard comes at once to the choice that holds what was taken.
+      const lands = await page
+        .waitForFunction(() => document.activeElement?.matches('[role=dialog] [role=checkbox][aria-checked=true]'), null, { timeout: 400 })
+        .then(() => true, () => false);
+      return lands ? null : `once what stands is taken, the keyboard is on "${(await focused(page)).name}"`;
     },
   },
   {
