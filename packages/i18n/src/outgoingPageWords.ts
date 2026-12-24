@@ -1,12 +1,18 @@
 /** What the page of a paper that goes out says of it (docs/ui/pages/paper.md, "What the papers share"). Its states are the ones of Documents, so one state has one wording. */
 import { documentsPageWords, fileOn } from './documentsPageWords';
 import { interpolate, type Locale } from './format';
+import { ar } from './messages/ar';
+import { en } from './messages/en';
 import { outgoingPageAr } from './messages/outgoingPageAr';
 import { outgoingPageEn } from './messages/outgoingPageEn';
 import { joinList } from './names';
 import { slipDay, type SlipReader } from './slipWords';
 
 export const outgoingPageWords = (locale: Locale): typeof outgoingPageEn => (locale === 'ar' ? outgoingPageAr : outgoingPageEn);
+
+/** What a paper that goes out is called: a payment request by its number, whatever it asks for; any other by its own title. */
+export const paperNamed = (locale: Locale, of: { kind: string; sequence: number | string | null; title: string }): string =>
+  of.kind === 'payment_request' ? interpolate((locale === 'ar' ? ar : en).outgoingDoc.paymentRequest, { number: String(of.sequence ?? '') }).trim() : of.title;
 
 export interface PaperGone {
   status: 'draft' | 'approved' | 'sent' | 'cancelled';

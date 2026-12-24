@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alsoReads, paperState } from './outgoingPageWords';
+import { alsoReads, paperNamed, paperState } from './outgoingPageWords';
 
 const plain = (s: string) => s.replaceAll('\u00a0', ' ');
 const en = { locale: 'en', today: '2027-03-10' } as const;
@@ -28,5 +28,14 @@ describe('who else reads it', () => {
     expect(alsoReads('en', ['sponsor'])).toBe('The sponsor reads it here too.');
     expect(alsoReads('en', ['sponsor', 'team', 'observer'])).toBe('The sponsor, the team and the observers read it here too.');
     expect(alsoReads('ar', ['sponsor', 'team'])).toBe('ويقرؤه هنا أيضًا: الراعي والفريق.');
+  });
+});
+
+describe('what a paper that goes out is called', () => {
+  it('names a payment request by its number, not by what it asks payment of', () => {
+    const of = { kind: 'payment_request', sequence: 1, title: 'The agreement was signed.' };
+    expect(paperNamed('en', of)).toBe('Payment request 1');
+    expect(paperNamed('ar', of)).toBe('طلب دفعة رقم 1');
+    expect(paperNamed('en', { ...of, kind: 'change_request', title: 'Change request 2' })).toBe('Change request 2');
   });
 });

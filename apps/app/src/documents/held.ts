@@ -3,7 +3,7 @@
  * and its day are the server's (`archive.items`); this names it, says which shelf it stands on and orders the shelves.
  */
 import { FILE_LIFECYCLES, filesOrder, foldTag, foldText } from '@almodeer/domain';
-import { documentsPageWords, interpolate, isolate, sumWords, type FileState, type Locale, type Messages } from '@almodeer/i18n';
+import { documentsPageWords, interpolate, isolate, paperNamed, sumWords, type FileState, type Locale, type Messages } from '@almodeer/i18n';
 import type { ArchiveItem } from '../archive/data';
 import type { CoverLine, CoverOf } from '../kit/sheet';
 
@@ -55,13 +55,12 @@ const bare = (sentence: string) => sentence.replace(/[.\s]+$/, '');
 export const changeCode = (label: string | null | undefined): string => `CR-${label ?? ''}`;
 
 function nameOf(locale: Locale, m: Messages, i: ArchiveItem, cover: FirstWords | undefined): { name: string; record: boolean } {
-  const w = documentsPageWords(locale).what;
   if (i.type === 'plan') {
     const plan = m.planKinds[i.subKind as keyof Messages['planKinds']] ?? i.title;
     return { name: (i.versions ?? 1) > 1 ? `${plan} ${i.version}` : plan, record: false };
   }
   if (i.type === 'outgoing') {
-    if (i.subKind === 'payment_request') return { name: `${w.payment_request} ${i.label ?? ''}`.trim(), record: false };
+    if (i.subKind === 'payment_request') return { name: paperNamed(locale, { kind: i.subKind, sequence: i.label, title: i.title }), record: false };
     if (i.subKind === 'change_request') return { name: cover?.about ? `${changeCode(i.label)}: ${bare(cover.about)}` : changeCode(i.label), record: true };
     if (i.subKind === 'closure_pack') return { name: interpolate(m.archive.outgoingLabels.closure_pack, { n: i.label ?? '' }), record: false };
   }

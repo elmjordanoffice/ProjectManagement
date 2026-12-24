@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { contractPaperWords, interpolate, outgoingPageWords, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { contractPaperWords, interpolate, outgoingPageWords, paperNamed, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
 import { Act, Acts, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { OnFoot, PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { errorCode } from '../../lib/trpc';
@@ -21,11 +21,11 @@ import { usePaperOut, useProjectManager, useSignedCopy, useSteps, type Steps } f
 const useBack = () => ({ words: useLook().m.nav.documents, href: PAGE_HREF.documents });
 
 export function OutgoingPage({ id }: { id: string }) {
-  const { m } = useLook();
+  const { locale, m } = useLook();
   const back = useBack();
   const { read, language, setLanguage } = usePaperOut(id);
   const page = read.data;
-  useInFrame({ name: page?.title ?? m.nav.documents, back, wide: !read.error, quiet: !read.error, alone: true });
+  useInFrame({ name: page ? paperNamed(locale, page) : m.nav.documents, back, wide: !read.error, quiet: !read.error, alone: true });
   if (!page || !language) {
     if (read.isPending) {
       return (
@@ -66,7 +66,7 @@ function ToRead({ page, ...shown }: { page: Extract<Served, { view: 'shared' }> 
   const signed = useSignedCopy(page.id);
   return (
     <Paper
-      name={page.title}
+      name={paperNamed(locale, page)}
       state={paperState({ locale, today: page.today }, page)}
       back={useBack()}
       language={page.doc.language}
@@ -122,7 +122,7 @@ function Managed({ page, ...shown }: { page: ManagerPage } & Shown) {
   return (
     <>
       <Paper
-        name={page.title}
+        name={paperNamed(locale, page)}
         state={paperState({ locale, today: page.today }, page)}
         steps={page.status === 'cancelled' ? undefined : <PaperSteps label={w.steps.label} of={stepsOf(locale, page)} />}
         back={useBack()}
@@ -224,7 +224,7 @@ function Approve({ page, steps: { approve, why }, manager, readOnly, onSettle }:
   );
 }
 
-/** Its name in Documents and in lists. The sheet has its own title, which this doesn't change. */
+/** The line under its name in Documents: what it asks payment of. The sheet keeps its own words. */
 function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; steps: Steps; onClose: () => void }) {
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
@@ -257,7 +257,7 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
         </>
       }
     >
-      <Field label={w.name.label} help={w.name.help} focused value={name} onChange={(said) => setName(said.slice(0, 300))} onSubmit={name.trim() ? save : undefined} />
+      <Field label={w.name.label} help={interpolate(w.name.help, { name: paperNamed(locale, page) })} focused value={name} onChange={(said) => setName(said.slice(0, 300))} onSubmit={name.trim() ? save : undefined} />
     </Panel>
   );
 }

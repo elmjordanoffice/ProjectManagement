@@ -113,8 +113,6 @@ const RELEASE = 'Release for user acceptance testing';
 const REVIEW_DUTY = 'Review each deliverable and accept it or list its defects in writing';
 /** Clause 5.3's rule is stopped before the checks, so the group not sorted yet has a row to open. */
 const TEST_DATA = 'Provide anonymised test data for user acceptance testing';
-/** The payment request for the signature instalment, titled with the project manager's note on the event, never the contract's words (helpers.ts, signatureRequest). */
-const SIGNATURE = 'The agreement was signed.';
 /** Every word of the gate 3a checks comes from the app's own messages; facts and titles from the contract stay as written. */
 const MESSAGES = { en, ar } as const;
 
@@ -407,7 +405,7 @@ for (const locale of ['en', 'ar'] as const) {
       const openSignatureRequest = async (page: Page, state: 'draft' | 'approved') => {
         await signInAs(page, USERS.layla.email, null);
         await page.goto(`/plan/documents/outgoing/${await signatureRequest(page.request, state)}`);
-        await expect(heading(page, SIGNATURE)).toBeVisible();
+        await expect(heading(page, new RegExp(`^${interpolate(m.outgoingDoc.paymentRequest, { number: '\\d+' })}$`))).toBeVisible();
         await expect(page.getByRole('list', { name: out.steps.label })).toBeVisible();
       };
 

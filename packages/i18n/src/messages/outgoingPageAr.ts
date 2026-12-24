@@ -10,7 +10,7 @@ export const outgoingPageAr: typeof outgoingPageEn = {
   go: { approve: 'اعتماد الطلب', approving: 'جارٍ الاعتماد', waits: 'الاعتماد لدى {name}', waitsAnyone: 'الاعتماد لدى مدير المشروع' },
   for: '{client}',
   told: { approved: 'اعتُمد، ولا يتغيّر بعد الآن.', reopened: 'عاد مسودة', again: 'أُعيد حسابه من العقد', saved: 'حُفظ', out: 'حُذفت', cancelled: 'أُلغي', sent: 'سُجّل إرساله في {date}', due: 'يستحق السداد في {date}', paid: 'سُجّل السداد' },
-  menu: { again: 'إعادة حسابه', name: 'تغيير اسمه', cancel: 'إلغاء الطلب', reopen: 'إعادة فتحه' },
+  menu: { again: 'إعادة حسابه', name: 'تغيير سطره في المستندات', cancel: 'إلغاء الطلب', reopen: 'إعادة فتحه' },
   note: {
     from: 'محسوب من المعلومات المؤكدة في العقد',
     changed: { title: 'تغيّرت معلومات العقد', body: 'كُتب هذا القسم قبل ذلك.', go: 'إعادة حسابه' },
@@ -82,7 +82,7 @@ export const outgoingPageAr: typeof outgoingPageEn = {
   },
   paid: { title: 'تم السداد في {date}', was: 'كان مستحقًا في {date}.' },
   cancelled: { title: 'أُلغي هذا الطلب', body: 'يبقى في المستندات، ولا يحل محله طلب آخر من تلقاء نفسه.' },
-  name: { title: 'تغيير اسمه', label: 'اسمه في المستندات', help: 'يظهر هذا الاسم لكل من يقرأ الطلب هنا.', save: 'حفظ الاسم', first: 'يلزم كتابة الاسم أولًا' },
+  name: { title: 'تغيير سطره في المستندات', label: 'سبب الطلب', help: 'يظهر تحت «{name}» لكل من يقرأ الطلب هنا.', save: 'حفظ السطر', first: 'يلزم كتابة السطر أولًا' },
   cancel: { title: 'إلغاء هذا الطلب؟', body: 'يبقى في المستندات ملغى، ولا يمكن استرجاعه. ولا يُعدّ طلب جديد إلا عند طلبه.', go: 'إلغاء الطلب', keep: 'إبقاؤه' },
   read: 'لغة الطلب',
   languages: { en: 'English', ar: 'العربية' },

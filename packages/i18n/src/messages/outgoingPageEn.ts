@@ -13,7 +13,7 @@ export const outgoingPageEn = {
   /** Under the title on the sheet, in the document's own language. */
   for: 'For {client}',
   told: { approved: 'Approved. It can’t change now.', reopened: 'It’s a draft again', again: 'Worked out again from the contract', saved: 'Saved', out: 'Taken out', cancelled: 'Cancelled', sent: 'Marked as sent {date}', due: 'Payment is due {date}', paid: 'Paid' },
-  menu: { again: 'Work it out again', name: 'Change its name', cancel: 'Cancel the request', reopen: 'Reopen it' },
+  menu: { again: 'Work it out again', name: 'Change its line in Documents', cancel: 'Cancel the request', reopen: 'Reopen it' },
   /** Beside the draft. */
   note: {
     from: 'Worked out from the facts you confirmed',
@@ -91,7 +91,7 @@ export const outgoingPageEn = {
   },
   paid: { title: 'Paid {date}', was: 'It was due {date}.' },
   cancelled: { title: 'This request was cancelled', body: 'It stays in Documents. Nothing takes its place by itself.' },
-  name: { title: 'Change its name', label: 'Its name in Documents', help: 'Everyone who reads the request here sees this name.', save: 'Save the name', first: 'Write a name first' },
+  name: { title: 'Change its line in Documents', label: 'What it asks for payment of', help: 'It stands under “{name}” for everyone who reads the request here.', save: 'Save the line', first: 'Write the line first' },
   cancel: { title: 'Cancel this request?', body: 'It stays in Documents as cancelled, and it can’t be brought back. A new one is made only when you ask for it.', go: 'Cancel the request', keep: 'Keep it' },
   read: 'The language of the request',
   /** Each language by its own name, on a page in either. */

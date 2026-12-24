@@ -236,6 +236,8 @@ export const outgoingRouter = router({
         return {
           view: 'shared' as const,
           id: shared.id,
+          kind: shared.kind,
+          sequence: shared.sequence,
           status: 'sent' as OutgoingStatus,
           title: shared.title,
           language: shared.language,
@@ -260,6 +262,8 @@ export const outgoingRouter = router({
       return {
         view: 'manager' as const,
         id: row.id,
+        kind: row.kind,
+        sequence: row.sequence,
         status: row.status,
         title: row.title,
         language: row.language,
@@ -280,7 +284,6 @@ export const outgoingRouter = router({
         /** The roles that were given it to read here, besides the managers and the client. */
         readers: row.shared_with_roles as (typeof SHARE_ROLES)[number][],
         // What followed the sending, so the page shows its whole status from one answer.
-        sequence: row.sequence,
         invoiceReceivedOn: row.invoice_received_on,
         dueOn: row.due_on,
         dueNonWorking: source.dueNonWorking,
