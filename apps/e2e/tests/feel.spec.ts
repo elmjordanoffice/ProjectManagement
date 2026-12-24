@@ -1086,6 +1086,47 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Ask Dana');
   });
 
+  test('because a new version has replaced it: a message that is half written comes over it whole, with its file and the record it names, and so does one that wasn’t sent', async ({ page }) => {
+    let replaced = true;
+    await page.route(COMMITMENTS, (route) => (replaced ? gone(route) : route.continue()));
+    const posted: { words: string; files: string[]; records: { type: string }[] }[] = [];
+    await page.route('**/trpc/conversation.post**', (route) => {
+      posted.push((route.request().postDataJSON() as { 0: { json: (typeof posted)[number] } })[0].json);
+      return route.abort();
+    });
+    await signInAs(page, USERS.layla.email, '/run/conversation');
+    const box = page.getByRole('combobox', { name: 'Write to the team' });
+    const unsent = page.getByRole('article').filter({ hasText: 'The forms are with Dana.' });
+    const file = page.getByRole('button', { name: /^Take .*Site plan\.pdf.* out$/ });
+    await box.fill('The forms are with Dana.');
+    await box.press('Enter');
+    await expect(unsent).toContainText('Not sent');
+    await box.pressSequentially('They wait for #test env');
+    await page.getByRole('option', { name: /Set up development and test environments/ }).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Attach a file or a photo' }).click();
+    await (await chooser).setFiles({ name: 'Site plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await expect(file).toBeVisible();
+    const written = await box.inputValue();
+    expect(written).toContain('They wait for #Set up development');
+
+    const again = loads(page);
+    page.on('framenavigated', () => (replaced = again.length === 0));
+    await openFromSidebar(page, 'Run', 'Commitments');
+    await expect.poll(() => again.length, { timeout: 5000 }).toBe(1);
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    await openFromSidebar(page, 'Run', 'Conversation');
+    await expect(box).toHaveValue(written);
+    await expect(file).toBeVisible();
+    await expect(unsent).toContainText('Not sent');
+    // What goes is what was written: the record is still a record, and the file is the one that was sent up.
+    await box.press('Enter');
+    await expect.poll(() => posted.length).toBe(2);
+    expect(posted[1]).toMatchObject({ files: [expect.any(String)], records: [{ type: 'plan_task' }] });
+    expect(posted[1]!.words).not.toContain('environments');
+    expect(again).toHaveLength(1);
+  });
+
   test('because a new version has replaced it: a change that is on its way has its answer before the app loads again', async ({ page }) => {
     let replaced = true;
     let asked = 0;
