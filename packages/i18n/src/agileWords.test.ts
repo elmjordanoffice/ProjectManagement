@@ -5,7 +5,6 @@ import {
   agileSinceLineText,
   approachLine,
   approachName,
-  backlogSentenceText,
   burndownAddedLabel,
   burndownListRows,
   burndownTextEquivalent,
@@ -32,8 +31,6 @@ import {
   sprintCardText,
   sprintRuleParagraph,
   standupSummaryText,
-  boardSentenceText,
-  epicsSentenceText,
   releasesSentenceText,
   suggestionWords,
   templateWords,
@@ -94,12 +91,7 @@ describe('new projects and the approach', () => {
 });
 
 describe('the backlog', () => {
-  it('counts items open, names the first release’s likely date, and says when it counts items', () => {
-    expect(both((l) => backlogSentenceText(l, { case: 'open', open: 3, total: 4, release: { name: 'Release 1', likely: '2027-04-22' } }, true))).toEqual([
-      '3 of 4 items are not done yet. Release 1 is likely done by 22 April 2027 at the pace so far.',
-      '3 من أصل 4 بنود لم تُنجَز بعد. ويُتوقَّع إنجاز «Release 1» بحلول 22 أبريل 2027 بالوتيرة الحالية.',
-    ]);
-    expect(both((l) => backlogSentenceText(l, { case: 'empty' }, false))).toEqual(['The backlog is empty.', 'قائمة العمل فارغة.']);
+  it('says when it counts items, and what is done of all', () => {
     expect(both((l) => countedInItemsText(l, 2))).toEqual(['Counted in items: 2 items have no estimate.', 'بالعدد: بندان بلا تقدير.']);
     expect(both((l) => doneOfText(l, 'points', 60, 96))).toEqual(['60 of 96 points', 'أُنجز 60 من 96 نقطة']);
     expect(both((l) => estimatedText(l, 5))).toEqual(['Estimated 5 points by the team', 'قدّره الفريق بـ5 نقاط']);
@@ -322,30 +314,8 @@ describe('the agile charts as lists, their text equivalents in reading order (se
   });
 });
 
-describe('the answers the Board, Epics and Releases views give first (sections 6.2, 8.4 and 9.3)', () => {
+describe('what the Releases view says of its drawing (section 8.4)', () => {
   const both = <T,>(f: (l: 'en' | 'ar') => T) => [f('en'), f('ar')].map((x) => (typeof x === 'string' ? x.replace(/[\u2068\u2069]/g, '') : x));
-
-  it('says how much of the sprint the board holds done, a column over its limit and what is stuck', () => {
-    expect(both((l) => boardSentenceText(l, { total: 9, done: 4, stuck: 1, over: null }))).toEqual(['4 of 9 items are done. 1 item is stuck.', 'أُنجز 4 من أصل 9 بنود. متعثّر: بند واحد.']);
-    expect(both((l) => boardSentenceText(l, { total: 9, done: 4, stuck: 0, over: { column: l === 'en' ? 'In review' : 'قيد المراجعة', count: 4, limit: 3 } }))).toEqual([
-      '4 of 9 items are done. In review is over its limit: 4 of 3.',
-      'أُنجز 4 من أصل 9 بنود. قيد المراجعة فوق الحد: 4 من 3.',
-    ]);
-    expect(boardSentenceText('en', { total: 0, done: 0, stuck: 0, over: null })).toBe('No item in this sprint yet.');
-  });
-
-  it('adds to continuous flow’s answer only a column over its limit and what is stuck, or nothing', () => {
-    expect(boardSentenceText('en', { total: 8, done: 1, stuck: 0, over: null }, true)).toBe('');
-    expect(both((l) => boardSentenceText(l, { total: 8, done: 1, stuck: 1, over: { column: l === 'en' ? 'In progress' : 'قيد التنفيذ', count: 4, limit: 3 } }, true))).toEqual([
-      'In progress is over its limit: 4 of 3. 1 item is stuck.',
-      'قيد التنفيذ فوق الحد: 4 من 3. متعثّر: بند واحد.',
-    ]);
-  });
-
-  it('counts the epics done', () => {
-    expect(both((l) => epicsSentenceText(l, { total: 3, done: 1 }))).toEqual(['1 of 3 epics are done.', 'أُنجز 1 من أصل 3 محاور.']);
-    expect(epicsSentenceText('ar', { total: 2, done: 0 })).toBe('أُنجز 0 من أصل محورين.');
-  });
 
   it('gives every release’s likely date in one sentence, the first against its due date', () => {
     const r = [

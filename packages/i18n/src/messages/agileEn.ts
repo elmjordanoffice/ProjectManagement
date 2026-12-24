@@ -24,7 +24,6 @@ export const agileEn = {
     pointsOf: plural({ one: '1 point', other: '{count} points' }),
     sprintsOf: plural({ one: '1 sprint', other: '{count} sprints' }),
     answersOf: plural({ one: '1 answer', other: '{count} answers' }),
-    epicsOf: plural({ one: '1 epic', other: '{count} epics' }),
     /** As a subject: "2 working days to go". */
     workingDays: plural({ one: '1 working day', other: '{count} working days' }),
     weeks: plural({ one: '1 week', other: '{count} weeks' }),
@@ -36,22 +35,12 @@ export const agileEn = {
   sprintViews: { sprint: 'Sprint', board: 'Board', standup: 'Stand-up' },
 
   backlog: {
-    /** The Epics view's answer, over each epic's bar of done of all. */
-    epicsDone: '{done} of {total} are done.',
     question: 'What is next, and how much is left?',
-    /** "3 of 4 items are not done yet.", `total` a counted phrase of items. */
-    open: '{open} of {total} are not done yet.',
-    openWithRelease: '{open} of {total} are not done yet. {release} is likely done by {likely} at the pace so far.',
-    allDone: 'Every item in the backlog is done.',
-    emptyAdd: 'The backlog is empty. Add the first item.',
-    empty: 'The backlog is empty.',
-    groups: { notInSprint: 'Not in a sprint', done: 'Done' },
     shared: 'Shared with {party}',
     addStory: 'Add a story',
     addEpic: 'Add an epic',
     addRelease: 'Add a release',
     tieToMilestone: 'Tie to a milestone',
-    moves: { up: 'Move up', down: 'Move down', top: 'Move to the top', bottom: 'Move to the bottom' },
     noRelease: 'No release yet. A release groups items for a contract milestone.',
     /** Beside a release bar: "60 of 96 points", `scope` a counted phrase. */
     doneOf: '{done} of {scope}',
@@ -205,8 +194,6 @@ export const agileEn = {
   board: {
     columns: { to_do: 'To do', in_progress: 'In progress', in_review: 'In review', done: 'Done' },
     limit: { over: 'Over its limit: {count} of {limit}', at: 'At its limit: {count} of {limit}', under: '{count} of {limit}' },
-    /** The phone's column switch: "In review 3/3", under, at and over its limit. */
-    switch: { under: '{column} {count}/{limit}', at: '{column} {count}/{limit}', over: '{column} {count}/{limit}' },
     ask: '{column} already holds {limit}, its limit. Move it anyway?',
     moveIt: 'Move it',
     notNow: 'Not now',
@@ -219,9 +206,6 @@ export const agileEn = {
     doneAccepted: 'Done · Accepted by {name}',
     recordedAcceptance: 'Accepted by {name}, as recorded by {recorder}',
     waitsFor: 'Waits for {item}',
-    /** The board's answer, over its columns: "4 of 9 items are done. In review is over its limit: 4 of 3. 1 item is stuck." */
-    doneOf: '{done} of {total} are done.',
-    overLimit: '{column} is over its limit: {count} of {limit}.',
   },
 
   standup: {

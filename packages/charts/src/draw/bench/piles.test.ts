@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import type { WorkRoom } from '../work';
+import { layPiles, type PilesData } from './piles';
+
+const room = (width: number): WorkRoom => ({ width, scale: 1, note: 21, small: 18, sizeOf: () => ({ width: 110, height: 21 }) });
+const columns = [
+  { id: 'todo', category: 'not_started' as const },
+  { id: 'doing', category: 'in_progress' as const },
+  { id: 'done', category: 'done' as const },
+];
+/** The working days, Sunday to Thursday, of the eight weeks to Wednesday 10 March 2027. */
+const days = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2027, 0, 10 + i)))
+  .filter((d) => d.getUTCDay() < 5)
+  .map((d, i) => ({ day: d.toISOString().slice(0, 10), counts: [12 - Math.floor(i / 5), 3, Math.floor(i / 3)] }));
+const data: PilesData = { columns, days, emphasis: 'doing', since: null, today: '2027-03-10' };
+
+describe('work in flow over time', () => {
+  it('has a part for each column on each day it shows, the one named in ink', () => {
+    const laid = layPiles(room(900), data, 360);
+    expect(laid.days.at(-1)).toBe('2027-03-10');
+    const ink = laid.shapes.filter((s) => s.fill === 'ink');
+    expect(ink).toHaveLength(laid.days.length);
+    expect(laid.shapes.some((s) => s.line === 'today')).toBe(true);
+  });
+
+  it('names each column beside the last day, inside the drawing', () => {
+    for (const width of [340, 700, 1100]) {
+      const laid = layPiles(room(width), data, 360);
+      const names = laid.places.filter((p) => p.key.startsWith('pile:'));
+      expect(names.map((p) => p.key).sort()).toEqual(['pile:doing', 'pile:done', 'pile:todo']);
+      for (const p of names) expect(p.s + p.w).toBeLessThanOrEqual(width + 0.5);
+      const tops = names.map((p) => p.y).sort((a, b) => a - b);
+      for (let i = 1; i < tops.length; i++) expect(tops[i]! - tops[i - 1]!).toBeGreaterThanOrEqual(20);
+    }
+  });
+
+  it('shows the last weeks alone on a phone', () => {
+    const [phone, desktop] = [layPiles(room(340), data, 300), layPiles(room(1100), data, 360)];
+    expect(phone.days.length).toBeLessThan(desktop.days.length);
+    expect(phone.days.at(-1)).toBe(desktop.days.at(-1));
+  });
+
+  it('is empty before anything was in flow, and still stands', () => {
+    const laid = layPiles(room(700), { ...data, days: [] }, 300);
+    expect(laid.places.filter((p) => p.key.startsWith('pile:'))).toEqual([]);
+    expect(laid.height).toBeGreaterThan(200);
+  });
+});

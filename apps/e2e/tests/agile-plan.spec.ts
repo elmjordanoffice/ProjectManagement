@@ -3,6 +3,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, expectAccessible, heading, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
 import { confirmMilestones, onProject, WADI_CONTRACT_PATH } from './new-projects';
+import { more } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { makeSprintsProject, readContractInto } from './agilePlanShots';
 import { closePanel, exactly, openTask, show } from './plan-pages';
@@ -227,14 +228,18 @@ test('“Add sprints until {date}” lays planned sprints back to back on a proj
       await sheet.getByRole('button', { name: 'Add sprints until 30 Apr 2027' }).click();
       await expect(page.getByText('4 sprints added.')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Plan Sprint 1' })).toBeVisible();
-      await expect(page.getByText('The last sprint laid out ends on 6 May 2027; the next starts with the week after it.')).toBeVisible();
+      // Asked for more, the sheet says where the last one ends.
+      await more(page, 'Add sprints until a date');
+      await expect(page.getByRole('dialog', { name: 'Add sprints' }).getByText('The last sprint laid out ends on 6 May 2027; the next starts with the week after it.')).toBeVisible();
     }
     await page.context().close();
   }
   // On Wadi Ghaim, a Mixed project, sprints come from its phases: Yousef, its team lead, is offered no date.
   const yousef = await open(browser, 'yousef', '/run/sprint/next');
-  await expect(yousef.getByTestId('planning-guide')).toBeVisible();
-  await expect(yousef.getByRole('button', { name: 'Add sprints' })).toHaveCount(0);
+  await expect(yousef.getByTestId('planning-summary')).toBeVisible();
+  await yousef.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  await expect(yousef.getByRole('menuitem', { name: 'Open the backlog' })).toBeVisible();
+  await expect(yousef.getByRole('menuitem', { name: 'Add sprints until a date' })).toHaveCount(0);
   await yousef.context().close();
 });
 
@@ -242,10 +247,8 @@ test('Plan → Backlog exports to Excel for the managers, the team lead, the spo
   test.setTimeout(120_000);
   for (const who of ['layla', 'yousef', 'omar', 'reem'] as const) {
     const page = await open(browser, who, '/plan/backlog');
-    const button = page.getByRole('button', { name: 'Export to Excel' });
-    await expect(button).toBeVisible();
     const download = page.waitForEvent('download');
-    await button.click();
+    await more(page, 'Export to Excel');
     const file = await download;
     expect(file.suggestedFilename()).toBe('WGR backlog.xlsx');
     // A workbook is a zip archive.
@@ -253,8 +256,10 @@ test('Plan → Backlog exports to Excel for the managers, the team lead, the spo
     await page.context().close();
   }
   const lina = await open(browser, 'lina', '/plan/backlog');
-  await expect(lina.getByTestId('backlog-sentence')).toBeVisible();
-  await expect(lina.getByRole('button', { name: 'Export to Excel' })).toHaveCount(0);
+  await expect(lina.getByTestId('backlog-list')).toBeVisible();
+  await lina.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+  await expect(lina.getByRole('menuitem').first()).toBeVisible();
+  await expect(lina.getByRole('menuitem', { name: 'Export to Excel' })).toHaveCount(0);
   await lina.context().close();
 });
 

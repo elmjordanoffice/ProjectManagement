@@ -1,0 +1,35 @@
+import { useEffect, type ReactNode } from 'react';
+
+/** A name as it is read aloud: without the marks that keep its words together or apart. */
+export const bare = (words: string) =>
+  words
+    .replace(/[\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+const called = (el: HTMLElement) => {
+  const own = el.cloneNode(true) as HTMLElement;
+  for (const unheard of own.querySelectorAll('[aria-hidden="true"]')) unheard.remove();
+  return bare(el.getAttribute('aria-label') ?? own.textContent ?? '');
+};
+/** What a button is called, in both languages. */
+export type Name = readonly [en: string, ar: string];
+
+/** Presses what a person would press, one after the other, so that the picture shows what comes of it. */
+export function Pressed({ each, children }: { each: readonly Name[]; children: ReactNode }) {
+  useEffect(() => {
+    let left = [...each];
+    let tries = 0;
+    const wait = setInterval(() => {
+      const next = left[0];
+      const at =
+        next && [...document.querySelectorAll<HTMLElement>('button, [role="button"], [role^="menuitem"], [role="checkbox"], [role="radio"], a')].find((el) => next.some((name) => called(el) === name || (el.role?.startsWith('menuitem') && called(el).startsWith(name))));
+      if (at) {
+        at.click();
+        left = left.slice(1);
+      }
+      if (!left.length || ++tries > 40) clearInterval(wait);
+    }, 60);
+    return () => clearInterval(wait);
+  }, [each]);
+  return children;
+}

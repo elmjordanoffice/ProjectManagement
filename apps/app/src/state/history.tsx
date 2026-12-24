@@ -12,7 +12,7 @@ import { usePathname } from 'expo-router';
 import { interpolate, type Messages } from '@almodeer/i18n';
 import { undoing } from '../lib/instant/naming';
 import { useChanges } from '../lib/instant/Provider';
-import type { Kind, Outcome } from '../lib/instant/types';
+import type { DrawnPath, Kind, Outcome } from '../lib/instant/types';
 import { UndoHistory, type KeptStep, type UndoStep } from '../lib/instant/undo';
 import { saveErrorText } from '../lib/readErrorText';
 import { errorCode, useTRPC } from '../lib/trpc';
@@ -212,7 +212,7 @@ export function useDid(): (words: string, undo: () => Promise<unknown>, redo?: (
  * words that say what the hand did (`stands`: it hasn't been taken back since). If the server refuses, it goes back in view, its step goes, and the reason is said where
  * those words stood.
  */
-export function useInstant(): <I extends object, O>(kind: Kind<I, O>, input: I, saw: number) => { undo: () => void; done: Promise<Outcome<O>>; stands: () => boolean } {
+export function useInstant(): <I extends object, O, P extends DrawnPath>(kind: Kind<I, O, P>, input: I, saw: number) => { undo: () => void; done: Promise<Outcome<O>>; stands: () => boolean } {
   const changes = useChanges();
   const { history, steps } = useKept();
   const say = useSaid();

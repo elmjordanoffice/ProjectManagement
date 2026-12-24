@@ -9,7 +9,6 @@ import {
   conversionSummary,
   countOrNone,
   endedReason,
-  flowBoardSentence,
   flowOverTimeRows,
   flowOverTimeSoFar,
   flowOverTimeText,
@@ -25,7 +24,6 @@ import {
   itemAgeLine,
   itemAgeRows,
   itemAgeTitle,
-  itemAgeValue,
   milestonesStayText,
   recordSprintFacts,
   recordSprintLine,
@@ -47,10 +45,6 @@ describe('the words of continuous flow (sections 5.1, 4.3 and 24.2)', () => {
     expect(both((l) => approachLine(l, 'flow'))).toEqual(['Work is pulled through a board with limits, with no sprints.', 'يُسحب العمل عبر لوحة ذات حدود، بلا دورات.']);
     expect(both((l) => templateWords(l, 'flow').line)).toEqual(['Pull work through a board with limits, with no sprints.', 'سحب العمل عبر لوحة ذات حدود، بلا دورات.']);
     expect([en.agile.pages.flow, ar.agile.pages.flow, en.flow.question, ar.flow.question]).toEqual(['Flow', 'التدفّق', 'Is work piling up anywhere?', 'هل يتراكم العمل في مكان ما؟']);
-    expect([en.flow.views, ar.flow.views]).toEqual([
-      { board: 'Board', 'over-time': 'Flow over time', age: 'Item age' },
-      { board: 'اللوحة', 'over-time': 'التدفّق عبر الزمن', age: 'عمر البنود' },
-    ]);
   });
 
   it('take Arabic’s plural forms, with their own forms after a preposition or as an object', () => {
@@ -69,17 +63,6 @@ describe('the words of continuous flow (sections 5.1, 4.3 and 24.2)', () => {
 });
 
 describe('Run → Flow (section 14)', () => {
-  it('says what is in progress and what was done in the last two weeks', () => {
-    expect(both((l) => flowBoardSentence(l, { inProgress: 2, doneRecently: 1 }))).toEqual([
-      '2 items are in progress. 1 item was done in the last two weeks.',
-      'قيد التنفيذ: بندان. أُنجز خلال الأسبوعين الماضيين: بند واحد.',
-    ]);
-    expect(both((l) => flowBoardSentence(l, { inProgress: 0, doneRecently: 0 }))).toEqual([
-      'Nothing is in progress. Nothing was done in the last two weeks.',
-      'لا شيء قيد التنفيذ. لم يُنجز شيء خلال الأسبوعين الماضيين.',
-    ]);
-  });
-
   it('titles flow over time by the column that grew, or says it has too little to draw', () => {
     expect(both((l) => flowOverTimeTitle(l, { drawn: true, growth: { column: 'In review', from: 0, to: 2 } }))).toEqual([
       '“In review” has grown from 0 to 2 items in two weeks.',
@@ -109,7 +92,6 @@ describe('Run → Flow (section 14)', () => {
       `البند ${iso('«Load the clinic list»')} قيد التنفيذ منذ يومَي عمل، وهو الأطول.`,
     ]);
     expect(both((l) => itemAgeTitle(l, null))).toEqual(['Nothing is in progress.', 'لا شيء قيد التنفيذ.']);
-    expect(both((l) => itemAgeValue(l, 2, 'In progress'))).toEqual(['2 working days · In progress', `يوما عمل · ${iso('In progress')}`]);
     expect(both((l) => itemAgeLine(l, 6, 12))).toEqual(['85 of 100 finished items took 6 working days or less.', 'استغرق إنجاز 85 من كل 100 بند 6 أيام عمل أو أقل.']);
     expect(both((l) => itemAgeLine(l, null, 3))).toEqual([
       'The line for 85 of every 100 finished items shows once ten items have finished. 3 have so far.',

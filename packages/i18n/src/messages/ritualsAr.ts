@@ -65,7 +65,7 @@ export const ritualsAr: typeof ritualsEn = {
     outcome: 'الإجابة',
     evidence: 'طريقة الإبلاغ',
     note: 'ملاحظة، إن وُجدت',
-    addFeedback: 'إضافة ملاحظة',
+    addFeedback: 'إضافة سطر إلى الملاحظات',
     from: 'من',
     noOne: 'دون تسمية أحد',
     feedbackAdded: 'أُضيفت الملاحظة.',
@@ -81,7 +81,7 @@ export const ritualsAr: typeof ritualsEn = {
     notYet: 'تُسجَّل وقفة التحسين ابتداءً من آخر أيام الدورة، {date}.',
     noName: 'لا تحمل الملاحظات أسماء، ولا تظهر علامة «ملاحظتك» إلا لمن كتبها.',
     addNote: 'إضافة ملاحظة',
-    addTo: 'إضافة إلى «{list}»',
+    addTo: 'إضافة ملاحظة إلى «{list}»',
     save: 'حفظ',
     edit: 'تعديل',
     remove: 'حذف',
@@ -99,18 +99,6 @@ export const ritualsAr: typeof ritualsEn = {
     savedAsYouGo: 'يُحفظ اليوم، كما تُحفظ كل ملاحظة، فور اختياره.',
     saved: 'حُفظت وقفة التحسين.',
     noRetroForSponsor: 'وقفة التحسين شأن الفريق، فلا تُعرض هنا.',
-  },
-
-  records: {
-    review: 'مراجعة الدورة',
-    retrospective: 'وقفة التحسين',
-    recordReview: 'تسجيل المراجعة',
-    recordRetrospective: 'تسجيل وقفة التحسين',
-    openReview: 'فتح المراجعة',
-    openRetrospective: 'فتح وقفة التحسين',
-    recorded: 'سُجّلت في {date}',
-    notRecorded: 'لم تُسجَّل بعد',
-    noSprint: 'لا دورة جارية.',
   },
 
   charts: {
@@ -150,12 +138,6 @@ export const ritualsAr: typeof ritualsEn = {
     waitingTitle: 'بانتظار قبولك',
     accepted: 'قُبل.',
     returned: 'أُعيد إلى الفريق.',
-  },
-
-  sprintPage: {
-    records: 'سجلات هذه الدورة',
-    recordedShort: 'مسجّلة',
-    notRecordedShort: 'لم تُسجَّل بعد',
   },
 
   errors: {
@@ -213,7 +195,6 @@ export const ritualsAr: typeof ritualsEn = {
       likely: '{name}: الموعد المتوقَّع بالوتيرة الحالية',
       average: 'المنجز في كل دورة، بمتوسط آخر ثلاث',
     },
-    add: { burndown: 'إضافة العمل المتبقي في الدورة', forecast: 'إضافة المواعيد المتوقَّعة' },
     sources: { sprint: 'سجلات الدورة', release: 'الإصدارات', release_forecast: 'توقّع الإصدار', velocity: 'المنجز في كل دورة' },
   },
 };

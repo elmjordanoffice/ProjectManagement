@@ -244,6 +244,7 @@ export interface ToolProps {
   /** Its keys, as `aria-keyshortcuts` has them: "Control+Z". */
   keys?: string;
   opens?: { menu: true; open: boolean };
+  landing?: string;
 }
 
 /** `Drop`: words that open a menu under themselves, for `Menu`'s button. */
@@ -252,6 +253,8 @@ export interface DropProps {
   icon?: IconComponent;
   /** What a screen reader hears before the words: what is chosen here. */
   label?: string;
+  /** Or all it hears, where the words come first. */
+  said?: string;
   opens: { menu: true; open: boolean };
   onPress: () => void;
 }
@@ -281,6 +284,8 @@ export interface FieldProps {
   onChange: (value: string) => void;
   onSubmit?: () => void;
   kind?: 'text' | 'lines' | 'search' | 'number' | 'email' | 'password';
+  /** With `lines`: it begins as one line and grows with what is typed. */
+  low?: boolean;
   placeholder?: string;
   help?: string;
   error?: string | null;
@@ -332,6 +337,8 @@ export interface MenuProps {
   groups: readonly (readonly MenuWay[])[];
   /** Any number of those with `on` can be on together, so it stays open while they are chosen. */
   many?: boolean;
+  /** Its button is one of the words of a sentence, and runs on with them. */
+  inWords?: boolean;
 }
 
 /** One way of a menu. */

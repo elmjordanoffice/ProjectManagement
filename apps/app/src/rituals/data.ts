@@ -9,13 +9,11 @@ import { errorCode, useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 
 export type ReleasesView = AppRouterOutputs['agileCharts']['releases'];
-export type ReleaseCardView = ReleasesView['releases'][number];
 export type StandupCardView = NonNullable<AppRouterOutputs['standup']['mine']>;
 export type StandupSummaryView = AppRouterOutputs['standup']['summary'];
 export type StandupTeamView = AppRouterOutputs['standup']['team'];
 export type ReviewView = AppRouterOutputs['sprintReview']['get'];
 export type RetroView = AppRouterOutputs['retrospective']['get'];
-export type MomentsView = AppRouterOutputs['sprintMoments']['today'];
 
 export function useProjectId(): string {
   return useSession().project?.id ?? '';
@@ -52,3 +50,6 @@ export function ritualsErrorText(m: Messages, error: unknown): string {
   const own = m.rituals.errors as Record<string, string>;
   return (code && own[code]) || m.rituals.errors.failed;
 }
+
+/** The same, as `useSave` asks for it. */
+export const ritualsWhy = ({ m }: { m: Messages }, error: unknown): string => ritualsErrorText(m, error);

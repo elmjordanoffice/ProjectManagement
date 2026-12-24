@@ -9,11 +9,9 @@ const plural = (p: Plural): Plural => p;
  * count, name and date; jiraWords.ts composes the sentences that list several counts.
  */
 export const jiraEn = {
-  /** The backlog's "⋯" menu, for the managers. */
+  /** The names of the backlog's menu and of its import, as the pictures of the old look press them. */
   menu: 'More for the backlog',
   open: 'Import from Jira',
-  /** The backlog's sentence when it is empty, for the managers, who may import. */
-  emptyImport: 'The backlog is empty. Add the first item, or import from Jira.',
   title: 'Import from Jira',
   body: 'Choose a file exported from Jira: “Export Excel CSV”, with all fields or the current ones, or “Export XML”. You see what it holds before anything changes.',
   limits: 'Up to {size} MB and {max} issues. Almodeer reads the file and does not connect to Jira.',
@@ -52,7 +50,6 @@ export const jiraEn = {
   chooseColumn: 'Choose a column',
   /** The name of the button that chooses a status's column. */
   columnFor: 'Column for “{status}”',
-  matched: 'Same name',
 
   sprintsTitle: 'Sprints in Jira',
   sprintsLine: 'Every item comes in outside any sprint: the export gives sprints’ names, not their dates. Each item keeps the sprints it was in, in its history.',
@@ -123,8 +120,6 @@ export const jiraEn = {
     types: plural({ one: '1 issue type', other: '{count} issue types' }),
     versions: plural({ one: '1 fix version', other: '{count} fix versions' }),
   },
-  /** On an imported row of the backlog, for those who read the plan. */
-  fromKey: 'From Jira · {key}',
   /** The backlog's banner after an import, until it is dismissed or undone. */
   bannerDismiss: 'Dismiss',
   imported: plural({ one: '1 item imported from Jira.', other: '{count} items imported from Jira.' }),

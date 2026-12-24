@@ -1,10 +1,10 @@
 /**
- * What if's sentences, worded from a result by code (docs/foresight.md sections 3.2 and 6):
- * the list's answer, a scenario's first sentence, each change in a line, the refusals, the comparison's
- * sentence and the money. Apart from React so they can be checked on their own.
+ * What if's sentences that leave the page, worded from a result by code (docs/foresight.md sections 3.2 and 6): what a
+ * change does and its line in a change request, why one couldn't be moved into the plan, and the payments. What the page
+ * itself says is packages/i18n's whatIfPageWords. Apart from React so they can be checked on their own.
  */
-import { budgetAmount, detachWaw, expectedText, finishSentence, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
-import { calendarDaysBetween, type Finish, type WhatIfBase, type WhatIfChange, type WhatIfNames, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
+import { budgetAmount, detachWaw, expectedText, interpolate, isolate, noBreak, pluralise, quoteMarksInside, wholeName, type Locale, type Messages } from '@almodeer/i18n';
+import { calendarDaysBetween, type WhatIfBase, type WhatIfChange, type WhatIfNames, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
 import { day, personName, weekdayName } from '../plan/format';
 
 type M = Messages['whatIf'];
@@ -39,23 +39,6 @@ export function amount(locale: Locale, plan: Pick<WhatIfPlan, 'money'>, minor: s
 function dateWithBasis(locale: Locale, base: WhatIfBase, iso: string): string {
   const said = expectedText(locale, base === 'pace' ? { restToPlan: null, atPace: iso } : { restToPlan: iso, atPace: null }, 'medium')!;
   return said.replace(day(locale, iso, 'medium'), dateIn(locale, iso));
-}
-
-/**
- * The list's answer, in two sentences: how many scenarios are kept, then when the plan as it is
- * finishes, with what that date rests on, as every page of the project has it: "4 scenarios kept. The plan
- * as it is finishes Go-live on 26 Sep 2027 if the rest goes to plan." A finished project says when it
- * finished, and with no date to give, why.
- */
-export function listSentence(m: M, locale: Locale, count: number, planAsIs: Finish): string {
-  const kept = count === 0 ? (planAsIs.finished ? null : m.list.countNone) : say(locale, m.list.count, { scenarios: pluralise(locale, m.phrases.scenarios, count) });
-  return [kept, asIsSentence(m, locale, planAsIs)].filter(Boolean).join(' ');
-}
-
-function asIsSentence(m: M, locale: Locale, f: Finish): string {
-  if (f.finished || !f.restToPlan) return finishSentence(locale, f);
-  const when = dateWithBasis(locale, 'plan', f.restToPlan.on);
-  return f.key ? say(locale, m.list.asIs, { key: nameIn(f.key.name), when }) : say(locale, m.list.asIsNoKey, { when });
 }
 
 /**
@@ -188,20 +171,6 @@ export function refusal(m: M, locale: Locale, changed: readonly Changed[], plan:
 }
 
 /**
- * The comparison's sentence: which finishes first and which keeps the most commitments, in facts,
- * never a pick (section 6.6), both read if the rest goes to plan, as the rows under that heading are:
- * the earliest key date, then the fewest commitments late. Ties name the first in the order given.
- */
-export function compareSentence(m: M, locale: Locale, key: string | null, scenarios: readonly { name: string; result: Pick<WhatIfResult, 'key' | 'commitments'> }[]): string | null {
-  if (!key || scenarios.length === 0) return null;
-  const first = scenarios.reduce((a, b) => (b.result.key.dates.earliest < a.result.key.dates.earliest ? b : a));
-  const keeps = scenarios.reduce((a, b) => (b.result.commitments.late.length < a.result.commitments.late.length ? b : a));
-  const date = dateIn(locale, first.result.key.dates.earliest);
-  if (first === keeps) return say(locale, m.compare.sentenceSame, { first: nameIn(first.name), key: nameIn(key), date });
-  return say(locale, m.compare.sentence, { first: nameIn(first.name), key: nameIn(key), date, keeps: nameIn(keeps.name) });
-}
-
-/**
  * What is said of the payments that move when none does, and of those that could not be compared: "No
  * payment moves" only when every instalment was, otherwise the reason.
  */
@@ -214,13 +183,6 @@ export function paymentsNote(m: M, locale: Locale, money: Pick<WhatIfResult['mon
   if (money.payments.length === 0) lines.push(unread && left.length === 0 ? r.noPayment : r.noPaymentCompared);
   if (left.length > 0) lines.push(pluralise(locale, r.notCompared, left.length, { names: left.map(nameIn).join(locale === 'ar' ? '، ' : ', ') }));
   return lines;
-}
-
-/** "26 days after its date": how far past its contract date a date falls, in words beside it. */
-export function lateBy(m: M, locale: Locale, deadline: string, date: string): string {
-  const days = calendarDaysBetween(deadline, date);
-  // The count and its word stay together on one line: "26 days", «26 يومًا».
-  return say(locale, m.results.lateBy, { days: noBreak(pluralise(locale, m.results.calendarDays, days)) });
 }
 
 /** A change request's words for a scenario that moves work after go-live: the change, and its effect worked out (section 6.7). */

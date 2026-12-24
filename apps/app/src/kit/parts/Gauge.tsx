@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { Measured } from '../../ui/Measured';
 import { isWeb } from '../../ui/web';
 
 /** How wide some things come out on a line of their own, in their order; null until each has been set. */
@@ -16,9 +17,9 @@ export function Gauge({ of, measure }: { of: readonly ReactNode[]; measure: (i: 
     <View aria-hidden pointerEvents="none" {...(isWeb ? ({ dataSet: { gauge: '' } } as object) : null)} style={{ height: 0, overflow: 'hidden' }}>
       <View style={{ width: 4000, opacity: 0 }}>
         {of.map((thing, i) => (
-          <View key={i} onLayout={(e) => measure(i, e.nativeEvent.layout.width)} style={{ alignSelf: 'flex-start' }}>
+          <Measured key={i} onSize={({ width }) => measure(i, width)} style={{ alignSelf: 'flex-start' }}>
             {thing}
-          </View>
+          </Measured>
         ))}
       </View>
     </View>

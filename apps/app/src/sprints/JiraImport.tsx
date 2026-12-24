@@ -1,495 +1,64 @@
 /**
- * Plan → Backlog's "Import from Jira" (docs/delivery-and-agile.md section 16.3), for the managers. The
- * manager chooses a file exported from Jira, CSV or XML, recognised by what it holds; the preview shows
- * its issues by kind, each status matched to a column or waiting for a choice, the sprints found, each
- * fix version matched to a release or waiting for "Create a release" or "Leave without a release", the
- * people found on the team and those not, the first items as they would sit in the backlog, the switch
- * for Jira's due dates, and what is left out, counted. "Import {n} items" is offered once every status,
- * fix version and other type has its choice, and brings them in as one change that one undo takes back
- * out. On a phone the sheet is a full page, each choice opens as an action sheet, and the main action
- * sits at the foot. Deputy has no part in it.
+ * Bringing a Jira export into the backlog (docs/delivery-and-agile.md section 16.3), for the managers. A file, CSV or XML, is
+ * read first and shown as it would come in: its issues by kind, each status with its column, each fix version with its
+ * release, the people found and those not, the first items, and what is left out, counted. What still needs a choice is said
+ * at the head and beside the action, which waits for it. It comes in as one change that one undo takes back out.
  */
-import { Fragment, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  formatNumber,
-  interpolate,
-  jiraAlreadyHereText,
-  jiraChoicesLeft,
-  jiraChoicesLeftText,
-  jiraImportLabel,
-  jiraIssuesFoundText,
-  jiraLeftOutText,
-  jiraList,
-  pluralise,
-  type JiraChoicesLeft,
-} from '@almodeer/i18n';
-import { radius, space } from '@almodeer/tokens';
-import { DetailLine } from '../commitments/DetailLine';
+import { formatNumber, interpolate, jiraAlreadyHereText, jiraChoicesLeft, jiraChoicesLeftText, jiraImportLabel, jiraIssuesFoundText, jiraLeftOutText, jiraList, pluralise, type JiraChoicesLeft } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
+import { edge } from '../kit/edge';
+import { Ground } from '../kit/Ground';
+import { useLook } from '../kit/look';
+import { Act, Acts, Answers, Drop, Go, Loading, Menu, NotSaved, Panel, Second, Tool } from '../kit/parts';
+import { Facts } from '../kit/parts/Rows';
+import { Words } from '../kit/Words';
 import { pickDocument } from '../lib/files';
 import { kept, keptKey } from '../lib/kept';
 import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
+import { useSaid } from '../plan/said';
 import { useSession } from '../state/session';
-import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, Divider, Icon, IconButton, MenuItem, MenuSection, Popover, Press, Sheet, Skeleton, Switch, Text, useToast, type PressRef } from '../ui';
-import { CaretUpDownIcon, UploadSimpleIcon, XIcon } from '../ui/icons';
+import { XIcon } from '../ui/icons';
+import { isWeb } from '../ui/web';
 import { sprintsErrorText, useRefreshSprints } from './data';
 import { JIRA_FILE_TYPES, MAX_JIRA_ISSUES, MAX_JIRA_MB, sendJiraFile, type JiraChoices, type JiraPreview, type JiraReadError, type JiraStoredFile } from './jiraFiles';
+import { useSprintWords } from './useWork';
 import { columnLabel, jiraUndoRefusal, releaseLabel } from './words';
 
 type Step = { at: 'choose' } | { at: 'reading' } | { at: 'failed'; error: JiraReadError | 'noSprintPhase' } | { at: 'preview'; file: JiraStoredFile; preview: JiraPreview };
 
 const NO_CHOICES: JiraChoices = { statuses: {}, versions: {}, types: {}, dueDates: false };
 
-function Heading({ children }: { children: string }) {
-  return (
-    <Text variant="headline" level={3}>
-      {children}
-    </Text>
-  );
-}
-
-/** A list of things Jira names, each with its choice: a status's column, a fix version's release, another type's kind. */
-function ChoiceRow({
-  name,
-  count,
-  value,
-  label,
-  options,
-  onChoose,
-  testID,
-  divided,
-  id,
-}: {
-  name: string;
-  count: string;
-  /** The choice shown on the button: the one made, or the words asking for one. */
-  value: string | null;
-  label: string;
-  options: { key: string; label: string; checked: boolean }[];
-  onChoose: (key: string) => void;
-  testID?: string;
-  /** A line above it, parting it from the row before. */
-  divided: boolean;
-  /** Where the line of choices left jumps to: the first row of its kind still to choose. */
-  id?: string;
-}) {
-  const t = useTheme();
-  const phone = t.layout === 'phone';
-  const anchor = useRef<PressRef>(null);
-  const [open, setOpen] = useState(false);
-  const chosen = value !== null;
-  return (
-    <View role="listitem" testID={testID} nativeID={id}>
-      {divided ? <Divider /> : null}
-      <View style={{ flexDirection: phone ? 'column' : 'row', alignItems: phone ? 'stretch' : 'center', gap: space[2], paddingVertical: space[2] }}>
-        <View style={{ flex: phone ? undefined : 1, gap: 2 }}>
-          <Text variant="body" weight="500" autoDirection>
-            {name}
-          </Text>
-          <Text variant="footnote" tone="muted" tabular>
-            {count}
-          </Text>
-        </View>
-        <Press
-          ref={anchor}
-          role="button"
-          // Its name holds the words it shows: the choice made, or the words asking for one with what they are for.
-          aria-label={interpolate(t.m.common.rowAction, { action: label, label: value ?? name })}
-          aria-haspopup="menu"
-          onPress={() => setOpen(true)}
-          ring="outer"
-          style={({ hovered, pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: space[2],
-            minHeight: t.touch ? 44 : 36,
-            minWidth: phone ? undefined : 220,
-            paddingHorizontal: space[3],
-            borderRadius: radius.m,
-            borderWidth: 1,
-            // Waiting for a choice: the edge is stronger and the words say so; nothing rests on colour.
-            borderColor: chosen ? t.c.cardEdge : t.c.ink,
-            backgroundColor: pressed || hovered ? t.c.fill : t.c.card,
-          })}
-        >
-          <Text variant="body" weight={chosen ? undefined : '600'} autoDirection style={{ flexShrink: 1 }} numberOfLines={1}>
-            {value ?? label}
-          </Text>
-          <Icon icon={CaretUpDownIcon} size={16} color={t.c.inkMuted} />
-        </Press>
-      </View>
-      {/* As wide as the button it opens from, so it stays inside the sheet; on a phone, an action sheet with Cancel at its foot. */}
-      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} label={label} width={phone ? 280 : 220}>
-        {/* A menu holds its choices, as the filter bar's do, so a screen reader reads them as one menu. */}
-        <View role="menu" aria-label={label}>
-          <MenuSection title={name}>
-            {options.map((o) => (
-              <MenuItem
-                key={o.key}
-                label={o.label}
-                checked={o.checked}
-                onPress={() => {
-                  setOpen(false);
-                  onChoose(o.key);
-                }}
-              />
-            ))}
-          </MenuSection>
-          {phone ? (
-            <MenuSection>
-              <MenuItem label={t.m.common.cancel} onPress={() => setOpen(false)} />
-            </MenuSection>
-          ) : null}
-        </View>
-      </Popover>
-    </View>
-  );
-}
-
-/** What the file would bring in, with the choices still to make. */
-/** The ids of the first row of each kind still to choose, which the line of choices left jumps to. */
+/** Where the first row of each kind that still waits for a choice is found. */
 const FIRST = { statuses: 'jira-first-status', types: 'jira-first-type', versions: 'jira-first-version' } as const;
 
-/** The file's name, with "Choose another file" beside it. */
-function FileHeading({ name, onChooseAnother }: { name: string; onChooseAnother: () => void }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
-      <View style={{ flexShrink: 1 }}>
-        <Heading>{interpolate(t.m.jira.foundIn, { file: name })}</Heading>
-      </View>
-      <Button label={t.m.jira.chooseAnother} variant="quiet" size="small" onPress={onChooseAnother} />
-    </View>
-  );
-}
+/** What is still to be chosen, by kind. */
+const undecided = (p: JiraPreview, c: JiraChoices): JiraChoicesLeft => ({
+  statuses: p.statuses.filter((s) => !s.columnId && !c.statuses[s.name]).length,
+  types: p.types.filter((ty) => !c.types[ty.name]).length,
+  versions: p.versions.filter((v) => !v.releaseId && !c.versions[v.name]).length,
+});
 
-function PreviewBody({
-  step,
-  choices,
-  onChoices,
-  onChooseAnother,
-}: {
-  step: Extract<Step, { at: 'preview' }>;
-  choices: JiraChoices;
-  onChoices: (c: JiraChoices) => void;
-  onChooseAnother: () => void;
-}) {
-  const t = useTheme();
-  const w = t.m.jira;
-  const p = step.preview;
-  const list = (names: readonly string[]) => jiraList(t.locale, names);
-  const kindLabel = (kind: 'epic' | 'story' | 'bug' | 'task' | null, type: string) => (kind ? t.m.agile.kinds[kind] : type);
-  const column = (id: string) => p.columns.find((c) => c.id === id);
-  const firstOpen = {
-    statuses: p.statuses.find((s) => !s.columnId && !choices.statuses[s.name])?.name,
-    types: p.types.find((ty) => !choices.types[ty.name])?.name,
-    versions: p.versions.find((v) => !v.releaseId && !choices.versions[v.name])?.name,
-  };
-  const release = (id: string) => p.releases.find((r) => r.id === id);
-  const warnings = [
-    p.warnings.estimates.length > 0 ? interpolate(w.estimates, { list: list(p.warnings.estimates.map((e) => `${e.key} (${e.value})`)) }) : null,
-    ...p.warnings.otherLinks.map((l) => pluralise(t.locale, w.otherLinks, l.count, { type: l.type })),
-    p.warnings.linksMissing > 0 ? pluralise(t.locale, w.linksMissing, p.warnings.linksMissing) : null,
-    p.warnings.linksEpics > 0 ? pluralise(t.locale, w.linksEpics, p.warnings.linksEpics) : null,
-    p.warnings.linksLooping > 0 ? pluralise(t.locale, w.linksLooping, p.warnings.linksLooping) : null,
-    p.warnings.parentsMissing > 0 ? pluralise(t.locale, w.parentsMissing, p.warnings.parentsMissing) : null,
-    p.warnings.moreVersions > 0 ? pluralise(t.locale, w.moreVersions, p.warnings.moreVersions) : null,
-    p.warnings.unreadableDates > 0 ? pluralise(t.locale, w.unreadableDates, p.warnings.unreadableDates, { example: p.warnings.unreadableExample ?? '' }) : null,
-    p.skipped > 0 ? pluralise(t.locale, w.skipped, p.skipped) : null,
-  ].filter((x): x is string => !!x);
-
-  if (p.issues === 0)
-    return (
-      <View style={{ gap: space[2] }} testID="jira-preview">
-        <FileHeading name={step.file.name} onChooseAnother={onChooseAnother} />
-        <Text variant="body" weight="500" testID="jira-already-here">
-          {jiraAlreadyHereText(t.locale, p.alreadyHere)}
-        </Text>
-        <Text variant="footnote" tone="muted">
-          {w.allHere}
-        </Text>
-      </View>
-    );
-
-  return (
-    <View style={{ gap: space[5] }} testID="jira-preview">
-      <View style={{ gap: space[2] }}>
-        <FileHeading name={step.file.name} onChooseAnother={onChooseAnother} />
-        <Text variant="body" testID="jira-found">
-          {jiraIssuesFoundText(t.locale, p.issues, p.kinds)}
-        </Text>
-        {p.alreadyHere > 0 ? (
-          <Text variant="footnote" testID="jira-already-here">
-            {jiraAlreadyHereText(t.locale, p.alreadyHere)}
-          </Text>
-        ) : null}
-        <Text variant="footnote" tone="muted">
-          {w.where}
-        </Text>
-      </View>
-
-      <View style={{ gap: space[1] }}>
-        <Heading>{w.statusesTitle}</Heading>
-        <Text variant="footnote" tone="muted">
-          {w.statusesLine}
-        </Text>
-        <View role="list" aria-label={w.statusesTitle}>
-          {p.statuses.map((s, i) => {
-            const chosen = choices.statuses[s.name] ?? s.columnId;
-            const c = chosen ? column(chosen) : undefined;
-            return (
-              <ChoiceRow
-                key={s.name}
-                id={s.name === firstOpen.statuses ? FIRST.statuses : undefined}
-                divided={i > 0}
-                name={s.name}
-                count={pluralise(t.locale, w.issues, s.issues)}
-                value={c ? columnLabel(t.locale, c) : null}
-                label={c ? interpolate(w.columnFor, { status: s.name }) : w.chooseColumn}
-                options={p.columns.map((col) => ({ key: col.id, label: columnLabel(t.locale, col), checked: col.id === chosen }))}
-                onChoose={(id) => onChoices({ ...choices, statuses: { ...choices.statuses, [s.name]: id } })}
-                testID="jira-status"
-              />
-            );
-          })}
-        </View>
-      </View>
-
-      {p.types.length > 0 ? (
-        <View style={{ gap: space[1] }}>
-          <Heading>{w.typesTitle}</Heading>
-          <Text variant="footnote" tone="muted">
-            {w.typesLine}
-          </Text>
-          <View role="list" aria-label={w.typesTitle}>
-            {p.types.map((ty, i) => {
-              const chosen = choices.types[ty.name] ?? null;
-              return (
-                <ChoiceRow
-                  key={ty.name}
-                  id={ty.name === firstOpen.types ? FIRST.types : undefined}
-                  divided={i > 0}
-                  name={ty.name}
-                  count={pluralise(t.locale, w.issues, ty.issues)}
-                  value={chosen ? t.m.agile.kinds[chosen] : null}
-                  label={chosen ? interpolate(w.kindFor, { type: ty.name }) : w.chooseKind}
-                  options={(['story', 'task'] as const).map((k) => ({ key: k, label: t.m.agile.kinds[k], checked: chosen === k }))}
-                  onChoose={(k) => onChoices({ ...choices, types: { ...choices.types, [ty.name]: k as 'story' | 'task' } })}
-                />
-              );
-            })}
-          </View>
-        </View>
-      ) : null}
-
-      <View style={{ gap: space[1] }}>
-        <Heading>{w.versionsTitle}</Heading>
-        {p.versions.length === 0 ? (
-          <Text variant="footnote" tone="muted">
-            {w.noVersions}
-          </Text>
-        ) : (
-          <>
-            <Text variant="footnote" tone="muted">
-              {w.versionsLine}
-            </Text>
-            <View role="list" aria-label={w.versionsTitle}>
-              {p.versions.map((v, i) => {
-                const chosen = choices.versions[v.name] ?? v.releaseId;
-                const r = chosen && chosen !== 'create' && chosen !== 'none' ? release(chosen) : undefined;
-                const value = chosen === 'create' ? w.createRelease : chosen === 'none' ? w.leaveWithout : r ? releaseLabel(t.locale, r) : null;
-                return (
-                  <ChoiceRow
-                    key={v.name}
-                    id={v.name === firstOpen.versions ? FIRST.versions : undefined}
-                    divided={i > 0}
-                    name={v.name}
-                    count={pluralise(t.locale, w.issues, v.issues)}
-                    value={value}
-                    label={value ? interpolate(w.releaseFor, { version: v.name }) : w.chooseRelease}
-                    options={[
-                      ...p.releases.map((rel) => ({ key: rel.id, label: releaseLabel(t.locale, rel), checked: rel.id === chosen })),
-                      { key: 'create', label: w.createRelease, checked: chosen === 'create' },
-                      { key: 'none', label: w.leaveWithout, checked: chosen === 'none' },
-                    ]}
-                    onChoose={(key) => onChoices({ ...choices, versions: { ...choices.versions, [v.name]: key } })}
-                    testID="jira-version"
-                  />
-                );
-              })}
-            </View>
-          </>
-        )}
-      </View>
-
-      <View style={{ gap: space[2] }}>
-        <Heading>{w.sprintsTitle}</Heading>
-        <Text variant="footnote" autoDirection>
-          {p.sprints.length > 0 ? list(p.sprints) : w.noSprints}
-        </Text>
-        {p.sprints.length > 0 ? (
-          <Text variant="footnote" tone="muted">
-            {w.sprintsLine}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={{ gap: space[2] }}>
-        <Heading>{w.peopleTitle}</Heading>
-        {p.people.found.length === 0 && p.people.notFound.length === 0 ? (
-          <Text variant="footnote" tone="muted">
-            {w.noPeople}
-          </Text>
-        ) : null}
-        {p.people.found.length > 0 ? (
-          <Text variant="footnote" autoDirection>
-            {interpolate(w.inTeam, { names: list(p.people.found) })}
-          </Text>
-        ) : null}
-        {p.people.notFound.length > 0 ? (
-          <Text variant="footnote" weight="500" autoDirection testID="jira-not-in-team">
-            {interpolate(w.notInTeam, { names: list(p.people.notFound) })}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={{ gap: space[2] }}>
-        <Heading>{w.itemsTitle}</Heading>
-        <View role="list" aria-label={w.itemsTitle} style={{ gap: space[2] }}>
-          {p.rows.map((r, i) => (
-            <View key={r.key} role="listitem" style={{ gap: space[2] }} testID="jira-item">
-              {i > 0 ? <Divider /> : null}
-              <View style={{ gap: 2 }}>
-                <Text variant="footnote" weight="600" autoDirection>
-                  {r.name}
-                </Text>
-                <DetailLine
-                  variant="caption"
-                  parts={[
-                    r.key,
-                    kindLabel(r.kind, r.type),
-                    r.epic,
-                    r.estimate === null ? null : pluralise(t.locale, t.m.agile.phrases.points, r.estimate),
-                    r.status,
-                    // A person's name stays on one line.
-                    r.owner ? r.owner.replace(/ +/g, '\u00A0') : null,
-                  ]}
-                />
-              </View>
-            </View>
-          ))}
-        </View>
-        {p.more > 0 ? (
-          <Text variant="footnote" tone="muted">
-            {pluralise(t.locale, w.moreItems, p.more)}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={{ gap: space[2] }}>
-        <Heading>{w.dueTitle}</Heading>
-        <Text variant="footnote" tone="muted">
-          {p.dueDates > 0 ? pluralise(t.locale, w.dueCount, p.dueDates) : w.dueNone}
-        </Text>
-        {p.dueDates > 0 ? (
-          <>
-            <View style={{ marginHorizontal: -space[3] }}>
-              <Switch label={w.dueSwitch} value={choices.dueDates} onChange={(on) => onChoices({ ...choices, dueDates: on })} />
-            </View>
-            <Text variant="footnote" tone="muted">
-              {w.dueLine}
-            </Text>
-          </>
-        ) : null}
-      </View>
-
-      <View style={{ gap: space[2] }}>
-        <Heading>{w.leftOutTitle}</Heading>
-        <Text variant="footnote" testID="jira-left-out">
-          {jiraLeftOutText(t.locale, p.leftOut)}
-        </Text>
-        {Object.values(p.leftOut).some((n) => n > 0) ? (
-          <Text variant="footnote" tone="muted">
-            {w.leftOutWhy}
-          </Text>
-        ) : null}
-        {warnings.map((line) => (
-          <Text key={line} variant="footnote" tone="muted" autoDirection>
-            {line}
-          </Text>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/** What is still to be chosen before importing, by kind. */
-function undecided(p: JiraPreview, c: JiraChoices): JiraChoicesLeft {
-  return {
-    statuses: p.statuses.filter((s) => !s.columnId && !c.statuses[s.name]).length,
-    types: p.types.filter((ty) => !c.types[ty.name]).length,
-    versions: p.versions.filter((v) => !v.releaseId && !c.versions[v.name]).length,
-  };
-}
-
-/** Brings the first row of a kind still to choose into view, and puts focus on its choice. */
+/** Brings a row into sight and puts the keyboard on its choice. */
 function jumpTo(id: string): void {
-  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  if (!isWeb) return;
   const row = document.getElementById(id);
   row?.scrollIntoView({ block: 'center' });
-  row?.querySelector<HTMLElement>('[role="button"]')?.focus({ preventScroll: true });
+  row?.querySelector<HTMLElement>('button, [role="button"]')?.focus({ preventScroll: true });
 }
 
-/** "2 choices left: 1 status and 1 fix version.", each part a link to its first row, and what is to be chosen. */
-function ChoicesLeft({ waiting }: { waiting: JiraChoicesLeft }) {
-  const t = useTheme();
-  const found = jiraChoicesLeft(t.locale, waiting);
-  if (!found) return null;
-  const n = found.parts.length;
-  const before = (i: number, text: string) =>
-    i === 0 ? '' : i < n - 1 ? (t.locale === 'ar' ? '، ' : ', ') : t.locale === 'ar' ? ` و${/^[A-Za-z0-9]/.test(text) ? ' ' : ''}` : ' and ';
-  return (
-    <View style={{ gap: space[1] }} testID="jira-choose-first">
-      <Text variant="footnote" weight="600">
-        {`${found.head} `}
-        {found.parts.map((part, i) => (
-          <Fragment key={part.kind}>
-            {before(i, part.text)}
-            <Text role="link" onPress={() => jumpTo(FIRST[part.kind])} style={{ color: t.c.link, textDecorationLine: 'underline' }}>
-              {part.text}
-            </Text>
-          </Fragment>
-        ))}
-        .
-      </Text>
-      <Text variant="footnote" tone="muted">
-        {t.m.jira.chooseFirst}
-      </Text>
-    </View>
-  );
-}
-
-export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const t = useTheme();
-  const w = t.m.jira;
+export function JiraPanel({ onClose }: { onClose: () => void }) {
+  const { locale, m, layout } = useLook();
+  const w = m.jira;
   const client = useTRPCClient();
   const trpc = useTRPC();
-  const queryClient = useQueryClient();
-  const toast = useToast();
+  const queries = useQueryClient();
   const refresh = useRefreshSprints();
   const { project } = useSession();
-  const phone = t.layout === 'phone';
   const [step, setStep] = useState<Step>({ at: 'choose' });
   const [choices, setChoices] = useState<JiraChoices>(NO_CHOICES);
-
-  const close = () => {
-    setStep({ at: 'choose' });
-    setChoices(NO_CHOICES);
-    onClose();
-  };
 
   const choose = async () => {
     if (!project) return;
@@ -503,160 +72,339 @@ export function JiraImportSheet({ open, onClose }: { open: boolean; onClose: () 
       setChoices(NO_CHOICES);
       setStep({ at: 'preview', file: sent.file, preview });
     } catch (e) {
-      setStep({ at: 'failed', error: errorCode(e) === 'noSprintPhase' ? 'noSprintPhase' : errorCode(e) === 'unreadable' ? 'unreadable' : 'failed' });
+      const code = errorCode(e);
+      setStep({ at: 'failed', error: code === 'noSprintPhase' || code === 'unreadable' ? code : 'failed' });
     }
   };
-
-  const apply = useMutation({
+  const bringIn = useMutation({
     mutationFn: async () => {
       if (step.at !== 'preview' || !project) throw new Error('nothingToImport');
-      return { projectId: project.id, done: await client.jira.importIssues.mutate({ projectId: project.id, file: step.file, choices }) };
+      return client.jira.importIssues.mutate({ projectId: project.id, file: step.file, choices });
     },
-    // The backlog's banner says what came in and offers its undo until it is dismissed (JiraBanner).
+    // The backlog says what came in and offers to undo it, until that is dismissed.
     onSuccess: async () => {
-      await Promise.all([refresh(), queryClient.invalidateQueries(trpc.jira.latest.pathFilter())]);
-      close();
+      await Promise.all([refresh(), queries.invalidateQueries(trpc.jira.latest.pathFilter())]);
+      onClose();
     },
-    onError: (e) => toast.error(sprintsErrorText(t, e)),
   });
-
-  const errorText = (error: JiraReadError | 'noSprintPhase') =>
-    error === 'tooMany'
-      ? interpolate(w.errors.tooMany, { max: formatNumber(t.locale, MAX_JIRA_ISSUES) })
-      : error === 'tooLarge'
-        ? interpolate(w.errors.tooLarge, { size: formatNumber(t.locale, MAX_JIRA_MB) })
-        : w.errors[error];
-
-  const left = step.at === 'preview' ? undecided(step.preview, choices) : null;
-  const ready = step.at === 'preview' && step.preview.issues > 0 && !!left && left.statuses + left.types + left.versions === 0;
-  const limits = interpolate(w.limits, { size: formatNumber(t.locale, MAX_JIRA_MB), max: formatNumber(t.locale, MAX_JIRA_ISSUES) });
-
+  const limit = { size: formatNumber(locale, MAX_JIRA_MB), max: formatNumber(locale, MAX_JIRA_ISSUES) };
+  const preview = step.at === 'preview' ? step.preview : null;
+  const left = preview ? undecided(preview, choices) : null;
+  const waits = left ? jiraChoicesLeftText(locale, left) : '';
   return (
-    <Sheet
-      open={open}
-      onClose={close}
+    <Panel
+      open
+      onClose={onClose}
       title={w.title}
-      description={step.at === 'preview' ? undefined : w.body}
-      width={640}
-      detent="full"
-      bodyFocusable={step.at === 'preview'}
-      footer={
-        step.at === 'preview' ? (
-          <>
-            {/* Beside the main action while it waits, what it waits for; on a phone that line leads the sheet. */}
-            {!ready && !phone && step.preview.issues > 0 && left ? (
-              <View style={{ flex: 1, justifyContent: 'center' }}>
-                <Text variant="footnote" tone="muted">
-                  {jiraChoicesLeftText(t.locale, left)}
-                </Text>
-              </View>
-            ) : null}
-            <Button label={step.preview.issues === 0 ? t.m.common.close : t.m.common.cancel} onPress={close} block={phone} />
-            {step.preview.issues > 0 ? (
-              <Button
-                label={jiraImportLabel(t.locale, step.preview.issues)}
-                variant="primary"
-                disabled={!ready}
-                loading={apply.isPending}
-                onPress={() => apply.mutate()}
-                block={phone}
-              />
-            ) : null}
-          </>
+      sub={
+        preview ? undefined : (
+          <Words as="note" tone="mute">
+            {w.body}
+          </Words>
+        )
+      }
+      step={step.at}
+      fills
+      foot={
+        !preview ? (
+          <Go wide={layout === 'phone'} waiting={step.at === 'reading'} onPress={() => void choose()}>
+            {step.at === 'failed' ? w.chooseAnother : w.choose}
+          </Go>
+        ) : preview.issues ? (
+          <Go wide={layout === 'phone'} waiting={bringIn.isPending} notYet={waits || null} onPress={() => bringIn.mutate()}>
+            {jiraImportLabel(locale, preview.issues)}
+          </Go>
         ) : (
-          <>
-            <Button label={t.m.common.cancel} onPress={close} block={phone} />
-            <Button
-              label={step.at === 'failed' ? w.chooseAnother : w.choose}
-              icon={UploadSimpleIcon}
-              variant="primary"
-              loading={step.at === 'reading'}
-              onPress={() => void choose()}
-              block={phone}
-            />
-          </>
+          <Second wide={layout === 'phone'} onPress={onClose}>
+            {m.common.close}
+          </Second>
         )
       }
     >
-      {step.at === 'choose' ? (
-        <Text variant="footnote" tone="muted">
-          {limits}
-        </Text>
-      ) : step.at === 'reading' ? (
-        <View style={{ gap: space[2] }} role="status" aria-label={w.reading}>
-          <Text variant="footnote" tone="muted">
-            {w.reading}
-          </Text>
-          <Skeleton width="60%" />
-          <Skeleton />
-          <Skeleton width="80%" />
+      {step.at === 'preview' ? (
+        <View style={{ gap: 26 }}>
+          {bringIn.isError ? <NotSaved why={sprintsErrorText({ m }, bringIn.error)} /> : null}
+          <Preview step={step} choices={choices} onChoices={setChoices} onAnother={() => void choose()} undecided={left!} />
         </View>
-      ) : step.at === 'failed' ? (
-        <View style={{ gap: space[2] }} role="alert">
-          <Text variant="body" weight="500" tone="danger">
-            {errorText(step.error)}
-          </Text>
-          <Text variant="footnote" tone="muted">
-            {limits}
-          </Text>
+      ) : step.at === 'reading' ? (
+        <View style={{ gap: 16 }}>
+          <View role="status">
+            <Words tone="mute">{w.reading}</Words>
+          </View>
+          <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 5 }]} />
         </View>
       ) : (
-        <View style={{ gap: space[4] }}>
-          {step.preview.issues > 0 && !ready && left ? <ChoicesLeft waiting={left} /> : null}
-          <PreviewBody step={step} choices={choices} onChoices={setChoices} onChooseAnother={() => void choose()} />
+        <View style={{ gap: 6 }}>
+          {step.at === 'failed' ? (
+            <View role="alert">
+              <Words weight="600" tone="riskInk">
+                {interpolate(w.errors[step.error], limit)}
+              </Words>
+            </View>
+          ) : null}
+          <Words as="note" tone="mute">
+            {interpolate(w.limits, limit)}
+          </Words>
         </View>
       )}
-    </Sheet>
+    </Panel>
+  );
+}
+
+function Part({ title, note, children }: { title: string; note?: string | null; children?: ReactNode }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Words weight="600" heading={3}>
+        {title}
+      </Words>
+      {note ? (
+        <Words as="note" tone="mute">
+          {note}
+        </Words>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+interface Choice {
+  name: string;
+  issues: number;
+  /** What it goes to; nothing while that waits to be chosen. */
+  value: string | null;
+  /** The words that ask for it. */
+  ask: string;
+  /** What is heard before the choice that was made. */
+  chosen: string;
+  options: { id: string; words: string }[];
+  at: string | null;
+}
+
+/** What Jira names, one under the other, each with what it becomes here. */
+function Matched({ label, rows, first, onChoose, testID }: { label: string; rows: readonly Choice[]; /** Where the first that waits is found. */ first: string; onChoose: (name: string, id: string) => void; testID?: string }) {
+  const { c, locale, m } = useLook();
+  const next = rows.findIndex((r) => r.value === null);
+  return (
+    <View role="list" aria-label={label}>
+      {rows.map(({ name, issues, value, ask, chosen, options, at }, i) => (
+        <View key={name} role="listitem" testID={testID} nativeID={i === next ? first : undefined} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14, rowGap: 6, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
+          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150 }}>
+            <Words as="note" weight="600" record="whole">
+              {name}
+            </Words>
+            <Words as="small" tone="mute">
+              {pluralise(locale, m.jira.issues, issues)}
+            </Words>
+          </View>
+          <View style={[{ borderRadius: corners.field, maxWidth: '100%' }, edge(value === null ? c.ink : c.hair)]}>
+            <Menu
+              label={ask}
+              button={(way) => (
+                <Drop {...(value === null ? { said: `${ask}: ${name}` } : { label: chosen })} {...way}>
+                  {value ?? ask}
+                </Drop>
+              )}
+              groups={[options.map(({ id, words }) => ({ words, on: id === at, onPress: () => onChoose(name, id) }))]}
+            />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Preview({ step, choices, onChoices, onAnother, undecided: still }: { step: Extract<Step, { at: 'preview' }>; choices: JiraChoices; onChoices: (c: JiraChoices) => void; onAnother: () => void; undecided: JiraChoicesLeft }) {
+  const { locale, m, c, layout } = useLook();
+  const w = m.jira;
+  const { jira: mine } = useSprintWords('').backlog;
+  const p = step.preview;
+  const list = (names: readonly string[]) => jiraList(locale, names);
+  const waits = jiraChoicesLeft(locale, still);
+  const small = layout !== 'phone';
+  const note = (words: string, id?: string) => (
+    <View key={words} testID={id}>
+      <Words as="note" tone={id === 'jira-not-in-team' ? 'ink' : 'mute'}>
+        {words}
+      </Words>
+    </View>
+  );
+  const head = (
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 14 }}>
+        <Words weight="600" heading={3} record="whole" style={{ flexShrink: 1 }}>
+          {interpolate(w.foundIn, { file: step.file.name })}
+        </Words>
+        <Act small onPress={onAnother}>
+          {w.chooseAnother}
+        </Act>
+      </View>
+      {p.issues ? (
+        <View testID="jira-found">
+          <Words>{jiraIssuesFoundText(locale, p.issues, p.kinds)}</Words>
+        </View>
+      ) : null}
+      {p.alreadyHere ? (
+        <View testID="jira-already-here">
+          <Words weight={p.issues ? '400' : '600'}>{jiraAlreadyHereText(locale, p.alreadyHere)}</Words>
+        </View>
+      ) : null}
+      {note(p.issues ? w.where : w.allHere)}
+    </View>
+  );
+  if (!p.issues) return <View testID="jira-preview">{head}</View>;
+
+  const statuses = p.statuses.map((s): Choice => {
+    const at = choices.statuses[s.name] ?? s.columnId;
+    const column = p.columns.find((x) => x.id === at);
+    return { name: s.name, issues: s.issues, at: at ?? null, value: column ? columnLabel(locale, column) : null, ask: w.chooseColumn, chosen: interpolate(w.columnFor, { status: s.name }), options: p.columns.map((x) => ({ id: x.id, words: columnLabel(locale, x) })) };
+  });
+  const types = p.types.map((ty): Choice => {
+    const at = choices.types[ty.name] ?? null;
+    return { name: ty.name, issues: ty.issues, at, value: at ? m.agile.kinds[at] : null, ask: w.chooseKind, chosen: interpolate(w.kindFor, { type: ty.name }), options: (['story', 'task'] as const).map((id) => ({ id, words: m.agile.kinds[id] })) };
+  });
+  const versions = p.versions.map((v): Choice => {
+    const at = choices.versions[v.name] ?? v.releaseId;
+    const others = [{ id: 'create', words: w.createRelease }, { id: 'none', words: w.leaveWithout }];
+    const options = [...p.releases.map((r) => ({ id: r.id, words: releaseLabel(locale, r) })), ...others];
+    return { name: v.name, issues: v.issues, at: at ?? null, value: options.find(({ id }) => id === at)?.words ?? null, ask: w.chooseRelease, chosen: interpolate(w.releaseFor, { version: v.name }), options };
+  });
+  const { warnings: x } = p;
+  const counted = (words: Parameters<typeof pluralise>[1], n: number) => (n > 0 ? pluralise(locale, words, n) : null);
+  const warnings = [
+    x.estimates.length ? interpolate(w.estimates, { list: list(x.estimates.map((e) => `${e.key} (${e.value})`)) }) : null,
+    ...x.otherLinks.map((l) => pluralise(locale, w.otherLinks, l.count, { type: l.type })),
+    counted(w.linksMissing, x.linksMissing),
+    counted(w.linksEpics, x.linksEpics),
+    counted(w.linksLooping, x.linksLooping),
+    counted(w.parentsMissing, x.parentsMissing),
+    counted(w.moreVersions, x.moreVersions),
+    x.unreadableDates > 0 ? pluralise(locale, w.unreadableDates, x.unreadableDates, { example: x.unreadableExample ?? '' }) : null,
+    counted(w.skipped, p.skipped),
+  ].filter((words) => words !== null);
+  return (
+    <View testID="jira-preview" style={{ gap: 28 }}>
+      {head}
+      {waits ? (
+        <Ground of="quiet" testID="jira-choose-first" style={{ borderRadius: corners.field, paddingVertical: 10, paddingHorizontal: 14, gap: 2 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+            <Words as="note" weight="600">
+              {waits.head}
+            </Words>
+            {waits.parts.map(({ kind, text }) => (
+              <Act key={kind} small={small} said={`${mine.jump}: ${text}`} onPress={() => jumpTo(FIRST[kind])}>
+                {text}
+              </Act>
+            ))}
+          </View>
+          {note(w.chooseFirst)}
+        </Ground>
+      ) : null}
+      <Part title={w.statusesTitle} note={w.statusesLine}>
+        <Matched label={w.statusesTitle} rows={statuses} first={FIRST.statuses} testID="jira-status" onChoose={(name, id) => onChoices({ ...choices, statuses: { ...choices.statuses, [name]: id } })} />
+      </Part>
+      {types.length ? (
+        <Part title={w.typesTitle} note={w.typesLine}>
+          <Matched label={w.typesTitle} rows={types} first={FIRST.types} onChoose={(name, id) => onChoices({ ...choices, types: { ...choices.types, [name]: id as 'story' | 'task' } })} />
+        </Part>
+      ) : null}
+      <Part title={w.versionsTitle} note={versions.length ? w.versionsLine : w.noVersions}>
+        {versions.length ? <Matched label={w.versionsTitle} rows={versions} first={FIRST.versions} testID="jira-version" onChoose={(name, id) => onChoices({ ...choices, versions: { ...choices.versions, [name]: id } })} /> : null}
+      </Part>
+      <Part title={w.sprintsTitle} note={p.sprints.length ? w.sprintsLine : w.noSprints}>
+        {p.sprints.length ? <Words as="note">{list(p.sprints)}</Words> : null}
+      </Part>
+      <Part title={w.peopleTitle} note={p.people.found.length + p.people.notFound.length ? null : w.noPeople}>
+        {p.people.found.length ? note(interpolate(w.inTeam, { names: list(p.people.found) })) : null}
+        {p.people.notFound.length ? note(interpolate(w.notInTeam, { names: list(p.people.notFound) }), 'jira-not-in-team') : null}
+      </Part>
+      <Part title={w.itemsTitle}>
+        <View role="list" aria-label={w.itemsTitle}>
+          {p.rows.map((r, i) => (
+            <View key={r.key} role="listitem" testID="jira-item" style={{ paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
+              <Words as="note" weight="600" record="whole">
+                {r.name}
+              </Words>
+              <Facts of={[r.key, r.kind ? m.agile.kinds[r.kind] : r.type, r.epic, r.estimate === null ? null : pluralise(locale, m.agile.phrases.points, r.estimate), r.status, r.owner]} />
+            </View>
+          ))}
+        </View>
+        {p.more > 0 ? note(pluralise(locale, w.moreItems, p.more)) : null}
+      </Part>
+      <Part title={w.dueTitle} note={p.dueDates > 0 ? pluralise(locale, w.dueCount, p.dueDates) : w.dueNone}>
+        {p.dueDates > 0 ? (
+          <View style={{ gap: 8, paddingTop: 6 }}>
+            <Answers
+              snug
+              label={w.dueSwitch}
+              answers={[
+                { id: 'left', words: mine.dates.left },
+                { id: 'deadlines', words: mine.dates.deadlines },
+              ]}
+              chosen={choices.dueDates ? 'deadlines' : 'left'}
+              onAnswer={(id) => onChoices({ ...choices, dueDates: id === 'deadlines' })}
+            />
+            {note(w.dueLine)}
+          </View>
+        ) : null}
+      </Part>
+      <Part title={w.leftOutTitle}>
+        <View testID="jira-left-out">
+          <Words as="note">{jiraLeftOutText(locale, p.leftOut)}</Words>
+        </View>
+        {Object.values(p.leftOut).some((n) => n > 0) ? note(w.leftOutWhy) : null}
+        {warnings.map((words) => note(words))}
+      </Part>
+    </View>
   );
 }
 
 /** Kept for the person on this device, under the project, and forgotten at sign-out with the rest of what is kept. */
 const dismissedKey = (userId: string, projectId: string, importId: string) => keptKey(userId, projectId, `jiraBanner.dismissed.${importId}`);
 
-/**
- * On Plan → Backlog, for the managers, after an import: "24 items imported from Jira." with Undo, until it
- * is dismissed or the import is undone (the screen review of step 3f-b). It stands for the import that
- * stands most recently, so it is there after a reload, until dismissed on this device.
- */
+/** After an import, over the backlog: what came in, with Undo, until it is dismissed on this device or undone. */
 export function JiraBanner({ projectId }: { projectId: string }) {
-  const t = useTheme();
-  const w = t.m.jira;
+  const { locale, m } = useLook();
+  const w = m.jira;
   const trpc = useTRPC();
   const client = useTRPCClient();
-  const queryClient = useQueryClient();
-  const toast = useToast();
+  const queries = useQueryClient();
+  const say = useSaid();
   const refresh = useRefreshSprints();
   const latest = useQuery(trpc.jira.latest.queryOptions({ projectId }));
   const importId = latest.data?.importId ?? null;
   const { me } = useSession();
-  // Kept at once where it is written, so a reload straight after dismissing finds it, as an asynchronous store would not.
+  // Kept at once where it is written, so that a reload straight after finds it.
   const [dismissed, setDismissed] = useState<Record<string, boolean>>({});
-  const gone = !!importId && (dismissed[importId] === true || kept.get(dismissedKey(me.user.id, projectId, importId)) === '1');
   const undo = useMutation({
     mutationFn: () => client.jira.undo.mutate({ projectId, importId: importId! }),
     onSuccess: async () => {
-      await Promise.all([refresh(), queryClient.invalidateQueries(trpc.jira.latest.pathFilter())]);
-      toast.success(w.undone);
+      await Promise.all([refresh(), queries.invalidateQueries(trpc.jira.latest.pathFilter())]);
+      say.success(w.undone);
     },
     onError: async (e) => {
-      await queryClient.invalidateQueries(trpc.jira.latest.pathFilter());
-      toast.error(jiraUndoRefusal(t.m, errorCode(e)));
+      await queries.invalidateQueries(trpc.jira.latest.pathFilter());
+      say.error(jiraUndoRefusal(m, errorCode(e)));
     },
   });
-  if (!latest.data || !importId || gone) return null;
-  const dismiss = () => {
-    kept.set(dismissedKey(me.user.id, projectId, importId), '1');
-    setDismissed((d) => ({ ...d, [importId]: true }));
-  };
+  if (!latest.data || !importId || dismissed[importId] || kept.get(dismissedKey(me.user.id, projectId, importId)) === '1') return null;
   return (
-    <Card padding={space[3]}>
-      <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }} testID="jira-banner">
-        <Text variant="body" weight="500" style={{ flex: 1 }}>
-          {pluralise(t.locale, w.imported, latest.data.imported)}
-        </Text>
-        <Button label={t.m.plan.undo} variant="secondary" size="small" loading={undo.isPending} onPress={() => undo.mutate()} />
-        <IconButton icon={XIcon} label={w.bannerDismiss} onPress={dismiss} />
-      </View>
-    </Card>
+    <Ground of="quiet" role="status" testID="jira-banner" style={{ borderRadius: corners.field, paddingVertical: 4, paddingStart: 16, paddingEnd: 6, marginTop: 8, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      <Words weight="600" style={{ flex: 1 }}>
+        {pluralise(locale, w.imported, latest.data.imported)}
+      </Words>
+      <Acts>
+        <Act waiting={undo.isPending} onPress={() => undo.mutate()}>
+          {m.plan.undo}
+        </Act>
+      </Acts>
+      <Tool
+        icon={XIcon}
+        label={w.bannerDismiss}
+        onPress={() => {
+          kept.set(dismissedKey(me.user.id, projectId, importId), '1');
+          setDismissed({ ...dismissed, [importId]: true });
+        }}
+      />
+    </Ground>
   );
 }

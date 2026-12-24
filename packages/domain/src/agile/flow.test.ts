@@ -66,10 +66,10 @@ describe('item age (section 14.3)', () => {
       ['a', '2027-03-02', 7, 'review'],
       ['b', '2027-03-04', 5, 'doing'],
     ]);
-    expect([ages.finished, ages.line]).toEqual([0, null]);
+    expect([ages.finished, ages.line, ages.usual]).toEqual([0, null, null]);
   });
 
-  it('draws the line at the age 85 of every 100 finished items took, once ten have finished, and marks what is older', () => {
+  it('draws the line at the age 85 of every 100 finished items took, once ten have finished, marks what is older, and takes the age of half of them as usual', () => {
     const moves: [string, string, string][] = [];
     // Ten items finished, taking 1 to 10 working days each.
     for (let n = 1; n <= 10; n++) {
@@ -78,7 +78,7 @@ describe('item age (section 14.3)', () => {
     }
     moves.push(['old', '2027-02-21', 'doing'], ['young', '2027-03-08', 'doing']);
     const ages = itemAges(history(moves), '2027-03-10', cal);
-    expect([ages.finished, ages.line]).toEqual([10, 9]);
+    expect([ages.finished, ages.line, ages.usual]).toEqual([10, 9, 5]);
     expect(ages.items.map((i) => [i.itemId, i.days, i.olderThanMost])).toEqual([
       ['old', 14, true],
       ['young', 3, false],

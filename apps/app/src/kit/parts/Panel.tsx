@@ -122,6 +122,9 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
   const [stop, setStop] = useState(false);
   const measured = () => setStop(isWeb && longWords(body.current?.getScrollableNode() as HTMLElement | null | undefined));
 
+  // Once something has gone under its head, the head has an edge, so the words below it aren't read as its own.
+  const [gone, setGone] = useState(false);
+
   const under = keys.open ? CLEAR : PAD + (phone ? (insets?.bottom ?? 0) : 0);
   // The frame keeps clear of the screen's own edges by itself.
   const edges = here ? { top: IN, bottom: IN } : { top: IN + (insets?.top ?? 0), bottom: IN + (insets?.bottom ?? 0) };
@@ -188,10 +191,11 @@ export function Opened({ onClose, title, named = false, onTitle, sub, mark, back
                 </View>
                 {/* With no foot under them its words run on to the panel's own edge. */}
                 <Pulled.View style={[{ flex: 1, minHeight: 0, overflow: 'hidden', marginTop: -AIR }, held ? web({ maskImage: FADED, WebkitMaskImage: FADED }) : null, phone ? (pull.body as object) : null]}>
-                  <ScrollView ref={body} tabIndex={stop ? 0 : undefined} onLayout={measured} onContentSizeChange={measured} keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain', scrollPaddingTop: AIR + CLEAR, scrollPaddingBottom: FADE + CLEAR })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
+                  <ScrollView ref={body} onScroll={(e) => setGone(e.nativeEvent.contentOffset.y > 1)} scrollEventThrottle={16} tabIndex={stop ? 0 : undefined} onLayout={measured} onContentSizeChange={measured} keyboardShouldPersistTaps="handled" style={web({ overscrollBehavior: 'contain', scrollPaddingTop: AIR + CLEAR, scrollPaddingBottom: FADE + CLEAR })} contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: AIR, paddingBottom: held ? FADE : under }}>
                     {children}
                     {last ? <View style={{ gap: 8, marginTop: 26 }}>{last}</View> : null}
                   </ScrollView>
+                  {gone ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, start: 0, end: 0, height: 1, backgroundColor: c.hair }} /> : null}
                 </Pulled.View>
                 {held ? <Pulled.View style={[{ gap: 8, paddingHorizontal: PAD, paddingBottom: under, marginTop: -14 }, phone ? pull.foot : null]}>{held}</Pulled.View> : null}
               </InPanel.Provider>

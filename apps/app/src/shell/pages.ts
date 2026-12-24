@@ -62,7 +62,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/plan/rehearsal/[id]': { code: () => import('../../app/(app)/plan/rehearsal/[id]') },
   '/plan/decisions': { code: () => import('../../app/(app)/plan/decisions'), asks: decisions },
   '/plan/decisions/[id]': { code: () => import('../../app/(app)/plan/decisions/[id]') },
-  '/plan/what-if': { code: () => import('../../app/(app)/plan/what-if/index'), asks: (t, reader) => (manages(reader) ? [t.whatIf.list.queryOptions({ projectId: reader.projectId })] : []) },
+  '/plan/what-if': { code: () => import('../../app/(app)/plan/what-if/index'), asks: (t, reader) => (manages(reader) ? [t.whatIf.dates.queryOptions({ projectId: reader.projectId }), t.whatIf.get.queryOptions({ projectId: reader.projectId, id: null })] : []) },
   '/plan/what-if/compare': { code: () => import('../../app/(app)/plan/what-if/compare') },
   '/plan/what-if/[scenario]': { code: () => import('../../app/(app)/plan/what-if/[scenario]') },
 

@@ -9,14 +9,10 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import type { BurndownInput, BurnupInput, VelocityInput } from '@almodeer/charts';
-import type { Burndown, FlowReleaseForecast, ReleaseForecast, Velocity } from '@almodeer/domain';
+import type { BurnupInput, VelocityInput } from '@almodeer/charts';
+import type { FlowReleaseForecast, ReleaseForecast, Velocity } from '@almodeer/domain';
 import {
-  burndownListRows,
-  burndownTextEquivalent,
-  burndownTitle,
   formatDate,
-  burndownUnderLine,
   burnupMarkWords,
   flowWeeksSoFar,
   releaseListRows,
@@ -32,7 +28,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { VisualCard } from '../overview/TodayVisuals';
 import { Button, Card, Sheet, Skeleton, Text } from '../ui';
 import { ListBulletsIcon, SquaresFourIcon } from '../ui/icons';
-import { BurndownChart, BurnupChart, VelocityChart } from '../visuals/AgileCharts';
+import { BurnupChart, VelocityChart } from '../visuals/AgileCharts';
 
 /** The chart or, one tap away, its values in reading order. */
 export function ChartOrList({ chart, rows, label }: { chart: ReactNode; rows: string[]; label: string }) {
@@ -112,35 +108,6 @@ export function ChartSkeleton({ height, kind = 'line' }: { height: number; kind?
         </View>
       </View>
     </Card>
-  );
-}
-
-export interface BurndownCardProps {
-  figures: Burndown;
-  chart: BurndownInput;
-  today: string;
-  endsOn: string;
-  /** What follows the drawing in the card: the sprint's goal. */
-  children?: ReactNode;
-  testID?: string;
-}
-
-/** The sprint burndown: "9 points left with 2 working days to go.", the straight line's and additions' line, and the drawing. */
-export function BurndownCard({ figures, chart, today, endsOn, children, testID }: BurndownCardProps) {
-  const t = useTheme();
-  const title = burndownTitle(t.locale, figures, endsOn);
-  const drawn = figures.case !== 'not_started' && figures.case !== 'no_items';
-  return (
-    <VisualCard title={title} note={burndownUnderLine(t.locale, figures) ?? undefined} testID={testID} titleTestID="burndown-title">
-      {drawn ? (
-        <ChartOrList
-          label={t.m.agile.burndown.name}
-          rows={burndownListRows(t.locale, figures, today)}
-          chart={<BurndownChart input={chart} name={`${title} ${burndownTextEquivalent(t.locale, figures, today)}`} />}
-        />
-      ) : null}
-      {children}
-    </VisualCard>
   );
 }
 

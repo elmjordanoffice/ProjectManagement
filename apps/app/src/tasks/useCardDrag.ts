@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
 import { isWeb } from '../ui/web';
-import type { Column } from './board';
 
 /** How far a pointer goes before a press is a pull. */
 const PULL = 6;
@@ -9,17 +8,20 @@ const PULL = 6;
 /**
  * A card is picked up and let go over another column. Escape puts it back. A finger scrolls the page instead, and moves
  * a card by its menu, as the keyboard does. It is heard once for the whole board: a card has `data-card`, a column
- * `data-column`.
+ * `data-column`. With `onPlace` the cards of a column have an order, and one let go in its own column is told its new
+ * place there, which a line shows in the meantime.
  */
-export function useCardDrag(board: RefObject<ComponentRef<typeof View> | null>, onDrop: (id: string, to: Column) => void): void {
+export function useCardDrag<To extends string>(board: RefObject<ComponentRef<typeof View> | null>, onDrop: (id: string, to: To) => void, onPlace?: { line: string; put: (id: string, at: number) => void }): void {
   const drop = useRef(onDrop);
+  const place = useRef(onPlace);
   useEffect(() => {
     drop.current = onDrop;
+    place.current = onPlace;
   });
   useEffect(() => {
     const area = board.current as unknown as HTMLElement | null;
     if (!isWeb || !area) return;
-    let held: { card: HTMLElement; id: string; from: string | undefined; x: number; y: number; copy: HTMLElement | null; over: HTMLElement | null } | null = null;
+    let held: { card: HTMLElement; id: string; from: string | undefined; x: number; y: number; copy: HTMLElement | null; over: HTMLElement | null; line: HTMLElement | null; at: number | null } | null = null;
 
     const under = (x: number, y: number): HTMLElement | null => {
       const away = (el: HTMLElement) => {
@@ -38,10 +40,32 @@ export function useCardDrag(board: RefObject<ComponentRef<typeof View> | null>, 
       if (column && column.dataset.column !== held.from) column.setAttribute('data-over', '');
       held.over = column;
     };
+    /** Where it would stand among the others of its own column, and the line that says so. */
+    const rank = (y: number) => {
+      const { line } = place.current ?? {};
+      if (!held || !line) return;
+      const column = held.over;
+      const cards = column && column.dataset.column === held.from ? [...column.querySelectorAll<HTMLElement>('[data-card]')] : [];
+      const own = cards.indexOf(held.card);
+      if (own < 0) {
+        held.line?.remove();
+        held.line = null;
+        held.at = null;
+        return;
+      }
+      const boxes = cards.map((card) => card.getBoundingClientRect());
+      const before = boxes.findIndex(({ top, height }) => y < top + height / 2);
+      const slot = before < 0 ? cards.length : before;
+      held.at = slot > own ? slot - 1 : slot;
+      held.line ??= document.body.appendChild(document.createElement('div'));
+      const edge = slot < cards.length ? boxes[slot]!.top : boxes.at(-1)!.bottom;
+      Object.assign(held.line.style, { position: 'fixed', inset: `${edge - 1.5}px auto auto ${boxes[0]!.x}px`, width: `${boxes[0]!.width}px`, height: '3px', borderRadius: '2px', background: line, zIndex: '61', pointerEvents: 'none', display: held.at === own ? 'none' : 'block' });
+    };
     const end = () => {
       if (!held) return;
       show(null);
       held.copy?.remove();
+      held.line?.remove();
       held.card.style.opacity = '';
       document.body.style.userSelect = '';
       held = null;
@@ -68,6 +92,7 @@ export function useCardDrag(board: RefObject<ComponentRef<typeof View> | null>, 
       }
       held.copy.style.translate = `${e.clientX - held.x}px ${e.clientY - held.y}px`;
       show(under(e.clientX, e.clientY));
+      rank(e.clientY);
     };
     const up = () => {
       if (!held?.copy) return end();
@@ -78,10 +103,12 @@ export function useCardDrag(board: RefObject<ComponentRef<typeof View> | null>, 
       };
       window.addEventListener('click', stop, { capture: true, once: true });
       setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
-      const { id, from, over } = held;
+      const { id, from, over, at, card } = held;
+      const own = [...(over?.querySelectorAll('[data-card]') ?? [])].indexOf(card);
       end();
       const to = over?.dataset.column;
-      if (to && to !== from) drop.current(id, to as Column);
+      if (to && to !== from) drop.current(id, to as To);
+      else if (to && at !== null && at !== own) place.current?.put(id, at);
     };
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !held?.copy) return;
@@ -94,7 +121,7 @@ export function useCardDrag(board: RefObject<ComponentRef<typeof View> | null>, 
       const card = at.closest<HTMLElement>('[data-card]');
       if (e.pointerType === 'touch' || e.button !== 0 || !card?.dataset.card || at.closest('[data-more], a')) return;
       end();
-      held = { card, id: card.dataset.card, from: card.closest<HTMLElement>('[data-column]')?.dataset.column, x: e.clientX, y: e.clientY, copy: null, over: null };
+      held = { card, id: card.dataset.card, from: card.closest<HTMLElement>('[data-column]')?.dataset.column, x: e.clientX, y: e.clientY, copy: null, over: null, line: null, at: null };
       window.addEventListener('pointermove', move);
       window.addEventListener('pointerup', up);
       window.addEventListener('pointercancel', end);

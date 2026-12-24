@@ -7,6 +7,7 @@ import { Act, Acts } from '../../kit/parts/Buttons';
 import { Round } from '../../kit/parts/Choosing';
 import { Field } from '../../kit/parts/Fields';
 import { useTell } from '../../kit/parts/tell';
+import { Unfolds } from '../../kit/parts/Unfolds';
 import { Target } from '../../kit/Target';
 import { vibrate } from '../../kit/vibrate';
 import { Words } from '../../kit/Words';
@@ -198,7 +199,7 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
           />
         </View>
       </View>
-      {typing ? (
+      <Unfolds open={typing}>
         <Typed
           label={label}
           today={today}
@@ -210,7 +211,8 @@ export function DayRuler({ today, value, onChange, onClear, label, first, last, 
             land();
           }}
         />
-      ) : centred ? null : (
+      </Unfolds>
+      {typing || centred ? null : (
         <View style={{ marginTop: 4 }}>
           <Acts>
             {given !== null && onClear ? (
