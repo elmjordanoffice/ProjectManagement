@@ -1,28 +1,38 @@
 /**
- * The sprint review as a record (docs/delivery-and-agile.md section 10.2), at
- * `/run/sprint/[number]/review`, offered from the sprint's last day: when it was held and who took
- * part, what was done with its sentence, the product owner's answers, the feedback with what each
- * line became, and what comes next. The team lead and the managers write it; the product owner
- * answers each done item; a manager records a client's product owner's answer said in the room.
+ * A sprint's review as a record (docs/delivery-and-agile.md section 10.2), from the sprint's last day: what was done with
+ * the product owner's answer to each item, what was said of it and what each line became, and the record itself: when it was
+ * held, who took part and what comes next. The team lead and the managers write it; the product owner answers each done
+ * item; a manager writes down the answer that a client's product owner gave in the room.
  */
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { amountPhrase, formatDate, interpolate, isolate, reviewSentenceText, sprintName, type Locale } from '@almodeer/i18n';
-import { space } from '@almodeer/tokens';
+import { useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { interpolate, reviewSentenceText } from '@almodeer/i18n';
+import { corners } from '@almodeer/tokens';
+import { useInFrame } from '../kit/frame/FrameTop';
+import { Ground } from '../kit/Ground';
+import { useLook } from '../kit/look';
+import { Act, Acts, BackTo, Choices, DayField, Drop, Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool } from '../kit/parts';
+import { Words } from '../kit/Words';
+import { Workbench } from '../kit/Workbench';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
-import { useTheme } from '../theme/ThemeProvider';
-import { Button, Card, ErrorState, Group, GroupRow, MoreActions, PageBack, PageHeader, PageSkeleton, RadioGroup, Sheet, Switch, Text, TextField, useToast, type MoreAction } from '../ui';
-import { DateField } from '../plan/DatePicker';
-import { ritualsErrorText, useProjectId, useRefreshRituals, type ReviewView } from './data';
-import { sprintLabel } from '../sprints/words';
 import { usePlanLive } from '../plan/data';
-import { tookPartText } from './words';
+import { useAgileNav } from '../shell/nav';
+import { Strip } from '../sprints/Bricks';
+import { Section } from '../sprints/ItemPanel';
+import { SizeRow } from '../sprints/pieces';
+import { useSave, useSprintWords, type Work } from '../sprints/useWork';
+import { Group, Pill } from '../tasks/FilterTools';
+import { LEVEL } from '../tasks/pieces';
+import { ArrowRightIcon, DotsThreeIcon, FileTextIcon, TrashIcon } from '../ui/icons';
+import { ritualsWhy, useProjectId, type ReviewView } from './data';
+import { TypedLine } from './TypedLine';
 
-const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
-/** An item's name between Arabic quotation marks, the marks inside its own direction, so an English name keeps them at its ends. */
-const quoted = (locale: Locale, text: string) => (locale === 'ar' ? isolate(`«${text}»`) : text);
+interface Page {
+  view: ReviewView;
+  w: Work['w'];
+}
 
 /** The number in the address, or null when it is not a sprint's number. */
 export function useSprintNumber(): number | null {
@@ -31,372 +41,387 @@ export function useSprintNumber(): number | null {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-/** "Held on" and "Who took part", and what comes next: the record's own fields, saved together. */
-function RecordForm({ view }: { view: ReviewView }) {
-  const t = useTheme();
-  const client = useTRPCClient();
+/** What may be written in the record. */
+const MOST = { next: 280, reason: 500, note: 500, feedback: 500 };
+
+export function ReviewScreen() {
+  usePlanLive();
+  const { m, layout } = useLook();
+  const trpc = useTRPC();
   const projectId = useProjectId();
-  const toast = useToast();
-  const refresh = useRefreshRituals();
-  const w = t.m.agile.review;
-  const r = t.m.rituals.review;
-  const [heldOn, setHeldOn] = useState(view.review?.heldOn ?? view.sprint.endsOn);
-  const [people, setPeople] = useState<string[]>(view.review?.people ?? []);
-  const [next, setNext] = useState(view.review?.nextLine ?? '');
-  const [choosing, setChoosing] = useState(false);
-  const save = useMutation({
-    mutationFn: () => client.sprintReview.save.mutate({ projectId, sprintId: view.sprint.id, heldOn, people, nextLine: next.trim() || null, version: view.review?.version ?? null }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success(r.saved);
-    },
-    onError: (e) => toast.error(ritualsErrorText(t.m, e)),
-  });
-  const chosen = view.people.filter((p) => people.includes(p.id));
+  const nav = useAgileNav();
+  const number = useSprintNumber();
+  const query = useQuery(trpc.sprintReview.get.queryOptions({ projectId, number: number ?? 1 }, { enabled: !!projectId && number !== null, retry: false }));
+  const view = query.data;
+  const w = useSprintWords(view?.today ?? '');
+  const sprint = w.sprint({ number: number ?? 1, name: view?.sprint.name ?? null });
+  const name = interpolate(m.rituals.review.title, { sprint });
+  const back = { words: sprint, href: number ? `/run/sprint/${number}` : '/run/sprint' };
+  useInFrame({ name, back });
   return (
-    <Card>
-      <View style={{ gap: space[4] }}>
-        {/* The app's one date field: on a touch screen a button that opens the calendar, elsewhere a typed day with the calendar beside it. */}
-        <DateField label={w.heldOn} value={heldOn} onChange={(iso) => setHeldOn(iso ?? view.sprint.endsOn)} days={{ today: view.today, weekStart: view.weekStart }} />
-        <View style={{ gap: space[2] }}>
-          <Text variant="footnote" weight="600">
-            {w.tookPart}
-          </Text>
-          <Text variant="body" tone={chosen.length === 0 ? 'muted' : 'primary'}>
-            {chosen.length === 0 ? r.noPeople : tookPartText(t.locale, chosen.map((p) => p.name))}
-          </Text>
-          <View style={{ alignItems: 'flex-start' }}>
-            <Button label={r.choosePeople} variant="quiet" size="small" onPress={() => setChoosing(true)} />
-          </View>
-        </View>
-        <TextField label={w.next} placeholder={r.nextPlaceholder} value={next} onChangeText={setNext} maxLength={280} multiline />
-        <View style={{ alignItems: t.layout === 'phone' ? 'stretch' : 'flex-start' }}>
-          <Button label={r.record} variant="primary" block={t.layout === 'phone'} loading={save.isPending} onPress={() => save.mutate()} />
-        </View>
-      </View>
-      <Sheet open={choosing} onClose={() => setChoosing(false)} title={w.tookPart} footer={<Button label={t.m.common.done} variant="secondary" onPress={() => setChoosing(false)} />}>
-        <View style={{ gap: space[1] }}>
-          {view.people.map((p) => (
-            <Switch
-              key={p.id}
-              row
-              label={p.ourSide ? own(t.locale, p.name) : `${own(t.locale, p.name)} · ${own(t.locale, p.party)}`}
-              value={people.includes(p.id)}
-              onChange={(on) => setPeople((list) => (on ? [...list, p.id] : list.filter((x) => x !== p.id)))}
-            />
-          ))}
-        </View>
-      </Sheet>
-    </Card>
+    <Workbench name={name} back={layout === 'phone' ? undefined : <BackTo {...back} />} flow>
+      {nav && !nav.sprint ? (
+        <NotShared back={{ words: m.nav.spaces.today, href: '/today' }} />
+      ) : view ? (
+        <Opened view={view} w={w} />
+      ) : query.isError || number === null ? (
+        <NotLoaded error={query.error} onRetry={() => void query.refetch()} />
+      ) : (
+        <Loading blocks={[{ kind: 'title' }, { kind: 'button' }, { kind: 'rows', count: 4 }]} />
+      )}
+    </Workbench>
   );
 }
 
-/** The record as those who do not write it read it. */
-function RecordRead({ view }: { view: ReviewView }) {
-  const t = useTheme();
-  const w = t.m.agile.review;
-  const r = t.m.rituals.review;
-  if (!view.review) {
-    return (
-      <Card>
-        <Text variant="body" tone="muted">
-          {r.notRecorded}
-        </Text>
-      </Card>
-    );
-  }
-  const names = view.people.filter((p) => view.review!.people.includes(p.id)).map((p) => p.name);
+function Opened(page: Page) {
+  const { view, w } = page;
+  const { locale, m, layout, scale } = useLook();
+  const { figures, unit, done, review, feedback, can } = view;
+  const { review: r } = m.rituals;
+  const beside = layout === 'desktop' && scale < 1.6;
+  // The whole of what the sprint held, in the unit it is counted in: what was done item by item, then the rest of it.
+  const strip = useMemo(() => {
+    const items = done.map((i) => ({ points: (i.estimateTenths ?? 0) / 10, done: true }));
+    const rest = figures.scope - figures.done;
+    if (unit === 'points') return rest > 0 ? [...items, { points: rest, done: false }] : items;
+    return [...Array.from({ length: figures.done }, () => ({ points: 1, done: true })), ...Array.from({ length: Math.max(0, rest) }, () => ({ points: 1, done: false }))];
+  }, [done, figures, unit]);
+  const record = <Record key={review?.version ?? 'new'} {...page} />;
   return (
-    <Group>
-      <GroupRow title={w.heldOn} subtitle={formatDate(t.locale, view.review.heldOn, 'long')} />
-      <GroupRow title={w.tookPart} subtitle={names.length === 0 ? r.noPeople : tookPartText(t.locale, names)} />
-      {view.review.nextLine ? <GroupRow title={w.next} subtitle={view.review.nextLine} subtitleAuto /> : null}
-      <GroupRow title={interpolate(r.readOnly, { name: own(t.locale, view.review.recordedBy) })} />
-    </Group>
+    <View style={{ gap: beside ? 30 : 34, paddingTop: 10 }}>
+      <View style={{ gap: 10 }}>
+        <View testID="review-sentence">
+          <Words as="title" heading={2} balance={false}>
+            {reviewSentenceText(locale, { ...figures, unit })}
+          </Words>
+        </View>
+        {strip.length ? <Strip items={strip} points={unit === 'points'} /> : null}
+      </View>
+      <View style={beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 56 } : { gap: 34 }}>
+        <View style={[{ gap: 34 }, beside ? { flex: 1, minWidth: 0 } : null]}>
+          <Part title={m.agile.review.whatWasDone}>
+            {done.length ? (
+              <View role="list" aria-label={m.agile.review.answers}>
+                {done.map((item) => (
+                  <DoneRow key={item.id} {...page} item={item} />
+                ))}
+              </View>
+            ) : (
+              <Words tone="mute">{r.nothingDone}</Words>
+            )}
+          </Part>
+          {review ? (
+            <Part title={m.agile.review.feedback}>
+              {feedback.length ? (
+                <View role="list" aria-label={m.agile.review.feedback}>
+                  {feedback.map((line) => (
+                    <FeedbackRow key={line.id} {...page} line={line} />
+                  ))}
+                </View>
+              ) : (
+                <Words tone="mute">{r.nothingYet}</Words>
+              )}
+              {can.record ? <AddFeedback {...page} reviewId={review.id} /> : null}
+            </Part>
+          ) : null}
+        </View>
+        <View style={beside ? { width: 356 } : null}>
+          {review || view.sprint.offered ? record : <Words tone="mute">{w.fill(r.notYet, { date: w.long(view.sprint.endsOn) })}</Words>}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Words weight="600" heading={2} balance={false}>
+        {title}
+      </Words>
+      {children}
+    </View>
   );
 }
 
 type DoneItem = ReviewView['done'][number];
 
 /** The product owner's answer to one done item, in words. */
-function answerText(t: ReturnType<typeof useTheme>, view: ReviewView, item: DoneItem): string {
-  const r = t.m.rituals.review.answer;
-  const a = item.answer;
+function answerOf({ view, w }: Page, { answer: a }: DoneItem, r: ReturnType<typeof useLook>['m']['rituals']['review']['answer']): string {
   if (!a) return r.waiting;
-  const recorded = a.evidence !== 'in_app' && a.recordedBy && view.productOwner;
-  if (a.outcome === 'accepted') return recorded ? interpolate(r.recordedBy, { name: own(t.locale, view.productOwner!.name), recorder: own(t.locale, a.recordedBy!) }) : r.accepted;
-  return recorded
-    ? interpolate(r.returnedBy, { name: own(t.locale, view.productOwner!.name), recorder: own(t.locale, a.recordedBy!), reason: a.reason ?? '' })
-    : interpolate(r.returned, { reason: a.reason ?? '' });
+  const told = a.evidence !== 'in_app' && a.recordedBy && view.productOwner ? { name: w.own(view.productOwner.name), recorder: w.own(a.recordedBy) } : null;
+  const reason = a.reason ?? '';
+  if (a.outcome === 'accepted') return told ? w.fill(r.recordedBy, told) : r.accepted;
+  return told ? w.fill(r.returnedBy, { ...told, reason }) : w.fill(r.returned, { reason });
 }
 
-/** Return with a reason, or record a client's product owner's answer with how it was given. */
-function AnswerSheet({ item, view, mode, onClose }: { item: DoneItem; view: ReviewView; mode: 'return' | 'record'; onClose: () => void }) {
-  const t = useTheme();
+function DoneRow({ item, ...page }: Page & { item: DoneItem }) {
+  const { view, w } = page;
+  const { c, m, layout, scale } = useLook();
   const client = useTRPCClient();
   const projectId = useProjectId();
-  const toast = useToast();
-  const refresh = useRefreshRituals();
-  const w = t.m.agile.review;
-  const r = t.m.rituals.review;
-  const [outcome, setOutcome] = useState<'accepted' | 'returned'>(mode === 'return' ? 'returned' : 'accepted');
+  const save = useSave(ritualsWhy);
+  const [open, setOpen] = useState<'return' | 'record' | null>(null);
+  const { can, productOwner } = view;
+  const { accept, return: giveBack } = m.agile.review;
+  const answerable = item.open && item.answer?.outcome !== 'accepted';
+  const wide = layout !== 'phone' && scale < 1.5;
+  const points = item.estimateTenths === null ? null : item.estimateTenths / 10;
+  return (
+    <View role="listitem" style={[LEVEL, { borderTopWidth: 1, borderColor: c.hair, paddingVertical: 12, gap: 6 }]}>
+      <View style={wide ? { flexDirection: 'row', alignItems: 'center', gap: 20 } : { gap: 4 }}>
+        <View style={wide ? { width: 172 } : null}>
+          <SizeRow w={w} kept={false} item={{ estimate: points, status: 'done', kind: 'story', carriedFrom: null, addedOn: null }} />
+        </View>
+        <Words weight="500" record="whole" heading={3} style={wide ? { flex: 1, minWidth: 0 } : null}>
+          {item.name}
+        </Words>
+      </View>
+      <View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 18, rowGap: 6 }, wide ? { paddingStart: 192 } : null]}>
+        <Words as="note" tone={item.answer?.outcome === 'returned' ? 'ink' : 'mute'} weight={item.answer?.outcome === 'returned' ? '600' : '400'} record="whole" style={{ flexShrink: 1 }}>
+          {answerOf(page, item, m.rituals.review.answer)}
+        </Words>
+        {answerable && can.answer ? (
+          <Acts>
+            <Second waiting={save.busy} said={`${accept}: ${item.name}`} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'accepted', reason: null }), m.rituals.today.accepted)}>
+              {accept}
+            </Second>
+            <Act small={wide} said={`${giveBack}: ${item.name}`} onPress={() => setOpen('return')}>
+              {giveBack}
+            </Act>
+          </Acts>
+        ) : null}
+        {answerable && can.recordAnswer && productOwner ? (
+          <Act small={wide} said={`${w.first(w.waiting.record, productOwner.name)}: ${item.name}`} onPress={() => setOpen('record')}>
+            {w.first(w.waiting.record, productOwner.name)}
+          </Act>
+        ) : null}
+      </View>
+      {save.why ? <NotSaved why={save.why} /> : null}
+      {open ? <AnswerPanel {...page} item={item} how={open} onClose={() => setOpen(null)} /> : null}
+    </View>
+  );
+}
+
+/** Returned with a reason, or what a client's product owner answered, with how it was given. */
+function AnswerPanel({ view, w, item, how, onClose }: Page & { item: DoneItem; how: 'return' | 'record'; onClose: () => void }) {
+  const { m } = useLook();
+  const client = useTRPCClient();
+  const projectId = useProjectId();
+  const save = useSave(ritualsWhy);
+  const { review: words } = m.agile;
+  const { review: r, today } = m.rituals;
+  const [outcome, setOutcome] = useState<'accepted' | 'returned'>(how === 'return' ? 'returned' : 'accepted');
   const [evidence, setEvidence] = useState<'said_in_review' | 'email' | 'letter'>('said_in_review');
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
-  const send = useMutation({
-    mutationFn: () =>
-      mode === 'return'
-        ? client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'returned', reason: reason.trim() })
-        : client.sprintReview.recordAnswer.mutate({ projectId, taskId: item.id, outcome, reason: outcome === 'returned' ? reason.trim() : null, evidence, note: note.trim() || null, reviewId: view.review?.id ?? null }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success(outcome === 'accepted' ? t.m.rituals.today.accepted : t.m.rituals.today.returned);
-      onClose();
-    },
-    onError: (e) => toast.error(ritualsErrorText(t.m, e)),
-  });
-  const needsReason = outcome === 'returned';
-  const title = mode === 'return' ? interpolate(r.returnTitle, { item: quoted(t.locale, item.name) }) : interpolate(r.recordTitle, { name: own(t.locale, view.productOwner?.name ?? '') });
+  const returned = outcome === 'returned';
+  const send = () =>
+    save.run(
+      () =>
+        how === 'return'
+          ? client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'returned', reason: reason.trim() })
+          : client.sprintReview.recordAnswer.mutate({ projectId, taskId: item.id, outcome, reason: returned ? reason.trim() : null, evidence, note: note.trim() || null, reviewId: view.review?.id ?? null }),
+      returned ? today.returned : today.accepted,
+      onClose,
+    );
   return (
-    <Sheet
+    <Panel
       open
       onClose={onClose}
-      title={title}
-      description={mode === 'record' ? own(t.locale, item.name) : undefined}
-      footer={<Button label={mode === 'return' ? w.return : t.m.agile.standup.save} variant="primary" disabled={needsReason && !reason.trim()} loading={send.isPending} onPress={() => send.mutate()} />}
+      title={how === 'return' ? w.waiting.returnIt : w.fill(r.recordTitle, { name: w.own(view.productOwner?.name ?? '') })}
+      sub={
+        <Words as="note" weight="600" record="whole">
+          {item.name}
+        </Words>
+      }
+      foot={
+        <Go wide waiting={save.busy} notYet={returned && !reason.trim() ? r.returnReason : null} onPress={send}>
+          {how === 'return' ? w.waiting.returnIt : w.records.save}
+        </Go>
+      }
     >
-      <View style={{ gap: space[4] }}>
-        {mode === 'record' ? (
+      <View style={{ gap: 18 }}>
+        {how === 'record' ? (
           <>
-            <RadioGroup
+            <Choices
               label={r.outcome}
-              value={outcome}
-              options={[
-                { value: 'accepted', label: w.accept },
-                { value: 'returned', label: w.return },
+              choices={[
+                { id: 'accepted', words: words.accept },
+                { id: 'returned', words: words.return },
               ]}
-              onChange={setOutcome}
+              chosen={outcome}
+              onChoose={setOutcome}
             />
-            <RadioGroup label={r.evidence} value={evidence} options={(['said_in_review', 'email', 'letter'] as const).map((e) => ({ value: e, label: w.evidence[e] }))} onChange={setEvidence} />
+            <Choices label={r.evidence} choices={(['said_in_review', 'email', 'letter'] as const).map((id) => ({ id, words: words.evidence[id] }))} chosen={evidence} onChoose={setEvidence} />
           </>
         ) : null}
-        {needsReason ? <TextField label={r.returnReason} value={reason} onChangeText={setReason} maxLength={500} multiline /> : null}
-        {mode === 'record' ? <TextField label={r.note} value={note} onChangeText={setNote} maxLength={500} /> : null}
+        {returned ? <Field label={r.returnReason} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, MOST.reason))} focused={how === 'return'} /> : null}
+        {how === 'record' ? <Field label={r.note} value={note} onChange={(v) => setNote(v.slice(0, MOST.note))} /> : null}
+        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
-    </Sheet>
+    </Panel>
   );
 }
 
-function DoneRow({ item, view }: { item: DoneItem; view: ReviewView }) {
-  const t = useTheme();
+function FeedbackRow({ view, w, line }: Page & { line: ReviewView['feedback'][number] }) {
+  const { c, m } = useLook();
   const client = useTRPCClient();
   const projectId = useProjectId();
-  const toast = useToast();
-  const refresh = useRefreshRituals();
-  const w = t.m.agile.review;
-  const [sheet, setSheet] = useState<'return' | 'record' | null>(null);
-  const accept = useMutation({
-    mutationFn: () => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'accepted', reason: null }),
-    onSuccess: async () => {
-      await refresh();
-      toast.success(t.m.rituals.today.accepted);
-    },
-    onError: (e) => toast.error(ritualsErrorText(t.m, e)),
-  });
-  const estimate = item.estimateTenths !== null ? amountPhrase(t.locale, view.unit, item.estimateTenths / 10) : null;
-  const answerable = item.open && item.answer?.outcome !== 'accepted';
+  const save = useSave(ritualsWhy);
+  const { review: words } = m.agile;
+  const { review: r, retro } = m.rituals;
+  const from = view.people.find((p) => p.id === line.from);
+  const at = { projectId, feedbackId: line.id };
+  const { can, parties } = view;
+  const ways = [
+    [
+      ...(can.toBacklog ? [{ words: words.toBacklog, icon: ArrowRightIcon, directional: true, onPress: () => save.run(() => client.sprintReview.feedbackToBacklog.mutate(at), r.madeItem) }] : []),
+      ...(can.toRequest ? parties.map((party) => ({ words: w.fill(words.requestFrom, { party: w.own(party.name) }), icon: FileTextIcon, onPress: () => save.run(() => client.sprintReview.feedbackToRequest.mutate({ ...at, partyId: party.id }), r.madeRequest) })) : []),
+    ],
+    can.toBacklog ? [{ words: retro.remove, icon: TrashIcon, onPress: () => save.run(() => client.sprintReview.removeFeedback.mutate(at), retro.removed) }] : [],
+  ].filter((group) => group.length);
   return (
-    <View role="listitem" style={{ gap: space[2], paddingVertical: space[3] }}>
-      <Text variant="body" weight="500" autoDirection>
-        {estimate ? interpolate(t.m.rituals.review.doneItem, { item: item.name, estimate }) : item.name}
-      </Text>
-      <Text variant="footnote" tone={item.answer?.outcome === 'returned' ? 'danger' : 'muted'}>
-        {answerText(t, view, item)}
-      </Text>
-      {answerable && view.can.answer ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          <Button label={w.accept} variant="secondary" size="small" loading={accept.isPending} onPress={() => accept.mutate()} />
-          <Button label={w.return} variant="quiet" size="small" onPress={() => setSheet('return')} />
+    <View role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair, paddingVertical: 10, gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2, paddingVertical: 4 }}>
+          <Words record="whole" balance={false}>
+            {line.line}
+          </Words>
+          <Words as="note" tone="mute">
+            {`${from ? w.own(from.name) : r.noOne} · ${r.became[line.became]}`}
+          </Words>
         </View>
-      ) : null}
-      {answerable && view.can.recordAnswer && view.productOwner ? (
-        <View style={{ alignItems: 'flex-start' }}>
-          <Button label={interpolate(w.recordAcceptance, { name: own(t.locale, view.productOwner.name) })} variant="quiet" size="small" onPress={() => setSheet('record')} />
-        </View>
-      ) : null}
-      {sheet ? <AnswerSheet item={item} view={view} mode={sheet} onClose={() => setSheet(null)} /> : null}
+        {line.became === 'noted' && ways.length ? <Menu label={words.feedback} button={(way) => <Tool icon={DotsThreeIcon} label={w.named(w.backlog.row.more, line.line)} {...way} />} groups={ways} /> : null}
+      </View>
+      {save.why ? <NotSaved why={save.why} /> : null}
     </View>
   );
 }
 
-type FeedbackLine = ReviewView['feedback'][number];
-
-function FeedbackRow({ line, view }: { line: FeedbackLine; view: ReviewView }) {
-  const t = useTheme();
+/** What is said in the room, line by line, each from somebody or from no one named. */
+function AddFeedback({ view, w, reviewId }: Page & { reviewId: string }) {
+  const { m } = useLook();
   const client = useTRPCClient();
   const projectId = useProjectId();
-  const toast = useToast();
-  const refresh = useRefreshRituals();
-  const w = t.m.agile.review;
-  const r = t.m.rituals.review;
-  const done = async (message: string) => {
-    await refresh();
-    toast.success(message);
-  };
-  const toBacklog = useMutation({ mutationFn: () => client.sprintReview.feedbackToBacklog.mutate({ projectId, feedbackId: line.id }), onSuccess: () => done(r.madeItem), onError: (e) => toast.error(ritualsErrorText(t.m, e)) });
-  const toRequest = useMutation({
-    mutationFn: (partyId: string) => client.sprintReview.feedbackToRequest.mutate({ projectId, feedbackId: line.id, partyId }),
-    onSuccess: () => done(r.madeRequest),
-    onError: (e) => toast.error(ritualsErrorText(t.m, e)),
-  });
-  const remove = useMutation({ mutationFn: () => client.sprintReview.removeFeedback.mutate({ projectId, feedbackId: line.id }), onSuccess: () => done(t.m.rituals.retro.removed), onError: (e) => toast.error(ritualsErrorText(t.m, e)) });
-  const from = line.from ? view.people.find((p) => p.id === line.from) : null;
-  const became = line.became === 'item' ? r.became.item : line.became === 'request' ? r.became.request : r.became.noted;
-  const actions: MoreAction[] = [];
-  if (line.became === 'noted') {
-    if (view.can.toBacklog) actions.push({ key: 'backlog', label: w.toBacklog, onPress: () => toBacklog.mutate() });
-    if (view.can.toRequest) for (const party of view.parties) actions.push({ key: `request-${party.id}`, label: interpolate(w.requestFrom, { party: own(t.locale, party.name) }), onPress: () => toRequest.mutate(party.id) });
-    if (view.can.toBacklog) actions.push({ key: 'remove', label: t.m.rituals.retro.remove, destructive: true, onPress: () => remove.mutate() });
-  }
-  return (
-    <View role="listitem" style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start', paddingVertical: space[3] }}>
-      <View style={{ flex: 1, minWidth: 0, gap: space[1] }}>
-        <Text variant="body" autoDirection>
-          {line.line}
-        </Text>
-        <Text variant="footnote" tone="muted">
-          {`${from ? own(t.locale, from.name) : r.noOne} · ${became}`}
-        </Text>
-      </View>
-      {actions.length > 0 ? <MoreActions label={w.feedback} actions={actions} /> : null}
-    </View>
-  );
-}
-
-/** The add field at the foot of the feedback: a line, and who said it, or no one named. */
-function AddFeedback({ view }: { view: ReviewView }) {
-  const t = useTheme();
-  const client = useTRPCClient();
-  const projectId = useProjectId();
-  const toast = useToast();
-  const refresh = useRefreshRituals();
-  const r = t.m.rituals.review;
-  const [line, setLine] = useState('');
-  const [from, setFrom] = useState<string>('none');
-  const [choosing, setChoosing] = useState(false);
-  const add = useMutation({
-    mutationFn: () => client.sprintReview.addFeedback.mutate({ projectId, reviewId: view.review!.id, line: line.trim(), fromPersonId: from === 'none' ? null : from }),
-    onSuccess: async () => {
-      setLine('');
-      setFrom('none');
-      await refresh();
-      toast.success(r.feedbackAdded);
-    },
-    onError: (e) => toast.error(ritualsErrorText(t.m, e)),
-  });
+  const { review: r } = m.rituals;
+  const [from, setFrom] = useState<string | null>(null);
   const person = view.people.find((p) => p.id === from);
   return (
-    <View style={{ gap: space[3] }}>
-      <TextField label={r.addFeedback} value={line} onChangeText={setLine} maxLength={500} multiline />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
-        <Button label={`${r.from}: ${person ? own(t.locale, person.name) : r.noOne}`} variant="quiet" size="small" onPress={() => setChoosing(true)} />
-        <Button label={r.addFeedback} variant="secondary" size="small" disabled={!line.trim()} loading={add.isPending} onPress={() => add.mutate()} />
-      </View>
-      <Sheet open={choosing} onClose={() => setChoosing(false)} title={r.from}>
-        <RadioGroup
-          label={r.from}
-          value={from}
-          options={[{ value: 'none', label: r.noOne }, ...view.people.map((p) => ({ value: p.id, label: own(t.locale, p.name) }))]}
-          onChange={(v) => {
-            setFrom(v);
-            setChoosing(false);
-          }}
-        />
-      </Sheet>
+    <View style={{ marginTop: 10, maxWidth: 640 }}>
+      <TypedLine
+        label={r.addFeedback}
+        most={MOST.feedback}
+        add={(line) => client.sprintReview.addFeedback.mutate({ projectId, reviewId, line, fromPersonId: from })}
+        end={
+          <Menu
+            label={r.from}
+            button={(way) => (
+              <Drop label={r.from} {...way}>
+                {person ? w.own(person.name) : r.noOne}
+              </Drop>
+            )}
+            groups={[[{ words: r.noOne, on: from === null, onPress: () => setFrom(null) }], view.people.map((p) => ({ words: w.own(p.name), on: from === p.id, onPress: () => setFrom(p.id) }))]}
+          />
+        }
+      />
     </View>
   );
 }
 
-export function ReviewScreen() {
-  usePlanLive();
-  const t = useTheme();
-  const trpc = useTRPC();
-  const router = useRouter();
+/** The record's own fields: written by those who keep it and saved together, read by the rest. */
+function Record({ view, w }: Page) {
+  const { m, layout } = useLook();
+  const client = useTRPCClient();
   const projectId = useProjectId();
-  const number = useSprintNumber();
-  const query = useQuery(trpc.sprintReview.get.queryOptions({ projectId, number: number ?? 1 }, { enabled: !!projectId && number !== null, retry: false }));
-  const back = <PageBack label={number ? sprintName(t.locale, number) : t.m.agile.pages.sprint} onPress={() => router.push((number ? `/run/sprint/${number}` : '/run/sprint') as Href)} />;
-  if (query.isPending) return <PageSkeleton rows={4} />;
-  if (!query.data) return <ErrorState onRetry={() => void query.refetch()} detail={query.error?.message} />;
-  const v = query.data;
-  const w = t.m.agile.review;
-  const r = t.m.rituals.review;
-  const sprint = sprintLabel(t.locale, v.sprint);
-  const writes = v.can.record;
-  const record =
-    !v.sprint.offered && !v.review ? (
-      <Text variant="body" tone="muted">
-        {interpolate(r.notYet, { date: formatDate(t.locale, v.sprint.endsOn, 'long') })}
-      </Text>
-    ) : writes ? (
-      <RecordForm key={v.review?.version ?? 'new'} view={v} />
-    ) : (
-      <RecordRead view={v} />
-    );
-  // On a phone, what was done and the feedback come first, in one column, and the record's own fields after them (section 10.2).
-  const phone = t.layout === 'phone';
-  return (
-    <View style={{ gap: space[5] }}>
-      {back}
-      <PageHeader title={interpolate(r.title, { sprint })} />
-      <Card>
-        <Text variant="title2" level={2} testID="review-sentence">
-          {reviewSentenceText(t.locale, { ...v.figures, unit: v.unit })}
-        </Text>
-      </Card>
-      {phone ? null : record}
-      <View style={{ gap: space[2] }}>
-        <Text variant="headline" level={2}>
-          {w.whatWasDone}
-        </Text>
-        {v.done.length === 0 ? (
-          <Text variant="body" tone="muted">
-            {r.nothingDone}
-          </Text>
+  const save = useSave(ritualsWhy);
+  const { review: words } = m.agile;
+  const { review: r } = m.rituals;
+  const { review, sprint, can } = view;
+  const kept = { heldOn: review?.heldOn ?? sprint.endsOn, people: review?.people ?? [], next: review?.nextLine ?? '' };
+  const [now, setNow] = useState(kept);
+  const [choosing, setChoosing] = useState(false);
+  const names = view.people.filter((p) => now.people.includes(p.id)).map((p) => p.name);
+  const took = names.length ? w.names(names) : r.noPeople;
+  if (!can.record)
+    return (
+      <Box>
+        {review ? (
+          <>
+            <Words as="note" tone="mute">
+              {w.fill(w.records.held, { date: w.long(review.heldOn), name: w.own(review.recordedBy) })}
+            </Words>
+            <Section title={words.tookPart}>
+              <Words tone={names.length ? 'ink' : 'mute'}>{took}</Words>
+            </Section>
+            {review.nextLine ? (
+              <Section title={words.next}>
+                <Words record="whole" balance={false}>
+                  {review.nextLine}
+                </Words>
+              </Section>
+            ) : null}
+          </>
         ) : (
-          <Card>
-            <View role="list" aria-label={w.answers}>
-              {v.done.map((item) => (
-                <DoneRow key={item.id} item={item} view={v} />
-              ))}
-            </View>
-          </Card>
+          <Words tone="mute">{r.notRecorded}</Words>
         )}
-      </View>
-      {v.review ? (
-        <View style={{ gap: space[2] }}>
-          <Text variant="headline" level={2}>
-            {w.feedback}
-          </Text>
-          <Card>
-            <View style={{ gap: space[2] }}>
-              {v.feedback.length === 0 ? (
-                <Text variant="body" tone="muted">
-                  {r.nothingYet}
-                </Text>
-              ) : (
-                <View role="list" aria-label={w.feedback}>
-                  {v.feedback.map((line) => (
-                    <FeedbackRow key={line.id} line={line} view={v} />
-                  ))}
-                </View>
-              )}
-              {writes ? <AddFeedback view={v} /> : null}
-            </View>
-          </Card>
-        </View>
+      </Box>
+    );
+  const same = now.heldOn === kept.heldOn && now.next.trim() === kept.next && now.people.length === kept.people.length && now.people.every((id) => kept.people.includes(id));
+  const parties = [...new Set(view.people.map((p) => p.party))];
+  const flip = (id: string) => setNow({ ...now, people: now.people.includes(id) ? now.people.filter((x) => x !== id) : [...now.people, id] });
+  return (
+    <Box>
+      {review ? (
+        <Words as="note" tone="mute">
+          {w.fill(r.readOnly, { name: w.own(review.recordedBy) })}
+        </Words>
       ) : null}
-      {phone ? record : null}
-    </View>
+      <DayField label={words.heldOn} value={now.heldOn} onChange={(heldOn) => setNow({ ...now, heldOn: heldOn ?? sprint.endsOn })} />
+      <Section
+        title={words.tookPart}
+        end={
+          <Act small={layout !== 'phone'} said={r.choosePeople} onPress={() => setChoosing(true)}>
+            {w.item.change}
+          </Act>
+        }
+      >
+        <Words tone={names.length ? 'ink' : 'mute'}>{took}</Words>
+      </Section>
+      <Field label={words.next} kind="lines" placeholder={r.nextPlaceholder} value={now.next} onChange={(v) => setNow({ ...now, next: v.slice(0, MOST.next) })} />
+      {save.why ? <NotSaved why={save.why} /> : null}
+      {review && same ? null : (
+        <Go wide={layout === 'phone'} waiting={save.busy} onPress={() => save.run(() => client.sprintReview.save.mutate({ projectId, sprintId: sprint.id, heldOn: now.heldOn, people: now.people, nextLine: now.next.trim() || null, version: review?.version ?? null }), r.saved)}>
+          {r.record}
+        </Go>
+      )}
+      {choosing ? (
+        <Panel open onClose={() => setChoosing(false)} title={words.tookPart} foot={
+            <Second wide onPress={() => setChoosing(false)}>
+              {m.common.done}
+            </Second>
+          }>
+          <View style={{ gap: 22 }}>
+            {parties.map((party) => (
+              <Group key={party} label={w.own(party)}>
+                {view.people
+                  .filter((p) => p.party === party)
+                  .map((p) => (
+                    <Pill key={p.id} words={p.name} on={now.people.includes(p.id)} onPress={() => flip(p.id)} />
+                  ))}
+              </Group>
+            ))}
+          </View>
+        </Panel>
+      ) : null}
+    </Box>
+  );
+}
+
+function Box({ children }: { children: ReactNode }) {
+  return (
+    <Ground of="quiet" style={{ borderRadius: corners.card, padding: 20, gap: 20 }}>
+      {children}
+    </Ground>
   );
 }
