@@ -59,7 +59,7 @@ describe('a date of a record, as it is typed over', () => {
   it('is no change where the record has that day already', () => {
     expect(changedDay({ datedOn: '24/3/2027' }, 'datedOn', file)).toEqual({});
     expect(changedDay({ title: 'Hosting offer', datedOn: '24 March 2027' }, 'datedOn', file)).toEqual({ title: 'Hosting offer' });
-    expect(changedDay({ datedOn: ' ' }, 'datedOn', { ...file, datedOn: null })).toEqual({});
+    expect(changedDay<typeof file, 'datedOn'>({ datedOn: ' ' }, 'datedOn', { ...file, datedOn: null })).toEqual({});
     expect(changedDay({ title: 'Hosting offer' }, 'datedOn', file)).toEqual({ title: 'Hosting offer' });
   });
 
