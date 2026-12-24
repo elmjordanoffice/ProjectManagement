@@ -137,6 +137,26 @@ describe('sign-in with a provider the settings name', () => {
   });
 });
 
+describe('the first person of an empty copy', () => {
+  it('gets one space of their own, however many pages ask at once, and names it for everyone', async () => {
+    const app = copy({ ALMODEER_SIGN_UP_EMAILS: 'first@home.example' });
+    const { cookie } = await comeIn(app, { sub: 'first', email: 'first@home.example', email_verified: true, name: 'First Person' });
+    // Six connections open already, so the six questions are asked at the same moment.
+    await Promise.all(Array.from({ length: 6 }, () => pools.app.query('select pg_sleep(0.05)')));
+    const all = await Promise.all(Array.from({ length: 6 }, () => who(app, cookie)));
+    const [own] = all[0]!.organisations;
+    expect(own).toMatchObject({ kind: 'personal', name: 'First Person', role: 'owner' });
+    for (const me of all) expect(me.organisations).toEqual([own]);
+    const api = client(app, cookie, own!.id);
+    const general = await api.organisation.general.query();
+    // Who may create projects says nothing of what it is; a name does.
+    const { version } = await api.organisation.updateGeneral.mutate({ name: general.name, projectCreation: 'listed', version: general.version });
+    expect((await who(app, cookie)).organisations).toMatchObject([{ kind: 'personal' }]);
+    await api.organisation.updateGeneral.mutate({ name: 'Home Projects', projectCreation: 'members', version });
+    expect((await who(app, cookie)).organisations).toEqual([{ ...own, kind: 'company', name: 'Home Projects' }]);
+  });
+});
+
 describe('who may open an account', () => {
   const someone = (email: string, email_verified = true): Person => ({ sub: email, email, email_verified, name: 'Someone New' });
 
