@@ -69,28 +69,10 @@ export function holdDrafts(user: string | null): boolean {
   }
 }
 
-/** Their session ran out: what is written waits in this tab, for them alone to sign in again. Whose tab it was is held where nothing is. */
-export function setAside(user: string): void {
-  held = { user, words: [...kept] };
-  kept.clear();
-  passOn();
-}
-
-/** What is set aside goes along as the browser loads another page: ours, or a sign-in of another company's. */
-export function passOn(): void {
-  try {
-    if (held) tab?.setItem(HELD, JSON.stringify(held));
-  } catch {
-    // Without a store it ends with this page.
-  }
-}
-
-/** The account is confirmed: what was held is theirs again, or nobody's. Says whether it was somebody else's. */
-export function takeDrafts(user: string): boolean {
-  const others = held !== null && held.user !== user;
+/** The account is confirmed: what the page before held is theirs again, or nobody's. */
+export function takeDrafts(user: string): void {
   if (held?.user === user) for (const [place, words] of held.words) if (!kept.has(place)) kept.set(place, words);
   held = null;
-  return others;
 }
 
 /** Nobody is signed in here any more. */

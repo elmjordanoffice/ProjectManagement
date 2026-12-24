@@ -4,10 +4,10 @@ import type { PersistedClient, Persister } from '@tanstack/react-query-persist-c
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
 import { onChangeEnded } from './heard';
-import { forgetDrafts, setAside, takeDrafts } from '../task/drafts';
+import { forgetDrafts, takeDrafts } from '../task/drafts';
 import { forgetAllButWaiting, forgetKept, forgetOthers } from './kept';
 import { kv } from './kv';
-import { cacheOwner, sessionEnded, setCacheOwner, setSessionEnded, watchOwner } from './owner';
+import { cacheOwner, leftByAnother, sessionEnded, setCacheOwner, setLeftBy, setSessionEnded, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
 import { rereadAfterConflict, rereadMatters } from './reread';
 import { httpStatus, setRequestOrg } from './trpc';
@@ -158,12 +158,13 @@ export function onLeft(leave: () => void): () => void {
 /** Forgets what this tab holds in memory, and says whether it held anybody's pages. What the device keeps is not touched. */
 function forgetHere(): boolean {
   const held = holder !== null;
-  // Words that are written wait for whoever's session ran out, and go with whoever signed out.
-  if (holder !== null && sessionEnded()) setAside(holder);
-  else if (!sessionEnded()) forgetDrafts();
+  // The address waits for whoever's session ran out, and goes with whoever signed out.
+  if (!sessionEnded()) setLeftBy(null);
+  else if (holder !== null) setLeftBy(holder);
   holder = null;
   answersOrg = null;
   queryClient.clear();
+  forgetDrafts();
   return held;
 }
 const leaveNow = () => leaving.forEach((leave) => leave());
@@ -228,7 +229,8 @@ export async function keepFor(userId: string): Promise<{ after: boolean }> {
   holder = userId;
   setCacheOwner(userId);
   setSessionEnded(false);
-  return { after: takeDrafts(userId) };
+  takeDrafts(userId);
+  return { after: leftByAnother(userId) };
 }
 
 export function useOnline(): boolean {

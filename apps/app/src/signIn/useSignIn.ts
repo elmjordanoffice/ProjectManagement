@@ -5,7 +5,6 @@ import { authClient, devSignIn, fetchServerConfig, settleSignOut } from '../lib/
 import { sessionEnded } from '../lib/owner';
 import { clearLocalData } from '../lib/query';
 import { signingIn, type WayIn } from '../lib/wayIn';
-import { passOn } from '../task/drafts';
 
 /** Why somebody is still at sign-in, and where it is said: under the ways in, or beside the list for development. */
 export interface Wrong {
@@ -51,7 +50,6 @@ export function useSignIn() {
       const origin = typeof window === 'undefined' ? '' : window.location.origin;
       const { error: refused } = await authClient.signIn.social({ provider: way, callbackURL: `${origin}${next}`, errorCallbackURL: `${origin}/sign-in?next=${encodeURIComponent(next)}` });
       if (refused) stay({ why: 'failed' });
-      else passOn();
     } catch {
       stay({ why: 'failed' });
     }

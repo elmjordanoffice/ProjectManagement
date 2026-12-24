@@ -200,13 +200,9 @@ it('the private review is never kept', async () => {
 });
 
 describe('a session that ran out by itself', () => {
-  const PLACE = 'comment:sdd';
-  const drafts = () => import('../task/drafts');
-  const owner = () => import('./owner');
-
   it('is told apart from signing out, until somebody has signed in', async () => {
     const one = await signedIn('layla');
-    const { sessionEnded } = await owner();
+    const { sessionEnded } = await import('./owner');
     await one.clearLocalData();
     expect(sessionEnded()).toBe(true);
     // Sign-in forgets again before it begins.
@@ -218,38 +214,23 @@ describe('a session that ran out by itself', () => {
     expect(sessionEnded()).toBe(false);
   });
 
-  it('gives the words back to the same person', async () => {
+  it('leaves the page to the same person, and to nobody else', async () => {
     const one = await signedIn('layla');
-    const { draftAt, writeDraft } = await drafts();
-    writeDraft(PLACE, 'Dana has the files');
     await one.clearLocalData();
-    expect(draftAt(PLACE)).toBeUndefined();
     await one.clearLocalData();
     expect(await one.keepFor('layla')).toEqual({ after: false });
-    expect(draftAt(PLACE)).toBe('Dana has the files');
-  });
-
-  it('gives somebody else neither the words nor the page', async () => {
-    const one = await signedIn('layla');
-    const { draftAt, writeDraft } = await drafts();
-    writeDraft(PLACE, 'Dana has the files');
     await one.clearLocalData();
     expect(await one.keepFor('yousef')).toEqual({ after: true });
-    expect(draftAt(PLACE)).toBeUndefined();
-    await one.keepFor('layla');
-    expect(draftAt(PLACE)).toBeUndefined();
-    // Nothing was written there: it is still somebody else's page.
-    await one.clearLocalData();
-    expect(await one.keepFor('yousef')).toEqual({ after: true });
+    expect(await one.keepFor('yousef')).toEqual({ after: false });
   });
 
-  it('keeps nothing of either once the person signs out, here or in another tab', async () => {
+  it('keeps nothing of whose page it was once the person signs out, here or in another tab', async () => {
     const one = await signedIn('layla');
-    const { draftAt, writeDraft } = await drafts();
-    writeDraft(PLACE, 'Dana has the files');
     const two = await signedIn('layla');
     await two.clearLocalData({ signedOut: true });
+    expect(await one.keepFor('yousef')).toEqual({ after: false });
+    await one.clearLocalData();
+    await one.clearLocalData({ signedOut: true });
     expect(await one.keepFor('layla')).toEqual({ after: false });
-    expect(draftAt(PLACE)).toBeUndefined();
   });
 });
