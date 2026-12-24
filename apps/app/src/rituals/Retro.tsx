@@ -24,7 +24,7 @@ import { usePlanLive } from '../plan/data';
 import { useAgileNav } from '../shell/nav';
 import { useSave, useSprintWords, type Save, type Work } from '../sprints/useWork';
 import { ArrowRightIcon, DotsThreeIcon, LightbulbIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
-import { ritualsWhy, useProjectId, type RetroView } from './data';
+import { ritualsWhy, useProjectId, useRemoving, type RetroView } from './data';
 import { useSprintNumber } from './Review';
 import { TypedLine } from './TypedLine';
 
@@ -252,7 +252,7 @@ function NoteList({ list, view, w, even }: { list: RetroList; view: RetroPage; w
           {r.emptyList}
         </Words>
       )}
-      {view.can.add ? <TypedLine label={interpolate(r.addTo, { list: name })} says={w.ritual.note} most={MOST} add={(text) => client.retrospective.addNote.mutate({ projectId, retrospectiveId: view.retrospective!.id, list, text })} /> : null}
+      {view.can.add ? <TypedLine list={`retro ${view.retrospective!.id} ${list}`} label={interpolate(r.addTo, { list: name })} says={w.ritual.note} most={MOST} add={(text) => client.retrospective.addNote.mutate({ projectId, retrospectiveId: view.retrospective!.id, list, text })} /> : null}
     </Ground>
   );
 }
@@ -263,6 +263,7 @@ function NoteCard({ note, view, w }: { note: Note; view: RetroPage; w: Say }) {
   const projectId = useProjectId();
   const land = useLanding();
   const save = useSave(ritualsWhy);
+  const remove = useRemoving(save);
   const { retro: r } = m.rituals;
   const { retro: words } = m.agile;
   const [writing, setWriting] = useState(false);
@@ -286,7 +287,7 @@ function NoteCard({ note, view, w }: { note: Note; view: RetroPage; w: Say }) {
     yours && !became
       ? [
           { words: r.edit, icon: PencilSimpleIcon, onPress: () => setWriting(true) },
-          { words: r.remove, icon: TrashIcon, onPress: () => save.run(() => client.retrospective.removeNote.mutate(at), r.removed) },
+          { words: r.remove, icon: TrashIcon, onPress: () => remove(() => client.retrospective.removeNote.mutate(at), () => client.retrospective.putBackNote.mutate(at)) },
         ]
       : [],
   ].filter((group) => group.length);

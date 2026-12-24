@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { ESTIMATE_BUTTONS } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
 import { edge } from '../kit/edge';
+import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Act, Acts, Menu, Tool, useGrows } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
@@ -62,7 +63,7 @@ export function GroupHead({ id, name, record = false, note, folded = false, onFo
 const SQUARE = 28;
 
 /** The points in their square: solid once the item is chosen, dashed while it may still be done elsewhere, a dash of its own where nobody has estimated it. */
-export function PointSquare({ points, look = 'line', w }: { points: number | null; look?: 'line' | 'solid' | 'dashed'; w: SprintPageWords }) {
+function PointSquare({ points, look = 'line', w }: { points: number | null; look?: 'line' | 'solid' | 'dashed'; w: SprintPageWords }) {
   const { c, scale } = useLook();
   const size = SQUARE * Math.min(1.6, scale);
   const solid = look === 'solid' && points !== null;
@@ -77,6 +78,16 @@ export function PointSquare({ points, look = 'line', w }: { points: number | nul
       <Words as="note" weight="600" figures tone={solid ? 'paper' : points === null ? 'mute' : 'ink'}>
         {points === null ? '–' : w.n(points)}
       </Words>
+    </View>
+  );
+}
+
+/** An item's points where they can't be changed: the square to see, and in words for whoever hears the page. */
+export function ItsPoints({ points, look, w }: { points: number | null; look?: 'line' | 'solid' | 'dashed'; w: SprintPageWords }) {
+  return (
+    <View>
+      <Heard>{points === null ? w.board.noEstimate : w.size('points', points)}</Heard>
+      <PointSquare points={points} look={look} w={w} />
     </View>
   );
 }
@@ -145,7 +156,7 @@ export function ItemLine({ item, w, sized = true, chosen = false, onOpen, onEsti
           <Estimated item={item} look={look} w={w} onEstimate={onEstimate} onOther={onOpen} />
         </View>
       ) : sized ? (
-        <PointSquare points={item.estimate} look={look} w={w} />
+        <ItsPoints points={item.estimate} look={look} w={w} />
       ) : null}
       <Target ref={place} to={{ onPress: onOpen }} ring="inside" {...mark({ part: 'name' })} style={{ flex: 1, minWidth: 0, minHeight: 44, paddingVertical: 6, justifyContent: 'center', gap: 2 }}>
         {({ hovered }) => (
@@ -199,7 +210,7 @@ export function WhichItems({ items, without, onWithout, label, add, leave, w }: 
         const out = without.has(id);
         return (
           <View key={id} role="listitem" style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, borderBottomWidth: 1, borderColor: c.hair }}>
-            <PointSquare points={estimate} w={w} />
+            <ItsPoints points={estimate} w={w} />
             <Words as="note" weight="500" record="whole" tone={out ? 'mute' : 'ink'} style={{ flex: 1, minWidth: 0, paddingVertical: 8 }}>
               {name}
             </Words>

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kept } from '../lib/kept';
 import { local } from '../lib/local';
 import { errorCode, httpStatus } from '../lib/trpc';
-import { draftAt, forgetDrafts, writeDraft } from './drafts';
+import { draftAt, forgetDrafts, writeDraft } from '../drafts/store';
+import { NOTHING } from './answering';
 import { allWaiting, keepWaiting, refusalOf, sendWaiting, waitingKey, whyOf, wordsBackOf, type Send, type Waiting } from './waiting';
 
 const key = waitingKey('yousef', 'sarab', 'sdd', 'p-yousef');
@@ -18,6 +19,7 @@ const atRisk: Waiting = {
   percent: null,
   note: 'The interface specification is late.',
   draftId: null,
+  seen: ['c-likely'],
   done: 60,
   at: Date.parse('2027-03-10T09:00:00Z'),
   refused: null,
@@ -35,12 +37,12 @@ beforeEach(() => {
 afterEach(() => void vi.useRealTimers());
 
 describe('an answer given without a connection', () => {
-  it('goes to its organisation for the person who gave it, with how long ago that was, and is then done with', async () => {
+  it('goes to its organisation for the person who gave it, with how long ago that was and the answer they had before them, and is then done with', async () => {
     keepWaiting(key, atRisk);
     loadedAgain();
     const [send, tell] = [vi.fn<Send>(async () => undefined), told()];
     expect(await sendWaiting('yousef', send, tell)).toBe(false);
-    expect(send).toHaveBeenCalledExactlyOnceWith(atRisk, { by: 'yousef', ms: 8.5 * 3_600_000, percent: 60 });
+    expect(send).toHaveBeenCalledExactlyOnceWith(atRisk, { by: 'yousef', ms: 8.5 * 3_600_000, percent: 60, seen: ['c-likely'] });
     expect(tell.recorded).toHaveBeenCalledExactlyOnceWith(atRisk);
     expect(allWaiting('yousef')).toEqual([]);
     await sendWaiting('yousef', send, tell);
@@ -82,10 +84,10 @@ describe('an answer given without a connection', () => {
     const [send, tell] = [vi.fn<Send>(() => Promise.reject(refusal('answeredSince', 'CONFLICT', 409))), told()];
     expect(await sendWaiting('yousef', send, tell)).toBe(false);
     expect(tell.refused).toHaveBeenCalledOnce();
-    expect(draftAt(whyOf('sdd'))).toBe(atRisk.note);
+    expect(draftAt(whyOf('yousef', atRisk))).toMatchObject({ words: atRisk.note });
     loadedAgain();
     wordsBackOf('yousef');
-    expect(draftAt(whyOf('sdd'))).toBe(atRisk.note);
+    expect(draftAt(whyOf('yousef', atRisk))).toMatchObject({ words: atRisk.note });
     const { answer } = allWaiting('yousef')[0]!;
     expect(answer).toMatchObject({ confidence: 'at_risk', note: atRisk.note });
     expect([errorCode(refusalOf(answer)), httpStatus(refusalOf(answer))]).toEqual(['answeredSince', 409]);
@@ -95,9 +97,9 @@ describe('an answer given without a connection', () => {
 
   it('doesn’t put its words over others that are being written', async () => {
     keepWaiting(key, atRisk);
-    writeDraft(whyOf('sdd'), 'I have heard from Dana.');
+    writeDraft(whyOf('yousef', atRisk), { ...NOTHING, words: 'I have heard from Dana.' });
     await sendWaiting('yousef', () => Promise.reject(refusal('answeredSince', 'CONFLICT', 409)), told());
-    expect(draftAt(whyOf('sdd'))).toBe('I have heard from Dana.');
+    expect(draftAt(whyOf('yousef', atRisk))).toMatchObject({ words: 'I have heard from Dana.' });
   });
 
   it('gives way to what the person did last while it was on its way', async () => {

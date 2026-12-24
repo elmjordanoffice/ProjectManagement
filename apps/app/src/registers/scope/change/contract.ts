@@ -29,7 +29,8 @@ export type Ending = 'signed' | 'declined' | 'withdrawn';
 
 /** What its buttons do. Each is done when it resolves, with the page read again. */
 export interface ChangeActs {
-  reword: (input: Omit<RequestInput, 'origin'>) => Promise<void>;
+  /** At the version the person last saw: the server refuses an older one. */
+  reword: (version: number, input: Omit<RequestInput, 'origin'>) => Promise<void>;
   setAssessBy: (day: string) => Promise<void>;
   askDeputy: () => Promise<void>;
   answer: (optionId: string, reason: string) => Promise<void>;

@@ -43,7 +43,7 @@ export function Kept({ item, w, flow = false }: { item: Pick<Sized, 'kind' | 'ca
 export function SizeRow({ item, w, kept = true, flow = false }: { item: Sized; w: Work['w']; kept?: boolean; flow?: boolean }) {
   if (flow && item.estimate === null && item.kind !== 'bug') return null;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2, minHeight: 20 }}>
+    <View style={{ flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 2, minHeight: 20 }}>
       <Bricks points={item.estimate} done={item.status === 'done'} />
       {flow && item.estimate === null ? null : (
         <Words as="small" tone="mute" piece>
@@ -125,12 +125,13 @@ export function AgeOf({ item, page }: { item: Pick<BoardItem, 'id'>; page: Pick<
 
 /** What its owner last said of it, or that it is stuck, which was said today. */
 export function SaidOf({ item, page }: { item: Pick<Item, 'id' | 'stuck' | 'status'>; page: Pick<Work, 'w' | 'voices'> }) {
+  const { scale } = useLook();
   const said = item.status === 'done' ? null : item.stuck ? ({ state: 'risk', words: page.w.board.stuck } as const) : page.voices.said(item.id);
   if (!said) return null;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1 }}>
       <Stone state={said.state} />
-      <Words as="note" weight={item.stuck ? '600' : '400'} piece>
+      <Words as="note" weight={item.stuck ? '600' : '400'} piece={scale < 1.6} style={{ flexShrink: 1 }}>
         {said.words}
       </Words>
     </View>
@@ -155,12 +156,15 @@ export function NameOf({ item, page, large = false }: { item: Pick<Item, 'id' | 
 }
 
 /** Finished work whose answer hasn't come: how many, whose it is, and the way to give or to write down that answer. */
-export function AcceptBox({ page, low = false }: { page: Work; /** It stands in a column, so its act goes under its words. */ low?: boolean }) {
+export function AcceptBox({ page, column = false }: { page: Work; /** It stands in a column, so its act goes under its words. */ column?: boolean }) {
+  const { layout, scale } = useLook();
   const { w, waiting, board, setOpen } = page;
   const { productOwner, can } = board.acceptance;
   if (!waiting.length) return null;
   const me = can === 'answer';
   const names = page.names && !productOwner;
+  // Two acts leave the words no room on a phone, and larger text leaves them none beside one.
+  const low = column || scale >= 1.4 || (layout === 'phone' && can !== null && names);
   return (
     <Ground of="quiet" style={{ borderRadius: corners.field, paddingVertical: 12, paddingHorizontal: 14, flexDirection: 'row', flexWrap: low ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 12, rowGap: 4 }}>
       <Face {...(productOwner ? { initials: initialsOf(productOwner.name), side: page.voices.side(productOwner.name) } : {})} size="small" />

@@ -11,7 +11,8 @@ const plural = (p: Plural): Plural => p;
  */
 export const whatIfAr: typeof whatIfEn = {
   phrases: {
-    workingDays: plural({ zero: '0 يوم عمل', one: 'يوم عمل واحد', two: 'يوما عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
+    /** What a task takes, or how long it is delayed: always an object. */
+    workingDays: plural({ zero: '0 يوم عمل', one: 'يوم عمل واحدًا', two: 'يومَي عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
     commitmentsLate: plural({
       zero: 'لا التزام يقع بعد موعد استحقاقه',
       one: 'التزام واحد يقع بعد موعد استحقاقه',

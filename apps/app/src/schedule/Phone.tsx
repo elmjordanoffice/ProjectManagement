@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Text, View, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, type Shape } from '@almodeer/charts';
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
@@ -7,7 +7,7 @@ import { Diamond, Face } from '../drawings/marks';
 import { useLook } from '../kit/look';
 import { Act, Unfolds } from '../kit/parts';
 import { Target } from '../kit/Target';
-import { Words } from '../kit/Words';
+import { HEARD, Words } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
 import { sprintHref } from '../plan/sprintRows';
 import { rowState } from '../plan/todayState';
@@ -15,12 +15,12 @@ import { sprintLabel } from '../sprints/words';
 import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretRightIcon, DotsThreeIcon } from '../ui/icons';
-import { domProps, web } from '../ui/web';
+import { domProps, isWeb, web } from '../ui/web';
 import { mark } from './mark';
 import type { Lane } from './SprintLane';
-import { nameIn, Parts, runs, useFaces, type Faces } from './type';
+import { heightIn, linesIn, nameIn, Parts, runs, useFaces, type Faces } from './type';
 import { RingMark } from './TimelineRow';
-import { byDate, daysOf, endedOn, lateParts, owes, pastFromToday, type DateSection, type ScheduleRow } from './work';
+import { byDate, daysOf, endedOn, heardRow, lateParts, owes, pastFromToday, type DateSection, type ScheduleRow } from './work';
 
 interface PhoneProps {
   rows: readonly ScheduleRow[];
@@ -77,11 +77,40 @@ function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, 
 /** Room for a ring before a row while several are being chosen. */
 const PICK = 32;
 
-/** A row's whole width is pressed: it opens, or is chosen while several are being chosen. `said` is heard for a row whose drawing says more than its words. */
-function Press({ row, picked, said, w, onOpen, onChoose, ...rest }: { row: ScheduleRow; picked: boolean | null; said: string | null; w: ScheduleWords; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] } & Pick<ComponentProps<typeof Target>, 'style' | 'children'>) {
+const written = (line: readonly SayPart[]) => line.map(({ words }) => words).join('');
+
+/** The parts of a row, each on lines of its own, as high as they come out in its width. */
+const heightOf = (faces: Faces, lines: readonly (readonly SayPart[])[], room: number) => lines.reduce((sum, line) => sum + heightIn(faces, written(line), 'note', '400', room), 0);
+
+/** A row far from the window isn't drawn. It keeps the room it will take, so that a row that is gone to stays where it came. */
+const unseen = (height: number) => web({ contentVisibility: 'auto', containIntrinsicSize: `auto ${Math.round(height)}px` });
+
+/**
+ * A row's whole width is pressed: it opens, or is chosen while several are being chosen. A row whose drawing says more than its
+ * words, `said`, is heard with both: `lines` are the words it shows beside its name. On the web they stand inside it, so that
+ * whoever speaks to their phone can press what they read. `inner` is how its parts stand to each other.
+ */
+function Press({ row, picked, said, lines, inner, w, onOpen, onChoose, children, style }: { row: ScheduleRow; picked: boolean | null; said: string | null; lines: readonly string[]; inner?: ViewStyle; w: ScheduleWords; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose']; children: ReactNode } & Pick<ComponentProps<typeof Target>, 'style'>) {
   const { id, name } = row.task;
-  const label = said === null ? undefined : `${picked === null ? name : w.named(w.choose, name)}. ${said}`;
-  return picked === null ? <Target to={{ onPress: () => onOpen(id) }} aria-label={label} {...mark({ row: id })} ring="inside" {...rest} /> : <Target to={{ onPress: () => onChoose(id, 'toggle') }} role="checkbox" aria-checked={picked} aria-label={label} {...mark({ row: id })} ring="inside" {...rest} />;
+  const heard = said === null ? null : heardRow(picked === null ? name : w.named(w.choose, name), lines, said);
+  const how = { 'aria-label': isWeb ? undefined : (heard ?? undefined), ...mark({ row: id }), ring: 'inside' as const, style };
+  const parts = (
+    <>
+      {heard && isWeb ? <Text style={HEARD}>{heard}</Text> : null}
+      <View aria-hidden={heard ? true : undefined} style={inner}>
+        {children}
+      </View>
+    </>
+  );
+  return picked === null ? (
+    <Target to={{ onPress: () => onOpen(id) }} {...how}>
+      {parts}
+    </Target>
+  ) : (
+    <Target to={{ onPress: () => onChoose(id, 'toggle') }} role="checkbox" aria-checked={picked} {...how}>
+      {parts}
+    </Target>
+  );
 }
 
 /** Letters this large leave no room beside a name: what stood there goes under it, and the name takes the lines it needs. */
@@ -92,11 +121,23 @@ const DayRow = memo(function DayRow({ row, picked, said, on, what, note, first, 
   const { task } = row;
   const column = (locale === 'ar' ? 68 : 52) * scale;
   const [owner] = row.owners;
-  const name = nameIn(faces, task.name, 'note', '600', wide - column - 12 - 44 - (picked === null ? 0 : PICK), big ? Infinity : 2);
+  const room = wide - (big ? 0 : column + 12 + 44 + (picked === null ? 0 : PICK));
+  const name = nameIn(faces, task.name, 'note', '600', room, big ? Infinity : 2);
   const line = (locale === 'ar' ? 24 : 21) * scale;
+  const words = linesIn(name.shown, room, (text) => faces.wide(text, 'note', '600')) * line + heightOf(faces, note, room);
   return (
-    <View role="listitem" style={[{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }, web({ contentVisibility: 'auto', containIntrinsicSize: 'auto 84px' })]}>
-      <Press row={row} picked={picked} said={said} w={w} onOpen={onOpen} onChoose={onChoose} style={({ hovered }) => ({ flexDirection: big ? 'column' : 'row', gap: big ? 2 : 12, paddingVertical: 11, minHeight: 60, backgroundColor: picked ? c.fill : hovered ? c.hover : undefined })}>
+    <View role="listitem" style={[{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }, unseen(Math.max(60, 22 + words + (big ? line + 2 : 0)))]}>
+      <Press
+        row={row}
+        picked={picked}
+        said={said}
+        lines={[[w.day(on), task.milestone || what === 'delivered' ? null : w.phone[what]].filter(Boolean).join(' '), ...note.map(written)]}
+        inner={{ flexDirection: big ? 'column' : 'row', gap: big ? 2 : 12 }}
+        w={w}
+        onOpen={onOpen}
+        onChoose={onChoose}
+        style={({ hovered }) => ({ paddingVertical: 11, minHeight: 60, backgroundColor: picked ? c.fill : hovered ? c.hover : undefined })}
+      >
         {picked === null ? null : (
           <View style={{ width: PICK - 12, height: line, justifyContent: 'center' }}>
             <RingMark on={picked} />
@@ -233,10 +274,12 @@ const LaneRow = memo(function LaneRow({ row, detail, picked, said, scale, contra
   const { end, under } = laneSays(row, { reading, today, w });
   const marks = ganttMarks(row.work, scale, LANE / 2, { reading, today: dayNumber(today), reach: 8 });
   const lines = [...(contract === null ? [] : [upright(scale.at(contract + 1), LANE, 'ink', 1)]), { ...upright(scale.at(dayNumber(today)), LANE, 'today', 2), round: true }];
-  const name = nameIn(faces, row.task.name, 'note', '500', wide - (picked === null ? 0 : PICK) - (end ? faces.wide(end, 'note', '400') + 14 : 0), big ? Infinity : 2);
+  const room = wide - (picked === null ? 0 : PICK) - (end && !big ? faces.wide(end, 'note', '400') + 14 : 0);
+  const name = nameIn(faces, row.task.name, 'note', '500', room, big ? Infinity : 2);
+  const more = [...(under.length ? [under] : []), ...(end && big ? [[quiet(end)]] : []), ...lineOf(detail)];
   return (
-    <View role="listitem" style={web({ contentVisibility: 'auto', containIntrinsicSize: 'auto 62px' })}>
-      <Press row={row} picked={picked} said={said} w={w} onOpen={onOpen} onChoose={onChoose} style={{ paddingTop: 12, backgroundColor: picked ? c.fill : undefined }}>
+    <View role="listitem" style={unseen(18 + LANE + heightIn(faces, name.shown, 'note', '500', room) + heightOf(faces, more, wide))}>
+      <Press row={row} picked={picked} said={said} lines={[...(end && !big ? [end] : []), ...more.map(written)]} w={w} onOpen={onOpen} onChoose={onChoose} style={{ paddingTop: 12, backgroundColor: picked ? c.fill : undefined }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
           {picked === null ? null : (
             <View style={{ width: PICK - 12, height: 20, justifyContent: 'center' }}>
@@ -248,7 +291,7 @@ const LaneRow = memo(function LaneRow({ row, detail, picked, said, scale, contra
           </Text>
           {end && !big ? <Text style={{ ...faces.of('note', '400', locale), color: c.mute }}>{runs(faces, end, 'note', '400')}</Text> : null}
         </View>
-        {[...(under.length ? [under] : []), ...(end && big ? [[quiet(end)]] : []), ...lineOf(detail)].map((of, i) => (
+        {more.map((of, i) => (
           <Parts key={i} of={of} faces={faces} />
         ))}
         <View style={{ marginTop: 6 }}>

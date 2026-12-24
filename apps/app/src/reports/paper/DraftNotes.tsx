@@ -30,16 +30,21 @@ const signed = (key: string, of: Aside) => `${key}:${of.entries.map((e) => e.id)
 
 /** What must be settled before the report is approved, in the sheet's own order. */
 export function useToSettle(page: ManagedReport, laid: LaidReport, sheet: SheetOf) {
-  // A decision to send something of ours is made for this report as it stands, and written into it when it is approved.
+  // A decision to give something of ours is made for this report as it stands, and written into it when it is approved: a report
+  // that is opened again asks only what was never answered.
   const [settled, setSettled] = useState<readonly string[]>([]);
   const settle = (key: string) => setSettled((was) => [...was, key]);
   const words = page.words[laid.language];
   const stale = page.status === 'draft' && page.deputy && !page.drafting && !!words?.stale && !settled.includes(OPENING);
   const asides = new Map(laid.blocks.flatMap((b) => { const of = asideOf(b); return of ? [[b.key as string, of] as const] : []; }));
+  const isSettled = (key: string) => {
+    const of = asides.get(key);
+    return !!of && (settled.includes(signed(key, of)) || (of.whole ? [key] : of.entries.map((e) => e.id)).every((id) => page.includedOnPurpose.includes(id)));
+  };
   const { owed, rest } = arranged(sheet);
   const order = [...owed, ...rest, ...sheet.nothing].map((p) => p.key);
-  const waits = page.status !== 'draft' ? [] : [...(stale ? [OPENING] : []), ...order.filter((key) => { const of = asides.get(key); return of && !settled.includes(signed(key, of)); })];
-  return { waits, stale, asides, isSettled: (key: string) => { const of = asides.get(key); return !!of && settled.includes(signed(key, of)); }, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
+  const waits = page.status !== 'draft' ? [] : [...(stale ? [OPENING] : []), ...order.filter((key) => asides.has(key) && !isSettled(key))];
+  return { waits, stale, asides, isSettled, settle, send: (key: string) => { const of = asides.get(key); if (of) settle(signed(key, of)); } };
 }
 export type ToSettle = ReturnType<typeof useToSettle>;
 

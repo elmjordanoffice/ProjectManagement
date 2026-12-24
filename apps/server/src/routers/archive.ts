@@ -511,6 +511,10 @@ export const archiveRouter = router({
               order by pa.name, u.name`,
         )
       ).rows;
+      // Archiving withdraws them, as it ends the guests' access (migration 0186).
+      const invitations = (
+        await tx.execute<{ n: number }>(sql`select count(*)::int as n from invitation where project_id = ${input.projectId} and accepted_at is null and revoked_at is null and expires_at > now()`)
+      ).rows[0]!.n;
       // What was said in the conversation and is not recorded yet, beneath the checks too: nought for a manager who does not read it.
       const thingsSaid = await waitingCount(tx, input.projectId);
       return {
@@ -524,6 +528,7 @@ export const archiveRouter = router({
         packs: packs.map((p) => ({ id: p.id, number: p.number, party: p.party, sentOn: p.sent_on })),
         packLinks: packLinks.map((l) => ({ id: l.id, number: l.number, party: l.party, expiresOn: projectDayOf(clock, l.expires_at) })),
         guests,
+        invitations,
       };
     }),
   ),

@@ -58,6 +58,17 @@ export function client(app: App, cookie: string | null, orgId: string | null = D
 export const code = (e: unknown) => (e instanceof TRPCClientError ? (e.data as { code?: string })?.code : undefined);
 export const message = (e: unknown) => (e instanceof TRPCClientError ? e.message : undefined);
 
+/** What `app.deputy_at_work` tells a person about a run of Deputy's. The connection is the owner's; the function goes by who is asking. */
+export async function toldAtWork(owner: pg.Client, userId: string, kind: string, subjectId: string): Promise<boolean> {
+  await owner.query('begin');
+  try {
+    await owner.query("select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true)", [userId, DEMO.org]);
+    return (await owner.query<{ busy: boolean }>('select app.deputy_at_work($1, $2) as busy', [kind, subjectId])).rows[0]!.busy;
+  } finally {
+    await owner.query('rollback');
+  }
+}
+
 /**
  * Reads a page and lets something finish halfway through, as happens when Deputy's words arrive while
  * a page is being read. The read stops at the first statement that needs `table`; `meanwhile` runs

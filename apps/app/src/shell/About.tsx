@@ -1,10 +1,9 @@
 import Constants from 'expo-constants';
 import { View } from 'react-native';
-import { space } from '@almodeer/tokens';
 import { frameWords, interpolate } from '@almodeer/i18n';
+import { Panel, useLook, Words } from '../kit';
 import { useSession } from '../state/session';
-import { useTheme } from '../theme/ThemeProvider';
-import { DeputyStone, Sheet, Text } from '../ui';
+import { DeputyStone } from '../ui/DeputyStone';
 import { Logo } from './Logo';
 
 /**
@@ -13,7 +12,7 @@ import { Logo } from './Logo';
  * else hears what it does on the project.
  */
 function useDeputyText(): string[] {
-  const { m } = useTheme();
+  const { m } = useLook();
   const { project, projectRole } = useSession();
   const d = m.deputy;
   if (!project) return [d.intro, d.promise];
@@ -23,36 +22,29 @@ function useDeputyText(): string[] {
 }
 
 /** What Almodeer is, and what Deputy does and never does: from Settings, and from Deputy's panel. */
-export function AboutSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const t = useTheme();
+export function AboutPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { locale, m, scale } = useLook();
   const deputy = useDeputyText();
-  const version = Constants.expoConfig?.version ?? '';
   return (
-    <Sheet open={open} onClose={onClose} title={t.m.about.title} width={480}>
-      <View style={{ gap: space[6], paddingVertical: space[4] }}>
-        <View style={{ alignItems: 'center', gap: space[4] }}>
-          <Logo width={t.locale === 'ar' ? 160 : 220} />
-          <Text variant="body" align="center">
-            {t.m.about.body}
-          </Text>
-          <Text variant="footnote" tone="muted" align="center" tabular>
-            {interpolate(t.m.about.version, { version })}
-          </Text>
-        </View>
-        <View style={{ gap: space[3] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <DeputyStone size={16} />
-            <Text variant="headline" level={3}>
-              {frameWords(t.locale).deputy.how}
-            </Text>
-          </View>
-          {deputy.map((words) => (
-            <Text key={words} variant="body">
-              {words}
-            </Text>
-          ))}
-        </View>
+    <Panel open={open} onClose={onClose} title={m.about.title}>
+      <View style={{ gap: 12, alignItems: 'flex-start' }}>
+        <Logo width={locale === 'ar' ? 128 : 176} />
+        <Words>{m.about.body}</Words>
+        <Words as="small" tone="mute">
+          {interpolate(m.about.version, { version: Constants.expoConfig?.version ?? '' })}
+        </Words>
       </View>
-    </Sheet>
+      <View style={{ gap: 10, marginTop: 28 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <DeputyStone size={14 * Math.min(scale, 1.6)} />
+          <Words weight="600" heading={3}>
+            {frameWords(locale).deputy.how}
+          </Words>
+        </View>
+        {deputy.map((words) => (
+          <Words key={words}>{words}</Words>
+        ))}
+      </View>
+    </Panel>
   );
 }

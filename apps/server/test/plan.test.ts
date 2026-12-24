@@ -644,6 +644,12 @@ describe('progress, comments and history', () => {
     expect((await taskIn(yousef, 'm2')).commentCount).toBe(1);
     await omar.tasks.deleteComment.mutate({ commentId: id });
     expect(await commentsOf(yousef, planId('m2'))).toEqual([]);
+    // Undo is theirs alone, and brings back the same comment.
+    expect((await refusal(yousef.tasks.putBackComment.mutate({ commentId: id }))).code).toBe('NOT_FOUND');
+    await omar.tasks.putBackComment.mutate({ commentId: id });
+    expect((await commentsOf(yousef, planId('m2'))).map((c) => [c.id, c.body, c.authorName])).toEqual([[id, 'Please share the design five days early.', 'Omar Saleh']]);
+    await omar.tasks.deleteComment.mutate({ commentId: id });
+    expect(await commentsOf(yousef, planId('m2'))).toEqual([]);
     expect((await refusal((await as('salma')).tasks.addComment.mutate({ taskId: planId('m2'), body: 'Hello' }))).code).not.toBeUndefined();
   });
 

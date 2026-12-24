@@ -52,10 +52,10 @@ export function FrameTop({ inset = 20 }: { inset?: number }) {
 }
 
 /**
- * Something stands over a page and doesn't scroll with it: the two start under a phone's bar, and `add` more of the page passes
- * under what floats there. `still` is a line said of the whole page, on a ground of its own from the window's edge down.
+ * Something stands over a page and doesn't scroll with it: the two start under a phone's bar. `still` is a line said of the whole
+ * page, on a ground of its own from the window's edge down.
  */
-export function UnderTheBar({ held, still, add = 0, children }: { /** It stands there now. */ held: boolean; still?: ReactNode; add?: number; children: ReactNode }) {
+export function UnderTheBar({ held, still, children }: { /** It stands there now. */ held: boolean; still?: ReactNode; children: ReactNode }) {
   const frame = useContext(PageInFrameContext);
   const { covered, inset } = frame;
   useClearOfHead(held);
@@ -63,7 +63,7 @@ export function UnderTheBar({ held, still, add = 0, children }: { /** It stands 
   const top = held ? Math.max(covered, inset) : 0;
   // Under a phone's bar the page starts a step below the line.
   const step = still && top ? 8 : 0;
-  const under = useMemo<PageInFrame>(() => (held ? { ...frame, covered: add + step, inset: 0 } : add ? { ...frame, covered: covered + add } : frame), [held, add, step, frame, covered]);
+  const under = useMemo<PageInFrame>(() => (held ? { ...frame, covered: step, inset: 0 } : frame), [held, step, frame]);
   const room = { paddingTop: top };
   return (
     <PageInFrameContext.Provider value={under}>

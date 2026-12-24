@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { correctionWords } from '@almodeer/i18n';
+import type { DraftKind } from '../drafts/names';
 import { Act, useLook, Words } from '../kit';
 import { errorCode } from '../lib/trpc';
 import { useCorrection, type Correction } from './useCorrection';
@@ -40,8 +41,8 @@ export function useStands<D extends object>(correction: Pick<Correction<D>, 'cla
 export type Stands<D extends object> = ReturnType<typeof useStands<D>>;
 
 /** Both at once, for a panel that writes over one record: what is written, and what stands under it where somebody else changed that. */
-export function useWrittenOver<D extends object>(version: number, now: D, named: Named<D>) {
-  const correction = useCorrection(version, now);
+export function useWrittenOver<D extends object>(kind: DraftKind, record: string | null, version: number, now: D, named: Named<D>) {
+  const correction = useCorrection(kind, record, version, now);
   return {
     ...correction,
     ...useStands(correction, named),

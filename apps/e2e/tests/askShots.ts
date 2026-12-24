@@ -101,7 +101,8 @@ export function askShots(): AskShot[] {
       touch: true,
       ready: async (p, ar) => {
         await search(p, ar, 'zebra crossing', true);
-        await expect(p.getByText(interpolate(searching(ar).nothing, { words: 'zebra crossing' }))).toBeVisible();
+        // A page keeps the words apart by an element of their own, without the marks.
+        await expect(p.getByText(interpolate(searching(ar).nothing, { words: 'zebra crossing' }).replace(/[\u2068\u2069]/g, ''))).toBeVisible();
       },
     },
     { name: 'ask-answer', signedIn: true, as: 'hana', path: '/today', project, touch: true, ready: (p, ar) => answerIn(p, ar) },

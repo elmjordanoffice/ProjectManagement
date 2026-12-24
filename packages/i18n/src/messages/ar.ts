@@ -53,6 +53,7 @@ import { readingAr } from './readingAr';
 import { shellAr } from './shellAr';
 import { troubleAr } from './troubleAr';
 import { waitingAr } from './waitingAr';
+import { keysAr } from './keysAr';
 
 /**
  * Every user-facing string in Arabic (Modern Standard Arabic). Written to read naturally, not
@@ -1637,7 +1638,7 @@ export const ar: Messages = {
       setAsideBody: 'يخرج البند من كل طرق العرض والجمل والأرقام والتصديرات، ويبقى في سجل التدقيق مع سببك. أما الخطر الذي لم يعد مهمًا فيُغلَق بدلًا من ذلك، ليبقى تاريخه في السجل.',
       reason: 'السبب',
       draft: 'مسودة',
-      notFound: 'هذا البند غير موجود، أو لم تُشارَك معك.',
+      notFound: 'هذا البند غير موجود، أو لم يُشارَك معك.',
     },
     relations: { threatens: 'يهدد', became: 'تحوّل إلى', depends_on: 'يعتمد على', raised_in: 'أُثير في', affects: 'يؤثر في', related: 'مرتبط بـ' },
     form: {
@@ -2522,4 +2523,5 @@ export const ar: Messages = {
   openQuestion: questionAr,
   feel: feelAr,
   waiting: waitingAr,
+  keys: keysAr,
 };

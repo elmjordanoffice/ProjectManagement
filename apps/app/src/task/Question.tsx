@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { CONFIDENCE_LEVELS, type Confidence } from '@almodeer/domain';
+import { Brought } from '../drafts/Brought';
 import { Acts, Answers, Done, Go, NotSaved, Second } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { isWeb } from '../ui/web';
@@ -48,7 +49,8 @@ export function Question({ owner }: { owner: Owner }) {
   const press = (level: Confidence) => {
     if (level === 'will_miss') return go({ at: 'give', owner: owner.id });
     // What Deputy wrote goes with the answer once it has been used.
-    answer.say(level, why.used ? why.given : {});
+    if (why.used) answer.say(level, why.given, why.clear);
+    else answer.say(level);
   };
   return (
     <View>
@@ -79,15 +81,13 @@ export function Question({ owner }: { owner: Owner }) {
       ) : null}
       {asks ? (
         <View ref={opened} style={{ marginTop: 14, gap: 12, paddingBottom: 12 }}>
+          <Brought of={why.form} sends />
           <WhyField why={why} label={q.help} placeholder={q.optional} help={q.team} />
           {why.words.trim() ? (
             <Acts>
               <Go
                 waiting={answer.pending}
-                onPress={() => {
-                  answer.say(given!.confidence, why.given);
-                  why.clear();
-                }}
+                onPress={() => answer.say(given!.confidence, why.given, why.clear)}
               >
                 {q.send}
               </Go>

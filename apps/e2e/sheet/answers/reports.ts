@@ -1,4 +1,7 @@
-/** What the demo's server said of the project's reports on 10 March 2027: before any was written, with the ones that wait, and after the client's was given to its two readers. */
+/**
+ * What the demo's server said of the project's reports on 10 March 2027: before any was written, with the ones that wait, and after the client's was given to its two readers.
+ * Brought in line by hand with two rules the server has kept since: a client is never told that work of ours is late, and a report gives each date of a milestone once.
+ */
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import captured from '../answers/reports.json';
 import type { Answers } from '../served';

@@ -1,11 +1,10 @@
 /**
  * Loading the app again for its new version. A tab that was open before it finds a part gone, and nothing but a fresh start
  * brings that back. It happens by itself once in a while at most, so a version that is broken can't send anybody round and
- * round, and never while something is written that would be lost: the words are kept over it where they are drafts.
+ * round, and never while something is written that would be lost: what this device keeps as a draft is there again after it.
  */
-import { holdDrafts, isDraft } from '../task/drafts';
+import { draftsAlone, isDraft } from '../drafts/store';
 import { changesGoing } from './heard';
-import { cacheOwner } from './owner';
 
 const DID = 'almodeer.renewed';
 /** By itself no more than once in this long. */
@@ -23,10 +22,10 @@ if (typeof document !== 'undefined') {
   );
 }
 
-/** Something stands written in a field and is kept nowhere. */
+/** Something is written that this device doesn't keep: in a field that is no draft, or in a draft that only this tab's memory may hold. */
 export function unkept(): boolean {
   for (const field of typed) if (!field.isConnected) typed.delete(field);
-  return [...typed].some(({ value }) => value.trim() !== '' && !isDraft(value));
+  return draftsAlone() || [...typed].some(({ value }) => value.trim() !== '' && !isDraft(value));
 }
 
 const lastTime = (): number => {
@@ -38,16 +37,15 @@ const lastTime = (): number => {
   }
 };
 
-/** Loads the app again at this address, or another of its own, with every draft kept. A person may ask for that at any time. */
+/** Loads the app again at this address, or another of its own. A person may ask for that at any time. */
 export function loadAgain(address?: string): void {
-  holdDrafts(cacheOwner());
   if (address === undefined) window.location.reload();
   else window.location.assign(address);
 }
 
 /** Loads the app again for its new version, and says whether it does: not if it just did, and not over words or a change that would be lost. */
 export function renew(address?: string): boolean {
-  if (Date.now() - lastTime() < REST || changesGoing() || unkept() || !holdDrafts(cacheOwner())) return false;
+  if (Date.now() - lastTime() < REST || changesGoing() || unkept()) return false;
   try {
     sessionStorage.setItem(DID, String(Date.now()));
   } catch {

@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { Brought } from '../drafts/Brought';
 import { Stone } from '../drawings/marks';
 import { usePrivateReviews } from '../foresight/data';
 import { land } from '../kit/parts/landing';
@@ -14,6 +15,8 @@ import { Field, Go, Loading, NotLoaded, Panel } from '../kit/parts';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
+import { useStands } from '../registers/Stands';
+import { useCorrection } from '../registers/useCorrection';
 import { recordedProgress } from '../plan/data';
 import { Icon } from '../ui/Icon';
 import { CalendarBlankIcon, CaretRightIcon, LockSimpleIcon, PackageIcon, TrashIcon, UserPlusIcon } from '../ui/icons';
@@ -21,7 +24,6 @@ import { Clauses } from './clause';
 import { CommentFoot } from './Comment';
 import { DatesFold } from './Dates';
 import { DonePart } from './DonePart';
-import { useDraft } from './drafts';
 import { useGiveDate } from './GiveDate';
 import { LeadPart, PersonRow, Stands, Time } from './Lead';
 import { NotesFold } from './Notes';
@@ -275,7 +277,7 @@ function useMore() {
     [
       ...(task.summary ? [] : [{ words: canEdit ? (owners.length ? q.assign : q.who) : w.who.title, icon: UserPlusIcon, onPress: () => go({ at: 'who' as const }) }]),
       ...(acceptance?.data && !delivery && !readOnly ? [{ words: q.deliver, icon: PackageIcon, onPress: () => go({ at: 'deliver' as const }) }] : []),
-      ...(delivery?.actions.remove ? [{ words: w.path.remove, icon: PackageIcon, onPress: () => go({ at: 'undeliver' as const }) }] : []),
+      ...(delivery?.actions.remove || delivery?.actions.takeBack ? [{ words: w.path.back[delivery.actions.takeBack ?? 'remove'].words, icon: PackageIcon, onPress: () => go({ at: 'undeliver' as const }) }] : []),
       {
         words: q.show,
         icon: CalendarBlankIcon,
@@ -306,28 +308,23 @@ function useMore() {
 function useNameForm(on: boolean) {
   const { w, task, go, change } = useTaskPage();
   const actions = usePlanActions();
-  const [draft, setDraft] = useDraft(`${task.id} name`);
-  const [began, setBegan] = useState({ name: task.name, version: task.version, on });
+  // Its draft is looked for each time the form opens.
+  const own = useCorrection('taskName', on ? task.id : null, task.version, { name: task.name });
+  const stands = useStands<{ name: string }>(own, { name: { label: w.name.label, said: task.name } });
   const [busy, setBusy] = useState(false);
   const { spot, goTo } = useSpots();
-  if (began.on !== on) setBegan({ name: task.name, version: task.version, on });
-  const words = draft || began.name;
-  const [emptied, setEmptied] = useState(false);
-  const shown = emptied && !draft ? '' : words;
+  const shown = own.draft.name;
   const save = async () => {
     const name = shown.trim();
     if (!name) return;
-    if (name === task.name) {
-      setDraft('');
-      go({ at: 'task' });
-      return;
+    if (name !== task.name) {
+      setBusy(true);
+      // On top of the task as it is now, unless someone gave it another name that hasn't been seen.
+      const kept = await change('name', () => actions.updateTask({ ...task, version: own.version }, { name }));
+      setBusy(false);
+      if (!kept) return own.refused();
     }
-    setBusy(true);
-    // On top of the task as it is now, unless someone gave it another name meanwhile.
-    const kept = await change('name', () => actions.updateTask({ ...task, version: task.name === began.name ? task.version : began.version }, { name }));
-    setBusy(false);
-    if (!kept) return;
-    setDraft('');
+    own.done();
     go({ at: 'task' });
   };
   return {
@@ -340,17 +337,12 @@ function useNameForm(on: boolean) {
       </View>
     ),
     body: (
-      <View ref={spot('name')}>
-        <Field
-          label={w.name.label}
-          value={shown}
-          onChange={(next) => {
-            setEmptied(!next);
-            setDraft(next);
-          }}
-          onSubmit={() => void save()}
-          focused
-        />
+      <View ref={spot('name')} style={{ gap: 10 }}>
+        <Brought of={own} changed={own.clashes.length > 0} />
+        <View>
+          <Field label={w.name.label} value={shown} onChange={(name) => own.set({ name })} onSubmit={() => void save()} help={stands.help('name')} focused />
+          {stands.under('name', true)}
+        </View>
       </View>
     ),
   };

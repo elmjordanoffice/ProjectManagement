@@ -33,6 +33,9 @@ export const reportingEn = {
     likely_too_slow: 'At the pace so far the work would take more than five times as long as planned, so the likely finish has been after the contract date, {contract}, since {date}.',
     contract_date_missed: '{task} was due on {due} and is not done.',
     contract_date_missed_owed: '{task} was due on {due} and is not done or accepted.',
+    /** Where its date and the clause stand elsewhere on the same page. */
+    past: '{task} is past its date in the contract and is not done.',
+    past_owed: '{task} is past its date in the contract and is not done or accepted.',
     /** After a missed date the contract gives two of, while neither is settled. */
     two_dates: 'The contract gives two dates for it, and the earlier counts until one is kept.',
     duty_missed: '{duty} was due on {due} and is not marked done.',

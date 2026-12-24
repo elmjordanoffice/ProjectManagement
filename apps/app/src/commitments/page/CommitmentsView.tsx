@@ -44,7 +44,7 @@ export interface CommitmentsViewProps extends Pick<WaitBarsProps, 'contract' | '
 /** Commitments: what each person has promised and what each promise waits for, four ways round. */
 export function CommitmentsView(props: CommitmentsViewProps) {
   const { w, pieces, view, onView, who, onWho, show, onShow, filtered, asks, sayFor, onSay, onPerson, onOpen, onExport, exporting, onTrend, children } = props;
-  const { layout, m } = useLook();
+  const { layout, m, scale } = useLook();
   const tell = useTell();
   const phone = layout === 'phone';
   const tablet = layout === 'tablet';
@@ -104,7 +104,8 @@ export function CommitmentsView(props: CommitmentsViewProps) {
         tablet ? (
           <View style={{ flex: 1 }}>
             {views}
-            {row ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>{row}</View> : null}
+            {/* In large letters neither has room beside the other: each takes a line of its own. */}
+            {row ? <View style={{ flexDirection: 'row', flexWrap: scale > 1.3 ? 'wrap' : 'nowrap', alignItems: 'center', gap: 16, marginTop: 8 }}>{row}</View> : null}
           </View>
         ) : phone ? (
           <View style={{ flex: 1, gap: 8 }}>

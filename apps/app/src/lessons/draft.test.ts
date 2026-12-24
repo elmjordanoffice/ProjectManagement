@@ -7,7 +7,7 @@ const lesson = { title: 'One workshop settles it', description: null, owner: nul
 
 describe('a lesson as its panel holds it', () => {
   it('reads what was written, what it cost and its tags on one line', () => {
-    expect(draftOf(lesson, (tags) => tags.join(', '))).toEqual({ title: 'One workshop settles it', happened: '', learned: 'Bring everyone', next: '', about: '', cost: { kind: 'cost', amount: '12000.00', how: '' }, tags: 'design, review', owner: null });
+    expect(draftOf(lesson, (tags) => tags.join(', '))).toEqual({ title: 'One workshop settles it', happened: '', learned: 'Bring everyone', next: '', about: '', cost: { kind: 'cost', amount: '12000.00', how: '' }, tags: 'design, review', owner: null, scope: 'project' });
   });
 
   it('sends what was set and nothing else', () => {

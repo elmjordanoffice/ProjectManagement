@@ -5,6 +5,8 @@ import { useMutation } from '@tanstack/react-query';
 import { MAX_DESCRIPTION } from '@almodeer/domain';
 import { documentsPageWords, interpolate, isolate } from '@almodeer/i18n';
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveItems, useArchiveRefresh } from '../archive/data';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Acts, Field, Go, NotSaved, Panel, useLanding, useLook, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, type PickedFile } from '../lib/files';
@@ -24,7 +26,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
   const { project } = useSession();
   const [file, setFile] = useState<PickedFile | null>(null);
   const [refused, setRefused] = useState<{ words: string; again: boolean } | null>(null);
-  const form = useKeptFields('signed_copy');
+  const form = useKeptFields(`signed ${id}`, 'signed_copy');
   const files = useArchiveItems();
   const take = (picked: PickedFile | null) => {
     if (!picked) return;
@@ -39,7 +41,8 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
       // Pressed again after an upload that was cut off: what was said of that one is over.
       setRefused(null);
       const r = await uploadArchiveFile(project!.id, file!, { tags: [], roles, parties: readers, description: description.trim() || `${w.page.signed}: ${name}`, signedCopyOf: id });
-      if (!r.ok) setRefused({ words: m.archive.add.errors[r.error], again: r.error === 'failed' });
+      if (r.ok) form.letGo();
+      else setRefused({ words: m.archive.add.errors[r.error], again: r.error === 'failed' });
       return r.ok;
     },
     onSuccess: async (kept) => {
@@ -67,6 +70,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
       }
     >
       <View style={{ gap: 24 }}>
+        <Brought of={form} />
         <Words as="note" tone="mute">
           {interpolate(w.add.signedNote, { name: isolate(name) })}
         </Words>
@@ -96,7 +100,9 @@ export function WhyPanel({ onDone, onClose }: { onDone: () => void; onClose: () 
   const tell = useTell();
   const refresh = useArchiveRefresh();
   const { project } = useSession();
-  const [reason, setReason] = useState('');
+  // The same reason as on the archive's own check (`archive/check/panels.tsx`).
+  const form = useForm('archiveReason', 'signed_copy_missing', { words: '' });
+  const reason = form.written.words;
   const keep = useMutation(
     trpc.archive.dismissCheck.mutationOptions({
       onSuccess: async () => {
@@ -116,7 +122,7 @@ export function WhyPanel({ onDone, onClose }: { onDone: () => void; onClose: () 
         <>
           {keep.error ? <NotSaved error={keep.error} /> : null}
           <Acts>
-            <Go waiting={keep.isPending} notYet={said ? null : w.first} onPress={() => keep.mutate({ projectId: project!.id, check: 'signed_copy_missing', reason: said })}>
+            <Go waiting={keep.isPending} notYet={said ? null : w.first} onPress={() => void keep.mutateAsync({ projectId: project!.id, check: 'signed_copy_missing', reason: said }).then(form.letGo, () => undefined)}>
               {w.go}
             </Go>
           </Acts>
@@ -124,7 +130,8 @@ export function WhyPanel({ onDone, onClose }: { onDone: () => void; onClose: () 
       }
     >
       <View style={{ gap: 20 }}>
-        <Field focused kind="lines" label={w.field} help={w.help} value={reason} onChange={(v) => setReason(v.slice(0, MAX_DESCRIPTION))} />
+        <Brought of={form} />
+        <Field focused kind="lines" label={w.field} help={w.help} value={reason} onChange={(v) => form.set({ words: v.slice(0, MAX_DESCRIPTION) })} />
       </View>
     </Panel>
   );

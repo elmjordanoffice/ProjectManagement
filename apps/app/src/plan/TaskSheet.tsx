@@ -8,11 +8,13 @@ import { radius, shadow, space } from '@almodeer/tokens';
 import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { TaskPanel } from '../shell/parts';
 import { UndoProvider } from '../state/history';
+import { projectIn } from '../state/address';
 import { InProject, useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Press, ReadOnlyContext, Text } from '../ui';
 import { PlanActionsProvider } from './actions';
 import { useSeesPlan } from './data';
+import { setOverPage } from './overPage';
 
 interface TaskSheetControls {
   /**
@@ -34,6 +36,8 @@ export function TaskSheetProvider({ children }: { children: ReactNode }) {
     [opened],
   );
   useAddressed(controls.open);
+  // A task of another project is left out: an address opens one in the project that is open.
+  useEffect(() => setOverPage(opened && !opened.projectId ? opened.taskId : null), [opened]);
   const panel = opened ? <TaskPanel taskId={opened.taskId} onSee={(taskId) => setOpened({ ...opened, taskId })} onClose={controls.close} /> : null;
   return (
     <Ctx.Provider value={controls}>
@@ -49,19 +53,21 @@ export function TaskSheetProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Opens the task an address names, for whoever reads the plan. The name then leaves the address, so that closing it closes it. */
+/** Opens the task an address names, for whoever reads the plan, once the project it names is the one open. The name then leaves the address, so that closing it closes it. */
 function useAddressed(open: TaskSheetControls['open']) {
-  const { task } = useGlobalSearchParams<{ task?: string }>();
+  const asked = useGlobalSearchParams<{ task?: string; in?: string }>();
+  const { task } = asked;
+  const settling = projectIn(asked) !== null;
   const path = usePathname();
   const router = useRouter();
   const sees = useSeesPlan();
   // A new What if keeps the task it is about in its own address.
   const id = typeof task === 'string' && !path.startsWith('/plan/what-if') ? task : null;
   useEffect(() => {
-    if (!id || !sees) return;
+    if (!id || !sees || settling) return;
     router.setParams({ task: undefined });
     open(id);
-  }, [id, sees, router, open]);
+  }, [id, sees, settling, router, open]);
 }
 
 /**

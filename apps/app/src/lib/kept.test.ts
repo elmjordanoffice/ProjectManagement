@@ -22,7 +22,8 @@ const where = (words: RegExp) => [...source].filter(([, text]) => words.test(tex
 const STORES: Record<string, string> = {
   'src/lib/local.ts': 'by a name, which this test is about',
   'src/lib/kv.ts': 'the copy of the pages, which names its account inside and goes on signing out (query.ts)',
-  'src/task/drafts.ts': 'in this tab, from one page to the next: what is written, with its account inside, taken out as the app opens',
+  'src/lib/tab.ts': 'in this tab: the organisation and the project it is on, under the person and gone with them',
+  'src/lib/owner.ts': 'in this tab: whose session ran out on the page it stands on, until the next one has signed in',
   'src/lib/renew.ts': 'in this tab: when the app last loaded itself again',
 };
 
