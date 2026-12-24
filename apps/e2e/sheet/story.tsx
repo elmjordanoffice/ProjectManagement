@@ -4,7 +4,14 @@ import type { DrawnList } from '@/drawings';
 import { Act, Acts, ListPanel, useLook, Words } from '@/kit';
 
 /** A thing to look at. A page story is given the whole window; the others stand on the paper with room round them. */
-export type Story = (() => ReactNode) | { page: () => ReactNode };
+export type Story = ((() => ReactNode) | { page: () => ReactNode }) & { covers?: Covers };
+
+/** What a story covers on purpose: the name of the button that lies under something, and why that is right. */
+export type Covers = Readonly<Record<string, string>>;
+export const covering = (story: Story, covers: Covers): Story => ('page' in story ? { ...story, covers } : Object.assign(() => story(), { covers }));
+
+/** A phone's bar once the page has moved on: it shows the space it is in, under a cover for the finger alone. */
+export const FOLDED: Covers = { Plan: 'The folded bar unfolds at the first press, and goes to the space at the next.' };
 
 export const page = (draw: () => ReactNode): Story => ({ page: draw });
 
