@@ -179,13 +179,16 @@ describe('a comment', () => {
 });
 
 describe('a retrospective’s note', () => {
-  const list = (q: Query) => q('select id, list, body, created_at from retro_note where retrospective_id = $1 order by created_at, id', [WG.retrospective]);
+  const list = (q: Query) => q('select id, list, body, created_at, version from retro_note where retrospective_id = $1 order by created_at, id', [WG.retrospective]);
   const mine = async (q: Query) => (await q('select app.my_retro_notes($1) as id', [WG.retrospective])).map((r) => r.id);
 
   it('comes back to its place with no name for anybody, and neither its removal nor its return says whose it is', async () => {
     await asOwner(U.lina.id, async (q) => {
-      const before = await list(q);
       const { heldBack } = WG.notes;
+      // Written over once, it comes back as it was then: a page that has it from before can't write over it.
+      await q('update retro_note set body = $2 where id = $1', [heldBack, 'The branch hours came late.']);
+      const before = await list(q);
+      expect(before.find((n) => n.id === heldBack)).toMatchObject({ version: 2 });
       const said = await q('select id from audit_event order by id');
       await actAs(q, U.yousef.id);
       await expect(remove(q, 'note', heldBack)).rejects.toThrow(/note not found/);

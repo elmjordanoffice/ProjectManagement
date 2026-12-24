@@ -90,6 +90,12 @@ begin
   end if;
 end $$;
 
+-- A note that is put back keeps its version: a page that still shows it as it was before its last change can't write over that.
+drop trigger retro_note_version on retro_note;
+create trigger retro_note_version before update on retro_note for each row execute function app.bump_version();
+create trigger retro_note_first_version before insert on retro_note for each row
+  when (coalesce(current_setting('app.putting_back', true), '') = '') execute function app.bump_version();
+
 -- Puts back what the caller removed within the day, as it was: its words, author, day and so its place, a comment's files, and
 -- the mentions of people who are still on the project. Refused when what it stood under is gone, when a record may no longer
 -- change, and to somebody who could no longer write it.
@@ -117,7 +123,9 @@ begin
     select o.sprint_id into v_sprint from public.retrospective o where o.id = (v_line->>'retrospective_id')::uuid;
     if not found or not app.reads_team_records(r.project_id) then raise exception 'nothing to put back' using errcode = 'P0002'; end if;
     if not app.records_open(r.project_id, v_sprint) then raise exception 'recordsReadOnly' using errcode = '22023'; end if;
+    perform set_config('app.putting_back', 'on', true);
     insert into public.retro_note select * from jsonb_populate_record(null::public.retro_note, v_line);
+    perform set_config('app.putting_back', '', true);
   else
     select v.sprint_id into v_sprint from public.sprint_review v where v.id = (v_line->>'review_id')::uuid;
     if not found or not app.runs_sprints(r.project_id) then raise exception 'nothing to put back' using errcode = 'P0002'; end if;
