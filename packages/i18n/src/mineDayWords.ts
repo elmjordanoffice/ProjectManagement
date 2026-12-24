@@ -82,7 +82,7 @@ export function mineDayWords(locale: Locale, today: string) {
     owedTo: (party: string, client: boolean) => (client && locale === 'ar' ? w.row.owedClient : interpolate(w.row.owed, { party: isolateName(locale, party) })),
     ends: (on: string) => interpolate(w.row.ends, { date: date(on) }),
     with: (people: readonly string[]) => interpolate(w.row.with, { names: names(locale, people) }),
-    forYours: (name: string) => interpolate(w.row.forYours, { name: pieces([name]) }),
+    yoursWaits: (name: string) => interpolate(w.row.yoursWaits, { name: pieces([name]) }),
     others: (n: number) => plural(w.otherProjects, n, locale === 'en' ? { count: secondCount(locale, n) } : undefined),
   };
 }

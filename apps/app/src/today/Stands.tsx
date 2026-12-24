@@ -196,26 +196,23 @@ function Dated({ words, note }: { words: string; note: string }) {
 
 interface NextDateProps {
   of: Commitment;
-  /** Its day, where it isn't the first of its two. */
-  on?: string;
   name: string;
 }
 
-/** The next date that nothing has met, and where the Schedule has it. */
-function NextDate({ size, of, on = of.due, name }: NextDateProps & { size: TileSize }) {
+/** The next date of the contract that nothing has met, and where the Schedule has it. */
+function NextDate({ size, of, name }: NextDateProps & { size: TileSize }) {
   const { locale } = useLook();
   const { openTask, say, today } = useDayPage();
   const at = { locale, today };
-  const days = calendarDaysBetween(today, on);
-  const contract = of.dueSource === 'deadline';
-  const early = contract && of.finish < on && of.finish >= today;
+  const days = calendarDaysBetween(today, of.due);
+  const early = of.finish < of.due && of.finish >= today;
   return (
     <Tile size={size} name={name} open={{ words: say.matter.openTask, ...openTask(of.taskId) }}>
       {days ? <FigureLine {...say.daysLeft(days)} note={of.name} /> : <Dated words={say.tiles.isToday} note={of.name} />}
       <PinGrid
         today={today}
-        pins={[...(early ? [{ id: 'planned', on: of.finish, words: slipDay(at, of.finish, true) }] : []), { id: 'due', on, words: contract ? say.pinContract(on) : slipDay(at, on, true) }]}
-        said={early ? `${say.inSchedule(of.name)}: ${say.date(of.finish)}. ${say.clear.contract}: ${say.date(on)}.` : contract ? `${say.dateOf(of.name)}: ${say.date(on)}.` : `${of.name}: ${say.date(on)}.`}
+        pins={[...(early ? [{ id: 'planned', on: of.finish, words: slipDay(at, of.finish, true) }] : []), { id: 'due', on: of.due, words: say.pinContract(of.due) }]}
+        said={early ? `${say.inSchedule(of.name)}: ${say.date(of.finish)}. ${say.clear.contract}: ${say.date(of.due)}.` : `${say.dateOf(of.name)}: ${say.date(of.due)}.`}
       />
     </Tile>
   );

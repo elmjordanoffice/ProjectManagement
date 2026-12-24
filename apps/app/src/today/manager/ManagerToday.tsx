@@ -25,7 +25,8 @@ import { QuestionsTile } from './Questions';
 import { nextInContract } from './ready';
 import { ReplanTile } from './Replan';
 import { useRetrospective } from '../Retrospective';
-import { ComingTile, Foot, GoesOnTile, SpareTile, useGoesOn, useSpare } from './Rest';
+import { ComingTile, Foot, GoesOnTile, SpareTile, useComing, useGoesOn, useSpare } from './Rest';
+import { comingBeside } from './rows';
 import { Stands, useStands } from '../Stands';
 import { AnnouncedTile, useMarks } from '../Talk';
 
@@ -78,15 +79,20 @@ function TheDay() {
   const first = taken + own.length + Number(stacked.length > 0);
   // A project's first days have nothing that comes or waits yet, and say nothing of it.
   const begun = lead?.kind !== 'facts' && lead?.kind !== 'contract';
-  const { comingUp } = day.list!;
+  const comes = useComing();
   const waiting = useSpare().length > 0;
-  const coming = begun || !!comingUp?.length;
+  const ahead = begun || comes.length > 0;
   // A day with nothing late has the time for what is next, where the page has the room. What goes on has the place of an empty list.
   const calm = begun && (!lead || lead.kind === 'met');
   const instead = calm && goesOn && !waiting;
   const spare = !instead && (begun || waiting);
   const next = calm && day.work.data ? nextInContract(day.work.data.commitments, today) : null;
-  const room = quietRoom(first + stands.length + Number(coming) + 1 + besides, { date: next !== null, goesOn: calm && goesOn && !instead });
+  const room = quietRoom(first + stands.length + Number(ahead) + 1 + besides, { date: next !== null, goesOn: calm && goesOn && !instead });
+  const nextDate = room.date ? next : null;
+  const coming = ahead ? comingBeside(comes, nextDate && `task:${nextDate.taskId}`) : null;
+  // One thing to come needs less room than the list beside it.
+  const one = coming?.length === 1;
+  const after = !coming ? 'full' : one ? 'lead' : 'beside';
   const date = say.day(today);
   const greeting = say.greet(new Date().getHours(), me);
   const n = visit.open.length;
@@ -111,10 +117,10 @@ function TheDay() {
           <OwnTile key={matter.key} matter={matter} size={i === 0 ? second : undefined} />
         ))}
         {stacked.length ? <OthersTile matters={stacked} size={own.length ? undefined : second} /> : null}
-        <Stands of={stands} beside={room.date && next ? { of: next, name: say.tiles.nextDate } : null} first={first === 0} />
-        {coming ? <ComingTile size={spare || instead ? 'lead' : 'full'} /> : null}
-        {instead ? <GoesOnTile lead={lead} size="beside" /> : null}
-        {spare ? <SpareTile size={coming ? 'beside' : 'full'} name={begun ? say.parts.spare : say.parts.after} /> : null}
+        <Stands of={stands} beside={nextDate && { of: nextDate, name: say.tiles.nextDate }} first={first === 0} />
+        {coming ? <ComingTile size={spare || instead ? (one ? 'beside' : 'lead') : 'full'} of={coming} every={comes.length} /> : null}
+        {instead ? <GoesOnTile lead={lead} size={after} /> : null}
+        {spare ? <SpareTile size={after} name={begun ? say.parts.spare : say.parts.after} /> : null}
         {room.goesOn ? <GoesOnTile lead={lead} size="half" /> : null}
         {retrospective}
         <Foot />

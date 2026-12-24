@@ -81,7 +81,8 @@ export const mineDayEn = {
     both: 'The contract gives both days.',
     ends: 'Planned to end {date}',
     with: 'With {names}',
-    forYours: '{name} waits for it',
+    /** Over what that piece of theirs waits for. */
+    yoursWaits: '{name} waits for',
     sayWhen: 'Say when it will be done',
     asIs: 'Say how it stands',
     /** What a button is about, for whoever hears it. */

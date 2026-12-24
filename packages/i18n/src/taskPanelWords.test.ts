@@ -89,7 +89,7 @@ describe('the folded rows', () => {
   });
   it('say what waits, and on how many other late tasks', () => {
     expect(en.waitOn(19, 0)).toBe('19 commitments wait on it');
-    expect(en.waitOn(19, 1)).toBe('19 commitments wait on it and one other late task');
+    expect(en.waitOn(19, 1)).toBe('19 commitments wait on it and on one other late task');
     expect(bare(ar.waitOn(19, 1))).toBe('19 التزامًا بانتظارها مع مهمة متأخرة أخرى');
   });
   it('have words for two where English has no plural of its own', () => {

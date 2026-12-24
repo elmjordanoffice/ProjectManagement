@@ -41,6 +41,8 @@ export function heardWords(locale: Locale, today: string) {
     if (l.kind === 'commitment' || l.kind === 'party') return l.party ? w.kinds.theirs : w.kinds.ours;
     return w.kinds[l.kind];
   };
+  /** Silence counts as an answer, by the clause that says so. */
+  const accepts = (l: Unheard) => (l.kind === 'review' && l.silenceAccepts && l.clause ? interpolate(w.asks.silence, { clause: clauseOf(locale, l.clause) }) : null);
   /** What was expected of it, and by when. */
   const expected = (l: Unheard): string => {
     const on = date(l.neededOn);
@@ -49,7 +51,7 @@ export function heardWords(locale: Locale, today: string) {
       case 'commitment':
         return say(l.lastWordOn ? (past(l.neededOn) ? w.asks.checkInWas : w.asks.checkIn) : past(l.neededOn) ? w.asks.firstWas : w.asks.first);
       case 'review':
-        return [say(past(l.neededOn) ? w.asks.reviewWas : w.asks.review), l.silenceAccepts && l.clause ? interpolate(w.asks.silence, { clause: clauseOf(locale, l.clause) }) : null].filter(Boolean).join(' ');
+        return [say(past(l.neededOn) ? w.asks.reviewWas : w.asks.review), accepts(l)].filter(Boolean).join(' ');
       case 'reply':
         return say(past(l.neededOn) ? w.asks.replyWas : w.asks.reply);
       case 'duty':
@@ -66,10 +68,10 @@ export function heardWords(locale: Locale, today: string) {
     date,
     /** What kind of thing it is, and whose. */
     kind: (l: Unheard) => (l.party ? interpolate(w.of, { kind: kindOf(l), party: name(l.party.name) }) : kindOf(l)),
-    asks: expected,
-    /** What a company owes a word on: the one thing by its name, or how many. */
-    owes: (beneath: readonly Pick<Unheard, 'name' | 'neededOn'>[]) =>
-      beneath.length === 1 ? interpolate(past(beneath[0]!.neededOn) ? w.asks.one : w.asks.oneAhead, { name: name(beneath[0]!.name), date: date(beneath[0]!.neededOn) }) : plural(w.asks.many, beneath.length),
+    /** What the days under it can't say: the drawing has when it was needed, and the last word. A risk is asked for its review. */
+    besides: (l: Unheard) => (l.kind === 'risk' ? expected(l) : accepts(l)),
+    /** How many things a company owes a word on. */
+    owes: (n: number) => plural(w.asks.many, n),
     /** One of several under their company's name: what kind of thing it is, and what was expected. A review says so itself. */
     under: (l: Unheard) => (l.kind === 'review' ? expected(l) : `${kindOf(l)}. ${expected(l)}`),
     neededOn: (on: string) => interpolate(w.needed, { date: date(on) }),

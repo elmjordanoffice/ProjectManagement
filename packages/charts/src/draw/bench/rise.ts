@@ -148,12 +148,17 @@ export function layRise(room: WorkRoom, { points, ahead, today, due }: RiseData,
     else unsaid.push('likely');
   }
 
-  // Under each step its name, where all have room; under the first and the last of them where not.
+  // Under each step its name, where all have room. Where not, under the last of them, and under the first while it keeps clear of that.
   const fits = bars.every(({ a, b }, i) => size(`day:${i}`, 48).width + 4 <= b - a);
-  bars.forEach(({ a, b }, i) => {
-    if (!fits && i !== 0 && i !== bars.length - 1) return;
+  const named = bars.map(({ a, b }, i) => {
     const wide = size(`day:${i}`, 48).width;
-    places.push({ key: `day:${i}`, s: Math.min(Math.max(wide / 2, (a + b) / 2), width - wide / 2), y: base + 10, w: width, a: 'mid', silent: true });
+    const mid = Math.min(Math.max(wide / 2, (a + b) / 2), width - wide / 2);
+    return { mid, s: mid - wide / 2, e: mid + wide / 2 };
+  });
+  const final = named.at(-1);
+  named.forEach((name, i) => {
+    if (!fits && name !== final && (i || name.e + 8 > final!.s)) return;
+    places.push({ key: `day:${i}`, s: name.mid, y: base + 10, w: width, a: 'mid', silent: true });
   });
   return { height: tall, shapes, places, unsaid };
 }
