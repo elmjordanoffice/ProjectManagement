@@ -245,6 +245,8 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **Words in a drawing** never lie on each other, and a window pulled quickly to a new width shows what one opened there shows. `pnpm words` in `apps/e2e` reads where every word stands in every drawing of dates, people and work, and in every part of a tile (section 15): from 1240 to 320 wide, in both languages, at the usual text and at twice it, then after quick pulls across the edges between a phone, a tablet and a desktop.
 
+**A long name** is cut at the end of a word, and tried as it is drawn. It is tried again when its width or its letters change, and never for nothing: each try has the page laid out, which a movement would have to wait for. `pnpm names` in `apps/e2e` changes the window, the text size, the room beside a panel and the letters themselves on an open page, and holds every name to those of a page opened that way.
+
 **What opens and goes** is stepped frame by frame by `pnpm smooth` in `apps/e2e` (section 7).
 
 **By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes. It also finds the first action of every page of tiles on a phone whose browser takes the most of its window (section 15.1, rule 7).
