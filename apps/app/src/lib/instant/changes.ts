@@ -73,13 +73,16 @@ export class Changes {
     const before = answer && this.draw(kind.home, answer);
     const after = before && kind.draw(before, input);
     const back = before && kind.back(before, input);
+    // Begun on an older answer than the one on screen, it isn't sure what it replaces: refused, it is never sent again over a change it hasn't seen.
+    const seen = before && kind.see(before, input);
+    const older = !!seen && this.own.rebase(kind.record(input), saw) < seen.version;
     const one: Pending = {
       id: this.next++,
       kind,
       record: kind.record(input),
       input,
       saw,
-      was: was === undefined ? before && kind.see(before, input)?.set : was,
+      was: was === undefined && !older ? seen?.set : was,
       at: Date.now(),
       standing: 'queued',
       reached: null,

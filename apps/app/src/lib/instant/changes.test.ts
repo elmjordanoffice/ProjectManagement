@@ -154,6 +154,15 @@ describe('two people', () => {
     expect((await made.done).standing).toBe('refused');
     expect([w.shown().status, w.server.task.status, w.server.sent]).toEqual(['in_progress', 'in_progress', 1]);
   });
+
+  it('when a field was opened before somebody changed the same thing, theirs stands though it is on screen by then', async () => {
+    w.server.task = { ...w.server.task, status: 'in_progress', version: 2 };
+    w.app.answer = { ...w.server.task };
+    const made = w.changes.make(w.kind, { status: 'done' }, 1);
+    await over();
+    expect((await made.done).standing).toBe('refused');
+    expect([w.shown().status, w.server.task.status, w.server.sent]).toEqual(['in_progress', 'in_progress', 1]);
+  });
 });
 
 describe('a refusal', () => {
