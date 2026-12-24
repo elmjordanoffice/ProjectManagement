@@ -269,6 +269,20 @@ const meantime: Check[] = [
     ends: async (page, lang) => ((await goalOf(page, lang).inputValue()) === 'Every branch can hand over a refill.' ? null : `the goal is "${await goalOf(page, lang).inputValue()}"`),
   }),
   {
+    name: 'meanwhile: once what a colleague wrote is taken, the keyboard is on the field that holds it',
+    story: 'p2-planning/goalElsewhere',
+    width: 1440,
+    run: async (page, lang) => {
+      await goalOf(page, lang).fill('Every branch can hand over a refill.');
+      await goalOf(page, lang).press('Enter');
+      await page.getByRole('button', { name: pick(lang, 'Use what stands now', 'اعتماد المحفوظ الآن') }).press('Enter');
+      const field = goalOf(page, lang);
+      for (let tries = 0; tries < 20 && (await field.inputValue()) !== 'Pick up a refill without waiting at the counter.'; tries += 1) await page.waitForTimeout(50);
+      if ((await field.inputValue()) !== 'Pick up a refill without waiting at the counter.') return `the field holds "${await field.inputValue()}"`;
+      return (await field.evaluate((el) => el === document.activeElement)) ? null : `the keyboard is on "${(await focused(page)).name}"`;
+    },
+  },
+  {
     name: 'meanwhile: a goal written on while its first words are being saved is kept to the last letter',
     story: 'p2-planning/goal',
     width: 1440,

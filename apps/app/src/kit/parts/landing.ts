@@ -104,6 +104,30 @@ export function useLanding(): Land {
   return land;
 }
 
+/** What is typed in, or else what is chosen, or else the first that can be pressed. */
+const reachedIn = (part: Element): HTMLElement | null =>
+  part.querySelector<HTMLElement>('input, textarea, select') ?? part.querySelector<HTMLElement>('[aria-checked="true"]') ?? Array.from(part.querySelectorAll<HTMLElement>(REACHED)).find((el) => el.tabIndex >= 0) ?? null;
+
+/**
+ * Moves the keyboard to the field that `node` stands under, once the page is drawn: for what is pressed there to change the
+ * field and goes with that press.
+ */
+export function landOver(node: Node | null): void {
+  const from = element(node);
+  if (!from) return;
+  want(undefined, from, true);
+  let over: Element | null = null;
+  for (let part: Element | null = from; part && !over && !part.matches('main, [role="dialog"]'); part = part.parentElement)
+    for (let near = part.previousElementSibling; near && !over; near = near.previousElementSibling) if (reachedIn(near)) over = near;
+  setTimeout(() => {
+    const field = over?.isConnected ? reachedIn(over) : null;
+    if (!field) return;
+    wanted = null;
+    clearTimeout(falling);
+    putOn(field);
+  }, 0);
+}
+
 /** The key of a control, for whoever kept hold of it after it was gone. */
 const keys = new WeakMap<object, string>();
 

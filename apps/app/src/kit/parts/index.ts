@@ -11,7 +11,7 @@ export { DayField } from './DayField';
 export { Field, Reason } from './Fields';
 export { FullTable } from './FullTable';
 export { Lands, useRest } from './Fold';
-export { useLanding, usePlace } from './landing';
+export { landOver, useLanding, usePlace } from './landing';
 export { Heading, LargeThing } from './LargeThing';
 export { Deck, Strip } from './Matters';
 export { Menu } from './Menu';
