@@ -65,7 +65,7 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
   const others = (team.data?.people ?? []).filter((p) => p.id !== mine.data?.personId);
   const told = (id: string): Today => s.answers.find((a) => a.personId === id && a.asTold !== null) ?? NOTHING_SAID;
   return (
-    <View style={{ gap: phone ? 30 : 34, paddingTop: 8, maxWidth: 1080 }}>
+    <View style={{ gap: phone ? 30 : 34, paddingTop: 8, maxWidth: 1104 }}>
       <View aria-live="polite">
         <Words weight="600" heading={2} balance={false}>
           {opens ? w.heard(s.summary) : s.summary.case === 'not_running' ? (flow ? w.standup.notRunningFlow : w.standup.notRunning) : w.standup.nobody}
