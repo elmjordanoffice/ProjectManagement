@@ -2,7 +2,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { Alone } from '../../src/invited/Alone';
 import { Received, Shut } from '../../src/invited/InvitedPage';
-import { NotLoaded } from '../../src/kit';
+import { NotLoaded } from '../../src/kit/parts/States';
 import { httpStatus, useTRPC } from '../../src/lib/trpc';
 import { Launch } from '../../src/shell/Launch';
 
