@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead } from './helpers';
+import { confirmFacts, confirmRegisters, DEMO, ensureReading, expectPage, heading, listedEntry, openFromSidebar, PLAN_KINDS, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, USERS } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -390,16 +390,17 @@ test('drafting a kickoff draft again asks first, since Deputy’s new draft repl
 
 test('readiness follows the approved plans, the manager marks what Almodeer cannot see, and the stage moves', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/report/stages');
-  await expect(heading(page, 'Stages')).toBeVisible();
-  await expect(page.getByText('Starting up: 5 of 5 ready')).toBeVisible();
-  // Starting up is ready, so its header says so first and offers the move as its main action (UX-25).
-  await expect(page.getByTestId('stage-ready-line')).toHaveText('Starting up is ready.');
-  await expect(page.getByRole('button', { name: 'Move to Planning' })).toBeVisible();
+  await expectPage(page, 'Stages');
+  const path = page.getByRole('group', { name: 'The project’s stages' });
+  await expect(path.getByRole('img', { name: 'Starting up, 5 of 5 ready, the management stage now' })).toBeVisible();
+  // Nothing is open, so the page says so first and going on is its main action (UX-25).
+  await expect(page.getByText(/^Nothing\s+is\s+open\s+in\s+this\s+stage$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start Planning', exact: true })).toBeVisible();
   // The reading's issues and questions are settled and the first email raised the gaps, but the
   // contract still gives two dates for the release for user acceptance testing. That is open with the
   // client, so readiness says the gaps were raised, never that everything is settled.
-  await expect(page.getByText('Raised in the first email to the client.')).toBeVisible();
-  await expect(page.getByText('Every issue and question is settled.')).toHaveCount(0);
+  await expect(page.getByText('Raised in the first email to the client', { exact: true })).toBeVisible();
+  await expect(page.getByText('Every issue and question is settled', { exact: true })).toHaveCount(0);
   // Once the manager keeps one date, nothing is open. The second date is put back afterwards.
   type Release = { id: string; name: string; version: number; altDeadline: { date: string; source: string | null } | null };
   const release = (await trpc<{ tasks: Release[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find(
@@ -409,44 +410,57 @@ test('readiness follows the approved plans, the manager marks what Almodeer cann
   const kept = await trpc<{ version: number }>(page.request, 'plan.updateTask', { taskId: release.id, version: release.version, altDeadline: null }, 'mutation');
   try {
     await page.reload();
-    await expect(page.getByText('Every issue and question is settled.')).toBeVisible();
+    await expect(page.getByText('Every issue and question is settled', { exact: true })).toBeVisible();
   } finally {
     await trpc(page.request, 'plan.updateTask', { taskId: release.id, version: kept.version, altDeadline: release.altDeadline }, 'mutation');
   }
   await page.reload();
-  await expect(page.getByText('Raised in the first email to the client.')).toBeVisible();
+  await expect(page.getByText('Raised in the first email to the client', { exact: true })).toBeVisible();
 
-  // Each stage on the lifecycle track opens its own list beneath it.
+  // Each other stage on the path opens a page of its own checks.
   // From step 3b the communication item reads the live plan, which reaches every party but Bayan
   // Hosting (docs/spaces-and-registers.md sections 17 and 18.2: "nothing reaches Bayan Hosting").
-  await page.getByRole('button', { name: /^Planning: Ahead/ }).click();
-  await expect(page.getByText('Planning: 5 of 6 ready')).toBeVisible();
-  await expect(page.getByText('Every deliverable in the approved scope has acceptance criteria.')).toBeVisible();
-  await expect(page.getByText('The approved Schedule baseline holds time back before acceptance.')).toBeVisible();
-  await expect(page.getByText('No message with an owner reaches 1 party.')).toBeVisible();
+  await path.getByRole('link', { name: 'Planning, 5 of 6 ready' }).click();
+  await expect(page.getByText('Every deliverable in the approved scope has acceptance criteria', { exact: true })).toBeVisible();
+  await expect(page.getByText('The approved Schedule baseline holds time back before acceptance', { exact: true })).toBeVisible();
+  await expect(page.getByText('No message with an owner reaches 1 party', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open Stakeholders, for: How and when each party hears from the project' })).toBeVisible();
 
-  // Delivery items Almodeer cannot see wait for the manager's mark, with a note. Decisions are read
+  // What Almodeer cannot see in delivery waits for the manager's word, with a few words of what shows it. Decisions are read
   // from the decision log from step 3b, where the demo's decided design review is (docs/living-plans.md section 14).
-  await page.getByRole('button', { name: /^Delivering: Ahead/ }).click();
-  await expect(page.getByText('1 decision recorded with its reason, and none is past its date.')).toBeVisible();
-  await page.getByRole('button', { name: 'Actions for Commitments tracked with honest confidence' }).click();
-  await page.getByRole('menuitem', { name: 'Mark ready' }).click();
-  const mark = page.getByRole('dialog', { name: 'Mark as ready' });
-  await expect(mark.getByRole('button', { name: 'Mark ready' })).toBeDisabled();
-  await mark.getByLabel('Note').fill('Owners check in on their commitments every week.');
-  await mark.getByRole('button', { name: 'Mark ready' }).click();
-  await expect(page.getByText('Note: Owners check in on their commitments every week.')).toBeVisible();
-  await expect(page.getByText(/^Marked by Layla Haddad on /)).toBeVisible();
-  await page.getByRole('button', { name: 'Actions for Commitments tracked with honest confidence' }).click();
-  await page.getByRole('menuitem', { name: 'Clear the mark' }).click();
-  await expect(page.getByText('Note: Owners check in on their commitments every week.')).toHaveCount(0);
+  await page.goBack();
+  await path.getByRole('link', { name: /^Delivering, / }).click();
+  await expect(page.getByText('1 decision recorded with its reason, and none is past its date', { exact: true })).toBeVisible();
+  const CHECK = 'Commitments tracked with honest confidence';
+  await page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` }).click();
+  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  const shows = page.getByRole('textbox', { name: 'What shows that it is ready?' });
+  await page.getByRole('button', { name: 'Mark it ready' }).click();
+  await expect(page.getByText('A few words first')).toBeVisible();
+  await expect(shows).toBeFocused();
+  await shows.fill('Owners check in on their commitments every week.');
+  await page.getByRole('button', { name: 'Mark it ready' }).click();
+  // On its row; whoever can't see the row hears the same words once more.
+  await expect(page.getByRole('list', { name: 'Delivering' }).getByText('Marked ready by you today', { exact: true })).toBeVisible();
+  await expect(page.getByText('Owners check in on their commitments every week.')).toBeVisible();
+  // What was pressed has gone, so the keyboard stands on the way back.
+  const undo = page.getByRole('button', { name: `Undo: ${CHECK}` });
+  await expect(undo).toBeFocused();
+  await undo.press('Enter');
+  await expect(page.getByText('Owners check in on their commitments every week.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `Mark as ready or not needed: ${CHECK}` })).toBeFocused();
+  await expect(shows).toHaveCount(0);
 
-  // The project manager moves the project on to planning, from the ready stage's own header.
-  await page.getByRole('button', { name: /^Starting up: Now/ }).click();
-  await page.getByRole('button', { name: 'Move to Planning' }).click();
-  await page.getByRole('dialog', { name: 'Move the project to Planning' }).getByRole('button', { name: 'Move to Planning' }).click();
-  await expect(page.getByText('The management stage is now Planning.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Planning: Now/ })).toBeVisible();
+  // The project manager moves the project on to planning, takes it back, and moves it on again.
+  await page.goBack();
+  const moved = page.getByText(/^The\s+management\s+stage\s+is\s+now\s+Planning$/).first();
+  await page.getByRole('button', { name: 'Start Planning', exact: true }).click();
+  await expect(moved).toBeVisible();
+  await expect(path.getByRole('img', { name: /^Planning, .*, the management stage now$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(path.getByRole('img', { name: /^Starting up, .*, the management stage now$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Start Planning', exact: true }).click();
+  await expect(moved).toBeVisible();
 });
 
 test('when readiness doesn’t load, the project manager is told and can try again, not shown the guest checklist', async ({ page }) => {
@@ -465,17 +479,16 @@ test('when readiness doesn’t load, the project manager is told and can try aga
     },
   );
   await signInAs(page, USERS.layla.email, '/report/stages');
-  await expect(heading(page, 'Stages')).toBeVisible();
+  await expectPage(page, 'Stages');
   const alert = page.getByRole('alert').filter({ hasText: 'This didn’t load' });
   await expect(alert).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('This is the project team’s own checklist.')).toHaveCount(0);
+  // The path still says where the project is, with nothing said of what is ready.
+  await expect(page.getByText(/^The\s+management\s+stage\s+is\s/)).toBeVisible();
 
   failing = false;
   await alert.getByRole('button', { name: 'Try again' }).click();
   await expect(alert).toHaveCount(0);
-  // The count reads after the stage's name, and after "is ready." once every item is (UX-25); the
-  // lifecycle track above it carries each stage's count on its own.
-  await expect(page.getByText(/^[A-Z][a-z ]+: \d+ of \d+ ready$/)).toBeVisible();
+  await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('img', { name: /^[A-Z][a-z ]+, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
 });
 
 test('the team reads the approved plans without changing them', async ({ page }) => {

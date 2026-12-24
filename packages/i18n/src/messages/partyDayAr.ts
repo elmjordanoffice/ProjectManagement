@@ -87,5 +87,5 @@ export const partyDayAr: PartyDay = {
   },
   papers: { title: 'ما شُورك معك', all: 'كل المستندات ({count})' },
   people: { title: 'جهات التواصل', message: 'رسالة', to: 'رسالة إلى {name}', everyone: 'كل من في المشروع' },
-  stage: 'المرحلة: {stage}',
+  stage: 'مرحلة الإدارة: {stage}',
 };

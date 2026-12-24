@@ -63,7 +63,7 @@ export function Frame(props: FrameProps) {
   }, [toggle, fold, deputy, layout]);
 
   return (
-    <LookProvider railed={folded}>
+    <LookProvider railed={folded} alone={page?.alone === 'always'}>
       <Inside {...props} beside={beside} page={page} told={told} tell={tell} scroller={scroller ?? own} folded={folded} onFold={fold} />
     </LookProvider>
   );
@@ -73,7 +73,7 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
   const insets = useSafeAreaInsets();
   const { layout, window, scale, dir, keyboard } = useLook();
   const phone = layout === 'phone';
-  const bare = phone && !!page?.alone;
+  const bare = page?.alone === 'always' || (phone && !!page?.alone);
   const openers = useOpeners();
   const panel = opened === 'deputy' || beside;
   const moved = useKeyboardBack(opened, openers);
@@ -109,8 +109,8 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
           {notice ? <View style={{ paddingHorizontal: 20 }}>{notice}</View> : null}
           <View style={{ flex: 1, minHeight: 0 }}>
             <PageInFrameContext.Provider value={inFrame}>
-              {phone ? (
-                bare ? null : <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
+              {bare ? null : phone ? (
+                <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
               ) : (
                 <>
                   {page?.lit ? null : <SideLight />}

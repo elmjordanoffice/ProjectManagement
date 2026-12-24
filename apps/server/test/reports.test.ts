@@ -184,7 +184,7 @@ describe('the six reports, for each audience they allow (section 12.2)', { timeo
     expect(status.lines[0]!.text).toBe('At risk, since 8 March 2027.');
     expect(status.lines.map((x) => x.text)).toContain('Solution design accepted was due on 7 March 2027 (Annex B, M2) and is not done or accepted.');
     const budget = (await get(id)).laid[0]!.blocks.find((b) => b.key === 'budget')!;
-    expect(budget.lines[0]!.text).toBe('SAR 406,500.00 spent for work worth SAR 374,400.00. At the rate so far the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.');
+    expect(budget.lines[0]!.text).toBe('SAR 406,500.00 spent for work worth SAR 374,400.00. If costs carry on as they have so far, the work will cost SAR 3,908,653.85, against a budget of SAR 3,600,000.00.');
   });
 
   it('carries the same figures for the client and for the team, worded for each', async () => {

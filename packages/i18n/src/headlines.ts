@@ -68,6 +68,10 @@ const spelt = (n: number, noun: Noun, names: readonly string[] = ARABIC.masculin
 /** A verb before its count: «بقي يوم», «بقيت 5 أيام», «بقي 11 يومًا». */
 const stays = (n: number, noun: Noun) => `${pick(n, ['بقي', 'بقي', 'بقيت', 'بقي'])} ${counted(n, noun)}`;
 
+/** So many of a project's areas: «مجال واحد من 7», «6 من 7 مجالات». */
+const areasOf = (n: number, of: number) => (n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من${NB}${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`);
+
+const BENEFIT: Noun = ['منفعة واحدة', 'منفعتان', 'منافع', 'منفعة'];
 const DAY: Noun = ['يوم واحد', 'يومان', 'أيام', 'يومًا', 'يوم'];
 /** After «منذ», «خلال», «بـ» and as the length of a delay. */
 const DAY_OF: Noun = ['يوم واحد', 'يومين', 'أيام', 'يومًا', 'يوم'];
@@ -75,6 +79,7 @@ const DAY_LONG: Noun = ['يومًا واحدًا', 'يومين', 'أيام', 'ي
 /** After «بانتظار». */
 const LATE_TASK_OF: Noun = ['مهمة متأخرة', 'مهمتين متأخرتين', 'مهام متأخرة', 'مهمة متأخرة'];
 const COMMITMENT: Noun = ['التزام واحد', 'التزامان', 'التزامات', 'التزامًا', 'التزام'];
+const CHECK: Noun = ['فحص واحد', 'فحصان', 'فحوص', 'فحصًا', 'فحص'];
 const DELIVERABLE: Noun = ['مُخرَج واحد', 'مُخرَجان', 'مُخرَجات', 'مُخرَجًا', 'مُخرَج'];
 const MATTER: Noun = ['أمر واحد', 'أمران', 'أمور', 'أمرًا', 'أمر'];
 const ITEM: Noun = ['بند واحد', 'بندان', 'بنود', 'بندًا', 'بند'];
@@ -113,7 +118,7 @@ const large = (locale: Locale, sum: HeadlineSum) => {
 /** A form that always reads the same. */
 const fixed =
   (en: Lines, ar: Lines) =>
-  ({ locale }: HeadlineAt): HeadlineSaid => ({ lines: locale === 'ar' ? ar : en });
+  ({ locale }: { locale: Locale; today?: string }): HeadlineSaid => ({ lines: locale === 'ar' ? ar : en });
 
 /** A form with values to fill it, and what else it says by them. */
 const form =
@@ -407,6 +412,8 @@ export const headlines = {
     ),
     /** Every deliverable can be accepted, none has been. */
     clear: fixed(['Every deliverable has', 'acceptance criteria'], ['لكل مُخرَج', 'معايير قبول']),
+    /** The same where some need none. */
+    enough: fixed(['No deliverable lacks', 'acceptance criteria'], ['لا مُخرَج', 'تنقصه معايير قبول']),
     /** Read from the contract, not yet approved. */
     found: form<{ n: number }>(
       ({ n }) => [atStart(n, 'deliverable', 'deliverables'), 'in the contract'],
@@ -414,6 +421,22 @@ export const headlines = {
     ),
     /** No deliverables. */
     none: fixed(['No deliverables yet'], ['لا مُخرَجات بعد']),
+    /** What someone who doesn't manage the project reads: its checks alone. */
+    checks: form<{ n: number; passed: number }>(
+      ({ n, passed }) => {
+        if (n === 0) return ['No check yet'];
+        if (n === 1) return ['One check', passed ? 'passed' : 'not passed yet'];
+        if (passed === 0) return [`None of ${formatNumber('en', n)} checks`, 'has passed yet'];
+        return [passed === n ? `All ${formatNumber('en', n)} checks` : `${passed === 1 ? 'One' : formatNumber('en', passed)} of ${formatNumber('en', n)} checks`, passed === 1 ? 'has passed' : 'have passed'];
+      },
+      ({ n, passed }) => {
+        if (n === 0) return ['لا فحوص بعد'];
+        if (n === 1) return ['فحص واحد', passed ? 'اجتيز' : 'لم يُجتَز بعد'];
+        if (passed === 0) return ['لم يُجتَز بعد', `أي من ${n === 2 ? 'الفحصين' : counted(n, CHECK)}`];
+        if (passed === n) return n === 2 ? ['اجتيز الفحصان'] : ['اجتيزت كل الفحوص', `وعددها ${formatNumber('ar', n)}`];
+        return [`${pick(passed, ['اجتيز', 'اجتيز', 'اجتيزت', 'اجتيز'])} ${counted(passed, CHECK)}`, `من أصل ${formatNumber('ar', n)}`];
+      },
+    ),
   },
   /** Scope and quality: the changes. */
   changes: {
@@ -427,22 +450,67 @@ export const headlines = {
     /** Nothing asked for yet. */
     none: fixed(['No change', 'asked for yet'], ['لم يُطلب', 'أي تغيير بعد']),
   },
+  /** One thing the client asked to change: where it stands. */
+  change: {
+    /** Nobody has answered it, and the contract gives the day to. */
+    yours: form<{ by: string }>(
+      ({ by }, on) => ['Your answer', `by ${on(by)}`],
+      ({ by }, on) => ['ردك مطلوب', `بحلول ${on(by)}`],
+    ),
+    today: fixed(['Your answer', 'is due today'], ['موعد ردك', 'اليوم']),
+    past: form<{ n: number }>(
+      ({ n }) => ['Your answer is', `${inLine(n, 'day', 'days')} late`],
+      ({ n }) => ['تأخر ردك', counted(n, DAY_LONG)],
+    ),
+    undated: fixed(['It waits', 'for your answer'], ['بانتظار', 'ردك']),
+    /** The client was asked what they mean. */
+    client: fixed(['The client is', 'to say more'], ['بانتظار', 'توضيح العميل']),
+    /** Answered: it is in the contract already. */
+    inScope: fixed(['It is in', 'the contract'], ['الطلب', 'ضمن العقد']),
+    /** Answered with a change request, by how far that has come. */
+    draft: fixed(['Its change request', 'isn’t whole yet'], ['طلب التغيير', 'لم يكتمل بعد']),
+    ready: fixed(['Its change request', 'waits for approval'], ['طلب التغيير', 'بانتظار الاعتماد']),
+    approved: fixed(['Its change request', 'can be sent'], ['طلب التغيير', 'جاهز للإرسال']),
+    sent: fixed(['It waits for', 'their signature'], ['بانتظار', 'توقيع العميل']),
+    signed: form<{ on: string }>(
+      ({ on: day }, on) => ['Signed', `on ${on(day)}`],
+      ({ on: day }, on) => ['وُقّع', `في ${on(day)}`],
+    ),
+    declined: form<{ on: string }>(
+      ({ on: day }, on) => ['They declined', `on ${on(day)}`],
+      ({ on: day }, on) => ['رفضه العميل', `في ${on(day)}`],
+    ),
+    withdrawn: form<{ on: string }>(
+      ({ on: day }, on) => ['Withdrawn', `on ${on(day)}`],
+      ({ on: day }, on) => ['سُحب الطلب', `في ${on(day)}`],
+    ),
+  },
   budget: {
-    /** The final cost at the cost so far is over the budget. */
+    /** The final cost, if costs carry on as they have so far, is over the budget. */
     over: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
       locale === 'ar'
-        ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: `تتجاوز الميزانية بمبلغ ${amount(locale, by)}`, late: true } }
-        : { words: 'Final cost at the cost so far', against: { words: `${amount(locale, by)} over the budget`, late: true } },
+        ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: `تتجاوز الميزانية بمبلغ ${amount(locale, by)}`, late: true } }
+        : { words: 'If costs carry on as they have so far', against: { words: `${amount(locale, by)} over the budget`, late: true } },
     ),
     /** It is inside the budget. */
     inside: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
       locale === 'ar'
-        ? { words: 'التكلفة النهائية بمعدل الإنفاق الحالي', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
-        : { words: 'Final cost at the cost so far', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
+        ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
+        : { words: 'If costs carry on as they have so far', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
     ),
     /** A budget and no costs. */
     unspent: costed((_, locale) =>
       locale === 'ar' ? { words: 'الميزانية', against: { words: 'لم يُصرف منها شيء بعد', late: false } } : { words: 'The budget', against: { words: 'Nothing is spent yet', late: false } },
+    ),
+    /** The final cost, if costs carry on as they have so far, is the budget itself. */
+    even: costed((_, locale) =>
+      locale === 'ar' ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: 'بقدر الميزانية', late: false } } : { words: 'If costs carry on as they have so far', against: { words: 'on the budget', late: false } },
+    ),
+    /** Costs, and too little work done to say where they lead: `sum` is what is spent. */
+    early: costed((_, locale) =>
+      locale === 'ar'
+        ? { words: 'ما أُنفق حتى الآن', against: { words: 'من المبكر توقّع التكلفة النهائية', late: false } }
+        : { words: 'Spent so far', against: { words: 'Too early to forecast the final cost', late: false } },
     ),
     /** No budget. */
     none: fixed(['No budget yet'], ['لا ميزانية بعد']),
@@ -662,6 +730,11 @@ export const headlines = {
     ),
     /** The stage is under way and nothing in it is open today. */
     clear: fixed(['Nothing is open', 'in this stage'], ['لا شيء معلّق', 'في هذه المرحلة']),
+    /** The stage alone, for whoever doesn't read what is ready in it. A manager set it, so it is said as the management stage. */
+    stands: form<{ stage: Stage }>(
+      ({ stage }) => ['The management stage', `is ${english.stages[stage]}`],
+      ({ stage }) => ['مرحلة الإدارة', `هي ${arabic.stages[stage]}`],
+    ),
     /** The first stage has just begun. */
     first: form<{ n: number }>(
       ({ n }) => [`${atStart(n, 'thing', 'things')} to do`, `in ${english.stages.initiating}`],
@@ -672,13 +745,15 @@ export const headlines = {
     /** Areas that are At risk or Off track. */
     some: form<{ n: number; of: number }>(
       ({ n, of }) => [`${n === 1 ? 'One' : n}${NB}of${NB}${of} areas`, n === 1 ? 'needs attention' : 'need attention'],
-      ({ n, of }) => [
-        n < 3 ? `${pick(n, ['مجال واحد', 'مجالان', '', ''])} من${NB}${of}` : `${n}${NB}من${NB}${counted(of, ['', '', 'مجالات', 'مجالًا', 'مجال'])}`,
-        'بحاجة إلى انتباه',
-      ],
+      ({ n, of }) => [areasOf(n, of), 'بحاجة إلى انتباه'],
     ),
     /** Every area is On track. */
     all: fixed(['Every area', 'is on track'], ['المجالات كلها', 'في المسار الصحيح']),
+    /** Nothing needs attention where there is something to judge by, and some areas have too little recorded. */
+    most: form<{ n: number; of: number }>(
+      ({ n, of }) => [`${n === 1 ? 'One' : n}${NB}of${NB}${of} areas`, n === 1 ? 'is on track' : 'are on track'],
+      ({ n, of }) => [areasOf(n, of), 'في المسار الصحيح'],
+    ),
     /** Most areas have too little recorded. */
     early: fixed(['Too little recorded', 'to judge yet'], ['المسجّل حتى الآن', 'لا يكفي للحكم']),
   },
@@ -795,17 +870,47 @@ export const headlines = {
     /** A benefit is short of its target. */
     short: form<{ n: number }>(
       ({ n }) => (n < 100 ? [atStart(n, 'benefit is short', 'benefits are short'), n === 1 ? 'of its target' : 'of their targets'] : [atStart(n, 'benefit', 'benefits'), 'short of their target']),
-      ({ n }) => [counted(n, ['منفعة واحدة', 'منفعتان', 'منافع', 'منفعة']), 'دون المستهدف'],
+      ({ n }) => [counted(n, BENEFIT), 'دون المستهدف'],
     ),
     /** Every benefit that can be judged has met its target. */
     met: form<{ n: number }>(
       ({ n }) => [atStart(n, 'benefit', 'benefits'), 'met, none short'],
       ({ n }) => [`تحققت ${counted(n, ['منفعة', 'منفعتان', 'منافع', 'منفعة'])}`, 'ولا منفعة دون المستهدف'],
     ),
-    /** Go-live hasn't happened, or too few values to judge. */
+    /** A benefit's target date came with its value short of it. */
+    missed: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'benefit missed', 'benefits missed'), n === 1 ? 'its target date' : 'their target dates'],
+      ({ n }) => [counted(n, BENEFIT), 'دون المستهدف في موعده'],
+    ),
+    /** The only ones with an answer were marked as not met. */
+    notRealised: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'benefit', 'benefits'), 'not met'],
+      ({ n }) => [counted(n, BENEFIT), n === 2 ? 'غير متحققتين' : 'غير متحققة'],
+    ),
+    /** Too few values to judge any of them. */
+    few: fixed(['Too early to say what', 'the benefits show'], ['من المبكر الحكم', 'على المنافع']),
+    /** Measuring has started, and nothing is recorded. */
+    empty: fixed(['No benefit has', 'a value yet'], ['لا قيمة مسجَّلة', 'لأي منفعة بعد']),
+    /** Go-live hasn't happened. */
     early: fixed(['Benefits are measured', 'after go-live'], ['تُقاس المنافع', 'بعد التشغيل']),
+    /** The same where one waits for something other than go-live. */
+    waits: fixed(['No benefit is', 'measured yet'], ['لم يبدأ بعد', 'قياس المنافع']),
+    /** Measuring has stopped for all of them. */
+    stopped: fixed(['No benefit is', 'still measured'], ['لم تعد أي منفعة', 'قيد القياس']),
     /** No benefit recorded. */
     none: fixed(['No benefits yet'], ['لا منافع بعد']),
+    /** Importing their values: before a file is chosen, and what the chosen one adds. */
+    bring: fixed(['Bring in values', 'from a file'], ['استيراد القيم', 'من ملف']),
+    adds: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'value', 'values'), 'will be added'],
+      ({ n }) => [`تُضاف ${counted(n, ['قيمة واحدة', 'قيمتان', 'قيم', 'قيمة'])}`, 'من هذا الملف'],
+    ),
+    /** It adds nothing, and holds other figures than the ones that are recorded. */
+    differs: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'value differs', 'values differ'), 'from what is recorded'],
+      ({ n }) => [`${counted(n, ['قيمة واحدة', 'قيمتان', 'قيم', 'قيمة'])} ${n === 2 ? 'تختلفان' : 'تختلف'}`, 'عمّا سُجّل'],
+    ),
+    nothing: fixed(['Nothing new', 'in this file'], ['لا جديد', 'في هذا الملف']),
   },
   /** One benefit. `left` is a value as `formatPercent` or `formatMoney` writes it, so that Arabic keeps a sign on its own side of the figure; what it counts is said in the line under the large thing. */
   benefit: {
@@ -814,21 +919,60 @@ export const headlines = {
       ({ left, by }, on) => [`${left} to go`, `by ${on(by)}`],
       ({ left, by }, on) => [`المتبقي ${left}`, `بحلول ${on(by)}`],
     ),
+    /** The same without a day its target is due. */
+    open: form<{ left: string }>(
+      ({ left }) => [`${left} to go`],
+      ({ left }) => [`المتبقي ${left}`],
+    ),
+    /** Its target date came with its value short of it. */
+    missed: form<{ left: string; by: string }>(
+      ({ left, by }, on) => [`${left} short`, `on ${on(by)}`],
+      ({ left, by }, on) => [`ينقصها ${left}`, `في موعدها ${on(by)}`],
+    ),
+    /** The same where its target has no figure to be short of. */
+    passed: fixed(['Its target date', 'has passed'], ['مضى الموعد', 'المحدد للمستهدف']),
+    /** It is measured, and nothing says what it should reach. */
+    noTarget: fixed(['Measured, without', 'a target'], ['تُقاس دون', 'قيمة مستهدفة']),
+    /** Someone marked it as met. */
+    realised: form<{ on: string }>(
+      ({ on: day }, on) => ['Met', `on ${on(day)}`],
+      ({ on: day }, on) => ['تحققت', `في ${on(day)}`],
+    ),
+    /** Someone stopped its measuring. */
+    stopped: form<{ on: string }>(
+      ({ on: day }, on) => ['Measuring stopped', `on ${on(day)}`],
+      ({ on: day }, on) => ['توقف القياس', `في ${on(day)}`],
+    ),
+    /** Someone marked it as not realised, without a figure to say by how much. */
+    unrealised: fixed(['Not met'], ['غير متحققة']),
     /** Someone marked it as not realised. */
     no: form<{ left: string }>(
-      ({ left }) => ['Not realised,', `${left} short`],
-      ({ left }) => ['غير محققة،', `ينقصها ${left}`],
+      ({ left }) => ['Not met,', `${left} short`],
+      ({ left }) => ['غير متحققة،', `ينقصها ${left}`],
     ),
     /** At its target or past it. */
     met: form<{ on: string }>(
-      ({ on: day }, on) => ['Target met', `on ${on(day)}`],
-      ({ on: day }, on) => ['تحقق المستهدف', `في ${on(day)}`],
+      ({ on: day }, on) => ['Target reached', `on ${on(day)}`],
+      ({ on: day }, on) => ['بلغت المستهدف', `في ${on(day)}`],
     ),
     /** Fewer than three values. */
     early: form<{ n: 1 | 2 | 3 }>(
       ({ n }) => ['Too early to say:', `${word(n)} more ${n === 1 ? 'value' : 'values'}`],
       ({ n }) => ['من المبكر الحكم', `بقيت ${pick(n, ['قيمة واحدة', 'قيمتان', 'ثلاث قيم', ''])}`],
     ),
+    /** Measuring has started, and it has no value. */
+    empty: fixed(['No value', 'recorded yet'], ['لم تُسجَّل', 'أي قيمة بعد']),
+    /** Measuring hasn't started: after go-live, after another milestone, or on a day. */
+    live: fixed(['Measured', 'after go-live'], ['تُقاس', 'بعد التشغيل']),
+    after: fixed(['Measured after', 'its milestone'], ['تُقاس', 'بعد اكتمال مَعلَمها']),
+    starts: form<{ on: string }>(
+      ({ on: day }, on) => ['Measuring starts', `on ${on(day)}`],
+      ({ on: day }, on) => ['يبدأ القياس', `في ${on(day)}`],
+    ),
+    /** Its milestone is done and nothing says on which day. */
+    undated: fixed(['It needs a day', 'to measure from'], ['يلزمها يوم', 'يبدأ منه القياس']),
+    /** How it is measured isn't set. */
+    unset: fixed(['How it is measured', 'isn’t set yet'], ['لم تُحدَّد بعد', 'طريقة القياس']),
   },
   knowledge: {
     /** Lessons that fit what is open now. */
@@ -888,6 +1032,10 @@ export const headlines = {
     ),
     /** Every project is On track. */
     all: fixed(['Every project', 'is on track'], ['المشاريع كلها', 'في المسار الصحيح']),
+    /** None is At risk or Off track, and one at least isn't On track yet. */
+    calm: fixed(['No project', 'needs attention'], ['لا مشروع', 'بحاجة إلى انتباه']),
+    /** Every one of them has finished. */
+    done: fixed(['Every project', 'has finished'], ['انتهت', 'المشاريع كلها']),
     /** The first project began this week. */
     began: fixed(['The first project', 'began this week'], ['بدأ أول مشروع', 'هذا الأسبوع']),
     /** No projects. */
@@ -1013,8 +1161,6 @@ export const headlines = {
     missing: fixed(['This isn’t here,', 'or isn’t shared'], ['هذا غير موجود', 'أو لم يُشارَك معك']),
     /** A link to a task that was deleted, for someone who could see it. */
     gone: fixed(['This task', 'was deleted'], ['حُذفت', 'هذه المهمة']),
-    /** The budget, for someone whose role doesn't see it. */
-    refused: fixed(['The budget isn’t', 'shared with you'], ['لم تُشارَك', 'الميزانية معك']),
     little: tooEarly,
   },
 };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contentWidth, formOf, frameOf, steps, WIDE } from './page';
+import { aloneColumns, columns, contentWidth, formOf, frameOf, steps, WIDE } from './page';
+import { layoutClass } from './shape';
 
 describe('where a page sits', () => {
   it('takes its frame from the window, and only a desktop folds its sidebar', () => {
@@ -9,7 +10,8 @@ describe('where a page sits', () => {
 
   it('gives the content what the bars leave, up to its widest', () => {
     expect([390, 820, 1440].map((w) => contentWidth(w))).toEqual([350, 656, 1064]);
-    expect(contentWidth(1440, true)).toBe(1240);
+    expect(contentWidth(1440, columns.railed)).toBe(1240);
+    expect([390, 820, 1440].map((w) => contentWidth(w, aloneColumns[layoutClass(w)]))).toEqual([350, 756, 1120]);
     expect(contentWidth(2560)).toBe(1560);
     // A desktop window of 1280 still gets two columns; one of 1100 is arranged as a tablet is.
     expect(contentWidth(1280)).toBeGreaterThanOrEqual(WIDE);

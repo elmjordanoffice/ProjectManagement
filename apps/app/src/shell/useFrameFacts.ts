@@ -55,7 +55,7 @@ function useOrganisationSpaces(): Space[] {
     const w = m.projects.organisation;
     return [
       ...(offered.includes('projects')
-        ? [{ id: 'projects', words: w.pages.projects, href: ORG_PAGE_HREF.projects, icon: SquaresFourIcon, groups: [running.map((p) => ({ id: p.id, words: p.name, href: `${ORG_PAGE_HREF.projects}/${p.id}`, record: true }))] }]
+        ? [{ id: 'projects', words: w.pages.projects, href: ORG_PAGE_HREF.projects, icon: SquaresFourIcon, groups: running.length ? [running.map((p) => ({ id: p.id, words: p.name, href: `${ORG_PAGE_HREF.projects}/${p.id}`, record: true }))] : [] }]
         : []),
       ...(pages.length ? [{ id: 'organisation', words: w.title, href: ORGANISATION_HOME, icon: BuildingsIcon, groups: [pages.map((id) => ({ id, words: w.pages[id], href: ORG_PAGE_HREF[id] }))] }] : []),
     ];

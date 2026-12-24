@@ -9,6 +9,7 @@ import { ways } from '../kit/ways';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { isWeb } from '../ui/web';
+import { isBeside } from './beside';
 import { Fetched } from './fetched';
 import { pageAt, PAGES } from './pages';
 
@@ -54,9 +55,14 @@ export const STILL = 1000;
 export function usePagesAhead(likely: readonly string[]): void {
   const trpc = useTRPC();
   const client = useQueryClient();
-  const { project, projectRole: role } = useSession();
+  const { project, projectRole: role, orgRole } = useSession();
   const projectId = project?.id;
   const pathname = usePathname();
+  const asked = useGlobalSearchParams();
+
+  useEffect(() => {
+    ways.beside = (href) => isBeside(href, pathname, asked);
+  });
 
   useEffect(() => {
     ways.near = (href, how) => {
@@ -64,13 +70,13 @@ export function usePagesAhead(likely: readonly string[]): void {
       if (page === null || (how === 'rests' && sparing())) return;
       if (isWeb) void fetched.fetch(page);
       if (!projectId) return;
-      for (const ask of PAGES[page]!.asks?.(trpc, { projectId, role }) ?? []) void client.prefetchQuery(ask as FetchQueryOptions);
+      for (const ask of PAGES[page]!.asks?.(trpc, { projectId, role, orgRole }) ?? []) void client.prefetchQuery(ask as FetchQueryOptions);
     };
     ways.go = (href, leave) => fetched.go(isWeb ? pageAt(href) : null, leave);
-  }, [trpc, client, projectId, role]);
+  }, [trpc, client, projectId, role, orgRole]);
 
   // There, or somewhere else, which may be the same page read another way.
-  const read = Object.entries(useGlobalSearchParams()).join('&');
+  const read = Object.entries(asked).join('&');
   useEffect(() => fetched.arrive(pageAt(pathname)), [pathname, read]);
 
   const next = likely.join();

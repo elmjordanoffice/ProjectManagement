@@ -3,8 +3,9 @@
  * first. `shell/ahead.ts` fetches both as a press on a link comes near. An address that only leads on to another isn't here.
  */
 import type { QueryKey } from '@tanstack/react-query';
-import type { ProjectRole } from '@almodeer/domain';
+import type { OrgRole, ProjectRole } from '@almodeer/domain';
 import type { useTRPC } from '../lib/trpc';
+import { organisationPages } from '../organisation/pages';
 import { managesRegisters } from '../registers/views';
 import { PLAN_ROLES } from './navOrder';
 
@@ -14,6 +15,8 @@ type Trpc = ReturnType<typeof useTRPC>;
 export interface Reader {
   projectId: string;
   role: ProjectRole | null;
+  /** What they are in the organisation. */
+  orgRole: OrgRole;
 }
 
 export interface PageNeeds {
@@ -90,7 +93,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
 
   '/plan': { code: () => import('../../app/(app)/plan/index'), asks: planHome },
   '/plan/contract': { code: () => import('../../app/(app)/plan/contract'), asks: (t, reader) => (manages(reader) ? [t.dates.view.queryOptions({ projectId: reader.projectId })] : []) },
-  '/plan/scope': { code: () => import('../../app/(app)/plan/scope') },
+  '/plan/scope': { code: () => import('../../app/(app)/plan/scope'), asks: (t, reader) => (manages(reader) ? [t.registerPages.deliverables.queryOptions({ projectId: reader.projectId }), t.quality.checks.queryOptions({ projectId: reader.projectId })] : []) },
   '/plan/scope/benefits/[id]': { code: () => import('../../app/(app)/plan/scope/benefits/[id]') },
   '/plan/scope/benefits/import': { code: () => import('../../app/(app)/plan/scope/benefits/import') },
   '/plan/scope/changes/[id]': { code: () => import('../../app/(app)/plan/scope/changes/[id]') },
@@ -137,7 +140,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/run/sprint/[number]/retrospective': { code: () => import('../../app/(app)/run/sprint/[number]/retrospective') },
 
   '/report': { code: () => import('../../app/(app)/report/index'), asks: (t, { projectId }) => [t.status.reportHome.queryOptions({ projectId })] },
-  '/report/stages': { code: () => import('../../app/(app)/report/stages') },
+  '/report/stages': { code: () => import('../../app/(app)/report/stages'), asks: (t, { projectId }) => [t.projects.get.queryOptions({ projectId }), t.readiness.get.queryOptions({ projectId })] },
   '/report/stages/archive': { code: () => import('../../app/(app)/report/stages/archive') },
   '/report/stages/closure': { code: () => import('../../app/(app)/report/stages/closure/index') },
   '/report/stages/closure/[id]': { code: () => import('../../app/(app)/report/stages/closure/[id]') },
@@ -153,14 +156,14 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/knowledge/library/new': { code: () => import('../../app/(app)/knowledge/library/new') },
   '/knowledge/library/[id]': { code: () => import('../../app/(app)/knowledge/library/[id]') },
   '/organisation': { code: () => import('../../app/(app)/organisation/index') },
-  '/organisation/members': { code: () => import('../../app/(app)/organisation/members') },
-  '/organisation/projects': { code: () => import('../../app/(app)/organisation/projects') },
+  '/organisation/members': { code: () => import('../../app/(app)/organisation/members'), asks: (t, { orgRole }) => (organisationPages(orgRole).includes('members') ? [t.organisation.members.queryOptions()] : []) },
+  '/organisation/projects': { code: () => import('../../app/(app)/organisation/projects'), asks: (t, { orgRole }) => (organisationPages(orgRole).includes('projects') ? [t.portfolio.list.queryOptions(undefined)] : []) },
   '/organisation/projects/[id]': { code: () => import('../../app/(app)/organisation/projects/[id]') },
-  '/organisation/settings': { code: () => import('../../app/(app)/organisation/settings') },
-  '/organisation/templates': { code: () => import('../../app/(app)/organisation/templates') },
-  '/projects/new': { code: () => import('../../app/(app)/projects/new') },
+  '/organisation/settings': { code: () => import('../../app/(app)/organisation/settings'), asks: (t, { orgRole }) => (organisationPages(orgRole).includes('settings') ? [t.organisation.general.queryOptions(), t.organisation.settings.queryOptions(), t.retention.settings.queryOptions()] : []) },
+  '/organisation/templates': { code: () => import('../../app/(app)/organisation/templates'), asks: (t, { orgRole }) => (organisationPages(orgRole).includes('templates') ? [t.organisation.projectTemplates.queryOptions()] : []) },
+  '/projects/new': { code: () => import('../../app/(app)/projects/new'), asks: (t) => [t.newProject.setup.queryOptions()] },
   '/settings': { code: () => import('../../app/(app)/settings/index') },
-  '/settings/project': { code: () => import('../../app/(app)/settings/project') },
+  '/settings/project': { code: () => import('../../app/(app)/settings/project'), asks: (t, reader) => [...plan(t, reader), ...(plan(t, reader).length ? [t.projects.get.queryOptions({ projectId: reader.projectId }), t.approach.get.queryOptions({ projectId: reader.projectId })] : [])] },
 };
 
 /** The page at an address, with whatever is asked of it left out; none for an address of the browser's own, or one that only leads on. */

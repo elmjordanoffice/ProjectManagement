@@ -2,7 +2,7 @@ import { ar, en, formatDate, isolate, riskPageWords, type Messages } from '@almo
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
-import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFrom, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -202,9 +202,6 @@ test('every register opens on its sentence and its visual, with its plain list, 
   test.setTimeout(180_000);
   await signInAs(page, USERS.layla.email, null);
   const pages: [string, string, string | null][] = [
-    // The contract's two criteria name no deliverable, so they are said apart with their clauses.
-    ['/plan/scope', '0 of 5 deliverables accepted; 5 have no criteria of their own. 3 are not linked to the plan yet. The contract has 2 not tied to one: clauses 7.2 and 7.3.', 'Production release'],
-    ['/plan/scope?view=benefits', '2 benefits recorded, resting on 1 deliverable; measuring starts after go-live.', T.bookings],
   ];
   for (const [path, sentence, first] of pages) {
     await page.goto(path);
@@ -220,6 +217,18 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await page.getByRole('link', { name: 'Full table, person by person' }).click();
   await expect(heading(page, 'Responsibilities')).toBeVisible();
   await expect(page.getByRole('columnheader', { name: /Yousef/ })).toBeVisible();
+  // Scope and quality opens on the deliverables that can't be accepted yet. Journey R2 gave a reason why the five need no criteria
+  // and opened one of them again, so one lacks them and is offered the way to write them; the four others say that none are needed.
+  await page.goto('/plan/scope');
+  await expect(heading(page, 'One deliverable lacks acceptance criteria')).toBeVisible();
+  const deliverables = page.getByRole('main').getByRole('list', { name: 'The deliverables' });
+  await expect(deliverables.getByRole('button', { name: 'Production release', exact: true })).toBeVisible();
+  await expect(deliverables.getByRole('button', { name: /^Write the criteria: / })).toHaveCount(1);
+  await expect(deliverables.getByText('No criteria needed', { exact: true })).toHaveCount(4);
+  // The benefits the contract gives can be measured from go-live on.
+  await page.goto('/plan/scope?view=benefits');
+  await expect(heading(page, drawn('Benefits are measured after go-live'))).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: `Open ${T.bookings.replace(/\.$/, '')}` })).toBeVisible();
   await page.goto('/plan/decisions?view=lessons');
   await expect(heading(page, /^Two lessons\s+from this project$|^2\slessons\s*from this project$/)).toBeVisible();
   await expect(page.getByRole('list', { name: 'Written down', exact: true }).getByRole('button', { name: T.lesson })).toBeVisible();
@@ -571,10 +580,11 @@ test('R10: the risk register exports to Excel, Word and PDF in English and Arabi
   await page.keyboard.press('Escape');
   // Nor do the responsibility matrix and the quality checklist, whose rows nothing marks safe to share outside.
   await page.goto('/plan/scope');
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  const exporting = page.getByRole('dialog', { name: /^Export: / });
-  await expect(exporting.getByRole('radio', { name: 'Excel', exact: true })).toBeVisible();
-  await expect(exporting.getByRole('switch', { name: 'Only entries safe to share outside' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
+  const checklist = page.getByRole('dialog', { name: 'Export the deliverables' });
+  await expect(checklist.getByRole('button', { name: 'Excel', exact: true })).toBeVisible();
+  await expect(checklist.getByText('Only entries safe to share outside')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.goto('/plan/team?view=responsibilities');
   await page.getByRole('button', { name: 'Export', exact: true }).click();
@@ -649,6 +659,10 @@ test('S2 and R11: each role is offered only the register pages and views that ho
     await expect(main.getByText('This isn’t here, or it isn’t shared with you.'), who).toBeVisible();
     await expect(main.getByRole('link', { name: 'Plan', exact: true }), who).toHaveAttribute('href', '/plan');
     await expect(main.getByRole('list'), who).toHaveCount(0);
+    for (const at of ['/plan/scope', '/plan/scope?view=benefits', '/plan/scope/benefits/import']) {
+      await page.goto(at);
+      await expect(heading(page, 'Plan'), `${who} at ${at}`).toBeVisible();
+    }
     expect(await entriesOf(page.request, 'raid'), who).toEqual([]);
   }
 });
@@ -725,12 +739,15 @@ test('an entry’s page, the full table, the map and the panels pass the accessi
   });
 });
 
-test('On an Arabic page a row of details keeps an English name and an Arabic date apart, each part whole and in its order', async ({ page }) => {
+test('On an Arabic page an English name and an Arabic date each stand whole, on lines of their own', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'ar');
   await page.goto('/plan/budget?view=costs');
-  // Each part is isolated, so the 28 of «28 فبراير 2027» never joins the English line name before it.
-  const line = [isolate('Design'), isolate(formatDate('ar', '2027-02-28')), isolate('من إدخال Hana Aziz')].join(' · ');
-  await expect(page.getByText(line, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Design costs for February/ }).click();
+  const cost = page.getByRole('dialog', { name: 'Design costs for February' });
+  // The 28 of «28 فبراير 2027» never joins an English name before it, and the name of who typed the cost keeps its order.
+  await expect(cost.getByText(formatDate('ar', '2027-02-28', 'long'), { exact: true })).toBeVisible();
+  await expect(cost.getByRole('button', { name: 'Design', exact: true })).toBeVisible();
+  await expect(cost.getByText('من إدخال Hana Aziz', { exact: true })).toBeVisible();
   await setLanguage(page.request, 'en');
 });

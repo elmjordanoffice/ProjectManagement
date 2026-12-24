@@ -135,7 +135,7 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
   await (await chooser).setFiles(`${FIXTURES}qlr-cr2-signed-scan.pdf`);
   await sheet.getByRole('textbox', { name: 'Description' }).fill('CR-2, Add a results history screen, signed by both parties.');
   await sheet.getByRole('button', { name: 'Attach it' }).click();
-  await expect(page.getByRole('button', { name: 'Open the signed copy' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open the signed copy' })).toBeVisible();
   await page.goto('/report/stages/archive');
   await expect(page.getByRole('status').filter({ hasText: 'All 10 checks are in place.' })).toBeVisible();
 });

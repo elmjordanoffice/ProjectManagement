@@ -163,7 +163,7 @@ test('a report: the approval page draws the charts its readers get, and a reader
 test('the closure pack on a phone: its signature boxes stand apart, in the app and on the link page', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await open(browser, 'hana', '/report/stages', { project: QLR });
-  await page.getByTestId('closure-card').getByRole('button', { name: 'Prepare the closure pack' }).click();
+  await page.getByRole('button', { name: /^Prepare the closure pack/ }).click();
   await expect(page.getByTestId('pack-sentence')).toHaveText(/ready for approval\.$/);
   const pack = page.url().split('/closure/')[1]!.split('?')[0]!;
   const phone = await open(browser, 'hana', `/report/stages/closure/${pack}`, { project: QLR, phone: true });
@@ -229,10 +229,17 @@ test('a page or a save that failed says why, where the person is looking', async
   await page.context().setOffline(false);
   await page.context().close();
 
-  // An address that is no page answers in the reader's language, with one way on.
+  // An address that is no page answers in the reader's language, inside the app, with a search and a way on.
   const arabic = await open(browser, 'layla', '/no/such/page', { locale: 'ar' });
-  await expect(heading(arabic, 'لا توجد صفحة على هذا العنوان')).toBeVisible();
-  await expect(arabic.getByRole('link', { name: 'الانتقال إلى اليوم' })).toBeVisible();
+  await expect(heading(arabic, 'هذه الصفحة غير موجودة')).toBeVisible();
+  await expect(arabic.getByRole('main').getByRole('link', { name: 'العودة إلى «اليوم»' })).toBeVisible();
+  // After a page of theirs, it offers that one.
+  await arabic.goto('/plan/schedule');
+  await expect(arabic).toHaveTitle(/^الجدول الزمني/);
+  await arabic.goto('/plan/shedule');
+  await expect(arabic.getByRole('list', { name: 'آخر ما فُتح' }).getByRole('link')).toHaveText(['الجدول الزمني']);
+  await arabic.getByRole('main').getByRole('button', { name: 'البحث عنها' }).click();
+  await expect(arabic.getByRole('dialog').getByRole('combobox')).toBeFocused();
   await arabic.context().close();
 });
 
@@ -267,7 +274,7 @@ test('search says nothing was found only once it has looked, looks across all pr
 
 test('the organisation’s pages: a withdrawn invitation, a leader with no role, and archived projects kept until an owner deletes them', async ({ browser }) => {
   const maha = await open(browser, 'maha', '/organisation/members');
-  await expect(maha.getByRole('row').filter({ hasText: USERS.faris.name }).getByText('No role on a project; sees them all.')).toBeVisible();
+  await expect(maha.getByRole('listitem').filter({ hasText: USERS.faris.name }).getByText('Sees every project')).toBeVisible();
   const made = await trpc<{ id: string }>(maha.request, 'invitations.create', { email: USERS.lina.email, orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation');
   await trpc(maha.request, 'invitations.revoke', { id: made.id }, 'mutation');
   const lina = await open(browser, 'lina', `/invite/${made.id}`);
@@ -287,7 +294,7 @@ test('the organisation’s pages: a withdrawn invitation, a leader with no role,
   await expect(maha.getByText(/this period/)).toHaveCount(0);
   await trpc(maha.request, 'retention.setYears', { years: 5 }, 'mutation');
   await maha.reload();
-  await expect(maha.getByText('Archived projects are kept for 5 years; owners and admins are told when one passes it.')).toBeVisible();
+  await expect(maha.getByText('Archived projects are kept for 5 years; owners and administrators are told when one passes it.')).toBeVisible();
   await trpc(maha.request, 'retention.setYears', { years: null }, 'mutation');
   await maha.context().close();
 });

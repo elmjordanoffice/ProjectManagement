@@ -247,6 +247,12 @@ export function meetsTarget(better: BenefitBetter, value: number, target: number
   return better === 'down' ? value <= target : value >= target;
 }
 
+/** How far a value is from its target; null once it is there, or while nothing says which way is better. */
+export function stillToGo(value: string, { better, targetValue }: Pick<BenefitMeasure, 'better' | 'targetValue'>): number | null {
+  if (better === undefined || targetValue === undefined || meetsTarget(better, Number(value), targetValue)) return null;
+  return Number(Math.abs(targetValue - Number(value)).toFixed(2));
+}
+
 /** With fewer values than this since measuring started, it is too early to say which way a benefit is moving (E120). */
 export const VALUES_NEEDED = 3;
 
@@ -306,11 +312,6 @@ export function verdictsOffered(facts: BenefitFacts, today: string): BenefitVerd
   const closed = state.key === 'realised' || state.key === 'not_realised' || state.key === 'stopped';
   if (closed) return ['measuring'];
   return [...(state.reading.key === 'met' ? (['realised'] as const) : []), 'not_realised', 'stopped'];
-}
-
-/** "Mark as not realised" comes first once the target date has passed. */
-export function notRealisedFirst(facts: BenefitFacts, today: string): boolean {
-  return facts.targetDate !== null && facts.targetDate < today && readValues(facts, today).key !== 'met';
 }
 
 // ---------------------------------------------------------------------------------------------

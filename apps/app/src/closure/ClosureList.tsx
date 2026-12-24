@@ -13,7 +13,7 @@ import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Card, EmptyState, ErrorState, Icon, PageBack, PageHeader, PageSkeleton, Press, Status, Text, useToast } from '../ui';
 import { CaretRightIcon, HandshakeIcon } from '../ui/icons';
-import { packLine } from './ClosureCard';
+import { packLine } from './packLine';
 import { closureErrorText, useClosureList, useClosureRefresh } from './data';
 import { PACK_STATE_TONE } from './tones';
 

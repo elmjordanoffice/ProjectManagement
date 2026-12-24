@@ -36,6 +36,12 @@ export const RHYTHM_OPTIONS = ['keep_both', 'two_weekly', 'monthly'] as const;
 export const DATE_OPTIONS = ['first_date', 'second_date', 'confirm_date'] as const;
 
 /**
+ * A change of the contract's finish date that both sides agreed to: the date agreed, and the contract's own, which stays
+ * beside it. Their `words` hold each date as `date`, and `source` where the contract says it.
+ */
+export const AGREED_OPTIONS = ['agreed_date', 'contract_date'] as const;
+
+/**
  * What the project manager asks the sponsor (docs/reports-and-sponsor.md section 11.2): to decide
  * between the decision's own options, to approve, or to take on what is escalated to them.
  */
@@ -46,7 +52,7 @@ export type SponsorAsk = (typeof SPONSOR_ASKS)[number];
 export const ASK_CHOICES = { approve: ['approve', 'decline'], escalate: ['take_on', 'back_to_project'] } as const;
 
 /** Option ids code words, which the app and the exports show in the reader's language. */
-export const CODE_OPTION_IDS: readonly string[] = [...REQUEST_OPTIONS, ...SLIP_OPTIONS, ...RHYTHM_OPTIONS, ...DATE_OPTIONS, ...ASK_CHOICES.approve, ...ASK_CHOICES.escalate];
+export const CODE_OPTION_IDS: readonly string[] = [...REQUEST_OPTIONS, ...SLIP_OPTIONS, ...RHYTHM_OPTIONS, ...DATE_OPTIONS, ...AGREED_OPTIONS, ...ASK_CHOICES.approve, ...ASK_CHOICES.escalate];
 
 /**
  * The options a decision offers once addressed to the sponsor: its own for a question to decide, at

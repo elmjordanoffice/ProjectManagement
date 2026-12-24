@@ -12,8 +12,11 @@ import { line } from './plan-pages';
 test('signs in from the sign-in screen: a manager lands on Today', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in/);
-  await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
-  await page.getByRole('button', { name: new RegExp(`^${USERS.layla.name}`) }).click();
+  await expect(page).toHaveTitle('Sign in to Almodeer');
+  await expect(page.getByRole('heading', { level: 1, name: 'Every project needs a manager' })).toBeVisible();
+  // The people of the demo organisation stand folded: they are for those who build the app.
+  await page.getByRole('button', { name: 'Development sign-in' }).click();
+  await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
   await expectPage(page, 'Today');
   await expect(page).toHaveURL(/\/today/);
   await expect(todayLink(mainNav(page))).toHaveAttribute('aria-current', 'page');
@@ -78,10 +81,19 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   }
 });
 
+test('a link opened by somebody who isn’t signed in leads to its page after they are', async ({ page }) => {
+  await page.goto('/plan/schedule?filter=late');
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
+  await page.getByRole('button', { name: 'Development sign-in' }).click();
+  await page.getByRole('button', { name: USERS.layla.name, exact: true }).click();
+  await expectPage(page, 'Schedule');
+  await expect(page).toHaveURL(/\/plan\/schedule\?filter=late$/);
+});
+
 test('says plainly when Google or Microsoft sign-in is not set up', async ({ page }) => {
   await page.goto('/sign-in');
   await page.getByRole('button', { name: 'Continue with Google' }).click();
-  await expect(page.getByRole('alert')).toHaveText(/Google sign-in isn’t set up on this server yet/);
+  await expect(page.getByRole('alert')).toHaveText('Google sign-in isn’t set up on this server yet. Ask your administrator.');
 });
 
 test('switches language and appearance in Settings, and remembers both on the account', async ({ page, browser }) => {
@@ -116,41 +128,42 @@ test('switches language and appearance in Settings, and remembers both on the ac
 
 test('shows the stages: current stage, the monitoring band and what should be ready', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/report/stages');
-  await expect(heading(page, 'Stages')).toBeVisible();
-  // The lifecycle track, titled with where the project is, has each stage's readiness beside it, and its stages open their own lists.
-  await expect(page.getByRole('heading', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-  await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Starting up: Now, \d+ of \d+ ready$/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('The contract read and understood')).toBeVisible();
-  // Almodeer's own note on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
-  const note = page.getByText(/^Almodeer checks the items it can see in the project/).locator('..');
-  await expect(note.locator('svg')).toHaveCount(1);
-  await expect(note.locator('svg [fill="#FF5F1A"]')).toHaveCount(0);
-  // An item not ready yet links to the page that clears it (UX-25).
-  await page.getByRole('button', { name: 'Open the documents' }).first().click();
+  await expectPage(page, 'Stages');
+  // The way from start to close says where the project is and what is ready at each stage, and each other stage opens a page of its own checks.
+  const path = page.getByRole('group', { name: 'The project’s stages' });
+  await expect(page.getByText(/Management\s+stage:\s+Starting\s+up$/)).toBeVisible();
+  await expect(path.getByRole('img', { name: /^Starting up, \d+ of \d+ ready, the management stage now$/ })).toBeVisible();
+  // The first check still open stands on the page's own tile as what there is to do, with the same way to say it isn't needed as every other.
+  await expect(page.getByRole('heading', { level: 2, name: 'Finish reading the contract and review its facts' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Not needed here: The contract read and understood', exact: true })).toBeVisible();
+  // Almodeer's own line on how the list is checked is not Deputy speaking, so it carries no orange mark (UX-66).
+  const note = page.getByText(/^Almodeer\s+checks\s+what\s+it\s+can\s+see/);
+  await expect(note).toBeVisible();
+  await expect(note.locator('..').locator('svg')).toHaveCount(0);
+  // A check still open leads to the page that settles it (UX-25).
+  await page.getByRole('link', { name: /^Open Documents, for: / }).first().click();
   await expect(heading(page, 'Documents')).toBeVisible();
   await page.goBack();
-  await page.getByRole('button', { name: /^Planning: Ahead/ }).click();
-  await expect(page.getByRole('button', { name: /^Planning: Ahead/ })).toHaveAttribute('aria-pressed', 'true');
+  await path.getByRole('link', { name: /^Planning, / }).click();
+  await expectPage(page, 'Stages, Planning');
   await expect(page.getByText('Acceptance criteria for every deliverable')).toBeVisible();
-  await page.getByRole('button', { name: /^Keeping on course/ }).click();
+  await page.goBack();
+  await path.getByRole('link', { name: /^Keeping on course/ }).click();
   await expect(page.getByText('Early warning on slipping commitments')).toBeVisible();
 });
 
 test('a client or vendor representative sees the stage strip alone, never the project team’s readiness list', async ({ page }) => {
   for (const who of [USERS.salma, USERS.rami]) {
     await signInAs(page, who.email, '/report/stages');
-    await expect(heading(page, 'Stages')).toBeVisible();
-    // The lifecycle track says where the project is, with no readiness beside the stages.
-    await expect(page.getByRole('heading', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-    await expect(page.getByText('Starting up').first()).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Stage 1 of 4, with Planning next.' }).getByLabel('Starting up: Now', { exact: true })).toBeVisible();
-    // No checklist, no heading for it, and the stages are not buttons that would only change it.
-    await expect(page.getByText('What a strong project manager has ready')).toHaveCount(0);
+    await expectPage(page, 'Stages');
+    // The path says where the project is, with nothing said of what is ready.
+    await expect(page.getByText(/^The\s+management\s+stage\s+is\s+Starting\s+up$/)).toBeVisible();
+    await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('img', { name: 'Starting up, the management stage now', exact: true })).toBeVisible();
+    // No checks, and the stages are not links that would open nothing.
+    await expect(page.getByText(/\d+\s+of\s+\d+\s+ready/)).toHaveCount(0);
     await expect(page.getByText('The contract read and understood')).toHaveCount(0);
     await expect(page.getByText('The client’s real objective in one sentence')).toHaveCount(0);
-    await expect(page.locator('[aria-pressed]')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'The project’s stages' }).getByRole('link')).toHaveCount(0);
     await page.context().clearCookies();
   }
 });
@@ -184,7 +197,7 @@ test('words the Team page for a client or vendor from their own side', async ({ 
   // Deputy works for the project team, so nothing of it stands round a client's page. Their Settings say what it is.
   await expect(page.getByRole('button', { name: /^Deputy/ })).toHaveCount(0);
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'About Almodeer' }).click();
+  await page.getByRole('button', { name: 'What Deputy does, and never does' }).click();
   await expect(page.getByRole('dialog').getByText('It does nothing on your behalf on this project, and it never writes to you.')).toBeVisible();
 });
 
@@ -269,12 +282,12 @@ test('an organisation owner without a project role lands on the portfolio, and s
   await signInAs(page, USERS.faris.email);
   // With no project role, the owner lands on the portfolio (Phase 5c, decision E125), and opens the project's Today from there.
   await expect(page).toHaveURL(/\/organisation\/projects$/);
-  await expect(page.getByTestId('organisation-sentence')).toHaveText('1 project: 1 at risk; 1 likely to finish after its contract date.');
+  await expect(heading(page, 'One project needs attention')).toBeVisible();
   await page.goto('/today');
   await expectPage(page, 'Today');
   // The owner reads neither the plan nor the commitments, so the page is how the project stands, since when, and whom to ask.
   await expect(heading(page, 'At risk since 8 March')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('link', { name: 'Stage: Starting up', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Management stage: Starting up', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Who to ask' }).getByText(USERS.layla.name, { exact: true })).toBeVisible();
   // Nothing on the project needs them, so nothing is counted and nothing is there to answer.
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
@@ -347,13 +360,13 @@ const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
     Plan: ['Contract', 'Scope and quality', 'Charter and plans', 'Documents', 'Schedule', 'Budget', 'Stakeholders', 'Team and roles', 'Risks and issues', 'Rehearsal room', 'Decisions and lessons', 'What if…'],
     Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
     // Report → Reports is the managers' always; Health and What the sponsor sees are theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
-    Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
+    Report: ['Stages', 'Reports', 'Project health', 'What the sponsor sees'],
   },
   hana: {
     Today: [],
     Plan: ['Contract', 'Scope and quality', 'Charter and plans', 'Documents', 'Schedule', 'Budget', 'Stakeholders', 'Team and roles', 'Risks and issues', 'Rehearsal room', 'Decisions and lessons', 'What if…'],
     Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
-    Report: ['Stages', 'Reports', 'Health', 'What the sponsor sees'],
+    Report: ['Stages', 'Reports', 'Project health', 'What the sponsor sees'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
   // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
@@ -448,7 +461,7 @@ async function landOnToday(page: Page, who: Who) {
   await signInFresh(page, who);
   if (who === 'faris') {
     await expect(page, who).toHaveURL(/\/organisation\/projects$/);
-    await expect(page.getByTestId('organisation-sentence'), who).toBeVisible();
+    await expect(heading(page, 'One project needs attention'), who).toBeVisible();
     await page.goto('/today');
   }
   await expectPage(page, 'Today', who);
@@ -596,6 +609,7 @@ test('every old address opens its page’s new home and keeps its parameters', a
     ['/stages', '/report/stages', 'Stages'],
     ['/space/plan', '/plan', 'Plan'],
     ['/space/run', '/run', /past their dates$/],
+    ['/space/report', '/report', 'Report'],
   ];
   // Every address the page passes through: a page may tidy its address once it has used a parameter
   // (Team opens the invitation sheet and drops `invite`), so the new home is looked for among them.

@@ -4,13 +4,11 @@ import {
   benefitDueCaption,
   benefitDueLine,
   benefitPeriod,
-  benefitProgressTitle,
   benefitSentence,
   benefitsStatesSentence,
   benefitStateLine,
   benefitValue,
   benefitValueWithUnit,
-  measureFromWords,
   notStartedLine,
 } from './benefitWords';
 import { ar, en } from './index';
@@ -48,7 +46,7 @@ describe('what the values show (section 5.4)', () => {
 
   it('B2, met on 31 December 2026 at 2.0 days against 2.0', () => {
     const r = { key: 'met', on: '2026-12-31', value: '2.00', target: 2 } as const;
-    expect(benefitStateLine('en', r, B2, GO_LIVE)).toBe('Met its target on 31 December 2026: 2.0 days against 2.0.');
+    expect(benefitStateLine('en', r, B2, GO_LIVE)).toBe('Reached its target on 31 December 2026: 2.0 days against 2.0.');
     expect(benefitStateLine('ar', r, B2, GO_LIVE)).toBe('بلغت المستهدف في 31 ديسمبر 2026: 2.0 \u2068days\u2069 مقابل 2.0.');
   });
 
@@ -90,8 +88,8 @@ describe('sentences', () => {
     { key: 'short', count: 1 },
     { key: 'too_early', count: 1 },
   ] as const;
-  it('the Benefits page answers first: 3 benefits, 1 realised, 1 short of its target, 1 too early to say', () => {
-    expect(benefitsStatesSentence('en', counts)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+  it('the Benefits page answers first: 3 benefits, 1 met, 1 short of its target, 1 too early to say', () => {
+    expect(benefitsStatesSentence('en', counts)).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
     expect(benefitsStatesSentence('ar', counts)).toBe('3 منافع: منفعة واحدة تحققت، ومنفعة واحدة دون المستهدف، ومنفعة واحدة من السابق لأوانه الحكم عليها.');
     expect(benefitsStatesSentence('ar', [{ key: 'realised', count: 2 }])).toBe('منفعتان: منفعتان تحققتا.');
   });
@@ -125,40 +123,20 @@ describe('sentences', () => {
       'أُرشف هذا المشروع في 2 أبريل 2027. 3 قيم مستحقة.',
     ]);
   });
-
-  it('the progress visual’s title answers for the benefit most worth a look', () => {
-    expect(benefitProgressTitle('en', { missed: 'B1', due: null, met: 0, total: 3 })).toBe('B1 missed its target date.');
-    expect(benefitProgressTitle('en', { missed: null, due: { label: 'B3', every: 'month', period: '2027-03-31' }, met: 1, total: 3 })).toBe('The value of B3 for March 2027 is due.');
-    expect(benefitProgressTitle('en', { missed: null, due: null, met: 1, total: 3 })).toBe('1 of 3 benefits has met its target.');
-    // The verb stays beside its object, after the whole counted with its own noun.
-    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 1, total: 3 })).toBe('منفعة واحدة من أصل 3 منافع بلغت المستهدف.');
-    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 2, total: 3 })).toBe('منفعتان من أصل 3 منافع بلغتا المستهدف.');
-    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 1, total: 2 })).toBe('منفعة واحدة من أصل منفعتين بلغت المستهدف.');
-    expect(benefitProgressTitle('ar', { missed: null, due: null, met: 0, total: 11 })).toBe('لا منفعة من أصل 11 منفعةً بلغت المستهدف بعد.');
-    expect(benefitProgressTitle('en', { missed: null, due: null, met: 0, total: 2 })).toBe('None of the 2 benefits has met its target yet.');
-  });
-
-  it('how measuring starts, as its field reads', () => {
-    expect([measureFromWords('en', GO_LIVE), measureFromWords('en', { kind: 'milestone', name: 'Training done' }), measureFromWords('ar', { kind: 'date', date: '2027-02-01' })]).toEqual([
-      'When go-live is done',
-      'When Training done is done',
-      'في 1 فبراير 2027',
-    ]);
-  });
 });
 
 describe('the plural forms', () => {
   it('give every Arabic count its form, with the verb agreeing', () => {
     const forms = [1, 2, 3, 12, 100].map((n) => pluralise('ar', ar.benefits.states.realised, n));
     expect(forms).toEqual(['منفعة واحدة تحققت', 'منفعتان تحققتا', '3 منافع تحققت', '12 منفعةً تحققت', '100 منفعة تحققت']);
-    expect([1, 2, 3, 12, 100].map((n) => pluralise('ar', ar.benefits.import.kept, n))).toEqual(['قيمة واحدة', 'قيمتان', '3 قيم', '12 قيمةً', '100 قيمة']);
-    expect(pluralise('en', en.benefits.import.apply, 2)).toBe('Import 2 values');
+    expect([1, 2, 3, 12, 100].map((n) => pluralise('ar', ar.benefitPage.import.kept, n))).toEqual(['قيمة واحدة', 'قيمتان', '3 قيم', '12 قيمةً', '100 قيمة']);
+    expect(pluralise('en', en.benefitPage.import.apply, 2)).toBe('Import 2 values');
   });
 });
 
 describe('"Since you last looked"', () => {
   it('says a benefit’s verdict, its title kept in its own direction in Arabic', () => {
-    expect(sinceLineText('en', { kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'realised' })).toBe('Benefit realised: Patients see their results sooner.');
+    expect(sinceLineText('en', { kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'realised' })).toBe('Benefit met: Patients see their results sooner.');
     expect(sinceLineText('ar', { kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'stopped' })).toBe('منفعة أُوقف قياسها: \u2068Patients see their results sooner.\u2069');
   });
 });

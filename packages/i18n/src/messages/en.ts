@@ -24,6 +24,10 @@ import { notHeardEn, privateReviewEn } from './foresightBEn';
 import { portfolioEn } from './portfolioEn';
 import { benefitsEn } from './benefitsEn';
 import { exportPanelEn } from './exportPanelEn';
+import { budgetPageEn } from './budgetPageEn';
+import { benefitPageEn } from './benefitPageEn';
+import { scopePageEn } from './scopePageEn';
+import { stagesViewEn } from './stagesViewEn';
 import { closureEn } from './closureEn';
 import { dayEn } from './dayEn';
 import { allDayEn } from './allDayEn';
@@ -40,6 +44,12 @@ import { conversationEn } from './conversationEn';
 import { conversationRecordsEn } from './conversationRecordsEn';
 import { contractPageEn } from './contractPageEn';
 import { questionEn } from './questionEn';
+import { healthPageEn } from './healthPageEn';
+import { organisationPageEn } from './organisationPageEn';
+import { portfolioPageEn } from './portfolioPageEn';
+import { newProjectPageEn } from './newProjectPageEn';
+import { settingsPageEn } from './settingsPageEn';
+import { signInEn } from './signInEn';
 import { feelEn } from './feelEn';
 
 const plural = (p: Plural): Plural => p;
@@ -133,22 +143,7 @@ export const en = {
     answer: 'Answer',
     other: 'Document',
   },
-  signIn: {
-    title: 'Sign in to Almodeer',
-    body: 'Use your work account.',
-    google: 'Continue with Google',
-    microsoft: 'Continue with Microsoft',
-    notConfigured: '{provider} sign-in isn’t set up on this server yet. Ask your administrator.',
-    devTitle: 'Development sign-in',
-    devBody: 'Development servers only. Sign in as someone from the demo organisation.',
-    devOther: 'Another email address',
-    devOtherHelp: 'A new address gets an account, as a first sign-in with Google or Microsoft would.',
-    devGo: 'Sign in',
-    invited: 'You’ve been invited. Sign in with the email address the invitation was sent to.',
-    failed: 'Sign-in didn’t work. Try again.',
-    cancelled: 'Sign-in was cancelled. Choose an account to continue.',
-    notLinked: 'This email address already has an account here, opened with a different sign-in. Sign in the way you did before.',
-  },
+  signIn: signInEn,
   overview: {
     /** Of their side's work that can't start before something of ours. */
     guestNothingYet: 'Nothing is needed from you yet.',
@@ -447,44 +442,10 @@ export const en = {
   /** The project's details, working days and Deputy's authority, from the project's name and the palette (UX-59). */
   projectSettings: {
     title: 'Project settings',
-    tagline: 'The project’s details, its working days and what Deputy may do.',
     details: 'Details',
-    detailsBody: 'Shown on Today, in the plans and in exports.',
-    pmOnly: 'Only the project manager changes the project’s details.',
-    name: 'Project name',
-    client: 'Client',
-    clientHelp: 'The client’s name on the Team page and in the plans.',
-    noClient: 'No client recorded',
-    start: 'Start',
-    startHelp: 'The plan starts on this day, so changing it reschedules the plan.',
-    contractDate: 'Contract date',
-    contractDateHelp: 'The finish the contract agrees. The milestone with this deadline is shown as the project’s key date.',
-    notSet: 'Not set',
-    code: 'Short code',
-    save: 'Save details',
-    saved: 'Project details saved.',
-    nameNeeded: 'Write the project’s name.',
-    clientNeeded: 'The client needs a name. It can be changed, not removed.',
-    finishBeforeStart: 'The contract date can’t be before the start.',
-    changedElsewhere: 'The project changed somewhere else a moment ago. Check the details shown and save again.',
     workingDays: 'Working days',
     weekdayRange: '{first} to {last}',
-    noHolidays: 'No holidays',
-    holidays: plural({ one: '1 holiday', other: '{count} holidays' }),
-    nextHoliday: 'next on {date}',
-    changeWorkingDays: 'Change working days',
     deputy: 'Deputy’s authority',
-    deputyBody: 'What Deputy may do on this project.',
-    authority: {
-      suggest: 'Suggest only (the default)',
-      act_after_approval: 'Act after your approval',
-      act_on_routine: 'Act on routine work',
-    },
-    suggestBody: 'Deputy reads, drafts and suggests. People on the team approve, send and change things themselves.',
-    template: 'Save as a template',
-    templateBody: 'Offer this project’s outline across the organisation, so a new project can start from it. The project’s managers decide.',
-    templateSave: 'Save as a template',
-    templateFound: 'Owners and admins find it under Organisation → Templates.',
     templateManagersOnly: 'Only the project’s managers save its outline as a template.',
   },
   plan: {
@@ -1701,7 +1662,7 @@ export const en = {
       issue: { open: 'Open', resolved: 'Resolved' },
       dependency: { open: 'Open', met: 'Met', dropped: 'Dropped' },
       lesson: { open: 'Open', applied: 'Applied' },
-      benefit: { planned: 'Planned', realised: 'Realised', not_realised: 'Not realised' },
+      benefit: { planned: 'Planned', realised: 'Met', not_realised: 'Not met' },
     },
     directions: { we_wait: 'We wait on them', they_wait: 'They wait on us' },
     /** The date that matters for each kind, before its date. */
@@ -1967,7 +1928,6 @@ export const en = {
       unattached: plural({ one: 'The contract has 1 not tied to one{clauses}.', other: 'The contract has {count} not tied to one{clauses}.' }),
       unattachedAlone: plural({ one: 'The contract also has 1 criterion not tied to a deliverable{clauses}.', other: 'The contract also has {count} criteria not tied to a deliverable{clauses}.' }),
       clauses: plural({ one: ': clause {clauses}', other: ': clauses {clauses}' }),
-      unattachedTitle: 'In the contract, not tied to a deliverable',
       notLinked: 'Not linked to the plan yet, so its delivery isn’t known here.',
       stepNotKnown: 'not known, because it is not linked to the plan yet',
       checksSentence: plural({ one: '{passed} of 1 check passed.', other: '{passed} of {count} checks passed.' }),
@@ -1979,8 +1939,6 @@ export const en = {
       stepNotYet: 'not yet',
       checksOf: '{passed} of {total} checks passed',
       noChecks: 'No acceptance criteria',
-      /** The contract ties a criterion to it, and no check carries it yet. */
-      criteriaNoCheck: 'Criteria in the contract, no check yet',
       bySilence: 'by silence under the contract',
       acceptedBy: 'by {name}',
       checkStatuses: { not_checked: 'Not checked', passed: 'Passed', failed: 'Failed', not_applicable: 'Not applicable' },
@@ -2451,12 +2409,6 @@ export const en = {
       itemLate: '{name}, {owner}, {date}: late',
       itemWaiting: '{name}, {owner}, {date}: waiting',
     },
-    lifecycle: {
-      title: 'Stage {index} of {total}, with {next} next.',
-      titleLast: 'Stage {index} of {total}, the last.',
-      stage: '{stage}: {state}',
-      stageReadiness: '{stage}: {state}, {readiness}',
-    },
     riskMap: {
       likelihood: 'Likelihood',
       impact: 'Impact',
@@ -2477,6 +2429,15 @@ export const en = {
   },
   money: moneyEn,
   exportPanel: exportPanelEn,
+  budgetPage: budgetPageEn,
+  healthPage: healthPageEn,
+  organisationPage: organisationPageEn,
+  portfolioPage: portfolioPageEn,
+  newProjectPage: newProjectPageEn,
+  settingsPage: settingsPageEn,
+  scopePage: scopePageEn,
+  benefitPage: benefitPageEn,
+  stagesView: stagesViewEn,
   reporting: reportingEn,
   reportFiles: reportFilesEn,
   customReports: customReportsEn,

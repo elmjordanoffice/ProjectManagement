@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { newProjectPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, expectAccessible, heading, presetLook, projectButton, signInAs, trpc, USERS } from './helpers';
@@ -13,7 +14,7 @@ import { closePanel, exactly, openTask, show } from './plan-pages';
  * 17.8, step 3f-a), on Wadi Ghaim refill app as its fixture plays it through the server's routes to
  * Wednesday 10 March 2027, on a database made afresh before they start. Deputy answers from the
  * HAND-WRITTEN fixtures of fixtures/wadi-ghaim-reading.ts; none of it is model output.
- * - The New project sheet's details filled from the contract's reading, each marked with its clause.
+ * - The New project page's details filled from the contract's reading, each marked with its clause.
  * - Plan → Schedule: Build as one block of its planned sprints, items dated by their sprint, the lane of
  *   sprints opening Run → Sprint, the backlog items in no sprint counted; sprint rows on a phone.
  * - "Runs in sprints" on a top-level row's task sheet, and back.
@@ -63,57 +64,49 @@ test.afterAll(async ({ browser }) => {
   await ctx.close();
 });
 
-/** Opens the New project sheet, chooses Mixed and adds the Wadi Ghaim contract, then goes on to the details. */
-async function toDetails(page: Page, ar: boolean) {
+/** Starts a new project from the project's menu with the Wadi Ghaim contract, which leads on to the details once it is read. */
+async function toDetails(page: Page, locale: 'en' | 'ar') {
+  const w = newProjectPageWords(locale);
   await projectButton(page, 'Wadi Ghaim refill app').click();
-  await page.getByRole('menuitem', { name: ar ? 'مشروع جديد' : 'New project' }).click();
-  const sheet = page.getByRole('dialog', { name: ar ? 'مشروع جديد' : 'New project' });
-  await sheet.getByRole('radio', { name: ar ? /^مختلط/ : /^Mixed\./ }).click();
+  await page.getByRole('menuitem', { name: locale === 'ar' ? 'مشروع جديد' : 'New project' }).click();
   const chooser = page.waitForEvent('filechooser');
-  await sheet.getByRole('button', { name: ar ? 'إضافة العقد وملاحقه' : 'Add the contract and its annexes' }).click();
+  await page.getByRole('button', { name: w.contract.choose }).click();
   await (await chooser).setFiles(WADI_CONTRACT_PATH);
-  await expect(sheet.getByText('wadi-ghaim-contract.docx')).toBeVisible();
-  await sheet.getByRole('button', { name: ar ? 'التالي' : 'Next' }).click();
-  return sheet;
+  await expect(page.getByRole('textbox', { name: w.details.name })).toHaveValue('Wadi Ghaim refill app', { timeout: 30_000 });
+  return w;
 }
 
-test('the reading fills the New project sheet’s details from the contract, each marked with its clause, and they stay the person’s to change', async ({ browser }) => {
+test('the reading fills a new project’s details from the contract, each with its clause, and they stay the person’s to change', async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await open(browser, 'layla', '/today');
-  const sheet = await toDetails(page, false);
-  await expect(sheet.getByText('Step 2 of 3', { exact: true })).toBeVisible();
-  await expect(sheet.getByTestId('details-reading')).toContainText('The reading fills these in when it is done. You can type them now and the reading will not change what you typed.');
-  // The sheet learns the reading is done when its request answers, and fills what was left empty.
-  await expect(sheet.getByRole('textbox', { name: 'Name' })).toHaveValue('Wadi Ghaim refill app', { timeout: 30_000 });
-  await expect(sheet.getByText('From the contract, clause 1.1: “for the Wadi Ghaim refill app”')).toBeVisible();
-  await expect(sheet.getByRole('textbox', { name: 'Client' })).toHaveValue('Wadi Ghaim Pharmacies');
-  await expect(sheet.getByText('From the contract, clause 1.1: “Wadi Ghaim Pharmacies ("the Customer")”')).toBeVisible();
-  await expect(sheet.getByRole('textbox', { name: 'Start' })).toHaveValue('3 Jan 2027');
-  await expect(sheet.getByText('From the contract, clause 2.1: “The Agreement starts on 3 January 2027”')).toBeVisible();
-  await expect(sheet.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 Jul 2027');
-  await expect(sheet.getByText('From the contract, clause 3.4: “complete the rollout to every branch by 29 July 2027”')).toBeVisible();
+  await toDetails(page, 'en');
+  await expect(page.getByRole('textbox', { name: 'Client' })).toHaveValue('Wadi Ghaim Pharmacies');
+  await expect(page.getByRole('textbox', { name: 'Start' })).toHaveValue('3 January 2027');
+  await expect(page.getByRole('textbox', { name: 'Contract date' })).toHaveValue('29 July 2027');
   // The short code follows the name; WGR is the fixture's own Wadi Ghaim refill app.
-  await expect(sheet.getByRole('textbox', { name: 'Short code' })).toHaveValue('WGRA');
+  await expect(page.getByRole('textbox', { name: 'Short code' })).toHaveValue('WGRA');
   await expectAccessible(page);
+  // A detail's clause opens the words it was read from.
+  await page.getByRole('button', { name: /^Clause 3\.4/ }).first().click();
+  await expect(page.getByText('complete the rollout to every branch by 29 July 2027')).toBeVisible();
+  await page.keyboard.press('Escape');
 
-  // Changed by the person, a detail is theirs: it no longer reads "From the contract".
-  await sheet.getByRole('textbox', { name: 'Client' }).fill('Wadi Ghaim Pharmacies Co.');
-  await expect(sheet.getByText(/^From the contract, clause 1\.1:\s“Wadi Ghaim Pharmacies/)).toHaveCount(0);
-  await expect(sheet.getByText('From the contract, clause 1.1: “for the Wadi Ghaim refill app”')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Next' }).click();
-  await expect(sheet.getByText('Step 3 of 3', { exact: true })).toBeVisible();
-  await sheet.getByRole('button', { name: 'Create the project' }).click();
-  await expect(page).toHaveURL(/\/plan\/documents$/);
-  await expect(page.getByText('Wadi Ghaim refill app is ready. The contract is being read.')).toBeVisible();
+  // Changed by the person, a detail is theirs: it no longer carries a clause.
+  await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(2);
+  await page.getByRole('textbox', { name: 'Client' }).fill('Wadi Ghaim Pharmacies Co.');
+  await expect(page.getByRole('button', { name: /^Clause 1\.1/ })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Go on to people' }).click();
+  await page.getByRole('button', { name: 'Start the project' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your project is ready' })).toBeVisible();
   const made = (await trpc<{ code: string; startsOn: string | null; finishesOn: string | null; clientName: string | null }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.code === 'WGRA')!;
   expect([made.startsOn, made.finishesOn, made.clientName]).toEqual(['2027-01-03', '2027-07-29', 'Wadi Ghaim Pharmacies Co.']);
   await page.context().close();
 
-  // In Arabic and dark, the same details and marks pass axe.
+  // In Arabic and dark, the same details and clauses pass axe.
   const ar = await open(browser, 'layla', '/today', { look: ['ar', 'dark'] });
-  const arSheet = await toDetails(ar, true);
-  // The quote keeps its own direction, on its own line under the Arabic words.
-  await expect(arSheet.getByText(/^من العقد، البند 2\.1:\s«.?The Agreement starts on 3 January 2027.?»$/)).toBeVisible({ timeout: 30_000 });
+  const w = await toDetails(ar, 'ar');
+  await expect(ar.getByRole('textbox', { name: w.finish })).toHaveValue('29 يوليو 2027');
+  await expect(ar.getByRole('button', { name: /البند\s*3\.4/ }).first()).toBeVisible();
   await expectAccessible(ar);
   await ar.context().close();
 });

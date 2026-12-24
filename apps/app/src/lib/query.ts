@@ -3,6 +3,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
 import superjson from 'superjson';
+import { onChangeEnded } from './heard';
 import { forgetKept } from './kept';
 import { kv } from './kv';
 import { local } from './local';
@@ -28,12 +29,10 @@ export const asksForFile = { saysWhy: true } as const;
 export const queryClient: QueryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {
-      // A change refused because someone changed the record meanwhile reads the pages on screen again.
-      void rereadAfterConflict(queryClient, error);
       if (faultOf(error) === 'unreachable' && !mutation.meta?.saysWhy) unanswered.forEach((tell) => tell(error));
     },
-    // One that is kept reads what needs the person.
-    onSuccess: (_data, _sent, _context, change) => void rereadMatters(queryClient, change.options.mutationKey),
+    // A file that is sent has no name of the server's, and is not heard below.
+    onSuccess: (_data, _sent, _context, change) => void (change.options.mutationKey ? null : rereadMatters(queryClient)),
   }),
   defaultOptions: {
     // A save made offline fails at once and says so. Waiting for the connection, it would spin without a word and then
@@ -51,6 +50,12 @@ export const queryClient: QueryClient = new QueryClient({
     },
   },
 });
+
+/**
+ * Every change a page sends, with a hook or without one. One that is kept reads what needs the person again, and one refused
+ * because someone changed the record meanwhile the pages on screen.
+ */
+onChangeEnded((path, error) => void (error === null ? rereadMatters(queryClient, [path.split('.')]) : rereadAfterConflict(queryClient, error)));
 
 /**
  * The organisation this tab's answers belong to, or null while it holds none of an organisation's

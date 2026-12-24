@@ -29,6 +29,8 @@ export interface LargeThingProps {
   level?: 1 | 2;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
   end?: ReactNode;
+  /** The key `useLanding` finds it by, where a press leads to it. */
+  landing?: string;
 }
 
 /** `Heading`: the name of a part, with the ways on from it at the end of its line, or under it on a phone. */
@@ -177,7 +179,7 @@ export interface ReasonProps {
 /** `Choices`: things to choose one from, each on a card of its own. A date is its own large words. */
 export interface ChoicesProps<Id extends string = string> {
   label: string;
-  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean }[];
+  choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean; /** Over its words, where it is known by how it looks too. */ picture?: ReactNode }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
   /** Side by side, they share the width they stand in. */
@@ -286,6 +288,15 @@ export interface EitherProps<Id extends string = string> {
   onChoose: (id: Id) => void;
 }
 
+/** `Toggle`: something that is on or off and takes effect at once. */
+export interface ToggleProps {
+  label: string;
+  /** What it does, under its name. */
+  note?: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+}
+
 /** `FootBar`: what waits for a decision at a workbench's foot: its words at the reading side, its one action at the far one. */
 export interface FootBarProps {
   children: ReactNode;
@@ -299,6 +310,8 @@ export interface FootBarProps {
 /** `Field`: its label over it, help or what is wrong under it. An error keeps what was typed. */
 export interface FieldProps {
   label: string;
+  /** Beside its label, pressed by itself: the clause that its value stands in. */
+  beside?: ReactNode;
   value: string;
   onChange: (value: string) => void;
   onSubmit?: () => void;
@@ -315,10 +328,12 @@ export interface FieldProps {
   focused?: boolean;
   /** The person has left it: what they typed can be judged now. */
   onLeave?: () => void;
+  /** One line that wraps where it is longer than the field is wide, and is still left with Enter. */
+  grows?: boolean;
 }
 
 /** `DayField`: a day typed as a person writes it and read by code. What was read is said in words under it. */
-export type DayFieldProps = Pick<FieldProps, 'label' | 'value' | 'onChange' | 'help' | 'error'>;
+export type DayFieldProps = Pick<FieldProps, 'label' | 'beside' | 'value' | 'onChange' | 'help' | 'error'>;
 
 /** `PickField`: one of many, where `Answers` and `Choices` have no room for all of them. */
 export interface PickFieldProps<Id extends string = string> {
@@ -426,7 +441,8 @@ export interface RowProps {
 
 /** `DatedRow`: the date first, in a column of its own, then the thing, then whose it is. */
 export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'> {
-  when: Due;
+  /** Null where it should have a date and has none, which the column says. */
+  when: Due | null;
   /** The project's day: a date in another year says its year. */
   today: Day;
   /** The column is wide enough for two dates, or a date with its year, because one of this list's rows has one. */

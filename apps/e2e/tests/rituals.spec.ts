@@ -67,14 +67,24 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
   await expect(main.getByRole('listitem').filter({ hasText: /added\s3\sMarch/ })).toHaveCount(1);
   await yousef.context().close();
 
-  // Report → Health: each release against its milestone, and done per sprint, which the forecast rests on.
+  // Project health: each release against its milestone, and the done per sprint its date rests on.
   const layla = await open(browser, 'layla', '/report/health');
+  await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
+  const releases = layla.getByRole('list', { name: 'Each release' }).getByRole('listitem');
+  await expect(releases).toHaveCount(2);
+  await expect(releases.nth(0)).toContainText(/22\s+April,\s+in\s+time/);
+  await expect(releases.nth(0)).toContainText(/60\s+of\s+96\s+points\s+done/);
+  await expect(releases.nth(0)).toContainText(/Planned\s+for\s+8\s+April/);
+  await expect(releases.nth(1)).toContainText(/3\s+June,\s+in\s+time/);
+  const finish = layla.getByTestId('health-finish');
+  await expect(finish).toContainText(/Release\s+1\s+is\s+likely\s+done\s+by\s+22\s+April,\s+at\s+the\s+average\s+of\s+the\s+last\s+three\s+sprints:\s+16\s+points/);
+  await expect(finish).toContainText(/15\s+July/);
+  // Done per sprint and the release's own drawing, with how its forecast is worked out in plain words, stand on Backlog and on the release.
+  await layla.goto('/plan/backlog?view=releases');
   await expect(layla.getByTestId('velocity-title')).toHaveText('The last three sprints finished 13, 18 and 17 points: 16 on average.');
+  await layla.goto('/plan/backlog/releases/1');
   await expect(layla.getByTestId('release-1-title')).toHaveText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
-  await expect(layla.getByTestId('release-2-title')).toHaveText('Release 2 is likely done by 3 June 2027 at the pace so far, before its due date, 1 July 2027.');
   await expect(layla.getByText('60 of 96 points are done. It was planned for 8 April 2027.')).toBeVisible();
-  await expect(layla.getByTestId('health-forecast')).toContainText('15 July 2027');
-  // How the forecast is worked out, in plain words.
   await layla.getByTestId('release-1').getByRole('button', { name: 'How this forecast is worked out' }).click();
   await expect(layla.getByRole('dialog').getByText('Done per sprint: 16 points.')).toBeVisible();
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
@@ -294,7 +304,7 @@ for (const locale of ['en', 'ar'] as const) {
         { who: 'yousef', at: '/run/sprint?view=standup', ready: (p) => expect(p.getByRole('heading', { name: sprintPageWords(locale, '2027-03-10').standup.answers })).toBeVisible() },
         { who: 'yousef', at: '/run/sprint/3/review', ready: (p) => expect(p.getByTestId('review-held')).toBeVisible() },
         { who: 'yousef', at: '/run/sprint/3/retrospective', ready: (p) => expect(p.getByTestId('retro-try')).toBeVisible() },
-        { who: 'layla', at: '/report/health', ready: (p) => expect(p.getByTestId('velocity-title')).toBeVisible() },
+        { who: 'layla', at: '/report/health?ring=schedule', ready: (p) => expect(p.getByTestId('health-releases')).toBeVisible() },
       ];
       for (const shown of pages) {
         const page = await open(browser, shown.who, shown.at, { locale, appearance });

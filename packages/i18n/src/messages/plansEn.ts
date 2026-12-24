@@ -40,44 +40,9 @@ export const plansEn = {
   stagesPage: {
     title: 'Stages',
     intro: 'The management stage, and what a strong project manager has ready at each one.',
-    /** A stage's readiness beside it on the lifecycle track. */
-    readyCount: '{ready} of {total} ready',
-    now: 'Now',
-    /** A stage behind the current one: the project moved on from it, whatever was ready in it. */
-    done: 'Passed',
-    ahead: 'Ahead',
-    /** Keeping on course, the band beneath the stages it runs alongside, when it is chosen. */
-    band: 'Runs alongside Planning and Delivering.',
-    readyTitle: 'What a strong project manager has ready',
-    readyNote: 'Almodeer checks the items it can see in the project; the project manager confirms the rest.',
     /** The stage a manager set, wherever it is stated: never as a fact about the work (E167). `managementStage` words it. */
     stated: 'Management stage: {stage}',
     statedWithReadiness: 'Management stage: {stage}. {ready} of {total} readiness items are ready.',
-    statuses: { ready: 'Ready', missing: 'Not yet', not_applicable: 'Doesn’t apply' },
-    auto: 'Checked by Almodeer',
-    manual: 'Confirmed by the project manager',
-    markReady: 'Mark ready',
-    markNotApplicable: 'Mark as not applying',
-    clearMark: 'Clear the mark',
-    markReadyTitle: 'Mark as ready',
-    notApplicableTitle: 'Mark as not applying',
-    noteLabel: 'Note',
-    noteHelpReady: 'Say what shows it’s done.',
-    noteHelpNotApplicable: 'Say why it doesn’t apply to this project.',
-    markedBy: 'Marked by {name} on {date}',
-    itemActions: 'Actions for {item}',
-    moveTo: 'Move to {stage}',
-    moveTitle: 'Move the project to {stage}',
-    moveBody: 'The stage changes for everyone on the project.',
-    moveMissing: plural({ one: '1 item for {stage} isn’t ready yet.', other: '{count} items for {stage} aren’t ready yet.' }),
-    moved: 'The management stage is now {stage}.',
-    /** The current stage, once fully ready, offers the move on in its own header (UX-25). */
-    stageReady: '{stage} is ready.',
-    stageReadyOther: '{stage} is ready. The project manager moves the project on.',
-    readyCountFor: '{stage}: {ready} of {total} ready',
-    listLabel: 'What should be ready for {stage}',
-    /** Each item not yet ready links to the page that clears it. */
-    clear: { plan: 'Open {plan}', facts: 'Review the facts', issues: 'Settle the issues', team: 'Name the sponsor', documents: 'Open the documents', rehearsal: 'Open the rehearsal room' },
   },
   planKinds: {
     charter: 'Charter',
@@ -521,7 +486,7 @@ export const plansEn = {
     reading_not_done: 'The documents haven’t been read yet.',
     facts_waiting: plural({ one: '1 fact is waiting for your review.', other: '{count} facts are waiting for your review.' }),
     facts_reviewed: plural({ one: '1 fact reviewed.', other: '{count} facts reviewed.' }),
-    plan_not_approved: 'Waiting for {plan} to be approved.',
+    plan_not_approved: '{plan} isn’t approved yet.',
     purpose_missing: 'The approved charter has no purpose.',
     purpose_stated: 'Stated in the approved charter.',
     sponsor_missing: 'No one on the team is the sponsor.',
@@ -529,7 +494,7 @@ export const plansEn = {
     issues_settled: 'Every issue and question is settled.',
     email_sent: 'Raised in the first email to the client.',
     /** The scope statement is still a draft, and its deliverables lack criteria: both are said. */
-    scope_draft_without_acceptance: plural({ one: '1 deliverable has no acceptance criteria, and {plan} is not approved yet.', other: '{count} deliverables have no acceptance criteria, and {plan} is not approved yet.' }),
+    scope_draft_without_acceptance: plural({ one: '1 deliverable has no acceptance criteria, and {plan} isn’t approved yet.', other: '{count} deliverables have no acceptance criteria, and {plan} isn’t approved yet.' }),
     deliverables_without_acceptance: plural({ one: '1 deliverable has no acceptance criteria.', other: '{count} deliverables have no acceptance criteria.' }),
     acceptance_complete: 'Every deliverable in the approved scope has acceptance criteria.',
     milestones_late: plural({ one: '1 milestone is planned after the contract’s date.', other: '{count} milestones are planned after the contract’s date.' }),

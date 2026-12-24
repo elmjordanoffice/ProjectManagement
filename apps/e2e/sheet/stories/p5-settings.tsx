@@ -1,0 +1,68 @@
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import YoursRoute from '../../../app/app/(app)/settings/index';
+import ProjectRoute from '../../../app/app/(app)/settings/project';
+import { Brief } from '@/kit';
+import { Vibration } from '@/settings/Vibration';
+import recorded from '../answers/p5-settings.json';
+import { Refused, served, type Answers } from '../served';
+import type { Stories } from '../story';
+
+/** Settings, a person's own and a project's, as the demo's project manager and its technical lead read them on 10 March 2027, and in the states they can be in. */
+
+type Project = AppRouterOutputs['projects']['get'];
+type Plan = AppRouterOutputs['plan']['get'];
+type Approach = AppRouterOutputs['approach']['get'];
+type Preview = AppRouterOutputs['approach']['conversion'];
+
+const { qamar, wadi, reader } = recorded as unknown as Record<'qamar' | 'wadi' | 'reader', Answers>;
+const project = qamar['projects.get'] as Project;
+const plan = qamar['plan.get'] as Plan;
+const approach = qamar['approach.get'] as Approach;
+const conversion = qamar['approach.conversion'] as Preview;
+
+/** Moving to Mixed asks which phases run in sprints first. */
+const previewed = (input: unknown): Preview => ((input as { to: string; phases?: string[] }).to === 'mixed' && !(input as { phases?: string[] }).phases?.length ? { ...conversion, to: 'mixed', groups: [], sprintsAdded: [], rowsChanged: 0, candidates: plan.tasks.slice(0, 3).map(({ id, name, start, finish }) => ({ id, name, start, finish })) } : conversion);
+
+const page = (more: Answers = {}, who: Answers = { ...qamar, 'approach.conversion': previewed }) => served({ at: '/settings/project', answers: { ...who, ...more } }, ProjectRoute);
+const quote = 'The Supplier shall deliver the portal in fortnightly increments, each shown to the Client’s representative.';
+const cited = {
+  passageId: 'p1',
+  documentId: 'd1',
+  documentTitle: 'Main contract',
+  documentKind: 'contract' as const,
+  language: 'en' as const,
+  clauseRef: '3.4',
+  heading: 'Delivery',
+  page: 6,
+  passageText: `3.4 ${quote} The dates in Annex B stand.`,
+  quote,
+  start: 4,
+  end: 4 + quote.length,
+};
+const asks: Approach = { ...approach, asks: true, conversions: [], can: { ...approach.can, convert: false } };
+const holidays = ['2027-02-22', '2027-03-28', '2027-03-29', '2027-03-30', '2027-03-31', '2027-04-01', '2027-09-23'];
+
+const stories: Stories = {
+  yours: served({ at: '/settings', answers: qamar }, YoursRoute),
+  // What only the apps show, by itself.
+  'yours-phone': served({ at: '/settings', answers: qamar }, () => <Brief top={<Vibration />} />),
+  project: page(),
+  holidays: page({ 'plan.get': { ...plan, calendar: { ...plan.calendar, holidays } } }),
+  agreed: page({ 'projects.get': { ...project, finishesOn: '2027-09-14', agreedFinish: { decisionId: 'd1', agreedOn: '2027-03-08', contract: { on: '2027-08-31', source: 'Clause 4.4' } } }, 'plan.get': { ...plan, tasks: plan.tasks.map((t) => (t.deadline === project.finishesOn ? { ...t, deadline: '2027-09-14' } : t)) } }),
+  undated: page({ 'projects.get': { ...project, clientName: null, startsOn: null, finishesOn: null } }),
+  over: page({ 'projects.get': { ...project, keyDate: { done: true, doneOn: '2027-03-04' } } }),
+  sprints: page({}, wadi),
+  reader: page({}, reader),
+  asks: page({
+    'approach.get': {
+      ...asks,
+      deputy: true,
+      suggestion: { pending: false, latest: { state: 'suggested', choice: 'mixed', kept: 2, dropped: 1, handWritten: false, outcome: null, sentences: [{ text: 'The contract sets fixed dates for five milestones.', texts: { en: 'The contract sets fixed dates for five milestones.', ar: 'يحدد العقد مواعيد ثابتة لخمسة معالم.' }, quotes: [{ ...cited, clauseRef: '4.4' }] }, { text: 'It also asks for the portal in short increments.', texts: { en: 'It also asks for the portal in short increments.', ar: 'ويطلب كذلك تسليم البوابة على دفعات قصيرة.' }, quotes: [cited] }] } },
+    },
+  }),
+  passages: page({ 'approach.get': { ...asks, suggestion: { pending: false, latest: null }, passages: [{ ...cited, words: [] }] } }),
+  taken: page({ 'projects.updateDetails': new Refused('BAD_REQUEST'), 'plan.setCalendar': new Refused('BAD_REQUEST') }),
+  loading: page({ 'projects.get': undefined }),
+  failed: page({ 'projects.get': new Refused('INTERNAL_SERVER_ERROR') }),
+};
+export default stories;

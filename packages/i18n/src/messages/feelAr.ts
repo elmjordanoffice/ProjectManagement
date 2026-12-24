@@ -7,9 +7,6 @@ const plural = (p: Plural): Plural => p;
 export const feelAr: typeof feelEn = {
   signOutOwed: 'لا يوجد اتصال. أُزيلت الصفحات المحفوظة على هذا الجهاز، ويكتمل تسجيل الخروج عند عودة الاتصال.',
   saving: 'يُحفظ الآن',
-  vibration: 'الاهتزاز',
-  vibrationBody: 'يهتز الهاتف اهتزازًا خفيفًا عند إفلات موعد بعد نقله، وعند تسجيل موافقة أو قبول، وعند إنجاز مَعلَم، وعند رفض تغيير. يُحفظ الاختيار في حسابك.',
-  vibrationSwitch: 'الاهتزاز في هذه اللحظات',
   undone: 'تم التراجع: {words}',
   redone: 'أُعيد: {words}',
   lastChangeOn: 'آخر تغيير كان في «{page}».',

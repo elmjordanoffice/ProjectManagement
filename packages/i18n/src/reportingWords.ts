@@ -6,12 +6,11 @@
  * result as it is (the types below are the parts the words read); nothing here computes a figure.
  * In an Arabic sentence, names, clauses and other words written in English keep their own direction.
  */
-import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale, type Plural } from './format';
+import { formatAmountMinor, formatDate, formatNumber, interpolate, intlTag, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { nameList } from './registerWords';
-import { contractDateText, deliveredText, dueDayText, expectedText, finishedInFull, missedCountText, type DeliveredForWords } from './finishWords';
-import { agileCheckReason, type AgileCheckForWords } from './agileWords';
+import { deliveredText, dueDayText, expectedText, finishedInFull, type DeliveredForWords } from './finishWords';
 
 const all = (locale: Locale) => (locale === 'ar' ? ar : en);
 const words = (locale: Locale) => all(locale).reporting;
@@ -62,8 +61,6 @@ function dueText(locale: Locale, date: string, source: string | null, form: 'wit
   const d = words(locale).due;
   return source ? interpolate(d[form], { date: longDate(locale, date), source: contractSource(locale, source) }) : interpolate(d.plain, { date: longDate(locale, date) });
 }
-
-const lowerFirst = (locale: Locale, text: string) => (locale === 'en' ? text.charAt(0).toLowerCase() + text.slice(1) : text);
 
 const nextDay = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
@@ -526,167 +523,10 @@ export function ringStateLines(locale: Locale, ring: { attention: number; noData
   return ringStateParts(locale, ring).map((part) => part.replace(/(\d)\s+/g, '$1\u00a0'));
 }
 
-/** What would feed a ring with no data, for the managers: "Confirm the risk register to see this." */
-export function ringFeed(locale: Locale, feed: keyof typeof en.reporting.rings.feeds): string {
-  return words(locale).rings.feeds[feed];
-}
-
 /** Report's "Show more" line for Health: "2 of 7 rings need attention." */
 export function ringsShowMore(locale: Locale, needingAttention: number): string {
   const w = words(locale).rings;
   return needingAttention === 0 ? w.noneNeedAttention : pluralise(locale, w.showMore, needingAttention);
-}
-
-/** The parts of a ring's check its reason reads (packages/domain `RingCheck`): step 3c's checks and those of work in sprints. */
-export interface RingCheckForWords {
-  key: keyof typeof en.reporting.rings.checks | AgileCheckForWords['key'];
-  state: 'fine' | 'attention' | 'late' | 'no_data';
-  count: number;
-  items: readonly {
-    name: string;
-    date?: string | null;
-    source?: string | null;
-    other?: { date: string; source: string | null } | null;
-    expected?: string | null;
-    late?: true;
-    owners?: readonly { name: string; confidence: 'sure' | 'likely' | 'at_risk' | 'will_miss'; on: string }[];
-    waitingFor?: { name: string; since: string } | null;
-    reasons?: readonly string[];
-    gap?: 'none' | 'two';
-    issue?: 'no_owner' | 'past_review';
-    lacks?: readonly ('owner' | 'response' | 'review_date' | 'review' | 'retrospective')[];
-    amountMinor?: bigint;
-    likely?: string | null;
-    due?: string | null;
-    count?: number;
-    limit?: number;
-    number?: number;
-  }[];
-}
-
-type CheckItem = RingCheckForWords['items'][number];
-type StepCheckKey = keyof typeof en.reporting.rings.checks;
-/** The checks whose reason lists the items it counts; the others say it in one sentence. */
-type ListedCheck = Exclude<StepCheckKey, 'finish_after_contract' | 'forecast_over' | 'engagement_gaps' | 'over_capacity'>;
-const isAgileCheck = (check: RingCheckForWords): check is RingCheckForWords & { key: AgileCheckForWords['key'] } => check.key in en.agile.rings.checks;
-
-/** A due date of a check, with both dates while the contract gives two: "due 7 March 2027 (Annex B, M2)". */
-const contractDueText = (locale: Locale, i: CheckItem) => contractDateText(locale, { due: i.date!, source: i.source ?? null, other: i.other ?? null }, { sources: true });
-
-/** How many pieces are late and how many at risk, counted apart as on every page: "1 commitment owed to the client late, and 2 at risk". */
-function lateAndAtRisk(locale: Locale, w: { heading: Plural; late: Plural; lateAndAtRisk: Plural }, items: RingCheckForWords['items']): string {
-  const late = items.filter((i) => i.late).length;
-  const atRisk = items.length - late;
-  if (late === 0) return pluralise(locale, w.heading, atRisk);
-  const first = pluralise(locale, w.late, late);
-  return atRisk === 0 ? first : pluralise(locale, w.lateAndAtRisk, atRisk, { late: first });
-}
-
-/** One item of a check, in the words of its reason. */
-function checkItem(locale: Locale, key: ListedCheck, i: CheckItem, money: { currency: string; digits: number }): string {
-  const c = words(locale).rings.checks;
-  // A name typed as a sentence loses its full stop inside the line; the record keeps it as typed.
-  const name = own(locale, i.name.trim().replace(/(?<![.])[.。]$/u, ''));
-  const date = i.date ? longDate(locale, i.date) : '';
-  switch (key) {
-    case 'decisions_late':
-      return i.waitingFor
-        ? interpolate(c.decisions_late.waiting, { name, date, who: own(locale, i.waitingFor.name), since: longDate(locale, i.waitingFor.since) })
-        : interpolate(c.decisions_late.item, { name, date });
-    case 'requests_late':
-      return interpolate(c.requests_late.item, { name, date });
-    case 'dates_missed':
-      return interpolate(c.dates_missed.item, { name, due: contractDueText(locale, i) });
-    case 'dates_expected_missed':
-      return interpolate(c.dates_expected_missed.item, { name, expected: expectedText(locale, { restToPlan: i.expected!, atPace: null })!, due: contractDueText(locale, i) });
-    case 'critical_at_risk': {
-      const owners = i.owners ?? [];
-      const due = i.late ? contractDueText(locale, i) : '';
-      if (owners.length === 0) return interpolate(c.critical_at_risk.past, { name, due });
-      const worst = owners.some((o) => o.confidence === 'will_miss') ? 'will_miss' : 'at_risk';
-      const saying = owners.filter((o) => o.confidence === worst);
-      const on = saying.map((o) => o.on).sort().at(-1)!;
-      return interpolate(c.critical_at_risk[i.late ? (`past_${worst}` as const) : worst], { name, due, owners: nameList(locale, saying.map((o) => o.name)), date: longDate(locale, on) });
-    }
-    case 'dependencies_late':
-      return interpolate(c.dependencies_late.item, { name, date });
-    case 'duties_late':
-      return interpolate(c.duties_late.item, {
-        name,
-        due: i.source ? interpolate(words(locale).due.clause, { date, clause: own(locale, i.source) }) : dueText(locale, i.date!, null),
-      });
-    case 'lines_over':
-      return interpolate(c.lines_over.item, { name, amount: moneyText(locale, i.amountMinor ?? 0n, money) });
-    case 'acceptances_unbilled':
-      return interpolate(c.acceptances_unbilled.item, { name, date });
-    case 'payments_overdue':
-      return interpolate(c.payments_overdue.item, { name, date, amount: moneyText(locale, i.amountMinor ?? 0n, money) });
-    case 'reports_late':
-      return interpolate(c.reports_late.item, { name, date });
-    case 'owed_to_client_at_risk': {
-      const why = (i.reasons ?? []).map((r) => lowerFirst(locale, (all(locale).riskReasons as Record<string, string>)[r] ?? r)).join(locale === 'ar' ? '، ' : '; ');
-      return interpolate(c.owed_to_client_at_risk.item, { name, why });
-    }
-    case 'accountability':
-      return interpolate(i.gap === 'two' ? c.accountability.two : c.accountability.none, { name });
-    case 'risks_incomplete':
-      return interpolate(c.risks_incomplete.item, {
-        name,
-        lacks: (i.lacks ?? [])
-          .filter((l): l is keyof typeof c.risks_incomplete.lacks => l in c.risks_incomplete.lacks)
-          .map((l) => c.risks_incomplete.lacks[l])
-          .join(c.risks_incomplete.lacksJoin),
-      });
-    case 'risks_past_review':
-      return interpolate(c.risks_past_review.item, { name, date });
-    case 'assumptions_unverified':
-      return i.date ? interpolate(c.assumptions_unverified.item, { name, date }) : interpolate(c.assumptions_unverified.none, { name });
-    case 'issues':
-      return i.issue === 'past_review' ? interpolate(c.issues.pastReview, { name, date }) : interpolate(c.issues.noOwner, { name });
-    case 'parties_quiet':
-      return i.date ? interpolate(c.parties_quiet.item, { name, date }) : interpolate(c.parties_quiet.never, { name });
-    case 'changes_unsent':
-    case 'no_criteria':
-    case 'checks_not_passed':
-    case 'parties_unreached':
-    case 'unassigned':
-      return interpolate(c[key].item, { name });
-  }
-}
-
-/**
- * A check's reason: what it counts, then the items it names, each of which opens its record.
- * "1 contract date missed: Solution design accepted, due 7 March 2027 (Annex B, M2)." Null for a
- * check that is fine or has no data.
- */
-export function checkReason(locale: Locale, check: RingCheckForWords, money: { currency: string; digits: number }): { heading: string; items: string[]; line: string } | null {
-  if (check.state === 'fine' || check.state === 'no_data') return null;
-  if (isAgileCheck(check)) return agileCheckReason(locale, check);
-  const w = words(locale).rings;
-  const c = w.checks;
-  // Sentences that count without listing: the forecast, the budget, and the counts of people.
-  if (check.key === 'finish_after_contract') {
-    const i = check.items[0]!;
-    const line = i.expected ? interpolate(c.finish_after_contract.likely, { likely: longDate(locale, i.expected), contract: longDate(locale, i.date!) }) : c.finish_after_contract.tooSlow;
-    return { heading: line, items: [], line };
-  }
-  if (check.key === 'forecast_over') {
-    const line = interpolate(c.forecast_over.sentence, { amount: moneyText(locale, check.items[0]?.amountMinor ?? 0n, money) });
-    return { heading: line, items: [], line };
-  }
-  if (check.key === 'engagement_gaps' || check.key === 'over_capacity') {
-    const line = pluralise(locale, c[check.key].sentence, check.count);
-    return { heading: line, items: [], line };
-  }
-  const key = check.key as ListedCheck;
-  const heading =
-    key === 'dates_missed' || key === 'dates_expected_missed'
-      ? missedCountText(locale, key === 'dates_missed' ? 'missed' : 'expected', check.count)
-      : key === 'critical_at_risk' || key === 'owed_to_client_at_risk'
-        ? lateAndAtRisk(locale, c[key], check.items)
-        : pluralise(locale, (c[key] as { heading: Plural }).heading, check.count);
-  const items = check.items.map((i) => checkItem(locale, key, i, money));
-  return { heading, items, line: interpolate(w.line, { heading, items: items.join(w.itemJoin) }) };
 }
 
 // ---------------------------------------------------------------------------------------------

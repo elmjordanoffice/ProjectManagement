@@ -551,6 +551,10 @@ describe('readiness', () => {
     const r = await api('omar').readiness.get.query({ projectId: P });
     if (!r.visible) throw new Error('hidden');
     expect(r).toMatchObject({ stage: 'initiating', canMark: false, canMove: false });
+    // The stage is a manager's word, so the tasks that have started are counted beside it.
+    const started = await owner.query<{ n: number }>("select count(*)::int as n from plan_task t where t.project_id = $1 and t.status <> 'not_started' and t.duration > 0 and not exists (select 1 from plan_task c where c.parent_id = t.id)", [P]);
+    expect(r.begun).toBe(started.rows[0]!.n);
+    expect(r.begun).toBeGreaterThan(0);
     const initiating = r.lists.find((l) => l.stage === 'initiating')!.items;
     expect(initiating.map((i) => [i.key, i.status, i.reason])).toEqual([
       ['contractUnderstood', 'ready', 'facts_reviewed'],

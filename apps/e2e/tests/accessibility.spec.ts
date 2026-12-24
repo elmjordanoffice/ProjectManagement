@@ -12,6 +12,7 @@ import {
   confirmFacts,
   confirmRegisters,
   decidedIssue,
+  drawn,
   ensureReading,
   expectAccessible as check,
   expectPage,
@@ -43,8 +44,10 @@ async function settled(target: Locator) {
 }
 
 /** Automated accessibility checks (WCAG 2.2 AA rules in axe) on every screen, in both languages and appearances. */
+/** Scope and quality's own heading is how its deliverables stand, which the journeys before these move. */
+const DELIVERED = { en: /acceptance criteria$|^\w+ deliverables? /i, ar: /معايير قبول$|مُخرَج/ };
 /** `page` is the name of a page that is headed by its large thing, which changes with the project. */
-const SCREENS: ({ path: string } & ({ title: { en: string; ar: string }; page?: undefined } | { page: { en: string; ar: string }; title?: undefined }))[] = [
+const SCREENS: ({ path: string } & ({ title: { en: string | RegExp; ar: string | RegExp }; page?: undefined } | { page: { en: string; ar: string }; title?: undefined }))[] = [
   // Each space's home, with its sentence as the title of its visual (docs/spaces-and-registers.md section 3.2).
   { path: '/plan', title: { en: 'Plan', ar: 'الخطة' } },
   { path: '/run', page: { en: 'Run', ar: 'التنفيذ' } },
@@ -55,7 +58,7 @@ const SCREENS: ({ path: string } & ({ title: { en: string; ar: string }; page?: 
   { path: '/run/tasks?view=workload', title: { en: 'Tasks', ar: 'المهام' } },
   { path: '/today', page: { en: 'Today', ar: 'اليوم' } },
   { path: '/today/brief/call', page: { en: 'Brief for the call', ar: 'إحاطة المكالمة' } },
-  { path: '/report/stages', title: { en: 'Stages', ar: 'المراحل' } },
+  { path: '/report/stages', page: { en: 'Stages', ar: 'المراحل' } },
   { path: '/run/commitments', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=list', title: { en: 'Commitments', ar: 'الالتزامات' } },
   { path: '/run/commitments?view=people', title: { en: 'Commitments', ar: 'الالتزامات' } },
@@ -64,8 +67,8 @@ const SCREENS: ({ path: string } & ({ title: { en: string; ar: string }; page?: 
   // The register pages and their views (docs/spaces-and-registers.md section 3.3).
   { path: '/plan/team?view=responsibilities', page: { en: 'Team and roles', ar: 'الفريق والأدوار' } },
   { path: '/plan/team/table', title: { en: 'Responsibilities', ar: 'المسؤوليات' } },
-  { path: '/plan/scope', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
-  { path: '/plan/scope?view=benefits', title: { en: 'Scope and quality', ar: 'النطاق والجودة' } },
+  { path: '/plan/scope', title: DELIVERED },
+  { path: '/plan/scope?view=benefits', title: { en: /^(Benefits are measured after go-\u2060?live|No benefits yet)$/, ar: /^(تُقاس المنافع بعد التشغيل|لا منافع بعد)$/ } },
   { path: '/plan/stakeholders', page: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
   { path: '/plan/stakeholders/table?view=messages', title: { en: 'Stakeholders', ar: 'أصحاب المصلحة' } },
@@ -87,7 +90,7 @@ const SCREENS: ({ path: string } & ({ title: { en: string; ar: string }; page?: 
   { path: '/plan/plans/stakeholders', title: { en: 'Stakeholder register', ar: 'سجل أصحاب المصلحة' } },
   { path: '/plan/plans/kickoff', title: { en: 'Kickoff drafts', ar: 'مسودات الانطلاق' } },
   { path: '/settings', title: { en: 'Settings', ar: 'الإعدادات' } },
-  { path: '/settings/project', title: { en: 'Project settings', ar: 'إعدادات المشروع' } },
+  { path: '/settings/project', title: { en: 'Settings', ar: 'الإعدادات' } },
 ];
 
 const SDD = 'Write the solution design document';
@@ -316,10 +319,12 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
         await page.keyboard.press('Escape');
         await page.goto('/report/stages');
-        const itemActions = locale === 'en' ? /^Actions for / : /^إجراءات البند: /;
-        await page.getByRole('button', { name: itemActions }).first().click();
-        await expect(page.getByRole('dialog', { name: itemActions })).toBeVisible();
-        await expect(page.getByRole('menu', { name: itemActions })).toBeVisible();
+        // What a manager says of a check: the two answers, then the words that go with one.
+        const { mark, ready, shows } = MESSAGES[locale].stagesView;
+        await page.getByRole('link', { name: new RegExp(`^${MESSAGES[locale].stages.monitoring}`) }).click();
+        await page.getByRole('button', { name: new RegExp(`^${mark}`) }).first().click();
+        await page.getByRole('button', { name: ready, exact: true }).click();
+        await expect(page.getByRole('textbox', { name: shows })).toBeFocused();
         await check(page);
       });
 
@@ -694,7 +699,7 @@ for (const locale of ['en', 'ar'] as const) {
         await settled(page.getByRole('dialog'));
         await check(page);
         await page.goto('/report/stages');
-        await expect(heading(page, locale === 'en' ? 'Stages' : 'المراحل')).toBeVisible();
+        await expectPage(page, locale === 'en' ? 'Stages' : 'المراحل');
         await check(page);
       });
 
@@ -849,10 +854,13 @@ for (const locale of ['en', 'ar'] as const) {
  * money journeys (money.spec.ts) run before these and leave three requests; on their own, these
  * record the one request they open.
  */
-const MONEY_SCREENS: { path: string; title: (m: typeof en) => string }[] = [
+const MONEY_SCREENS: { path: string; title: (m: typeof en) => string | RegExp }[] = [
   { path: '/plan/budget', title: (m) => m.money.budget.title },
-  { path: '/plan/budget?view=costs', title: (m) => m.money.budget.title },
-  { path: '/plan/scope', title: (m) => m.money.nav.scope },
+  { path: '/plan/budget?view=forecast', title: (m) => m.budgetPage.tiles.final },
+  { path: '/plan/budget?view=costs', title: (m) => m.budgetPage.costs.title },
+  { path: '/plan/budget?view=table', title: (m) => (m === ar ? 'سبعة بنود' : 'Seven lines') },
+  { path: '/plan/scope', title: (m) => (m === ar ? DELIVERED.ar : DELIVERED.en) },
+  { path: '/plan/scope?view=changes', title: (m) => (m === ar ? /طلب|تغيير/ : /request|change/i) },
   { path: '/plan/decisions', title: (m) => m.money.nav.decisionLog },
   { path: '/run/decisions', title: (m) => m.money.decisions.runTitle },
   { path: '/run/decisions?view=lookback', title: (m) => m.money.decisions.runTitle },
@@ -871,7 +879,8 @@ for (const locale of ['en', 'ar'] as const) {
       for (const s of MONEY_SCREENS) {
         test(s.path, async ({ page }) => {
           await signInAs(page, USERS.layla.email, s.path);
-          await expectPage(page, s.title(m));
+          const title = s.title(m);
+          await (typeof title === 'string' ? expectPage(page, title) : expect(heading(page, title)).toBeVisible());
           await check(page);
         });
       }
@@ -883,7 +892,7 @@ for (const locale of ['en', 'ar'] as const) {
         const chooser = page.waitForEvent('filechooser');
         await sheet.getByRole('button', { name: m.money.budget.chooseFile, exact: true }).click();
         await (await chooser).setFiles(FINANCE);
-        await expect(sheet.getByRole('radiogroup', { name: m.money.budget.giveLine })).toBeVisible();
+        await expect(sheet.getByRole('button', { name: new RegExp(`${m.money.budget.giveLine}$`) })).toBeVisible();
         await check(page);
       });
 
@@ -897,9 +906,9 @@ for (const locale of ['en', 'ar'] as const) {
         }
         const shown = log.log.find((r) => r.status === 'signed') ?? log.log[0]!;
         await page.goto(`/plan/scope/changes/${shown.id}`);
-        // A change request is titled with its request, and its number and state sit above it.
-        await expect(heading(page, shown.request.length <= 160 ? shown.request : shown.label)).toBeVisible();
-        await expect(page.getByText(shown.label).first()).toBeVisible();
+        // Its page is named by its number, and headed by the request in its own words.
+        await expect(page.getByText(interpolate(m.scopePage.change.name, { label: shown.label })).first()).toBeVisible();
+        await expect(heading(page, drawn(shown.request))).toBeVisible();
         await check(page);
       });
 
@@ -1017,11 +1026,12 @@ for (const locale of ['en', 'ar'] as const) {
       test.beforeEach(async ({ page }) => presetLook(page, locale, appearance));
       const m = MESSAGES[locale];
 
-      test('the forecast’s chances and the outside view on Report → Health, and the chances on Report’s home', async ({ page }) => {
+      test('the forecast’s chances and past projects on Project health, and the chances on Report’s home', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/report/health');
-        await expect(heading(page, m.sponsor.report.pages.health)).toBeVisible();
-        await expect(page.getByTestId('health-forecast-chances')).toBeVisible();
-        await expect(page.getByTestId('health-outside')).toBeVisible();
+        await expectPage(page, m.sponsor.report.pages.health);
+        await check(page);
+        await page.goto('/report/health?ring=schedule');
+        await expect(page.getByTestId('health-early')).toBeVisible();
         await check(page);
         await page.goto('/report');
         await expect(heading(page, m.nav.spaces.report)).toBeVisible();
@@ -1094,8 +1104,8 @@ for (const locale of ['en', 'ar'] as const) {
       const card = await trpc<Card>(page.request, 'closurePack.card', { projectId: DEMO.project }, 'query');
       const pack = card.packs[0]?.id ?? (await trpc<{ id: string }>(page.request, 'closurePack.prepare', { projectId: DEMO.project, partyId: card.parties[0]!.id }, 'mutation')).id;
       await page.goto('/report/stages');
-      await page.getByRole('button', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
-      await expect(page.getByTestId('closure-card')).toBeVisible();
+      await page.getByRole('link', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
+      await expect(page.getByRole('link', { name: new RegExp(`^${m.closure.card.open}`) })).toBeVisible();
       await check(page);
       // While the pack's list is on its way, what stands in its place is there to read as well.
       let come = () => {};

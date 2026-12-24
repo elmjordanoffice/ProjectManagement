@@ -25,6 +25,7 @@ import {
   changeDocSource as docSource,
   changeItem,
   composeChangeDocument,
+  daysLeft,
   layoutChangeRequest,
   liveDocument,
   mustReadChange,
@@ -136,6 +137,7 @@ export const changesRouter = router({
         canDecide: pm && latest?.status === 'open',
         isPm: pm,
         request: item,
+        daysLeft: item.status === 'assessing' ? await daysLeft(tx, row, today) : null,
         decisions: mine.map((d) => ({
           id: d.id,
           status: d.status,

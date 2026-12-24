@@ -1,4 +1,4 @@
-import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
+import { Children, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref, type RefObject } from 'react';
 import { Platform, Text, type TextLayoutEvent, type TextProps } from 'react-native';
 import { isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@almodeer/i18n';
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
@@ -30,6 +30,8 @@ export interface WordsProps {
    * has to decide on it: never cut. Only there may a part of it be set apart, as a person named in a comment is.
    */
   record?: boolean | 'longer' | 'whole' | number;
+  /** Told whether the name is cut, for a way to the whole of it beside it. */
+  onCut?: (cut: boolean) => void;
   /** A name in a row or on a button: the closer line the house style gives it. Closer still in a panel's list. */
   tight?: boolean | 'panel';
   /** Lines of like length, so no word is left alone. Headings and names always are. */
@@ -125,7 +127,7 @@ function Within({ children, as, weight, tone, piece = false, figures, hidden, st
   );
 }
 
-function Line({ children, as = 'body', weight, tone = 'ink', heading, record, tight, balance, piece = false, figures, align = 'start', grows, landing, ref, id, hidden, style }: WordsProps) {
+function Line({ children, as = 'body', weight, tone = 'ink', heading, record, onCut, tight, balance, piece = false, figures, align = 'start', grows, landing, ref, id, hidden, style }: WordsProps) {
   const look = useLook();
   const own = { as, weight: weight ?? typeStyles[as].weight };
   const runs = useRuns(own.as, own.weight, piece);
@@ -137,6 +139,10 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, ti
   const line = tight ? (TIGHT[tight === 'panel' ? 'panel' : 'row'][script] * letters.fontSize) / 16 : letters.lineHeight;
   const most = typeof record === 'number' ? record : record === true ? recordLines(look.scale) : record === 'longer' ? recordLines(look.scale) + 1 : null;
   const cut = useCut(name === null ? null : keepTogether(name), most, line, letters.fontSize, `${letters.fontFamily} ${letters.letterSpacing}`);
+
+  const isCut = cut.shown !== null;
+  // Said once it is known: words that were just drawn, or that are shown whole, say nothing.
+  useEffect(() => (cut.known ? onCut?.(isCut) : undefined), [onCut, cut.known, isCut]);
 
   const even = balance ?? (!!heading || !!record || as === 'title' || as === 'name');
   const startsWithKaf = script === 'ar' && (!!heading || as === 'lead' || as === 'title' || as === 'name') && typeof children === 'string' && children.startsWith('ك');
@@ -211,6 +217,7 @@ function useCut(whole: string | null, most: number | null, line: number, size: n
   };
   return {
     ref,
+    known: most !== null && (onWeb ? holds : known.lines !== null && width > 0),
     shown: onWeb ? (holds ? cut.shown : null) : most === null ? null : cutAsTold(known, most, size),
     onLayout: (e: { nativeEvent: { layout: { width: number } } }) => take({ width: Math.round(e.nativeEvent.layout.width) }),
     onTextLayout: (e: TextLayoutEvent) => take({ lines: e.nativeEvent.lines }),

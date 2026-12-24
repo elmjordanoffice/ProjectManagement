@@ -47,7 +47,7 @@ function useCovered(open: boolean): boolean {
  * opens at about half the screen, enough for what is read first; dragging the handle up, or
  * pressing it, makes it full height, and dragging down again brings it back (UX-19). A sheet with a
  * `full` detent is a page of its own: it fills the screen under the status bar whatever it holds, as
- * the New project sheet, the Jira import and the Convert preview do on a phone.
+ * the New project page, the Jira import and the Convert preview do on a phone.
  */
 export function Sheet({
   open,

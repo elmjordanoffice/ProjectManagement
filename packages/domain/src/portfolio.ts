@@ -18,11 +18,12 @@ import { calendarDaysBetween } from './workCalendar';
 import { shownStatus, type ProjectStatus, type ShownStatus } from './status';
 import type { DeliveredTo } from './trouble';
 
-/** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110, with the closure keys of the join's 0111). */
+/** The keys of a project's figures, as `app.portfolio_figure_keys()` admits them (migration 0110, the closure keys of the join's 0111 and the late ones that wait of 0160). */
 export const PORTFOLIO_FIGURE_KEYS = [
   'commitmentsOpen',
   'commitmentsDone',
   'commitmentsOverdue',
+  'commitmentsOverdueWaiting',
   'commitmentsLandLate',
   'commitmentsBehind',
   'risksOpen',
@@ -70,7 +71,8 @@ export const PORTFOLIO_REGISTER_KEYS = [
   'dependenciesPastNeeded',
 ] as const satisfies readonly PortfolioFigureKey[];
 
-type OptionalKey = (typeof PORTFOLIO_BUDGET_KEYS)[number] | (typeof PORTFOLIO_REGISTER_KEYS)[number];
+/** `commitmentsOverdueWaiting` is absent from figures recorded before it was counted (migration 0160). */
+type OptionalKey = (typeof PORTFOLIO_BUDGET_KEYS)[number] | (typeof PORTFOLIO_REGISTER_KEYS)[number] | 'commitmentsOverdueWaiting';
 
 /** A project's figures: every count, a register's once it holds an entry, and the budget's totals where it has them. */
 export type PortfolioFigures = Record<Exclude<PortfolioFigureKey, OptionalKey>, number> & Partial<Record<OptionalKey, number>>;
@@ -97,6 +99,9 @@ export function datedPlace(c: Pick<Commitment, 'kept' | 'reasons'>): DatedPlace 
   if (c.reasons.includes('behind') || c.reasons.includes('held_up')) return 'behind';
   return 'onTime';
 }
+
+/** Late, and only waiting: it can't start or finish until earlier late work is done, so moving that is what helps. Run tells the same ones apart. */
+export const lateAndWaits = (c: Pick<Commitment, 'kept' | 'reasons'>): boolean => datedPlace(c) === 'overdue' && c.reasons.includes('held_up');
 
 /** A confirmed register entry as the figures count it: its kind and what its own rules say of it on the day. */
 export interface CountedEntry {
@@ -146,6 +151,7 @@ export function portfolioFigures(input: PortfolioInput): PortfolioFigures {
     commitmentsOpen: places.length - count('done'),
     commitmentsDone: count('done'),
     commitmentsOverdue: count('overdue'),
+    commitmentsOverdueWaiting: input.commitments.filter(lateAndWaits).length,
     commitmentsLandLate: count('landsLate'),
     commitmentsBehind: count('behind'),
     ...(of('risk').length > 0 && {
@@ -186,13 +192,15 @@ export interface DatedCommitments {
   onTime: number;
   atRisk: number;
   late: number;
+  /** Of the late ones, how many only wait for earlier work; null where the figures were recorded before that was counted. */
+  lateWaiting: number | null;
   open: number;
 }
 
-export function datedCommitments(f: Pick<PortfolioFigures, 'commitmentsOpen' | 'commitmentsDone' | 'commitmentsOverdue' | 'commitmentsLandLate' | 'commitmentsBehind'>): DatedCommitments {
+export function datedCommitments(f: Pick<PortfolioFigures, 'commitmentsOpen' | 'commitmentsDone' | 'commitmentsOverdue' | 'commitmentsOverdueWaiting' | 'commitmentsLandLate' | 'commitmentsBehind'>): DatedCommitments {
   const late = f.commitmentsOverdue;
   const atRisk = f.commitmentsLandLate + f.commitmentsBehind;
-  return { done: f.commitmentsDone, onTime: Math.max(0, f.commitmentsOpen - late - atRisk), atRisk, late, open: f.commitmentsOpen };
+  return { done: f.commitmentsDone, onTime: Math.max(0, f.commitmentsOpen - late - atRisk), atRisk, late, lateWaiting: f.commitmentsOverdueWaiting ?? null, open: f.commitmentsOpen };
 }
 
 /** Worst first, as the sponsor's list orders projects (docs/reports-and-sponsor.md section 11.4): off track, at risk, on track, no status yet. */
@@ -250,55 +258,4 @@ export function finishSide(f: PortfolioFinish): 'before' | 'on' | 'after' | null
 /** The status a row shows: "Finished" once its key date's milestone is done with nothing counting, as every screen (shownStatus). */
 export function portfolioStatus(row: PortfolioFinish & { status: ProjectStatus | null }): ShownStatus | null {
   return row.status ? shownStatus(row.status, row.doneOn !== null) : null;
-}
-
-/** The counts the page's sentence and the visual's title both read, so the two never give a number the other does not. */
-export interface PortfolioSummary {
-  n: number;
-  off: number;
-  risk: number;
-  /** With no status worked out yet: nothing is said of them but that. */
-  noStatus: number;
-  /** Neither finished nor delivered: likely to finish after the contract date, and likely to finish by it. */
-  likelyAfter: number;
-  likelyBy: number;
-  /** Delivered and waiting for its party: after the contract date, and by it. A fact, so never among the likely ones, and not finished either. */
-  deliveredAfter: number;
-  deliveredBy: number;
-  /** Finished: after the contract date, and by it. Never added to the likely ones, which may still change. */
-  finishedAfter: number;
-  finishedBy: number;
-  /** No finish to compare with a contract date: `tooEarly`, `noContract` and `noManager` together. */
-  unknown: number;
-  tooEarly: number;
-  noContract: number;
-  noManager: number;
-}
-
-export function portfolioCounts(rows: readonly (PortfolioFinish & { status: ProjectStatus | null; needsManager?: boolean })[]): PortfolioSummary {
-  const count = (of: (r: (typeof rows)[number]) => boolean) => rows.filter(of).length;
-  const sided = (after: boolean, at: 'likely' | 'delivered' | 'done') =>
-    count((r) => {
-      const f = portfolioFinish(r);
-      return f.side !== null && (f.side === 'after') === after && (f.done ? 'done' : f.delivered ? 'delivered' : 'likely') === at;
-    });
-  const unknown = rows.filter((r) => finishSide(r) === null);
-  const noManager = unknown.filter((r) => r.needsManager === true).length;
-  const noContract = unknown.filter((r) => r.needsManager !== true && r.contract === null).length;
-  return {
-    n: rows.length,
-    off: count((r) => r.status === 'off_track'),
-    risk: count((r) => r.status === 'at_risk'),
-    noStatus: count((r) => r.status === null),
-    likelyAfter: sided(true, 'likely'),
-    likelyBy: sided(false, 'likely'),
-    deliveredAfter: sided(true, 'delivered'),
-    deliveredBy: sided(false, 'delivered'),
-    finishedAfter: sided(true, 'done'),
-    finishedBy: sided(false, 'done'),
-    unknown: unknown.length,
-    tooEarly: unknown.length - noManager - noContract,
-    noContract,
-    noManager,
-  };
 }

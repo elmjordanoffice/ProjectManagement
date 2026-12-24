@@ -154,6 +154,12 @@ describe('templates', () => {
       expect.objectContaining({ id: templateId, name: 'Contract delivery, phases', madeBy: 'Layla Haddad', madeFrom: 'Qamar patient portal', active: true }),
     ]);
     const row = (await h.owner.query('select outline, links, setup, approach from project_template where id = $1', [templateId])).rows[0];
+    // Its page says what it holds: its phases in order, and its tasks, milestones and links counted.
+    const { holds } = (await h.api('maha').organisation.projectTemplates.query()).templates[0]!;
+    const rows = row.outline as { name: string; level: number; duration: number }[];
+    const leaves = rows.filter((r, i) => (rows[i + 1]?.level ?? 0) <= r.level);
+    expect(holds.tops.map((x) => x.name)).toEqual(rows.filter((r) => r.level === 0).map((r) => r.name));
+    expect([holds.tasks, holds.milestones, holds.links]).toEqual([leaves.filter((r) => r.duration > 0).length, leaves.filter((r) => r.duration === 0).length, row.links.length]);
     expect(row.approach).toBe('predictive');
     expect(row.setup).toBeNull();
     expect(row.outline.length).toBeGreaterThan(10);

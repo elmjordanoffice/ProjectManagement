@@ -352,13 +352,8 @@ export const archiveAr: typeof archiveEn = {
   },
 
   retention: {
-    settingsTitle: 'مدة حفظ المشاريع المؤرشفة',
     settingsNote: 'حين يتجاوز مشروع مؤرشف هذه المدة، يُبلَّغ المالكون والمسؤولون. لا يُحذف شيء دون طلب من المالك.',
-    period: 'تُحفظ المشاريع المؤرشفة',
     untilDeleted: 'حتى تُحذف',
-    saved: 'حُفظت مدة الحفظ.',
-    activeView: 'الجارية',
-    archivedView: 'المؤرشفة',
     viewsLabel: 'أي المشاريع',
     question: 'أي المشاريع المؤرشفة يحتاج إلى قرار؟',
     sentence: plural({
@@ -389,11 +384,6 @@ export const archiveAr: typeof archiveEn = {
     keptUntilDeleted: 'محفوظ حتى يُحذف',
     past: 'تجاوز مدة الحفظ',
     archivedOn: 'أُرشف في {date}، أرشفه {name}',
-    trackLabel: 'من الأرشفة إلى نهاية مدة الحفظ',
-    trackFrom: 'أُرشف {date}',
-    trackFromToday: 'أُرشف {date} · اليوم',
-    trackTo: 'محفوظ حتى {date}',
-    trackToday: 'اليوم، {date}',
     today: 'اليوم',
     delete: 'حذف هذا المشروع نهائيًا',
     deleteTitle: 'حذف «{project}» نهائيًا',
@@ -406,7 +396,6 @@ export const archiveAr: typeof archiveEn = {
     requestedToast: 'طُلب الحذف، ويتم بعد 30 يومًا ما لم يُلغِه مالك.',
     cancel: 'إلغاء الحذف',
     cancelled: 'أُلغي الحذف.',
-    ownersOnly: 'المالك وحده يطلب حذف مشروع.',
     restore: 'استعادة',
     tombstones: 'المشاريع المحذوفة',
     tombstone: '«{name}» ({code}): حُذف في {date}، بطلب من {by}؛ وذهب معه {files} و{records}.',

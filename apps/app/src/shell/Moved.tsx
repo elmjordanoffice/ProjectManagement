@@ -1,4 +1,5 @@
 import { Redirect, useLocalSearchParams, usePathname, type Href } from 'expo-router';
+import { Loading } from '../kit';
 import { useSession } from '../state/session';
 import { movedTo, type Query } from './moved';
 
@@ -12,7 +13,7 @@ export function Moved({ own = [] }: { own?: readonly string[] }) {
   const params = useLocalSearchParams();
   const { projectRole, projectsLoading } = useSession();
   // Where the old My tasks goes depends on the person's role, so the projects are read first.
-  if (projectsLoading) return null;
+  if (projectsLoading) return <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 240 }]} />;
   const query: Query = Object.fromEntries(Object.entries(params).filter(([key]) => !own.includes(key)));
   return <Redirect href={movedTo(pathname, query, projectRole) as Href} />;
 }

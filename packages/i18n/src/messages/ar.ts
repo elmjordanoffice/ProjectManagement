@@ -22,6 +22,10 @@ import { notHeardAr, privateReviewAr } from './foresightBAr';
 import { portfolioAr } from './portfolioAr';
 import { benefitsAr } from './benefitsAr';
 import { exportPanelAr } from './exportPanelAr';
+import { budgetPageAr } from './budgetPageAr';
+import { benefitPageAr } from './benefitPageAr';
+import { scopePageAr } from './scopePageAr';
+import { stagesViewAr } from './stagesViewAr';
 import { closureAr } from './closureAr';
 import { dayAr } from './dayAr';
 import { allDayAr } from './allDayAr';
@@ -34,6 +38,12 @@ import { conversationAr } from './conversationAr';
 import { conversationRecordsAr } from './conversationRecordsAr';
 import { contractPageAr } from './contractPageAr';
 import { questionAr } from './questionAr';
+import { healthPageAr } from './healthPageAr';
+import { organisationPageAr } from './organisationPageAr';
+import { portfolioPageAr } from './portfolioPageAr';
+import { newProjectPageAr } from './newProjectPageAr';
+import { settingsPageAr } from './settingsPageAr';
+import { signInAr } from './signInAr';
 import { feelAr } from './feelAr';
 import { ritualsAr } from './ritualsAr';
 import { projectsAr } from './projectsAr';
@@ -143,22 +153,7 @@ export const ar: Messages = {
     answer: 'إجابة',
     other: 'مستند',
   },
-  signIn: {
-    title: 'تسجيل الدخول إلى «المدير»',
-    body: 'استخدم حساب العمل.',
-    google: 'المتابعة بحساب Google',
-    microsoft: 'المتابعة بحساب Microsoft',
-    notConfigured: 'لم يُفعَّل تسجيل الدخول عبر {provider} على هذا الخادم بعد. تواصل مع مسؤول النظام.',
-    devTitle: 'تسجيل الدخول للتطوير',
-    devBody: 'على خوادم التطوير فقط. سجّل الدخول باسم أحد أفراد المؤسسة التجريبية.',
-    devOther: 'عنوان بريد آخر',
-    devOtherHelp: 'يحصل العنوان الجديد على حساب، كما يحدث عند أول تسجيل دخول عبر Google أو Microsoft.',
-    devGo: 'تسجيل الدخول',
-    invited: 'لديك دعوة. سجّل الدخول بالبريد الإلكتروني الذي أُرسلت إليه.',
-    failed: 'تعذّر تسجيل الدخول. حاول مرة أخرى.',
-    cancelled: 'أُلغي تسجيل الدخول. اختر حسابًا للمتابعة.',
-    notLinked: 'لهذا البريد الإلكتروني حساب هنا أُنشئ بطريقة دخول أخرى. سجّل الدخول بالطريقة التي استخدمتها من قبل.',
-  },
+  signIn: signInAr,
   overview: {
     guestNothingYet: 'لا شيء مطلوب منكم بعد.',
     noProjectsTitle: 'لا مشاريع بعد',
@@ -578,51 +573,10 @@ export const ar: Messages = {
   },
   projectSettings: {
     title: 'إعدادات المشروع',
-    tagline: 'تفاصيل المشروع وأيام العمل فيه وما يُسمح للنائب بفعله.',
     details: 'التفاصيل',
-    detailsBody: 'تظهر في صفحة «اليوم» وفي الخطط وفي الملفات المصدَّرة.',
-    pmOnly: 'مدير المشروع وحده يغيّر تفاصيل المشروع.',
-    name: 'اسم المشروع',
-    client: 'العميل',
-    clientHelp: 'اسم العميل كما يظهر في صفحة الفريق وفي الخطط.',
-    noClient: 'لم يُسجَّل عميل',
-    start: 'البداية',
-    startHelp: 'تبدأ الخطة في هذا اليوم، لذا يُعيد تغييرُه جدولةَ الخطة.',
-    contractDate: 'موعد العقد',
-    contractDateHelp: 'تاريخ الانتهاء المتفق عليه في العقد. يظهر المَعلَم الذي يحلّ موعده النهائي في هذا التاريخ بوصفه التاريخ الرئيسي للمشروع.',
-    notSet: 'غير محدد',
-    code: 'الرمز المختصر',
-    save: 'حفظ التفاصيل',
-    saved: 'حُفظت تفاصيل المشروع.',
-    nameNeeded: 'اكتب اسم المشروع.',
-    clientNeeded: 'يلزم اسمٌ للعميل. يمكن تغييره ولا يمكن حذفه.',
-    finishBeforeStart: 'لا يمكن أن يسبق تاريخُ العقد تاريخَ البداية.',
-    changedElsewhere: 'تغيّر المشروع في مكان آخر قبل لحظات. راجع التفاصيل المعروضة واحفظها مرة أخرى.',
     workingDays: 'أيام العمل',
     weekdayRange: 'من {first} إلى {last}',
-    noHolidays: 'لا عطلات',
-    holidays: {
-      zero: 'لا عطلات',
-      one: 'عطلة واحدة',
-      two: 'عطلتان',
-      few: '{count} عطلات',
-      many: '{count} عطلة',
-      other: '{count} عطلة',
-    },
-    nextHoliday: 'التالية في {date}',
-    changeWorkingDays: 'تغيير أيام العمل',
     deputy: 'صلاحية النائب',
-    deputyBody: 'ما يُسمح للنائب بفعله في هذا المشروع.',
-    authority: {
-      suggest: 'الاقتراح فقط (الافتراضي)',
-      act_after_approval: 'التنفيذ بعد اعتمادك',
-      act_on_routine: 'التنفيذ في الأعمال الروتينية',
-    },
-    suggestBody: 'يقرأ النائب ويُعِدّ المسودات ويقترح، ويتولى أعضاء الفريق بأنفسهم الاعتماد والإرسال والتغيير.',
-    template: 'حفظ كقالب',
-    templateBody: 'إتاحة هيكل هذا المشروع في المؤسسة كلها، ليبدأ منه أي مشروع جديد. ويقرّر ذلك مديرا المشروع.',
-    templateSave: 'حفظ كقالب',
-    templateFound: 'يجده المالكون والمسؤولون في «المؤسسة» ← «القوالب».',
     templateManagersOnly: 'لا يحفظ هيكل المشروع قالبًا إلا مديراه.',
   },
   plan: {
@@ -2298,7 +2252,6 @@ export const ar: Messages = {
         other: 'وفي العقد أيضًا {count} معيار غير مرتبط بأي مُخرَج{clauses}.',
       },
       clauses: { zero: ': البند {clauses}', one: ': البند {clauses}', two: ': البندان {clauses}', few: ': البنود {clauses}', many: ': البنود {clauses}', other: ': البنود {clauses}' },
-      unattachedTitle: 'في العقد، غير مرتبطة بأي مُخرَج',
       notLinked: 'غير مرتبط بالخطة بعد، فلا يُعرَف تسليمه هنا.',
       stepNotKnown: 'غير معروف، لأن المُخرَج غير مرتبط بالخطة بعد',
       checksSentence: {
@@ -2317,7 +2270,6 @@ export const ar: Messages = {
       stepNotYet: 'لم يُنجَز بعد',
       checksOf: 'الفحوص المجتازة: {passed} من {total}',
       noChecks: 'بلا معايير قبول',
-      criteriaNoCheck: 'معاييره في العقد، ولا فحص بعد',
       bySilence: 'بالسكوت وفق العقد',
       acceptedBy: 'من {name}',
       checkStatuses: { not_checked: 'لم يُفحص', passed: 'اجتاز', failed: 'لم يجتز', not_applicable: 'لا ينطبق' },
@@ -2883,12 +2835,6 @@ export const ar: Messages = {
       itemLate: '«{name}»، {owner}، {date}: فات موعده',
       itemWaiting: '«{name}»، {owner}، {date}: ينتظر',
     },
-    lifecycle: {
-      title: 'المرحلة {index} من {total}، وتليها مرحلة {next}.',
-      titleLast: 'المرحلة {index} من {total}، وهي الأخيرة.',
-      stage: '{stage}: {state}',
-      stageReadiness: '{stage}: {state}، {readiness}',
-    },
     riskMap: {
       likelihood: 'الاحتمال',
       impact: 'الأثر',
@@ -2915,6 +2861,15 @@ export const ar: Messages = {
   },
   money: moneyAr,
   exportPanel: exportPanelAr,
+  budgetPage: budgetPageAr,
+  healthPage: healthPageAr,
+  organisationPage: organisationPageAr,
+  portfolioPage: portfolioPageAr,
+  newProjectPage: newProjectPageAr,
+  settingsPage: settingsPageAr,
+  scopePage: scopePageAr,
+  benefitPage: benefitPageAr,
+  stagesView: stagesViewAr,
   reporting: reportingAr,
   reportFiles: reportFilesAr,
   customReports: customReportsAr,

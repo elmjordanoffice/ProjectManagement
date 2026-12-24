@@ -18,8 +18,12 @@ export interface TilePageProps {
 export interface PageHeadProps {
   /** The day in a round, on Today alone. */
   on?: Day;
-  /** The one thing the page says: "4 things need you". */
+  /** The one thing the page says: "4 things need you". On a page about one thing, its name. */
   title: string;
+  /** The title is a name a person typed: in its own language, and never cut. */
+  record?: boolean;
+  /** Under a name: how the thing stands, before the line. */
+  stands?: string;
   /** Quieter, under it: the greeting and the date, or what a forecast rests on. */
   line?: string;
   /** The way back, before the title. */
@@ -30,10 +34,23 @@ export interface PageHeadProps {
   end?: ReactNode;
 }
 
+/** `Coming`: the page while what it shows is on its way, or couldn't come. */
+export interface ComingProps {
+  title: string;
+  back?: ReactNode;
+  /** Under the title: the way to the page's other views, which is there whether this one comes or not. */
+  views?: ReactNode;
+  /** What went wrong. */
+  failed: unknown;
+  onRetry: () => void;
+}
+
 /** `Tile`: one name, one number or one sentence, one drawing. */
 export interface TileProps {
   /** What it is about. The lead tile has none: its line is its heading. */
   name?: string;
+  /** The name, and the line under it, are what a person typed, in either language. */
+  record?: boolean;
   /** One quieter line under the name. */
   under?: string;
   /** Whose tile it is. */
@@ -67,6 +84,8 @@ export interface FigureLineProps {
 /** `LeadLine`: the lead tile's figure and the sentence it begins. Without a figure the sentence stands alone. */
 export interface LeadLineProps {
   figure?: string;
+  /** The currency, where the figure is a sum. A sum is long, so its words stand under it. */
+  unit?: string;
   words: string;
 }
 
@@ -88,8 +107,8 @@ export interface LateRow {
 export interface LeadFootProps {
   /** A `Go` with its `arrow`, and a `Second`. */
   children: ReactNode;
-  /** One line of faces with the sentence that says who they are. */
-  behind?: { people: readonly Person[]; more?: number; words: string };
+  /** One line of faces with the sentence that says who they are, or a sentence alone. */
+  behind?: { people?: readonly Person[]; more?: number; words: string };
 }
 
 /** `TileActs`: a tile's own actions at its foot: a `Second`, and a `Third` to put it off. */
@@ -140,6 +159,8 @@ export interface CountStonesProps {
   parts: readonly { is: PartState; count: number; words?: string }[];
   /** The whole of it in one sentence. */
   said: string;
+  /** That sentence stands under the stones, in place of a key: where a tile's own words need no count of every part. */
+  tells?: boolean;
   /** What stands there while there is nothing to count. */
   none: string;
 }
@@ -153,9 +174,9 @@ export interface SumBarProps {
   end?: ReactNode;
 }
 
-/** `TrackBars`: how much of each there is, on a track of the whole. */
+/** `TrackBars`: how much of each there is, on a track of the whole. Two stand beside each other where the tile is wide. */
 export interface TrackBarsProps {
-  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it. */ share: number; is?: 'done' | 'late' | 'risk' }[];
+  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it. */ share: number; is?: 'done' | 'late' | 'risk'; open?: Press }[];
   none: string;
 }
 
@@ -197,4 +218,6 @@ export interface CountListProps {
 /** `FootLinks`: the quiet ways on at a page's foot. */
 export interface FootLinksProps {
   ways: readonly Way[];
+  /** One quiet line under them: when the page's numbers were worked out. */
+  note?: string | null;
 }

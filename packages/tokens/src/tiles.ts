@@ -98,8 +98,8 @@ export function tileColours(appearance: Appearance, tone: TileTone = 'plain', mo
   const { tile: _tile, card: _card, ...all } = palettes[appearance];
   const lead = tone === 'lead';
   const own = { ...all, ...(lead ? onLead[appearance] : null) };
-  // On a ground of its own colour a quiet button is a lighter patch of white, not a grey one.
-  const tinted = appearance === 'light' && !lead && tone !== 'plain' ? { soft: '#FFFFFF', softHover: '#F3F3F6' } : null;
+  // On a ground of its own colour a quiet button is a lighter patch of white, not a grey one, and what is to come is a darker patch of that colour. A fainter digit goes a step darker with it.
+  const tinted = appearance === 'light' && !lead && tone !== 'plain' ? { soft: '#FFFFFF', softHover: '#F3F3F6', track: 'rgba(29,29,31,0.14)', fade: '#74747E' } : null;
   if (!moreContrast) return { ...own, ...tinted, line: null };
   const c = rolesFor(appearance, true);
   // What only shows through a glow is solid then, a fainter digit is as dark as the second line, and what is to come is seen.

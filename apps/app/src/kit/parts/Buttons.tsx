@@ -137,11 +137,13 @@ function Working({ colour }: { colour: string }) {
 }
 
 /** A plain action: ink words with a line under them. */
-export function Act({ children, small = false, opens, on, said, landing, leaves, waiting = false, ...to }: ActProps & {
+export function Act({ children, small = false, opens, on, said, landing, leaves, waiting = false, ends = false, ...to }: ActProps & {
   /** It only hands its place on: "Undo". */
   leaves?: boolean;
   /** The first press is still being answered. */
   waiting?: boolean;
+  /** It stands at the end of a line, so a word shorter than its target ends where the line does. */
+  ends?: boolean;
 }) {
   const { c, rtl } = useLook();
   const beside = useContext(Beside);
@@ -155,7 +157,7 @@ export function Act({ children, small = false, opens, on, said, landing, leaves,
       aria-expanded={opens?.open}
       {...domProps({ 'aria-haspopup': opens && 'menu' in opens ? 'menu' : undefined, 'aria-controls': opens?.open && 'id' in opens ? opens.id : undefined })}
       {...(on === undefined ? null : pressedIn(on))}
-      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: beside === 'centred' ? 'center' : beside === 'end' ? 'flex-end' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
+      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: ends || beside === 'end' ? 'flex-end' : beside === 'centred' ? 'center' : 'flex-start', gap: 8, minHeight: 44, minWidth: 44, maxWidth: '100%', alignSelf: beside === 'end' ? 'flex-end' : beside ? 'auto' : 'flex-start', zIndex: 2 }}
     >
       {({ hovered }) => (
         <>

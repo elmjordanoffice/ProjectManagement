@@ -56,7 +56,7 @@ export const QLR_CLOSING = '2026-11-30';
 /** The demo's today, which the archive's journeys read QLR on. */
 export const QLR_TODAY = '2027-03-10';
 
-/** QLR's people, as the New project sheet's third step adds them; Dana Yassin has no account. */
+/** QLR's people, as the New project page's third step adds them; Dana Yassin has no account. */
 const PEOPLE = [
   { key: 'yousef', name: 'Yousef Karim', title: 'Technical lead', email: 'yousef@sarab.example', role: 'team', joins: true },
   { key: 'omar', name: 'Omar Saleh', title: 'Delivery director', email: 'omar@sarab.example', role: 'sponsor', joins: true },

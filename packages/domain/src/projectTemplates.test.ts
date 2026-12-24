@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILT_IN_TEMPLATES, outlineRows, projectCodeFrom, TEMPLATE_SETTINGS, templateApproach, templateOutline, TemplateOutlineSchema, type TemplateSourceRow } from './projectTemplates';
+import { BUILT_IN_TEMPLATES, outlineRows, projectCodeFrom, TEMPLATE_SETTINGS, templateApproach, templateHolds, templateOutline, TemplateOutlineSchema, type TemplateSourceRow } from './projectTemplates';
 
 describe('the built-in templates', () => {
   it('are Blank, Step by step, Sprints, Mixed and Continuous flow, and set the approach and its settings, never a task, date or person', () => {
@@ -84,6 +84,20 @@ describe('an organisation’s template', () => {
       ],
     });
     expect(TemplateOutlineSchema.safeParse(outline).success).toBe(true);
+  });
+
+  it('says what it holds: its phases with the tasks and milestones in each, and what stands on its own', () => {
+    expect(templateHolds(templateOutline(rows, links, new Set(['i1'])).rows)).toEqual({
+      tops: [
+        { name: 'Discovery', kind: 'phase', tasks: 2, milestones: 0 },
+        { name: 'Build', kind: 'phase', tasks: 0, milestones: 0 },
+        { name: 'Rollout complete', kind: 'milestone', tasks: 0, milestones: 0 },
+      ],
+      tasks: 2,
+      milestones: 1,
+      epics: 1,
+    });
+    expect(templateHolds([])).toEqual({ tops: [], tasks: 0, milestones: 0, epics: 0 });
   });
 
   it('refuses any field beyond its shape: a person, a date, progress or a note', () => {

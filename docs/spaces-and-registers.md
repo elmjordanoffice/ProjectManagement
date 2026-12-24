@@ -372,7 +372,7 @@ Old routes stay as redirects for one release. Each keeps its query parameters (`
 | `/team` | `/plan/team` |
 | `/stages` | `/report/stages` |
 
-The redesign's phone homes, `/space/plan`, `/space/run` and `/space/report`, redirect to `/plan`, `/run` and `/report/stages`. The old 3b's `/decisions` was never built, so it needs no redirect. The table is `apps/app/src/shell/moved.ts`; `moved.test.ts` checks every row with each parameter, and a journey opens each old route in the browser.
+The redesign's phone homes, `/space/plan`, `/space/run` and `/space/report`, redirect to `/plan`, `/run` and `/report`. The old 3b's `/decisions` was never built, so it needs no redirect. The table is `apps/app/src/shell/moved.ts`; `moved.test.ts` checks every row with each parameter, and a journey opens each old route in the browser.
 
 ### 3.6 By role
 

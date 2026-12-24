@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, View, type ViewStyle } from 'react-native';
 import { usePathname } from 'expo-router';
+import { newProjectPageWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
 import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
@@ -14,7 +15,7 @@ import { BarActionsContext, PageSkeleton, PageTitleContext, useDocumentTitle, we
 import { stayHere, useComing } from './ahead';
 import { Coming } from './Coming';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
-import { inOrganisation, spaceHomeOf } from './navOrder';
+import { inOrganisation, NEW_PROJECT, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
 import { usePagePlace } from './usePlaces';
 
@@ -33,8 +34,8 @@ function readingWidth(pathname: string): number {
 }
 
 /** The window's title: the page's own name, or what the navigation calls the place, and the project it belongs to. */
-function useTitle(name: string | null): void {
-  const { m } = useLook();
+function useTitle(name: string | null, back: string | undefined): void {
+  const { locale, m } = useLook();
   const { project } = useSession();
   const pathname = usePathname();
   const section = sectionFor(pathname);
@@ -42,24 +43,23 @@ function useTitle(name: string | null): void {
   const organisation = inOrganisation(pathname);
   const all = useAllProjectsShown();
   // All of the person's projects, their own settings, the organisation's pages, Knowledge and a new project belong to no open project.
-  const outside = all || pathname === '/settings' || organisation || inKnowledge(pathname) || pathname === '/projects/new';
+  const outside = all || pathname === '/settings' || organisation || inKnowledge(pathname) || pathname === NEW_PROJECT;
   const place = section
     ? PAGES[section].label(m)
     : home
       ? SPACE_LOOK[home].label(m)
-      : pathname === '/settings'
+      : pathname === '/settings' || pathname === '/settings/project'
         ? m.settings.title
-        : pathname === '/settings/project'
-          ? m.projectSettings.title
-          : organisation
-            ? m.projects.organisation.title
-            : inKnowledge(pathname)
-              ? m.knowledge.title
-              : pathname === '/projects/new'
-                ? m.projects.newProject.title
-                : undefined;
-  // A section's own page is titled as the navigation names it; a page inside one, or in none, by its own name, once it has one.
-  const inside = section !== null && pathname !== PAGES[section].href;
+        : organisation
+          ? m.projects.organisation.title
+          : inKnowledge(pathname)
+            ? m.knowledge.title
+            : pathname === NEW_PROJECT
+              ? newProjectPageWords(locale).title
+              : undefined;
+  // A section's own page is titled as the navigation names it; a page inside one, or in none, by its own name, once it has one. A page behind
+  // a section's own is at the same address with more after it, and its way back says so: Planning, behind Stages.
+  const inside = section !== null && (pathname !== PAGES[section].href || back?.split('?')[0] === pathname);
   useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : (place ?? name), outside ? undefined : project?.name, m.common.appName);
 }
 
@@ -90,7 +90,7 @@ export function PageHost({ scroller, beside, children }: {
       }),
     [],
   );
-  useTitle(told?.name ?? name);
+  useTitle(told?.name ?? name, told?.back?.href);
   usePagePlace(scroller, project?.id);
   // A page of the new look scrolls itself; the rest are scrolled here.
   useEffect(() => {

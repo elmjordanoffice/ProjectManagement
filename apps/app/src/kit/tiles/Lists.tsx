@@ -57,7 +57,7 @@ export function ChosenChip({ children }: ChosenChipProps) {
 }
 
 /** The quiet ways on at a page's foot. */
-export function FootLinks({ ways }: FootLinksProps) {
+export function FootLinks({ ways, note }: FootLinksProps) {
   const { layout } = useLook();
   const phone = layout === 'phone';
   return (
@@ -71,6 +71,11 @@ export function FootLinks({ ways }: FootLinksProps) {
           )}
         </Target>
       ))}
+      {note ? (
+        <Words as="note" tone="mute" style={{ width: '100%', paddingTop: 6 }}>
+          {note}
+        </Words>
+      ) : null}
     </View>
   );
 }

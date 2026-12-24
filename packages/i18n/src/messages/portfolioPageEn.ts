@@ -1,0 +1,107 @@
+import type { Plural } from '../format';
+
+const plural = (p: Plural): Plural => p;
+
+/**
+ * Projects, the portfolio, and one project in it (docs/ui/pages/roles.md sections 5 and 6), as pages of tiles. A count that
+ * stands in large digits is said by the words beside it, so those hold no figure.
+ */
+export const portfolioPageEn = {
+  title: 'Projects',
+  counted: 'Counted from dates and records, never from anyone’s check-in.',
+  views: { label: 'Which projects', current: 'Current', archived: 'Archived' },
+  filter: {
+    open: 'Filter',
+    title: 'Filter the projects',
+    on: 'Filtered: {by}',
+    all: 'Show every project',
+    shown: plural({ one: '1 of {total} projects', other: '{count} of {total} projects' }),
+    /** How many are left, on the button that closes the filter. */
+    show: plural({ zero: 'No project matches', one: 'Show 1 project', other: 'Show {count} projects' }),
+    none: 'No project matches this filter',
+  },
+  newProject: 'New project',
+  export: 'Export',
+  empty: { says: 'Every project of the organisation shows here, with how it stands and when it is likely to finish.', noCreate: 'It shows here once someone starts it.' },
+  /** The projects that need attention. */
+  needs: {
+    days: plural({ one: 'day late at the pace so far', other: 'days late at the pace so far' }),
+    see: 'See this project',
+    seeSaid: 'See {project}',
+    noManager: 'Waits for a project manager',
+    noManagerWhy: 'Nothing is worked out for it until someone manages it.',
+    /** Behind the first one: what of its work is late. */
+    late: plural({ one: '1 commitment is past its date', other: '{count} commitments are past their dates' }),
+    waits: { all: '{late}, only because earlier work is late.', some: plural({ one: '{late}. 1 of them only waits for earlier work.', other: '{late}. {count} of them only wait for earlier work.' }), none: '{late}.' },
+  },
+  stands: 'How the projects stand',
+  ends: { title: 'When each project finishes', one: 'When it finishes', drawn: 'On the calendar', said: 'Each project’s work so far, its contract date and where it is heading', oneSaid: 'Its work so far, its contract date and where it is heading', asList: 'Show as a list' },
+  open: {
+    title: 'What stands open',
+    see: 'See it project by project',
+    late: {
+      name: 'Late work',
+      words: plural({ one: 'commitment is past its date', other: 'commitments are past their dates' }),
+      of: plural({ one: 'of {open} open commitments is past its date', other: 'of {open} open commitments are past their dates' }),
+      none: 'No commitment is past its date',
+      nothing: 'No commitment yet',
+      noneOpen: 'No commitment is open',
+      /** Under the number: how many of them nobody here can hurry. */
+      waits: {
+        all: plural({ one: 'It only waits for earlier work', other: 'All of them only wait for earlier work' }),
+        some: plural({ one: '1 of them only waits for earlier work', other: '{count} of them only wait for earlier work' }),
+        none: plural({ one: 'It doesn’t wait for earlier work', other: 'None of them waits for earlier work' }),
+      },
+      /** What the stones that aren't late stand for. */
+      key: { risk: plural({ one: '1 at risk', other: '{count} at risk' }), done: plural({ one: '1 done', other: '{count} done' }) },
+    },
+    decisions: {
+      name: 'Decisions that wait',
+      words: plural({ one: 'open decision', other: 'open decisions' }),
+      past: plural({ one: '1 is past the day it was needed', other: '{count} are past the day they were needed' }),
+      fine: plural({ one: 'It isn’t past the day it is needed', other: 'None is past the day it is needed' }),
+      none: 'No decision is open',
+    },
+    risks: {
+      name: 'Risks',
+      words: plural({ one: 'risk needs attention', other: 'risks need attention' }),
+      none: 'No risk needs attention',
+      noRegister: 'No risk is confirmed yet',
+      /** Which project, or how many. */
+      in: 'In {projects}',
+    },
+    /** The table behind them. */
+    columns: { project: 'Project', open: 'Open commitments', late: 'Past their dates', waits: 'Only wait', risks: 'Risks that need attention', decisions: 'Open decisions', past: 'Past their day', stage: 'Management stage' },
+    note: { late: '{late} of {open} past their dates', open: plural({ one: '1 open commitment', other: '{count} open commitments' }) },
+    moves: 'A stage changes when the project manager moves the project on, whatever its work has reached.',
+  },
+  /** The archived ones. */
+  archived: {
+    kept: 'Kept in the archive',
+    none: 'A project comes here when it is closed and archived. Everything in it stays readable.',
+    goes: 'Deleted on {date}',
+    restore: 'Restore this project',
+    why: { reason: 'Say why first', manager: 'Choose the project manager first', code: 'Type the project’s code first' },
+    deleted: 'Deleted projects',
+  },
+  /** One project. */
+  one: {
+    /** Its name, and whom it is for. */
+    for: 'For {client}',
+    stands: 'How it stands',
+    rest: 'What else is recorded',
+    ask: { name: 'Who to ask', manager: '{name} manages this project', none: 'This project has no project manager', open: 'Open the project' },
+    registers: { name: 'In the registers', none: 'No register entry is confirmed yet' },
+    money: {
+      name: 'Money',
+      spent: 'spent',
+      worth: 'The work done is worth {sum}.',
+      forecast: 'It ends at {sum} if costs carry on as they have so far.',
+      early: 'It is too early for a forecast.',
+      without: 'The budget itself is for the project’s managers, so this doesn’t say how the forecast compares with it.',
+      none: 'No budget is entered yet',
+    },
+    stage: { name: 'Management stage', ready: plural({ one: '{ready} of 1 check ready', other: '{ready} of {count} checks ready' }) },
+    failed: 'The figures couldn’t be worked out. They are worked out again the next time the page is read.',
+  },
+};

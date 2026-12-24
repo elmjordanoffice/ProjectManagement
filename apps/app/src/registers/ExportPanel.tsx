@@ -22,15 +22,19 @@ export interface ExportPanelProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** What the file holds and what it leaves out, in a sentence or two. */
+  holds?: string;
   /** Leaving the internal entries out is offered. */
   external?: boolean;
+  /** The kinds of file it comes as; all three where nothing is said. */
+  formats?: readonly ExportFormat[];
   link: (asked: ExportAsked) => Promise<{ url: string }>;
 }
 
-export function ExportPanel({ open, onClose, title, external = false, link }: ExportPanelProps) {
+export function ExportPanel({ open, onClose, title, holds, external = false, formats = ['xlsx', 'docx', 'pdf'], link }: ExportPanelProps) {
   const { locale, m } = useLook();
   const e = { ...m.registerPages.exports, ...m.exportPanel };
-  const [format, setFormat] = useState<ExportFormat>('xlsx');
+  const [format, setFormat] = useState<ExportFormat>(formats[0]!);
   const [language, setLanguage] = useState<Locale>(locale);
   const [which, setWhich] = useState<'all' | 'outside'>('all');
   const [busy, setBusy] = useState(false);
@@ -62,14 +66,11 @@ export function ExportPanel({ open, onClose, title, external = false, link }: Ex
       }
     >
       <View style={{ gap: 22 }}>
+        {holds ? <Words tone="mute">{holds}</Words> : null}
         <Asked name={e.format}>
           <Answers
             label={e.format}
-            answers={[
-              { id: 'xlsx', words: e.excel },
-              { id: 'docx', words: e.word },
-              { id: 'pdf', words: e.pdf },
-            ]}
+            answers={formats.map((id) => ({ id, words: { xlsx: e.excel, docx: e.word, pdf: e.pdf }[id] }))}
             chosen={format}
             onAnswer={setFormat}
           />

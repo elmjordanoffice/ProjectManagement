@@ -313,7 +313,7 @@ export const reportsEn = {
     spent: 'Spent',
     workDone: 'Work done',
     asBudgeted: 'If the rest goes as budgeted',
-    forecast: 'At the rate so far',
+    forecast: 'If costs carry on',
     costsTo: 'Costs entered up to',
     workDoneCount: 'Work finished',
     workNextCount: 'Work due next',
@@ -327,8 +327,8 @@ export const reportsEn = {
     target: 'target value',
     target_date: 'target date',
     unit: 'unit',
-    met_on: 'met its target on',
-    met_value: 'value that met its target',
+    met_on: 'reached its target on',
+    met_value: 'value that reached its target',
     first_for: 'first value due for',
     started_on: 'measuring started on',
     start: 'measuring starts when done',
@@ -345,7 +345,7 @@ export const reportsEn = {
     spent: '{amount} spent',
     earned: '{amount} of work done',
     budget: 'Budget {amount}',
-    forecast: 'At the rate so far: {amount}',
+    forecast: 'If costs carry on: {amount}',
   },
   /** The report's title, as composed. */
   titles: {

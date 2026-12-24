@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
+import { expectAccessible, expectPage, presetLook, signInAs, trpc, trpcStatus, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { moveDay } from './wadi-ghaim';
@@ -49,25 +49,27 @@ test.beforeAll(async ({ browser }) => {
 
 test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had, the photo picked and flagged, and the document', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages');
-  const card = page.getByTestId('closure-card');
-  await expect(card.getByText('No closure pack yet. It is what Qamar Health Cluster receives at the end: what was delivered and accepted, the files handed over, and a certificate to sign.')).toBeVisible();
+  // With "Handover done", among Closing's checks.
+  await expect(page.getByText(/No\s+closure\s+pack\s+yet\.\s+It\s+is\s+what\s+Qamar\s+Health\s+Cluster\s+receives\s+at\s+the\s+end:\s+what\s+was\s+delivered\s+and\s+accepted,\s+the\s+files\s+handed\s+over,\s+and\s+a\s+certificate\s+to\s+sign\./)).toBeVisible();
   await expectAccessible(page);
-  // Yousef, Omar and Salma are offered no card, and a direct call to prepare is refused.
+  // Yousef, Omar and Salma are offered no pack, and a direct call to prepare is refused.
   for (const who of ['yousef', 'omar', 'salma'] as const) {
     const other = await open(browser, who, '/report/stages');
-    await expect(other.getByRole('heading', { level: 1, name: 'Stages' })).toBeVisible();
-    await expect(other.getByTestId('closure-card')).toHaveCount(0);
+    await expectPage(other, 'Stages');
+    await expect(other.getByRole('group', { name: 'The project’s stages' })).toBeVisible();
+    await expect(other.getByText(/closure\s+pack\s+yet/)).toHaveCount(0);
+    await expect(other.getByRole('button', { name: /closure pack/i })).toHaveCount(0);
     expect(await trpcStatus(other.request, 'closurePack.prepare', { projectId: QLR, partyId: '01a2309e-0000-7000-8000-000000000000' }, 'mutation')).toBe(403);
     await other.context().close();
   }
-  // QPP shows the same card under Closing, since no space is locked by stage.
+  // QPP offers the same under Closing, since no space is locked by stage.
   const qpp = (await trpc<{ id: string; code: string }[]>(page.request, 'projects.list', undefined, 'query')).find((p) => p.code === 'QPP')!.id;
   const layla = await open(browser, 'layla', '/report/stages', 'desktop', qpp);
-  await layla.getByRole('button', { name: /^Closing/ }).first().click();
-  await expect(layla.getByTestId('closure-card').getByText(/^No closure pack yet\. It is what Qamar Health Cluster receives at the end/)).toBeVisible();
+  await layla.getByRole('link', { name: /^Closing/ }).first().click();
+  await expect(layla.getByText(/No\s+closure\s+pack\s+yet\.\s+It\s+is\s+what\s+Qamar\s+Health\s+Cluster\s+receives/)).toBeVisible();
   await layla.context().close();
 
-  await card.getByRole('button', { name: 'Prepare the closure pack' }).click();
+  await page.getByRole('button', { name: /^Prepare the closure pack/ }).click();
   await expect(page.getByTestId('pack-sentence')).toHaveText('8 items and 1 milestone for Qamar Health Cluster; ready for approval.');
   PACK = page.url().split('/closure/')[1]!.split('?')[0]!;
   const items = page.getByTestId('pack-items');
