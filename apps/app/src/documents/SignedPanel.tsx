@@ -23,7 +23,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
   const refresh = useArchiveRefresh();
   const { project } = useSession();
   const [file, setFile] = useState<PickedFile | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ words: string; again: boolean } | null>(null);
   const form = useKeptFields('signed_copy');
   const files = useArchiveItems();
   const take = (picked: PickedFile | null) => {
@@ -36,8 +36,10 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
   const send = useMutation({
     mutationFn: async () => {
       const { roles, parties: readers, description } = form.of;
+      // Pressed again after an upload that was cut off: what was said of that one is over.
+      setRefused(null);
       const r = await uploadArchiveFile(project!.id, file!, { tags: [], roles, parties: readers, description: description.trim() || `${w.page.signed}: ${name}`, signedCopyOf: id });
-      if (!r.ok) setRefused(m.archive.add.errors[r.error]);
+      if (!r.ok) setRefused({ words: m.archive.add.errors[r.error], again: r.error === 'failed' });
       return r.ok;
     },
     onSuccess: async (kept) => {
@@ -57,7 +59,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
         <>
           {send.error ? <NotSaved error={send.error} /> : null}
           <Acts>
-            <Go waiting={send.isPending} notYet={file ? refused : w.add.first} onPress={() => send.mutate()}>
+            <Go waiting={send.isPending} notYet={!file ? w.add.first : refused && !refused.again ? refused.words : null} onPress={() => send.mutate()}>
               {w.add.go}
             </Go>
           </Acts>
@@ -76,7 +78,7 @@ export function SignedPanel({ id, name, onDone, onClose }: { id: string; name: s
         {refused ? (
           <View role="alert">
             <Words as="note" weight="600" tone="lateInk">
-              {refused}
+              {refused.words}
             </Words>
           </View>
         ) : null}

@@ -144,7 +144,7 @@ describe('the outside view (section 5.6)', () => {
   it('counts two days as Arabic does after «بفارق» and «بين»', () => {
     const line = (min: number, max: number) => outsideLine('ar', { approach: 'step_by_step', n: 3, late: 1, min, max }).split('، ').at(-1);
     expect([line(1, 1), line(2, 2), line(3, 3), line(11, 11)]).toEqual(['بفارق يوم واحد.', 'بفارق يومين.', 'بفارق 3 أيام.', 'بفارق 11 يومًا.']);
-    expect(line(1, 2)).toBe('بفارق بين 1 و يومين.');
+    expect(line(1, 2)).toBe('بفارق بين 1 ويومين.');
   });
 
   it('titles its card with the answer, and says "none yet" rather than 0', () => {

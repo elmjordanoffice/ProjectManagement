@@ -2,6 +2,7 @@ import { BenefitView, type BenefitOpen } from '@/benefits/BenefitView';
 import { BenefitWaiting } from '@/benefits/BenefitWaiting';
 import type { BenefitActs, BenefitSeen } from '@/benefits/contract';
 import { benefit, CALLS, entryOf, historyOf, PEOPLE, SOONER, TODAY, type BenefitGiven } from '@/benefits/test/qamar';
+import { keptKey } from '@/lib/kept';
 import { verdictsOffered } from '@almodeer/domain';
 import type { Stories } from '../story';
 import { manager, whole } from './frame';
@@ -34,10 +35,11 @@ function seen(of: BenefitGiven, more: Partial<BenefitSeen> = {}, today = TODAY):
     answerers: PEOPLE,
     gap: null,
     excused: null,
+    letterKept: keptKey('layla', 'none', `letter.benefit.${row.id}`),
     ...more,
   };
 }
-const show = (of: BenefitGiven, more: Partial<BenefitSeen> = {}, opens: BenefitOpen | null = null, today = TODAY) => page(<BenefitView seen={seen(of, more, today)} acts={ACTS} opens={opens} onLeave={() => {}} />);
+const show = (of: BenefitGiven, more: Partial<BenefitSeen> = {}, opens: BenefitOpen | null = null, today = TODAY) => page(<BenefitView seen={seen(of, more, today)} acts={ACTS} opens={opens} />);
 
 const later: Partial<BenefitGiven> = { startedOn: null, values: [] };
 const waits = { ...CALLS, values: CALLS.values!.slice(0, 3) };

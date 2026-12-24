@@ -3,7 +3,8 @@ import { View } from 'react-native';
 import type { CostOrSaving } from '@almodeer/domain';
 import { fitsLine, knowledgePageWords, slipSum, textDirection } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
-import { Act, Acts, Col, Cols, Done, Go, NotSaved, Target, useLanding, useLook, Words, type Press } from '../../kit';
+import { Act, Acts, Col, Cols, Done, Go, NotSaved, Target, useLanding, useLook, usePage, Words, type Press } from '../../kit';
+import { useStacked } from '../../kit/parts/Rows';
 import { web } from '../../ui/web';
 import type { Offer, OrgLesson } from '../data';
 import { KNOWLEDGE_HOME } from '../place';
@@ -26,14 +27,13 @@ export function Opens({ to, level, as = 'name', tight = false, children }: { to:
   );
 }
 
-/** What it cost or saved, and how long that is beside the others. It is solid: it has happened. */
-function Last({ cost, digits, all }: { cost: CostOrSaving | null; digits: number; all: readonly (CostOrSaving | null)[] }) {
-  const { c, locale, layout } = useLook();
+/** What it cost or saved, and how long that is beside the others. It is solid: it has happened. `over`: it stands over the lesson, not beside it. */
+function Last({ cost, digits, all, over }: { cost: CostOrSaving | null; digits: number; all: readonly (CostOrSaving | null)[]; over: boolean }) {
+  const { c, locale } = useLook();
   const { last } = knowledgePageWords(locale);
-  const phone = layout === 'phone';
   if (!cost)
     return (
-      <Words as="note" tone="mute" style={phone ? null : { marginTop: 6 }}>
+      <Words as="note" tone="mute" style={over ? null : { marginTop: 6 }}>
         {last.none}
       </Words>
     );
@@ -43,15 +43,15 @@ function Last({ cost, digits, all }: { cost: CostOrSaving | null; digits: number
     </Words>
   );
   return (
-    <View style={{ gap: phone ? 6 : 8, maxWidth: 260 + (phone ? 400 : 0) }}>
+    <View style={{ gap: over ? 6 : 8, maxWidth: 260 + (over ? 400 : 0) }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
-        <Words as={phone ? 'name' : 'title'} weight="600" figures>
+        <Words as={over ? 'name' : 'title'} weight="600" figures>
           {slipSum(locale, String(cost.amountMinor), digits, cost.currency)}
         </Words>
-        {phone ? said : null}
+        {over ? said : null}
       </View>
       <View style={{ height: marks.bar.thick, borderRadius: marks.bar.thick / 2, backgroundColor: c.ink, width: `${Math.max(3, Math.round(lengthOf(cost, all) * 100))}%` }} />
-      {phone ? null : said}
+      {over ? null : said}
     </View>
   );
 }
@@ -171,6 +171,10 @@ export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<Answe
   const why = whyFits({ locale, today }, offer);
   const learned = lesson?.learned ?? offer.whatHappened;
   const phone = layout === 'phone';
+  // Large letters leave no room beside each other for a sum and a name, unless the page is wide.
+  const stacked = useStacked();
+  const { wide } = usePage();
+  const over = phone || (stacked && !wide);
   // On a phone the page's first lesson has its answer in sight: why it fits stands before it, and its story after it.
   const early = phone && first;
   const story = learned ? (
@@ -192,10 +196,10 @@ export function OfferRow({ offer, lesson, all, today, first, ...of }: Omit<Answe
   return (
     <View role="listitem" style={[{ paddingVertical: 26 }, first ? { paddingTop: 0 } : { borderTopWidth: 1, borderTopColor: c.hair }]}>
       <Cols apart={12}>
-        <Col of={3} narrow={4}>
-          <Last cost={cost} digits={lesson?.digits ?? 2} all={all} />
+        <Col of={3} narrow={over ? 12 : 4}>
+          <Last cost={cost} digits={lesson?.digits ?? 2} all={all} over={over} />
         </Col>
-        <Col of={9} narrow={8}>
+        <Col of={9} narrow={over ? 12 : 8}>
           <View style={{ gap: 8, maxWidth: 640 }}>
             <View style={{ gap: 2 }}>
               <Opens to={{ href: lessonHref(offer.lessonId) }} level={2}>

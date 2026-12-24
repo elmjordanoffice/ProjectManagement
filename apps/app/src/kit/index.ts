@@ -2,6 +2,8 @@
 export { Alone, AloneHead, type AloneProps } from './Alone';
 export { Band, Brief, Col, Cols, Pile, usePage, type Page } from './Brief';
 export { edge } from './edge';
+export { useFollow } from './follow';
+export { closing } from './MenuRow';
 export { Ground, useGround, type GroundRole } from './Ground';
 export { LookProvider, useLook, type Letters, type Look } from './look';
 export { Noted, Paper, Part, type LineNote, type PaperProps, type PartNote } from './Paper';

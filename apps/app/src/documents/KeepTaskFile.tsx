@@ -47,8 +47,8 @@ export function KeepTaskFile({ file, tags, onTask, onClose }: { file: Held; tags
           <Acts>
             <Go
               waiting={keep.isPending}
-              notYet={!title ? page.add.named : needed && !said ? page.add.linesFirst : null}
-              onPress={() => keep.mutate({ attachmentId: file.id, kind: of.kind, title, lifecycle: of.lifecycle, description: said || null, tags: of.tags, roles: of.roles })}
+              notYet={!title ? page.add.named : needed && !said ? page.add.linesFirst : form.day === undefined ? m.dates.rule.errors.anchorDate : null}
+              onPress={() => keep.mutate({ attachmentId: file.id, kind: of.kind, title, lifecycle: of.lifecycle, datedOn: form.day, description: said || null, tags: of.tags, roles: of.roles })}
             >
               {w.go}
             </Go>

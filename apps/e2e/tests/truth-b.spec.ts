@@ -355,7 +355,7 @@ test('the Library in Arabic: a term has one name in the list, on its page and in
 
   // The hosting guide's check fell due on 1 March, nine days before.
   const english = await open(browser, 'hana', '/knowledge?view=library', { project: QLR });
-  await english.getByText('Getting a hosting environment approved at Qamar Health Cluster').click();
+  await english.getByRole('button', { name: 'Getting a hosting environment approved at Qamar Health Cluster' }).click();
   await expect(english.getByRole('dialog').getByText('Due for a check since 1 March')).toBeVisible();
   await expect(english.getByText(/^The next check is on/)).toHaveCount(0);
   await english.context().close();

@@ -38,6 +38,7 @@ const Part = ({ at, spot, children }: { at: string; spot: Spots['spot']; childre
 export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode } | null {
   const { m, locale } = useLook();
   const { w, acceptance, today, go, say } = useTaskPage();
+  const tell = useTell();
   const client = useTRPCClient();
   const refresh = useRefreshLiving();
   const why = useLivingWhy();

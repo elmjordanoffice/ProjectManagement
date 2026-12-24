@@ -7,9 +7,10 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { closurePaperWords, interpolate, isolateName, packTitle, pluralise, type Locale } from '@almodeer/i18n';
+import { closurePaperWords, interpolate, isolateName, madeWords, packTitle, pluralise, type Locale } from '@almodeer/i18n';
 import { Act, BackTo, Band, Brief, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, Row, Rows, useInFrame, useLook, Words } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { packLine } from '../packLine';
 import { useClosureList, useClosureRefresh } from '../data';
@@ -46,6 +47,7 @@ function Listed({ of, back }: { of: Packs; back: ReactNode }) {
   const words = closurePaperWords(locale);
   const w = words.all;
   const router = useRouter();
+  const atPress = useGoOn();
   const client = useTRPCClient();
   const refresh = useClosureRefresh();
   const refused = usePackRefusal();
@@ -53,9 +55,10 @@ function Listed({ of, back }: { of: Packs; back: ReactNode }) {
   const prepare = useMutation({
     meta: { saysWhy: true },
     mutationFn: (partyId: string) => client.closurePack.prepare.mutate({ projectId: project!.id, partyId }),
-    onSuccess: async (made) => {
+    onMutate: atPress,
+    onSuccess: async (made, _party, goOn) => {
       await refresh();
-      router.push(packHref(made.id));
+      goOn(() => router.push(packHref(made.id)), madeWords(locale).pack);
     },
   });
   const owed = of.parties.filter((p) => !of.packs.some((x) => x.partyId === p.id));

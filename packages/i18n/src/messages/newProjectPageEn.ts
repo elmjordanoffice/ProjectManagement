@@ -145,7 +145,7 @@ export const newProjectPageEn = {
   away: {
     started: '{project} has started',
     without: '{project} has started without {list}',
-    withoutMany: { one: '{project} has started. {count} thing didn’t follow it', other: '{project} has started. {count} of its files and invitations didn’t follow it' } as Plural,
+    withoutMany: { one: '{project} has started. One thing didn’t follow it', other: '{project} has started. {count} of its files and invitations didn’t follow it' } as Plural,
     invitation: 'the invitation for {name}',
     see: 'See what’s left',
     refused: '{project} wasn’t started. {why}',
