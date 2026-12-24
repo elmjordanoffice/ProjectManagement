@@ -1,5 +1,6 @@
 import type { ReadinessItem, ReadinessMarkStatus, Stage } from '@almodeer/domain';
 import type { ClosureCardData } from '../closure/data';
+import type { Keep } from '../registers/useSaid';
 
 /** Keeping on course has checks of its own and is no stage: it runs alongside two of them. */
 export type Shown = Stage | 'monitoring';
@@ -43,6 +44,7 @@ export interface StagesSeen {
 
 /** Each says how to take back what it did, where that can be done. */
 export interface StagesActs {
+  did: Keep;
   mark: (key: string, status: ReadinessMarkStatus, note: string) => Promise<unknown>;
   clear: (key: string) => Promise<unknown>;
   move: (to: Stage) => Promise<() => Promise<unknown>>;

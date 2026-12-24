@@ -3,6 +3,7 @@ import { pickDocument } from '../../lib/files';
 import { useTRPCClient } from '../../lib/trpc';
 import { useFinish } from '../../plan/finish';
 import { useProject } from '../../screens/hooks';
+import { useDid } from '../../state/history';
 import { useSession } from '../../state/session';
 import { useBudgetSummary } from '../../status/data';
 import { FINANCE_FILE_TYPES, readFinanceFile, useBudget, useRefreshMoney } from '../data';
@@ -28,6 +29,7 @@ export function useBudgetActs(): BudgetActs {
   const client = useTRPCClient();
   const { project } = useSession();
   const refresh = useRefreshMoney();
+  const did = useDid();
   const projectId = project?.id ?? '';
   const { budget } = client;
   const after = async (step: Promise<unknown>) => {
@@ -40,6 +42,7 @@ export function useBudgetActs(): BudgetActs {
     return () => after(budget.removeCost.mutate({ id, version }));
   };
   return {
+    did,
     addLine: (line) => after(budget.addLine.mutate({ projectId, line })),
     saveLine: ({ id, version }, line) => after(budget.updateLine.mutate({ id, version, line })),
     removeLine: ({ id, version }) => after(budget.removeLine.mutate({ id, version })),

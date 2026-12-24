@@ -93,6 +93,7 @@ export const FILE: FinanceFile = { ok: true, file: { key: 'key', sha256: 'sha', 
 
 const nothing = async () => {};
 export const ACTS: BudgetActs = {
+  did: (_words, back) => () => void back(),
   addLine: nothing,
   saveLine: nothing,
   removeLine: nothing,

@@ -1,30 +1,23 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { scopePageWords } from '@almodeer/i18n';
-import { Done, useLanding, useLook } from '../kit';
-import { Refused } from './Refused';
+import { Done, useLanding } from '../kit';
 
 export type Back = () => Promise<unknown>;
+/** Keeps what was done in the app's one undo, where Ctrl+Z finds it too, and gives the press that takes it back (`useDid`). */
+export type Keep = (words: string, back: Back) => () => void;
 
-/** What the last press did, said where the page keeps it, with its way back where there is one. The keyboard is put on it, since the panel or the button that did it is gone. */
-export function useSaid(landing: string): { tell: (words: string, back?: Back) => void; said: ReactNode } {
-  const { locale } = useLook();
+/**
+ * What the last press did, said where the page keeps it, with its way back where there is one. The keyboard is put on it,
+ * since the panel or the button that did it is gone. Taken back, from here or with Ctrl+Z, its words go, and the app says so.
+ */
+export function useSaid(landing: string, did?: Keep): { tell: (words: string, back?: Back) => void; said: ReactNode } {
   const land = useLanding();
-  const [now, setNow] = useState<{ n: number; words: string; back?: Back } | { n: number; error: unknown } | null>(null);
+  const [now, setNow] = useState<{ n: number; words: string; undo: (() => void) | undefined } | null>(null);
   const count = useRef(0);
   const tell = (words: string, back?: Back) => {
-    count.current += 1;
-    setNow({ n: count.current, words, back });
+    const n = (count.current += 1);
+    const undone = () => back!().finally(() => setNow((last) => (last?.n === n ? null : last)));
+    setNow({ n, words, undo: back && did?.(words, undone) });
     land(landing);
   };
-  const takeBack = (back: Back) => () => {
-    back().then(
-      () => tell(scopePageWords(locale).undone),
-      (error: unknown) => {
-        count.current += 1;
-        setNow({ n: count.current, error });
-      },
-    );
-  };
-  if (!now) return { tell, said: null };
-  return { tell, said: 'error' in now ? <Refused key={now.n} error={now.error} /> : <Done key={now.n} words={now.words} undo={now.back && takeBack(now.back)} landing={landing} /> };
+  return { tell, said: now ? <Done key={now.n} words={now.words} undo={now.undo} landing={landing} /> : null };
 }

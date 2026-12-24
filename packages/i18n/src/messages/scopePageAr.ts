@@ -3,7 +3,6 @@ import type { scopePageEn } from './scopePageEn';
 export const scopePageAr: typeof scopePageEn = {
   show: 'عرض',
   clause: { place: '{title}، الصفحة {page}', open: 'قراءته في المستند' },
-  undone: 'تم التراجع',
   offer: {
     one: 'في العقد معيار جاهز لـ{name}',
     more: {

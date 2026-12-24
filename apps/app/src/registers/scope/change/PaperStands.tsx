@@ -7,7 +7,6 @@ import { parseDay } from '../../../lib/dates';
 import { useSaving } from '../../../lib/useSaving';
 import { ExportPanel } from '../../ExportPanel';
 import { Refused } from '../../Refused';
-import type { Back } from '../../useSaid';
 import { Ticks } from '../Ticks';
 import type { ChangeActs, ChangeSeen, Ending, RequestDocument, SharedWith } from './contract';
 
@@ -17,7 +16,7 @@ export type PaperOpen = 'write' | 'sent' | 'ended' | 'file' | 'cancel' | 'signed
 /** What takes the client's signed paper in, which needs the project's files. */
 export type Attach = (onClose: () => void) => ReactNode;
 
-type Tell = (words: string, back?: Back) => void;
+type Tell = (words: string) => void;
 
 /** How far the change request has come, and the one thing to do next with it. */
 export function PaperStands({ seen: { page, readOnly, signed }, acts, onOpen, tell }: { seen: ChangeSeen; acts: ChangeActs; onOpen: (open: PaperOpen) => void; tell: Tell }) {
@@ -29,7 +28,7 @@ export function PaperStands({ seen: { page, readOnly, signed }, acts, onOpen, te
   const { document, today, isPm } = page;
   const wide = layout === 'phone';
   const day = (on: string | null) => (on ? slipDay({ locale, today }, on) : '');
-  const press = (act: () => Promise<void | Back>, done: string) => () => save(async () => tell(done, (await act()) ?? undefined));
+  const press = (act: () => Promise<void>, done: string) => () => save(async () => (await act(), tell(done)));
 
   if (!document)
     return (

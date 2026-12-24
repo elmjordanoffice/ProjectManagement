@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { budgetPageWords, formatDate, interpolate, isolate } from '@almodeer/i18n';
-import { Act, Acts, DayField, Field, Go, NotSaved, Panel, PickField, Second, useLook, Words, type Did } from '../../kit';
+import { Act, Acts, DayField, Field, Go, NotSaved, Panel, PickField, Second, useLook, Words } from '../../kit';
 import { parseDay } from '../../lib/dates';
-import type { BudgetActs, BudgetCost, BudgetSeen } from './contract';
+import type { BudgetActs, BudgetCost, BudgetSeen, OnDone } from './contract';
 import { Said, useSums } from './sums';
 import { typedMinor, typedOf } from './typed';
 import { useSaving } from '../../lib/useSaving';
@@ -16,7 +16,7 @@ interface CostPanelProps {
   onClose: () => void;
   onChange: () => void;
   onLine: (id: string) => void;
-  onDone: (did: Did) => void;
+  onDone: OnDone;
 }
 
 /** A cost opened from its name: what it was for, when, how much, and who entered it or which file it came from. */
@@ -31,8 +31,8 @@ export function CostPanel({ seen: { page, readOnly }, cost, acts, onClose, onCha
   const amount = sums.exact(cost.amountMinor);
   const remove = () =>
     save(async () => {
-      const undo = await acts.removeCost(cost);
-      onDone({ words: interpolate(w.done.costRemoved, { amount }), undo: () => void undo() });
+      const back = await acts.removeCost(cost);
+      onDone(interpolate(w.done.costRemoved, { amount }), back);
     });
   return (
     <Panel
@@ -77,7 +77,7 @@ interface CostFormProps {
   onLine: string | null;
   acts: Pick<BudgetActs, 'addCost' | 'saveCost'>;
   onClose: () => void;
-  onDone: (did: Did) => void;
+  onDone: OnDone;
 }
 
 /** A cost to type: its line, its day, what it was for and never who, the amount, and finance's reference. */
@@ -100,11 +100,11 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
       const input = { lineId: lineId!, amountMinor: minor!.toString(), incurredOn: day!, description: description.trim(), reference: reference.trim() || null };
       if (cost) {
         await acts.saveCost(cost, input);
-        onDone({ words: w.done.costSaved });
+        onDone(w.done.costSaved);
         return;
       }
-      const undo = await acts.addCost(input);
-      onDone({ words: interpolate(w.done.costAdded, { amount: sums.exact(minor!) }), undo: () => void undo() });
+      const back = await acts.addCost(input);
+      onDone(interpolate(w.done.costAdded, { amount: sums.exact(minor!) }), back);
     });
   return (
     <Panel

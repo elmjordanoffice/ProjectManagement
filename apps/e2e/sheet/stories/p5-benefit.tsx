@@ -10,7 +10,7 @@ import { manager, whole } from './frame';
 
 const facts = manager(() => ({ here: { space: 'plan', page: 'scope' } }));
 const none = async () => {};
-const ACTS: BenefitActs = { record: none, setMeasure: none, judge: none, change: none, setAside: none, excuse: async () => none, ask: none };
+const ACTS: BenefitActs = { did: (_words, back) => () => void back(), record: none, setMeasure: none, judge: none, change: none, setAside: none, excuse: async () => none, ask: none };
 const page = (behind: React.ReactNode) => whole({ facts, behind });
 
 const SET = ['unit', 'better', 'decimals', 'targetValue', 'measureFrom', 'every', 'valuesFrom'] as const;

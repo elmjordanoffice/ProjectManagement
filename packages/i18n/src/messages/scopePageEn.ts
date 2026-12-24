@@ -11,7 +11,6 @@ export const scopePageEn = {
   show: 'Show',
   /** The card that a clause opens. */
   clause: { place: '{title}, page {page}', open: 'Read it in the document' },
-  undone: 'Undone',
   /** The contract's own test, offered to the deliverables that it is about. */
   offer: {
     one: 'The contract already gives {name} a test',

@@ -37,7 +37,7 @@ export function StagesView({ seen, acts, shows, opens }: StagesViewProps) {
   const here = shown === stage;
   const home = { words: name, href: HOME };
   useTilesInFrame({ name: here ? name : interpolate(w.page, { stage: m.stages[shown] }), back: here ? { words: m.nav.spaces.report, href: '/report' } : home });
-  const { tell, said } = useSaid('stage-moved');
+  const { tell, said } = useSaid('stage-moved', acts.did);
   const onward = useOnward({ seen, shown, acts, said, onMoved: (to, back) => tell(interpolate(w.moved, { stage: m.stages[to] }), back) });
   const says = stagesHeadline({ locale, today: seen.today }, shown, known && countOf(itemsOf(known, shown))).lines.join(' ');
   if (!known)

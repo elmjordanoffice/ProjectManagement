@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { COST_COLUMNS, mappingComplete, type CostColumn, type CostMapping, type RowChoice } from '@almodeer/domain';
 import { budgetDay, budgetPageWords, formatDate, interpolate, isolate, pluralise } from '@almodeer/i18n';
-import { Act, Acts, Facts, Go, Heading, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows, Second, useLook, Words, type Did } from '../../kit';
+import { Act, Acts, Facts, Go, Heading, Loading, NotLoaded, NotSaved, Panel, PickField, Row, Rows, Second, useLook, Words } from '../../kit';
 import type { ImportPreview } from '../data';
-import type { BudgetActs, BudgetSeen, FinanceFile } from './contract';
+import type { BudgetActs, BudgetSeen, FinanceFile, OnDone } from './contract';
 import { Amount, useSums } from './sums';
 import { useSaving } from '../../lib/useSaving';
 import { whyNot } from '../why';
@@ -14,7 +14,7 @@ interface ImportPanelProps {
   acts: Pick<BudgetActs, 'readFile' | 'preview' | 'applyImport' | 'undoImport'>;
   onClose: () => void;
   onAddLine: () => void;
-  onDone: (did: Did) => void;
+  onDone: OnDone;
   /** A file that has been read already. */
   first?: FinanceFile;
 }
@@ -72,7 +72,7 @@ export function ImportPanel({ seen, acts, onClose, onAddLine, onDone, first }: I
   const apply = () =>
     applying.save(async () => {
       const { kept: count, undo } = await acts.applyImport(file!, mapping, choices);
-      onDone({ words: pluralise(locale, b.imported, count).replace(/\.$/, ''), undo: () => void undo() });
+      onDone(pluralise(locale, b.imported, count).replace(/\.$/, ''), undo);
     });
 
   if (!seen.page.lines.length) {

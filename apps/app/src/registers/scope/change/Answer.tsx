@@ -5,6 +5,7 @@ import { Answers, Field, Go, Heading, Row, Rows, useLook, Words } from '../../..
 import { useSaving } from '../../../lib/useSaving';
 import type { ChangePage } from '../../../money/data';
 import { optionConsequence, optionLabel } from '../../../money/decisionWords';
+import { useDraft } from '../../../task/drafts';
 import { Refused } from '../../Refused';
 import type { RequestDecision } from './contract';
 import { Said } from './Said';
@@ -21,7 +22,7 @@ export function AnswerIt({ page: { canDecide, decisions, currentDecisionId }, re
   const phone = layout === 'phone';
   const w = scopePageWords(locale).change;
   const [option, setOption] = useState<string | null>(null);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useDraft(`${currentDecisionId} reason`);
   const { busy, error, save } = useSaving();
   const decision = decisions.find(({ id }) => id === currentDecisionId);
   if (!decision || readOnly) return null;
@@ -48,7 +49,7 @@ export function AnswerIt({ page: { canDecide, decisions, currentDecisionId }, re
         <>
           <Field label={w.why} kind="lines" help={w.whyHelp} value={reason} onChange={(words) => setReason(words.slice(0, LONGEST))} />
           {error ? <Refused error={error} /> : null}
-          <Go wide={phone} waiting={busy} notYet={reason.trim() ? null : w.whyMissing} onPress={() => save(() => onAnswer(option, reason.trim()))}>
+          <Go wide={phone} waiting={busy} notYet={reason.trim() ? null : w.whyMissing} onPress={() => save(() => onAnswer(option, reason.trim()).then(() => setReason('')))}>
             {w.save}
           </Go>
         </>

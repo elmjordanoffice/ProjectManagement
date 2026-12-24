@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react';
-import { budgetPageWords } from '@almodeer/i18n';
 import { useLanding, useLook, type Did } from '../../kit';
 import { ExportPanel } from '../../registers/ExportPanel';
-import type { BudgetActs, BudgetOpen, BudgetSeen } from './contract';
+import type { BudgetActs, BudgetOpen, BudgetSeen, OnDone } from './contract';
 import { CostForm, CostPanel } from './CostPanels';
 import { ImportPanel } from './ImportPanel';
 import { LineForm, LinePanel } from './LinePanels';
@@ -15,21 +14,21 @@ export type BudgetDid = Did & { at: 'lines' | 'costs' };
 
 /** What opens beside the budget, one at a time, and what the last of them did. */
 export function usePanels(seen: BudgetSeen, acts: BudgetActs, opens: BudgetOpen): { open: (what: BudgetOpen) => void; did: BudgetDid | null; panels: ReactNode } {
-  const { locale, m } = useLook();
+  const { m } = useLook();
   const land = useLanding();
   const [now, open] = useState<BudgetOpen>(opens);
   const [did, setDid] = useState<BudgetDid | null>(null);
   const { lines, costs } = seen.page;
   const close = () => open(null);
-  const doneAt = (at: BudgetDid['at']) => ({ words, undo }: Did) => {
-    const undone = () => {
-      undo!();
-      setDid({ at, words: budgetPageWords(locale).done.undone });
+  const doneAt =
+    (at: BudgetDid['at']): OnDone =>
+    (words, back) => {
+      close();
+      // Taken back, from here or with Ctrl+Z, its words go, and the app says so.
+      const undone = () => back!().finally(() => setDid((last) => (last?.words === words ? null : last)));
+      setDid({ at, words, undo: back && acts.did(words, undone) });
+      land(DONE);
     };
-    close();
-    setDid({ at, words, undo: undo && undone });
-    land(DONE);
-  };
   const done = doneAt('costs');
   const given = { seen, acts, onClose: close };
   const line = now && 'id' in now ? lines.find(({ id }) => id === now.id) : undefined;
@@ -39,9 +38,9 @@ export function usePanels(seen: BudgetSeen, acts: BudgetActs, opens: BudgetOpen)
       case 'line':
         return line ? <LinePanel key={line.id} {...given} line={line} onChange={() => open({ is: 'changeLine', id: line.id })} onAddCost={() => open({ is: 'newCost', line: line.id })} onCost={(id) => open({ is: 'cost', id })} /> : null;
       case 'changeLine':
-        return line ? <LineForm key={line.id} {...given} line={line} onDone={(words) => doneAt('lines')({ words })} /> : null;
+        return line ? <LineForm key={line.id} {...given} line={line} onDone={doneAt('lines')} /> : null;
       case 'newLine':
-        return <LineForm {...given} line={null} onDone={(words) => doneAt('lines')({ words })} />;
+        return <LineForm {...given} line={null} onDone={doneAt('lines')} />;
       case 'cost':
         return cost ? <CostPanel key={cost.id} {...given} cost={cost} onChange={() => open({ is: 'changeCost', id: cost.id })} onLine={(id) => open({ is: 'line', id })} onDone={done} /> : null;
       case 'changeCost':

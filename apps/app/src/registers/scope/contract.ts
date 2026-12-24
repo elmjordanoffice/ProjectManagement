@@ -2,15 +2,17 @@ import type { QualityStatus } from '@almodeer/domain';
 import type { ChangeItem } from '../../money/data';
 import type { Check } from '../data';
 import type { ExportAsked } from '../ExportPanel';
+import type { Back, Keep } from '../useSaid';
 import type { ContractTest, ScopeDeliverable, ScopeEdge, ScopeSeen } from './compose';
 
 /** Scope and quality as it is handed what it shows and what its buttons do, so that it can be looked at without a server. */
 
 export type { ContractTest, ScopeDeliverable, ScopeEdge, ScopeSeen };
-export type Back = () => Promise<void>;
+export type { Back };
 
 /** What the deliverables' buttons do. Each is done when it resolves, with the page read again; one that can be taken back gives the way. */
 export interface ScopeActs {
+  did: Keep;
   /** Sets the contract's own test on the deliverables that it is about. */
   useTest: (test: ContractTest) => Promise<Back>;
   /** Links each to the milestone suggested for it. */
@@ -31,6 +33,7 @@ export interface ScopeActs {
 }
 
 export interface ChangesSeen {
+  projectId: string;
   today: string;
   readOnly: boolean;
   /** The latest first. */

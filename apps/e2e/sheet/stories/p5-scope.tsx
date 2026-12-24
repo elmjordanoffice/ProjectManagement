@@ -19,6 +19,7 @@ const facts = manager(() => ({ here: { space: 'plan', page: 'scope' } }));
 const none = async () => {};
 const back = async () => none;
 const ACTS: ScopeActs = {
+  did: (_words, back) => () => void back(),
   useTest: back,
   linkSuggested: back,
   link: back,
@@ -76,7 +77,7 @@ const ASKERS = [
 ];
 const CHANGES: ChangesActs = { record: async () => ({ id: 'request-1', label: 'CR1' }), reword: none, setAssessBy: none, exportLink: async () => ({ url: '' }) };
 const changes = (more: Partial<ChangesSeen> = {}, props: Partial<ChangesViewProps> = {}) =>
-  page(<ChangesView seen={{ today: TODAY, readOnly: false, log: [], askers: ASKERS, edge, ...more }} acts={CHANGES} views={views('changes')} tableHref="/plan/scope?view=changes&table=1" {...props} />);
+  page(<ChangesView seen={{ projectId: 'p-1', today: TODAY, readOnly: false, log: [], askers: ASKERS, edge, ...more }} acts={CHANGES} views={views('changes')} tableHref="/plan/scope?view=changes&table=1" {...props} />);
 const ASKED = request(1, 'Can patients also book for their children?');
 const done = (chosen: string, reason: string) => ({ id: 'x', status: 'decided', chosen, reason, decidedOn: '2027-02-20', version: 2 }) as never;
 const LOG = [
@@ -119,7 +120,7 @@ const stories: Stories = {
   'changes-archived': changes({ log: LOG, readOnly: true }),
   'changes-table': page(
     <ClauseSources>
-      <ChangesTable seen={{ today: TODAY, readOnly: false, log: LOG, askers: ASKERS, edge }} acts={CHANGES} back="/plan/scope?view=changes" />
+      <ChangesTable seen={{ projectId: 'p-1', today: TODAY, readOnly: false, log: LOG, askers: ASKERS, edge }} acts={CHANGES} back="/plan/scope?view=changes" />
     </ClauseSources>,
   ),
   record: changes({}, { opens: 'new' }),

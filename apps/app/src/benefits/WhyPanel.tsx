@@ -1,11 +1,13 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import { BENEFIT_LIMITS } from '@almodeer/domain';
 import { Field, Go, Panel, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
+import { useDraft } from '../task/drafts';
 import { NotDone } from './NotDone';
 
 export interface WhyPanelProps {
+  /** The step it is, on which record: what is written stays there until it is kept. */
+  of: string;
   title: string;
   /** The benefit it is about. */
   name: string;
@@ -19,9 +21,9 @@ export interface WhyPanelProps {
 }
 
 /** One step that is kept with a person's reason: a verdict, setting a benefit aside, saying that what it lacks is fine. */
-export function WhyPanel({ title, name, body, label, missing, action, onSave, onClose }: WhyPanelProps) {
+export function WhyPanel({ of, title, name, body, label, missing, action, onSave, onClose }: WhyPanelProps) {
   const { layout } = useLook();
-  const [why, setWhy] = useState('');
+  const [why, setWhy] = useDraft(`${of} why`);
   const { busy, error, save } = useSaving();
   const words = why.trim() || null;
   return (
@@ -33,7 +35,7 @@ export function WhyPanel({ title, name, body, label, missing, action, onSave, on
       foot={
         <>
           {error ? <NotDone error={error} /> : null}
-          <Go wide waiting={busy} notYet={missing && !words ? missing : null} onPress={() => save(() => onSave(words))}>
+          <Go wide waiting={busy} notYet={missing && !words ? missing : null} onPress={() => save(() => onSave(words).then(() => setWhy('')))}>
             {action}
           </Go>
         </>

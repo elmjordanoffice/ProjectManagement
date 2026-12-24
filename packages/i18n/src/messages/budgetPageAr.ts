@@ -132,7 +132,6 @@ export const budgetPageAr: typeof budgetPageEn = {
     costAdded: 'أُضيفت تكلفة {amount}',
     costSaved: 'حُفظت التكلفة',
     costRemoved: 'حُذفت تكلفة {amount}',
-    undone: 'تم التراجع',
   },
   import: {
     past: 'ما استُورد من قبل',

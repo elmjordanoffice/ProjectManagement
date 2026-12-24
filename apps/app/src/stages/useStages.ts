@@ -7,6 +7,7 @@ import { usePlanLive } from '../plan/data';
 import { useReadiness } from '../plans/data';
 import { managesRegisters } from '../registers/views';
 import { useProject } from '../screens/hooks';
+import { useDid } from '../state/history';
 import { useSession } from '../state/session';
 import type { Checks, StagesActs, StagesSeen } from './contract';
 
@@ -21,6 +22,7 @@ export function useStages(): { seen: StagesSeen | null; acts: StagesActs; failed
   const manages = managesRegisters(projectRole);
   const card = useClosureCard(manages);
   const refreshPacks = useClosureRefresh();
+  const did = useDid();
   usePlanLive();
   const projectId = at?.id ?? '';
   const refresh = () => cache.invalidateQueries(trpc.readiness.pathFilter());
@@ -33,6 +35,7 @@ export function useStages(): { seen: StagesSeen | null; acts: StagesActs; failed
     }
   };
   const acts: StagesActs = {
+    did,
     mark: async (key, status, note) => {
       await client.readiness.mark.mutate({ projectId, key, status, note });
       await refresh();

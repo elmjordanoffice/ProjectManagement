@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { scopeCount, scopePageWords } from '@almodeer/i18n';
 import { Field, Go, Panel, useLook, Words } from '../../kit';
 import { useSaving } from '../../lib/useSaving';
+import { useDraft } from '../../task/drafts';
 import { Refused } from '../Refused';
 import type { Back, ScopeActs, ScopeDeliverable } from './contract';
 import { Ticks } from './Ticks';
@@ -22,7 +23,7 @@ export function ExcusePanel({ kind, of, acts, onClose, onDone }: ExcusePanelProp
   const w = scopePageWords(locale).excuse;
   const several = kind === 'criteria';
   const [chosen, setChosen] = useState<string[]>(several && of.length > 1 ? [] : of.map(({ id }) => id));
-  const [why, setWhy] = useState('');
+  const [why, setWhy] = useDraft(`${kind} ${of[0]!.id} why`);
   const { busy, error, save } = useSaving();
   const ready = chosen.length > 0 && why.trim() !== '';
   return (
@@ -45,6 +46,7 @@ export function ExcusePanel({ kind, of, acts, onClose, onDone }: ExcusePanelProp
                   of.filter(({ id }) => chosen.includes(id)),
                   why.trim(),
                 );
+                setWhy('');
                 onDone(several ? scopeCount(locale, w.done, chosen.length) : w.openDone, back);
               })
             }

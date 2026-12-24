@@ -15,6 +15,7 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import { Clause } from '../clauses';
 import { ExportPanel } from '../ExportPanel';
 import { Two } from '../Two';
+import { useDraft } from '../../task/drafts';
 import { useSaid } from '../useSaid';
 import { Refused } from '../Refused';
 import { requestStones, standingRequest } from './compose';
@@ -41,13 +42,13 @@ export interface ChangesViewProps {
 
 export function ChangesView({ seen, acts, views, tableHref, opens = null, recorded = null }: ChangesViewProps) {
   const { locale, m, layout } = useLook();
-  const { today, readOnly, log, askers, edge } = seen;
+  const { projectId, today, readOnly, log, askers, edge } = seen;
   const w = scopePageWords(locale);
   const land = useLanding();
   const [open, setOpen] = useState<Open>(opens);
   const [asking, setAsking] = useState(false);
   const [just, setJust] = useState(recorded);
-  const [words, setWords] = useState('');
+  const [words, setWords] = useDraft(`${projectId} request`);
   const { tell, said } = useSaid('changes-said');
   const now = standingRequest(log, just);
   const boxed = !readOnly && (asking || !now);

@@ -11,7 +11,7 @@ import { manager, whole } from './frame';
 const facts = manager(() => ({ here: { space: 'report', page: 'stages' } }));
 const page = (behind: React.ReactNode) => whole({ facts, behind });
 const none = async () => {};
-const ACTS: StagesActs = { mark: none, clear: none, move: async () => none, prepare: none, retry: () => {} };
+const ACTS: StagesActs = { did: (_words, back) => () => void back(), mark: none, clear: none, move: async () => none, prepare: none, retry: () => {} };
 const show = (more: Partial<StagesSeen> = {}, { stage, check }: { stage?: StagesViewProps['shows']; check?: StagesViewProps['opens'] } = {}) => page(<StagesView seen={seenOf(more)} acts={ACTS} shows={stage} opens={check} />);
 
 const BY = 'Hana Aziz';

@@ -10,6 +10,7 @@ import { citedAt } from '../registers/clauseAt';
 import { linksOf } from '../registers/compute';
 import { useClauses, useEntries, useEntry, useGaps, useLinks, useRefreshRegisters, type Entry, type OpenGap } from '../registers/data';
 import { usePeople } from '../screens/hooks';
+import { useDid } from '../state/history';
 import { useSession } from '../state/session';
 import type { Answerer, BenefitActs, BenefitInput, BenefitRow, BenefitSeen, BenefitsActs, BenefitsSeen, ImportActs, ImportSeen, RecordActs } from './contract';
 import { readValuesFile, useBenefit, useBenefits, useRefreshBenefits, VALUES_FILE_TYPES, type BenefitItem } from './data';
@@ -104,6 +105,7 @@ function useCommonActs() {
   const { registers, benefits, gaps } = useTRPCClient();
   const { project } = useSession();
   const refresh = useRefresh();
+  const did = useDid();
   const projectId = project?.id ?? '';
   const after = async (step: Promise<unknown>) => {
     await step;
@@ -116,6 +118,7 @@ function useCommonActs() {
   };
   return {
     projectId,
+    did,
     after,
     record,
     reopen,
@@ -132,8 +135,9 @@ function useCommonActs() {
 
 export function useBenefitsActs(): BenefitsActs {
   const { registers, registerPages } = useTRPCClient();
-  const { projectId, after, record, change, setAside, excuse } = useCommonActs();
+  const { projectId, did, after, record, change, setAside, excuse } = useCommonActs();
   return {
+    did,
     record,
     change,
     setAside,
@@ -173,8 +177,9 @@ export function useBenefitSeen(id: string | null, manages: boolean): { seen: Ben
 
 export function useBenefitActs(): BenefitActs {
   const { benefits } = useTRPCClient();
-  const { after, record, reopen, change, setAside, excuse } = useCommonActs();
+  const { did, after, record, reopen, change, setAside, excuse } = useCommonActs();
   return {
+    did,
     record,
     change,
     setAside,
@@ -196,8 +201,10 @@ export function useImportActs(): ImportActs {
   const { project } = useSession();
   const { m } = useTheme();
   const refresh = useRefresh();
+  const did = useDid();
   const projectId = project?.id ?? '';
   return {
+    did,
     choose: async () => {
       const picked = await pickDocument(VALUES_FILE_TYPES);
       if (!picked) return null;

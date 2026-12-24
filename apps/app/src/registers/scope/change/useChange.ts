@@ -74,11 +74,7 @@ export function useChange(id: string, enabled: boolean): { seen: ChangeSeen | nu
       },
       compose: () => after(changes.composeDocument.mutate({ id: request.id, language: locale })),
       write: (input) => after(changes.editDocument.mutate({ ...paper(), ...input })),
-      approve: async () => {
-        const { version } = await changes.approve.mutate(paper());
-        await refreshMoney();
-        return () => after(changes.reopen.mutate({ id: document!.id, version }));
-      },
+      approve: () => after(changes.approve.mutate(paper())),
       reopen: () => after(changes.reopen.mutate(paper())),
       cancel: () => after(changes.cancel.mutate(paper())),
       sent: ({ on, share }) => after(changes.markSent.mutate({ ...paper(), sentOn: on, share: [...share] })),

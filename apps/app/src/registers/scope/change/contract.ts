@@ -1,7 +1,7 @@
 import type { Locale } from '@almodeer/i18n';
 import type { ChangePage } from '../../../money/data';
 import type { ExportAsked } from '../../ExportPanel';
-import type { Asker, Back, RequestInput } from '../contract';
+import type { Asker, RequestInput } from '../contract';
 import type { ScopeEdge } from '../compose';
 
 /** One request as its page is handed it, so that it can be looked at without a server. */
@@ -39,8 +39,7 @@ export interface ChangeActs {
   /** Writes the change request again after it was cancelled. */
   compose: () => Promise<void>;
   write: (input: { change: string; effects: RequestDocument['effects'] }) => Promise<void>;
-  /** Gives the way back: it is a draft again. */
-  approve: () => Promise<Back>;
+  approve: () => Promise<void>;
   reopen: () => Promise<void>;
   cancel: () => Promise<void>;
   sent: (input: { on: string; share: readonly SharedWith[] }) => Promise<void>;

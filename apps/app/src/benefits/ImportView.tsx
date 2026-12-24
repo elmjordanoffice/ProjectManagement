@@ -47,7 +47,7 @@ export function ImportView({ seen, acts, first = null }: ImportViewProps) {
   const [read, setRead] = useState(first);
   const [undoing, setUndoing] = useState<Past | null>(null);
   const choosing = useSaving();
-  const { tell, said } = useSaid('import-said');
+  const { tell, said } = useSaid('import-said', acts.did);
   const phone = layout === 'phone';
   const choose = () =>
     choosing.save(async () => {

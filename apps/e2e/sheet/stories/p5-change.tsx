@@ -29,7 +29,7 @@ function Shown({ page, opens = null, ...more }: Show & { page: ChangePage }) {
   const { document: paper } = page;
   const shown = paper ? { ...page, document: { ...paper, doc: document({ status: paper.status, effects: paper.effects, language, words: page.request.request }).doc } } : page;
   const acts: ChangeActs = {
-    reword: none, setAssessBy: none, askDeputy: none, answer: none, answerAgain: none, toBacklog: none, compose: none, write: none, approve: async () => none, reopen: none, cancel: none, sent: none, ended: none,
+    reword: none, setAssessBy: none, askDeputy: none, answer: none, answerAgain: none, toBacklog: none, compose: none, write: none, approve: none, reopen: none, cancel: none, sent: none, ended: none,
     file: async () => ({ url: '' }),
     copy: none,
     read: setLanguage,

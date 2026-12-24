@@ -1,6 +1,7 @@
 import type { BudgetForecast, CostMapping, RowChoice } from '@almodeer/domain';
 import type { Day } from '../../kit';
 import type { ExportAsked } from '../../registers/ExportPanel';
+import type { Back, Keep } from '../../registers/useSaid';
 import type { BudgetCost, BudgetLine, BudgetPage, FinanceRead, ImportPreview } from '../data';
 
 /** The Budget page as it is handed what it shows and what its buttons do, so that it can be looked at without a server. */
@@ -34,8 +35,12 @@ export interface BudgetSeen {
   readOnly: boolean;
 }
 
+/** Said by the page once a panel has done its work, with what takes it back where something does. */
+export type OnDone = (words: string, back?: Back) => void;
+
 /** What the page's buttons do. Each is done when it resolves, with the page read again. */
 export interface BudgetActs {
+  did: Keep;
   addLine: (input: LineInput) => Promise<void>;
   saveLine: (line: BudgetLine, input: LineInput) => Promise<void>;
   removeLine: (line: BudgetLine) => Promise<void>;

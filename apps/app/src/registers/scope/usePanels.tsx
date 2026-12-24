@@ -16,7 +16,7 @@ export type ScopeOpen = { is: 'one' | 'link' | 'fine'; id: string } | { is: 'add
 export function usePanels(seen: ScopeSeen, acts: ScopeActs, opens: ScopeOpen = null): { open: (what: ScopeOpen) => void; said: ReactNode; tell: (words: string, back?: Back) => void; panels: ReactNode } {
   const { locale } = useLook();
   const [now, open] = useState<ScopeOpen>(opens);
-  const { tell, said } = useSaid('scope-said');
+  const { tell, said } = useSaid('scope-said', acts.did);
   const w = scopePageWords(locale);
   const close = () => open(null);
   const done = (words: string, back?: Back) => {

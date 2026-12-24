@@ -141,7 +141,6 @@ export const budgetPageEn = {
     costAdded: 'Added a cost of {amount}',
     costSaved: 'Saved the cost',
     costRemoved: 'Removed a cost of {amount}',
-    undone: 'Undone',
   },
   import: {
     past: 'Imported before',

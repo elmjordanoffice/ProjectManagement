@@ -48,7 +48,7 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
   const at: SlipReader = { locale, today };
   useTilesInFrame({ name: m.registerPages.pages.scope, back: { words: m.nav.spaces.plan, href: '/plan' } });
   const [open, setOpen] = useState<BenefitsOpen | null>(opens);
-  const { tell, said } = useSaid('benefits-said');
+  const { tell, said } = useSaid('benefits-said', acts.did);
   const { counts, untold } = standingCounts(benefits);
   // Nothing about a benefit is changed on an archived project; its values are still recorded.
   const changes = manages && archivedOn === null;
@@ -128,6 +128,7 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
       {open?.is === 'record' && recorded ? <RecordPanel benefit={recorded} today={today} of={{ correcting: false, kind: 'value', for: open.for }} onSave={(input) => acts.record(recorded, input)} onClose={close} onDone={done} /> : null}
       {open?.is === 'excuse' ? (
         <WhyPanel
+          of={open.gap.key}
           title={w.gaps.fineTitle}
           name={benefitName(benefitOf(benefits, open.gap)?.title ?? '')}
           body={open.gap.variant === 'owner' ? w.gaps.owner : w.gaps.measure}

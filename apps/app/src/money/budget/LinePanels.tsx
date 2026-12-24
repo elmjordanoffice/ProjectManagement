@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { budgetDay, budgetExtra, budgetPageWords, interpolate, isolate, slipShare } from '@almodeer/i18n';
 import { Act, Acts, Field, Go, Heading, NotSaved, Panel, PickField, Row, Rows, Second, useLook, Words } from '../../kit';
-import type { BudgetActs, BudgetLine, BudgetSeen } from './contract';
+import type { BudgetActs, BudgetLine, BudgetSeen, OnDone } from './contract';
 import { Amount, Said, useSums } from './sums';
 import { typedMinor, typedOf } from './typed';
 import { useSaving } from '../../lib/useSaving';
@@ -89,7 +89,7 @@ interface LineFormProps {
   acts: Pick<BudgetActs, 'addLine' | 'saveLine' | 'removeLine'>;
   onClose: () => void;
   /** It was kept: what to say in the page. */
-  onDone: (words: string) => void;
+  onDone: OnDone;
 }
 
 /** A line to add or change: a phase, a role or a supplier, never a person, with the task whose progress counts as its work done. */

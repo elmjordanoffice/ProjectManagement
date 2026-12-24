@@ -49,7 +49,7 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
   const back = { words: m.registerPages.views.benefits, href: BENEFITS_HREF };
   useTilesInFrame({ name, back });
   const [open, setOpen] = useState<BenefitOpen | null>(opens);
-  const { tell, said } = useSaid('benefit-said');
+  const { tell, said } = useSaid('benefit-said', acts.did);
   const land = useLanding();
   const undoing = useSaving();
   // Its words and how it is measured are kept as they were on an archived project; its values and its verdict are not.
@@ -184,6 +184,7 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
       ) : null}
       {open?.is === 'aside' && entry ? (
         <WhyPanel
+          of={`${entry.id} aside`}
           title={w.aside.title}
           name={benefitName(benefit.title)}
           body={w.aside.body}
@@ -198,10 +199,11 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
         />
       ) : null}
       {open?.is === 'excuse' && gap ? (
-        <WhyPanel title={w.gaps.fineTitle} name={benefitName(benefit.title)} body={gap.variant === 'owner' ? w.gaps.owner : w.gaps.measure} label={w.gaps.why} missing={w.gaps.whyMissing} action={w.gaps.keep} onSave={async (why) => done(w.gaps.done, await acts.excuse(gap, why!))} onClose={close} />
+        <WhyPanel of={gap.key} title={w.gaps.fineTitle} name={benefitName(benefit.title)} body={gap.variant === 'owner' ? w.gaps.owner : w.gaps.measure} label={w.gaps.why} missing={w.gaps.whyMissing} action={w.gaps.keep} onSave={async (why) => done(w.gaps.done, await acts.excuse(gap, why!))} onClose={close} />
       ) : null}
       {open?.is === 'judge' ? (
         <WhyPanel
+          of={`${benefit.id} ${open.verdict}`}
           title={w.verdict.record[open.verdict]}
           name={benefitName(benefit.title)}
           body={open.verdict === 'measuring' ? undefined : keepsOf(at, benefit)}

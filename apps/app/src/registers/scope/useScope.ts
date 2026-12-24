@@ -8,6 +8,7 @@ import { useChangeLog, useRefreshMoney } from '../../money/data';
 import { usePlan } from '../../plan/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useDocuments, usePeople } from '../../screens/hooks';
+import { useDid } from '../../state/history';
 import { useSession } from '../../state/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useChecks, useDeliverables, useGaps, useLinks, useRefreshRegisters } from '../data';
@@ -52,6 +53,7 @@ export function useScopeActs(): ScopeActs {
   const { locale } = useTheme();
   const refresh = useRefreshRegisters();
   const tasks = useTaskSheet();
+  const did = useDid();
   const gaps = useGaps();
   const projectId = project?.id ?? '';
   const { quality, registers } = client;
@@ -68,6 +70,7 @@ export function useScopeActs(): ScopeActs {
   const gapOf = (list: 'open' | 'dismissed', kind: 'criteria' | 'openChecks', key: string) =>
     gaps.data?.[list].find(({ check, target }) => check === CHECK[kind] && target.kind === 'deliverable' && target.key === key);
   return {
+    did,
     useTest: async (test) => {
       const added = await Promise.all(test.for.map(({ id }) => add(id, test.words, test.id))).finally(refresh);
       return taking(added);
@@ -143,9 +146,10 @@ export function useChangesSeen(enabled: boolean): { seen: ChangesSeen | null; fa
   const log = useChangeLog();
   const { edge, askers, waits } = useWeighed(enabled);
   const readOnly = !!project?.archivedOn;
+  const projectId = project?.id;
   const seen = useMemo(
-    () => (enabled && log.data && edge && askers ? { today: log.data.today, readOnly, log: [...log.data.log].sort((a, b) => b.number - a.number), askers, edge } : null),
-    [enabled, readOnly, log.data, edge, askers],
+    () => (enabled && projectId && log.data && edge && askers ? { projectId, today: log.data.today, readOnly, log: [...log.data.log].sort((a, b) => b.number - a.number), askers, edge } : null),
+    [enabled, projectId, readOnly, log.data, edge, askers],
   );
   return { seen, ...waiting([log, ...waits], !!seen) };
 }

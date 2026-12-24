@@ -2,7 +2,7 @@ import type { BenefitVerdictKey, MeasureChange, Sharing } from '@almodeer/domain
 import type { DismissedGap, Entry, OpenGap } from '../registers/data';
 import type { ExportAsked } from '../registers/ExportPanel';
 import type { ClauseAt } from '../registers/clauseAt';
-import type { Back } from '../registers/useSaid';
+import type { Back, Keep } from '../registers/useSaid';
 import type { BenefitItem, BenefitPage, ImportPreview, ImportsData } from './data';
 import type { Kind } from './recording';
 
@@ -73,6 +73,7 @@ export interface RecordActs {
 }
 
 export interface BenefitsActs extends RecordActs {
+  did: Keep;
   add: (input: BenefitInput) => Promise<{ id: string; label: string }>;
   change: (entry: Entry, input: BenefitInput) => Promise<void>;
   confirm: (drafts: readonly Entry[]) => Promise<void>;
@@ -96,6 +97,7 @@ export interface BenefitSeen extends Omit<BenefitPage, 'benefit'> {
 }
 
 export interface BenefitActs extends RecordActs {
+  did: Keep;
   setMeasure: (benefit: Pick<BenefitItem, 'id' | 'version'>, change: MeasureChange) => Promise<void>;
   /** Each can be taken back: a verdict that ends the measuring by measuring again. */
   judge: (benefit: Pick<BenefitItem, 'id'>, verdict: BenefitVerdictKey, why: string | null) => Promise<void>;
@@ -122,6 +124,7 @@ export interface ReadValues {
 }
 
 export interface ImportActs {
+  did: Keep;
   /** Asks for a file and reads it; null where none was chosen. A file that can't be read is an error whose message says why. */
   choose: () => Promise<ReadValues | null>;
   undo: (id: string) => Promise<void>;

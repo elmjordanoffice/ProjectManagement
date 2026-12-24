@@ -13,7 +13,7 @@ import { manager, whole } from './frame';
 const facts = manager(() => ({ here: { space: 'plan', page: 'scope' } }));
 const none = async () => {};
 const back = async () => none;
-const ACTS: BenefitsActs = { record: none, add: async () => ({ id: 'b9', label: 'B4' }), change: none, confirm: none, setAside: none, excuse: back, exportLink: async () => ({ url: '' }) };
+const ACTS: BenefitsActs = { did: (_words, back) => () => void back(), record: none, add: async () => ({ id: 'b9', label: 'B4' }), change: none, confirm: none, setAside: none, excuse: back, exportLink: async () => ({ url: '' }) };
 const views = (offered: ScopeViews['offered'] = ['deliverables', 'changes', 'benefits']): ScopeViews => ({ offered, view: 'benefits', onView: () => {} });
 const SEEN: BenefitsSeen = { today: TODAY, manages: true, archivedOn: null, benefits: THREE, drafts: [], gaps: [], answerers: PEOPLE, lastImport: IMPORTS[0]! };
 const page = (behind: ReactNode) => whole({ facts, behind });

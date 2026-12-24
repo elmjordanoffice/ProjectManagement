@@ -1,4 +1,4 @@
-import type { ImportSeen, ReadValues } from '@/benefits/contract';
+import type { ImportActs, ImportSeen, ReadValues } from '@/benefits/contract';
 import type { ImportRow } from '@/benefits/data';
 import { ImportView, ImportWaiting } from '@/benefits/ImportView';
 import { IMPORTS, THREE, TODAY } from '@/benefits/test/qamar';
@@ -10,7 +10,7 @@ import { manager, whole } from './frame';
 const facts = manager(() => ({ here: { space: 'plan', page: 'scope' } }));
 const page = (behind: React.ReactNode) => whole({ facts, behind });
 const SEEN: ImportSeen = { today: TODAY, examples: THREE, past: [...IMPORTS, { id: 'i0', fileName: 'values-january.csv', read: 3, kept: 3, on: '2027-02-04', by: 'Omar Saleh', undone: { on: '2027-02-05', by: 'Hana Aziz' } }] };
-const none = { choose: async () => null, undo: async () => {} };
+const none: ImportActs = { did: (_words, back) => () => void back(), choose: async () => null, undo: async () => {} };
 const [calls, sooner, prints] = THREE as [(typeof THREE)[number], (typeof THREE)[number], (typeof THREE)[number]];
 
 const row = (index: number, outcome: ImportRow['outcome'], of: (typeof THREE)[number] | null, on: string, value: string | null, more: object = {}) =>
