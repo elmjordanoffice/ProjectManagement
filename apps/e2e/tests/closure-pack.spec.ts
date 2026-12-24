@@ -108,6 +108,41 @@ test('C1: the closure card for the managers, Pack 1 prepared with what Qamar had
   await phone.context().close();
 });
 
+test('the day a client is asked to answer by, set elsewhere while it is being changed here, is shown and stands until it was seen', async ({ browser }) => {
+  const page = await open(browser, 'hana', `/report/stages/closure/${PACK}`);
+  type Pack = { version: number; answerBy: string };
+  const stands = () => trpc<Pack>(page.request, 'closurePack.get', { projectId: QLR, id: PACK }, 'query');
+  const elsewhere = async (on: string) => trpc(page.request, 'closurePack.setAnswerBy', { id: PACK, version: (await stands()).version, on }, 'mutation');
+  const sheet = page.getByRole('article', { name: 'Handover and acceptance' });
+  const panel = page.getByRole('dialog', { name: 'When should Qamar Health Cluster answer?' });
+  const day = panel.getByRole('textbox', { name: 'The day' });
+  const keep = panel.getByRole('button', { name: 'Keep the day' });
+
+  await fromMore(page, 'Change the day to answer by');
+  await day.fill('26 March 2027');
+  await elsewhere('2027-03-25');
+  await keep.click();
+  await expect(panel.getByRole('alert')).toContainText('Someone changed “The day” while you were writing.');
+  await expect(panel.getByText(/^Now: 25\sMarch\s2027$/)).toBeVisible();
+  await expect(day).toHaveValue('26 March 2027');
+  expect((await stands()).answerBy).toBe('2027-03-25');
+  // Seen, it can be written over.
+  await keep.click();
+  await expect(panel).toBeHidden();
+  await expect(sheet.getByText(/^Please answer by 26\sMarch\s2027\.$/)).toBeVisible();
+  expect((await stands()).answerBy).toBe('2027-03-26');
+
+  // Where the pack has moved on and the day hasn't, one press is enough.
+  await fromMore(page, 'Change the day to answer by');
+  await day.fill('24 March 2027');
+  await elsewhere('2027-03-26');
+  await keep.click();
+  await expect(panel).toBeHidden();
+  await expect(sheet.getByText('Please answer by 24 March 2027.')).toBeVisible();
+  expect((await stands()).answerBy).toBe('2027-03-24');
+  await page.context().close();
+});
+
 test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two resting on the heading alone, a hand edit is marked, and approval waits until what asks is settled', async ({ browser }) => {
   const page = await open(browser, 'hana', `/report/stages/closure/${PACK}`);
   const sheet = page.getByRole('article', { name: 'Handover and acceptance' });

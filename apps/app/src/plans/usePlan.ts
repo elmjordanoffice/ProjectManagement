@@ -58,6 +58,8 @@ export interface Desk {
   /** The version's content with what is being typed in it. */
   content: PlanContent;
   written: Written;
+  /** The same as it is by then, for a press that has just saved. */
+  now: PlanWriter['now'];
   /** Its lines can be typed over: a manager's own draft, the newest, with nobody writing in it. */
   editable: boolean;
   drafting: boolean;
@@ -164,7 +166,7 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
     },
     [writer],
   );
-  const desk: Desk | null = page && version && content ? { page, version, content, written, editable, drafting, behind: page.canManage && version.isCurrent && version.status === 'approved' && draftAt(place) !== undefined, closed: !!project?.archivedOn, at: writer.at, write, flush, rowVersion: () => writer.rowVersion() ?? version.rowVersion, keep: writer.keep, clausesOf, answer, leaveOpen: (points) => points.forEach((p) => settledHere.current.add(p.id)) } : null;
+  const desk: Desk | null = page && version && content ? { page, version, content, written, now: writer.now, editable, drafting, behind: page.canManage && version.isCurrent && version.status === 'approved' && draftAt(place) !== undefined, closed: !!project?.archivedOn, at: writer.at, write, flush, rowVersion: () => writer.rowVersion() ?? version.rowVersion, keep: writer.keep, clausesOf, answer, leaveOpen: (points) => points.forEach((p) => settledHere.current.add(p.id)) } : null;
   return { read, page, desk, refresh, why: (error: unknown) => planErrorText(m, error) };
 }
 

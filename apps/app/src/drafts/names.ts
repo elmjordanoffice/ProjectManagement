@@ -77,6 +77,12 @@ export const DRAFTS = {
   planWords: inProject,
   kickoffWords: inProject,
   statusNote: inProject,
+  /** The rule that dates a promise, by the rule, or by the fact or the clause that a new one is for. */
+  dueRule: inProject,
+  /** What fills a gap of a plan or answers a point of the second opinion in the plan's own words, by the point's card. */
+  planPoint: inProject,
+  /** The day an answer to a pack is asked by. */
+  answerBy: inProject,
   /** Lines typed one after another, by what they are added to: the next one, and those that are on their way or were refused. */
   typedLine: inProject,
   libraryItem: inOrganisation,
