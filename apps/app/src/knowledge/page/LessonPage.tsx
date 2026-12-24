@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { headlines, interpolate, isolateName, joinList, knowledgePageWords, opening, recordedLine, slipDay, type HeadlineSum } from '@almodeer/i18n';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotShared, Row, Rows, Tool, useCopy, useInFrame, useLook, Words, type MenuProps } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Facts, Heading, LargeThing, Loading, Menu, NotLoaded, NotSaved, NotShared, Row, Rows, Tool, useCopy, useInFrame, useLook, Words, type MenuProps } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { Icon } from '../../ui/Icon';
@@ -101,7 +101,12 @@ function Read({ lesson: l, readsInProject, offer }: { lesson: OrgLesson; readsIn
       end={<Menu label={w.more.label} button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={w.more.label} opens={opens} onPress={onPress} />} groups={more} />}
       top={
         <>
-          {byHand ? <View style={{ marginBottom: 20, maxWidth: 560 }}>{byHand}</View> : null}
+          {byHand || again.error ? (
+            <View style={{ marginBottom: 20, maxWidth: 560, gap: 12 }}>
+              {byHand}
+              {again.error ? <NotSaved error={again.error} /> : null}
+            </View>
+          ) : null}
           <LargeThing says={says} />
           {cost?.how ? (
             <Words tone="mute" record="whole" style={{ marginTop: 8, maxWidth: 640 }}>

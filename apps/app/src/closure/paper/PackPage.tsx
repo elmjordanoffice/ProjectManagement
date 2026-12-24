@@ -285,7 +285,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
       ]}
     />
   );
-  const failed = [steps.fresh, steps.reopen, steps.line].find((s) => s.error)?.error;
+  const failed = [steps.fresh, steps.reopen].find((s) => s.error)?.error;
   return (
     <>
       <Paper
