@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { REVIEWED_KINDS } from '@almodeer/domain';
-import { interpolate, isolateName, knowledgePageWords, slipDay, termName } from '@almodeer/i18n';
+import { firstName, interpolate, isolateName, knowledgePageWords, slipDay, termName } from '@almodeer/i18n';
 import { Face } from '../../drawings';
 import { Act, Acts, Choices, Done, Go, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useCopy, useLanding, useLook, Words, type MenuProps } from '../../kit';
 import { errorCode, useTRPC } from '../../lib/trpc';
@@ -164,7 +164,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const asked = item.asked;
   const checks = mine && (item.due || !!asked);
   const why = asked && !asked.byMe ? interpolate(w.youAsked, { name: who(asked.by), date: day(asked.on) }) : item.due && item.reviewOn ? (item.keeper.id === me.user.id ? interpolate(w.youDue, { date: day(item.reviewOn) }) : interpolate(w.theirsDue, { name: who(item.keeper.name), date: day(item.reviewOn) })) : null;
-  const first = who(item.keeper.name.split(' ')[0]!);
+  const first = who(firstName(item.keeper.name));
   const ask = (on: boolean) => steps.askKeeper.mutate(on, { onSuccess: () => land('ask') });
   const foot = !kept ? null : checks ? (
     <View style={{ gap: 10 }}>

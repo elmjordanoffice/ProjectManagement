@@ -1,4 +1,4 @@
-import { interpolate, type CommitmentPageWords } from '@almodeer/i18n';
+import { firstName, interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { useMemo } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Face, WaitsRuns, WaitsWeb, type WebPiece } from '../../drawings';
@@ -48,7 +48,7 @@ export function Cast({ w, pieces, who, onWho }: Pick<WaitsProps, 'w' | 'pieces' 
               </View>
               {name.words}
               <Words as="small" weight={on ? '600' : '500'} tone={on ? 'ink' : 'mute'} align="center" record={1} balance={false} hidden={name.hidden}>
-                {p.name.trim().split(/\s+/)[0]!}
+                {firstName(p.name)}
               </Words>
             </Target>
           );

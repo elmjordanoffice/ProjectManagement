@@ -112,10 +112,3 @@ export function useCalendar(snapshot: PlanSnapshot | undefined): Calendar | null
   // The calendar changes only when its days do, not every time the plan is fetched again.
   return useMemo(() => (snapshot ? calendarOf(snapshot) : null), [weekdays, holidays]);
 }
-
-/** "Layla H." for tight spaces. */
-export function shortName(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length < 2) return name;
-  return `${parts[0]} ${parts[parts.length - 1]!.charAt(0)}.`;
-}

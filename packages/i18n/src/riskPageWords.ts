@@ -6,7 +6,7 @@
  */
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
-import { isolateName, joinList, names, personName } from './names';
+import { firstName, isolateName, joinList, names, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -463,8 +463,8 @@ export function riskPageWords(locale: Locale, today: string) {
     takesAgain: (days: number) => interpolate(w.wait.again, { long: long(days) }),
     longAlone: (days: number) => opening(long(days)),
     startsOn: (on: string) => interpolate(w.wait.starts, { date: day(on) }),
-    messageTo: (person: string | null) => (person ? interpolate(w.message.to, { name: isolateName(locale, person.split(' ')[0]!) }) : w.message.client),
-    questionFor: (person: string | null) => (person ? interpolate(w.tied.question, { name: isolateName(locale, person.split(' ')[0]!) }) : w.tied.questionAny),
+    messageTo: (person: string | null) => (person ? interpolate(w.message.to, { name: isolateName(locale, firstName(person)) }) : w.message.client),
+    questionFor: (person: string | null) => (person ? interpolate(w.tied.question, { name: isolateName(locale, firstName(person)) }) : w.tied.questionAny),
     taskDue: (due: string | null, or: string | null) => (due ? (or && or !== due ? interpolate(w.tied.dueOr, { date: day(due), or: day(or) }) : interpolate(w.tied.due, { date: day(due) })) : null),
     /** An entry this one is tied to: "Dependency, no owner", "Risk, Yousef Karim". */
     tiedAs: (kind: string, at: { lacks: 'owner' | 'verifier' | null; owner: string | null; status: string }) => interpolate(w.tied.entry, { kind, state: at.lacks ? within(w.lacks[at.lacks]) : at.owner ? isolateName(locale, at.owner) : within(at.status) }),
@@ -493,7 +493,7 @@ export type RiskPageWords = ReturnType<typeof riskPageWords>;
  */
 export function dependencyLetter(language: Locale, today: string, to: string | null, about: { title: string; neededBy: string | null; task: string | null }): { subject: string; body: string } {
   const w = words[language].letter;
-  const greeting = to ? (language === 'ar' ? `مرحبًا ${personName('ar', to.split(' ')[0]!)}،` : `Hello ${to.split(' ')[0]!},`) : language === 'ar' ? 'مرحبًا،' : 'Hello,';
+  const greeting = to ? (language === 'ar' ? `مرحبًا ${personName('ar', firstName(to))}،` : `Hello ${firstName(to)},`) : language === 'ar' ? 'مرحبًا،' : 'Hello,';
   const title = about.title.trim().replace(/\.$/, '');
   const date = about.neededBy ? formatDate(language, about.neededBy, 'long') : '';
   return {
