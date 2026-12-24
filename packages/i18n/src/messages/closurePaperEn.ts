@@ -76,7 +76,8 @@ export const closurePaperEn = {
   },
   told: {
     approved: 'Approved. It can’t change now.',
-    reopened: 'It’s a draft again',
+    reopened: 'It’s a draft again, put together from today’s records',
+    reopenedAsItWas: 'It’s a draft again, as it was approved. It couldn’t be put together again.',
     fresh: 'Put together again from the records',
     saved: 'Saved',
     out: 'Left out: {what}',

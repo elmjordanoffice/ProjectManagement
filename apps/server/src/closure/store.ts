@@ -466,6 +466,22 @@ export function codeLetters(content: Pick<ClosurePackContent, 'party' | 'organis
 }
 
 /**
+ * A kept letter, with each change request under the number it carries now: a pack approved before a change request went by its
+ * own number (decision E169) called it by another, and so did Deputy's sentences on it. What a manager wrote stays as they wrote
+ * it. A draft was put right the same way by migration 0179.
+ */
+async function underNumbersNow(tx: Tx, projectId: string, keep: ClosurePackContent): Promise<ClosurePackContent['letter']> {
+  const papers = (
+    await tx.execute<{ id: string; number: string }>(sql`select id, app.paper_number(kind, content, sequence)::text as number from outgoing where project_id = ${projectId} and kind = 'change_request'`)
+  ).rows;
+  const called = (id: string) => keep.items.find((i) => i.id === id)?.label ?? keep.open.find((l) => l.type === 'change' && l.id === id)?.text.match(/^CR-(\d+): /)?.[1];
+  const now = new Map(papers.map((p) => [called(p.id), p.number]));
+  const named = (text: string) => text.replace(/CR-(\d+)/g, (_, n: string) => `CR-${now.get(n) ?? n}`);
+  const of = (letter: PackLetter): PackLetter => ({ ...letter, sentences: letter.sentences.map((s) => (s.origin === 'deputy' ? { ...s, text: named(s.text) } : s)) });
+  return Object.fromEntries(Object.entries(keep.letter).map(([locale, letter]) => [locale, of(letter)]));
+}
+
+/**
  * Composes the pack's content from the records as they stand now (section 4.3), keeping what the managers
  * chose: the lines they removed, the entries they added and included, and a letter Deputy drafted or a
  * manager edited. Code's own letter is written again, so its date to answer by is always the pack's.
@@ -502,7 +518,7 @@ export async function composeContent(
     entries: heldEntries({ open: kept, removed: keep?.removed ?? [] }),
     includedOnPurpose: (keep?.includedOnPurpose ?? []).filter((id) => items.some((i) => i.id === id && i.flagged) || kept.some((l) => l.id === id && l.flagged)),
   };
-  const letter = pack.letter_from === 'code' || !keep ? codeLetters(base, pack.language) : keep.letter;
+  const letter = pack.letter_from === 'code' || !keep ? codeLetters(base, pack.language) : await underNumbersNow(tx, pack.project_id, keep);
   return ClosurePackContent.parse({ ...base, letter });
 }
 
