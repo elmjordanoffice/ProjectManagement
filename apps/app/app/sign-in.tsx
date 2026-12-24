@@ -9,11 +9,11 @@ import { clearLocalData } from '../src/lib/query';
 import { Logo } from '../src/shell/Logo';
 import { markJustSignedIn } from '../src/state/session';
 import { useTheme } from '../src/theme/ThemeProvider';
-import { Avatar, Button, Canvas, Card, Divider, ListRow, Segmented, Spinner, Text, TextField, useDocumentTitle, web } from '../src/ui';
+import { Avatar, Button, Canvas, Card, Divider, ErrorState, ListRow, Segmented, Spinner, Text, TextField, useDocumentTitle, web } from '../src/ui';
 import { ArrowRightIcon } from '../src/ui/icons';
 import { Icon } from '../src/ui/Icon';
 
-type Provider = 'google' | 'microsoft';
+type Provider = 'google' | 'microsoft' | 'oidc';
 
 /** Only paths inside the app are accepted as a destination after sign-in. */
 function safeNext(next: string | undefined): string {
@@ -23,7 +23,7 @@ function safeNext(next: string | undefined): string {
 export default function SignIn() {
   const t = useTheme();
   const router = useRouter();
-  // A Google or Microsoft sign-in that fails or is cancelled comes back here with an error code.
+  // A sign-in with a provider that fails or is cancelled comes back here with an error code.
   const params = useLocalSearchParams<{ next?: string; error?: string }>();
   const next = safeNext(params.next);
   const config = useQuery({
@@ -48,16 +48,26 @@ export default function SignIn() {
   // account_not_linked: the address already has an account opened with another sign-in, and the
   // server joins the two only when both the new provider and the existing account confirmed the
   // address (apps/server/src/auth.ts). Signing in the earlier way works in either case.
-  const returnedNotice: Record<string, string> = { access_denied: t.m.signIn.cancelled, account_not_linked: t.m.signIn.notLinked };
+  // not_invited and email_not_confirmed: the server's own rule on who may open an account here.
+  const returnedNotice: Record<string, string> = {
+    access_denied: t.m.signIn.cancelled,
+    account_not_linked: t.m.signIn.notLinked,
+    not_invited: t.m.signIn.notInvited,
+    email_not_confirmed: t.m.signIn.notConfirmed,
+  };
   const shownNotice = notice ?? (returnedError ? (returnedNotice[returnedError] ?? t.m.signIn.failed) : null);
 
+  // Only the ways this copy has are offered, so no button leads nowhere.
+  const has = config.data?.providers;
+  const ways: { provider: Provider; label: string }[] = [
+    ...(has?.google ? [{ provider: 'google' as const, label: t.m.signIn.google }] : []),
+    ...(has?.microsoft ? [{ provider: 'microsoft' as const, label: t.m.signIn.microsoft }] : []),
+    ...(has?.oidc ? [{ provider: 'oidc' as const, label: interpolate(t.m.signIn.other, { provider: has.oidc }) }] : []),
+  ];
+
   const social = async (provider: Provider) => {
-    const name = provider === 'google' ? 'Google' : 'Microsoft';
-    if (!config.data?.providers[provider]) {
-      setNotice(interpolate(t.m.signIn.notConfigured, { provider: name }));
-      return;
-    }
     setBusy(provider);
+    setNotice(null);
     setReturnedError(null);
     try {
       await settleSignOut();
@@ -178,8 +188,12 @@ export default function SignIn() {
                     {next.startsWith('/invite/') ? t.m.signIn.invited : t.m.signIn.body}
                   </Text>
                 </View>
-                <Button label={t.m.signIn.google} size="large" block onPress={() => void social('google')} loading={busy === 'google'} />
-                <Button label={t.m.signIn.microsoft} size="large" block onPress={() => void social('microsoft')} loading={busy === 'microsoft'} />
+                {ways.map(({ provider, label }) => (
+                  <Button key={provider} label={label} size="large" block onPress={() => void social(provider)} loading={busy === provider} />
+                ))}
+                {config.isPending ? <Spinner /> : null}
+                {config.data && !ways.length ? <Text variant="body">{t.m.signIn.notConfigured}</Text> : null}
+                {config.isError ? <ErrorState onRetry={() => void config.refetch()} detail={config.error.message} /> : null}
                 {shownNotice ? (
                   <Text variant="footnote" tone="danger" role="alert">
                     {shownNotice}
@@ -187,9 +201,7 @@ export default function SignIn() {
                 ) : null}
               </View>
             </Card>
-            {config.isPending ? (
-              <Spinner />
-            ) : config.data?.devSignIn ? (
+            {config.data?.devSignIn ? (
               <Card padding={0}>
                 <View style={{ padding: space[5], gap: space[1] }}>
                   <Text variant="headline" level={2}>

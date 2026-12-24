@@ -135,7 +135,8 @@ export const en = {
     body: 'Use your work account.',
     google: 'Continue with Google',
     microsoft: 'Continue with Microsoft',
-    notConfigured: '{provider} sign-in isn’t set up on this server yet. Ask your administrator.',
+    other: 'Continue with {provider}',
+    notConfigured: 'Signing in with a work account isn’t set up on this server yet. Ask your administrator.',
     devTitle: 'Development sign-in',
     devBody: 'Development servers only. Sign in as someone from the demo organisation.',
     devOther: 'Another email address',
@@ -145,6 +146,8 @@ export const en = {
     failed: 'Sign-in didn’t work. Try again.',
     cancelled: 'Sign-in was cancelled. Choose an account to continue.',
     notLinked: 'This email address already has an account here, opened with a different sign-in. Sign in the way you did before.',
+    notInvited: 'Almodeer is open to invited people here, and this account isn’t among them. Ask for an invitation to the email address you just used, then sign in again.',
+    notConfirmed: 'The sign-in didn’t confirm that this email address is yours, so no account was opened. Confirm the address with the service you sign in with, or ask your administrator.',
   },
   overview: {
     /**
