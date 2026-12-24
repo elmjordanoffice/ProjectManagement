@@ -81,9 +81,9 @@ const roomWords = (ar: boolean) => rehearsalPageWords(localeOf(ar), DAY);
 
 /** The room says first how it stands, and nothing on it is on its way. */
 async function room(page: Page, ar: boolean) {
-  await whole(page, roomWords(ar).title);
-  // A new contract's ways are worked out from the whole plan as the room first opens.
+  // A new contract's ways are worked out from the whole plan as the room first opens, and until then it has no heading.
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+  await whole(page, roomWords(ar).title);
 }
 
 /** What is asked about: a line each, which its name opens. */
