@@ -62,9 +62,9 @@ describe('a target and its day', () => {
     const { when, ...rest } = benefitGoal(en, { target: 1500, targetDate: '2027-04-30', metOn: null, closed: false, ...over }, calls);
     return { ...rest, when: when && plain(when) };
   };
-  it('is due, met, or came without it', () => {
+  it('is due, reached, or came without it', () => {
     expect(goal({})).toEqual({ figure: '1,500', when: 'by 30 April', late: false });
-    expect(goal({ metOn: '2026-12-31' })).toEqual({ figure: '1,500', when: 'met 31 December 2026', late: false });
+    expect(goal({ metOn: '2026-12-31' })).toEqual({ figure: '1,500', when: 'reached 31 December 2026', late: false });
     expect(goal({ targetDate: '2027-02-28' })).toEqual({ figure: '1,500', when: 'was due 28 February', late: true });
     expect(goal({ targetDate: '2027-02-28', closed: true }).late).toBe(false);
   });
@@ -81,7 +81,7 @@ describe('the large things', () => {
   it('says first the benefits that ask for a look', () => {
     expect(lines(benefitsHeadline(en, { realised: 1, short: 1, too_early: 1 }, none))).toBe('One benefit is short / of its target');
     expect(lines(benefitsHeadline(en, { short: 1, missed: 2 }, none))).toBe('2 benefits missed / their target dates');
-    expect(lines(benefitsHeadline(en, { realised: 1, not_realised: 1 }, none))).toBe('One benefit / not realised');
+    expect(lines(benefitsHeadline(en, { realised: 1, not_realised: 1 }, none))).toBe('One benefit / not met');
     expect(lines(benefitsHeadline(en, { realised: 1, met: 1, too_early: 4 }, none))).toBe('2 benefits / met, none short');
     expect(lines(benefitsHeadline(en, { too_early: 2 }, none))).toBe('Too early to say what / the benefits show');
     expect(lines(benefitsHeadline(en, { no_value: 2, not_started: 1 }, none))).toBe('No benefit has / a value yet');
@@ -102,7 +102,7 @@ describe('the large things', () => {
     expect(lines(benefitHeadline(en, { is: 'short', still: 850, by: '2027-04-30' }, calls))).toBe('850 to go / by 30 April');
     expect(lines(benefitHeadline(en, { is: 'short', still: 850, by: null }, calls))).toBe('850 to go');
     expect(lines(benefitHeadline(en, { is: 'missed', still: 0.4, by: '2027-01-31' }, { unit: 'days', decimals: 1, every: 'month' }))).toBe('0.4 short / on 31 January');
-    expect(lines(benefitHeadline(en, { is: 'notRealised', still: null }, calls))).toBe('Not realised');
+    expect(lines(benefitHeadline(en, { is: 'notRealised', still: null }, calls))).toBe('Not met');
     expect(benefitHeadline(ar, { is: 'short', still: 12.5, by: '2027-04-30' }, { unit: '%', decimals: 1, every: 'month' }).lines[0]).toBe('المتبقي \u206812.5%\u2069');
   });
 
@@ -110,7 +110,7 @@ describe('the large things', () => {
     expect(benefitStands('en', { state: 'too_early', values: 1, needed: 3, ready: true, aimed: true })).toBe('Too early to say, 1 value of 3');
     expect(benefitStands('ar', { state: 'too_early', values: 2, needed: 3, ready: true, aimed: true })).toBe('من المبكر الحكم، قيمتان من ثلاث');
     expect(benefitStands('en', { state: 'not_started', values: 0, needed: 3, ready: false, aimed: true })).toBe('How it is measured isn’t set yet');
-    expect(benefitStands('en', { state: 'short', values: 4, needed: 3, ready: true, aimed: false })).toBe('It has no target to meet');
+    expect(benefitStands('en', { state: 'short', values: 4, needed: 3, ready: true, aimed: false })).toBe('It has no target to reach');
   });
 });
 

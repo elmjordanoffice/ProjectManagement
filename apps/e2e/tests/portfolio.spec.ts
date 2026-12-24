@@ -133,7 +133,7 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   await expect(closure).toContainText('Closure work');
   await expect(closure).toContainText('2 of 4 done');
   await expect(closure).toContainText('None sent yet');
-  await expect(page.getByTestId('portfolio-benefits')).toContainText('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+  await expect(page.getByTestId('portfolio-benefits')).toContainText('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
   // In Closing, closure, benefits and the register entries come first; who to ask is under "Show more".
   await expect(page.getByTestId('portfolio-registers')).toContainText('Lessons');
   await page.getByTestId('portfolio-more').click();
@@ -189,7 +189,7 @@ test('PF3: once Qamar lab results app is archived, the Archived view counts its 
   await ctx.close();
   const page = await open(browser, 'noura', '/organisation/projects?view=archived');
   const card = page.getByRole('listitem').filter({ hasText: 'Qamar lab results app (QLR)' });
-  await expect(card.getByTestId('archived-benefits')).toHaveText('3 benefits: 1 realised, 1 short of its target, 1 too early to say.', { timeout: 30_000 });
+  await expect(card.getByTestId('archived-benefits')).toHaveText('3 benefits: 1 met, 1 short of its target, 1 too early to say.', { timeout: 30_000 });
   await expectAccessible(page);
   await page.context().close();
   const ar = await open(browser, 'noura', '/organisation/projects?view=archived', { locale: 'ar' });

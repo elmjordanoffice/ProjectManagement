@@ -22,7 +22,7 @@ export const budgetPageAr: typeof budgetPageEn = {
   tiles: {
     over: 'فوق الميزانية إذا استمرت التكاليف على معدلها الحالي',
     extraIn: 'الزيادة حتى الآن كلها في {line}، وتكلفته {spent} لعمل قيمته {worth}.',
-    open: 'فتح {line}',
+    open: 'فتح بند {line}',
     openLine: 'فتح هذا البند',
     seeExtra: 'معرفة مصدر الزيادة',
     how: 'طريقة الحساب',

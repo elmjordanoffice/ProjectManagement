@@ -52,13 +52,13 @@ export function useOnward({ seen, shown, acts, said, onMoved }: { seen: StagesSe
   return { ...nothing, begun, main: { ...move, title: interpolate(w.canStart, { stage }), aim: next.aim, words: interpolate(w.start, { stage }) } };
 }
 
-/** The stage that comes next, beside what is still open in this one. Work that has begun already is counted here, since the stage is a manager's word and doesn't follow it. */
+/** The stage that comes next, beside what is still open in this one. Work that has begun already is counted here, since the stage is a manager's word and doesn't follow it: a decision that waits, in its colour. */
 export function NextTile({ of: { next, begun, error, said } }: { of: Onward }) {
   const { locale } = useLook();
   const w = stagesPageWords(locale);
   const { name, aim, act } = next!;
   return (
-    <Tile size="beside" name={name} under={aim}>
+    <Tile tone={begun && act ? 'risk' : 'plain'} size="beside" name={name} under={aim}>
       {begun ? <FigureLine value={formatNumber(locale, begun)} words={pluralise(locale, w.begun, begun)} note={act ? w.time : undefined} /> : null}
       {act ? (
         <TileActs>

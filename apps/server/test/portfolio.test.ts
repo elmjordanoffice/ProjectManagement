@@ -128,7 +128,7 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     // Phase 5's join: closure work is Closing's readiness, 2 of 4 before any pack, and its benefits by state, as the Benefits page counts them.
     expect(qlr.row.counts).toMatchObject({ closureDone: 2, closureTotal: 4, packsSent: 0, packsAnswered: 0, packsAccepted: 0 });
     expect(closureLines('en', qlr.row.counts!)).toEqual({ work: '2 of 4 done', packs: 'None sent yet' });
-    expect(portfolioBenefitsLine('en', qlr.row.benefits)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+    expect(portfolioBenefitsLine('en', qlr.row.benefits)).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
     const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });
     expect(qlr.row.benefits).toEqual(stateCounts(page.benefits.map((b) => b.state)));
     const wgr = await p.api('faris').portfolio.project.query({ projectId: p.ids.wgr });
@@ -207,7 +207,7 @@ describe('the export (gate item 31)', () => {
       expect(qpp[language === 'en' ? 'At risk by their dates' : 'في خطر بحسب مواعيدها']).toBe('3');
       // Phase 5's join: closure work, the packs and the benefits by state, as counts.
       const qlr = Object.fromEntries(header.map((h, i) => [h, body[1]![i]]));
-      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Realised', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
+      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Met', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
       expect([qlr[h.work], qlr[h.sent], qlr[h.benefits], qlr[h.realised], qlr[h.short]]).toEqual(['2', '0', '3', '1', '1']);
     }
   });
@@ -239,13 +239,13 @@ describe('benefits across the organisation, in the Archived view (gate item 30)'
     try {
       await p.api('hana').archive.archive.mutate({ projectId: p.ids.qlr, note: 'Handed over; closing the project.' });
       const archived = async () => (await p.api('noura').retention.archived.query()).projects.find((x) => x.id === p.ids.qlr)!;
-      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
       expect(portfolioBenefitsLine('ar', (await archived()).benefits).replace(/[\u2066-\u2069]/g, '')).toBe('3 منافع: منفعة واحدة تحققت، ومنفعة واحدة دون المستهدف، ومنفعة واحدة من السابق لأوانه الحكم عليها.');
       // QLR leaves the active portfolio.
       expect((await p.api('noura').portfolio.list.query()).rows.map((r) => r.code)).toEqual(['QPP', 'WGR']);
       // Omar records B1's March value, below its target of 1,500: B1 meets it.
       await p.api('omar').benefits.recordValue.mutate({ id: p.benefits.B1, kind: 'value', for: '2027-03-31', value: '1450', fromWords: 'Qamar’s call centre report for March 2027' });
-      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 realised, 1 met its target, 1 too early to say.');
+      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 met, 1 reached its target, 1 too early to say.');
       // The owner and the admin read the same; the archived project's own Benefits page agrees.
       for (const who of ['faris', 'maha'] as const) expect([who, (await p.api(who).retention.archived.query()).projects.find((x) => x.id === p.ids.qlr)!.benefits]).toEqual([who, (await archived()).benefits]);
       const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });

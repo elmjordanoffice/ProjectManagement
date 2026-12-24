@@ -153,6 +153,8 @@ export interface CountStonesProps {
   parts: readonly { is: PartState; count: number; words?: string }[];
   /** The whole of it in one sentence. */
   said: string;
+  /** That sentence stands under the stones, in place of a key: where a tile's own words need no count of every part. */
+  tells?: boolean;
   /** What stands there while there is nothing to count. */
   none: string;
 }

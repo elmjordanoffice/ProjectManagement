@@ -1,6 +1,6 @@
 /**
  * The sentences of Project health (docs/ui/pages/roles.md section 16), from what the server checked. Each check is said the
- * same way wherever it stands: as an area's one reason, in the list of what was checked, and over what is wrong. Which area
+ * same way wherever it stands: as an area's one reason, in the list of the area's measures, and over what is wrong. Which area
  * and which check come first is the domain's (`ringOrder.ts`).
  */
 import { amountPhrase, defaultColumnName, releaseNameOf, sprintName, type ReleaseForWords } from './agileWords';
@@ -90,11 +90,21 @@ export function healthHeadline(at: HeadlineAt, areas: { of: number; troubled: nu
   return areas.judged * 2 > areas.of ? headlines.health.most(at, { n: areas.judged, of: areas.of }) : headlines.health.early(at);
 }
 
-/** "4 missed or over", under the areas and in what is heard of each. */
-export const healthTally = (locale: Locale, state: Standing, n: number): string => pluralise(locale, healthPageWords(locale).key[state], n);
-
-/** An area's stones as they are heard, between its name and its reason. */
-export const healthTallySaid = (locale: Locale, tally: readonly { state: Standing; n: number }[]): string => tally.map(({ state, n }) => healthTally(locale, state, n)).join(locale === 'ar' ? '، ' : ', ');
+/** An area always has two measures or more. How they stand, in one line under its marks: "1 of 5 measures missed, 2 to watch". */
+export function healthMeasured(locale: Locale, states: readonly Standing[]): string {
+  const w = healthPageWords(locale).measured;
+  const n = (state: Standing) => states.filter((one) => one === state).length;
+  const [missed, watch, fine] = [n('late'), n('attention'), n('fine')];
+  const params = { total: formatNumber(locale, states.length) };
+  if (missed) {
+    const said = pluralise(locale, w.missed, missed, params);
+    return watch ? pluralise(locale, w.also, watch, { missed: said }) : said;
+  }
+  if (watch) return pluralise(locale, w.watch, watch, params);
+  if (!fine) return w.none;
+  if (fine < states.length) return pluralise(locale, w.fineOf, fine, params);
+  return fine === 2 ? w.both : interpolate(w.fine, params);
+}
 
 /** An area's one reason, short; what is late or over in it is red. */
 export function healthWhy(at: HealthAt, lead: HealthCheckSaid): SlipBit[] {

@@ -1,3 +1,4 @@
+import type { TileSize } from '@almodeer/tokens';
 import { benefitName, benefitPageWords, benefitWhen, interpolate, isolateName, pluralise, type SlipReader } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, Second, Tile, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
@@ -18,16 +19,18 @@ interface BenefitsLeadProps {
   onRecord: (id: string, on: string) => void;
   onExcuse: (gap: OpenGap) => void;
   onAdd: () => void;
+  /** Alone in its row, or with something beside it. */
+  size: TileSize;
 }
 
 /** The page's dark tile: the one thing that needs the reader now. */
-export function BenefitsLead({ is, at, drafts, gap, onRead, onAll, onRecord, onExcuse, onAdd }: BenefitsLeadProps) {
+export function BenefitsLead({ is, at, drafts, gap, onRead, onAll, onRecord, onExcuse, onAdd, size }: BenefitsLeadProps) {
   const { locale } = useLook();
   const w = benefitPageWords(locale);
   const { busy, error, save } = useSaving();
   if (is.is === 'drafts')
     return (
-      <Tile tone="lead" size="full">
+      <Tile tone="lead" size={size}>
         <LeadLine words={pluralise(locale, w.drafts.title, drafts)} />
         <LeadFoot>
           <Go arrow onPress={onRead}>
@@ -45,7 +48,7 @@ export function BenefitsLead({ is, at, drafts, gap, onRead, onAll, onRecord, onE
     const period = benefitWhen(at, benefit.measure.every, on);
     const name = benefitName(benefit.title);
     return (
-      <Tile tone="lead" size="full">
+      <Tile tone="lead" size={size}>
         <LeadLine words={count > 1 ? pluralise(locale, w.next.dueMore, count) : interpolate(w.next.due, { period })} />
         <Of name={name} />
         <LeadFoot>
@@ -61,7 +64,7 @@ export function BenefitsLead({ is, at, drafts, gap, onRead, onAll, onRecord, onE
     const name = benefitName(benefit.title);
     const said = { benefit: isolateName(locale, name) };
     return (
-      <Tile tone="lead" size="full">
+      <Tile tone="lead" size={size}>
         <LeadLine words={lacks} />
         <Of name={name} />
         <LeadFoot>
@@ -76,7 +79,7 @@ export function BenefitsLead({ is, at, drafts, gap, onRead, onAll, onRecord, onE
     );
   }
   return (
-    <Tile tone="lead" size="full">
+    <Tile tone="lead" size={size}>
       <LeadLine words={w.tiles.begin} />
       <LeadFoot behind={{ words: w.none }}>
         <Go arrow onPress={onAdd}>

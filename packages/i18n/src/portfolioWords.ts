@@ -268,7 +268,7 @@ export function closureLines(locale: Locale, c: ClosureCounts): { work: string |
 
 /**
  * A project's confirmed benefits as the leaders read them, counted by state (section 6.6): the Benefits
- * page's sentence, "3 benefits: 1 realised, 1 short of its target, 1 too early to say."; "2 benefits;
+ * page's sentence, "3 benefits: 1 met, 1 short of its target, 1 too early to say."; "2 benefits;
  * measuring has not started yet." while none is measured; "No benefit confirmed yet." with none.
  */
 export function portfolioBenefitsLine(locale: Locale, counts: readonly { key: BenefitStateForWords; count: number }[]): string {

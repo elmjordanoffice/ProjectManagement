@@ -28,7 +28,7 @@ export const budgetPageEn = {
     /** Under the lead tile's sum: "SAR 308,654 over the budget if costs carry on as they have so far". */
     over: 'over the budget if costs carry on as they have so far',
     extraIn: 'The extra so far is all in {line}. It cost {spent}, for work worth {worth}.',
-    open: 'Open {line}',
+    open: 'Open the {line} line',
     /** Where the line's name is too long for a button. */
     openLine: 'Open that line',
     seeExtra: 'See where it comes from',

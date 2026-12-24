@@ -22,7 +22,7 @@ export function FinalCost({ seen: { page, forecast }, href }: { seen: BudgetSeen
     </Words>
   );
   return (
-    <Tile name={ends === null ? t.budget.trim() : t.final} under={ends === null ? undefined : t.ifSo} open={ends === null ? undefined : { href, words: t.openForecast }}>
+    <Tile tone={over > 0n ? 'risk' : 'plain'} name={ends === null ? t.budget.trim() : t.final} under={ends === null ? undefined : t.ifSo} open={ends === null ? undefined : { href, words: t.openForecast }}>
       <Figure size="sum" value={write(ends ?? planned)} unit={moneyUnit(locale, page.currency)} />
       <Words as="note" weight={over > 0n ? '600' : '400'} tone={over > 0n ? 'lateInk' : 'mute'} style={{ marginTop: 6 }}>
         {ends === null

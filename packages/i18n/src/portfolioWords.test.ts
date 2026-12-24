@@ -256,10 +256,10 @@ describe('closure and benefits on a project’s page (Phase 5’s join)', () => 
       { key: 'short' as const, count: 1 },
       { key: 'too_early' as const, count: 1 },
     ];
-    expect(portfolioBenefitsLine('en', counts)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+    expect(portfolioBenefitsLine('en', counts)).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
     expect(portfolioBenefitsLine('en', [])).toBe('No benefit confirmed yet.');
     expect(portfolioBenefitsLine('en', [{ key: 'not_started', count: 2 }])).toBe('2 benefits; measuring has not started yet.');
-    expect(portfolioBenefitsLine('en', [{ key: 'met', count: 1 }, { key: 'not_started', count: 1 }])).toBe('2 benefits: 1 met its target, 1 not measured yet.');
+    expect(portfolioBenefitsLine('en', [{ key: 'met', count: 1 }, { key: 'not_started', count: 1 }])).toBe('2 benefits: 1 reached its target, 1 not measured yet.');
     expect(portfolioBenefitsLine('ar', [])).toBe('لم تُؤكَّد أي منفعة بعد.');
     expect(portfolioBenefitsLine('ar', [{ key: 'not_started', count: 2 }])).toBe('منفعتان، ولم يبدأ قياسهما بعد.');
     expect(strip(portfolioBenefitsLine('ar', counts))).toBe('3 منافع: منفعة واحدة تحققت، ومنفعة واحدة دون المستهدف، ومنفعة واحدة من السابق لأوانه الحكم عليها.');

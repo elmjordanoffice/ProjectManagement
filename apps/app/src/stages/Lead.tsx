@@ -1,14 +1,14 @@
 import { useId, useState } from 'react';
 import { View } from 'react-native';
 import type { ReadinessItem } from '@almodeer/domain';
-import { interpolate, stagesPageWords } from '@almodeer/i18n';
+import { interpolate, readinessTodo, stagesPageWords } from '@almodeer/i18n';
 import { Go, LeadFoot, LeadLine, NotSaved, Second, Tile, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import { Asked } from './CheckRow';
 import { Moved, type Onward } from './Onward';
 import { useRows, type ChecksOf } from './useRows';
 
-/** The first thing still open in the stage: what it is, why it is open, the way to settle it, and that it isn't needed here. */
+/** The first thing still open in the stage: what there is to do, why it is open, the way to settle it, and that it isn't needed here. */
 export function LeadCheck({ item, size, ...of }: ChecksOf & { item: ReadinessItem; size: 'lead' | 'full' }) {
   const { locale } = useLook();
   const w = stagesPageWords(locale);
@@ -21,7 +21,7 @@ export function LeadCheck({ item, size, ...of }: ChecksOf & { item: ReadinessIte
   const says = both ? w.mark : w.out;
   return (
     <Tile tone="lead" size={size}>
-      <LeadLine words={name} />
+      <LeadLine words={readinessTodo(locale, item.key)} />
       <Words tone="mute" style={{ marginTop: 10 }}>
         {why}
       </Words>

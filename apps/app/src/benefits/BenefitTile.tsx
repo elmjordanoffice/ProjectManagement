@@ -26,7 +26,7 @@ export function BenefitTile({ benefit, at, size }: { benefit: BenefitRow; at: Sl
     </>
   ) : null;
   return (
-    <Tile size={size} name={name} record open={{ ...open, words: w.tiles.open, said: interpolate(w.tiles.openSaid, { benefit: isolateName(locale, benefitName(benefit.title)) }) }}>
+    <Tile tone={benefit.state === 'realised' || benefit.state === 'met' ? 'agreed' : 'plain'} size={size} name={name} record open={{ ...open, words: interpolate(w.tiles.open, { benefit: isolateName(locale, benefitName(benefit.title)) }) }}>
       <StandsAt benefit={benefit} today={today} />
       {now ? <FigureLine value={now.figure.replace(/[\u2068\u2069]/g, '')} words={now.rest} /> : null}
       {share === null ? (

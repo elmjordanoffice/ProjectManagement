@@ -341,7 +341,7 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
   await expect(heading(layla, 'Six contract dates land late')).toBeVisible();
   const schedule = layla.getByRole('main');
-  const checked = schedule.getByRole('list', { name: 'What was checked' });
+  const checked = schedule.getByRole('list', { name: 'The measures' });
   await expect(checked).toContainText('One contract date is missed');
   await expect(checked).toContainText(/Five\s+more\s+land\s+late\s+if\s+the\s+rest\s+goes\s+to\s+plan/);
   await expect(checked).toContainText(drawn('At the pace so far, Go-live lands on 8 December, 99 days late'));

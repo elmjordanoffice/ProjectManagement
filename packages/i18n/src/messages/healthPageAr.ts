@@ -12,13 +12,16 @@ export const healthPageAr: typeof healthPageEn = {
   figure: { days: plural({ one: 'يوم من التأخير', two: 'يومان من التأخير', few: 'أيام من التأخير', many: 'يومًا من التأخير', other: 'يوم من التأخير' }), pace: 'بالوتيرة الحالية', over: 'فوق الميزانية', costs: 'إذا استمرت التكاليف هكذا' },
   tiles: { wrong: 'ما يحتاج إلى انتباه', dates: 'المواعيد المتفق عليها والمتوقعة', money: 'كلفة العمل', load: 'عمل أكثر من الأيام', ends: 'متى ينتهي المشروع' },
   yet: ' بعد',
-  key: {
-    late: plural({ one: 'فات أو زاد: 1', other: 'فات أو زاد: {count}' }),
-    attention: plural({ one: 'بحاجة إلى انتباه: 1', other: 'بحاجة إلى انتباه: {count}' }),
-    fine: plural({ one: 'سليم: 1', other: 'سليم: {count}' }),
-    no_data: plural({ one: 'بلا بيانات: 1', other: 'بلا بيانات: {count}' }),
+  measured: {
+    missed: plural({ one: 'لم يتحقق مقياس واحد من أصل {total}', two: 'لم يتحقق مقياسان من أصل {total}', few: 'لم تتحقق {count} مقاييس من أصل {total}', many: 'لم يتحقق {count} مقياسًا من أصل {total}', other: 'لم يتحقق {count} مقياس من أصل {total}' }),
+    also: plural({ one: '{missed}، وواحد للمتابعة', two: '{missed}، واثنان للمتابعة', other: '{missed}، و{count} للمتابعة' }),
+    watch: plural({ one: 'مقياس واحد للمتابعة من أصل {total}', two: 'مقياسان للمتابعة من أصل {total}', few: '{count} مقاييس للمتابعة من أصل {total}', many: '{count} مقياسًا للمتابعة من أصل {total}', other: '{count} مقياس للمتابعة من أصل {total}' }),
+    fine: 'المقاييس كلها سليمة، وعددها {total}',
+    both: 'المقياسان سليمان',
+    fineOf: plural({ one: 'مقياس واحد سليم من أصل {total}', two: 'مقياسان سليمان من أصل {total}', few: '{count} مقاييس سليمة من أصل {total}', many: '{count} مقياسًا سليمًا من أصل {total}', other: '{count} مقياس سليم من أصل {total}' }),
+    none: 'لا بيانات بعد لأي مقياس',
   },
-  checked: 'ما الذي فُحص',
+  checked: 'المقاييس',
   inOrder: {
     governance: 'القرارات والتغييرات في وضع سليم',
     scope: 'المُخرَجات والطلبات في وضع سليم',

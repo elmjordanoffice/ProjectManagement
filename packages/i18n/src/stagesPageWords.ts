@@ -39,6 +39,9 @@ export function readinessName(locale: Locale, key: string): string {
   return key in m.agile.readiness.keys ? m.agile.readiness.keys[key as keyof typeof m.agile.readiness.keys] : m.readiness[key as keyof typeof m.readiness];
 }
 
+/** What there is to do about it while it is open: "Give each of the top risks an owner". */
+export const readinessTodo = (locale: Locale, key: string): string => stagesPageWords(locale).todo[key as keyof typeof en.stagesView.todo];
+
 /** Why it stands where it does: a count, a plan's name, the first release's, or the party that accepted. Only a person can tell where Almodeer can't see: `yours` says whether that is the reader. */
 export function readinessReason(locale: Locale, item: CheckSaid, yours: boolean): string {
   const m = messages(locale);

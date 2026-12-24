@@ -46,7 +46,7 @@ describe('what the values show (section 5.4)', () => {
 
   it('B2, met on 31 December 2026 at 2.0 days against 2.0', () => {
     const r = { key: 'met', on: '2026-12-31', value: '2.00', target: 2 } as const;
-    expect(benefitStateLine('en', r, B2, GO_LIVE)).toBe('Met its target on 31 December 2026: 2.0 days against 2.0.');
+    expect(benefitStateLine('en', r, B2, GO_LIVE)).toBe('Reached its target on 31 December 2026: 2.0 days against 2.0.');
     expect(benefitStateLine('ar', r, B2, GO_LIVE)).toBe('بلغت المستهدف في 31 ديسمبر 2026: 2.0 \u2068days\u2069 مقابل 2.0.');
   });
 
@@ -88,8 +88,8 @@ describe('sentences', () => {
     { key: 'short', count: 1 },
     { key: 'too_early', count: 1 },
   ] as const;
-  it('the Benefits page answers first: 3 benefits, 1 realised, 1 short of its target, 1 too early to say', () => {
-    expect(benefitsStatesSentence('en', counts)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+  it('the Benefits page answers first: 3 benefits, 1 met, 1 short of its target, 1 too early to say', () => {
+    expect(benefitsStatesSentence('en', counts)).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
     expect(benefitsStatesSentence('ar', counts)).toBe('3 منافع: منفعة واحدة تحققت، ومنفعة واحدة دون المستهدف، ومنفعة واحدة من السابق لأوانه الحكم عليها.');
     expect(benefitsStatesSentence('ar', [{ key: 'realised', count: 2 }])).toBe('منفعتان: منفعتان تحققتا.');
   });
@@ -136,7 +136,7 @@ describe('the plural forms', () => {
 
 describe('"Since you last looked"', () => {
   it('says a benefit’s verdict, its title kept in its own direction in Arabic', () => {
-    expect(sinceLineText('en', { kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'realised' })).toBe('Benefit realised: Patients see their results sooner.');
+    expect(sinceLineText('en', { kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'realised' })).toBe('Benefit met: Patients see their results sooner.');
     expect(sinceLineText('ar', { kind: 'benefit', benefit: 'Patients see their results sooner.', verdict: 'stopped' })).toBe('منفعة أُوقف قياسها: \u2068Patients see their results sooner.\u2069');
   });
 });

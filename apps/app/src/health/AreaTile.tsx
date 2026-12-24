@@ -1,5 +1,5 @@
-import type { TileSize } from '@almodeer/tokens';
-import { healthPageWords, healthTally, healthWhyFigure, interpolate, type HealthAt } from '@almodeer/i18n';
+import type { TileSize, TileTone } from '@almodeer/tokens';
+import { healthPageWords, healthWhyFigure, interpolate, type HealthAt } from '@almodeer/i18n';
 import { CountStones, Figure, FigureLine, Go, LeadFoot, LeadLine, Second, Tile, TileActs, useLook, Words, type PartState } from '../kit';
 import { askOf, tallyOf, type Area } from './compose';
 import type { HealthActs, HealthSeen } from './contract';
@@ -16,11 +16,11 @@ export interface AreaTileProps {
 
 const IS = { late: 'late', attention: 'risk', fine: 'done', no_data: 'due' } as const satisfies Record<string, PartState>;
 
-/** How many of an area's checks are missed or over, need attention, are fine, or have nothing to judge by. */
-function Checks({ area }: { area: Area }) {
-  const { locale } = useLook();
-  return <CountStones none="" said={area.said} parts={tallyOf(area.checks).map(({ state, n }) => ({ is: IS[state], count: n, words: healthTally(locale, state, n) }))} />;
-}
+/** A mark for each of an area's measures, the worst first, and one line for how they stand. What is fine is on the area's own page. */
+const Checks = ({ area }: { area: Area }) => <CountStones none="" tells said={area.said} parts={tallyOf(area.checks).map(({ state, n }) => ({ is: IS[state], count: n }))} />;
+
+/** What an area's one reason is about, where it has a colour: what is owed to the client, and a decision that waits. */
+const toneOf = ({ lead }: Area): TileTone => (lead?.key === 'owed_to_client_at_risk' ? 'client' : lead?.key === 'decisions_late' ? 'risk' : 'plain');
 
 const useBehind = (area: Area) => ({ href: areaPage(area.domain), words: interpolate(healthPageWords(useLook().locale).open, { area: area.name }) });
 
@@ -57,7 +57,7 @@ export function AreaTile({ at, seen, acts, area, size, asks = false }: AreaTileP
   const title = titleOf(at, seen, area);
   const ask = asks ? askOf(at, area, seen) : null;
   return (
-    <Tile size={size} name={area.name} open={useBehind(area)}>
+    <Tile tone={toneOf(area)} size={size} name={area.name} open={useBehind(area)}>
       {!says ? (
         <Words as="title" weight="500" balance style={{ marginTop: 10 }}>
           {title}

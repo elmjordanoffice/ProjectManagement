@@ -13,25 +13,25 @@ export const benefitsEn = {
   sentence: plural({ one: '1 benefit: {states}.', other: '{count} benefits: {states}.' }),
   /** Each state's part of the sentence, with its count. */
   states: {
-    realised: plural({ one: '1 realised', other: '{count} realised' }),
-    met: plural({ one: '1 met its target', other: '{count} met their target' }),
+    realised: plural({ one: '1 met', other: '{count} met' }),
+    met: plural({ one: '1 reached its target', other: '{count} reached their target' }),
     short: plural({ one: '1 short of its target', other: '{count} short of their target' }),
     missed: plural({ one: '1 missed its target date', other: '{count} missed their target date' }),
     too_early: plural({ one: '1 too early to say', other: '{count} too early to say' }),
     no_value: plural({ one: '1 with no value yet', other: '{count} with no value yet' }),
-    not_realised: plural({ one: '1 not realised', other: '{count} not realised' }),
+    not_realised: plural({ one: '1 not met', other: '{count} not met' }),
     stopped: plural({ one: '1 no longer measured', other: '{count} no longer measured' }),
     not_started: plural({ one: '1 not measured yet', other: '{count} not measured yet' }),
   },
   /** A state as one short word, on a row and in a tag. */
   stateWords: {
-    realised: 'Realised',
-    met: 'Met its target',
+    realised: 'Met',
+    met: 'Reached its target',
     short: 'Short of its target',
     missed: 'Missed its target date',
     too_early: 'Too early to say',
     no_value: 'No value yet',
-    not_realised: 'Not realised',
+    not_realised: 'Not met',
     stopped: 'No longer measured',
     not_started: 'Not measured yet',
   },
@@ -47,7 +47,7 @@ export const benefitsEn = {
     notStartedNoMeasure: 'Measuring starts after go-live, once how it is measured is set.',
     noValue: 'No value recorded since measuring started on {date}. The first is due for {period}.',
     noValueRecorded: 'No value recorded since measuring started on {date}.',
-    met: 'Met its target on {date}: {value} against {target}.',
+    met: 'Reached its target on {date}: {value} against {target}.',
     tooEarly: plural({
       one: 'Too early to say which way it is moving: 1 value since measuring started on {date}; 3 are needed.',
       other: 'Too early to say which way it is moving: {count} values since measuring started on {date}; 3 are needed.',
@@ -105,7 +105,7 @@ export const benefitsEn = {
   verdict: {
     refusals: {
       reasonRequired: 'Say why.',
-      notMet: 'It can be marked realised once its latest value meets its target.',
+      notMet: 'It can be marked as met once its latest value reaches its target.',
       verdictNotOffered: 'This verdict isn’t offered now. Open the benefit again.',
       failed: 'The verdict wasn’t recorded. Try again.',
     },
@@ -149,8 +149,8 @@ export const benefitsEn = {
   /** The closure report's benefits block and any report holding the benefits (section 5.10). */
   /** "Since you last looked": a benefit's verdict, for those who read the benefit (section 5.10). */
   since: {
-    realised: 'Benefit realised: {benefit}',
-    not_realised: 'Benefit not realised: {benefit}',
+    realised: 'Benefit met: {benefit}',
+    not_realised: 'Benefit not met: {benefit}',
     stopped: 'Benefit no longer measured: {benefit}',
     measuring: 'Benefit measured again: {benefit}',
   },

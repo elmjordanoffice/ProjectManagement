@@ -130,7 +130,7 @@ export function benefitStateLine(locale: Locale, reading: ReadingForWords, m: Me
 }
 
 /**
- * The Benefits page's sentence once measuring has started: "3 benefits: 1 realised, 1 short of its
+ * The Benefits page's sentence once measuring has started: "3 benefits: 1 met, 1 short of its
  * target, 1 too early to say." Each part only when it has one, in the fixed order of section 5.6.
  */
 export function benefitsStatesSentence(locale: Locale, counts: readonly { key: BenefitStateForWords; count: number }[]): string {

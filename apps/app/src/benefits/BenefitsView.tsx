@@ -1,6 +1,6 @@
 /**
  * Benefits (docs/ui/pages/roles.md section 13) as a page of tiles: what needs the reader first, then each benefit with how much
- * of the way to its target it has come, then the days that come and how the values come in. Managers add and confirm them;
+ * of the way to its target it has come, then the days that come. How the values come in stands beside what waits, or beside the days. Managers add and confirm them;
  * whoever answers for one records its values; everyone else reads those that are shared with them.
  */
 import { useState } from 'react';
@@ -75,7 +75,8 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
           </>
         }
       >
-        {lead ? <BenefitsLead {...{ is: lead, at, drafts: drafts.length }} gap={lacking.find(({ gap }) => lead.is === 'gap' && gap.key === lead.key) ?? null} onRead={() => setOpen({ is: 'drafts' })} onAll={() => acts.confirm(drafts)} onRecord={record} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} onAdd={() => setOpen({ is: 'add' })} /> : null}
+        {lead ? <BenefitsLead {...{ is: lead, at, drafts: drafts.length }} gap={lacking.find(({ gap }) => lead.is === 'gap' && gap.key === lead.key) ?? null} onRead={() => setOpen({ is: 'drafts' })} onAll={() => acts.confirm(drafts)} onRecord={record} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} onAdd={() => setOpen({ is: 'add' })} size={benefits.length ? 'lead' : 'full'} /> : null}
+        {lead && benefits.length ? <ValuesIn seen={seen} /> : null}
         {said ? <Told>{said}</Told> : null}
         {benefits.length ? (
           <>
@@ -90,7 +91,7 @@ export function BenefitsView({ seen, acts, views, tableHref, opens = null }: Ben
             <GroupHeading>{w.tiles.next}</GroupHeading>
             {others.length ? <Lacking of={others} onExcuse={(gap) => setOpen({ is: 'excuse', gap })} /> : null}
             <NextDays {...{ at, next, waits, tableHref }} onRecord={record} />
-            <ValuesIn seen={seen} />
+            {lead ? null : <ValuesIn seen={seen} />}
           </>
         ) : lead ? null : (
           <Tile size="full">

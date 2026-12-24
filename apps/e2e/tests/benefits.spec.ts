@@ -30,7 +30,7 @@ const measureOf = (page: Page, of: string) => page.getByRole('list', { name: 'Ho
  * - M2: on 10 March every month of B1 that has ended holds a value, so its page offers "Correct a value" and
  *   Benefits says when March's can be recorded; March 2027 is not offered and a direct call is refused;
  *   November's second value is a correction, with a reason, and both stay in the history.
- * - M3: B3 is too early to say, one value of three; B2 met its target and is realised, and asks for no value;
+ * - M3: B3 is too early to say, one value of three; B2 reached its target and is marked as met, and asks for no value;
  *   "Stop measuring" without a reason is refused; the Qamar patient portal's benefits wait for go-live and
  *   draw no value.
  * - M4: Hana undoes the fixture's import, imports the values file again (4 rows, 2 to record, B4 no benefit
@@ -68,7 +68,7 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
   const page = await open(browser, 'hana', '/plan/scope?view=benefits');
   await expect(page.getByRole('heading', { level: 1, name: 'One benefit is short of its target' })).toBeVisible();
   // A tile for each: its name, how it stands, and how much of the way to its target it has come.
-  for (const [benefit, stands] of [[B1, 'Short of its target'], [B2, 'Realised'], [B3, 'Too early to say, 1 value of 3']] as const) {
+  for (const [benefit, stands] of [[B1, 'Short of its target'], [B2, 'Met'], [B3, 'Too early to say, 1 value of 3']] as const) {
     await expect(page.getByRole('heading', { level: 2, name: benefit })).toBeVisible();
     await expect(page.getByText(stands, { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: `Open ${benefit}` })).toBeVisible();
@@ -153,17 +153,17 @@ test('M2: every month of B1 holds a value, so Omar is told when March’s can be
   await expectAccessible(page);
 });
 
-test('M3: B3 too early, one value of three; B2 met and realised; a verdict without a reason refused; the Qamar patient portal measures after go-live', async ({ browser }) => {
+test('M3: B3 too early, one value of three; B2 met; a verdict without a reason refused; the Qamar patient portal measures after go-live', async ({ browser }) => {
   const page = await open(browser, 'hana', `/plan/scope/benefits/${ids.B3}`);
   await expect(page.getByRole('heading', { level: 1, name: /^Too early to say/ })).toBeVisible();
   await expect(page.getByText('1 value since measuring started on 1 February. 3 are needed.')).toBeVisible();
   await expect(page.getByRole('img', { name: /February: 7,400/ })).toBeVisible();
   await page.goto(`/plan/scope/benefits/${ids.B2}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Realised on 8 February' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Met on 8 February' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: B2 })).toBeVisible();
   await expect(page.getByText('8 February, Hana Aziz')).toBeVisible();
   await expect(page.getByText('Met its target in December and held in January.')).toBeVisible();
-  // Realised, it asks for no value until it is measured again.
+  // Met, it asks for no value until it is measured again.
   await expect(page.getByRole('button', { name: /value$/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Measure it again' })).toBeVisible();
   await page.goto(`/plan/scope/benefits/${ids.B1}`);

@@ -768,10 +768,10 @@ export const headlines = {
       ({ n }) => [atStart(n, 'benefit missed', 'benefits missed'), n === 1 ? 'its target date' : 'their target dates'],
       ({ n }) => [counted(n, BENEFIT), 'دون المستهدف في موعده'],
     ),
-    /** The only ones with an answer were marked as not realised. */
+    /** The only ones with an answer were marked as not met. */
     notRealised: form<{ n: number }>(
-      ({ n }) => [atStart(n, 'benefit', 'benefits'), 'not realised'],
-      ({ n }) => [counted(n, BENEFIT), n === 2 ? 'غير محققتين' : 'غير محققة'],
+      ({ n }) => [atStart(n, 'benefit', 'benefits'), 'not met'],
+      ({ n }) => [counted(n, BENEFIT), n === 2 ? 'غير متحققتين' : 'غير متحققة'],
     ),
     /** Too few values to judge any of them. */
     few: fixed(['Too early to say what', 'the benefits show'], ['من المبكر الحكم', 'على المنافع']),
@@ -819,9 +819,9 @@ export const headlines = {
     passed: fixed(['Its target date', 'has passed'], ['مضى الموعد', 'المحدد للمستهدف']),
     /** It is measured, and nothing says what it should reach. */
     noTarget: fixed(['Measured, without', 'a target'], ['تُقاس دون', 'قيمة مستهدفة']),
-    /** Someone marked it as realised. */
+    /** Someone marked it as met. */
     realised: form<{ on: string }>(
-      ({ on: day }, on) => ['Realised', `on ${on(day)}`],
+      ({ on: day }, on) => ['Met', `on ${on(day)}`],
       ({ on: day }, on) => ['تحققت', `في ${on(day)}`],
     ),
     /** Someone stopped its measuring. */
@@ -830,16 +830,16 @@ export const headlines = {
       ({ on: day }, on) => ['توقف القياس', `في ${on(day)}`],
     ),
     /** Someone marked it as not realised, without a figure to say by how much. */
-    unrealised: fixed(['Not realised'], ['غير محققة']),
+    unrealised: fixed(['Not met'], ['غير متحققة']),
     /** Someone marked it as not realised. */
     no: form<{ left: string }>(
-      ({ left }) => ['Not realised,', `${left} short`],
-      ({ left }) => ['غير محققة،', `ينقصها ${left}`],
+      ({ left }) => ['Not met,', `${left} short`],
+      ({ left }) => ['غير متحققة،', `ينقصها ${left}`],
     ),
     /** At its target or past it. */
     met: form<{ on: string }>(
-      ({ on: day }, on) => ['Target met', `on ${on(day)}`],
-      ({ on: day }, on) => ['تحقق المستهدف', `في ${on(day)}`],
+      ({ on: day }, on) => ['Target reached', `on ${on(day)}`],
+      ({ on: day }, on) => ['بلغت المستهدف', `في ${on(day)}`],
     ),
     /** Fewer than three values. */
     early: form<{ n: 1 | 2 | 3 }>(

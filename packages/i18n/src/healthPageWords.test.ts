@@ -10,7 +10,7 @@ import {
   healthDatesTitle,
   healthHeadline,
   healthRow,
-  healthTallySaid,
+  healthMeasured,
   healthTitle,
   healthWhy,
   healthWhyFigure,
@@ -229,8 +229,17 @@ describe('the page', () => {
     expect(lines({ of: 7, troubled: 0, judged: 1 })).toBe('Too little recorded to judge yet');
   });
 
-  it('says an area’s stones to a screen reader, each kind counted', () => {
-    expect(healthTallySaid('en', [{ state: 'late', n: 2 }, { state: 'attention', n: 1 }])).toBe('2 missed or over, 1 needs attention');
+  it('says how an area’s measures stand in one line, and what is fine only where nothing is wrong', () => {
+    const en = (...states: Parameters<typeof healthMeasured>[1]) => healthMeasured('en', states);
+    expect(en('late', 'attention', 'attention', 'fine', 'no_data')).toBe('1 of 5 measures missed, 2 to watch');
+    expect(en('late', 'fine', 'fine')).toBe('1 of 3 measures missed');
+    expect(en('attention', 'fine', 'no_data')).toBe('1 of 3 measures to watch');
+    expect(en('fine', 'fine')).toBe('Both measures are fine');
+    expect(en('fine', 'fine', 'fine')).toBe('All 3 measures are fine');
+    expect(en('fine', 'fine', 'no_data')).toBe('2 of 3 measures are fine');
+    expect(en('no_data', 'no_data')).toBe('No measure has data yet');
+    expect(healthMeasured('ar', ['late', 'attention', 'attention', 'fine', 'no_data'])).toBe('لم يتحقق مقياس واحد من أصل 5، واثنان للمتابعة');
+    expect(healthMeasured('ar', ['attention', 'attention', 'fine'])).toBe('مقياسان للمتابعة من أصل 3');
   });
 
   it('says a load over its week without a rank or a red word', () => {

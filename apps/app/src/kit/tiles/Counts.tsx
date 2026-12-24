@@ -32,7 +32,7 @@ function AtFoot({ children }: { children: ReactNode }) {
 }
 
 /** Things that are counted: a stone for each, by how it stands, and a key of the ones that say something. Past a hundred they are parts of one bar. */
-export function CountStones({ parts, said, none }: CountStonesProps) {
+export function CountStones({ parts, said, tells = false, none }: CountStonesProps) {
   const states = useStates();
   const stones = parts.flatMap(({ is, count }) => Array.from({ length: count }, () => is));
   if (!stones.length) return <None>{none}</None>;
@@ -40,7 +40,7 @@ export function CountStones({ parts, said, none }: CountStonesProps) {
   const rows = Array.from({ length: Math.ceil(stones.length / across) }, (_, i) => stones.slice(i * across, (i + 1) * across));
   return (
     <AtFoot>
-      <View role="img" aria-label={said} accessible>
+      <View {...(tells ? { 'aria-hidden': true } : { role: 'img', 'aria-label': said, accessible: true })}>
         {stones.length > MOST_STONES ? (
           <PartsOf parts={parts.map(({ is, count }) => ({ id: is, share: count, colour: states[is].colour }))} height={STONE} radius={STONE / 2} gap={3} />
         ) : (
@@ -57,7 +57,13 @@ export function CountStones({ parts, said, none }: CountStonesProps) {
           </View>
         )}
       </View>
-      <Key parts={parts.flatMap(({ is, words }) => (words ? [{ is, words }] : []))} />
+      {tells ? (
+        <Words as="note" tone="mute" style={{ marginTop: 11 }}>
+          {said}
+        </Words>
+      ) : (
+        <Key parts={parts.flatMap(({ is, words }) => (words ? [{ is, words }] : []))} />
+      )}
     </AtFoot>
   );
 }

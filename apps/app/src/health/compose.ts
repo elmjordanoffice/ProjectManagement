@@ -19,7 +19,7 @@ import {
   healthCheckSaid,
   healthPageWords,
   healthRow,
-  healthTallySaid,
+  healthMeasured,
   outsideLine,
   outsideCard,
   releaseChancesLine,
@@ -61,7 +61,7 @@ export interface Area {
   name: string;
   /** Its checks, the worst first. */
   checks: readonly HealthCheck[];
-  /** Its stones as they are heard. */
+  /** How its checks stand, in one line. */
   said: string;
   /** The check its reason comes from; null while nothing in it needs attention. */
   lead: HealthCheck | null;
@@ -75,7 +75,7 @@ export const tallyOf = (checks: readonly HealthCheck[]) => STATES.map((state) =>
 export function areasOf(at: HealthAt, rings: readonly HealthRing[]): Area[] {
   return areasWorstFirst(rings).map((ring) => {
     const [checks, lead, little] = [checksWorstFirst(ring.checks), leadCheck(ring), ring.tooLittleData];
-    return { domain: ring.domain, name: ringTitle(at.locale, ring.domain), checks, said: healthTallySaid(at.locale, tallyOf(checks)), lead, little, feed: ring.feed };
+    return { domain: ring.domain, name: ringTitle(at.locale, ring.domain), checks, said: healthMeasured(at.locale, checks.map(({ state }) => state)), lead, little, feed: ring.feed };
   });
 }
 

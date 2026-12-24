@@ -2177,7 +2177,7 @@ export const en = {
       issue: { open: 'Open', resolved: 'Resolved' },
       dependency: { open: 'Open', met: 'Met', dropped: 'Dropped' },
       lesson: { open: 'Open', applied: 'Applied' },
-      benefit: { planned: 'Planned', realised: 'Realised', not_realised: 'Not realised' },
+      benefit: { planned: 'Planned', realised: 'Met', not_realised: 'Not met' },
     },
     directions: { we_wait: 'We wait on them', they_wait: 'They wait on us' },
     /** The date that matters for each kind, before its date. */

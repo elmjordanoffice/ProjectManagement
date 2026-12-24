@@ -19,14 +19,19 @@ export const healthPageEn = {
   /** The tiles of an area's own page. */
   tiles: { wrong: 'What needs attention', dates: 'Promised and likely dates', money: 'What the work cost', load: 'More work than days', ends: 'When the project ends' },
   yet: ' yet',
-  /** What the stones mean, each with its count. */
-  key: {
-    late: plural({ one: '1 missed or over', other: '{count} missed or over' }),
-    attention: plural({ one: '1 needs attention', other: '{count} need attention' }),
-    fine: plural({ one: '1 fine', other: '{count} fine' }),
-    no_data: plural({ one: '1 no data', other: '{count} no data' }),
+  /** Under an area's marks: how many of its measures are missed, and how many to watch. What is fine is said only where nothing is wrong. */
+  measured: {
+    missed: plural({ one: '1 of {total} measures missed', other: '{count} of {total} measures missed' }),
+    also: plural({ one: '{missed}, 1 to watch', other: '{missed}, {count} to watch' }),
+    watch: plural({ one: '1 of {total} measures to watch', other: '{count} of {total} measures to watch' }),
+    fine: 'All {total} measures are fine',
+    both: 'Both measures are fine',
+    /** Where the others have nothing to judge by yet. */
+    fineOf: plural({ one: '1 of {total} measures is fine', other: '{count} of {total} measures are fine' }),
+    none: 'No measure has data yet',
   },
-  checked: 'What was checked',
+  /** The list of an area's measures, on its own page. */
+  checked: 'The measures',
   /** An area with nothing that needs attention. */
   inOrder: {
     governance: 'Decisions and changes are in order',
