@@ -429,6 +429,7 @@ describe('the manager’s other choices', () => {
   it('puts only what is done into a release that is delivered: the rest come in without one, and the preview says how many', async () => {
     const api = t.api('layla');
     const made = await api.releases.create.mutate({ projectId: t.wg.project, name: '2.1', milestoneId: null, plannedOn: null });
+    let brought: string | null = null;
     try {
       const file = await stored('wadi-ghaim-jira.csv', CSV);
       expect((await preview(file, { ...F14(), versions: {} })).warnings.delivered).toEqual([]);
@@ -437,12 +438,12 @@ describe('the manager’s other choices', () => {
       const p = await preview(file, { ...F14(), versions: {} });
       expect(p.versions).toEqual([{ name: '2.1', issues: 10, releaseId: made.id }]);
       expect(p.warnings.delivered).toEqual([{ releaseId: made.id, items: 6 }]);
-      const done = await apply(file, { ...F14(), versions: {} });
+      brought = (await apply(file, { ...F14(), versions: {} })).importId;
       const rows = [...(await imported()).values()];
       expect(rows.filter((r) => r.release === '2.1').map((r) => [r.key, r.status]).sort()).toEqual([['WGA-19', 'done'], ['WGA-4', 'done'], ['WGA-5', 'done'], ['WGA-9', 'done']]);
       expect(['WGA-6', 'WGA-7', 'WGA-8', 'WGA-10', 'WGA-11', 'WGA-14'].map((key) => rows.find((r) => r.key === key)!.release)).toEqual([null, null, null, null, null, null]);
-      await undo(done.importId);
     } finally {
+      if (brought) await undo(brought);
       await t.owner.query('delete from release where id = $1', [made.id]);
     }
   });

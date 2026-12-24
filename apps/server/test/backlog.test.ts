@@ -261,7 +261,7 @@ describe('the client’s product owner (journey F8)', () => {
     await expect(t.api('reem').dates.view.query({ projectId: t.wg.project })).rejects.toSatisfy(refused);
     const db = createDb(t.pools.app);
     const asWho = (who: string, statement: ReturnType<typeof sql>) => withContext(db, { userId: who, orgId: DEMO.org }, async (tx) => (await tx.execute(statement)).rows);
-    for (const table of ['change_request', 'decision', 'due_rule']) expect(await asWho(DEMO.users.reem.id, sql`select * from ${sql.raw(table)}`), table).toEqual([]);
+    for (const table of ['change_request', 'decision', 'due_rule']) expect(await asWho(DEMO.users.reem.id, sql`select id from ${sql.raw(table)}`), table).toEqual([]);
     // The rule a request is dated by reaches whoever may ask or record one, and nobody else.
     const five = [{ rule_id: rule.id, offset_n: 5, offset_unit: 'working_days', offset_direction: 'after' }];
     for (const who of ['reem', 'layla', 'hana'] as const) expect(await asWho(DEMO.users[who].id, sql`select * from app.request_rule(${t.wg.project})`), who).toEqual(five);

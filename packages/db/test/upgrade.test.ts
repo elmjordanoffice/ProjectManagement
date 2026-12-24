@@ -263,7 +263,8 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
           [project],
         );
         // The paper of request 32, the 27th of its kind here, in a closure pack still a draft and in one approved, both composed when its count named it.
-        const paper = crypto.randomUUID();
+        const [paper, party] = [crypto.randomUUID(), crypto.randomUUID()];
+        await c.query("insert into party (id, org_id, project_id, name, kind) values ($1, $2, $3, 'The client', 'client')", [party, ids.org, project]);
         const guide = { type: 'file', id: crypto.randomUUID(), kind: 'deliverable', label: null, file: 'User guide.pdf' };
         for (const [id, kind, sequence, status, content] of [
           [paper, 'change_request', 27, 'draft', { request: { number: 32 } }],
@@ -271,9 +272,11 @@ describe('upgrading a database at Phase 5 to the new look (migrations 0112 onwar
           [crypto.randomUUID(), 'closure_pack', 2, 'approved', { items: [{ type: 'outgoing', id: paper, kind: 'change_request', label: '27', file: 'CR-27 A kiosk.pdf' }] }],
         ] as const) {
           await c.query(
-            `insert into outgoing (id, org_id, project_id, kind, sequence, title, language, content, content_hash, status, approved_by, approved_at, created_by)
-             values ($1, $2, $3, $4, $5, 'A paper', 'en', $6, repeat('0', 64), $7::outgoing_status, case when $7 = 'approved' then $8::uuid end, case when $7 = 'approved' then now() end, $8)`,
-            [id, ids.org, project, kind, sequence, JSON.stringify(content), status, ids.user],
+            `insert into outgoing (id, org_id, project_id, kind, sequence, title, language, content, content_hash, status, approved_by, approved_at, created_by, to_party_id, change_request_id, decision_id)
+             values ($1, $2, $3, $4::outgoing_kind, $5, 'A paper', 'en', $6, repeat('0', 64), $7::outgoing_status, case when $7 = 'approved' then $8::uuid end, case when $7 = 'approved' then now() end, $8, $9,
+               (select r.id from change_request r where $4 = 'change_request' and r.project_id = $3 and r.request = 'Answered'),
+               (select d.id from decision d where $4 = 'change_request' and d.project_id = $3 and d.question = 'Answered'))`,
+            [id, ids.org, project, kind, sequence, JSON.stringify(content), status, ids.user, party],
           );
         }
       }
