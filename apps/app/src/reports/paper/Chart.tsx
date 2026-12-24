@@ -4,7 +4,7 @@ import { SvgXml } from 'react-native-svg';
 import type { ReportChartData } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import { brand, corners } from '@almodeer/tokens';
-import { useLook } from '../../kit';
+import { useLook } from '../../kit/look';
 import { useSheet } from '../../kit/Paper';
 import { reportChartSvg } from './chartSvg';
 

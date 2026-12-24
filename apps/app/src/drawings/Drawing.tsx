@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg from 'react-native-svg';
-import { wordsAt } from '@almodeer/charts';
+import { wordsAt } from '@almodeer/charts/draw/marks';
 import { useGround } from '../kit/Ground';
 import { useLook } from '../kit/look';
 import { Measured, type Size } from '../ui/Measured';

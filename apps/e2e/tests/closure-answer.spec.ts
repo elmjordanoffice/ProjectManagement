@@ -19,7 +19,8 @@ import { moveDay } from './wadi-ghaim';
  * - C5: on 15 March 2027 Salma returns Pack 1 with comments, handover stays unmet, Hana prepares Pack 2 from it;
  *   Pack 2 approved and sent, Salma accepts the handover with one exception, and Report → Stages reads handover as met.
  */
-test.describe.configure({ mode: 'serial' });
+// A journey goes through several people's pages: two minutes for the whole of it. Each check keeps its own ten seconds.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } } as const;
 const PHOTO = 'Go-live day';

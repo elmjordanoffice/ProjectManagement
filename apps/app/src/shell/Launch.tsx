@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { useLook } from '../kit';
+import { useLook } from '../kit/look';
 import { Logo } from './Logo';
 
 /** What shows while the app starts: the logo on the page colour, nothing else. */
