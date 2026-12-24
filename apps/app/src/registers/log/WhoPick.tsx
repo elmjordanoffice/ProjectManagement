@@ -21,17 +21,26 @@ export function WhoPicks({ chosen, onChoose, ...rest }: { label: string; people:
   return <Faces {...rest} many chosen={chosen} onPress={(id) => onChoose(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])} />;
 }
 
+/** One line of faces: whoever was chosen when the panel opened has a place in it, before the first people who weren't. */
+function lineOf(people: readonly Pickable[], room: number, chosen: readonly string[]): Pickable[] {
+  let free = Math.max(0, room - people.filter((p) => chosen.includes(p.id)).length);
+  return people.filter((p) => chosen.includes(p.id) || free-- > 0);
+}
+
 function Faces({ label, people, chosen, onPress, others, many = false }: { label: string; people: readonly Pickable[]; chosen: readonly string[]; onPress: (id: string) => void; others: string; many?: boolean }) {
   const { c, scale } = useLook();
   // Who was chosen from the rest keeps a place among the first while the panel is open.
   const [called, setCalled] = useState<readonly string[]>([]);
-  const room = scale > 1.3 ? 2 : 4;
+  const [before] = useState(chosen);
+  const large = scale > 1.3;
+  const room = large ? 2 : 4;
   const all = people.length <= room + 1;
-  const first = all ? [...people] : people.slice(0, room);
+  const first = all ? [...people] : many ? lineOf(people, room, before) : people.slice(0, room);
   const kept = people.filter((p) => !first.includes(p) && (called.includes(p.id) || chosen.includes(p.id)));
   // One of them takes the last place; any number stand after the first.
   const shown = many ? [...first, ...kept] : kept[0] ? [...first.slice(0, room - 1), kept.find((p) => called.includes(p.id)) ?? kept[0]] : first;
-  const place = { width: `${100 / (room + 1)}%` } as const;
+  // In large text a narrow phone takes two on a line, so a name's words stay whole.
+  const place = { width: `${100 / (room + 1)}%`, minWidth: large ? 60 * scale : 0 } as const;
   const cell = { alignItems: 'center', alignSelf: 'stretch', gap: 8, paddingVertical: 4, paddingHorizontal: 2, borderRadius: corners.choice } as const;
   return (
     <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 8 }}>

@@ -79,13 +79,15 @@ export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & {
     shapes.push(spanBar(1, at(data.until), y - 7, { kind: 'plan', height: 9 }));
   }
   shapes.push({ d: down(1, y - 40, y), line: 'today', width: 2.5, round: true });
-  places.push(...numbers.map((day): WorkPlace => ({ key: `day:${day}`, s: at(day), y: y + 7, w: 40 * k, a: 'mid', silent: true })));
+  places.push(...numbers.map((day): WorkPlace => ({ key: `day:${day}`, s: Math.max(at(day), size(`day:${day}`).width / 2), y: y + 7, w: 40 * k, a: 'mid', silent: true })));
 
   // Two dates that stand close share the room between them, so neither one's words lie on the other's.
   const xs = data.notes.map(at);
-  const wide = Math.min((phone ? 122 : 270) * k, ...xs.slice(1).map((x, i) => x - xs[i]! - 8));
+  // Far apart they still have the drawing's width between them, and no more.
+  const share = w / data.notes.length - 8;
+  const wide = Math.min((phone ? 122 : 270) * k, share, ...xs.slice(1).map((x, i) => x - xs[i]! - 8));
   // Never narrower than a long word, whatever the days between them.
-  const least = Math.min(90 * k, w / data.notes.length - 8);
+  const least = Math.min(90 * k, share);
   const today = size('today').width;
   const own = noted.map((day) => data.notes.indexOf(day));
   const [, ...dates] = apart([today / 2, ...own.map((i) => xs[i]!)], [today, ...own.map((i) => size(`on:${i}`).width)], w);

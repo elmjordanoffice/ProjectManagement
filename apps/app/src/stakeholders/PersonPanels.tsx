@@ -92,7 +92,7 @@ function Stands({ of, read, w, onAssess }: { of: StakeholderRow; read: StakesRea
         <>
           <Said label={c.attitude}>{m.registerPages.stakeholders.attitudes[a.attitude]}</Said>
           {a.engagementNow || a.engagementWanted ? (
-            <View style={{ flexDirection: 'row', gap: 40 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 40, rowGap: 14 }}>
               <Said label={c.engagementNow}>{level(a.engagementNow)}</Said>
               <Said label={c.engagementWanted}>{level(a.engagementWanted)}</Said>
             </View>

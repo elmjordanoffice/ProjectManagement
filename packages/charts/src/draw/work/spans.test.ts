@@ -67,6 +67,20 @@ describe('days to a date', () => {
     expect(broken(laid.places, say, room)).toEqual([]);
   });
 
+  it('keeps names on the page that stand far apart and are too long to stand beside each other', () => {
+    for (const [width, scale, on] of [
+      [350, 2, ['2027-04-19', '2027-05-14']],
+      [350, 1, ['2027-04-19', '2027-05-04', '2027-05-14']],
+      [735, 2, ['2027-04-19', '2027-05-01', '2027-05-14']],
+    ] as const) {
+      const long = (key: string): Said => (key.startsWith('note') ? 'Qamar Health Cluster and the sponsors on both sides' : say(key));
+      const { laid, room } = settle(width, scale, long, (r) => layCountdown(r, { ...data, until: d('2027-05-14'), notes: on.map(d) }));
+      const all = setWords(laid.places, room);
+      expect(outside(all, width, laid.height), `${width} ${scale}`).toEqual([]);
+      expect(overlapping(all), `${width} ${scale}`).toEqual([]);
+    }
+  });
+
   it('gives each day one tick, days off lowest, and a diamond to the days that matter', () => {
     const { laid } = settle(1064, 1, say, (r) => layCountdown(r, data));
     const ticks = laid.shapes.filter((s) => s.line === 'planned' && s.width === 2).map((s) => pieces(s.d)[0]!);
