@@ -174,6 +174,8 @@ const WRITES = new Set([
   'share_acceptance', 'update_project_details', 'update_task_progress', 'uuidv7',
   // Step 3c: recording the status, clearing "Since you last looked", live links and the logo.
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
+  // The code review of 24 December 2026: a manager takes back a delivery made again; it returns the row's version and refuses anyone else.
+  'take_back_delivery',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).

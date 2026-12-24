@@ -78,7 +78,7 @@ export function Path() {
 
 function Way({ data }: { data: ForTask }) {
   const { m, locale } = useLook();
-  const { w, c, task, today, close, saidAt, said, go } = useTaskPage();
+  const { w, c, task, today, close, saidAt, said, go, hush } = useTaskPage();
   const client = useTRPCClient();
   const refresh = useRefreshLiving();
   const why = useLivingWhy();
@@ -90,9 +90,15 @@ function Way({ data }: { data: ForTask }) {
   const [due] = dates;
   const rule = data.rules.find((r) => r.id === (d ? d.reviewRuleId : data.presetRuleId));
   const share = useMutation({ mutationFn: () => client.acceptance.share.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: refresh });
-  const remove = useMutation({ mutationFn: () => client.acceptance.remove.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: refresh });
+  // The first delivery goes whole; one made again gives way to the one before it.
+  const undo = useMutation({
+    mutationFn: async (): Promise<unknown> => (d!.actions.remove ? client.acceptance.remove.mutate({ id: d!.id, version: d!.version }) : client.acceptance.takeBack.mutate({ id: d!.id, version: d!.version, what: 'delivery' })),
+    meta: { saysWhy: true },
+    onSuccess: () => (hush(), refresh()),
+  });
   const [justGiven] = useState(() => new Set<string>());
-  if (said?.tone === 'success' && saidAt === 'delivered' && d) justGiven.add(d.id);
+  const given = d ? `${d.id} ${d.round}` : '';
+  if (said?.tone === 'success' && saidAt === 'delivered' && d) justGiven.add(given);
 
   const source = task.deadlineSource ? (
     <>
@@ -196,8 +202,8 @@ function Way({ data }: { data: ForTask }) {
       state: d ? 'done' : 'open',
       note: deliveredNote(),
       end:
-        d?.actions.remove && justGiven.has(d.id) ? (
-          <Act small onPress={() => remove.mutate()} waiting={remove.isPending}>
+        (d?.actions.remove || d?.actions.takeBack === 'delivery') && justGiven.has(given) ? (
+          <Act small onPress={() => undo.mutate()} waiting={undo.isPending}>
             {w.schedule.undo}
           </Act>
         ) : undefined,
@@ -215,7 +221,7 @@ function Way({ data }: { data: ForTask }) {
     </Words>
   );
   const deliver = !d ? <Act onPress={() => go({ at: 'deliver' })}>{w.more.deliver}</Act> : null;
-  const failed = share.error ?? remove.error;
+  const failed = share.error ?? undo.error;
   const open = d?.request;
   return (
     <View>

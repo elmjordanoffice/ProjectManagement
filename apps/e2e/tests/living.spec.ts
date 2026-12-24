@@ -653,8 +653,8 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
     await expectAccessible(look);
     await back.click();
     await block.getByRole('button', { name: w.schedule.more, exact: true }).click();
-    await look.getByRole('menuitem', { name: w.path.remove, exact: true }).click();
-    await expect(block.getByText(w.path.removeBody)).toBeVisible();
+    await look.getByRole('menuitem', { name: w.path.back.remove.words, exact: true }).click();
+    await expect(block.getByText(w.path.back.remove.body)).toBeVisible();
     // The question stands in the one panel, so nothing else claims to be on top.
     await expect(look.getByRole('dialog')).toHaveCount(1);
     await expectAccessible(look);

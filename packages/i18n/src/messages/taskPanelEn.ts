@@ -306,9 +306,12 @@ export const taskPanelEn = {
     record: 'Record the answer',
     again: 'Record the new delivery',
     count: 'Count it as accepted',
-    remove: 'Remove this delivery',
-    removeTitle: 'Remove this delivery?',
-    removeBody: 'Only for a delivery recorded by mistake. What was said keeps it.',
+    // What was recorded by mistake, as it is taken back: the first delivery whole, one made again, or an answer written down for the party.
+    back: {
+      remove: { words: 'Remove this delivery', title: 'Remove this delivery?', body: 'Only for a delivery recorded by mistake. Its day and its review go with it, and nobody is asked about it any more.' },
+      delivery: { words: 'Take back this delivery', title: 'Take back this delivery?', body: 'Only for a delivery recorded by mistake. The one before it stands again, with the changes that were asked for.' },
+      answer: { words: 'Take back the answer', title: 'Take back the answer?', body: 'Only for an answer recorded by mistake. Its day and what was written with it go, and the delivery waits for an answer again.' },
+    },
     keep: 'Keep it',
     frozen: 'Its payment request is approved, so this delivery no longer changes.',
     changed: 'The payment term it rests on changed in the latest reading. Check it again.',
