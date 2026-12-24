@@ -269,6 +269,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     my_party_terms: one('select * from app.my_party_terms($1)', [project]),
     deleted_task: each('select * from app.deleted_task($1)', tasks),
     my_pending_invitations: one('select * from app.my_pending_invitations()'),
+    // Whether an invitation sent to their own confirmed address was withdrawn, and of anybody else's only no (migration 0186).
+    invitation_withdrawn: one('select app.invitation_withdrawn($1) as r', [project]),
     names_me: one('select app.names_me($1, $2) as r', [P.yousef, [P.dana]]),
     // The next progress report's date, for the owner's "Still likely" (migration 0024): a date, nothing of the rules behind it.
     next_report_date: one('select app.next_report_date($1, $2) as r', [project, TODAY]),

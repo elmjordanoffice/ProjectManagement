@@ -2,7 +2,7 @@
  * What a person wrote stays under their name once they are gone (migration 0186, docs/delivery-and-agile.md section 4.7): who was in
  * the organisation, or on a project, is kept as their membership or their role ends, and their name is read from then on by whoever
  * could read it before, and by nobody else. Whoever is removed reads nothing, and a deleted project, organisation or person leaves nothing.
- * And an archived project, read-only as it is, doesn't keep a person in the organisation.
+ * And an archived project, read-only as it is, doesn't keep a person in the organisation, nor an invitation to it open.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AUDITED } from '../seed/demo';
@@ -196,8 +196,22 @@ describe('a member who is on an archived project', () => {
     return { layla: await items('layla'), omar: await items('omar'), history };
   };
 
+  /** Invited to the project while it ran: one who hasn't answered, one whose days ran out, and one to the organisation alone. */
+  const invited = { open: '01a230a0-0000-7000-8000-00000186aa01', ended: '01a230a0-0000-7000-8000-00000186aa02', organisation: '01a230a0-0000-7000-8000-00000186aa03' };
+  const NEW = { id: '01a230a0-0000-7000-8000-00000186bb01', email: 'dana.new@qamar-health.example' };
+
   beforeAll(async () => {
-    await owner.commitAs(null, null, (q) => q("update project set phase = 'closing' where id = $1", [P]));
+    await owner.commitAs(null, null, async (q) => {
+      await q("update project set phase = 'closing' where id = $1", [P]);
+      await q('insert into app_user (id, email, name, email_verified) values ($1, $2, $3, true)', [NEW.id, NEW.email, 'Dana Yassin']);
+      for (const [id, project, days] of [[invited.open, P, 14], [invited.ended, P, -1], [invited.organisation, null, 14]] as const) {
+        await q(
+          `insert into invitation (id, org_id, email, org_role, project_id, project_role, party_id, invited_by, expires_at)
+           values ($1, $2, $3, 'member', $4, $5, $6, $7, now() + make_interval(days => $8))`,
+          [id, DEMO.org, id === invited.open ? NEW.email : `${id}@qamar-health.example`, project, project && 'team', project && DEMO.partyUs, U.layla.id, days],
+        );
+      }
+    });
     await app.commitAs(U.layla.id, DEMO.org, (q) => q("select app.archive_project($1, 'Closed early for the test.', '{\"items_open\": 2}'::jsonb)", [P]));
   });
 
@@ -243,5 +257,26 @@ describe('a member who is on an archived project', () => {
     });
     await app.as(U.omar.id, DEMO.org, async (q) => expect((await q('select app.project_role($1) as r', [P]))[0]!.r).toBe('manager'));
     await app.as(U.layla.id, DEMO.org, async (q) => expect((await q('select app.project_role($1) as r', [P]))[0]!.r).toBeNull());
+  });
+
+  it('takes its open invitations with it, each with its line in the audit trail, tells whoever was invited and nobody else, and a restore brings none back', async () => {
+    const rows = async () => (await owner.as(null, null, (q) => q('select id from invitation where id = any($1) and revoked_at is not null', [Object.values(invited)]))).map((r) => r.id);
+    // The project was archived, and restored, above.
+    expect(await rows()).toEqual([invited.open]);
+    const lines = await owner.as(null, null, (q) => q("select subject_id, actor_user_id, project_id from audit_event where action = 'invitation.revoke' and subject_id = any($1)", [Object.values(invited)]));
+    expect(lines).toEqual([{ subject_id: invited.open, actor_user_id: U.layla.id, project_id: P }]);
+    const withdrawn = async (q: Query, id: string) => (await q('select app.invitation_withdrawn($1) as r', [id]))[0]!.r;
+    await app.as(NEW.id, null, async (q) => {
+      expect(await q('select * from app.my_pending_invitations()')).toEqual([]);
+      expect(await attempt(q, 'select app.accept_invitation($1)', [invited.open])).toBe('invitation no longer valid');
+      expect([await withdrawn(q, invited.open), await withdrawn(q, invited.ended), await withdrawn(q, invited.organisation)]).toEqual([true, false, false]);
+    });
+    for (const reader of [U.yousef.id, U.layla.id, OTHER.pm.id]) await app.as(reader, null, async (q) => expect(await withdrawn(q, invited.open)).toBe(false));
+    // An address the sign-in hasn't confirmed learns nothing, as it is offered nothing.
+    await owner.as(null, null, async (q) => {
+      await q('update app_user set email_verified = false where id = $1', [NEW.id]);
+      await actAs(q, NEW.id, DEMO.org);
+      expect(await withdrawn(q, invited.open)).toBe(false);
+    });
   });
 });

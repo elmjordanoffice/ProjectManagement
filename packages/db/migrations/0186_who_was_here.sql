@@ -13,7 +13,10 @@
 -- And a member can be removed who is on an archived project. It is read-only (migration 0083), which refused the end of their role on
 -- it, so whoever had been on one archived project could not be removed from the organisation at all, and kept reading it.
 --
--- No real organisation exists yet, so nothing is filled in for people removed before this.
+-- An archived project's open invitations could not be withdrawn for the same reason, nor accepted, and worked again after a restore.
+-- Archiving withdraws them, as it ends the guests' access, and whoever was invited is told so by the link.
+--
+-- No real organisation exists yet, so nothing is filled in for people removed before this, nor withdrawn for what is archived already.
 
 create table past_member (
   user_id uuid not null references app_user(id) on delete cascade,
@@ -89,6 +92,54 @@ begin
   perform app.close_archive_writes();
   delete from public.membership where id = m.id;
 end $$;
+
+-- As migration 0082 has it, and the project's open invitations are withdrawn in the same act, each with its line in the audit trail as
+-- one withdrawn by hand (invitation_audit). A restore doesn't bring them back.
+create or replace function app.archive_project(p uuid, p_note text, p_gaps jsonb) returns uuid
+language plpgsql volatile security definer set search_path = pg_catalog, public, pg_temp as $$
+declare
+  pr record;
+  v_guests uuid[];
+  v_event uuid := app.uuidv7();
+  v_today date;
+begin
+  select * into pr from public.project where id = p and org_id = app.org_id() for update;
+  if pr.id is null or not app.can_see_project(p) then raise exception 'project not found' using errcode = 'P0002'; end if;
+  if not app.is_project_manager(p) then raise exception 'only the project manager archives the project' using errcode = '42501'; end if;
+  if pr.archived_at is not null then raise exception 'alreadyArchived' using errcode = '22023'; end if;
+  if pr.phase <> 'closing' then raise exception 'notClosing' using errcode = '22023', detail = 'A project is archived from Closing.'; end if;
+  if exists (select 1 from jsonb_each_text(coalesce(p_gaps, '{}')) g where g.value::integer > 0) and nullif(btrim(p_note), '') is null then
+    raise exception 'reasonNeeded' using errcode = '22023', detail = 'Archiving with gaps keeps a reason.';
+  end if;
+  v_today := app.project_day(p);
+  perform app.open_archive_writes();
+  update public.project set archived_at = now(), archived_on = v_today, archived_by = app.user_id(), updated_at = now(), version = version + 1 where id = p;
+  with ended as (
+    update public.project_member pm set access_ended_at = now()
+    where pm.project_id = p and pm.access_ended_at is null
+      and (pm.role in ('client_rep', 'vendor_rep') or exists (select 1 from public.membership m where m.org_id = pm.org_id and m.user_id = pm.user_id and m.role = 'guest'))
+    returning pm.user_id)
+  select coalesce(array_agg(user_id), '{}') into v_guests from ended;
+  update public.invitation set revoked_at = now() where project_id = p and accepted_at is null and revoked_at is null and expires_at > now();
+  insert into public.project_archive_event (id, org_id, project_id, event, by_user, on_day, note, gaps, guests)
+  values (v_event, pr.org_id, p, 'archived', app.user_id(), v_today, nullif(btrim(p_note), ''), coalesce(p_gaps, '{}'), v_guests);
+  insert into public.audit_event (id, org_id, project_id, actor_user_id, action, subject_type, subject_id, details)
+  values (app.uuidv7(), pr.org_id, p, app.user_id(), 'project.archive', 'project', p, jsonb_build_object('guests', cardinality(v_guests), 'gaps', coalesce(p_gaps, '{}')));
+  perform app.close_archive_writes();
+  return v_event;
+end $$;
+
+-- Whether an invitation was withdrawn, told to the person whose confirmed address it was sent to and to nobody else: to any other
+-- reader it is the same as one that never was.
+create function app.invitation_withdrawn(p_invitation uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public, pg_temp as $$
+  select exists (
+    select 1 from public.invitation i
+    join public.app_user me on me.id = app.user_id() and me.email_verified and me.email = i.email
+    where i.id = p_invitation and i.accepted_at is null and i.revoked_at is not null)
+$$;
+revoke execute on function app.invitation_withdrawn(uuid) from public;
+grant execute on function app.invitation_withdrawn(uuid) to almodeer_app;
 
 -- It holds a project's id, but none of the project's data: who was on it is kept when an archived project's people change too.
 insert into archive_guard_exemption (table_name, reason) values
