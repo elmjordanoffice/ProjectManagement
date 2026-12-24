@@ -60,10 +60,13 @@ export function hear(was: Told, news: { width: number } | { lines: readonly SetL
 }
 
 /**
- * On a page, the words are tried in a copy nobody sees, set as the name itself is. Null when the name fits its lines.
- * It runs before the browser paints, so the uncut name never shows.
+ * On a page, where the whole name stands: null when it fits its lines. Where it may not, the words are tried in a copy
+ * nobody sees, set as the name itself is. It runs before the browser paints, so the uncut name never shows.
  */
 export function cutOnPage(shown: HTMLElement, whole: string, most: number, line: number): string | null {
+  const high = (most + 0.5) * line;
+  // Most names fit, and that is seen without a copy, whose coming and going has the page laid out twice for each name.
+  if (shown.scrollHeight <= high) return null;
   // To the part of a pixel: a name set as wide as itself would be a hair too wide for a rounded width, and cut. And as it is
   // set, not as it looks: a panel that is still opening is drawn smaller than it is.
   const width = Number.parseFloat(getComputedStyle(shown).width);
@@ -75,7 +78,7 @@ export function cutOnPage(shown: HTMLElement, whole: string, most: number, line:
   shown.after(copy);
   const fits = (text: string) => {
     copy.textContent = text;
-    return copy.scrollHeight <= (most + 0.5) * line;
+    return copy.scrollHeight <= high;
   };
   const cut = fits(whole) ? null : longestThatFits(whole.split(' '), fits);
   copy.remove();

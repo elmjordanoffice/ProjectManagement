@@ -119,7 +119,8 @@ describe('loads shared within a digest, and within a list of matters', () => {
     const lists = [...shared.values()].flatMap((r) => r.matters);
     expect([...new Set(lists.map((l) => l.myRole))].sort()).toEqual(['client_rep', 'manager', 'co_manager', 'sponsor', 'team', 'vendor_rep'].sort());
     for (const role of ['manager', 'co_manager', 'team', 'sponsor']) expect([role, lists.some((l) => l.myRole === role && l.list.matters.length > 0)]).toEqual([role, true]);
-  });
+    // Everyone's Today three times over. Cut short, it would go on reading while the next test counts its loads.
+  }, 180_000);
 
   it('are frozen while they are compared: a sort in place, a row added or a changed field throws', async () => {
     const pool = createPool(baseEnv.DATABASE_URL, 1);

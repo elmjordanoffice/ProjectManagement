@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { columnDate, formatPercent, headlines, type HeadlineAt, type HeadlineSaid } from '@almodeer/i18n';
 import { Face, Stone } from '@/drawings';
@@ -58,6 +58,7 @@ import {
   type MessageStep,
   type Source,
 } from '@/kit';
+import { Button, Popover, Sheet, Text, ToastProvider, useToast, type PressRef } from '@/ui';
 import { CopyIcon, DownloadSimpleIcon, TrashIcon, UploadSimpleIcon } from '@/ui/icons';
 import { headlineExamples } from '../../../../packages/i18n/src/test/headlineExamples';
 import { page, Shelf, useSay, type Stories } from '../story';
@@ -883,6 +884,40 @@ function States() {
   );
 }
 
+/** The sheet and the menu of the pages that haven't got the new look yet. */
+function Older() {
+  const say = useSay();
+  const [open, setOpen] = useState<'sheet' | 'menu' | null>(null);
+  const menu = useRef<PressRef>(null);
+  const close = () => setOpen(null);
+  return (
+    <View style={{ alignItems: 'flex-start', gap: 12 }}>
+      <Button label={say('Open the sheet', 'فتح النافذة')} onPress={() => setOpen('sheet')} />
+      <Button ref={menu} label={say('Open the menu', 'فتح القائمة')} onPress={() => setOpen('menu')} />
+      <Sheet open={open === 'sheet'} onClose={close} title={say('Approve the plan', 'اعتماد الخطة')} footer={<Button label={say('Approve', 'اعتماد')} variant="primary" onPress={close} />}>
+        <Text>{say('It is sent to the client once it is approved.', 'تُرسل إلى العميل بعد اعتمادها.')}</Text>
+      </Sheet>
+      <Popover open={open === 'menu'} onClose={close} anchor={menu} label={say('The menu', 'القائمة')}>
+        <Button label={say('Copy', 'نسخ')} onPress={close} />
+        <Button label={say('Delete', 'حذف')} onPress={close} />
+      </Popover>
+    </View>
+  );
+}
+
+/** Each press says something, with the way back beside it. */
+function Told() {
+  const say = useSay();
+  const toast = useToast();
+  const undo = say('Undo', 'تراجع');
+  return (
+    <Acts>
+      <Act onPress={() => toast.success(say('Dana has been asked.', 'أُرسل السؤال إلى دانة.'), { label: undo, run: nothing })}>{say('Ask Dana', 'سؤال دانة')}</Act>
+      <Act onPress={() => toast.success(say('The board has been told.', 'أُبلغ المجلس.'), { label: undo, run: nothing })}>{say('Tell the board', 'إبلاغ المجلس')}</Act>
+    </Acts>
+  );
+}
+
 export default {
   lead: Lead,
   forms: Forms,
@@ -905,4 +940,14 @@ export default {
   message: page(() => <UnderPanel of="message" />),
   mailed: page(() => <UnderPanel of="mailed" />),
   states: States,
+  older: page(() => (
+    <ToastProvider>
+      <Older />
+    </ToastProvider>
+  )),
+  told: page(() => (
+    <ToastProvider>
+      <Told />
+    </ToastProvider>
+  )),
 } satisfies Stories;

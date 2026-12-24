@@ -1,6 +1,7 @@
-import { forwardRef, type ComponentRef, type ReactNode } from 'react';
+import { forwardRef, useId, type ComponentRef, type ReactNode } from 'react';
 import {
   Pressable,
+  type GestureResponderEvent,
   type PressableProps,
   type PressableStateCallbackType,
   type StyleProp,
@@ -8,8 +9,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { corner, motion } from '@almodeer/tokens';
+import { bySpace } from '../kit/bySpace';
+import { pressed } from '../kit/pressed';
+import { whenOf, whereOf } from '../kit/where';
 import { useTheme } from '../theme/ThemeProvider';
-import { web } from './web';
+import { isWeb, web } from './web';
 
 export interface PressState {
   pressed: boolean;
@@ -37,15 +41,24 @@ export type PressRef = ComponentRef<typeof View>;
  * every control behaves the same way.
  */
 export const Press = forwardRef<PressRef, PressProps>(function Press(
-  { style, children, ring = 'outer', pressScale = false, disabled, href, ...rest },
+  { style, children, ring = 'outer', pressScale = false, disabled, href, onPress, ...rest },
   ref,
 ) {
   const t = useTheme();
+  const own = useId();
   const read = (s: PressableStateCallbackType): PressState => {
     const ws = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
     const focused = ws.focused ?? false;
     return { pressed: s.pressed, hovered: ws.hovered ?? false, focused, focusVisible: focused && t.keyboard };
   };
+  const { onKeyDown } = rest as { onKeyDown?: (e: KeyboardEvent & GestureResponderEvent) => void };
+  const press =
+    onPress &&
+    ((e: GestureResponderEvent) => {
+      if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
+      pressed.note(own, null, whereOf(e));
+      onPress(e);
+    });
   return (
     <Pressable
       ref={ref}
@@ -53,9 +66,11 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
       aria-disabled={disabled || undefined}
       {...(href ? ({ href } as object) : {})}
       {...rest}
+      {...((isWeb && press && !disabled ? { onKeyDown: (e: KeyboardEvent & GestureResponderEvent) => (onKeyDown?.(e), bySpace(press)(e)) } : {}) as object)}
+      onPress={press}
       style={(s) => {
         const state = read(s);
-        const own = typeof style === 'function' ? style(state) : style;
+        const given = typeof style === 'function' ? style(state) : style;
         return [
           web({
             cursor: disabled ? 'default' : 'pointer',
@@ -67,7 +82,7 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
           }),
           // Every control is built on this, so each one's rounded corners are continuous where the platform draws them.
           corner,
-          own,
+          given,
           state.focusVisible
             ? ring === 'outer'
               ? { outlineStyle: 'solid', outlineWidth: 2, outlineColor: t.c.link, outlineOffset: 2 }

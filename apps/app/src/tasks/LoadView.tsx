@@ -6,7 +6,7 @@ import { Drawing } from '../drawings/Drawing';
 import { Face } from '../drawings/marks';
 import { Shapes } from '../drawings/Shapes';
 import { useLook } from '../kit/look';
-import { Act, Acts, Loading, NotLoaded, Tool } from '../kit/parts';
+import { Act, Acts, Loading, NotLoaded, Tool, Unfolds } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -23,7 +23,7 @@ import { PieceRow } from './pieces';
 import { dueOf } from './say';
 import type { LoadPage } from './useLoad';
 import type { TasksPage } from './useTasks';
-import { namedWeeks, uncounted, weeksIn, whatGives, type Load, type LoadPerson } from './weeks';
+import { clearNames, namedWeeks, uncounted, weeksIn, whatGives, type Load, type LoadPerson } from './weeks';
 
 /** The column of names beside the weeks on a desktop; on less they stand over them. */
 const NAMES = 312;
@@ -112,7 +112,10 @@ function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; r
   const pitch = strip / Math.max(1, weeks.length);
   // Where a week is narrower than its name only some are named, and the first and the last keep within the row.
   const sparse = pitch < NAMED * scale;
-  const named = useMemo(() => namedWeeks(weeks, !sparse), [weeks, sparse]);
+  const faces = useFaces();
+  const nameOf = ({ start, end }: (typeof weeks)[number]) => (start <= today && today <= end ? w.load.thisWeek : w.day(start));
+  const chosen = namedWeeks(weeks, !sparse);
+  const named = sparse ? clearNames(chosen, pitch, weeks.map((week) => faces.wide(nameOf(week), 'small', '600'))) : chosen;
   // A phone tells first who has more work than days, and keeps the others behind their count.
   const within = phone && busy.length > 1 ? busy.filter((x) => !x.worst) : [];
   const shown = busy.filter((x) => !within.includes(x));
@@ -127,16 +130,16 @@ function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; r
   );
   const names = (
     <View aria-hidden style={{ flexDirection: 'row', width: strip }}>
-      {weeks.map(({ start, end }, i) => {
-        const now = start <= today && today <= end;
+      {weeks.map((week, i) => {
+        const now = week.start <= today && today <= week.end;
         const side = sparse && i === 0 ? 'flex-start' : sparse && i === weeks.length - 1 ? 'flex-end' : 'center';
         return (
-          <View key={start} style={{ width: pitch, alignItems: side }}>
+          <View key={week.start} style={{ width: pitch, alignItems: side }}>
             {named[i] ? (
               // Its words may be wider than its week where the weeks beside it have no name.
               <View style={{ width: sparse ? 120 : undefined, alignItems: side, marginHorizontal: sparse && side === 'center' ? -40 : 0 }}>
                 <Words as="small" tone={now ? 'today' : 'mute'} weight={now ? '600' : '400'} piece>
-                  {now ? w.load.thisWeek : w.day(start)}
+                  {nameOf(week)}
                 </Words>
               </View>
             ) : null}
@@ -185,13 +188,11 @@ function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; r
             </Words>
             <Icon icon={calm ? CaretUpIcon : CaretDownIcon} weight="bold" size={12} color={c.mute} />
           </Target>
-          {calm ? (
-            <View style={{ paddingBottom: 18 }}>
-              {within.map((x, i) => (
-                <PersonWeeks key={x.person.personId} load={x} {...weekly} first={i === 0} />
-              ))}
-            </View>
-          ) : null}
+          <Unfolds open={calm} style={{ paddingBottom: 18 }}>
+            {within.map((x, i) => (
+              <PersonWeeks key={x.person.personId} load={x} {...weekly} first={i === 0} />
+            ))}
+          </Unfolds>
         </View>
       ) : null}
       {idle.length ? (
@@ -445,8 +446,8 @@ function OneWeek({ load, page, data, week, onWeek }: Weekly & { load: Load; week
       aria-label={w.fill(w.load.week, { date: w.long(data.weeks[week]!.start), days: w.count(w.load.days, cell.assignedDays) })}
       style={{ borderRadius: corners.card, backgroundColor: c.quiet, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, maxWidth: 640 }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 32 }}>
-        <Words weight="600" heading={3} balance={false} style={{ flex: 1 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 32 }}>
+        <Words weight="600" heading={3} balance={false} style={{ flexGrow: 1, flexShrink: 1 }}>
           {w.fill(w.load.week, { date: w.day(data.weeks[week]!.start), days: w.count(w.load.days, cell.assignedDays) })}
         </Words>
         <Acts>

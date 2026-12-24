@@ -1079,8 +1079,18 @@ for (const locale of ['en', 'ar'] as const) {
       await page.getByRole('button', { name: new RegExp(`^${m.stages.closing}`) }).first().click();
       await expect(page.getByTestId('closure-card')).toBeVisible();
       await check(page);
+      // While the pack's list is on its way, what stands in its place is there to read as well.
+      let come = () => {};
+      const list = new Promise<void>((done) => (come = done));
+      await page.route('**/trpc/**closurePack.offers**', async (route) => {
+        await list;
+        await route.continue();
+      });
       await page.goto(`/report/stages/closure/${pack}`);
       await expect(page.getByTestId('pack-sentence')).toBeVisible();
+      await check(page);
+      come();
+      await expect(page.getByRole('main').getByRole('progressbar')).toHaveCount(0);
       await check(page);
     });
   }

@@ -6,7 +6,7 @@ import { Face, Stone } from '../drawings/marks';
 import { edge } from '../kit/edge';
 import { Ground } from '../kit/Ground';
 import { useLook } from '../kit/look';
-import { Act, Acts, Menu } from '../kit/parts';
+import { Act, Acts, Menu, Unfolds } from '../kit/parts';
 import { useLanding, usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -402,17 +402,28 @@ function Behind({ stack: { root, rows, late }, page, faces }: { stack: Stack; pa
   const { w, today, may, openTask } = page;
   const [open, setOpen] = useState(false);
   const few = late ? Math.min(late, LATE) : FEW;
-  const shown = open ? rows : rows.slice(0, few);
   const left = rows.length - few;
-  const deep = rows.length > shown.length;
+  const deep = left > 0 && !open;
   const [before, after] = w.board.behind.split('{name}');
   const under = (inset: number, bottom: number) => (
     <View aria-hidden style={{ position: 'absolute', start: inset, end: inset, bottom, height: 20 }}>
       <Ground of="raised" style={{ flex: 1, borderBottomStartRadius: corners.card, borderBottomEndRadius: corners.card, boxShadow: lift }} />
     </View>
   );
+  const drawn = (row: Row, i: number) => (
+    <PieceRow
+      key={row.task.id}
+      row={row}
+      faces={faces}
+      first={i === 0}
+      pulls={may(row.task)}
+      line={row.task.late ? lineOf(row, today, w, { behind: root.task.name }) : undefined}
+      end={row.task.late ? null : <DueEnd row={row} page={page} />}
+      onOpen={openTask}
+    />
+  );
   return (
-    <View style={deep ? { marginBottom: 14 } : null}>
+    <View style={left > 0 ? { marginBottom: 14 } : null}>
       {deep ? under(20, -12) : null}
       {deep ? under(10, -6) : null}
       <Ground of="raised" style={{ borderRadius: corners.card, boxShadow: lift, paddingTop: 14, paddingHorizontal: 16, paddingBottom: 10 }}>
@@ -424,18 +435,8 @@ function Behind({ stack: { root, rows, late }, page, faces }: { stack: Stack; pa
           {after}
         </Words>
         <View role="list" aria-label={w.named(w.board.behind, root.task.name)} id={`stack-${root.task.id}`}>
-          {shown.map((row, i) => (
-            <PieceRow
-              key={row.task.id}
-              row={row}
-              faces={faces}
-              first={i === 0}
-              pulls={may(row.task)}
-              line={row.task.late ? lineOf(row, today, w, { behind: root.task.name }) : undefined}
-              end={row.task.late ? null : <DueEnd row={row} page={page} />}
-              onOpen={openTask}
-            />
-          ))}
+          {rows.slice(0, few).map(drawn)}
+          <Unfolds open={open}>{rows.slice(few).map((row, i) => drawn(row, few + i))}</Unfolds>
         </View>
         {left > 0 ? (
           <Unfold id={`stack-${root.task.id}`} open={open} onPress={() => setOpen(!open)}>

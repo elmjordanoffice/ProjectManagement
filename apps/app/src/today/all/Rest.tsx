@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { Matter, ProjectRole } from '@almodeer/domain';
 import { benefitDueLine, slipLateness, type AllDayWords } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { Act, Acts, DatedRow, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, Tile, useLook, Words } from '../../kit';
+import { Act, Acts, DatedRow, Facts, Lines, Loading, NotLoaded, Panel, Row, Rows, Tile, useGrows, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { InProject } from '../../state/session';
 import { SinceLines } from '../Panels';
@@ -70,13 +70,14 @@ const SHOWN = 3;
 /** The rows of a tile, and the rest of them once they are asked for. One more than its few is no fewer lines than the way to it. */
 function Few({ all, children }: { all: AllDayWords; children: readonly ReactNode[] }) {
   const [every, setEvery] = useState(false);
+  const grows = useGrows();
   const shown = every || children.length === SHOWN + 1 ? children : children.slice(0, SHOWN);
   return (
     <>
       <Rows>{shown}</Rows>
       {children.length > shown.length ? (
         <Acts>
-          <Act small onPress={() => setEvery(true)}>
+          <Act small onPress={() => grows(() => setEvery(true))}>
             {all.moreThings(children.length - shown.length)}
           </Act>
         </Acts>

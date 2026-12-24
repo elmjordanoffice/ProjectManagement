@@ -6,8 +6,10 @@
  */
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
+import { vibrate } from '../kit/vibrate';
 import { isWeb } from '../ui/web';
 import { slideBy, type Ends, type Hand } from './hand';
+import { turnBack } from './keys';
 import { mark } from './mark';
 import type { Pull } from './pull';
 
@@ -85,6 +87,7 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
         hand.hold(id, next.kind === 'link' ? ends : next.kind === 'length' ? [from, Math.max(from + per / 2, to + across)] : [from + across, to + across]);
         at.style.cursor = next.kind === 'link' ? 'crosshair' : next.kind === 'length' ? 'ew-resize' : 'grabbing';
         if (!pull || JSON.stringify(pull) !== JSON.stringify(next)) {
+          if (pull && next.kind !== 'link') vibrate('passed');
           pull = next;
           onPull(next);
         }
@@ -96,6 +99,7 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
         if (!moved) {
           if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < STILL) return;
           moved = true;
+          node.dataset.held = '';
           if (takes) at.setPointerCapture(e.pointerId);
           if (takes === 'fixed') now.current.onPull({ id, kind: 'fixed' });
         }
@@ -114,6 +118,7 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
         const { hand, onPress, onPull, onDrop } = now.current;
         if (!moved) return onPress(id, u);
         if (!pull) return onPull(null);
+        if ('days' in pull && pull.days) vibrate('letGo');
         hand.letGo(LANDS);
         onDrop(pull);
       };
@@ -122,14 +127,17 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
         now.current.hand.letGo(BACK);
         now.current.onPull(null);
       };
+      // The hand has the keyboard too: Escape puts the bar back, and nothing else that acts on a row, or undoes, is heard meanwhile.
       const key = (k: KeyboardEvent) => {
-        if (k.key !== 'Escape') return;
+        const mod = k.ctrlKey || k.metaKey;
+        if (k.key !== 'Escape' && (!moved || (mod && !turnBack(k)))) return;
         k.stopPropagation();
         k.preventDefault();
-        cancel();
+        if (k.key === 'Escape') cancel();
       };
       stop = () => {
         stop = null;
+        delete node.dataset.held;
         if (hold) clearTimeout(hold);
         cancelAnimationFrame(frame);
         at.style.cursor = cursor;

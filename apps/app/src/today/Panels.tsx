@@ -8,7 +8,7 @@ import { RecordSheet } from '../benefits/Sheets';
 import { briefTitle } from '../commitments/briefWords';
 import { usePeoplePrompts } from '../commitments/peoplePrompts';
 import { Face } from '../drawings';
-import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useLook, Words, type Did } from '../kit';
+import { Act, Acts, Answers, Done, Field, Go, Heading, Loading, MessagePanel, NotLoaded, NotSaved, Panel, Question, Row, Rows, Second, useGrows, useLook, Words, type Did } from '../kit';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { AcceptSheet } from '../rituals/SprintToday';
@@ -185,6 +185,7 @@ function SincePanel() {
 export function SinceLines({ of: { list, first, follow, markAll }, label }: { of: ReturnType<typeof useSince>; label: string }) {
   const { locale, m } = useLook();
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const words = m.since;
   const view = list.data;
   const { shown, more } = shownLines(view?.lines ?? [], all);
@@ -204,7 +205,7 @@ export function SinceLines({ of: { list, first, follow, markAll }, label }: { of
       ) : (
         <Words>{first ? words.firstVisit : words.nothingNew}</Words>
       )}
-      {more ? <Act onPress={() => setAll(true)}>{words.showEarlier}</Act> : null}
+      {more ? <Act onPress={() => grows(() => setAll(true))}>{words.showEarlier}</Act> : null}
       {view && shown.length && view.earlier > 0 ? (
         <Words as="note" tone="mute">
           {earlierNotListedText(locale, view.earlier)}

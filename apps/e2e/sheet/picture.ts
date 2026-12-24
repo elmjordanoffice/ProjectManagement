@@ -36,24 +36,22 @@ export const steady = {
   env: { ...process.env, FONTCONFIG_FILE: fileURLToPath(new URL('../fonts/fonts.conf', import.meta.url)) },
 };
 
-/** Waits until no word has moved for a few frames: a drawing sets its words once it has measured them, later on a busy machine. */
+/** Waits until what opens has come to its place, and no word has moved for a few frames: a drawing sets its words once it has measured them, later on a busy machine. */
 export async function atRest(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const frame = () => new Promise(requestAnimationFrame);
     const places = () => [...document.querySelectorAll('[role=heading],[dir]')].map((el) => el.getBoundingClientRect()).map(({ x, y, width }) => `${x} ${y} ${width}`).join();
+    const comes = () => document.getAnimations().some((one) => one.playState === 'running' && Number.isFinite(Number(one.effect?.getComputedTiming().endTime)));
     const until = performance.now() + 3000;
     let before = places();
     for (let same = 0; same < 6 && performance.now() < until; ) {
       await frame();
       const now = places();
-      same = now === before ? same + 1 : 0;
+      same = now === before && !comes() ? same + 1 : 0;
       before = now;
     }
   });
 }
-
-/** How long a drawing has to come inside its box, in milliseconds. */
-const SETTLES_WITHIN = 4000;
 
 /** Opens a story in a page of its own, as tall as what it holds, once its letters and its drawings are there. */
 export async function openStory(browser: Browser, sheet: string, shot: Shot): Promise<Page> {
@@ -87,7 +85,7 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
       await page.waitForTimeout(200);
     }
   }
-  const outside = () => page.evaluate(() => {
+  const reads = () => page.evaluate(() => {
     // Some words are past the edge on purpose: the next card of a deck, a table that slides, what is only measured, a mark
     // that says nothing, and words for a screen reader alone, which run on in a box that shows nothing.
     const slides = (el: Element | null): boolean => !!el && ((el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX)) || slides(el.parentElement));
@@ -111,11 +109,11 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     });
     return { beside: Math.max(0, ...words.map((box) => Math.max(box.right - innerWidth, -box.left))), cut: [...new Set(cut)].slice(0, 6) };
   });
-  // A drawing measures its own words, so on a busy machine it can be a moment behind the page. What is still outside then, stays there.
-  let { beside, cut } = await outside();
-  for (const until = Date.now() + SETTLES_WITHIN; (beside > 1 || cut.length > 0) && Date.now() < until; ) {
-    await page.waitForTimeout(250);
-    ({ beside, cut } = await outside());
+  // On a busy machine what opens may only now be on its way: what is wrong while it moves is looked at again once it stands.
+  let { beside, cut } = await reads();
+  for (let again = 0; again < 3 && (beside > 1 || cut.length > 0); again += 1) {
+    await atRest(page);
+    ({ beside, cut } = await reads());
   }
   if (beside > 1) wrong.push(`words run ${Math.round(beside)} past the window's edge`);
   wrong.push(...cut);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlanTask } from '../plan/data';
 import { ahead, task, today } from './fixture';
-import { loadsOf, namedWeeks, uncounted, weeksIn, whatGives, type LoadPerson } from './weeks';
+import { clearNames, loadsOf, namedWeeks, uncounted, weeksIn, whatGives, type LoadPerson } from './weeks';
 
 const person = (id: string, days: number[], taskIds: string[][] = []): LoadPerson =>
   ({ personId: id, name: id, roleTitle: '', partyName: '', cells: days.map((assignedDays, i) => ({ assignedDays, capacityDays: 5, waitingDays: 0, percent: assignedDays * 20, peakPercent: 100, taskIds: taskIds[i] ?? [] })) }) as unknown as LoadPerson;
@@ -58,5 +58,12 @@ describe('the weeks shown', () => {
     const weeks = ['2027-03-07', '2027-03-14', '2027-03-21', '2027-03-28', '2027-04-04', '2027-04-11', '2027-04-18', '2027-04-25'].map((start) => ({ start }));
     expect(namedWeeks(weeks, true).every(Boolean)).toBe(true);
     expect(namedWeeks(weeks, false)).toEqual([true, false, false, false, true, false, false, true]);
+  });
+
+  it('lose a name that would touch the one beside it, never the first or the last', () => {
+    const named = [true, false, false, false, true, false, false, true];
+    expect(clearNames(named, 35, [60, 0, 0, 0, 40, 0, 0, 40])).toEqual(named);
+    expect(clearNames(named, 35, [130, 0, 0, 0, 80, 0, 0, 80])).toEqual([true, false, false, false, false, false, false, true]);
+    expect(clearNames([true, true, true, true], 50, [40, 40, 90, 40])).toEqual([true, true, false, true]);
   });
 });

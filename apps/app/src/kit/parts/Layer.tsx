@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal } from 'react-native';
 import { SheetToasts } from '../../ui/Toast';
+import { useWindowGoes } from '../frame/useWindowGoes';
 import { OwnWords } from '../Words';
 
 export interface LayerProps {
@@ -15,9 +16,10 @@ export interface LayerProps {
 
 /** Holds what stands over the page. In the apps a window of its own is the one thing that is over everything, so there it always closes off what is behind. */
 export function Layer({ here = false, onClose, children }: LayerProps) {
+  const goes = useWindowGoes();
   if (here) return <OwnWords>{children}</OwnWords>;
   return (
-    <Modal transparent visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal transparent visible {...goes} statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <OwnWords>{children}</OwnWords>
       <SheetToasts open />
     </Modal>

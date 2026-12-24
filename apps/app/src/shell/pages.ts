@@ -46,7 +46,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/plan/plans': { code: () => import('../../app/(app)/plan/plans/index'), asks: (t, { projectId }) => [t.plans.list.queryOptions({ projectId })] },
   '/plan/plans/[kind]': { code: () => import('../../app/(app)/plan/plans/[kind]') },
   '/plan/plans/kickoff': { code: () => import('../../app/(app)/plan/plans/kickoff') },
-  '/plan/documents': { code: () => import('../../app/(app)/plan/documents/index'), asks: (t, { projectId }) => [t.projects.documents.queryOptions({ projectId })] },
+  '/plan/documents': { code: () => import('../../app/(app)/plan/documents/index'), asks: (t, { projectId }) => [t.archive.items.queryOptions({ projectId }), t.projects.documents.queryOptions({ projectId })] },
   '/plan/documents/all': { code: () => import('../../app/(app)/plan/documents/all') },
   '/plan/documents/review': { code: () => import('../../app/(app)/plan/documents/review') },
   '/plan/documents/[documentId]': { code: () => import('../../app/(app)/plan/documents/[documentId]') },

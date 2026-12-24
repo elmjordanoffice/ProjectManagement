@@ -245,6 +245,10 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **Words in a drawing** never lie on each other, and a window pulled quickly to a new width shows what one opened there shows. `pnpm words` in `apps/e2e` reads where every word stands in every drawing of dates, people and work, and in every part of a tile (section 15): from 1240 to 320 wide, in both languages, at the usual text and at twice it, then after quick pulls across the edges between a phone, a tablet and a desktop. `pnpm words --large` reads every page in the sheet, or the stories named, at twice the text: no word may lie on another, run past the window or be cut by the box it stands in.
 
+**A long name** is cut at the end of a word, and tried as it is drawn. It is tried again when its width or its letters change, and never for nothing: each try has the page laid out, which a movement would have to wait for. `pnpm names` in `apps/e2e` changes the window, the text size, the room beside a panel and the letters themselves on an open page, and holds every name to those of a page opened that way.
+
+**What opens and goes** is stepped frame by frame by `pnpm smooth` in `apps/e2e` (section 7).
+
 **By keyboard** the first stop on a page goes past the frame to what the page says, Space does what Enter does on every button, choice and menu row, and what a press takes away leaves the keyboard on what took its place. `pnpm keys` in `apps/e2e` presses the real keys in the sheet's stories, in both languages, and hears what is told when a record opens or an answer comes. It also finds the first action of every page of tiles on a phone whose browser takes the most of its window (section 15.1, rule 7).
 
 **Nothing lies in a pane but plain patches:** the place you are in, a field, and what is under a pointer.
@@ -300,7 +304,16 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 - Springs are defined by duration and damping ratio (Reanimated 4 supports both on native and web), so they can be interrupted and reversed mid-flight.
 - The moves are hooks in `apps/app/src/ui/motion.ts` (`useRingFill`, which the Today ring fills with, and `useMarkerSlide`), with their arithmetic in `moves.ts` and its tests. The third move the owner names, a card opening into its page, comes with the native app (`docs/redesign.md` section 6). Positions are measured on the screen, so a move starts from the side its segment is on in either language. On first sight a marker is drawn in its place, and a ring with no earlier value is drawn at its value without filling. When a marker's place is only laid out again, as when a label grows, it follows at once rather than sliding.
 - Sheets follow the finger when dragged and settle with the release velocity.
-- Things appear from their trigger: a menu grows from its button; the command palette drops from the top centre; Deputy's panel slides from the end edge (right in English, left in Arabic).
+- Things appear from their trigger, and go back the way they came: a menu grows from its button; the search from the top centre; a panel comes 28 points from the side of what was pressed. What was pressed stays lit meanwhile. A box and its words move and fade as one, at the box's final size; it is never seen empty or cut (`docs/architecture.md` section 7.6).
+
+| What opens | In | Out | How |
+|---|---|---|---|
+| A panel on a computer or a tablet | 380 ms | 300 ms | 28 points and from 97% of its size; all there by 45% of the way, gone by 70% |
+| A phone's sheet | 440 ms | 360 ms, or as fast as the finger | From below, whole; what is behind it dims with it |
+| A menu, the search, a source's card | 300 ms | 220 ms | From 94% of its size, from its button's corner |
+| A message | 360 ms | 280 ms | 16 points up, from under its place |
+| A fold in a list or a card | 320 ms | 260 ms | What is under it moves out of its way; what opens fades in from 6 points above |
+
 - Skeletons pulse gently (opacity 0.6 ↔ 1, 1.2 s); with reduced motion they are still.
 - Cards that open somewhere lift 2 px on hover with a deeper shadow, and settle to 98.5% while pressed.
 - The current stage on Stages breathes with a soft halo (2.4 s); the canvas pools drift (section 6.4). Both stop under reduced motion.

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { noteMeta } from '@almodeer/i18n';
-import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, useLook, Words } from '../kit';
+import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLook, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useRefreshStatus, useStatusNotes } from './data';
 
@@ -31,7 +31,9 @@ export function useNoteTile(projectId: string, { shown, canWrite }: { shown: boo
             </Act>
           </Acts>
         ) : null}
-        {open || !canWrite ? <Earlier notes={earlier} /> : null}
+        <Unfolds open={open || !canWrite} id="earlier-notes">
+          <Earlier notes={earlier} />
+        </Unfolds>
       </View>
     </Tile>
   );
@@ -68,12 +70,10 @@ function Write({ projectId }: { projectId: string }) {
 function Earlier({ notes }: { notes: NonNullable<ReturnType<typeof useStatusNotes>['data']> }) {
   const { locale } = useLook();
   return (
-    <View nativeID="earlier-notes">
-      <Rows>
-        {notes.map((note) => (
-          <Row key={note.id} name={<Words record="whole">{note.body}</Words>} note={note.under ? noteMeta(locale, { byName: note.byName, on: note.on, under: note.under }) : note.byName} />
-        ))}
-      </Rows>
-    </View>
+    <Rows>
+      {notes.map((note) => (
+        <Row key={note.id} name={<Words record="whole">{note.body}</Words>} note={note.under ? noteMeta(locale, { byName: note.byName, on: note.on, under: note.under }) : note.byName} />
+      ))}
+    </Rows>
   );
 }

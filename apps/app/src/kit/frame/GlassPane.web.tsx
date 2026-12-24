@@ -3,7 +3,7 @@ import { View, type ViewProps } from 'react-native';
 import { glassBend, glassEdges, glassFilter, glassRim, glassSheen, liquidGlass } from '@almodeer/tokens';
 import { useLook } from '../look';
 import type { PaneProps, VeilProps } from './GlassPane';
-import { GrowthContext } from './growth';
+import { LayersContext } from './growth';
 import { followed } from './light';
 import { useBend, useWhole } from './useBend';
 
@@ -17,7 +17,7 @@ const RIM = 1.25;
  */
 export function Pane({ kind, radius, stands, round, style, inner, children, ...rest }: PaneProps) {
   const { appearance, c, float, plain, still } = useLook();
-  const grows = useContext(GrowthContext);
+  const moved = useContext(LayersContext);
   const ground = useRef<HTMLDivElement>(null);
   const words = useRef<ComponentRef<typeof View>>(null);
   const rim = useRef<HTMLDivElement>(null);
@@ -26,10 +26,7 @@ export function Pane({ kind, radius, stands, round, style, inner, children, ...r
   const bend = useBend(ground, radius, edged && !plain ? (bends?.parting ?? null) : null);
   const whole = useWhole(!bends && !plain);
 
-  useLayoutEffect(() => {
-    if (!grows) return;
-    for (const layer of [ground.current, words.current as unknown as HTMLElement | null, rim.current]) layer?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: grows, easing: 'ease-out' });
-  }, [grows]);
+  useLayoutEffect(() => moved?.([ground.current, words.current as unknown as HTMLElement | null, rim.current].filter((layer) => layer !== null)), [moved, edged, plain]);
   const turns = edged && !plain && !still;
   useEffect(() => (turns && rim.current ? followed(rim.current) : undefined), [turns]);
 

@@ -107,6 +107,8 @@ export function usePrepareOnOpen(): void {
         if (r.reports > 0) await freshen(qc, [trpc.reports.pathFilter(), trpc.outgoing.pathFilter()]);
         // A slip decision opened for a commitment its owner says will miss joins the decision log.
         if (r.slips > 0) await freshen(qc, [trpc.decisions.pathFilter()]);
+        // What needs the manager is read while this runs, so it is read again wherever the step brought something.
+        if (r.refreshed + r.composed + r.slips + r.reports > 0) await freshen(qc, [trpc.matters.pathFilter()]);
       })
       .catch(() => undefined);
   }, [projectId, userId, manages, client, qc, trpc]);

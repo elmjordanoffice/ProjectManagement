@@ -25,5 +25,6 @@ export { Quote, SourceCard, SourceLink, Sources } from './Source';
 export { ChangedMeanwhile, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';
 export { useTell } from './tell';
 export { Drop, Either, FootBar, Tool } from './Tools';
+export { Unfolds, useGrows } from './Unfolds';
 export { useWhole, WholeWay } from './Whole';
 export { Writing, type Offer, type WritingProps } from './Writing';
