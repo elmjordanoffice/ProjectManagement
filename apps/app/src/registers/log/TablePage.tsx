@@ -8,7 +8,8 @@ import { corners } from '@almodeer/tokens';
 import { Face, Stone } from '../../drawings';
 import { Act, Acts, BackTo, Done, Drop, Either, Facts, Field, Filter, FootBar, FullTable, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Pill, Pills, Showing, Target, Tool, useInFrame, useLook, useTell, Words, Workbench } from '../../kit';
 import type { TableGroup } from '../../kit/parts/contract';
-import { local } from '../../lib/local';
+import { kept as device } from '../../lib/kept';
+import { useKeptKey } from '../../lib/useKept';
 import { httpStatus, useTRPCClient } from '../../lib/trpc';
 import { useHere } from '../../shell/usePlaces';
 import { useSession } from '../../state/session';
@@ -63,19 +64,17 @@ function Framed({ w, back, children }: { w: RiskPageWords; back: { words: string
   );
 }
 
-const columnsKey = (userId: string) => `registers.columns.${userId}.raid`;
 /** The columns a person has chosen. The choice is theirs, and stays. */
 function useColumnChoice(): [readonly ColumnId[], (id: ColumnId) => void] {
-  const { me } = useSession();
-  const key = columnsKey(me?.user.id ?? '');
+  const key = useKeptKey('registers.columns.raid');
   const [shown, setShown] = useState<readonly ColumnId[]>(() => {
-    const kept = local.get(key)?.split(',');
-    return kept ? COLUMNS.filter((id) => kept.includes(id)) : OPENS_WITH;
+    const chosen = device.get(key)?.split(',');
+    return chosen ? COLUMNS.filter((id) => chosen.includes(id)) : OPENS_WITH;
   });
   const turn = (id: ColumnId) => {
     const next = COLUMNS.filter((x) => (x === id ? !shown.includes(x) : shown.includes(x)));
     setShown(next);
-    local.set(key, next.join(','));
+    device.set(key, next.join(','));
   };
   return [shown, turn];
 }

@@ -70,9 +70,12 @@ export function ChangePanel({ data, onClose, onDone }: { data: ApproachView; onC
       title={w.title}
       sub={w.changeNote}
       foot={
-        <Go waiting={busy} notYet={missing} onPress={() => save(change)}>
-          {!to ? w.change : interpolate(to === data.choice ? w.keep : w.act, { approach: name })}
-        </Go>
+        <>
+          {error ? <NotSaved error={error} why={whyNot(m, error, to ?? undefined)} /> : null}
+          <Go waiting={busy} notYet={missing} onPress={() => save(change)}>
+            {!to ? w.change : interpolate(to === data.choice ? w.keep : w.act, { approach: name })}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 24 }}>
@@ -111,7 +114,6 @@ export function ChangePanel({ data, onClose, onDone }: { data: ApproachView; onC
           )
         ) : null}
         {moves ? <Preview preview={preview} /> : null}
-        {error ? <NotSaved error={error} why={whyNot(m, error, to ?? undefined)} /> : null}
       </View>
     </Panel>
   );

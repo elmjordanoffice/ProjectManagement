@@ -44,7 +44,7 @@ export default function RootLayout() {
           {persister ? (
             <PersistQueryClientProvider
               client={queryClient}
-              persistOptions={{ persister, maxAge: PERSIST_MAX_AGE, buster: CACHE_VERSION, dehydrateOptions: { shouldDehydrateQuery: shouldPersist } }}
+              persistOptions={{ persister, maxAge: PERSIST_MAX_AGE, buster: CACHE_VERSION, dehydrateOptions: { shouldDehydrateQuery: shouldPersist, shouldDehydrateMutation: () => false } }}
               onSuccess={refreshKept}
             >
               {inner}

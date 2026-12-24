@@ -320,7 +320,7 @@ export function whatIfShots(): WhatIfShot[] {
         await main(p).getByRole('button', { name: side.swap, exact: true }).click();
         const ways = p.getByRole('menu').getByRole('menuitemcheckbox');
         await expect(ways).toHaveCount(Object.keys(WHAT_IF_NAMES).length);
-        await expect(ways.filter({ hasText: WHAT_IF_NAMES.messaging })).toHaveAttribute('aria-disabled', 'true');
+        await expect(ways.filter({ hasText: within(WHAT_IF_NAMES.messaging) })).toHaveAttribute('aria-disabled', 'true');
       },
     },
     // Last: moving it into the Schedule changes what every shot before reads as seeded.

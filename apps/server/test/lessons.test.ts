@@ -368,5 +368,11 @@ describe('the Library (section 15)', () => {
       item: { kind: 'template_file', title: 'A form, renamed', body: 'A form to fill.', fields: uploaded, tags: [], reviewOn: null, links: [] },
     });
     expect(edited.version).toBeGreaterThan(saved.version);
+    // The page isn't told where the file is kept, so what it sends back for new words names no file: the item keeps its own.
+    const { item } = await api('hana').knowledge.item.query({ id: saved.id });
+    expect(item.fields).not.toHaveProperty('fileKey');
+    await api('hana').knowledge.save.mutate({ id: saved.id, version: edited.version, item: { kind: 'template_file', title: 'A form', body: 'A form to fill in.', fields: item.fields, tags: [], reviewOn: null, links: [] } });
+    const { rows: kept } = await owner.query('select body, fields from knowledge_item where id = $1', [saved.id]);
+    expect(kept[0]).toMatchObject({ body: 'A form to fill in.', fields: uploaded });
   });
 });

@@ -43,9 +43,10 @@ export function useReportSteps(page: ManagedReport) {
     cancel: useMutation({ mutationFn: () => client.reports.cancel.mutate(at), ...said }),
     fresh: useMutation({ mutationFn: () => client.reports.composeAgain.mutate(at), ...said }),
     write: useMutation({ mutationFn: () => client.reports.draftWords.mutate({ id: page.id }), ...said }),
-    words: useMutation({ mutationFn: (words: Words) => client.reports.editWords.mutate({ ...at, ...words }), ...said }),
+    /** `version`: the one it was written over. */
+    words: useMutation({ mutationFn: (words: Words & { version: number }) => client.reports.editWords.mutate({ id: page.id, ...words }), ...said }),
     /** Nothing takes the records' own value back. */
-    figure: useMutation({ mutationFn: ({ key, value }: { key: string; value: FigureValue }) => client.reports.editFigure.mutate({ ...at, key, value }), ...said }),
+    figure: useMutation({ mutationFn: (of: { key: string; value: FigureValue; version: number }) => client.reports.editFigure.mutate({ id: page.id, ...of }), ...said }),
     set: useMutation({ mutationFn: ({ change, adds }: { change: Change; adds: boolean }) => set(at, change, adds), ...said }),
     markSent: useMutation({ mutationFn: (how: { sentOn: string; share: ShareRole[]; recipients: Recipient[] }) => client.reportDelivery.markSent.mutate({ ...at, ...how }), ...said }),
     link: useMutation({ mutationFn: (days: number) => client.reportDelivery.makeLink.mutate({ id: page.id, days }), ...said }),

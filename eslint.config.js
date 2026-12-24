@@ -31,6 +31,14 @@ export default tseslint.config(
     },
   },
   {
+    // The library answers "copied" in a browser whatever the browser did, so one part of the app's own copies and says so.
+    files: ['apps/app/**/*.{ts,tsx}'],
+    ignores: ['apps/app/src/lib/copied.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [{ name: 'expo-clipboard', message: "Copy with `copied` of 'src/lib/copied' or the kit's `useCopy`, which say whether it was copied." }] }],
+    },
+  },
+  {
     // No contract text in logs: server code logs through the logger, which accepts ids and numbers only.
     files: ['apps/server/src/**/*.ts', 'packages/db/src/**/*.ts'],
     rules: { 'no-console': 'error' },

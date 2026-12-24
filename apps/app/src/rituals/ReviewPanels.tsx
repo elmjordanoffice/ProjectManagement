@@ -41,14 +41,16 @@ export function ReturnPanel({ w, item, onClose }: ReviewPage & { item: DoneItem;
         </Words>
       }
       foot={
-        <Go wide waiting={save.busy} notYet={reason.trim() ? null : returnReason} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'returned', reason: reason.trim() }), m.rituals.today.returned, onClose)}>
-          {w.waiting.returnIt}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={reason.trim() ? null : returnReason} onPress={() => save.run(() => client.sprintReview.answer.mutate({ projectId, taskId: item.id, outcome: 'returned', reason: reason.trim() }), m.rituals.today.returned, onClose)}>
+            {w.waiting.returnIt}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
         <Field label={returnReason} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, MOST.reason))} focused />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );
@@ -88,9 +90,12 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
       onClose={onClose}
       title={w.fill(r.recordTitle, { name: w.own(view.productOwner?.name ?? '') })}
       foot={
-        <Go wide waiting={save.busy} notYet={!taken.length ? ritual.whichNeeded : returned && !reason.trim() ? r.returnReason : null} onPress={() => save.run(send, w.count(ritual.recorded, taken.length), onClose)}>
-          {w.records.save}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={!taken.length ? ritual.whichNeeded : returned && !reason.trim() ? r.returnReason : null} onPress={() => save.run(send, w.count(ritual.recorded, taken.length), onClose)}>
+            {w.records.save}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 22 }}>
@@ -107,7 +112,6 @@ export function AnswersPanel({ view, w, items, phone, onClose }: ReviewPage & { 
         {returned ? <Field label={r.returnReason} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, MOST.reason))} /> : null}
         <Choices label={r.evidence} choices={EVIDENCE.map((id) => ({ id, words: words.evidence[id] }))} chosen={evidence} onChoose={setEvidence} />
         <Field label={r.note} value={note} onChange={(v) => setNote(v.slice(0, MOST.note))} />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );
@@ -171,9 +175,12 @@ export function DetailsPanel({ view, w, record, onClose }: ReviewPage & { record
       onClose={onClose}
       title={w.ritual.details}
       foot={
-        <Go wide waiting={save.busy} notYet={wrong ? m.dates.rule.errors.anchorDate : null} onPress={() => keep(onClose)}>
-          {review ? r.record : w.records.review}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={wrong ? m.dates.rule.errors.anchorDate : null} onPress={() => keep(onClose)}>
+            {review ? r.record : w.records.review}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 26 }}>
@@ -192,7 +199,6 @@ export function DetailsPanel({ view, w, record, onClose }: ReviewPage & { record
           </View>
         </Section>
         <Field label={words.next} kind="lines" low placeholder={r.nextPlaceholder} value={now.next} onChange={(v) => set({ next: v.slice(0, MOST.next) })} />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );

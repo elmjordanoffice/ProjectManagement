@@ -3,7 +3,8 @@ import { View } from 'react-native';
 import { announcementStands } from '@almodeer/domain';
 import { removedMessageLine, saidElsewhereName } from '@almodeer/i18n';
 import { corner, corners } from '@almodeer/tokens';
-import { Act, Acts, Menu, NotSaved, Target, Tool, useLook, Words, type MenuWay } from '../kit';
+import { Act, Acts, Menu, NotSaved, Target, Tool, useCopy, useLook, Words, type MenuWay } from '../kit';
+import { useSaid } from '../plan/said';
 import { FaceOf } from '../task/parts';
 import { Icon } from '../ui/Icon';
 import { ArrowBendUpLeftIcon, DotsThreeIcon, LinkSimpleIcon, ListChecksIcon, MegaphoneIcon, PencilSimpleIcon, PushPinIcon, PushPinSlashIcon, QuotesIcon, TrashIcon, WarningCircleIcon } from '../ui/icons';
@@ -19,7 +20,7 @@ import { threadIn, useTalk } from './talk';
 const GAP = 14;
 
 /** Everything that can be done with a message, in groups. */
-function useWays(said: Said): MenuWay[][] {
+function useWays(said: Said, onCopy: () => void): MenuWay[][] {
   const { w, held, waiting, manages, acts, open, answer } = useTalk();
   const { touch } = useLook();
   const a = w.conversation.actions;
@@ -34,7 +35,7 @@ function useWays(said: Said): MenuWay[][] {
     [
       ...(said.may.edit ? [{ words: a.edit, icon: PencilSimpleIcon, onPress: () => answer({ how: 'edit', said }) }] : []),
       ...(write ? [{ words: said.pinned ? a.unpin : a.pin, icon: said.pinned ? PushPinSlashIcon : PushPinIcon, onPress: () => void acts.pin(said) }] : []),
-      ...(isWeb ? [{ words: w.menu.copy, icon: LinkSimpleIcon, onPress: () => void acts.copy(said) }] : []),
+      ...(isWeb ? [{ words: w.menu.copy, icon: LinkSimpleIcon, onPress: onCopy }] : []),
       ...(run && manages && announcementStands(said, held.today) ? [{ words: w.conversation.announcement.end, icon: MegaphoneIcon, onPress: () => void acts.endAnnouncement(said) }] : []),
     ],
     said.may.remove ? [{ words: a.remove, icon: TrashIcon, onPress: () => open({ is: 'remove', said }) }] : [],
@@ -56,7 +57,15 @@ export function Message({ said, answers, fresh, day, place }: { said: Said; answ
   const [pointed, setPointed] = useState(false);
   // Its menu opens elsewhere in the document, and what has the keyboard there still counts as within it.
   const [within, setWithin] = useState(false);
-  const ways = useWays(said);
+  const say = useSaid();
+  const { copy, byHand } = useCopy(true);
+  const ways = useWays(
+    said,
+    () =>
+      void copy(`${window.location.origin}/run/conversation?message=${said.id}`).then((ok) => {
+        if (ok) say.success(w.copied);
+      }),
+  );
   const after = useAfter(said, day);
   const name = w.nameOf(said.said ? said.saidBy : said.author);
   const own = said.authorId === held.me.userId && !said.said;
@@ -122,6 +131,7 @@ export function Message({ said, answers, fresh, day, place }: { said: Said; answ
           </>
         )}
         {why ? <NotSaved {...why} /> : null}
+        {byHand}
         {cards.map((card) => (
           <Card key={card.id} card={card} />
         ))}

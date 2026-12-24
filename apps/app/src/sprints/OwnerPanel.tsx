@@ -60,13 +60,15 @@ export function OwnerPanel({ projectId, w, onClose }: { projectId: string; w: Sp
       onClose={onClose}
       title={w.waiting.name}
       foot={
-        <Go wide waiting={save.busy} notYet={person ? null : o.needed} onPress={name}>
-          {person ? w.first(o.go, person.name) : w.waiting.name}
-        </Go>
+        <>
+          {save.error ? <NotSaved error={save.error} why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={person ? null : o.needed} onPress={name}>
+            {person ? w.first(o.go, person.name) : w.waiting.name}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
-        {save.error ? <NotSaved error={save.error} why={save.why} /> : null}
         <Words tone="mute">{m.agile.settings.productOwnerLine}</Words>
         {setup ? (
           <Choices label={w.waiting.name} choices={people.map((p) => ({ id: p.id, words: p.name, note: p.client ? o.client : undefined }))} chosen={who} onChoose={setWho} />

@@ -19,6 +19,8 @@ import { atRest, openStory, steady, storyNames } from './picture.ts';
 const TRACKS = ['slip/', 'chain/', 'look-parts/'];
 const WIDTHS = [1240, 1000, 820, 680, 390, 320] as const;
 const TEXTS = [100, 200] as const;
+/** Drawings with no word in them. Of any other story that shows none, the page didn't come. */
+const WORDLESS: ReadonlySet<string> = new Set(['base/lines']);
 /** Quick steps over the edges between a phone, a tablet and a desktop, each ending at a width that a fresh page is held to. */
 const PULLS: readonly (readonly number[])[] = [
   [1240, 1080, 760, 390],
@@ -52,9 +54,16 @@ function lines(page: Page): Promise<Line[]> {
   return page.evaluate(() => {
     const seen = (el: Element | null): boolean => !el || (!el.matches('[inert], [data-gauge], [style*="clip-path"]') && getComputedStyle(el).opacity !== '0' && seen(el.parentElement));
     const found: Line[] = [];
-    // A bar that keeps its place while the page passes under it, and a panel.
-    const covers = (el: Element | null): Element | null => (!el || (el.matches('[role=dialog], [role=complementary], nav, header, [role=navigation], [role=banner]') && stays(el)) ? el : covers(el.parentElement));
-    const stays = (el: Element) => [el, el.parentElement, el.parentElement?.parentElement].some((one) => !!one && /fixed|absolute|sticky/.test(getComputedStyle(one).position));
+    // A bar that keeps its place while the page passes under it, whatever sticks, a panel and a menu.
+    const covers = (el: Element | null): Element | null => named(el) ?? ownBar(el);
+    const named = (el: Element | null): Element | null =>
+      !el || el.matches('[role=menu]') || getComputedStyle(el).position === 'sticky' || (el.matches('[role=dialog], [role=complementary], nav, header, [role=navigation], [role=banner]') && stays(el)) ? el : named(el.parentElement);
+    // A page's own bars have no such name: they are laid over the page, and stand in none of the parts of it that scroll.
+    const ownBar = (el: Element | null, bar: Element | null = null): Element | null =>
+      !el || scrolls(el) ? null : el.matches('main, [role=main]') ? bar : ownBar(el.parentElement, laid(el) ? el : bar);
+    const laid = (el: Element) => /fixed|absolute|sticky/.test(getComputedStyle(el).position);
+    const stays = (el: Element) => [el, el.parentElement, el.parentElement?.parentElement].some((one) => !!one && laid(one));
+    const scrolls = (el: Element) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1;
     const bars: Element[] = [];
     const over = (el: Element | null) => {
       const bar = covers(el);
@@ -62,7 +71,7 @@ function lines(page: Page): Promise<Line[]> {
       if (!bars.includes(bar)) bars.push(bar);
       return bars.indexOf(bar) + 1;
     };
-    const moves = (el: Element | null): Element | null => (!el || el === document.body || (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) ? el : moves(el.parentElement));
+    const moves = (el: Element | null): Element | null => (!el || el === document.body || scrolls(el) ? el : moves(el.parentElement));
     const parts: Element[] = [];
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (node) => (node.textContent?.trim() && !node.parentElement!.closest('script, style') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT));
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
@@ -143,7 +152,7 @@ function jobsFor(browser: Browser, sheet: string, story: string, large: boolean)
           const page = await open(width, text);
           const [all, cut] = [await lines(page), await cutShort(page)];
           await page.close();
-          return all.length ? [...cut, ...meeting(all)] : ['no words were found'];
+          return all.length || WORDLESS.has(story) ? [...cut, ...meeting(all)] : ['no words were found'];
         },
       })),
     );

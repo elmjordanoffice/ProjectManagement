@@ -16,7 +16,8 @@ export function AskThem({ id, about, words, ...as }: { id: string; about: About;
   const say = usePartyWords();
   const [open, setOpen] = useState(false);
   const letter = useKeptLetter({
-    at: `letter.${projectId}.${id}`,
+    projectId,
+    is: id,
     about: `${id} ${about.needs ?? about.deliveredOn} ${locale}`,
     today,
     to: faceOf({ name: between.managerName ?? say.manager, side: 'internal' }, me),

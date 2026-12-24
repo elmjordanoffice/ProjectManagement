@@ -11,7 +11,7 @@ const plural = (p: Plural): Plural => p;
 export const callDayEn = {
   toAnswer: plural({ one: '1 to answer', other: '{count} to answer' }),
   allAnswered: 'All answered',
-  copy: { act: 'Copy as text', done: 'Copied', failed: 'Not copied. Try again' },
+  copy: { act: 'Copy as text', done: 'Copied' },
   print: 'Print',
   /** Under "Message to Salma", once every question is answered. `{count}` is a word up to nine. */
   writeBack: plural({ one: 'The answer and its clauses, written back.', other: 'The {count} answers and their clauses, written back.' }),

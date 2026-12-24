@@ -3,9 +3,8 @@ import type { ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { firstName, formatDate, formatNumber, interpolate, isolate, isolateName, knowledgePageWords, slipDay, slipSum, termName, textDirection, type Locale } from '@almodeer/i18n';
 import { Face } from '../../drawings';
-import { Act, Acts, Col, Cols, Facts, Row, Rows, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, Col, Cols, Facts, Row, Rows, useCopy, useLook, Words } from '../../kit';
 import { Cover, FiledRow, type CoverOf } from '../../kit/sheet';
-import { copied } from '../../links/giving';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui';
 import type { LibraryItem, OrgLesson } from '../data';
@@ -60,16 +59,19 @@ function Due({ on, today }: { on: string; today: string }) {
 export function WriteTo({ name, email }: { name: string; email: string }) {
   const { locale } = useLook();
   const w = knowledgePageWords(locale).library;
-  const tell = useTell();
+  const { copy, byHand } = useCopy();
   return (
-    <Acts>
-      <Act small onPress={() => void Linking.openURL(`mailto:${email}`).catch(() => undefined)}>
-        {interpolate(w.writeTo, { name: isolateName(locale, firstName(name)) })}
-      </Act>
-      <Act small said={`${w.address}: ${email}`} onPress={() => void copied(email).then((ok) => tell(ok ? w.copied : w.notCopied))}>
-        {w.address}
-      </Act>
-    </Acts>
+    <View style={{ gap: 8 }}>
+      <Acts>
+        <Act small onPress={() => void Linking.openURL(`mailto:${email}`).catch(() => undefined)}>
+          {interpolate(w.writeTo, { name: isolateName(locale, firstName(name)) })}
+        </Act>
+        <Act small said={`${w.address}: ${email}`} onPress={() => void copy(email, w.copied)}>
+          {w.address}
+        </Act>
+      </Acts>
+      {byHand}
+    </View>
   );
 }
 

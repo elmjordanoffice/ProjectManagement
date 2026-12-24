@@ -332,7 +332,7 @@ export interface FieldProps {
   /** The label is heard and not seen, where the field's place says it. */
   unlabelled?: boolean;
   focused?: boolean;
-  /** Its key as a place the keyboard can be sent to, by a press that asks for something to be written here. */
+  /** Where `useLanding` finds it. */
   landing?: string;
   /** The person has left it: what they typed can be judged now. */
   onLeave?: () => void;
@@ -718,7 +718,26 @@ export interface MessagePanelProps extends Pick<PanelProps, 'open' | 'onClose'> 
   mailed: boolean;
   onMail: () => void;
   onSent: () => void;
-  onCopy: () => void;
+}
+
+/** `ByHand`: words the browser wouldn't copy, chosen, to copy by hand. */
+export interface ByHandProps {
+  words: string;
+  /** What stands over them where the page has words of its own for it. */
+  says?: string;
+  /** They are a link. */
+  link?: boolean;
+}
+
+/** `useCopy`: a press that copies. */
+export interface Copying {
+  /**
+   * Whether the words were copied; then `said` is told. Words that come from the server are given as the promise of them,
+   * made in the press itself, and never waited for first. Where they don't come, this fails as they did.
+   */
+  copy: (words: string | Promise<string>, said?: string) => Promise<boolean>;
+  /** The words the browser wouldn't copy, chosen: it stands beside the button that was pressed. */
+  byHand: ReactNode;
 }
 
 /* ---------------------------------------------------------------- when a part can't show itself; `NoConnection`, the line at the top of the page, takes nothing */

@@ -292,11 +292,14 @@ function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () =
       onClose={onClose}
       title={w.asideTitle}
       foot={
-        <Acts>
-          <Go waiting={setFinding.isPending || setQuestion.isPending} onPress={() => void save().catch(() => undefined)}>
-            {w.asideDo}
-          </Go>
-        </Acts>
+        <>
+          {error ? <NotSaved error={error} /> : null}
+          <Acts>
+            <Go waiting={setFinding.isPending || setQuestion.isPending} onPress={() => void save().catch(() => undefined)}>
+              {w.asideDo}
+            </Go>
+          </Acts>
+        </>
       }
     >
       <View style={{ gap: 20 }}>
@@ -304,7 +307,6 @@ function Aside({ asked, onClose, onDone }: { asked: AskedQuestion; onClose: () =
           {asked.says.title}
         </Words>
         <Field label={contractPaperWords(locale).change.why} help={w.asideHelp} kind="lines" value={why} onChange={setWhy} focused />
-        {error ? <NotSaved error={error} /> : null}
       </View>
     </Panel>
   );

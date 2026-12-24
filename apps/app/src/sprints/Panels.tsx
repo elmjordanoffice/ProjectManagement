@@ -220,15 +220,17 @@ export function CancelPanel({ page, sprint }: { page: Work; sprint: NonNullable<
       title={title}
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={reason.trim() ? null : w.cancelling.why} onPress={() => save.run(() => client.sprints.cancel.mutate({ projectId, sprintId: sprint.id, version: sprint.version, reason: reason.trim() }), w.of(w.cancelling.cancelled, sprint), close)}>
-          {title}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={reason.trim() ? null : w.cancelling.why} onPress={() => save.run(() => client.sprints.cancel.mutate({ projectId, sprintId: sprint.id, version: sprint.version, reason: reason.trim() }), w.of(w.cancelling.cancelled, sprint), close)}>
+            {title}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 14 }}>
         <Words>{w.cancelling.note}</Words>
         <Field label={w.cancelling.why} kind="lines" value={reason} onChange={(v) => setReason(v.slice(0, 500))} focused />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );
@@ -267,9 +269,12 @@ export function AddItemPanel({ w, projectId, backlog, bug = false, name: typed =
       title={only === 'bug' ? w.add.titleBug : w.add.title}
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.name} onPress={add}>
-          {w.add.add}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={name.trim() ? null : w.add.name} onPress={add}>
+            {w.add.add}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 16 }}>
@@ -277,7 +282,6 @@ export function AddItemPanel({ w, projectId, backlog, bug = false, name: typed =
         {only ? null : <Answers snug label={w.add.kind} answers={kinds.map((id) => ({ id, words: w.kinds[id] }))} chosen={kind} onAnswer={setKind} />}
         <PickField label={w.add.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={under} onChoose={setUnder} />
         <Field label={w.item.criteria} help={w.item.criteriaNote} kind="lines" value={criteria} onChange={(v) => setCriteria(v.slice(0, 4000))} />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );

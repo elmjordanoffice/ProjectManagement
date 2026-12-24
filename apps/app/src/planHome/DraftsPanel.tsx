@@ -154,6 +154,7 @@ function One({ open, proposal, byHand, onClose, onBack }: { open: boolean; propo
       step={proposal.id}
       foot={
         <>
+          {failed ? <NotSaved error={failed} why={httpStatus(failed) === 409 ? m.registerPages.form.changedElsewhere : undefined} /> : null}
           {stale ? null : (
             <Go wide onPress={make} waiting={apply.isPending}>
               {aside ? p.toSetAside : p.apply}
@@ -183,7 +184,6 @@ function One({ open, proposal, byHand, onClose, onBack }: { open: boolean; propo
             {sourceLabel(locale, ref)}
           </Words>
         ))}
-        {failed ? <NotSaved error={failed} why={httpStatus(failed) === 409 ? m.registerPages.form.changedElsewhere : undefined} /> : null}
       </View>
     </Panel>
   );

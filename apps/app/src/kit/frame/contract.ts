@@ -184,6 +184,8 @@ export interface AccountMenuProps {
   onLanguage: (language: Locale) => void;
   settings: Way;
   onSignOut: () => void;
+  /** What signing out would lose. */
+  loses?: string;
   onClose: () => void;
 }
 

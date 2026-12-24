@@ -102,6 +102,13 @@ export default {
   moved: page('charter', kept({ ...charter, scheduleOutOfDate: true })),
   /** Someone else saved the same line, and the server can't be reached. */
   notSaved: page('charter', { ...got(charter), 'plans.editSection': new Refused('INTERNAL_SERVER_ERROR', 500) }),
+  /** Every other answer to a point is lost on its way; what is typed is kept. */
+  answersLost: page('charter', (() => {
+    const all = kept(charter);
+    let turn = 0;
+    const lost = (then: unknown) => (input: unknown) => (turn++ % 2 ? (then as (input: unknown) => unknown)(input) : new Refused('INTERNAL_SERVER_ERROR', 500));
+    return { ...all, 'plans.respond': lost(all['plans.respond']), 'plans.respondAll': lost(all['plans.respondAll']) };
+  })()),
   meanwhile: page('charter', (() => {
     let turn = 0;
     const { risks } = charter.version.content.sections;

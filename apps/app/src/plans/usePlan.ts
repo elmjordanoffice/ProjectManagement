@@ -9,11 +9,12 @@ import { useLook } from '../kit';
 import { errorCode, useTRPCClient } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
+import { draftAt } from '../task/drafts';
 import { isRunning, planErrorText, usePlanPage, type PlanPage, type PlanVersion, type Point } from './data';
 import { theNumber } from './points';
 import { useClauses, type ClausesOf } from './useClauses';
 import { useRefreshPlans } from './usePlansPage';
-import { useWriting } from './useWriting';
+import { keepUnsaved, useWriting } from './useWriting';
 import { planWriter, type PlanWriter, type Written } from './writer';
 
 /** The words that a point is about, as they read now, and whether they are still marked: a line of its section, or the section's own. */
@@ -59,8 +60,12 @@ export interface Desk {
   /** Its lines can be typed over: a manager's own draft, the newest, with nobody writing in it. */
   editable: boolean;
   drafting: boolean;
+  /** This person typed words that couldn't be saved, and the version was approved without them. */
+  behind: boolean;
   /** The project is archived, and nothing in it changes. */
   closed: boolean;
+  /** A section as it reads now, also after the page was left. */
+  at: PlanWriter['at'];
   write: (section: string, value: SectionValue) => void;
   /** Whether everything typed is with the server now. */
   flush: () => Promise<boolean>;
@@ -108,6 +113,8 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
     void latest.current.refreshPlans();
   }, []);
 
+  // By the plan, not its version: what a version was approved without comes back in the next one.
+  const place = `plan:${project?.id ?? ''}:${kind}`;
   /** Only a person who has written here settles a check by it: opening a page changes nothing. */
   const typed = useRef(false);
   const writer = useMemo(
@@ -120,27 +127,28 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
         },
         changed: (error) => errorCode(error) === 'changedElsewhere',
         onSaved: () => void refresh(),
+        onUnsaved: keepUnsaved(place),
       }),
-    [client, id, kind, project?.id, refresh],
+    [client, id, kind, project?.id, refresh, place],
   );
   const given = useMemo(() => (version ? { rowVersion: version.rowVersion, sections: version.content.sections } : null), [version]);
-  const { written, flush } = useWriting(writer, given);
+  const drafting = isRunning(page?.draftRun?.status);
+  const editable = !!page && !!version && page.canManage && version.status === 'draft' && version.isCurrent && !drafting && !page.fromRegister && !project?.archivedOn;
+  const { written, flush } = useWriting(writer, given, { place, may: editable });
 
   const answer = useAnswers(refresh);
   const clausesOf = useClauses(!!page?.canManage);
-  const drafting = isRunning(page?.draftRun?.status);
-  const editable = !!page && !!version && page.canManage && version.status === 'draft' && version.isCurrent && !drafting && !page.fromRegister && !project?.archivedOn;
 
   // What a check found and the person has just put right is answered by that. Taken back, it stays open.
   const settledHere = useRef(new Set<string>());
   const { mutate, isPending } = answer;
   useEffect(() => {
-    if (!typed.current || !editable || !version || !page || isPending || writer.waits()) return;
+    if (!(typed.current || written.back) || !editable || !version || !page || isPending || writer.waits()) return;
     const met = page.points.filter((p) => p.response === 'open' && p.origin === 'check' && !settledHere.current.has(p.id) && putRight(kind, version.content, p));
     if (!met.length) return;
     for (const p of met) settledHere.current.add(p.id);
     mutate({ points: met, response: 'accepted' });
-  }, [page, version, kind, editable, isPending, writer, mutate]);
+  }, [page, version, kind, editable, isPending, writer, written.back, mutate]);
 
   const content = useMemo<PlanContent | null>(() => {
     if (!version) return null;
@@ -155,7 +163,7 @@ export function usePlan(kind: PlanKind, versionId: string | undefined) {
     },
     [writer],
   );
-  const desk: Desk | null = page && version && content ? { page, version, content, written, editable, drafting, closed: !!project?.archivedOn, write, flush, rowVersion: () => writer.rowVersion() ?? version.rowVersion, keep: writer.keep, clausesOf, answer, leaveOpen: (points) => points.forEach((p) => settledHere.current.add(p.id)) } : null;
+  const desk: Desk | null = page && version && content ? { page, version, content, written, editable, drafting, behind: page.canManage && version.isCurrent && version.status === 'approved' && draftAt(place) !== undefined, closed: !!project?.archivedOn, at: writer.at, write, flush, rowVersion: () => writer.rowVersion() ?? version.rowVersion, keep: writer.keep, clausesOf, answer, leaveOpen: (points) => points.forEach((p) => settledHere.current.add(p.id)) } : null;
   return { read, page, desk, refresh, why: (error: unknown) => planErrorText(m, error) };
 }
 

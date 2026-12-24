@@ -1,5 +1,5 @@
 import { dehydrate } from '@tanstack/react-query';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Two tabs of one browser. Each has a copy of the app's own (its answers in memory), and both have the browser's: what
@@ -123,6 +123,45 @@ it('somebody else signing in takes the pages of the one before out of every tab'
   write(layla);
   await aSecond();
   expect(large.has(COPY)).toBe(false);
+});
+
+describe('what is kept by name', () => {
+  const LOOK = { 'almodeer.locale': 'ar', 'almodeer.appearance': 'dark', 'almodeer.letters': 'Inter_400Regular', 'almodeer.sidebar': 'rail', 'almodeer.lastWayIn': 'google' };
+
+  it('goes with the person, a letter they were writing among it, and only the look of things stays', async () => {
+    const one = await signedIn('layla');
+    const other = await signedIn('layla');
+    for (const [key, value] of Object.entries(LOOK)) small.set(key, value);
+    small.set('almodeer.kept.layla.qpp.letter.questions', 'Dear Dana');
+    small.set('almodeer.kept.layla.sarab.waiting.sdd.yousef', 'At risk');
+    small.set('almodeer.kept.layla.none.org', 'sarab');
+    await one.clearLocalData({ signedOut: true });
+    expect(Object.fromEntries(small)).toEqual(LOOK);
+    expect(other.told).toHaveBeenCalledTimes(1);
+  });
+
+  it('where the session ran out by itself, only what the server hasn’t heard of stays, for the same person to sign in again', async () => {
+    const one = await signedIn('layla');
+    await signedIn('layla');
+    small.set('almodeer.kept.layla.qpp.letter.questions', 'Dear Dana');
+    small.set('almodeer.kept.layla.sarab.waiting.sdd.yousef', 'At risk');
+    await one.clearLocalData();
+    expect(Object.fromEntries(small)).toEqual({ 'almodeer.kept.layla.sarab.waiting.sdd.yousef': 'At risk' });
+    await signedIn('layla');
+    expect(small.get('almodeer.kept.layla.sarab.waiting.sdd.yousef')).toBe('At risk');
+    await signedIn('yousef');
+    expect(Object.fromEntries(small)).toEqual({ 'almodeer.cacheOwner': 'yousef' });
+  });
+
+  it('is never there for the next person, nor what an earlier version of the app kept without a name', async () => {
+    small.set('almodeer.kept.layla.qpp.letter.questions', 'Dear Dana');
+    small.set('almodeer.letter.qpp.questions', 'Dear Dana');
+    small.set('almodeer.project:sarab', 'qpp');
+    small.set('almodeer.kept.yousef.none.org', 'sarab');
+    small.set('somebody.else', 'another site’s own');
+    await signedIn('yousef');
+    expect(Object.fromEntries(small)).toEqual({ 'almodeer.kept.yousef.none.org': 'sarab', 'almodeer.cacheOwner': 'yousef', 'somebody.else': 'another site’s own' });
+  });
 });
 
 it('a tab the browser had put to sleep looks when it is woken', async () => {
