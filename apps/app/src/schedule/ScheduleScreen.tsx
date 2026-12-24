@@ -148,7 +148,10 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
       row={
         empty || phone ? undefined : (
           <>
-            <Filter small label={w.show} kinds={filtersOf(page, false)} chosen={page.filter} onChoose={page.setFilter} />
+            {/* With larger text the filters take a second line rather than run out of the window. */}
+            <View style={{ flexShrink: 1 }}>
+              <Filter small label={w.show} kinds={filtersOf(page, false)} chosen={page.filter} onChoose={page.setFilter} />
+            </View>
             <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, desktop ? { marginStart: 'auto' } : { width: '100%', justifyContent: 'space-between' }]}>
               <Readings page={page} />
               {page.view === 'timeline' ? <ZoomMenu page={page} onToday={() => timeline.current?.toToday()} /> : null}

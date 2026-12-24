@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { RACI } from '@almodeer/domain';
 import { dueDayText, interpolate, type TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Act, Acts, AtEnd, Band, Done, Facts, Field, Go, Heading, LargeThing, Lines, Loading, Nothing, NotLoaded, NotSaved, Panel, Row, Rows, Second, Target, useLanding, useLook, usePage, useTell, Words } from '../kit';
+import { Act, Acts, AtEnd, Band, Done, Facts, Field, Go, Heading, LargeThing, Lines, Loading, Nothing, NotLoaded, NotSaved, Panel, Row, Rows, Second, Target, Unfolds, useLanding, useLook, usePage, useTell, Words } from '../kit';
 import { useCommitments } from '../commitments/data';
 import { useDeliverables, useGaps, useLetters, useManagesRegisters, type Letter } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
@@ -246,24 +246,22 @@ function DutyRow({ duty, columns, open, onFold, asked, read, of, w, onChange, on
         <View style={columns ? { width: HALF, paddingEnd: 24 } : null}>{name}</View>
         <View style={columns ? { width: HALF } : null}>{answers}</View>
       </View>
-      {open ? (
-        <View style={{ paddingTop: 10, paddingBottom: 14, gap: 14 }}>
-          <Parts of={duty} columns={columns} w={w} />
-          {changes ? (
-            <Acts>
-              <Act small said={w.changeOfOf(duty.name)} onPress={() => onChange(duty)}>
-                {w.duties.change}
+      <Unfolds open={open} style={{ paddingTop: 10, paddingBottom: 14, gap: 14 }}>
+        <Parts of={duty} columns={columns} w={w} />
+        {changes ? (
+          <Acts>
+            <Act small said={w.changeOfOf(duty.name)} onPress={() => onChange(duty)}>
+              {w.duties.change}
+            </Act>
+            {duty.gap && duty.stands === 'none' ? (
+              <Act small said={w.unneededForOf(duty.name)} landing={`none:${duty.key}`} onPress={() => onUnneeded(duty)}>
+                {w.duties.unneeded}
               </Act>
-              {duty.gap && duty.stands === 'none' ? (
-                <Act small said={w.unneededForOf(duty.name)} landing={`none:${duty.key}`} onPress={() => onUnneeded(duty)}>
-                  {w.duties.unneeded}
-                </Act>
-              ) : null}
-            </Acts>
-          ) : null}
-          {failed ? <NotSaved error={failed} /> : null}
-        </View>
-      ) : null}
+            ) : null}
+          </Acts>
+        ) : null}
+        {failed ? <NotSaved error={failed} /> : null}
+      </Unfolds>
     </View>
   );
 }

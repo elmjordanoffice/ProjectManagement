@@ -5,7 +5,7 @@ import { isolate, type SayPart } from '@almodeer/i18n';
 import { DayRuler } from '../drawings/chain';
 import { Stone } from '../drawings/marks';
 import { useLook } from '../kit/look';
-import { Act, Acts, Done, Go, Loading, NotLoaded, NotSaved } from '../kit/parts';
+import { Act, Acts, Done, Go, Loading, NotLoaded, NotSaved, Unfolds } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words, type TextNode } from '../kit/Words';
@@ -127,8 +127,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
   const [open, setOpen] = useState(false);
   const before = chainOf(task, c?.heldUpBy ?? [], own.byId);
   const behind = before.length ? [] : waitersOf(task.id, snapshot.tasks);
-  const shown = open ? behind : behind.slice(0, FEW);
-  const chain = before.length ? before : shown;
+  const chain = (before.length ? before : behind).map((x) => every.get(x.id)!);
   const day = asks === 'day' || step.at === 'give';
   const done =
     may(task) && !task.milestone && !before.length ? (
@@ -168,7 +167,7 @@ function InHand({ page, asks, mine }: { page: TasksPage; asks: Asks; mine: Owner
           <Words as="note" tone="mute" heading={3} balance={false}>
             {before.length ? w.mine.waits : w.mine.waiters}
           </Words>
-          <Chain page={page} rows={chain.map((x) => every.get(x.id)!)} />
+          <Chain page={page} rows={chain} first={before.length ? chain.length : FEW} open={open} />
           {behind.length > FEW ? (
             <Unfold id="mine-behind" open={open} onPress={() => setOpen(!open)}>
               {open ? w.board.fewer : w.count(w.board.more, behind.length - FEW)}
@@ -255,33 +254,35 @@ function Day({ page, mine, told = false, earliest, waits, beside }: { page: Task
 }
 
 /** Pieces before or behind one, between two hairlines: whose each is, and when it ends. */
-function Chain({ page, rows }: { page: TasksPage; rows: readonly Row[] }) {
+function Chain({ page, rows, first = rows.length, open = false }: { page: TasksPage; rows: readonly Row[]; /** How many of them are always there. */ first?: number; open?: boolean }) {
   const { w, today, openTask } = page;
   const { c } = useLook();
   const faces = useFaces();
+  const drawn = (row: Row, i: number) => {
+    const says = row.task.late || row.task.delivered ? lineOf(row, today, w) : null;
+    return (
+      <PieceRow
+        key={row.task.id}
+        row={row}
+        faces={faces}
+        first={i === 0}
+        plain
+        line={says ?? undefined}
+        end={
+          says ? null : (
+            <Words as="note" tone="mute" piece>
+              {row.task.status === 'done' ? w.schedule.statuses.done : w.fill(w.mine.upTo, { date: w.day(row.task.finish) })}
+            </Words>
+          )
+        }
+        onOpen={openTask}
+      />
+    );
+  };
   return (
     <View role="list" style={{ marginTop: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: c.hair }}>
-      {rows.map((row, i) => {
-        const says = row.task.late || row.task.delivered ? lineOf(row, today, w) : null;
-        return (
-          <PieceRow
-            key={row.task.id}
-            row={row}
-            faces={faces}
-            first={i === 0}
-            plain
-            line={says ?? undefined}
-            end={
-              says ? null : (
-                <Words as="note" tone="mute" piece>
-                  {row.task.status === 'done' ? w.schedule.statuses.done : w.fill(w.mine.upTo, { date: w.day(row.task.finish) })}
-                </Words>
-              )
-            }
-            onOpen={openTask}
-          />
-        );
-      })}
+      {rows.slice(0, first).map(drawn)}
+      <Unfolds open={open}>{rows.slice(first).map((row, i) => drawn(row, first + i))}</Unfolds>
     </View>
   );
 }
@@ -295,7 +296,6 @@ function Rest({ page }: { page: TasksPage }) {
   const [all, setAll] = useHere('later', false);
   const [done, setDone] = useHere('done', false);
   const rowsOf = (ids: readonly string[]) => ids.map((id) => every.get(id)!);
-  const later = all ? mine.later : mine.later.slice(0, LATER);
   return (
     <>
       {mine.also.length ? (
@@ -327,12 +327,17 @@ function Rest({ page }: { page: TasksPage }) {
           ))}
         </View>
       ) : null}
-      {later.length ? (
+      {mine.later.length ? (
         <View id="mine-later">
           <Title>{w.mine.later}</Title>
-          {rowsOf(later).map((row, i) => (
+          {rowsOf(mine.later.slice(0, LATER)).map((row, i) => (
             <Piece key={row.task.id} page={page} row={row} first={i === 0} />
           ))}
+          <Unfolds open={all}>
+            {rowsOf(mine.later.slice(LATER)).map((row) => (
+              <Piece key={row.task.id} page={page} row={row} first={false} />
+            ))}
+          </Unfolds>
           {mine.later.length > LATER ? (
             <Unfold id="mine-later" open={all} onPress={() => setAll(!all)}>
               {all ? w.board.fewer : w.count(w.board.more, mine.later.length - LATER)}
@@ -345,25 +350,23 @@ function Rest({ page }: { page: TasksPage }) {
           <Unfold large id="mine-done" open={done} onPress={() => setDone(!done)}>
             {w.count(w.mine.done, mine.done.length)}
           </Unfold>
-          {done ? (
-            <View id="mine-done" role="list">
-              {rowsOf(mine.done).map((row, i) => (
-                <PieceRow
-                  key={row.task.id}
-                  row={row}
-                  faces={faces}
-                  first={i === 0}
-                  lead={<Stone state="done" />}
-                  end={
-                    <Words as="note" tone="mute" piece>
-                      {w.day(endedOn(row.task) ?? row.task.finish)}
-                    </Words>
-                  }
-                  onOpen={openTask}
-                />
-              ))}
-            </View>
-          ) : null}
+          <Unfolds open={done} id="mine-done" role="list">
+            {rowsOf(mine.done).map((row, i) => (
+              <PieceRow
+                key={row.task.id}
+                row={row}
+                faces={faces}
+                first={i === 0}
+                lead={<Stone state="done" />}
+                end={
+                  <Words as="note" tone="mute" piece>
+                    {w.day(endedOn(row.task) ?? row.task.finish)}
+                  </Words>
+                }
+                onOpen={openTask}
+              />
+            ))}
+          </Unfolds>
         </View>
       ) : null}
     </>

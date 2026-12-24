@@ -12,6 +12,7 @@ import { Words, type TextNode, type WordsProps } from '../Words';
 import type { CountRowProps, DatedRowProps, FactsProps, LockedProps, RestsOnProps, RowProps, RowsProps, StonesKeyProps, StonesRowProps, SumProps } from './contract';
 import { Acts, AtEnd, InPanel } from './Buttons';
 import { usePlace } from './landing';
+import { Unfolds } from './Unfolds';
 
 /**
  * What stands between a row and its link: it holds nothing of its own up, so the link's whole-row target covers all of it
@@ -287,7 +288,9 @@ export function Locked({ children, end }: LockedProps) {
         </Target>
         {end && !stacked ? <Acts>{end}</Acts> : null}
       </View>
-      {open ? <View id={id}>{children}</View> : null}
+      <Unfolds open={open} id={id}>
+        {children}
+      </Unfolds>
       {end && stacked ? (
         <View style={{ marginTop: 8 }}>
           <Acts>{end}</Acts>

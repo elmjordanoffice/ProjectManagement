@@ -24,6 +24,8 @@ export default {
   draft: page({ entry: draft.id }),
   closed: at('R5', { 'registers.entries': with_((e) => (e.label === 'R5' ? { status: 'closed', open: false, closedOn: '2027-03-02', needsAttention: false, note: 'The client agreed to take the penalty clause out.' } : {})) }),
   adding: page({ entry: idOf('R3'), add: 'risk' }),
+  /** What is corrected in its panel is refused: someone else's stands since. */
+  refused: at('R3', { 'registers.correct': new Refused('changedElsewhere', 409) }),
   none: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: false } }),
   drafting: page(undefined, { ...nothing, 'drafting.state': { ...visible, started: true, deputy: { ...visible.deputy, running: true } } }),
   /** This server has nobody to draft with. */

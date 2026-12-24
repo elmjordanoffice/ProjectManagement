@@ -205,6 +205,16 @@ describe('the PM\'s view', () => {
     await client(cookie).me.updatePreferences.mutate({ locale: 'en', appearance: 'system' });
   });
 
+  it('keeps whether a phone vibrates, which it does until it is turned off, and leaves it alone when something else is saved', async () => {
+    const chosen = async () => (await client(cookie).me.get.query())?.user.vibration;
+    expect(await chosen()).toBe(true);
+    await client(cookie).me.updatePreferences.mutate({ vibration: false });
+    expect(await chosen()).toBe(false);
+    await client(cookie).me.updatePreferences.mutate({ locale: 'en' });
+    expect(await chosen()).toBe(false);
+    await client(cookie).me.updatePreferences.mutate({ vibration: true });
+  });
+
   it('cannot act in an organisation they do not belong to', async () => {
     await expect(client(cookie, '01a2309f-0000-7000-8000-000000000001').projects.list.query()).rejects.toSatisfy(
       (e) => code(e) === 'FORBIDDEN',

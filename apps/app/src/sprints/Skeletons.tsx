@@ -39,7 +39,7 @@ function Rows({ count }: { count: number }) {
 export function SprintSkeleton() {
   const t = useTheme();
   return (
-    <View aria-busy aria-label={t.m.common.loading} style={{ gap: space[4] }} testID="sprint-skeleton">
+    <View aria-busy aria-label={t.m.common.loading} role="progressbar" style={{ gap: space[4] }} testID="sprint-skeleton">
       <Title />
       <ChartSkeleton kind="line" height={CHART_HEIGHT.burndown[t.layout]} />
       <Rows count={2} />

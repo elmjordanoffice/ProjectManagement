@@ -12,6 +12,14 @@ import { placeBeside, type Box } from './place';
 /** The control that something opened from, so it can stand beside it. */
 export type Anchor = RefObject<TargetNode | null>;
 
+const names = new WeakMap<Anchor, string>();
+let named = 0;
+function placeOf(anchor: Anchor): string {
+  const name = names.get(anchor) ?? `beside-${++named}`;
+  names.set(anchor, name);
+  return name;
+}
+
 const REACHED = 'a[href], button, input, textarea, select, [tabindex]:not([tabindex="-1"])';
 
 export interface KeyPress {
@@ -52,6 +60,8 @@ export interface FloatingProps {
  */
 export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onKeyDown, onLeave = onClose, children }: FloatingProps) {
   const { dir, rtl, window } = useLook();
+  // Pressed again while it is still leaving, it turns round.
+  const own = placeOf(anchor);
   const [box, setBox] = useState<Box | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const node = useRef<TargetNode>(null);
@@ -92,6 +102,7 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
 
   const place = box && size ? placeBeside(box, size, window, rtl) : null;
   const shown = place !== null;
+  const over = place !== null && box !== null && place.top < box.y;
   const opened = useRef(onOpen);
   useEffect(() => {
     if (shown && isWeb && within()) opened.current(within()!);
@@ -119,7 +130,13 @@ export function Floating({ anchor, onClose, role, label, width, pad, onOpen, onK
     <Layer modal={false} onClose={onClose}>
       <View pointerEvents="box-none" style={[{ position: 'absolute', inset: 0, zIndex: 50, direction: dir }, web({ position: 'fixed' })]}>
         {isWeb ? null : <View accessible={false} onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0 }} />}
-        <Grown how="menu" from={rtl ? '100% 0%' : '0% 0%'} style={{ position: 'absolute', start: place?.start ?? 0, top: place?.top ?? 0, opacity: shown ? 1 : 0 }}>
+        <Grown
+          how="menu"
+          place={own}
+          ready={shown}
+          corner={`${rtl ? '100%' : '0%'} ${over ? '100%' : '0%'}`}
+          style={{ position: 'absolute', start: place?.start ?? 0, top: place?.top ?? 0, opacity: shown ? 1 : 0 }}
+        >
           <Glass
             kind="panel"
             radius={corners.card}

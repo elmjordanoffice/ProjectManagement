@@ -15,7 +15,7 @@ import type { SchedulePage } from './useSchedule';
  */
 export function useScheduleKeys(page: SchedulePage, area: RefObject<ComponentRef<typeof View> | null>, show: (id: string) => void): void {
   const { rtl } = useLook();
-  const free = () => !page.taskOpen && !page.open && !page.paste && !page.starting && !page.editing && !document.querySelector('[aria-modal="true"], [role="menu"]');
+  const free = () => !page.taskOpen && !page.open && !page.paste && !page.starting && !page.editing && !document.querySelector('[aria-modal="true"], [role="menu"], [data-held]');
   const onRows = (target: HTMLElement | null) => !target || target === document.body || target === document.documentElement || !!(area.current as unknown as HTMLElement | null)?.contains(target);
 
   /** Goes to a row, with the keyboard's own focus on it. */

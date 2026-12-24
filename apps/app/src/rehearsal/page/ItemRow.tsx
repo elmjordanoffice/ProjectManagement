@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { Stone } from '../../drawings';
-import { Target, useLook, Words, type TargetNode } from '../../kit';
+import { Target, Unfolds, useLook, Words, type TargetNode } from '../../kit';
 import { usePlace } from '../../kit/parts/landing';
 import { Icon } from '../../ui/Icon';
 import { CaretDownIcon, CaretUpIcon } from '../../ui/icons';
@@ -19,7 +19,7 @@ export function ItemRow({ name, note, answered, open, onToggle, landing, childre
   const node = usePlace<TargetNode>(landing);
   const phone = layout === 'phone';
   return (
-    <View role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair, paddingBottom: open ? 36 : 0 }}>
+    <View role="listitem" style={{ borderTopWidth: 1, borderColor: c.hair }}>
       <View role="heading" aria-level={2}>
         <Target ref={node} to={{ onPress: onToggle }} aria-expanded={open} style={{ flexDirection: 'row', alignItems: open ? 'flex-start' : 'center', gap: phone ? 10 : AFTER, minHeight: 68, paddingTop: open ? (phone ? 14 : 22) : 12, paddingBottom: open ? 4 : 12 }}>
           {({ hovered }) => (
@@ -46,7 +46,9 @@ export function ItemRow({ name, note, answered, open, onToggle, landing, childre
           )}
         </Target>
       </View>
-      {open ? <View style={phone ? null : { paddingStart: STONE * scale + AFTER }}>{children}</View> : null}
+      <Unfolds open={open} style={{ paddingBottom: 36, paddingStart: phone ? 0 : STONE * scale + AFTER }}>
+        {children}
+      </Unfolds>
     </View>
   );
 }

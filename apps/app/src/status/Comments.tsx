@@ -11,6 +11,7 @@ import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { commentMeta, commentReaders, interpolate, pluralise, type CommentSubject } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { Unfolds } from '../kit/parts';
 import { saveErrorText } from '../lib/readErrorText';
 import { useTRPCClient } from '../lib/trpc';
 import { useTheme } from '../theme/ThemeProvider';
@@ -68,8 +69,8 @@ export function useCommentThread(target: CommentTarget | null): { toggle: ReactN
       onPress={() => setOpen(!open)}
     />
   );
-  const panel = !open ? null : (
-    <View style={{ gap: space[3] }}>
+  const panel = (
+    <Unfolds open={open} style={{ gap: space[3] }}>
       {comments.length === 0 ? (
         <Text variant="footnote" tone="muted">
           {c.none}
@@ -131,7 +132,7 @@ export function useCommentThread(target: CommentTarget | null): { toggle: ReactN
           </View>
         </View>
       ) : null}
-    </View>
+    </Unfolds>
   );
   return { toggle, panel };
 }

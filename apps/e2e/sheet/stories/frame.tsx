@@ -47,6 +47,7 @@ import {
   UserPlusIcon,
   WarningIcon,
 } from '@/ui/icons';
+import { went } from '../router';
 import { page, useSay, type Stories } from '../story';
 
 /** The frame round a page: its bars at every width, what its buttons open, and what each role sees. The records are the demo project's. */
@@ -334,7 +335,8 @@ const everyProject = (say: Say): Partial<FrameFacts> => {
   };
 };
 
-const open = { onPress: () => undefined };
+/** Where a press leads is on the page's root, as after a link. */
+const open = { onPress: () => went('pressed') };
 const joined = (...parts: ReactNode[]) => parts.flatMap((part, i) => (i ? [' · ', part] : [part])).map((part, i) => <Words key={i}>{part}</Words>);
 const needsAttention = (say: Say) => (
   <Words weight="600">

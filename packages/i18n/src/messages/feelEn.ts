@@ -8,6 +8,10 @@ export const feelEn = {
   signOutOwed: 'You’re offline. The pages kept on this device are gone, and signing out finishes when it is online again.',
   /** A change has been on its way for more than a second. */
   saving: 'Saving',
+  /** Settings, in the apps for iPhone and Android: when the phone vibrates, and the switch. */
+  vibration: 'Vibration',
+  vibrationBody: 'Your phone vibrates lightly when you let go of a date you have moved, when an approval or an acceptance is recorded, when a milestone is met, and when a change is refused. Saved to your account.',
+  vibrationSwitch: 'Vibrate at these moments',
   /** What was undone or made again, in the words that were said of it. */
   undone: 'Undone: {words}',
   redone: 'Made again: {words}',

@@ -2,6 +2,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import type { goesAgain } from '../felt';
 import type { useTRPC, useTRPCClient } from '../trpc';
 
 /** The answers a person's own changes are drawn over, by the path they are asked at. Another page's answer joins with one line here. */
@@ -31,7 +32,8 @@ export interface Kind<I extends object, O, P extends DrawnPath = DrawnPath> {
   draw: (answer: Drawn[P], input: I) => Drawn[P];
   /** The record in an answer, or null where the answer doesn't hold it. */
   see: (answer: Drawn[P], input: I) => Seen | null;
-  send: (client: ReturnType<typeof useTRPCClient>, input: I, version: number) => Promise<O>;
+  /** `how` goes with the request: a refusal of one that is sent once more by itself is no refusal yet. */
+  send: (client: ReturnType<typeof useTRPCClient>, input: I, version: number, how?: typeof goesAgain) => Promise<O>;
   /** The version the save left the record at. */
   reached: (out: O) => number;
   /** The change that puts the record back as this answer shows it; null where there is none. */

@@ -52,3 +52,20 @@ export function whatGives(load: Load, tasks: ReadonlyMap<string, Pick<PlanTask, 
 export function namedWeeks(weeks: readonly { start: string }[], all: boolean): boolean[] {
   return weeks.map(({ start }, i) => all || i === 0 || i === weeks.length - 1 || (i > 1 && i < weeks.length - 2 && start.slice(5, 7) !== weeks[i - 1]!.start.slice(5, 7)));
 }
+
+/** Between two names. */
+const CLEAR = 8;
+
+/** Of the names chosen, those that stand clear of one another: the first and the last keep the row's ends, and one between them that would touch another is left out. */
+export function clearNames(named: readonly boolean[], pitch: number, wide: readonly number[]): boolean[] {
+  const last = named.length - 1;
+  const most = named.length * pitch - (wide[last] ?? 0) - CLEAR;
+  let from = (wide[0] ?? 0) + CLEAR;
+  return named.map((on, i) => {
+    if (!on || i === 0 || i === last) return on;
+    const start = (i + 0.5) * pitch - wide[i]! / 2;
+    if (start < from || start + wide[i]! > most) return false;
+    from = start + wide[i]! + CLEAR;
+    return true;
+  });
+}

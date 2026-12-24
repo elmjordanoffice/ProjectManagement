@@ -4,6 +4,7 @@ import { isolate, keepTogether, scriptRuns, textDirection, type Locale } from '@
 import { recordLines, typeStyles, type Role, type StyleName, type StyleWeight } from '@almodeer/tokens';
 import { domProps, web } from '../ui/web';
 import { cutAsTold, cutOnPage, hear, UNTOLD } from './cut';
+import { useLettersCame } from './lettersCame';
 import { useLook } from './look';
 import { ByArrows } from './Target';
 
@@ -192,22 +193,25 @@ export const HEARD = web({ position: 'absolute', width: 1, height: 1, overflow: 
 function useCut(whole: string | null, most: number | null, line: number, size: number, face: string) {
   const ref = useRef<TextNode>(null);
   // What is known holds only for the name and the letters it was learnt of, and a cut on a page for its width as well.
-  const of = `${whole}|${most}|${line}|${size}|${face}`;
+  const came = useLettersCame();
+  const of = `${whole}|${most}|${line}|${size}|${face}|${came}`;
   const [told, setTold] = useState({ of, ...UNTOLD });
-  const [cut, setCut] = useState<{ of: string; shown: string | null }>({ of: '', shown: null });
+  const [cut, setCut] = useState<{ of: string; widths: number[]; shown: string | null }>({ of: '', widths: [], shown: null });
   const known = told.of === of ? told : { of, ...UNTOLD };
   const { width } = known;
+  const holds = cut.of === of && cut.widths.includes(width);
   useLayoutEffect(() => {
     const shown = ref.current as unknown as HTMLElement | null;
-    if (!onWeb || whole === null || most === null || !shown) return;
-    setCut({ of: `${of}|${width}`, shown: cutOnPage(shown, whole, most, line) });
-  }, [whole, most, line, of, width]);
+    if (!onWeb || holds || whole === null || most === null || !shown) return;
+    // The page says how wide the name is only once it has been drawn. Where that is the width it was tried at, it isn't tried again.
+    setCut({ of, widths: [width, shown.offsetWidth], shown: cutOnPage(shown, whole, most, line) });
+  }, [holds, whole, most, line, of, width]);
   const take = (news: Parameters<typeof hear>[1]) => {
     if (most !== null) setTold((was) => ({ of, ...hear(was.of === of ? was : UNTOLD, news, most, size) }));
   };
   return {
     ref,
-    shown: onWeb ? (cut.of === `${of}|${width}` ? cut.shown : null) : most === null ? null : cutAsTold(known, most, size),
+    shown: onWeb ? (holds ? cut.shown : null) : most === null ? null : cutAsTold(known, most, size),
     onLayout: (e: { nativeEvent: { layout: { width: number } } }) => take({ width: Math.round(e.nativeEvent.layout.width) }),
     onTextLayout: (e: TextLayoutEvent) => take({ lines: e.nativeEvent.lines }),
   };

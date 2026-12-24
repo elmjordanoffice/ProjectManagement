@@ -77,7 +77,8 @@ describe('loads shared within a digest', () => {
     loads.sharing = true;
     const shared = await readAll();
     for (const who of PEOPLE) expect([who, json(shared.get(who))]).toEqual([who, json(afresh.get(who))]);
-  });
+    // Everyone's Today three times over. Cut short, it would go on reading while the next test counts its loads.
+  }, 180_000);
 
   it('read the plan, the contract calendar and the status once for a project manager’s digest, where each route alone reads them several times', async () => {
     const count = async (sharing: boolean) => {

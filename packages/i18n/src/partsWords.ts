@@ -56,7 +56,7 @@ const words = {
       choose: 'Space chooses a row, and Shift with an arrow the next one too.',
       chosen: plural({ one: '1 row chosen', other: '{count} rows chosen' }),
       none: 'No row chosen',
-      refused: { typed: 'Not saved. Open it to see your words.', given: 'Not saved: {said}', only: 'Not saved' },
+      refused: { typed: 'Not saved. Open it to see your words.', given: 'Unsaved: {said}', only: 'Unsaved' },
     },
     changed: { title: 'Yours isn’t saved yet. Another was given a moment ago.', theirs: 'From {name}', someone: 'From someone else', yours: 'Yours' },
   },
