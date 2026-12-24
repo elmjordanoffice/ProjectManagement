@@ -5,6 +5,7 @@ import { isolateName, type StakeholderPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { Face } from '../drawings';
 import { Act, Acts, Answers, Field, Go, Panel, PickField, Row, Rows, useLook, Words } from '../kit';
+import { toChoose } from '../lib/toChoose';
 import { httpStatus } from '../lib/trpc';
 import type { Item, StakeholderRow } from '../registers/data';
 import { ownersOf, peopleOf } from '../registers/log/pick';
@@ -144,7 +145,7 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
   const [tried, setTried] = useState(false);
   const { place } = acts;
   const listed = new Set([...read.people, ...read.drafts.people].map((r) => r.person?.id));
-  const people = peopleOf(read.parties).filter((p) => !listed.has(p.id));
+  const people = toChoose(peopleOf(read.parties)).filter((p) => !listed.has(p.id));
   const who = grouped ? (partyId && group.trim() ? { kind: 'group' as const, partyId, name: group.trim() } : null) : personId && people.some((p) => p.id === personId) ? { kind: 'person' as const, personId } : null;
   const missing = tried && !of && !who ? f.missing : null;
   const press = () => {
@@ -202,7 +203,7 @@ export function PersonForm({ of, read, w, acts, onClose, onDone }: Base & { of: 
           {stands.under('part', true)}
         </View>
         <View>
-          <PickField label={f.owner} groups={[[{ id: NONE, words: f.noOwner }], ownersOf(read.parties).map((p) => ({ id: p.id, words: isolateName(locale, p.name), record: true }))]} chosen={draft.owner ?? NONE} onChoose={(id) => set({ owner: id === NONE ? null : id })} />
+          <PickField label={f.owner} groups={[[{ id: NONE, words: f.noOwner }], toChoose(ownersOf(read.parties), [of?.relationshipOwner?.id, draft.owner]).map((p) => ({ id: p.id, words: isolateName(locale, p.name), record: true }))]} chosen={draft.owner ?? NONE} onChoose={(id) => set({ owner: id === NONE ? null : id })} />
           {stands.under('owner')}
         </View>
       </View>

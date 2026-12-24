@@ -5,7 +5,7 @@ import { ANNEX, PENALTY, approveOnPage, createReport, markSentOnPage, prepareOnP
 /**
  * Reports (docs/reports-and-sponsor.md section 18.3): journey C1, the six ready-made reports drafted
  * from the project's data, and journey C3, what is ours alone in a client's report and the refused ticks of a
- * monthly report marked sent. Deputy's words are the HAND-WRITTEN answers in fixtures/demo-reports.ts,
+ * monthly report marked given. Deputy's words are the HAND-WRITTEN answers in fixtures/demo-reports.ts,
  * served through the real draft_report job and its checks; none is model output, and the page labels
  * them as test text written by hand.
  *
@@ -144,7 +144,7 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await layla.close();
 });
 
-test('C3: Layla approves the monthly report, which holds the budget, and marks it sent to Omar; the team and observer ticks are off with their reasons, and a direct call sharing it with the team is refused', async ({ page }) => {
+test('C3: Layla approves the monthly report, which holds the budget, and marks it given to Omar; the team and observer ticks are off with their reasons, and a direct call sharing it with the team is refused', async ({ page }) => {
   await signInAs(page, USERS.layla.email, null);
   await approveOnPage(page, ids.monthly!);
   await page.getByRole('button', { name: /^(Another day, or other people|Say who it goes to)$/ }).click();
@@ -164,7 +164,7 @@ test('C3: Layla approves the monthly report, which holds the budget, and marks i
   expect(refused.message).toBe('shareRefused');
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
-  // Sent to Omar, and read by the sponsor in the app.
+  // Given to Omar, and read by the sponsor in the app.
   await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   const sent = await trpc<{ status: string }>(page.request, 'reports.get', { projectId: DEMO.project, id: ids.monthly, locale: 'en' }, 'query');
   expect(sent.status).toBe('sent');

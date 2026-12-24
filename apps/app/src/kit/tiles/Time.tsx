@@ -40,7 +40,7 @@ export function PinGrid({ today, pins, late = null, said }: PinGridProps) {
         <Drawing
           said={said}
           draw={({ width, sizeOf }) => {
-            const laid = layPins({ today, pins, late }, { width, sizeOf });
+            const laid = layPins({ today, pins, late }, { width, sizeOf, corner: space.radius });
             const { height } = laid;
             const labels: Label[] = [
               ...laid.pins.map(({ id, s, y }) => ({ key: id, s, y, w: width, bare: true, silent: true, words: <Pin words={words[id]!.words} late={!!words[id]!.late} /> })),
@@ -124,16 +124,21 @@ function Bars({ y, thick, was, now, from, to }: { y: number; thick: number; was:
   );
 }
 
+/** The most a card by itself is wide: what the narrower of two tiles on a computer has inside it. */
+const ALONE = 410;
+
 /** What comes next: a card a day, beside each other where a name has room, else under each other. */
 export function DayCards({ cards, none }: DayCardsProps) {
   const { scale } = useLook();
   const room = useTileRoom();
   if (!cards.length) return <None>{none}</None>;
   const row = room.width / scale >= 168 * cards.length;
+  // One day by itself fills a narrow tile and no more: drawn wider it is a field of colour with a line of words in it.
+  const alone = cards.length === 1 ? ALONE * scale : undefined;
   return (
     <View role="list" style={{ flexDirection: row ? 'row' : 'column', gap: 10, marginTop: 12, flexGrow: 1 }}>
       {cards.map(({ id, ...card }) => (
-        <View key={id} role="listitem" style={row ? { flex: 1, minWidth: 0 } : null}>
+        <View key={id} role="listitem" style={row ? { flex: 1, minWidth: 0, maxWidth: alone } : null}>
           <OnTile tone={card.tone} within="card">
             <DayCard {...card} />
           </OnTile>

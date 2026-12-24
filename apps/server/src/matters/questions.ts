@@ -39,16 +39,16 @@ function datedTwice(options: readonly DecisionOption[] | null, twice: readonly N
   return same.length === 1 ? same[0]! : null;
 }
 
-/** The client's party and the person of it to ask: the one who signs in as its representative, else the first of its people. */
+/** The client's party and the person of it to ask, of those still on the project: the one who signs in as its representative, else the first of its people. */
 export function clientOf(ctx: DigestContext, projectId: string): Promise<QuestionFor | null> {
   return asPerson(ctx, async (tx) => {
     const party = (await tx.execute<{ id: string; name: string }>(sql`select id, name from party where project_id = ${projectId} and kind = 'client' order by created_at, id limit 1`)).rows[0];
     if (!party) return null;
     const person = (
       await tx.execute<{ name: string; account: boolean }>(
-        sql`select pe.name, pe.user_id is not null as account from person pe
+        sql`select pe.name, a.account from person pe cross join lateral (select app.has_account(pe.id) as account) a
             left join project_member m on m.project_id = pe.project_id and m.user_id = pe.user_id and m.role = 'client_rep'
-            where pe.party_id = ${party.id} order by (m.user_id is not null) desc, (pe.user_id is not null) desc, pe.created_at, pe.id limit 1`,
+            where pe.party_id = ${party.id} and (pe.user_id is null or a.account) order by (m.user_id is not null) desc, a.account desc, pe.created_at, pe.id limit 1`,
       )
     ).rows[0];
     return { partyId: party.id, partyName: party.name, side: 'client', person: person ? { name: person.name, hasAccount: person.account } : null };

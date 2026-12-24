@@ -9,6 +9,7 @@ import { heardAs } from '../kit/Heard';
 import { useLook } from '../kit/look';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
+import { toChoose } from '../lib/toChoose';
 import { useTRPC } from '../lib/trpc';
 import { usePersonSheet } from '../people/PersonSheet';
 import { usePlanActions } from '../plan/actions';
@@ -35,7 +36,7 @@ export function Who() {
   const busy = useQuery(trpc.plan.busy.queryOptions({ taskId: task.id }, { enabled: can }));
   const peaks = new Map(busy.data?.map((b) => [b.personId, b.peakPercent]));
   const give = (id: string, share: number | null) => void change('who', () => actions.assign(task, id, share)).then((done) => done && land('who'));
-  const others = snapshot.people.filter((p) => !owners.some((o) => o.id === p.id));
+  const others = toChoose(snapshot.people).filter((p) => !owners.some((o) => o.id === p.id));
   const asked = plain(query.trim());
   const found = asked ? others.filter((p) => plain(`${p.name} ${p.roleTitle ?? ''}`).includes(asked)) : others;
   const shown = all ? found : others.slice(0, FACES);
@@ -134,11 +135,12 @@ function On({ owner: o, first, peak, onShare }: { owner: Owner; first: boolean; 
 }
 
 const About = ({ person }: { person: PlanPerson }) => {
+  const { m } = useLook();
   const { w } = useTaskPage();
   const about = [person.roleTitle, person.partyName].filter((x): x is string => !!x);
   return (
     <Words as="note" tone="mute">
-      {[about.map((x) => w.record(x)).join(w.comma), person.hasAccount ? null : w.who.noAccount].filter(Boolean).join('. ')}
+      {[about.map((x) => w.record(x)).join(w.comma), person.hasAccount ? null : person.onProject ? w.who.noAccount : m.registerPages.notOnProject].filter(Boolean).join('. ')}
     </Words>
   );
 };

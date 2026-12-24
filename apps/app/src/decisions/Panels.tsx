@@ -112,7 +112,7 @@ export function AskPanel({ read, acts, w, onClose }: Props) {
         {sponsors.length > 1 ? (
           <View>
             <Label>{w.askPanel.who}</Label>
-            <WhoPick label={w.askPanel.who} people={sponsors.map((s) => ({ id: s.personId, name: s.name, initials: initialsOf(s.name), side: 'us' as const }))} chosen={person} onChoose={(id) => id && setPerson(id)} others={w.others} />
+            <WhoPick label={w.askPanel.who} people={sponsors.map((s) => ({ id: s.personId, name: s.name, initials: initialsOf(s.name), side: 'us' as const, onProject: true }))} chosen={person} onChoose={(id) => id && setPerson(id)} others={w.others} />
           </View>
         ) : null}
         <View>

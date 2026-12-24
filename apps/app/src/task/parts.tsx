@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Face } from '../drawings/marks';
 import { heardAs } from '../kit/Heard';
@@ -13,6 +13,7 @@ import { initialsOf } from '../ui';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
 import { isWeb, web } from '../ui/web';
+import { giveRoom } from './hand';
 import { useTaskPage, type FoldId } from './useTask';
 import type { FaceSide } from './view';
 
@@ -110,15 +111,37 @@ export function Fact({ name, value, tone, first = false, said, open = false, onP
 /** Clear of the panel's head, and of the fade over its foot. */
 const CLEAR = web({ scrollMarginTop: 14, scrollMarginBottom: 34 });
 
-/** What the last change made in this part did, or why it wasn't made. */
+/** What a day just given would do, with its Save: it comes in sight, and not under the panel's foot. */
+export function Comes({ children }: { children: ReactNode }) {
+  const node = useRef<ComponentRef<typeof View>>(null);
+  useLayoutEffect(() => {
+    if (isWeb) (node.current as unknown as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });
+  }, []);
+  return (
+    <View ref={node} style={[{ gap: 14 }, CLEAR]}>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * What the last change made in this part did, or why it wasn't made. Whoever has gone on to something else meanwhile stays
+ * there: nothing moves under their hand for what they did before, unless it wasn't made.
+ */
 export function Said({ at }: { at: string }) {
-  const { w, said, saidAt } = useTaskPage();
+  const { w, said, saidAt, goneOn } = useTaskPage();
   const tell = useTell();
   const here = said && saidAt === at ? said : null;
   const node = useRef<ComponentRef<typeof View>>(null);
+  const stays = useRef(false);
+  useLayoutEffect(() => {
+    stays.current = !!here && here.tone !== 'error' && goneOn();
+    if (stays.current && node.current && isWeb) giveRoom(node.current as unknown as HTMLElement);
+  }, [here]);
   useEffect(() => {
     if (!here) return;
     if (here.tone === 'success') tell(here.words);
+    if (stays.current) return;
     // It is seen wherever it stands in the panel, once what was pressed has given way to it.
     const wait = setTimeout(() => {
       if (isWeb) (node.current as unknown as HTMLElement | null)?.scrollIntoView({ block: 'nearest' });

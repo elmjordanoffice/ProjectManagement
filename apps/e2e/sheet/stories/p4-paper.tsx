@@ -18,7 +18,7 @@ const proposed = {
   'contractPage.view': { ...said['contractPage.view'], undated: [] },
 };
 const unread = { 'reading.items': [], 'reading.findings': [], 'reading.questions': [], 'matters.questions': { ...said['matters.questions'], questions: [] }, 'contract.propose': { ...said['contract.propose'], fees: [] } };
-const people = { 'projects.people': { parties: [{ id: 'p', name: 'Sarab Systems', kind: 'internal', people: [{ id: 'l', name: 'Layla Haddad', roleTitle: null, email: null, hasAccount: true, projectRole: 'manager' }] }] } };
+const people = { 'projects.people': { parties: [{ id: 'p', name: 'Sarab Systems', kind: 'internal', people: [{ id: 'l', name: 'Layla Haddad', roleTitle: null, email: null, hasAccount: true, onProject: true, projectRole: 'manager' }] }] } };
 const clause = contract.passages.find((p) => p.clauseRef === '9.2')!;
 
 /** A contract in Arabic, with a fact and a point that English pages say in English. */

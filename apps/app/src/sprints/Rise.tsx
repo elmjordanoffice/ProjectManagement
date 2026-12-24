@@ -8,7 +8,7 @@ import { placed, useWorkRoom } from '../drawings/chain/shared';
 import { Shapes } from '../drawings/Shapes';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
-import { Drawn } from './Points';
+import { Drawn, LARGE } from './Points';
 
 /** A release's forecast, by its sprints or, where work flows, by its weeks. */
 export type Forecast = ReleaseForecast & Partial<Pick<FlowReleaseForecast, 'flow'>>;
@@ -26,7 +26,7 @@ export function daysAhead(forecast: Forecast, chart: Pick<BurnupInput, 'sprints'
 }
 
 export function Rise({ forecast, chart, due, stands, w, today, tall }: { forecast: Forecast; chart: BurnupInput; due: { date: string; clause: string | null } | null; /** How far the likely day is from the day it is due. */ stands: { words: string; late: boolean } | null; w: SprintPageWords; today: string; tall: number }) {
-  const { locale } = useLook();
+  const { locale, scale } = useLook();
   const roomOf = useWorkRoom();
   const { one, release: r } = w.backlog;
   const running = forecast.case !== 'delivered';
@@ -54,7 +54,7 @@ export function Rise({ forecast, chart, due, stands, w, today, tall }: { forecas
       );
     if (key === 'due' && due)
       return (
-        <Words as="small" weight="600" piece>
+        <Words as="small" weight="600" piece={scale < LARGE}>
           {due.clause ? w.fill(r.dueBy, { date: w.day(due.date), clause: due.clause }) : w.fill(r.due, { date: w.day(due.date) })}
         </Words>
       );
