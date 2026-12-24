@@ -407,8 +407,8 @@ test('F9: the board’s limits warn and never refuse', async ({ browser }) => {
   await openFromSidebar(page, 'Run', 'Sprint');
   // It opens on the board, with how much is done over it, and how much of the sprint is left.
   const main = page.getByRole('main');
-  await expect(main.getByText(spaced('12 of 21 points done'))).toBeVisible();
-  await expect(main.getByText(spaced('28 February to 11 March, 2 working days to go')).or(main.getByText(spaced('28 Feb to 11 Mar, 2 working days to go'))).first()).toBeVisible();
+  await expect(main.getByText(spaced('12 of 21 points done, 2 working days to go'))).toBeVisible();
+  await expect(main.getByText(spaced('28 Feb to 11 Mar'))).toBeVisible();
   // The burndown: what is left, how far that is from a steady pace, and what came in after the start.
   const views = page.getByRole('group', { name: 'How to see it' });
   await views.getByRole('button', { name: 'Burndown', exact: true }).click();
