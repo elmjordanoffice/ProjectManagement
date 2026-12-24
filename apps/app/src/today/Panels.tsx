@@ -75,7 +75,6 @@ export function LetterPanel({ letter, open, onClose }: { letter: Letter; open: b
         letter.sent();
         onClose();
       }}
-      onCopy={letter.copy}
     />
   );
 }

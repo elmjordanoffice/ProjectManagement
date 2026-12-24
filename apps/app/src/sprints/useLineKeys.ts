@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 import type { View } from 'react-native';
 import { isWeb } from '../ui/web';
 
@@ -16,15 +16,15 @@ export interface LineHands {
 /**
  * The keyboard in a list of items (`data-line`), whose parts are `data-part`. The whole list is one stop: the arrows go from
  * item to item on the same part, Home and End to the first and the last, and across to what else is in the row. Escape
- * comes back to its name.
+ * comes back to its name. The list is given as it stands on the page now, not as a ref, as it is to `useCardDrag`.
  */
-export function useLineKeys(area: RefObject<ComponentRef<typeof View> | null>, hands: LineHands = {}): void {
+export function useLineKeys(area: ComponentRef<typeof View> | null, hands: LineHands = {}): void {
   const now = useRef(hands);
   useEffect(() => {
     now.current = hands;
   });
   useEffect(() => {
-    const node = area.current as unknown as HTMLElement | null;
+    const node = area as unknown as HTMLElement | null;
     if (!isWeb || !node) return;
     let on: HTMLElement | null = null;
     const lines = () => [...node.querySelectorAll<HTMLElement>('[data-line]')];

@@ -20,7 +20,7 @@ interface Laid {
   places: readonly WorkPlace[];
 }
 
-/** Words wrapped to a width: a little wider than real letters are, so that what holds here holds on a screen. */
+/** Words wrapped to a width: a little wider than real letters are, so that what holds here holds on a screen. Words that wrap take all of the width they were given, as they do on a page. */
 function size(said: Said, width: number, scale: number): { width: number; height: number } {
   const lines = typeof said === 'string' ? [{ text: said }] : said;
   let widest = 0;
@@ -30,7 +30,7 @@ function size(said: Said, width: number, scale: number): { width: number; height
     for (const word of text.split(' ')) {
       const longer = row ? `${row} ${word}` : word;
       if (row && estimateTextWidth(longer, letters * scale) > width) {
-        widest = Math.max(widest, estimateTextWidth(row, letters * scale));
+        widest = width;
         height += line * scale;
         row = word;
       } else row = longer;
@@ -53,7 +53,8 @@ export function settle<L extends Laid>(width: number, scale: number, words: (key
     const next = new Map(laid.places.map((p) => [p.key, size(words(p.key), p.w, scale)]));
     const same = [...next].every(([key, s]) => sizes.get(key)?.width === s.width && sizes.get(key)?.height === s.height);
     if (same) return { laid, room: roomOf(), passes };
-    sizes = next;
+    // A size stays known while its words are away, as the app keeps it.
+    sizes = new Map([...sizes, ...next]);
     laid = lay(roomOf());
   }
   throw new Error('The drawing never settles');

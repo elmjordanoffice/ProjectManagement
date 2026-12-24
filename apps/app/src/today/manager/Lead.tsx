@@ -4,6 +4,7 @@ import type { Matter } from '@almodeer/domain';
 import { headlines } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import { Done, Go, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, usePage, Words } from '../../kit';
+import { heardAs } from '../../kit/Heard';
 import { Target } from '../../kit/Target';
 import { useTRPC } from '../../lib/trpc';
 import { useOutgoing } from '../../living/data';
@@ -97,18 +98,22 @@ function Kinds() {
   const beside = width / scale >= 480 ? 3 : width / scale >= 240 ? 2 : 1;
   return (
     <View role="list" style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, rowGap: 4 }}>
-      {factsByKind(read.data).map(({ kind, count }) => (
-        <View key={kind} role="listitem" style={{ width: `${100 / beside}%`, paddingEnd: 12 }}>
-          <Target to={go({ href: `${PAGE_HREF.documents}/review` })} aria-label={say.toCheck(say.facts.kinds[kind], count)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
-            <Words weight="600" figures>
-              {String(count)}
-            </Words>
-            <Words as="note" tone="mute" style={{ flexShrink: 1 }}>
-              {say.facts.kinds[kind]}
-            </Words>
-          </Target>
-        </View>
-      ))}
+      {factsByKind(read.data).map(({ kind, count }) => {
+        const heard = heardAs(say.toCheck(say.facts.kinds[kind], count));
+        return (
+          <View key={kind} role="listitem" style={{ width: `${100 / beside}%`, paddingEnd: 12 }}>
+            <Target to={go({ href: `${PAGE_HREF.documents}/review` })} aria-label={heard.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+              {heard.words}
+              <Words weight="600" figures hidden={heard.hidden}>
+                {String(count)}
+              </Words>
+              <Words as="note" tone="mute" hidden={heard.hidden} style={{ flexShrink: 1 }}>
+                {say.facts.kinds[kind]}
+              </Words>
+            </Target>
+          </View>
+        );
+      })}
     </View>
   );
 }

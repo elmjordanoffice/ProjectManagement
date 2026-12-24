@@ -6,7 +6,7 @@
 import { formatDate, formatNumber, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import { ar as arabic } from './messages/ar';
 import { en as english } from './messages/en';
-import { isolateName, personName } from './names';
+import { firstName, isolateName, personName } from './names';
 import type { SignWordsInput } from './rehearsalWords';
 
 const plural = (p: Plural): Plural => p;
@@ -294,8 +294,8 @@ export function rehearsalPageWords(locale: Locale, today: string) {
     answeredBy: (name: string | null, on: string) => [...(name ? [personName(locale, name)] : []), day(on)],
     betweenOf: ({ least, most }: { least: number; most: number }) => (most <= 0 ? w.betweenSame : least === most ? pluralise(locale, w.between, most) : interpolate(w.betweenTo, { least: count(Math.max(0, least)), most: count(most) })),
     entries: (n: number) => (n ? pluralise(locale, w.reads.entries, n) : w.reads.empty),
-    messageTo: (name: string | null) => (name ? interpolate(w.to.someone, { name: personName(locale, name.split(' ')[0]!) }) : w.to.client),
-    noteTo: (name: string | null) => (name ? interpolate(w.to.sponsor, { name: personName(locale, name.split(' ')[0]!) }) : w.to.noSponsor),
+    messageTo: (name: string | null) => (name ? interpolate(w.to.someone, { name: personName(locale, firstName(name)) }) : w.to.client),
+    noteTo: (name: string | null) => (name ? interpolate(w.to.sponsor, { name: personName(locale, firstName(name)) }) : w.to.noSponsor),
     openEntry: (label: string) => interpolate(w.open.entry, { label: own(label) }),
     /** What a sign is called where it stands by itself: the record's own title, or what it says of the work. */
     nameOf: ({ key, facts: f }: SignWordsInput): string => {
@@ -343,7 +343,7 @@ export type RehearsalPageWords = ReturnType<typeof rehearsalPageWords>;
 
 const letterOf = (language: Locale, to: string | null, lines: readonly string[]) => {
   const w = words[language].letter;
-  return [to ? interpolate(w.greeting, { name: personName(language, to.split(' ')[0]!) }) : w.anyone, ...lines, w.thanks].join('\n\n');
+  return [to ? interpolate(w.greeting, { name: personName(language, firstName(to)) }) : w.anyone, ...lines, w.thanks].join('\n\n');
 };
 
 /** The message that asks the party a piece of work is owed by to agree its dates in writing. */

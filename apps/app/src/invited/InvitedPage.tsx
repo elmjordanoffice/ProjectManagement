@@ -13,7 +13,8 @@ import { Act, Go, Second } from '../kit/parts/Buttons';
 import { LargeThing } from '../kit/parts/LargeThing';
 import { NotSaved } from '../kit/parts/States';
 import { Words } from '../kit/Words';
-import { local } from '../lib/local';
+import { lastProject, theirOrg } from '../lib/choice';
+import { kept } from '../lib/kept';
 import { errorCode, useTRPC } from '../lib/trpc';
 import { endSession, type Me } from '../state/session';
 import { useDocumentTitle } from '../ui/web';
@@ -38,7 +39,7 @@ function useSays(form: Form, n = 1): Headline {
   return says;
 }
 
-function useAccept(invitation: Pending) {
+function useAccept(invitation: Pending, userId: string) {
   const trpc = useTRPC();
   const qc = useQueryClient();
   const router = useRouter();
@@ -46,8 +47,8 @@ function useAccept(invitation: Pending) {
     trpc.invitations.accept.mutationOptions({
       meta: { saysWhy: true },
       onSuccess: async ({ orgId }) => {
-        local.set('org', orgId);
-        if (invitation.projectId) local.set(`project:${orgId}`, invitation.projectId);
+        kept.set(theirOrg(userId), orgId);
+        if (invitation.projectId) kept.set(lastProject(userId, orgId), invitation.projectId);
         // The organisation just joined opens next. SessionProvider forgets the answers kept for the one open before,
         // ahead of any page, so its projects never show under the new name.
         await qc.invalidateQueries(trpc.me.get.queryFilter());
@@ -58,10 +59,10 @@ function useAccept(invitation: Pending) {
 }
 
 /** One invitation. `leave` is the other thing to do about it, and `only` whether it is the one the page is about. */
-function Offer({ of, only, heading, leave }: { of: Pending; only: boolean; heading?: ReactNode; leave: ReactNode }) {
+function Offer({ me, of, only, heading, leave }: { me: Me; of: Pending; only: boolean; heading?: ReactNode; leave: ReactNode }) {
   const w = useInvitedWords();
   const { layout } = useLook();
-  const accept = useAccept(of);
+  const accept = useAccept(of, me.user.id);
   const why = accept.error ? errorCode(accept.error) : null;
   const project = of.projectName && of.projectRole ? { name: of.projectName, role: of.projectRole } : null;
   const Join = only ? Go : Second;
@@ -126,7 +127,7 @@ export function Received({ me, invitation }: { me: Me; invitation: Pending }) {
   const says = useSays(invitation.projectName ? 'open' : 'organisation');
   return (
     <Alone who={me.user.name}>
-      <Offer of={invitation} only heading={<LargeThing says={says} />} leave={me.organisations.length > 0 ? <Act href="/">{w.notNow}</Act> : <SignOut />} />
+      <Offer me={me} of={invitation} only heading={<LargeThing says={says} />} leave={me.organisations.length > 0 ? <Act href="/">{w.notNow}</Act> : <SignOut />} />
     </Alone>
   );
 }
@@ -139,7 +140,7 @@ export function Waiting({ me }: { me: Me }) {
     <Alone who={me.user.name}>
       {one ? null : <LargeThing says={says} />}
       {me.pending.map((invitation) => (
-        <Offer key={invitation.id} of={invitation} only={!!one} heading={one ? <LargeThing says={says} /> : undefined} leave={one ? <SignOut /> : null} />
+        <Offer key={invitation.id} me={me} of={invitation} only={!!one} heading={one ? <LargeThing says={says} /> : undefined} leave={one ? <SignOut /> : null} />
       ))}
       {one ? null : <SignOut />}
     </Alone>

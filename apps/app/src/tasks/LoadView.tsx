@@ -95,9 +95,9 @@ interface Weekly {
   page: TasksPage;
   data: NonNullable<LoadPage['data']>;
   strip: number;
-  /** The week that is open, and whose. */
-  open: { personId: string; week: number } | null;
-  onWeek: (personId: string, week: number | null) => void;
+  /** The week that is open, by its first day, and whose. A narrower window shows fewer weeks, and what isn't shown isn't open. */
+  open: { personId: string; week: string } | null;
+  onWeek: (personId: string, week: string | null) => void;
 }
 
 function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; room: number; strip: number }) {
@@ -303,7 +303,8 @@ function PersonWeeks({ load, first, ...weekly }: Weekly & { load: Load; first: b
   const { w, phone, snapshot } = page;
   const { side, told } = useSet(phone);
   const { person, worst } = load;
-  const week = open?.personId === person.personId ? open.week : null;
+  const at = open?.personId === person.personId ? data.weeks.findIndex(({ start }) => start === open.week) : -1;
+  const week = at < 0 ? null : at;
   const calendar = useMemo(() => calendarOf(snapshot), [snapshot]);
   const said = (run: LoadRun) => {
     let to = dayNumber(data.weeks[run.to]!.end);
@@ -350,7 +351,8 @@ function Strip({ load, page, data, week, onWeek }: Weekly & { load: Load; week: 
   const { locale, rtl, scale } = useLook();
   const faces = useFaces();
   const { person, weeks } = load;
-  const [stop, setStop] = useState(0);
+  const [last, setStop] = useState(0);
+  const stop = Math.min(last, weeks.length - 1);
   const row = useRef<ComponentRef<typeof View>>(null);
   const keys = (e: KeyboardEvent) => {
     const by = { ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1 }[e.key];
@@ -399,13 +401,13 @@ function Strip({ load, page, data, week, onWeek }: Weekly & { load: Load; week: 
                 return (
                   <Week
                     key={data.weeks[i]!.start}
-                    at={`week:${person.personId}:${i}`}
+                    at={`week:${person.personId}:${data.weeks[i]!.start}`}
                     words={over ? `${words}${w.fill(w.load.weekOver, { over: w.count(w.load.over, over) })}` : words}
                     on={week === i}
                     stop={i === stop}
                     size={{ width: laid.pitch, height: tall }}
                     onStop={() => setStop(i)}
-                    onPress={() => onWeek(person.personId, week === i ? null : i)}
+                    onPress={() => onWeek(person.personId, week === i ? null : data.weeks[i]!.start)}
                   />
                 );
               })}
@@ -435,20 +437,21 @@ function OneWeek({ load, page, data, week, onWeek }: Weekly & { load: Load; week
   const faces = useFaces();
   const { person } = load;
   const cell = person.cells[week]!;
+  const { start } = data.weeks[week]!;
   const shut = () => {
     onWeek(person.personId, null);
-    land(`week:${person.personId}:${week}`);
+    land(`week:${person.personId}:${start}`);
   };
   const rows = cell.taskIds.flatMap((id) => every.get(id) ?? []);
   return (
     <View
       role="region"
-      aria-label={w.fill(w.load.week, { date: w.long(data.weeks[week]!.start), days: w.count(w.load.days, cell.assignedDays) })}
+      aria-label={w.fill(w.load.week, { date: w.long(start), days: w.count(w.load.days, cell.assignedDays) })}
       style={{ borderRadius: corners.card, backgroundColor: c.quiet, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 8, maxWidth: 640 }}
     >
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, minHeight: 32 }}>
         <Words weight="600" heading={3} balance={false} style={{ flexGrow: 1, flexShrink: 1 }}>
-          {w.fill(w.load.week, { date: w.day(data.weeks[week]!.start), days: w.count(w.load.days, cell.assignedDays) })}
+          {w.fill(w.load.week, { date: w.day(start), days: w.count(w.load.days, cell.assignedDays) })}
         </Words>
         <Acts>
           <Act small onPress={shut} said={w.load.close}>

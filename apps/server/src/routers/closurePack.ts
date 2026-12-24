@@ -22,6 +22,7 @@ import { packTitle, type Locale } from '@almodeer/i18n';
 import { requireManager, requireProjectManager } from '../access';
 import { coversOfPack } from '../archive/covers';
 import { orgProcedure, publicProcedure, router } from '../trpc';
+import { apart } from '../living/apart';
 import { todayOf } from '../living/load';
 import { dayOrNone, projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
@@ -540,12 +541,18 @@ export const closurePackRouter = router({
     }),
   ),
 
-  /** Back to a draft, to be changed and approved again. The project manager only. */
+  /**
+   * Back to a draft, to be changed and approved again, composed from the records as they stand now, as "Compose again" does: a pack
+   * approved a while ago would otherwise hold what they said then, and could be approved so. Where that can't be done, it is a
+   * draft as it was approved, and the page says so. The project manager only.
+   */
   reopen: orgProcedure.input(rowInput).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const pack = await mustReadPack(tx, input.id);
       await requireProjectManager(tx, pack.project_id);
-      return { version: (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${pack.id}, ${input.version}) as v`)).rows[0]!.v };
+      const version = (await tx.execute<{ v: number }>(sql`select app.reopen_outgoing(${pack.id}, ${input.version}) as v`)).rows[0]!.v;
+      const composed = await apart(tx, pack.project_id, 'closure_pack', (one) => rewrite(one, { ...pack, status: 'draft', version }, ctx));
+      return { version: composed ?? version, composed: composed !== null };
     }),
   ),
 

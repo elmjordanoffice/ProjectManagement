@@ -48,9 +48,12 @@ export function MovedPanel({ space, view, onClose }: { space: 'plan' | 'run'; vi
       title={m.since.title}
       foot={
         newest && shown.length > 0 ? (
-          <Second onPress={() => markAll.mutate({ ...input, newest })} waiting={markAll.isPending}>
-            {m.since.markAll}
-          </Second>
+          <>
+            {markAll.error ? <NotSaved error={markAll.error} /> : null}
+            <Second onPress={() => markAll.mutate({ ...input, newest })} waiting={markAll.isPending}>
+              {m.since.markAll}
+            </Second>
+          </>
         ) : undefined
       }
     >
@@ -75,7 +78,6 @@ export function MovedPanel({ space, view, onClose }: { space: 'plan' | 'run'; vi
           {m.since.olderNotListed}
         </Words>
       ) : null}
-      {markAll.error ? <NotSaved error={markAll.error} /> : null}
     </Panel>
   );
 }

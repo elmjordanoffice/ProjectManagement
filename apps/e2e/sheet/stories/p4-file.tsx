@@ -32,6 +32,19 @@ const minutes: File = {
   ],
 };
 
+/** Who may see it is changed by a colleague while the panel is open here: what is sent over the older one is refused. */
+const readersMeanwhile = (): Answers => {
+  const first: File = { ...guide, packs: [], sharing: { roles: ['team', 'sponsor'], parties: guide.sharing!.parties } };
+  let now = first;
+  const share = ({ version, roles, parties }: { version: number; roles: string[]; parties: string[] }) => {
+    if (now === first) now = { ...first, version: first.version + 1, sharing: { roles: ['team'], parties: [] } };
+    if (version !== now.version) return new Refused('changedElsewhere', 409);
+    now = { ...now, version: version + 1, sharing: { roles, parties } };
+    return { version: now.version };
+  };
+  return { 'archive.file': () => now, 'archive.setSharing': share as (input: unknown) => unknown };
+};
+
 export default {
   /** A scan, in a pack that nobody has sent yet. */
   scan: page({ ...scan, packs: draft }),
@@ -47,6 +60,7 @@ export default {
   newer: page({ ...guide, versions, pageCount: 31, description: 'How a clinic signs in, finds a patient and shares a result.', tags: ['Training', 'Go-live'] }),
   /** Kept from a task, and for the managers alone. */
   task: page({ ...photo, fromTask: { id: 't1', name: 'Take a picture of the go-live day at every clinic of the cluster' }, sharing: { roles: [], parties: [] }, packs: [], description: null, textState: 'text' }),
+  readersMeanwhile: answers(readersMeanwhile()),
   sponsor: page(sponsor, as({ myRole: 'sponsor' })),
   archived: page({ ...scan, archived: true }),
   /** Its name is all this person may know. */

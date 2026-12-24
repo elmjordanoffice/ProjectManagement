@@ -3,11 +3,12 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { LIMITS } from '@almodeer/domain';
 import { interpolate, kickoffPageWords, planPageWords } from '@almodeer/i18n';
-import { Act, Acts, Field, NotSaved, Panel, Second, useLanding, useLook, Words } from '../kit';
+import { Act, Acts, Field, NotSaved, Panel, Second, useLanding, useLook, useTell, Words } from '../kit';
 import { letterOf, MOST, slidesOf, withSlides, type Slide } from './kickoffContent';
 import { BothStand } from './SectionPanel';
 import { CitesList } from './sheet/Cites';
 import type { KickoffDesk } from './useKickoffPaper';
+import { useTakeOut } from './useTakeOut';
 
 interface PaperPanelProps {
   desk: KickoffDesk;
@@ -57,6 +58,8 @@ export function SlidePanel({ slide: id, ...of }: PaperPanelProps & { slide: stri
   const { desk, onClose } = of;
   const { locale } = useLook();
   const land = useLanding();
+  const tell = useTell();
+  const takeOut = useTakeOut(desk);
   const w = kickoffPageWords(locale);
   const slides = slidesOf(desk.kept);
   const at = slides.findIndex((s) => s.id === id);
@@ -71,27 +74,27 @@ export function SlidePanel({ slide: id, ...of }: PaperPanelProps & { slide: stri
   if (!slide) return null;
   const write = (next: Slide[]) => desk.write('slides', withSlides(next));
   const put = (next: Partial<Slide>) => write(slides.map((s) => (s.id === id ? { ...s, ...next } : s)));
+  // One that nobody wrote in is no slide.
+  const blank = !slide.title.trim() && !slide.points.some((p) => p.trim());
   const out = () => {
-    write(slides.filter((s) => s.id !== id));
+    if (blank) write(slides.filter((s) => s.id !== id));
+    else takeOut('slides', id, interpolate(w.edit.took, { number: String(at + 1) }));
     onClose();
     land('slide:add');
-  };
-  const shut = () => {
-    // One that nobody wrote in is no slide.
-    if (!slide.title.trim() && !slide.points.some((p) => p.trim())) out();
-    else onClose();
   };
   const move = () => {
     const next = [...slides];
     [next[at - 1], next[at]] = [slide, next[at - 1]!];
     write(next);
-    land(at > 1 ? 'slide:up' : 'slide:out');
+    tell(interpolate(w.edit.place, { number: String(at), count: String(slides.length) }));
+    // First, it can't go further up, and one Enter too many does nothing in its title.
+    if (at === 1) land('slide:title');
   };
   return (
-    <Kept {...of} onClose={shut} title={interpolate(w.edit.slide, { number: String(at + 1) })}>
+    <Kept {...of} onClose={blank ? out : onClose} title={interpolate(w.edit.slide, { number: String(at + 1) })}>
       <BothStand of={desk} section="slides" title={w.edit.slides} />
       <View style={{ rowGap: 20 }}>
-        <Field label={w.outline.begin} focused value={slide.title} onChange={(title) => put({ title: title.slice(0, LIMITS.cell) })} />
+        <Field label={w.outline.begin} landing="slide:title" focused value={slide.title} onChange={(title) => put({ title: title.slice(0, LIMITS.cell) })} />
         <Field label={w.outline.points} help={interpolate(w.outline.perLine, { most: String(MOST.points) })} kind="lines" value={slide.points.join('\n')} onChange={(said) => put({ points: said ? said.split('\n').slice(0, MOST.points).map((p) => p.slice(0, LIMITS.item)) : [] })} />
         <CitesList refs={slide.refs} across />
         <Acts>

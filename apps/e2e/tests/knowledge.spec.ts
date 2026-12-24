@@ -193,7 +193,13 @@ test('H15: a slip decided drafts a lesson, confirmed with who may learn from it'
 test('H16: Hana adds one Library item of each kind; Lina reads them and changes none; the guide is due for a check until Hana marks it still right', async ({ browser }) => {
   const page = await open(browser, 'hana', '/knowledge?view=library');
   const kinds = (p: Page) => p.getByRole('group', { name: 'What is kept here' });
-  await expect(kinds(page)).toHaveText(/Guides\s*1\s*Terms\s*2\s*Contacts\s*1\s*Client questions\s*1\s*Template files\s*1\s*Due for a check\s*1/);
+  // Each by its name as it is heard: the words of a choice stand twice in the page, once unseen to keep the bolder ones' room.
+  const holds = async (p: Page, names: string[]) => {
+    const all = kinds(p).getByRole('button');
+    await expect(all).toHaveCount(names.length);
+    for (const [i, name] of names.entries()) await expect(all.nth(i)).toHaveAccessibleName(name);
+  };
+  await holds(page, ['Everything', 'Lessons 4', 'Guides 1', 'Terms 2', 'Contacts 1', 'Client questions 1', 'Template files 1', 'Due for a check 1']);
   await expectAccessible(page);
   const add = async (kind: string, fill: (p: Page) => Promise<void>) => {
     await page.goto(`/knowledge/library/new?kind=${kind}`);
@@ -205,7 +211,13 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
     await expectAccessible(p);
     await p.getByLabel('Title').fill('Booking a clinic for training at Qamar Health Cluster');
     await p.getByLabel('How we do it').fill('Ask the clinic manager two weeks ahead.\n\n# What to send\n- The dates\n- The number of staff');
+    // Its next check is typed as people write a date; what is no day keeps the button waiting and is said beside it.
+    const check = p.getByRole('textbox', { name: 'Check it again on' });
+    await check.fill('next spring');
+    await expect(p.getByRole('button', { name: 'Add it' })).toHaveAccessibleDescription('Enter a date such as 24 March 2027.');
+    await check.fill('24 March 2028');
   });
+  await expect(page.getByText(/The next check is on 24\sMarch 2028/)).toBeVisible();
   await add('term', async (p) => {
     // What is still needed is said beside the action, and the action waits for it.
     await expect(p.getByText('Needs the word in English, the word in Arabic and what it means')).toBeVisible();
@@ -233,7 +245,7 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
     await p.getByLabel('What it is for').fill('The sheet each trainee signs at a training session.');
   });
   await page.goto('/knowledge?view=library');
-  await expect(kinds(page)).toHaveText(/Guides\s*2\s*Terms\s*3\s*Contacts\s*2\s*Client questions\s*2\s*Template files\s*2\s*Due for a check\s*1/);
+  await holds(page, ['Everything', 'Lessons 4', 'Guides 2', 'Terms 3', 'Contacts 2', 'Client questions 2', 'Template files 2', 'Due for a check 1']);
   await page.getByRole('list', { name: 'Guides' }).getByRole('button', { name: new RegExp(`^${GUIDE}`) }).click();
   const item = page.getByRole('dialog', { name: GUIDE });
   await expect(item.getByText('Is it still right?')).toBeVisible();
@@ -251,7 +263,7 @@ test('H16: Hana adds one Library item of each kind; Lina reads them and changes 
   await page.context().close();
 
   const lina = await open(browser, 'lina', '/knowledge?view=library');
-  await expect(kinds(lina)).toHaveText(/Template files\s*2$/);
+  await expect(kinds(lina).getByRole('button').last()).toHaveAccessibleName('Template files 2');
   await lina.getByRole('list', { name: 'Guides' }).getByRole('button', { name: new RegExp(`^${GUIDE}`) }).click();
   const read = lina.getByRole('dialog', { name: GUIDE });
   await expect(read).toContainText("Send the hosting form to Qamar's IT security office in the first week of the project, not to the project sponsor.");

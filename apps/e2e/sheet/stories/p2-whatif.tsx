@@ -57,6 +57,19 @@ const answers = ({ of = plan, kept = keptOf(of), applied = [], finished = false,
   'whatIf.workOut': ({ changes, base: at }: { changes: WhatIfChange[]; base: WhatIfBase }) => workOutScenario(of, changes, at),
 });
 
+/** The same server when it takes its time to keep a change, so that something can be changed meanwhile. */
+const slowly = (): Answers => {
+  let kept = keptOf();
+  return {
+    'whatIf.dates': () => ({ ...(answers()['whatIf.dates'] as Dates), kept }),
+    'whatIf.save': async ({ id, name, version, changes }: { id: string; name: string; version: number; changes: WhatIfChange[] }) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      kept = kept.map((k) => (k.id === id ? view(plan, id, name, changes, { version: version + 1 }) : k));
+      return { id, version: version + 1 };
+    },
+  };
+};
+
 const page = (scenario: string | undefined, { shown = 'one', press, params, over = {}, ...given }: With & { shown?: View; press?: readonly Name[]; params?: Record<string, string>; over?: Answers } = {}): Story =>
   served({ at: `/plan/what-if${scenario ? `/${scenario}` : ''}`, params: { ...(scenario ? { scenario } : {}), ...params }, answers: { ...answers(given), ...over } }, () =>
     press ? (
@@ -127,6 +140,7 @@ const stories: Stories = {
   full: page('new', { params: { change: 'duration', task: REVIEW }, kept: Array.from({ length: 10 }, (_, i) => view(plan, `k${i}`, i ? `Holidays, week ${i}` : four.holidays.name, four.holidays.changes)) }),
   stale: alone(four.overlap.name, four.overlap.changes, {}, { stale: true, workedOutOn: '2027-03-02' }),
   undone: alone(four.overlap.name, four.overlap.changes, {}, { state: 'undone', undone: { by: 'Hana Aziz', on: '2027-03-08' } }),
+  slowly: page('overlap', { over: slowly() }),
   offline: page('overlap', { over: { 'whatIf.workOut': refused } }),
   moved: page('done', { kept: keptOf().slice(1), applied: moved, record }),
   movedBare: page('done', { kept: keptOf().slice(1), applied: moved }),

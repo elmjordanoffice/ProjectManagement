@@ -84,6 +84,8 @@ export const backlogPageEn = {
     deliver: 'Mark {release} delivered',
     title: { points: 'Points done', items: 'Items done' },
     done: '{n} done',
+    /** What is in it now, over the line that began lower or higher. */
+    changed: '{now}, was {was}',
     likely: 'likely {date}',
     today: 'Today',
     outline: 'In outline: what is still to come at the pace so far.',

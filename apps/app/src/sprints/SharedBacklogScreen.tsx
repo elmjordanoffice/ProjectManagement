@@ -4,7 +4,7 @@
  * done means, orders the shared items among the places they hold, accepts or returns what is done, and asks for something
  * new, which goes to the project manager. Nothing of the team's own records is here.
  */
-import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useMemo, useState, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { BacklogMove } from '@almodeer/domain';
@@ -69,7 +69,7 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
   const party = { party: w.own(page.party) };
   const [asking, setAsking] = useState(false);
   const [turned, setTurned] = useState<Partial<Record<Id, boolean>>>({});
-  const list = useRef<ComponentRef<typeof View>>(null);
+  const [list, setList] = useState<ComponentRef<typeof View> | null>(null);
   const itemOpen = items.find((i) => i.id === params.item) ?? null;
   const [said, hush] = useHeard(!itemOpen);
   const phone = layout === 'phone';
@@ -162,7 +162,7 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
         )}
         <ReleaseBars label={m.agile.backlogViews.releases} w={w} of={releases.map((r) => ({ ...r, items: items.filter((i) => i.release?.number === r.number), under: <Facts of={daysOf(w, r)} /> }))} />
         {items.length ? (
-          <View ref={list} testID="backlog-list">
+          <View ref={setList} testID="backlog-list">
             {waiting.length ? group('waiting', w.waiting.panel, waiting) : null}
             {open.length
               ? group(
@@ -231,14 +231,16 @@ function AskPanel({ w, onClose }: { w: SprintPageWords; onClose: () => void }) {
       }
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={text.trim() ? null : b.what} onPress={() => save.run(() => client.backlog.ask.mutate({ projectId: project!.id, text: text.trim(), language: locale }), b.sent, onClose)}>
-          {b.send}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={text.trim() ? null : b.what} onPress={() => save.run(() => client.backlog.ask.mutate({ projectId: project!.id, text: text.trim(), language: locale }), b.sent, onClose)}>
+            {b.send}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 14 }}>
         <Field label={b.what} kind="lines" value={text} onChange={(v) => setText(v.slice(0, 4000))} focused />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );

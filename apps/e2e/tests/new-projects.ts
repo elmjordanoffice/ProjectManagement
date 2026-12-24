@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { DEMO as SEED } from '../../../packages/db/seed/demo';
 import { DEMO, trpc } from './helpers';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -75,9 +76,10 @@ export async function suggested(request: APIRequestContext, projectId: string): 
     .toBe('suggested');
 }
 
-/** Opens the app on this project as its current one, as choosing it from the switcher does. */
+/** Opens the app on this project as its current one, as choosing it from the switcher does, whoever of the demo signs in: the choice is kept under the person. */
 export async function onProject(page: Page, projectId: string): Promise<void> {
-  await page.addInitScript(([org, id]) => localStorage.setItem(`almodeer.project:${org}`, id), [DEMO.org, projectId] as const);
+  const people = Object.values(SEED.users).map((user) => user.id);
+  await page.addInitScript(([org, id, people]) => people.forEach((person) => localStorage.setItem(`almodeer.kept.${person}.${org}.project`, id)), [DEMO.org, projectId, people] as const);
 }
 
 type ReadingItem = { id: string; version: number; kind: string; reviewStatus: string };

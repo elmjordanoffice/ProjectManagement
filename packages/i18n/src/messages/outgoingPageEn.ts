@@ -30,7 +30,7 @@ export const outgoingPageEn = {
   /** After approval. */
   give: {
     title: 'Give it to the client',
-    fixed: 'It can’t change now. Almodeer sends nothing itself.',
+    fixed: 'It can’t change now, unless it is reopened.',
     download: 'Download',
     downloaded: 'Downloaded',
     copy: 'Copy the words',

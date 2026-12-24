@@ -72,7 +72,8 @@ export function layRise(room: WorkRoom, { points, ahead, today, due }: RiseData,
   const end = width - 8;
   const X = (day: string) => ((dayNumber(day) - from) / (last - from)) * end;
   const base = tall - small - 14;
-  const head = 2 * small + 12;
+  const [dueH, scopeH] = [due ? size('due', 130).height : small, size('scope', 70).height];
+  const head = dueH + Math.max(small, scopeH) + 12;
   const most = Math.max(1, ...points.map(({ scope }) => scope));
   const at = (amount: number) => base - (amount / most) * (base - head);
   const shapes: Shape[] = [{ d: across(0, width, base), line: 'planned', width: 1 }];
@@ -103,7 +104,7 @@ export function layRise(room: WorkRoom, { points, ahead, today, due }: RiseData,
     let scope = `M0 ${at(points[0]!.scope).toFixed(1)}`;
     for (const point of points.slice(1)) scope += `H${X(point.day).toFixed(1)}V${at(point.scope).toFixed(1)}`;
     shapes.push({ d: `${scope}H${Math.max(X(likely?.day ?? now.day), due ? X(due) : 0).toFixed(1)}`, line: 'ink', width: 1.5 });
-    places.push({ key: 'scope', s: 0, y: at(points[0]!.scope) - small - 4, w: size('scope', 70).width + 1 });
+    places.push({ key: 'scope', s: 0, y: at(points[0]!.scope) - scopeH - 4, w: width });
   }
 
   // Over the drawing: today and the milestone on the first line, the likely date on the second, so neither runs into the other.
@@ -129,16 +130,21 @@ export function layRise(room: WorkRoom, { points, ahead, today, due }: RiseData,
   if (now && now.done > 0) {
     const { a, b } = bars[points.length - 2] ?? { a: 0, b: 0 };
     const wide = (room.sizeOf('inside') ?? size('done', 60)).width;
+    // Over the ones before it, unless what there was to do is written there.
+    const over = at(now.done) - size('done', 60).height - 4;
+    const free = over >= at(points[0]!.scope) - 2 || b - wide - 4 >= size('scope', 70).width + 8;
     // In the last solid step where there is room for it, or over the ones before it.
     if (wide + 8 <= b - a && base - at(now.done) >= small + 8) places.push({ key: 'inside', s: (a + b) / 2, y: at(now.done) + 5, w: b - a, a: 'mid' });
-    else if (b - wide - 4 >= 0 && at(now.done) - small - 4 > at(now.scope) + 2) places.push({ key: 'done', s: b - wide - 4, y: at(now.done) - small - 4, w: width });
+    else if (b - wide - 4 >= 0 && over > at(now.scope) + 2 && free) places.push({ key: 'done', s: b - wide - 4, y: over, w: width });
     else unsaid.push('done');
   }
   if (likely) {
-    const over = size('scope', 70).width + 12;
+    // Past the scope's words and today's line, and before the milestone's where it is likely by then.
+    const over = Math.max(size('scope', 70).width + 12, today ? X(today) + 6 : 0);
     const wide = size('likely', 110).width;
-    const s = Math.min(Math.max(0, X(likely.day) - wide), width - wide);
-    if (s >= over) places.push({ key: 'likely', s, y: at(now!.scope) - small - 4, w: width });
+    const edge = due && likely.day <= due ? X(due) - 6 : width;
+    const s = Math.max(over, Math.min(X(likely.day), edge) - wide);
+    if (s + wide <= edge) places.push({ key: 'likely', s, y: at(now!.scope) - small - 4, w: width });
     else unsaid.push('likely');
   }
 
@@ -147,7 +153,7 @@ export function layRise(room: WorkRoom, { points, ahead, today, due }: RiseData,
   bars.forEach(({ a, b }, i) => {
     if (!fits && i !== 0 && i !== bars.length - 1) return;
     const wide = size(`day:${i}`, 48).width;
-    places.push({ key: `day:${i}`, s: Math.min(Math.max(wide / 2, (a + b) / 2), width - wide / 2), y: base + 10, w: Math.max(wide, 1) + 1, a: 'mid', silent: true });
+    places.push({ key: `day:${i}`, s: Math.min(Math.max(wide / 2, (a + b) / 2), width - wide / 2), y: base + 10, w: width, a: 'mid', silent: true });
   });
   return { height: tall, shapes, places, unsaid };
 }

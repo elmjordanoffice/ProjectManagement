@@ -31,6 +31,8 @@ export const sprintPageAr: typeof sprintPageEn = {
     enter: 'يضيفها مفتاح الإدخال، ثم يمكن كتابة التالية.',
     put: 'إضافة',
     save: 'حفظ',
+    again: 'إعادة المحاولة',
+    drop: 'تركه',
   },
 
   ritual: {

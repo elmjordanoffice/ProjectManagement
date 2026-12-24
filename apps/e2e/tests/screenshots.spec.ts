@@ -71,7 +71,7 @@ import { opens } from './agile-pages';
 import { asked, more } from './decision-pages';
 import { exactly, show } from './plan-pages';
 import { failAnswer } from './shot-states';
-import { DAY, fromFoot, like, localeOf, tableOf, toTop, todayReady, wordsOf } from './shot-page';
+import { DAY, SDD, fromFoot, like, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, tableOf, taskPanel, toTop, todayReady, within, wordsOf } from './shot-page';
 import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
@@ -157,18 +157,11 @@ type Shot = {
 /** The page of that name, whole: its name as the app says it in the picture's language. */
 const at = (page: Page, ar: boolean, name: (m: Messages) => string) => whole(page, name(wordsOf(ar).m));
 
-const SDD = 'Write the solution design document';
 const UX = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
 /** The client's one request to change something, and the story of Wadi Ghaim's sprint that its shots open. */
 const CHANGE = 'Please train 60 of our staff as trainers before go-live.';
 const BRANCH = 'Choose a branch for pick-up';
-
-/** The Schedule has drawn its tasks: on the timeline, or by date on a phone. */
-async function planReady(page: Page, ar: boolean) {
-  await at(page, ar, (m) => m.nav.plan);
-  await expect(page.getByText(SDD).first()).toBeVisible();
-}
 
 /** Plan's own page has said where go-live lands, and what the plan rests on. */
 async function planHomeReady(page: Page, ar: boolean) {
@@ -199,8 +192,6 @@ async function planReadyAt(page: Page, ar: boolean, kind: PlanKind) {
   await expect(page.getByRole('article').getByRole('heading').first()).toBeVisible();
 }
 
-const phoneSized = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
-
 /**
  * A brief for a meeting with the client, one per language so the hand-written topic is in the
  * screen's language (15 March in English, 16 March in Arabic). Made once, then found again.
@@ -230,27 +221,6 @@ const confirmFact = (page: Page, ar: boolean) =>
     .getByRole('main')
     .getByRole('listitem')
     .getByRole('button', { name: new RegExp(`^${interpolate(factsPageWords(localeOf(ar)).confirm, { fact: '' }).trim()}`) });
-
-/** Opens a task's panel over the Schedule: from its line on the timeline, or from its row by date on a phone. */
-async function openTaskPanel(page: Page, ar: boolean, task: string): Promise<Locator> {
-  const w = scheduleWords(localeOf(ar), DAY);
-  await planReady(page, ar);
-  if (phoneSized(page)) {
-    await show(page, w.byDate);
-    await page.getByRole('main').getByRole('button', { name: new RegExp(exactly(task)) }).first().click();
-  } else {
-    await page.getByRole('list', { name: w.timeline }).getByRole('button', { name: new RegExp(`^${exactly(task)}\\. `) }).click();
-  }
-  return taskPanel(page, task);
-}
-
-/** A task's panel has said who has the task, when it lands and what waits on it. */
-async function taskPanel(page: Page, task: string): Promise<Locator> {
-  const panel = page.getByRole('dialog', { name: new RegExp(`^${exactly(task)}$`) });
-  await expect(panel.getByRole('heading', { level: 3 }).first()).toBeVisible();
-  await expect(panel.getByTestId('loading')).toHaveCount(0);
-  return panel;
-}
 
 /** The path of a page with a task open beside it, as a link to the task leads there. */
 const withTask = (path: string, task: string) => async (request: APIRequestContext) => {
@@ -364,7 +334,8 @@ function reportShots(): Shot[] {
       ready: async (p, ar) => {
         await at(p, ar, (m) => m.reports.page.title);
         await expect(darkTile(p).getByRole('heading', { level: 2 })).toBeVisible();
-        await expect(tile(p, reportsPageWords(localeOf(ar)).owed.name)).toBeVisible();
+        // What is owed: the reports and their days, or, while the contract gives two rhythms, which of them holds.
+        await expect(tile(p, reportsPageWords(localeOf(ar)).owed.name).or(tile(p, questionWords(localeOf(ar)).name.rhythm))).toBeVisible();
       },
     },
     {
@@ -444,7 +415,7 @@ function registerShots(): Shot[] {
     },
     page('scope', '/plan/scope', scope, (p, ar) => main(p).getByRole('list', { name: scopePageWords(localeOf(ar)).board.label }).getByRole('listitem')),
     page('scope-changes', '/plan/scope?view=changes', scope, (p) => main(p).getByText(drawn(CHANGE))),
-    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live|تُقاس المنافع بعد الإطلاق)$/ })),
+    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live|تُقاس المنافع بعد التشغيل)$/ })),
     page('risks', '/plan/risks?show=risks', risks, (p) => listedEntry(p, ANNEX)),
     entry('risk-sheet', inRegisters(async (r) => `/plan/risks?entry=${await firstEntry(r, 'risks')}`), (p, ar) => main(p).getByRole('group', { name: riskWords(ar).stands }).getByRole('button')),
     page('risks-map', '/plan/risks/table?as=map', risks, (p) => main(p).getByRole('group', { name: /on the map|على الخريطة/ }).getByRole('button')),
@@ -581,8 +552,9 @@ function statusShots(): Shot[] {
       signedIn: true,
       path: '/report',
       ready: async (p, ar) => {
+        // What the sponsor sees stands first, with how it is known.
         await at(p, ar, (m) => m.nav.spaces.report);
-        await expect(darkTile(p).getByRole('heading', { level: 2 })).toBeVisible();
+        await expect(p.getByRole('main').getByRole('button', { name: sponsorDayWords(localeOf(ar), DAY).status.how, exact: true })).toBeVisible();
       },
     },
     {
@@ -591,7 +563,7 @@ function statusShots(): Shot[] {
       path: '/report/health',
       ready: async (p, ar) => {
         await at(p, ar, (m) => m.sponsor.report.pages.health);
-        await expect(darkTile(p).getByRole('heading', { level: 2 })).toBeVisible();
+        await expect(darkTile(p).getByRole('heading', { level: 2 }).first()).toBeVisible();
       },
     },
     {
@@ -746,7 +718,7 @@ function reportFileShots(): Shot[] {
   const files = async (p: Page, ar: boolean) => {
     const w = organisationPageWords(localeOf(ar));
     await at(p, ar, (m) => m.projects.organisation.pages.templates);
-    await expect(p.getByRole('list', { name: w.reports.name }).getByRole('listitem').filter({ hasText: 'sarab-steering' })).toBeVisible();
+    await expect(p.getByRole('list', { name: w.reports.name }).getByRole('listitem').filter({ hasText: within('sarab-steering') })).toBeVisible();
     return w.reports;
   };
   const approved = async (p: Page, ar: boolean) => {
@@ -804,7 +776,9 @@ function reportFileShots(): Shot[] {
     }),
     live('live-link-page', 'live', async (p) => {
       await expect(p.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(p.getByRole('article').getByText(ANNEX).first()).toBeVisible();
+      // The report itself: its main points, and who approved it, which it ends with.
+      await expect(p.getByRole('article').getByRole('listitem').first()).toBeVisible();
+      await expect(p.getByRole('article').getByText(/Layla\sHaddad/).last()).toBeVisible();
     }),
     live('live-link-expired', 'expired', (p, ar) => expect(p.getByRole('heading', { level: 1 })).toHaveText(reportPaperWords(localeOf(ar)).open.gone)),
   ];
@@ -824,7 +798,8 @@ function contractShots(): Shot[] {
   const requestReady = async (p: Page, ar: boolean) => {
     const { m, locale } = wordsOf(ar);
     await expect(p.getByRole('heading', { level: 1, name: new RegExp(`^${interpolate(m.outgoingDoc.paymentRequest, { number: '\\S+' }).replaceAll(' ', '\\s+')}$`) })).toBeVisible();
-    await expect(p.getByRole('list', { name: outgoingPageWords(locale).steps.label }).getByRole('listitem').first()).toBeVisible();
+    // Its four steps stand over it where a desktop has the room; a phone says in words how far it has come.
+    if (!phoneSized(p)) await expect(p.getByRole('list', { name: outgoingPageWords(locale).steps.label }).getByRole('listitem').first()).toBeVisible();
     await expect(p.getByRole('article').getByText(/SAR|ر\.س|ريال/).first()).toBeVisible();
   };
   return [
@@ -1012,7 +987,8 @@ const SHOTS: Shot[] = [
     ready: async (p, ar) => {
       await at(p, ar, (m) => m.nav.commitments);
       await expect(p.getByRole('main').getByRole('heading', { level: 2, name: USERS.layla.name })).toBeVisible();
-      await expect(p.getByRole('group', { name: DESIGN_ACCEPTED })).toBeVisible();
+      // Her promise that others wait on, between what it waits for and what waits for it: a run of rows on a phone.
+      await expect(p.getByRole('main').getByText(DESIGN_ACCEPTED, { exact: true }).first()).toBeVisible();
     },
   },
   {
@@ -1115,18 +1091,6 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    name: 'deputy',
-    signedIn: true,
-    path: '/today',
-    ready: async (p, ar) => {
-      const { deputy } = frameWords(localeOf(ar));
-      await todayReady(p, ar);
-      await p.keyboard.press('Control+j');
-      // The panel opens on Deputy's work for the person: beside the page when it is wide, over it on a phone.
-      await expect(deputyPanel(p, ar).getByRole('list', { name: deputy.drafted }).getByRole('listitem').first()).toBeVisible();
-    },
-  },
-  {
     name: 'upload',
     signedIn: true,
     path: '/plan/documents?add=1',
@@ -1182,7 +1146,7 @@ const SHOTS: Shot[] = [
     },
   },
   {
-    // Every fact checked, and the confirmed ones shown.
+    // Every fact checked: there is nothing left to keep out of the way of, so what is confirmed stands open under its kind.
     name: 'review-all',
     signedIn: true,
     path: '/plan/documents/review',
@@ -1191,8 +1155,7 @@ const SHOTS: Shot[] = [
       const w = factsPageWords(localeOf(ar));
       await whole(p, w.name);
       await expect(confirmFact(p, ar)).toHaveCount(0);
-      await p.getByRole('main').getByRole('button', { name: new RegExp(`^${interpolate(w.show.other!, { count: '\\S+' })}$`) }).first().click();
-      await expect(p.getByRole('main').getByRole('button', { name: w.hide, exact: true }).first()).toBeVisible();
+      await expect(p.getByRole('main').getByRole('region').first().getByRole('listitem').first()).toBeVisible();
     },
   },
   {
@@ -1307,6 +1270,19 @@ const SHOTS: Shot[] = [
   // Today and Stages show the plan set, so they come after the shots that need the plans undrafted.
   { name: 'overview', signedIn: true, path: '/today', prepare: planSet, ready: todayReady },
   {
+    // What Deputy drafted and waits for its reader: beside the page when it is wide, over it on a phone.
+    name: 'deputy',
+    signedIn: true,
+    path: '/today',
+    prepare: planSet,
+    ready: async (p, ar) => {
+      const { deputy } = frameWords(localeOf(ar));
+      await todayReady(p, ar);
+      await p.keyboard.press('Control+j');
+      await expect(deputyPanel(p, ar).getByRole('list', { name: deputy.drafted }).getByRole('listitem').first()).toBeVisible();
+    },
+  },
+  {
     // The rest of the page: how the project stands, in its tiles.
     name: 'overview-stands',
     signedIn: true,
@@ -1333,12 +1309,8 @@ const SHOTS: Shot[] = [
     name: 'today-failed',
     signedIn: true,
     path: '/today',
-    before: (p) => failAnswer(p, 'today.project'),
-    ready: async (p, ar) => {
-      const { m } = wordsOf(ar);
-      await expect(p.getByRole('main').getByRole('alert').filter({ hasText: m.common.errorTitle }).first()).toBeVisible({ timeout: 30_000 });
-      await expect(p.getByRole('main').getByRole('button', { name: m.common.retry, exact: true }).first()).toBeVisible();
-    },
+    before: (p) => failAnswer(p, 'matters.list'),
+    ready: (p, ar) => notLoaded(p.getByRole('main'), ar),
   },
   {
     name: 'brief',
@@ -1477,6 +1449,8 @@ for (const shot of SHOTS.filter((s, at) => inPart(at) && (!ONLY || ONLY.has(s.na
     for (const locale of ['en', 'ar'] as const) {
       for (const appearance of ['light', 'dark'] as const) {
         test(`${shot.name} ${size} ${locale} ${appearance}`, async ({ browser }) => {
+          // The first shot of a project makes it, its contract read and its sprints run, which takes longer than any page.
+          if (shot.prepare || shot.project || typeof shot.path === 'function') test.setTimeout(180_000);
           const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: appearance, hasTouch: size === 'phone' || (size === 'tablet' && !!shot.touch), reducedMotion: 'reduce' });
           const page = await ctx.newPage();
           await presetLook(page, locale, appearance);

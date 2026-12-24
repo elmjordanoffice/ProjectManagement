@@ -2,7 +2,7 @@
  * The backlog (docs/delivery-and-agile.md section 6): what the team will do, in the order it will be done, its epics and
  * its releases. A client's or a vendor's representative reads only what is shared with their party.
  */
-import { useRef, useState, type ComponentRef } from 'react';
+import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useInFrame } from '../kit/frame/FrameTop';
@@ -71,7 +71,7 @@ function Desk({ page }: { page: BacklogPage }) {
   const [open, setOpen] = useState<{ kind: 'item'; name: string } | { kind: 'give'; item: BacklogItem } | { kind: 'epic' | 'release' | 'jira' } | null>(params.open === 'jira' && page.can.importJira ? { kind: 'jira' } : null);
   /** The line where items are typed one after another is open. */
   const [typing, setTyping] = useState(false);
-  const area = useRef<ComponentRef<typeof View>>(null);
+  const [area, setArea] = useState<ComponentRef<typeof View> | null>(null);
   const itemOpen = params.item ?? null;
   const [said, hush] = useHeard(!itemOpen);
   const exports = useExport();
@@ -111,7 +111,11 @@ function Desk({ page }: { page: BacklogPage }) {
       }
       end={
         <>
-          {ways.length ? <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={ways} /> : null}
+          {ways.length ? (
+            <View>
+              <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={ways} />
+            </View>
+          ) : null}
           {!go ? null : phone ? (
             <Tool icon={PlusIcon} label={go.words} landing="add" onPress={go.go} />
           ) : (
@@ -127,7 +131,7 @@ function Desk({ page }: { page: BacklogPage }) {
       flow
     >
       {page.can.importJira && project ? <JiraBanner projectId={project.id} /> : null}
-      <View ref={area}>
+      <View ref={setArea}>
         {view === 'epics' ? (
           <EpicsView page={page} w={w} area={area} onOpen={openItem} onAdd={page.can.addEpic ? () => setOpen({ kind: 'epic' }) : undefined} />
         ) : view === 'releases' ? (

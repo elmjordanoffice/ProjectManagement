@@ -3,8 +3,10 @@ import { API_URL } from '../../lib/config';
 import type { PickedFile } from '../../lib/files';
 import { orgHeaders } from '../../lib/trpc';
 
-/** A template file as the Library's store keeps it. */
-export type Stored = { fileKey: string; sha256: string; fileName: string; contentType: string; sizeBytes: number };
+/** What the page is told of a template's file. Where it is kept is the server's to know. */
+export type FileFacts = { fileName: string; contentType: string; sizeBytes: number };
+/** One that was just sent, as the Library's store keeps it. */
+export type Stored = FileFacts & { fileKey: string; sha256: string };
 
 const MOST = 50 * 1024 * 1024;
 

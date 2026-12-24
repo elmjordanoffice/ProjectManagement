@@ -30,6 +30,7 @@ import { Block, Said } from './parts';
 import { Path } from './Path';
 import { usePathForm } from './PathForms';
 import { Question, useAskingHelp } from './Question';
+import { UnsentAnswers } from './Unsent';
 import { Share } from './Share';
 import { useSpots } from './spots';
 import { SprintsFold } from './Sprints';
@@ -176,6 +177,7 @@ function Parts() {
         </View>
       )}
       <Path />
+      {lead === 'question' && !done ? null : <UnsentAnswers />}
       {done ? (
         <Block gap={18}>
           <DonePart />

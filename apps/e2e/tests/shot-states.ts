@@ -85,3 +85,17 @@ export async function failAnswer(page: Page, procedure: string): Promise<void> {
     },
   );
 }
+
+/**
+ * A change that `procedure` asks for is answered as done, with `data`, and never reaches the server: the
+ * page shows what comes of it, and the project stays as the shots after this one read it.
+ */
+export async function answerAsDone(page: Page, procedure: string, data: unknown): Promise<void> {
+  await page.route(
+    (url) => url.pathname.endsWith(`/${procedure}`),
+    (route) => {
+      const done = { result: { data: { json: data } } };
+      return route.fulfill({ json: new URL(route.request().url()).searchParams.get('batch') === '1' ? [done] : done });
+    },
+  );
+}

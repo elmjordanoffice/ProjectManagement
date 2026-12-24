@@ -230,12 +230,14 @@ test('F4c: moving work after go-live drafts a change request and moves nothing',
   await choose(page, 'Which task', /^Build secure messaging/, 'secure mess');
   await rested(page);
   await keep(page, 'messaging');
-  await expect(main(page).getByText('Moving work after go-live changes the scope.', { exact: false })).toBeVisible();
+  // They are told so in the answer, and again beside the button, before anything is drafted.
+  await expect(main(page).getByText(words('It changes the scope, so it is asked for as a change request.'))).toBeVisible();
+  await expect(main(page).getByText(words('Moving work after go-live changes the scope.'))).toBeVisible();
   await expect(page.getByRole('button', { name: /^Move \d+ tasks?$|^Put it in the plan$/ })).toHaveCount(0);
   const before = fingerprint(await planOf(page.request));
   await act(page, 'Draft a change request').click();
   await expect(page).toHaveURL(/\/plan\/scope\/changes\//);
-  await expect(page.getByText(/Move Build secure messaging to after go-live: .*Build secure messaging.* moves after go-live\./).first()).toBeVisible();
+  await expect(page.getByText(/Move Build secure messaging to after go-\u2060?live: .*Build secure messaging.* moves after go-\u2060?live\./).first()).toBeVisible();
   expect(fingerprint(await planOf(page.request))).toBe(before);
   const { version } = (await keptOf(page.request)).kept.find((k) => k.id === ids.messaging)!;
   expect(await trpcRefusal(page.request, 'whatIf.applyToSchedule', { projectId: DEMO.project, id: ids.messaging, version }, 'mutation')).toEqual({ status: 400, message: 'nothingToApply' });

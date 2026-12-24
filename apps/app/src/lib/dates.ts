@@ -58,3 +58,18 @@ export function enteredDay(
   if ((bounds.from && day < bounds.from) || (bounds.after && day <= bounds.after)) return { ok: false, problem: 'early' };
   return { ok: true, day };
 }
+
+/** A date that may be left empty, as it was typed: its day, null for none, and undefined where what stands there is no day. */
+export function dayOrNone(typed: string | null): string | null | undefined {
+  const read = enteredDay(typed ?? '');
+  return read.ok ? read.day : read.problem === 'missing' ? null : undefined;
+}
+
+/** What was changed of a record, its date under `key` as the day that was typed. The day the record has already, in other words, is no change. */
+export function changedDay<D extends object, K extends keyof D>(changed: Partial<D>, key: K, stands: D): Partial<D> {
+  if (!(key in changed)) return changed;
+  const day = dayOrNone(changed[key] as string | null);
+  if (day === undefined) return changed;
+  const { [key]: _typed, ...rest } = changed;
+  return (day === ((stands[key] as string | null) || null) ? rest : { ...changed, [key]: day }) as Partial<D>;
+}

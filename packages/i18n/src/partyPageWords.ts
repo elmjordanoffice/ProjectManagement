@@ -5,7 +5,7 @@
  */
 import { secondCount } from './counts';
 import { formatDate, interpolate, pluralise, type Locale, type Plural } from './format';
-import { isolateName } from './names';
+import { firstName, isolateName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -56,7 +56,7 @@ export function partyPageWords(locale: Locale, today: string) {
   return {
     ...w,
     /** By the first name of whoever speaks for them; by their part in the project where the name isn't in the page's own letters. */
-    messageOf: (kind: keyof typeof w.speaks, person: string) => (isolateName(locale, person) === person ? interpolate(w.message.to, { name: person.trim().split(/\s+/)[0]! }) : w.message[kind]),
+    messageOf: (kind: keyof typeof w.speaks, person: string) => (isolateName(locale, person) === person ? interpolate(w.message.to, { name: firstName(person) }) : w.message[kind]),
     betweenOf: (party: string) => interpolate(w.between, { party: isolateName(locale, party) }),
     waitsOf: (n: number) => pluralise(locale, w.waits, n, { count: secondCount(locale, n) }),
     quietOf: (on: string | null) => (on ? interpolate(w.quiet, { date: formatDate(locale, on, on.slice(0, 4) === today.slice(0, 4) ? 'dayMonth' : 'long') }) : w.silent),

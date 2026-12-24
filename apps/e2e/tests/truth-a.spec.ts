@@ -77,13 +77,16 @@ for (const locale of ['en', 'ar'] as const) {
     const rests = async (part: Locator, table: Locator, where: string) => {
       const [lines, cells] = [await linesOf(part), await linesOf(table)];
       expect(lines.filter((l) => PLANNED[locale].test(l)), where).toEqual([]);
-      const from = lines.indexOf(cells[0]!);
+      // Its first words can stand on the page before it too, where Arabic has no capital to tell the two apart.
+      const whole = lines.findIndex((_, i) => cells.every((cell, n) => lines[i + n] === cell));
+      const from = whole < 0 ? lines.indexOf(cells[0]!) : whole;
       expect(lines.slice(from, from + cells.length), where).toEqual(cells);
       const said = lines.filter((l, i) => EXPECTED[locale].test(l) && (i < from || i >= from + cells.length));
       // A page says a thing once, so one line beside the table is enough; every line that names the day names its basis.
       expect(said.length, where).toBeGreaterThan(0);
       for (const line of said) expect(based.test(line), `${where}: ${line}`).toBe(true);
-      const columns = await table.getByRole('radio').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? ''));
+      // Each as it is heard: its name comes from the words inside it.
+      const columns = await Promise.all((await table.getByRole('radio').all()).map(async (one) => (await one.ariaSnapshot()).split('\n')[0]!));
       const named = columns.filter((l) => EXPECTED[locale].test(l));
       expect(named.length, where).toBeGreaterThan(0);
       for (const line of named) expect(line, where).toMatch(new RegExp(`${EXPECTED[locale].source}\\S*\\s${spaced(basis)}`, 'i'));

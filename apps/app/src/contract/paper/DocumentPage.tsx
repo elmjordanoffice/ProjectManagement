@@ -9,7 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { FilePage } from '../../documents/file/FilePage';
 import { OnlyItsName } from '../../documents/file/OnlyItsName';
-import { Act, Acts, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
+import { Act, Acts, BackTo, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
 import { Clause, FindField, OnFoot, Outline, OutlineChip, PageStart, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots, type ClauseNote, type Hit } from '../../kit/sheet';
 import { usePlace } from '../../kit/parts/landing';
 import { openFileLink } from '../../lib/files';
@@ -65,7 +65,7 @@ function NotHere({ name, document }: { name: string; document: ReturnType<typeof
       </Paper>
     );
   }
-  return <Brief name={name} top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
+  return <Brief name={name} back={<BackTo {...back} />} top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
 }
 
 function Unshared({ document }: { document: PaperDocument }) {
@@ -228,6 +228,8 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     return () => window.removeEventListener('keydown', press, true);
   }, [open, shut]);
 
+  /** The fact a panel is open on, as it stands. */
+  const factNow = (fact: Fact) => read.facts?.find((f) => f.id === fact.id) ?? fact;
   const checks = (p: Passage) => (beside.get(p.id)?.facts ?? []).some((f) => isOpen(f.fact));
   const settles = (p: Passage) => pointsHere({ beside: beside.get(p.id) ?? NOTHING_READ, answered }, p.id).some((x) => !x.settled);
   /** The next clause that waits, after the one that is open. */
@@ -305,7 +307,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     const all = passages.map((p) => beside.get(p.id) ?? NOTHING_READ);
     const settle = all.reduce((n, b) => n + b.points.length, 0);
     const check = new Set(all.flatMap((b) => b.facts.filter((f) => isOpen(f.fact)).map((f) => f.fact.id))).size;
-    return hidden ? null : settle ? pluralise(locale, w.state.toSettle, settle) : check ? pluralise(locale, w.state.toCheck, check) : null;
+    return hidden ? [] : [...(check ? [pluralise(locale, w.state.toCheck, check)] : []), ...(settle ? [pluralise(locale, w.state.toSettle, settle)] : [])];
   };
   const list = outlined.map((p) => ({ id: p.id, words: p.heading!, waits: waitsIn(p.passages) }));
   const chip = list.length > 1 ? <OutlineChip label={about.label} words={pluralise(locale, about.count, list.length)} parts={list} onGo={(id) => goTo(`part:${id}`)} /> : null;
@@ -439,8 +441,8 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
           );
         })}
       </Paper>
-      {sheet?.is === 'change' ? <ChangeFact fact={sheet.fact} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.changed)} /> : null}
-      {sheet?.is === 'leave' ? <LeaveOut fact={sheet.fact} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.leftOut)} /> : null}
+      {sheet?.is === 'change' ? <ChangeFact fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.changed)} /> : null}
+      {sheet?.is === 'leave' ? <LeaveOut fact={factNow(sheet.fact)} of={facts} onClose={() => setSheet(null)} onDone={() => done(w.told.leftOut)} /> : null}
     </ClauseSources>
   );
 

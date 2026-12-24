@@ -6,16 +6,15 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { REVIEWED_KINDS } from '@almodeer/domain';
-import { interpolate, isolateName, knowledgePageWords, slipDay, termName } from '@almodeer/i18n';
+import { firstName, interpolate, isolateName, knowledgePageWords, slipDay, termName } from '@almodeer/i18n';
 import { Face } from '../../drawings';
-import { Act, Acts, Choices, Done, Go, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLanding, useLook, useTell, Words, type MenuProps } from '../../kit';
-import { copied } from '../../links/giving';
+import { Act, Acts, Choices, Done, Go, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useCopy, useLanding, useLook, Words, type MenuProps } from '../../kit';
 import { errorCode, useTRPC } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui';
 import { useLibraryItem, type ItemDetail } from '../data';
 import { stops } from './AddPanel';
-import { ItemFields, useItemForm } from './ItemForm';
+import { ItemFields, useItemForm, useItemStands } from './ItemForm';
 import { fieldOf, WriteTo } from './Things';
 import { useItemSteps } from './useItemSteps';
 import { linesOf } from './ways';
@@ -51,13 +50,14 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const w = words.item;
   const steps = useItemSteps(item);
   const form = useItemForm(item.kind, of);
+  const stands = useItemStands(form, of, today);
   const [step, setStep] = useState<Step>('read');
   const [keeper, setKeeper] = useState<string | null>(null);
   const trpc = useTRPC();
   const keepers = useQuery(trpc.knowledge.keepers.queryOptions(undefined, { enabled: step === 'hand' }));
   const { me } = useSession();
   const land = useLanding();
-  const tell = useTell();
+  const { copy: put, byHand } = useCopy();
   const kept = item.status === 'published';
   const mine = item.canEdit && kept;
   const name = termName(locale, item);
@@ -68,7 +68,11 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const who = (person: string) => isolateName(locale, person);
 
   if (step === 'change') {
-    const same = JSON.stringify(form.input) === JSON.stringify(form.was);
+    const kept = () => (form.done(), read());
+    const save = () => {
+      if (form.same) return kept();
+      steps.change.mutate({ to: form.input, was: form.was, version: form.correction.version }, { onSuccess: kept, onError: (why) => void (errorCode(why) === 'changedElsewhere' && form.correction.refused()) });
+    };
     return (
       <Panel
         open
@@ -81,15 +85,15 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         foot={
           <>
             <Acts>
-              <Go waiting={steps.change.isPending} notYet={stops(locale, form)} onPress={() => (same ? (form.done(), read()) : steps.change.mutate({ to: form.input, was: form.was }, { onSuccess: () => (form.done(), read()) }))}>
+              <Go waiting={steps.change.isPending} notYet={stops(locale, form)} onPress={save}>
                 {words.add.save}
               </Go>
             </Acts>
-            {steps.change.error ? <NotSaved error={steps.change.error} why={errorCode(steps.change.error) === 'changedElsewhere' ? words.add.meanwhile : undefined} /> : null}
+            {steps.change.error ? <NotSaved error={steps.change.error} why={errorCode(steps.change.error) === 'changedElsewhere' ? stands.why : undefined} /> : null}
           </>
         }
       >
-        <ItemFields form={form} tags={tags} had={fieldOf(item, 'fileName')} />
+        <ItemFields form={form} tags={tags} stands={stands} />
       </Panel>
     );
   }
@@ -158,14 +162,14 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
 
   const text = [name, item.body || fieldOf(item, 'askAbout')].filter(Boolean).join('\n\n');
   const copy = (
-    <Act small onPress={() => void copied(text).then((ok) => tell(ok ? w.copied : words.library.notCopied))}>
+    <Act small onPress={() => void put(text, w.copied)}>
       {w.copy}
     </Act>
   );
   const asked = item.asked;
   const checks = mine && (item.due || !!asked);
   const why = asked && !asked.byMe ? interpolate(w.youAsked, { name: who(asked.by), date: day(asked.on) }) : item.due && item.reviewOn ? (item.keeper.id === me.user.id ? interpolate(w.youDue, { date: day(item.reviewOn) }) : interpolate(w.theirsDue, { name: who(item.keeper.name), date: day(item.reviewOn) })) : null;
-  const first = who(item.keeper.name.split(' ')[0]!);
+  const first = who(firstName(item.keeper.name));
   const ask = (on: boolean) => steps.askKeeper.mutate(on, { onSuccess: () => land('ask') });
   const foot = !kept ? null : checks ? (
     <View style={{ gap: 10 }}>
@@ -188,14 +192,18 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
       {steps.stillRight.error ? <NotSaved error={steps.stillRight.error} /> : null}
     </View>
   ) : mine ? (
-    <Acts>
-      <Second landing="change" onPress={() => setStep('change')}>
-        {w.change}
-      </Second>
-      {copy}
-    </Acts>
+    <>
+      {byHand}
+      <Acts>
+        <Second landing="change" onPress={() => setStep('change')}>
+          {w.change}
+        </Second>
+        {copy}
+      </Acts>
+    </>
   ) : (
     <View style={{ gap: 8 }}>
+      {byHand}
       <Acts>
         {asked?.byMe ? (
           <>
@@ -325,7 +333,8 @@ function Body({ of: { item } }: { of: ItemDetail }) {
   return (
     <View style={{ gap: 16 }}>
       {item.body ? <Words record="whole">{item.body}</Words> : null}
-      {item.kind === 'term' ? [said(w.english, 'english'), said(w.arabic, 'arabic')] : null}
+      {/* The panel is titled by the name in the reader's language: only the other one is left to say. */}
+      {item.kind === 'term' ? (['english', 'arabic'] as const).map((key) => (fieldOf(item, key) === termName(locale, item) ? null : said(w[key], key))) : null}
       {item.kind === 'client_question' ? said(w.client, 'client') : null}
     </View>
   );

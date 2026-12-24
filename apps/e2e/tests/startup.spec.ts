@@ -631,10 +631,38 @@ test('on a phone, the second opinion stands before the document, and what it fin
   await expect(point).toBeInViewport();
 });
 
-test('a client representative is not shown the plans', async ({ page }) => {
-  await signInAs(page, USERS.salma.email, '/plan/plans');
-  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
-  await expect(page.getByText(/Charter Approved|Scope statement/)).toHaveCount(0);
+test('a client representative is not shown the plans, and is sent nothing of them', async ({ page }) => {
+  // Every approved plan by its ids, and the words of the charter.
+  await signInAs(page, USERS.layla.email, null);
+  const { plans } = await trpc<{ plans: { kind: string; documentId: string; current: { id: string } | null }[] }>(page.request, 'plans.list', { projectId: DEMO.project }, 'query');
+  const ids = plans.flatMap((plan) => [plan.documentId, plan.current!.id]);
+  expect(ids).toHaveLength(2 * PLAN_KINDS.length);
+  const purpose = (await planOf(page.request, 'charter')).version.content.sections.purpose!.text as string;
+  expect(purpose.length).toBeGreaterThan(20);
+
+  await signInAs(page, USERS.salma.email, null);
+  await setLanguage(page.request, 'en');
+  const answers: Promise<string>[] = [];
+  let asked = 0;
+  page.on('request', (request) => void (request.url().includes('/trpc/') && (asked += 1)));
+  page.on('response', (response) => void (response.url().includes('/trpc/') && answers.push(response.text())));
+  // Neither on the list of the plans, nor on a plan's own page, nor among the documents, which have a shelf for them.
+  for (const [path, says] of [
+    ['/plan/plans', 'This isn’t here, or it isn’t shared with you.'],
+    ['/plan/plans/charter', 'This isn’t here, or it isn’t shared with you.'],
+    ['/plan/documents', null],
+  ] as const) {
+    await page.goto(path);
+    if (says) await expect(heading(page, says)).toBeVisible();
+    else await expectPage(page, 'Documents');
+    await expect(page.getByText(/Charter Approved|Scope statement/)).toHaveCount(0);
+    // Everything the page asked for is answered, and read before the next page is opened.
+    await expect.poll(async () => (await Promise.all(answers)).length - asked).toBe(0);
+  }
+  const sent = (await Promise.all(answers)).join('\n');
+  expect(sent).toContain(DEMO.project);
+  for (const id of ids) expect(sent).not.toContain(id);
+  expect(sent).not.toContain(JSON.stringify(purpose).slice(1, -1));
 });
 
 test('the plans read right to left in Arabic', async ({ page }) => {
@@ -812,6 +840,32 @@ test('a section open for editing keeps what the manager typed when the co-manage
   await expect(field).toHaveValue(theirs);
   await expect(page.getByText('Someone else changed “Summary” while you were writing in it.')).toHaveCount(0);
   await expect(page.getByText('Changes save as you type')).toBeVisible();
+});
+
+test('what a plan couldn’t save before its page was left is back when the manager is, is saved then, and the page says so', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, null);
+  await setLanguage(page.request, 'en');
+  const scope = await planOf(page.request, 'scope');
+  if (scope.version.status !== 'draft') await trpc(page.request, 'plans.newVersion', { documentId: scope.documentId }, 'mutation');
+  await page.goto('/plan/plans/scope');
+  const field = page.getByRole('textbox', { name: 'Summary, the words' });
+  await expect(field).toBeEditable();
+  const saves = (url: URL) => url.pathname.includes('plans.editSection');
+  await page.route(saves, (route) => route.abort());
+  const typed = 'The portal in two releases, typed while nothing could be saved.';
+  await field.fill(typed);
+  await expect(page.getByText('Not saved yet')).toBeVisible();
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Documents', exact: true }).click();
+  await expectPage(page, 'Documents');
+  await expect(field).toHaveCount(0);
+  await page.unroute(saves);
+  expect((await planOf(page.request, 'scope')).version.content.sections.summary!.text).not.toBe(typed);
+
+  await page.goBack();
+  await expect(field).toHaveValue(typed);
+  await expect(page.getByText('Your unsaved words are back, and saved now')).toBeVisible();
+  expect((await planOf(page.request, 'scope')).version.content.sections.summary!.text).toBe(typed);
 });
 
 test('an outline the co-manager changes while the project manager edits it is not overwritten unseen', async ({ page, request }) => {

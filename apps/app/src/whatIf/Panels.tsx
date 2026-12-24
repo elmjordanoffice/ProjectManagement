@@ -242,10 +242,22 @@ export function RenamePanel({ page, option, onClose }: { page: WhatIf; option: O
     else setFailed(true);
   };
   return (
-    <Panel open fills onClose={onClose} title={w.menu.renameTitle} foot={<Go wide waiting={busy} onPress={() => void save()}>{w.menu.save}</Go>}>
+    <Panel
+      open
+      fills
+      onClose={onClose}
+      title={w.menu.renameTitle}
+      foot={
+        <>
+          {failed ? <NotSaved /> : null}
+          <Go wide waiting={busy} onPress={() => void save()}>
+            {w.menu.save}
+          </Go>
+        </>
+      }
+    >
       <View style={{ gap: 12 }}>
         <Field label={w.menu.nameField} focused value={text} onChange={(next) => (setText(next.slice(0, WHAT_IF_LIMITS.nameLength)), setWrong(null))} onSubmit={() => void save()} error={wrong} />
-        {failed ? <NotSaved /> : null}
       </View>
     </Panel>
   );

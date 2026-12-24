@@ -7,7 +7,7 @@ import { calendarOf, dated, GROUPS, lineOf, missingFor, nameOf, newChange, pairs
 import { reaches, stepped, tryOf, type Hold } from './hold';
 import { handleOf, meansOf, standsAt } from './say';
 import { setApart, type SideOption } from './side';
-import { keepTries, nextKey, triesOf, withDraft, withEdit, withMoved, withoutDraft } from './store';
+import { keepTries, nextKey, triesOf, withDraft, withEdit, withHand, withMoved, withoutDraft, withRest, withSent } from './store';
 
 /** The patient portal's plan as What if reads it on 10 March 2027. */
 const plan = JSON.parse(readFileSync(new URL('../../../e2e/sheet/answers/whatif.json', import.meta.url), 'utf8')) as WhatIfPlan;
@@ -234,5 +234,37 @@ describe('what was tried and isn’t kept', () => {
     expect(triesOf('c').edits).toEqual({});
     keepTries('c', (was) => withMoved(was, 'x', { tasks: 14, undo: () => undefined }));
     expect(triesOf('c').moved.x?.tasks).toBe(14);
+  });
+
+  const pushed: WhatIfChange = { ...overlap, percent: 90 };
+  const saved = { id: 'x', version: 4 };
+
+  it('lets go of what was sent and nothing else: a change made while it was saved stays, over the version there is now', () => {
+    keepTries('d', (was) => withEdit(was, 'x', { changes: [overlap], version: 3 }));
+    const sent = triesOf('d').edits.x!.changes;
+    expect(withSent(triesOf('d'), { id: 'x', key: 'x' }, sent, saved).edits).toEqual({});
+    keepTries('d', (was) => withEdit(was, 'x', { changes: [pushed], version: 3 }));
+    expect(withSent(triesOf('d'), { id: 'x', key: 'x' }, sent, saved).edits).toEqual({ x: { changes: [pushed], version: 4 } });
+  });
+
+  it('does the same for a new change, which has a record from then on, also under a hand that still holds it', () => {
+    const first = draft('1');
+    const sent = first.changes;
+    keepTries('e', (was) => withDraft(was, first));
+    expect(withSent(triesOf('e'), { id: null, key: '1' }, sent, saved)).toMatchObject({ drafts: [], edits: {} });
+    keepTries('e', (was) => withHand(was, first, [pushed], true));
+    expect(triesOf('e').drafts).toEqual([{ ...first, changes: [pushed] }]);
+    const after = withSent(triesOf('e'), { id: null, key: '1' }, sent, saved);
+    expect(after).toMatchObject({ drafts: [], edits: { x: { changes: [pushed], version: 4 } } });
+    const further: WhatIfChange = { ...overlap, percent: 70 };
+    expect(withHand(after, first, [further], true)).toMatchObject({ drafts: [], edits: { x: { changes: [further], version: 4 } } });
+    // The same address again is another change.
+    expect(withHand(after, first, [further], false)).toMatchObject({ drafts: [{ key: '1', changes: [further] }], edits: { x: { changes: [pushed] } } });
+  });
+
+  it('makes what was changed while it went into the plan a change of its own', () => {
+    keepTries('f', (was) => withEdit(was, 'x', { changes: [pushed], version: 4 }));
+    expect(withRest(triesOf('f'), 'x')).toMatchObject({ edits: {}, drafts: [{ key: '1', changes: [pushed] }] });
+    expect(withRest(triesOf('f'), 'y')).toBe(triesOf('f'));
   });
 });

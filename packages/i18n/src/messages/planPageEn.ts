@@ -15,6 +15,12 @@ export const planPageEn = {
   saving: 'Saving',
   unsaved: 'Not saved yet',
   saveAgain: 'Save again',
+  /** Words that couldn't be saved before the page was left. */
+  back: {
+    saved: 'Your unsaved words are back, and saved now',
+    unsaved: 'Your words are back, and not saved yet',
+    behind: 'This was approved before your last words were saved. They come back in the next version you start.',
+  },
   both: 'See both',
   go: {
     settle: plural({ one: 'Settle the last point', other: 'Settle {count} points' }),
@@ -55,6 +61,7 @@ export const planPageEn = {
     text: '{section}, the words',
     up: 'Move up',
     out: 'Take it out',
+    took: 'Line {number} of “{section}” was taken out',
     add: 'Add a line',
     done: 'Done',
     /** Someone else saved the same section. */

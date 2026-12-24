@@ -1,5 +1,5 @@
 /** The epics: how much of each is done, and under each what is in it. */
-import { useState, type ComponentRef, type RefObject } from 'react';
+import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { countedInItemsText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
@@ -16,7 +16,7 @@ import { useLineKeys } from './useLineKeys';
 import { useSave } from './useWork';
 import { releaseLabel } from './words';
 
-export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage; w: SprintPageWords; area: RefObject<ComponentRef<typeof View> | null>; onOpen: (id: string) => void; onAdd: (() => void) | undefined }) {
+export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage; w: SprintPageWords; area: ComponentRef<typeof View> | null; onOpen: (id: string) => void; onAdd: (() => void) | undefined }) {
   const { c, locale, layout, scale } = useLook();
   const { epics } = page;
   const b = w.backlog.epics;
@@ -99,14 +99,16 @@ export function AddEpicPanel({ page, w, onClose }: { page: BacklogPage; w: Sprin
       }
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={name.trim() ? null : epics.name} onPress={add}>
-          {w.add.add}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={name.trim() ? null : epics.name} onPress={add}>
+            {w.add.add}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 14 }}>
         <Field label={epics.name} value={name} onChange={(v) => setName(v.slice(0, 300))} onSubmit={add} focused />
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );

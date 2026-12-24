@@ -22,20 +22,23 @@ beforeAll(async () => {
 afterAll(() => stopLiving(l));
 
 /**
- * Starts each step while nothing may be written to `table`, the next once the one before it waits, and then
+ * Starts each step while nothing may be written to what is held, the next once the one before it waits, and then
  * lets them all go on: they have all read before any of them has written, as two people pressing together do.
+ * Where a table is held, whoever goes first then is chance; where one decision is, whoever came to it first does.
  */
-async function together<T>(table: 'decision' | 'source_document', ...steps: (() => Promise<T>)[]): Promise<PromiseSettledResult<T>[]> {
+async function together<T>(held: 'decision' | 'source_document' | { decision: string }, ...steps: (() => Promise<T>)[]): Promise<PromiseSettledResult<T>[]> {
   const holder = new pg.Client({ connectionString: roleUrl('owner', TEST_DB) });
   await holder.connect();
   try {
     await holder.query('begin');
-    await holder.query(`lock table ${pg.escapeIdentifier(table)} in exclusive mode`);
+    if (typeof held === 'string') await holder.query(`lock table ${pg.escapeIdentifier(held)} in exclusive mode`);
+    else await holder.query('select 1 from decision where id = $1 for update', [held.decision]);
     const running: Promise<T>[] = [];
     for (const step of steps) {
       running.push(step());
+      // Who waits for a row waits for the transaction that holds it, a lock of no database: told by the others they hold.
       const waiting = async () =>
-        (await holder.query('select count(distinct pid)::int as n from pg_locks where not granted and database = (select oid from pg_database where datname = current_database())')).rows[0].n;
+        (await holder.query('select count(distinct pid)::int as n from pg_locks where not granted and pid in (select pid from pg_locks where database = (select oid from pg_database where datname = current_database()))')).rows[0].n;
       await expect.poll(waiting, { timeout: 15_000 }).toBe(running.length);
     }
     const all = Promise.allSettled(running);
@@ -87,8 +90,8 @@ describe('two people in the same moment', () => {
   it('an edit of a request that is being decided is refused and keeps nothing, so the log and the decision hold the same words', async () => {
     const { id } = await record('Please add a second kiosk.');
     const deciding = await decide(id, 'change');
-    const version = (await pageOf(id)).request.version;
-    const [decided, edit] = await together<unknown>('decision', deciding, () =>
+    const { request: { version }, decisions } = await pageOf(id);
+    const [decided, edit] = await together<unknown>({ decision: decisions.at(-1)!.id }, deciding, () =>
       l.api('hana').changes.edit.mutate({ id, version, request: 'Please add THREE kiosks.', receivedOn: TODAY, fromPersonId: null }),
     );
     expect(decided!.status).toBe('fulfilled');

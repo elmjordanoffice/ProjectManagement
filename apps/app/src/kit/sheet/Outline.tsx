@@ -1,4 +1,6 @@
+import { Fragment } from 'react';
 import { View } from 'react-native';
+import type { Locale } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Stone } from '../../drawings/marks';
 import { Icon } from '../../ui/Icon';
@@ -13,9 +15,11 @@ export interface OutlinePart {
   id: string;
   /** The part's own name, in the document's language. */
   words: string;
-  /** What waits in it, in words: "1 to settle". */
-  waits?: string | null;
+  /** What waits in it, each in words that stay on one line: "5 to check", "1 to settle". */
+  waits?: readonly string[];
 }
+
+const between = (locale: Locale) => (locale === 'ar' ? '، ' : ', ');
 
 interface OutlineProps {
   /** What the parts are: "Clauses". */
@@ -43,11 +47,16 @@ export function Outline({ label, parts, here, onGo }: OutlineProps & { here: str
                 <Words as="note" weight={on ? '600' : '500'} tone={on ? 'ink' : 'mute'} record="whole">
                   {p.words}
                 </Words>
-                {p.waits ? (
+                {p.waits?.length ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Stone state="open" size={0.72} />
-                    <Words as="small" weight="500" piece>
-                      {p.waits}
+                    <Words as="small" weight="500" style={{ flexShrink: 1 }}>
+                      {p.waits.map((said, i) => (
+                        <Fragment key={said}>
+                          {i ? between(locale) : null}
+                          <Words piece>{said}</Words>
+                        </Fragment>
+                      ))}
                     </Words>
                   </View>
                 ) : null}
@@ -62,7 +71,7 @@ export function Outline({ label, parts, here, onGo }: OutlineProps & { here: str
 
 /** The same where a sheet has no room beside it: words that open the list. */
 export function OutlineChip({ label, words, parts, onGo }: OutlineProps & { /** How many there are: "15 clauses". */ words: string }) {
-  const { c } = useLook();
+  const { c, locale } = useLook();
   return (
     <Menu
       label={label}
@@ -74,7 +83,7 @@ export function OutlineChip({ label, words, parts, onGo }: OutlineProps & { /** 
           <Icon icon={CaretDownIcon} weight="bold" size={12} color={c.ink} />
         </Target>
       )}
-      groups={[parts.map((p) => ({ words: p.words, ...(p.waits ? { note: p.waits } : {}), onPress: () => onGo(p.id) }))]}
+      groups={[parts.map((p) => ({ words: p.words, ...(p.waits?.length ? { note: p.waits.join(between(locale)) } : {}), onPress: () => onGo(p.id) }))]}
     />
   );
 }

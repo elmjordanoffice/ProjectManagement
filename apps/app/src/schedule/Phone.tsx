@@ -33,6 +33,8 @@ interface PhoneProps {
   onChoose: (id: string, how: 'toggle') => void;
   /** On a project that runs sprints, a row's kind, its sprint and its size. */
   detailOf: ((row: ScheduleRow) => string | null) | null;
+  /** A row in one sentence, as the timeline says it: its days, how it stands and whose it is. */
+  saidOf: (row: ScheduleRow) => string;
 }
 
 const DOT: SayPart = { words: ' · ', tone: 'mute' };
@@ -50,7 +52,6 @@ const dueOf = (row: ScheduleRow, w: ScheduleWords): string | null => {
 
 /* ---------------------------------------------------------------- by date */
 
-/** What a row of the list says under its name: the day it ends, how that stands against its date, and whose it is. */
 /** What a row says under its name, a line for each: what it waits for is long enough that who has it takes a line alone. */
 function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, w }: Pick<PhoneProps, 'reading' | 'today' | 'w'>): SayPart[][] {
   const { task } = row;
@@ -76,16 +77,17 @@ function noteOf(row: ScheduleRow, section: DateSection['id'], { reading, today, 
 /** Room for a ring before a row while several are being chosen. */
 const PICK = 32;
 
-/** A row's whole width is pressed: it opens, or is chosen while several are being chosen. */
-function Press({ row, picked, w, onOpen, onChoose, ...rest }: { row: ScheduleRow; picked: boolean | null; w: ScheduleWords; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] } & Pick<ComponentProps<typeof Target>, 'style' | 'children'>) {
+/** A row's whole width is pressed: it opens, or is chosen while several are being chosen. `said` is heard for a row whose drawing says more than its words. */
+function Press({ row, picked, said, w, onOpen, onChoose, ...rest }: { row: ScheduleRow; picked: boolean | null; said: string | null; w: ScheduleWords; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] } & Pick<ComponentProps<typeof Target>, 'style' | 'children'>) {
   const { id, name } = row.task;
-  return picked === null ? <Target to={{ onPress: () => onOpen(id) }} {...mark({ row: id })} ring="inside" {...rest} /> : <Target to={{ onPress: () => onChoose(id, 'toggle') }} role="checkbox" aria-checked={picked} aria-label={w.named(w.choose, name)} {...mark({ row: id })} ring="inside" {...rest} />;
+  const label = said === null ? undefined : `${picked === null ? name : w.named(w.choose, name)}. ${said}`;
+  return picked === null ? <Target to={{ onPress: () => onOpen(id) }} aria-label={label} {...mark({ row: id })} ring="inside" {...rest} /> : <Target to={{ onPress: () => onChoose(id, 'toggle') }} role="checkbox" aria-checked={picked} aria-label={label} {...mark({ row: id })} ring="inside" {...rest} />;
 }
 
 /** Letters this large leave no room beside a name: what stood there goes under it, and the name takes the lines it needs. */
 const BIG = 1.4;
 
-const DayRow = memo(function DayRow({ row, picked, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+const DayRow = memo(function DayRow({ row, picked, said, on, what, note, first, late, day, wide, w, faces, big, onOpen, onChoose }: { row: ScheduleRow; picked: boolean | null; said: string | null; on: string; what: DateSection['rows'][number]['what']; note: SayPart[][]; first: boolean; late: boolean; day: 'met' | 'promised' | 'late' | 'forecast'; wide: number; w: ScheduleWords; faces: Faces; big: boolean; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
   const { c, scale, locale } = useLook();
   const { task } = row;
   const column = (locale === 'ar' ? 68 : 52) * scale;
@@ -94,7 +96,7 @@ const DayRow = memo(function DayRow({ row, picked, on, what, note, first, late, 
   const line = (locale === 'ar' ? 24 : 21) * scale;
   return (
     <View role="listitem" style={[{ borderTopWidth: first ? 0 : 1, borderColor: c.hair }, web({ contentVisibility: 'auto', containIntrinsicSize: 'auto 84px' })]}>
-      <Press row={row} picked={picked} w={w} onOpen={onOpen} onChoose={onChoose} style={({ hovered }) => ({ flexDirection: big ? 'column' : 'row', gap: big ? 2 : 12, paddingVertical: 11, minHeight: 60, backgroundColor: picked ? c.fill : hovered ? c.hover : undefined })}>
+      <Press row={row} picked={picked} said={said} w={w} onOpen={onOpen} onChoose={onChoose} style={({ hovered }) => ({ flexDirection: big ? 'column' : 'row', gap: big ? 2 : 12, paddingVertical: 11, minHeight: 60, backgroundColor: picked ? c.fill : hovered ? c.hover : undefined })}>
         {picked === null ? null : (
           <View style={{ width: PICK - 12, height: line, justifyContent: 'center' }}>
             <RingMark on={picked} />
@@ -167,6 +169,7 @@ export function ByDate(p: PhoneProps) {
                         key={row.task.id}
                         row={row}
                         picked={p.picks ? p.picks.has(row.task.id) : null}
+                        said={p.picks ? p.saidOf(row) : null}
                         on={on}
                         what={what}
                         note={[...noteOf(row, section.id, p), ...lineOf(p.detailOf?.(row))]}
@@ -224,7 +227,7 @@ function laneSays(row: ScheduleRow, { reading, today, w }: Pick<PhoneProps, 'rea
   return { end: w.day(to), under: [] };
 }
 
-const LaneRow = memo(function LaneRow({ row, detail, picked, scale, contract, reading, today, w, faces, wide, onOpen, onChoose }: { row: ScheduleRow; detail: string | null; picked: boolean | null; scale: DayScale; contract: number | null; reading: GanttReading; today: string; w: ScheduleWords; faces: Faces; wide: number; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
+const LaneRow = memo(function LaneRow({ row, detail, picked, said, scale, contract, reading, today, w, faces, wide, onOpen, onChoose }: { row: ScheduleRow; detail: string | null; picked: boolean | null; said: string; scale: DayScale; contract: number | null; reading: GanttReading; today: string; w: ScheduleWords; faces: Faces; wide: number; onOpen: (id: string) => void; onChoose: PhoneProps['onChoose'] }) {
   const { c, locale, scale: k } = useLook();
   const big = k >= BIG;
   const { end, under } = laneSays(row, { reading, today, w });
@@ -233,7 +236,7 @@ const LaneRow = memo(function LaneRow({ row, detail, picked, scale, contract, re
   const name = nameIn(faces, row.task.name, 'note', '500', wide - (picked === null ? 0 : PICK) - (end ? faces.wide(end, 'note', '400') + 14 : 0), big ? Infinity : 2);
   return (
     <View role="listitem" style={web({ contentVisibility: 'auto', containIntrinsicSize: 'auto 62px' })}>
-      <Press row={row} picked={picked} w={w} onOpen={onOpen} onChoose={onChoose} style={{ paddingTop: 12, backgroundColor: picked ? c.fill : undefined }}>
+      <Press row={row} picked={picked} said={said} w={w} onOpen={onOpen} onChoose={onChoose} style={{ paddingTop: 12, backgroundColor: picked ? c.fill : undefined }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
           {picked === null ? null : (
             <View style={{ width: PICK - 12, height: 20, justifyContent: 'center' }}>
@@ -327,7 +330,7 @@ export function ByPhase(p: PhoneProps & { every: readonly ScheduleRow[]; contrac
               {under.length ? (
                 <View role="list" aria-label={phase ? undefined : w.byPhase} style={{ paddingBottom: 14 }}>
                   {under.map((row) => (
-                    <LaneRow key={row.task.id} row={row} detail={p.detailOf?.(row) ?? null} picked={p.picks ? p.picks.has(row.task.id) : null} scale={scale} contract={due} reading={reading} today={today} w={w} faces={faces} wide={wide} onOpen={p.onOpen} onChoose={p.onChoose} />
+                    <LaneRow key={row.task.id} row={row} detail={p.detailOf?.(row) ?? null} picked={p.picks ? p.picks.has(row.task.id) : null} said={p.saidOf(row)} scale={scale} contract={due} reading={reading} today={today} w={w} faces={faces} wide={wide} onOpen={p.onOpen} onChoose={p.onChoose} />
                   ))}
                 </View>
               ) : null}

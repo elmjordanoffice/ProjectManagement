@@ -8,7 +8,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { closurePaperWords, formatNumber, interpolate, isolateName, messages, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
-import { Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { BackTo, Brief, Go, Loading, NotLoaded, NotSaved, NotShared, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
 import type { MenuWay } from '../../kit/parts/contract';
@@ -17,15 +17,16 @@ import { useArchiveItems } from '../../archive/data';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { errorCode } from '../../lib/trpc';
-import { ApproveGo } from '../../links/ApproveGo';
-import { copied, type Made } from '../../links/giving';
+import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
+import { copied } from '../../links/giving';
 import { InLanguage } from '../../links/InLanguage';
+import { stillOpens, type Made } from '../../links/made';
 import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
 import { REPORTS_PAGE } from '../../reports/page/hrefs';
 import { useSession } from '../../state/session';
 import { DotsThreeIcon } from '../../ui/icons';
 import { lostOf } from '../../ui/untilHere';
-import { useClosureList, usePack, usePackOffers, type ManagerPack, type SharedPack } from '../data';
+import { useClosureList, usePack, usePackLinks, usePackOffers, type ManagerPack, type SharedPack } from '../data';
 import { ItemChanged, usePackRefusal } from '../refusals';
 import { Answering, type Choice } from './Answering';
 import { lineName, spotOf, useDraftNotes, useInOrOut, useToSettle, type ToSettle } from './DraftNotes';
@@ -54,7 +55,7 @@ export function PackPage({ id }: { id: string }) {
           <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
         </Paper>
       );
-    return <Brief name={name} top={errorCode(read.error) === 'notFound' ? <NotHere back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+    return <Brief name={name} back={<BackTo {...back} />} top={errorCode(read.error) === 'notFound' ? <NotHere back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
   }
   const languages = pack.documents.map((d) => d.language as Locale);
   const language = languages.find((l) => l === (chosen ?? locale)) ?? languages[0]!;
@@ -198,11 +199,14 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
   const inOrOut = useInOrOut(steps);
   const [open, setOpen] = useState<Open | null>(null);
   const [made, setMade] = useState<Made | null>(null);
-  // Only what was taken as it stands now counts: a reopened pack starts again.
+  const links = usePackLinks(pack.id, !!made).data?.links;
+  // Only a file taken as it stands now counts: a reopened pack starts again.
   const [taken, setTaken] = useState<number | null>(null);
   const parties = useArchiveItems().data?.parties ?? [];
   const edits = pack.actions.edit;
   const draft = pack.state === 'draft';
+  // Opening the pack again stops its links, so approving it anew starts with none.
+  if (made && (draft || !stillOpens(made, links))) setMade(null);
   const offers = usePackOffers(pack.id, edits);
   const settling = useToSettle(pack, language);
   const shut = () => setOpen(null);
@@ -222,16 +226,18 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
   const link = async (days = 30): Promise<boolean> => {
     if (made && open?.is !== 'links') return copyIt(made.url);
     try {
-      const { url, expiresOn } = await steps.link.mutateAsync(days);
-      setMade({ url, until: slipDay({ locale, today: pack.today }, expiresOn) });
-      setTaken(pack.version);
-      return await copyIt(url);
+      // Asked for and promised to the clipboard in one press: a browser won't copy once the answer is here.
+      const coming = steps.link.mutateAsync(days);
+      const ok = await copyIt(coming.then((link) => link.url));
+      const { linkId, url, expiresOn } = await coming;
+      setMade({ id: linkId, url, until: slipDay({ locale, today: pack.today }, expiresOn) });
+      return ok;
     } catch {
       // The step says itself why it failed.
       return true;
     }
   };
-  async function copyIt(url: string): Promise<boolean> {
+  async function copyIt(url: string | Promise<string>): Promise<boolean> {
     const ok = await copied(url);
     if (ok) tell(words.give.copied);
     return ok;
@@ -276,7 +282,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
             : []),
           ...(empty && pack.actions.approve ? [{ words: words.go.approve, onPress: approve }] : []),
           ...(draft || pack.state === 'cancelled' ? [] : [{ words: words.menu.links, onPress: () => setOpen({ is: 'links' }) }]),
-          ...(pack.actions.reopen ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(words.told.reopened) }) }] : []),
+          ...(pack.actions.reopen ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: ({ composed }) => tell(composed ? words.told.reopened : words.told.reopenedAsItWas) }) }] : []),
         ],
         pack.actions.cancel ? [{ words: words.menu.cancel, onPress: () => setOpen({ is: 'cancel' }) }] : [],
       ]}
@@ -310,7 +316,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
               manager={manager}
               leads={projectRole === 'manager'}
               made={made}
-              taken={taken === pack.version}
+              taken={!!made || taken === pack.version}
               onLink={link}
               onDownload={() => setOpen({ is: 'download' })}
               onLinks={() => setOpen({ is: 'links' })}
@@ -346,7 +352,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
       {open?.is === 'entries' ? <EntriesPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'by' ? <ByPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'download' ? <DownloadPanel pack={pack} language={language} onClose={shut} onTaken={() => setTaken(pack.version)} /> : null}
-      {open?.is === 'links' ? <LinksPanel pack={pack} steps={steps} made={made} onLink={link} onClose={shut} /> : null}
+      {open?.is === 'links' ? <LinksPanel pack={pack} steps={steps} made={made} onLink={link} onStopped={(id) => setMade((was) => (was?.id === id ? null : was))} onClose={shut} /> : null}
       {open?.is === 'record' ? <RecordPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'cancel' ? <CancelPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'signed' ? <SignedPanel id={pack.id} name={name} parties={parties} onDone={() => void steps.refresh().then(shut)} onClose={shut} /> : null}
@@ -378,12 +384,13 @@ function ReturnedFor({ number }: { number: number }) {
   );
 }
 
-/** At the head of a draft's column: whose the notes are. */
+/** At the head of a draft's column: what approving does, and whose the notes are. */
 function Beside({ pack, failed }: { pack: ManagerPack; failed: unknown }) {
   const { locale } = useLook();
   const refused = usePackRefusal(pack.party);
   return (
-    <View>
+    <View style={{ gap: 8 }}>
+      {pack.actions.approve ? <SendsNothing /> : null}
       <Words as="note" tone="mute">
         {interpolate(closurePaperWords(locale).note.yours, { party: isolateName(locale, pack.party) })}
       </Words>
