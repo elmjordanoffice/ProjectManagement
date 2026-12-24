@@ -95,7 +95,7 @@ test('F17: over six working days of moves, Flow over time draws, Item age lists 
   await expect(age.getByText(USERS.layla.name)).toHaveCount(0);
   await expectAccessible(page);
 
-  await page.goto('/report/health');
+  await page.goto('/report/health?ring=schedule');
   await expect(page.getByTestId('health-releases')).toContainText('Too early for a likely date');
   await page.context().close();
 });

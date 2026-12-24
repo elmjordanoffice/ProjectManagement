@@ -1,18 +1,26 @@
 import type { HealthActs, HealthSeen } from '@/health/contract';
-import { HealthView, type HealthViewProps } from '@/health/HealthView';
+import { AreaView, type AreaViewProps } from '@/health/AreaView';
+import { areasOf, healthAt } from '@/health/compose';
+import { HealthView } from '@/health/HealthView';
 import { HealthWaiting } from '@/health/HealthWaiting';
 import { budgetOf, CHANCES, empty, loadOf, PACE, PAST, RECORDS, RELEASES, seenOf, SPRINT_FORECAST, SPRINTS, TOO_EARLY } from '@/health/test/portal';
-import type { RingRecords } from '@almodeer/domain';
+import type { RingDomain, RingRecords } from '@almodeer/domain';
+import { useLook } from '@/kit';
 import type { Stories } from '../story';
 import { manager, whole } from './frame';
 
-/** Project health in each of its states: each area open, and the finish at each point of a project's life. */
+/** Project health in each of its states, the page behind each area, and the finish at each point of a project's life. */
 
 const facts = manager(() => ({ here: { space: 'report', page: 'health' } }));
 const page = (behind: React.ReactNode) => whole({ facts, behind });
 const ACTS: HealthActs = { task: () => {}, retry: () => {} };
-const show = (seen: HealthSeen, opens?: HealthViewProps['opens']) => page(<HealthView seen={seen} acts={ACTS} opens={opens} />);
-const area = (domain: NonNullable<NonNullable<HealthViewProps['opens']>['area']>, records?: Partial<RingRecords>, more?: Parameters<typeof seenOf>[1]) => show(seenOf(records, more), { area: domain });
+const show = (seen: HealthSeen) => page(<HealthView seen={seen} acts={ACTS} />);
+function Behind({ seen, domain, opens }: { seen: HealthSeen; domain: RingDomain; opens?: AreaViewProps['opens'] }) {
+  const { locale } = useLook();
+  return <AreaView seen={seen} acts={ACTS} opens={opens} area={areasOf(healthAt(locale, seen), seen.rings).find((one) => one.domain === domain)!} />;
+}
+const behind = (seen: HealthSeen, domain: RingDomain = 'schedule', opens?: AreaViewProps['opens']) => page(<Behind {...{ seen, domain, opens }} />);
+const area = (domain: RingDomain, records?: Partial<RingRecords>, more?: Parameters<typeof seenOf>[1]) => behind(seenOf(records, more), domain);
 
 /** Every area as good as it can be. */
 const FINE: Partial<RingRecords> = {
@@ -32,9 +40,15 @@ const LONG = 'The hospital information system’s test environments, with their 
 const many = Array.from({ length: 14 }, (_, i) => ({ id: `a${i}`, title: i % 3 ? `Assumption ${i + 1}` : `${LONG}, part ${i + 1}`, open: true, verifyBy: i > 10 ? null : `2027-02-${String(10 + i).padStart(2, '0')}` }));
 
 const stories: Stories = {
-  schedule: show(seenOf()),
-  list: show(seenOf(), { list: true }),
-  method: show(seenOf(), { method: true }),
+  health: show(seenOf()),
+  one: show(seenOf({ ...FINE, assumptions: RECORDS.assumptions }, { forecast: inTime, budget: budgetOf({ spentMinor: 36_000_000n }), load: null })),
+  fine: show(seenOf(FINE, { forecast: { ...inTime, chances: CHANCES }, outside: PAST, budget: budgetOf({ spentMinor: 36_000_000n }), load: null })),
+  empty: show(empty()),
+  closing: show(seenOf({ assumptions: [], risks: RECORDS.risks!.map((one) => ({ ...one, hasResponse: true })) }, { running: false, forecast: finished })),
+  archived: show(seenOf({}, { running: false, archived: true })),
+  schedule: area('schedule'),
+  list: behind(seenOf(), 'schedule', { list: true }),
+  method: behind(seenOf(), 'schedule', { method: true }),
   stakeholders: area('stakeholders'),
   risk: area('risk'),
   finance: area('finance'),
@@ -48,19 +62,18 @@ const stories: Stories = {
   scope: area('scope'),
   governance: area('governance'),
   'governance-late': area('governance', { decisions: [{ id: 'd2', question: 'Who approves the content of the results page', status: 'open', decideBy: '2027-03-01', raisedOn: '2027-02-17', addressedTo: 'Omar Saleh' }], requests: [{ id: 'q1', title: 'Add a page for family members', status: 'drafted', assessBy: null }] }),
-  fine: show(seenOf(FINE, { forecast: { ...inTime, chances: CHANCES }, outside: PAST, budget: budgetOf({ spentMinor: 36_000_000n }), load: null })),
-  'fine-finance': show(seenOf(FINE, { forecast: inTime, budget: budgetOf({ spentMinor: 36_000_000n }), load: null }), { area: 'finance' }),
-  chances: show(seenOf({}, { forecast: { ...PACE, chances: CHANCES }, outside: PAST })),
-  'chances-method': show(seenOf({}, { forecast: { ...PACE, chances: CHANCES }, outside: PAST }), { method: true }),
-  early: show(seenOf({ budget: null, lines: [] }, { forecast: TOO_EARLY, outside: null, budget: null })),
-  empty: show(empty()),
-  delivered: show(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key).map((one) => ({ ...one, delivered: { on: '2027-03-05', daysAfter: 0 } })) }, { forecast: { ...PACE, delivered: { on: '2027-03-05', daysAfter: 0 } } }), { area: 'schedule' }),
-  finished: show(seenOf({ ...FINE, contractDates: RECORDS.contractDates.map((one) => ({ ...one, met: true, done: true })) }, { running: false, forecast: finished, load: null }), { area: 'schedule' }),
-  closing: show(seenOf({ assumptions: [], risks: RECORDS.risks!.map((one) => ({ ...one, hasResponse: true })) }, { running: false, forecast: finished }), { area: 'risk' }),
-  archived: show(seenOf({}, { running: false, archived: true })),
-  sprints: show(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key) }, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: RELEASES })),
-  'sprints-untied': show(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key) }, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: [] })),
-  'sprints-governance': show(seenOf({}, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: RELEASES }), { area: 'governance' }),
+  'fine-schedule': behind(seenOf(FINE, { forecast: { ...inTime, chances: CHANCES }, outside: PAST, load: null })),
+  'fine-finance': behind(seenOf(FINE, { forecast: inTime, budget: budgetOf({ spentMinor: 36_000_000n }), load: null }), 'finance'),
+  chances: behind(seenOf({}, { forecast: { ...PACE, chances: CHANCES }, outside: PAST })),
+  'chances-method': behind(seenOf({}, { forecast: { ...PACE, chances: CHANCES }, outside: PAST }), 'schedule', { method: true }),
+  early: behind(seenOf({ budget: null, lines: [] }, { forecast: TOO_EARLY, outside: null, budget: null })),
+  'empty-schedule': behind(empty()),
+  delivered: behind(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key).map((one) => ({ ...one, delivered: { on: '2027-03-05', daysAfter: 0 } })) }, { forecast: { ...PACE, delivered: { on: '2027-03-05', daysAfter: 0 } } })),
+  finished: behind(seenOf({ ...FINE, contractDates: RECORDS.contractDates.map((one) => ({ ...one, met: true, done: true })) }, { running: false, forecast: finished, load: null })),
+  'closing-risk': behind(seenOf({ assumptions: [], risks: RECORDS.risks!.map((one) => ({ ...one, hasResponse: true })) }, { running: false, forecast: finished }), 'risk'),
+  sprints: behind(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key) }, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: RELEASES })),
+  'sprints-untied': behind(seenOf({ contractDates: RECORDS.contractDates.filter((one) => one.key) }, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: [] })),
+  'sprints-governance': behind(seenOf({}, { agile: SPRINTS, forecast: SPRINT_FORECAST, releases: RELEASES }), 'governance'),
   many: area('risk', { assumptions: many }),
   loading: page(<HealthWaiting failed={null} onRetry={() => {}} />),
   failed: page(<HealthWaiting failed={new Error('no answer')} onRetry={() => {}} />),

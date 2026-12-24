@@ -19,9 +19,7 @@ import {
   healthCheckSaid,
   healthPageWords,
   healthRow,
-  healthTally,
   healthTallySaid,
-  healthWhy,
   outsideLine,
   outsideCard,
   releaseChancesLine,
@@ -61,10 +59,8 @@ export const healthAt = (locale: Locale, seen: HealthSeen): HealthAt => ({ local
 export interface Area {
   domain: RingDomainWord;
   name: string;
-  /** Its checks, the worst first, each as a stone. */
+  /** Its checks, the worst first. */
   checks: readonly HealthCheck[];
-  stones: readonly StoneState[];
-  why: SlipBit[];
   /** Its stones as they are heard. */
   said: string;
   /** The check its reason comes from; null while nothing in it needs attention. */
@@ -74,21 +70,27 @@ export interface Area {
   feed: HealthRing['feed'];
 }
 
-const tallyOf = (checks: readonly HealthCheck[]) => STATES.map((state) => ({ state, n: checks.filter((check) => check.state === state).length })).filter(({ n }) => n > 0);
+export const tallyOf = (checks: readonly HealthCheck[]) => STATES.map((state) => ({ state, n: checks.filter((check) => check.state === state).length })).filter(({ n }) => n > 0);
 
 export function areasOf(at: HealthAt, rings: readonly HealthRing[]): Area[] {
   return areasWorstFirst(rings).map((ring) => {
     const [checks, lead, little] = [checksWorstFirst(ring.checks), leadCheck(ring), ring.tooLittleData];
-    const why = healthWhy(at, lead, little);
-    return { domain: ring.domain, name: ringTitle(at.locale, ring.domain), checks, stones: checks.map(({ state }) => STONE[state]), why, said: healthTallySaid(at.locale, tallyOf(checks)), lead, little, feed: ring.feed };
+    return { domain: ring.domain, name: ringTitle(at.locale, ring.domain), checks, said: healthTallySaid(at.locale, tallyOf(checks)), lead, little, feed: ring.feed };
   });
 }
 
-/** The one that is open before anybody chooses: the worst, or Schedule while none needs attention, since the finish stands under it. */
-export const firstOpen = (areas: readonly Area[]): Area => (areas[0]!.lead ? areas[0]! : areas.find(({ domain }) => domain === 'schedule')!);
-
-/** What the stones mean, each with how many there are of it over every area. */
-export const keyOf = (locale: Locale, rings: readonly HealthRing[]): { state: StoneState; words: string }[] => tallyOf(rings.flatMap(({ checks }) => checks)).map(({ state, n }) => ({ state: STONE[state], words: healthTally(locale, state, n) }));
+/**
+ * Which areas come first: the worst, with the next after it, and then the others in their order. While none needs attention
+ * and too little is recorded to judge the project, the first is where recording starts.
+ */
+export function standsFirst(at: HealthAt, areas: readonly Area[], seen: Pick<HealthSeen, 'running' | 'archived'>): { lead: Area | null; next: Area | null; others: readonly Area[] } {
+  const troubled = areas.filter(({ lead }) => lead);
+  const little = areas.filter((area) => area.little && askOf(at, area, seen));
+  // Its dates come first of what isn't recorded: the finish and the late work are read from them.
+  const lead = troubled[0] ?? (little.length * 2 > areas.length ? (little.find(({ domain }) => domain === 'schedule') ?? little[0]!) : null);
+  const next = troubled[1] ?? null;
+  return { lead, next, others: areas.filter((area) => area !== lead && area !== next) };
+}
 
 /** How many areas need attention, and how many have anything to judge by. */
 export const countAreas = (rings: readonly HealthRing[]) => ({ of: rings.length, troubled: rings.filter((ring) => ring.attention > 0).length, judged: rings.filter((ring) => !ring.tooLittleData).length });

@@ -82,10 +82,11 @@ test.beforeAll(async ({ browser }) => {
 test.describe('accessibility of the new screens', () => {
   test.use({ reducedMotion: 'reduce' });
   /** Each new screen, and what shows once its figures have arrived. */
-  const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string | RegExp; ready: string; phone?: boolean }[] = [
+  const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string | RegExp; ready?: string; phone?: boolean }[] = [
     { who: 'layla', path: '/report', title: (m) => m.nav.spaces.report, ready: 'rings-title' },
-    // Its large thing counts the areas that need attention, so the page is known by its window title and by its open area.
-    { who: 'layla', path: '/report/health', title: () => /areas|مجالات|مجالان|مجال /, ready: 'health-schedule' },
+    // Its head counts the areas that need attention, and an area's own page says what is wrong in it.
+    { who: 'layla', path: '/report/health', title: () => /areas|مجالات|مجالان|مجال / },
+    { who: 'layla', path: '/report/health?ring=schedule', title: () => /contract dates|مواعيد/, ready: 'health-finish' },
     { who: 'layla', path: '/report/sponsor', title: (m) => m.sponsor.report.pages.sponsorView, ready: 'sponsor-needs' },
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: 'sponsor-needs', phone: true },
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: 'sponsor-needs' },
@@ -103,7 +104,7 @@ test.describe('accessibility of the new screens', () => {
           await presetLook(page, locale, appearance);
           await signInAs(page, USERS[s.who].email, s.path);
           await expect(heading(page, s.title(m))).toBeVisible();
-          await expect(page.getByTestId(s.ready).first()).toBeVisible();
+          if (s.ready) await expect(page.getByTestId(s.ready).first()).toBeVisible();
           await expectAccessible(page);
         });
       }
@@ -328,13 +329,18 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await layla.goto('/report/health');
   await expectPage(layla, 'Project health');
   await expect(layla.getByRole('heading', { level: 1 })).toHaveText(/^\d\s+of\s+7\s+areas\s+need\s+attention$/);
-  // The worst area is open. Our contract duties have data from journey J1, and none is late; dependencies still have none.
-  const areas = layla.getByRole('group', { name: 'The seven areas' });
-  await expect(areas.getByRole('button')).toHaveCount(7);
-  await expect(areas.getByRole('button').first()).toHaveAccessibleName(/^Schedule \d missed or over, .+ 99\s+days late at the pace so far$/);
-  await expect(areas.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
-  const schedule = layla.getByTestId('health-schedule');
-  await expect(schedule.getByRole('heading', { name: 'Six contract dates land late' })).toBeVisible();
+  // The worst area leads, with the one thing that helps it. Each of the others says its one reason, and all seven open.
+  const areas = ['Schedule', 'Stakeholders', 'Risk', 'Finance', 'Scope', 'Resources', 'Governance'];
+  for (const area of areas) await expect(layla.getByRole('link', { name: `Open ${area}`, exact: true })).toBeVisible();
+  await expect(layla.getByRole('heading', { level: 2 }).nth(1)).toHaveText(/^99\s*days late at the pace so far$/);
+  await expect(layla.getByRole('link', { name: /^See what moves the dates/ })).toHaveAttribute('href', /\/plan$/);
+  await expect(layla.getByRole('main')).toContainText(/308,654\s*over the budget/);
+  await expect(layla.getByRole('heading', { name: 'Decisions and changes are in order' }).or(layla.getByText('Decisions and changes are in order'))).toBeVisible();
+  await expect(layla.getByText('No risk is confirmed yet')).toBeVisible();
+  // Our contract duties have data from journey J1, and none is late; dependencies still have none.
+  await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
+  await expect(heading(layla, 'Six contract dates land late')).toBeVisible();
+  const schedule = layla.getByRole('main');
   const checked = schedule.getByRole('list', { name: 'What was checked' });
   await expect(checked).toContainText('One contract date is missed');
   await expect(checked).toContainText(/Five\s+more\s+land\s+late\s+if\s+the\s+rest\s+goes\s+to\s+plan/);
@@ -365,25 +371,30 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await expect(layla.getByTestId('forecast-method')).toContainText('a pace of 0.73');
   await layla.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
 
-  // Each of the others says its reason before it is opened, and what is wrong in it once it is.
-  await areas.getByRole('button', { name: /^Finance / }).click();
+  // Each of the others opens on what is wrong in it, or on what is missing.
+  const openArea = async (area: string) => {
+    await layla.getByRole('link', { name: 'Back to Project health', exact: true }).click();
+    await layla.getByRole('link', { name: `Open ${area}`, exact: true }).click();
+  };
+  await openArea('Finance');
   await expect(layla.getByTestId('health-budget')).toContainText(/SAR\s+308,654\s+over/);
-  await expect(layla.getByTestId('health-finance').getByRole('link', { name: /^Open Budget/ })).toHaveAttribute('href', /\/plan\/budget$/);
-  await areas.getByRole('button', { name: /^Governance .+ Fine$/ }).click();
-  await expect(layla.getByTestId('health-governance').getByRole('heading', { name: 'Decisions and changes are in order' })).toBeVisible();
-  await areas.getByRole('button', { name: /^Risk .+ Too little recorded$/ }).click();
-  await expect(layla.getByTestId('health-risk').getByRole('link', { name: /^Open Risks and issues/ })).toBeVisible();
+  await expect(layla.getByRole('link', { name: /^Open Budget/ })).toHaveAttribute('href', /\/plan\/budget$/);
+  await openArea('Governance');
+  await expect(heading(layla, 'Decisions and changes are in order')).toBeVisible();
+  await openArea('Risk');
+  await expect(layla.getByRole('link', { name: /^Open Risks and issues/ })).toBeVisible();
 
   // On the empty project each says what is missing in words, and draws nothing.
   const empty = await open(browser, 'layla', '/report/health', { project: EMPTY_PROJECT.project });
   await expect(empty.getByRole('heading', { level: 1 })).toHaveText(/^Too\s+little\s+recorded\s+to\s+judge\s+yet$/);
+  await expect(empty.getByText('No risk is confirmed yet')).toBeVisible();
+  await expect(empty.getByRole('link', { name: /^Open the contract’s dates/ })).toHaveAttribute('href', /\/plan\/contract\?view=dates$/);
+  await empty.getByRole('link', { name: 'Open Schedule', exact: true }).click();
   await expect(empty.getByTestId('health-finish')).toContainText('Add the Schedule to see when the project will finish.');
   await expect(empty.getByTestId('health-finish')).not.toContainText(/lands\s+on|late/);
-  // The one thing drawn beside it counts the finished projects there are against the three that a comparison needs.
-  const drawing = empty.getByTestId('health-finish').locator('svg');
-  await expect(drawing).toHaveCount(1);
+  // Nothing is drawn of it. Beside it the finished projects there are stand against the three that a comparison needs.
+  await expect(empty.getByTestId('health-finish').locator('svg')).toHaveCount(0);
   await expect(empty.getByTestId('health-early').getByRole('img', { name: /^\d of 3$/ })).toBeVisible();
-  await expect(empty.getByRole('button', { name: /^Risk .+ Too little recorded$/ })).toBeVisible();
   const omarEmpty = await open(browser, 'omar', `/sponsor?project=${EMPTY_PROJECT.project}`, { phone: true });
   await expect(omarEmpty.getByTestId('status-sentence')).toHaveText('On track. The project has no Schedule yet, so no finish can be forecast.');
   await expect(omarEmpty.getByTestId('sponsor-milestones-title')).toHaveText('The Schedule has no milestones yet. Milestones show here once the project manager adds them.');

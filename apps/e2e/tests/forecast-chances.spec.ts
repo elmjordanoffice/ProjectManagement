@@ -28,13 +28,13 @@ test.beforeAll(() => {
 });
 
 test('F1: Project health works out step 3c\'s two dates and says it is too early for chances, with the stretches and the critical path\'s pace one press away', async ({ browser }) => {
-  const layla = await open(browser, 'layla', '/report/health');
-  await expectPage(layla, 'Project health');
+  const layla = await open(browser, 'layla', '/report/health?ring=schedule');
+  await expectPage(layla, 'Project health, Schedule');
   const finish = layla.getByTestId('health-finish');
   await expect(finish).toContainText(/to\s+8\s+December,\s+99\s+days\s+late/);
   await expect(finish).toContainText(/If the rest goes to plan\s*26\s+September,\s+26\s+days\s+late/);
   // The contract's own date stands where the forecast is drawn against it.
-  await expect(layla.getByTestId('health-schedule').getByRole('img', { name: /Go-\u2060?live: 31\s+Aug to 26\s+Sep, 26\s+days late/ })).toBeVisible();
+  await expect(layla.getByRole('img', { name: /Go-\u2060?live: 31\s+Aug to 26\s+Sep, 26\s+days late/ })).toBeVisible();
   const early = layla.getByTestId('health-early');
   await expect(early).toContainText(/Needs\s+8\s+stretches\s+of\s+four\s+weeks;\s+five\s+have\s+passed/);
 
@@ -90,7 +90,7 @@ test('F1: the task sheet shows Requirements workshops\' actual dates, kept from 
 });
 
 test('F1: in Arabic, the chances read right to left, with no violation', async ({ browser }) => {
-  const layla = await open(browser, 'layla', '/report/health', 'ar');
+  const layla = await open(browser, 'layla', '/report/health?ring=schedule', 'ar');
   await expect(layla.getByTestId('health-early')).toContainText(/يلزم\s+8\s+فترات\s+من\s+أربعة\s+أسابيع/);
   await expectAccessible(layla);
   await layla.context().close();

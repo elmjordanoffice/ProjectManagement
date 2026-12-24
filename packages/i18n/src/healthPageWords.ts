@@ -4,6 +4,7 @@
  * and which check come first is the domain's (`ringOrder.ts`).
  */
 import { amountPhrase, defaultColumnName, releaseNameOf, sprintName, type ReleaseForWords } from './agileWords';
+import { budgetAmounts, moneyUnit } from './budgetPageWords';
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
 import type { OutsideView } from './foresightWords';
@@ -12,7 +13,7 @@ import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { isolateName, joinList, personName } from './names';
 import type { RingDomainWord } from './reportingWords';
-import { landedLateness, slipDay, slipSum, slipText, type SlipBit, type SlipReader } from './slipWords';
+import { daysLate, landedLateness, slipDay, slipSum, slipText, type SlipBit, type SlipReader } from './slipWords';
 
 const messages = (locale: Locale) => (locale === 'ar' ? ar : en);
 export const healthPageWords = (locale: Locale): typeof en.healthPage => messages(locale).healthPage;
@@ -95,11 +96,9 @@ export const healthTally = (locale: Locale, state: Standing, n: number): string 
 /** An area's stones as they are heard, between its name and its reason. */
 export const healthTallySaid = (locale: Locale, tally: readonly { state: Standing; n: number }[]): string => tally.map(({ state, n }) => healthTally(locale, state, n)).join(locale === 'ar' ? '، ' : ', ');
 
-/** An area's one reason, in its narrow column; what is late or over in it is red. `little` is an area with nothing recorded to judge it by. */
-export function healthWhy(at: HealthAt, lead: HealthCheckSaid | null, little: boolean): SlipBit[] {
-  const w = healthPageWords(at.locale);
-  if (!lead) return [{ words: little ? w.little : w.fine }];
-  const c = w.checks;
+/** An area's one reason, short; what is late or over in it is red. */
+export function healthWhy(at: HealthAt, lead: HealthCheckSaid): SlipBit[] {
+  const { checks: c } = healthPageWords(at.locale);
   const [first] = lead.items;
   switch (lead.key) {
     case 'finish_after_contract':
@@ -120,6 +119,36 @@ export function healthWhy(at: HealthAt, lead: HealthCheckSaid | null, little: bo
   }
   const said = pluralise(at.locale, (c[lead.key] as { why: Plural }).why, lead.count);
   return [lead.state === 'late' ? { words: said, strong: true, late: true } : { words: said }];
+}
+
+/** An area's one reason where it is a number: the number in digits, what it counts, and what it rests on. */
+export interface HealthFigure {
+  figure: string;
+  /** The currency, where it is a sum. */
+  unit?: string;
+  words: string;
+  note?: string;
+  late: boolean;
+}
+
+/** The same reason as `healthWhy` gives, for a large figure; null where it is said in words alone, as one and two are in Arabic. */
+export function healthWhyFigure(at: HealthAt, lead: HealthCheckSaid | null): HealthFigure | null {
+  if (!lead) return null;
+  const { figure: w } = healthPageWords(at.locale);
+  const [first] = lead.items;
+  if (lead.key === 'forecast_over') {
+    const { currency, digits } = at.money;
+    // Without its small change, as every sentence of the page has it.
+    const over = first?.amountMinor ?? 0n;
+    return { figure: budgetAmounts(at.locale, digits, [])(over), unit: moneyUnit(at.locale, currency), words: w.over, note: w.costs, late: true };
+  }
+  if (lead.key === 'finish_after_contract' && first?.expected && first.date) {
+    const days = daysLate(first.date, first.expected);
+    return at.locale === 'ar' && days < 3 ? null : { figure: formatNumber(at.locale, days), words: pluralise(at.locale, w.days, days), note: w.pace, late: true };
+  }
+  const why = healthWhy(at, lead);
+  const [figure, said] = [/^\d+(?= )/.exec(slipText(why))?.[0], slipText(why)];
+  return figure ? { figure, words: said.slice(figure.length + 1), late: why.some(({ late }) => late) } : null;
 }
 
 const finishLate = (at: HealthAt, item: Item) => landedLateness(at.locale, item.expected!, { on: item.date! });

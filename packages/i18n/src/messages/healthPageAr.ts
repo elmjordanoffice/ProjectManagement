@@ -6,7 +6,11 @@ const plural = (p: Plural): Plural => p;
 /** The same words in Arabic. A count stands in words up to nine, in the gender of what it counts (`healthPageWords.ts`). */
 export const healthPageAr: typeof healthPageEn = {
   only: 'للمديرين فقط',
-  areas: 'المجالات السبعة',
+  others: 'بقية المجالات',
+  open: 'فتح {area}',
+  page: 'صحة المشروع، {area}',
+  figure: { days: plural({ one: 'يوم من التأخير', two: 'يومان من التأخير', few: 'أيام من التأخير', many: 'يومًا من التأخير', other: 'يوم من التأخير' }), pace: 'بالوتيرة الحالية', over: 'فوق الميزانية', costs: 'إذا استمرت التكاليف هكذا' },
+  tiles: { wrong: 'ما يحتاج إلى انتباه', dates: 'المواعيد المتفق عليها والمتوقعة', money: 'كلفة العمل', load: 'عمل أكثر من الأيام', ends: 'متى ينتهي المشروع' },
   yet: ' بعد',
   key: {
     late: plural({ one: 'فات أو زاد: 1', other: 'فات أو زاد: {count}' }),
@@ -14,8 +18,6 @@ export const healthPageAr: typeof healthPageEn = {
     fine: plural({ one: 'سليم: 1', other: 'سليم: {count}' }),
     no_data: plural({ one: 'بلا بيانات: 1', other: 'بلا بيانات: {count}' }),
   },
-  fine: 'سليم',
-  little: 'المسجّل لا يكفي للحكم',
   checked: 'ما الذي فُحص',
   inOrder: {
     governance: 'القرارات والتغييرات في وضع سليم',

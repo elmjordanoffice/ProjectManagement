@@ -9,7 +9,15 @@ const plural = (p: Plural): Plural => p;
  */
 export const healthPageEn = {
   only: 'Managers only',
-  areas: 'The seven areas',
+  /** The areas after the worst ones. */
+  others: 'The other areas',
+  /** The arrow of an area's tile, and the name of the page behind it. */
+  open: 'Open {area}',
+  page: 'Project health, {area}',
+  /** What a reason counts, after its number in large digits. */
+  figure: { days: plural({ one: 'day late', other: 'days late' }), pace: 'at the pace so far', over: 'over the budget', costs: 'if costs carry on' },
+  /** The tiles of an area's own page. */
+  tiles: { wrong: 'What needs attention', dates: 'Promised and likely dates', money: 'What the work cost', load: 'More work than days', ends: 'When the project ends' },
   yet: ' yet',
   /** What the stones mean, each with its count. */
   key: {
@@ -18,8 +26,6 @@ export const healthPageEn = {
     fine: plural({ one: '1 fine', other: '{count} fine' }),
     no_data: plural({ one: '1 no data', other: '{count} no data' }),
   },
-  fine: 'Fine',
-  little: 'Too little recorded',
   checked: 'What was checked',
   /** An area with nothing that needs attention. */
   inOrder: {
@@ -103,7 +109,7 @@ export const healthPageEn = {
       why: plural({ one: '1 contract date missed', other: '{count} contract dates missed' }),
       fine: 'No contract milestone is past its date',
       none: 'No date of the contract is on the Schedule{yet}',
-      ask: plural({ one: 'See what moves it', other: 'See what moves them' }),
+      ask: plural({ one: 'See what moves the date', other: 'See what moves the dates' }),
     },
     dates_expected_missed: {
       bad: plural({ one: 'One contract date lands late if the rest goes to plan', other: '{word} contract dates land late if the rest goes to plan' }),
@@ -112,7 +118,7 @@ export const healthPageEn = {
       why: plural({ one: '1 contract date lands late if the rest goes to plan', other: '{count} contract dates land late if the rest goes to plan' }),
       fine: 'Every date ahead is kept if the rest goes to plan',
       none: 'Nothing says{yet} which dates would land late',
-      ask: plural({ one: 'See what moves it', other: 'See what moves them' }),
+      ask: plural({ one: 'See what moves the date', other: 'See what moves the dates' }),
     },
     critical_at_risk: {
       bad: plural({ one: 'One task that decides the end is said to be at risk', other: '{word} tasks that decide the end are said to be at risk' }),
@@ -134,7 +140,7 @@ export const healthPageEn = {
       whySlow: 'Over five times as long as planned, at the pace so far',
       fine: 'At the pace so far, {name} lands on {date}, in time',
       fineFinish: 'At the pace so far, the project ends on {date}, in time',
-      ask: 'See what moves it',
+      ask: 'See what moves the date',
       none: {
         no_baseline: 'The pace isn’t measured{yet}, as no baseline is saved',
         too_early: 'It is too early to measure the pace',

@@ -1,0 +1,183 @@
+/**
+ * One area of Project health, behind its tile: what is wrong in it, in its own drawing or its own records, with the one
+ * thing that helps it most, and everything that was checked. Schedule's has when the project ends and how that is worked out.
+ */
+import { useState, type ReactNode } from 'react';
+import { healthDatesTitle, healthPageWords, interpolate, landsWords, partsWords, slipBasis, type HealthAt } from '@almodeer/i18n';
+import { Slips } from '../drawings';
+import { Act, DatedRow, Facts, GroupHeading, ListPanel, NotLoaded, PageHead, Row, Rows, Second, Tile, TileActs, TilePage, useLanding, useLook, useTilesInFrame, Words, type Press } from '../kit';
+import { BackTo } from '../kit/parts/BackTo';
+import { Checked } from './Checked';
+import { askOf, checkedOf, datesOf, healthAt, heldOver, isDated, linesOf, type Area, type HealthLine } from './compose';
+import type { HealthActs, HealthSeen } from './contract';
+import { Finish } from './Finish';
+import { Held } from './Held';
+import { Money } from './Money';
+import { HOME, type Opens } from './targets';
+import { titleOf, useOpens } from './words';
+
+/** The records shown before the rest are asked for. */
+const MOST = 6;
+
+export interface AreaViewProps {
+  seen: HealthSeen;
+  acts: HealthActs;
+  area: Area;
+  /** What stands open when the page comes. */
+  opens?: { list?: boolean; method?: boolean } | undefined;
+}
+
+export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
+  const { locale, m } = useLook();
+  const w = healthPageWords(locale);
+  const home = { words: m.sponsor.report.pages.health, href: HOME };
+  useTilesInFrame({ name: interpolate(w.page, { area: area.name }), back: home });
+  const at = healthAt(locale, seen);
+  const press = useOpens(acts);
+  const title = titleOf(at, seen, area);
+  const ask = askOf(at, area, seen);
+  const budget = area.domain === 'finance' && seen.budget && (seen.budget.forecast.spentMinor > 0n || seen.budget.forecast.earnedMinor > 0n) ? seen.budget : null;
+  // With nothing in the money to settle, the one thing left to do in it is to look.
+  const to = ask ? { words: ask.words, press: press(ask.opens) } : budget ? { words: w.checks.forecast_over.ask, press: { href: '/plan/budget' } } : null;
+  const act = to ? (
+    <TileActs>
+      <Second {...to.press} said={`${to.words}: ${title}`}>
+        {to.words}
+      </Second>
+    </TileActs>
+  ) : null;
+  const wrong = wrongIn({ at, seen, area, acts, budget, press, list: !!opens?.list, words: w });
+  const [first, ...rest] = wrong;
+  const basis = datesOf(area).some(({ lands }) => lands) ? opening(slipBasis(locale, ['plan'])) : null;
+  return (
+    <TilePage head={<PageHead back={<BackTo {...home} />} title={title} line={[area.name, basis].filter(Boolean).join('. ')} />}>
+      {first ? (
+        <Tile size="lead" name={first.name}>
+          {first.shows}
+          {act}
+        </Tile>
+      ) : null}
+      <Tile size={first ? 'beside' : 'full'} name={w.checked}>
+        <Checked of={checkedOf(at, area, seen)} label={w.checked} />
+        {first ? null : act}
+      </Tile>
+      {rest.map(({ name, shows }) => (
+        <Tile key={name} size="full" name={name}>
+          {shows}
+        </Tile>
+      ))}
+      {area.domain === 'schedule' ? (
+        <>
+          <GroupHeading>{w.tiles.ends}</GroupHeading>
+          <Finish at={at} seen={seen} opens={opens} />
+        </>
+      ) : null}
+    </TilePage>
+  );
+}
+
+const opening = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
+interface Wrong {
+  name: string;
+  shows: ReactNode;
+}
+
+/** What is wrong, a tile each: the dates on one calendar, the cost beside what it is worth, the weeks somebody holds, and every other record. */
+function wrongIn({ at, seen, area, acts, budget, press, list, words: w }: { at: HealthAt; seen: HealthSeen; area: Area; acts: HealthActs; budget: HealthSeen['budget']; press: (opens: Opens) => Press; list: boolean; words: ReturnType<typeof healthPageWords> }): Wrong[] {
+  const { load } = seen;
+  const dates = datesOf(area);
+  const over = area.checks.some(({ key, state }) => key === 'over_capacity' && state === 'attention');
+  const held = over && load && load !== 'unread' ? heldOver(load) : [];
+  const lines = linesOf(at, area);
+  const others = dates.length ? w.dates.besides : w.tiles.wrong;
+  return [
+    dates.length ? { name: w.tiles.dates, shows: <Dates {...{ at, seen, acts, dates, list }} /> } : null,
+    budget ? { name: w.tiles.money, shows: <Money at={at} budget={budget} /> } : null,
+    over && load === 'unread' ? { name: w.tiles.load, shows: <NotLoaded error={null} onRetry={acts.retry} /> } : null,
+    held.length && load && load !== 'unread' ? { name: w.tiles.load, shows: <Held today={seen.today} load={load} people={held} /> } : null,
+    lines.length ? { name: others, shows: <Records lines={lines} today={seen.today} press={press} label={others} /> } : null,
+  ].filter((one) => one !== null);
+}
+
+/** The contract dates that land late, on one calendar, and the same as a list. */
+function Dates({ at, seen, acts, dates, list }: { at: HealthAt; seen: HealthSeen; acts: HealthActs; dates: ReturnType<typeof datesOf>; list: boolean }) {
+  const { locale } = useLook();
+  const [listed, setListed] = useState(list);
+  const say = landsWords(locale, seen.today);
+  const title = healthDatesTitle(at, dates.length);
+  return (
+    <>
+      <Slips today={seen.today} label={title} dates={dates} onList={() => setListed(true)} />
+      <Act small onPress={() => setListed(true)}>
+        {partsWords(locale).asList}
+      </Act>
+      <ListPanel
+        open={listed}
+        onClose={() => setListed(false)}
+        title={title}
+        note={opening(slipBasis(locale, ['plan']))}
+        groups={[
+          {
+            id: 'dates',
+            items: dates.map((day) => {
+              const stands = say.dateStands(day);
+              return {
+                id: day.id,
+                name: day.name,
+                note: day.lands ? say.fromTo(day.due, day.lands).said : undefined,
+                end: (
+                  <Words as="note" weight={stands.late ? '600' : undefined} tone={stands.late ? 'lateInk' : 'mute'}>
+                    {stands.words}
+                  </Words>
+                ),
+                open: { onPress: () => acts.task(day.id) },
+              };
+            }),
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+function Records({ lines, today, press, label }: { lines: readonly HealthLine[]; today: string; press: (opens: Opens) => Press; label: string }) {
+  const { locale } = useLook();
+  const [all, setAll] = useState(false);
+  const land = useLanding();
+  const shown = all ? lines : lines.slice(0, MOST);
+  const more = lines.length - shown.length;
+  const far = shown.some(({ on }) => !!on && on.slice(0, 4) !== today.slice(0, 4));
+  return (
+    <>
+      <Rows label={label}>
+        {shown.map((line) => {
+          const said = {
+            name: line.name,
+            note: line.notes.length > 1 ? <Facts of={line.notes} /> : line.notes[0],
+            end: line.late ? (
+              <Words as="note" weight="600" tone="lateInk">
+                {line.late}
+              </Words>
+            ) : undefined,
+            open: line.opens ? press(line.opens) : undefined,
+            landing: `record:${line.id}`,
+          };
+          return isDated(line) ? <DatedRow key={line.id} {...said} when={line.on ? { on: line.on } : null} today={today} two={far} /> : <Row key={line.id} {...said} plain />;
+        })}
+      </Rows>
+      {more ? (
+        <Act
+          small
+          onPress={() => {
+            setAll(true);
+            land(`record:${lines[MOST]!.id}`);
+          }}
+          said={`${partsWords(locale).more(more)}: ${label}`}
+        >
+          {partsWords(locale).more(more)}
+        </Act>
+      ) : null}
+    </>
+  );
+}

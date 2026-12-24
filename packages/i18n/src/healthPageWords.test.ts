@@ -13,6 +13,7 @@ import {
   healthTallySaid,
   healthTitle,
   healthWhy,
+  healthWhyFigure,
   overWeeks,
   releaseSoFar,
   releaseStands,
@@ -38,28 +39,23 @@ const over = check('forecast_over', 'late', [{ name: '', amountMinor: 30_865_400
 
 describe('an area’s one reason', () => {
   it('leads with what it comes to, in red where it is late or over', () => {
-    expect(said(healthWhy(at('en'), finish, false))).toBe('99 days late at the pace so far');
-    expect(red(healthWhy(at('en'), finish, false))).toBe('99 days late');
-    expect(said(healthWhy(at('ar'), finish, false))).toBe('متأخر 99 يومًا بالوتيرة الحالية');
-    expect(said(healthWhy(at('en'), over, false))).toBe('SAR 308,654 over if costs carry on');
-    expect(red(healthWhy(at('en'), over, false))).toBe('SAR 308,654 over');
+    expect(said(healthWhy(at('en'), finish))).toBe('99 days late at the pace so far');
+    expect(red(healthWhy(at('en'), finish))).toBe('99 days late');
+    expect(said(healthWhy(at('ar'), finish))).toBe('متأخر 99 يومًا بالوتيرة الحالية');
+    expect(said(healthWhy(at('en'), over))).toBe('SAR 308,654 over if costs carry on');
+    expect(red(healthWhy(at('en'), over))).toBe('SAR 308,654 over');
   });
 
   it('names the one party that has gone quiet, and counts several', () => {
     const quiet = check('parties_quiet', 'attention', [{ name: 'Qamar Health Cluster', date: '2027-02-17' }]);
-    expect(said(healthWhy(at('en'), quiet, false))).toBe('No word from Qamar Health Cluster since 17 February');
-    expect(said(healthWhy(at('en'), check('parties_quiet', 'attention', [{ name: 'A' }, { name: 'B' }]), false))).toBe('2 parties gone quiet');
-    expect(said(healthWhy(at('en', { running: false }), check('parties_quiet', 'attention', [{ name: 'Bayan Hosting', date: null }]), false))).toBe('No word from Bayan Hosting');
+    expect(said(healthWhy(at('en'), quiet))).toBe('No word from Qamar Health Cluster since 17 February');
+    expect(said(healthWhy(at('en'), check('parties_quiet', 'attention', [{ name: 'A' }, { name: 'B' }])))).toBe('2 parties gone quiet');
+    expect(said(healthWhy(at('en', { running: false }), check('parties_quiet', 'attention', [{ name: 'Bayan Hosting', date: null }])))).toBe('No word from Bayan Hosting');
   });
 
   it('is red as a whole where a count of dates has passed, and never for work that only needs attention', () => {
-    expect(red(healthWhy(at('en'), check('assumptions_unverified', 'late', [{ name: 'a', date: '2027-03-07' }, { name: 'b', date: '2027-02-28' }]), false))).toBe('2 assumptions past the date to check them');
-    expect(red(healthWhy(at('en'), check('over_capacity', 'attention', [], 2), false))).toBe('');
-  });
-
-  it('says that nothing is wrong, or that too little is recorded to know', () => {
-    expect(said(healthWhy(at('en'), null, false))).toBe('Fine');
-    expect(said(healthWhy(at('en'), null, true))).toBe('Too little recorded');
+    expect(red(healthWhy(at('en'), check('assumptions_unverified', 'late', [{ name: 'a', date: '2027-03-07' }, { name: 'b', date: '2027-02-28' }])))).toBe('2 assumptions past the date to check them');
+    expect(red(healthWhy(at('en'), check('over_capacity', 'attention', [], 2)))).toBe('');
   });
 });
 
@@ -106,9 +102,28 @@ describe('what was checked', () => {
           for (const [state, n] of [['fine', 0], ['no_data', 0], ['attention', 1], ['attention', 2], ['late', 3], ['late', 11]] as const) {
             const one = { name: 'Name', date: '2027-02-01', expected: '2027-05-01', amountMinor: 100n, lacks: ['owner' as const], number: 2, due: '2027-02-01', likely: '2027-03-01' };
             const of = check(key, state, Array.from({ length: n }, () => one), n);
-            const told = [slipText(healthCheckSaid(at(locale, { running }), of)), ...(n ? [slipText(healthWhy(at(locale, { running }), of, false)), healthAsk(locale, of), healthRow(at(locale), of, one).note ?? ''] : [])];
+            const told = [slipText(healthCheckSaid(at(locale, { running }), of)), ...(n ? [slipText(healthWhy(at(locale, { running }), of)), healthAsk(locale, of), healthRow(at(locale), of, one).note ?? ''] : [])];
             for (const words of told) expect(words, `${locale} ${key} ${state} ${n}`).not.toMatch(/[{}]|undefined|\s{2}/);
           }
+  });
+});
+
+describe('an area’s one reason as a large number', () => {
+  it('gives the number apart from what it counts and what it rests on', () => {
+    const late = check('finish_after_contract', 'late', [{ name: 'Go-live', date: '2027-08-31', expected: '2027-12-08' }]);
+    expect(healthWhyFigure(at('en'), late)).toEqual({ figure: '99', words: 'days late', note: 'at the pace so far', late: true });
+    expect(healthWhyFigure(at('ar'), late)).toEqual({ figure: '99', words: 'يومًا من التأخير', note: 'بالوتيرة الحالية', late: true });
+    const over = check('forecast_over', 'late', [{ name: 'Budget', amountMinor: 30_865_385n }]);
+    expect(healthWhyFigure(at('en'), over)).toEqual({ figure: '308,654', unit: 'SAR', words: 'over the budget', note: 'if costs carry on', late: true });
+    expect(healthWhyFigure(at('en'), check('no_criteria', 'attention', names('a', 'b', 'c', 'd', 'e')))).toEqual({ figure: '5', words: 'deliverables without acceptance criteria', late: false });
+  });
+
+  it('has none where the reason is said in words, as one and two are in Arabic', () => {
+    expect(healthWhyFigure(at('en'), null)).toBeNull();
+    expect(healthWhyFigure(at('en'), check('finish_after_contract', 'late', [{ name: 'Go-live' }]))).toBeNull();
+    expect(healthWhyFigure(at('en'), check('parties_quiet', 'attention', [{ name: 'Qamar Health Cluster', date: '2027-02-17' }]))).toBeNull();
+    expect(healthWhyFigure(at('ar'), check('decisions_late', 'late', names('a', 'b')))).toBeNull();
+    expect(healthWhyFigure(at('ar'), check('decisions_late', 'late', names('a', 'b', 'c')))?.figure).toBe('3');
   });
 });
 

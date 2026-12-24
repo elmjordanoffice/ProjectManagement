@@ -962,6 +962,8 @@ for (const locale of ['en', 'ar'] as const) {
       test('the forecast’s chances and past projects on Project health, and the chances on Report’s home', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/report/health');
         await expectPage(page, m.sponsor.report.pages.health);
+        await check(page);
+        await page.goto('/report/health?ring=schedule');
         await expect(page.getByTestId('health-early')).toBeVisible();
         await check(page);
         await page.goto('/report');

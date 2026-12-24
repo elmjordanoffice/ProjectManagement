@@ -119,8 +119,8 @@ test('F7: once both designs are done, project health counts Qamar among the part
   try {
     // The page counts the party under Stakeholders, and its row opens Not heard yet on it.
     await page.goto('/report/health');
-    await page.getByRole('group', { name: 'The seven areas' }).getByRole('button', { name: /^Stakeholders / }).click();
-    const stakeholders = page.getByTestId('health-stakeholders');
+    await page.getByRole('link', { name: 'Open Stakeholders', exact: true }).click();
+    const stakeholders = page.getByRole('list', { name: 'What needs attention' });
     await expect(stakeholders).toContainText(/Last\s+word\s+on\s+17\s+February/);
     await stakeholders.getByRole('link', { name: /Qamar Health Cluster/ }).first().click();
     await expect(page).toHaveURL(/\/run\/not-heard\?party=/);

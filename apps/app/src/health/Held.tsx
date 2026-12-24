@@ -27,7 +27,7 @@ export function Held({ today, load, people }: HeldProps) {
   const { weeks } = load;
   const most = weeks.length * WEEK;
   return (
-    <View testID="health-load" style={{ marginTop: 18, gap: 20, maxWidth: 640 }}>
+    <View testID="health-load" style={{ marginTop: 8, gap: 20, maxWidth: 640 }}>
       {stacked ? null : (
         <Beside first={null} close>
           <Weeks starts={weeks.map(({ start }) => start)} most={most} />

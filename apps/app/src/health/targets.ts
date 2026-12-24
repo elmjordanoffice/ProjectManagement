@@ -1,9 +1,13 @@
 import type { RingFeed } from '@almodeer/domain';
-import type { HealthCheckKey } from '@almodeer/i18n';
+import type { HealthCheckKey, RingDomainWord } from '@almodeer/i18n';
 import type { HealthItem } from './contract';
 
 /** What a press on this page leads to: a task beside it, or a page. */
 export type Opens = { task: string } | { href: string };
+
+/** Project health, and the page of one of its areas. */
+export const HOME = '/report/health';
+export const areaPage = (domain: RingDomainWord) => `${HOME}?ring=${domain}`;
 
 const WHAT_MOVES_THEM = '/plan';
 const RISKS = '/plan/risks';

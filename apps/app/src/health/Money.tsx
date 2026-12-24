@@ -19,7 +19,7 @@ export function Money({ at, budget: { forecast: f, money } }: { at: HealthAt; bu
     </View>
   );
   return (
-    <View testID="health-budget" style={{ marginTop: 18 }}>
+    <View testID="health-budget" style={{ marginTop: 8 }}>
       {figure(w.spent, spent)}
       <View style={{ marginVertical: 8 }}>
         <WorthBars

@@ -63,7 +63,7 @@ test('F12: the sprint, the releases and done per sprint read their answers, and 
 
   // Project health: each release against its milestone, and the done per sprint its date rests on.
   const layla = await open(browser, 'layla', '/report/health');
-  await layla.getByRole('group', { name: 'The seven areas' }).getByRole('button', { name: /^Schedule / }).click();
+  await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
   const releases = layla.getByRole('list', { name: 'Each release' }).getByRole('listitem');
   await expect(releases).toHaveCount(2);
   await expect(releases.nth(0)).toContainText(/22\s+April,\s+in\s+time/);

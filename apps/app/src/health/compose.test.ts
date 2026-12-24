@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { slipText, type SlipBit } from '@almodeer/i18n';
-import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, firstOpen, healthAt, heldOver, isDated, keyOf, linesOf, methodOf, releasesOf, viewsOf } from './compose';
+import { areasOf, askOf, checkedOf, countAreas, datesOf, finishOf, healthAt, heldOver, isDated, linesOf, methodOf, releasesOf, standsFirst, viewsOf } from './compose';
 import type { HealthSeen } from './contract';
 import { budgetOf, CHANCES, empty, LOAD, OUTSIDE, PACE, PAST, RECORDS, seenOf, SPRINT_FORECAST, SPRINTS, RELEASES, TOO_EARLY } from './test/portal';
 
@@ -13,30 +13,37 @@ const area = (seen: HealthSeen, domain: string) => areasOf(at(seen), seen.rings)
 describe('the seven areas', () => {
   const seen = seenOf();
 
-  it('stand the worst first, each with its checks as stones and its one reason', () => {
+  it('stand the worst first, each with its checks and the one its reason comes from', () => {
     const areas = areasOf(at(seen), seen.rings);
     expect(areas).toHaveLength(7);
     expect(areas[0]).toMatchObject({ domain: 'schedule', name: 'Schedule' });
-    expect(areas.map(({ stones }) => stones[0])).toEqual([...areas.map(({ stones }) => stones[0]!)].sort((a, b) => ['late', 'risk', 'done', 'none'].indexOf(a) - ['late', 'risk', 'done', 'none'].indexOf(b)));
-    expect(said(areas[0]!.why)).toBe('99 days late at the pace so far');
+    const order = ['late', 'attention', 'fine', 'no_data'];
+    expect(areas.map(({ checks }) => checks[0]!.state)).toEqual([...areas.map(({ checks }) => checks[0]!.state)].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+    expect(areas[0]!.lead?.key).toBe('finish_after_contract');
     expect(areas.at(-1)).toMatchObject({ domain: 'governance', lead: null });
   });
 
-  it('are counted by those that need attention, and their stones by what each means', () => {
+  it('are counted by those that need attention', () => {
     const { of, troubled, judged } = countAreas(seen.rings);
     expect([of, troubled, judged]).toEqual([7, 6, 7]);
-    const stones = areasOf(at(seen), seen.rings).flatMap((one) => one.stones);
-    expect(keyOf('en', seen.rings).map(({ state, words }) => [state, words])).toEqual(
-      (['late', 'risk', 'done', 'none'] as const).map((state) => [state, expect.stringMatching(new RegExp(`^${stones.filter((stone) => stone === state).length} `))]),
-    );
   });
 
-  it('open at the worst, or at Schedule while none needs attention', () => {
+  it('stand with the two worst before the others, and with none of them first while none needs attention', () => {
+    const areas = areasOf(at(seen), seen.rings);
+    const { lead, next, others } = standsFirst(at(seen), areas, seen);
+    expect([lead, next, ...others]).toEqual(areas);
+    const judged = areas.map((one) => ({ ...one, lead: null, little: false }));
+    expect(standsFirst(at(seen), judged, seen)).toEqual({ lead: null, next: null, others: judged });
+    const one = areas.map((area, i) => ({ ...area, lead: i ? null : area.lead }));
+    expect(standsFirst(at(seen), one, seen)).toMatchObject({ lead: { domain: 'schedule' }, next: null });
+  });
+
+  it('start with what has to be recorded first where too little is, and ask nothing of a project that is over', () => {
     const none = empty();
-    expect(firstOpen(areasOf(at(seen), seen.rings)).domain).toBe('schedule');
-    expect(firstOpen(areasOf(at(none), none.rings)).domain).toBe('schedule');
-    const [, second] = areasOf(at(seen), seen.rings);
-    expect(firstOpen(areasOf(at(seen), seen.rings.filter(({ domain }) => domain !== 'schedule'))).domain).toBe(second!.domain);
+    const areas = areasOf(at(none), none.rings);
+    expect(standsFirst(at(none), areas, none)).toMatchObject({ lead: { domain: 'schedule' }, next: null });
+    expect(standsFirst(at(none), areas, { ...none, archived: true }).lead).toBeNull();
+    expect(standsFirst(at(none), areas, { ...none, running: false }).lead).toBeNull();
   });
 
   it('say nothing of an empty project but that too little is recorded', () => {
@@ -87,7 +94,7 @@ describe('what is wrong in an area', () => {
   it('is settled by one act: where the whole of it is settled, or its first record', () => {
     const seen = seenOf();
     const ask = (domain: string) => askOf(at(seen), area(seen, domain), seen);
-    expect(ask('schedule')).toEqual({ words: 'See what moves them', opens: { href: '/plan' } });
+    expect(ask('schedule')).toEqual({ words: 'See what moves the dates', opens: { href: '/plan' } });
     expect(ask('risk')).toEqual({ words: 'Check the first one', opens: { href: '/plan/risks?view=raid&entry=a1' } });
     expect(ask('resources')).toMatchObject({ opens: { href: '/run/tasks?view=workload' } });
     expect(ask('finance')).toEqual({ words: 'Open Budget', opens: { href: '/plan/budget' } });
@@ -104,7 +111,7 @@ describe('what is wrong in an area', () => {
     expect(askOf(at(archived), area(archived, 'risk'), archived)).toBeNull();
     const over = { ...empty(), running: false };
     expect(askOf(at(over), area(over, 'schedule'), over)).toBeNull();
-    expect(said(area(over, 'schedule').why)).toBe('Too little recorded');
+    expect(area(over, 'schedule').little).toBe(true);
     expect(checkedOf(at(over), area(over, 'schedule'), over).map(({ words }) => said(words)).join()).not.toContain('yet');
   });
 });

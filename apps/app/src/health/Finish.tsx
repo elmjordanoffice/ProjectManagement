@@ -2,90 +2,81 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { healthPageWords, formatNumber, interpolate, type HealthAt } from '@almodeer/i18n';
 import { Stones } from '../drawings';
-import { Act, Acts, DatedRow, Heading, Lines, Panel, Pile, Rows, useLook, Words } from '../kit';
-import { Two } from '../registers/Two';
+import { DatedRow, Heading, Lines, Panel, Rows, Second, Third, Tile, TileActs, useLook, Words } from '../kit';
 import { finishOf, methodOf, releasesOf, viewsOf, type ChancesMethod, type FinishMethod, type FinishPart, type ReleaseLine } from './compose';
 import type { HealthSeen } from './contract';
 import { Bits } from './Bits';
 
-/** When the project ends: how each date is worked out, and what else can be said of it, or how much is missing before it can. */
+/** When the project ends, a tile each: how each date is worked out, and what else can be said of it, or how much is missing before it can. */
 export function Finish({ at, seen, opens }: { at: HealthAt; seen: HealthSeen; opens?: { method?: boolean } | undefined }) {
   const { locale } = useLook();
   const w = healthPageWords(locale);
   const [open, setOpen] = useState(!!opens?.method);
   const [finish, method, releases, views] = [finishOf(at, seen), methodOf(at, seen), releasesOf(at, seen), viewsOf(at, seen)];
   const show = method.finish || method.chances ? () => setOpen(true) : null;
-  const beside = [
-    releases.length || (seen.forecast.agile && seen.running) ? <Releases key="releases" releases={releases} today={seen.today} /> : null,
-    views.chances ? (
-      <View key="chances" testID="health-chances">
-        <Heading>{w.chances.title}</Heading>
-        <View style={{ marginTop: 14, gap: 10 }}>
-          <Words>{views.chances.line}</Words>
-          <Stones of={views.chances.stones} />
-          {show ? (
-            <Act small onPress={show}>
-              {views.chances.show}
-            </Act>
-          ) : null}
-        </View>
-      </View>
-    ) : null,
-    views.past ? (
-      <View key="past" testID="health-outside">
-        <Heading>{w.early.past}</Heading>
-        <View style={{ marginTop: 14, gap: 6 }}>
-          <Words>{views.past.said}</Words>
-          <Words as="note" tone="mute">
-            {views.past.basis}
-          </Words>
-        </View>
-      </View>
-    ) : null,
-    views.early.length ? (
-      <View key="early" testID="health-early">
-        <Heading>{w.early.title}</Heading>
-        <View style={{ marginTop: 4 }}>
-          <Rows label={w.early.title}>
-            {views.early.map(({ key, name, said, have, need }) => (
-              <View key={key} style={{ paddingVertical: 12, gap: 4 }}>
-                <Words weight="600">{name}</Words>
-                <Words as="note" tone="mute">
-                  {said}
-                </Words>
-                <View style={{ marginTop: 6 }}>
-                  <Stones said={interpolate(w.early.said, { have: formatNumber(locale, have), need: formatNumber(locale, need) })} of={Array.from({ length: need }, (_, i) => (i < have ? 'done' : 'open'))} />
-                </View>
-              </View>
-            ))}
-          </Rows>
-        </View>
-      </View>
-    ) : null,
-  ].filter((part) => part !== null);
-  const worked = <Worked of={finish} rests={show && method.finish ? show : null} />;
   return (
-    <View testID="health-finish">
-      {beside.length ? (
-        <Two of={7}>
-          {worked}
-          <Pile>{beside}</Pile>
-        </Two>
-      ) : (
-        worked
-      )}
-      <Method open={open} onClose={() => setOpen(false)} {...method} />
-    </View>
+    <>
+      <Tile name={finish.title}>
+        <Worked of={finish} rests={show && method.finish ? show : null} />
+        <Method open={open} onClose={() => setOpen(false)} {...method} />
+      </Tile>
+      {releases.length || (seen.forecast.agile && seen.running) ? (
+        <Tile name={w.releases.title} open={{ href: '/plan/backlog?view=releases', words: w.releases.open }}>
+          <Releases releases={releases} today={seen.today} />
+        </Tile>
+      ) : null}
+      {views.chances ? (
+        <Tile name={w.chances.title}>
+          <View testID="health-chances" style={{ marginTop: 6, gap: 14 }}>
+            <Words>{views.chances.line}</Words>
+            <Stones of={views.chances.stones} />
+          </View>
+          {show ? (
+            <TileActs>
+              <Second onPress={show}>{views.chances.show}</Second>
+            </TileActs>
+          ) : null}
+        </Tile>
+      ) : null}
+      {views.past ? (
+        <Tile name={w.early.past}>
+          <View testID="health-outside" style={{ marginTop: 6, gap: 6 }}>
+            <Words>{views.past.said}</Words>
+            <Words as="note" tone="mute">
+              {views.past.basis}
+            </Words>
+          </View>
+        </Tile>
+      ) : null}
+      {views.early.length ? (
+        <Tile name={w.early.title}>
+          <View testID="health-early">
+            <Rows label={w.early.title}>
+              {views.early.map(({ key, name, said, have, need }) => (
+                <View key={key} style={{ paddingVertical: 12, gap: 4 }}>
+                  <Words weight="600">{name}</Words>
+                  <Words as="note" tone="mute">
+                    {said}
+                  </Words>
+                  <View style={{ marginTop: 6 }}>
+                    <Stones said={interpolate(w.early.said, { have: formatNumber(locale, have), need: formatNumber(locale, need) })} of={Array.from({ length: need }, (_, i) => (i < have ? 'done' : 'open'))} />
+                  </View>
+                </View>
+              ))}
+            </Rows>
+          </View>
+        </Tile>
+      ) : null}
+    </>
   );
 }
 
-function Worked({ of: { title, said, pace, plan, releases }, rests }: { of: FinishPart; rests: (() => void) | null }) {
+function Worked({ of: { said, pace, plan, releases }, rests }: { of: FinishPart; rests: (() => void) | null }) {
   const { locale } = useLook();
   const w = healthPageWords(locale).finish;
   return (
-    <View>
-      <Heading>{title}</Heading>
-      <View style={{ marginTop: 14, gap: 18, maxWidth: 640 }}>
+    <>
+      <View testID="health-finish" style={{ marginTop: 6, gap: 18, maxWidth: 640 }}>
         {said ? <Words>{said}</Words> : null}
         {pace ? (
           <Dated name={pace.name} sum={pace.sum}>
@@ -107,19 +98,11 @@ function Worked({ of: { title, said, pace, plan, releases }, rests }: { of: Fini
           </Dated>
         ) : null}
       </View>
-      <View style={{ marginTop: 10 }}>
-        <Acts>
-          {rests ? (
-            <Act small onPress={rests}>
-              {w.rests}
-            </Act>
-          ) : null}
-          <Act small href="/plan/schedule">
-            {w.open}
-          </Act>
-        </Acts>
-      </View>
-    </View>
+      <TileActs>
+        <Second href="/plan/schedule">{w.open}</Second>
+        {rests ? <Third onPress={rests}>{w.rests}</Third> : null}
+      </TileActs>
+    </>
   );
 }
 
@@ -149,21 +132,15 @@ function Releases({ releases, today }: { releases: readonly ReleaseLine[]; today
   const w = healthPageWords(locale).releases;
   return (
     <View testID="health-releases">
-      <Heading>{w.title}</Heading>
       {releases.length ? (
-        <View style={{ marginTop: 4 }}>
-          <Rows label={w.title}>
-            {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
-              <DatedRow key={id} when={{ on: due }} today={today} name={name} note={<Lines of={[<Bits key="stands" of={stands} />, ...soFar, chances]} />} open={{ href }} />
-            ))}
-          </Rows>
-        </View>
+        <Rows label={w.title}>
+          {releases.map(({ id, name, href, due, soFar, chances, stands }) => (
+            <DatedRow key={id} when={{ on: due }} today={today} name={name} note={<Lines of={[<Bits key="stands" of={stands} />, ...soFar, chances]} />} open={{ href }} />
+          ))}
+        </Rows>
       ) : (
-        <Words style={{ marginTop: 14, marginBottom: 6 }}>{w.none}</Words>
+        <Words style={{ marginTop: 6 }}>{w.none}</Words>
       )}
-      <Act small href="/plan/backlog?view=releases">
-        {w.open}
-      </Act>
     </View>
   );
 }
