@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { messages, type Locale, type Plural } from '@almodeer/i18n';
+import { messages, scheduleWords, type Locale, type Plural } from '@almodeer/i18n';
 import { darkTile, whole } from './helpers';
-import { exactly } from './plan-pages';
+import { exactly, show } from './plan-pages';
 
 /**
  * What a shot waits for is said in the app's own words, taken from the same place the page takes them: a picture is then
@@ -69,4 +69,36 @@ export async function notLoaded(part: Locator, ar: boolean): Promise<void> {
   const { common } = wordsOf(ar).m;
   await expect(part.getByRole('alert').filter({ hasText: common.errorTitle }).first()).toBeVisible({ timeout: 30_000 });
   await expect(part.getByRole('button', { name: common.retry, exact: true }).first()).toBeVisible();
+}
+
+/** The document that is late in every picture of the demo's Schedule. */
+export const SDD = 'Write the solution design document';
+
+export const phoneSized = (page: Page) => (page.viewportSize()?.width ?? 0) < 600;
+
+/** The Schedule has drawn its tasks: on the timeline, or by date on a phone. */
+export async function planReady(page: Page, ar: boolean) {
+  await whole(page, wordsOf(ar).m.nav.plan);
+  await expect(page.getByText(SDD).first()).toBeVisible();
+}
+
+/** Opens a task's panel over the Schedule: from its line on the timeline, or from its row by date on a phone. */
+export async function openTaskPanel(page: Page, ar: boolean, task: string): Promise<Locator> {
+  const w = scheduleWords(localeOf(ar), DAY);
+  await planReady(page, ar);
+  if (phoneSized(page)) {
+    await show(page, w.byDate);
+    await page.getByRole('main').getByRole('button', { name: new RegExp(exactly(task)) }).first().click();
+  } else {
+    await page.getByRole('list', { name: w.timeline }).getByRole('button', { name: new RegExp(`^${exactly(task)}\\. `) }).click();
+  }
+  return taskPanel(page, task);
+}
+
+/** A task's panel has said who has the task, when it lands and what waits on it. */
+export async function taskPanel(page: Page, task: string): Promise<Locator> {
+  const panel = page.getByRole('dialog', { name: new RegExp(`^${exactly(task)}$`) });
+  await expect(panel.getByRole('heading', { level: 3 }).first()).toBeVisible();
+  await expect(panel.getByTestId('loading')).toHaveCount(0);
+  return panel;
 }

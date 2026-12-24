@@ -270,10 +270,10 @@ test('a page or a save that failed says why, where the person is looking', async
   const arabic = await open(browser, 'layla', '/no/such/page', { locale: 'ar' });
   await expect(heading(arabic, 'هذه الصفحة غير موجودة')).toBeVisible();
   await expect(arabic.getByRole('main').getByRole('link', { name: 'العودة إلى «اليوم»' })).toBeVisible();
-  // After a page of theirs, it offers that one.
+  // After a page of theirs, it offers that one. The page is noted under its project, so the window has named the project first.
   await arabic.goto('/plan/schedule');
   // Its title says the page before it says the project, and a page is noted under its project.
-  await expect(arabic).toHaveTitle(/^الجدول الزمني · Qamar/);
+  await expect(arabic).toHaveTitle(/^الجدول الزمني · Qamar patient portal/);
   await arabic.goto('/plan/shedule');
   await expect(arabic.getByRole('list', { name: 'آخر ما فُتح' }).getByRole('link')).toHaveText(['الجدول الزمني']);
   await arabic.getByRole('main').getByRole('button', { name: 'البحث عنها' }).click();

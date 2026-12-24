@@ -1,18 +1,23 @@
-import { expect, request as requests, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, request as requests, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { whatIfPageWords } from '@almodeer/i18n';
 import { REVIEW_LONGER, whatIfScenarios, WHAT_IF_NAMES, type WhatIfKey } from '../fixtures/what-if';
 import { PORT } from '../server-env';
-import { confirmRegisters, DEMO, setUpContract, startRegisters, trpc, USERS } from './helpers';
+import { confirmRegisters, DEMO, setUpContract, startRegisters, trpc, USERS, whole } from './helpers';
 import { playedTo28March } from './forecastShots';
+import { exactly } from './plan-pages';
+import { anyCount, DAY, loads, localeOf, notLoaded, toTop, within, wordsOf } from './shot-page';
+import { failAnswer } from './shot-states';
 
 /**
  * The screenshot matrix's shots of What if (docs/foresight.md section 6), on the Qamar patient
  * portal on Wednesday 10 March 2027, with the contract and the dependency log confirmed as journey F4
- * has them: the list with no scenario, a new scenario with no change yet, the loading state, the error
- * state of the list, a scenario and Compare, "Hosting approved seven weeks late" worked out, a phone's
- * slider held mid-drag, the penalty's question, the penalty read both ways, moving work after go-live
- * with its change request, the list of four, the fourth chosen to compare refused, Compare, an applied
- * scenario with its Undo, and the apply refused once Hana Aziz changed a task it touches. Each shot
- * leaves what the next ones expect, in this order.
+ * has them: the page with nothing kept and the questions it offers, what can be tried, the loading
+ * state, the page when it can't be read and a change whose figures the server can't check, "Hosting
+ * approved seven weeks late" worked out, a phone's handle held mid-drag, the penalty's question, the
+ * penalty read both ways, moving work after go-live with its change request, the four that are kept,
+ * three of them side by side with the fourth named under them, one that was moved with its Undo, and the
+ * move refused once Hana Aziz changed a task it touches. Each shot leaves what the next ones expect, in
+ * this order.
  */
 export interface WhatIfShot {
   name: string;
@@ -86,16 +91,35 @@ export async function undoApplied(request: APIRequestContext): Promise<void> {
   for (const s of kept.filter((k) => k.state === 'applied')) await trpc(request, 'whatIf.undo', { projectId: DEMO.project, id: s.id }, 'mutation');
 }
 
-const sentence = (p: Page) => expect(p.getByTestId('scenario-sentence').first()).toBeVisible();
-/** The server's figures have replaced the app's: the answer is no longer busy. */
-const fromServer = (p: Page) => expect(p.getByTestId('scenario-answer').first()).toHaveAttribute('aria-busy', 'false');
-/** A route of What if answered with an error, every time, so the page's designed error state shows once its retries are spent. */
-const failing = (route: RegExp) => async (p: Page) => {
-  await p.route(route, (r) => r.fulfill({ status: 503, json: { error: 'unavailable' } }));
+const main = (p: Page) => p.getByRole('main');
+const words = (ar: boolean) => whatIfPageWords(localeOf(ar), DAY);
+
+/** A change is there with the end date that answers it, and the server's figures have replaced the app's: the answer is no longer busy. */
+async function answered(p: Page, ar: boolean): Promise<void> {
+  await whole(p, words(ar).name);
+  await expect(main(p).locator('[aria-busy="false"]').first()).toBeVisible();
+  await expect(main(p).locator('[aria-busy="true"]')).toHaveCount(0);
+}
+/** The end date the change gives, which answers what it asks. */
+const answer = (p: Page) => main(p).locator('[aria-busy]').getByRole('heading', { level: 2 }).first();
+/** A row under the answer opens the money that the change moves. */
+async function money(p: Page, ar: boolean): Promise<Locator> {
+  const { see, title } = words(ar).money;
+  await answered(p, ar);
+  await main(p).getByRole('button', { name: new RegExp(exactly(see)) }).click();
+  const panel = p.getByRole('dialog', { name: title });
+  await expect(panel).toBeVisible();
+  return panel;
+}
+/** Side by side, each that is shown opens by its name. */
+const shown = (p: Page, key: WhatIfKey) => {
+  const name = within(WHAT_IF_NAMES[key]);
+  return main(p).getByRole('link', { name }).or(main(p).getByRole('button', { name })).first();
 };
-const errorShown = async (p: Page) => {
-  await expect(p.getByTestId('what-if-error')).toBeVisible({ timeout: 20_000 });
-  await expect(p.getByRole('button', { name: /^(Try again|إعادة المحاولة)$/ })).toBeVisible();
+const SIDE = ['hosting', 'overlap', 'holidays'] as const;
+const compared = async (r: APIRequestContext) => {
+  const ids = await anchored(r);
+  return `/plan/what-if/compare?ids=${SIDE.map((key) => ids[key]).join(',')}`;
 };
 
 /** "Start the build while the design is reviewed" undone and worked out again, so it can be applied. */
@@ -132,94 +156,94 @@ async function reviewLonger(request: APIRequestContext): Promise<string> {
   return `/plan/what-if/new?name=${encodeURIComponent('Client review takes longer')}&change=duration&task=${review}`;
 }
 
-/** Drags the first slider from its value to another and holds it there, not let go: the pinned sentence has followed the finger. */
+/** Drags the handle from its value to another and holds it there, not let go: the answer has followed the finger. */
 async function holdSlider(p: Page): Promise<void> {
-  const slider = p.getByTestId('days-0');
-  const sentence = p.getByTestId('scenario-sentence').first();
-  const before = (await sentence.textContent()) ?? '';
+  const slider = p.getByRole('slider');
+  const before = (await answer(p).textContent()) ?? '';
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.from));
-  // In the middle of the screen, clear of the first sentence pinned at the top.
   await slider.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await slider.boundingBox())!;
-  const max = Number(await slider.getAttribute('aria-valuemax'));
-  const min = Number(await slider.getAttribute('aria-valuemin'));
+  const y = box.y + box.height / 2;
+  // The pointer's place and the days it gives are read from the page as it moves, from the side the scale starts at.
   const rtl = (await p.evaluate(() => document.documentElement.dir)) === 'rtl';
-  const x = (v: number) => box.x + (rtl ? 1 - (v - min) / (max - min) : (v - min) / (max - min)) * box.width;
-  const drag = async () => {
-    await p.mouse.move(x(REVIEW_LONGER.from), box.y + box.height / 2);
-    await p.mouse.down();
-    await p.mouse.move(x(REVIEW_LONGER.to) + (rtl ? -1 : 1), box.y + box.height / 2, { steps: 8 });
-  };
-  await drag();
-  // Where the first sentence grows a line as the finger moves, the page under the finger shifts and the drag can fall
-  // short; the slider's own keys then take it the rest of the way, still held, so the shot holds the value it names.
-  const now = Number(await slider.getAttribute('aria-valuenow'));
-  if (now !== REVIEW_LONGER.to) {
-    await slider.focus();
-    const ahead = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const back = rtl ? 'ArrowRight' : 'ArrowLeft';
-    for (let i = 0; i < Math.abs(REVIEW_LONGER.to - now); i++) await p.keyboard.press(now < REVIEW_LONGER.to ? ahead : back);
-  }
+  const x = (along: number) => (rtl ? box.x + box.width - along : box.x + along);
+  let along = box.width * 0.1;
+  await p.mouse.move(x(along), y);
+  await p.mouse.down();
+  while (Number(await slider.getAttribute('aria-valuenow')) !== REVIEW_LONGER.to && along < box.width) await p.mouse.move(x((along += 3)), y);
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
-  await expect(sentence).not.toHaveText(before);
-}
-const scrollTo = (p: Page, testId: string) => p.getByTestId(testId).first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
-/** On a phone the full result opens as a sheet, under the pinned first sentence. */
-async function fullResult(p: Page, ar: boolean): Promise<void> {
-  if ((p.viewportSize()?.width ?? 0) >= 600) return;
-  await p.getByRole('button', { name: ar ? 'عرض النتيجة كاملة' : 'Show the full result' }).click();
-  await expect(p.getByRole('dialog')).toBeVisible();
+  await expect(answer(p)).not.toHaveText(before);
 }
 
 export function whatIfShots(): WhatIfShot[] {
   return [
-    // Before any scenario is kept: first, on the contract and the dependency log as F4 begins.
-    { name: 'what-if-empty', signedIn: true, path: '/plan/what-if', prepare: setUp, ready: (p) => expect(p.getByTestId('what-if-answer')).toBeVisible() },
-    // With no change yet, nothing is worked out: the page asks for one.
-    { name: 'what-if-new', signedIn: true, path: '/plan/what-if/new', prepare: setUp, ready: (p) => expect(p.getByTestId('scenario-empty')).toBeVisible() },
+    {
+      // Before anything is kept: first, on the contract and the dependency log as F4 begins. The questions are of this project's own plan.
+      name: 'what-if-empty',
+      signedIn: true,
+      path: '/plan/what-if',
+      prepare: setUp,
+      ready: async (p, ar) => {
+        const w = words(ar);
+        await whole(p, w.name);
+        await expect(main(p).getByRole('heading', { level: 2, name: w.start.title, exact: true })).toBeVisible();
+        await expect(main(p).getByRole('list').getByRole('button').first()).toBeVisible();
+      },
+    },
+    {
+      // What can be tried, by what it changes.
+      name: 'what-if-try',
+      signedIn: true,
+      path: '/plan/what-if',
+      prepare: setUp,
+      ready: async (p, ar) => {
+        const { name, try: tries, trying } = words(ar);
+        await whole(p, name);
+        await main(p).getByRole('button', { name: tries, exact: true }).click();
+        const panel = p.getByRole('dialog', { name: trying.title });
+        await expect(panel.getByText(trying.work, { exact: true })).toBeVisible();
+        await expect(panel.getByText(trying.waits, { exact: true })).toBeVisible();
+      },
+    },
     {
       name: 'what-if-loading',
       signedIn: true,
-      path: '/plan/what-if/new',
+      path: '/plan/what-if',
       prepare: setUp,
-      // The scenario's page held back, so its designed loading state shows.
+      // The plan's figures held back, so the page's shape shows.
       before: async (p) => {
         await p.route(/\/trpc\/[^?]*whatIf\.get/, () => undefined);
       },
-      ready: async (p) => {
-        await expect(p.getByRole('navigation').first()).toBeVisible();
-        await expect(p.getByRole('progressbar').first()).toBeVisible();
-      },
+      ready: (p) => loads(main(p)),
     },
-    // The designed error states: the list, a scenario and Compare, each answered with an error once its retries are spent.
-    { name: 'what-if-list-error', signedIn: true, path: '/plan/what-if', prepare: setUp, before: failing(/\/trpc\/[^?]*whatIf\.list/), ready: errorShown },
-    { name: 'what-if-scenario-error', signedIn: true, path: '/plan/what-if/new', prepare: setUp, before: failing(/\/trpc\/[^?]*whatIf\.get/), ready: errorShown },
+    { name: 'what-if-error', signedIn: true, path: '/plan/what-if', prepare: setUp, before: (p) => failAnswer(p, 'whatIf.dates'), ready: (p, ar) => notLoaded(main(p), ar) },
     {
-      name: 'what-if-compare-error',
+      // The page is here and the server can't be asked about the change: its dates are the app's own, and it says so.
+      name: 'what-if-unchecked',
       signedIn: true,
-      path: async (r) => {
-        const ids = await scenarios(r);
-        return `/plan/what-if/compare?ids=${[ids.hosting, ids.overlap].join(',')}`;
+      path: async (r) => `/plan/what-if/${(await scenarios(r)).hosting}`,
+      before: (p) => failAnswer(p, 'whatIf.workOut'),
+      ready: async (p, ar) => {
+        await expect(main(p).getByText(words(ar).answer.failed, { exact: true })).toBeVisible({ timeout: 30_000 });
+        await answered(p, ar);
       },
-      before: failing(/\/trpc\/[^?]*whatIf\.compare/),
-      ready: errorShown,
     },
     {
       name: 'what-if-scenario',
       signedIn: true,
       path: async (r) => `/plan/what-if/${(await scenarios(r)).hosting}`,
-      ready: async (p) => {
-        await sentence(p);
-        await fromServer(p);
+      ready: async (p, ar) => {
+        await answered(p, ar);
+        await expect(p.getByRole('list', { name: words(ar).answer.dates }).getByRole('listitem').first()).toBeVisible();
       },
     },
-    // The phone's live slider (gate item 9), held mid-drag: the pinned first sentence has already moved, worked out in the app.
     {
+      // The phone's live handle (gate item 9), held mid-drag: the answer has already moved, worked out in the app.
       name: 'what-if-slider-drag',
       signedIn: true,
       path: reviewLonger,
-      ready: async (p) => {
-        await fromServer(p);
+      ready: async (p, ar) => {
+        await answered(p, ar);
         await holdSlider(p);
       },
     },
@@ -228,9 +252,12 @@ export function whatIfShots(): WhatIfShot[] {
       signedIn: true,
       path: async (r) => `/plan/what-if/${(await scenarios(r)).holidays}`,
       ready: async (p, ar) => {
-        await fullResult(p, ar);
-        await expect(p.getByTestId('penalty-question')).toBeVisible();
-        await scrollTo(p, 'penalty-question');
+        const { question } = wordsOf(ar).m.whatIf;
+        const panel = await money(p, ar);
+        const asks = panel.getByText(question.title, { exact: true });
+        await expect(asks).toBeVisible();
+        await expect(panel.getByRole('radio').first()).toBeVisible();
+        await toTop(asks);
       },
     },
     {
@@ -238,9 +265,10 @@ export function whatIfShots(): WhatIfShot[] {
       signedIn: true,
       path: async (r) => `/plan/what-if/${(await anchored(r)).holidays}`,
       ready: async (p, ar) => {
-        await fullResult(p, ar);
-        await expect(p.getByTestId('penalty')).toBeVisible();
-        await scrollTo(p, 'penalty');
+        const { results } = wordsOf(ar).m.whatIf;
+        const panel = await money(p, ar);
+        await expect(panel.getByRole('table', { name: results.penaltyTable }).getByRole('row').nth(1)).toBeVisible();
+        await toTop(panel.getByRole('heading', { name: results.penalty, exact: true }));
       },
     },
     {
@@ -248,68 +276,87 @@ export function whatIfShots(): WhatIfShot[] {
       signedIn: true,
       path: async (r) => `/plan/what-if/${(await anchored(r)).messaging}`,
       ready: async (p, ar) => {
-        await sentence(p);
-        await expect(p.getByRole('button', { name: ar ? 'صياغة طلب تغيير' : 'Draft a change request' })).toBeVisible();
+        await answered(p, ar);
+        await expect(p.getByRole('button', { name: words(ar).bar.request, exact: true })).toBeVisible();
       },
     },
-    { name: 'what-if-list', signedIn: true, path: '/plan/what-if', prepare: async (r) => void (await anchored(r)), ready: async (p) => expect(p.getByTestId('scenario-row')).toHaveCount(Object.keys(WHAT_IF_NAMES).length) },
-    // A fourth chosen to compare: refused in words, and Compare held back.
     {
-      name: 'what-if-compare-refused',
+      // All that is kept, each with what it does to the end date: beside the open one on a wide screen, under its name on the others.
+      name: 'what-if-list',
       signedIn: true,
       path: '/plan/what-if',
       prepare: async (r) => void (await anchored(r)),
-      ready: async (p) => {
-        await expect(p.getByTestId('scenario-row')).toHaveCount(Object.keys(WHAT_IF_NAMES).length);
-        for (const box of await p.getByRole('checkbox').all()) await box.click();
-        await expect(p.getByTestId('compare-refused')).toBeVisible();
-        await p.getByTestId('compare-refused').scrollIntoViewIfNeeded();
+      ready: async (p, ar) => {
+        const { label } = words(ar).list;
+        await answered(p, ar);
+        const beside = p.getByRole('navigation', { name: label });
+        if (await beside.isVisible()) return expect(beside.getByRole('link')).toHaveCount(Object.keys(WHAT_IF_NAMES).length);
+        await main(p).getByRole('button', { name: new RegExp(`^${exactly(label)}`) }).click();
+        await expect(p.getByRole('menuitem').or(p.getByRole('menuitemradio'))).toHaveCount(Object.keys(WHAT_IF_NAMES).length);
       },
     },
     {
+      // Three beside the plan as it is. The fourth is named under them, with the way to change which are shown.
       name: 'what-if-compare',
       signedIn: true,
-      path: async (r) => {
-        const ids = await anchored(r);
-        return `/plan/what-if/compare?ids=${[ids.hosting, ids.overlap, ids.holidays].join(',')}`;
-      },
-      ready: async (p) => {
-        await expect(p.getByTestId('compare-sentence')).toBeVisible();
-        await expect(p.getByTestId('compare-column').first()).toBeVisible();
+      path: compared,
+      ready: async (p, ar) => {
+        const { name, side } = words(ar);
+        await whole(p, name);
+        await expect(main(p).getByText(side.asIs, { exact: true }).first()).toBeVisible();
+        for (const key of SIDE) await expect(shown(p, key)).toBeVisible();
+        await expect(main(p).getByText(side.hidden, { exact: true })).toBeVisible();
+        await expect(main(p).getByRole('button', { name: side.swap, exact: true })).toBeVisible();
       },
     },
-    // Last: applying changes the Schedule, which every shot before reads as seeded.
+    {
+      // Which three are shown is chosen in a menu, where a fourth can't be ticked.
+      name: 'what-if-compare-swap',
+      signedIn: true,
+      path: compared,
+      ready: async (p, ar) => {
+        const { name, side } = words(ar);
+        await whole(p, name);
+        await main(p).getByRole('button', { name: side.swap, exact: true }).click();
+        const ways = p.getByRole('menu').getByRole('menuitemcheckbox');
+        await expect(ways).toHaveCount(Object.keys(WHAT_IF_NAMES).length);
+        await expect(ways.filter({ hasText: WHAT_IF_NAMES.messaging })).toHaveAttribute('aria-disabled', 'true');
+      },
+    },
+    // Last: moving it into the Schedule changes what every shot before reads as seeded.
     {
       name: 'what-if-applied',
       signedIn: true,
       path: applied,
       ready: async (p, ar) => {
-        await sentence(p);
-        await expect(p.getByTestId('applied-banner').getByRole('button', { name: ar ? 'تراجع' : 'Undo', exact: true })).toBeVisible();
+        await whole(p, words(ar).name);
+        await expect(answer(p)).toBeVisible();
+        await expect(p.getByRole('button', { name: words(ar).bar.undo, exact: true })).toBeVisible();
       },
     },
-    // Then the apply refused, whole, once Hana Aziz changed a task it touches since it was worked out again.
     {
+      // Then the move refused, whole, once Hana Aziz changed a task it touches since it was worked out again.
       name: 'what-if-apply-refused',
       signedIn: true,
       path: workedOutAgain,
+      // The page hears of nobody else's changes, so it still offers the move that the server refuses.
+      before: async (p) => {
+        await p.route(/\/api\/projects\/[^/]+\/events/, (route) => route.abort());
+      },
       ready: async (p, ar) => {
-        await fromServer(p);
+        const { bar, count } = words(ar);
+        const { refused } = wordsOf(ar).m.whatIf.apply;
+        await answered(p, ar);
         await hanaChangesBooking();
-        await p.getByRole('button', { name: ar ? 'تطبيق على الجدول الزمني' : 'Apply to the Schedule' }).click();
-        await p.getByRole('dialog').getByRole('button', { name: ar ? 'تطبيق' : 'Apply', exact: true }).click();
-        await expect(p.getByTestId('apply-refused')).toBeVisible();
-        await expect(p.getByRole('dialog')).toHaveCount(0);
-        // Read again, the scenario is stale: Apply is gone, and the refusal sits in the banner at the top.
-        await expect(p.getByRole('button', { name: ar ? 'تطبيق على الجدول الزمني' : 'Apply to the Schedule' })).toHaveCount(0);
-        await p.getByTestId('stale-banner').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await p.getByRole('button', { name: anyCount((n) => count(bar.move, n)) }).click();
+        await expect(main(p).getByText(within(refused))).toBeVisible();
       },
     },
   ];
 }
 
 /**
- * A scenario's chances (docs/foresight.md section 6.3), once the Qamar patient portal has eight stretches:
+ * A change's chances (docs/foresight.md section 6.3), once the Qamar patient portal has eight stretches:
  * "Holidays from 16 to 20 May 2027" with QPP's fixture progress played to 28 March 2027, its Schedule
  * replayed at each stretch's pace beside the plan as it is. It moves the day, so it comes after every
  * shot of 10 March.
@@ -320,17 +367,19 @@ export function whatIfChancesShot(): WhatIfShot {
     signedIn: true,
     path: async (r) => {
       const ids = await anchored(r);
-      // On the Schedule as seeded: a scenario the shots before applied is undone first.
+      // On the Schedule as seeded: one that the shots before moved is taken back first.
       await undoApplied(r);
       await playedTo28March(r);
       return `/plan/what-if/${ids.holidays}`;
     },
     ready: async (p, ar) => {
-      await fromServer(p);
-      await fullResult(p, ar);
-      await expect(p.getByTestId('scenario-chances')).toBeVisible();
-      await scrollTo(p, 'key-date');
+      await answered(p, ar);
+      // They stand under the contract's dates once those are shown at the pace so far.
+      await p.getByRole('button', { name: words(ar).answer.pace, exact: true }).click();
+      const [each] = wordsOf(ar).m.foresight.chances.some.split('{');
+      const chances = main(p).getByText(within(each!)).first();
+      await expect(chances).toBeVisible();
+      await chances.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     },
   };
 }
-
