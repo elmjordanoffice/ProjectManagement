@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Linking } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { clientLetter, type LetterQuestion, type Locale } from '@almodeer/i18n';
 import type { QuestionFor } from '@almodeer/domain';
 import type { MessageStep, Person } from '../kit';
@@ -40,7 +39,6 @@ export interface Letter {
   change: (words: { subject: string; body: string }) => void;
   mail: () => void;
   sent: () => void;
-  copy: () => void;
   /** Back to where it was before: a letter marked as sent is a draft again, and a draft is gone. */
   back: () => void;
 }
@@ -81,7 +79,6 @@ export function useKeptLetter({ at, about, today, to, email = '', language, fres
       void Linking.openURL(`mailto:${email}?subject=${encodeURIComponent(now.subject)}&body=${encodeURIComponent(now.body)}`);
     },
     sent: () => keep({ ...now, sentOn: today }),
-    copy: () => void Clipboard.setStringAsync(`${now.subject}\n\n${now.body}`),
     back: () => keep(kept?.sentOn ? { ...kept, sentOn: null } : null),
   };
 }

@@ -62,7 +62,6 @@ export const knowledgePageAr: typeof knowledgePageEn = {
     writeTo: 'مراسلة {name}',
     address: 'نسخ العنوان',
     copied: 'نُسخ',
-    notCopied: 'تعذّر النسخ',
     empty: 'لا شيء فيها بعد. ما يُحفظ هنا مرة يفيد كل مشروع.',
     waits: { guide: 'كيف نعمل شيئًا', term: 'كلمة باللغتين', template_file: 'يُملأ باليد' },
     file: { docx: 'ملف Word', xlsx: 'ملف Excel', pptx: 'ملف PowerPoint', pdf: 'ملف PDF', other: 'ملف' },

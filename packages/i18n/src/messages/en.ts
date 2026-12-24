@@ -1277,7 +1277,6 @@ export const en = {
     methodChoices: { percentage: '{percent} of the total fee: {amount}', amount: 'The amount the payment term states: {amount}' },
     documentLanguage: 'Show it in',
     nothingSent: 'Almodeer sends nothing. You send it from your own email, then mark it as sent here.',
-    copyFailed: 'It wasn’t copied. Try again.',
     markSentTitle: 'Mark “{title}” as sent',
     markSentBody: 'Record the day you sent it from your own email.',
     sentField: 'Sent on',

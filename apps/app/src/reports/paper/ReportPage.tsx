@@ -218,16 +218,19 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
   const link = async (days = 30): Promise<boolean> => {
     if (made && open?.is !== 'links') return copyIt(made.url);
     try {
-      const { url } = await steps.link.mutateAsync(days);
+      // Asked for and promised to the clipboard in one press: a browser won't copy once the answer is here.
+      const coming = steps.link.mutateAsync(days);
+      const ok = await copyIt(coming.then((link) => link.url));
+      const { url } = await coming;
       setMade({ url, until: date(isoOfDay(dayNumber(page.today) + days)) });
       setTaken(page.version);
-      return await copyIt(url);
+      return ok;
     } catch {
       // The step says itself why it failed.
       return true;
     }
   };
-  async function copyIt(url: string): Promise<boolean> {
+  async function copyIt(url: string | Promise<string>): Promise<boolean> {
     const ok = await copied(url);
     if (ok) tell(words.give.copied);
     return ok;

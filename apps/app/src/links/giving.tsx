@@ -1,10 +1,9 @@
 /** What giving a paper away is made of, whichever paper it is: its link, the people it went to, how often it was opened. Almodeer sends nothing itself. */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { pluralise, reportPaperWords, type Locale } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Words, type TextNode } from '../kit';
+import { ByHand, Words, type TextNode } from '../kit';
 import { usePlace } from '../kit/parts/landing';
 import { initialsOf } from '../ui';
 
@@ -32,23 +31,13 @@ export const Note = ({ ink = false, children }: { /** What somebody said, over w
   </Words>
 );
 
-/** Copies a link, and says so. False where the browser refused, so the page shows the link itself. */
-export async function copied(url: string): Promise<boolean> {
-  try {
-    return await Clipboard.setStringAsync(url);
-  } catch {
-    return false;
-  }
-}
+export { copied } from '../lib/copied';
 
-/** Where the browser refused to copy it, or it is shown the one time it can be. */
+/** The link itself, chosen, where the browser refused to copy it. */
 export function ShownLink({ url, words }: { url: string; words: string }) {
   return (
     <View testID="live-link-url">
-      <Note>{words}</Note>
-      <Words as="note" record="whole">
-        {url}
-      </Words>
+      <ByHand words={url} says={words} />
     </View>
   );
 }

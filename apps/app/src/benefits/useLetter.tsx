@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { Linking } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { MessageButton, MessagePanel, useLook, type Person } from '../kit';
 import { local } from '../lib/local';
 
@@ -65,7 +64,6 @@ export function useLetter(key: string, name: string, to: Person, letter: Letter)
           keep(written);
           setOpen(false);
         }}
-        onCopy={() => void Clipboard.setStringAsync(`${subject}\n\n${body}`)}
       />
     ),
   };

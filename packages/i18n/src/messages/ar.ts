@@ -1460,7 +1460,6 @@ export const ar: Messages = {
     methodChoices: { percentage: '{percent} من إجمالي الأتعاب: {amount}', amount: 'المبلغ الذي يذكره شرط الدفع: {amount}' },
     documentLanguage: 'اعرضه بـ',
     nothingSent: 'لا يرسل «المدير» شيئًا. ترسله أنت من بريدك، ثم تعلّمه هنا مُرسَلًا.',
-    copyFailed: 'لم يُنسخ. حاول مرة أخرى.',
     markSentTitle: 'تعليم «{title}» مُرسَلًا',
     markSentBody: 'سجّل اليوم الذي أرسلته فيه من بريدك.',
     sentField: 'أُرسل في',
