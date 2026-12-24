@@ -19,18 +19,18 @@ export function Unfolds({ open, ...rest }: UnfoldsProps) {
   return open ? <Held {...rest} folding={folding} moves={() => drawn.current} /> : null;
 }
 
-function Held({ folding, moves, bring = false, children, ...view }: Omit<UnfoldsProps, 'open'> & { folding: Unfolding; moves: () => boolean }) {
+function Held({ folding, moves, bring = false, shutsAtOnce = false, children, ...view }: Omit<UnfoldsProps, 'open'> & { folding: Unfolding; moves: () => boolean }) {
   const { still } = useLook();
   const box = useRef<TargetNode>(null);
-  const now = useRef({ still, moves, bring });
+  const now = useRef({ still, moves, bring, shutsAtOnce });
   useLayoutEffect(() => {
-    now.current = { still, moves, bring };
+    now.current = { still, moves, bring, shutsAtOnce };
   });
   useLayoutEffect(() => {
     const node = element(box.current);
     if (!node) return;
     if (now.current.moves()) folding.opens(node, now.current.still, now.current.bring);
-    return () => folding.shuts(node, now.current.still);
+    return () => (now.current.shutsAtOnce ? folding.clear() : folding.shuts(node, now.current.still));
   }, [folding]);
   return (
     <View ref={box} {...view}>

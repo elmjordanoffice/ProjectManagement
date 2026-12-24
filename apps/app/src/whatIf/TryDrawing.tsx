@@ -3,7 +3,6 @@ import { PanResponder, View } from 'react-native';
 import { layTry, type TryLayout } from '@almodeer/charts';
 import type { WhatIfChange, WhatIfPlan, WhatIfResult } from '@almodeer/domain';
 import type { WhatIfPageWords } from '@almodeer/i18n';
-import { styleOf } from '@almodeer/tokens';
 import { Drawing } from '../drawings/Drawing';
 import { Shapes } from '../drawings/Shapes';
 import { monthOf, placed, useChainWords, useWorkRoom } from '../drawings/chain/shared';
@@ -11,6 +10,7 @@ import { useLook } from '../kit/look';
 import { Round } from '../kit/parts/Choosing';
 import { useTell } from '../kit/parts';
 import { Words } from '../kit/Words';
+import { useFaces } from '../schedule/type';
 import { MinusIcon, PlusIcon } from '../ui/icons';
 import { web } from '../ui/web';
 import { amountOf, lineOf } from './changes';
@@ -51,7 +51,8 @@ function tryValue(change: WhatIfChange, id: Hold['id'], plan: WhatIfPlan): numbe
 
 /** The control: the work the change is about, on its days, over where the plan has it, and a handle on what is asked. */
 export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDrawingProps) {
-  const { locale, layout, scale } = useLook();
+  const { locale, layout } = useLook();
+  const faces = useFaces();
   const roomOf = useWorkRoom();
   const { today: todayWord } = useChainWords(plan.today);
   /** While the hand holds it, the days under it stand still. */
@@ -60,7 +61,6 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
   if (!now) return null;
   const tried: Tried = still ? { ...now, ...still } : now;
   const about = { w, locale, plan, result: worked.result };
-  const wide = (words: string) => words.length * styleOf('small', locale, layout).size * scale * 0.56;
   const month = monthOf(locale);
   const words = (key: string): ReactNode => {
     if (key === 'today')
@@ -89,7 +89,7 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
       <Drawing
         said={lineOf(locale, w, worked.change, plan)}
         draw={(room) => {
-          const laid = layTry(roomOf(room), { ...tried, nameWidth: (day) => wide(month(day)) });
+          const laid = layTry(roomOf(room), { ...tried, nameWidth: (day) => faces.wide(month(day), 'small', '500') });
           const handles = tried.holds.map((hold) => {
             const at = laid.holds.find(({ id }) => id === hold.id)!;
             const value = valueOf(change, hold, plan);

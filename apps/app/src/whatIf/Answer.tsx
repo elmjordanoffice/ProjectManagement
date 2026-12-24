@@ -12,6 +12,7 @@ import { useLook } from '../kit/look';
 import { Either } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTaskSheet } from '../plan/TaskSheet';
+import { useFaces } from '../schedule/type';
 import { Target } from '../kit/Target';
 import { Measured } from '../ui/Measured';
 import type { WhatIf } from './useWhatIf';
@@ -153,6 +154,7 @@ export function ContractDates({ page }: { page: WhatIf }) {
   const { w, answer, base, result, settled } = page;
   const { c, locale, layout, scale, rtl } = useLook();
   const [width, setWidth] = useState(0);
+  const faces = useFaces();
   if (!answer || !result) return null;
   const rows = result.milestones.filter((m) => !m.done);
   const met = result.milestones.filter((m) => m.done);
@@ -163,9 +165,8 @@ export function ContractDates({ page }: { page: WhatIf }) {
   const first = isoOfDay(Math.min(today, ...all)).slice(0, 8);
   const axis = { from: dayNumber(`${first}01`), to: Math.max(today + 28, ...all) + 14 };
   const month = monthOf(locale);
-  const wide = (words: string) => words.length * styleOf('small', locale, layout).size * scale * 0.58 + 8;
   const place = Math.max(0, under ? width : width - NAMES);
-  const names = place ? landingAxis(place, axis, (d) => wide(month(d))).names : [];
+  const names = place ? landingAxis(place, axis, (d) => faces.wide(month(d), 'small', '500') + 8).names : [];
   return (
     <View aria-busy={!settled}>
       <Measured onSize={(size) => setWidth(Math.floor(size.width))} style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: c.control }}>
