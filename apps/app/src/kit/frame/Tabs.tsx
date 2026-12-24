@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { BAR_GROWS } from '@almodeer/tokens';
+import { BAR_GROWS, placeColours } from '@almodeer/tokens';
 import { spokenCount } from '@almodeer/i18n';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { isWeb } from '../../ui/web';
@@ -11,7 +11,7 @@ import { Words } from '../Words';
 import { heardAs } from '../Heard';
 
 /** A space on the rail or in a phone's tab bar: its icon over its name, which stops growing before the bar would. */
-export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR_GROWS, countTop, ring, lit = false, style }: {
+export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR_GROWS, countTop, ring, bar, style }: {
   to: Press;
   words: string;
   icon: IconComponent;
@@ -25,18 +25,19 @@ export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR
   grows?: number;
   countTop: number;
   ring: 'inside' | 'around';
-  /** The place you are in is a lit patch with its icon in the brand's orange and its name in ink. Without it, both are in the orange of words. */
-  lit?: boolean;
+  /** The place you are in is a dark pill on either; in dark its grey depends on the bar's own. */
+  bar: 'side' | 'tabs';
   style: (hovered: boolean) => StyleProp<ViewStyle>;
 }) {
-  const { c, locale, scale } = useLook();
+  const { appearance, c, firm, locale, scale } = useLook();
+  const here = placeColours(appearance, bar, firm);
   const heard = heardAs(count ? spokenCount(locale, 'today', count) : null);
   return (
-    <Target to={to} ring={ring} aria-current={current} aria-label={heard.label} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center', backgroundColor: lit && on ? c.here : undefined }, style(hovered)]}>
-      <Icon icon={icon} size={24} weight={on ? 'fill' : 'regular'} color={!on ? c.mute : lit ? c.accent : c.accentInk} />
+    <Target to={to} ring={ring} aria-current={current} aria-label={heard.label} style={({ hovered }) => [{ alignItems: 'center', justifyContent: 'center', }, style(hovered && !on), on ? { backgroundColor: here.ground } : null]}>
+      <Icon icon={icon} size={24} weight={on ? 'fill' : 'regular'} color={on ? here.words : c.mute} />
       {heard.words}
       <View aria-hidden={heard.hidden}>
-        <Words as="small" align="center" weight={on ? '600' : '500'} tone={!on ? 'mute' : lit ? 'ink' : 'accentInk'} grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1) }}>
+        <Words as="small" align="center" weight={on ? '600' : '500'} tone="mute" grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1), ...(on ? { color: here.words } : null) }}>
           {words}
         </Words>
       </View>
@@ -47,10 +48,19 @@ export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR
 
 /** Today's number on its icon. The link's own words say what it counts. */
 function Count({ top, children }: { top: number; children: ReactNode }) {
+  return (
+    <View style={{ position: 'absolute', top, start: '50%', marginStart: 7 }}>
+      <CountBadge>{children}</CountBadge>
+    </View>
+  );
+}
+
+/** How many things need the person: a small round in the brand's orange, the one there is in the bars. */
+export function CountBadge({ children }: { children: ReactNode }) {
   const { c, letters } = useLook();
   return (
-    <View aria-hidden pointerEvents="none" style={{ position: 'absolute', top, start: '50%', marginStart: 7, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: c.ink, alignItems: 'center' }}>
-      <Text allowFontScaling={false} style={{ fontFamily: letters('small', { weight: '600', script: 'en' }).fontFamily, fontSize: 13, lineHeight: 20, color: c.paper }}>
+    <View aria-hidden pointerEvents="none" style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: c.accent, alignItems: 'center' }}>
+      <Text allowFontScaling={false} style={{ fontFamily: letters('small', { weight: '600', script: 'en' }).fontFamily, fontSize: 13, lineHeight: 20, color: c.onAccent }}>
         {children}
       </Text>
     </View>
