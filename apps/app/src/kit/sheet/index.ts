@@ -16,5 +16,6 @@ export { PaperSteps, type PaperStep } from './PaperSteps';
 export { Margin, useMargin } from './Margin';
 export { OnInk, Typed, type TypedAsk, type TypedProps } from './Typed';
 export { PaperMore } from './PaperMore';
+export { unbroken } from './unbroken';
 export { NoteCard } from './NoteCard';
 export { StoredPages, type StoredPage } from './StoredPages';

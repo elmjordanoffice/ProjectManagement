@@ -7,7 +7,6 @@ import { Noted, useLanding, useLook, Words, type LineNote } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { OnInk, Typed, useMargin } from '../../kit/sheet';
 import { newId } from '../data';
-import { unbroken } from '../handed';
 import { tidy } from '../writer';
 import { CitesBeside, CitesList, useAfter } from './Cites';
 import { useOnSheet, useSectionNotes } from './onSheet';
@@ -49,7 +48,7 @@ function Line({ words, refs, notes, at, item = false, lede = false, first = fals
       <View style={{ paddingStart: item ? 18 * Math.min(scale, 1.4) : 0 }}>
         {typed ?? (
           <Words {...(lede ? large : null)} balance={false}>
-            <OnInk words={unbroken(words)} of={marked} />
+            <OnInk words={words} of={marked} />
             {after(refs)}
           </Words>
         )}

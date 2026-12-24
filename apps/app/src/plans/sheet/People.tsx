@@ -4,7 +4,7 @@ import type { TableRow, TableSection } from '@almodeer/domain';
 import { isolateName } from '@almodeer/i18n';
 import { Noted, useLook, Words } from '../../kit';
 import { useSheet } from '../../kit/Paper';
-import { unbroken } from '../handed';
+import { unbroken } from '../../kit/sheet';
 import { Unwritten } from './Lines';
 import { useSectionNotes } from './onSheet';
 

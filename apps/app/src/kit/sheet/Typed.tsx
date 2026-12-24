@@ -5,6 +5,7 @@ import { domProps, web } from '../../ui/web';
 import { useLook } from '../look';
 import { usePlace } from '../parts/landing';
 import { Words } from '../Words';
+import { unbroken } from './unbroken';
 
 /** Some of the words to be marked as the line is gone to: a number to put right. */
 export interface TypedAsk {
@@ -39,17 +40,19 @@ export interface TypedProps {
 
 const isWeb = Platform.OS === 'web';
 
-/** Words with some of them on a line of ink: what is still to be settled in them. */
+/** Words that a person or Deputy wrote, set as every other line is, with some of them on a line of ink: what is still to be settled in them. */
 export function OnInk({ words, of }: { words: string; of?: string | readonly string[] | null | undefined }): ReactNode {
   const { c } = useLook();
   const [first, ...others] = (typeof of === 'string' ? [of] : (of ?? [])).filter((one) => one && words.includes(one)).sort((a, b) => words.indexOf(a) - words.indexOf(b));
-  if (!first) return words;
+  if (!first) return <Words>{unbroken(words)}</Words>;
   const from = words.indexOf(first);
   return (
     <>
-      {words.slice(0, from)}
+      <Words>{unbroken(words.slice(0, from))}</Words>
       {/* A browser finds the place of it by these. */}
-      <Text {...(isWeb ? { dataSet: { ink: first } } : null)} style={[{ textDecorationLine: 'underline', textDecorationColor: c.ink }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '0.28em' })]}>{first}</Text>
+      <Text {...(isWeb ? { dataSet: { ink: first } } : null)} style={[{ textDecorationLine: 'underline', textDecorationColor: c.ink }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '0.28em' })]}>
+        <Words>{unbroken(first)}</Words>
+      </Text>
       <OnInk words={words.slice(from + first.length)} of={others} />
     </>
   );

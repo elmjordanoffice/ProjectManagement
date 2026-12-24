@@ -7,7 +7,6 @@ import { Noted, Part, useLook, Words, type LineNote } from '../../kit';
 import { useSheet } from '../../kit/Paper';
 import { OnInk, Typed } from '../../kit/sheet';
 import { isWeb } from '../../ui/web';
-import { unbroken } from '../handed';
 import { letterOf } from '../kickoffContent';
 import type { KickoffDesk } from '../useKickoffPaper';
 import { Pencil } from './Pencil';
@@ -59,7 +58,7 @@ export function Letter({ desk, inPlace, onOpen, marked, notes }: { desk: Kickoff
             <Typed as="name" weight="600" label={w.subject} value={subject} onChange={put('subject')} placeholder={w.subject} most={LIMITS.cell} landing="email:subject" marked={marked} onEnter={() => undefined} />
           ) : (
             <Words as="name" balance={false}>
-              <OnInk words={unbroken(subject)} of={marked} />
+              <OnInk words={subject} of={marked} />
             </Words>
           )}
         </View>
@@ -71,7 +70,7 @@ export function Letter({ desk, inPlace, onOpen, marked, notes }: { desk: Kickoff
             <Typed label={w.text} value={body} onChange={put('body')} placeholder={w.text} style={text} most={LIMITS.text} landing="email:body" marked={marked} />
           ) : (
             <Words balance={false} style={text}>
-              <OnInk words={unbroken(body)} of={marked} />
+              <OnInk words={body} of={marked} />
             </Words>
           )}
         </Noted>
