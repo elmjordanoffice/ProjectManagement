@@ -271,7 +271,8 @@ export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pac
   const made = usePackPackages(pack.id, what === 'all');
   const packages = made.data ?? [];
   const wanted = packages.find((x) => x.id === waits);
-  const take = useMutation({ meta: asksForFile, mutationFn: openFileLink, onSuccess: onTaken });
+  // One that was kept may have stopped standing for the pack since the list was read. Read again, the list says so, and the next press asks for a new one.
+  const take = useMutation({ meta: asksForFile, mutationFn: openFileLink, onSuccess: onTaken, onError: () => void refresh() });
   const go = useMutation({
     meta: asksForFile,
     mutationFn: async () => {

@@ -6,6 +6,7 @@ import type { Commitment } from '../../commitments/data';
 import { usePeoplePrompts } from '../../commitments/peoplePrompts';
 import { usePrivateReviews } from '../../foresight/data';
 import { faceOf, sideOf } from '../faces';
+import { kindsShown } from './layout';
 import type { Lead } from './leading';
 import { useDayPage } from '../day';
 import { FootWays, useSinceWay, useStandupWay } from '../Parts';
@@ -15,9 +16,8 @@ import { cardOf, comingRow, laterThing } from './rows';
 
 /** How far ahead a task is still "now": the week begins with it. */
 const SOON = 7;
-/** As many days, and as many kinds of undated work, as a tile shows; the rest are behind its arrow. */
+/** As many days as a tile shows; the rest are behind its arrow. */
 const DAYS = 3;
-const KINDS = 4;
 
 /** What falls in the next two weeks, dated, each opening what it is. */
 export function useComing() {
@@ -65,9 +65,10 @@ export function useSpare() {
 export function SpareTile({ size, name }: { size: TileSize; name: string }) {
   const { go, open, say } = useDayPage();
   const rows = useSpare();
+  const shown = kindsShown(rows);
   return (
-    <Tile size={size} name={name} open={rows.length > KINDS ? { words: say.seeAll(rows.length), onPress: () => open('spare') } : undefined}>
-      <CountList none={say.tiles.spareNone} rows={rows.slice(0, KINDS).map(({ id, count, words, href }) => ({ id, count, words, open: go({ href }) }))} />
+    <Tile size={size} name={name} open={rows.length > shown.length ? { words: say.seeAll(rows.length), onPress: () => open('spare') } : undefined}>
+      <CountList none={say.tiles.spareNone} rows={shown.map(({ id, count, words, href }) => ({ id, count, words, open: go({ href }) }))} />
     </Tile>
   );
 }
