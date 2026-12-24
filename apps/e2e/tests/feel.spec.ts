@@ -1176,3 +1176,21 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     for (const name of ofThePlan) expect(await trpc(page.request, name, { projectId: DEMO.project }, 'query'), name).toMatchObject({ visible: false });
   });
 });
+
+test.describe('what is filled in wrongly', () => {
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
+  for (const [lang, w] of [
+    ['en', { invite: 'Invite someone', create: 'Create invitation', wrong: 'Enter an email address, like name@company.com.' }],
+    ['ar', { invite: 'دعوة شخص', create: 'إنشاء الدعوة', wrong: 'أدخل بريدًا إلكترونيًا مثل name@company.com.' }],
+  ] as const)
+    test(`is told in the app’s own words, ${lang}`, async ({ page }) => {
+      await signInAs(page, USERS.layla.email, null);
+      await setLanguage(page.request, lang);
+      await page.goto('/plan/team');
+      await page.getByRole('button', { name: w.invite }).click();
+      const sheet = page.getByRole('dialog');
+      await sheet.getByRole('textbox').first().fill('layla at qamar');
+      await sheet.getByRole('button', { name: w.create }).click();
+      await expect(sheet.getByText(w.wrong)).toBeVisible();
+    });
+});
