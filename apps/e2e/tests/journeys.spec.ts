@@ -241,7 +241,10 @@ test('words the Team page for a client or vendor from their own side', async ({ 
 test('reads the contract, goes through the places a word stands in and finds a clause from search', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/documents');
   await page.getByRole('link', { name: /Services agreement/ }).first().click();
-  await expect(heading(page, 'Services agreement: Qamar patient portal')).toBeVisible();
+  // It is headed by what it calls itself; the window's title and the paper's own name say whose it is.
+  await expect(heading(page, /^Services\sagreement$/)).toBeVisible();
+  await expect(page).toHaveTitle(/^Services agreement: Qamar patient portal · /);
+  await expect(page.getByRole('article', { name: 'Services agreement: Qamar patient portal' })).toBeVisible();
   await expect(page.getByText('The release for user acceptance testing is due on 15 June 2027.')).toBeVisible();
 
   // The contract stays whole: every place the word stands in is counted, and Enter goes to the next one.
