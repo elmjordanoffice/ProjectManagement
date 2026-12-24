@@ -683,8 +683,8 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(list).toHaveCount(0);
         for (const home of ['plan', 'run'] as const) {
           await page.goto(`/${home}`);
-          // Run's first heading is what it says first, under its name.
-          if (home === 'run') await expect(page.getByRole('main').getByRole('list', { name: runWords(locale, '2027-03-10').pages.replace('{space}', m.nav.spaces.run), exact: true })).toBeVisible();
+          // Run's first heading is what it says first.
+          if (home === 'run') await expect(page.getByRole('main').getByRole('heading', { name: runWords(locale, '2027-03-10').itStands, exact: true })).toBeVisible();
           else await expect(heading(page, m.nav.spaces[home])).toBeVisible();
           await check(page);
         }

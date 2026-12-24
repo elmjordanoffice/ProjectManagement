@@ -133,14 +133,14 @@ The design asks for these changes to what is already built. They are made in thi
 |---|---|---|---|
 | **Today** «اليوم» | What needs me now? | ما الذي ينتظرني الآن؟ | The Today ring |
 | **Plan** «الخطة» | What did we commit to, and how will we deliver it? | بماذا التزمنا، وكيف سننجزه؟ | The timeline of milestones and phases |
-| **Run** «التنفيذ» | How is the work going, and who needs me? | كيف يسير العمل، ومن يحتاج إليّ؟ | The work bar |
+| **Run** «التنفيذ» | How is the work going, and who needs me? | كيف يسير العمل، ومن يحتاج إليّ؟ | Every commitment as a stone in its month |
 | **Report** «التقارير» | What do I tell people, and what do they see? | ماذا أُبلغ الناس، وماذا يرون؟ | In this step, the lifecycle track, because Report's home is Stages. From step 3c, the visual `docs/reports-and-sponsor.md` section 4.2 sets for each role |
 
 **Deputy** «النائب» is not a space. On a phone it is a round glass button beside the tab bar, at its trailing end (section 3.7). On desktop and tablet it sits in the sidebar and the rail, below the spaces, and opens the Deputy panel. It is reached from every space (`docs/design-system.md` section 8).
 
 **How a space opens.** Each space's home shows, in this order (`docs/design-system.md` sections 8.1 and 14.1):
 1. one sentence that answers its question (section 3.2);
-2. its visual (section 12). Where the visual carries the answer, the sentence is its title, so it is said once: Plan's timeline, for the roles that read the Schedule, and Run's work bar;
+2. its visual (section 12). Where the visual carries the answer, the sentence is its title, so it is said once: Plan's timeline, for the roles that read the Schedule;
 3. at most three things, chosen by the rule below;
 4. "Show more" «عرض المزيد», which lists every sub-page with its own sentence, so the home reads as a summary of the whole space.
 
@@ -155,6 +155,8 @@ The rule is the same on phone, tablet and desktop, as the additions ask. On Toda
 | Plan | Observer; owner, admin or portfolio lead without a project role | None. The home goes straight to its sub-pages |
 | Run | Everyone who has Run | Decisions the person may read that are past their "decide by" date; their own late or at-risk commitments that others wait on; the late and at-risk commitments that matter most, ranked as on Today (overdue first, then those more people wait on, then the soonest due). Each only where the person may read it. Who needs you also heads Tasks → Workload |
 | Report | Those who see readiness | Readiness items still missing for the current stage, in the stage's order. Client and vendor representatives see the track only, so their Report home shows no three things. From step 3c, the three things of `docs/reports-and-sponsor.md` section 4.2, by role |
+
+**Run's home as built** is a page of tiles (`docs/design-system.md` section 15). The title counts what is past its date. Then comes what needs the person: the late work, whose it is and the one action that would move it; what is late only behind it; the decisions that wait for the reader; and, for the managers, who has not been heard from. Under "How the work stands" are every commitment by its month, the tasks planned to have started, and the next dates. Each of Run's pages opens from the tile that says what is live on it, so the home needs neither a list of pages nor a "Show more".
 
 **The lifecycle path lives on Report → Stages**, with readiness and, from step 3c, closure work (`docs/reports-and-sponsor.md` section 8). In this step Report's home is Stages, so the track is its visual. From step 3c Report's home is the one `docs/reports-and-sponsor.md` section 4 designs; its eyebrow line names the current stage ("Report · Management stage 1 of 4 · Starting up" «التقارير · مرحلة الإدارة 1 من 4 · الانطلاق») and links to Stages, where the track stays.
 

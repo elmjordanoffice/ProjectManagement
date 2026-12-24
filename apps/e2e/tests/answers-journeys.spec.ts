@@ -78,10 +78,10 @@ test('Run’s home says once how many commitments are past their dates, first th
     const main = page.getByRole('main');
     // Solution design accepted is Layla's, and nobody is said to wait on her for it: it is held up itself.
     await expect(main.getByText('Three more are late behind them', { exact: true }), who).toBeVisible();
-    await expect(main.getByText('4 done', { exact: true }), who).toBeVisible();
+    await expect(main.getByText('4 done', { exact: true }).first(), who).toBeVisible();
     await expect(main.getByText('3 at risk, can’t start on their dates', { exact: true }), who).toBeVisible();
     // Tasks is the managers' here: the sponsor isn't offered the page, so nothing on Run speaks of it.
-    await expect(main.getByText('12 were planned to start by now: 4 done, 5 past their dates, 3 held up', { exact: true }), who).toHaveCount(who === 'omar' ? 0 : 1);
+    await expect(main.getByRole('img', { name: '12 were planned to start by now: 4 done, 5 past their dates, 3 held up', exact: true }), who).toHaveCount(who === 'omar' ? 0 : 1);
   }
   await openAs(page, 'layla', 'ar', '/run');
   await expect(heading(page, '5 التزامات تجاوزت مواعيدها')).toBeVisible();

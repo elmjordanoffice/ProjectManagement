@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Commitment } from '@almodeer/domain';
 import type { Piece } from '../commitments/page/view';
-import { byMonth, contractDays, leadOf, nextDates, pastTheirDates, startedCounts } from './view';
+import { byMonth, contractDays, decisionDays, leadOf, nextDates, pastTheirDates, startedCounts, type RunDecision } from './view';
 
 const TODAY = '2027-03-10';
 const piece = (id: string, over: Partial<Piece> = {}): Piece =>
@@ -26,9 +26,9 @@ describe('what Run opens with', () => {
     expect(leadOf(at([piece('1'), done('2', '2027-01-21')]), 0)).toEqual({ kind: 'clear' });
   });
 
-  it('gives the next four dates that are still to come', () => {
+  it('gives the next three dates that are still to come', () => {
     const all = [late('1', 0), piece('2', { due: '2027-05-01' }), piece('3', { due: '2027-03-21' }), piece('4', { due: '2027-03-12', owesNoDay: true }), piece('5'), piece('6'), piece('7')];
-    expect(nextDates(at(all)).map((c) => c.id)).toEqual(['3', '5', '6', '7']);
+    expect(nextDates(at(all)).map((c) => c.id)).toEqual(['3', '5', '6']);
   });
 });
 
@@ -41,6 +41,31 @@ describe('a milestone delivered and waiting for its party', () => {
     // Something was delivered, so no first date is ahead any more.
     expect(leadOf(at([delivered('1', '2027-03-21'), piece('2')]), 0)).toEqual({ kind: 'clear' });
     expect(byMonth(at([delivered('1', '2027-03-07'), piece('2')]))).toMatchObject({ count: { done: 0, late: 0, risk: 0, open: 1, delivered: 1 }, stones: [{ on: '2027-03-07', state: 'open' }, { state: 'open' }] });
+  });
+});
+
+describe('the decisions that wait', () => {
+  const omar = { name: 'Omar Saleh', me: false };
+  const decision = (id: string, over: Partial<RunDecision> = {}): RunDecision => ({ id, question: `Which ${id}?`, chosen: null, status: 'open', askedOfSponsor: false, askedOf: null, decideBy: '2027-03-24', lookBackOn: null, outcome: null, ...over });
+  const decided = decision('workshop', { status: 'decided', decideBy: null, chosen: 'One review workshop', lookBackOn: TODAY });
+  const developer = decision('developer', { askedOfSponsor: true, askedOf: omar, decideBy: '2027-03-15' });
+
+  it('stand in the order of their days, each by what it waits for', () => {
+    const { days, asks } = decisionDays([decision('hosting'), developer, decided, decision('undated', { decideBy: null })], TODAY, true);
+    expect(days.map((d) => [d.on, d.name, d.is, d.of?.name ?? null])).toEqual([
+      [TODAY, 'One review workshop', 'lookBack', null],
+      ['2027-03-15', 'Which developer?', 'asked', 'Omar Saleh'],
+      ['2027-03-24', 'Which hosting?', 'make', null],
+    ]);
+    expect(asks).toBe(true);
+    expect(decisionDays([decision('hosting', { decideBy: '2027-03-01' })], TODAY, true).days[0]).toMatchObject({ late: true });
+  });
+
+  it('wait for the reader only where the reader decides them or was asked', () => {
+    // A member reads what is open, and is asked neither to decide it nor to look back.
+    expect(decisionDays([decision('hosting'), decided], TODAY, false)).toMatchObject({ days: [{ id: 'hosting', is: 'open' }], asks: false });
+    expect(decisionDays([developer], TODAY, true).asks).toBe(false);
+    expect(decisionDays([{ ...developer, askedOf: { ...omar, me: true } }], TODAY, false).asks).toBe(true);
   });
 });
 

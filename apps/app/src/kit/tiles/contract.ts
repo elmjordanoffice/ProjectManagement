@@ -79,6 +79,8 @@ export interface LateRow {
   days: number;
   /** "24 days late". */
   late: string;
+  /** What is known of it since: "Expected 24 Mar", "Asked yesterday". */
+  note?: string;
   open?: Press;
 }
 

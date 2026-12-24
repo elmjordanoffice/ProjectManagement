@@ -46,11 +46,35 @@ describe('what Run says', () => {
     expect(plain(ar.decisionsOf({ lookBack: 1, open: 0, decides: true, withSponsor: 2, sponsor: { name: null, me: false } }))).toBe('قرار واحد للمراجعة اليوم، و2 لدى الراعي');
   });
 
-  it('says what waits on the work above, by name when it is one', () => {
-    expect(plain(en.waitsOn(['Write the solution design document'], 2, 5))).toBe('7 of them wait on Write the solution design document: 2 already late, 5 still ahead.');
-    expect(plain(en.waitsOn(['a', 'b'], 3, 16))).toBe('19 of them wait on the first two above: 3 already late, 16 still ahead.');
-    expect(plain(en.waitsOn(['a', 'b', 'c'], 3, 0))).toBe('3 of them wait on work that is late: 3 already late.');
-    expect(plain(ar.waitsOn(['a', 'b'], 3, 16))).toBe('منها 19 بانتظار الالتزامين الأولين أعلاه: 3 متأخرة، و16 لم يحن موعدها.');
+  it('counts what waits on the late ones, and tells some of them from all of them', () => {
+    const say = (w: typeof en, held: number, late: number, roots: number) => {
+      const { figure, words } = w.waitOn(held, late, roots);
+      return figure ? `${figure} | ${words}` : words;
+    };
+    expect([say(en, 19, 5, 2), say(en, 1, 1, 1), say(en, 4, 2, 2), say(en, 7, 3, 1)]).toEqual(['19 | commitments wait on two of them', '1 | commitment waits on it', '4 | commitments wait on them', '7 | commitments wait on one of them']);
+    // One and two are words in Arabic, so they have no figure.
+    expect([say(ar, 19, 5, 2), say(ar, 1, 1, 1), say(ar, 2, 2, 2), say(ar, 3, 2, 1), say(ar, 12, 4, 1), say(ar, 5, 7, 3)]).toEqual([
+      '19 | التزامًا بانتظار اثنين منها',
+      'التزام واحد بانتظاره',
+      'التزامان بانتظارهما',
+      '3 | التزامات بانتظار أحدهما',
+      '12 | التزامًا بانتظار أحدها',
+      '5 | التزامات بانتظار ثلاثة منها',
+    ]);
+    expect([en.alone(1), en.alone(3), ar.alone(1), ar.alone(2), ar.alone(3)]).toEqual(['Nothing else waits on it', 'Nothing else waits on them', 'لا شيء آخر بانتظاره', 'لا شيء آخر بانتظارهما', 'لا شيء آخر بانتظارها']);
+    expect([en.stillAhead(1, true), en.stillAhead(16, true), en.stillAhead(4, false), ar.stillAhead(16, true), ar.stillAhead(1, false)]).toEqual(['1 other still has time', '16 others still have time', 'They still have time', '16 أخرى لم يحن موعدها بعد', 'لم يحن موعده بعد']);
+  });
+
+  it('says of the work planned to have started how many there are and how each part stands', () => {
+    const part = (w: typeof en) => w.startedParts({ done: 4, onTrack: 1, late: 5, risk: 1, held: 3 });
+    expect(part(en)).toEqual({ count: 14, words: 'were planned to start by now', parts: [{ is: 'done', count: 4, words: '4 done' }, { is: 'late', count: 5, words: '5 past their dates' }, { is: 'risk', count: 4, words: '3 held up, 1 at risk' }, { is: 'due', count: 1, words: '1 on track' }] });
+    expect(part(ar)).toMatchObject({ count: 14, words: 'التزامًا خُطط لبدئها حتى الآن', parts: [{ words: '4 منجزة' }, { words: '5 تجاوزت مواعيدها' }, { words: '3 معطّلة، و1 معرّضة للخطر' }, { words: '1 تسير حسب الخطة' }] });
+  });
+
+  it('says on a decision’s day whose it is', () => {
+    const omar = { name: 'Omar Saleh', me: false };
+    expect([en.decisionNote('lookBack', null), en.decisionNote('make', null), en.decisionNote('open', null), en.decisionNote('asked', omar), en.decisionNote('asked', { ...omar, me: true }), en.decisionNote('asked', null)].map(plain)).toEqual(['How did it turn out?', 'Yours to decide', 'Still open', 'Omar decides', 'Yours to answer', 'The sponsor decides']);
+    expect(plain(ar.decisionNote('asked', omar))).toBe('القرار لدى Omar');
   });
 
   it('names the first nothing was heard of, and how many more', () => {

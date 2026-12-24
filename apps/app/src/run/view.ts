@@ -4,7 +4,7 @@
  * the page says is the first that is true, in the order `headlines.run` gives them.
  */
 import type { StoneState } from '@almodeer/charts';
-import { shouldHaveStarted, type Commitment } from '@almodeer/domain';
+import { decisionCounts, inDecisionFilter, shouldHaveStarted, sponsorAsked, type Commitment, type LoggedDecision } from '@almodeer/domain';
 import type { RunCounts } from '@almodeer/i18n';
 import type { Day } from '../kit/hand';
 import type { Piece, Pieces } from '../commitments/page/view';
@@ -50,9 +50,40 @@ export function leadOf({ all, today }: Pick<Pieces, 'all' | 'today'>, unheard: n
   return { kind: 'clear' };
 }
 
-/** The next dates still to be met, the soonest first. */
-export function nextDates({ all, today }: Pick<Pieces, 'all' | 'today'>, most = 4): Piece[] {
+/** The next dates still to be met, the soonest first. A tile holds three days. */
+export function nextDates({ all, today }: Pick<Pieces, 'all' | 'today'>, most = 3): Piece[] {
   return all.filter((c) => c.state !== 'done' && !c.delivered && !c.owesNoDay && c.due > today).sort(byDue).slice(0, most);
+}
+
+/** A decision as Run's tile reads it, from the project's log. */
+export interface RunDecision extends LoggedDecision {
+  question: string;
+  /** What was chosen, in the reader's words. */
+  chosen: string | null;
+  askedOf: { name: string; me: boolean } | null;
+}
+
+export interface DecisionDay {
+  id: string;
+  on: Day;
+  /** What was chosen, or the question while nothing is. */
+  name: string;
+  is: 'lookBack' | 'make' | 'open' | 'asked';
+  of: RunDecision['askedOf'];
+  late: boolean;
+}
+
+/** The decisions that wait and the day of each, the soonest first; and whether one of them waits for the reader. Looking back is asked of whoever decides. */
+export function decisionDays(decisions: readonly RunDecision[], today: Day, decides: boolean, most = 3): { days: DecisionDay[]; asks: boolean } {
+  const counts = decisionCounts(decisions, today);
+  const days = decisions.flatMap((d): DecisionDay[] => {
+    if (d.status === 'open') return d.decideBy ? [{ id: d.id, on: d.decideBy, name: d.question, is: d.askedOfSponsor ? 'asked' : decides ? 'make' : 'open', of: d.askedOf, late: d.decideBy < today }] : [];
+    return decides && d.lookBackOn && inDecisionFilter(d, 'lookback', today) ? [{ id: d.id, on: d.lookBackOn, name: d.chosen ?? d.question, is: 'lookBack', of: null, late: false }] : [];
+  });
+  return {
+    days: days.sort((a, b) => a.on.localeCompare(b.on)).slice(0, most),
+    asks: (decides && counts.toMake + counts.toLookBack > 0) || !!sponsorAsked(decisions)?.me,
+  };
 }
 
 /** The stones of a page of months, and how many of each there are. What was delivered and waits is open work like what is to come, and is counted apart from it. `held`: all that is at risk is only waiting for earlier work. */

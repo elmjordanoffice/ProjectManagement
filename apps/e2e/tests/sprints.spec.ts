@@ -141,18 +141,13 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
     expect(agileIn(planHome), `${row.who}: Plan's home`).toEqual(row.plan);
     if (row.plan.length && planHome.includes('Schedule')) expect(planHome.indexOf('Backlog'), row.who).toBe(planHome.indexOf('Schedule') + 1);
     expect(agileIn(await namesIn(mainNav(page), 'link')), `${row.who}: sidebar under Plan`).toEqual(row.plan);
-    // Run: its home lists Sprint first, or, for a representative, Run is their Commitments and holds no Sprint.
+    // Run: a tile of its home opens Sprint, or, for a representative, Run is their Commitments and holds no Sprint.
     if ((await mainNav(page).getByRole('link', { name: 'Run', exact: true }).count()) > 0) {
       await openSpace(page, 'Run');
       // Run has opened before anything is read from it: for someone offered no Sprint there is nothing else to wait for.
       await expect(page, row.who).toHaveURL(/\/run/);
-      const runList = page.getByRole('main').getByRole('list', { name: 'Pages in Run' });
       await expect(mainNav(page).getByRole('link', { name: 'Sprint', exact: true }), row.who).toHaveCount(row.run.length);
-      if ((await runList.count()) > 0) {
-        const runHome = await namesIn(runList, 'link');
-        expect(agileIn(runHome), `${row.who}: Run's home`).toEqual(row.run);
-        if (row.run.length) expect(runHome[0], row.who).toBe('Sprint');
-      }
+      await expect(page.getByRole('main').getByRole('link', { name: 'Open Sprint', exact: true }), `${row.who}: Run's home`).toHaveCount(row.run.length);
       // The sidebar shows Run's pages once Plan's have folded away.
       await expect.poll(async () => agileIn(await namesIn(mainNav(page), 'link')), { message: `${row.who}: sidebar under Run` }).toEqual(row.run);
     }
@@ -197,9 +192,7 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
   await expect(phone.getByRole('list', { name: 'Pages in Plan' }).getByRole('link', { name: 'Backlog', exact: true })).toBeVisible();
   expect(agileIn(await namesIn(phone.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
   await mainNav(phone).getByRole('link', { name: 'Run', exact: true }).click();
-  const runRows = await namesIn(phone.getByRole('list', { name: 'Pages in Run' }), 'link');
-  expect(runRows[0]).toBe('Sprint');
-  await phone.getByRole('list', { name: 'Pages in Run' }).getByRole('link', { name: 'Sprint', exact: true }).click();
+  await phone.getByRole('main').getByRole('link', { name: 'Open Sprint', exact: true }).click();
   await expect(phone.getByRole('radio', { name: 'Stand-up' })).toHaveCount(0);
   await expect(phone.getByRole('radio', { name: 'Board' })).toBeVisible();
   await phone.context().close();

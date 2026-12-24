@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { commitmentPageWords, runWords } from '@almodeer/i18n';
 import type { Asks } from '@/commitments/page/asks';
 import { piecesOf, type Piece, type Pieces } from '@/commitments/page/view';
-import { Act, Brief, Loading, NotLoaded, useLook, Words } from '@/kit';
+import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '@/kit';
 import { RunView, type RunPage } from '@/run/RunView';
-import { contractDays, leadOf, startedCounts } from '@/run/view';
+import { contractDays, leadOf, startedCounts, type DecisionDay } from '@/run/view';
 import { useSay, type Stories } from '../story';
 import { inFrame } from './p3Frame';
 import { commitmentsOf, planOf, TODAY, type PlanAs } from './p3Records';
@@ -12,7 +12,6 @@ import { commitmentsOf, planOf, TODAY, type PlanAs } from './p3Records';
 /** Run's home, as each person who reads it finds it. The records are the demo project's. */
 
 const LONG = 'Write the solution design document with the interface specification of the national appointments exchange and the data dictionary of the hospital information system';
-const calendar = { isWorkday: (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() < 5 };
 
 interface At extends PlanAs {
   reader?: PlanAs['reader'];
@@ -22,12 +21,14 @@ interface At extends PlanAs {
   /** How many of the soonest nobody has said anything of. */
   unheard?: number;
   moved?: boolean;
+  /** The project runs in sprints. */
+  sprint?: boolean;
   change?: (all: readonly Piece[]) => Piece[];
 }
 
 const read = (pieces: Pieces, all: Piece[]): Pieces => ({ ...pieces, all, byId: new Map(all.map((c) => [c.id, c])) });
 
-function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = false, change, ...as }: At) {
+function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = false, sprint = false, change, ...as }: At) {
   const { locale, m } = useLook();
   const w = runWords(locale, TODAY);
   const cw = commitmentPageWords(locale, TODAY);
@@ -38,11 +39,20 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
   const [askedOn, setAsked] = useState<ReadonlyMap<string, string>>(new Map(asked.map((id) => [id, TODAY])));
   const asks: Asks | null = manages ? { askedOn, waiting: [], failed: null, ask: (ids) => setAsked(new Map([...askedOn, ...ids.map((id) => [id, TODAY] as const)])) } : null;
   const open = pieces.all.filter((c) => c.state === 'open').slice(0, unheard);
-  const pages: RunPage[] = [
-    { key: 'tasks', name: m.nav.tasks, line: w.startedBy(startedCounts(data.commitments, pieces)), href: '/run/tasks' },
-    { key: 'runDecisions', name: m.money.nav.decisions, line: w.decisionsOf({ lookBack: 1, open: 0, decides: true, withSponsor: 2, sponsor: { name: 'Omar Saleh', me: dated } }), href: '/run/decisions' },
-    { key: 'notHeard', name: m.notHeard.title, line: w.notHeard([{ name: 'Qamar Health Cluster', last: '2027-02-17' }, { name: 'Build secure messaging', last: null }]), href: '/run/not-heard' },
+  const omar = { name: 'Omar Saleh', me: dated };
+  const days: DecisionDay[] = [
+    ...(manages ? [{ id: 'workshop', on: TODAY, name: 'One review workshop with the client', is: 'lookBack', of: null, late: false } as const] : []),
+    { id: 'developer', on: '2027-03-15', name: 'Add a second developer for eight weeks', is: 'asked', of: omar, late: false },
+    { id: 'interface', on: '2027-03-24', name: 'Ask Qamar for the interface specification', is: 'asked', of: omar, late: false },
   ];
+  const lines = [{ key: 'qamar', name: 'Qamar Health Cluster', last: '2027-02-17' }, { key: 'messaging', name: 'Build secure messaging', last: null }];
+  const pages: RunPage[] = [
+    ...(sprint ? [{ key: 'sprint', name: m.agile.pages.sprint, line: m.agile.sprint.question, href: '/run/sprint' }] : []),
+    { key: 'tasks', name: m.nav.tasks, line: null, href: '/run/tasks', holds: { is: 'tasks', counts: startedCounts(data.commitments, pieces) } },
+    { key: 'runDecisions', name: m.money.nav.decisions, line: w.decisionsOf({ lookBack: 1, open: 0, decides: manages, withSponsor: 2, sponsor: omar }), href: '/run/decisions', holds: { is: 'decisions', days, asks: manages || dated } },
+    { key: 'notHeard', name: m.notHeard.title, line: w.notHeard(lines), href: '/run/not-heard', holds: { is: 'heard', lines } },
+  ];
+  useTilesInFrame({ name: m.nav.spaces.run });
   return (
     <RunView
       w={w}
@@ -54,20 +64,10 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
       sayFor={(c) => (c.state === 'late' && c.group === 'own' ? (c.owners.find((p) => p.id === data.myPersonId || (manages && !p.account))?.id ?? null) : null)}
       onSay={() => undefined}
       onOpen={() => undefined}
-      calendar={calendar}
       contract={contractDays(plan)}
-      pages={manages ? pages : pages.slice(0, 2)}
-      end={
-        moved ? (
-          <Act small onPress={() => undefined}>
-            {w.movedSince(2, '2027-03-05')}
-          </Act>
-        ) : (
-          <Words as="note" tone="mute">
-            {w.updatedAt(new Date())}
-          </Words>
-        )
-      }
+      pages={manages ? pages : dated ? pages.slice(1, 2) : pages.slice(0, 2)}
+      updated={w.updatedAt(new Date())}
+      moved={moved ? { words: w.movedSince(2, '2027-03-05'), onPress: () => undefined } : null}
     />
   );
 }
@@ -75,7 +75,12 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
 function Bare({ kind }: { kind: 'loading' | 'failed' }) {
   const { m } = useLook();
   const say = useSay();
-  return <Brief name={m.nav.spaces.run} top={kind === 'loading' ? <Loading blocks={[{ kind: 'large' }, { kind: 'drawing', height: 340 }, { kind: 'button' }]} /> : <NotLoaded error={new Error(say('no answer', 'لا رد'))} onRetry={() => undefined} />} />;
+  useTilesInFrame({ name: m.nav.spaces.run });
+  return (
+    <TilePage head={<PageHead title={m.nav.spaces.run} />}>
+      <Tile size="full">{kind === 'loading' ? <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 340 }, { kind: 'button' }]} /> : <NotLoaded error={new Error(say('no answer', 'لا رد'))} onRetry={() => undefined} />}</Tile>
+    </TilePage>
+  );
 }
 
 const here = { space: 'run' } as const;
@@ -99,6 +104,7 @@ const stories: Stories = {
   first: at({ change: later }),
   none: at({ change: () => [] }),
   finished: at({ finished: true }),
+  sprint: at({ sprint: true }),
   long: at({ long: LONG }),
   many: at({ change: many }),
   loading: inFrame({ here }, <Bare kind="loading" />),

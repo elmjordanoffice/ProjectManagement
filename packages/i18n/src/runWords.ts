@@ -27,13 +27,18 @@ const words = {
     months: { title: plural({ one: 'One commitment, by its month', other: '{count} commitments, month by month' }), said: '{all}: {states}' },
     key: { done: '{count} done', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: plural({ one: '{count} at risk, can’t start on its date', other: '{count} at risk, can’t start on their dates' }), open: '{count} to come', delivered: '{count} delivered, waiting to be accepted', both: '{open}, {delivered}' },
     list: { late: 'Past their dates', risk: 'At risk', held: 'At risk, can’t start on their dates', delivered: 'Delivered, waiting to be accepted', open: 'To come', done: 'Done' },
-    wait: { one: '{count} of them wait on {name}: {parts}.', both: '{count} of them wait on the first two above: {parts}.', many: '{count} of them wait on work that is late: {parts}.', late: '{count} already late', ahead: '{count} still ahead' },
-    pages: 'In {space}',
+    wait: { held: plural({ one: 'commitment waits {on}', other: 'commitments wait {on}' }), on: { it: 'on it', both: 'on them', all: 'on them', some: 'on {count} of them' }, alone: 'Nothing else waits {on}', ahead: { others: plural({ one: '{count} other still has time', other: '{count} others still have time' }), all: plural({ one: 'It still has time', other: 'They still have time' }) } },
+    /** Work that is late only because of what comes before it, and that isn't late itself. */
+    earlier: plural({ one: 'It waits for earlier work', other: 'They wait for earlier work' }),
+    itStands: 'How the work stands',
+    openPage: 'Open {page}',
+    seeAll: 'See all {count}',
+    or: 'or {date}, the contract gives two dates',
     next: 'Next dates',
-    tasks: { started: plural({ one: '{count} was planned to start by now: {parts}', other: '{count} were planned to start by now: {parts}' }), none: 'None was planned to start by now', done: '{count} done', onTrack: '{count} on track', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: '{count} held up' },
-    decisions: { lookBack: plural({ one: '{count} to look back on today', other: '{count} to look back on today' }), make: '{count} to make', open: '{count} still open', yours: '{count} for you to answer', with: '{count} with {name}', sponsor: '{count} with the sponsor', none: 'None is waiting' },
-    heard: { since: '{name} since {date}', never: '{name}, no word yet', and: plural({ one: '{first}, and 1 more', other: '{first}, and {count} more' }), none: 'Nothing is waiting for word' },
-    unheard: { said: 'No word yet', go: 'See what to ask about' },
+    tasks: { planned: plural({ one: 'was planned to start by now', other: 'were planned to start by now' }), started: plural({ one: '{count} was planned to start by now: {parts}', other: '{count} were planned to start by now: {parts}' }), none: 'None was planned to start by now', done: '{count} done', onTrack: '{count} on track', late: plural({ one: '{count} past its date', other: '{count} past their dates' }), risk: '{count} at risk', held: '{count} held up' },
+    decisions: { lookBack: plural({ one: '{count} to look back on today', other: '{count} to look back on today' }), make: '{count} to make', open: '{count} still open', yours: '{count} for you to answer', with: '{count} with {name}', sponsor: '{count} with the sponsor', none: 'None is waiting', note: { lookBack: 'How did it turn out?', make: 'Yours to decide', open: 'Still open', mine: 'Yours to answer', named: '{name} decides', sponsor: 'The sponsor decides' } },
+    heard: { since: '{name} since {date}', never: '{name}, no word yet', and: plural({ one: '{first}, and 1 more', other: '{first}, and {count} more' }), none: 'Nothing is waiting for word', count: plural({ one: '{count} waits for word', other: '{count} wait for word' }), last: 'Last word on {date}' },
+    unheard: { said: 'No word yet', why: plural({ one: 'Nobody has said when it will land', other: 'Nobody has said when they will land' }), go: 'See what to ask about' },
     kept: 'Kept {date}',
     none: { body: 'A task with an owner and a date is a commitment. They come from the Schedule.', go: 'Open the Schedule' },
   },
@@ -55,13 +60,17 @@ const words = {
     months: { title: plural({ one: 'التزام واحد في شهره', two: 'التزامان، شهرًا بشهر', few: '{count} التزامات، شهرًا بشهر', many: '{count} التزامًا، شهرًا بشهر', other: '{count} التزام، شهرًا بشهر' }), said: '{all}: {states}' },
     key: { done: '{count} منجزة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: plural({ one: '{count} معرّض للخطر، لا يمكن بدؤه في موعده', other: '{count} معرّضة للخطر، لا يمكن بدؤها في مواعيدها' }), open: '{count} قادمة', delivered: plural({ one: '{count} سُلِّم وينتظر القبول', two: '{count} سُلِّما وينتظران القبول', other: '{count} سُلِّمت وتنتظر القبول' }), both: '{open}، و{delivered}' },
     list: { late: 'تجاوزت مواعيدها', risk: 'معرّضة للخطر', held: 'معرّضة للخطر، لا يمكن بدؤها في مواعيدها', delivered: 'سُلِّمت وتنتظر القبول', open: 'قادمة', done: 'منجزة' },
-    wait: { one: 'منها {count} بانتظار {name}: {parts}.', both: 'منها {count} بانتظار الالتزامين الأولين أعلاه: {parts}.', many: 'منها {count} بانتظار أعمال متأخرة: {parts}.', late: '{count} متأخرة', ahead: '{count} لم يحن موعدها' },
-    pages: 'في {space}',
+    wait: { held: plural({ one: 'التزام واحد {on}', two: 'التزامان {on}', few: 'التزامات {on}', many: 'التزامًا {on}', other: 'التزام {on}' }), on: { it: 'بانتظاره', both: 'بانتظارهما', all: 'بانتظارها', some: 'بانتظار {count} منها', one: 'بانتظار أحدها', oneOfTwo: 'بانتظار أحدهما', two: 'بانتظار اثنين منها' }, alone: 'لا شيء آخر {on}', ahead: { others: plural({ one: 'التزام آخر لم يحن موعده بعد', two: 'التزامان آخران لم يحن موعدهما بعد', other: '{count} أخرى لم يحن موعدها بعد' }), all: plural({ one: 'لم يحن موعده بعد', two: 'لم يحن موعدهما بعد', other: 'لم يحن موعدها بعد' }) } },
+    earlier: plural({ one: 'بانتظار عمل قبله', two: 'بانتظار عمل قبلهما', other: 'بانتظار عمل قبلها' }),
+    itStands: 'وضع العمل',
+    openPage: 'فتح {page}',
+    seeAll: 'عرض الـ{count} كلها',
+    or: 'أو {date}، وفي العقد موعدان',
     next: 'المواعيد التالية',
-    tasks: { started: plural({ one: 'التزام واحد خُطط لبدئه حتى الآن: {parts}', two: 'التزامان خُطط لبدئهما حتى الآن: {parts}', few: '{count} التزامات خُطط لبدئها حتى الآن: {parts}', many: '{count} التزامًا خُطط لبدئها حتى الآن: {parts}', other: '{count} التزام خُطط لبدئها حتى الآن: {parts}' }), none: 'لم يحن بدء أي منها بعد', done: '{count} منجزة', onTrack: '{count} تسير حسب الخطة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: '{count} معطّلة' },
-    decisions: { lookBack: plural({ one: 'قرار واحد للمراجعة اليوم', two: 'قراران للمراجعة اليوم', few: '{count} قرارات للمراجعة اليوم', many: '{count} قرارًا للمراجعة اليوم', other: '{count} قرار للمراجعة اليوم' }), make: '{count} بانتظار اتخاذها', open: '{count} لم تُحسم بعد', yours: '{count} بانتظار ردك', with: '{count} لدى {name}', sponsor: '{count} لدى الراعي', none: 'لا قرارات منتظرة' },
-    heard: { since: '{name} منذ {date}', never: '{name} بلا خبر بعد', and: plural({ one: '{first}، وواحد آخر', two: '{first}، واثنان آخران', few: '{first}، و{count} أخرى', many: '{first}، و{count} أخرى', other: '{first}، و{count} أخرى' }), none: 'لا شيء ينتظر خبرًا' },
-    unheard: { said: 'لا خبر بعد', go: 'عرض ما يُسأل عنه' },
+    tasks: { planned: plural({ one: 'التزام خُطط لبدئه حتى الآن', two: 'التزامان خُطط لبدئهما حتى الآن', few: 'التزامات خُطط لبدئها حتى الآن', many: 'التزامًا خُطط لبدئها حتى الآن', other: 'التزام خُطط لبدئها حتى الآن' }), started: plural({ one: 'التزام واحد خُطط لبدئه حتى الآن: {parts}', two: 'التزامان خُطط لبدئهما حتى الآن: {parts}', few: '{count} التزامات خُطط لبدئها حتى الآن: {parts}', many: '{count} التزامًا خُطط لبدئها حتى الآن: {parts}', other: '{count} التزام خُطط لبدئها حتى الآن: {parts}' }), none: 'لم يحن بدء أي منها بعد', done: '{count} منجزة', onTrack: '{count} تسير حسب الخطة', late: plural({ one: '{count} تجاوز موعده', two: '{count} تجاوزا موعديهما', other: '{count} تجاوزت مواعيدها' }), risk: '{count} معرّضة للخطر', held: '{count} معطّلة' },
+    decisions: { lookBack: plural({ one: 'قرار واحد للمراجعة اليوم', two: 'قراران للمراجعة اليوم', few: '{count} قرارات للمراجعة اليوم', many: '{count} قرارًا للمراجعة اليوم', other: '{count} قرار للمراجعة اليوم' }), make: '{count} بانتظار اتخاذها', open: '{count} لم تُحسم بعد', yours: '{count} بانتظار ردك', with: '{count} لدى {name}', sponsor: '{count} لدى الراعي', none: 'لا قرارات منتظرة', note: { lookBack: 'كيف كانت نتيجته؟', make: 'بانتظار قرارك', open: 'لم يُحسم بعد', mine: 'بانتظار ردك', named: 'القرار لدى {name}', sponsor: 'القرار لدى الراعي' } },
+    heard: { since: '{name} منذ {date}', never: '{name} بلا خبر بعد', and: plural({ one: '{first}، وواحد آخر', two: '{first}، واثنان آخران', few: '{first}، و{count} أخرى', many: '{first}، و{count} أخرى', other: '{first}، و{count} أخرى' }), none: 'لا شيء ينتظر خبرًا', count: plural({ one: 'واحد بانتظار خبر', two: 'اثنان بانتظار خبر', other: '{count} بانتظار خبر' }), last: 'آخر خبر {date}' },
+    unheard: { said: 'لا خبر بعد', why: plural({ one: 'لم يُعرف بعد متى يُنجَز', two: 'لم يُعرف بعد متى يُنجَزان', other: 'لم يُعرف بعد متى تُنجَز' }), go: 'عرض ما يُسأل عنه' },
     kept: 'أُوفي به {date}',
     none: { body: 'كل مهمة لها مسؤول وموعد التزام، ومصدرها الجدول الزمني.', go: 'فتح الجدول الزمني' },
   },
@@ -99,6 +108,14 @@ export function runWords(locale: Locale, today: string) {
     const month = day(end).replace(/^\d+/, '');
     return `${joined.replace(/ و (?=\d)/g, ' و')}${month}`;
   };
+  /** "on two of them": the late work that something waits on, beside all that is late. */
+  const onThem = (late: number, roots: number) => {
+    const { on } = w.wait;
+    if (roots >= late) return late === 1 ? on.it : late === 2 ? on.both : on.all;
+    if ('one' in on && roots === 1) return late === 2 ? on.oneOfTwo : on.one;
+    if ('two' in on && roots === 2) return on.two;
+    return interpolate(on.some, { count: secondCount(locale, roots) });
+  };
   return {
     ...w,
     day,
@@ -127,11 +144,43 @@ export function runWords(locale: Locale, today: string) {
       const said = { open: of(w.key.open, toCome), delivered: typeof w.key.delivered === 'string' ? of(w.key.delivered, delivered) : pluralise(locale, w.key.delivered, delivered) };
       return delivered === 0 ? said.open : toCome === 0 ? said.delivered : interpolate(w.key.both, said);
     },
-    /** What waits on the late work above: how many are late already, and how many still have time. */
-    waitsOn: (roots: readonly string[], late: number, ahead: number) => {
-      const parts = some([late > 0 && of(w.wait.late, late), ahead > 0 && of(w.wait.ahead, ahead)]);
-      return roots.length === 1 ? interpolate(w.wait.one, { count: count(late + ahead), name: isolateName(locale, roots[0]!), parts }) : interpolate(roots.length === 2 ? w.wait.both : w.wait.many, { count: count(late + ahead), parts });
+    /**
+     * How many wait on the late work, and on how much of it: "19", "commitments wait on two of them". `late` is how many
+     * are late, which the page's own line says; `roots` how many of those hold something up. One and two are words in
+     * Arabic, so they come without a figure.
+     */
+    waitOn: (held: number, late: number, roots: number): { figure?: string; words: string } => {
+      const words = pluralise(locale, w.wait.held, held, { on: onThem(late, roots) });
+      return locale === 'ar' && held < 3 ? { words } : { figure: count(held), words };
     },
+    /** Of late work that holds nothing up. */
+    alone: (late: number) => interpolate(w.wait.alone, { on: onThem(late, late) }),
+    earlierWork: (late: number) => pluralise(locale, w.earlier, late),
+    /** What waits and isn't late: beside what is late behind the same work, or all there is. */
+    stillAhead: (n: number, others: boolean) => pluralise(locale, others ? w.wait.ahead.others : w.wait.ahead.all, n),
+    openPageOf: (page: string) => interpolate(w.openPage, { page }),
+    seeAllOf: (n: number) => of(w.seeAll, n),
+    orOn: (on: string) => interpolate(w.or, { date: day(on) }),
+    /** The work planned to have started, as a figure with its words and its parts. */
+    startedParts: (c: RunCounts): { count: number; words: string; parts: { is: 'done' | 'late' | 'risk' | 'due'; count: number; words: string }[] } => {
+      const all = c.done + c.onTrack + c.late + c.risk + c.held;
+      return {
+        count: all,
+        words: pluralise(locale, w.tasks.planned, all),
+        parts: [
+          { is: 'done' as const, count: c.done, words: of(w.tasks.done, c.done) },
+          { is: 'late' as const, count: c.late, words: pluralise(locale, w.tasks.late, c.late) },
+          { is: 'risk' as const, count: c.held + c.risk, words: some([c.held && of(w.tasks.held, c.held), c.risk && of(w.tasks.risk, c.risk)]) },
+          { is: 'due' as const, count: c.onTrack, words: of(w.tasks.onTrack, c.onTrack) },
+        ].filter((part) => part.count > 0),
+      };
+    },
+    /** What stands on a decision's day: whose it is to make or to answer. */
+    decisionNote: (is: 'lookBack' | 'make' | 'open' | 'asked', of: { name: string; me: boolean } | null) =>
+      is !== 'asked' ? w.decisions.note[is] : of?.me ? w.decisions.note.mine : of ? interpolate(w.decisions.note.named, { name: personName(locale, of.name.split(/\s+/)[0]!) }) : w.decisions.note.sponsor,
+    nobodySaid: (n: number) => pluralise(locale, w.unheard.why, n),
+    heardCount: (n: number) => pluralise(locale, w.heard.count, n),
+    lastWord: (on: string | null) => (on ? interpolate(w.heard.last, { date: day(on) }) : w.unheard.said),
     startedBy: (c: RunCounts) => {
       const all = c.done + c.onTrack + c.late + c.risk + c.held;
       if (all === 0) return w.tasks.none;

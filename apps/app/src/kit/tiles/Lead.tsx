@@ -56,7 +56,7 @@ export function LateRows({ rows }: { rows: readonly LateRow[] }) {
   );
 }
 
-function Late({ row: { who, name, days, late, open }, wide }: { row: LateRow; wide: boolean }) {
+function Late({ row: { who, name, days, late, note, open }, wide }: { row: LateRow; wide: boolean }) {
   const { layout, locale } = useLook();
   const style = { flexDirection: 'row', alignItems: 'center', gap: wide ? 14 : 12, minHeight: 44, paddingVertical: layout === 'phone' ? 9 : 13 } as const;
   const inside = (
@@ -75,6 +75,7 @@ function Late({ row: { who, name, days, late, open }, wide }: { row: LateRow; wi
               {late}
             </Words>
           )}
+          {note ? ` · ${note}` : null}
         </Words>
       </View>
       {wide ? <DayTicks days={days} /> : null}

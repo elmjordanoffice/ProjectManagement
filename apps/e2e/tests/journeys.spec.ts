@@ -391,19 +391,20 @@ const opensOn = (who: Who, space: SpaceName) => (space === 'Today' || HOMES[who]
 const SAYS: Record<string, RegExp> = { Run: /^\d+ commitments? (is|are) past (its|their) dates?$/, [ROOM]: /^Not rehearsed yet$/ };
 const titled = (page: Page, name: string) => heading(page, SAYS[name] ?? name);
 
-/** A space's home lists its sub-pages in the page itself, whatever the sidebar lists. */
-const homeList = (page: Page, space: SpaceName) => page.getByRole('main').getByRole('list', { name: space === 'Run' ? 'In Run' : `Pages in ${space}` });
+/** Plan's and Report's homes list their pages in the page itself, whatever the sidebar lists. */
+const homeList = (page: Page, space: SpaceName) => page.getByRole('main').getByRole('list', { name: `Pages in ${space}` });
 
-/** The way to a page from its space's home: its row, and for Commitments the way that stands with what Run says of them first. */
+/** The way to a page from its space's home: its row, and on Run the round arrow of the tile that says what is live on it. */
 const homeLink = (page: Page, space: SpaceName, name: string) =>
-  space === 'Run' && name === 'Commitments' ? page.getByRole('main').getByRole('link', { name: 'Open Commitments', exact: true }) : homeList(page, space).getByRole('link', { name, exact: true });
+  space === 'Run' ? page.getByRole('main').getByRole('link', { name: `Open ${name}`, exact: true }).first() : homeList(page, space).getByRole('link', { name, exact: true });
 
-/** A space's home offers each of the space's pages, in the order of the navigation. */
+/** A space's home offers each of the space's pages, in the order of the navigation; Run's stand in the order of what needs the person. */
 async function homeOffers(page: Page, who: Who, space: SpaceName) {
   const pages = homePages(who, space);
-  const listed = space === 'Run' ? pages.filter((name) => name !== 'Commitments') : pages;
-  expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(listed);
-  if (listed.length < pages.length) await expect(homeLink(page, space, 'Commitments'), `${who}: ${space} home`).toBeVisible();
+  if (space !== 'Run') return expect(await namesIn(homeList(page, space), 'link'), `${who}: ${space} home`).toEqual(pages);
+  for (const name of pages) await expect(homeLink(page, space, name), `${who}: ${name} from ${space}`).toBeVisible();
+  const offered = [...new Set((await namesIn(page.getByRole('main'), 'link')).flatMap((name) => /^Open (.+)$/.exec(name)?.[1] ?? []))];
+  expect(offered.sort(), `${who}: ${space} home`).toEqual([...pages].sort());
 }
 
 /** What a page says when it is not for the person: none of these may greet anyone from their own navigation. */
@@ -610,9 +611,10 @@ test('one number stands in the navigation, beside Today: what needs you on the p
     for (const link of await nav.getByRole('link', { name: /^(?!Today)/ }).all()) await expect(link).not.toContainText(/\d/);
   }
   await openSpace(page, 'Run');
-  await expect(homeList(page, 'Run').getByRole('listitem').filter({ hasText: 'Decisions' })).toContainText('1 to look back on today');
+  await expect(page.getByRole('main').getByText(/^1 to look back on today/)).toBeVisible();
   // Layla's one commitment past its date waits for others' late work, so it stands with what is late behind them.
-  await expect(page.getByRole('main').getByRole('button', { name: /^Solution design accepted, You, due 7 Mar, 3 days late, Waits for / })).toBeVisible();
+  const hers = page.getByRole('list', { name: 'Three more are late behind them' }).getByRole('listitem').filter({ hasText: 'Solution design accepted' });
+  await expect(hers).toContainText(/You.*Waits for .*3\s+days late/s);
   // A team member's number counts what needs them, by their own role.
   await page.context().clearCookies();
   await signInAs(page, USERS.yousef.email, null);
@@ -673,8 +675,8 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
   await bar.getByRole('link', { name: 'Run', exact: true }).click();
   await expect(titled(page, 'Run')).toBeVisible();
   await homeOffers(page, 'layla', 'Run');
-  // Its rows carry what waits in them.
-  await expect(homeList(page, 'Run').getByRole('listitem').filter({ hasText: 'Decisions' })).toContainText('1 to look back on today');
+  // Its tiles carry what waits in them.
+  await expect(page.getByRole('main').getByText(/^1 to look back on today/)).toBeVisible();
   // Report opens on its home, which lists its pages: Reports, Health and What the sponsor sees among them (docs/reports-and-sponsor.md section 3).
   await bar.getByRole('link', { name: 'Report', exact: true }).click();
   await expect(heading(page, 'Report')).toBeVisible();
