@@ -63,11 +63,14 @@ describe('nextCell', () => {
 
 describe('widthsOf', () => {
   it('gives what is left to the columns that grow', () => {
-    expect(widthsOf([50, 200, 100], [false, true, false], 500, 28).widths).toEqual([50, 350, 100]);
+    expect(widthsOf([50, 200, 100], [false, true, false], 500, 28, 2).widths).toEqual([50, 350, 100]);
   });
   it('ends the window between two columns where they don’t all fit', () => {
-    const { widths, wide, fit } = widthsOf([50, 200, 100, 100], [false, true, false, false], 400, 28);
+    const { widths, wide, fit } = widthsOf([50, 200, 100, 100], [false, true, false, false], 400, 28, 2);
     expect([wide, fit]).toEqual([true, 3]);
     expect(widths.slice(0, 3).reduce((a, b) => a + b)).toBe(372);
+  });
+  it('leaves the rest to be seen beside those that stay, where only those fit', () => {
+    expect(widthsOf([200, 300, 100], [true, false, false], 400, 28, 1)).toEqual({ widths: [200, 300, 100], wide: true, fit: 0 });
   });
 });

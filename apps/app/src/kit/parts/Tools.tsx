@@ -63,11 +63,12 @@ export function Drop({ children, icon, label, opens, onPress }: DropProps) {
   );
 }
 
-/** Two readings of one drawing in one frame. The one that is on is ink. */
+/** Two readings of one drawing in one frame. The one that is on is ink. Where the largest text has no room for them, their words take two lines. */
 export function Either<Id extends string>({ label, ways, chosen, onChoose }: EitherProps<Id>) {
-  const { c, touch, focusRing } = useLook();
+  const { c, touch, focusRing, scale } = useLook();
+  const tall = scale >= 1.6;
   return (
-    <View role="group" aria-label={label} style={[{ flexDirection: 'row', borderRadius: corners.field, overflow: 'hidden', flexShrink: 0 }, edge(c.control)]}>
+    <View role="group" aria-label={label} style={[{ flexDirection: 'row', borderRadius: corners.field, overflow: 'hidden', flexShrink: tall ? 1 : 0 }, edge(c.control)]}>
       {ways.map(({ id, words }, i) => {
         const on = id === chosen;
         return (
@@ -77,7 +78,7 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
             ring="inside"
             {...pressedIn(on)}
             style={({ hovered, focused }) => [
-              { minHeight: touch ? 44 : 36, justifyContent: 'center', paddingHorizontal: 14 },
+              { minHeight: touch ? 44 : 36, justifyContent: 'center', paddingHorizontal: 14, flexShrink: tall ? 1 : 0 },
               i ? null : { borderTopStartRadius: corners.field, borderBottomStartRadius: corners.field },
               i === ways.length - 1 ? { borderTopEndRadius: corners.field, borderBottomEndRadius: corners.field } : null,
               on ? { backgroundColor: c.ink } : hovered ? { backgroundColor: c.hover } : null,
@@ -85,7 +86,7 @@ export function Either<Id extends string>({ label, ways, chosen, onChoose }: Eit
               on && focused ? edge(c.paper, focusRing + 1.5) : null,
             ]}
           >
-            <Words as="note" weight="600" piece tone={on ? 'paper' : 'ink'}>
+            <Words as="note" weight="600" piece={!tall} align="center" tone={on ? 'paper' : 'ink'}>
               {words}
             </Words>
           </Target>

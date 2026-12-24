@@ -194,11 +194,17 @@ export function Timeline(p: TimelineProps) {
     );
   };
 
-  const said = p.contract ? w.fill(w.axis.contract, { date: w.dueDays(p.contract.or ? [p.contract.on, p.contract.or] : [p.contract.on]) }) : null;
+  // Beside today's word the contract's date says what it is, or stands alone where larger letters leave no room for more.
+  const contractDay = p.contract ? w.dueDays(p.contract.or ? [p.contract.on, p.contract.or] : [p.contract.on]) : null;
+  const clear = (words: string) => {
+    const [mine, todays] = [words, w.axis.today].map((x) => faces.wide(x, 'small', '600'));
+    return ground.contractX !== null && Math.abs(axisStart(ground.contractX, ground.width, mine!) + mine! / 2 - axisStart(ground.todayX, ground.width, todays!) - todays! / 2) > (mine! + todays!) / 2 + 12;
+  };
+  const said = contractDay === null ? undefined : [w.fill(w.axis.contract, { date: contractDay }), contractDay].find(clear);
   const axis = (
     <View style={{ width: ground.width, height: head }}>
       <AxisWord x={ground.todayX} width={ground.width} wide={faces.wide(w.axis.today, 'small', '600')} top={7 * k} words={w.axis.today} tone="today" />
-      {said && ground.contractX !== null && Math.abs(ground.contractX - ground.todayX) > (faces.wide(said, 'small', '600') + faces.wide(w.axis.today, 'small', '600')) / 2 + 12 ? (
+      {said && ground.contractX !== null ? (
         <AxisWord x={ground.contractX} width={ground.width} wide={faces.wide(said, 'small', '600')} top={7 * k} words={said} tone="ink" />
       ) : null}
       {ground.axis.names.map(({ x, day, room: wide }) => (
@@ -271,12 +277,13 @@ export function Timeline(p: TimelineProps) {
 
 type Tone = 'today' | 'ink';
 
+/** Where a word on the axis begins: over its day, and never past either end. */
+const axisStart = (x: number, width: number, wide: number) => Math.min(Math.max(0, x - wide / 2 - 6), width - wide - 12);
+
 /** A word on the axis over its own line, kept inside the drawing. */
 function AxisWord({ x, width, wide, top, words, tone }: { x: number; width: number; wide: number; top: number; words: string; tone: Tone }) {
-  const room = wide + 12;
-  const start = Math.min(Math.max(0, x - room / 2), width - room);
   return (
-    <View aria-hidden style={{ position: 'absolute', top, start, width: room }}>
+    <View aria-hidden style={{ position: 'absolute', top, start: axisStart(x, width, wide), width: wide + 12 }}>
       <Words as="small" weight="600" tone={tone} align="center" piece>
         {words}
       </Words>

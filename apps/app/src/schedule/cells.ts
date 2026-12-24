@@ -89,14 +89,15 @@ export function nextCell(rows: readonly PlanTask[], at: { id: string; cell: Cell
   return i < 0 ? null : (all[i + (back ? -1 : 1)] ?? null);
 }
 
-/** The widths of a table's columns: what each needs, and the room that is left shared by those that grow. Where they need more than there is, the ones that fit whole take that room, so the edge falls between two of them. */
-export function widthsOf(least: readonly number[], grows: readonly boolean[], room: number, edge: number): { widths: number[]; wide: boolean; fit: number } {
+/** The widths of a table's columns: what each needs, and the room that is left shared by those that grow. Where they need more than there is, the ones that fit whole take that room, so the edge falls between two of them. The first `pins` stay while the rest slide: where only they fit, none grows, or the rest could never be seen. */
+export function widthsOf(least: readonly number[], grows: readonly boolean[], room: number, edge: number, pins: number): { widths: number[]; wide: boolean; fit: number } {
   const all = least.reduce((sum, w) => sum + w, 0);
   const wide = all > room;
   let fit = least.length;
   if (wide) {
     let x = 0;
     fit = Math.max(1, least.findIndex((w) => (x += w) > room - edge));
+    if (fit <= pins) return { wide, fit: 0, widths: [...least] };
   }
   const spare = Math.max(0, (wide ? room - edge : room) - least.slice(0, fit).reduce((sum, w) => sum + w, 0));
   const growing = grows.filter((g, i) => g && i < fit).length;
