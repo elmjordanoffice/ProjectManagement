@@ -2,7 +2,7 @@
  * The backlog (docs/delivery-and-agile.md section 6): what the team will do, in the order it will be done, its epics and
  * its releases. A client's or a vendor's representative reads only what is shared with their party.
  */
-import { useRef, useState, type ComponentRef } from 'react';
+import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useInFrame } from '../kit/frame/FrameTop';

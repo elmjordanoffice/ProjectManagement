@@ -43,8 +43,8 @@ export function useCites(): (refs: readonly PlanRef[]) => Cite[] {
   };
 }
 
-function One({ of, short = false }: { of: Cite; short?: boolean }) {
-  if (of.source) return <SourceLink source={of.source} short={short ? of.short : undefined} />;
+function One({ of, short = false, stacked = false }: { of: Cite; short?: boolean; stacked?: boolean }) {
+  if (of.source) return <SourceLink source={of.source} short={short ? of.short : undefined} stacked={stacked} />;
   return (
     <Words as="small" tone="mute" piece>
       {short ? (
@@ -91,7 +91,7 @@ export function CitesBeside({ refs, line }: { refs: readonly PlanRef[]; line: nu
   return (
     <Margin line={line}>
       {cites.map((c) => (
-        <One key={c.label} of={c} short />
+        <One key={c.label} of={c} short stacked={cites.length > 1} />
       ))}
     </Margin>
   );

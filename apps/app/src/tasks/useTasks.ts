@@ -6,7 +6,8 @@ import { useCommitments } from '../commitments/data';
 import { useLanding, useTell } from '../kit/parts';
 import { nextSort, sorted, type Sort } from '../kit/parts/sort';
 import { useLook } from '../kit/look';
-import { local } from '../lib/local';
+import { kept as device } from '../lib/kept';
+import { useKeptKey } from '../lib/useKept';
 import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { useSaid } from '../plan/said';
@@ -30,7 +31,6 @@ export type Opened = 'filter' | 'add' | 'assign' | 'shift' | 'remove';
 
 /** Where the keyboard lands in one's own work: on what is in hand, or on the words that say nothing is. */
 export const LEAD = 'mine-lead';
-const LAST = 'tasksView';
 const isView = (at: string | null | undefined): at is View => VIEWS.some((view) => view === at);
 
 export const wordOf = (f: Filters): Word => (f.start ? ({ should: 'toStart', can: 'can' } as const)[f.start] : f.switches.includes('late') ? 'late' : 'all');
@@ -62,13 +62,14 @@ export function useTasks(snapshot: PlanSnapshot) {
   // Weeks of work are offered only to those the server gives them to.
   const views: readonly View[] = snapshot.workload ? VIEWS : VIEWS.filter((view) => view !== 'workload');
   const usual: View = !canEdit && myTasks(snapshot).length ? 'mine' : 'board';
-  const view = [params.view, local.get(LAST), usual].find((at): at is View => isView(at) && views.includes(at)) ?? usual;
+  const lastView = useKeptKey('tasks.view');
+  const view = [params.view, device.get(lastView), usual].find((at): at is View => isView(at) && views.includes(at)) ?? usual;
   const go = useCallback(
     (next: View, more: Record<string, string> = {}) => {
-      local.set(LAST, next);
+      device.set(lastView, next);
       router.push({ pathname: '/run/tasks', params: { view: next, ...more } });
     },
-    [router],
+    [lastView, router],
   );
 
   /* ---- the pieces, and what the filter leaves of them ---- */

@@ -1,6 +1,8 @@
 /** The account menu (docs/ui/pages/sheets-states.md section 9): an invitation that waits, how the app looks and in which language, settings and signing out. */
+import { pluralise } from '@almodeer/i18n';
 import { AccountMenu, useLook } from '../kit';
 import { useSession } from '../state/session';
+import { useUnsent } from '../task/waiting';
 import { useTheme } from '../theme/ThemeProvider';
 import { initialsOf } from '../ui';
 import { EnvelopeSimpleIcon, GearSixIcon } from '../ui/icons';
@@ -11,6 +13,7 @@ export function Account({ onClose }: { onClose: () => void }) {
   const { appearancePref, setAppearancePref, setLocale } = useTheme();
   const { me, signOut } = useSession();
   const invited = useInvited();
+  const unsent = useUnsent(me.user.id);
   return (
     <AccountMenu
       me={{ name: me.user.name, initials: initialsOf(me.user.name), side: 'you' }}
@@ -22,6 +25,7 @@ export function Account({ onClose }: { onClose: () => void }) {
       onLanguage={setLocale}
       settings={{ href: '/settings', words: m.settings.title, icon: GearSixIcon }}
       onSignOut={() => void signOut()}
+      loses={unsent ? pluralise(locale, m.waiting.signOut, unsent) : undefined}
       onClose={onClose}
     />
   );

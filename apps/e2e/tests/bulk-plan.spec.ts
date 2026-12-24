@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO, USERS, heading, setLanguage, signInAs, trpc } from './helpers';
-import { chosenBar, closePanel, line, openMore, openTask, told, undoBeside, unfold } from './plan-pages';
+import { chosenBar, closePanel, exactly, line, openMore, openTask, told, undoBeside, unfold } from './plan-pages';
 
 /**
  * Changing several tasks at once (UX-60) and a task's activity (UX-55): the project manager
@@ -20,7 +20,8 @@ const TRAINING = 'Train forty client staff as trainers';
 const HANDBOOK = 'Write the operations handbook';
 const SYSTEM = 'System testing';
 
-const ring = (page: Page, name: string) => page.getByRole('checkbox', { name: `Choose ${name}`, exact: true });
+/** On a phone the whole row is its ring, and is heard with its days and how it stands. */
+const ring = (page: Page, name: string) => page.getByRole('checkbox', { name: new RegExp(`^Choose ${exactly(name)}(\\.|$)`) });
 /** Undo and Redo of the Schedule's heading. */
 const turn = (page: Page, way: 'Undo' | 'Redo') => page.getByRole('main').getByRole('button', { name: way, exact: true }).first();
 

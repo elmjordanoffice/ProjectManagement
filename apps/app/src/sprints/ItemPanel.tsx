@@ -89,6 +89,8 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
   const shares = backlog.shares.filter((s) => s.subject === 'item' && s.subjectId === item.id);
   const waits = item.status === 'done' && item.answer?.outcome !== 'accepted';
   const answers = can.accept ? 'answer' : can.recordAcceptance ? 'record' : null;
+  // What is chosen further up is saved at once, and fails here too: in sight wherever the panel was scrolled to.
+  const why = (typing.why && stands.why) ?? typing.why ?? quick.why;
   const under = [w.kinds[item.kind], item.epic ? w.own(item.epic.name) : null, data.column ? w.column(data.column) : null].filter(Boolean).join(' · ');
   return (
     <Panel
@@ -102,16 +104,20 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
         </Words>
       }
       foot={
-        writing || changed ? (
-          <Go wide waiting={typing.busy} notYet={now.name.trim() ? null : w.item.name} onPress={changed ? saveTyped : () => setWriting(false)}>
-            {w.item.save}
-          </Go>
+        why || writing || changed ? (
+          <>
+            {why ? <NotSaved why={why} /> : null}
+            {writing || changed ? (
+              <Go wide waiting={typing.busy} notYet={now.name.trim() ? null : w.item.name} onPress={changed ? saveTyped : () => setWriting(false)}>
+                {w.item.save}
+              </Go>
+            ) : null}
+          </>
         ) : undefined
       }
       fills={writing}
     >
       <View style={{ gap: 26 }}>
-        {quick.why ? <NotSaved why={quick.why} /> : null}
         {waits || item.answer ? (
           <Section title={w.item.answer}>
             <Words tone={item.answer ? 'ink' : 'mute'}>{item.answer ? answerText(locale, m, item.answer) : w.item.noAnswer}</Words>
@@ -177,7 +183,6 @@ function Opened({ data, backlog, onClose }: { data: ItemPage; backlog: BacklogPa
               <PickField label={w.item.epic} groups={[backlog.epics.map((e) => ({ id: e.id, words: e.name, record: true })), [{ id: 'none', words: w.item.noEpic }]]} chosen={now.epic} onChoose={(epic) => set({ epic })} />
               {stands.under('epic')}
             </View>
-            {typing.why ? <NotSaved why={stands.why ?? typing.why} /> : null}
           </View>
         ) : (
           <Section

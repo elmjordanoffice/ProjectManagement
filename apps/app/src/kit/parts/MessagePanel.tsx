@@ -10,6 +10,7 @@ import { useLook } from '../look';
 import { Words } from '../Words';
 import { Act, Acts, Go } from './Buttons';
 import type { MessagePanelProps } from './contract';
+import { useCopy } from './Copy';
 import { Panel } from './Panel';
 import { useTell } from './tell';
 
@@ -21,10 +22,11 @@ const TWICE = 600;
  * their own email and then says so here; the ways to open it again and to copy it stay, for the window that was closed
  * by mistake.
  */
-export function MessagePanel({ open, onClose, to, subject, body, language, onChange, mailed, onMail, onSent, onCopy }: MessagePanelProps) {
+export function MessagePanel({ open, onClose, to, subject, body, language, onChange, mailed, onMail, onSent }: MessagePanelProps) {
   const { locale } = useLook();
   const w = partsWords(locale).message;
   const tell = useTell();
+  const { copy, byHand } = useCopy();
   const since = useRef(0);
   const mail = () => {
     since.current = Date.now();
@@ -42,17 +44,11 @@ export function MessagePanel({ open, onClose, to, subject, body, language, onCha
       mark={<DeputyStone size={22} />}
       foot={
         <>
+          {byHand}
           <Acts>
             <Go onPress={mailed ? sent : mail}>{mailed ? w.sent : w.open}</Go>
             {mailed ? <Act onPress={mail}>{w.again}</Act> : null}
-            <Act
-              onPress={() => {
-                onCopy();
-                tell(w.copied);
-              }}
-            >
-              {w.copy}
-            </Act>
+            <Act onPress={() => void copy(`${subject}\n\n${body}`, w.copied)}>{w.copy}</Act>
           </Acts>
           <Words as="small" tone="mute">
             {mailed ? w.noteSent : w.note}

@@ -6,10 +6,9 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { REVIEWED_KINDS } from '@almodeer/domain';
-import { interpolate, isolateName, knowledgePageWords, slipDay, termName } from '@almodeer/i18n';
+import { firstName, interpolate, isolateName, knowledgePageWords, slipDay, termName } from '@almodeer/i18n';
 import { Face } from '../../drawings';
-import { Act, Acts, Choices, Done, Go, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLanding, useLook, useTell, Words, type MenuProps } from '../../kit';
-import { copied } from '../../links/giving';
+import { Act, Acts, Choices, Done, Go, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useCopy, useLanding, useLook, Words, type MenuProps } from '../../kit';
 import { errorCode, useTRPC } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { initialsOf } from '../../ui';
@@ -57,7 +56,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const keepers = useQuery(trpc.knowledge.keepers.queryOptions(undefined, { enabled: step === 'hand' }));
   const { me } = useSession();
   const land = useLanding();
-  const tell = useTell();
+  const { copy: put, byHand } = useCopy();
   const kept = item.status === 'published';
   const mine = item.canEdit && kept;
   const name = termName(locale, item);
@@ -158,14 +157,14 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
 
   const text = [name, item.body || fieldOf(item, 'askAbout')].filter(Boolean).join('\n\n');
   const copy = (
-    <Act small onPress={() => void copied(text).then((ok) => tell(ok ? w.copied : words.library.notCopied))}>
+    <Act small onPress={() => void put(text, w.copied)}>
       {w.copy}
     </Act>
   );
   const asked = item.asked;
   const checks = mine && (item.due || !!asked);
   const why = asked && !asked.byMe ? interpolate(w.youAsked, { name: who(asked.by), date: day(asked.on) }) : item.due && item.reviewOn ? (item.keeper.id === me.user.id ? interpolate(w.youDue, { date: day(item.reviewOn) }) : interpolate(w.theirsDue, { name: who(item.keeper.name), date: day(item.reviewOn) })) : null;
-  const first = who(item.keeper.name.split(' ')[0]!);
+  const first = who(firstName(item.keeper.name));
   const ask = (on: boolean) => steps.askKeeper.mutate(on, { onSuccess: () => land('ask') });
   const foot = !kept ? null : checks ? (
     <View style={{ gap: 10 }}>
@@ -188,14 +187,18 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
       {steps.stillRight.error ? <NotSaved error={steps.stillRight.error} /> : null}
     </View>
   ) : mine ? (
-    <Acts>
-      <Second landing="change" onPress={() => setStep('change')}>
-        {w.change}
-      </Second>
-      {copy}
-    </Acts>
+    <>
+      {byHand}
+      <Acts>
+        <Second landing="change" onPress={() => setStep('change')}>
+          {w.change}
+        </Second>
+        {copy}
+      </Acts>
+    </>
   ) : (
     <View style={{ gap: 8 }}>
+      {byHand}
       <Acts>
         {asked?.byMe ? (
           <>

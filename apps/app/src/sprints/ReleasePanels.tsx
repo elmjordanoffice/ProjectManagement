@@ -57,9 +57,12 @@ export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClo
       title={release ? one.change : addRelease}
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={wrong ? one.plannedOn : null} onPress={keep}>
-          {release ? one.save : w.add.add}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={stands.why ?? save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={wrong ? one.plannedOn : null} onPress={keep}>
+            {release ? one.save : w.add.add}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
@@ -90,7 +93,6 @@ export function ReleasePanel({ w, milestones, failed, release, nextNumber, onClo
           <DayField label={one.plannedOn} value={planned} onChange={(v) => set({ planned: v })} />
           {stands.under('planned')}
         </View>
-        {save.why ? <NotSaved why={stands.why ?? save.why} /> : null}
       </View>
     </Panel>
   );
@@ -128,9 +130,12 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
       title={title}
       fills
       foot={
-        <Go wide waiting={save.busy} notYet={waits && { rules: one.rulesComing, rulesFailed: one.rulesFailed, day: one.on, review: one.chooseReview }[waits]} onPress={deliver}>
-          {title}
-        </Go>
+        <>
+          {save.why ? <NotSaved why={save.why} /> : null}
+          <Go wide waiting={save.busy} notYet={waits && { rules: one.rulesComing, rulesFailed: one.rulesFailed, day: one.on, review: one.chooseReview }[waits]} onPress={deliver}>
+            {title}
+          </Go>
+        </>
       }
     >
       <View style={{ gap: 18 }}>
@@ -155,7 +160,6 @@ export function DeliverPanel({ page, w, onClose }: { page: ReleasePage; w: Sprin
         ) : (
           <Loading blocks={[{ kind: 'rows', count: 2 }]} />
         )}
-        {save.why ? <NotSaved why={save.why} /> : null}
       </View>
     </Panel>
   );
