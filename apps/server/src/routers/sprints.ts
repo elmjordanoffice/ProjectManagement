@@ -409,16 +409,19 @@ export const sprintsRouter = router({
     }),
   ),
 
-  /** Closes the sprint on or after its last day, moving each unfinished item as chosen, in one change. */
+  /**
+   * Closes the sprint on or after its last day, moving each unfinished item as chosen, in one change.
+   * `next` is the next sprint the sheet named: the items go to that one or the close is refused.
+   */
   close: orgProcedure
-    .input(sprintInput.extend({ choices: z.record(z.uuid(), z.enum(['next', 'backlog'] as const satisfies readonly CloseChoice[])) }))
+    .input(sprintInput.extend({ choices: z.record(z.uuid(), z.enum(['next', 'backlog'] as const satisfies readonly CloseChoice[])), next: z.uuid().nullable() }))
     .mutation(({ ctx, input }) =>
       ctx.run(async (tx) => {
         const f = await agileFacts(tx, input.projectId);
         requireSprints(f.works);
         const version = (
           await tx.execute<{ v: number }>(
-            sql`select app.close_sprint(${input.sprintId}, ${input.version}, ${JSON.stringify(input.choices)}::jsonb, ${todayIn(f.timeZone, ctx.config.ALMODEER_TODAY)}::date) as v`,
+            sql`select app.close_sprint(${input.sprintId}, ${input.version}, ${JSON.stringify(input.choices)}::jsonb, ${input.next}::uuid, ${todayIn(f.timeZone, ctx.config.ALMODEER_TODAY)}::date) as v`,
           )
         ).rows[0]!.v;
         return { version };

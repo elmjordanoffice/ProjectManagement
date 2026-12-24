@@ -7,17 +7,6 @@ import { day } from './format';
 
 type Preview = AppRouterOutputs['plan']['moveUnfinishedPreview'];
 
-type Moved = Preview['moved'][number];
-
-/** The tasks that move, in two: what was planned before today, by its first day, and what follows it. */
-export function movedIn({ today, moved }: Pick<Preview, 'today' | 'moved'>): { before: Moved[]; following: Moved[] } {
-  const past = (t: Moved) => t.startBefore < today || t.finishBefore < today;
-  return {
-    before: moved.filter(past).sort((a, b) => a.startBefore.localeCompare(b.startBefore) || a.finishBefore.localeCompare(b.finishBefore)),
-    following: moved.filter((t) => !past(t)),
-  };
-}
-
 /** Under the tasks that move, wherever they are listed: the contract dates missed by it, and the work that a date of its own holds. */
 export function useMoveGroups({ missed, kept }: Pick<Preview, 'missed' | 'kept'>, open: (taskId: string) => Press): ListPanelProps['groups'] {
   const { locale, m } = useLook();

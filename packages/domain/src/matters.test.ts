@@ -35,7 +35,7 @@ const salma = { partyId: 'qamar', partyName: 'Qamar Health Cluster', side: 'clie
 
 function sources(over: Partial<ManagerSources> = {}): ManagerSources {
   return {
-    pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal' }], ['dana', { name: 'Dana', side: 'internal' }]]), asked: new Map(), slips: [],
+    pm: true, today: TODAY, factsToCheck: 0, reading: 'first', commitments: [], people: new Map([['yousef', { name: 'Yousef', side: 'internal', account: true }], ['dana', { name: 'Dana', side: 'internal', account: false }], ['faris', { name: 'Faris', side: 'vendor', account: true }]]), asked: new Map(), slips: [],
     questions: [], questionsFor: salma, deliveries: [], sponsorAsks: [], requests: [], decisions: [], entries: [], replan: null, sprint: null, due: [], lookBacks: [], ...over,
   };
 }
@@ -84,6 +84,14 @@ describe('managerMatters', () => {
     const days = [said('document', 'yousef', { expectedOn: '2027-03-17' }), said('prototype', 'dana', { expectedOn: '2027-03-21' })];
     const given = commitments([task('document', '2027-02-14'), task('prototype', '2027-02-10', { assignees: ['dana'] })], [], days);
     expect(managerMatters(sources({ commitments: given }))).toEqual([]);
+  });
+
+  it('says which owners the app can ask: ours, and with an account', () => {
+    const late = managerMatters(sources({ commitments: commitments([task('one', '2027-03-01', { assignees: ['dana', 'yousef'], row: 1 }), task('two', '2027-02-20', { assignees: ['dana', 'faris'], row: 2 })]) }))[0]!;
+    expect('tasks' in late && late.tasks.map((t) => [t.taskId, t.owners.map((o) => o.name), t.reached])).toEqual([
+      ['two', ['Dana', 'Faris'], []],
+      ['one', ['Dana', 'Yousef'], ['Yousef']],
+    ]);
   });
 
   it('comes back when the day an owner gave has passed', () => {

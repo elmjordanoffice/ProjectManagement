@@ -38,7 +38,6 @@ export const knowledgeAr: typeof knowledgeEn = {
     },
     from: 'من {project}',
     recorded: 'سُجّل في {date}، في مرحلة الإدارة «{stage}»',
-    orgCopy: 'تقرأ المؤسسة هذا الدرس من غير اسم كاتبه ولا أسماء من ذُكروا فيه ولا مصادره.',
   },
 
   costOrSaving: {
@@ -106,8 +105,6 @@ export const knowledgeAr: typeof knowledgeEn = {
     answered: { useful: 'عُدّ مفيدًا', not_relevant: 'لا يناسب هذا المشروع', made_risk: 'حُوّل إلى خطر مسودة' },
     unanswered: 'لم يُجَب عنه بعد',
     madeRisk: 'أُنشئ خطر مسودة من الدرس. ويُؤكَّد في المخاطر والمشكلات.',
-    earlierLearned: 'تعلّمت مشاريع سابقة: {title}',
-    fromLesson: 'من درس مشروع سابق',
     openLesson: 'فتح الدرس',
     openRisk: 'فتح الخطر',
     answerError: 'تعذّر حفظ الإجابة.',

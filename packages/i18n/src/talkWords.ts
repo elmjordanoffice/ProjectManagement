@@ -4,13 +4,13 @@
  */
 import { conversationRefusal, type SaidPlace } from './conversationWords';
 import { conversationRecordRefusal, type RecordKindWord } from './conversationRecordWords';
-import { dayWords, firstName } from './dayWords';
+import { dayWords } from './dayWords';
 import { interpolate, intlTag, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { talkAr } from './messages/talkAr';
 import { talkEn } from './messages/talkEn';
-import { isolateName, names, personName } from './names';
+import { firstName, isolateName, names, personName } from './names';
 
 const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 

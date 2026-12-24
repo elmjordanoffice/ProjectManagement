@@ -323,6 +323,8 @@ export const decisionsRouter = router({
       ctx.run(async (tx) => {
         await requireManager(tx, input.projectId);
         if (!input.findingId === !input.entryId) throw bad('invalid');
+        // One at a time for each issue, so two managers pressing together open one decision and both land on it.
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${(input.findingId ?? input.entryId)!} || ':decide', 0))`);
         const today = await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY);
         const open = (column: 'finding_id' | 'issue_id', id: string) =>
           tx.execute<{ id: string }>(sql`select id from decision where project_id = ${input.projectId} and ${sql.raw(column)} = ${id} and status = 'open' order by created_at limit 1`);

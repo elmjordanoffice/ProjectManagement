@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { actualLines, chancesLine, chancesMethod, outsideCard, outsideLine, releaseChancesLine, stretchRows, type ChancesForWords } from './foresightWords';
-import { ar } from './messages/ar';
-import { en } from './messages/en';
 
 const stretch = (to: string, finish: string, beyond = false) => ({ from: '2027-02-07', to, doneDays: 13.5, plannedDays: 40, pace: 0.34, finish, beyond });
 const chances = (over: Partial<ChancesForWords> = {}): ChancesForWords => ({
@@ -103,8 +101,6 @@ describe('the chances in words (docs/foresight.md sections 5.2 to 5.4)', () => {
       const theirs = Object.values(chancesMethod(locale, chances(), 'Go-live', 'other')!).join(' ');
       expect(theirs).not.toMatch(/check-in|at risk|تقديرات المسؤولين|في خطر/);
     }
-    // The line over the sponsor's list of commitments, too, speaks only of what the rows give.
-    expect([en.commitments.listIntroDated, ar.commitments.listIntroDated].join(' ')).not.toMatch(/how sure|check-in|ثقة/);
   });
 });
 

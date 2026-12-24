@@ -13,7 +13,7 @@ function clientFrame(facts: FrameFacts): FrameFacts {
 }
 
 /** What needs the project manager in the demo, as its own Today counts it. */
-const NEEDS = 7;
+const NEEDS = 4;
 
 /** A page in the whole frame, as the person who reads it has it: the pages they are offered and who they are. */
 export function inFrame({ here, reader = 'manager' }: { here: FrameFacts['here']; reader?: 'manager' | 'team' | 'sponsor' | 'client' }, page: ReactNode) {

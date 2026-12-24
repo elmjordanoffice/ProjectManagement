@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
+import { drawn, expectAccessible, expectPage, heading, mainNav, presetLook, projectButton, signInAs, trpc, USERS, tile, darkTile, leads, projectsTile, openPrivate } from './helpers';
 import { ensureBenefits } from './benefits-fixture';
 import { ensureWadiGhaim } from './wadi-ghaim';
 
@@ -97,7 +97,7 @@ test('T1: Layla lands on All my projects on a fresh browser and reads what needs
   await expect(rows.first()).toContainText('Qamar patient portal');
   await expect(rows.first().getByRole('button', { name: 'Write the solution design document Yousef Karim 24 days late', exact: true })).toBeVisible();
   await expect(rows.first().getByRole('button', { name: 'UX design and clickable prototype Dana Yassin 28 days late', exact: true })).toBeVisible();
-  await expect(rows.first().getByRole('button', { name: /^Ask both for a date/ })).toBeVisible();
+  await expect(rows.first().getByRole('button', { name: /^Ask Yousef for a date/ })).toBeVisible();
   for (const row of await rows.all()) await expect(row).toContainText(/Qamar patient portal|Wadi Ghaim refill app/);
   await expect(rows.filter({ hasText: 'Wadi Ghaim refill app' })).toHaveCount(each[1]!);
   // What waits on her: Solution design accepted, which three people wait on.
@@ -106,7 +106,7 @@ test('T1: Layla lands on All my projects on a fresh browser and reads what needs
   // Her private reviews and prompts about people are closed until she opens them, and nothing of them is said before.
   await expect(page.getByText(/private review|Prompts about people/i)).toHaveCount(0);
   const own = await openPrivate(page);
-  await expect(own.getByRole('listitem').filter({ hasText: 'Project kick-off' }).getByText('Your private review is ready')).toBeVisible();
+  await expect(own.getByRole('listitem').filter({ hasText: drawn('Project kick-off') }).getByText('Your private review is ready')).toBeVisible();
   await expect(own.getByRole('listitem').filter({ hasText: 'Prompts about people' })).toHaveCount(2);
   await own.getByRole('button', { name: 'Close', exact: true }).click();
   // The client's review waits for two late tasks of ours, so Not heard yet asks nobody for word on it: its line comes once
@@ -266,7 +266,7 @@ test('T3: on a phone, the bar’s All my projects opens the project’s menu, an
   await expect(heading(page, /^\d+ things need you$/)).toBeInViewport();
   await expect(page.getByRole('main').getByText('on two projects', { exact: true })).toBeInViewport();
   await expect(rows.first().getByRole('heading')).toBeInViewport();
-  await expect(rows.first().getByRole('button', { name: /^Ask both for a date/ })).toBeInViewport({ ratio: 1 });
+  await expect(rows.first().getByRole('button', { name: /^Ask Yousef for a date/ })).toBeInViewport({ ratio: 1 });
   const button = projectButton(page, 'All my projects');
   const box = (await button.boundingBox())!;
   expect(box.height).toBeGreaterThanOrEqual(44);

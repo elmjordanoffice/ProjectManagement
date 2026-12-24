@@ -99,7 +99,7 @@ async function evidenceOf(tx: Tx, projectId: string): Promise<ArchiveEvidence> {
   }
   const outgoing = await one<{ id: string; kind: string; sequence: number; title: string; status: 'draft' | 'approved' | 'sent'; signed: boolean; copy: boolean }>(
     // A closure pack the party accepted in the app has the app's record as its evidence, and needs no signed copy (docs/closure-and-portfolio.md section 4.8).
-    sql`select o.id, o.kind::text as kind, o.sequence, o.title, o.status::text as status,
+    sql`select o.id, o.kind::text as kind, app.paper_number(o.kind, o.content, o.sequence) as sequence, o.title, o.status::text as status,
                o.outcome = 'signed' and not exists (select 1 from closure_pack c where c.outgoing_id = o.id and c.answer_via = 'app') as signed,
                exists (select 1 from source_document d where d.signed_copy_of = o.id) as copy
         from outgoing o where o.project_id = ${projectId} and o.status <> 'cancelled' order by o.created_at`,
@@ -256,7 +256,7 @@ export const archiveRouter = router({
                      d.shared_with_roles::text[] as roles, d.shared_with_parties::text[] as parties, d.signed_copy_of, d.from_attachment_id,
                      a.task_id, t.name as task_name, (select u.name from app_user u where u.id = d.uploaded_by) as uploaded_by_name,
                      app.document_access(d.id) as access, d.version, cardinality(d.page_keys) as page_keys, d.file_key is not null as has_file,
-                     (select case when o.kind = 'change_request' then 'CR-' || o.sequence else o.title end from outgoing o where o.id = d.signed_copy_of) as signed_label,
+                     (select case when o.kind = 'change_request' then 'CR-' || app.paper_number(o.kind, o.content, o.sequence) else o.title end from outgoing o where o.id = d.signed_copy_of) as signed_label,
                      d.refusal_reason, d.language
               from source_document d left join task_attachment a on a.id = d.from_attachment_id left join plan_task t on t.id = a.task_id
               where d.id = ${input.id}`,

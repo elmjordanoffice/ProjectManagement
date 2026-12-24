@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { DEMO, USERS, expectAccessible, heading, projectButton, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, heading, openFromSidebar, projectButton, setLanguage, signInAs, trpc } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -464,6 +464,51 @@ test.describe('the way back on a phone', () => {
     await tab('Plan').click();
     await expect.poll(() => placeOf(page)).toBe(0);
   });
+
+  test('a tab pressed again while a page of its space is still coming leads to the tab’s own page, and what was coming doesn’t open over it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    let come = () => {};
+    const slow = new Promise<void>((resolve) => (come = resolve));
+    await page.route(/\/commitments-[0-9a-f]+\.js/, async (route) => {
+      await slow;
+      await route.continue();
+    });
+    await signInAs(page, USERS.layla.email, '/run');
+    const main = page.getByRole('main');
+    const row = main.getByRole('link', { name: 'Open Commitments', exact: true });
+    const tab = page.getByRole('navigation').getByRole('link', { name: 'Run', exact: true });
+    const shape = main.getByLabel('Loading');
+    await row.click();
+    await expect(shape).toBeVisible();
+    await tab.click();
+    await expect(shape).toHaveCount(0);
+    come();
+    await page.waitForTimeout(1500);
+    await expect(page).toHaveURL(/\/run$/);
+    await expect(row).toBeVisible();
+    // Pressed by itself it opens as ever.
+    await row.click();
+    await expect(heading(page, 'Commitments')).toBeVisible();
+  });
+
+  test('a tab pressed again on a slow phone, before the page it was left on is drawn, leads to the tab’s own page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    const tab = (name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true });
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
+    await tab('Plan').click();
+    await expect(page).toHaveURL(/\/plan$/);
+    await page.waitForTimeout(1500);
+    const phone = await page.context().newCDPSession(page);
+    await phone.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    await tab('Run').click();
+    await expect(tab('Run')).toHaveAttribute('aria-current', 'true');
+    await tab('Run').click();
+    await expect(page).toHaveURL(/\/run$/, { timeout: 20_000 });
+    await page.waitForTimeout(3000);
+    await expect(page).toHaveURL(/\/run$/);
+    await expect(tab('Run')).toHaveAttribute('aria-current', 'page');
+  });
 });
 
 test.describe('what is closed', () => {
@@ -645,6 +690,17 @@ test.describe('the first thing to do on a phone', () => {
     const { y, height } = (await at.boundingBox())!;
     return y + height;
   };
+  /** Waits until what comes with a sheet has come to rest. */
+  const still = async (at: Locator) => {
+    let was = NaN;
+    await expect
+      .poll(async () => {
+        const [before, now] = [was, await footOf(at)];
+        was = now;
+        return Math.abs(now - before);
+      })
+      .toBeLessThan(0.5);
+  };
   /** Whether a finger would press the thing itself all over it, and nothing that lies on it. */
   const bare = (at: Locator) =>
     at.evaluate((el) => {
@@ -672,17 +728,18 @@ test.describe('the first thing to do on a phone', () => {
         const bar = page.getByRole('navigation').last();
         await expect.poll(async () => (await bar.boundingBox())!.y - (await footOf(first))).toBeGreaterThanOrEqual(8);
         expect(await bare(first)).toBe(true);
-        // All of what it rests on is a press away, which makes the card taller and the page scroll; the card itself never does.
-        const all = page.getByRole('main').getByRole('button', { name: locale === 'en' ? 'Show all of it' : 'عرض الكل', exact: true }).first();
-        await expect(all).toHaveAttribute('aria-expanded', 'false');
+        // All of what it rests on is a press away, over the page. Put away again, the action stands as it did and the keyboard is back.
+        const behind = locale === 'en' ? 'See what waits' : 'عرض ما ينتظر';
+        const all = page.getByRole('main').getByRole('button', { name: behind, exact: true });
         const before = await footOf(first);
         await all.click();
-        const less = page.getByRole('main').getByRole('button', { name: locale === 'en' ? 'Show less' : 'عرض أقل', exact: true });
-        await expect(less).toHaveAttribute('aria-expanded', 'true');
-        await expect(less).toBeFocused();
-        await expect.poll(async () => await footOf(first)).toBeGreaterThan(before + 40);
-        await less.click();
-        // The page may have been scrolled on the way, so the card is as short again, and its action as clear.
+        const sheet = page.getByRole('dialog', { name: behind, exact: true });
+        await expect(sheet.getByRole('button', { name: /^Client review of the design/ }).first()).toBeVisible();
+        expect(await sheet.getByRole('listitem').count()).toBeGreaterThan(5);
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveCount(0);
+        await expect(all).toBeFocused();
+        // The page may have been scrolled on the way, but its action is no lower and as clear.
         await expect.poll(async () => await footOf(first)).toBeLessThanOrEqual(before + 1);
         expect(await bare(first)).toBe(true);
       });
@@ -690,14 +747,20 @@ test.describe('the first thing to do on a phone', () => {
   test('stays where it is whatever day is chosen', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await signInAs(page, USERS.yousef.email, '/today');
-    const send = page.getByRole('main').getByRole('button', { name: 'Send to Layla', exact: true });
-    await expect(send).toBeVisible();
-    await expect(page.getByRole('main').getByText(/waits for this\.$/)).toBeVisible();
-    const at = await footOf(send);
+    const say = page.getByRole('main').getByRole('button', { name: 'Say when it will be done', exact: true });
     const bar = page.getByRole('navigation').last();
-    expect((await bar.boundingBox())!.y - at).toBeGreaterThanOrEqual(8);
+    await expect.poll(async () => (await bar.boundingBox())!.y - (await footOf(say))).toBeGreaterThanOrEqual(8);
+    await say.click();
+    // The question lies over the page and its bar, with what sends it in sight.
+    const sheet = page.getByRole('dialog');
+    const send = sheet.getByRole('button', { name: 'Send to Layla', exact: true });
+    await expect(sheet.getByText(/waits for this\.$/)).toBeVisible();
+    await still(send);
+    const at = await footOf(send);
+    expect(664 - at).toBeGreaterThanOrEqual(8);
+    expect(await bare(send)).toBe(true);
     for (const day of ['Thursday, 11 March 2027', 'Sunday, 14 March 2027', 'Tuesday, 16 March 2027']) {
-      const one = page.getByRole('radio', { name: day });
+      const one = sheet.getByRole('radio', { name: day });
       await one.click();
       await expect(one).toBeChecked();
       expect(Math.abs((await footOf(send)) - at)).toBeLessThanOrEqual(1);
@@ -707,11 +770,16 @@ test.describe('the first thing to do on a phone', () => {
   test('comes into view when an answer opens it, and the keyboard stays on the answer', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 553 });
     await signInAs(page, USERS.omar.email, '/sponsor');
-    const answer = page.getByRole('main').getByRole('button', { name: 'Approve', exact: true }).or(page.getByRole('main').getByRole('radio', { name: /^Approve/ })).first();
-    await answer.click();
-    const send = page.getByRole('main').getByRole('button', { name: /^Send to Layla/ }).first();
+    const decide = page.getByRole('main').getByRole('button', { name: /^Give your decision/ });
     const bar = page.getByRole('navigation').last();
-    await expect.poll(async () => (await bar.boundingBox())!.y - (await footOf(send))).toBeGreaterThanOrEqual(8);
+    await expect.poll(async () => (await bar.boundingBox())!.y - (await footOf(decide))).toBeGreaterThanOrEqual(8);
+    await decide.click();
+    const sheet = page.getByRole('dialog');
+    const answer = sheet.getByRole('button', { name: 'Approve', exact: true });
+    await answer.click();
+    const send = sheet.getByRole('button', { name: /^Send to Layla/ });
+    await expect.poll(async () => 553 - (await footOf(send))).toBeGreaterThanOrEqual(8);
+    await expect.poll(() => bare(send)).toBe(true);
     await expect(answer).toBeFocused();
   });
 });
@@ -1074,9 +1142,12 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     const again = loads(page);
     page.on('framenavigated', () => (replaced = again.length === 0));
     await page.getByRole('navigation').getByRole('link', { name: 'Commitments', exact: true }).click();
+    // As soon as it is known to be gone, however long a press may otherwise be on its way.
+    await expect.poll(() => again.length, { timeout: 5000 }).toBe(1);
     await expect(heading(page, 'Commitments')).toBeVisible();
     expect(again).toEqual(['/run/commitments']);
     await page.getByRole('navigation').getByRole('link', { name: 'Tasks', exact: true }).click();
+    await expect(heading(page, 'Tasks')).toBeVisible();
     // The person's own way of seeing them may be another one.
     await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'List', exact: true }).click();
     await firstTask(page).click();
@@ -1084,6 +1155,76 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     expect(again).toHaveLength(1);
     // Nothing of it is left in the tab's own store.
     expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Ask Dana');
+  });
+
+  test('because a new version has replaced it: a message that is half written comes over it whole, with its file and the record it names, and so does one that wasn’t sent', async ({ page }) => {
+    let replaced = true;
+    await page.route(COMMITMENTS, (route) => (replaced ? gone(route) : route.continue()));
+    const posted: { words: string; files: string[]; records: { type: string }[] }[] = [];
+    await page.route('**/trpc/conversation.post**', (route) => {
+      posted.push((route.request().postDataJSON() as { 0: { json: (typeof posted)[number] } })[0].json);
+      return route.abort();
+    });
+    await signInAs(page, USERS.layla.email, '/run/conversation');
+    const box = page.getByRole('combobox', { name: 'Write to the team' });
+    const unsent = page.getByRole('article').filter({ hasText: 'The forms are with Dana.' });
+    const file = page.getByRole('button', { name: /^Take .*Site plan\.pdf.* out$/ });
+    await box.fill('The forms are with Dana.');
+    await box.press('Enter');
+    await expect(unsent).toContainText('Not sent');
+    await box.pressSequentially('They wait for #test env');
+    await page.getByRole('option', { name: /Set up development and test environments/ }).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Attach a file or a photo' }).click();
+    await (await chooser).setFiles({ name: 'Site plan.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') });
+    await expect(file).toBeVisible();
+    const written = await box.inputValue();
+    expect(written).toContain('They wait for #Set up development');
+
+    const again = loads(page);
+    page.on('framenavigated', () => (replaced = again.length === 0));
+    await openFromSidebar(page, 'Run', 'Commitments');
+    await expect.poll(() => again.length, { timeout: 5000 }).toBe(1);
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    await openFromSidebar(page, 'Run', 'Conversation');
+    await expect(box).toHaveValue(written);
+    await expect(file).toBeVisible();
+    await expect(unsent).toContainText('Not sent');
+    // What goes is what was written: the record is still a record, and the file is the one that was sent up.
+    await box.press('Enter');
+    await expect.poll(() => posted.length).toBe(2);
+    expect(posted[1]).toMatchObject({ files: [expect.any(String)], records: [{ type: 'plan_task' }] });
+    expect(posted[1]!.words).not.toContain('environments');
+    expect(again).toHaveLength(1);
+  });
+
+  test('because a new version has replaced it: a change that is on its way has its answer before the app loads again', async ({ page }) => {
+    let replaced = true;
+    let asked = 0;
+    await page.route(COMMITMENTS, (route) => {
+      asked += 1;
+      return replaced ? gone(route) : route.continue();
+    });
+    await openList(page);
+    const save = await held(page, 'tasks.updateProgress');
+    const again = loads(page);
+    page.on('framenavigated', () => (replaced = again.length === 0));
+    await circle(page, HANDBOOK).click();
+    await expect.poll(() => save.sent).toBe(1);
+    await openFromSidebar(page, 'Run', 'Commitments');
+    // Asked for twice, and once more to learn that it is gone.
+    await expect.poll(() => asked).toBeGreaterThanOrEqual(3);
+    await page.waitForTimeout(1000);
+    expect(again).toEqual([]);
+    save.open();
+    await expect.poll(() => again.length, { timeout: 5000 }).toBe(1);
+    expect(save.answered).toBe(1);
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    await openList(page);
+    await expect(circle(page, HANDBOOK)).toHaveAttribute('aria-checked', 'true');
+    // Left as it was.
+    await circle(page, HANDBOOK).click();
+    await expect.poll(() => save.answered).toBe(2);
   });
 
   test('and still doesn’t after that: it says there is a new version, and leaves loading it again to the person', async ({ page }) => {
@@ -1127,6 +1268,30 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     });
   }
 
+  test('because the line is down: a tab pressed on a phone opens its page within moments, which says so with a way to try again', async ({ page }) => {
+    const HOMES = /\/index-[0-9a-f]+\.js/;
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.route(HOMES, (route) => route.abort('internetdisconnected'));
+    await signInAs(page, USERS.layla.email, '/run/commitments');
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    const tab = page.getByRole('navigation').getByRole('link', { name: 'Plan', exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-current', /true|page/);
+    const main = page.getByRole('main');
+    await expect(main.getByRole('alert')).toContainText('This didn’t load', { timeout: 5000 });
+    await expect(page).toHaveURL(/\/plan$/);
+    // The frame is as it was, and so is the way back.
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    await page.goBack();
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    await page.goForward();
+    await expect(main.getByRole('alert')).toContainText('This didn’t load');
+    await page.unroute(HOMES);
+    await main.getByRole('button', { name: 'Try again' }).click();
+    await expect(main.getByRole('link', { name: /^Schedule/ }).first()).toBeVisible();
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+  });
+
   test('because the line is slow: a task’s sheet has the shape of a task, then says that it takes long, and opens by itself', async ({ page }) => {
     let come = () => {};
     const slow = new Promise<void>((resolve) => (come = resolve));
@@ -1153,6 +1318,74 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     await expect(sheet).toHaveCount(0);
   });
 
+  test('because the line is slow: the way back after the browser has loaded the app again leads to the page before, as soon as it is there', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/commitments');
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    await openFromSidebar(page, 'Plan', 'Documents');
+    const documents = page.getByRole('main').getByRole('searchbox', { name: 'Find a file' });
+    await expect(documents).toBeVisible();
+    let come = () => {};
+    const slow = new Promise<void>((resolve) => (come = resolve));
+    await page.route(COMMITMENTS, async (route) => {
+      await slow;
+      await route.continue();
+    });
+    await page.reload();
+    await expect(documents).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('main').getByLabel('Loading').first()).toBeVisible();
+    await expect(page).toHaveURL(/\/run\/commitments$/);
+    come();
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    await page.goForward();
+    await expect(documents).toBeVisible();
+  });
+
+  for (const [lang, w] of [
+    ['en', { task: 'Opening the task', person: 'Loading', risk: ['Add a risk', 'A new risk'], decision: ['Add a question to decide', 'A question to decide'] }],
+    ['ar', { task: 'فتح المهمة', person: 'جارٍ التحميل', risk: ['إضافة خطر', 'خطر جديد'], decision: ['إضافة سؤال للبتّ فيه', 'سؤال للبتّ فيه'] }],
+  ] as const)
+    test(`because the line is slow: what opens over a page stands under its own name while it comes, ${lang}`, async ({ page }) => {
+      const sheet = page.getByRole('dialog');
+      const files = { task: 'TaskPanel', person: 'PersonPanel', risk: 'AddRisk', decision: 'AddDecision' };
+      const come: Record<string, () => void> = {};
+      for (const [part, file] of Object.entries(files)) {
+        const slow = new Promise<void>((resolve) => (come[part] = resolve));
+        await page.route(new RegExp(`/${file}-[0-9a-f]+\\.js`), async (route) => {
+          await slow;
+          await route.continue();
+        });
+      }
+      /** Opened, it has its name and a shape; there, it is what was opened. */
+      const comes = async (part: string, name: string, then: string | null) => {
+        await expect(sheet).toHaveAccessibleName(name);
+        await expect(sheet.locator('[data-testid="loading"][role="img"]').first()).toBeVisible();
+        come[part]!();
+        await expect(sheet.getByRole('textbox').or(sheet.getByRole('combobox')).or(sheet.getByRole('listitem')).first()).toBeVisible();
+        if (then === null) await expect(sheet).not.toHaveAccessibleName(name);
+        else await expect(sheet).toHaveAccessibleName(then);
+        await page.keyboard.press('Escape');
+        await expect(sheet).toHaveCount(0);
+      };
+      const search = async (words: string) => {
+        await page.keyboard.press('Control+k');
+        await page.keyboard.type(words);
+        await page.getByRole('option', { name: words }).first().click();
+      };
+      await signInAs(page, USERS.layla.email, null);
+      await setLanguage(page.request, lang);
+      await page.goto(LIST);
+      await firstTask(page).click();
+      await comes('task', w.task, null);
+      await search(w.risk[0]);
+      await comes('risk', w.risk[1], w.risk[1]);
+      await search(w.decision[0]);
+      await comes('decision', w.decision[1], w.decision[1]);
+      await page.goto('/plan/team');
+      await page.getByRole('main').getByRole('listitem').getByRole('button').first().click();
+      await comes('person', w.person, null);
+    });
+
   test('at the address the app is opened with: the page says so in its place, and before anybody is signed in the app does', async ({ page }) => {
     await page.route(COMMITMENTS, (route) => route.abort('internetdisconnected'));
     await signInAs(page, USERS.layla.email, '/run/commitments');
@@ -1169,7 +1402,7 @@ test.describe('a part of the app that the browser doesn’t have', () => {
     await expect(other.getByRole('alert')).toContainText('This didn’t load');
     await other.unroute(SIGN_IN);
     await other.getByRole('button', { name: 'Try again' }).click();
-    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     await guest.close();
   });
 

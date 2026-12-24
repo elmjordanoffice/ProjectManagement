@@ -200,8 +200,6 @@ export const en = {
   },
   commitments: {
     title: 'Commitments',
-    /** For the sponsor, whose rows give dated reasons alone. */
-    listIntroDated: 'Each task someone owes, when it is due, and what may delay it.',
     noCheckin: 'No check-in yet',
     /** Nobody who owns it can sign in, so no answer is awaited; the managers record what they are told. */
     noAccount: 'No account',
@@ -646,6 +644,9 @@ export const en = {
     movePlanEnd: 'Plan ends {before}, now {after}',
     moveMissed: 'Deadlines missed after the move',
     moveAlreadyMissed: 'Already missed',
+    moveStarts: 'Starts {date}',
+    moveResumes: 'What is left starts {date}',
+    moveFollows: 'Moves with what it waits for',
     moveKept: 'Left where it is, because a date rule fixes it',
   },
   task: {
@@ -1372,7 +1373,6 @@ export const en = {
       stakeholders: 'Who has a stake in the project, and how each hears from us.',
       decisions: 'What the project learned, written down while it is fresh.',
     },
-    viewsLabel: 'Views',
     views: {
       deliverables: 'Deliverables',
       changes: 'Changes',
@@ -1391,7 +1391,6 @@ export const en = {
     /** Each register's full name: the page's eyebrow, the export's title, what search shows. */
     names: {
       changes: 'Change log and change requests',
-      decisionLog: 'Decision log',
       risks: 'Risk register',
       raid: 'RAID log',
       issues: 'Issue log',
@@ -1419,34 +1418,25 @@ export const en = {
     },
     addEntry: 'Add an entry',
     fullTable: 'Full table',
-    fullTableOf: 'Full table: {name}',
-    showOpen: 'Open',
     showAll: 'All',
-    tableFilter: 'Rows',
     export: 'Export',
-    loadError: 'The register didn’t load.',
     noOne: 'No one',
     noDate: 'No date',
     none: 'None',
     notOnProject: 'No longer on the project',
     andMore: plural({ one: 'and 1 more', other: 'and {count} more' }),
-    entryLine: '{label} · {title}',
     owner: 'Owner: {name}',
     noOwner: 'No owner',
     /** Who answers for an assumption: the person who can verify it. */
     verifies: '{name} can verify it',
-    noVerifier: 'No one named to verify it',
     /** Said instead of a date passed, once every task that rests on an assumption is done; its status waits for a person. */
     workDone: 'The work that rests on it is done',
-    didItHold: 'Did it hold?',
     asksIfHeld: 'The work that rests on it is done. Did it hold?',
     dueOn: '{what} {date}',
     pastDate: 'Late',
     needsAttention: 'Needs attention',
     /** The one fixed rule, said under the risk map (section 6.2). */
     riskRule: 'A risk needs attention when one of its likelihood and impact is high and the other at least medium, when it has no owner or no response, or when it is past its review date.',
-    /** After the rule, for the managers, who read the gaps. */
-    ratedOnThree: 'Rated on three levels',
     /** Drafts and proposed changes, the managers' alone (section 8). */
     drafts: {
       title: 'Drafts to confirm',
@@ -1456,8 +1446,6 @@ export const en = {
       byCode: 'Composed from the sources',
       confirm: 'Confirm',
       confirmAll: 'Confirm all',
-      confirmAllTitle: 'Confirm these drafts',
-      confirmAllBody: plural({ one: 'This draft becomes an entry, numbered and counted from now.', other: 'These {count} drafts become entries, numbered and counted from now.' }),
       setAside: 'Set aside',
       confirmed: 'Confirmed.',
       allConfirmed: plural({ one: '1 draft confirmed.', other: '{count} drafts confirmed.' }),
@@ -1516,9 +1504,6 @@ export const en = {
       dropped: 'Dropped',
       applied: 'Applied',
       reopen: 'Open again',
-      nextReview: 'Next review on {date}, the next progress report.',
-      pickReview: 'No report in the communication plan has a date. Choose when to review it next.',
-      pickReviewOwner: 'Choose when to review it next.',
       reviewOn: 'Next review',
       record: 'Record',
       note: 'Note (optional)',
@@ -1528,7 +1513,6 @@ export const en = {
     sheet: {
       fields: 'Details',
       sources: 'Sources',
-      noSources: 'No source recorded.',
       links: 'Linked records',
       history: 'History',
       raisedOn: 'Raised on {date}',
@@ -1536,7 +1520,6 @@ export const en = {
       raisedOnFeminine: 'Raised on {date}',
       lastReviewed: 'Last reviewed on {date}',
       closedOn: 'Closed on {date}',
-      closedOnFeminine: 'Closed on {date}',
       checkin: 'From a check-in by {name} on {date}',
       why: 'Deputy’s reason',
       correct: 'Correct',
@@ -1562,7 +1545,6 @@ export const en = {
       saved: 'Saved.',
       invalid: 'Check the highlighted fields.',
       changedElsewhere: 'Someone changed this meanwhile. Open it again to see their change.',
-      noOwnerChoice: 'No owner yet',
       none: 'None',
     },
     fields: {
@@ -1672,7 +1654,6 @@ export const en = {
         attention: { none: 'none needs attention', noneOfTwo: 'none needs attention', all: 'all need attention', ofTwo: plural({ one: '1 needs attention', other: 'both need attention' }), ofMore: plural({ one: '1 needs attention', other: '{count} need attention' }) },
       },
       empty: 'No risk confirmed yet.',
-      emptyHow: 'Risks appear here once a manager adds or confirms one.',
       line: '{likelihood} · {impact}',
       unrated: 'Not rated yet',
     },
@@ -1681,7 +1662,6 @@ export const en = {
       sentence: plural({ one: '1 entry needs attention.', other: '{count} entries need attention.' }),
       none: 'No entry needs attention.',
       empty: 'No entry confirmed yet.',
-      emptyHow: 'Entries appear here once a manager adds or confirms one.',
       bar: '{kind} {count}',
       late: 'Late {count}',
       attention: 'Needs attention {count}',
@@ -1733,7 +1713,6 @@ export const en = {
     lessons: {
       sentence: plural({ one: '1 lesson recorded; the latest on {date}.', other: '{count} lessons recorded; the latest on {date}.' }),
       empty: 'No lesson recorded yet.',
-      emptyHow: 'A lesson appears here once a manager adds or confirms one.',
       dot: '{label}, {date}: {state}',
     },
     /** Scope and quality → Benefits (section 6.12). */
@@ -1744,9 +1723,6 @@ export const en = {
       sentenceNone: plural({ one: '1 benefit recorded, resting on no deliverable yet; measuring starts after go-live.', other: '{count} benefits recorded, resting on no deliverable yet; measuring starts after go-live.' }),
       titleNone: plural({ one: '1 benefit recorded, resting on no deliverable yet.', other: '{count} benefits recorded, resting on no deliverable yet.' }),
       empty: 'No benefit recorded yet.',
-      emptyHow: 'A benefit appears here once a manager adds or confirms one.',
-      restsOnNothing: 'Rests on no deliverable yet',
-      linkName: '{benefit} rests on {deliverable}',
     },
     /** Scope and quality → Deliverables, the quality and acceptance checklist (section 6.11). */
     deliverables: {
@@ -1828,7 +1804,6 @@ export const en = {
     },
     /** Exports (section 14). */
     exports: {
-      title: 'Export: {name}',
       format: 'Format',
       excel: 'Excel',
       word: 'Word',

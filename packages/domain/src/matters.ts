@@ -9,7 +9,7 @@
  * All my projects. Talking to someone is no matter, and neither is a private review or what has no
  * answer yet: they are shown, and never counted.
  */
-import { blockedChains, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
+import { blockedChains, canBeAsked, mergeChains, type Commitment, type Confidence, type MeetingWith } from './commitments';
 import { calendarDaysBetween } from './workCalendar';
 import type { DecisionOption, RaidKind } from './registers';
 import type { SprintCard } from './sprintMoments';
@@ -75,6 +75,8 @@ export interface MatterTask {
   daysLate: number;
   percent: number;
   owners: MatterPerson[];
+  /** Those of them the app can ask, by name (`canBeAsked`). Where there are none, it is asked in person. */
+  reached: string[];
   /** When it was asked about, while the ask stands. */
   askedOn: string | null;
   /** The day its owner gives for it, once they have given one that has not passed. */
@@ -169,7 +171,7 @@ export interface ManagerSources {
   factsToCheck: number;
   reading: string | null;
   commitments: readonly Commitment[];
-  people: ReadonlyMap<string, { name: string; side: MatterPerson['side'] }>;
+  people: ReadonlyMap<string, { name: string; side: MatterPerson['side']; account: boolean }>;
   /** The late commitments asked about, while the ask stands. */
   asked: ReadonlyMap<string, { on: string }>;
   slips: readonly { id: string; taskId: string | null }[];
@@ -209,6 +211,7 @@ export function managerMatters(s: ManagerSources): Matter[] {
   const taskOf = (c: Commitment): MatterTask => {
     const asked = s.asked.get(c.taskId) ?? null;
     const expectedOn = c.expectedOn !== null && c.expectedOn >= s.today ? c.expectedOn : null;
+    const owners = c.owners.flatMap((o) => s.people.get(o.personId) ?? []);
     return {
       taskId: c.taskId,
       name: c.name,
@@ -216,10 +219,8 @@ export function managerMatters(s: ManagerSources): Matter[] {
       otherDue: c.otherDue,
       daysLate: c.overdue ? calendarDaysBetween(c.due, s.today) : 0,
       percent: c.percentComplete,
-      owners: c.owners.flatMap((o) => {
-        const p = s.people.get(o.personId);
-        return p ? [{ name: p.name, side: p.side }] : [];
-      }),
+      owners: owners.map(({ name, side }) => ({ name, side })),
+      reached: owners.filter((p) => canBeAsked({ ours: p.side === 'internal', account: p.account })).map((p) => p.name),
       askedOn: asked?.on ?? null,
       expectedOn,
       needsDay: c.overdue && !c.heldUp && expectedOn === null && !asked,

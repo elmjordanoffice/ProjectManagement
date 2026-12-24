@@ -103,9 +103,9 @@ async function lastDayOf(request: APIRequestContext, id: string, number: number)
 async function close(request: APIRequestContext, id: string, number: number): Promise<void> {
   const s = await sprint(request, id, number);
   await moveDay(request, s.endsOn);
-  const sheet = await trpc<{ unfinished: { item: { id: string } }[] }>(request, 'sprints.closeSheet', { projectId: id }, 'query');
+  const sheet = await trpc<{ unfinished: { item: { id: string } }[]; next: { id: string } | null }>(request, 'sprints.closeSheet', { projectId: id }, 'query');
   const choices = Object.fromEntries(sheet.unfinished.map((u) => [u.item.id, 'next']));
-  await trpc(request, 'sprints.close', { projectId: id, sprintId: s.id, version: s.version, choices }, 'mutation');
+  await trpc(request, 'sprints.close', { projectId: id, sprintId: s.id, version: s.version, choices, next: sheet.next?.id ?? null }, 'mutation');
 }
 
 async function release(request: APIRequestContext, id: string, plannedOn: string | null): Promise<string> {

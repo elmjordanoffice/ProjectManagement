@@ -51,7 +51,7 @@ export function useDayActs(projectId: string, today: string) {
   const qc = useQueryClient();
   const plan = usePlanActions();
   const change = <I, O>(kind: string, run: (input: I) => Promise<O>, reread: () => unknown = () => undefined) => ({
-    // The key's first part is what says a change is kept, so what needs the person is read again after each (lib/query.ts).
+    // A change with a name of its own is heard on its way back, and what needs the person is read again then, once (lib/query.ts).
     mutationKey: [['today', kind]],
     mutationFn: run,
     // What it failed with is said beside the button that was pressed.

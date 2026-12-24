@@ -6,14 +6,14 @@
  */
 import { sql, type Tx } from '@almodeer/db';
 import { messages, interpolate, type Locale } from '@almodeer/i18n';
-import { notHeardGroup, notHeardMessageRecords } from '@almodeer/domain';
+import { canBeAsked, notHeardGroup, notHeardMessageRecords } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { orgProcedure, router } from '../trpc';
 import { requireManager, requireProjectManager } from '../access';
 import { loadNotHeard } from '../foresight/notHeard';
 import { myPerson } from '../commitments/load';
-import { askForDate, standingAsks, takeBackAsk } from '../foresight/askForDate';
+import { askForDate, standingAsks } from '../foresight/askForDate';
 
 const projectInput = z.object({ projectId: z.uuid() });
 const messageInput = z.object({ id: z.uuid(), version: z.number().int() });
@@ -65,12 +65,15 @@ export const notHeardRouter = router({
       }),
     ),
 
-  /** Takes back answers and asks of the reader's own, on the day they were given: as if they never were. */
+  /**
+   * Takes back answers and asks of the reader's own, on the day they were given: as if they never were. Of several, those that
+   * something stands on by then stay as they are, and it is refused when that is all of them.
+   */
   takeBack: orgProcedure.input(projectInput.extend({ answerIds: z.array(z.uuid()).min(1).max(100) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       await requireManager(tx, input.projectId);
-      for (const id of input.answerIds) await tx.execute(sql`select app.take_back_not_heard(${id})`);
-      return { ok: true as const };
+      const rows = (await tx.execute<{ id: string }>(sql`select app.take_back_not_heard(${sql.param(input.answerIds)}::uuid[]) as id`)).rows;
+      return { takenBack: rows.map((r) => r.id) };
     }),
   ),
 
@@ -85,7 +88,7 @@ export const notHeardRouter = router({
       const line = data.result.lines.find((l) => l.key === input.key);
       if (!line || !line.ask) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
       if (line.ask === 'owner') {
-        const people = (data.owners.get(line.recordId) ?? []).filter((o) => o.ourSide && o.hasAccount && o.personId !== data.readerPersonId).map((o) => o.personId);
+        const people = (data.owners.get(line.recordId) ?? []).filter((o) => canBeAsked({ ours: o.ourSide, account: o.hasAccount }) && o.personId !== data.readerPersonId).map((o) => o.personId);
         const asked = await tx.execute<{ id: string }>(sql`select app.ask_for_word(${input.projectId}, ${input.key}, ${sql.param(people)}::uuid[], null, null, null, null) as id`);
         return { outgoingId: null, answerId: asked.rows[0]!.id };
       }
@@ -107,7 +110,7 @@ export const notHeardRouter = router({
     }),
   ),
 
-  /** The late work the managers have asked about, while each ask stands, with the day it was asked. */
+  /** The late work the managers have asked about, while each ask stands, with the day it was asked and what `takeBack` needs. */
   askedForDate: orgProcedure.input(projectInput).query(({ ctx, input }) => ctx.run((tx) => standingAsks(tx, input.projectId, ctx.config.ALMODEER_TODAY))),
 
   /**
@@ -118,11 +121,6 @@ export const notHeardRouter = router({
   askForDate: orgProcedure
     .input(projectInput.extend({ taskIds: z.array(z.uuid()).min(1).max(50), inPerson: z.boolean().default(false) }))
     .mutation(({ ctx, input }) => ctx.run((tx) => askForDate(tx, { projectId: input.projectId, userId: ctx.userId, pinned: ctx.config.ALMODEER_TODAY, taskIds: input.taskIds, inPerson: input.inPerson }))),
-
-  /** Takes back an ask on the day it was made, by whoever made it, while nobody has answered it. */
-  takeBackAsk: orgProcedure
-    .input(projectInput.extend({ taskIds: z.array(z.uuid()).min(1).max(50) }))
-    .mutation(({ ctx, input }) => ctx.run((tx) => takeBackAsk(tx, { projectId: input.projectId, pinned: ctx.config.ALMODEER_TODAY, taskIds: input.taskIds }))),
 
   /** The asks for word on the caller's own commitments, while they stand: their note, read once beside the commitment. */
   mine: orgProcedure.input(projectInput).query(({ ctx, input }) =>

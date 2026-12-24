@@ -231,9 +231,9 @@ describe('Ask for a date', () => {
     // Dana was asked in person above; the design document's owner has an account.
     const chain = async () => (await list('layla')).matters.find((m) => m.kind === 'chain');
     const before = await chain();
-    expect(before && 'tasks' in before && before.tasks.map((t) => [t.name, t.needsDay])).toEqual([
-      ['Write the solution design document', true],
-      ['UX design and clickable prototype', false],
+    expect(before && 'tasks' in before && before.tasks.map((t) => [t.name, t.needsDay, t.reached])).toEqual([
+      ['Write the solution design document', true, ['Yousef Karim']],
+      ['UX design and clickable prototype', false, []],
     ]);
     expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [planId('sdd'), planId('ux')] })).toEqual({ asked: [planId('sdd')], answerIds: [expect.any(String)], notReached: [], yours: [] });
     expect(await chain()).toBeUndefined();
@@ -245,38 +245,29 @@ describe('Ask for a date', () => {
 
   it('is taken back by whoever asked, on the same day, as if it had not been asked', async () => {
     const [sdd, ux] = [planId('sdd'), planId('ux')];
-    const layla = p.api('layla').notHeard;
-    const standing = async (who: 'layla' | 'hana') => Object.fromEntries((await p.api(who).notHeard.askedForDate.query({ projectId: P })).map((a) => [a.taskId, a.mayTakeBack]));
-    expect(await standing('layla')).toEqual({ [sdd]: true, [ux]: true });
+    const asks = async (who: 'layla' | 'hana') => Object.fromEntries((await p.api(who).notHeard.askedForDate.query({ projectId: P })).map((a) => [a.taskId, a.answerId]));
+    const own = await asks('layla');
+    expect(own).toEqual({ [sdd]: expect.any(String), [ux]: expect.any(String) });
+    const back = (who: Parameters<typeof p.api>[0]) => p.api(who).notHeard.takeBack.mutate({ projectId: P, answerIds: [own[sdd]!] });
     // It is Layla's to take back, and nobody else's.
-    expect(await standing('hana')).toEqual({ [sdd]: false, [ux]: false });
-    expect(await refusal(p.api('hana').notHeard.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] }))).toBe('BAD_REQUEST noLongerValid');
-    for (const who of [...NOT_THE_MANAGERS, 'faris'] as const) expect([who, await refusal(p.api(who).notHeard.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] }))]).toEqual([who, 'FORBIDDEN notAllowed']);
+    expect(await asks('hana')).toEqual({ [sdd]: null, [ux]: null });
+    expect(await refusal(back('hana'))).toMatch(/^FORBIDDEN/);
+    for (const who of [...NOT_THE_MANAGERS, 'faris'] as const) expect([who, await refusal(back(who))]).toEqual([who, 'FORBIDDEN notAllowed']);
     // Not on a later day: it has been read by then.
-    await p.owner.query("update not_heard_answer set answered_on = '2027-03-09' where line_key = $1 and answer = 'asked'", [`commitment:${sdd}`]);
-    expect((await standing('layla'))[sdd]).toBe(false);
-    expect(await refusal(layla.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] }))).toBe('BAD_REQUEST noLongerValid');
-    await p.owner.query("update not_heard_answer set answered_on = '2027-03-10' where line_key = $1 and answer = 'asked'", [`commitment:${sdd}`]);
+    const askedOn = (on: string) => p.owner.query('update not_heard_answer set answered_on = $2 where id = $1', [own[sdd], on]);
+    await askedOn('2027-03-09');
+    expect((await asks('layla'))[sdd]).toBeNull();
+    expect(await refusal(back('layla'))).toBe('BAD_REQUEST noLongerValid');
+    await askedOn('2027-03-10');
 
-    expect(await layla.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] })).toEqual({ takenBack: [sdd] });
-    expect(await standing('layla')).toEqual({ [ux]: true });
+    expect(await back('layla')).toEqual({ takenBack: [own[sdd]] });
+    expect(await asks('layla')).toEqual({ [ux]: own[ux] });
     // The owner reads nothing of it, the matter is back, and the work can be asked about again.
     expect(await p.api('yousef').notHeard.mine.query({ projectId: P })).toEqual([]);
-    expect((await list('layla')).matters.some((m) => m.kind === 'chain')).toBe(true);
-    expect(await refusal(layla.takeBackAsk.mutate({ projectId: P, taskIds: [sdd] }))).toBe('BAD_REQUEST noLongerValid');
-    expect(await layla.askForDate.mutate({ projectId: P, taskIds: [sdd] })).toEqual({ asked: [sdd], notReached: [], yours: [] });
-  });
-
-  it('can be taken back by whoever asked, on the same day: the owner no longer reads it, and the matter stands again', async () => {
-    // The ask above is taken back by its own author alone, and it is as if nobody was asked.
-    const [ask] = (await p.owner.query<{ id: string }>("select id from not_heard_answer where project_id = $1 and line_key = $2 and answer = 'asked'", [P, `commitment:${planId('sdd')}`])).rows;
-    const back = (who: 'layla' | 'hana' | 'yousef') => p.api(who).notHeard.takeBack.mutate({ projectId: P, answerIds: [ask!.id] });
-    expect(await refusal(back('yousef'))).toBe('FORBIDDEN notAllowed');
-    expect(await refusal(back('hana'))).toMatch(/^FORBIDDEN/);
-    await back('layla');
     expect((await list('yousef')).matters.some((m) => 'askedBy' in m && m.askedBy)).toBe(false);
     expect((await list('layla')).matters.some((m) => m.kind === 'chain')).toBe(true);
     expect(await refusal(back('layla'))).toMatch(/^NOT_FOUND/);
+    expect(await p.api('layla').notHeard.askForDate.mutate({ projectId: P, taskIds: [sdd] })).toEqual({ asked: [sdd], answerIds: [expect.any(String)], notReached: [], yours: [] });
   });
 
   it('is the managers’ alone, and passes over work that is not late or is held up', async () => {

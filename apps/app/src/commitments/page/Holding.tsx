@@ -1,3 +1,4 @@
+import { canBeAsked } from '@almodeer/domain';
 import { interpolate, type CommitmentPageWords } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { View } from 'react-native';
@@ -156,7 +157,7 @@ function Holder({ w, c, pieces, asks, sayFor, onSay, onOpen, wide }: Pick<Holdin
         <View style={{ marginTop: 'auto', paddingTop: 10 }}>
           <Acts>
             <AskForDate w={w} piece={c} asks={asks} sayFor={sayFor} me={pieces.me} onSay={onSay} onOpen={onOpen} as="act" place="card" />
-            {!mine && sayFor(c) && c.owners.some((p) => p.ours && p.account) ? (
+            {!mine && sayFor(c) && c.owners.some(canBeAsked) ? (
               <Act small onPress={() => onSay(c.id)} landing={`say:${c.id}`}>
                 {word?.expected ? w.land.change : w.say}
               </Act>

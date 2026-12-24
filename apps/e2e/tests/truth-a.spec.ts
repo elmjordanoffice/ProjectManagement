@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { ar, comesFirstText, commitmentPageWords, dayWords, en, finishBasis, interpolate, isolate, piecesText, scheduleWords, taskPanelWords, tasksWords, type Locale } from '@almodeer/i18n';
+import { ar, comesFirstText, commitmentPageWords, dayWords, en, finishBasis, interpolate, scheduleWords, taskPanelWords, tasksWords, type Locale } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, confirmFacts, confirmRegisters, darkTile, drawn, ensureReading, expectAccessible, expectPage, heading, leads, planTasks, presetLook, projectButton, signInAs, startRegisters, tile, trpc } from './helpers';
+import { DEMO, USERS, confirmFacts, confirmRegisters, darkTile, drawn, ensureReading, expectAccessible, expectPage, leads, planTasks, presetLook, projectButton, signInAs, startRegisters, tile, trpc } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
 import { panelOf, unfold } from './plan-pages';
@@ -159,10 +159,10 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   await expect(tile(page, 'Commitments').getByRole('img', { name: /^28 commitments: 4 done, 5 late, 3 at risk and 16 not due yet\.$/ })).toBeVisible();
   const counted = (await linesOf(page.getByRole('main'))).join('\n').match(/\d+\s(late|at risk)\b/g) ?? [];
   for (const count of counted) expect(count.replace(/\s/g, ' ')).toMatch(/^(5 late|3 at risk)$/);
-  const sentence = 'Of the 12 commitments planned to have started by now, 5 are late and 3 at risk';
   await page.goto('/run');
   await expect(page.getByRole('heading', { name: '5 commitments are past their dates' })).toBeVisible();
   await expect(page.getByRole('main')).toContainText('3 at risk, can’t start on their dates');
+  await expect(page.getByRole('main')).toContainText(/12\s*were planned to start by now/);
   await page.goto('/run/commitments');
   await expect(page.getByRole('main')).toContainText('24 open: 5 late, 3 at risk');
   await page.goto('/run/tasks?view=list');

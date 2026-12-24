@@ -169,7 +169,7 @@ describe('who reads it', () => {
       await pinDay(q, '2027-03-24');
       const key = `commitment:${planId('sdd')}`;
       const heard = async () => (await q("select app.answer_not_heard($1, $2, 'heard', null, null, 'meeting') as id", [P, key]))[0]!.id as string;
-      const back = (id: string) => q('select app.take_back_not_heard($1)', [id]);
+      const back = (...ids: string[]) => q('select app.take_back_not_heard($1::uuid[]) as id', [ids]);
       const first = await heard();
       for (const who of [U.yousef, U.salma, U.noura]) {
         await actAs(q, who.id);
@@ -191,6 +191,15 @@ describe('who reads it', () => {
       await q("select * from app.check_in($1, $2, 'likely', 70::smallint, null, null, '2027-03-24'::date)", [planId('sdd'), PEOPLE.yousef]);
       await actAs(q, U.layla.id);
       await expect(back(asked)).rejects.toThrow(/nothing stands on it/);
+      // Of several, the one that was answered stays and the others go.
+      const second = await heard();
+      expect(await back(asked, second)).toEqual([{ id: second }]);
+      expect(await q('select id from not_heard_answer')).toEqual([{ id: asked }]);
+      // The organisation's audit log keeps who took back what, since the row that said it is gone.
+      await actAs(q, U.maha.id);
+      expect(await q("select actor_user_id, subject_id, details from audit_event where action = 'not_heard.take_back' order by id")).toEqual(
+        [first, second].map((id) => ({ actor_user_id: U.layla.id, subject_id: id, details: { line: key, answer: 'heard' } })),
+      );
     });
   });
 });

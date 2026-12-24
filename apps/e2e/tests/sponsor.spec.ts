@@ -261,7 +261,7 @@ test('C8: the sponsor’s Today, on a phone: the two decisions first, the status
   await panel.getByRole('textbox', { name: 'Your comment' }).fill('Thank you. I will call Qamar’s sponsor on Sunday.');
   await panel.getByRole('button', { name: 'Comment', exact: true }).click();
   await expect(panel.getByRole('list', { name: 'Comments' })).toContainText('Thank you. I will call Qamar’s sponsor on Sunday.');
-  await expect(panel).toContainText('The project manager, the co-manager, the team and the sponsor can read this.');
+  await expect(panel).toContainText(drawn('The project manager, the co-manager, the team and the sponsor can read this.'));
   await panel.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Nothing on the page edits the project, and direct calls to change a task, a risk or a budget line are refused.
@@ -441,7 +441,7 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   // The confidence trend on Run → Commitments, for the managers.
   await layla.goto('/run/commitments');
   await openTrend(layla);
-  await expect(layla.getByTestId('project-trend-few')).toHaveText('Not enough check-ins yet to show a trend: 5 check-ins over 2 weeks.');
+  await expect(layla.getByTestId('project-trend-few')).toHaveText(drawn('Not enough check-ins yet to show a trend: 5 check-ins over 2 weeks.'));
   const ux = (await tasksOf(layla)).get(UX)!;
   await trpc(layla.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: ux.id, personId: DANA, confidence: 'at_risk' }, 'mutation');
   await layla.reload();

@@ -1,5 +1,5 @@
+import { canBeAsked } from '@almodeer/domain';
 import type { CommitmentPageWords } from '@almodeer/i18n';
-import { interpolate } from '@almodeer/i18n';
 import { View } from 'react-native';
 import { Act, Acts, Done, Go, NotSaved, useLook, Words, type Day } from '../../kit';
 import type { Piece } from './view';
@@ -66,12 +66,12 @@ export function AskForDate({ w, piece, asks, sayFor, me, onSay, onOpen, as, plac
         {failed}
       </>
     );
-  const reached = piece.owners.filter((p) => p.ours && p.account);
+  const reached = piece.owners.filter(canBeAsked);
   const waiting = asks.waiting.includes(piece.id);
   if (reached.length > 0)
     return (
       <>
-        {press(interpolate(w.ask, { name: w.names(reached.map((p) => w.first(p.name))) }), () => asks.ask([piece.id], false), waiting)}
+        {press(w.askFor(reached.map((p) => p.name), true), () => asks.ask([piece.id], false), waiting)}
         {failed}
       </>
     );
@@ -79,11 +79,11 @@ export function AskForDate({ w, piece, asks, sayFor, me, onSay, onOpen, as, plac
   return (
     <View style={{ gap: 2, flexShrink: 1 }}>
       <Words as="note" tone="mute">
-        {interpolate(ours ? w.unreached.ours : w.unreached.others, { names: w.names(piece.owners.map((p) => w.first(p.name))) })}
+        {w.unreached(piece.owners.map((p) => p.name), !ours)}
       </Words>
       <Acts>
         <Act small onPress={() => asks.ask([piece.id], true)} waiting={waiting} landing={key}>
-          {w.unreached.did}
+          {w.inPerson}
         </Act>
         {say && as === 'act' ? (
           <Act small onPress={say.onPress} landing={`say:${key}`}>

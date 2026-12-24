@@ -74,6 +74,19 @@ describe('loading the app again', () => {
     expect([page.unkept(), page.renew()]).toEqual([false, true]);
   });
 
+  it('waits for a change that is on its way', async () => {
+    const page = await tab().page('layla');
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+    const { createClient } = await import('./trpc');
+    const sent = createClient().me.updateProfile.mutate({ name: 'Layla' });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(page.renew()).toBe(false);
+    answer(new Response(JSON.stringify([{ result: { data: { json: null } } }]), { headers: { 'content-type': 'application/json' } }));
+    await sent;
+    expect(page.renew()).toBe(true);
+  });
+
   it('is left to the person where the browser keeps nothing', async () => {
     const page = await tab().page('layla');
     vi.stubGlobal('sessionStorage', {

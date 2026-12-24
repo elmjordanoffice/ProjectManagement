@@ -2,9 +2,10 @@
  * What Run's home says (docs/ui/pages/roles.md section 7): what is past its date and what would move it, every commitment
  * by its month, and what is live on each page of the space. A commitment is masculine in Arabic, so one is «متأخر».
  */
+import { askDateWords } from './askDateWords';
 import { secondCount } from './counts';
 import { formatDate, formatNumber, interpolate, intlTag, pluralise, type Locale, type Plural } from './format';
-import { isolateName, joinList, names, personName } from './names';
+import { isolateName, joinList, personName } from './names';
 
 const plural = (p: Plural): Plural => p;
 
@@ -21,7 +22,6 @@ const words = {
     behind: { one: '{Count} more is late behind {these}', other: '{Count} more are late behind {these}', these: ['it', 'them', 'them'] },
     forBoth: 'Waits for both of them',
     also: 'Late, waiting for earlier work',
-    ask: { one: 'Ask {name} for a date', both: 'Ask both for a date', all: 'Ask all {count} for a date', asked: '{names} asked for a date today', unreached: '{names} can’t be reached in the app, so ask in person.', did: 'I’ve asked in person' },
     say: 'Say when yours will land',
     open: 'Open Commitments',
     months: { title: plural({ one: 'One commitment, by its month', other: '{count} commitments, month by month' }), said: '{all}: {states}' },
@@ -54,7 +54,6 @@ const words = {
     behind: { one: 'التزام آخر متأخر {these}', two: 'التزامان آخران متأخران {these}', other: '{Count} أخرى متأخرة {these}', these: ['بسببه', 'بسببهما', 'بسببها'] },
     forBoth: 'بانتظار كليهما',
     also: 'متأخرة بانتظار عمل قبلها',
-    ask: { one: 'طلب موعد من {name}', both: 'طلب موعد من كليهما', all: 'طلب المواعيد من أصحابها، وعددهم {count}', asked: 'طُلب الموعد اليوم من {names}', unreached: 'لا يصل طلب من التطبيق إلى {names}، فالطلب وجهًا لوجه أقرب.', did: 'طلبتُ الموعد وجهًا لوجه' },
     say: 'تحديد موعد إنجاز ما عليك',
     open: 'فتح الالتزامات',
     months: { title: plural({ one: 'التزام واحد في شهره', two: 'التزامان، شهرًا بشهر', few: '{count} التزامات، شهرًا بشهر', many: '{count} التزامًا، شهرًا بشهر', other: '{count} التزام، شهرًا بشهر' }), said: '{all}: {states}' },
@@ -131,9 +130,7 @@ export function runWords(locale: Locale, today: string) {
       const text = n === 2 && 'two' in w.behind ? w.behind.two : n === 1 ? w.behind.one : w.behind.other;
       return interpolate(text, { Count: opening(secondCount(locale, n)), these: w.behind.these[Math.min(roots, 3) - 1]! });
     },
-    askFor: (people: readonly string[]) => (people.length === 1 ? interpolate(w.ask.one, { name: personName(locale, people[0]!) }) : people.length === 2 ? w.ask.both : interpolate(w.ask.all, { count: secondCount(locale, people.length) })),
-    askedFor: (people: readonly string[]) => interpolate(w.ask.asked, { names: names(locale, people) }),
-    unreachable: (people: readonly string[]) => interpolate(w.ask.unreached, { names: names(locale, people) }),
+    ...askDateWords(locale),
     inMonths: (n: number) => pluralise(locale, w.months.title, n),
     keyOf: (state: 'done' | 'late' | 'risk' | 'held' | 'open', n: number) => {
       const text = w.key[state];
