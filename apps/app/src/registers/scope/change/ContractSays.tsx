@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { clauseLabel, interpolate, pluralise, scopePageWords } from '@almodeer/i18n';
-import { Act, Acts, Heading, useLook, Words } from '../../../kit';
+import { Act, Acts, Heading, Unfolds, useLook, Words } from '../../../kit';
 import type { ChangePage } from '../../../money/data';
 import { PAGE_HREF } from '../../../shell/navOrder';
 import { citedAt } from '../../clauseAt';
@@ -27,7 +27,11 @@ export function ContractSays({ page: { scope, scopePlanChanges }, edge: { missin
       {inside.length ? (
         <View style={{ gap: 14 }}>
           <View id="in-scope">
-            <Side name={w.included} of={whole ? inside : inside.slice(0, SHOWN)} />
+            <Side name={w.included} of={inside.slice(0, SHOWN)}>
+              <Unfolds open={whole} style={{ gap: 14 }}>
+                <Statements of={inside.slice(SHOWN)} />
+              </Unfolds>
+            </Side>
           </View>
           {more > 0 ? (
             <Act small opens={{ id: 'in-scope', open: whole }} onPress={() => setWhole(!whole)}>
@@ -71,28 +75,38 @@ export function ContractSays({ page: { scope, scopePlanChanges }, edge: { missin
   );
 }
 
-function Side({ name, of }: { name: string; of: ChangePage['scope'] }) {
+function Side({ name, of, children }: { name: string; of: ChangePage['scope']; children?: ReactNode }) {
   return (
     <View>
       <Heading size="name">{name}</Heading>
       <View style={{ marginTop: 10, gap: 14 }}>
-        {of.map(({ id, statement, quotes }) => (
-          <View key={id} style={{ gap: 6 }}>
-            {quotes.length ? (
-              quotes.map((cite) => (
-                <View key={cite.citationId} style={{ gap: 4 }}>
-                  <Contracted at={citedAt(cite)} />
-                  <Words as="note">
-                    <Clause at={citedAt(cite)} first />
-                  </Words>
-                </View>
-              ))
-            ) : (
-              <Said>{statement}</Said>
-            )}
-          </View>
-        ))}
+        <Statements of={of} />
+        {children}
       </View>
     </View>
+  );
+}
+
+/** Each in the contract's own words, with the clause it stands in. */
+function Statements({ of }: { of: ChangePage['scope'] }) {
+  return (
+    <>
+      {of.map(({ id, statement, quotes }) => (
+        <View key={id} style={{ gap: 6 }}>
+          {quotes.length ? (
+            quotes.map((cite) => (
+              <View key={cite.citationId} style={{ gap: 4 }}>
+                <Contracted at={citedAt(cite)} />
+                <Words as="note">
+                  <Clause at={citedAt(cite)} first />
+                </Words>
+              </View>
+            ))
+          ) : (
+            <Said>{statement}</Said>
+          )}
+        </View>
+      ))}
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { View } from 'react-native';
 import { signInWords } from '@almodeer/i18n';
-import { Field, Row, Second, Target, useLook, Words } from '../kit';
+import { Field, Row, Second, Target, Unfolds, useLook, Words } from '../kit';
 import { Face, type Side } from '../drawings';
 import type { ServerConfig } from '../lib/auth';
 import { Spinner } from '../ui';
@@ -51,45 +51,43 @@ export function Development({ people, going, wrong, onChoose }: { people: readon
           <WhatWentWrong of={wrong} />
         </View>
       ) : null}
-      {open && width ? (
-        <>
-          <View role="list" id={list} aria-label={w.title} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP }}>
-            {people.map((one) => (
-              <View key={one.email} role="listitem" style={cell}>
-                <Row
-                  face={<Face initials={initialsOf(one.name)} side={sideOf(one)} size="small" />}
-                  name={one.name}
-                  plain
-                  note={one.projectRole ? m.projectRoles[one.projectRole] : m.orgRoles[one.orgRole]}
-                  end={going === one.email ? <Spinner color={c.ink} label={null} /> : undefined}
-                  open={{ onPress: choose(one.email) }}
-                />
-              </View>
-            ))}
-            {address === null ? (
-              <View role="listitem" style={cell}>
-                <Row
-                  face={
-                    <View style={{ width: 32, alignItems: 'center' }}>
-                      <Icon icon={EnvelopeSimpleIcon} size={20} color={c.mute} />
-                    </View>
-                  }
-                  name={<Words weight="500">{w.other}</Words>}
-                  open={{ onPress: () => setAddress('') }}
-                />
-              </View>
-            ) : null}
-          </View>
-          {address === null ? null : (
-            <View style={{ marginTop: 20, gap: 16, maxWidth: 440 * scale }}>
-              <Field label={w.address} help={w.help} kind="email" value={address} onChange={(to) => { setLacking(false); setAddress(to); }} error={lacking ? w.lacking : undefined} onSubmit={go} focused />
-              <Second onPress={go} waiting={!!typed && going === typed}>
-                {w.go}
-              </Second>
+      <Unfolds open={open && width > 0}>
+        <View role="list" id={list} aria-label={w.title} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP }}>
+          {people.map((one) => (
+            <View key={one.email} role="listitem" style={cell}>
+              <Row
+                face={<Face initials={initialsOf(one.name)} side={sideOf(one)} size="small" />}
+                name={one.name}
+                plain
+                note={one.projectRole ? m.projectRoles[one.projectRole] : m.orgRoles[one.orgRole]}
+                end={going === one.email ? <Spinner color={c.ink} label={null} /> : undefined}
+                open={{ onPress: choose(one.email) }}
+              />
             </View>
-          )}
-        </>
-      ) : null}
+          ))}
+          {address === null ? (
+            <View role="listitem" style={cell}>
+              <Row
+                face={
+                  <View style={{ width: 32, alignItems: 'center' }}>
+                    <Icon icon={EnvelopeSimpleIcon} size={20} color={c.mute} />
+                  </View>
+                }
+                name={<Words weight="500">{w.other}</Words>}
+                open={{ onPress: () => setAddress('') }}
+              />
+            </View>
+          ) : null}
+        </View>
+        {address === null ? null : (
+          <View style={{ marginTop: 20, gap: 16, maxWidth: 440 * scale }}>
+            <Field label={w.address} help={w.help} kind="email" value={address} onChange={(to) => { setLacking(false); setAddress(to); }} error={lacking ? w.lacking : undefined} onSubmit={go} focused />
+            <Second onPress={go} waiting={!!typed && going === typed}>
+              {w.go}
+            </Second>
+          </View>
+        )}
+      </Unfolds>
     </View>
   );
 }

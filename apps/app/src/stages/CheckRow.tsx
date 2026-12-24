@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { interpolate, partsWords, stagesPageWords } from '@almodeer/i18n';
 import { marks } from '@almodeer/tokens';
 import { Stone } from '../drawings';
-import { Act, Acts, Answers, Field, Go, NotSaved, Second, useLook, Words } from '../kit';
+import { Act, Acts, Answers, Field, Go, NotSaved, Second, Unfolds, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import type { Standing } from './compose';
 import { whyNotDone } from './why';
@@ -95,20 +95,18 @@ export function CheckRow({ name, stands, why, note, way, more, marks: offered, o
         {more}
         {making.error && way && 'why' in way ? <NotSaved error={making.error} why={way.why(making.error)} /> : null}
         {taking.error ? <NotSaved error={taking.error} why={whyNotDone(m, taking.error)} /> : null}
-        {asking && offered.length ? (
-          <View id={id} style={{ marginTop: 10, marginBottom: 6, maxWidth: 520 }}>
-            <Asked
-              name={name}
-              offered={offered}
-              onMark={async (as, words) => {
-                await onMark(as, words);
-                // Taken back, the check stands as it did before anybody was asked.
-                setAsking(false);
-              }}
-              opens={opens === 'ask' ? undefined : opens}
-            />
-          </View>
-        ) : null}
+        <Unfolds open={asking && offered.length > 0} id={id} style={{ marginTop: 10, marginBottom: 6, maxWidth: 520 }}>
+          <Asked
+            name={name}
+            offered={offered}
+            onMark={async (as, words) => {
+              await onMark(as, words);
+              // Taken back, the check stands as it did before anybody was asked.
+              setAsking(false);
+            }}
+            opens={opens === 'ask' ? undefined : opens}
+          />
+        </Unfolds>
       </View>
     </View>
   );

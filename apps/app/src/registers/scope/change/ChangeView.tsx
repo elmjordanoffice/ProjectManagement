@@ -37,7 +37,7 @@ export interface ChangeViewProps {
 const CHANGES = '/plan/scope?view=changes';
 
 export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps) {
-  const { locale, m, layout } = useLook();
+  const { locale, m, layout, scale } = useLook();
   const { page, readOnly, edge, language } = seen;
   const { today, request, document } = page;
   const w = scopePageWords(locale);
@@ -67,10 +67,11 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
         ends={document ? 'paper' : 'quiet'}
         top={
           <>
-            <Subject key={request.version} words={request.request} whole={w.change.whole} less={w.change.less} />
+            <Subject key={request.version} words={request.request} />
             <View style={{ marginTop: phone ? 10 : 18, gap: phone ? 0 : 2 }}>
               <Words as="name">
-                <Words tone={stands.late ? 'lateInk' : 'ink'} piece>
+                {/* The day and how it stands each keep their line, unless the letters are too large for it. */}
+                <Words tone={stands.late ? 'lateInk' : 'ink'} piece={scale < 1.6}>
                   {stands.words}
                 </Words>
                 {stands.more}

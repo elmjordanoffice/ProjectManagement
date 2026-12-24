@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { formatDate, interpolate, isolate, isolateName, settingsPageWords } from '@almodeer/i18n';
-import { Act, DayField, Facts, useLook, Words } from '../../kit';
+import { Act, DayField, Facts, Unfolds, useLook, Words } from '../../kit';
 import { parseDay } from '../../lib/dates';
 import type { PlanSnapshot } from '../../plan/data';
 import { PAGE_HREF } from '../../shell/navOrder';
@@ -37,13 +37,19 @@ export function Dates({ project, snapshot, one }: { project: Project; snapshot: 
         }
       />
       {one.said('start')}
-      {one.at === 'start' ? <Start project={project} planned={!!snapshot?.tasks.length} one={one} /> : null}
+      <Unfolds open={one.at === 'start'}>
+        <Start project={project} planned={!!snapshot?.tasks.length} one={one} />
+      </Unfolds>
       <View style={line}>
         <Contract project={project} snapshot={snapshot} one={one} />
       </View>
       {one.said('finish')}
-      {one.at === 'finish' ? <ContractDate project={project} one={one} /> : null}
-      {one.at === 'agreed' ? <AgreedChange project={project} one={one} /> : null}
+      <Unfolds open={one.at === 'finish'}>
+        <ContractDate project={project} one={one} />
+      </Unfolds>
+      <Unfolds open={one.at === 'agreed'}>
+        <AgreedChange project={project} one={one} />
+      </Unfolds>
       {keyDate?.doneOn ? (
         <Words as="note" tone="mute" style={{ paddingTop: 8 }}>
           {interpolate(w.over, { date: formatDate(locale, keyDate.doneOn, 'long') })}

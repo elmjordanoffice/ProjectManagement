@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { interpolate, isolateName, scopePageWords, slipDay } from '@almodeer/i18n';
-import { Answers, Field, Go, Heading, Row, Rows, useLook, Words } from '../../../kit';
+import { Answers, Field, Go, Heading, Row, Rows, Unfolds, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import type { ChangePage } from '../../../money/data';
 import { optionConsequence, optionLabel } from '../../../money/decisionWords';
@@ -45,15 +45,13 @@ export function AnswerIt({ page: { canDecide, decisions, currentDecisionId }, re
     <View style={{ gap: 14 }}>
       {phone ? null : <Heading size="name">{w.answer}</Heading>}
       <Answers label={w.answer} answers={phone ? options.map((one) => (one.id === option ? one : { ...one, does: undefined })) : options} chosen={option} onAnswer={setOption} />
-      {option ? (
-        <>
-          <Field label={w.why} kind="lines" help={w.whyHelp} value={reason} onChange={(words) => setReason(words.slice(0, LONGEST))} />
-          {error ? <Refused error={error} /> : null}
-          <Go wide={phone} waiting={busy} notYet={reason.trim() ? null : w.whyMissing} onPress={() => save(() => onAnswer(option, reason.trim()).then(() => setReason('')))}>
-            {w.save}
-          </Go>
-        </>
-      ) : null}
+      <Unfolds open={!!option} style={{ gap: 14 }}>
+        <Field label={w.why} kind="lines" help={w.whyHelp} value={reason} onChange={(words) => setReason(words.slice(0, LONGEST))} />
+        {error ? <Refused error={error} /> : null}
+        <Go wide={phone} waiting={busy} notYet={reason.trim() ? null : w.whyMissing} onPress={() => save(() => onAnswer(option!, reason.trim()).then(() => setReason('')))}>
+          {w.save}
+        </Go>
+      </Unfolds>
     </View>
   );
 }

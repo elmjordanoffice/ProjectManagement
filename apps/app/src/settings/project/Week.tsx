@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { corners, growthOf } from '@almodeer/tokens';
 import { formatDateSpan, interpolate, partsWords, pluralise, settingsPageWords } from '@almodeer/i18n';
-import { Act, DayField, Target, useLook, Words } from '../../kit';
+import { Act, DayField, Target, Unfolds, useLook, Words } from '../../kit';
 import { edge } from '../../kit/edge';
 import { pressedIn } from '../../kit/parts/Buttons';
 import { Gauge, useWidths } from '../../kit/parts/Gauge';
@@ -43,15 +43,16 @@ export function Week({ snapshot, one }: { snapshot: PlanSnapshot; one: One }) {
           </Words>
         ) : null}
         {one.said('holiday')}
-        {!canEdit ? null : one.at === 'holiday' ? (
+        <Unfolds open={canEdit && one.at === 'holiday'}>
           <AddHoliday calendar={calendar} planned={planned} one={one} />
-        ) : (
+        </Unfolds>
+        {canEdit && one.at !== 'holiday' ? (
           <View style={{ alignItems: 'flex-start' }}>
             <Act onPress={() => one.open('holiday')} landing="holiday">
               {w.add}
             </Act>
           </View>
-        )}
+        ) : null}
       </View>
     </Section>
   );
@@ -129,7 +130,7 @@ function Weekdays({ calendar, planned, one }: OfWeek) {
         })}
       </View>
       {one.said('week')}
-      {open ? (
+      <Unfolds open={open}>
         <Changing
           place="week"
           name={only === null ? interpolate(w.several, { days: weekdaysLine(locale, m, now) }) : interpolate(now.includes(only) ? w.workOn : w.stopOn, { day: weekdayName(locale, only) })}
@@ -144,7 +145,7 @@ function Weekdays({ calendar, planned, one }: OfWeek) {
           }}
           onLeave={one.leave}
         />
-      ) : null}
+      </Unfolds>
     </View>
   );
 }
@@ -173,7 +174,7 @@ function Off({ holiday: { from, to, days }, calendar, planned, canEdit, one }: O
           ) : undefined
         }
       />
-      {open ? (
+      <Unfolds open={open}>
         <Changing
           place={place}
           name={interpolate(holiday.outName, { days: span })}
@@ -186,7 +187,7 @@ function Off({ holiday: { from, to, days }, calendar, planned, canEdit, one }: O
           }}
           onLeave={one.leave}
         />
-      ) : null}
+      </Unfolds>
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { quotesMatched, scopePageWords } from '@almodeer/i18n';
-import { Act, Quote, useLook, useTell, Words } from '../../../kit';
+import { Act, Quote, Unfolds, useLook, useTell, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import type { ChangePage } from '../../../money/data';
 import { DeputyStone } from '../../../ui/DeputyStone';
@@ -45,7 +45,7 @@ export function Reading({ page: { reading, deputy, decisions, currentDecisionId 
   const stands = running ? c.deputyChecking : !available ? c.deputyOff : failed ? c.deputyFailed : !read ? m.money.errors.noReading : null;
   const fold = (
     <Act small opens={{ id: WHY, open: why }} onPress={() => setWhy(!why)}>
-      {why ? w.less : line ? w.readWhy : w.readClauses}
+      {why ? m.feel.showLess : line ? w.readWhy : w.readClauses}
     </Act>
   );
   return (
@@ -65,14 +65,14 @@ export function Reading({ page: { reading, deputy, decisions, currentDecisionId 
           </View>
           {line ? null : <Said>{reading.reason}</Said>}
           {folds && !line ? fold : null}
-          <View id={WHY} style={whole ? { gap: 12 } : { display: 'none' }}>
+          <Unfolds open={whole} id={WHY} style={{ gap: 12 }}>
             {line ? <Said>{reading.reason}</Said> : null}
             <Clauses name={w.relies} of={reading.relied} />
             <Clauses name={w.agreed} of={reading.procedure} />
             <Words as="note" tone="mute">
               {[quotesMatched(locale, reading.kept, reading.dropped), reading.handWritten ? m.money.decisions.handWritten : null].filter(Boolean).join(' · ')}
             </Words>
-          </View>
+          </Unfolds>
         </>
       ) : null}
       {(whole || running) && open && stands ? (

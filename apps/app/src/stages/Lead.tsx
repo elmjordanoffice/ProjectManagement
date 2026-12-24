@@ -1,8 +1,7 @@
 import { useId, useState } from 'react';
-import { View } from 'react-native';
 import type { ReadinessItem } from '@almodeer/domain';
 import { interpolate, readinessTodo, stagesPageWords } from '@almodeer/i18n';
-import { Go, LeadFoot, LeadLine, NotSaved, Second, Tile, useLook, Words } from '../kit';
+import { Go, LeadFoot, LeadLine, NotSaved, Second, Tile, Unfolds, useLook, Words } from '../kit';
 import { useSaving } from '../lib/useSaving';
 import { Asked } from './CheckRow';
 import { Moved, type Onward } from './Onward';
@@ -42,11 +41,9 @@ export function LeadCheck({ item, size, ...of }: ChecksOf & { item: ReadinessIte
         {mark && (way || asking) ? <Second {...mark}>{says}</Second> : null}
       </LeadFoot>
       {making.error && way && 'why' in way ? <NotSaved error={making.error} why={way.why(making.error)} /> : null}
-      {asking && marks.length ? (
-        <View id={id} style={{ marginTop: 16, maxWidth: 520 }}>
-          <Asked main={!way} name={name} offered={marks} onMark={onMark} opens={opens === 'ask' ? undefined : opens} />
-        </View>
-      ) : null}
+      <Unfolds open={asking && marks.length > 0} id={id} style={{ marginTop: 16, maxWidth: 520 }}>
+        <Asked main={!way} name={name} offered={marks} onMark={onMark} opens={opens === 'ask' ? undefined : opens} />
+      </Unfolds>
     </Tile>
   );
 }

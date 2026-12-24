@@ -265,9 +265,6 @@ export const scopePageEn = {
     deputy: 'What Deputy makes of it',
     readWhy: 'Why',
     readClauses: 'The clauses behind it',
-    /** Of a request too long for a phone's title. */
-    whole: 'Read it whole',
-    less: 'Show less',
     /** After "Your answer by 24 March". */
     left: {
       working_days: plural({ one: '1 working day left', other: '{count} working days left' }),
