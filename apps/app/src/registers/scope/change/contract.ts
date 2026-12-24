@@ -29,7 +29,8 @@ export type Ending = 'signed' | 'declined' | 'withdrawn';
 
 /** What its buttons do. Each is done when it resolves, with the page read again. */
 export interface ChangeActs {
-  reword: (input: Omit<RequestInput, 'origin'>) => Promise<void>;
+  /** At the version the person last saw: the server refuses an older one. */
+  reword: (version: number, input: Omit<RequestInput, 'origin'>) => Promise<void>;
   setAssessBy: (day: string) => Promise<void>;
   askDeputy: () => Promise<void>;
   answer: (optionId: string, reason: string) => Promise<void>;
@@ -38,7 +39,8 @@ export interface ChangeActs {
   toBacklog: () => Promise<void>;
   /** Writes the change request again after it was cancelled. */
   compose: () => Promise<void>;
-  write: (input: { change: string; effects: RequestDocument['effects'] }) => Promise<void>;
+  /** The words of the change request, over the version of it that the person saw last. */
+  write: (version: number, input: { change: string; effects: RequestDocument['effects'] }) => Promise<void>;
   approve: () => Promise<void>;
   reopen: () => Promise<void>;
   cancel: () => Promise<void>;

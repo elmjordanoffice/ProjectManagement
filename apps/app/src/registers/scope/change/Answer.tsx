@@ -1,11 +1,11 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import { interpolate, isolateName, scopePageWords, slipDay } from '@almodeer/i18n';
+import { Brought } from '../../../drafts/Brought';
+import { useForm } from '../../../drafts/useDraft';
 import { Answers, Field, Go, Heading, Row, Rows, Unfolds, useLook, Words } from '../../../kit';
 import { useSaving } from '../../../lib/useSaving';
 import type { ChangePage } from '../../../money/data';
 import { optionConsequence, optionLabel } from '../../../money/decisionWords';
-import { useDraft } from '../../../task/drafts';
 import { Refused } from '../../Refused';
 import type { RequestDecision } from './contract';
 import { Said } from './Said';
@@ -21,11 +21,12 @@ export function AnswerIt({ page: { canDecide, decisions, currentDecisionId }, re
   const { locale, layout } = useLook();
   const phone = layout === 'phone';
   const w = scopePageWords(locale).change;
-  const [option, setOption] = useState<string | null>(null);
-  const [reason, setReason] = useDraft(`${currentDecisionId} reason`);
+  const form = useForm('requestReason', currentDecisionId, { option: null as string | null, reason: '' });
+  const { reason } = form.written;
   const { busy, error, save } = useSaving();
   const decision = decisions.find(({ id }) => id === currentDecisionId);
   if (!decision || readOnly) return null;
+  const option = decision.options.some(({ id }) => id === form.written.option) ? form.written.option : null;
   const options = decision.options.map((one) => ({ id: one.id, words: optionLabel(locale, one), does: optionConsequence(locale, one) ?? undefined }));
   if (!canDecide)
     return (
@@ -44,11 +45,12 @@ export function AnswerIt({ page: { canDecide, decisions, currentDecisionId }, re
   return (
     <View style={{ gap: 14 }}>
       {phone ? null : <Heading size="name">{w.answer}</Heading>}
-      <Answers label={w.answer} answers={phone ? options.map((one) => (one.id === option ? one : { ...one, does: undefined })) : options} chosen={option} onAnswer={setOption} />
+      <Answers label={w.answer} answers={phone ? options.map((one) => (one.id === option ? one : { ...one, does: undefined })) : options} chosen={option} onAnswer={(id) => form.set({ option: id })} />
       <Unfolds open={!!option} style={{ gap: 14 }}>
-        <Field label={w.why} kind="lines" help={w.whyHelp} value={reason} onChange={(words) => setReason(words.slice(0, LONGEST))} />
+        <Brought of={form} />
+        <Field label={w.why} kind="lines" help={w.whyHelp} value={reason} onChange={(words) => form.set({ reason: words.slice(0, LONGEST) })} />
         {error ? <Refused error={error} /> : null}
-        <Go wide={phone} waiting={busy} notYet={reason.trim() ? null : w.whyMissing} onPress={() => save(() => onAnswer(option!, reason.trim()).then(() => setReason('')))}>
+        <Go wide={phone} waiting={busy} notYet={reason.trim() ? null : w.whyMissing} onPress={() => save(() => onAnswer(option!, reason.trim()).then(form.letGo))}>
           {w.save}
         </Go>
       </Unfolds>

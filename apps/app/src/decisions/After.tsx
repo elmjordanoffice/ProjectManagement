@@ -3,6 +3,8 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { DECISION_OUTCOMES, type DecisionOutcome } from '@almodeer/domain';
 import { formatPercent, interpolate, type DecisionPageWords } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Answers, Field, Go, Row, Rows, useBringUp, useLook, useTell, Words } from '../kit';
 import { Stone } from '../drawings';
 import { optionLabel } from '../money/decisionWords';
@@ -156,7 +158,7 @@ export function HowItTurned({ read, acts, w, asks, onDay, onSettle }: Props & { 
   return (
     <View>
       {canManage && (asks || now) ? (
-        <Asking acts={acts} w={w} day={asks ? day : null} />
+        <Asking id={decision.id} acts={acts} w={w} day={asks ? day : null} />
       ) : (
         <>
           <Words tone={decision.lookBackOn ? 'ink' : 'mute'}>{decision.lookBackOn ? w.lookOnOf(decision.lookBackOn) : w.noDay}</Words>
@@ -177,23 +179,26 @@ export function HowItTurned({ read, acts, w, asks, onDay, onSettle }: Props & { 
   );
 }
 
-function Asking({ acts, w, day }: Pick<Props, 'acts' | 'w'> & { day: ReactNode }) {
+const NOTHING_SAID: { how: DecisionOutcome | null; what: string } = { how: null, what: '' };
+
+function Asking({ id, acts, w, day }: Pick<Props, 'acts' | 'w'> & { id: string; day: ReactNode }) {
   const { layout } = useLook();
   const tell = useTell();
-  const [how, setHow] = useState<DecisionOutcome | null>(null);
-  const [what, setWhat] = useState('');
+  const form = useForm('decisionOutcome', id, NOTHING_SAID);
+  const { how, what } = form.written;
   const opened = useBringUp(how);
   const { outcome } = acts;
-  const record = () => how && !outcome.isPending && outcome.mutate({ outcome: how, note: what.trim() || null }, { onSuccess: () => tell(w.recorded) });
+  const record = () => how && !outcome.isPending && void outcome.mutateAsync({ outcome: how, note: what.trim() || null }, { onSuccess: () => tell(w.recorded) }).then(form.letGo, () => undefined);
   return (
     <View>
       <Words as="title" heading={2} style={{ marginBottom: 14 }}>
         {w.how}
       </Words>
-      <Answers label={w.how} answers={DECISION_OUTCOMES.map((id) => ({ id, words: w.outcomes[id] }))} chosen={how} onAnswer={setHow} />
+      <Answers label={w.how} answers={DECISION_OUTCOMES.map((id) => ({ id, words: w.outcomes[id] }))} chosen={how} onAnswer={(next) => form.set({ how: next })} />
+      <Brought of={form} />
       {how ? (
         <View ref={opened} style={{ marginTop: 20, gap: 16 }}>
-          <Field kind="lines" label={w.what} help={how === 'as_expected' ? w.optional : w.lessonHelp} value={what} onChange={(typed) => setWhat(typed.slice(0, 2000))} />
+          <Field kind="lines" label={w.what} help={how === 'as_expected' ? w.optional : w.lessonHelp} value={what} onChange={(typed) => form.set({ what: typed.slice(0, 2000) })} />
           <Acts>
             <Go onPress={record} waiting={outcome.isPending} wide={layout === 'phone'}>
               {w.saveOutcome}

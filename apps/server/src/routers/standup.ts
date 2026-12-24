@@ -209,7 +209,7 @@ export const standupRouter = router({
       if (!scope) return { sprint: null, flow: false, people: [] };
       const rows = (
         await tx.execute<{ person_id: string; name: string; has_account: boolean; id: string; item: string; done: boolean; confidence: Confidence | null }>(
-          sql`select pe.id as person_id, pe.name, pe.user_id is not null as has_account, t.id, t.name as item, t.status = 'done' as done,
+          sql`select pe.id as person_id, pe.name, app.has_account(pe.id) as has_account, t.id, t.name as item, t.status = 'done' as done,
                      (select k.confidence from commitment_checkin k where k.task_id = t.id and k.person_id = pe.id
                       order by k.checked_on desc, k.created_at desc, k.id desc limit 1) as confidence
               from plan_task t join task_assignment a on a.task_id = t.id join person pe on pe.id = a.person_id

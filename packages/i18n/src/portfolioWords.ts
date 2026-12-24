@@ -87,7 +87,7 @@ export interface ClosureCounts {
 
 /**
  * The Closure block's two lines: closure work, "3 of 4 done" (null with no item that applies), and the
- * closure packs sent, "1 sent, 1 awaiting an answer", "1 sent, 1 accepted", or "None sent yet". Counts
+ * closure packs given, "1 given, 1 awaiting an answer", "1 given, 1 accepted", or "None given yet". Counts
  * only: no party, date or person.
  */
 export function closureLines(locale: Locale, c: ClosureCounts): { work: string | null; packs: string } {

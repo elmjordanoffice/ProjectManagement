@@ -19,27 +19,29 @@ import { Duties } from './Duties';
 import { InvitationPanel } from './InvitationPanel';
 import { InvitePanel } from './InvitePanel';
 import { useTeam, useTeamWords, type TeamMissed, type TeamRead } from './useTeam';
-import { teamHeadline, type Member } from './view';
+import { stillOn, teamHeadline, type Member } from './view';
 
 export type TeamView = 'team' | 'duties';
 const HREF: Record<TeamView, Href> = { team: '/plan/team', duties: '/plan/team?view=responsibilities' };
 
 /** The views somebody is offered: who does what for whoever keeps it, and for the team and the sponsor once there is any of it to read. */
-export function useTeamViews(): { offered: TeamView[]; view: TeamView; waits: boolean } {
+export function useTeamViews(): { offered: TeamView[]; view: TeamView; /** Whether duties are asked for: what isn't known of them matters only then. */ asked: boolean; waits: boolean; failed: { error: unknown; retry: () => void } | null } {
   const { view } = useLocalSearchParams<{ view?: string }>();
   const { projectRole } = useSession();
   const reach = useRegisterReach();
   const mayRead = projectRole === 'team' || projectRole === 'sponsor';
   const reads = managesRegisters(projectRole) || (mayRead && reach.data?.views.responsibilities === true);
   const asked = view === 'responsibilities';
-  return { offered: reads ? ['team', 'duties'] : ['team'], view: asked && reads ? 'duties' : 'team', waits: asked && mayRead && reach.isPending };
+  const unheard = mayRead && !reach.data;
+  return { offered: reads ? ['team', 'duties'] : ['team'], view: asked && reads ? 'duties' : 'team', asked, waits: unheard && !reach.error, failed: unheard && reach.error ? { error: reach.error, retry: () => void reach.refetch() } : null };
 }
 
 export function TeamPage() {
   const { read, missing, error, retry } = useTeam();
   const views = useTeamViews();
-  if (read && !views.waits) return <Loaded read={read} missing={missing} views={views} />;
-  return <Framed top={error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
+  const unheard = views.asked ? views.failed : null;
+  if (read && !unheard && !(views.asked && views.waits)) return <Loaded read={read} missing={missing} views={views} />;
+  return <Framed top={error ? <NotLoaded error={error} onRetry={retry} /> : unheard ? <NotLoaded error={unheard.error} onRetry={unheard.retry} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 6 }]} />} />;
 }
 
 export function Framed({ top, end, children }: { top: ReactNode; end?: ReactNode; children?: ReactNode }) {
@@ -72,8 +74,8 @@ function Loaded({ read, missing, views: { offered, view } }: { read: TeamRead; m
     router.setParams({ invite: undefined });
   }, [asked, router]);
 
-  const shut = read.guest ? 0 : read.parties.reduce((n, p) => n + p.people.filter((x) => !x.hasAccount).length, 0);
-  const alone = read.parties.every((p) => p.kind === 'internal') && read.parties.reduce((n, p) => n + p.people.length, 0) < 2;
+  const shut = read.guest ? 0 : read.parties.reduce((n, p) => n + stillOn(p).filter((x) => !x.hasAccount).length, 0);
+  const alone = read.parties.every((p) => p.kind === 'internal') && read.parties.reduce((n, p) => n + stillOn(p).length, 0) < 2;
   const invitation = beside?.what === 'invitation' ? (read.invitations?.find((i) => i.id === beside.id) ?? null) : null;
   const tools = (leads: boolean) => (
     <Tools

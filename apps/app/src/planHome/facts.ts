@@ -9,6 +9,7 @@ import type { Day } from '../kit/hand';
 import type { Entry } from '../registers/data';
 import { stoneOf } from '../registers/log/view';
 import type { Rowless, Section } from '../shell/navOrder';
+import { stillOn } from '../team/view';
 
 export type PlanFact =
   | { is: 'toCheck' | 'toDate' | 'toSettle' | 'requests' | 'criteria' | 'backlog' | 'unreached' | 'invited' | 'open' | 'toConfirm' | 'lookBack' | 'pastDay' | 'kept' | 'files' | 'newer'; n: number }
@@ -45,7 +46,7 @@ export interface PlanReads {
   notInSprint?: number;
   budget?: { money: { currency: string; digits: number }; forecast: { case: string; plannedMinor: bigint | string; spentMinor: bigint | string; atRateMinor: bigint | string | null } };
   invited?: number;
-  people?: readonly { people: readonly unknown[] }[];
+  people?: readonly { people: readonly { onProject: boolean }[] }[];
   entries?: { entries: readonly Entry[]; drafts: readonly Entry[] };
   rehearsal?: { ways: readonly { answer: unknown }[]; waiting: boolean } | null;
   decisions?: readonly LoggedDecision[];
@@ -84,8 +85,8 @@ const FACTS: Partial<Record<Section | Rowless, (r: PlanReads) => PageFact | null
   },
   stakeholders: ({ gaps }) => some('unreached', gaps?.filter(({ check }) => check === 'party_not_reached').length),
   team: ({ invited, people }) => {
-    const here = people?.filter((party) => party.people.length > 0) ?? [];
-    return some('invited', invited) ?? (here.length ? say({ is: 'team', people: here.reduce((n, party) => n + party.people.length, 0), parties: here.length }) : null);
+    const here = people?.map(stillOn).filter((on) => on.length > 0) ?? [];
+    return some('invited', invited) ?? (here.length ? say({ is: 'team', people: here.flat().length, parties: here.length }) : null);
   },
   risks: ({ entries }) => {
     if (!entries) return null;

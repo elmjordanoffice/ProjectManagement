@@ -32,7 +32,7 @@ function useAnswerers() {
   const everyone = useMemo<readonly (Answerer & { offered: boolean })[] | null>(
     () =>
       people.data?.parties.flatMap((party) =>
-        party.people.map(({ id, name, roleTitle, email, projectRole }) => ({ id, name, role: roleTitle ?? (projectRole ? m.projectRoles[projectRole] : null), party: party.name, me: !!email && email.toLowerCase() === me.user?.email.toLowerCase(), offered: ANSWERERS.includes(party.kind) })),
+        party.people.map(({ id, name, roleTitle, email, projectRole, onProject }) => ({ id, name, role: roleTitle ?? (projectRole ? m.projectRoles[projectRole] : null), party: party.name, me: !!email && email.toLowerCase() === me.user?.email.toLowerCase(), offered: onProject && ANSWERERS.includes(party.kind) })),
       ) ?? null,
     [people.data, m, me.user?.email],
   );
@@ -123,9 +123,9 @@ function useCommonActs() {
     after,
     record,
     reopen,
-    change: (entry: Entry, input: BenefitInput) =>
+    change: (entry: Entry, input: BenefitInput, version: number) =>
       // How it is measured is written among its fields, and stays as it is.
-      after(registers.correct.mutate({ entryId: entry.id, version: entry.version, entry: entryOf(input, entry), fields: { ...entry.fields, ...fieldsOf(input) }, status: entry.status, closedOn: null })),
+      after(registers.correct.mutate({ entryId: entry.id, version, entry: entryOf(input, entry), fields: { ...entry.fields, ...fieldsOf(input) }, status: entry.status, closedOn: null })),
     setAside: ({ id, version }: Pick<Entry, 'id' | 'version'>, why: string | null) => after(registers.setAside.mutate({ table: 'register_entry', id, version, reason: why })),
     excuse: async ({ key }: Pick<OpenGap, 'key'>, reason: string) => {
       await after(gaps.dismiss.mutate({ projectId, items: [{ check: LACKS, key }], reason: reason.slice(0, ENTRY_LIMITS.reason) }));

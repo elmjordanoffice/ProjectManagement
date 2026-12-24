@@ -79,7 +79,7 @@ describe('what Not heard yet reads, from the catalogue', () => {
     expect(rows.every((r) => r.schema === 'public')).toBe(true);
   });
 
-  it('calls two functions of ours: the managers’ check, which reads project roles only, and a paper’s number, which reads nothing', async () => {
+  it('calls three functions of ours: the managers’ check and whether an owner is on the project with an account, which read project roles only, and a paper’s number, which reads nothing', async () => {
     const rows = await owner.as(null, null, (q) =>
       q(
         `select distinct p.oid::regprocedure::text as fn, p.prosrc as src, p.provolatile::text as reads
@@ -91,10 +91,11 @@ describe('what Not heard yet reads, from the catalogue', () => {
     );
     // The number is worked out from what the row itself holds (0173): immutable, and no table in its words.
     expect(rows.map((r) => [r.fn, r.reads])).toEqual([
+      ['app.has_account(uuid)', 's'],
       ['app.manages_project(uuid)', 's'],
       ['app.paper_number(outgoing_kind,jsonb,integer)', 'i'],
     ]);
-    expect(String(rows[1]!.src)).not.toMatch(/\b(from|join)\b/i);
+    expect(String(rows[2]!.src)).not.toMatch(/\b(from|join)\b/i);
     for (const { src } of rows) for (const table of NEVER) expect(String(src)).not.toMatch(new RegExp(`\\b${table}\\b`));
   });
 

@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { budgetPageWords, formatDate, interpolate, isolate } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Act, Acts, DayField, Field, Go, NotSaved, Panel, PickField, Second, useLook, Words } from '../../kit';
 import { parseDay } from '../../lib/dates';
 import type { BudgetActs, BudgetCost, BudgetSeen, OnDone } from './contract';
@@ -105,7 +106,7 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
   const b = m.money.budget;
   const w = budgetPageWords(locale);
   const sums = useSums(page);
-  const correction = useCorrection<CostDraft>(cost?.version ?? 0, draftOf(cost, onLine ?? (page.lines.length === 1 ? page.lines[0]!.id : null), page.digits));
+  const correction = useCorrection<CostDraft>('cost', cost?.id ?? null, cost?.version ?? 0, draftOf(cost, onLine ?? (page.lines.length === 1 ? page.lines[0]!.id : null), page.digits));
   const { draft, set } = correction;
   const { lineId, on, description, amount, reference } = draft;
   const stands = useStands<CostDraft>(correction, {
@@ -129,10 +130,12 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
       const input = { lineId: lineId!, amountMinor: minor!.toString(), incurredOn: day!, description: description.trim(), reference: reference.trim() || null };
       if (cost) {
         await acts.saveCost({ id: cost.id, version: correction.version }, input).catch(refused);
+        correction.done();
         onDone(w.done.costSaved);
         return;
       }
       const back = await acts.addCost(input);
+      correction.done();
       onDone(interpolate(w.done.costAdded, { amount: sums.exact(minor!) }), back);
     });
   return (
@@ -151,6 +154,7 @@ export function CostForm({ seen: { page }, cost, onLine, acts, onClose, onDone }
       }
     >
       <View style={{ gap: 20 }}>
+        <Brought of={correction} changed={correction.clashes.length > 0} />
         <View>
           <PickField label={b.costLine} help={stands.help('lineId')} chosen={lineId} onChoose={(id) => set({ lineId: id })} none={w.cost.pick} groups={[page.lines.map((line) => ({ id: line.id, words: line.name, record: true }))]} />
           {stands.under('lineId', true)}

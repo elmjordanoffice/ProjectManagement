@@ -140,6 +140,17 @@ export function waitedFor(work: Work): WaitedFor[] {
   return [...found.values()].sort((a, b) => soonest(a.piece, b.piece));
 }
 
+/** The same, each under the piece of theirs that waits for it, so that piece is named once however much it waits for. */
+export function waitsOfEach(waits: readonly WaitedFor[]): { mine: Commitment; waits: WaitedFor[] }[] {
+  const each = new Map<string, { mine: Commitment; waits: WaitedFor[] }>();
+  for (const one of waits) {
+    const of = each.get(one.mine.taskId);
+    if (of) of.waits.push(one);
+    else each.set(one.mine.taskId, { mine: one.mine, waits: [one] });
+  }
+  return [...each.values()];
+}
+
 /** The answers to "How far is it?": what is recorded now and up to three steps on, before Done. */
 export function sharesFrom(percent: number): number[] {
   const tens = Array.from({ length: 9 }, (_, i) => (i + 1) * 10).filter((n) => n > percent);

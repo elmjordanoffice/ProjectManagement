@@ -19,12 +19,17 @@ export type Invitation = AppRouterOutputs['invitations']['list'][number];
 const PLACE: Record<ProjectRole, number> = { manager: 0, co_manager: 1, sponsor: 2, team: 3, client_rep: 3, vendor_rep: 3, observer: 5 };
 /** Somebody the project names who has no part in it here yet. */
 const NAMED = 4;
+/** Somebody who was removed from it, whose work still carries their name. */
+const GONE = 6;
 
-/** The people of a party: who runs the project, then whoever has a part in it, then the rest, as the server names them. Never by how much work they have. */
-export const inOrder = (people: readonly Member[]): Member[] => people.map((p, i) => ({ p, i, at: p.projectRole ? PLACE[p.projectRole] : NAMED })).sort((a, b) => a.at - b.at || a.i - b.i).map(({ p }) => p);
+/** Who is on the project of those a party names: whoever was removed is named with their work, and isn't counted. */
+export const stillOn = <P extends { onProject: boolean }>(party: { people: readonly P[] }): P[] => party.people.filter((p) => p.onProject);
 
-/** Who speaks for a party: whoever signs in for it, else the first it names. */
-export const speaksFor = (party: Party): Member | null => party.people.find((p) => p.projectRole === 'client_rep' || p.projectRole === 'vendor_rep') ?? party.people[0] ?? null;
+/** The people of a party: who runs the project, then whoever has a part in it, then the rest, as the server names them, and last whoever was removed. Never by how much work they have. */
+export const inOrder = (people: readonly Member[]): Member[] => people.map((p, i) => ({ p, i, at: !p.onProject ? GONE : p.projectRole ? PLACE[p.projectRole] : NAMED })).sort((a, b) => a.at - b.at || a.i - b.i).map(({ p }) => p);
+
+/** Who speaks for a party: whoever signs in for it, else the first it names, of those on the project. */
+export const speaksFor = (party: Party): Member | null => stillOn(party).find((p) => p.projectRole === 'client_rep' || p.projectRole === 'vendor_rep') ?? stillOn(party)[0] ?? null;
 
 const sameEmail = (a: string | null, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
 /** Somebody's open invitation: `null` where they have none, `undefined` where the invitations aren't there, so nobody knows whether they have one. */
@@ -129,8 +134,8 @@ export function dutiesHeadline(at: HeadlineAt, duties: readonly Duty[], readsCon
 }
 
 export function teamHeadline(at: HeadlineAt, parties: readonly Party[]): HeadlineSaid {
-  const people = parties.reduce((n, p) => n + p.people.length, 0);
-  return people < 2 ? headlines.team.alone(at) : headlines.team.who(at, { people, parties: parties.filter((p) => p.people.length).length });
+  const people = parties.reduce((n, p) => n + stillOn(p).length, 0);
+  return people < 2 ? headlines.team.alone(at) : headlines.team.who(at, { people, parties: parties.filter((p) => stillOn(p).length).length });
 }
 
 /** The people's letters on one piece of work as somebody left them, against how they stood: only what differs is sent, and a part that is taken away goes first, so that two people never answer for it on the way. */

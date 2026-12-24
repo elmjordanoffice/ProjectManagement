@@ -41,10 +41,8 @@ export function useChange(id: string, enabled: boolean): { seen: ChangeSeen | nu
   const { request, document } = data;
   const signed = document ? files.data?.items.find((file) => file.type === 'file' && file.subKind === 'signed_copy' && file.linkedId === document.id) : undefined;
   const joined = backlog.data?.offered ? { canAdd: backlog.data.inScope && !backlog.data.added, added: backlog.data.added } : null;
-  const after = async (step: Promise<unknown>) => {
-    await step;
-    await refreshMoney();
-  };
+  // Refused as well: what somebody else changed meanwhile is then on the page.
+  const after = (step: Promise<unknown>) => step.finally(refreshMoney).then(() => undefined);
   const paper = () => ({ id: document!.id, version: document!.version });
   const language = asked ?? document?.language ?? locale;
   const decision = data.decisions.find((one) => one.id === data.currentDecisionId);
@@ -62,7 +60,7 @@ export function useChange(id: string, enabled: boolean): { seen: ChangeSeen | nu
       signed: { fileId: signed?.id ?? null, canAttach: document?.outcome === 'signed' && !!files.data?.manages && !files.data.archived },
     },
     acts: {
-      reword: ({ words, receivedOn, fromPersonId }) => after(changes.edit.mutate({ id: request.id, version: request.version, request: words, receivedOn, fromPersonId })),
+      reword: (version, { words, receivedOn, fromPersonId }) => after(changes.edit.mutate({ id: request.id, version, request: words, receivedOn, fromPersonId })),
       setAssessBy: (day) => after(changes.setAssessBy.mutate({ id: request.id, version: request.version, assessBy: day })),
       askDeputy: () => after(changes.askDeputy.mutate({ id: request.id, language: locale })),
       answer: (optionId, reason) => after(decisions.decide.mutate({ id: decision!.id, version: decision!.version, optionId, reason, agreedWith: [], lookBackOn: null, language: locale })),
@@ -72,7 +70,7 @@ export function useChange(id: string, enabled: boolean): { seen: ChangeSeen | nu
         await Promise.all([refreshSprints(), backlog.refetch()]);
       },
       compose: () => after(changes.composeDocument.mutate({ id: request.id, language: locale })),
-      write: (input) => after(changes.editDocument.mutate({ ...paper(), ...input })),
+      write: (version, input) => after(changes.editDocument.mutate({ id: document!.id, version, ...input })),
       approve: () => after(changes.approve.mutate(paper())),
       reopen: () => after(changes.reopen.mutate(paper())),
       cancel: () => after(changes.cancel.mutate(paper())),

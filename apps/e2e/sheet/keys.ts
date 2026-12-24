@@ -269,6 +269,20 @@ const meantime: Check[] = [
     ends: async (page, lang) => ((await goalOf(page, lang).inputValue()) === 'Every branch can hand over a refill.' ? null : `the goal is "${await goalOf(page, lang).inputValue()}"`),
   }),
   {
+    name: 'meanwhile: once what a colleague wrote is taken, the keyboard is on the field that holds it',
+    story: 'p2-planning/goalElsewhere',
+    width: 1440,
+    run: async (page, lang) => {
+      await goalOf(page, lang).fill('Every branch can hand over a refill.');
+      await goalOf(page, lang).press('Enter');
+      await page.getByRole('button', { name: pick(lang, 'Use what stands now', 'اعتماد المحفوظ الآن') }).press('Enter');
+      const field = goalOf(page, lang);
+      for (let tries = 0; tries < 20 && (await field.inputValue()) !== 'Pick up a refill without waiting at the counter.'; tries += 1) await page.waitForTimeout(50);
+      if ((await field.inputValue()) !== 'Pick up a refill without waiting at the counter.') return `the field holds "${await field.inputValue()}"`;
+      return (await field.evaluate((el) => el === document.activeElement)) ? null : `the keyboard is on "${(await focused(page)).name}"`;
+    },
+  },
+  {
     name: 'meanwhile: a goal written on while its first words are being saved is kept to the last letter',
     story: 'p2-planning/goal',
     width: 1440,
@@ -286,6 +300,37 @@ const meantime: Check[] = [
     },
   },
 ];
+
+/** Types a day in a ruler, and watches the button after it from the moment the field has gone. */
+async function typedDayStays(page: Page, ruler: Locator): Promise<string | null> {
+  await ruler.getByRole('button', { name: /Type a date|كتابة موعد/ }).click();
+  await ruler.getByRole('textbox').fill('2027-03-30');
+  await page.waitForTimeout(700);
+  const watched = await ruler.evaluateHandle((group) => {
+    const seen: { words: string; at: number; whole: boolean }[] = [];
+    const look = () => {
+      if (!group.querySelector('input:not([inert] *)')) {
+        const button = [...document.querySelectorAll('button')].find((one) => group.compareDocumentPosition(one) === Node.DOCUMENT_POSITION_FOLLOWING && !one.closest('[inert]'));
+        if (button) {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          seen.push({ words: button.innerText, at: Math.round(y), whole: [y + 2, y + height - 2].every((edge) => button.contains(document.elementFromPoint(x + width / 2, edge))) });
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(900);
+  const seen = await watched.jsonValue();
+  const [came] = seen;
+  if (!came) return 'the typed day isn’t taken';
+  if (!/30/.test(came.words) && !/٣٠/.test(came.words)) return `the button after the ruler says “${came.words}”, not the typed day`;
+  if (!came.whole) return `“${came.words}” comes under something, at ${came.at}`;
+  const moved = seen.find(({ at }) => Math.abs(at - came.at) > 1);
+  return moved ? `“${came.words}” came at ${came.at} and went to ${moved.at}` : null;
+}
 
 const checks: Check[] = [
   ...TILE_PAGES.flatMap((story) => SAFARI.map(({ width, height }): Check => ({ name: `first action: whole above the tab bar on ${story} at ${width} by ${height}`, story, width, height, run: firstAction }))),
@@ -667,6 +712,18 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a date typed in a task’s panel: what can be saved comes whole in sight and stays where it came, so a press on it isn’t lost',
+    story: 'p2-task/start',
+    width: 1440,
+    run: (page, lang) => typedDayStays(page, page.getByRole('group', { name: pick(lang, 'Start', 'البداية'), exact: true })),
+  },
+  {
+    name: 'a date typed on a phone, for the task that waits for one: the button that gives it stays where it is once the field has gone',
+    story: 'p2-tasks/mine',
+    width: 390,
+    run: (page) => typedDayStays(page, page.getByRole('group').filter({ has: page.getByRole('slider') }).last()),
+  },
+  {
     name: 'a deleted comment: Undo puts the same one back in its place, and the keyboard stays in the part it was used in',
     story: 'p2-task/commented',
     width: 1440,
@@ -714,7 +771,69 @@ const checks: Check[] = [
         for (let tries = 0; tries < 50 && (await again.count()) > left; tries += 1) await page.waitForTimeout(100);
         if ((await again.count()) !== left) return `${await again.count()} are left after a press on Try again`;
       }
-      return null;
+      await page.getByRole('button', { name: pick(lang, 'Add an item', 'إضافة بند') }).first().click();
+      return (await field.inputValue()) === 'A third, still being typed' ? null : `opened again, the field holds "${await field.inputValue()}"`;
+    },
+  },
+  {
+    name: 'typed lines: a task whose name was refused stands as a line of its own while the next is typed, and what is typed is back once the field is opened again',
+    story: 'typed/taskName',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'A new task in', 'مهمة جديدة في') });
+      await field.fill('Agree the icons');
+      await field.press('Enter');
+      await field.fill('Draw the empty pages');
+      await page.getByRole('button', { name: pick(lang, 'Leave it out', 'تركه') }).waitFor();
+      if (!(await page.getByText('Agree the icons', { exact: true }).isVisible())) return 'the refused name isn’t on the page';
+      if ((await field.inputValue()) !== 'Draw the empty pages') return `the field holds "${await field.inputValue()}"`;
+      await field.press('Escape');
+      if (await field.count()) return 'the field didn’t close';
+      if (!(await page.getByText('Agree the icons', { exact: true }).isVisible())) return 'the refused name is gone once the field is closed';
+      await page.getByRole('button', { name: new RegExp(`${pick(lang, 'Add a task to', 'إضافة مهمة إلى')} .?Design`) }).click();
+      return (await field.inputValue()) === 'Draw the empty pages' ? null : `opened again, the field holds "${await field.inputValue()}"`;
+    },
+  },
+  {
+    name: 'typed lines: with no connection a task’s name is back on the page at once, says that it wasn’t sent, and doesn’t wait for the connection',
+    story: 'typed/taskName',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'A new task in', 'مهمة جديدة في') });
+      await page.context().setOffline(true);
+      await field.fill('Agree the icons');
+      await field.press('Enter');
+      await page.getByRole('button', { name: pick(lang, 'Leave it out', 'تركه') }).waitFor();
+      const line = page.getByRole('listitem').filter({ has: page.getByText('Agree the icons', { exact: true }) }).last();
+      const said = await line.innerText();
+      return said.includes(pick(lang, 'You’re offline. Nothing was saved.', 'لا يوجد اتصال. لم يُحفظ شيء.')) ? null : `beside the name it says "${said}"`;
+    },
+  },
+  {
+    name: 'my stand-up: what was typed is back when the panel is opened again, says so, and can be cleared and had back',
+    story: 'typed/standup',
+    width: 1440,
+    run: async (page, lang) => {
+      const open = page.getByRole('main').getByRole('button').first();
+      const panel = page.getByRole('dialog');
+      const said = panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.'));
+      const line = panel.getByRole('textbox').last();
+      const help = panel.getByRole('textbox', { name: pick(lang, 'What would help?', 'ما الذي يساعد؟') });
+      await open.click();
+      if (await said.count()) return 'it says that something was written before anything was';
+      await panel.getByRole('button', { name: pick(lang, 'Stuck', 'متعثّر'), exact: true }).click();
+      await help.fill('The branch hours');
+      await line.fill('Drawing the opening hours');
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await open.click();
+      await said.waitFor();
+      const both = async () => `${await help.inputValue()} | ${await line.inputValue()}`;
+      if ((await both()) !== 'The branch hours | Drawing the opening hours') return `opened again, it holds "${await both()}"`;
+      await panel.getByRole('button', { name: pick(lang, 'Clear it', 'مسح ما كُتب') }).click();
+      if ((await line.inputValue()) || (await help.count())) return 'cleared, it still holds something';
+      await panel.getByRole('button', { name: pick(lang, 'Undo', 'تراجع') }).click();
+      return (await both()) === 'The branch hours | Drawing the opening hours' ? null : `had back, it holds "${await both()}"`;
     },
   },
   {
@@ -1013,6 +1132,24 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'schedule: where the sprints come out too narrow to press, the lane’s name opens the list of them, and none is left to the narrow marks',
+    story: 'p2-schedule/sprints',
+    width: 820,
+    run: async (page, lang) => {
+      const lane = pick(lang, 'Sprints', 'الدورات');
+      const drawn = page.locator(`[role=list][aria-label="${lane}"]`);
+      const marks = await drawn.locator('a').evaluateAll((all) => all.map((mark) => ({ to: mark.getAttribute('href'), tab: (mark as HTMLElement).tabIndex })));
+      if (!marks.length) return 'the lane draws no sprint';
+      if ((await drawn.getAttribute('aria-hidden')) !== 'true' || marks.some(({ tab }) => tab >= 0)) return 'the narrow marks are still there for the keys';
+      await page.getByRole('button', { name: lane, exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const ways = await page.getByRole('menuitem').evaluateAll((all) => all.map((way) => ({ to: way.getAttribute('href'), says: (way as HTMLElement).innerText.replace(/\s+/g, ' ').trim() })));
+      if (ways.map(({ to }) => to).join() !== marks.map(({ to }) => to).join()) return `the list leads to ${ways.map(({ to }) => to).join()}, the marks to ${marks.map(({ to }) => to).join()}`;
+      const bare = ways.find(({ says }) => !(lang === 'ar' ? /جارية|مخططة|مغلقة/ : /running|planned|closed/).test(says));
+      return bare ? `“${bare.says}” doesn’t say how it stands` : null;
+    },
+  },
+  {
     name: 'schedule: on a phone, by phase, each row is heard with its days and how it stands, which only its bar shows',
     story: 'p2-schedule/phase',
     width: 390,
@@ -1146,8 +1283,11 @@ const checks: Check[] = [
       await use.click();
       const now = await on();
       if (now.filter(Boolean).length !== 1) return `${now.filter(Boolean).length} may see it, and the colleague left one`;
-      const has = await focused(page);
-      return has.tag === 'BODY' ? 'once what stands is taken, the keyboard is nowhere' : null;
+      // Its own button has gone, and the keyboard comes at once to the choice that holds what was taken.
+      const lands = await page
+        .waitForFunction(() => document.activeElement?.matches('[role=dialog] [role=checkbox][aria-checked=true]'), null, { timeout: 400 })
+        .then(() => true, () => false);
+      return lands ? null : `once what stands is taken, the keyboard is on "${(await focused(page)).name}"`;
     },
   },
   {

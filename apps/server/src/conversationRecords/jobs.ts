@@ -198,9 +198,9 @@ function cardOf(p: CheckedConversationProposal, involved: readonly string[]) {
 }
 
 /**
- * Whom a decision's card offers as involved: the people on our side who said its words, or whom they answer. Who is
- * involved reads the decision and its reason, so one who does not read the channel, such as a sponsor quoted in it,
- * is offered only when every message the card rests on is their own (section 9).
+ * Whom a decision's card offers as involved: the people on our side, still on the project, who said its words, or whom they
+ * answer. Who is involved reads the decision and its reason, so one who does not read the channel, such as a sponsor
+ * quoted in it, is offered only when every message the card rests on is their own (section 9).
  */
 function involvedIn(p: CheckedConversationProposal, messages: readonly ConversationMessage[], people: { ourSide: ReadonlySet<string>; readers: ReadonlySet<string> }): string[] {
   const said = new Map(messages.map((m) => [m.id, m.personId]));
@@ -291,7 +291,7 @@ export async function runConversationJob(db: Db, ai: AiSetup, job: ClaimedJob, p
     await withContext(db, asJob(job), async (tx) => {
       const ids = async (query: ReturnType<typeof sql>) => new Set((await tx.execute<{ id: string }>(query)).rows.map((r) => r.id));
       const people = {
-        ourSide: await ids(sql`select pe.id from person pe join party pa on pa.id = pe.party_id where pe.project_id = ${channel.projectId} and pa.kind in ('internal', 'sponsor')`),
+        ourSide: await ids(sql`select pe.id from person pe join party pa on pa.id = pe.party_id where pe.project_id = ${channel.projectId} and pa.kind in ('internal', 'sponsor') and (pe.user_id is null or app.has_account(pe.id))`),
         readers: await ids(sql`select person_id as id from app.channel_readers(${channel.projectId}, ${channel.id}) where person_id is not null`),
       };
       const { kept } = proposals;

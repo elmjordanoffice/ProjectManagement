@@ -90,6 +90,10 @@ export const knowledgePageEn = {
     copy: 'Copy the text',
     copied: 'The text was copied',
     keeps: 'Keeps it up to date',
+    /** Of somebody who has left the organisation. */
+    kept: 'Kept it up to date before leaving',
+    left: 'Nobody has kept it up to date since {name} left. You can hand it on to a colleague.',
+    leftAsk: 'Nobody has kept it up to date since {name} left. An owner or an administrator can hand it on.',
     next: 'The next check is on {date}',
     due: 'Due for a check since {date}',
     checked: 'Last checked on {date}',

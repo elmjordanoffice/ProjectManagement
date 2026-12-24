@@ -27,12 +27,11 @@ export function useComing() {
   return (day.list!.comingUp ?? []).map((row) => comingRow(row, { locale, m, say, me, today, planned: 'taskId' in row ? inPlan.get(row.taskId) : undefined }));
 }
 
-export function ComingTile({ size }: { size: TileSize }) {
+export function ComingTile({ size, of, every }: { size: TileSize; of: Readonly<ReturnType<typeof useComing>>; /** How many the panel holds: with the date that has a tile of its own. */ every: number }) {
   const { go, open, say } = useDayPage();
-  const rows = useComing();
-  const cards: DayCardsProps['cards'] = rows.slice(0, DAYS).map((row) => ({ ...cardOf(row, say), open: go(row.opens) }));
+  const cards: DayCardsProps['cards'] = of.slice(0, DAYS).map((row) => ({ ...cardOf(row, say), open: go(row.opens) }));
   return (
-    <Tile size={size} name={say.parts.coming} open={rows.length > DAYS ? { words: say.seeAll(rows.length), onPress: () => open('coming') } : undefined}>
+    <Tile size={size} name={say.parts.coming} open={of.length > DAYS ? { words: say.seeAll(every), onPress: () => open('coming') } : undefined}>
       <DayCards cards={cards} none={say.tiles.comingNone} />
     </Tile>
   );

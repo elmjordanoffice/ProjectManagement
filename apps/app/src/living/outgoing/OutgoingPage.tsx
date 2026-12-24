@@ -7,11 +7,13 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { contractPaperWords, interpolate, outgoingPageWords, paperNamed, paperState, personName, pluralise, slipDay, type Locale } from '@almodeer/i18n';
+import { Brought } from '../../drafts/Brought';
 import { Act, Acts, BackTo, Brief, Field, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Second, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
 import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { errorCode } from '../../lib/trpc';
 import { ApproveGo, SendsNothing } from '../../links/ApproveGo';
 import { ExportPanel } from '../../registers/ExportPanel';
+import { useWrittenOver } from '../../registers/Stands';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
 import type { ManagerPage, OutgoingPage as Served } from '../data';
@@ -224,15 +226,18 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
   const { locale } = useLook();
   const w = outgoingPageWords(locale);
   const tell = useTell();
-  const [name, setName] = useState(page.title);
+  const form = useWrittenOver('paper', `${page.id} name`, page.version, { title: page.title }, { title: { label: w.name.label, said: page.title } });
+  const name = form.draft.title;
   const save = () =>
     edit.mutate(
-      { title: name.trim() },
+      { title: name.trim(), version: form.version },
       {
         onSuccess: () => {
+          form.done();
           tell(w.told.saved);
           onClose();
         },
+        onError: form.failed,
       },
     );
   return (
@@ -247,11 +252,24 @@ function Rename({ page, steps: { edit, why }, onClose }: { page: ManagerPage; st
               {w.name.save}
             </Go>
           </Acts>
-          {edit.error ? <NotSaved error={edit.error} why={why(edit.error)} /> : null}
+          {edit.error ? <NotSaved error={edit.error} why={form.why ?? why(edit.error)} /> : null}
         </>
       }
     >
-      <Field label={w.name.label} help={interpolate(w.name.help, { name: paperNamed(locale, page) })} focused value={name} onChange={(said) => setName(said.slice(0, 300))} onSubmit={name.trim() ? save : undefined} />
+      <View style={{ gap: 12 }}>
+        <Brought of={form} changed={form.clashes.length > 0} />
+        <View>
+          <Field
+            label={w.name.label}
+            help={form.help('title') ?? interpolate(w.name.help, { name: paperNamed(locale, page) })}
+            focused
+            value={name}
+            onChange={(said) => form.set({ title: said.slice(0, 300) })}
+            onSubmit={name.trim() ? save : undefined}
+          />
+          {form.under('title', true)}
+        </View>
+      </View>
     </Panel>
   );
 }

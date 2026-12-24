@@ -13,7 +13,7 @@ import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 
 /** At this text size a drawing keeps its marks and figures, and the rest of its words stand under it. */
-const LARGE = 1.6;
+export const LARGE = 1.6;
 
 export function useTall(): number {
   const { layout, scale } = useLook();

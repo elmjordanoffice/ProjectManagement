@@ -5,6 +5,7 @@ import { interpolate, type RiskPageWords } from '@almodeer/i18n';
 import { useLook } from '../../kit';
 import type { CellChange } from '../../kit/parts/contract';
 import { entryChange, type EntryInput, type EntrySet } from '../../lib/instant/kinds/entry';
+import { toChoose } from '../../lib/toChoose';
 import { useSaid } from '../../plan/said';
 import { useInstant } from '../../state/history';
 import { initialsOf } from '../../ui/initials';
@@ -55,7 +56,7 @@ export function useCellChanges(page: Pick<LogPage, 'parties' | 'edits'> & { log:
       owner: confirmed((e) => {
         const checks = e.kind === 'assumption';
         const now = checks ? e.verifier : e.owner;
-        const people = checks ? all : ours;
+        const people = toChoose(checks ? all : ours, [now?.id]);
         const none = w.lacks[checks ? 'verifier' : 'owner'];
         return {
           as: 'one',

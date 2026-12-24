@@ -6,6 +6,7 @@
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { clausePlace, contractPageWords, inMarks, isolate, pluralise, sumWords, type Locale } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
 import { Act, Acts, Choices, Done, Go, Loading, NotLoaded, NotSaved, Panel, Second, useLook, useTell, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { presetClientParty } from '../living/contract';
@@ -44,7 +45,7 @@ function useConfirm(onDone?: () => void) {
       },
     }),
   );
-  return { ...confirm, confirm: (given: Confirming, onError?: (error: unknown) => void) => confirm.mutate(given, { onError }) };
+  return { ...confirm, confirm: (given: Confirming, onError?: (error: unknown) => void, then?: () => void) => void confirm.mutateAsync(given, { onError }).then(then, () => undefined) };
 }
 
 /** The four that the contract gives one of each, ready to confirm in one press. */
@@ -175,6 +176,11 @@ export function BeforePayment({ setup, proposal, readOnly, documentIdOf, onChoos
 const NONE = 'none';
 /** What is chosen of each; null while it waits. */
 type Four = { party: string | null; fee: string | null; vat: string | null; pay: string | null };
+/** What tells one found in the contract from another, whatever else is found later. */
+const feeId = (f: ContractProposal['fees'][number]) => [f.passageId, f.quote, f.amount, f.currency].join(' ');
+const vatId = (v: ContractProposal['vat'][number]) => [v.passageId, v.basis, v.quote].join(' ');
+/** A sentence that says one sum twice offers it once. */
+const once = <T,>(all: readonly T[], idOf: (one: T) => string): T[] => all.filter((one, i) => all.findIndex((x) => idOf(x) === idOf(one)) === i);
 
 /** The panel is named as the page names what it opens from. */
 const titleOf = (locale: Locale, { setup }: ContractSetup): string => contractPageWords(locale).before[setup ? 'titleOnce' : 'title'];
@@ -202,22 +208,30 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
   const { project } = useSession();
   const { confirm, isPending, error } = useConfirm(onClose);
   const s = setup.setup;
-  const feeAt = s?.fee?.quote ? proposal.fees.findIndex((f) => f.passageId === s.fee!.quote!.passageId && f.quote.includes(s.fee!.quote!.quote)) : -1;
-  const vatAt = s?.vat.quote ? proposal.vat.findIndex((v) => v.passageId === s.vat.quote!.passageId && v.basis === s.vat.basis) : -1;
+  const feeThen = s?.fee?.quote && proposal.fees.find((f) => f.passageId === s.fee!.quote!.passageId && f.quote.includes(s.fee!.quote!.quote));
+  const vatThen = s?.vat.quote && proposal.vat.find((v) => v.passageId === s.vat.quote!.passageId && v.basis === s.vat.basis);
   // Only what was confirmed before is chosen, and a client who is the only one.
   const now: Four = {
     party: presetClientParty(s?.clientPartyId, proposal.clientParties),
-    fee: s ? (feeAt >= 0 ? String(feeAt) : s.fee ? null : NONE) : null,
-    vat: s ? (vatAt >= 0 ? String(vatAt) : s.vat.basis === 'not_stated' ? NONE : null) : null,
+    fee: s ? (feeThen ? feeId(feeThen) : s.fee ? null : NONE) : null,
+    vat: s ? (vatThen ? vatId(vatThen) : s.vat.basis === 'not_stated' ? NONE : null) : null,
     pay: s ? (proposal.paymentPeriods.find((p) => p.fact.key === s.payment?.fact.key)?.fact.id ?? (s.payment ? null : NONE)) : null,
   };
-  const form = useWrittenOver<Four>(s?.version ?? 0, now, {
+  const form = useWrittenOver<Four>('contractTerms', 'four', s?.version ?? 0, now, {
     party: { label: w.client, said: proposal.clientParties.find((p) => p.id === now.party)?.name ?? null },
     fee: { label: w.fee, said: s?.fee ? sumWords(locale, s.fee.minor, s.fee.digits, s.fee.currency) : null },
     vat: { label: w.vat, said: s ? w.vatIs[s.vat.basis] : null },
     pay: { label: w.paid, said: s?.payment?.daysToPay ? daysWords(locale, s.payment.daysToPay, s.payment.unit) : null },
   });
-  const { party, fee, vat, pay } = form.draft;
+  // One chosen earlier may be gone from the contract since: then it waits to be chosen again.
+  const there = (id: string | null, ids: readonly string[]) => (id === NONE || (id && ids.includes(id)) ? id : null);
+  const chosen: Four = {
+    party: there(form.draft.party, proposal.clientParties.map((p) => p.id)),
+    fee: there(form.draft.fee, proposal.fees.map(feeId)),
+    vat: there(form.draft.vat, proposal.vat.map(vatId)),
+    pay: there(form.draft.pay, proposal.paymentPeriods.map((p) => p.fact.id)),
+  };
+  const { party, fee, vat, pay } = chosen;
   // Where more than one file gives them, each says which: two files can have a clause of the same number.
   const files = new Set([...proposal.fees, ...proposal.vat, ...proposal.paymentPeriods.flatMap((p) => p.quotes.slice(0, 1))].map((f) => f.documentTitle));
   const said = (quote: string, clause: string | null, title: string) => {
@@ -236,13 +250,13 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
           {none}
         </Words>
       ) : null}
-      {choices.choices.length ? <Choices {...choices} label={title} chosen={form.draft[key]} onChoose={(id) => form.set({ [key]: id })} /> : null}
+      {choices.choices.length ? <Choices {...choices} label={title} chosen={chosen[key]} onChoose={(id) => form.set({ [key]: id })} /> : null}
       {form.under(key)}
     </View>
   );
   const send = () => {
-    const f = fee !== NONE ? proposal.fees[Number(fee)] : undefined;
-    const v = vat !== NONE ? proposal.vat[Number(vat)] : undefined;
+    const f = proposal.fees.find((x) => feeId(x) === fee);
+    const v = proposal.vat.find((x) => vatId(x) === vat);
     confirm({
       projectId: project!.id,
       // Nothing was confirmed when it was opened: where something is now, the server says so.
@@ -251,7 +265,7 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
       fee: f ? { passageId: f.passageId, quote: f.quote, amount: f.amount, currency: f.currency } : null,
       vat: v ? { basis: v.basis, passageId: v.passageId, quote: v.quote } : { basis: 'not_stated' },
       payFactId: pay !== NONE ? pay : null,
-    }, form.failed);
+    }, form.failed, form.done);
   };
   return (
     <Panel
@@ -269,12 +283,13 @@ function Choosing({ setup, proposal, onClose }: { setup: ContractSetup; proposal
       }
     >
       <View style={{ gap: 28 }}>
+        <Brought of={form} changed={form.clashes.length > 0} />
         {part('party', w.client, proposal.clientParties.length ? null : c.noClient, { choices: proposal.clientParties.map((p) => ({ id: p.id, words: p.name })) })}
         {part('fee', w.fee, proposal.fees.length ? null : c.noFee, {
-          choices: [...proposal.fees.map((f, i) => ({ id: String(i), words: moneyWords(locale, f.amount, f.currency), note: said(f.quote, f.clause, f.documentTitle) })), { id: NONE, words: c.feeNone }],
+          choices: [...once(proposal.fees, feeId).map((f) => ({ id: feeId(f), words: moneyWords(locale, f.amount, f.currency), note: said(f.quote, f.clause, f.documentTitle) })), { id: NONE, words: c.feeNone }],
         })}
         {part('vat', w.vat, null, {
-          choices: [...proposal.vat.map((v, i) => ({ id: String(i), words: c.vatBasis[v.basis], note: said(v.quote, v.clause, v.documentTitle) })), { id: NONE, words: c.vatNotStated }],
+          choices: [...once(proposal.vat, vatId).map((v) => ({ id: vatId(v), words: c.vatBasis[v.basis], note: said(v.quote, v.clause, v.documentTitle) })), { id: NONE, words: c.vatNotStated }],
         })}
         {part('pay', w.paid, proposal.paymentPeriods.length ? null : c.noPayment, {
           choices: [

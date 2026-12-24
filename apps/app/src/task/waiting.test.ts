@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { kept } from '../lib/kept';
 import { local } from '../lib/local';
 import { errorCode, httpStatus } from '../lib/trpc';
-import { draftAt, forgetDrafts, writeDraft } from './drafts';
+import { draftAt, forgetDrafts, writeDraft } from '../drafts/store';
+import { NOTHING } from './answering';
 import { allWaiting, keepWaiting, refusalOf, sendWaiting, waitingKey, whyOf, wordsBackOf, type Send, type Waiting } from './waiting';
 
 const key = waitingKey('yousef', 'sarab', 'sdd', 'p-yousef');
@@ -83,10 +84,10 @@ describe('an answer given without a connection', () => {
     const [send, tell] = [vi.fn<Send>(() => Promise.reject(refusal('answeredSince', 'CONFLICT', 409))), told()];
     expect(await sendWaiting('yousef', send, tell)).toBe(false);
     expect(tell.refused).toHaveBeenCalledOnce();
-    expect(draftAt(whyOf('sdd'))).toBe(atRisk.note);
+    expect(draftAt(whyOf('yousef', atRisk))).toMatchObject({ words: atRisk.note });
     loadedAgain();
     wordsBackOf('yousef');
-    expect(draftAt(whyOf('sdd'))).toBe(atRisk.note);
+    expect(draftAt(whyOf('yousef', atRisk))).toMatchObject({ words: atRisk.note });
     const { answer } = allWaiting('yousef')[0]!;
     expect(answer).toMatchObject({ confidence: 'at_risk', note: atRisk.note });
     expect([errorCode(refusalOf(answer)), httpStatus(refusalOf(answer))]).toEqual(['answeredSince', 409]);
@@ -96,9 +97,9 @@ describe('an answer given without a connection', () => {
 
   it('doesn’t put its words over others that are being written', async () => {
     keepWaiting(key, atRisk);
-    writeDraft(whyOf('sdd'), 'I have heard from Dana.');
+    writeDraft(whyOf('yousef', atRisk), { ...NOTHING, words: 'I have heard from Dana.' });
     await sendWaiting('yousef', () => Promise.reject(refusal('answeredSince', 'CONFLICT', 409)), told());
-    expect(draftAt(whyOf('sdd'))).toBe('I have heard from Dana.');
+    expect(draftAt(whyOf('yousef', atRisk))).toMatchObject({ words: 'I have heard from Dana.' });
   });
 
   it('gives way to what the person did last while it was on its way', async () => {
