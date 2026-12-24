@@ -9,7 +9,7 @@ import { newProjectPageWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
 import { Ground, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
-import { inKnowledge } from '../knowledge/place';
+import { inKnowledge, KNOWLEDGE_HOME } from '../knowledge/place';
 import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
 import { useSession } from '../state/session';
 import { BarActionsContext, PageSkeleton, useDocumentTitle, web, type BarAction } from '../ui';
@@ -63,8 +63,8 @@ function useTitle(name: string | null, back: string | undefined): void {
               : undefined;
   // A section's own page is titled as the navigation names it; a page inside one, or in none, by its own name, once it has one. A page behind
   // a section's own is at the same address with more after it, and its way back says so: Planning, behind Stages. The organisation's pages
-  // are named the same way: Projects, and a project behind it by its name.
-  const inside = section ? pathname !== PAGES[section].href || back?.split('?')[0] === pathname : organisation && !area && pathname !== ORGANISATION_HOME;
+  // and Knowledge's are named the same way: Projects, and a project behind it by its name; Knowledge, and a lesson behind it.
+  const inside = section ? pathname !== PAGES[section].href || back?.split('?')[0] === pathname : organisation ? !area && pathname !== ORGANISATION_HOME : inKnowledge(pathname) && pathname !== KNOWLEDGE_HOME;
   useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : (place ?? name), outside ? undefined : project?.name, m.common.appName);
 }
 

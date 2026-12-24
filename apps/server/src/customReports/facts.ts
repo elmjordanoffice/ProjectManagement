@@ -19,7 +19,7 @@ import {
   MEASURE_INFO,
   periodRange,
   type ChangeStatus,
-  type DocumentKindValue,
+  type SentDocumentKind,
   type Measure,
   type MeasureFacts,
   type PartyKind,
@@ -403,7 +403,7 @@ async function documentFacts(tx: Tx, ctx: ReaderContext, partyBy: PartyBy, keyOf
     .filter((d) => d.kind !== 'minutes')
     .sort((a, b) => a.on.localeCompare(b.on) || a.title.localeCompare(b.title))
     .map((d) => {
-      const kind = (d.report_kind ?? d.kind) as DocumentKindValue;
+      const kind = (d.report_kind ?? d.kind) as SentDocumentKind;
       const party = d.to_party_id ? keyOf(d.to_party_id) : OURS;
       return {
         value: 1,

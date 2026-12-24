@@ -219,18 +219,20 @@ export function documentGroups(w: Words, run: RunResult): { reports: DocumentLin
     if (!doc) continue;
     const party = doc.partyId ? (run.names[doc.partyId] ?? '') : (run.names.ours ?? '');
     const report = (REPORT_KINDS as readonly string[]).includes(doc.kind);
+    // A report and a pack are given, as their own buttons say; a letter and a request are sent.
+    const given = report || doc.kind === 'closure_pack';
     // A report is named by its title and described by its kind; any other document by its kind and number, "Payment request 1", and described by its title.
-    const numbered = doc.kind === 'change_request' ? w.m.money.changeDoc.title : w.m.outgoingDoc.paymentRequest;
+    const numbered = { payment_request: w.m.outgoingDoc.paymentRequest, change_request: w.m.money.changeDoc.title, word_request: w.m.customReports.documentKinds.word_request, closure_pack: w.m.archive.outgoingLabels.closure_pack };
     const line: DocumentLine = {
       id: item.id,
       report,
-      title: report ? item.label : interpolate(numbered, { number: formatNumber(w.locale, doc.sequence) }),
-      line: interpolate(doc.byLink ? d.opened : d.sent, { kind: report ? valueLabel(w, 'document_kind', doc.kind, run.names) : own(w, item.label), date: longDate(w, doc.on) }),
+      title: report ? item.label : interpolate(numbered[doc.kind as keyof typeof numbered], { number: formatNumber(w.locale, doc.sequence), n: formatNumber(w.locale, doc.sequence) }),
+      line: interpolate(doc.byLink ? d.opened : given ? d.given : d.sent, { kind: report ? valueLabel(w, 'document_kind', doc.kind, run.names) : own(w, item.label), date: longDate(w, doc.on) }),
       to:
         doc.recipients.length > 0
           ? interpolate(d.to, { names: join(w, doc.recipients.map((r) => interpolate(d.recipient, { name: own(w, r.name), party: own(w, r.party) }))) })
           : interpolate(d.toParty, { party: own(w, party) }),
-      by: doc.sentBy ? interpolate(d.by, { name: own(w, doc.sentBy) }) : null,
+      by: doc.sentBy ? interpolate(given ? d.givenBy : d.by, { name: own(w, doc.sentBy) }) : null,
       byLink: doc.byLink,
     };
     (report ? groups.reports : groups.other).push(line);

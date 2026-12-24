@@ -44,6 +44,8 @@ test('C6: "What did we tell Qamar in March 2027?" lists the client progress repo
   const documents = page.getByTestId('custom-documents');
   const reports = documents.getByRole('list', { name: 'Reports' });
   await expect(reports.getByRole('link', { name: new RegExp(`^${progress.title}`) })).toBeVisible();
+  // A report is given, as its own button says; a request is sent.
+  await expect(reports.getByText(/Client progress report · given on 10\sMarch\s2027/).first()).toBeVisible();
   // Both recipients, in the order the sheet offered them, by name.
   await expect(reports.getByText(/To Khalid Mansour \(Qamar Health Cluster\), Salma Rahman \(Qamar Health Cluster\)/).first()).toBeVisible();
   await expect(documents.getByText(weekly.title)).toHaveCount(0);

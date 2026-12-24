@@ -13,7 +13,7 @@ import { zipSync } from 'fflate';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { AiError, addUsage, draftHandoverLetter, FIXTURE_MODEL, HANDOVER_PROMPT_VERSIONS, NO_USAGE, type AiSetup, type HandoverLetter, type Usage } from '@almodeer/ai';
 import { writeXlsx } from '@almodeer/documents';
-import { formatDate, formatNumber, interpolate, messages, packItemKind, packItemName, packLetterLines, packLifecycle, type Locale } from '@almodeer/i18n';
+import { formatDate, formatNumber, interpolate, messages, packItemKind, packItemName, packItemState, packLetterLines, type Locale } from '@almodeer/i18n';
 import type { ClosurePackContent, PackItem } from '@almodeer/domain';
 import { REMOVAL_GRACE_MS, type FileStore } from '../files';
 import { recordAction, type Sent } from '../living/actions';
@@ -326,7 +326,7 @@ export async function buildPackPackage(
       title: packItemName(locale, item).replace(/[\u2068\u2069]/g, ''),
       kind: packItemKind(locale, item),
       version: item.version && item.versions ? interpolate(messages(locale).closure.items.version, { k: formatNumber(locale, item.version), n: formatNumber(locale, item.versions) }) : '',
-      lifecycle: packLifecycle(locale, item.lifecycle),
+      lifecycle: packItemState(locale, item),
       date: item.datedOn,
       identity: item.identity,
       sha: createHash('sha256').update(bytes).digest('hex'),

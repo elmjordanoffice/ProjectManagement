@@ -28,6 +28,8 @@ export const reportingAr: typeof reportingEn = {
     likely_too_slow: 'بالوتيرة الحالية يستغرق العمل أكثر من خمسة أضعاف المدة المخطط لها، فيقع موعد الانتهاء المتوقَّع بعد موعد العقد، {contract}، منذ {date}.',
     contract_date_missed: 'كان موعد {task} في {due}، ولم يُنجَز بعد.',
     contract_date_missed_owed: 'كان موعد {task} في {due}، ولم يُنجَز ولم يُقبَل بعد.',
+    past: 'فات موعد {task} في العقد، ولم يُنجَز بعد.',
+    past_owed: 'فات موعد {task} في العقد، ولم يُنجَز ولم يُقبَل بعد.',
     two_dates: 'وفي العقد موعدان له، ويُحتسب الأسبق منهما إلى أن يُعتمد أحدهما.',
     duty_missed: 'كان موعد {duty} في {due}، ولم يُسجَّل منجزًا.',
     payment_overdue: 'كان سداد {payment}، وقدره {amount}، مستحقًا في {date}، ولم يُسجَّل مدفوعًا.',
