@@ -1,14 +1,15 @@
 /**
  * The gap checks of the registers, for the managers (docs/spaces-and-registers.md section 7): one line
  * for each group of identical findings, the dates passed first, each with a fix that opens the right
- * register, or on that register's own page lists the entries, each with its own fix, and, unless a date has passed, "Dismiss" or "Dismiss all" with a reason. A dismissal that
+ * register, and, unless a date has passed, "Dismiss" or "Dismiss all" with a reason. A dismissal that
  * returned because the facts changed shows its earlier reason. Dismissed checks are listed under
- * "Dismissed", where either manager can reopen one. Used on Plan's home and in each register's list.
+ * "Dismissed", where either manager can reopen one. Used on Plan's home; a register's own page draws
+ * its checks itself.
  */
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { aboutPassedDate, groupGaps, inRegister, type GapGroup, type GapRegister } from '@almodeer/domain';
+import { aboutPassedDate, groupGaps, type GapGroup } from '@almodeer/domain';
 import { formatDate, formatNumber, interpolate, pluralise } from '@almodeer/i18n';
 import { radius, space } from '@almodeer/tokens';
 import { Unfolds } from '../kit/parts';
@@ -26,9 +27,9 @@ function fixHref(f: OpenGap): string {
   return registerHref(f.register);
 }
 
-/** The open checks of a register, the dates passed first, grouped as they read. */
-export function openGroups(list: GapList | undefined, register?: GapRegister | 'raid'): GapGroup<OpenGap>[] {
-  const open = (list?.open ?? []).filter((f) => !register || inRegister(f, register));
+/** The open checks, the dates passed first, grouped as they read. */
+export function openGroups(list: GapList | undefined): GapGroup<OpenGap>[] {
+  const open = list?.open ?? [];
   const ordered = [...open.filter(aboutPassedDate), ...open.filter((f) => !aboutPassedDate(f))];
   return groupGaps(ordered);
 }
@@ -145,17 +146,15 @@ function DismissSheet({ group, money, onClose }: { group: GapGroup<OpenGap> | nu
   );
 }
 
-/** What fixes one finding: its entry's address, or what the register's own page opens for it. */
-type Fixing = (f: OpenGap) => void;
-
-function FixButton({ line, onPress, expanded }: { line: string; onPress: () => void; expanded?: boolean }) {
+/** Opens what fixes a finding, or a group of them: an entry, or the register it is about. */
+function FixButton({ line, href }: { line: string; href: string }) {
   const g = useTheme().m.gapChecks;
-  return <Button label={g.fix} aria-label={interpolate(g.fixFor, { line })} size="small" icon={ArrowRightIcon} iconEnd iconDirectional aria-expanded={expanded} onPress={onPress} />;
+  const router = useRouter();
+  return <Button label={g.fix} aria-label={interpolate(g.fixFor, { line })} size="small" icon={ArrowRightIcon} iconEnd iconDirectional onPress={() => router.push(href as never)} />;
 }
 
-function OpenRow({ group, money, onDismiss, onFix, ownPage }: { group: GapGroup<OpenGap>; money: Money; onDismiss: () => void; onFix: Fixing; ownPage: boolean }) {
+function OpenRow({ group, money, onDismiss }: { group: GapGroup<OpenGap>; money: Money; onDismiss: () => void }) {
   const t = useTheme();
-  const router = useRouter();
   const g = t.m.gapChecks;
   const [expanded, setExpanded] = useState(false);
   const line = groupLine(t.m, t.locale, group, money);
@@ -190,19 +189,12 @@ function OpenRow({ group, money, onDismiss, onFix, ownPage }: { group: GapGroup<
                 </Text>
               ) : null}
             </View>
-            <FixButton line={gapLine(t.m, t.locale, i, money)} onPress={() => onFix(i)} />
+            <FixButton line={gapLine(t.m, t.locale, i, money)} href={fixHref(i)} />
           </View>
         ))}
       </Unfolds>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-        {/* On the register's own page the group opens here, each entry with its own fix: the page's address would lead nowhere. */}
-        {single ? (
-          <FixButton line={line} onPress={() => onFix(single)} />
-        ) : ownPage ? (
-          <FixButton line={line} expanded={expanded} onPress={() => setExpanded(true)} />
-        ) : (
-          <FixButton line={line} onPress={() => router.push(registerHref(group.register) as never)} />
-        )}
+        <FixButton line={line} href={single ? fixHref(single) : registerHref(group.register)} />
         {dismissible ? (
           <Button label={single ? g.dismiss : g.dismissAll} aria-label={interpolate(single ? g.dismissFor : g.dismissAllFor, { line })} size="small" variant="quiet" onPress={onDismiss} />
         ) : null}
@@ -252,21 +244,14 @@ function DismissedRow({ item, money }: { item: DismissedGap; money: Money }) {
   );
 }
 
-/**
- * The open checks, grouped, and those dismissed. `register` keeps a register's own; `limit` shows the
- * first groups only, as Plan's home does with its three things, with the count of the rest said. `onFix`
- * is what the register's own page opens for a finding whose record has no address of its own (a
- * deliverable, a row of the matrix, a party nothing reaches); an entry opens at its address.
- */
-export function GapCheckList({ register, limit, showDismissed = true, onFix }: { register?: GapRegister | 'raid'; limit?: number; showDismissed?: boolean; onFix?: Fixing }) {
+/** The open checks, the first groups shown and the rest behind their count, and those dismissed behind theirs. */
+export function GapCheckList({ limit }: { limit: number }) {
   const t = useTheme();
-  const router = useRouter();
   const g = t.m.gapChecks;
   const gaps = useGaps();
   const [dismissing, setDismissing] = useState<GapGroup<OpenGap> | null>(null);
   const [showAll, setShowAll] = useState(false);
-  // On a home screen (with a limit) the dismissed checks wait behind their count; in a register they show.
-  const [dismissedOpen, setDismissedOpen] = useState(!limit);
+  const [dismissedOpen, setDismissedOpen] = useState(false);
   if (gaps.isPending) {
     return (
       <View aria-busy style={{ gap: space[2] }}>
@@ -283,10 +268,9 @@ export function GapCheckList({ register, limit, showDismissed = true, onFix }: {
     );
   }
   const money: Money = { currency: gaps.data.currency, minorDigits: gaps.data.minorDigits };
-  const groups = openGroups(gaps.data, register);
-  const shown = limit && !showAll ? groups.slice(0, limit) : groups;
-  const dismissed = gaps.data.dismissed.filter((f) => !register || inRegister(f, register));
-  const fix: Fixing = (f) => (onFix && f.target.kind !== 'entry' ? onFix(f) : router.push(fixHref(f) as never));
+  const groups = openGroups(gaps.data);
+  const shown = showAll ? groups : groups.slice(0, limit);
+  const { dismissed } = gaps.data;
   return (
     <View style={{ gap: space[2] }}>
       {groups.length === 0 ? (
@@ -298,12 +282,12 @@ export function GapCheckList({ register, limit, showDismissed = true, onFix }: {
           {shown.map((group, i) => (
             <View key={group.key} role="listitem">
               {i > 0 ? <Divider /> : null}
-              <OpenRow group={group} money={money} onDismiss={() => setDismissing(group)} onFix={fix} ownPage={register !== undefined} />
+              <OpenRow group={group} money={money} onDismiss={() => setDismissing(group)} />
             </View>
           ))}
         </View>
       )}
-      {limit && groups.length > limit ? (
+      {groups.length > limit ? (
         <View style={{ flexDirection: 'row' }}>
           <Button
             label={showAll ? t.m.gapChecks.hideEntries : pluralise(t.locale, t.m.memory.showMore, groups.length - limit)}
@@ -314,25 +298,19 @@ export function GapCheckList({ register, limit, showDismissed = true, onFix }: {
           />
         </View>
       ) : null}
-      {showDismissed && dismissed.length > 0 ? (
+      {dismissed.length > 0 ? (
         <View style={{ gap: space[1], marginTop: space[2] }}>
-          {limit ? (
-            <View style={{ flexDirection: 'row' }}>
-              <Button
-                label={`${g.dismissedTitle} · ${formatNumber(t.locale, dismissed.length)}`}
-                size="small"
-                variant="quiet"
-                icon={dismissedOpen ? CaretUpIcon : CaretDownIcon}
-                iconEnd
-                aria-expanded={dismissedOpen}
-                onPress={() => setDismissedOpen((v) => !v)}
-              />
-            </View>
-          ) : (
-            <Text variant="footnote" weight="600" level={3}>
-              {`${g.dismissedTitle} · ${formatNumber(t.locale, dismissed.length)}`}
-            </Text>
-          )}
+          <View style={{ flexDirection: 'row' }}>
+            <Button
+              label={`${g.dismissedTitle} · ${formatNumber(t.locale, dismissed.length)}`}
+              size="small"
+              variant="quiet"
+              icon={dismissedOpen ? CaretUpIcon : CaretDownIcon}
+              iconEnd
+              aria-expanded={dismissedOpen}
+              onPress={() => setDismissedOpen((v) => !v)}
+            />
+          </View>
           <Unfolds open={dismissedOpen} role="list" aria-label={g.dismissedTitle}>
             {dismissed.map((item, i) => (
               <View key={`${item.check}-${item.key}`} role="listitem">
@@ -344,30 +322,6 @@ export function GapCheckList({ register, limit, showDismissed = true, onFix }: {
         </View>
       ) : null}
       <DismissSheet group={dismissing} money={money} onClose={() => setDismissing(null)} />
-    </View>
-  );
-}
-
-/**
- * A register's own gap checks in its page, under its plain list (docs/spaces-and-registers.md section
- * 7.1), for the managers: the open ones grouped, with their fixes and "Dismiss", and those dismissed
- * with their reasons. A register with no check, open or dismissed, shows nothing here.
- */
-export function RegisterGaps({ register, onFix }: { register: GapRegister | 'raid'; onFix?: Fixing }) {
-  const t = useTheme();
-  const gaps = useGaps();
-  if (!gaps.data) return null;
-  const open = openGroups(gaps.data, register).length;
-  const dismissed = gaps.data.dismissed.filter((f) => inRegister(f, register)).length;
-  if (open + dismissed === 0) return null;
-  return (
-    <View style={{ gap: space[2] }} testID="register-gaps">
-      <Text variant="footnote" tone="muted" level={2} style={{ paddingHorizontal: space[4] }}>
-        {t.m.gapChecks.title}
-      </Text>
-      <View style={{ padding: space[4], borderRadius: radius.m, backgroundColor: t.c.card }}>
-        <GapCheckList register={register} onFix={onFix} />
-      </View>
     </View>
   );
 }

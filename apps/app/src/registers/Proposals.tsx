@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { detailLine, pluralise } from '@almodeer/i18n';
+import { detailLine, pluralise, sourceLabel } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { usePeople } from '../screens/hooks';
@@ -178,7 +178,7 @@ function ProposalSheet({ proposal, onClose }: { proposal: Proposal; onClose: () 
         )}
         {proposal.refs.map((r) => (
           <Text key={`${r.kind}${r.id}`} variant="footnote" tone="muted" autoDirection>
-            {r.label}
+            {sourceLabel(t.locale, r)}
           </Text>
         ))}
       </View>

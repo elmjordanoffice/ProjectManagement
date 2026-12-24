@@ -30,7 +30,6 @@ import {
   darkTile,
   leads,
   tile,
-  said,
 } from './helpers';
 import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
@@ -507,7 +506,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await day.getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByText('Marked.').first()).toBeAttached();
   await expect(day).toContainText('Done');
-  await expect(day).toContainText('Named in the kick-off meeting.');
+  await expect(day).toContainText(drawn('Named in the kick-off meeting.'));
   await closePanels(page);
   day = await openDate(page, 'Earlier', ENVIRONMENTS_DUTY);
   await day.getByRole('button', { name: 'Mark done' }).click();
@@ -679,7 +678,8 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // Until it is answered, the client's own page says when it was delivered and by when to answer, and calls it late nowhere.
   await switchTo(page, 'salma', '/run/commitments');
-  await expect(page.getByRole('listitem').filter({ hasText: M2 }).getByText('Delivered on 10 March 2027, 3 days after its date. Your answer is due by 24 March.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: M2 }).getByText('Delivered on 10 March 2027. Your answer is due by 24 March.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(/\blate\b|after its date/);
 
   // The client representative accepts it, with today's date and their name.
   await page.goto('/today');
