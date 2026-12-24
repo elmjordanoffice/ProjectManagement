@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { corner, placeColours } from '@almodeer/tokens';
 import { frameWords, interpolate, pluralise, spokenCount } from '@almodeer/i18n';
@@ -58,14 +58,21 @@ export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
     const { room, all, at } = Object.assign(reach.current, part);
     setMore(all - at - room > FADE);
   };
-  // The page a person is on is never one of the rows that are scrolled away.
+  // The page a person is on is never one of the rows that are scrolled away. The rows are scrolled by hand: in some browsers
+  // `scrollIntoView` also moves the place the keyboard starts from, and the first Tab would miss the way past the bars.
+  const rows = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     if (!isWeb) return;
-    (bar.current as unknown as HTMLElement | null)?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
-  }, [bar, here.space, here.page]);
+    const room = rows.current as unknown as HTMLElement | null;
+    const row = room?.querySelector('[aria-current]')?.getBoundingClientRect();
+    if (!room || !row) return;
+    const { top, bottom } = room.getBoundingClientRect();
+    room.scrollTop += Math.min(row.top - top, Math.max(0, row.bottom - (bottom - FADE)));
+  }, [here.space, here.page]);
   return (
     <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
       <ScrollView
+        ref={rows}
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={32}
         onLayout={(e) => measure({ room: e.nativeEvent.layout.height })}

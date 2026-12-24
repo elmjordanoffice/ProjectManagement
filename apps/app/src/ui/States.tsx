@@ -1,73 +1,17 @@
 import { createContext, useEffect, useId, useState, type ReactNode } from 'react';
 import { Animated, Platform, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
-import { cardShadow, corner, radius, space } from '@almodeer/tokens';
+import { radius, space } from '@almodeer/tokens';
 import { useLongWait } from '../kit/longWait';
 import { readErrorText } from '../lib/readErrorText';
 import { useTheme } from '../theme/ThemeProvider';
 import { Description } from './Bits';
 import { Button } from './Button';
-import { Icon, type IconComponent } from './Icon';
+import { Icon } from './Icon';
 import { ArrowLeftIcon, WarningIcon } from './icons';
 import { Press } from './Press';
 import { PressLink } from './PressLink';
 import { Text } from './Text';
 import { domProps } from './web';
-
-/** Teaches what belongs here and offers the one next step. */
-export function EmptyState({
-  icon,
-  title,
-  body,
-  action,
-}: {
-  icon?: IconComponent;
-  title: string;
-  body: string;
-  action?: { label: string; onPress: () => void };
-}) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        alignItems: 'center',
-        paddingVertical: space[12],
-        paddingHorizontal: space[6],
-        gap: space[3],
-      }}
-    >
-      {icon ? (
-        <View
-          style={{
-            width: 72,
-            height: 72,
-            borderRadius: radius.l,
-            ...corner,
-            backgroundColor: t.c.card,
-            borderWidth: 1,
-            borderColor: t.c.cardEdge,
-            boxShadow: cardShadow(t.appearance),
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: space[2],
-          }}
-        >
-          <Icon icon={icon} size={32} color={t.c.ink} weight="duotone" />
-        </View>
-      ) : null}
-      <Text variant="title1" align="center" level={2} display>
-        {title}
-      </Text>
-      <Text variant="body" tone="muted" align="center" style={{ maxWidth: 440 }}>
-        {body}
-      </Text>
-      {action ? (
-        <View style={{ marginTop: space[2] }}>
-          <Button label={action.label} variant="primary" onPress={action.onPress} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
 
 /**
  * What happened, what to do, and a retry; any technical detail is behind "Details". The reason comes from the

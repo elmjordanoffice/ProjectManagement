@@ -2,11 +2,10 @@ import './net';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppRegistry, View, type RootTag } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useFonts } from 'expo-font';
 import { LookProvider, useLook } from '@/kit';
 import { local } from '@/lib/local';
-import { lookFonts } from '@/theme/fonts';
-import { ThemeProvider } from '@/theme/ThemeProvider';
+import { useLetters } from '@/theme/faces';
+import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { fromHash, TEXTS, toHash, WIDTHS, type View as Choice } from './options';
 import type { Stories, Story } from './story';
 
@@ -46,10 +45,9 @@ function show(App: () => ReactNode) {
   AppRegistry.runApplication('sheet', { rootTag: document.getElementById('root') as unknown as RootTag, initialProps: {} });
 }
 
-/** Nothing is drawn, or photographed, before its letters are there. */
+/** As in the app, nothing is drawn before the letters of its language are there. */
 function Lettered({ children }: { children: ReactNode }) {
-  const [ready, error] = useFonts(lookFonts);
-  if (error) throw error;
+  const ready = useLetters(useTheme().locale);
   useEffect(() => {
     if (ready) document.documentElement.dataset.ready = 'yes';
   }, [ready]);

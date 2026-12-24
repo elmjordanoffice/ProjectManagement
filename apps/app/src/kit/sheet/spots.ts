@@ -1,7 +1,7 @@
 import { useCallback, useContext, useRef, type ComponentRef } from 'react';
 import { ScrollView, type View } from 'react-native';
 import { isWeb } from '../../ui/web';
-import { PageInFrameContext } from '../frame/room';
+import { ToFrameContext } from '../frame/room';
 import { useLook } from '../look';
 
 type Node = ComponentRef<typeof View>;
@@ -22,7 +22,7 @@ export interface Spots {
 export function useSpots(): Spots {
   const nodes = useRef(new Map<string, Node>());
   const refs = useRef(new Map<string, (node: Node | null) => void>());
-  const { scroller } = useContext(PageInFrameContext);
+  const { scroller } = useContext(ToFrameContext);
   const { still, window } = useLook();
   const spot = useCallback((key: string) => {
     const has = refs.current.get(key);
