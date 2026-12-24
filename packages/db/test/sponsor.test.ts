@@ -188,7 +188,7 @@ const WRITES = new Set([
   // Step 3f-b: converting the project, and the stand-up of continuous flow.
   'convert_approach', 'answer_flow_standup',
   // Step 3h-b: who may learn from a lesson, and the answers to a lesson offered (each refuses the sponsor).
-  'set_lesson_scope', 'answer_lesson_offer', 'take_back_lesson_answer', 'lesson_to_risk', 'check_lesson_offer',
+  'set_lesson_scope', 'answer_lesson_offer', 'take_back_lesson_answer', 'lesson_to_risk', 'check_lesson_offer', 'put_back_draft',
   // Step 3h-b: the sweep deleting Ask's questions past their seven days (it refuses anyone signed in).
   'expire_questions',
   // Step 3h-a: the archive's files, its export, archiving, restoring, keeping and deleting, and the read-only guard's own grant.

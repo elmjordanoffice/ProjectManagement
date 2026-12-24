@@ -3,9 +3,10 @@ import { View } from 'react-native';
 import { useMutation, useQueries } from '@tanstack/react-query';
 import type { TodayDigest, TodayProject } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
-import { Act, Acts, Answers, Done, Loading, NotLoaded, NotSaved, Panel, Tile, useLook, Words } from '../../kit';
+import { Act, Acts, Answers, Done, Loading, NotLoaded, NotSaved, Panel, Tile, useLanding, useLook, Words } from '../../kit';
 import { useRefreshKnowledge } from '../../knowledge/data';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
+import { useDid } from '../../state/history';
 import type { RowAt } from './across';
 import { useOpens } from './useOpens';
 
@@ -16,7 +17,7 @@ interface Offered {
   from: string;
 }
 type Said = 'useful' | 'risk' | 'not_relevant';
-type Told = Record<string, { said: Said; riskId: string | null }>;
+type Told = Record<string, { said: Said; riskId: string | null; undo?: () => void }>;
 
 const idOf = (of: Offered) => `${of.project.id} ${of.lessonId}`;
 
@@ -33,7 +34,7 @@ export function LessonTile({ digests, at, size }: { digests: readonly TodayDiges
   if (!first) return null;
   const waiting = offers.reduce((n, offer) => n + 1 + offer.more, 0);
   const more = waiting - (offers.some((offer) => idOf(offer) === idOf(first)) ? 1 : 0);
-  const tell = (of: Offered, said: Told[string]) => setTold((was) => ({ ...was, [idOf(of)]: said }));
+  const tell = (of: Offered, said: Told[string] | null) => setTold(({ [idOf(of)]: _, ...was }) => (said ? { ...was, [idOf(of)]: said } : was));
   return (
     <Tile size={size} name={all.lesson.title} open={more > 0 ? { words: all.moreLessons(more), onPress: () => setOpen(true) } : undefined}>
       <View style={{ marginTop: 6 }}>
@@ -47,7 +48,7 @@ export function LessonTile({ digests, at, size }: { digests: readonly TodayDiges
 }
 
 /** Every lesson offered and not answered yet, project by project. */
-function EveryLesson({ of, told, onTold, at }: { of: readonly Offered['project'][]; told: Told; onTold: (of: Offered, said: Told[string]) => void; at: RowAt }) {
+function EveryLesson({ of, told, onTold, at }: { of: readonly Offered['project'][]; told: Told; onTold: (of: Offered, said: Told[string] | null) => void; at: RowAt }) {
   const trpc = useTRPC();
   const { c } = useLook();
   // The projects the panel opened with: one whose lessons are all answered stays while it is open.
@@ -69,22 +70,49 @@ function EveryLesson({ of, told, onTold, at }: { of: readonly Offered['project']
 }
 
 /** What was learned, where, for whom, and whether it fits. */
-function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered; told: Told[string] | null; onTold: (said: Told[string]) => void; at: RowAt; /** Its answers wait behind a press, where the page is long. */ folded?: boolean }) {
+function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered; told: Told[string] | null; onTold: (said: Told[string] | null) => void; at: RowAt; /** Its answers wait behind a press, where the page is long. */ folded?: boolean }) {
   const client = useTRPCClient();
   const refresh = useRefreshKnowledge();
+  const did = useDid();
   const opens = useOpens()(of.project.id);
   const [asked, setAsked] = useState(!folded);
   const at = { projectId: of.project.id, lessonId: of.lessonId };
+  const key = `lesson ${idOf(of)}`;
+  const land = useLanding();
   const answer = useMutation({
     mutationKey: [['lessons', 'answer']],
-    mutationFn: async (said: Said) => ({ said, riskId: said === 'risk' ? (await client.lessons.makeRisk.mutate(at)).riskId : (await client.lessons.answer.mutate({ ...at, answer: said }), null) }),
+    mutationFn: async (said: Said): Promise<Told[string]> => {
+      if (said === 'risk') return { said, riskId: (await client.lessons.makeRisk.mutate(at)).riskId };
+      const send = async () => {
+        await client.lessons.answer.mutate({ ...at, answer: said });
+      };
+      await send();
+      const kept: Told[string] = {
+        said,
+        riskId: null,
+        undo: did(
+          all.lesson.told[said],
+          async () => {
+            await client.lessons.takeBack.mutate(at);
+            onTold(null);
+            await refresh();
+          },
+          async () => {
+            await send();
+            onTold(kept);
+            await refresh();
+          },
+        ),
+      };
+      return kept;
+    },
     meta: { saysWhy: true },
     onSuccess: (kept) => {
       onTold(kept);
+      land(key);
       return refresh();
     },
   });
-  const key = `lesson ${idOf(of)}`;
   return (
     <View>
       <Words record="longer">{of.title}</Words>
@@ -94,7 +122,7 @@ function Lesson({ of, told, onTold, at: { all }, folded = false }: { of: Offered
       <View style={{ marginTop: 12 }}>
         {told ? (
           <Acts>
-            <Done words={all.lesson.told[told.said]} landing={key} />
+            <Done words={all.lesson.told[told.said]} undo={told.undo} landing={key} />
             {told.riskId ? (
               <Act small {...opens.href(`/plan/risks?entry=${told.riskId}`)}>
                 {all.lesson.openRisk}

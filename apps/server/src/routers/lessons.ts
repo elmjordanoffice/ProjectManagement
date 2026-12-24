@@ -305,6 +305,15 @@ export const lessonsRouter = router({
       }),
     ),
 
+  /** Takes back what its author said of a lesson today: it is offered to the project again. A risk made of one stays in the register. */
+  takeBack: orgProcedure.input(projectInput.extend({ lessonId: z.uuid() })).mutation(({ ctx, input }) =>
+    ctx.run(async (tx) => {
+      await requireManager(tx, input.projectId);
+      await tx.execute(sql`select app.take_back_lesson_answer(${input.projectId}, ${input.lessonId})`);
+      return { ok: true as const };
+    }),
+  ),
+
   /** "Make it a risk": a draft risk in this project from the lesson's words, for a manager to confirm. */
   makeRisk: orgProcedure.input(projectInput.extend({ lessonId: z.uuid() })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {

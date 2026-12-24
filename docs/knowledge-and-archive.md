@@ -424,6 +424,7 @@ A lesson scoring 2 or more is offered, highest first, then the newest. Never off
 
 - **Useful:** kept, and the card moves on.
 - **Not for this project:** kept, and the lesson is never offered here again.
+- **Undo.** "Useful" and "Not for this project" can be taken back by whoever said it, on the project's day it was said (`lessons.takeBack`, `app.take_back_lesson_answer`, migration 0144): the lesson is offered again. A risk made of a lesson stays in the register, where it can be set aside.
 - **Make it a risk:** a draft risk in this project, its title and early sign from the lesson's words, linked to the lesson (`record_link`, `raised_in`), confirmed by a manager as every draft is. The link opens the lesson only for those who may read it in its project; for everyone else the risk shows "From an earlier project's lesson" with the organisation's copy.
 
 Answers are kept as `lesson_offer` rows, read by this project's managers only. They count, without names, towards the measure of `docs/prd.md` section 10: how often a lesson offered is found useful.
