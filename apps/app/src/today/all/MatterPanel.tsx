@@ -76,7 +76,7 @@ function OwnWork({ taskId, onSent }: { taskId: string; onSent: () => void }) {
   if (failed) return <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} />;
   const c = work.data?.commitments.find((one) => one.taskId === taskId);
   if (!work.data || !day.calendar || !c) return <Loading blocks={[{ kind: 'title' }, { kind: 'drawing', height: 160 }, { kind: 'button' }]} />;
-  return <Question c={c} by={askerOf(work.data)} narrow onSent={onSent} />;
+  return <Question c={c} by={askerOf(work.data)} onSent={onSent} />;
 }
 
 function Decide({ of }: { of: Extract<Matter, { kind: 'decide' }> }) {

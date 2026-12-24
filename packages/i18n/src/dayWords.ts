@@ -104,19 +104,20 @@ export interface Figured {
   words: string;
 }
 
+export const figured = (locale: Locale, n: number, words: string): Figured => (locale === 'ar' && n < 3 ? { words } : { figure: formatNumber(locale, n), words });
+
 /** What the page says of itself as tiles. A count whose words stand beside its figure never says the number twice. */
 function tiled(locale: Locale, t: typeof en.day.tiles, date: (on: string) => string) {
   const plural = (forms: Parameters<typeof pluralise>[1], n: number, more?: Record<string, string>) => pluralise(locale, forms, n, more);
-  const figured = (n: number, words: string): Figured => (locale === 'ar' && n < 3 ? { words } : { figure: formatNumber(locale, n), words });
   const key = (n: number, forms: Parameters<typeof pluralise>[1]) => interpolate(t.key, { count: formatNumber(locale, n), is: plural(forms, n) });
   return {
     /** The line under the page's own: the greeting and the day. */
     under: (greeting: string, day: string) => interpolate(t.line, { greeting, day }),
     /** "19 commitments wait on two late tasks". The second count is a word, so two figures never compete. */
-    waitsOn: (held: number, late: number): Figured => figured(held, plural(t.waits, held, { on: plural(t.on, late, { count: secondCount(locale, late, 'feminine') }) })),
-    lateTasks: (n: number): Figured => figured(n, plural(t.late, n)),
-    factsToCheck: (n: number): Figured => figured(n, plural(t.facts, n)),
-    dateMet: (early: number): Figured => (early > 0 ? figured(early, plural(t.met, early)) : { words: t.metOnDay }),
+    waitsOn: (held: number, late: number): Figured => figured(locale, held, plural(t.waits, held, { on: plural(t.on, late, { count: secondCount(locale, late, 'feminine') }) })),
+    lateTasks: (n: number): Figured => figured(locale, n, plural(t.late, n)),
+    factsToCheck: (n: number): Figured => figured(locale, n, plural(t.facts, n)),
+    dateMet: (early: number): Figured => (early > 0 ? figured(locale, early, plural(t.met, early)) : { words: t.metOnDay }),
     /** What stands behind late work: the first of it by name, and how much more. */
     behind: (late: number, named: readonly string[], more: number) => plural(t.behind, late, { what: joinList(locale, [...named.map((name) => isolateName(locale, name)), ...(more ? [plural(t.more, more)] : [])]) }),
     workOf: (people: readonly string[]) => interpolate(t.worked, { names: names(locale, people.map(firstName)) }),

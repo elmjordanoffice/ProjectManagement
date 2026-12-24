@@ -1,6 +1,6 @@
 import { isAtRisk, type Delivered, type Finish } from '@almodeer/domain';
-import type { Commitment } from '../../commitments/data';
-import type { BudgetSummary } from '../../status/data';
+import type { Commitment } from '../commitments/data';
+import type { BudgetSummary } from '../status/data';
 
 /** Go-live as its tile says it: one day, what it rests on, and how it stands to the contract's. */
 export type GoLive =

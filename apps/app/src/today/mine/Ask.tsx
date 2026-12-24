@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween, type Confidence } from '@almodeer/domain';
-import { mineDayWords, type MineDayWords } from '@almodeer/i18n';
+import { isolateName, mineDayWords, type MineDayWords } from '@almodeer/i18n';
 import { Given } from '../../drawings';
-import { Act, Acts, Answers, Col, Cols, DayChoice, Done, Facts, Field, Go, Heading, NotSaved, Panel, Row, Rows, useBringUp, useLook, usePage, useTell, Words } from '../../kit';
-import { Target } from '../../kit/Target';
+import { Act, Acts, Answers, DayChoice, Done, Field, Go, Heading, NotSaved, Panel, Row, Rows, Third, Tile, useBringUp, useLook, useTell, Words } from '../../kit';
 import { weeksTo } from '../../kit/parts/days';
 import { useDayPage } from '../day';
 import { inFirstRow, lastWord, LEVELS, ownMatter, sharesFrom, startsAfter, type OwnPiece, type Work } from './mine';
@@ -34,8 +34,6 @@ export interface Asker {
   sees?: string;
   /** Whether a day is asked for, where how sure they are would say nothing. Late work is always asked for one. */
   dated?: (c: OwnPiece) => boolean;
-  /** The question stands in one of the page's columns, so its two halves are one under the other. */
-  column?: boolean;
   /** Closes a question that nobody had to answer. */
   onLeave?: { words: string; onPress: () => void };
 }
@@ -43,46 +41,138 @@ export interface Asker {
 /** Somebody on the team, as the plan has them. */
 export const askerOf = (work: Work & { managerPersonId: string | null }): Asker => ({ myPersonId: work.myPersonId, manager: managerOf(work), after: (c) => startsAfter(work, c.taskId) });
 
-/** The band that asks about the reader's work, one piece at a time: what was answered stays over it, and the others wait under it. */
-export function AskBand({ of, by }: { of: readonly OwnPiece[]; by: Asker }) {
+/** Which pieces still wait for an answer, which one is asked about now, and which were answered on this visit or today. */
+function useAsked(of: readonly OwnPiece[], by: Asker) {
   const { today, visit } = useDayPage();
-  const say = useMineWords();
-  const { layout } = useLook();
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, pick] = useState<string | null>(null);
   const [again, setAgain] = useState<string | null>(null);
   const answered = (c: OwnPiece) => again !== c.taskId && (visit.of(`own:${c.taskId}`).did !== null || c.kept || lastWord(by, c)?.checkedOn === today);
   const open = of.filter((c) => !answered(c));
   const current = open.find((c) => c.taskId === picked) ?? open[0] ?? null;
-  const others = open.filter((c) => c !== current);
-  const told = of.filter(answered);
+  return {
+    current,
+    others: open.filter((c) => c !== current),
+    told: of.filter(answered),
+    pick,
+    again: setAgain,
+    sent: () => setAgain((was) => (was === current?.taskId ? null : was)),
+  };
+}
+
+/** Whether a day is asked for, or how sure they are of the one it has. */
+const asksDay = (c: OwnPiece, by: Asker): boolean => c.overdue || !!by.dated?.(c);
+
+/** The question about the reader's work, one piece at a time: what was answered takes its place, and the others wait under it. */
+export function AskTile({ of, by, size, named = false }: { of: readonly OwnPiece[]; by: Asker; size?: TileSize; /** Nothing else on the page has named the piece yet. */ named?: boolean }) {
+  const { locale } = useLook();
+  const { openTask, say: words, today } = useDayPage();
+  const say = useMineWords();
+  const { current, others, told, pick, again, sent } = useAsked(of, by);
+  const one = current ?? told.at(-1);
+  if (!one) return null;
+  const several = of.length > 1;
   return (
-    <View style={{ gap: layout === 'phone' ? 28 : 40 }}>
-      {told.map((c) => (
-        <Told key={c.taskId} c={c} by={by} named={of.length > 1} onAgain={() => setAgain(c.taskId)} />
-      ))}
-      {current ? <Question key={current.taskId} c={current} by={by} named={of.length > 1} onSent={() => setAgain((was) => (was === current.taskId ? null : was))} /> : null}
-      {others.length ? (
-        <Rows>
-          {others.map((c) => (
-            <Row
-              key={c.taskId}
-              name={c.name}
-              note={
-                c.overdue ? (
-                  <Words as="note" weight="600" tone="lateInk">
-                    {say.late(calendarDaysBetween(c.due, today), c.milestone)}
-                  </Words>
-                ) : (
-                  say.dueOn(c.due, c.otherDue)
-                )
-              }
-              open={{ onPress: () => setPicked(c.taskId) }}
-              caret
-            />
-          ))}
-        </Rows>
+    <Tile
+      size={size}
+      name={!current ? isolateName(locale, one.name) : asksDay(one, by) ? say.ask.when : say.holds(one.due, one.otherDue)}
+      under={current && (named || several) ? isolateName(locale, one.name) : undefined}
+      open={!current || named || several ? { words: words.matter.openTask, ...openTask(one.taskId) } : undefined}
+    >
+      {current ? (
+        <View style={{ marginTop: 6 }}>
+          <Question key={current.taskId} c={current} by={by} headed={false} onSent={sent} />
+        </View>
       ) : null}
-    </View>
+      {told.map((c) => (
+        <View key={c.taskId} style={{ marginTop: current ? 18 : 10 }}>
+          <Told c={c} by={by} named={current !== null || told.length > 1} onAgain={() => again(c.taskId)} />
+        </View>
+      ))}
+      {others.length ? (
+        <View style={{ marginTop: 12 }}>
+          <Rows>
+            {others.map((c) => (
+              <Row
+                key={c.taskId}
+                name={c.name}
+                note={
+                  c.overdue ? (
+                    <Words as="note" weight="600" tone="lateInk">
+                      {say.late(calendarDaysBetween(c.due, today), c.milestone)}
+                    </Words>
+                  ) : (
+                    say.dueOn(c.due, c.otherDue)
+                  )
+                }
+                open={{ onPress: () => pick(c.taskId) }}
+                caret
+              />
+            ))}
+          </Rows>
+        </View>
+      ) : null}
+    </Tile>
+  );
+}
+
+/** The same on a phone's dark tile: one press opens the question over the page, and what was answered takes the button's place. */
+export function AskAct({ of, by, children, more }: { of: readonly OwnPiece[]; by: Asker; /** The tile's second action. */ children?: ReactNode; /** Beside the way to put the question off. */ more?: ReactNode }) {
+  const { say: words, visit } = useDayPage();
+  const say = useMineWords();
+  const { current, told, again, sent } = useAsked(of, by);
+  const [open, setOpen] = useState(false);
+  const leave = useLeave(current);
+  const one = current ?? told.at(-1);
+  if (!one)
+    return (
+      <>
+        {children}
+        {more}
+      </>
+    );
+  const key = `own:${one.taskId}`;
+  const { did, busy, error } = visit.of(key);
+  const asks = asksDay(one, by) ? say.row.sayWhen : say.row.asIs;
+  return (
+    <>
+      {current ? (
+        <Go arrow wide onPress={() => setOpen(true)} said={of.length > 1 ? say.about(asks, one.name) : undefined} landing={key}>
+          {asks}
+        </Go>
+      ) : (
+        <Acts>
+          <Done {...(did ?? { words: say.has(by.manager, one.kept) })} landing={key} />
+          {did?.undo || one.kept ? null : (
+            <Act
+              small
+              onPress={() => {
+                again(one.taskId);
+                setOpen(true);
+              }}
+            >
+              {say.told.again}
+            </Act>
+          )}
+        </Acts>
+      )}
+      {error && !open ? <NotSaved error={error} /> : null}
+      {children}
+      {leave || more ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {leave ? <Third onPress={() => (busy ? undefined : leave())}>{words.notNow.act}</Third> : null}
+          {more}
+        </View>
+      ) : null}
+      <AskPanel
+        c={open ? current : null}
+        by={by}
+        onClose={() => {
+          setOpen(false);
+          // An answer that was opened again stands, whether it was changed or left as it was.
+          if (!leave) sent();
+        }}
+      />
+    </>
   );
 }
 
@@ -121,19 +211,27 @@ function Told({ c, by, named, onAgain }: { c: OwnPiece; by: Asker; named: boolea
 /** What "Not this week" is kept as among the answers. */
 const LEFT = 'left';
 
+/** Leaving a matter of theirs for this week, while it is one. */
+function useLeave(c: OwnPiece | null): (() => void) | null {
+  const { acts, say, visit } = useDayPage();
+  const matter = c && ownMatter(visit.shown, c.taskId);
+  if (!c || !matter || !visit.isOpen(matter.key)) return null;
+  return () => void visit.act(`own:${c.taskId}`, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) }), LEFT);
+}
+
 /** When it will be done, or whether its day holds; how far it is; and what would help. One button sends it. */
-export function Question({ c, by, named = false, narrow = false, onSent }: { c: OwnPiece; by: Asker; named?: boolean; /** In a panel it stands as it does on a phone. */ narrow?: boolean; onSent: () => void }) {
-  const { acts, day, openTask, say: words, today, visit } = useDayPage();
+export function Question({ c, by, headed = true, onSent }: { c: OwnPiece; by: Asker; /** The tile it stands in asks it in its own name. */ headed?: boolean; onSent: () => void }) {
+  const { acts, day, say: words, today, visit } = useDayPage();
   const { layout, letters } = useLook();
-  const { wide } = usePage();
   const say = useMineWords();
-  const phone = narrow || layout === 'phone';
+  // In a tile of a wide page its button is as long as its words.
+  const wide = headed || layout === 'phone';
   const { manager } = by;
   const key = `own:${c.taskId}`;
   const { busy, error, chosen } = visit.of(key);
   const word = lastWord(by, c);
   const matter = ownMatter(visit.shown, c.taskId);
-  const live = matter !== null && visit.isOpen(matter.key);
+  const leave = useLeave(c);
 
   const [on, setOn] = useState<string | null>(word?.expectedOn && word.expectedOn >= today ? word.expectedOn : null);
   const [level, setLevel] = useState<Confidence | null>(null);
@@ -174,38 +272,28 @@ export function Question({ c, by, named = false, narrow = false, onSent }: { c: 
     setLevel(sure);
     if (plain) keep(sure);
   };
-  const leave = () => matter && visit.act(key, async () => ({ words: words.notNow.done, undo: await acts.putOff(matter.parts) }), LEFT);
 
   const after = by.after(c);
-  const opened = useBringUp(phone && later ? 'later' : null);
-  const row = phone && !later && inFirstRow(today, on);
+  const opened = useBringUp(later ? 'later' : null);
+  const row = !later && inFirstRow(today, on);
   const days = day.calendar ? (
     <>
       <DayChoice label={say.ask.dayOf} today={today} chosen={on} onChoose={setOn} weeks={weeksTo(today, on, later ? WEEKS * 3 : WEEKS)} row={row} calendar={day.calendar} />
-      {phone ? (
-        // The lines the day will say are kept free from the start, so that choosing one never moves what sends it.
-        <View style={{ marginTop: 8, minHeight: letters('note').lineHeight * (after ? 2 : 1) }}>
-          <Words as="note" tone="mute">
-            {on === null ? (
-              after && say.waitsForIt(after.name)
-            ) : (
-              <>
-                <Words weight="600" tone="ink">
-                  {words.day(on)}
-                </Words>
-                {after ? `. ${say.nextStartsShort(after.name, after.others.length)}` : null}
-              </>
-            )}
-          </Words>
-        </View>
-      ) : on !== null ? (
-        <Words as="note" tone="mute" style={{ marginTop: 8 }}>
-          <Words weight="600" tone="ink">
-            {words.day(on)}
-          </Words>
-          {after ? `. ${say.nextStarts(after.name, after.others)}` : null}
+      {/* The lines the day will say are kept free from the start, so that choosing one never moves what sends it. */}
+      <View style={{ marginTop: 8, minHeight: letters('note').lineHeight * (after ? 2 : 1) }}>
+        <Words as="note" tone="mute">
+          {on === null ? (
+            after && say.waitsForIt(after.name)
+          ) : (
+            <>
+              <Words weight="600" tone="ink">
+                {words.day(on)}
+              </Words>
+              {after ? `. ${say.nextStartsShort(after.name, after.others.length)}` : null}
+            </>
+          )}
         </Words>
-      ) : null}
+      </View>
     </>
   ) : null;
   const itsDone = !c.milestone ? (
@@ -221,11 +309,8 @@ export function Question({ c, by, named = false, narrow = false, onSent }: { c: 
     ) : null;
   const when = (
     <View>
-      <Heading>{late ? say.ask.when : say.holds(c.due, c.otherDue)}</Heading>
-      <View style={{ marginTop: phone ? 8 : 14 }}>
-        {late ? days : <Answers label={say.holds(c.due, c.otherDue)} answers={LEVELS.map((id) => ({ id, words: say.levels[id] }))} chosen={level} onAnswer={answer} />}
-      </View>
-      {another && !phone ? <View style={{ marginTop: 4 }}>{another}</View> : null}
+      {headed ? <Heading>{late ? say.ask.when : say.holds(c.due, c.otherDue)}</Heading> : null}
+      <View style={{ marginTop: headed ? 8 : 0 }}>{late ? days : <Answers label={say.holds(c.due, c.otherDue)} answers={LEVELS.map((id) => ({ id, words: say.levels[id] }))} chosen={level} onAnswer={answer} />}</View>
     </View>
   );
   const shares = sharesFrom(c.percentComplete);
@@ -237,148 +322,66 @@ export function Question({ c, by, named = false, narrow = false, onSent }: { c: 
       </View>
     </View>
   );
-  const helping = help !== null && !done ? <Field label={say.ask.helps} value={help} onChange={setHelp} kind="lines" focused /> : null;
-  const helpAct =
-    help === null && !done ? (
-      <Act small={phone} onPress={() => setHelp('')}>
-        {say.ask.help}
-      </Act>
-    ) : null;
-  const notNow =
-    live && !done ? (
-      <Act small={phone} onPress={() => void leave()} waiting={busy && chosen === LEFT} landing={key}>
-        {words.notNow.act}
-      </Act>
-    ) : by.onLeave ? (
-      <Act small={phone} onPress={by.onLeave.onPress}>
-        {by.onLeave.words}
-      </Act>
-    ) : null;
-  const go = plain ? null : (
-    <Go onPress={send} waiting={busy && chosen !== LEFT} wide={phone} landing={key}>
-      {done ? say.ask.sayDone : say.send(manager)}
-    </Go>
-  );
   // What is missing is said where who sees it was, once Send was pressed without it.
-  const sees = (
-    <Words as="note" tone={missing && !ready ? 'ink' : 'mute'} weight={missing && !ready ? '600' : undefined} balance={phone}>
-      {missing && !ready ? `${lacks}.` : (by.sees ?? say.sees(manager))}
-    </Words>
-  );
-  const failed = error ? <NotSaved error={error} /> : null;
-  const itself = (
-    <Words as="name" record heading={2}>
-      {c.name}
-    </Words>
-  );
-  // On a phone nothing over it has named it yet.
-  const name = !named ? null : phone ? (
-    <View>
-      <Target to={openTask(c.taskId)}>{itself}</Target>
-      {c.overdue ? <Late c={c} /> : null}
-    </View>
-  ) : (
-    itself
-  );
-
-  if (phone) {
-    return (
-      <View style={{ gap: 22 }}>
-        {name}
-        <View ref={opened} style={{ gap: 8, marginTop: name ? -8 : 0 }}>
-          {done ? far : when}
-          {go}
-        </View>
-        <View style={{ marginTop: -14, gap: 8 }}>
-          {failed}
-          {done || !late ? null : (
-            <Acts centred>
-              {another}
-              {itsDone}
-            </Acts>
-          )}
-          <View>
-            {!narrow && matter?.askedBy && matter.askedOn ? (
-              <Words as="note" weight="600">
-                {say.askedBy(matter.askedBy, matter.askedOn)}
-              </Words>
-            ) : null}
-            {sees}
-          </View>
-        </View>
-        {!done && farther ? far : null}
-        {helping}
-        {done ? null : (
-          <Acts>
-            {farther || c.milestone ? null : (
-              <>
-                <Words>{say.percent(Number(share))}</Words>
-                <Act small onPress={() => setFarther(true)}>
-                  {say.ask.change}
-                </Act>
-              </>
-            )}
-            {helpAct}
-            {notNow}
-          </Acts>
+  const lacking = missing && !ready;
+  return (
+    <View style={{ gap: 22 }}>
+      <View ref={opened} style={{ gap: 8 }}>
+        {done ? far : when}
+        {plain ? null : (
+          <Go onPress={send} waiting={busy && chosen !== LEFT} wide={wide} landing={key}>
+            {done ? say.ask.sayDone : say.send(manager)}
+          </Go>
         )}
       </View>
-    );
-  }
-  const finished = (
-    <View>
-      <Heading>{say.ask.itsDone}</Heading>
-      <Words as="note" tone="mute" style={{ marginTop: 6, maxWidth: 340 }}>
-        {after ? `${say.ask.noDay} ${say.nextStarts(after.name, after.others)}` : say.ask.noDay}
-      </Words>
-    </View>
-  );
-  const rest = (
-    <View style={{ gap: 28 }}>
-      {far}
-      {helping}
-      <View style={{ gap: 12 }}>
-        <Acts>
-          {go}
-          {helpAct}
-          {notNow}
-        </Acts>
-        {sees}
-        {failed}
-      </View>
-    </View>
-  );
-  return (
-    <View style={{ gap: 20 }}>
-      {name}
-      {wide && !narrow && !by.column ? (
-        <Cols>
-          <Col of={5}>{done ? finished : when}</Col>
-          <Col of={7}>
-            <View style={{ paddingStart: 56, paddingTop: 6 }}>{rest}</View>
-          </Col>
-        </Cols>
-      ) : (
-        <View style={{ gap: 32 }}>
-          {done ? finished : when}
-          {rest}
+      <View style={{ marginTop: -14, gap: 8 }}>
+        {error ? <NotSaved error={error} /> : null}
+        {done || !late ? null : (
+          <Acts centred={wide}>
+            {another}
+            {itsDone}
+          </Acts>
+        )}
+        <View>
+          {headed && matter?.askedBy && matter.askedOn ? (
+            <Words as="note" weight="600">
+              {say.askedBy(matter.askedBy, matter.askedOn)}
+            </Words>
+          ) : null}
+          <Words as="note" tone={lacking ? 'ink' : 'mute'} weight={lacking ? '600' : undefined} balance>
+            {lacking ? `${lacks}.` : (by.sees ?? say.sees(manager))}
+          </Words>
         </View>
+      </View>
+      {!done && farther ? far : null}
+      {help !== null && !done ? <Field label={say.ask.helps} value={help} onChange={setHelp} kind="lines" focused /> : null}
+      {done ? null : (
+        <Acts>
+          {farther || c.milestone ? null : (
+            <>
+              <Words>{say.percent(Number(share))}</Words>
+              <Act small onPress={() => setFarther(true)}>
+                {say.ask.change}
+              </Act>
+            </>
+          )}
+          {help === null ? (
+            <Act small onPress={() => setHelp('')}>
+              {say.ask.help}
+            </Act>
+          ) : null}
+          {leave ? (
+            <Act small onPress={leave} waiting={busy && chosen === LEFT} landing={key}>
+              {words.notNow.act}
+            </Act>
+          ) : by.onLeave ? (
+            <Act small onPress={by.onLeave.onPress}>
+              {by.onLeave.words}
+            </Act>
+          ) : null}
+        </Acts>
       )}
     </View>
-  );
-}
-
-/** How long a piece is over its day, and that day. */
-export function Late({ c }: { c: OwnPiece }) {
-  const { say: words, today } = useDayPage();
-  const say = useMineWords();
-  return (
-    <Words as="note" tone="mute">
-      <Words weight="600" tone="lateInk" piece>
-        {say.late(calendarDaysBetween(c.due, today), c.milestone)}
-      </Words>
-      {`${words.comma}${words.fill(words.matter.due, { date: say.date(c.due) })}`}
-    </Words>
   );
 }
 
@@ -392,15 +395,8 @@ export function AskPanel({ c, by, onClose }: { c: OwnPiece | null; by: Asker; on
   return (
     <Panel open={c !== null} onClose={onClose} title={shown.name} fills>
       <View style={{ paddingTop: 8 }}>
-        <Question key={shown.taskId} c={shown} by={by} narrow onSent={onClose} />
+        <Question key={shown.taskId} c={shown} by={by} onSent={onClose} />
       </View>
     </Panel>
   );
-}
-
-/** How far a piece is and what was last said of it, on one line where there is room. */
-export function LastSaid({ c, by }: { c: OwnPiece; by: Pick<Asker, 'myPersonId'> }): ReactNode {
-  const say = useMineWords();
-  const word = lastWord(by, c);
-  return <Facts of={say.lastSaid({ percent: c.kept ? 100 : c.percentComplete, level: word?.confidence ?? null, on: word?.checkedOn ?? null, day: word?.expectedOn ?? null })} />;
 }

@@ -20,21 +20,18 @@ const PHONES = [
   [430, 739],
   [375, 553],
 ] as const;
-/** Today where its matters are cards: the action is at the foot of each, so it is there on every phone. */
-const CARDS = ['p1-today/trouble', 'p1-today/asides', 'p1-today/delivered', 'p1-today/many', 'p1-today/retrospective'];
-/** Today with one question: it is asked under what it is about, which the smallest phone scrolls to. */
-const ASKED = ['p1-mine/late', 'p1-mine/asked', 'p1-mine/two'];
+/** Today for the people who run a project, and for someone on the team, wherever something needs them. */
+const STORIES = ['p1-today/trouble', 'p1-today/asides', 'p1-today/delivered', 'p1-today/many', 'p1-today/retrospective', 'p1-mine/late', 'p1-mine/asked', 'p1-mine/two', 'p1-mine/word'];
 
 async function main() {
   const only = process.argv[2] ?? '';
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
   let wrong = 0;
-  for (const story of [...CARDS, ...ASKED].filter((name) => name.includes(only)))
+  for (const story of STORIES.filter((name) => name.includes(only)))
     for (const lang of ['en', 'ar'] as const) {
       const line: string[] = [];
       for (const [width, height] of PHONES) {
-        if (ASKED.includes(story) && height < 600) continue;
         const page = await openStory(browser, sheet, { story, lang, look: 'light', text: 100, width, height, sharp: false });
         const over = await page.evaluate(() => {
           const act = [...document.querySelectorAll('[role=main] [role=button], [role=main] [role=link]')].find((el) => getComputedStyle(el).backgroundColor === 'rgb(255, 95, 26)');

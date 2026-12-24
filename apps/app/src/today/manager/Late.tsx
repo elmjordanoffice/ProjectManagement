@@ -71,7 +71,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
 const Main = ({ lead, ...props }: SecondProps & { lead: boolean }) => (lead ? <Go arrow {...props} /> : <Second {...props} />);
 
 /** The first steps that wait, by who has them, and how many more there are. */
-function behindOf(path: PathOfWork, held: number, words: (named: readonly string[], more: number) => string): { people: Person[]; more: number; words: string } | undefined {
+export function behindOf(path: PathOfWork, held: number, words: (named: readonly string[], more: number) => string): { people: Person[]; more: number; words: string } | undefined {
   const waiting = path.then.filter((step) => !step.delivered);
   const more = Math.max(0, held - waiting.length);
   if (!waiting.length && !more) return undefined;

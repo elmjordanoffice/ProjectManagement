@@ -11,7 +11,7 @@ import { leadOf } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
 import { cardOf, comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
-import { costOf, countsOf, goLiveOf } from './standing';
+import { costOf, countsOf, goLiveOf } from '../standing';
 
 const TODAY = '2027-03-10';
 const PEOPLE = [

@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { deliveryWords, finishedText, goLiveSaid, interpolate, slipDay, slipSum, slipWords } from '@almodeer/i18n';
-import { Figure, FigureLine, GroupHeading, Loading, NotLoaded, PinGrid, SumBar, Tile, CountStones, useLook, Words, type Way } from '../../kit';
-import { useFinish } from '../../plan/finish';
-import { PAGE_HREF } from '../../shell/navOrder';
-import { useBudgetSummary, useStatus } from '../../status/data';
-import { useDayPage } from '../day';
-import type { Commitment } from '../../commitments/data';
+import { Figure, FigureLine, GroupHeading, Loading, NotLoaded, PinGrid, SumBar, Tile, CountStones, useLook, Words, type Way } from '../kit';
+import { useFinish } from '../plan/finish';
+import { PAGE_HREF } from '../shell/navOrder';
+import { useBudgetSummary, useStatus } from '../status/data';
+import { useDayPage } from './day';
+import type { Commitment } from '../commitments/data';
 import { costOf, countsOf, goLiveOf, type GoLive } from './standing';
 
 /** What a tile stands on while it isn't here: on its way, or not to be had. */
@@ -19,21 +19,32 @@ interface Read {
   refetch: () => unknown;
 }
 
+interface OwnStands {
+  commitments: readonly Commitment[];
+  name: string;
+  /** The page that has their work. */
+  open: Way;
+}
+
 interface Standing {
   key: string;
   tile: (size: TileSize) => ReactNode;
 }
 
-/** How the project stands: when it goes live, its commitments and what it will cost, for what is known of each. */
-export function useStands(): Standing[] {
+/**
+ * How the project stands: when it goes live, its commitments and what it will cost, for what is known of each. `own` is
+ * for someone on the team: the commitments are theirs alone, and nothing is said of the money.
+ */
+export function useStands(own: OwnStands | null = null): Standing[] {
   const { locale } = useLook();
-  const { day, projectId, say } = useDayPage();
+  const { day, go, projectId, say } = useDayPage();
   const status = useStatus(projectId);
   const { finish } = useFinish(projectId);
   const budget = useBudgetSummary();
   const t = say.tiles;
   const goLive = goLiveOf(finish);
-  const counts = countsOf(day.work.data?.commitments ?? []);
+  const counts = countsOf(own?.commitments ?? day.work.data?.commitments ?? []);
+  const { name = t.commitments, open: listed = { words: t.openCommitments, ...go({ href: PAGE_HREF.commitments }) } } = own ?? {};
   const cost = costOf(budget.data ?? null);
   const standing = (key: string, read: Read, name: string, known: ((size: TileSize) => ReactNode) | null): Standing[] => {
     if (known) return [{ key, tile: known }];
@@ -41,11 +52,11 @@ export function useStands(): Standing[] {
     return read.isLoading ? [{ key, tile: (size) => <Waits key={key} size={size} name={name} /> }] : [];
   };
   return [
-    ...standing('goLive', status, t.goLive, goLive && ((size) => <GoLiveTile key="goLive" size={size} of={goLive} />)),
-    ...standing('commitments', day.work, t.commitments, counts && ((size) => {
+    ...standing('goLive', status, t.goLive, goLive && ((size) => <GoLiveTile key="goLive" size={size} of={goLive} open={own ? undefined : { words: t.openForecast, href: PAGE_HREF.health }} />)),
+    ...standing('commitments', day.work, name, counts && ((size) => {
       const { value, words, tone, note, parts, said } = say.commitmentsAre(counts);
       return (
-        <Tile key="commitments" size={size} name={t.commitments} open={{ words: t.openCommitments, href: PAGE_HREF.commitments }}>
+        <Tile key="commitments" size={size} name={name} open={listed}>
           <FigureLine value={value} words={words} tone={tone} note={note} />
           <CountStones
             none=""
@@ -89,16 +100,16 @@ export function useStands(): Standing[] {
 }
 
 /** The group itself, one to three tiles of one size, and a heading only where there is something under it. */
-export function Stands({ of, beside, first }: { of: readonly Standing[]; /** A day with nothing late has one tile more: the next date the contract asks for. */ beside: Commitment | null; /** Nothing stands over it, so the page's own line is its heading. */ first: boolean }) {
+export function Stands({ of, name, beside, first }: { of: readonly Standing[]; /** The group's, where it isn't the project's own. */ name?: string; /** A day with nothing late has one tile more: the next date. */ beside: NextDateProps | null; /** Nothing stands over it, so the page's own line is its heading. */ first: boolean }) {
   const { say } = useDayPage();
   const count = of.length + (beside ? 1 : 0);
   if (!count) return null;
   const size: TileSize = count === 1 ? 'full' : count === 3 ? 'third' : 'half';
   return (
     <>
-      {first ? null : <GroupHeading>{say.tiles.stands}</GroupHeading>}
+      {first ? null : <GroupHeading>{name ?? say.tiles.stands}</GroupHeading>}
       {of.map((one) => one.tile(size))}
-      {beside ? <NextDate size={size} of={beside} /> : null}
+      {beside ? <NextDate size={size} {...beside} /> : null}
     </>
   );
 }
@@ -125,12 +136,11 @@ function Amount({ of, amount }: { of: string; amount: string }) {
   );
 }
 
-function GoLiveTile({ size, of }: { size: TileSize; of: GoLive }) {
+function GoLiveTile({ size, of, open }: { size: TileSize; of: GoLive; open?: Way }) {
   const { locale } = useLook();
   const { say, today } = useDayPage();
   const at = { locale, today };
   const t = say.tiles;
-  const open: Way = { words: t.openForecast, href: PAGE_HREF.health };
   if (of.is === 'live' || of.is === 'delivered') {
     const { on, after, waits } = of.is === 'live' ? { on: finishedText(locale, of.on, of.days), after: null, waits: null } : deliveryWords(locale, today, of.delivered);
     return (
@@ -181,20 +191,28 @@ function Dated({ words, note }: { words: string; note: string }) {
   );
 }
 
-/** The next date the contract asks for that nothing has met, and where the Schedule has it. */
-function NextDate({ size, of }: { size: TileSize; of: Commitment }) {
+interface NextDateProps {
+  of: Commitment;
+  /** Its day, where it isn't the first of its two. */
+  on?: string;
+  name: string;
+}
+
+/** The next date that nothing has met, and where the Schedule has it. */
+function NextDate({ size, of, on = of.due, name }: NextDateProps & { size: TileSize }) {
   const { locale } = useLook();
   const { openTask, say, today } = useDayPage();
   const at = { locale, today };
-  const days = calendarDaysBetween(today, of.due);
-  const early = of.finish < of.due && of.finish >= today;
+  const days = calendarDaysBetween(today, on);
+  const contract = of.dueSource === 'deadline';
+  const early = contract && of.finish < on && of.finish >= today;
   return (
-    <Tile size={size} name={say.tiles.nextDate} open={{ words: say.matter.openTask, ...openTask(of.taskId) }}>
+    <Tile size={size} name={name} open={{ words: say.matter.openTask, ...openTask(of.taskId) }}>
       {days ? <FigureLine {...say.daysLeft(days)} note={of.name} /> : <Dated words={say.tiles.isToday} note={of.name} />}
       <PinGrid
         today={today}
-        pins={[...(early ? [{ id: 'planned', on: of.finish, words: slipDay(at, of.finish, true) }] : []), { id: 'due', on: of.due, words: say.pinContract(of.due) }]}
-        said={early ? `${say.inSchedule(of.name)}: ${say.date(of.finish)}. ${say.clear.contract}: ${say.date(of.due)}.` : `${say.dateOf(of.name)}: ${say.date(of.due)}.`}
+        pins={[...(early ? [{ id: 'planned', on: of.finish, words: slipDay(at, of.finish, true) }] : []), { id: 'due', on, words: contract ? say.pinContract(on) : slipDay(at, on, true) }]}
+        said={early ? `${say.inSchedule(of.name)}: ${say.date(of.finish)}. ${say.clear.contract}: ${say.date(on)}.` : contract ? `${say.dateOf(of.name)}: ${say.date(on)}.` : `${of.name}: ${say.date(on)}.`}
       />
     </Tile>
   );

@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Countdown, Term } from '../../drawings';
 import { Act, Acts, Col, Cols, Facts, Heading, useLanding, useLook, usePage } from '../../kit';
-import { AskBand, type Asker } from '../mine/Ask';
+import { AskBand, type Asker } from '../was/Ask';
 import { lastWord } from '../mine/mine';
 import { useDayPage } from '../day';
 import { askable, dayOf, ownPiece, type Owe, type PartyLead } from './party';

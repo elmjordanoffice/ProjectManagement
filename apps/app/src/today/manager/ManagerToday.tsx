@@ -27,7 +27,7 @@ import { nextInContract } from './ready';
 import { ReplanTile } from './Replan';
 import { useRetrospective } from '../Retrospective';
 import { ComingTile, Foot, GoesOnTile, SpareTile, useGoesOn } from './Rest';
-import { Stands, useStands } from './Stands';
+import { Stands, useStands } from '../Stands';
 
 /**
  * Today for the people who run a project (docs/design-system.md section 15): what needs them, the one thing that matters
@@ -107,7 +107,7 @@ function TheDay() {
           <OwnTile key={matter.key} matter={matter} size={i === 0 ? second : undefined} />
         ))}
         {stacked.length ? <OthersTile matters={stacked} size={own.length ? undefined : second} /> : null}
-        <Stands of={stands} beside={room.date ? next : null} first={first === 0} />
+        <Stands of={stands} beside={room.date && next ? { of: next, name: say.tiles.nextDate } : null} first={first === 0} />
         {coming ? <ComingTile size={spare || instead ? 'lead' : 'full'} /> : null}
         {instead ? <GoesOnTile lead={lead} size="beside" /> : null}
         {spare ? <SpareTile size={coming ? 'beside' : 'full'} name={begun ? say.parts.spare : say.parts.after} /> : null}

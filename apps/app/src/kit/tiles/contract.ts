@@ -77,8 +77,10 @@ export interface LateRow {
   /** The thing's own name, as it was typed. */
   name: string;
   days: number;
-  /** "24 days late". */
-  late: string;
+  /** "24 days late". Nothing where it isn't late, or is done. */
+  late?: string;
+  /** Under its name in the place of whose it is, where that is known: "60% done". */
+  note?: string;
   open?: Press;
 }
 
