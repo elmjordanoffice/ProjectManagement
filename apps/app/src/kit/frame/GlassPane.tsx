@@ -1,13 +1,13 @@
-import { useContext, useEffect, useId, type ReactNode } from 'react';
+import { useContext, useId, type ReactNode } from 'react';
 import { Platform, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { GlassContainer, GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, type DerivedValue } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { glassEdges, glassSheen, liquidGlass } from '@almodeer/tokens';
 import { useLook } from '../look';
 import type { GlassProps } from './Glass';
-import { GrowthContext } from './growth';
+import { StrengthContext } from './growth';
 
 export interface PaneProps extends GlassProps {
   /** Its corners, as a style. */
@@ -28,10 +28,10 @@ const liquid = iOS && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 /** The ground of a pane in the apps. */
 export function Pane({ kind, radius: _radius, stands, round, style, inner, children, ...rest }: PaneProps) {
   const { appearance, c, float, plain } = useLook();
-  const grows = useContext(GrowthContext);
+  const strength = useContext(StrengthContext);
   const edge = stands === 'whole' ? undefined : glassEdges(kind, appearance, stands === 'beside');
-  const content = grows ? (
-    <Shown over={grows} style={inner}>
+  const content = strength ? (
+    <Shown at={strength} style={inner}>
       {children}
     </Shown>
   ) : (
@@ -66,10 +66,8 @@ export function Pane({ kind, radius: _radius, stands, round, style, inner, child
   );
 }
 
-/** The words of a pane that grows come in on their own: glass whose parent is half clear isn't drawn. */
-function Shown({ over, style, children }: { over: number; style: StyleProp<ViewStyle>; children: ReactNode }) {
-  const at = useSharedValue(0);
-  useEffect(() => at.set(withTiming(1, { duration: over, reduceMotion: ReduceMotion.Never })), [at, over]);
+/** The words of a pane that opens come in on their own: glass whose parent is half clear isn't drawn. */
+function Shown({ at, style, children }: { at: DerivedValue<number>; style: StyleProp<ViewStyle>; children: ReactNode }) {
   const shown = useAnimatedStyle(() => ({ opacity: at.get() }));
   return <Animated.View style={[style, shown]}>{children}</Animated.View>;
 }

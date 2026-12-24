@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
-import { movement } from '@almodeer/tokens';
 import { isWeb, web } from '../../ui/web';
 import { Fade } from '../Fade';
 import { useLook } from '../look';
 import { Act } from './Buttons';
 import { cutOf, firstOf, WAY } from './cut';
+import { useTurns } from './Unfolds';
 
 /** The last of a proof that is cut goes out over this much. */
 const FADES = 28;
@@ -71,7 +71,7 @@ function useCount(): [number, () => () => void] {
  * never the card. `height` is the card's own style.
  */
 export function useWholeCard(room: number, { proof, foot }: { proof: ReactNode; foot: ReactNode }): { height: Pick<ViewStyle, 'height' | 'minHeight' | 'alignSelf'>; body: ReactNode } {
-  const { scale, still } = useLook();
+  const { scale } = useLook();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [asked, ask] = useCount();
@@ -88,19 +88,7 @@ export function useWholeCard(room: number, { proof, foot }: { proof: ReactNode; 
   const takes = cut ? (taken ? 0 : WAY) - (foot ? APART - NEAR : 0) : null;
 
   const box = useRef<ComponentRef<typeof View>>(null);
-  const before = useRef<number | null>(null);
-  const turn = useCallback(() => {
-    before.current = isWeb ? (box.current as unknown as HTMLElement).offsetHeight : null;
-    setOpen((on) => !on);
-  }, []);
-  useLayoutEffect(() => {
-    const from = before.current;
-    before.current = null;
-    if (from === null) return;
-    const node = box.current as unknown as HTMLElement;
-    if (!open) (node.parentElement ?? node).scrollIntoView({ block: 'nearest' });
-    else if (!still) node.animate([{ height: `${from}px`, overflowY: 'clip' }, { height: `${node.offsetHeight}px`, overflowY: 'clip' }], { duration: movement.standard, easing: `cubic-bezier(${movement.curve.join(',')})` });
-  }, [open, still]);
+  const turn = useTurns(box, open, setOpen);
 
   // The keyboard may reach what is out of sight. It is shown then.
   const reach = (e: { target: unknown }) => {

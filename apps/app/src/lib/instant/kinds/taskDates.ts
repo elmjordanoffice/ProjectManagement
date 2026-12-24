@@ -42,7 +42,7 @@ export const taskDates: Kind<DatesInput, AppRouterOutputs['plan']['updateTask'],
     const task = plan.tasks.find((t) => t.id === taskId);
     return task ? { version: task.version, set: setOf(task) } : null;
   },
-  send: (client, input, version) => client.plan.updateTask.mutate({ ...input, version }),
+  send: (client, input, version, how) => client.plan.updateTask.mutate({ ...input, version }, how),
   reached: ({ version }) => version,
   back: (plan, { taskId, start, duration, constraint }) => {
     const task = plan.tasks.find((t) => t.id === taskId);

@@ -1,9 +1,10 @@
-import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Animated, Easing, PanResponder, type GestureResponderHandlers, type ScrollView } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { movement } from '@almodeer/tokens';
 import { useLook } from '../look';
 import { isWeb } from '../../ui/web';
+import type { Thrown } from '../frame/moving';
 import { letGo, pulls, takes, type Rest } from './pull';
 
 /** A finger that stood still this long before it let go threw nothing. */
@@ -24,12 +25,22 @@ function atTop(at: EventTarget | null, body: HTMLElement): boolean {
   return false;
 }
 
+type By = Animated.AnimatedInterpolation<number>;
+type Moved = { transform: { translateY: By }[] };
+
 export interface Pull {
-  /** The sheet's height, and how far down it is pulled. */
-  style: { height: Animated.AnimatedInterpolation<number>; transform: { translateY: Animated.AnimatedInterpolation<number> }[] };
+  /** The sheet's height, and how far down it stands. */
+  style: Moved & { height: number | By };
+  /** On its way to the whole screen: what it holds is seen as far as its foot, and that stays at the window's own. */
+  body: { clipPath: Animated.AnimatedInterpolation<string> } | null;
+  foot: Moved | null;
   /** For the part of it a finger pulls. */
   handlers: GestureResponderHandlers;
   whole: boolean;
+  /** How much of the window it opens on. */
+  part: number;
+  /** How a finger left it, for what takes it out of the window. */
+  thrown: () => Thrown | null;
   /** To the whole screen and back, without a pull. */
   turn: () => void;
 }
@@ -45,15 +56,40 @@ export function usePull(share: number, onClose: () => void, body: RefObject<Comp
   const whole = window.height - top;
   const part = Math.min(window.height * share, whole);
   const [rest, setRest] = useState<Exclude<Rest, 'closed'>>('part');
-  // How much of it stands on the screen. Under `part` it slides down as it is; over it, it grows.
+  // How much of it stands on the screen. Under `part` it slides down as it is; over it, it is as tall as the screen at once and
+  // slides up, so that nothing in it is laid out again on the way.
   const [at] = useState(() => new Animated.Value(part));
+  const [over, setOver] = useState(false);
+  const tall = isWeb && over;
+
+  /** How a finger let go of it, and when. */
+  const threw = useRef({ speed: 0, time: -CLICK });
+  const stood = useRef(part);
+  useEffect(() => {
+    const ear = at.addListener(({ value }) => (stood.current = value));
+    return () => {
+      at.stopAnimation();
+      at.removeListener(ear);
+    };
+  }, [at]);
+  const thrown = useCallback(() => ({ y: part - stood.current, speed: performance.now() - threw.current.time < CLICK ? Math.max(0, threw.current.speed) : 0 }), [part]);
 
   const goTo = useEffectEvent((next: Rest, speed = 0, from = 0) => {
     if (next !== 'closed') setRest(next);
     const to = { part, whole, closed: 0 }[next];
-    Animated.timing(at, { toValue: to, duration: still ? 0 : takes(from - to, speed, movement.standard), easing: curve, useNativeDriver: false }).start(({ finished }) => {
-      if (finished && next === 'closed') onClose();
+    const move = (where: number, duration: number) => Animated.timing(at, { toValue: where, duration: still ? 0 : duration, easing: curve, useNativeDriver: false });
+    if (next === 'whole') setOver(true);
+    move(to, takes(from - to, speed, movement.standard)).start(({ finished }) => {
+      if (!finished) return;
+      if (next === 'part') setOver(false);
+      if (next !== 'closed') return;
+      if (!isWeb) return onClose();
+      // Whoever holds it kept it open.
+      setRest('part');
+      move(part, movement.standard).start();
     });
+    // In a browser it is let go of at once, and goes on from here with the finger's own speed.
+    if (isWeb && next === 'closed') onClose();
   });
   const stands = rest === 'whole' ? whole : part;
   const movedAt = useRef(0);
@@ -62,13 +98,16 @@ export function usePull(share: number, onClose: () => void, body: RefObject<Comp
   const taken = useEffectEvent(() => at.stopAnimation((now) => (held.current = now)));
   const moved = useEffectEvent((dy: number) => {
     movedAt.current = performance.now();
-    at.setValue(Math.min(held.current - dy, whole));
+    const now = Math.min(held.current - dy, whole);
+    if (now > part) setOver(true);
+    at.setValue(now);
   });
   const leftAt = useRef(-CLICK);
   const left = useEffectEvent((dy: number, speed: number) => {
     leftAt.current = performance.now();
-    const [now, thrown] = [Math.min(held.current - dy, whole), leftAt.current - movedAt.current > STOOD ? 0 : speed];
-    goTo(letGo({ part, whole, from: rest, at: now, speed: thrown }), thrown, now);
+    const [now, fast] = [Math.min(held.current - dy, whole), leftAt.current - movedAt.current > STOOD ? 0 : speed];
+    threw.current = { speed: fast, time: leftAt.current };
+    goTo(letGo({ part, whole, from: rest, at: now, speed: fast }), fast, now);
   });
 
   // The window turned, or its height changed under a keyboard.
@@ -138,13 +177,18 @@ export function usePull(share: number, onClose: () => void, body: RefObject<Comp
     };
   }, [body, on]);
 
+  const below = (from: number, to: number): By => at.interpolate({ inputRange: [part, whole], outputRange: [from, to], extrapolate: 'clamp' });
+  const height = tall ? whole : part;
   return {
-    style: {
-      height: at.interpolate({ inputRange: [0, part, whole], outputRange: [part, part, whole] }),
-      transform: [{ translateY: at.interpolate({ inputRange: [0, part, whole], outputRange: [part, 0, 0] }) }],
-    },
+    style: isWeb
+      ? { height, transform: [{ translateY: at.interpolate({ inputRange: [0, height], outputRange: [height, 0], extrapolateRight: 'clamp' }) }] }
+      : { height: below(part, whole), transform: [{ translateY: at.interpolate({ inputRange: [0, part], outputRange: [part, 0], extrapolateRight: 'clamp' }) }] },
+    body: tall && whole > part ? { clipPath: at.interpolate({ inputRange: [part, whole], outputRange: [`inset(0px 0px ${whole - part}px 0px)`, 'inset(0px 0px 0px 0px)'], extrapolate: 'clamp' }) } : null,
+    foot: tall && whole > part ? { transform: [{ translateY: below(part - whole, 0) }] } : null,
     handlers: pan.panHandlers,
     whole: rest === 'whole',
+    part,
+    thrown,
     turn: () => {
       if (performance.now() - leftAt.current > CLICK) goTo(rest === 'whole' ? 'part' : 'whole');
     },

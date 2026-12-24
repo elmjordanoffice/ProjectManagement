@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react';
 import type { View } from 'react-native';
+import { vibrate } from '../kit/vibrate';
 import { isWeb } from '../ui/web';
 import { slideBy, type Ends, type Hand } from './hand';
 import { turnBack } from './keys';
@@ -86,6 +87,7 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
         hand.hold(id, next.kind === 'link' ? ends : next.kind === 'length' ? [from, Math.max(from + per / 2, to + across)] : [from + across, to + across]);
         at.style.cursor = next.kind === 'link' ? 'crosshair' : next.kind === 'length' ? 'ew-resize' : 'grabbing';
         if (!pull || JSON.stringify(pull) !== JSON.stringify(next)) {
+          if (pull && next.kind !== 'link') vibrate('passed');
           pull = next;
           onPull(next);
         }
@@ -116,6 +118,7 @@ export function usePulls(area: RefObject<ComponentRef<typeof View> | null>, of: 
         const { hand, onPress, onPull, onDrop } = now.current;
         if (!moved) return onPress(id, u);
         if (!pull) return onPull(null);
+        if ('days' in pull && pull.days) vibrate('letGo');
         hand.letGo(LANDS);
         onDrop(pull);
       };

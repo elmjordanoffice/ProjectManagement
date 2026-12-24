@@ -19,7 +19,7 @@ import {
   updatedLine,
   type FlowReleaseForWords,
 } from '@almodeer/i18n';
-import { Act, Panel, Row, Rows, useLook, Words } from '../kit';
+import { Act, Panel, Row, Rows, Unfolds, useLook, Words } from '../kit';
 import type { ForecastView, SponsorHome, StatusView } from './data';
 import { Talk } from './Talk';
 import { buildingLines, whyLines } from './words';
@@ -47,11 +47,9 @@ function More({ words, children }: { words: string; children: ReactNode }) {
       <Act small opens={{ id, open }} onPress={() => setOpen(!open)}>
         {words}
       </Act>
-      {open ? (
-        <View nativeID={id} style={{ alignSelf: 'stretch', gap: 14, paddingTop: 8, paddingBottom: 4 }}>
-          {children}
-        </View>
-      ) : null}
+      <Unfolds open={open} id={id} style={{ alignSelf: 'stretch', gap: 14, paddingTop: 8, paddingBottom: 4 }}>
+        {children}
+      </Unfolds>
     </View>
   );
 }

@@ -62,7 +62,7 @@ export function Layer({ modal, here = false, onClose, children }: LayerProps) {
   // After what it held has left the page, so the keyboard is known to have nowhere to be.
   useEffect(() => () => giveBack(from.opener, from.headings), [from]);
   const held = (
-    <div ref={node} style={{ display: 'contents' }}>
+    <div ref={node} data-layer="" style={{ display: 'contents' }}>
       <OwnWords>{children}</OwnWords>
       {modal ? <SheetToasts open /> : null}
     </div>

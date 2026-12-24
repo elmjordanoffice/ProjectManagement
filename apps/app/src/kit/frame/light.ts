@@ -1,4 +1,5 @@
 import { LIGHT } from '@almodeer/tokens';
+import { LEAVING } from './smooth';
 
 /** The rim turns in steps of this many degrees: a smaller turn can't be seen, and would be drawn again for nothing. */
 const STEP = 3;
@@ -36,7 +37,8 @@ export function followed(pane: HTMLElement): () => void {
   panes.set(pane, LIGHT);
   return () => {
     panes.delete(pane);
-    pane.style.removeProperty('--light');
+    // One that is leaving keeps the light it had.
+    if (!pane.closest(`[${LEAVING}]`)) pane.style.removeProperty('--light');
     if (!panes.size) window.removeEventListener('pointermove', moved);
   };
 }

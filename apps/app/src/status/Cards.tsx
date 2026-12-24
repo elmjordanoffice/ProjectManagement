@@ -29,6 +29,7 @@ import {
 } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { VisualCard } from '../overview/TodayVisuals';
+import { Unfolds } from '../kit/parts';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Text } from '../ui';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
@@ -53,36 +54,34 @@ export function ForecastMethod({ forecast, reader, open: startOpen = false, stre
       <View style={{ alignItems: 'flex-start' }}>
         <Button label={t.m.reporting.forecast.method.title} variant="quiet" size="small" icon={open ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={open} onPress={() => setOpen(!open)} />
       </View>
-      {open ? (
-        <View style={{ gap: space[2] }} testID="forecast-method">
-          {releases.map((line) => (
-            <Text key={line} variant="body">
-              {line}
+      <Unfolds open={open} style={{ gap: space[2] }} testID="forecast-method">
+        {releases.map((line) => (
+          <Text key={line} variant="body">
+            {line}
+          </Text>
+        ))}
+        {method ? (
+          <>
+            <Text variant="body">
+              <Text variant="body" weight="600">
+                {method.earliest}
+              </Text>{' '}
+              {method.earliestBody}
             </Text>
-          ))}
-          {method ? (
-            <>
-              <Text variant="body">
-                <Text variant="body" weight="600">
-                  {method.earliest}
-                </Text>{' '}
-                {method.earliestBody}
-              </Text>
-              <Text variant="body">
-                <Text variant="body" weight="600">
-                  {method.likely}
-                </Text>{' '}
-                {method.likelyBody}
-              </Text>
-              <Text variant="body">{method.closing}</Text>
-              <Text variant="footnote" tone="muted">
-                {method.basis}
-              </Text>
-            </>
-          ) : null}
-          {chances && forecast.chances ? <ChancesMethod chances={forecast.chances} words={chances} stretchesOpen={stretchesOpen} /> : null}
-        </View>
-      ) : null}
+            <Text variant="body">
+              <Text variant="body" weight="600">
+                {method.likely}
+              </Text>{' '}
+              {method.likelyBody}
+            </Text>
+            <Text variant="body">{method.closing}</Text>
+            <Text variant="footnote" tone="muted">
+              {method.basis}
+            </Text>
+          </>
+        ) : null}
+        {chances && forecast.chances ? <ChancesMethod chances={forecast.chances} words={chances} stretchesOpen={stretchesOpen} /> : null}
+      </Unfolds>
     </View>
   );
 }
@@ -109,7 +108,9 @@ function MethodPara({ title, body, testID }: { title: string; body: string; test
       <View style={{ alignItems: 'flex-start' }}>
         <Button label={title.replace(/\.$/, '')} variant="quiet" size="small" icon={open ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={open} onPress={() => setOpen(!open)} />
       </View>
-      {open ? <Text variant="body">{body}</Text> : null}
+      <Unfolds open={open}>
+        <Text variant="body">{body}</Text>
+      </Unfolds>
     </View>
   );
 }
@@ -137,28 +138,26 @@ function ChancesMethod({ chances, words, stretchesOpen }: { chances: NonNullable
           <Button label={shown ? w.hide : list.show} variant="quiet" size="small" icon={shown ? CaretUpIcon : CaretDownIcon} iconEnd aria-expanded={shown} onPress={() => setShown(!shown)} testID="forecast-stretches-toggle" />
         </View>
       ) : null}
-      {shown ? (
-        <View style={{ gap: space[1] }} testID="forecast-stretches" role="list" aria-label={w.caption}>
-          <Text variant="caption" tone="muted">
-            {w.caption}
-          </Text>
-          {list.rows.map((row, i) => (
-            <View key={chances.stretches[i]!.to} role="listitem" aria-label={row.line} style={{ gap: 2, paddingVertical: space[1], borderBottomWidth: 1, borderBottomColor: t.c.line }}>
-              <Text variant="body" weight="600" tabular>
-                {row.dates}
+      <Unfolds open={shown} style={{ gap: space[1] }} testID="forecast-stretches" role="list" aria-label={w.caption}>
+        <Text variant="caption" tone="muted">
+          {w.caption}
+        </Text>
+        {list.rows.map((row, i) => (
+          <View key={chances.stretches[i]!.to} role="listitem" aria-label={row.line} style={{ gap: 2, paddingVertical: space[1], borderBottomWidth: 1, borderBottomColor: t.c.line }}>
+            <Text variant="body" weight="600" tabular>
+              {row.dates}
+            </Text>
+            <Text variant="footnote" tabular>
+              {row.share}
+            </Text>
+            {row.date ? (
+              <Text variant="footnote" tone="muted" tabular>
+                {`${w.columns.date}: ${row.date}`}
               </Text>
-              <Text variant="footnote" tabular>
-                {row.share}
-              </Text>
-              {row.date ? (
-                <Text variant="footnote" tone="muted" tabular>
-                  {`${w.columns.date}: ${row.date}`}
-                </Text>
-              ) : null}
-            </View>
-          ))}
-        </View>
-      ) : null}
+            ) : null}
+          </View>
+        ))}
+      </Unfolds>
     </View>
   );
 }

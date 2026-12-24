@@ -210,7 +210,8 @@ test('invites a client representative whose view is limited to what the client i
   await expect(page.getByRole('heading', { name: 'Invitation ready' })).toBeVisible();
   const link = (await page.getByText(/\/invite\//).textContent())!.trim();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.getByText(guest)).toBeVisible();
+  // The list's own line, not the sentence of the sheet on its way out.
+  await expect(page.getByText(guest, { exact: true })).toBeVisible();
 
   // The guest signs in for the first time and accepts.
   const ctx = await browser.newContext();

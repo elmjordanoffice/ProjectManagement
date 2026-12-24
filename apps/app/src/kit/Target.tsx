@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useSyncExternalStore, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type PressableStateCallbackType, type StyleProp, type View, type ViewStyle } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { corner, movement } from '@almodeer/tokens';
@@ -6,11 +6,13 @@ import { isWeb, web } from '../ui/web';
 import type { Press } from './hand';
 import { useLook } from './look';
 import { cameFrom } from './parts/wayBack';
+import { pressed } from './pressed';
 import { both, useNear, ways } from './ways';
+import { whenOf, whereOf } from './where';
 
 export interface TargetState {
   pressed: boolean;
-  /** A pointer is over it. Nothing may be there only then. */
+  /** A pointer is over it, or what it opened is open. Nothing may be there only then. */
   hovered: boolean;
   /** The keyboard is on it. */
   focused: boolean;
@@ -49,6 +51,8 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const router = useRouter();
   const link = to.href !== undefined;
   const node = useRef<TargetNode>(null);
+  const own = useId();
+  const lit = useSyncExternalStore(pressed.listen, () => pressed.lit(own), () => false);
   useImperativeHandle(ref, () => node.current as TargetNode);
   // On the web a Pressable says only its own `disabled`, and a disabled button can't be reached by the keyboard. So the
   // state is written here.
@@ -61,9 +65,11 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const near = useNear(off ? undefined : to.href);
   const read = (s: PressableStateCallbackType): TargetState => {
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
-    return { pressed: s.pressed && !off, hovered: (on.hovered ?? false) && !off, focused: (on.focused ?? false) && keyboard };
+    return { pressed: s.pressed && !off, hovered: ((on.hovered ?? false) || lit) && !off, focused: (on.focused ?? false) && keyboard };
   };
   const press = (e: GestureResponderEvent) => {
+    if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
+    pressed.note(own, node.current, whereOf(e));
     if (to.href === undefined) {
       if (off) lacks?.();
       else to.onPress();

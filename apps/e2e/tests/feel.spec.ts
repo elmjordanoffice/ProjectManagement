@@ -466,6 +466,84 @@ test.describe('the way back on a phone', () => {
   });
 });
 
+test.describe('what is closed', () => {
+  /** Notes how each thing that is on its way out stands in the page, as it is put there. */
+  const noted = (page: Page) =>
+    page.evaluate(() => {
+      const all: { inert: boolean; hidden: boolean; named: number }[] = [];
+      Object.assign(window, { left: all });
+      new MutationObserver((changes) => {
+        for (const node of changes.flatMap(({ addedNodes }) => [...addedNodes])) {
+          if (!(node instanceof HTMLElement) || !node.hasAttribute('data-leaving')) continue;
+          const named = [node, ...node.querySelectorAll<HTMLElement>('*')].filter((one) => one instanceof HTMLElement && (one.id || one.hasAttribute('role'))).length;
+          all.push({ inert: node.inert, hidden: node.getAttribute('aria-hidden') === 'true', named });
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  const left = (page: Page) => page.evaluate(() => (window as unknown as { left: { inert: boolean; hidden: boolean; named: number }[] }).left);
+  const gone = (page: Page) => page.waitForFunction(() => !document.querySelector('[data-leaving]'), undefined, { timeout: 1500 });
+
+  /** The middle of a row that lies under `box`, where a press would meet the box. */
+  async function under(page: Page, box: Locator, rows: Locator) {
+    const over = (await box.boundingBox())!;
+    for (const row of await rows.all()) {
+      const at = await row.boundingBox();
+      if (!at) continue;
+      const [x, y] = [at.x + Math.min(at.width / 2, 200), at.y + at.height / 2];
+      if (x > over.x + 8 && x < over.x + over.width - 8 && y > over.y + 8 && y < over.y + over.height - 8) return { x, y, name: (await row.getAttribute('aria-label')) ?? (await row.innerText()) };
+    }
+    throw new Error('no row lies under it');
+  }
+
+  test('on a computer is out of reach at once, lets the next press through, and is gone in a moment', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    await expect(heading(page, 'Tasks')).toBeVisible();
+    const rows = page.getByRole('main').getByRole('row').filter({ has: page.getByRole('checkbox') }).getByRole('button');
+    await expect(rows.first()).toBeVisible();
+    await noted(page);
+    const opener = page.locator('[aria-keyshortcuts="Meta+K Control+K"]').first();
+    await opener.click();
+    const search = page.getByRole('dialog');
+    await expect(search).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+    await gone(page);
+    // Again, and this time the next press comes while it is still seen.
+    await opener.click();
+    await page.waitForTimeout(500);
+    const row = await under(page, search, rows);
+    await page.keyboard.press('Escape');
+    await page.mouse.click(row.x, row.y);
+    await expect(page.getByRole('dialog').or(page.getByRole('complementary'))).toContainText(row.name.split('\n')[0]!);
+    await gone(page);
+    const all = await left(page);
+    expect(all.length).toBeGreaterThan(1);
+    expect(all.filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
+    test('by the way back, lets the next touch through while the sheet is still leaving', async ({ page }) => {
+      await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+      const rows = page.getByRole('main').getByRole('listitem').getByRole('button');
+      await expect(rows.first()).toBeVisible();
+      await noted(page);
+      await rows.first().tap();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet).toBeVisible();
+      await page.waitForTimeout(600);
+      const row = await under(page, sheet, rows);
+      await page.evaluate(() => history.back());
+      await expect(sheet).toHaveCount(0);
+      await page.touchscreen.tap(row.x, row.y);
+      await expect(sheet).toContainText(row.name.split('\n')[0]!);
+      await gone(page);
+      expect((await left(page)).filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
+    });
+  });
+});
+
 test.describe('the first thing to do on a phone', () => {
   test.use({ hasTouch: true });
   test.afterEach(({ page }) => setLanguage(page.request, 'en'));
@@ -764,6 +842,39 @@ test.describe('a page that is there before it is asked for', () => {
     await page.waitForTimeout(300);
     expect([code.length, answers.length]).toEqual([1, 1]);
     expect(await page.evaluate(() => (window as unknown as { blank: number }).blank)).toBe(0);
+  });
+
+  test('is never blank as it opens, whichever of Plan’s pages it is, with a server that is far away', async ({ page }) => {
+    await page.route(/\/trpc\//, async (route) => {
+      await new Promise((then) => setTimeout(then, 150));
+      await route.continue().catch(() => undefined);
+    });
+    const blank: Record<string, number> = {};
+    for (const href of ['/plan/budget', '/plan/stakeholders', '/plan/plans', '/plan/documents', '/plan/risks', '/plan/what-if']) {
+      await signInAs(page, USERS.layla.email, '/plan');
+      const row = page.locator(`#main a[href="${href}"]`).first();
+      await expect(row).toBeVisible();
+      await row.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1500);
+      await row.hover();
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => {
+        const w = window as unknown as { blank: number };
+        w.blank = 0;
+        const look = () => {
+          if (!document.getElementById('main')?.innerText.trim()) w.blank += 1;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await row.click();
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await page.waitForTimeout(300);
+      const seen = await page.evaluate(() => (window as unknown as { blank: number }).blank);
+      if (seen > 0) blank[href] = seen;
+    }
+    expect(blank).toEqual({});
   });
 
   test('is on its way at once where its code is slow: its link is the one you are on, then what is coming has its shape over the page before, and Back takes that away', async ({ page }) => {

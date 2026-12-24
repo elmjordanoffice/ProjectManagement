@@ -8,6 +8,7 @@ import { CaretDownIcon, CaretRightIcon, CaretUpIcon } from '../../ui/icons';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Opened } from '../parts/Panel';
+import { Unfolds, useGrows } from '../parts/Unfolds';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { AskField } from './AskField';
@@ -21,6 +22,7 @@ export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, child
   const { c, locale, m } = useLook();
   const w = frameWords(locale).deputy;
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const ready = drafts.filter((d) => d.open);
   const working = drafts.filter((d) => !d.open);
   const shown = all ? ready : ready.slice(0, MOST);
@@ -53,7 +55,7 @@ export function DeputyPanel({ onClose, drafts, questions, onAsk, did, how, child
               {shown.map((draft, i) => (
                 <DraftRow key={draft.id} draft={draft} first={i === 0} />
               ))}
-              {ready.length > shown.length ? <Row to={{ onPress: () => setAll(true) }} words={pluralise(locale, w.more, ready.length - shown.length)} icon={CaretDownIcon} /> : null}
+              {ready.length > shown.length ? <Row to={{ onPress: () => grows(() => setAll(true)) }} words={pluralise(locale, w.more, ready.length - shown.length)} icon={CaretDownIcon} /> : null}
             </Group>
           ) : null}
           {working.length ? (
@@ -165,7 +167,9 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
         </View>
         <Icon icon={open ? CaretUpIcon : CaretDownIcon} weight="bold" size={14} color={c.mute} />
       </Target>
-      {open ? <View style={{ paddingBottom: 16 }}>{children}</View> : null}
+      <Unfolds open={open} style={{ paddingBottom: 16 }}>
+        {children}
+      </Unfolds>
     </View>
   );
 }

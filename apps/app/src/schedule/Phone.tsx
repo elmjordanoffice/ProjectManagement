@@ -5,7 +5,7 @@ import { dayScale, ganttMarks, ganttRange, type DayScale, type GanttReading, typ
 import type { SayPart, ScheduleWords } from '@almodeer/i18n';
 import { Diamond, Face } from '../drawings/marks';
 import { useLook } from '../kit/look';
-import { Act } from '../kit/parts';
+import { Act, Unfolds } from '../kit/parts';
 import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { dayNumber, isoOf } from '../plan/scale';
@@ -159,32 +159,30 @@ export function ByDate(p: PhoneProps) {
                     )}
                   </View>
                 )}
-                {past && !doneOpen ? null : (
-                  <View role="list" id={past ? 'schedule-done' : undefined}>
-                    {section.rows.map(({ row, on, what }, n) => {
-                      const over = reading === 'today' && !!pastFromToday(row, w);
-                      return (
-                        <DayRow
-                          key={row.task.id}
-                          row={row}
-                          picked={p.picks ? p.picks.has(row.task.id) : null}
-                          on={on}
-                          what={what}
-                          note={[...noteOf(row, section.id, p), ...lineOf(p.detailOf?.(row))]}
-                          first={n === 0}
-                          late={section.id === 'late'}
-                          day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
-                          wide={wide}
-                          w={w}
-                          faces={faces}
-                          big={scale >= BIG}
-                          onOpen={p.onOpen}
-                          onChoose={p.onChoose}
-                        />
-                      );
-                    })}
-                  </View>
-                )}
+                <Unfolds open={!past || doneOpen} role="list" id={past ? 'schedule-done' : undefined}>
+                  {section.rows.map(({ row, on, what }, n) => {
+                    const over = reading === 'today' && !!pastFromToday(row, w);
+                    return (
+                      <DayRow
+                        key={row.task.id}
+                        row={row}
+                        picked={p.picks ? p.picks.has(row.task.id) : null}
+                        on={on}
+                        what={what}
+                        note={[...noteOf(row, section.id, p), ...lineOf(p.detailOf?.(row))]}
+                        first={n === 0}
+                        late={section.id === 'late'}
+                        day={past ? 'met' : over ? 'late' : reading === 'today' && !row.task.delivered ? 'forecast' : 'promised'}
+                        wide={wide}
+                        w={w}
+                        faces={faces}
+                        big={scale >= BIG}
+                        onOpen={p.onOpen}
+                        onChoose={p.onChoose}
+                      />
+                    );
+                  })}
+                </Unfolds>
               </View>
             );
           })

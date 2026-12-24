@@ -4,6 +4,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { vibrate } from '../../kit/vibrate';
 import { httpStatus, useTRPC, useTRPCClient } from '../trpc';
 import { Changes, type Around } from './changes';
 import type { AnyKind, Drawn, DrawnPath, Pending } from './types';
@@ -25,6 +26,7 @@ function around(qc: QueryClient, trpc: ReturnType<typeof useTRPC>, client: Retur
       return answer ? kind.see(answer, input) : null;
     },
     changed: (error) => httpStatus(error) === 409,
+    lost: () => vibrate('refused'),
     reread: (kinds) => Promise.all([...new Set([...kinds].map((kind) => kind.reread))].map((reread) => reread(qc, trpc))),
   };
 }
