@@ -1,8 +1,8 @@
-import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { ar, en, sinceLineText, type Locale } from '@almodeer/i18n';
 import { asked } from './decision-pages';
 import { forgetLastLook, lastLookedAgo } from './database-clock';
-import { DEMO, USERS, expectAccessible, expectPage, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, trpc, tile, heading } from './helpers';
+import { DEMO, USERS, expectAccessible, expectPage, mainNav, openSpace, planTasks, presetLook, setLanguage, signInAs, signedIn, trpc, tile, heading } from './helpers';
 import { approveOnPage, markSentOnPage, prepareOnPage } from './report-delivery';
 
 /**
@@ -26,12 +26,6 @@ const QUESTION = 'Do we load the clinic list before the specification arrives?';
 const NOTE = 'Qamar has the solution design for review. We expect their acceptance next week.';
 /** The weekly status's title as composed on the demo's day. */
 const WEEKLY = 'Weekly status, 10 March 2027';
-
-/** Signs a request context in as someone, for the steps that go through the API. */
-async function signedIn(request: APIRequestContext, email: string): Promise<APIRequestContext> {
-  expect((await request.post('/api/auth/dev/sign-in', { data: { email } })).ok()).toBe(true);
-  return request;
-}
 
 const OPTIONS = ['Load it now and check it again later', 'Wait for the specification'];
 

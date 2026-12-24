@@ -227,6 +227,12 @@ function call(request: APIRequestContext, procedure: string, input: unknown, kin
     : request.post(`/trpc/${procedure}`, { data: { json: input }, headers });
 }
 
+/** Signs a request context in as someone, for the steps that go through the API. */
+export async function signedIn(request: APIRequestContext, email: string): Promise<APIRequestContext> {
+  expect((await request.post('/api/auth/dev/sign-in', { data: { email } })).ok()).toBe(true);
+  return request;
+}
+
 /** Calls a tRPC query or mutation over plain HTTP, as the person signed in on this request context. */
 export async function trpc<T>(request: APIRequestContext, procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<T> {
   const res = await call(request, procedure, input, kind);
