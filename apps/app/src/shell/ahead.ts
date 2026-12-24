@@ -2,7 +2,7 @@
  * Pages that are there before they are asked for. As a press on a link comes near (`kit/ways.ts`), the page's code and its
  * first answers are fetched; the code of the pages that are likely next comes once this one is still.
  */
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
 import { useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
 import { ways } from '../kit/ways';
@@ -92,11 +92,7 @@ export function usePagesAhead(likely: readonly string[], over: readonly { ahead:
 
   // There, or somewhere else, which may be the same page read another way.
   const read = Object.entries(asked).join('&');
-  const from = useRef(pathname);
-  useEffect(() => {
-    fetched.arrive(pageAt(pathname), from.current === FIRST && pathname !== FIRST);
-    from.current = pathname;
-  }, [pathname, read]);
+  useEffect(() => fetched.arrive(pageAt(pathname), pathname === FIRST), [pathname, read]);
 
   const next = likely.join();
   useEffect(() => {
