@@ -695,9 +695,15 @@ for (const locale of ['en', 'ar'] as const) {
         await check(page);
       });
 
+      /** A payment request is called by its number, and its sheet names the milestone it asks for. */
+      const isRequestFor = async (page: Page, milestone: string) => {
+        await expect(heading(page, new RegExp(`^${interpolate(m.outgoingDoc.paymentRequest, { number: '\\d+' }).replace(/ /g, '\\s+')}$`))).toBeVisible();
+        await expect(page.getByRole('article').getByText(drawn(milestone)).first()).toBeVisible();
+      };
+
       test('a payment request, sent', async ({ page }) => {
         await signInAs(page, USERS.layla.email, `/plan/documents/outgoing/${work.sent}`);
-        await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
+        await isRequestFor(page, DESIGN_ACCEPTED);
         await check(page);
       });
 
@@ -721,7 +727,7 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${paper.what.payment_request}`) }).first()).toBeVisible();
         await check(page);
         await page.goto(`/plan/documents/outgoing/${work.sent}`);
-        await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
+        await isRequestFor(page, DESIGN_ACCEPTED);
         await check(page);
       });
 
