@@ -239,7 +239,7 @@ test('C4: Layla exports the monthly report with the Word template, in Word and a
   const printed = await download(page, monthly.id, 'pdf', 'en', word);
 
   // The steering committee pack, prepared for the client.
-  const steering = await prepareOnPage(page, 'steering_pack', { audience: 'The client' });
+  const steering = await prepareOnPage(page, 'steering_pack', { audience: 'Client' });
   ids.steering = steering.id;
   await approveOnPage(page, steering.id);
   const deck = await download(page, ids.steering, 'pptx', 'en', await templateFor(page, ids.steering, 'sarab-steering', 'PowerPoint'));

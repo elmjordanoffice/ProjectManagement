@@ -180,8 +180,8 @@ export interface ChoicesProps<Id extends string = string> {
   choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
-  /** Side by side, they share the width they stand in. */
-  across?: boolean;
+  /** Side by side, they share the width they stand in. `whole`: one under the other, each as wide as that, where they say what they do. */
+  across?: boolean | 'whole';
 }
 
 /** `DayChoice`: one day of the next weeks. A day off can be chosen, and stands back. */

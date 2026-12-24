@@ -68,7 +68,7 @@ async function shareWeeklyStatus(browser: Browser): Promise<void> {
   await presetLook(page, 'en', 'light');
   await signInAs(page, USERS.layla.email, null);
   await setLanguage(page.request, 'en');
-  const weekly = await prepareOnPage(page, 'weekly_status', { audience: 'The sponsor' });
+  const weekly = await prepareOnPage(page, 'weekly_status', { audience: 'Sponsor' });
   expect(weekly.title).toBe(WEEKLY);
   await approveOnPage(page, weekly.id);
   await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);

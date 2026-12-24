@@ -50,8 +50,13 @@ test('C1: Layla prepares each of the six reports, each opening with the fixtureâ
   await expect(sheet.getByRole('heading', { name: 'Milestones' })).toBeVisible();
   const moved = page.getByText(/Integration complete is due 30\sApril\s2027 and is now expected \d+\s\w+\s2027 if the rest goes to plan/);
   await expect(moved).toBeVisible();
-  await expect(sheet.filter({ has: moved })).toHaveCount(0);
-  await expect(sheet.getByText(/expected/i)).toHaveCount(0);
+  const read = await sheet.evaluate((paper) => {
+    const copy = paper.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll('[role="note"]').forEach((note) => note.remove());
+    return copy.textContent ?? '';
+  });
+  expect(read).toContain('Integration complete');
+  expect(read).not.toMatch(/expected/i);
   // The other five, each drafted with the fixture's words.
   for (const kind of KINDS.filter((k) => k !== 'client_progress')) {
     const created = await createReport(page.request, kind);

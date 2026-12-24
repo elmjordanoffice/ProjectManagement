@@ -80,12 +80,12 @@ const KIND_NAMES: Record<ReportKind, string> = {
  * languages asked where they are not the kind's own, and waits for Deputy's words. Returns its id and
  * title. The page must be signed in as a manager, reading English.
  */
-export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audience?: 'The client' | 'The sponsor' | 'The team'; languages?: 'English' | 'Arabic' | 'Both' } = {}): Promise<{ id: string; title: string }> {
+export async function prepareOnPage(page: Page, kind: ReportKind, choice: { audience?: 'Client' | 'Sponsor' | 'Team'; languages?: 'English' | 'Arabic' | 'Both' } = {}): Promise<{ id: string; title: string }> {
   await page.goto('/report/reports');
   await page.getByRole('button', { name: /^Prepare (a report|it now|another)$/ }).first().click();
   const panel = page.getByRole('dialog', { name: 'A new report' });
   await panel.getByRole('radio', { name: new RegExp(`^${KIND_NAMES[kind]}`) }).click();
-  if (choice.audience) await panel.getByRole('radiogroup', { name: 'For whom' }).getByRole('radio', { name: choice.audience }).click();
+  if (choice.audience) await panel.getByRole('radiogroup', { name: 'For whom' }).getByRole('radio', { name: choice.audience, exact: true }).click();
   if (choice.languages) await panel.getByRole('radiogroup', { name: 'Language' }).getByRole('radio', { name: choice.languages }).click();
   await panel.getByRole('button', { name: 'Prepare the report' }).click();
   await expect(page).toHaveURL(/\/report\/reports\/[0-9a-f-]{36}$/);

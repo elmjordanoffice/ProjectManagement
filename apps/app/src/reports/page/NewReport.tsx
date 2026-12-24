@@ -72,7 +72,7 @@ export function NewReport({ today, onClose }: { today: string; onClose: () => vo
       ) : (
         <View style={{ gap: 28 }}>
           <Named title={w.kind}>
-            <Choices label={w.kind} choices={KINDS.map((id) => ({ id, words: reportKindName(locale, id), note: w.notes[id] }))} chosen={kind} onChoose={setKind} />
+            <Choices across="whole" label={w.kind} choices={KINDS.map((id) => ({ id, words: reportKindName(locale, id), note: w.notes[id] }))} chosen={kind} onChoose={setKind} />
           </Named>
           {kind === 'milestone_closure' ? (
             <PickField label={w.milestone} groups={[[{ id: WHOLE, words: w.whole }], offer.data.milestones.map((m) => ({ id: m.id, words: m.name, record: true }))]} chosen={about} onChoose={setAbout} />
