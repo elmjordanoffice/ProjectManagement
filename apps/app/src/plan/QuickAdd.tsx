@@ -10,6 +10,7 @@ import { DayRuler } from '../drawings/chain';
 import { Field, Go, Panel, PickField } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
+import { toChoose } from '../lib/toChoose';
 import { phaseOf } from '../tasks/phase';
 import { usePlanActions } from './actions';
 import { calendarOf, type PlanSnapshot } from './data';
@@ -73,7 +74,7 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
       <View style={{ gap: 20 }}>
         <Field label={q.name} value={name} onChange={setName} placeholder={q.namePlaceholder} error={tried && !name.trim() ? q.nameNeeded : null} onSubmit={() => void submit()} />
         {phases.length ? <PickField label={q.phase} groups={[phases.map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noPhase }]]} chosen={phase} onChoose={setPhase} /> : null}
-        {snapshot.people.length ? <PickField label={q.person} groups={[snapshot.people.map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noOne }]]} chosen={person} onChoose={setPerson} /> : null}
+        {snapshot.people.length ? <PickField label={q.person} groups={[toChoose(snapshot.people).map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noOne }]]} chosen={person} onChoose={setPerson} /> : null}
         <View>
           <Words as="note" weight="600" style={{ marginBottom: 6 }}>
             {q.due}

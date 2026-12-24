@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ARCHIVE_FILE_KINDS, FILE_LIFECYCLES_SET, STAGES, type SettableLifecycle, type Stage } from '@almodeer/domain';
 import { documentsPageWords, filePageWords, interpolate, isolate, isolateName, joinList, slipDay } from '@almodeer/i18n';
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh, type ArchiveFile } from '../../archive/data';
+import { Brought } from '../../drafts/Brought';
 import { Acts, Choices, DayField, Field, Go, NotSaved, Panel, PickField, useLanding, useLook, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
 import { changedDay, dayOrNone } from '../../lib/dates';
@@ -14,6 +15,7 @@ import { useProject } from '../../screens/hooks';
 import { useGoOn } from '../../state/goOn';
 import { dropped } from '../AddPanel';
 import { ROLES, StateChoice, TagsField, Ticks, useKeptFields, WordsField, type Role } from '../FileFields';
+import { tagsOf, tagWaits } from '../tags';
 import { alike, detailsOf, type FileChange, type FileDetails } from './change';
 import type { Seer } from './seers';
 import { SeerFace } from './SeerFace';
@@ -39,7 +41,7 @@ function ChangePanel<D extends object>({ title, steps, form, as, go, said, needs
   const part = form.changed;
   const before = Object.fromEntries(Object.keys(part).map((key) => [key, form.stands[key as keyof D]])) as Partial<D>;
   const to = Object.keys(part).length ? as(form.draft, part) : null;
-  const save = () => to && steps.mutate({ to, was: as(form.stands, before), version: form.version, said }, { onSuccess: onClose, onError: form.failed });
+  const save = () => to && void steps.mutateAsync({ to, was: as(form.stands, before), version: form.version, said }, { onSuccess: onClose, onError: form.failed }).then(form.done, () => undefined);
   return (
     <Panel
       open
@@ -58,6 +60,7 @@ function ChangePanel<D extends object>({ title, steps, form, as, go, said, needs
       }
     >
       <View style={{ gap: 24 }}>
+        <Brought of={form} changed={form.clashes.length > 0} />
         {children}
       </View>
     </Panel>
@@ -78,7 +81,7 @@ export function SeersPanel({ f, seers, steps, onClose }: Of & { seers: readonly 
   const before = f.sharing ?? { roles: [], parties: [] };
   const sees = [...before.roles, ...before.parties].sort();
   const names = seers.flatMap((s) => (sees.includes(s.id) ? [s.name] : []));
-  const form = useWrittenOver(f.version, { sees }, { sees: { label: w.title, said: names.length ? joinList(locale, names) : null } });
+  const form = useWrittenOver('file', `${f.id} sees`, f.version, { sees }, { sees: { label: w.title, said: names.length ? joinList(locale, names) : null } });
   const on = form.draft.sees;
   return (
     <ChangePanel title={w.title} steps={steps} form={form} as={(all) => ({ is: 'sharing', roles: all.sees.filter(isRole), parties: all.sees.filter((id) => !isRole(id)) })} go={w.save} said={w.saved} onClose={onClose}>
@@ -101,7 +104,7 @@ export function WordsPanel({ f, steps, onClose }: Of) {
   const { locale } = useLook();
   const w = filePageWords(locale).what;
   const add = documentsPageWords(locale).add;
-  const form = useWrittenOver(f.version, { description: f.description ?? '' }, { description: { label: add.lines, said: f.description } });
+  const form = useWrittenOver('file', `${f.id} words`, f.version, { description: f.description ?? '' }, { description: { label: add.lines, said: f.description } });
   // A scan and a picture are found by these words alone, so they are never left without them.
   const needed = f.textState === 'scan' || f.textState === 'image';
   return (
@@ -124,14 +127,15 @@ export function WordsPanel({ f, steps, onClose }: Of) {
 }
 
 export function TagsPanel({ f, tags, steps, onClose }: Of & { tags: { project: string[]; organisation: string[] } }) {
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const w = filePageWords(locale).what;
-  const form = useWrittenOver(f.version, { tags: f.tags }, { tags: { label: w.tags, said: f.tags.length ? joinList(locale, f.tags.map((tag) => isolate(tag))) : null } });
+  const form = useWrittenOver('file', `${f.id} tags`, f.version, { tags: f.tags, tag: '' }, { tag: { label: w.tags, said: null }, tags: { label: w.tags, said: f.tags.length ? joinList(locale, f.tags.map((tag) => isolate(tag))) : null } });
+  const waits = tagWaits(form.draft);
   return (
-    <ChangePanel title={w.tags} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: all.tags })} go={w.saveTags} said={w.savedTags} onClose={onClose}>
+    <ChangePanel title={w.tags} steps={steps} form={form} as={(all) => ({ is: 'tags', tags: tagsOf(all) })} needs={waits && m.archive.add.errors[waits]} go={w.saveTags} said={w.savedTags} onClose={onClose}>
       <View>
         {/* The same tags in another order are no change. */}
-        <TagsField form={{ of: form.draft, put: (some) => form.set({ tags: alike(some.tags, f.tags) ? f.tags : some.tags }) }} tags={tags} />
+        <TagsField form={{ of: form.draft, put: ({ tags: next, ...some }) => form.set({ ...some, ...(next ? { tags: alike(next, f.tags) ? f.tags : next } : {}) }) }} tags={tags} />
         {form.under('tags')}
       </View>
     </ChangePanel>
@@ -146,7 +150,7 @@ export function DetailsPanel({ f, steps, onClose }: Of) {
   const w = filePageWords(locale).details;
   const { description: _description, ...before } = detailsOf(f);
   // Its date stays as it was typed; what is sent is the day it says.
-  const written = useWrittenOver<Omit<FileDetails, 'description'>>(f.version, before, {
+  const written = useWrittenOver<Omit<FileDetails, 'description'>>('file', `${f.id} details`, f.version, before, {
     title: { label: page.add.name, said: f.title },
     kind: { label: page.add.what, said: page.what[before.kind] },
     datedOn: { label: w.date, said: f.datedOn && today ? slipDay({ locale, today }, f.datedOn) : f.datedOn },
@@ -198,7 +202,7 @@ export function StatePanel({ f, steps, onClose }: Of) {
   const page = documentsPageWords(locale);
   const w = filePageWords(locale).state;
   const before = (FILE_LIFECYCLES_SET as readonly string[]).includes(f.lifecycle) ? (f.lifecycle as SettableLifecycle) : null;
-  const form = useWrittenOver<{ state: SettableLifecycle | null }>(f.version, { state: before }, { state: { label: w.title, said: page.state[f.lifecycle] } });
+  const form = useWrittenOver<{ state: SettableLifecycle | null }>('file', `${f.id} state`, f.version, { state: before }, { state: { label: w.title, said: page.state[f.lifecycle] } });
   const { state } = form.draft;
   return (
     <ChangePanel
@@ -230,7 +234,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
   const tell = useTell();
   const land = useLanding();
   const refresh = useArchiveRefresh();
-  const form = useKeptFields(detailsOf(f).kind);
+  const form = useKeptFields(`${f.id} next`, detailsOf(f).kind);
   const [file, setFile] = useState<PickedFile | null>(null);
   const [refused, setRefused] = useState<{ words: string; needsWords: boolean; again: boolean } | null>(null);
   const picture = !!file && /\.(png|jpe?g|heic)$/i.test(file.name);
@@ -248,7 +252,10 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
       // Pressed again after an upload that was cut off: what was said of that one is over.
       setRefused((was) => (was?.again ? null : was));
       const r = await uploadArchiveFile(f.projectId, file!, { lifecycle: form.of.lifecycle, tags: [], roles: [], parties: [], description: said, supersedes: f.id });
-      if (r.ok) return r.id;
+      if (r.ok) {
+        form.letGo();
+        return r.id;
+      }
       setRefused({ words: m.archive.add.errors[r.error], needsWords: r.error === 'description_needed', again: r.error === 'failed' });
       // The page behind it then shows the newer version, and the way to it.
       if (r.error === 'already_replaced') await refresh();
@@ -285,6 +292,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
         <Words as="note" tone="mute">
           {w.note}
         </Words>
+        <Brought of={form} />
         {file ? (
           <Chosen name={file.name} change={page.add.change} landing="chosen" onChange={choose} />
         ) : (

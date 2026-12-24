@@ -180,7 +180,7 @@ export const scheduleAr: typeof scheduleEn = {
     saved: 'تبدأ «{name}» في {date}',
   },
   phone: { due: 'الاستحقاق', planned: 'المخطط', starts: 'البدء', ends: 'النهاية', late: 'متأخرة', toStart: 'كان مقررًا أن تبدأ', progress: 'قيد التنفيذ', doneCount: { zero: 'لا مهام مكتملة', one: 'مهمة مكتملة', two: 'مهمتان مكتملتان', few: '{count} مهام مكتملة', many: '{count} مهمة مكتملة', other: '{count} مهمة مكتملة' }, nobody: 'لا أحد بعد' },
-  sprints: { backlog: 'فتح قائمة العمل', lane: 'الدورات', out: { zero: 'كلها في دورات', one: 'مهمة خارج الدورات', two: 'مهمتان خارج الدورات', few: '{count} مهام خارج الدورات', many: '{count} مهمة خارج الدورات', other: '{count} مهمة خارج الدورات' }, said: '{name}، من {from} إلى {to}، {state}', states: { planned: 'مخططة', active: 'جارية', closed: 'مغلقة' } },
+  sprints: { backlog: 'فتح قائمة العمل', lane: 'الدورات', out: { zero: 'كلها في دورات', one: 'مهمة خارج الدورات', two: 'مهمتان خارج الدورات', few: '{count} مهام خارج الدورات', many: '{count} مهمة خارج الدورات', other: '{count} مهمة خارج الدورات' }, said: '{name}، من {from} إلى {to}، {state}', lasts: 'من {from} إلى {to}، {state}', states: { planned: 'مخططة', active: 'جارية', closed: 'مغلقة' } },
   conflict: {
     link: 'تبدأ قبل أن تسمح روابطها',
     cycle: 'تنتظر نفسها في حلقة مغلقة',

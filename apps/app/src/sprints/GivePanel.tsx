@@ -6,6 +6,7 @@ import type { SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { Choices, Go, Loading, NotLoaded, NotSaved, Panel } from '../kit/parts';
 import { Words } from '../kit/Words';
+import { toChoose } from '../lib/toChoose';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePlan } from '../plan/data';
 import { useSaid } from '../plan/said';
@@ -72,7 +73,7 @@ export function GivePanel({ items, projectId, w, onClose }: { items: readonly Pi
             {g.who}
           </Words>
           {plan.data ? (
-            <Choices label={g.who} choices={plan.data.people.map((p) => ({ id: p.id, words: p.name, note: [p.roleTitle, p.partyName].filter(Boolean).join(' · ') }))} chosen={who} onChoose={setWho} />
+            <Choices label={g.who} choices={toChoose(plan.data.people).map((p) => ({ id: p.id, words: p.name, note: [p.roleTitle, p.partyName].filter(Boolean).join(' · ') }))} chosen={who} onChoose={setWho} />
           ) : plan.isError ? (
             <NotLoaded error={plan.error} onRetry={() => void plan.refetch()} />
           ) : (

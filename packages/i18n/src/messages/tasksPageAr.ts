@@ -72,6 +72,7 @@ export const tasksPageAr: typeof tasksPageEn = {
     outside: 'خارج المراحل',
     addTo: 'إضافة مهمة إلى {name}',
     added: 'أُضيفت «{name}»',
+    notAdded: 'لم تُضف.',
     adding: 'مهمة جديدة في {name}',
     write: 'اسم المهمة',
     next: 'مفتاح Enter يضيفها، ثم تُكتب التالية',

@@ -51,17 +51,17 @@ export const portfolioEn = {
     decisions: {
       open: plural({ one: '1 open decision', other: '{count} open decisions' }),
     },
-    /** Closure (Phase 5's join): closure work, Closing's readiness items, and the closure packs sent, as counts. */
+    /** Closure (Phase 5's join): closure work, Closing's readiness items, and the closure packs given, as counts. */
     closure: {
       title: 'Closure',
       work: 'Closure work',
       workLine: '{done} of {total} done',
       packs: 'Closure packs',
-      sent: plural({ one: '1 sent', other: '{count} sent' }),
+      sent: plural({ one: '1 given', other: '{count} given' }),
       accepted: plural({ one: '1 accepted', other: '{count} accepted' }),
       returned: plural({ one: '1 returned', other: '{count} returned' }),
       waiting: plural({ one: '1 awaiting an answer', other: '{count} awaiting an answer' }),
-      noneSent: 'None sent yet',
+      noneSent: 'None given yet',
     },
     /** Benefits (Phase 5's join; section 6.6): the confirmed benefits counted by state, the Benefits page's sentence. */
     benefits: {
@@ -114,7 +114,7 @@ export const portfolioEn = {
       readyTotal: 'Readiness items',
       closureDone: 'Closure work done',
       closureTotal: 'Closure work items',
-      packsSent: 'Closure packs sent',
+      packsSent: 'Closure packs given',
       packsAnswered: 'Closure packs answered',
       packsAccepted: 'Closure packs accepted',
       benefits: 'Benefits',

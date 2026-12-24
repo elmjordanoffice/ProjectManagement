@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { BOARD_LIMITS, columnsProblems, columnsToMoveTo, type ColumnCategory } from '@almodeer/domain';
 import { corners } from '@almodeer/tokens';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
 import { Ground } from '../kit/Ground';
 import { Act, Acts, Answers, Field, Go, NotSaved, Panel, PickField, Second } from '../kit/parts';
@@ -29,7 +31,7 @@ export function ColumnsPanel({ page }: { page: Work }) {
   const client = useTRPCClient();
   const save = useSave();
   // What somebody else changes meanwhile stays, and stands under what the person wrote over it.
-  const correctionOf = useCorrections<Typed>(columns.map((c) => ({ id: c.id, version: c.version, now: { name: c.name ?? '', limit: c.limit === null ? '' : String(c.limit) } })));
+  const { of: correctionOf, done, back } = useCorrections<Typed>('boardColumns', 'all', columns.map((c) => ({ id: c.id, version: c.version, now: { name: c.name ?? '', limit: c.limit === null ? '' : String(c.limit) } })));
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const valueOf = (c: Column) => correctionOf(c.id).draft;
@@ -49,7 +51,7 @@ export function ColumnsPanel({ page }: { page: Work }) {
         }
       },
       w.columns.saved,
-      close,
+      () => (done(), close()),
       () => correctionOf(left[0]!.id).refused(),
     );
   };
@@ -78,6 +80,7 @@ export function ColumnsPanel({ page }: { page: Work }) {
       }
     >
       <View style={{ gap: 20 }}>
+        <Brought of={{ back }} changed={columns.some((c) => correctionOf(c.id).clashes.length > 0)} />
         {columns.map((c) => {
           const named = w.column(c);
           return (
@@ -144,21 +147,22 @@ function AddColumn({ page, onDone }: { page: Work; onDone: () => void }) {
   const { w, columns, projectId } = page;
   const client = useTRPCClient();
   const save = useSave();
-  const [name, setName] = useState('');
-  const [holds, setHolds] = useState<ColumnCategory>('in_progress');
+  const form = useForm('boardColumns', null, { name: '', holds: 'in_progress' as ColumnCategory, after: null as string | null });
+  const { name, holds } = form.written;
   const places = columns.slice(0, -1);
-  const [after, setAfter] = useState(places.find((c) => c.category === 'in_progress')?.id ?? places[0]?.id ?? '');
-  const add = () => name.trim() && save.run(() => client.sprints.addColumn.mutate({ projectId, after, name: name.trim(), category: holds, limit: null }), w.fill(w.columns.added, { column: w.own(name.trim()) }), onDone);
+  const after = places.find((c) => c.id === form.written.after)?.id ?? places.find((c) => c.category === 'in_progress')?.id ?? places[0]?.id ?? '';
+  const add = () => name.trim() && save.run(() => client.sprints.addColumn.mutate({ projectId, after, name: name.trim(), category: holds, limit: null }), w.fill(w.columns.added, { column: w.own(name.trim()) }), () => (form.letGo(), onDone()));
   return (
     <Ground of="quiet" role="group" aria-label={w.columns.add} style={{ borderRadius: corners.field, padding: 16, gap: 14 }}>
-      <Field label={w.columns.newName} value={name} onChange={(v) => setName(v.slice(0, BOARD_LIMITS.name))} onSubmit={add} focused />
+      <Brought of={form} />
+      <Field label={w.columns.newName} value={name} onChange={(v) => form.set({ name: v.slice(0, BOARD_LIMITS.name) })} onSubmit={add} focused />
       <View style={{ gap: 6 }}>
         <Words as="note" weight="600">
           {w.columns.holds}
         </Words>
-        <Answers snug label={w.columns.holds} answers={(['not_started', 'in_progress', 'done'] as const).map((id) => ({ id, words: w.columns.kinds[id] }))} chosen={holds} onAnswer={setHolds} />
+        <Answers snug label={w.columns.holds} answers={(['not_started', 'in_progress', 'done'] as const).map((id) => ({ id, words: w.columns.kinds[id] }))} chosen={holds} onAnswer={(next) => form.set({ holds: next })} />
       </View>
-      <PickField label={w.columns.after} groups={[places.map((c) => ({ id: c.id, words: w.column(c) }))]} chosen={after} onChoose={setAfter} />
+      <PickField label={w.columns.after} groups={[places.map((c) => ({ id: c.id, words: w.column(c) }))]} chosen={after} onChoose={(next) => form.set({ after: next })} />
       {save.why ? <NotSaved why={save.why} /> : null}
       <Acts>
         <Go waiting={save.busy} notYet={name.trim() ? null : w.columns.newName} onPress={add}>

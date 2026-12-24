@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beganAt, clashes, letGo, saved, set, tell, toSend, versionFor } from './correction';
+import { again, beganAt, clashes, letGo, saved, set, settled, tell, toSend, versionFor } from './correction';
 
 const one = { title: 'Hosting is late', response: 'Ask Rami', owner: 'layla' as string | null, rating: { likelihood: 3, impact: 4 } };
 const theirs = { ...one, response: 'Write to the client' };
@@ -53,6 +53,33 @@ describe('what a person corrects while somebody else does', () => {
     expect(versionFor(on, 2, kept)).toBe(2);
     // What somebody else writes after it still is.
     expect(versionFor(on, 3, { ...kept, response: 'Call the client' })).toBe(2);
+  });
+
+  it('waits for the record to be read again before it lets go of what was saved', () => {
+    const sent = { response: 'Ask Rami for a day' };
+    const waits = { ...set(start, sent, one), sent: { part: sent, over: 1 } };
+    expect(settled(waits, 1, one)).toBe(waits);
+    expect(settled(waits, 2, { ...one, ...sent })).toEqual(beganAt(2, { ...one, ...sent }));
+  });
+
+  it('opened once more, is told of what changed since, so both stand there and the next press has seen them', () => {
+    const mine = set(start, { response: 'Ask Rami for a day' }, one);
+    const back = again(mine, 4, theirs);
+    expect(toSend(back, theirs)).toEqual({ response: 'Ask Rami for a day' });
+    expect(clashes(back, theirs)).toEqual(['response']);
+    expect(versionFor(back, 4, theirs)).toBe(4);
+    // Saved just before the panel was closed: nothing of it comes back, whoever changed it since.
+    const gone = again({ ...mine, sent: { part: { response: 'Ask Rami for a day' }, over: 1 } }, 4, theirs);
+    expect(toSend(gone, theirs)).toEqual({});
+    expect(clashes(gone, theirs)).toEqual([]);
+  });
+
+  it('of something new goes on from what the form starts with today', () => {
+    const mine = set(beganAt(0, one), { title: 'The client is late' }, one);
+    const today = { ...one, owner: 'hana' };
+    const back = again(mine, 0, today);
+    expect(clashes(back, today)).toEqual([]);
+    expect({ ...today, ...back.mine }).toEqual({ ...today, title: 'The client is late' });
   });
 
   it('has seen what stood when a thing was first set, however late that was', () => {

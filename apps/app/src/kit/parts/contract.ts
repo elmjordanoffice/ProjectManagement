@@ -182,6 +182,8 @@ export interface ReasonProps {
   help?: string;
   /** What was saved; the field is there until something is. */
   kept: string | null;
+  /** What is being written, where whoever shows it keeps that. */
+  typed?: { written: string; write: (words: string) => void };
   onSave: (words: string) => void;
   saving?: boolean;
 }
@@ -427,6 +429,8 @@ export interface UnfoldsProps extends Pick<ViewProps, 'style' | 'role' | 'aria-l
   id?: string;
   /** In a browser, what opens is brought into sight with the name over it. */
   bring?: boolean;
+  /** What stands under it may be pressed the moment it shuts, so it shuts without a movement and that stands still. */
+  shutsAtOnce?: boolean;
   children: ReactNode;
 }
 

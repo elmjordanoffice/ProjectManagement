@@ -1,7 +1,8 @@
 /** What is typed on a paper, kept by its writer while the page is open and sent on the way out, whichever way that is. */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { isWeb } from '../ui/web';
-import { draftAt, writeDraft } from '../task/drafts';
+import type { DraftName } from '../drafts/names';
+import { draftAt, dropDraft, writeDraft } from '../drafts/store';
 import type { PlanAt, PlanWriter, Unsaved, Written } from './writer';
 
 export interface Writing {
@@ -10,19 +11,18 @@ export interface Writing {
   flush: () => Promise<boolean>;
 }
 
-const some = (unsaved: Unsaved) => Object.keys(unsaved).length > 0;
 /** Keeps what isn't saved for the next visit, which may find the connection back. */
-export const keepUnsaved = (place: string) => (unsaved: Unsaved) => writeDraft(place, unsaved, some);
+export const keepUnsaved = (place: DraftName) => (unsaved: Unsaved) => (Object.keys(unsaved).length ? writeDraft(place, unsaved) : dropDraft(place));
 
 /** `place` is where the paper's unsaved words are kept, and `may` says whether this person can write on it as it stands. */
-export function useWriting(writer: PlanWriter, given: PlanAt | null, { place, may }: { place: string; may: boolean }): Writing {
+export function useWriting(writer: PlanWriter, given: PlanAt | null, { place, may }: { place: DraftName; may: boolean }): Writing {
   const written = useSyncExternalStore(writer.subscribe, writer.now, writer.now);
   useEffect(() => {
     if (given) writer.read(given);
   }, [writer, given]);
   const ready = may && given !== null;
   useEffect(() => {
-    const unsaved = ready ? draftAt<Unsaved>(place) : undefined;
+    const unsaved = ready ? (draftAt(place) as Unsaved | undefined) : undefined;
     if (unsaved) writer.restore(unsaved);
   }, [writer, place, ready]);
   // Words still on their way are sent when the page is left, whichever way it is left.

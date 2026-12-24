@@ -22,6 +22,9 @@ export interface AskedQuestion {
   answers: QuestionAnswer[];
 }
 
+/** An answer in the person's own words, not yet sent, wherever it is asked: whose words they are is asked on the contract's own pages. */
+export const NO_WORDS: { words: string; from: 'client' | 'us' | null } = { words: '', from: null };
+
 /** A clause as the question's own quotes place it: an annex's with its annex. */
 const placed = (q: OpenQuestion, clause: string): string => {
   const title = q.quotes.find((x) => x.clause === clause)?.documentTitle;

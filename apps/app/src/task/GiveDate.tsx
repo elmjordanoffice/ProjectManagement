@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { View } from 'react-native';
+import { Brought } from '../drafts/Brought';
 import { DayRuler } from '../drawings/chain';
 import { Go, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -23,14 +24,9 @@ export function useGiveDate(owner: Owner | null) {
   const answer = useAnswer(owner);
   const { spot, goTo } = useSpots();
   const why = useWhy(owner);
-  const [on, setOn] = useState<string | null>(null);
-  const [percent, setPercent] = useState<number | null>(null);
-  const asked = owner?.id;
-  useEffect(() => {
-    setOn(null);
-    setPercent(null);
-  }, [asked]);
-  const share = percent ?? why.used?.percent ?? task.percentComplete;
+  // A day that has passed since it was chosen is no day to land on.
+  const on = why.on && why.on >= page.today ? why.on : null;
+  const share = why.percent ?? why.used?.percent ?? task.percentComplete;
   const save = () => {
     if (!on) return;
     answer.land(on, { ...why.given, percent: share === task.percentComplete ? null : share }, () => {
@@ -47,7 +43,7 @@ export function useGiveDate(owner: Owner | null) {
         </Go>
       </View>
     ),
-    body: owner ? <Give owner={owner} on={on} onDay={setOn} share={share} onShare={setPercent} why={why} spot={spot} /> : null,
+    body: owner ? <Give owner={owner} on={on} onDay={(day) => why.form.set({ on: day })} share={share} onShare={(percent) => why.form.set({ percent })} why={why} spot={spot} /> : null,
   };
 }
 
@@ -81,6 +77,9 @@ function Give({ owner, on, onDay, share, onShare, why, spot }: { owner: Owner; o
         )}
         {before ? <Words tone="mute">{` ${before}`}</Words> : null}
       </Words>
+      <View style={{ marginTop: 8 }}>
+        <Brought of={why.form} sends />
+      </View>
       <View ref={spot('day')} style={{ marginTop: 14 }}>
         <DayRuler today={today} value={on} onChange={onDay} label={g.day} last={last} calendar={calendar} notes={notes} />
       </View>

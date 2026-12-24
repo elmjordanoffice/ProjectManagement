@@ -11,6 +11,7 @@ import { httpStatus, setRequestOrg, useTRPC } from '../../src/lib/trpc';
 import { withOverPage } from '../../src/plan/overPage';
 import { Centered, Launch } from '../../src/shell/Launch';
 import { Shell } from '../../src/shell/Shell';
+import { InItsProject } from '../../src/state/InItsProject';
 import { SessionProvider } from '../../src/state/session';
 import { useTheme } from '../../src/theme/ThemeProvider';
 import { NotLoaded, Words } from '../../src/kit';
@@ -113,9 +114,7 @@ export default function SignedInLayout() {
       <InstantProvider>
         {/* The router stands round the frame: a page is left out while its code isn't here, and which page is open must not go with it. */}
         <Navigator>
-          <Shell>
-            <Slot />
-          </Shell>
+          <InItsProject page={<Slot />}>{(page) => <Shell>{page}</Shell>}</InItsProject>
         </Navigator>
       </InstantProvider>
     </SessionProvider>

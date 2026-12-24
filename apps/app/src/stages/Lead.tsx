@@ -42,7 +42,7 @@ export function LeadCheck({ item, size, ...of }: ChecksOf & { item: ReadinessIte
       </LeadFoot>
       {making.error && way && 'why' in way ? <NotSaved error={making.error} why={way.why(making.error)} /> : null}
       <Unfolds open={asking && marks.length > 0} id={id} style={{ marginTop: 16, maxWidth: 520 }}>
-        <Asked main={!way} name={name} offered={marks} onMark={onMark} opens={opens === 'ask' ? undefined : opens} />
+        <Asked main={!way} name={name} about={landing} offered={marks} onMark={onMark} opens={opens === 'ask' ? undefined : opens} />
       </Unfolds>
     </Tile>
   );

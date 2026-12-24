@@ -5,7 +5,7 @@ import { Face } from '../drawings';
 import { Act, AtEnd, Band, Col, Cols, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
 import { rolesOf } from '../people/roleLine';
 import { faceOf, mailTo, peopleOn, sideWords, type TeamMissed, type TeamRead } from './useTeam';
-import { inOrder, invitationOf, strangers, type Invitation, type Member, type Party } from './view';
+import { inOrder, invitationOf, stillOn, strangers, type Invitation, type Member, type Party } from './view';
 import { NothingPlanned, Weeks, WeeksHead } from './Weeks';
 
 export interface CrewActs {
@@ -26,13 +26,14 @@ interface CrewProps {
 /** The three columns of our side, in the parts of twelve: who, their weeks, what can be done. */
 const PARTS = [5, 5, 2].map((of) => `${(of / 12) * 100}%` as const);
 
-/** What somebody's part is, and whether they can sign in: ours to know, never a guest's, and nothing where it isn't known whether they were invited. */
+/** What somebody's part is, and whether they can sign in: ours to know, never a guest's, and nothing where it isn't known whether they were invited. Whoever was removed is said to be gone, until they are invited again. */
 export function useAbout(read: TeamRead, w: TeamPageWords) {
   const { m } = useLook();
   return (person: Member, part: string | null = null): ReactNode => {
     const roles = rolesOf(m, person);
     const sent = invitationOf(person, read.invitations);
-    const shut = person.hasAccount || read.guest || sent === undefined ? null : sent ? stateOf(sent, w) : w.noAccount;
+    const none = person.onProject ? w.noAccount : m.registerPages.notOnProject;
+    const shut = person.hasAccount || sent === undefined || (read.guest && person.onProject) ? null : sent ? stateOf(sent, w) : none;
     return <Lines of={[roles.length ? <Facts key="roles" of={roles} /> : null, part, shut]} />;
   };
 }
@@ -120,7 +121,7 @@ function Ours({ party, read, missing, w, acts }: CrewProps & { party: Party }) {
   const planned = weeks && plan && weeks.people.length ? { of: weeks, tasks: plan.tasks } : null;
   // Three columns wherever the weeks keep a shape beside a name; else they stand under it.
   const columns = layout !== 'phone' && scale < 1.4 && width >= 600;
-  const side = peopleOn(locale, w, sideWords(w, party, read.parties, read.guest), people.length);
+  const side = peopleOn(locale, w, sideWords(w, party, read.parties, read.guest), stillOn(party).length);
   const byPerson = new Map(weeks?.people.map((p) => [p.personId, p]));
   const starts = weeks?.weeks.map((x) => x.start) ?? [];
   return (
@@ -190,7 +191,7 @@ function Theirs({ party, read, w, acts }: CrewProps & { party: Party }) {
   const people = inOrder(party.people);
   return (
     <View>
-      <PartyName party={party} side={peopleOn(locale, w, sideWords(w, party, read.parties, read.guest), people.length)} beside={false} />
+      <PartyName party={party} side={peopleOn(locale, w, sideWords(w, party, read.parties, read.guest), stillOn(party).length)} beside={false} />
       {people.length ? (
         <View style={{ marginTop: 8 }}>
           <Rows label={party.name}>

@@ -32,7 +32,7 @@ function useAnswerers() {
   const everyone = useMemo<readonly (Answerer & { offered: boolean })[] | null>(
     () =>
       people.data?.parties.flatMap((party) =>
-        party.people.map(({ id, name, roleTitle, email, projectRole }) => ({ id, name, role: roleTitle ?? (projectRole ? m.projectRoles[projectRole] : null), party: party.name, me: !!email && email.toLowerCase() === me.user?.email.toLowerCase(), offered: ANSWERERS.includes(party.kind) })),
+        party.people.map(({ id, name, roleTitle, email, projectRole, onProject }) => ({ id, name, role: roleTitle ?? (projectRole ? m.projectRoles[projectRole] : null), party: party.name, me: !!email && email.toLowerCase() === me.user?.email.toLowerCase(), offered: onProject && ANSWERERS.includes(party.kind) })),
       ) ?? null,
     [people.data, m, me.user?.email],
   );

@@ -22,14 +22,14 @@ function next(opens: boolean, still: boolean): void {
  * What opens under a row or a button and shuts again, without a jump: what stands under it moves, and what is in it comes and
  * goes in its place. `open` says which; whoever holds it does nothing else.
  */
-export function Unfolds({ open, id, role, style, testID, 'aria-label': label, children }: UnfoldsProps) {
+export function Unfolds({ open, shutsAtOnce = false, id, role, style, testID, 'aria-label': label, children }: UnfoldsProps) {
   const { still } = useLook();
   const [shown, setShown] = useState(open);
   useLayoutEffect(() => {
     if (shown === open) return;
-    next(open, still);
+    if (open || !shutsAtOnce) next(open, still);
     setShown(open);
-  }, [open, shown, still]);
+  }, [open, shown, shutsAtOnce, still]);
   return shown ? (
     <View id={id} role={role} aria-label={label} style={style} testID={testID}>
       {children}

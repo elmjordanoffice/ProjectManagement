@@ -35,6 +35,8 @@ export const sprintPageEn = {
     /** A typed line that was refused. */
     again: 'Try again',
     drop: 'Leave it out',
+    /** The app was closed while it was on its way. */
+    closed: 'The app was closed before this was saved. See whether it is there before you try again.',
   },
 
   /** A review and a retrospective as records. */

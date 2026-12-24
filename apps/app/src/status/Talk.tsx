@@ -1,11 +1,11 @@
-import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { commentMeta, commentReaders, type CommentSubject, interpolate } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLanding, useLook, useTell, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
-import { useDraft } from '../task/drafts';
-import { useComments, useRefreshStatus } from './data';
+import { NOTHING_SAID, useComments, useRefreshStatus } from './data';
 
 const MAX = 2000;
 
@@ -26,21 +26,21 @@ export function Talk({ target }: { target: CommentTarget }) {
   const tell = useTell();
   const subject = { projectId: target.projectId, subjectType: target.subjectType, subjectId: target.subjectId };
   const thread = useComments(subject);
-  const [body, setBody] = useDraft(`${target.subjectId} comment`);
-  const [replyTo, setReplyTo] = useState<{ id: string; name: string } | null>(null);
+  const form = useForm('thread', target.subjectId, NOTHING_SAID);
+  const { body } = form.written;
+  const over = thread.data?.comments.find((x) => x.id === form.written.to);
+  const replyTo = over ? { id: over.id, name: over.authorName } : null;
   const box = `comment ${target.subjectId}`;
   const land = useLanding();
   /** The box is under everything that was said, so whoever answers one of them is taken to it. */
-  const answer = (to: typeof replyTo) => {
-    setReplyTo(to);
+  const answer = (to: string | null) => {
+    form.set({ to });
     land(box);
   };
   const add = useMutation({
-    mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }),
+    mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }).then(form.letGo),
     meta: { saysWhy: true },
     onSuccess: () => {
-      setBody('');
-      setReplyTo(null);
       tell(w.added);
       return refresh();
     },
@@ -62,7 +62,7 @@ export function Talk({ target }: { target: CommentTarget }) {
                   {[commentMeta(locale, x), parent ? interpolate(w.replyingTo, { name: parent.authorName }) : null].filter(Boolean).join(' · ')}
                 </Words>
                 {canWrite && !x.mine ? (
-                  <Act small onPress={() => answer({ id: x.id, name: x.authorName })} said={interpolate(w.replyLabel, { name: x.authorName })}>
+                  <Act small onPress={() => answer(x.id)} said={interpolate(w.replyLabel, { name: x.authorName })}>
                     {w.reply}
                   </Act>
                 ) : null}
@@ -75,7 +75,8 @@ export function Talk({ target }: { target: CommentTarget }) {
       )}
       {canWrite ? (
         <View style={{ gap: 12 }}>
-          <Field landing={box} label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => setBody(words.slice(0, MAX))} />
+          <Brought of={form} sends />
+          <Field landing={box} label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => form.set({ body: words.slice(0, MAX) })} />
           <Acts>
             <Second onPress={() => add.mutate()} waiting={add.isPending} notYet={body.trim() ? null : replyTo ? w.replyFirst : w.first} missing={() => land(box)}>
               {replyTo ? w.reply : w.add}

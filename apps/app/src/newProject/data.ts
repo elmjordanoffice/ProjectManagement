@@ -1,21 +1,19 @@
 /**
  * Starting a project (docs/delivery-and-agile.md section 4.2): whether the person may, what the page offers, reading the
- * contract for its details, and the requests that follow the creation. The project and its people are made in one request; each
- * invitation and each upload is then its own, so a refused file or invitation never undoes the project and is tried again alone.
+ * contract for its details, and starting it (`project.ts`).
  */
 import { useMemo } from 'react';
 import { Platform } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { orgRoleForProjectInvite } from '@almodeer/domain';
-import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
-import { API_URL } from '../lib/config';
-import { uploadDocument, type PickedFile } from '../lib/files';
-import { orgHeaders, useTRPC, useTRPCClient } from '../lib/trpc';
+import type { AppRouterOutputs } from '@almodeer/server/router';
+import type { PickedFile } from '../lib/files';
+import { sendForm } from '../lib/send';
+import { useTRPC } from '../lib/trpc';
+import { useSession } from '../state/session';
 import type { ContractClause, ContractDetails, FileRow } from './form';
+import { projectIn, type Made } from './project';
 
 export type NewProjectSetup = AppRouterOutputs['newProject']['setup'];
-type Created = AppRouterOutputs['newProject']['create'];
-type Invited = Created['people'][number] & { name: string };
 
 /** Whether the person may create a project here, for the places that offer "New project" (section 4.1). */
 export function useCreateAccess() {
@@ -51,64 +49,32 @@ export async function readContract(files: readonly FileRow<PickedFile>[], signal
     form.append('kind', kind);
   }
   try {
-    const response = await fetch(`${API_URL}/api/new-project/details`, { method: 'POST', body: form, credentials: 'include', headers: orgHeaders(), signal });
-    return response.ok ? ((await response.json()) as ReadContract) : null;
+    const { ok, body } = await sendForm<ReadContract>('/api/new-project/details', form, { signal });
+    return ok ? (body as ReadContract) : null;
   } catch {
     return null;
   }
 }
 
-/** The project that was started, and what followed it: who has an invitation, and what is still to be tried again. */
-export interface Made {
-  id: string;
-  name: string;
-  /** The person who started it manages it, so its people and its files went with it. */
-  joined: boolean;
-  invited: string[];
-  notInvited: Invited[];
-  uploaded: number;
-  notUploaded: FileRow<PickedFile>[];
-}
-
 /** Starts the project, and tries again what didn't follow it. */
 export function useStartProject() {
   const trpc = useTRPC();
-  const client = useTRPCClient();
   const qc = useQueryClient();
+  const org = useSession().org.id;
   return useMemo(() => {
-    const invites = (projectId: string, { email, role, partyId }: Invited) =>
-      client.invitations.create
-        .mutate({ email: email!, orgRole: orgRoleForProjectInvite(role, false), projectId, projectRole: role, partyId: role === 'client_rep' ? partyId : undefined })
-        .then(() => true, () => false);
-    const uploads = async (projectId: string, { file, kind }: FileRow<PickedFile>) => (await uploadDocument(projectId, file, kind, '', { read: true })).ok;
+    const { start, invite, upload } = projectIn(org);
     return {
-      /** `onExists`: the project is there, whatever comes of its invitations and files. */
-      start: async (input: AppRouterInputs['newProject']['create'], files: readonly FileRow<PickedFile>[], onExists: () => void): Promise<Made> => {
-        const { projectId, people, joined } = await client.newProject.create.mutate(input);
-        onExists();
-        const made: Made = { id: projectId, name: input.name, joined, invited: [], notInvited: [], uploaded: 0, notUploaded: [] };
-        for (const [i, person] of people.entries()) {
-          if (!person.email) continue;
-          const one = { ...person, name: input.people[i]!.name };
-          if (await invites(projectId, one)) made.invited.push(one.name);
-          else made.notInvited.push(one);
-        }
-        // Only the project's managers add its documents: someone who named another member adds none.
-        for (const file of joined ? files : []) {
-          if (await uploads(projectId, file)) made.uploaded += 1;
-          else made.notUploaded.push(file);
-        }
+      invite,
+      upload,
+      start: async (...asked: Parameters<typeof start>): Promise<Made> => {
+        const made = await start(...asked);
         await Promise.all([qc.invalidateQueries(trpc.projects.list.queryFilter()), qc.invalidateQueries(trpc.organisation.pathFilter()), qc.invalidateQueries(trpc.portfolio.pathFilter())]);
         // The new one can be opened only once the person's own projects hold it.
         await qc.refetchQueries(trpc.projects.list.queryFilter());
         return made;
       },
-      invite: async (made: Made, person: Invited): Promise<Made> =>
-        (await invites(made.id, person)) ? { ...made, invited: [...made.invited, person.name], notInvited: made.notInvited.filter((p) => p !== person) } : made,
-      upload: async (made: Made, file: FileRow<PickedFile>): Promise<Made> =>
-        (await uploads(made.id, file)) ? { ...made, uploaded: made.uploaded + 1, notUploaded: made.notUploaded.filter((f) => f !== file) } : made,
     };
-  }, [client, qc, trpc]);
+  }, [org, qc, trpc]);
 }
 
 /** How the reading of the new project's contract stands, and how many of its facts wait to be reviewed. */

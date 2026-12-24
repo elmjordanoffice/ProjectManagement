@@ -134,8 +134,8 @@ export default defineConfig({
     // The team's conversation (docs/conversation.md section 14.3) on QPP, on a database the file makes afresh, with the channel's ten
     // messages: `playwright test --project=conversation`.
     { name: 'conversation', testMatch: /\/conversation\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
-    // How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded: `playwright test --project=feel`.
-    { name: 'feel', testMatch: /\/(feel|letters)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // How the app feels in the hand (docs/architecture.md section 7), and what somebody typed, on the demo as seeded: `playwright test --project=feel`.
+    { name: 'feel', testMatch: /\/(feel|letters|typed)\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
     // Visual regression (`pnpm --filter @almodeer/e2e visual`). It seeds the database afresh before its first picture.
     // Chromium sees only the fonts the app bundles (fonts/fonts.conf) and smooths text without hinting

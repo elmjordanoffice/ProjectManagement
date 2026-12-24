@@ -95,7 +95,7 @@ it('keeps a piece whose day it isn’t told apart, so no date is made up for it'
 });
 
 it('offers whoever runs the project first, and nobody of ours who has no part in it or never reads the app', () => {
-  const person = (name: string, projectRole: string | null, hasAccount = true) => ({ id: name, name, roleTitle: null, email: null, hasAccount, projectRole });
+  const person = (name: string, projectRole: string | null, hasAccount = true) => ({ id: name, name, roleTitle: null, email: null, hasAccount, onProject: true, projectRole });
   const parties = [
     { id: 'us', name: 'Sarab', kind: 'internal', people: [person('Dana', null), person('Hana', 'co_manager'), person('Layla', 'manager'), person('Omar', 'sponsor'), person('Tariq', 'team', false), person('Yousef', 'team')] },
     { id: 'them', name: 'Qamar', kind: 'client', people: [person('Salma', 'client_rep')] },
