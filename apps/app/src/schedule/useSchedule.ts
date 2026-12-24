@@ -257,7 +257,9 @@ export function useSchedule(snapshot: PlanSnapshot) {
       if (!change) return;
       if ('bad' in change) return say.error(m.plan.errors[change.bad]);
       if ('percent' in change) return void actions.setProgress(task, { percent: change.percent });
-      if ('patch' in change) return void (await actions.updateTask(task, change.patch));
+      // What was typed stays in its cell from the press on; only the order of the work, which a loop refuses, waits for the server.
+      if ('name' in change) return void actions.rename(task, change.name);
+      if ('dates' in change) return void actions.setDates(task, change.dates);
       const result = await actions.setPredecessors(task, change.after, from.edit);
       if (!result.ok && result.message) say.error(result.message);
     },

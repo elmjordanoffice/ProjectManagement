@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { USERS, expectAccessible, heading, setLanguage, signInAs } from './helpers';
+import { USERS, expectAccessible, heading, projectButton, setLanguage, signInAs } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -294,6 +294,33 @@ test.describe('a bar on the Schedule', () => {
     await expect(page.getByText(/now starts no earlier than/)).toHaveCount(0);
   });
 
+  test('in the hand has the keyboard too: no key moves the page under it, opens a task or undoes, and Escape leaves what was chosen', async ({ page }) => {
+    const grip = await openWeeks(page);
+    const save = await held(page, 'plan.updateTask');
+    save.open();
+    const line = row(page, HANDOVER);
+    await line.hover();
+    await line.getByRole('checkbox').click();
+    const bar = page.getByText(/^1\schosen$/).first();
+    await expect(bar).toBeVisible();
+    const scroller = page.locator('[role="region"]').filter({ has: grip }).last();
+    const at = () => scroller.evaluate((el) => [el.scrollTop, el.scrollLeft]);
+    // The last rows come clear of the bar at the foot.
+    await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), await barAt(page, HYPERCARE))).toBe(true);
+    const stood = await at();
+    const was = await pull(page, grip, 7 * DAY);
+    for (const key of ['ArrowUp', 'Home', 'Enter', 'Delete', 'Control+z']) await page.keyboard.press(key);
+    expect(await at()).toEqual(stood);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(near(await barAt(page, HYPERCARE), { x: was.x + 7 * DAY })).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect.poll(async () => near(await barAt(page, HYPERCARE), was)).toBe(true);
+    await expect(bar).toBeVisible();
+    await page.mouse.up();
+    expect(save.sent).toBe(0);
+  });
+
   test('a phase that is pulled says what gives it its days', async ({ page }) => {
     await openWeeks(page);
     const grip = row(page, 'Warranty and handover').locator('[data-grip^="bar:"]');
@@ -437,6 +464,176 @@ test.describe('the way back on a phone', () => {
     await tab('Plan').click();
     await expect.poll(() => placeOf(page)).toBe(0);
   });
+});
+
+test.describe('what is closed', () => {
+  /** Notes how each thing that is on its way out stands in the page, as it is put there. */
+  const noted = (page: Page) =>
+    page.evaluate(() => {
+      const all: { inert: boolean; hidden: boolean; named: number }[] = [];
+      Object.assign(window, { left: all });
+      new MutationObserver((changes) => {
+        for (const node of changes.flatMap(({ addedNodes }) => [...addedNodes])) {
+          if (!(node instanceof HTMLElement) || !node.hasAttribute('data-leaving')) continue;
+          const named = [node, ...node.querySelectorAll<HTMLElement>('*')].filter((one) => one instanceof HTMLElement && (one.id || one.hasAttribute('role'))).length;
+          all.push({ inert: node.inert, hidden: node.getAttribute('aria-hidden') === 'true', named });
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+  const left = (page: Page) => page.evaluate(() => (window as unknown as { left: { inert: boolean; hidden: boolean; named: number }[] }).left);
+  const gone = (page: Page) => page.waitForFunction(() => !document.querySelector('[data-leaving]'), undefined, { timeout: 1500 });
+
+  /** The middle of a row that lies under `box`, where a press would meet the box. */
+  async function under(page: Page, box: Locator, rows: Locator) {
+    const over = (await box.boundingBox())!;
+    for (const row of await rows.all()) {
+      const at = await row.boundingBox();
+      if (!at) continue;
+      const [x, y] = [at.x + Math.min(at.width / 2, 200), at.y + at.height / 2];
+      if (x > over.x + 8 && x < over.x + over.width - 8 && y > over.y + 8 && y < over.y + over.height - 8) return { x, y, name: (await row.getAttribute('aria-label')) ?? (await row.innerText()) };
+    }
+    throw new Error('no row lies under it');
+  }
+
+  test('on a computer is out of reach at once, lets the next press through, and is gone in a moment', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    await expect(heading(page, 'Tasks')).toBeVisible();
+    const rows = page.getByRole('main').getByRole('row').filter({ has: page.getByRole('checkbox') }).getByRole('button');
+    await expect(rows.first()).toBeVisible();
+    await noted(page);
+    const opener = page.locator('[aria-keyshortcuts="Meta+K Control+K"]').first();
+    await opener.click();
+    const search = page.getByRole('dialog');
+    await expect(search).toBeVisible();
+    await page.waitForTimeout(500);
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+    await gone(page);
+    // Again, and this time the next press comes while it is still seen.
+    await opener.click();
+    await page.waitForTimeout(500);
+    const row = await under(page, search, rows);
+    await page.keyboard.press('Escape');
+    await page.mouse.click(row.x, row.y);
+    await expect(page.getByRole('dialog').or(page.getByRole('complementary'))).toContainText(row.name.split('\n')[0]!);
+    await gone(page);
+    const all = await left(page);
+    expect(all.length).toBeGreaterThan(1);
+    expect(all.filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
+  });
+
+  test('leaves the foot of the list as it came', async ({ page }) => {
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    const open = page.getByRole('main').locator('[role="checkbox"][aria-checked="false"]').last();
+    await expect(open).toBeVisible();
+    const task = page.getByRole('main').getByRole('checkbox', { name: (await open.getAttribute('aria-label'))!, exact: true });
+    await noted(page);
+    const bar = page.getByRole('region', { name: 'Tasks', exact: true });
+    await task.click();
+    await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await page.waitForTimeout(500);
+    await bar.getByRole('button', { name: 'Close this line' }).click();
+    await expect(bar).toHaveCount(0);
+    await gone(page);
+    const all = await left(page);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
+    // It comes again with the next thing that is said.
+    await task.click();
+    await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await expect(task).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
+    test('by the way back, lets the next touch through while the sheet is still leaving', async ({ page }) => {
+      await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+      const rows = page.getByRole('main').getByRole('listitem').getByRole('button');
+      await expect(rows.first()).toBeVisible();
+      await noted(page);
+      await rows.first().tap();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet).toBeVisible();
+      await page.waitForTimeout(600);
+      const row = await under(page, sheet, rows);
+      await page.evaluate(() => history.back());
+      await expect(sheet).toHaveCount(0);
+      await page.touchscreen.tap(row.x, row.y);
+      await expect(sheet).toContainText(row.name.split('\n')[0]!);
+      await gone(page);
+      expect((await left(page)).filter(({ inert, hidden, named }) => !inert || !hidden || named > 0)).toEqual([]);
+    });
+  });
+});
+
+test.describe('Enter and Space', () => {
+  test('press a menu’s row, a checkbox and a radio, in the new pages and in the older ones', async ({ page }) => {
+    const broke: string[] = [];
+    page.on('pageerror', (error) => broke.push(error.message));
+    await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+    const open = page.getByRole('main').locator('[role="checkbox"][aria-checked="false"]').last();
+    await expect(open).toBeVisible();
+    const task = page.getByRole('main').getByRole('checkbox', { name: (await open.getAttribute('aria-label'))!, exact: true });
+    await task.focus();
+    await page.keyboard.press('Enter');
+    await expect(task).toHaveAttribute('aria-checked', 'true');
+    await task.focus();
+    await page.keyboard.press('Space');
+    await expect(task).toHaveAttribute('aria-checked', 'false');
+    for (const key of ['Enter', 'Space']) {
+      await projectButton(page, 'Qamar patient portal').focus();
+      await page.keyboard.press(key);
+      const row = page.getByRole('menuitem', { name: 'New project' });
+      await expect(row).toBeVisible();
+      await row.focus();
+      await page.keyboard.press(key);
+      const sheet = page.getByRole('dialog', { name: 'New project' });
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+    }
+    await page.goto('/plan/team');
+    await page.getByRole('button', { name: 'Invite someone' }).focus();
+    await page.keyboard.press('Enter');
+    const roles = page.getByRole('dialog').getByRole('radio');
+    for (const [key, name] of [['Enter', /^Client representative/], ['Space', /^Observer/]] as const) {
+      await roles.filter({ hasText: name }).focus();
+      await page.keyboard.press(key);
+      await expect(roles.filter({ hasText: name })).toHaveAttribute('aria-checked', 'true');
+    }
+    expect(broke).toEqual([]);
+  });
+});
+
+test.describe('the menu of projects', () => {
+  for (const [where, viewport] of [['on a phone', { width: 390, height: 664 }], ['on a computer', { width: 1280, height: 800 }]] as const)
+    test(`${where} has every row in its place from its first frame, with a server that is far away`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.route(/\/trpc\//, async (route) => {
+        await new Promise((then) => setTimeout(then, 300));
+        await route.continue().catch(() => undefined);
+      });
+      await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+      await expect(page.getByRole('main').getByRole('checkbox').first()).toBeVisible();
+      await page.waitForTimeout(3000);
+      // Where each row stands in the menu, however far the menu itself has come, as often as that changes.
+      await page.evaluate(() => {
+        const all: string[] = [];
+        Object.assign(window, { rows: all });
+        const look = () => {
+          const menu = document.querySelector<HTMLElement>('[role="menu"]:not([data-leaving] *)');
+          const topOf = (row: HTMLElement | null): number => (row && row !== menu && menu?.contains(row) ? row.offsetTop + topOf(row.offsetParent as HTMLElement | null) : 0);
+          const now = [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].map((row) => `${row.innerText.split('\n')[0]} ${topOf(row)}`).join(', ');
+          if (now && all.at(-1) !== now) all.push(now);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await projectButton(page, 'Qamar patient portal').click();
+      await expect(page.getByRole('menuitem', { name: 'New project' })).toBeVisible();
+      await page.waitForTimeout(1500);
+      expect(await page.evaluate(() => (window as unknown as { rows: string[] }).rows)).toHaveLength(1);
+    });
 });
 
 test.describe('the first thing to do on a phone', () => {
@@ -737,6 +934,39 @@ test.describe('a page that is there before it is asked for', () => {
     await page.waitForTimeout(300);
     expect([code.length, answers.length]).toEqual([1, 1]);
     expect(await page.evaluate(() => (window as unknown as { blank: number }).blank)).toBe(0);
+  });
+
+  test('is never blank as it opens, whichever of Plan’s pages it is, with a server that is far away', async ({ page }) => {
+    await page.route(/\/trpc\//, async (route) => {
+      await new Promise((then) => setTimeout(then, 150));
+      await route.continue().catch(() => undefined);
+    });
+    const blank: Record<string, number> = {};
+    for (const href of ['/plan/budget', '/plan/stakeholders', '/plan/plans', '/plan/documents', '/plan/risks', '/plan/what-if']) {
+      await signInAs(page, USERS.layla.email, '/plan');
+      const row = page.locator(`#main a[href="${href}"]`).first();
+      await expect(row).toBeVisible();
+      await row.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1500);
+      await row.hover();
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => {
+        const w = window as unknown as { blank: number };
+        w.blank = 0;
+        const look = () => {
+          if (!document.getElementById('main')?.innerText.trim()) w.blank += 1;
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await row.click();
+      await expect(page).toHaveURL(new RegExp(`${href}$`));
+      await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+      await page.waitForTimeout(300);
+      const seen = await page.evaluate(() => (window as unknown as { blank: number }).blank);
+      if (seen > 0) blank[href] = seen;
+    }
+    expect(blank).toEqual({});
   });
 
   test('is on its way at once where its code is slow: its link is the one you are on, then what is coming has its shape over the page before, and Back takes that away', async ({ page }) => {

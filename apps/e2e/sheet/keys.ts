@@ -5,6 +5,8 @@
  *   node sheet/keys.ts                 every check
  *   node sheet/keys.ts space           those whose name holds the word
  *   node sheet/keys.ts first           the first action of every page of tiles
+ *   node sheet/keys.ts pressed         Enter and Space on what each story has to press
+ *   node sheet/keys.ts pressed p2-     the same, in the stories whose name holds the word
  *
  * What a press takes away must leave the keyboard on what took its place, Space must do what Enter does wherever a
  * button, a choice or a menu's row is pressed, and what changes must be told. The run fails where any of it is not so.
@@ -12,7 +14,7 @@
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
-import { openStory, steady } from './picture.ts';
+import { openStory, steady, storyNames } from './picture.ts';
 
 type Lang = View['lang'];
 interface Check {
@@ -270,29 +272,127 @@ const checks: Check[] = [
   },
 ];
 
+/**
+ * What is pressed and is no button or link of the browser's own. The browser makes a click of a key on those two; on these the
+ * app hears the key itself, Enter in one way and Space in another.
+ */
+const PRESSED = ['menuitem', 'menuitemradio', 'menuitemcheckbox', 'radio', 'checkbox', 'switch', 'tab', 'option'];
+
+/** The first of each kind that the keyboard can stand on, one that isn't chosen yet where there is one; `null` finds out which kinds there are. */
+const stand = (page: Page, kind: string | null) =>
+  page.evaluate(
+    ({ kind, roles }) => {
+      const free = [...document.querySelectorAll<HTMLElement>('[role][tabindex], a[role]')].filter((el) => roles.includes(el.getAttribute('role')!) && el.getAttribute('aria-disabled') !== 'true' && !el.closest('[inert]') && el.getClientRects().length > 0);
+      const called = (el: HTMLElement) => `${el.getAttribute('role')}${el.tagName === 'A' ? ' that is a link' : ''}`;
+      if (kind === null) return [...new Set(free.map(called))];
+      const own = free.filter((el) => called(el) === kind);
+      const one = own.find((el) => (el.getAttribute('aria-checked') ?? el.getAttribute('aria-selected')) === 'false') ?? own[0];
+      one?.focus();
+      return one && document.activeElement === one ? [kind] : [];
+    },
+    { kind, roles: PRESSED },
+  );
+
+/** All that a press can change: what is there, what is chosen or open, where the keyboard is, and where it led. */
+const seen = (page: Page) =>
+  page.evaluate(() => {
+    const says = (el: Element) => ['role', 'aria-label', 'aria-checked', 'aria-selected', 'aria-expanded', 'aria-pressed', 'aria-current'].map((name) => el.getAttribute(name) ?? '').join(' ');
+    const there = [...document.querySelectorAll('[role]')].filter((el) => !el.closest('[data-leaving]'));
+    return [document.documentElement.dataset.went ?? '', document.activeElement ? says(document.activeElement) : '', document.body.innerText, ...there.map(says)].join('\n');
+  });
+
+/** Enter and Space on one of each kind in a story, each on a page nothing was done to yet: they do the same, and neither breaks. */
+async function pressedIn(open: () => Promise<Page>, does: Set<string>, holds: Set<string>, wait = 400): Promise<string[]> {
+  const faults: string[] = [];
+  const broke: string[] = [];
+  const fresh = async () => {
+    const page = await open();
+    page.setDefaultTimeout(5000);
+    page.on('pageerror', (error) => broke.push(error.message));
+    return page;
+  };
+  let page = await fresh();
+  try {
+    for (const kind of await stand(page, null)) {
+      const after: string[] = [];
+      for (const key of ['Enter', 'Space']) {
+        if (!(await stand(page, kind)).length) continue;
+        holds.add(kind);
+        const before = await seen(page);
+        await page.keyboard.press(key);
+        await page.waitForTimeout(wait);
+        const now = await seen(page);
+        after.push(now);
+        if (now !== before) does.add(`${key} on a ${kind}`);
+        if (broke.length) faults.push(`${key} on a ${kind}: ${broke[0]}`);
+        // Where the press led nowhere, the page is as it was.
+        if (now === before && !broke.length) continue;
+        broke.length = 0;
+        await page.close();
+        page = await fresh();
+      }
+      if (after.length === 2 && after[0] !== after[1] && !faults.length) faults.push(`Enter and Space on a ${kind} do two things`);
+    }
+  } finally {
+    await page.close();
+  }
+  return faults;
+}
+
+/** So many pages at once. */
+const AT_ONCE = 4;
+
 async function main() {
   const asked = process.argv.slice(2);
   const sheet = await buildSheet();
   const browser: Browser = await chromium.launch(steady);
-  const faults: string[] = [];
   let count = 0;
+  let failed = 0;
+  /** One check, with all that is wrong in it. */
+  const done = (wrong: string[]) => {
+    count += 1;
+    if (wrong.length) failed += 1;
+    for (const fault of wrong) console.log(fault);
+  };
   try {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word)))) {
       for (const lang of ['en', 'ar'] as const) {
-        count += 1;
         const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false });
         page.setDefaultTimeout(5000);
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
-        if (wrong) faults.push(`${check.name} (${lang}): ${wrong}`);
+        done(wrong ? [`${check.name} (${lang}): ${wrong}`] : []);
         await page.close();
       }
+    }
+    if (!asked.length || asked[0] === 'pressed') {
+      const names = (await storyNames(browser, sheet)).filter((name) => asked.slice(1).every((word) => name.includes(word)));
+      const does = new Set<string>();
+      const holds = new Set<string>();
+      const slow: string[] = [];
+      const all = names.flatMap((story) => [1440, 390].map((width) => ({ story, width })));
+      const next = async () => {
+        for (let one = all.shift(); one; one = all.shift()) {
+          const { story, width } = one;
+          const open = () => openStory(browser, sheet, { story, lang: 'en', look: 'light', text: 100, width, height: HEIGHT, still: true, sharp: false });
+          const press = (wait?: number) => pressedIn(open, does, holds, wait).catch((error: Error) => [error.message.split('\n')[0]!]);
+          // On a busy machine one of the two can be slow to show, so what is wrong is tried once more with more time.
+          const first = await press();
+          const wrong = first.length ? await press(2500) : [];
+          if (first.length && !wrong.length) slow.push(`${story} at ${width}: ${first[0]}`);
+          done(wrong.map((words) => `pressed: ${story} at ${width}: ${words}`));
+        }
+      };
+      await Promise.all(Array.from({ length: AT_ONCE }, next));
+      // Said on its own, so that a page that is slow to answer a key is seen.
+      if (slow.length) console.log(`${slow.length} of ${names.length * 2} needed a second try with more time:\n${slow.map((one) => `  ${one}`).join('\n')}`);
+      // In many stories a press leads nowhere, so for each kind there has to be one where it is seen to do something.
+      if (asked.length < 2) for (const kind of holds) for (const key of ['Enter', 'Space']) done(does.has(`${key} on a ${kind}`) ? [] : [`pressed: ${key} on a ${kind} does nothing in any story`]);
     }
   } finally {
     await browser.close();
   }
-  for (const fault of faults) console.log(fault);
-  console.log(faults.length ? `${faults.length} of ${count} checks by keyboard fail.` : `All ${count} checks by keyboard pass.`);
-  if (faults.length || count === 0) process.exitCode = 1;
+  console.log(failed ? `${failed} of ${count} checks by keyboard fail.` : `All ${count} checks by keyboard pass.`);
+  if (failed || count === 0) process.exitCode = 1;
 }
 
 await main();

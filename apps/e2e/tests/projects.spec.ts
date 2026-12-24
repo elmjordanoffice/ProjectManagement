@@ -2,7 +2,7 @@ import { ar, en, newProjectPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
-import { undoBeside } from './plan-pages';
+import { told, undoBeside } from './plan-pages';
 import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
 
 /**
@@ -385,14 +385,14 @@ test('F5: Layla adds the contract’s confirmed milestones to the Schedule, take
   await expect(rows.nth(0)).toContainText('29 April 2027 · Clause 3.2');
   await expect(rows.nth(2)).toContainText('Rollout complete');
   await sheet.getByRole('button', { name: 'Add 3 milestones' }).click();
-  await expect(page.getByText('3 milestones added.')).toBeVisible();
+  await expect(told(page, '3 milestones added.')).toBeVisible();
   await expect(page.getByText('Rollout complete').first()).toBeVisible();
   // The Undo beside it takes the three back out as one change.
   await undoBeside(page, '3 milestones added.').click();
-  await expect(page.getByText('The milestones were taken out again.')).toBeVisible();
+  await expect(told(page, 'The milestones were taken out again.')).toBeVisible();
   await offer.click();
   await page.getByRole('dialog', { name: 'Add the contract’s milestones' }).getByRole('button', { name: 'Add 3 milestones' }).click();
-  await expect(page.getByText('3 milestones added.')).toBeVisible();
+  await expect(told(page, '3 milestones added.')).toBeVisible();
   await expect(offer).toHaveCount(0);
   await page.context().close();
 });

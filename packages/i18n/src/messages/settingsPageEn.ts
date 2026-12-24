@@ -14,6 +14,8 @@ export const settingsPageEn = {
   },
   language: 'Language',
   appearance: { title: 'Appearance', system: 'As the device', light: 'Light', dark: 'Dark' },
+  /** In the apps for iPhone and Android alone. */
+  phone: { title: 'On your phone', vibration: 'Vibration', vibrationIs: 'A light tap when you move a date, approve something or reach a milestone.' },
   keyboard: { title: 'Keyboard', search: 'Search, or ask', deputy: 'Open Deputy', fold: 'Fold the sidebar', undo: 'Undo', every: 'Every shortcut' },
   about: { title: 'About', is: 'The project manager’s deputy. It reads the contract, keeps the plan honest and prepares what you approve.', deputy: 'What Deputy does, and never does' },
   details: {

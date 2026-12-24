@@ -14,6 +14,7 @@ import { edge } from '../edge';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { closing, MenuRow, MenuRule } from '../MenuRow';
+import { Unfolds } from '../parts/Unfolds';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import type { ProjectChoice, ProjectMenuProps } from './contract';
@@ -99,7 +100,11 @@ export function ProjectMenu({ open, projects, onProject, organisations, onOrgani
               {formatNumber(locale, finished.length)}
             </Words>
           </Target>
-          {past ? finished.map((project) => <ProjectRow key={project.id} project={project} open={project.id === open} calendar={null} width={width} to={choose(project.id)} />) : null}
+          <Unfolds open={past}>
+            {finished.map((project) => (
+              <ProjectRow key={project.id} project={project} open={project.id === open} calendar={null} width={width} to={choose(project.id)} />
+            ))}
+          </Unfolds>
         </>
       ) : null}
       {organisations.length ? (

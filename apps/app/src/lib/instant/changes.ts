@@ -7,6 +7,7 @@
  * only the newest goes, so ten quick ones are at most two requests. Everything is read again once, after the last has landed.
  */
 import { OwnChanges } from '../../plan/versions';
+import { goesAgain } from '../felt';
 import type { AnyKind, Drawn, DrawnPath, Kind, Made, Outcome, Pending, Seen } from './types';
 
 /** What the list needs of the app round it. */
@@ -18,6 +19,8 @@ export interface Around {
   fresh: (kind: AnyKind, input: object) => Promise<Seen | null>;
   /** Whether the server refused because the record has changed since. */
   changed: (error: unknown) => boolean;
+  /** Told when somebody else's change to the same thing stands in the way of one. */
+  lost: () => void;
   /** Asks again for all that these kinds change. */
   reread: (kinds: ReadonlySet<AnyKind>) => Promise<unknown>;
 }
@@ -73,13 +76,16 @@ export class Changes {
     const before = answer && this.draw(kind.home, answer);
     const after = before && kind.draw(before, input);
     const back = before && kind.back(before, input);
+    // Begun on an older answer than the one on screen, it isn't sure what it replaces: refused, it is never sent again over a change it hasn't seen.
+    const seen = before && kind.see(before, input);
+    const older = !!seen && this.own.rebase(kind.record(input), saw) < seen.version;
     const one: Pending = {
       id: this.next++,
       kind,
       record: kind.record(input),
       input,
       saw,
-      was: was === undefined ? before && kind.see(before, input)?.set : was,
+      was: was === undefined && !older ? seen?.set : was,
       at: Date.now(),
       standing: 'queued',
       reached: null,
@@ -98,7 +104,7 @@ export class Changes {
     this.set(one.id, { standing: 'sending' });
     try {
       const from = this.own.rebase(one.record, one.saw);
-      const out = (await kind.send(this.around.client, one.input, from)) as O;
+      const out = (await kind.send(this.around.client, one.input, from, again ? undefined : goesAgain)) as O;
       const reached = kind.reached(out);
       this.own.record(one.record, reached);
       this.set(one.id, { standing: 'saved', reached });
@@ -109,6 +115,7 @@ export class Changes {
         // Somebody changed the record. While what this press sets still reads as it did, only something beside it changed: it goes once more.
         const now = await this.around.fresh(kind, one.input);
         if (now && same(now.set, one.was)) return this.send({ ...one, saw: now.version }, true);
+        this.around.lost();
       }
       this.put(this.list.filter((p) => p.id !== one.id));
       this.settle(kind);

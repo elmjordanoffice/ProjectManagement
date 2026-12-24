@@ -22,6 +22,7 @@ import { PictureChoices } from './PictureChoices';
 import { Lock } from './Lock';
 import { Held, Section, Sections } from './Section';
 import { useKeeping } from './useKeeping';
+import { Vibration } from './Vibration';
 
 /** A person's own settings, kept with their account: they follow them to every device. */
 export function Yours() {
@@ -31,6 +32,7 @@ export function Yours() {
       <You />
       <Language />
       <Appearance />
+      {isWeb ? null : <Vibration />}
       {isWeb && !touch && layout !== 'phone' ? <Keyboard /> : null}
       <About />
     </Sections>

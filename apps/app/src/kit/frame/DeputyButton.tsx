@@ -23,6 +23,11 @@ export const DEPUTY_KEYS = 'Meta+J Control+J';
 const EDGE = 1.5;
 const EDGE_RADIUS = 22;
 
+/** The dot of a round one stands with its middle on the circle's own edge, up at the line's end, in a thin ring of the glass. */
+const DOT = 10;
+const RING = 2;
+const onEdge = (size: number) => (size / 2) * (1 - Math.SQRT1_2) - DOT / 2;
+
 /** The brand's own edge, which Deputy's row alone has: the glow behind, from yellow at the line's start to red at its end, and the ground laid over all but its rim. */
 function Edge() {
   const { appearance, c, firm, rtl } = useLook();
@@ -103,7 +108,7 @@ export function DeputyButton({ form, waiting, opened, onOpen }: { form: 'row' | 
       ) : (
         button
       )}
-      {waiting ? <View pointerEvents="none" style={{ position: 'absolute', top: form === 'dock' ? 1 : 2, end: form === 'dock' ? 3 : 2, width: 10, height: 10, borderRadius: 5, backgroundColor: c.ink, boxShadow: `0px 0px 0px 2.5px ${c.raised}` }} /> : null}
+      {waiting ? <View pointerEvents="none" style={{ position: 'absolute', top: onEdge(size), end: onEdge(size), width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: c.ink, boxShadow: `0px 0px 0px ${RING}px ${c.glassPlain}` }} /> : null}
     </View>
   );
 }

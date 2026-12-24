@@ -2,7 +2,7 @@ import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Face } from '../drawings/marks';
 import { heardAs } from '../kit/Heard';
-import { Done, useTell } from '../kit/parts';
+import { Done, Unfolds, useTell } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Warning } from '../kit/parts/Warning';
 import { useLook } from '../kit/look';
@@ -39,21 +39,10 @@ export function Fold({ id, title, note, first = false, children }: { id: FoldId;
   const { c, scale } = useLook();
   const page = useTaskPage();
   const open = page.open.has(id);
-  const body = useRef<ComponentRef<typeof View>>(null);
-  const stood = useRef(open);
-  useEffect(() => {
-    const opened = open && !stood.current;
-    stood.current = open;
-    const node = body.current as unknown as HTMLElement | null;
-    if (!opened || !isWeb || !node) return;
-    // As much of it as there is room for, with its name still over it.
-    const wait = setTimeout(() => node.scrollIntoView({ block: node.offsetHeight > (node.closest('[role="dialog"], [role="complementary"]')?.clientHeight ?? 600) * 0.6 ? 'start' : 'nearest', behavior: 'auto' }), 30);
-    return () => clearTimeout(wait);
-  }, [open]);
   const large = scale >= LARGE;
   const heard = heardAs(open ? null : `${title}. ${note}`);
   return (
-    <View ref={body} style={{ marginTop: first ? 26 : 0, borderTopWidth: 1, borderColor: c.hair }}>
+    <View style={{ marginTop: first ? 26 : 0, borderTopWidth: 1, borderColor: c.hair }}>
       <View role="heading" aria-level={3}>
         <Target to={{ onPress: () => page.toggle(id) }} ring="inside" aria-expanded={open} aria-label={heard.label} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
           {({ hovered }) => (
@@ -74,7 +63,9 @@ export function Fold({ id, title, note, first = false, children }: { id: FoldId;
           )}
         </Target>
       </View>
-      {open ? <View style={{ paddingBottom: 16 }}>{children}</View> : null}
+      <Unfolds bring open={open} style={{ paddingBottom: 16 }}>
+        {children}
+      </Unfolds>
     </View>
   );
 }
@@ -109,7 +100,9 @@ export function Fact({ name, value, tone, first = false, said, open = false, onP
       ) : (
         <View style={shape}>{inside(false)}</View>
       )}
-      {open ? <View style={{ gap: 14, paddingTop: 6, paddingBottom: 18 }}>{children}</View> : null}
+      <Unfolds open={open} style={{ gap: 14, paddingTop: 6, paddingBottom: 18 }}>
+        {children}
+      </Unfolds>
     </View>
   );
 }

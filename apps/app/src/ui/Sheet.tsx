@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Animated, PanResponder, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { corner, radius, shadow, space } from '@almodeer/tokens';
+import type { Thrown } from '../kit/frame/moving';
 import { useWayBack } from '../kit/parts/wayBack';
 import { useTheme } from '../theme/ThemeProvider';
 import { SurfaceContext } from './Bits';
 import { Button, IconButton } from './Button';
 import { Press } from './Press';
 import { XIcon } from './icons';
+import { InModal, Window } from './InModal';
 import { Text } from './Text';
 import { SheetToasts } from './Toast';
 import { domProps, isWeb } from './web';
@@ -84,6 +86,7 @@ export function Sheet({
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
   const phone = t.layout === 'phone';
   const side = placement === 'end' && !phone;
   const modalWhenOnTop = useModalOnlyOnTop();
@@ -99,14 +102,16 @@ export function Sheet({
   useEffect(() => {
     if (open) setTall(false);
   }, [open]);
+  const place = useId();
+  const threw = useRef<Thrown>({ y: 0, speed: 0 });
+  const thrown = useCallback(() => threw.current, []);
   const covered = useCovered(open);
   useWayBack(open && phone, onClose);
   return (
-    <Modal
+    <Window
       ref={modalWhenOnTop}
       visible={open}
       transparent
-      animationType={t.prefs.reduceMotion ? 'fade' : phone ? 'slide' : 'fade'}
       onRequestClose={onClose}
       onDismiss={onDismiss}
       {...domProps({ 'aria-label': title, 'aria-hidden': covered || undefined })}
@@ -119,96 +124,102 @@ export function Sheet({
           padding: phone ? 0 : side ? space[3] : space[6],
         }}
       >
-        <Pressable
-          aria-hidden
-          tabIndex={-1}
-          focusable={false}
-          onPress={onClose}
-          style={{ position: 'absolute', inset: 0, backgroundColor: side ? 'transparent' : t.c.scrim }}
-        />
-        <Panel
-          phone={phone}
-          onClose={onClose}
-          medium={medium}
-          tall={tall}
-          onTall={setTall}
+        <InModal
+          how={phone ? 'sheet' : 'panel'}
+          place={place}
+          middle={phone ? undefined : { x: side ? (t.isRTL ? width / 2 : win.width - width / 2) : win.width / 2, y: win.height / 2 }}
+          dims={{ colour: side ? 'transparent' : t.c.scrim, onPress: onClose }}
+          thrown={thrown}
           style={{
             width: phone ? '100%' : width,
             maxWidth: '100%',
             maxHeight: page ? '100%' : phone ? '92%' : side ? '100%' : '86%',
             height: side || page ? '100%' : medium ? (tall ? '92%' : '60%') : undefined,
-            backgroundColor: t.c.raised,
-            borderRadius: phone ? 0 : radius.l,
-            borderTopStartRadius: page ? 0 : phone ? radius.xl : radius.l,
-            borderTopEndRadius: page ? 0 : phone ? radius.xl : radius.l,
-            paddingTop: page ? insets.top : 0,
-            ...corner,
-            boxShadow: shadow(3, t.appearance),
-            paddingBottom: phone ? insets.bottom : 0,
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3], paddingHorizontal: space[6], paddingTop: medium ? 0 : phone ? space[1] : space[6] }}>
-            <View style={{ flex: 1, gap: space[1] }}>
-              <Text variant="title2" level={2}>
-                {title}
-              </Text>
-              {description ? (
-                <Text variant="body" tone="muted">
-                  {description}
-                </Text>
-              ) : null}
-            </View>
-            <IconButton icon={XIcon} label={t.m.common.close} onPress={onClose} />
-          </View>
-          <View aria-hidden style={{ height: StyleSheet.hairlineWidth, marginTop: space[2], backgroundColor: scrolled ? t.c.line : 'transparent' }} />
-          <ScrollView
-            onScroll={(e) => {
-              const y = e.nativeEvent.contentOffset.y;
-              setScrolled(y > 0);
-              setBody((b) => (b.offset === y ? b : { ...b, offset: y }));
+          <Panel
+            phone={phone}
+            onClose={onClose}
+            medium={medium}
+            tall={tall}
+            onTall={setTall}
+            threw={threw}
+            style={{
+              flexGrow: 1,
+              flexShrink: 1,
+              backgroundColor: t.c.raised,
+              borderRadius: phone ? 0 : radius.l,
+              borderTopStartRadius: page ? 0 : phone ? radius.xl : radius.l,
+              borderTopEndRadius: page ? 0 : phone ? radius.xl : radius.l,
+              paddingTop: page ? insets.top : 0,
+              ...corner,
+              boxShadow: shadow(3, t.appearance),
+              paddingBottom: phone ? insets.bottom : 0,
             }}
-            onLayout={(e) => {
-              const shown = e.nativeEvent.layout.height;
-              setBody((b) => (b.shown === shown ? b : { ...b, shown }));
-            }}
-            onContentSizeChange={(_, content) => setBody((b) => (b.content === content ? b : { ...b, content }))}
-            scrollEventThrottle={32}
-            contentContainerStyle={{ padding: space[6], paddingTop: space[6] - space[2], gap: space[4] }}
-            keyboardShouldPersistTaps="handled"
-            role={bodyFocusable ? 'region' : undefined}
-            tabIndex={bodyFocusable ? 0 : undefined}
-            aria-label={bodyFocusable ? title : undefined}
           >
-            <SurfaceContext.Provider value="raised">{children}</SurfaceContext.Provider>
-          </ScrollView>
-          {pinned ? (
-            <View style={{ borderTopWidth: 1, borderColor: t.c.line, paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: footer ? 0 : space[3] }}>{pinned}</View>
-          ) : null}
-          {footer ? (
-            <View
-              style={{
-                flexDirection: phone ? 'column-reverse' : 'row',
-                justifyContent: 'flex-end',
-                gap: space[3],
-                paddingHorizontal: space[6],
-                paddingTop: space[3],
-                paddingBottom: space[6],
-                // Solid, so nothing of the body shows through it; the hairline above marks where the body goes on beneath it.
-                backgroundColor: t.c.raised,
-                // Wider than a phone the panel keeps its rounded bottom corners under the footer's solid ground.
-                borderBottomStartRadius: phone ? 0 : radius.l,
-                borderBottomEndRadius: phone ? 0 : radius.l,
-                borderTopWidth: StyleSheet.hairlineWidth,
-                borderTopColor: moreBelow && !pinned ? t.c.line : 'transparent',
-              }}
-            >
-              {footer}
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[3], paddingHorizontal: space[6], paddingTop: medium ? 0 : phone ? space[1] : space[6] }}>
+              <View style={{ flex: 1, gap: space[1] }}>
+                <Text variant="title2" level={2}>
+                  {title}
+                </Text>
+                {description ? (
+                  <Text variant="body" tone="muted">
+                    {description}
+                  </Text>
+                ) : null}
+              </View>
+              <IconButton icon={XIcon} label={t.m.common.close} onPress={onClose} />
             </View>
-          ) : null}
-        </Panel>
+            <View aria-hidden style={{ height: StyleSheet.hairlineWidth, marginTop: space[2], backgroundColor: scrolled ? t.c.line : 'transparent' }} />
+            <ScrollView
+              onScroll={(e) => {
+                const y = e.nativeEvent.contentOffset.y;
+                setScrolled(y > 0);
+                setBody((b) => (b.offset === y ? b : { ...b, offset: y }));
+              }}
+              onLayout={(e) => {
+                const shown = e.nativeEvent.layout.height;
+                setBody((b) => (b.shown === shown ? b : { ...b, shown }));
+              }}
+              onContentSizeChange={(_, content) => setBody((b) => (b.content === content ? b : { ...b, content }))}
+              scrollEventThrottle={32}
+              contentContainerStyle={{ padding: space[6], paddingTop: space[6] - space[2], gap: space[4] }}
+              keyboardShouldPersistTaps="handled"
+              role={bodyFocusable ? 'region' : undefined}
+              tabIndex={bodyFocusable ? 0 : undefined}
+              aria-label={bodyFocusable ? title : undefined}
+            >
+              <SurfaceContext.Provider value="raised">{children}</SurfaceContext.Provider>
+            </ScrollView>
+            {pinned ? (
+              <View style={{ borderTopWidth: 1, borderColor: t.c.line, paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: footer ? 0 : space[3] }}>{pinned}</View>
+            ) : null}
+            {footer ? (
+              <View
+                style={{
+                  flexDirection: phone ? 'column-reverse' : 'row',
+                  justifyContent: 'flex-end',
+                  gap: space[3],
+                  paddingHorizontal: space[6],
+                  paddingTop: space[3],
+                  paddingBottom: space[6],
+                  // Solid, so nothing of the body shows through it; the hairline above marks where the body goes on beneath it.
+                  backgroundColor: t.c.raised,
+                  // Wider than a phone the panel keeps its rounded bottom corners under the footer's solid ground.
+                  borderBottomStartRadius: phone ? 0 : radius.l,
+                  borderBottomEndRadius: phone ? 0 : radius.l,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: moreBelow && !pinned ? t.c.line : 'transparent',
+                }}
+              >
+                {footer}
+              </View>
+            ) : null}
+          </Panel>
+        </InModal>
         <SheetToasts open={open} />
       </View>
-    </Modal>
+    </Window>
   );
 }
 
@@ -250,6 +261,7 @@ function Panel({
   medium,
   tall,
   onTall,
+  threw,
   style,
   children,
 }: {
@@ -258,6 +270,8 @@ function Panel({
   medium: boolean;
   tall: boolean;
   onTall: (tall: boolean) => void;
+  /** How a finger that closed it let go of it. */
+  threw: RefObject<Thrown>;
   style: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
@@ -278,7 +292,10 @@ function Panel({
           if (now.medium && now.tall) {
             now.onTall(false);
             back();
-          } else now.onClose();
+          } else {
+            threw.current = { y: Math.max(0, g.dy), speed: Math.max(0, g.vy) };
+            now.onClose();
+          }
           return;
         }
         if (g.dy < -DRAG_CLOSE / 2 && now.medium && !now.tall) now.onTall(true);

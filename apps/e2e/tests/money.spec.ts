@@ -188,7 +188,7 @@ async function readRequest(page: Page, id: string): Promise<ChangePage> {
   return get();
 }
 
-/** A request's own words on its page, in the marks of a quotation. */
+/** The request itself, which its page is headed by. */
 const asked = (page: Page, words: string) => page.getByRole('heading', { level: 1, name: drawn(words), exact: true });
 /** How far it has come, in the line under it. */
 const stands = (page: Page, words: string) => page.getByRole('main').getByText(words, { exact: true });

@@ -14,6 +14,7 @@ export const settingsPageAr: typeof settingsPageEn = {
   },
   language: 'اللغة',
   appearance: { title: 'المظهر', system: 'حسب الجهاز', light: 'فاتح', dark: 'داكن' },
+  phone: { title: 'على الهاتف', vibration: 'الاهتزاز', vibrationIs: 'اهتزازة خفيفة عند نقل موعد أو اعتماد شيء أو بلوغ مَعلَم.' },
   keyboard: { title: 'لوحة المفاتيح', search: 'البحث أو السؤال', deputy: 'فتح النائب', fold: 'طيّ الشريط الجانبي', undo: 'التراجع', every: 'كل الاختصارات' },
   about: { title: 'عن التطبيق', is: 'نائب مدير المشروع. يقرأ العقد، ويُبقي الخطة صادقة، ويُعِدّ ما تعتمده.', deputy: 'ما يفعله النائب وما لا يفعله أبدًا' },
   details: {

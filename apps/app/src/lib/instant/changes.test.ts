@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { goesAgain } from '../felt';
 import { Changes, type Around } from './changes';
 import type { AnyKind, Kind } from './types';
 
@@ -12,8 +13,8 @@ interface Task {
 
 /** A pretend server that takes 20 ms to save and 10 ms to answer, and an app that keeps its last answer. */
 function world() {
-  const server = { task: { status: 'not_started', name: 'a', version: 1 } as Task, sent: 0, reads: 0, silent: false, refuses: null as string | null, unreadable: false };
-  const app = { answer: { ...server.task } };
+  const server = { task: { status: 'not_started', name: 'a', version: 1 } as Task, sent: 0, reads: 0, silent: false, refuses: null as string | null, unreadable: false, hows: [] as unknown[] };
+  const app = { answer: { ...server.task }, lost: 0 };
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
   const read = async () => {
     server.reads++;
@@ -28,8 +29,9 @@ function world() {
     home: 'plan.get',
     draw: (task: Task, input: Input) => ({ ...task, ...input }),
     see: (task: Task, input: Input) => ({ version: task.version, set: Object.fromEntries(Object.keys(input).map((key) => [key, task[key as 'name']])) }),
-    send: async (_: unknown, input: Input, version: number) => {
+    send: async (_: unknown, input: Input, version: number, how: unknown) => {
       server.sent++;
+      server.hows.push(how);
       await wait(20);
       if (server.silent) throw new Error('no answer');
       if (server.refuses) throw new Error(server.refuses);
@@ -50,6 +52,7 @@ function world() {
       return kind.see(app.answer as never, { status: '' });
     },
     changed: (error: unknown) => (error as Error).message === 'changedElsewhere',
+    lost: () => (app.lost += 1),
     reread: (kinds: ReadonlySet<AnyKind>) => Promise.all([...kinds].map(() => read())),
   } as unknown as Around;
   const changes = new Changes(around);
@@ -145,11 +148,21 @@ describe('two people', () => {
     await over();
     expect((await made.done).standing).toBe('saved');
     expect(w.shown()).toEqual({ status: 'done', name: 'theirs', version: 3 });
+    expect([w.server.hows, w.app.lost]).toEqual([[goesAgain, undefined], 0]);
   });
 
   it('when somebody changed the same thing, theirs stands and is in view', async () => {
     w.server.task = { ...w.server.task, status: 'in_progress', version: 2 };
     const made = w.press({ status: 'done' });
+    await over();
+    expect((await made.done).standing).toBe('refused');
+    expect([w.shown().status, w.server.task.status, w.server.sent, w.app.lost]).toEqual(['in_progress', 'in_progress', 1, 1]);
+  });
+
+  it('when a field was opened before somebody changed the same thing, theirs stands though it is on screen by then', async () => {
+    w.server.task = { ...w.server.task, status: 'in_progress', version: 2 };
+    w.app.answer = { ...w.server.task };
+    const made = w.changes.make(w.kind, { status: 'done' }, 1);
     await over();
     expect((await made.done).standing).toBe('refused');
     expect([w.shown().status, w.server.task.status, w.server.sent]).toEqual(['in_progress', 'in_progress', 1]);

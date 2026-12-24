@@ -1,6 +1,8 @@
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import YoursRoute from '../../../app/app/(app)/settings/index';
 import ProjectRoute from '../../../app/app/(app)/settings/project';
+import { Brief } from '@/kit';
+import { Vibration } from '@/settings/Vibration';
 import recorded from '../answers/p5-settings.json';
 import { Refused, served, type Answers } from '../served';
 import type { Stories } from '../story';
@@ -42,6 +44,8 @@ const holidays = ['2027-02-22', '2027-03-28', '2027-03-29', '2027-03-30', '2027-
 
 const stories: Stories = {
   yours: served({ at: '/settings', answers: qamar }, YoursRoute),
+  // What only the apps show, by itself.
+  'yours-phone': served({ at: '/settings', answers: qamar }, () => <Brief top={<Vibration />} />),
   project: page(),
   holidays: page({ 'plan.get': { ...plan, calendar: { ...plan.calendar, holidays } } }),
   agreed: page({ 'projects.get': { ...project, finishesOn: '2027-09-14', agreedFinish: { decisionId: 'd1', agreedOn: '2027-03-08', contract: { on: '2027-08-31', source: 'Clause 4.4' } } }, 'plan.get': { ...plan, tasks: plan.tasks.map((t) => (t.deadline === project.finishesOn ? { ...t, deadline: '2027-09-14' } : t)) } }),

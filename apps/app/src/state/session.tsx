@@ -3,6 +3,7 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { heldProjects, type OrgRole, type ProjectRole } from '@almodeer/domain';
 import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
+import { allowVibration } from '../kit/vibrate';
 import { signOutOnServer } from '../lib/auth';
 import { local } from '../lib/local';
 import { actIn, clearLocalData } from '../lib/query';
@@ -95,6 +96,8 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
     setActingFor(id);
     setChosenOrg(id);
   }, []);
+
+  useEffect(() => allowVibration(me.user.vibration), [me.user.vibration]);
 
   const savePrefs = useMutation(trpc.me.updatePreferences.mutationOptions());
   const synced = useRef(false);

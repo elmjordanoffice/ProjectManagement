@@ -571,6 +571,57 @@ test('a cell of the table never saves over a teammate’s change made while it w
   }
 });
 
+test('what is typed in the table stands in its cell from the press on, takes along what follows, and goes back with the reason when it is refused', async ({ page }) => {
+  await asTable(page);
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  const original = await taskNamed(page.request, UX);
+  const finish = cell(page, UX, 'Finish');
+  const [length, was, ended] = [cell(page, UX, 'Length'), days(original.duration), await finish.innerText()];
+  const { opened, open } = gate();
+  let refuse = false;
+  await page.route(
+    (url) => url.pathname.startsWith('/trpc/') && url.pathname.includes('plan.updateTask'),
+    async (route: Route) => {
+      if (refuse) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify([{ error: { json: { message: 'notAllowed', code: -32003, data: { code: 'FORBIDDEN', httpStatus: 403, path: 'plan.updateTask' } } } }]) });
+      await opened;
+      await route.continue();
+    },
+  );
+  try {
+    // Nothing has reached the server yet, and the length, the day it ends on and the name are what was typed.
+    await (await editCell(page, UX, 'Length')).fill(String(original.duration + 3));
+    await page.keyboard.press('Enter');
+    await expect(length).toHaveText(days(original.duration + 3));
+    await expect(finish).not.toHaveText(ended);
+    await page.keyboard.press('F2');
+    await expect(page.locator(':focus')).toHaveValue(UX);
+    await page.locator(':focus').fill('Prototype the patients can try');
+    await page.keyboard.press('Enter');
+    await expect(row(page, 'Prototype the patients can try')).toBeVisible();
+    expect(await taskNamed(page.request, UX)).toMatchObject({ duration: original.duration });
+    open();
+    await expect.poll(async () => (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((x) => x.id === original.id)).toMatchObject({ name: 'Prototype the patients can try', duration: original.duration + 3 });
+    // One change each for the keys that take it back.
+    await page.keyboard.press('Control+z');
+    await expect(row(page, UX)).toBeVisible();
+    await page.keyboard.press('Control+z');
+    await expect(length).toHaveText(was);
+    await expect(finish).toHaveText(ended);
+    await expect.poll(async () => (await taskNamed(page.request, UX)).duration).toBe(original.duration);
+
+    refuse = true;
+    await (await editCell(page, UX, 'Length')).fill(String(original.duration + 5));
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+    await expect(length).toHaveText(was);
+  } finally {
+    refuse = false;
+    open();
+    const task = (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks.find((x) => x.id === original.id)!;
+    await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, name: UX, duration: original.duration }, 'mutation');
+  }
+});
+
 test('After refuses a row number that moved while it was open, rather than link the wrong task', async ({ page }) => {
   await asTable(page);
   await signInAs(page, USERS.layla.email, '/plan/schedule');

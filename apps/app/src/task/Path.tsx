@@ -208,6 +208,12 @@ function Way({ data }: { data: ForTask }) {
   ];
 
   const record = d?.actions.record ? <Act onPress={() => go({ at: 'record' })}>{p.record}</Act> : null;
+  const ask = w.fill(p.ask, { party: w.record(party) });
+  const asking = (
+    <Words as="note" tone="mute">
+      {w.fill(p.askNote, { party: w.record(party) })}
+    </Words>
+  );
   const deliver = !d ? <Act onPress={() => go({ at: 'deliver' })}>{w.more.deliver}</Act> : null;
   const failed = share.error ?? remove.error;
   const open = d?.request;
@@ -249,23 +255,34 @@ function Way({ data }: { data: ForTask }) {
               <Go onPress={() => go({ at: 'deliver' })}>{w.more.deliver}</Go>
             </Acts>
           )
+        ) : d.actions.countAsAccepted ? (
+          // The review has ended in silence, so what that silence counts as comes first. A client who was never asked still can be.
+          <View style={{ gap: 14 }}>
+            <Acts>
+              <Go onPress={() => go({ at: 'count' })}>{p.count}</Go>
+              {record}
+            </Acts>
+            {d.actions.share ? (
+              <View style={{ gap: 6 }}>
+                <Acts>
+                  <Act onPress={() => share.mutate()} waiting={share.isPending}>
+                    {ask}
+                  </Act>
+                </Acts>
+                {asking}
+              </View>
+            ) : null}
+          </View>
         ) : d.actions.share ? (
           <View style={{ gap: 6 }}>
             <Acts>
               <Go onPress={() => share.mutate()} waiting={share.isPending}>
-                {w.fill(p.ask, { party: w.record(party) })}
+                {ask}
               </Go>
               {record}
             </Acts>
-            <Words as="note" tone="mute">
-              {w.fill(p.askNote, { party: w.record(party) })}
-            </Words>
+            {asking}
           </View>
-        ) : d.actions.countAsAccepted ? (
-          <Acts>
-            <Go onPress={() => go({ at: 'count' })}>{p.count}</Go>
-            {record}
-          </Acts>
         ) : d.actions.deliverAgain ? (
           <Acts>
             <Go onPress={() => go({ at: 'again' })}>{p.again}</Go>

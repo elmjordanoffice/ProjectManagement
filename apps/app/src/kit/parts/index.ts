@@ -25,4 +25,5 @@ export { ChangedMeanwhile, Loading, NoConnection, Nothing, NotLoaded, NotSaved, 
 export { useTell } from './tell';
 export { Drop, Either, FootBar, Tool } from './Tools';
 export { Toggle } from './Toggle';
+export { Unfolds, useGrows } from './Unfolds';
 export { useWhole, WholeWay } from './Whole';

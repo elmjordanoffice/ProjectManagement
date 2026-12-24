@@ -1,7 +1,6 @@
 /** The table's cells: what each holds while it is changed, and the change that comes of it. Apart from the screen, so that it can be tested. */
 import type { Locale } from '@almodeer/i18n';
 import type { Calendar } from '@almodeer/schedule';
-import type { TaskPatch } from '../plan/actions';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { day, durationToFinish, parseDay, parseDuration, parsePercent } from '../plan/format';
 import { recordedProgress } from '../plan/recorded';
@@ -38,7 +37,7 @@ export function textOf(task: PlanTask, cell: Cell, locale: Locale): string {
   }
 }
 
-export type CellChange = { patch: TaskPatch } | { percent: number } | { after: string } | { bad: 'badDate' | 'badNumber' | 'badPercent' };
+export type CellChange = { name: string } | { dates: { start: string } | { duration: number } } | { percent: number } | { after: string } | { bad: 'badDate' | 'badNumber' | 'badPercent' };
 
 /**
  * What saving a cell asks for, or null where nothing changed. `was` is the task the change is saved over: as it is now
@@ -49,22 +48,22 @@ export function changeOfCell(was: PlanTask, now: PlanTask, cell: Cell, text: str
   const value = text.trim();
   switch (cell) {
     case 'name':
-      return value && value !== was.name ? { patch: { name: value } } : null;
+      return value && value !== was.name ? { name: value } : null;
     case 'start': {
       const start = parseDay(value);
       if (!start) return { bad: 'badDate' };
-      return start === was.start ? null : { patch: { start } };
+      return start === was.start ? null : { dates: { start } };
     }
     case 'finish': {
       const finish = parseDay(value);
       const duration = finish ? durationToFinish(calendar, now.start, finish) : null;
       if (duration === null) return { bad: 'badDate' };
-      return duration === was.duration ? null : { patch: { duration } };
+      return duration === was.duration ? null : { dates: { duration } };
     }
     case 'length': {
       const duration = parseDuration(value);
       if (duration === null) return { bad: 'badNumber' };
-      return duration === was.duration ? null : { patch: { duration } };
+      return duration === was.duration ? null : { dates: { duration } };
     }
     case 'done': {
       const percent = parsePercent(value);
@@ -89,14 +88,15 @@ export function nextCell(rows: readonly PlanTask[], at: { id: string; cell: Cell
   return i < 0 ? null : (all[i + (back ? -1 : 1)] ?? null);
 }
 
-/** The widths of a table's columns: what each needs, and the room that is left shared by those that grow. Where they need more than there is, the ones that fit whole take that room, so the edge falls between two of them. */
-export function widthsOf(least: readonly number[], grows: readonly boolean[], room: number, edge: number): { widths: number[]; wide: boolean; fit: number } {
+/** The widths of a table's columns: what each needs, and the room that is left shared by those that grow. Where they need more than there is, the ones that fit whole take that room, so the edge falls between two of them. The first `pins` stay while the rest slide: where only they fit, none grows, or the rest could never be seen. */
+export function widthsOf(least: readonly number[], grows: readonly boolean[], room: number, edge: number, pins: number): { widths: number[]; wide: boolean; fit: number } {
   const all = least.reduce((sum, w) => sum + w, 0);
   const wide = all > room;
   let fit = least.length;
   if (wide) {
     let x = 0;
     fit = Math.max(1, least.findIndex((w) => (x += w) > room - edge));
+    if (fit <= pins) return { wide, fit: 0, widths: [...least] };
   }
   const spare = Math.max(0, (wide ? room - edge : room) - least.slice(0, fit).reduce((sum, w) => sum + w, 0));
   const growing = grows.filter((g, i) => g && i < fit).length;

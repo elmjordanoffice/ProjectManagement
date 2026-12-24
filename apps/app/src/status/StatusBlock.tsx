@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { flowRuleParagraph, projectStatusWord, ruleWording, sinceLine, sprintRuleParagraph, updatedLine } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
+import { Unfolds } from '../kit/parts';
 import { useTheme } from '../theme/ThemeProvider';
 import { Button, Sheet, Status, Text } from '../ui';
 import { CaretDownIcon, CaretUpIcon } from '../ui/icons';
@@ -128,7 +129,9 @@ export function StatusLine({ view }: { view: StatusView }) {
         ) : null}
         <Button label={t.m.reporting.status.howSet} variant="quiet" size="small" onPress={() => setRule(true)} />
       </View>
-      {why && hasWhy ? <WhyList view={view} /> : null}
+      <Unfolds open={why && hasWhy}>
+        <WhyList view={view} />
+      </Unfolds>
       <HowSetSheet open={rule} onClose={() => setRule(false)} view={view} />
     </View>
   );
