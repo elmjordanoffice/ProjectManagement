@@ -249,6 +249,7 @@ export const plansEn = {
     deputyOff: 'Deputy isn’t set up on this server, so only the sections that come from the contract, the plan and the team were filled.',
     noFactsTitle: 'No confirmed facts yet',
     noFactsBody: 'Plans are drafted from the facts you confirm. Review the facts from the contract first.',
+    noFactsDeputyOff: 'Plans are drafted from the facts Deputy reads in the contract, and Deputy isn’t set up on this server.',
     reviewFacts: 'Review the facts',
     hiddenTitle: 'Not approved yet',
     hiddenBody: 'You see each plan once the project manager approves it.',

@@ -237,8 +237,9 @@ export default function PlansScreen() {
         <EmptyState
           icon={ListChecksIcon}
           title={t.m.plans.noFactsTitle}
-          body={t.m.plans.noFactsBody}
-          action={{ label: t.m.plans.reviewFacts, onPress: () => router.push('/plan/documents/review') }}
+          // Only Deputy's reading brings facts to confirm, so without it there is nothing to send anyone to.
+          body={data.ai.available ? t.m.plans.noFactsBody : t.m.plans.noFactsDeputyOff}
+          action={data.ai.available ? { label: t.m.plans.reviewFacts, onPress: () => router.push('/plan/documents/review') } : undefined}
         />
       </>
     );
