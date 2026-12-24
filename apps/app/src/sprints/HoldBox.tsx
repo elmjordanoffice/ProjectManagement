@@ -149,26 +149,26 @@ export function HoldBox({ tablet, onOut, ...box }: BoxProps & { tablet: boolean;
   );
 }
 
-/** A phone's: it lies under the page's name while the backlog goes by, and opens what is in it. */
+/** A phone's: it lies under the page's name while the backlog goes by, and a press anywhere on it opens what is in it. */
 export function LyingBox({ chosen, onPress, ...box }: BoxProps & { chosen: string; onPress: () => void }) {
   const { held, room, w } = box;
   const roomOf = useWorkRoom();
   const data = useMemo(() => dataOf(box), [box]);
   const words = useMarks(box, held);
-  const said = [w.of(w.planning.inside, box.sprint), chosen, room].filter(Boolean).join(w.comma);
+  const said = [w.of(w.planning.inside, box.sprint), room, chosen].filter(Boolean).join(w.comma);
   return (
-    <Target to={{ onPress }} aria-label={said} {...domProps({ 'aria-haspopup': 'dialog' })} ring="inside" testID="planning-summary">
-      <View aria-hidden style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, paddingBottom: 6 }}>
-        {room ? (
-          <Words as="name" weight="600" balance={false}>
-            {room}
-          </Words>
-        ) : null}
-        <Words as="note" tone="mute" piece>
-          {chosen}
-        </Words>
-      </View>
+    <View testID="planning-summary">
       <View aria-hidden>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, paddingBottom: 6 }}>
+          {room ? (
+            <Words as="name" weight="600" balance={false}>
+              {room}
+            </Words>
+          ) : null}
+          <Words as="note" tone="mute" piece>
+            {chosen}
+          </Words>
+        </View>
         <Drawing
           said={said}
           draw={(space) => {
@@ -177,7 +177,8 @@ export function LyingBox({ chosen, onPress, ...box }: BoxProps & { chosen: strin
           }}
         />
       </View>
-    </Target>
+      <Target to={{ onPress }} aria-label={said} {...domProps({ 'aria-haspopup': 'dialog' })} ring="inside" style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0 }} />
+    </View>
   );
 }
 

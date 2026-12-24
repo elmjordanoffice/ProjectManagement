@@ -99,7 +99,7 @@ const stories: Stories = {
   retroStarted: retro(looked({ lists: none, counts: { helped: 0, held_back: 0, try: 0 }, lastTries: [] })),
   retroTeam: retro({ 'retrospective.get': { ...full, can: team } }),
   retroDay: retro({}, [its((w) => w.records.day)]),
-  retroAdd: retro({}, [['Add to “What helped”', 'إضافة إلى «ما ساعدنا»']]),
+  retroAdd: retro({}, [['Add a note to “What helped”', 'إضافة ملاحظة إلى «ما ساعدنا»']]),
   retroMenu: retro({ 'retrospective.get': full }, [more(full.lists.try[1]!.text)]),
   retroTask: retro({}, [more(tried.text), TASK]),
   retroLoading: retro({ 'retrospective.get': undefined }),

@@ -322,14 +322,18 @@ function FeedbackRow({ view, w, line, first }: ReviewPage & { line: ReviewView['
   ].filter((group) => group.length);
   return (
     <View role="listitem" style={{ borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingVertical: 6, gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginEnd: -8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <View style={{ flex: 1, minWidth: 0, gap: 2, paddingVertical: 6 }}>
           <Words record="whole" balance={false}>
             {line.line}
           </Words>
           {said.length ? <Facts of={said} /> : null}
         </View>
-        {line.became === 'noted' && ways.length ? <Menu label={words.feedback} button={(way) => <Tool icon={DotsThreeIcon} label={w.named(w.backlog.row.more, line.line)} {...way} />} groups={ways} /> : null}
+        {line.became === 'noted' && ways.length ? (
+          <View style={{ marginEnd: -8 }}>
+            <Menu label={words.feedback} button={(way) => <Tool icon={DotsThreeIcon} label={w.named(w.backlog.row.more, line.line)} {...way} />} groups={ways} />
+          </View>
+        ) : null}
       </View>
       {save.why ? <NotSaved why={save.why} /> : null}
     </View>

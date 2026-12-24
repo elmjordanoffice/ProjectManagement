@@ -22,9 +22,15 @@ const [wadi] = base['projects.list'].filter((p) => p.code === 'WGR');
 /** The three sprints that closed, as their closes recorded them. */
 const planning: Planning = { ...base['sprints.planning'], lastClosed: [13, 18, 17].map((points, i) => ({ number: i + 1, name: null, pointsTenths: points * 10, items: [4, 5, 5][i]! })) };
 const { today } = planning;
+/** An item opened: as it was recorded, or one of the list's own with what every item's page says beside it. */
+const opened = (id: string): Out['backlog']['item'] => {
+  const kept = base['backlog.item'];
+  const item = planning.backlog.find((i) => i.id === id);
+  return kept[id] ?? { ...Object.values(kept)[0]!, item: item!, column: null, parentId: item!.epic?.id ?? null };
+};
 /** Those on the plan's list of people, for giving an item to one of them. */
 const people = ['Sami Oweis', 'Tariq Haddad', 'Reem Al Khateeb'].map((name, i) => ({ id: `person-${i}`, name, roleTitle: ['Developer', 'Tester', 'Product owner'][i]!, partyName: i === 2 ? 'Wadi Ghaim Pharmacies' : 'Bayan Digital' }));
-const manager: Answers = { ...base, 'plan.get': { people } as unknown as Out['plan']['get'], 'projects.list': [wadi], 'sprints.planning': planning, 'backlog.item': ({ taskId }: { taskId: string }) => base['backlog.item'][taskId] };
+const manager: Answers = { ...base, 'plan.get': { people } as unknown as Out['plan']['get'], 'projects.list': [wadi], 'sprints.planning': planning, 'backlog.item': ({ taskId }: { taskId: string }) => opened(taskId) };
 
 const five = planning.sprint!;
 const itemOf = (name: string) => planning.backlog.find((i) => i.name === name)!;
@@ -86,7 +92,7 @@ const stories: Stories = {
   many: page({ 'sprints.planning': { ...planning, backlog: [...planning.backlog, ...many] } }),
   menu: page({}, { press: [MORE] }),
   estimate: page({}, { press: [[`${bare(en.named(en.planning.estimate, PIPELINE.name))}: ${bare(en.board.noEstimate)}`, `${bare(ar.named(ar.planning.estimate, PIPELINE.name))}: ${bare(ar.board.noEstimate)}`]] }),
-  inside: page(chosen, { press: [its((w) => [w.of(w.planning.inside, five), w.fill(w.planning.chosen, { n: w.n(6) }), w.fill(w.planning.room, { amount: w.whole('points', 1) })].join(w.comma))] }),
+  inside: page(chosen, { press: [its((w) => [w.of(w.planning.inside, five), w.fill(w.planning.room, { amount: w.whole('points', 1) }), w.fill(w.planning.chosen, { n: w.n(6) })].join(w.comma))] }),
   give: page(chosen, { press: [its((w) => giveSaid(w, held))] }),
   item: page({}, { item: CARD.id }),
   empty: page({ 'sprints.planning': { ...planning, backlog: [], chosen: [] } }),

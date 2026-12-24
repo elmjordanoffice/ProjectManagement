@@ -75,7 +75,7 @@ export const ritualsEn = {
     notYet: 'The retrospective is recorded from the sprint’s last day, {date}.',
     noName: 'Notes carry no name. Only you see which are yours.',
     addNote: 'Add a note',
-    addTo: 'Add to “{list}”',
+    addTo: 'Add a note to “{list}”',
     save: 'Save',
     edit: 'Change',
     remove: 'Remove',

@@ -16,6 +16,7 @@ import { CaretDownIcon, CaretRightIcon, CheckIcon, PlusIcon } from '../ui/icons'
 import { domProps, web } from '../ui/web';
 import type { BacklogItem } from './data';
 import { Kept } from './pieces';
+import { estimateChipName } from './words';
 
 /** How many of a group stand there before it asks. */
 const LONG = 60;
@@ -82,8 +83,8 @@ export function PointSquare({ points, look = 'line', w }: { points: number | nul
 
 /** The square as it is pressed: the team's usual numbers under it, any other in the item's own panel. */
 function Estimated({ item, look, w, onEstimate, onOther }: { item: Shown; look: 'line' | 'solid'; w: SprintPageWords; onEstimate: (points: number | null) => void; onOther: () => void }) {
-  const { c } = useLook();
-  const said = `${w.named(w.planning.estimate, item.name)}: ${item.estimate === null ? w.board.noEstimate : w.size('points', item.estimate)}`;
+  const { c, locale } = useLook();
+  const said = `${w.named(w.planning.estimate, item.name)}: ${item.estimate === null ? w.board.noEstimate : estimateChipName(locale, item.estimate)}`;
   const groups: MenuWay[][] = [
     ESTIMATE_BUTTONS.map((n) => ({ words: w.size('points', n), on: item.estimate === n, onPress: () => onEstimate(n) })),
     [
