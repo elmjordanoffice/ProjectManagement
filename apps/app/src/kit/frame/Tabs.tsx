@@ -11,7 +11,7 @@ import { Words } from '../Words';
 import { heardAs } from '../Heard';
 
 /** A space on the rail or in a phone's tab bar: its icon over its name, which stops growing before the bar would. */
-export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR_GROWS, countTop, ring, bar, style }: {
+export function Tab({ to, words, icon, on, current, count = 0, line, close, grows = BAR_GROWS, countTop, ring, bar, style }: {
   to: Press;
   words: string;
   icon: IconComponent;
@@ -21,6 +21,8 @@ export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR
   count?: number;
   /** The height of the name's line, before it grows. */
   line: number;
+  /** Its letters stand a little closer, where a long name has little room. Arabic letters join, and keep their places. */
+  close?: boolean;
   /** The most the name grows by. */
   grows?: number;
   countTop: number;
@@ -37,7 +39,7 @@ export function Tab({ to, words, icon, on, current, count = 0, line, grows = BAR
       <Icon icon={icon} size={24} weight={on ? 'fill' : 'regular'} color={on ? here.words : c.mute} />
       {heard.words}
       <View aria-hidden={heard.hidden}>
-        <Words as="small" align="center" weight={on ? '600' : '500'} tone="mute" grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1), ...(on ? { color: here.words } : null) }}>
+        <Words as="small" align="center" weight={on ? '600' : '500'} tone="mute" grows={grows} style={{ lineHeight: line * (isWeb ? Math.min(scale, grows) : 1), ...(close && locale === 'en' ? { letterSpacing: -0.26 * Math.min(scale, grows) } : null), ...(on ? { color: here.words } : null) }}>
           {words}
         </Words>
       </View>
