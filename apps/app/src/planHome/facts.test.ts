@@ -63,8 +63,9 @@ describe('what each page of Plan has to say', () => {
     expect(factOf('budget', budget({ case: 'no_costs', spentMinor: 0n, atRateMinor: null }))).toBeNull();
   });
 
-  it('puts an invitation nobody answered before who is on the team', () => {
-    const people = [{ people: [1, 2] }, { people: [3] }, { people: [] }];
+  it('puts an invitation nobody answered before who is on the team, and counts whoever was removed no more', () => {
+    const [here, gone] = [{ onProject: true }, { onProject: false }];
+    const people = [{ people: [here, here, gone] }, { people: [here] }, { people: [gone] }, { people: [] }];
     expect(factOf('team', managers({ people, invited: 1 }))).toEqual({ fact: { is: 'invited', n: 1 }, needs: true });
     expect(factOf('team', managers({ people, invited: 0 }))).toEqual({ fact: { is: 'team', people: 3, parties: 2 }, needs: false });
   });

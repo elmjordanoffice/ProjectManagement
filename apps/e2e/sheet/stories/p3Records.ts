@@ -150,7 +150,7 @@ export function commitmentsOf({ reader = 'layla', checkins = CHECKINS, ...as }: 
     myPersonId: reader,
     managerPersonId: 'layla',
     canRecordFor: reader === 'layla',
-    people: PEOPLE.map(([id, name, roleTitle, kind, hasAccount]) => ({ id, name, roleTitle, partyId: kind, partyName: PARTIES[kind], partyKind: kind, hasAccount })),
+    people: PEOPLE.map(([id, name, roleTitle, kind, hasAccount]) => ({ id, name, roleTitle, partyId: kind, partyName: PARTIES[kind], partyKind: kind, hasAccount, onProject: true })),
     parties: (['internal', 'client', 'vendor'] as const).map((kind) => ({ id: kind, name: PARTIES[kind], kind })),
     commitments,
     chains: blockedChains(commitments),

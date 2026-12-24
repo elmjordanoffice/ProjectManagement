@@ -5,6 +5,7 @@ import { groupGaps, type RaidKind } from '@almodeer/domain';
 import { commentMeta, commentReaders, formatDate, interpolate, type RiskPageWords } from '@almodeer/i18n';
 import { Face } from '../../drawings';
 import { Act, Acts, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, useLanding, useLook, useTell, Words } from '../../kit';
+import { toChoose } from '../../lib/toChoose';
 import { useTRPCClient } from '../../lib/trpc';
 import { useSession } from '../../state/session';
 import { useComments, useRefreshStatus } from '../../status/data';
@@ -27,7 +28,7 @@ export function GivePanel({ e, page, w, changes, onClose }: Small & { e: Entry |
   const tell = useTell();
   if (!e) return null;
   const checks = lacksWho(e) === 'verifier';
-  const people = checks ? peopleOf(page.parties) : ownersOf(page.parties);
+  const people = toChoose(checks ? peopleOf(page.parties) : ownersOf(page.parties));
   const failed = changes.correct.variables?.of.id === e.id ? changes.correct.error : null;
   const give = (id: string, name: string) => {
     if (changes.correct.isPending) return;

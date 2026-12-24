@@ -12,7 +12,7 @@ import { useTeamViews } from './TeamPage';
 import { useGiving } from './useGiving';
 import { useLetters } from './useLetters';
 import { useTeam, useTeamWords, type TeamRead } from './useTeam';
-import { inOrder, type Duty } from './view';
+import { inOrder, stillOn, type Duty } from './view';
 
 const PAGE = '/plan/team?view=responsibilities';
 /** A letter's column holds a name of two words, one under the other. */
@@ -112,7 +112,7 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
 /** What the work is and when it is due, then everyone on the project in the page's own order, then whoever has left and still holds a part. */
 function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords, { partsOf, give }: ReturnType<typeof useLetters>): Column<Duty>[] {
   return useMemo(() => {
-    const here = read.parties.flatMap((party) => inOrder(party.people));
+    const here = read.parties.flatMap((party) => inOrder(stillOn(party)));
     const held = new Map(of.duties.flatMap((d) => RACI.flatMap((l) => d.parts[l].map((p) => [p.id, p.name] as const))));
     const people = [...here.map(({ id, name }) => ({ id, name })), ...[...held].filter(([id]) => !here.some((p) => p.id === id)).map(([id, name]) => ({ id, name }))];
     const letterOf = (d: Duty, id: string): RaciLetter | null => RACI.find((l) => partsOf(d)[l].includes(id)) ?? null;

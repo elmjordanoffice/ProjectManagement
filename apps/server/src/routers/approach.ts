@@ -128,14 +128,14 @@ async function wordPassages(tx: Tx, projectId: string) {
   });
 }
 
-/** The people who may be the product owner and the team lead, as section 5.4 sets; the database checks each again. */
+/** The people who may be the product owner and the team lead, as section 5.4 sets, of those who sign in to the project; the database checks each again. */
 async function candidates(tx: Tx, projectId: string) {
   const rows = (
     await tx.execute<{ id: string; name: string; party_kind: PartyKind; role: ProjectRole | null }>(
       sql`select pe.id, pe.name, pa.kind as party_kind,
                  (select pm.role from project_member pm where pm.project_id = pe.project_id and pm.user_id = pe.user_id) as role
           from person pe join party pa on pa.id = pe.party_id
-          where pe.project_id = ${projectId} and pe.user_id is not null order by pe.name, pe.id`,
+          where pe.project_id = ${projectId} and app.has_account(pe.id) order by pe.name, pe.id`,
     )
   ).rows;
   const ours = (r: (typeof rows)[number]) => (r.party_kind === 'internal' || r.party_kind === 'sponsor') && (r.role === 'manager' || r.role === 'co_manager' || r.role === 'team');

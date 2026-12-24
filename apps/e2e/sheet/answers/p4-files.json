@@ -316,6 +316,7 @@
       "roleTitle": "UX designer",
       "email": "dana@sarab.example",
       "hasAccount": false,
+      "onProject": true,
       "projectRole": null
      },
      {
@@ -324,6 +325,7 @@
       "roleTitle": null,
       "email": "hana@sarab.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "manager"
      },
      {
@@ -332,6 +334,7 @@
       "roleTitle": "Delivery director",
       "email": "omar@sarab.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "sponsor"
      },
      {
@@ -340,6 +343,7 @@
       "roleTitle": "Technical lead",
       "email": "yousef@sarab.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "team"
      }
     ]
@@ -355,6 +359,7 @@
       "roleTitle": "Director of digital health",
       "email": "salma@qamar-health.example",
       "hasAccount": true,
+      "onProject": true,
       "projectRole": "client_rep"
      }
     ]

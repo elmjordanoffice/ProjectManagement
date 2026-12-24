@@ -73,6 +73,8 @@ export interface Seat {
   side: FaceSide;
   /** Whose they are, for somebody of another side. */
   note?: string | null;
+  /** False once they were removed: still somebody who said something, and nobody to give a record to. */
+  onProject: boolean;
 }
 
 /** The faces shown before the rest are looked for. */

@@ -246,6 +246,8 @@ async function calls(): Promise<Record<string, [string, unknown[]][]>> {
     delivered_milestones: one('select * from app.delivered_milestones($1)', [project]),
     document_access: each('select app.document_access($1) as r', docs),
     guest_party: one('select app.guest_party($1) as r', [project]),
+    // Whether a person can answer for themselves: they have an account, and it is on the project (migration 0188).
+    has_account: each('select app.has_account($1) as r', people),
     holds_ra: one('select app.holds_ra($1, $2) as r', [project, 'deliverable:solution design document']),
     in_my_party: each('select app.in_my_party($1, $2) as r', people, [project]),
     is_me: each('select app.is_me($1) as r', people),

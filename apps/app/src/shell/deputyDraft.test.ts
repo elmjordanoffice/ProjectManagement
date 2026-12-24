@@ -21,8 +21,8 @@ const entry = {
 } as unknown as EntryDetail['entry'];
 const detail = (over: Partial<EntryDetail>) => ({ entry, links: [], quotes: [], checkin: null, comment: null, proposals: [], ...over }) as EntryDetail;
 const parties = [
-  { id: 'us', name: 'Waha Digital', kind: 'internal', people: [{ id: 'dana', name: 'Dana Yassin' }, { id: 'yousef', name: 'Yousef Karim' }] },
-  { id: 'them', name: 'Qamar Health Cluster', kind: 'client', people: [{ id: 'salma', name: 'Salma Rahman' }] },
+  { id: 'us', name: 'Waha Digital', kind: 'internal', people: [{ id: 'dana', name: 'Dana Yassin', onProject: true }, { id: 'yousef', name: 'Yousef Karim', onProject: true }, { id: 'hana', name: 'Hana Aziz', onProject: false }] },
+  { id: 'them', name: 'Qamar Health Cluster', kind: 'client', people: [{ id: 'salma', name: 'Salma Rahman', onProject: true }] },
 ] as unknown as Parameters<typeof ownersOf>[0];
 
 describe('changing a draft in Deputy’s panel', () => {
@@ -71,9 +71,10 @@ describe('where a draft comes from', () => {
 });
 
 describe('who owns a draft, and who it waits for', () => {
-  it('offers our own people, and keeps whoever owns it already', () => {
+  it('offers our own people who are on the project, and keeps whoever owns it already', () => {
     expect(ownersOf(parties, DANA).flat().map((o) => o.id)).toEqual(['dana', 'yousef']);
     expect(ownersOf(parties, { id: 'gone', name: 'Rania Aziz', onProject: false }).flat().map((o) => o.words)).toEqual(['Rania Aziz', 'Dana Yassin', 'Yousef Karim']);
+    expect(ownersOf(parties, { id: 'hana', name: 'Hana Aziz', onProject: false }).flat().map((o) => o.id)).toEqual(['dana', 'yousef', 'hana']);
   });
 
   it('says who a dependency waits for, and nothing where they wait for us', () => {

@@ -4,6 +4,7 @@ import type { ScheduleWords } from '@almodeer/i18n';
 import { Answers, Choices, Field, Go, Panel, Second } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
+import { toChoose } from '../lib/toChoose';
 import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot } from '../plan/data';
 import { tasksIn, topMost } from '../plan/selection';
@@ -67,7 +68,7 @@ export function AssignPanel({ snapshot, chosen, w, onClose }: Chosen) {
           />
         </Asked>
         <Asked name={w.assign.who}>
-          <Choices label={w.assign.who} choices={snapshot.people.map((p) => ({ id: p.id, words: p.name, note: [p.roleTitle, p.partyName].filter(Boolean).join(' · ') }))} chosen={who} onChoose={setWho} />
+          <Choices label={w.assign.who} choices={toChoose(snapshot.people).map((p) => ({ id: p.id, words: p.name, note: [p.roleTitle, p.partyName].filter(Boolean).join(' · ') }))} chosen={who} onChoose={setWho} />
         </Asked>
       </View>
     </Panel>
