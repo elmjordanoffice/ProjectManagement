@@ -20,9 +20,11 @@ export interface Draft {
   ways: ContractClause[];
   /** Why a file can't be read, by its key. */
   refused: Readonly<Record<string, Unreadable>>;
+  /** Codes the server refused: those of projects this person can't see are only known then. */
+  taken: readonly string[];
 }
 
-export const emptyDraft = (ourParty: string): Draft => ({ form: emptyForm(ourParty), step: 'contract', reading: null, ways: [], refused: {} });
+export const emptyDraft = (ourParty: string): Draft => ({ form: emptyForm(ourParty), step: 'contract', reading: null, ways: [], refused: {}, taken: [] });
 
 const drafts = new Map<string, Draft>();
 const heard = new Set<() => void>();
