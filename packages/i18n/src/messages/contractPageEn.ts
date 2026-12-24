@@ -130,7 +130,7 @@ export const contractPageEn = {
   /** Why a rule can't be confirmed yet: its clause is still being read. */
   readingClause: 'Reading the clause',
   /** What a field of a rule says until one is chosen. */
-  pick: { fact: 'Choose a date', task: 'Choose a task', event: 'Choose what it counts from', unit: 'Choose a unit', clause: 'Choose a clause' },
+  pick: { fact: 'Choose a date', task: 'Choose a task', event: 'Choose what it counts from', unit: 'Choose a unit', clause: 'Choose a clause', noTasks: 'The plan has no task yet to count from.' },
   late: {
     goLive: 'If go-live is late',
     other: 'If a date is missed',

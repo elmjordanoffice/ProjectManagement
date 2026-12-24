@@ -14,7 +14,7 @@ import { PAGE_HREF } from '../../shell/nav';
 import type { ManagerPage } from '../data';
 import { DayPanel, SentPanel, type HowSent } from './DayPanels';
 import { ForClient } from './ForClient';
-import type { Steps } from './useOutgoingPage';
+import type { SignedCopy, Steps } from './useOutgoingPage';
 
 interface GivenProps {
   page: ManagerPage;
@@ -22,7 +22,7 @@ interface GivenProps {
   /** The language the sheet is shown in, which its words are copied in. */
   language: Locale;
   manager: string | null;
-  signed: string | null;
+  signed: SignedCopy;
   readOnly: boolean;
   /** It was downloaded or its words were copied, so the next thing is to say it went. */
   taken: boolean;
@@ -195,11 +195,13 @@ function Has({ page, steps, signed, readOnly, taken: _taken, manager: _manager, 
           <Note>{page.readers.length ? `${w.give.readNow} ${alsoReads(locale, page.readers)}` : w.give.readNow}</Note>
         </View>
         {page.actions.export ? <Take go={false} steps={steps} {...take} /> : null}
-        {signed ? (
+        {signed.id ? (
           <Acts>
-            <Act href={`${PAGE_HREF.documents}/${signed}`}>{w.has.signed}</Act>
+            <Act href={`${PAGE_HREF.documents}/${signed.id}`}>{w.has.signed}</Act>
           </Acts>
-        ) : null}
+        ) : (
+          signed.lost
+        )}
       </Block>
       {followed(page) ? null : <Awaits page={page} steps={steps} readOnly={readOnly} />}
     </View>

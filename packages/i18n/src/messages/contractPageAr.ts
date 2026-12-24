@@ -142,7 +142,7 @@ export const contractPageAr: typeof contractPageEn = {
     check: 'تغيّر هذا في آخر قراءة، ويلزم التحقق منه.',
   },
   readingClause: 'جارٍ قراءة البند',
-  pick: { fact: 'اختيار موعد', task: 'اختيار مهمة', event: 'اختيار ما يُحسب منه', unit: 'اختيار وحدة', clause: 'اختيار بند' },
+  pick: { fact: 'اختيار موعد', task: 'اختيار مهمة', event: 'اختيار ما يُحسب منه', unit: 'اختيار وحدة', clause: 'اختيار بند', noTasks: 'لا مهمة في الخطة بعد يُحسب منها.' },
   late: {
     goLive: 'إذا تأخر التشغيل',
     other: 'إذا فات أحد المواعيد',

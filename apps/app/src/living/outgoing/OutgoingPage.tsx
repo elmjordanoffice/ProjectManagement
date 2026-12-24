@@ -74,11 +74,16 @@ function ToRead({ page, ...shown }: { page: Extract<Served, { view: 'shared' }> 
       language={page.doc.language}
       end={<InLanguage {...shown} />}
       aside={
-        signed || from ? (
-          <Acts>
-            {signed ? <Act href={`${PAGE_HREF.documents}/${signed}`}>{w.has.signed}</Act> : null}
-            {from ? <Act href={PAGE_HREF.notHeard}>{interpolate(w.inNotHeard, { page: m.notHeard.title })}</Act> : null}
-          </Acts>
+        signed.id || signed.lost || from ? (
+          <>
+            {signed.id || from ? (
+              <Acts>
+                {signed.id ? <Act href={`${PAGE_HREF.documents}/${signed.id}`}>{w.has.signed}</Act> : null}
+                {from ? <Act href={PAGE_HREF.notHeard}>{interpolate(w.inNotHeard, { page: m.notHeard.title })}</Act> : null}
+              </Acts>
+            ) : null}
+            {signed.lost}
+          </>
         ) : undefined
       }
     >
