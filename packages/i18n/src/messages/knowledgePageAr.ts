@@ -173,7 +173,6 @@ export const knowledgePageAr: typeof knowledgePageEn = {
     note: 'يقرؤه كل من في {organisation}، وتحديثه من مهامك.',
     done: 'أُضيف {name} إلى المكتبة',
     saved: 'حُفظ التعديل',
-    meanwhile: 'عُدّل في هذه الأثناء. لرؤية التعديل، يُغلق ثم يُفتح من جديد.',
   },
 
   lesson: {

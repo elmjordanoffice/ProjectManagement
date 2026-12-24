@@ -594,6 +594,49 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'library: what a colleague changed while a guide was being written is shown under it, stays where it wasn’t touched, and a second press keeps both',
+    story: 'p4-knowledge/changedMeanwhile',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: pick(lang, 'Change it', 'تعديله'), exact: true }).click();
+      const body = panel.getByRole('textbox', { name: lang === 'ar' ? /^كيف نعمل ذلك/ : /^How we do it/ });
+      const mine = pick(lang, 'Ask the client for the environment before the plan is agreed.', 'طلب البيئة من العميل قبل الاتفاق على الخطة.');
+      await body.fill(mine);
+      const save = panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ'), exact: true });
+      await save.click();
+      await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
+      if ((await body.inputValue()) !== mine) return 'what was typed is gone';
+      if (!asWritten((await panel.textContent()) ?? '').includes('Ask for the environment in the first month.')) return 'what stands now isn’t shown under it';
+      if ((await panel.getByRole('textbox').first().inputValue()) !== 'Hosting: what to ask for first') return 'the title that wasn’t touched isn’t the colleague’s';
+      await save.click();
+      await body.waitFor({ state: 'detached', timeout: 3000 });
+      const now = asWritten((await panel.textContent()) ?? '');
+      return now.includes(mine) && now.includes('Hosting: what to ask for first') ? null : `it doesn’t say both now: ${now.slice(0, 200)}`;
+    },
+  },
+  {
+    name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
+    story: 'p4-file/readersMeanwhile',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'Change who can see it', 'تعديل من يراه') }).first().click();
+      const panel = page.getByRole('dialog');
+      const boxes = panel.getByRole('checkbox');
+      const on = () => boxes.evaluateAll((all) => all.map((el) => el.getAttribute('aria-checked') === 'true'));
+      const before = await on();
+      await boxes.nth(before.indexOf(false)).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save who can see it', 'حفظ من يمكنه رؤيته'), exact: true }).click();
+      await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
+      const use = panel.getByRole('button', { name: lang === 'ar' ? /^اعتماد المحفوظ الآن/ : /^Use what stands now/ });
+      await use.click();
+      const now = await on();
+      if (now.filter(Boolean).length !== 1) return `${now.filter(Boolean).length} may see it, and the colleague left one`;
+      const has = await focused(page);
+      return has.tag === 'BODY' ? 'once what stands is taken, the keyboard is nowhere' : null;
+    },
+  },
+  {
     name: 'slides: at the top the keyboard goes to the slide’s title, its place is told, and one that is taken out can be put back',
     story: 'p4-kickoff/slides',
     width: 834,

@@ -162,7 +162,6 @@ export const knowledgePageEn = {
     note: 'Everyone at {organisation} can read it. You keep it up to date.',
     done: '{name} is in the Library',
     saved: 'Saved',
-    meanwhile: 'Someone changed it meanwhile. Close it and open it again to see their change.',
   },
 
   lesson: {
