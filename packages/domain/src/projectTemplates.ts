@@ -138,6 +138,37 @@ export function templateOutline(rows: readonly TemplateSourceRow[], links: reado
   };
 }
 
+/** One row at the top of a template's outline: a phase with how many tasks and milestones it holds, or a task, milestone or group of stories that stands on its own. */
+export interface TemplateTop {
+  name: string;
+  kind: 'phase' | 'task' | 'milestone' | 'epic';
+  tasks: number;
+  milestones: number;
+}
+
+/** What an organisation's template holds, as its page says it: the top of its outline in order, and its tasks, milestones and groups of stories counted. */
+export interface TemplateHolds {
+  tops: TemplateTop[];
+  tasks: number;
+  milestones: number;
+  epics: number;
+}
+
+/** Reads what a template holds out of its rows. A row with rows under it is a phase and counts as no task; a row of no days is a milestone. */
+export function templateHolds(rows: readonly { name: string; level: number; kind: 'task' | 'epic'; duration: number }[]): TemplateHolds {
+  const top = Math.min(...rows.map((r) => r.level));
+  const holds: TemplateHolds = { tops: [], tasks: 0, milestones: 0, epics: 0 };
+  rows.forEach((row, i) => {
+    const phase = (rows[i + 1]?.level ?? 0) > row.level;
+    const kind = row.kind === 'epic' ? 'epic' : phase ? 'phase' : row.duration === 0 ? 'milestone' : 'task';
+    if (row.level === top) holds.tops.push({ name: row.name, kind, tasks: 0, milestones: 0 });
+    if (kind === 'phase') return;
+    holds[kind === 'epic' ? 'epics' : kind === 'milestone' ? 'milestones' : 'tasks'] += 1;
+    if (row.level > top && kind !== 'epic') holds.tops.at(-1)![kind === 'milestone' ? 'milestones' : 'tasks'] += 1;
+  });
+  return holds;
+}
+
 /** The rows a project made from a template starts with: each under its parent by index, in order, to be scheduled from the new project's start. */
 export function outlineRows(outline: TemplateOutline): { index: number; parentIndex: number | null; position: number; name: string; kind: 'task' | 'epic'; duration: number }[] {
   const stack: number[] = [];

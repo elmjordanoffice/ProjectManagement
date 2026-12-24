@@ -283,7 +283,9 @@ On the demo, journey F5 adds First release accepted (deadline 29 April 2027, Cla
 
 ### 4.7 The Organisation area
 
-The organisation's own pages, outside any project, reached from the account menu ("Organisation" «المؤسسة») and the command palette. It is not a space: spaces belong to a project. On a phone it is a page pushed from the account menu, with its four rows as an inset list.
+The organisation's own pages, outside any project, reached from the account menu ("Organisation" «المؤسسة») and the command palette. It is not a space: spaces belong to a project. On a phone it is a page pushed from the account menu, with its rows as a list.
+
+Since 24 December 2026 each page is headed by its own name and is a list of its own (`docs/design-system.md` section 8.4); Projects, the portfolio, has a place beside Organisation in the sidebar and the tab bar. The counts below head their lists ("8 members", "3 guests") in place of a sentence.
 
 | Page | Who | What | Its sentence |
 |---|---|---|---|

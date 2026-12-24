@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { isolate } from '@almodeer/i18n';
 import { linkMadeDaysAgo } from './database-clock';
-import { DEMO, USERS, expectAccessible, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
+import { DEMO, USERS, expectAccessible, expectPage, presetLook, projectButton, setLook, signInAs, trpc } from './helpers';
 import { mine, panelOf, setState } from './plan-pages';
 import { ANNEX, TEMPLATE, approveOnPage, markSentOnPage, prepareOnPage, readBack, reportsSetUp, type Downloaded, type ReportFormat, type ReportLanguage } from './report-delivery';
 
@@ -34,22 +34,28 @@ const LOOKS = [
 
 const WORDS = {
   en: {
-    menu: 'Organisation',
+    navigation: 'Main navigation',
+    projectsPage: 'Projects',
     templatesPage: 'Templates',
-    reportsView: 'Reports',
+    reportsView: 'For reports',
     settingsPage: 'Settings',
-    templates: 'Report templates',
+    add: 'Add a template',
+    choose: 'Choose the file',
+    templates: 'Word and PowerPoint',
     logo: 'The logo of Sarab Systems',
     download: 'Download',
     link: 'Live link',
     markSent: 'Mark as sent',
   },
   ar: {
-    menu: 'المؤسسة',
+    navigation: 'التنقل الرئيسي',
+    projectsPage: 'المشاريع',
     templatesPage: 'القوالب',
-    reportsView: 'التقارير',
+    reportsView: 'للتقارير',
     settingsPage: 'الإعدادات',
-    templates: 'قوالب التقارير',
+    add: 'إضافة قالب',
+    choose: 'اختيار الملف',
+    templates: 'ملفات Word وPowerPoint',
     logo: `شعار ${isolate('Sarab Systems')}`,
     download: 'تنزيل',
     link: 'الرابط الحي',
@@ -76,28 +82,22 @@ test.beforeAll(async ({ browser }) => {
 });
 
 /**
- * Opens the Organisation area from the menu at the head of the sidebar, where step 3c's Organisation
- * settings stand (docs/delivery-and-agile.md section 4.7): report templates under Templates → Reports, the
- * logo under Settings. Returns the page's main region.
+ * Opens the organisation's own pages from the menu at the head of the sidebar (docs/delivery-and-agile.md section 4.7): report
+ * templates under Templates, For reports; the logo under Settings. Returns the page's main region.
  */
 async function openOrganisation(page: Page, locale: 'en' | 'ar', where: 'templates' | 'logo') {
   const w = WORDS[locale];
   // The landing page has drawn what it shows before the menu opens over it: for a leader with no project role the
   // portfolio, where they land since Phase 5c (E125), with the organisation at the head of the sidebar.
-  await expect(page.getByTestId('organisation-sentence')).toBeVisible();
+  await expectPage(page, w.projectsPage);
   await projectButton(page, 'Sarab Systems').click();
   await page.getByRole('menuitem', { name: 'Sarab Systems' }).click();
   const area = page.getByRole('main');
-  await expect(area.getByRole('heading', { level: 1, name: w.menu })).toBeVisible();
-  const pages = area.getByRole('navigation', { name: w.menu });
-  if (where === 'templates') {
-    await pages.getByRole('link', { name: w.templatesPage, exact: true }).click();
-    await area.getByRole('radio', { name: w.reportsView, exact: true }).click();
-    await expect(area.getByTestId('report-templates')).toBeVisible();
-  } else {
-    await pages.getByRole('link', { name: w.settingsPage, exact: true }).click();
-    await expect(area.getByTestId('organisation-logo')).toBeVisible();
-  }
+  const pages = page.getByRole('navigation', { name: w.navigation });
+  const at = where === 'templates' ? w.templatesPage : w.settingsPage;
+  await pages.getByRole('link', { name: at, exact: true }).click();
+  await expect(area.getByRole('heading', { level: 1, name: at })).toBeVisible();
+  if (where === 'templates') await area.getByRole('button', { name: w.reportsView, exact: true }).click();
   return area;
 }
 
@@ -152,26 +152,38 @@ test('C4: Maha Qasim, who holds no project role, uploads the logo and both templ
   const sheet = await openOrganisation(page, 'en', 'templates');
   await expect(sheet.getByText('No template yet. Reports use Almodeer’s own layout, with your logo once you upload one.')).toBeVisible();
   await expectAccessible(page);
-  await choose(page, sheet.getByRole('button', { name: 'Upload a template' }), 'sarab-report.docx');
+  const adding = page.getByRole('dialog', { name: 'Add a template' });
+  const add = async (file: string) => {
+    if (!(await adding.isVisible())) await sheet.getByRole('button', { name: 'Add a template' }).click();
+    await choose(page, adding.getByRole('button', { name: 'Choose the file' }), file);
+  };
+  await add('sarab-report.docx');
   await expect(page.getByText('“sarab-report” is ready to use.')).toBeVisible();
-  await choose(page, sheet.getByRole('button', { name: 'Upload a template' }), 'sarab-steering.pptx');
+  await add('sarab-steering.pptx');
   await expect(page.getByText('“sarab-steering” is ready to use.')).toBeVisible();
-  const templates = sheet.getByRole('list', { name: 'Report templates' });
-  await expect(templates.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'sarab-report' }) })).toContainText('Word · English');
-  const wordFields = sheet.getByRole('list', { name: 'Fields it fills: sarab-report' });
-  for (const field of ['{{org.logo}}', '{{report.title}}', '{{status.sentence}}', '{{risks.top}}', '{{chart.forecast}}']) await expect(wordFields.getByText(field, { exact: true })).toBeVisible();
-  const deckFields = sheet.getByRole('list', { name: 'Fields it fills: sarab-steering' });
-  for (const field of ['{{chart.milestones}}', '{{decisions}}', '{{budget.forecast}}']) await expect(deckFields.getByText(field, { exact: true })).toBeVisible();
+  const templates = sheet.getByRole('list', { name: 'Word and PowerPoint' });
+  await expect(templates.getByRole('listitem').filter({ hasText: 'sarab-report' })).toContainText('English');
+  // Each opens on the fields it fills.
+  for (const [name, fields] of [
+    ['sarab-report', ['{{org.logo}}', '{{report.title}}', '{{status.sentence}}', '{{risks.top}}', '{{chart.forecast}}']],
+    ['sarab-steering', ['{{chart.milestones}}', '{{decisions}}', '{{budget.forecast}}']],
+  ] as const) {
+    await templates.getByRole('button', { name }).click();
+    const one = page.getByRole('dialog', { name });
+    for (const field of fields) await expect(one.getByRole('list', { name: 'Fields it fills' }).getByText(field, { exact: true })).toBeVisible();
+    await one.getByRole('button', { name: 'Close', exact: true }).click();
+  }
 
-  await choose(page, sheet.getByRole('button', { name: 'Upload a template' }), 'sarab-report.pdf');
-  const pdfRefused = sheet.getByRole('alert');
-  await expect(pdfRefused).toContainText('“sarab-report.pdf” was not added');
-  await expect(pdfRefused).toContainText('PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from.');
+  await add('sarab-report.pdf');
+  const refused = adding.getByRole('alert');
+  await expect(refused).toContainText('“sarab-report.pdf” was not added');
+  await expect(refused).toContainText('PDF templates cannot be filled reliably. Upload the Word or PowerPoint file the PDF was made from.');
   await expectAccessible(page);
-  await choose(page, sheet.getByRole('button', { name: 'Upload a template' }), 'sarab-unknown.docx');
-  await expect(sheet.getByRole('alert')).toContainText('{{project.margin}} is not a field Almodeer fills.');
-  // Neither refused file was added: two templates, each named by its heading.
-  await expect(templates.getByRole('heading', { level: 3 })).toHaveText(['sarab-steering', 'sarab-report']);
+  await add('sarab-unknown.docx');
+  await expect(refused).toContainText('{{project.margin}} is not a field Almodeer fills.');
+  await adding.getByRole('button', { name: 'Close', exact: true }).click();
+  // Neither refused file was added.
+  await expect(templates.getByRole('listitem')).toHaveCount(2);
 });
 
 test('C4: the report templates and the logo read in both languages and appearances, the reasons in Arabic too', async ({ browser }) => {
@@ -189,8 +201,11 @@ test('C4: the report templates and the logo read in both languages and appearanc
       await expect(sheet.getByRole('heading', { name: WORDS[look.locale].templates })).toBeVisible();
       if (look.locale === 'ar') {
         await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-        await choose(page, sheet.getByRole('button', { name: 'رفع قالب' }), 'sarab-report.pdf');
-        await expect(sheet.getByRole('alert')).toContainText('لا يمكن تعبئة قوالب PDF بصورة موثوقة.');
+        const w = WORDS[look.locale];
+        await sheet.getByRole('button', { name: w.add }).click();
+        const adding = page.getByRole('dialog', { name: w.add });
+        await choose(page, adding.getByRole('button', { name: w.choose }), 'sarab-report.pdf');
+        await expect(adding.getByRole('alert')).toContainText('لا يمكن تعبئة قوالب PDF بصورة موثوقة.');
       }
       await expectAccessible(page);
     } finally {

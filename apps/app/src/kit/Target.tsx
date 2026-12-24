@@ -41,7 +41,7 @@ type Click = GestureResponderEvent & { metaKey?: boolean; ctrlKey?: boolean; shi
 const forBrowser = (e: Click) => isWeb && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e.button ?? 0) !== 0);
 
 /** What React Native's own press takes Space for, on the web, is a button alone. These are pressed by it too, as every browser's own are. */
-const BY_SPACE = new Set(['radio', 'checkbox', 'option', 'tab', 'menuitem', 'menuitemradio', 'menuitemcheckbox']);
+const BY_SPACE = new Set(['radio', 'checkbox', 'option', 'tab', 'menuitem', 'menuitemradio', 'menuitemcheckbox', 'switch']);
 
 /** Whatever is pressed in the new look: every button, link, row and mark is one of these, so a pointer, a finger and the keyboard find them all alike. */
 export function Target({ to, off = false, lacks, ring = 'around', gives = false, style, children, role, ref, ...rest }: TargetProps) {

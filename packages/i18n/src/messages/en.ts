@@ -43,7 +43,9 @@ import { troubleEn } from './troubleEn';
 import { conversationEn } from './conversationEn';
 import { conversationRecordsEn } from './conversationRecordsEn';
 import { healthPageEn } from './healthPageEn';
+import { organisationPageEn } from './organisationPageEn';
 import { portfolioPageEn } from './portfolioPageEn';
+import { settingsPageEn } from './settingsPageEn';
 import { feelEn } from './feelEn';
 
 const plural = (p: Plural): Plural => p;
@@ -2686,7 +2688,9 @@ export const en = {
   budgetPage: budgetPageEn,
   exportPanel: exportPanelEn,
   healthPage: healthPageEn,
+  organisationPage: organisationPageEn,
   portfolioPage: portfolioPageEn,
+  settingsPage: settingsPageEn,
   scopePage: scopePageEn,
   benefitPage: benefitPageEn,
   stagesView: stagesViewEn,

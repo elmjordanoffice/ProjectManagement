@@ -264,7 +264,7 @@ test('search says nothing was found only once it has looked, looks across all pr
 
 test('the organisation’s pages: a withdrawn invitation, a leader with no role, and archived projects kept until an owner deletes them', async ({ browser }) => {
   const maha = await open(browser, 'maha', '/organisation/members');
-  await expect(maha.getByRole('row').filter({ hasText: USERS.faris.name }).getByText('No role on a project; sees them all.')).toBeVisible();
+  await expect(maha.getByRole('listitem').filter({ hasText: USERS.faris.name }).getByText('Sees every project')).toBeVisible();
   const made = await trpc<{ id: string }>(maha.request, 'invitations.create', { email: USERS.lina.email, orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation');
   await trpc(maha.request, 'invitations.revoke', { id: made.id }, 'mutation');
   const lina = await open(browser, 'lina', `/invite/${made.id}`);
@@ -281,7 +281,7 @@ test('the organisation’s pages: a withdrawn invitation, a leader with no role,
   await expect(maha.getByText(/this period/)).toHaveCount(0);
   await trpc(maha.request, 'retention.setYears', { years: 5 }, 'mutation');
   await maha.reload();
-  await expect(maha.getByText('Archived projects are kept for 5 years; owners and admins are told when one passes it.')).toBeVisible();
+  await expect(maha.getByText('Archived projects are kept for 5 years; owners and administrators are told when one passes it.')).toBeVisible();
   await trpc(maha.request, 'retention.setYears', { years: null }, 'mutation');
   await maha.context().close();
 });

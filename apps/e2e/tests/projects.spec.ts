@@ -198,14 +198,16 @@ test('F2: before the contract is read, as with Deputy off, the card lists the pa
 test('F3: with "Only the members listed", Yousef is offered no New project and is refused; a guest always is; Maha creates a project for Layla and holds no role on it', async ({ browser }) => {
   test.setTimeout(120_000);
   const maha = await open(browser, 'maha', '/organisation/settings');
-  await expect(heading(maha, 'Organisation')).toBeVisible();
-  const form = maha.getByTestId('organisation-settings-form');
-  await form.getByRole('radio', { name: 'Only the members listed' }).click();
-  await form.getByRole('button', { name: 'Save' }).click();
-  await expect(maha.getByText('Saved.')).toBeVisible();
-  await maha.getByRole('navigation', { name: 'Organisation' }).getByRole('link', { name: 'Members' }).click();
-  await maha.getByTestId(`member-${USERS.layla.email}`).getByRole('switch', { name: 'May create projects' }).click();
-  await expect(maha.getByTestId(`member-${USERS.layla.email}`).getByRole('switch', { name: 'May create projects' })).toHaveAttribute('aria-checked', 'true');
+  await expect(heading(maha, 'Settings')).toBeVisible();
+  // It takes effect as it is chosen, with Undo beside the word.
+  await maha.getByRole('radio', { name: 'Only some members' }).click();
+  await expect(maha.getByRole('main').getByText('Saved', { exact: true })).toBeVisible();
+  await maha.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Members' }).click();
+  await maha.getByRole('main').getByRole('button', { name: USERS.layla.name }).click();
+  const may = maha.getByRole('dialog', { name: USERS.layla.name }).getByRole('switch', { name: 'May create projects' });
+  await may.click();
+  await expect(may).toHaveAttribute('aria-checked', 'true');
+  await maha.keyboard.press('Escape');
 
   const yousef = await open(browser, 'yousef', '/today');
   await expectPage(yousef, 'Today');
@@ -230,7 +232,7 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
   await salma.context().close();
 
   // Maha creates a project from Organisation → Projects, names Layla its project manager, and holds no role on it.
-  await maha.getByRole('navigation', { name: 'Organisation' }).getByRole('link', { name: 'Projects' }).click();
+  await maha.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Projects' }).click();
   await maha.getByRole('button', { name: 'New project' }).click();
   const sheet = maha.getByRole('dialog', { name: 'New project' });
   await sheet.getByRole('button', { name: 'Next' }).click();
@@ -248,9 +250,8 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
 
   // As seeded again: every member may create projects.
   await maha.goto('/organisation/settings');
-  await maha.getByTestId('organisation-settings-form').getByRole('radio', { name: 'Every member' }).click();
-  await maha.getByTestId('organisation-settings-form').getByRole('button', { name: 'Save' }).click();
-  await expect(maha.getByText('Saved.')).toBeVisible();
+  await maha.getByRole('radio', { name: 'Every member' }).click();
+  await expect(maha.getByRole('main').getByText('Saved', { exact: true })).toBeVisible();
   await maha.context().close();
 });
 
@@ -260,30 +261,27 @@ test('F4: Faris reaches the Organisation area from the project’s menu; Noura i
   await projectButton(faris, 'Qamar patient portal').click();
   await faris.getByRole('menuitem', { name: 'Sarab Systems' }).click();
   await expect(faris).toHaveURL(/\/organisation\/members$/);
-  await expect(heading(faris, 'Organisation')).toBeVisible();
-  await expect(faris.getByTestId('organisation-sentence')).toHaveText('8 members, 3 guests.');
+  await expectPage(faris, 'Members');
+  await expect(faris.getByRole('list', { name: '8 members' }).getByRole('listitem')).toHaveCount(8);
+  await expect(faris.getByRole('list', { name: '3 guests' }).getByRole('listitem')).toHaveCount(3);
   // Outside any project, the area is the current place: no project's Today, Plan or Report, no Deputy, and the organisation named at the head.
   const main = faris.getByRole('navigation', { name: 'Main navigation' });
   await expect(main.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
   for (const space of ['Today', 'Plan', 'Report']) await expect(main.getByRole('link', { name: space, exact: true })).toHaveCount(0);
   await expect(faris.getByRole('button', { name: /^Deputy/ })).toHaveCount(0);
   await expect(faris.getByRole('button', { name: /^Sarab Systems, \d+ projects$/ })).toBeVisible();
-  const pages = faris.getByRole('navigation', { name: 'Organisation' });
-  await expect(pages.getByRole('link')).toHaveText(['Members', 'Projects', 'Templates', 'Settings']);
-  await pages.getByRole('link', { name: 'Projects' }).click();
-  // Organisation → Projects is the portfolio (Phase 5c): one row per project, worst first, and how the work runs a filter.
-  const projects = faris.getByRole('list', { name: 'Finish against the contract date' }).getByRole('listitem');
-  await expect(projects.first()).toContainText('Qamar patient portal');
-  await expect(projects.filter({ hasText: 'Wadi Ghaim refill app' })).toHaveCount(1);
-  await faris.getByRole('group', { name: 'Filter the projects' }).getByRole('button', { name: 'How the work runs' }).click();
-  await expect(faris.getByRole('menuitemradio', { name: 'Mixed' })).toBeVisible();
-  await faris.keyboard.press('Escape');
-  await pages.getByRole('link', { name: 'Templates' }).click();
-  await faris.getByRole('radio', { name: 'Reports' }).click();
+  // Projects stands beside Organisation, whose own pages are listed under it.
+  await expect(main.getByRole('link')).toHaveText(['Projects', 'Organisation', 'Members', 'Templates', 'Settings', 'Knowledge']);
+  await main.getByRole('link', { name: 'Projects' }).click();
+  await expectPage(faris, 'Projects');
+  await expect(faris.getByRole('main').getByText('Wadi Ghaim refill app').first()).toBeVisible();
+  await main.getByRole('link', { name: 'Organisation' }).click();
+  await main.getByRole('link', { name: 'Templates' }).click();
+  await faris.getByRole('main').getByRole('button', { name: 'For reports' }).click();
   await expect(faris).toHaveURL(/\/organisation\/templates\?view=reports$/);
-  await expect(faris.getByRole('heading', { name: 'Report templates' })).toBeVisible();
-  await pages.getByRole('link', { name: 'Settings' }).click();
-  await expect(faris.getByRole('heading', { name: 'Organisation logo' })).toBeVisible();
+  await expect(faris.getByRole('heading', { name: 'Word and PowerPoint' })).toBeVisible();
+  await main.getByRole('link', { name: 'Settings' }).click();
+  await expect(faris.getByRole('heading', { name: 'Logo' })).toBeVisible();
   await faris.context().close();
 
   // On a phone, Maha, an admin with no project role, has the area's two tabs, and no project's space or Deputy beside them.
@@ -297,8 +295,8 @@ test('F4: Faris reaches the Organisation area from the project’s menu; Noura i
   await projectButton(noura, 'Qamar patient portal').click();
   await noura.getByRole('menuitem', { name: 'Sarab Systems' }).click();
   await expect(noura).toHaveURL(/\/organisation\/projects$/);
-  await expect(noura.getByRole('navigation', { name: 'Organisation' })).toHaveCount(0);
-  await expect(noura.getByRole('list', { name: 'Finish against the contract date' }).getByRole('listitem').first()).toContainText('Qamar patient portal');
+  await expectPage(noura, 'Projects');
+  await expect(noura.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Organisation' })).toHaveCount(0);
   expect((await noura.request.get(`/trpc/organisation.members`, { headers: { 'x-almodeer-org': DEMO.org } })).status()).toBe(403);
   await noura.context().close();
 
@@ -326,9 +324,12 @@ test('F6: Layla, the Qamar patient portal’s project manager, saves its outline
   await layla.context().close();
   // Maha Qasim, an admin with no role on Qamar, finds it under Organisation → Templates, which lists the saved templates only.
   const maha = await open(browser, 'maha', '/organisation/templates');
-  await expect(maha.getByRole('list', { name: 'Projects' }).getByRole('heading', { name: 'Contract delivery, phases' })).toBeVisible();
-  await expect(maha.getByText(/^\d+ rows · From Qamar patient portal, saved by Layla Haddad on /)).toBeVisible();
-  await expect(maha.getByRole('button', { name: /Save a project as a template/ })).toHaveCount(0);
+  await maha.getByRole('list', { name: 'Offered' }).getByRole('button', { name: 'Contract delivery, phases' }).click();
+  const template = maha.getByRole('dialog', { name: 'Contract delivery, phases' });
+  await expect(template.getByText('For a contract delivered phase by phase.')).toBeVisible();
+  // What it holds, counted, and the phases themselves.
+  await expect(template.getByText(/^\d+ tasks in \d+ phases$/)).toBeVisible();
+  await expect(template.getByText(/^From Qamar patient portal, saved by Layla Haddad on /)).toBeVisible();
   await maha.context().close();
   const hana = await open(browser, 'hana', null);
   const offered = await trpc<{ templates: { id: string; name: string; approach: string }[] }>(hana.request, 'newProject.setup', undefined, 'query');
@@ -436,15 +437,16 @@ test.describe('accessibility of the new screens', () => {
       });
       test(`the Organisation area, ${locale}, ${appearance}`, async ({ browser }) => {
         const page = await open(browser, 'maha', '/organisation/members', { locale, appearance });
-        for (const [path, ready] of [
-          ['/organisation/members', 'organisation-sentence'],
-          ['/organisation/projects', 'organisation-sentence'],
-          ['/organisation/templates', 'organisation-sentence'],
-          ['/organisation/settings', 'organisation-settings-form'],
+        const { pages } = m.projects.organisation;
+        for (const [path, name] of [
+          ['/organisation/members', pages.members],
+          ['/organisation/projects', pages.projects],
+          ['/organisation/templates', pages.templates],
+          ['/organisation/settings', pages.settings],
         ] as const) {
           await page.goto(path);
-          await expect(heading(page, m.projects.organisation.title)).toBeVisible();
-          await expect(page.getByTestId(ready)).toBeVisible();
+          await expectPage(page, name);
+          await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toBeVisible();
           await expectAccessible(page);
         }
         await page.context().close();

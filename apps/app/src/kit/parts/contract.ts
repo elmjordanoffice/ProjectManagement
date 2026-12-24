@@ -175,8 +175,8 @@ export interface ChoicesProps<Id extends string = string> {
   choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
-  /** Side by side, they share the width they stand in. */
-  across?: boolean;
+  /** Side by side, they share the width they stand in. `whole`: one under the other, each as wide as that, where they say what they do. */
+  across?: boolean | 'whole';
 }
 
 /** `DayChoice`: one day of the next weeks. A day off can be chosen, and stands back. */
@@ -261,6 +261,15 @@ export interface EitherProps<Id extends string = string> {
   ways: readonly { id: Id; words: string }[];
   chosen: Id;
   onChoose: (id: Id) => void;
+}
+
+/** `Toggle`: something that is on or off and takes effect at once. */
+export interface ToggleProps {
+  label: string;
+  /** What it does, under its name. */
+  note?: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
 }
 
 /** `FootBar`: what waits for a decision at a workbench's foot: its words at the reading side, its one action at the far one. */
