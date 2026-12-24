@@ -46,7 +46,8 @@ type Stage = keyof typeof english.stages;
 const NB = '\u00a0';
 /** A second count, a word up to nine. */
 const word = (n: number) => secondCount('en', n);
-const opening = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** Words that somebody wrote to follow others, as the start of a line of their own. */
+export const opening = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 /** "one day", "5 days". */
 const inLine = (n: number, one: string, many: string) => `${n === 1 ? 'one' : formatNumber('en', n)}${NB}${n === 1 ? one : many}`;
 /** The same at the head of a line: "One task", "19 tasks". */
@@ -767,6 +768,11 @@ export const headlines = {
     clear: form<{ n: number }>(
       ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from past projects'],
       ({ n }) => [counted(n, LESSON), 'من مشاريع سابقة'],
+    ),
+    /** Every lesson was written on the project that is open. */
+    own: form<{ n: number }>(
+      ({ n }) => [atStart(n, 'lesson', 'lessons'), 'from this project'],
+      ({ n }) => [counted(n, LESSON), 'من هذا المشروع'],
     ),
     /** No lessons. */
     none: fixed(['No lessons yet'], ['لا دروس بعد']),

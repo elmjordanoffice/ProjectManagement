@@ -260,6 +260,27 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'knowledge: its field keeps the keyboard while the page becomes what was found, and when it is emptied',
+    story: 'p4-knowledge/offered',
+    width: 1440,
+    run: async (page) => {
+      const field = page.getByRole('searchbox').or(page.getByRole('main').getByRole('textbox')).first();
+      await field.click();
+      const before = await focused(page);
+      await page.keyboard.type('hosting', { delay: 20 });
+      await page.waitForTimeout(400);
+      const found = await focused(page);
+      if (found.tag !== 'INPUT') return `while it looks, the keyboard is on ${found.tag} "${found.name}"`;
+      if ((await page.locator('h1, [role=heading][aria-level="1"]').count()) !== 1) return 'what was found has no heading of its own';
+      const top = await standsAt(page);
+      if (top === null || top < 0 || top > HEIGHT) return `the field stands at ${top}`;
+      for (let i = 0; i < 'hosting'.length; i++) await page.keyboard.press('Backspace');
+      await page.waitForTimeout(400);
+      const after = await focused(page);
+      return after.tag === 'INPUT' && after.name === before.name ? null : `once emptied, the keyboard is on ${after.tag} "${after.name}"`;
+    },
+  },
+  {
     name: 'search: what an answer says is told, and none of its buttons',
     story: 'frame/search-answer',
     width: 1440,

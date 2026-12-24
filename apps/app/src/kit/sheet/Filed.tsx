@@ -6,14 +6,14 @@ import type { Press } from '../hand';
 import { Heard } from '../Heard';
 import { useLook } from '../look';
 import { Target } from '../Target';
-import { Words } from '../Words';
+import { Words, type WordsProps } from '../Words';
 
 export interface FiledProps {
   /** Its first page, or the place of one that isn't here. `on`: a pointer is over the file. */
   cover: (on: boolean) => ReactNode;
   name: string;
   /** Somebody typed the name, so it keeps its own language's direction. */
-  record?: boolean;
+  record?: WordsProps['record'];
   /** What happened to it and when, each on a line of its own. */
   notes: readonly string[];
   /** What its page shows large enough to read, for who only hears it. */

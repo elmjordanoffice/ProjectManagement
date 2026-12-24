@@ -4,6 +4,7 @@
  */
 import type { QueryKey } from '@tanstack/react-query';
 import type { ProjectRole } from '@almodeer/domain';
+import { EVERY_LESSON } from '../knowledge/place';
 import type { useTRPC } from '../lib/trpc';
 import { managesRegisters } from '../registers/views';
 import { PLAN_ROLES } from './navOrder';
@@ -82,8 +83,8 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
 
   '/report': { code: () => import('../../app/(app)/report/index'), asks: (t, { projectId }) => [t.status.reportHome.queryOptions({ projectId })] },
   '/report/stages': { code: () => import('../../app/(app)/report/stages') },
-  '/report/stages/archive': { code: () => import('../../app/(app)/report/stages/archive') },
-  '/report/stages/closure': { code: () => import('../../app/(app)/report/stages/closure/index') },
+  '/report/stages/archive': { code: () => import('../../app/(app)/report/stages/archive'), asks: (t, reader) => (manages(reader) ? [t.archive.check.queryOptions({ projectId: reader.projectId })] : []) },
+  '/report/stages/closure': { code: () => import('../../app/(app)/report/stages/closure/index'), asks: (t, { projectId }) => [t.closurePack.list.queryOptions({ projectId })] },
   '/report/stages/closure/[id]': { code: () => import('../../app/(app)/report/stages/closure/[id]') },
   '/report/reports': { code: () => import('../../app/(app)/report/reports/index'), asks: (t, reader) => [...(manages(reader) ? [t.reports.list.queryOptions({ projectId: reader.projectId, view: 'drafts' })] : []), t.reports.list.queryOptions({ projectId: reader.projectId, view: 'sent' })] },
   '/report/reports/custom': { code: () => import('../../app/(app)/report/reports/custom/index') },
@@ -92,7 +93,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/report/health': { code: () => import('../../app/(app)/report/health'), asks: (t, reader) => (manages(reader) ? [t.status.health.queryOptions({ projectId: reader.projectId })] : []) },
   '/report/sponsor': { code: () => import('../../app/(app)/report/sponsor') },
 
-  '/knowledge': { code: () => import('../../app/(app)/knowledge/index') },
+  '/knowledge': { code: () => import('../../app/(app)/knowledge/index'), asks: (t, reader) => (manages(reader) ? [t.lessons.organisation.queryOptions(EVERY_LESSON), t.knowledge.library.queryOptions(), t.lessons.offers.queryOptions({ projectId: reader.projectId })] : []) },
   '/knowledge/lessons/[id]': { code: () => import('../../app/(app)/knowledge/lessons/[id]') },
   '/knowledge/library/new': { code: () => import('../../app/(app)/knowledge/library/new') },
   '/knowledge/library/[id]': { code: () => import('../../app/(app)/knowledge/library/[id]') },

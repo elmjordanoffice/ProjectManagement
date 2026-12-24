@@ -3,16 +3,15 @@
  * themselves, and under it every other file on its shelf. A brief, for everyone on the project; each reads what is shared
  * with them. The managers add files here, have them read, and take them all with them.
  */
-import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { View, type TextInput } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { clauseLabel, contractPaperWords, documentsPageWords, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
-import { corners } from '@almodeer/tokens';
 import { Clause, ClauseSources } from '../contract/clauses';
 import { useRefreshContract } from '../contract/useContract';
-import { Act, Acts, Band, Brief, Done, edge, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Target, Tool, useInFrame, useLanding, useLook, Words, type Headline, type Press } from '../kit';
-import { DropPlace, useSpots } from '../kit/sheet';
+import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
+import { DropPlace, FindBox, useSpots } from '../kit/sheet';
 import type { PickedFile } from '../lib/files';
 import { local } from '../lib/local';
 import { useTRPC } from '../lib/trpc';
@@ -20,9 +19,7 @@ import { useLetter } from '../matters/letter';
 import { useTaskSheet } from '../plan/TaskSheet';
 import { useSession } from '../state/session';
 import { initialsOf } from '../ui';
-import { Icon } from '../ui/Icon';
-import { DotsThreeIcon, DownloadSimpleIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '../ui/icons';
-import { domProps, web } from '../ui/web';
+import { DotsThreeIcon, DownloadSimpleIcon, PlusIcon } from '../ui/icons';
 import { AddPanel, dropped, type Added, type Adding } from './AddPanel';
 import { ExportAll } from './ExportAll';
 import { FilterPanel } from './FilterPanel';
@@ -335,11 +332,17 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
   const listed = only !== null || (as === 'list' && !phone) || (list && phone);
   const names: Record<string, string> = { ...w.kinds, ...w.stages };
   const isWhole = !isNarrowed(narrow);
+  const orders = { label: w.order.label, kinds: (['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] })), chosen: order };
+  const put = (to: Order) => {
+    setOrder(to);
+    setOnly(null);
+    setWhole(false);
+  };
   const pagesOrList = phone ? null : <Filter small label={w.as.label} kinds={(['pages', 'list'] as const).map((id) => ({ id, words: w.as[id] }))} chosen={as} onChoose={choose} />;
   return (
     <View>
       <View ref={spot('files')} style={{ flexDirection: 'row', flexWrap: scale >= 1.5 ? 'wrap' : 'nowrap', alignItems: 'center', columnGap: 20, rowGap: 12 }}>
-        <FindBox ref={find} value={words} onChange={setWords} />
+        <FindBox ref={find} words={w.find} value={words} onChange={setWords} />
         {looking || phone ? null : small ? (
           pagesOrList
         ) : (
@@ -357,16 +360,16 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
         <Found words={words} of={data} files={files} open={open} onClear={() => (setWords(''), find.current?.focus())} />
       ) : (
         <>
-          {small || (only !== null && phone) ? null : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 24, rowGap: 4, marginTop: phone ? 14 : 22 }}>
-              <View style={{ flexShrink: 1 }}>{listed && !phone ? null : <Filter small label={w.order.label} kinds={(['kind', 'stage', 'new'] as const).map((id) => ({ id, words: w.order[id] }))} chosen={order} onChoose={(id) => (setOrder(id), setOnly(null), setWhole(false))} />}</View>
-              {phone ? (
-                <Act small landing="filter" onPress={() => setNarrowing(true)} on={!isWhole}>
-                  {isWhole ? w.filter.open : w.filter.on}
-                </Act>
-              ) : (
-                pagesOrList
-              )}
+          {small || (only !== null && phone) ? null : phone ? (
+            <View style={{ marginTop: 6 }}>
+              <Stuck>
+                <Showing groups={[{ ...orders, onChoose: (id) => put(id as Order) }]} more={{ words: w.filter.open, on: Object.values(narrow).filter(Boolean).length, onPress: () => setNarrowing(true) }} />
+              </Stuck>
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 24, rowGap: 4, marginTop: 22 }}>
+              <View style={{ flexShrink: 1 }}>{listed ? null : <Filter small {...orders} onChoose={put} />}</View>
+              {pagesOrList}
             </View>
           )}
           {held.length === 0 && !(listed && gaps.length) ? (
@@ -381,7 +384,7 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
           ) : listed ? (
             <List of={data} files={held} open={open} gaps={isWhole && only === null ? gaps : []} only={only === null ? null : { name: names[only] ?? '', onAll: every }} />
           ) : (
-            <View style={{ marginTop: phone ? 28 : 36 }}>
+            <View style={{ marginTop: phone ? (small ? 28 : 18) : 36 }}>
               {small ? (
                 <SmallShelf of={data} open={open} files={held.filter((f) => !beside.includes(f))} manages={sees} />
               ) : order === 'new' ? (
@@ -410,43 +413,6 @@ function Rest({ data, small, sees, gaps, list, view, open, files, beside, onAdd,
         </View>
       ) : null}
       {narrowing ? <FilterPanel files={files} now={narrow} onNarrow={(to) => (setNarrow(to), setNarrowing(false))} onClose={() => setNarrowing(false)} /> : null}
-    </View>
-  );
-}
-
-/** Finds a file as its words are typed. */
-function FindBox({ ref: input, value, onChange }: { ref: RefObject<ComponentRef<typeof TextInput> | null>; value: string; onChange: (words: string) => void }) {
-  const { c, dir, rtl, focusRing, layout, letters, locale, scale } = useLook();
-  const w = documentsPageWords(locale).find;
-  const [on, setOn] = useState(false);
-  const phone = layout === 'phone';
-  return (
-    <View
-      {...domProps({ role: 'search' })}
-      style={[{ flex: 1, minWidth: 220, maxWidth: phone || scale >= 1.5 ? undefined : 420, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingStart: 14, paddingEnd: value ? 2 : 14, borderRadius: corners.field, backgroundColor: c.raised }, on ? edge(c.focus, focusRing) : edge(c.control)]}
-    >
-      <Icon icon={MagnifyingGlassIcon} size={18} color={c.ink} />
-      <TextInput
-        ref={input}
-        value={value}
-        onChangeText={onChange}
-        inputMode="search"
-        enterKeyHint="search"
-        autoCorrect={false}
-        aria-label={w.label}
-        placeholder={scale >= 1.4 ? w.short : w.hint}
-        placeholderTextColor={c.mute}
-        onFocus={() => setOn(true)}
-        onBlur={() => setOn(false)}
-        onKeyPress={(e) => e.nativeEvent.key === 'Escape' && onChange('')}
-        {...domProps({ dir: value ? 'auto' : dir })}
-        style={[letters('body'), { flex: 1, minWidth: 0, color: c.ink, paddingVertical: 10, textAlign: rtl ? 'right' : 'left' }, web({ outlineStyle: 'none' })]}
-      />
-      {value ? (
-        <Target to={{ onPress: () => (onChange(''), input.current?.focus()) }} aria-label={w.clear} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: corners.field }}>
-          <Icon icon={XIcon} weight="bold" size={14} color={c.ink} />
-        </Target>
-      ) : null}
     </View>
   );
 }

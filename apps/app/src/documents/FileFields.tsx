@@ -127,7 +127,7 @@ export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id:
 }
 
 /** Up to ten tags, none twice. What the project uses is offered first, then what the organisation does. */
-export function TagsField({ form: { of, put }, tags }: { form: KeptForm; tags: { project: string[]; organisation: string[] } }) {
+export function TagsField({ form: { of, put }, tags }: { form: { of: { tags: string[] }; put: (some: { tags: string[] }) => void }; tags: { project: string[]; organisation: string[] } }) {
   const { c, locale, m, layout } = useLook();
   const w = documentsPageWords(locale).tags;
   const e = m.archive.add.errors;

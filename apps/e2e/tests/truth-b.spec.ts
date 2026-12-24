@@ -252,7 +252,7 @@ test('a page or a save that failed says why, where the person is looking', async
 
 test('search says nothing was found only once it has looked, looks across all projects from Knowledge, and a refusal is not Deputy’s answer', async ({ browser }) => {
   const page = await open(browser, 'hana', '/knowledge', { project: QLR });
-  await expect(heading(page, 'Knowledge')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^3 lessons/ })).toBeVisible();
   let answer: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (answer = resolve));
   await page.route('**/trpc/**search.everywhere**', async (route) => {
@@ -318,7 +318,7 @@ test('the Library in Arabic: a term has one name in the list, on its page and in
   // The hosting guide's check fell due on 1 March, nine days before.
   const english = await open(browser, 'hana', '/knowledge?view=library', { project: QLR });
   await english.getByText('Getting a hosting environment approved at Qamar Health Cluster').click();
-  await expect(english.getByText('Due for a check since 1 March 2027')).toBeVisible();
-  await expect(english.getByText(/^Review on/)).toHaveCount(0);
+  await expect(english.getByRole('dialog').getByText('Due for a check since 1 March')).toBeVisible();
+  await expect(english.getByText(/^The next check is on/)).toHaveCount(0);
   await english.context().close();
 });
