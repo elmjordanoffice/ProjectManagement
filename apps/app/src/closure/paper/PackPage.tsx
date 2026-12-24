@@ -44,7 +44,7 @@ export function PackPage({ id }: { id: string }) {
   const leads = pack ? pack.view === 'manager' : projectRole === 'manager' || projectRole === 'co_manager';
   const back = leads ? { words: m.nav.stages, href: STAGES } : { words: m.reports.page.title, href: REPORTS_PAGE };
   const name = packName(locale, pack?.number ?? 1);
-  useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: true });
+  useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: !read.error });
   const [chosen, setChosen] = useState<Locale | null>(null);
   if (!pack) {
     if (read.isPending)

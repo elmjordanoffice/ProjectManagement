@@ -67,13 +67,13 @@ function Kept({ name, data, manages, sees, list }: { name: string; data: Shelved
   const { asks } = data;
   const hasContract = data.sources.some((s) => s.of.kind === 'contract');
 
-  // A page that needs a file sends its reader here with what it needs: `1` for any, `contract`, or a file by its name.
+  // A page that needs a file sends its reader here with what it needs: `1` for any, `contract`, a meeting's `minutes`, or a file by its name.
   const asked = useRef(false);
   useEffect(() => {
     if (!params.add || asked.current || !manages) return;
     asked.current = true;
     const file = params.add;
-    setOpen({ is: 'add', adding: file === '1' ? { is: 'other' } : file === 'contract' ? { is: 'contract' } : { is: 'named', file } });
+    setOpen({ is: 'add', adding: file === '1' ? { is: 'other' } : file === 'minutes' ? { is: 'other', kind: 'minutes' } : file === 'contract' ? { is: 'contract' } : { is: 'named', file } });
   }, [params.add, manages]);
 
   const add = manages ? (adding: Adding, first?: PickedFile) => setOpen({ is: 'add', adding, first: first ?? null }) : null;
