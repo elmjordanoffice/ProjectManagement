@@ -54,6 +54,8 @@ export interface PaperProps {
   below?: ReactNode;
   /** What the column of notes says of the whole document: giving it to someone, who has it, what was asked about it. Notes stand clear of it. With no column it stands over the sheet. */
   aside?: ReactNode;
+  /** Nothing else stands in the column, so it follows whoever reads down the sheet. */
+  follows?: boolean;
   /** On a phone, what takes the tab bar's place: the one action, and Deputy. */
   foot?: ReactNode;
   /** The foot stands alone for now, as a field to find words in does, and Deputy waits. */
@@ -103,7 +105,7 @@ export function useSheet(): SheetPlace {
  * A page where a document is the thing. The sheet its reader gets lies on a quiet ground, starting where a brief's
  * large thing starts; what is said about it stands beside it. A phone shows the sheet alone, from edge to edge.
  */
-export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside, foot, footAlone = false, alone = false, scrollRef, onScroll, children }: PaperProps) {
+export function Paper({ name, state, steps, version, back, end, outline, language, label, above, below, aside, follows = false, foot, footAlone = false, alone = false, scrollRef, onScroll, children }: PaperProps) {
   const { c, columns, dir, layout, lift, locale, scale } = useLook();
   // With larger letters the page's one line takes two, and nothing in it is cut.
   const large = scale > 1.4;
@@ -206,7 +208,7 @@ export function Paper({ name, state, steps, version, back, end, outline, languag
                   </Ground>
                   {below ? <View style={{ paddingTop: 20, paddingHorizontal: phone ? inside : 0 }}>{below}</View> : null}
                 </View>
-                {beside ? <View style={{ width: NOTES, paddingTop: aside ? 4 : 0 }}>{aside ? <Head from={4 - from} put={put} drop={drop}>{aside}</Head> : null}</View> : null}
+                {beside ? <View style={{ width: NOTES, paddingTop: aside ? 4 : 0 }}>{!aside ? null : follows ? <View style={web({ position: 'sticky', top: alone ? 24 : HEAD.height + 4 })}>{aside}</View> : <Head from={4 - from} put={put} drop={drop}>{aside}</Head>}</View> : null}
               </View>
             </View>
           </View>

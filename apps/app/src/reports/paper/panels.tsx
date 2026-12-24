@@ -338,9 +338,32 @@ export function Asked({ title, note, children }: { title: string; note?: string;
   );
 }
 
+/** Asks before something that can't be brought back. */
+export function SurePanel({ title, body, go, keep, waiting, error, why, onGo, onClose }: { title: string; body: string; go: string; keep: string; waiting: boolean; error: unknown; why: string | undefined; onGo: () => void; onClose: () => void }) {
+  return (
+    <Panel
+      open
+      onClose={onClose}
+      title={title}
+      foot={
+        <>
+          <Acts>
+            <Second waiting={waiting} onPress={onGo}>
+              {go}
+            </Second>
+            <Act onPress={onClose}>{keep}</Act>
+          </Acts>
+          {error ? <NotSaved error={error} why={why} /> : null}
+        </>
+      }
+    >
+      <Words>{body}</Words>
+    </Panel>
+  );
+}
+
 export function CancelPanel({ steps: { cancel }, onClose }: Omit<PanelOf, 'page'>) {
-  const { locale } = useLook();
-  const { cancel: w, told } = reportPaperWords(locale);
+  const { cancel: w, told } = reportPaperWords(useLook().locale);
   const refused = useReportRefusal();
   const tell = useTell();
   const go = () =>
@@ -350,24 +373,5 @@ export function CancelPanel({ steps: { cancel }, onClose }: Omit<PanelOf, 'page'
         onClose();
       },
     });
-  return (
-    <Panel
-      open
-      onClose={onClose}
-      title={w.title}
-      foot={
-        <>
-          <Acts>
-            <Second waiting={cancel.isPending} onPress={go}>
-              {w.go}
-            </Second>
-            <Act onPress={onClose}>{w.keep}</Act>
-          </Acts>
-          {cancel.error ? <NotSaved error={cancel.error} why={refused(cancel.error)} /> : null}
-        </>
-      }
-    >
-      <Words>{w.body}</Words>
-    </Panel>
-  );
+  return <SurePanel {...w} waiting={cancel.isPending} error={cancel.error} why={refused(cancel.error)} onGo={go} onClose={onClose} />;
 }

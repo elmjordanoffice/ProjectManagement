@@ -5,8 +5,8 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { interpolate, isolateName, personName, pluralise, reportPaperWords, type Locale, type Messages } from '@almodeer/i18n';
-import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote, type TextNode } from '../../kit';
-import { usePlace } from '../../kit/parts/landing';
+import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
+import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
 import { useDid } from '../../state/history';
 import type { LaidBlock, LaidReport, ManagedReport } from '../data';
@@ -120,22 +120,6 @@ function leftOut(locale: Locale, m: Messages, gone: ManagedReport['removed']): s
   return by.map((name) => interpolate(reportPaperWords(locale).note.left, { name: personName(locale, name), parts: gone.filter((r) => r.by === name).map((r) => partName(m, r.key)).join(locale === 'ar' ? '، ' : ', ') }));
 }
 
-function Card({ id, title, body, children }: { id: string; title: string; body: string; children: ReactNode }) {
-  // The way through what must be settled leads to its name, and Tab goes on to its answer.
-  const node = usePlace<TextNode>(`note:${id}`);
-  return (
-    <View>
-      <Words as="note" weight="600" heading={3} landing ref={node}>
-        {title}
-      </Words>
-      <Words as="note" tone="mute" style={{ marginBottom: 8 }}>
-        {body}
-      </Words>
-      {children}
-    </View>
-  );
-}
-
 /** Something that is marked as ours, or not for the whole team. It goes only on a manager's word. */
 function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string; of: Aside } & DraftNotesProps) {
   const { locale, m } = useLook();
@@ -151,7 +135,7 @@ function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string;
     settling.send(id);
   };
   return (
-    <Card id={id} title={`${partName(m, id)}: ${w.aside[reason]}`} body={w.asideBody[reason]}>
+    <NoteCard id={id} title={`${partName(m, id)}: ${w.aside[reason]}`} body={w.asideBody[reason]}>
       {/* Where the part holds others as well, the card says which of them it is. */}
       {(block.lines.length > of.entries.length ? of.entries : []).map((e) => (
         <Words key={e.id} as="note" record="whole" style={{ marginBottom: 6 }}>
@@ -167,7 +151,7 @@ function OursAlone({ id, of, page, laid, settling, onOut, steps }: { id: string;
         </Act>
       </Acts>
       {steps.set.error ? <NotSaved error={steps.set.error} why={refused(steps.set.error)} /> : null}
-    </Card>
+    </NoteCard>
   );
 }
 
@@ -185,7 +169,7 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
   const failed = write.error ? <NotSaved error={write.error} why={refused(write.error)} /> : null;
   if (settling.stale)
     return (
-      <Card id={OPENING} title={w.stale.title} body={w.stale.body}>
+      <NoteCard id={OPENING} title={w.stale.title} body={w.stale.body}>
         <Acts>
           <Second small onPress={again}>
             {w.again}
@@ -198,7 +182,7 @@ function Opening({ page, laid, steps: { write }, settling, onWords }: DraftNotes
           </Act>
         </Acts>
         {failed}
-      </Card>
+      </NoteCard>
     );
   const all = none ? [] : [has.summary, ...has.points].flatMap((x) => (x ? [x] : []));
   const hand = all.filter((x) => x.origin && x.origin !== 'deputy');

@@ -35,7 +35,8 @@ export function useReportSteps(page: ManagedReport) {
     if (of === 'custom') return client.reports.setCustom.mutate({ ...on, ...put([(what as { id: string }).id]) });
     return client.reports.setParts.mutate({ ...on, ...put([(what as { key: SprintPart }).key]) });
   };
-  const said = { onSuccess: refresh, meta: { saysWhy: true } } as const;
+  // Where another change came first, the page reads what it is now, for the reader to look at before they try again.
+  const said = { onSuccess: refresh, onError: () => void refresh(), meta: { saysWhy: true } } as const;
   return {
     approve: useMutation({ mutationFn: (includeOnPurpose: boolean) => client.reports.approve.mutate({ ...at, includeOnPurpose }), ...said }),
     reopen: useMutation({ mutationFn: () => client.reports.reopen.mutate(at), ...said }),

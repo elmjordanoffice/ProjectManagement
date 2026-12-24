@@ -8,8 +8,8 @@ import { View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { dayNumber, isoOfDay } from '@almodeer/charts';
 import { formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, type Locale } from '@almodeer/i18n';
-import { Act, Acts, Brief, Filter, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
-import { OnFoot, PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
+import { Act, Acts, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
 import { Menu } from '../../kit/parts/Menu';
 import { DotsThreeIcon } from '../../ui/icons';
 import { errorCode } from '../../lib/trpc';
@@ -23,7 +23,10 @@ import { REPORTS_PAGE, reportPage } from '../page/hrefs';
 import { useReportRefusal } from '../page/refusals';
 import { reportNamed } from '../page/words';
 import { useDraftNotes, useInOrOut, useToSettle } from './DraftNotes';
-import { copied, Given, LinksPanel, type Made } from './Given';
+import { ApproveGo } from '../../links/ApproveGo';
+import { copied, type Made } from '../../links/giving';
+import { InLanguage } from '../../links/InLanguage';
+import { Given, LinksPanel } from './Given';
 import { AddPanel, CancelPanel, DownloadPanel, FigurePanel, FiguresPanel, WordsPanel } from './panels';
 import { sheetOfLaid } from './parts';
 import { ReportSheet, toOf, type Opens } from './ReportSheet';
@@ -67,23 +70,6 @@ interface Shown {
   onLanguage: (language: Locale) => void;
 }
 
-/** The report's own language, where it is written in both. A phone has room for the other one's name alone. */
-function InLanguage({ language, languages, onLanguage }: { language: Locale; languages: readonly Locale[]; onLanguage: (language: Locale) => void }) {
-  const { layout, locale } = useLook();
-  const w = reportPaperWords(locale);
-  if (languages.length < 2) return null;
-  const other: Locale = language === 'en' ? 'ar' : 'en';
-  if (layout === 'phone')
-    return (
-      <View style={{ paddingHorizontal: 10 }}>
-        <Act small onPress={() => onLanguage(other)}>
-          {w.languages[other]}
-        </Act>
-      </View>
-    );
-  return <Filter small label={w.language} kinds={(['en', 'ar'] as const).map((id) => ({ id, words: w.languages[id] }))} chosen={language} onChoose={onLanguage} />;
-}
-
 const figuresOf = (laid: LaidReport): Map<string, LaidFigure> => new Map(laid.blocks.flatMap((b) => b.figures.map((f) => [f.key, f] as const)));
 
 /** Whoever it was given to: the copy as it was approved, and, for our own side, what the records say today. */
@@ -111,7 +97,7 @@ function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Ser
         label={laid.title}
         end={
           <>
-            <InLanguage language={laid.language} languages={languages} onLanguage={onLanguage} />
+            <InLanguage label={words.language} language={laid.language} languages={languages} onLanguage={onLanguage} />
             <PaperMore groups={[speaks && opens ? [{ words: words.menu.talk, onPress: () => setTalk(true) }] : []]} />
           </>
         }
@@ -155,7 +141,7 @@ function Todays({ id, name, sentOn, language, languages, onLanguage }: { id: str
       state={w.title}
       back={back}
       language={language}
-      end={<InLanguage language={language} languages={languages} onLanguage={onLanguage} />}
+      end={<InLanguage label={reportPaperWords(locale).language} language={language} languages={languages} onLanguage={onLanguage} />}
       aside={
         <View>
           <Words as="name" weight="600" heading={2} landing>
@@ -291,7 +277,7 @@ function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedRep
         label={laid.title}
         end={
           <>
-            {tight ? null : <InLanguage language={laid.language} languages={languages} onLanguage={onLanguage} />}
+            {tight ? null : <InLanguage label={words.language} language={laid.language} languages={languages} onLanguage={onLanguage} />}
             {more}
             {draft && !phone ? go : null}
           </>
@@ -372,49 +358,30 @@ function Beside({ page, failed }: { page: ManagedReport; failed: unknown }) {
   );
 }
 
-/** The one action of a draft: what must be settled first, one after the other, and then approving it. */
 function Approve({ page, steps: { approve }, waits, manager, readOnly, onSettle }: { page: ManagedReport; steps: ReportSteps; waits: readonly string[]; manager: string | null; readOnly: boolean; onSettle: (key: string) => void }) {
-  const { locale, layout } = useLook();
+  const { locale } = useLook();
   const words = reportPaperWords(locale);
   const w = words.go;
   const refused = useReportRefusal();
   const tell = useTell();
   const land = useLanding();
   if (readOnly) return null;
-  const wide = layout === 'phone';
-  if (!page.actions.approve) {
-    const said = (
-      <Words as="note" tone="mute">
-        {manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}
-      </Words>
-    );
-    return wide ? <OnFoot>{said}</OnFoot> : said;
-  }
-  if (waits.length)
-    return (
-      <Go wide={wide} landing="approve" onPress={() => onSettle(waits[0]!)}>
-        {pluralise(locale, w.settle, waits.length)}
-      </Go>
-    );
-  const failed = approve.error ? <NotSaved error={approve.error} why={refused(approve.error)} /> : null;
   return (
-    <View style={wide ? { rowGap: 10 } : { flexShrink: 1, flexDirection: 'row', alignItems: 'center', columnGap: 14 }}>
-      {failed && wide ? <OnFoot message>{failed}</OnFoot> : failed}
-      <Go
-        wide={wide}
-        landing="approve"
-        waiting={approve.isPending}
-        onPress={() =>
-          approve.mutate(page.flagged.blocks.length + page.flagged.entries.length > 0, {
-            onSuccess: () => {
-              tell(words.told.approved);
-              land('link');
-            },
-          })
-        }
-      >
-        {approve.isPending ? w.approving : w.approve}
-      </Go>
-    </View>
+    <ApproveGo
+      waits={page.actions.approve ? null : manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}
+      settle={waits.length ? { words: pluralise(locale, w.settle, waits.length), to: { onPress: () => onSettle(waits[0]!) } } : null}
+      writing={page.drafting ? words.note.writing : null}
+      words={w}
+      approve={approve}
+      why={refused}
+      onApprove={() =>
+        approve.mutate(page.flagged.blocks.length + page.flagged.entries.length > 0, {
+          onSuccess: () => {
+            tell(words.told.approved);
+            land('link');
+          },
+        })
+      }
+    />
   );
 }
