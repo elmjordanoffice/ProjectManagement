@@ -7,11 +7,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { APPLIES_TO_SCHEDULE, calendarDaysBetween, changeDates, WHAT_IF_LIMITS, workOutPlanAsIs, workOutScenario, type ChangeDates, type WhatIfBase, type WhatIfChange, type WhatIfPlan, type WhatIfResult } from '@almodeer/domain';
-import { changeShortName, whatIfPageWords, type WhatIfPageWords } from '@almodeer/i18n';
+import { changeShortName, madeWords, whatIfPageWords, type WhatIfPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { useLanding, useTell } from '../kit/parts';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePlanActions } from '../plan/actions';
+import { useGoOn, type GoOn } from '../state/goOn';
 import { useSession } from '../state/session';
 import { nameOf, newChange } from './changes';
 import { useRefreshWhatIf, useServerResult, useWhatIfPlan, whatIfErrorText, type KeptChange, type MovedChange, type WhatIfDates } from './data';
@@ -80,6 +81,8 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
   }, [plan, asIs]);
 
   const arriving = scenario === 'new' ? keyOf(params) : null;
+  // Two new changes have one address between them, so what the page stands on is which of them it shows.
+  const atPress = useGoOn(arriving ?? '');
   const preset = useMemo(() => (arriving === null ? null : presetFrom(params, plan)), [arriving, plan]);
   const drafts = useMemo<readonly Draft[]>(() => {
     if (arriving === null || !preset?.changes.length || tries.drafts.some(({ key }) => key === arriving)) return tries.drafts;
@@ -201,19 +204,21 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
     return saved;
   };
   /** A new change has a record now, so its address is its own. What was changed while it was saved is still only tried. */
-  const settle = (of: Option, saved: { id: string; version: number }) => {
-    if (of.draft) router.replace(`${HOME}/${saved.id}` as Href);
+  const settle = (of: Option, saved: { id: string; version: number }, goOn: GoOn) => {
+    if (of.draft) goOn(() => router.replace(`${HOME}/${saved.id}` as Href));
     keepTries(projectId, (was) => withSent(was, of, of.changes, saved));
   };
   const keep = (of: Option, name?: string) =>
     asks('keep', of, async () => {
+      const goOn = atPress();
       const saved = await write(of, name);
-      settle(of, saved);
-      tell(w.bar.kept);
+      settle(of, saved, goOn);
+      goOn(() => tell(w.bar.kept), w.bar.kept);
       return saved;
     });
   const move = (of: Option) =>
     asks('move', of, async () => {
+      const goOn = atPress();
       const tasks = of.dates?.moved.length ?? 0;
       const kept = of.state === 'kept' && of.kept && !of.kept.stale;
       const saved = kept ? { id: of.kept!.id, version: of.kept!.version } : await write(of);
@@ -221,19 +226,19 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
         // It is kept as the server works it out now. Where the plan has changed since the page read it, that is another answer, and it is shown before anything moves.
         const now = (await qc.fetchQuery(trpc.whatIf.dates.queryOptions({ projectId }, { staleTime: 0 }))).kept.find(({ id }) => id === saved.id);
         if (now && !same(now.dates, of.dates)) {
-          settle(of, saved);
+          settle(of, saved, goOn);
           setProblem({ key: saved.id, words: w.fill(w.bar.stale, { date: w.long(dates.today) }) });
           return null;
         }
       }
       const done = await actions.applyScenario(saved.id, saved.version);
-      if (!kept) settle(of, saved);
+      if (!kept) settle(of, saved, goOn);
       if (done?.ok) {
         keepTries(projectId, (was) => withMoved(withRest(was, saved.id), saved.id, { tasks, undo: done.saved.undo }));
         land('what-if-undo');
       } else if (done) setProblem({ key: of.draft ? saved.id : of.key, words: refusal(m.whatIf, locale, done.changed, plan, 'apply') });
       await refresh();
-      if (done?.ok && view === 'one') router.replace(`${HOME}/${saved.id}` as Href);
+      if (done?.ok && view === 'one') goOn(() => router.replace(`${HOME}/${saved.id}` as Href));
       return done;
     });
   /** Every task back as it was; the change is then tried again, on the plan as it now is. */
@@ -266,16 +271,20 @@ export function useWhatIf(dates: WhatIfDates, plan: WhatIfPlan, view: View) {
   const duplicate = (of: Option) => begin(null, { changes: of.changes, name: w.fill(w.menu.copy, { name: of.name }).slice(0, WHAT_IF_LIMITS.nameLength) });
   const remove = (of: Option) =>
     asks('delete', of, async () => {
+      const goOn = atPress();
       await client.whatIf.remove.mutate({ projectId, id: of.id! });
       keepTries(projectId, (was) => withMoved(withEdit(was, of.key, null), of.key, null));
-      if (chosen?.key === of.key) router.replace(HOME as Href);
+      goOn(() => {
+        if (chosen?.key === of.key) router.replace(HOME as Href);
+        tell(m.whatIf.list.removed);
+      }, m.whatIf.list.removed);
       await refresh();
-      tell(m.whatIf.list.removed);
     });
   const request = (of: Option) =>
     asks('request', of, async () => {
+      const goOn = atPress();
       const made = await client.changes.record.mutate({ projectId, request: changeRequestText(m.whatIf, locale, of.name, of.changes, plan, locally(of.changes), dates.today), receivedOn: dates.today, fromPersonId: null, origin: 'our_side', language: locale });
-      router.push(`/plan/scope/changes/${made.id}` as Href);
+      goOn(() => router.push(`/plan/scope/changes/${made.id}` as Href), madeWords(locale).request);
     });
 
   return {

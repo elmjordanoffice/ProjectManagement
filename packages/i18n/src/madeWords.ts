@@ -7,6 +7,7 @@ const words = {
     decision: 'The decision you asked for is open. It is in Decisions.',
     brief: 'Your meeting brief is ready. It is in Today.',
     briefDeleted: 'The meeting brief is deleted.',
+    request: 'The change request is drafted. It is in Changes.',
     aside: 'The benefit is set aside.',
   },
   ar: {
@@ -15,6 +16,7 @@ const words = {
     decision: 'القرار المطلوب مفتوح الآن، وهو في صفحة القرارات.',
     brief: 'إحاطة الاجتماع جاهزة، وهي في صفحة اليوم.',
     briefDeleted: 'حُذفت إحاطة الاجتماع.',
+    request: 'صيغ طلب التغيير، وهو في صفحة التغييرات.',
     aside: 'استُبعدت المنفعة.',
   },
 } satisfies Record<Locale, object>;
