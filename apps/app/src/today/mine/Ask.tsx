@@ -39,7 +39,10 @@ export interface Asker {
 /** Somebody on the team, as the plan has them. */
 export const askerOf = (work: Work & { managerPersonId: string | null }): Asker => ({ myPersonId: work.myPersonId, manager: managerOf(work), after: (c) => startsAfter(work, c.taskId) });
 
-/** Which pieces still wait for an answer, which one is asked about now, and which were answered on this visit or today. */
+/**
+ * Which pieces still wait for an answer, which one is asked about now, and which were answered on this visit or today. The
+ * list may be read again in another order at any moment, so whoever touches the question picks its piece, and keeps it.
+ */
 function useAsked(of: readonly OwnPiece[], by: Asker) {
   const { today, visit } = useDayPage();
   const [picked, pick] = useState<string | null>(null);
@@ -52,7 +55,11 @@ function useAsked(of: readonly OwnPiece[], by: Asker) {
     others: open.filter((c) => c !== current),
     told: of.filter(answered),
     pick,
-    again: setAgain,
+    /** What was answered is asked again, and asked now. */
+    again: (taskId: string) => {
+      setAgain(taskId);
+      pick(taskId);
+    },
     sent: () => setAgain((was) => (was === current?.taskId ? null : was)),
   };
 }
@@ -77,7 +84,7 @@ export function AskTile({ of, by, size, named = false }: { of: readonly OwnPiece
       open={!current || named || several ? { words: words.matter.openTask, ...openTask(one.taskId) } : undefined}
     >
       {current ? (
-        <View style={{ marginTop: 6 }}>
+        <View style={{ marginTop: 6 }} onFocus={() => pick(current.taskId)} onTouchStart={() => pick(current.taskId)}>
           <Question key={current.taskId} c={current} by={by} headed={false} onSent={sent} />
         </View>
       ) : null}
@@ -117,7 +124,7 @@ export function AskTile({ of, by, size, named = false }: { of: readonly OwnPiece
 export function AskAct({ of, by, children, more }: { of: readonly OwnPiece[]; by: Asker; /** The tile's second action. */ children?: ReactNode; /** Beside the way to put the question off. */ more?: ReactNode }) {
   const { say: words, visit } = useDayPage();
   const say = useMineWords();
-  const { current, told, again, sent } = useAsked(of, by);
+  const { current, told, pick, again, sent } = useAsked(of, by);
   const [open, setOpen] = useState(false);
   const leave = useLeave(current);
   const one = current ?? told.at(-1);
@@ -134,7 +141,16 @@ export function AskAct({ of, by, children, more }: { of: readonly OwnPiece[]; by
   return (
     <>
       {current ? (
-        <Go arrow wide onPress={() => setOpen(true)} said={of.length > 1 ? say.about(asks, one.name) : undefined} landing={key}>
+        <Go
+          arrow
+          wide
+          onPress={() => {
+            pick(current.taskId);
+            setOpen(true);
+          }}
+          said={of.length > 1 ? say.about(asks, one.name) : undefined}
+          landing={key}
+        >
           {asks}
         </Go>
       ) : (
