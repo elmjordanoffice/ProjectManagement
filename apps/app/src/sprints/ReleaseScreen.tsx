@@ -6,7 +6,7 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
+import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Act, BackTo, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Tool, Unfolds } from '../kit/parts';
@@ -131,7 +131,9 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
                   </Act>
                 </View>
               ) : forecast.case === 'delivered' ? null : (
-                <Words tone="mute">{releaseTitle(locale, { ...forecast, name }, milestone?.due ?? null)}</Words>
+                <Words tone="mute">
+                  {[releaseTitle(locale, { ...forecast, name }, milestone?.due ?? null), 'flow' in forecast && forecast.case === 'too_early' ? flowWeeksSoFar(locale, forecast.flow.weeks) : null].filter(Boolean).join(' ')}
+                </Words>
               )}
             </View>
           ) : null}
