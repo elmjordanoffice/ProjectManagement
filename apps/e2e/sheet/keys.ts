@@ -817,6 +817,21 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'typed lines: with no connection a task’s name is back on the page at once, says that it wasn’t sent, and doesn’t wait for the connection',
+    story: 'typed/taskName',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'A new task in', 'مهمة جديدة في') });
+      await page.context().setOffline(true);
+      await field.fill('Agree the icons');
+      await field.press('Enter');
+      await page.getByRole('button', { name: pick(lang, 'Leave it out', 'تركه') }).waitFor();
+      const line = page.getByRole('listitem').filter({ has: page.getByText('Agree the icons', { exact: true }) }).last();
+      const said = await line.innerText();
+      return said.includes(pick(lang, 'You’re offline. Nothing was saved.', 'لا يوجد اتصال. لم يُحفظ شيء.')) ? null : `beside the name it says "${said}"`;
+    },
+  },
+  {
     name: 'my stand-up: what was typed is back when the panel is opened again, says so, and can be cleared and had back',
     story: 'typed/standup',
     width: 1440,
@@ -828,7 +843,7 @@ const checks: Check[] = [
       const help = panel.getByRole('textbox', { name: pick(lang, 'What would help?', 'ما الذي يساعد؟') });
       await open.click();
       if (await said.count()) return 'it says that something was written before anything was';
-      await panel.getByText(pick(lang, 'Stuck', 'متعثّر'), { exact: true }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Stuck', 'متعثّر'), exact: true }).click();
       await help.fill('The branch hours');
       await line.fill('Drawing the opening hours');
       await page.keyboard.press('Escape');
@@ -1290,9 +1305,11 @@ const checks: Check[] = [
       await use.click();
       const now = await on();
       if (now.filter(Boolean).length !== 1) return `${now.filter(Boolean).length} may see it, and the colleague left one`;
-      // Its own button has gone, and nothing takes its place: the keyboard comes to the panel's name, and not at once.
-      const lands = await page.waitForFunction(() => !!document.activeElement?.closest('[role=dialog]'), null, { timeout: 2000 }).then(() => true, () => false);
-      return lands ? null : 'once what stands is taken, the keyboard isn’t in the panel';
+      // Its own button has gone, and the keyboard comes at once to the choice that holds what was taken.
+      const lands = await page
+        .waitForFunction(() => document.activeElement?.matches('[role=dialog] [role=checkbox][aria-checked=true]'), null, { timeout: 400 })
+        .then(() => true, () => false);
+      return lands ? null : `once what stands is taken, the keyboard is on "${(await focused(page)).name}"`;
     },
   },
   {

@@ -86,6 +86,10 @@ export const ownPiece = (p: Owe): OwnPiece => ({ ...p, milestone: false });
 export const afterOf = ({ youOwe, youAreOwed }: Pick<Sides, 'youOwe' | 'youAreOwed'>, next: Owe): Owed | null =>
   toCome(youAreOwed).find((p) => p.needsYou && p.due >= next.due && !toCome(youOwe).some((mine) => mine !== next && mine.due <= p.due)) ?? null;
 
+/** Whether all that is owed between them is the one piece a tile of the page is about (`shown`), so that a line of time would only say it again. A late piece, or one with two days, says more there. */
+export const onlyOwes = ({ youOwe, youAreOwed, undated }: Sides, shown: Owe | null): boolean =>
+  shown !== null && youOwe.length === 1 && youOwe[0]!.taskId === shown.taskId && !youAreOwed.length && !undated.length && !shown.overdue && shown.otherDue === null;
+
 /** How far the last day of a review is: under nought once it has passed. */
 export const daysLeft = (today: string, due: string): number => calendarDaysBetween(today, due);
 

@@ -124,6 +124,30 @@ describe('the stand-up of 10 March 2027', () => {
     expect(standupSummaryText('en', (await api('yousef').standup.summary.query(P())).summary)).toBe('All 4 answers are in. 1 item is stuck.');
   });
 
+  it('is answered for by the team lead once somebody was removed, as told and under his name, and by them again once they are back', async () => {
+    const lina = async () => (await api('yousef').standup.team.query(P())).people.find((p) => p.name === 'Lina Farouk')!;
+    const leads = async () => (await api('layla').approach.get.query(P())).candidates!.teamLead.map((p) => p.name);
+    const answer = async (who: 'yousef' | 'lina', personId: string | null, todayLine: string) =>
+      api(who).standup.answer.mutate({ ...P(), sprintId: (await api('yousef').standup.team.query(P())).sprint!.id, personId, todayLine, stuck: [], version: null });
+    t.day('2027-03-11');
+    expect([(await lina()).hasAccount, (await leads()).includes('Lina Farouk')]).toEqual([true, true]);
+    await api('maha').organisation.removeMember.mutate({ userId: DEMO.users.lina.id });
+    try {
+      const gone = await lina();
+      // Her work is still hers, so she is on the list to be answered for; nothing more is offered to her.
+      expect(gone).toMatchObject({ hasAccount: false, items: [{ name: 'The refill list shows expired prescriptions' }] });
+      expect((await leads()).includes('Lina Farouk')).toBe(false);
+      await answer('yousef', gone.id, 'The fix is checked on older phones.');
+      expect((await api('layla').standup.summary.query(P())).answers.find((a) => a.name === 'Lina Farouk')).toMatchObject({ asTold: 'Yousef Karim', todayLine: 'The fix is checked on older phones.' });
+    } finally {
+      const { id } = await api('layla').invitations.create.mutate({ ...P(), email: DEMO.users.lina.email, orgRole: 'member', projectRole: 'team' });
+      await api('lina').invitations.accept.mutate({ id });
+    }
+    expect((await lina()).hasAccount).toBe(true);
+    expect((await api('lina').standup.mine.query(P()))!.items.map((i) => i.name)).toEqual(['The refill list shows expired prescriptions']);
+    t.day('2027-03-10');
+  });
+
   it('gives the sponsor, the client’s representative and anyone outside the team no answer, and no team list', async () => {
     for (const who of ['omar', 'reem', 'salma'] as const) {
       await expect(api(who).standup.summary.query(P())).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN' || code(e) === 'NOT_FOUND');

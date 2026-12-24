@@ -812,12 +812,15 @@ export const reportsRouter = router({
    * "Schedule this row" (section 12.9): a report row of the communication plan becomes a report rule
    * with its kind, the party it is for, its languages and its template. When the row answers an
    * obligation that already has a rule, the two become one. Confirming or changing a rule queues its
-   * dates due now at once, as the sweep would.
+   * dates due now at once, as the sweep would. Days that somebody else set, changed or stopped since
+   * this person read the row are never written over.
    */
   schedule: orgProcedure
     .input(
       z.object({
         itemId: z.uuid(),
+        /** The version of the row's own rule as the person read it; null where the row had no days yet. */
+        version: z.number().int().nullable(),
         kind: z.enum(REPORT_KINDS),
         audiencePartyId: z.uuid().nullable(),
         language: z.enum(['en', 'ar', 'both']),
@@ -847,12 +850,13 @@ export const reportsRouter = router({
         await tx.execute(sql`update communication_item set report_kind = ${input.kind}::report_kind, template_id = ${input.templateId}::uuid, updated_at = now(), version = version + 1 where id = ${item.id}`);
         // The rule this row already has, or the rule of the obligation it answers, which becomes its rule.
         const existing = (
-          await tx.execute<{ id: string; version: number; every_n: number | null; every_unit: string | null; first_on: string | null }>(
-            sql`select id, version, every_n, every_unit::text as every_unit, first_on::text from due_rule
+          await tx.execute<{ id: string; own_version: number | null; every_n: number | null; every_unit: string | null; first_on: string | null }>(
+            sql`select id, case when communication_item_id = ${item.id} then version end as own_version, every_n, every_unit::text as every_unit, first_on::text from due_rule
                 where project_id = ${item.project_id} and status = 'active' and (communication_item_id = ${item.id} or (${item.obligation_fact_key}::text is not null and fact_fact_key = ${item.obligation_fact_key}))
-                order by communication_item_id is not null desc, created_at limit 1`,
+                order by communication_item_id is not null desc, created_at limit 1 for update`,
           )
         ).rows[0];
+        if ((existing?.own_version ?? null) !== input.version) throw new TRPCError({ code: 'CONFLICT', message: 'changedElsewhere' });
         let ruleId: string;
         if (existing) {
           const redated = existing.every_n !== input.every.n || existing.every_unit !== input.every.unit || existing.first_on !== input.firstOn;

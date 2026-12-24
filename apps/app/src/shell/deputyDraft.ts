@@ -1,6 +1,7 @@
 /** What Deputy's panel makes of one draft of an entry, before it is drawn: where its words come from, who can own it, and the whole of it with one thing changed. */
 import { textDirection, type Locale } from '@almodeer/i18n';
 import type { AppRouterInputs, AppRouterOutputs } from '@almodeer/server/router';
+import { toChoose } from '../lib/toChoose';
 import type { EntryDetail } from '../registers/data';
 
 export type WaitingDraft = AppRouterOutputs['registers']['drafts']['drafts'][number];
@@ -58,9 +59,9 @@ export const aboutOf = ({ checkin, comment }: EntryDetail): { id: string; name: 
 
 type Parties = AppRouterOutputs['projects']['people']['parties'];
 
-/** Who can own an entry: people of ours, and the sponsor's. Whoever owns it already stays in the list. */
+/** Who can own an entry: people of ours, and the sponsor's, who are on the project. Whoever owns it already stays in the list. */
 export function ownersOf(parties: Parties, now: Entry['owner']): { id: string; words: string; record: true }[][] {
-  const groups = parties.filter((p) => p.kind === 'internal' || p.kind === 'sponsor').map((p) => p.people.map((x) => ({ id: x.id, words: x.name, record: true as const })));
+  const groups = parties.filter((p) => p.kind === 'internal' || p.kind === 'sponsor').map((p) => toChoose(p.people, [now?.id]).map((x) => ({ id: x.id, words: x.name, record: true as const })));
   return now && !groups.flat().some(({ id }) => id === now.id) ? [[{ id: now.id, words: now.name, record: true }], ...groups] : groups;
 }
 

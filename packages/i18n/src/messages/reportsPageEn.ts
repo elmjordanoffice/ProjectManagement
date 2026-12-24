@@ -161,6 +161,7 @@ export const reportsPageEn = {
     saved: 'The first is due on {date}.',
     stop: 'Stop these reports',
     stopped: 'No more reports are prepared for it.',
+    gone: 'Someone stopped these reports while you were here. Set these days to start them again.',
     note: 'Each is prepared before its day. Nothing goes out until the project manager approves it.',
   },
 };

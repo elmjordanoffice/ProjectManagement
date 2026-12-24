@@ -73,6 +73,7 @@ beforeAll(async () => {
   });
   const scheduled = await l.api('layla').reports.schedule.mutate({
     itemId: FIXTURE.message('report'),
+    version: null,
     kind: 'client_progress',
     audiencePartyId: DEMO.partyClient,
     language: 'en',
@@ -86,6 +87,25 @@ beforeAll(async () => {
 }, 180_000);
 
 afterAll(() => stopLiving(l));
+
+describe('the days of a report that two managers set at once', () => {
+  it('are never written over by somebody who read the row before: they are told, and nothing of theirs is kept', async () => {
+    const days = { itemId: FIXTURE.message('report'), kind: 'client_progress', audiencePartyId: DEMO.partyClient, language: 'en', templateId: null, firstOn: '2027-03-11' } as const;
+    const row = async () => (await l.owner.query('select version, every_n, remind_days, status::text as status from due_rule where id = $1', [ruleId])).rows[0] as { version: number; every_n: number; remind_days: number; status: string };
+    const asHana = (version: number | null) => l.api('hana').reports.schedule.mutate({ ...days, version, every: { n: 4, unit: 'weeks' }, remindDays: 9 });
+    const before = await row();
+    // Hana opened the row while it had no days yet, and Layla has set them since.
+    await expect(asHana(null)).rejects.toSatisfy((e) => message(e) === 'changedElsewhere');
+    // She read them, and Layla then changed them.
+    await l.api('layla').reports.schedule.mutate({ ...days, version: before.version, every: { n: 2, unit: 'weeks' }, remindDays: 4 });
+    await expect(asHana(before.version)).rejects.toSatisfy((e) => message(e) === 'changedElsewhere');
+    const kept = await row();
+    expect(kept).toMatchObject({ every_n: 2, remind_days: 4, status: 'active' });
+    // Over the days as they stand now, a change is taken.
+    await l.api('layla').reports.schedule.mutate({ ...days, version: kept.version, every: { n: 2, unit: 'weeks' }, remindDays: 5 });
+    expect(await row()).toMatchObject({ every_n: 2, remind_days: 5 });
+  });
+});
 
 describe('the sweep prepares each date once, without anyone opening the project (section 1, item 6)', { timeout: 120_000 }, () => {
   it('kept the rule Layla confirmed in step 3a as the row’s one rule', async () => {
@@ -168,6 +188,7 @@ describe('a rule whose confirming manager has left (section 12.9)', { timeout: 1
     });
     const { ruleId: hanaRule } = await l.api('hana').reports.schedule.mutate({
       itemId: steering.id,
+      version: null,
       kind: 'steering_pack',
       audiencePartyId: DEMO.partyClient,
       language: 'both',
@@ -231,6 +252,10 @@ describe('the status after a change to its evidence (section 9.5, item 4)', { ti
     await l.api('layla').reports.stopSchedule.mutate({ id: ruleId, version: rule });
     // Nobody has read the status since; the change recorded it.
     expect((await latest()).find((r) => r.key === 'duty_missed')?.ids ?? []).not.toContain(ruleId);
+    // Whoever still has its days open doesn't start them again unseen.
+    await expect(
+      l.api('layla').reports.schedule.mutate({ itemId: FIXTURE.message('report'), version: rule, kind: 'client_progress', audiencePartyId: DEMO.partyClient, language: 'en', templateId: null, every: { n: 2, unit: 'weeks' }, firstOn: '2027-03-11', remindDays: 5 }),
+    ).rejects.toSatisfy((e) => message(e) === 'changedElsewhere');
   });
 
   it('records the status again when deleted tasks are put back, though no one reads the trash they come from', async () => {

@@ -37,7 +37,7 @@ export async function peopleOf(tx: Tx, projectId: string): Promise<Map<string, P
   const rows = (
     await tx.execute<{ id: string; name: string; on_project: boolean; our_side: boolean }>(
       sql`select pe.id, pe.name,
-                 pe.user_id is null or exists (select 1 from project_member m where m.project_id = pe.project_id and m.user_id = pe.user_id) as on_project,
+                 pe.user_id is null or app.has_account(pe.id) as on_project,
                  pa.kind in ('internal', 'sponsor') as our_side
           from person pe join party pa on pa.id = pe.party_id where pe.project_id = ${projectId}`,
     )

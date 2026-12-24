@@ -148,6 +148,8 @@ const NAMED_REFUSALS = new Set<string>([
   'notSent',
   'managerNeeded',
   'managerNotOnProject',
+  // The Library (migration 0190): whoever kept an item has left, so nobody can be asked about it.
+  'keeperLeft',
   'alreadyRequested',
   'noRequest',
   'notDue',

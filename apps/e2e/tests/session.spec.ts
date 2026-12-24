@@ -255,7 +255,8 @@ test('a project that is still being made when another organisation is opened bel
     sent.push(route.request().headers()['x-almodeer-org']);
     return sent.length === 1 ? route.abort() : route.continue();
   });
-  const start = async (name: string, code: string) => {
+  /** `open`: what the project's button says there, once the page is left. */
+  const start = async (name: string, code: string, open: string) => {
     await page.getByRole('textbox', { name: 'Name' }).fill(name);
     await page.getByRole('textbox', { name: 'Short code' }).fill(code);
     await page.getByRole('button', { name: 'Go on to people' }).click();
@@ -263,7 +264,7 @@ test('a project that is still being made when another organisation is opened bel
     await page.getByRole('button', { name: 'Start the project' }).click();
     await asked;
     await page.getByRole('button', { name: 'Close, and keep what is here' }).click();
-    await choose('Personal', 'Sarab Systems');
+    await choose(open, 'Sarab Systems');
     await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
     make();
   };
@@ -275,7 +276,7 @@ test('a project that is still being made when another organisation is opened bel
   await page.getByRole('button', { name: 'Choose the contract' }).click();
   await (await chooser).setFiles(WADI_CONTRACT_PATH);
   await expect(heading(page, 'Check the name and the dates')).toBeVisible({ timeout: 30_000 });
-  await start('Pharmacy kiosks', 'PHK');
+  await start('Pharmacy kiosks', 'PHK', 'Personal');
   await expect(page.getByText(/^\u2068?Pharmacy kiosks\u2069? has started without /)).toBeVisible();
   await expect(projectButton(page, 'Qamar patient portal')).toBeVisible();
   expect(sent).toEqual([own]);
@@ -289,7 +290,7 @@ test('a project that is still being made when another organisation is opened bel
   // One without, which opens from where it is said.
   await page.goto('/projects/new');
   await page.getByRole('button', { name: 'Start without a contract' }).click();
-  await start('Delivery vans', 'DLV');
+  await start('Delivery vans', 'DLV', 'Pharmacy kiosks');
   await expect(page.getByText(/^\u2068?Delivery vans\u2069? has started$/)).toBeVisible();
   await page.getByRole('button', { name: 'Open the project' }).click();
   await expect(projectButton(page, 'Delivery vans')).toBeVisible();

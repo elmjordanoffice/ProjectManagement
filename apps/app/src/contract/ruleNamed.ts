@@ -16,7 +16,7 @@ export function useRuleNamed(of: RuleForm): Named<RuleForm> {
     const fact = facts.find((f) => f.id === id);
     return fact ? itemTitle({ kind: fact.kind, fields: fact.fields } as AnyItem) : null;
   };
-  const day = (on: string) => (on ? formatDate(locale, on) : null);
+  const day = (on: string) => (on ? formatDate(locale, on, 'long') : null);
   return {
     mode: { label: r.mode, said: of.mode && r.modes[of.mode] },
     label: { label: r.label, said: of.label || null },

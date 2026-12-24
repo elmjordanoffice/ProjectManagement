@@ -187,10 +187,10 @@ export const projectsRouter = router({
       const people = (
         await tx.execute<{
           id: string; party_id: string; name: string; role_title: string | null; email: string | null;
-          user_id: string | null; project_role: ProjectRole | null;
-        }>(sql`select pe.id, pe.party_id, pe.name, pe.role_title, pe.email, pe.user_id,
-                      (select pm.role from project_member pm where pm.project_id = pe.project_id and pm.user_id = pe.user_id) as project_role
-               from person pe where pe.project_id = ${input.projectId} order by pe.name`)
+          has_account: boolean; on_project: boolean; project_role: ProjectRole | null;
+        }>(sql`select pe.id, pe.party_id, pe.name, pe.role_title, pe.email, a.has_account, pe.user_id is null or a.has_account as on_project,
+                      (select pm.role from project_member pm where a.has_account and pm.project_id = pe.project_id and pm.user_id = pe.user_id) as project_role
+               from person pe cross join lateral (select app.has_account(pe.id) as has_account) a where pe.project_id = ${input.projectId} order by pe.name`)
       ).rows;
       // Members who are not yet recorded as a person on a party (for example, someone invited directly).
       const members = (
@@ -208,11 +208,12 @@ export const projectsRouter = router({
               .filter((pe) => pe.party_id === p.id)
               .map((pe) => ({
                 id: pe.id, name: pe.name, roleTitle: pe.role_title, email: pe.email,
-                hasAccount: pe.user_id !== null, projectRole: pe.project_role,
+                // Whoever was removed can't answer here any more, and is still who their work belongs to.
+                hasAccount: pe.has_account, onProject: pe.on_project, projectRole: pe.project_role,
               })),
             ...members
               .filter((m) => m.party_id === p.id)
-              .map((m) => ({ id: m.user_id, name: m.name, roleTitle: null, email: m.email, hasAccount: true, projectRole: m.role })),
+              .map((m) => ({ id: m.user_id, name: m.name, roleTitle: null, email: m.email, hasAccount: true, onProject: true, projectRole: m.role })),
           ],
         })),
       };

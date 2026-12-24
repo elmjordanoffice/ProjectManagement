@@ -76,7 +76,7 @@ export const mineDayAr = {
     both: 'يذكر العقد الموعدين.',
     ends: 'موعد الانتهاء في الخطة {date}',
     with: 'مع {names}',
-    forYours: 'بانتظاره {name}',
+    yoursWaits: '{name} بانتظار',
     sayWhen: 'تحديد موعد إنجازها',
     asIs: 'تسجيل ما وصلت إليه',
     about: '{act}: {name}',

@@ -10,7 +10,7 @@ import { firstGroup, kindsShown, quietRoom } from './layout';
 import { leadOf } from './leading';
 import { movesOf, type MovePreview } from './moves';
 import { canStart, factsByKind, nextInContract, underWay } from './ready';
-import { cardOf, comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
+import { cardOf, comingBeside, comingRow, laterThing, type ComingUp, type LaterRow } from './rows';
 import { costOf, countsOf, goLiveOf } from '../standing';
 
 const TODAY = '2027-03-10';
@@ -96,24 +96,37 @@ describe('the tiles of what needs the manager', () => {
   const aside = (key: string) => matter('entry', { key });
 
   it('are one each while there is room, and the rest stand together in the last', () => {
-    expect(kinds(firstGroup([matter('replan'), matter('look_back')], 2))).toEqual([['replan', 'look_back'], []]);
-    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c')], 2))).toEqual([['a'], ['b', 'c']]);
-    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), aside('d')], 0))).toEqual([['a', 'b', 'c', 'd'], []]);
+    expect(kinds(firstGroup([matter('replan'), matter('look_back')], 2, TODAY))).toEqual([['replan', 'look_back'], []]);
+    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c')], 2, TODAY))).toEqual([['a'], ['b', 'c']]);
+    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), aside('d')], 0, TODAY))).toEqual([['a', 'b', 'c', 'd'], []]);
   });
 
   it('are kept for what has a drawing of its own before what one press answers, in the list’s order', () => {
-    expect(kinds(firstGroup([aside('a'), aside('b'), matter('replan')], 2))).toEqual([['replan'], ['a', 'b']]);
-    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), matter('replan')], 1))).toEqual([['a', 'replan'], ['b', 'c']]);
+    expect(kinds(firstGroup([aside('a'), aside('b'), matter('replan')], 2, TODAY))).toEqual([['replan'], ['a', 'b']]);
+    expect(kinds(firstGroup([aside('a'), aside('b'), aside('c'), matter('replan')], 1, TODAY))).toEqual([['a', 'replan'], ['b', 'c']]);
+  });
+
+  it('are first what has to be decided or answered within the week, and in the pile that is in front', () => {
+    const willMiss = (key: string) => matter('will_miss', { key, on: '2027-04-01' });
+    const decision = (on: string) => matter('decision', { on, ...(on < TODAY ? { state: 'late' } : {}) });
+    for (const on of ['2027-03-08', '2027-03-15']) expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision(on)], 2, TODAY))).toEqual([['decision'], ['a', 'b']]);
+    // A drawing keeps the tile, and the pile starts with the decision.
+    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision('2027-03-15'), aside('late'), matter('replan')], 2, TODAY))).toEqual([['replan'], ['decision', 'a', 'b', 'late']]);
+    expect(kinds(firstGroup([willMiss('a'), matter('request', { on: '2027-03-16' }), decision('2027-03-11')], 3, TODAY))).toEqual([[], ['decision', 'request', 'a']]);
+    // One that has the time waits its turn.
+    expect(kinds(firstGroup([willMiss('a'), willMiss('b'), decision('2027-04-20')], 2, TODAY))).toEqual([['a'], ['b', 'decision']]);
   });
 
   it('never lose a matter, and are never more than four, however many there are', () => {
     for (let n = 0; n <= 12; n++)
       for (let taken = 0; taken <= 3; taken++) {
         const all = Array.from({ length: n }, (_, i) => (i === 7 ? matter('replan') : aside(`${i}`)));
-        const { own, stacked } = firstGroup(all, taken);
+        const { own, stacked } = firstGroup(all, taken, TODAY);
         expect([...own, ...stacked].map((m) => m.key).sort()).toEqual(all.map((m) => m.key).sort());
         expect(taken + own.length + Number(stacked.length > 0)).toBeLessThanOrEqual(4);
       }
+    // Where four stand there already, the rest are one tile.
+    expect(kinds(firstGroup([aside('a'), aside('b'), matter('replan'), matter('late')], 4, TODAY))).toEqual([[], ['a', 'b', 'replan', 'late']]);
   });
 
   it('leave a page of nine tiles at most, the next date before what goes on', () => {
@@ -277,6 +290,15 @@ describe('dated and undated rows', () => {
     const five = ['issues', 'questions', 'drafts', 'gaps', 'lessons'];
     expect(kindsShown(five)).toEqual(five);
     expect(kindsShown([...five, 'rehearse'])).toEqual(five.slice(0, 4));
+  });
+
+  it('leave out the date that has a tile of its own, and need no tile where nothing else comes', () => {
+    const rows = [{ id: 'task:a' }, { id: 'entry:b' }];
+    expect(comingBeside(rows, 'task:a')).toEqual([{ id: 'entry:b' }]);
+    expect(comingBeside(rows, null)).toEqual(rows);
+    expect(comingBeside([{ id: 'task:a' }], 'task:a')).toBeNull();
+    // A day with nothing ahead still says so.
+    expect(comingBeside([], 'task:a')).toEqual([]);
   });
 
   it('lead somewhere, each kind', () => {

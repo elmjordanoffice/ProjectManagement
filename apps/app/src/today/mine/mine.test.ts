@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
 import type { Commitment } from '../../commitments/data';
-import { askedAbout, dateOf, heldBy, mineLead, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, waitedFor, type Work } from './mine';
+import { askedAbout, dateOf, heldBy, mineLead, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, waitedFor, waitsOfEach, type Work } from './mine';
 
 const said = JSON.parse(readFileSync(new URL('../../../../e2e/sheet/answers/p1-mine.json', import.meta.url), 'utf8')) as { 'commitments.list': Work; 'matters.list': { matters: Matter[] } };
 const work = said['commitments.list'];
@@ -101,6 +101,15 @@ describe('what their work waits for', () => {
     expect(list.map((w) => w.piece.name).slice(0, 2)).toEqual(['UX design and clickable prototype', 'Solution design accepted']);
     expect(list.map((w) => w.piece.name)).not.toContain(DOC);
     expect(new Set(list.map((w) => w.piece.taskId)).size).toBe(list.length);
+  });
+
+  it('names each piece of theirs once, over all it waits for', () => {
+    const list = waitedFor(work).slice(0, 3);
+    const each = waitsOfEach(list).map(({ mine, waits }) => [mine.name, waits.map((w) => w.piece.name)]);
+    expect(each).toEqual([
+      ['Integrate with the hospital information system', ['UX design and clickable prototype', 'Solution design accepted']],
+      ['Release for user acceptance testing', ['System testing']],
+    ]);
   });
 });
 
