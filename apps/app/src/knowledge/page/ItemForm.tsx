@@ -11,6 +11,7 @@ import { dropped } from '../../documents/AddPanel';
 import { Named, TagsField, Ticks } from '../../documents/FileFields';
 import { Act, Acts, DayField, Field, Loading, useGrows, useLanding, useLook, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
+import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
 import { useTRPC } from '../../lib/trpc';
 import { useStands, type Named as NamedFields, type Stands } from '../../registers/Stands';
@@ -62,10 +63,11 @@ export function useItemForm(kind: KnowledgeKind, detail: ItemDetail | null) {
     body: kind === 'contact' ? '' : of.body.trim(),
     fields: fieldsOf(kind, of, of.file),
     tags: [...of.tags],
-    reviewOn: reviewed ? of.reviewOn || null : null,
+    reviewOn: (reviewed && dayOrNone(of.reviewOn)) || null,
     links: linked ? [...of.links] : [],
   });
   const { email, phone } = KNOWLEDGE_FIELDS.contact.shape;
+  const changed = changedDay(correction.changed, 'reviewOn', stands);
   return {
     kind,
     typed,
@@ -73,12 +75,12 @@ export function useItemForm(kind: KnowledgeKind, detail: ItemDetail | null) {
     linked,
     type: correction.set as (some: Partial<Written>) => void,
     lacks: lacks(kind, typed, typed.file !== null),
-    wrong: { email: kind === 'contact' && !!typed.email.trim() && !email.safeParse(typed.email.trim()).success, phone: kind === 'contact' && !!typed.phone.trim() && !phone.safeParse(typed.phone.trim()).success },
+    wrong: { email: kind === 'contact' && !!typed.email.trim() && !email.safeParse(typed.email.trim()).success, phone: kind === 'contact' && !!typed.phone.trim() && !phone.safeParse(typed.phone.trim()).success, reviewOn: reviewed && dayOrNone(typed.reviewOn) === undefined },
     input: inputOf(typed),
     /** What it says without what was typed. Nothing where its file was replaced: the page can't put the one before back. */
-    was: 'file' in correction.changed ? null : inputOf(stands),
+    was: 'file' in changed ? null : inputOf(stands),
     /** Nothing typed differs from what it says already. */
-    same: Object.keys(correction.changed).length === 0,
+    same: Object.keys(changed).length === 0,
     correction,
     /** What was typed has been kept, or let go. */
     done: correction.done,

@@ -7,6 +7,7 @@ import { documentsPageWords, filePageWords, interpolate, isolate, isolateName, j
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh, type ArchiveFile } from '../../archive/data';
 import { Acts, Choices, DayField, Field, Go, NotSaved, Panel, PickField, useLanding, useLook, useTell, Words } from '../../kit';
 import { Chosen, DropPlace } from '../../kit/sheet';
+import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
 import { useWrittenOver, type WrittenOver } from '../../registers/Stands';
 import { useProject } from '../../screens/hooks';
@@ -138,17 +139,19 @@ export function TagsPanel({ f, tags, steps, onClose }: Of & { tags: { project: s
 
 /** Its name, what kind of file it is, the date it carries and the stage of the project it belongs to. */
 export function DetailsPanel({ f, steps, onClose }: Of) {
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const today = useProject().data?.today;
   const page = documentsPageWords(locale);
   const w = filePageWords(locale).details;
   const { description: _description, ...before } = detailsOf(f);
-  const form = useWrittenOver<Omit<FileDetails, 'description'>>(f.version, before, {
+  // Its date stays as it was typed; what is sent is the day it says.
+  const written = useWrittenOver<Omit<FileDetails, 'description'>>(f.version, before, {
     title: { label: page.add.name, said: f.title },
     kind: { label: page.add.what, said: page.what[before.kind] },
     datedOn: { label: w.date, said: f.datedOn && today ? slipDay({ locale, today }, f.datedOn) : f.datedOn },
     stage: { label: w.stage, said: page.stages[before.stage] },
   });
+  const form = { ...written, changed: changedDay(written.changed, 'datedOn', written.stands) };
   const { draft: now, set } = form;
   const title = now.title.trim();
   // A signed copy stays one, and nothing else becomes one: it is added beside the paper it is a copy of.
@@ -161,7 +164,7 @@ export function DetailsPanel({ f, steps, onClose }: Of) {
       as={(_all, part) => ({ is: 'details', ...part, ...(part.title === undefined ? null : { title: part.title.trim() }) })}
       go={w.save}
       said={interpolate(w.saved, { name: isolateName(locale, title) })}
-      needs={title ? null : page.add.named}
+      needs={!title ? page.add.named : dayOrNone(now.datedOn) === undefined ? m.dates.rule.errors.anchorDate : null}
       onClose={onClose}
     >
       <View>
