@@ -1056,6 +1056,24 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'schedule: where the sprints come out too narrow to press, the lane’s name opens the list of them, and none is left to the narrow marks',
+    story: 'p2-schedule/sprints',
+    width: 820,
+    run: async (page, lang) => {
+      const lane = pick(lang, 'Sprints', 'الدورات');
+      const drawn = page.locator(`[role=list][aria-label="${lane}"]`);
+      const marks = await drawn.locator('a').evaluateAll((all) => all.map((mark) => ({ to: mark.getAttribute('href'), tab: (mark as HTMLElement).tabIndex })));
+      if (!marks.length) return 'the lane draws no sprint';
+      if ((await drawn.getAttribute('aria-hidden')) !== 'true' || marks.some(({ tab }) => tab >= 0)) return 'the narrow marks are still there for the keys';
+      await page.getByRole('button', { name: lane, exact: true }).focus();
+      await page.keyboard.press('Enter');
+      const ways = await page.getByRole('menuitem').evaluateAll((all) => all.map((way) => ({ to: way.getAttribute('href'), says: (way as HTMLElement).innerText.replace(/\s+/g, ' ').trim() })));
+      if (ways.map(({ to }) => to).join() !== marks.map(({ to }) => to).join()) return `the list leads to ${ways.map(({ to }) => to).join()}, the marks to ${marks.map(({ to }) => to).join()}`;
+      const bare = ways.find(({ says }) => !(lang === 'ar' ? /جارية|مخططة|مغلقة/ : /running|planned|closed/).test(says));
+      return bare ? `“${bare.says}” doesn’t say how it stands` : null;
+    },
+  },
+  {
     name: 'schedule: on a phone, by phase, each row is heard with its days and how it stands, which only its bar shows',
     story: 'p2-schedule/phase',
     width: 390,
