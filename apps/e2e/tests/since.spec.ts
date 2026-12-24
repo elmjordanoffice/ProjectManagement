@@ -163,7 +163,8 @@ test.describe('C12, since you last looked', () => {
     await mainNav(page).getByRole('link', { name: 'Reports', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: '1 report for you' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('heading', { name: 'Weekly status', exact: true })).toBeVisible();
-    await expect(page.getByRole('main').getByText(/^4\sMarch to 10\sMarch$/)).toBeVisible();
+    // Beside its name, and on the picture of its first page before it.
+    await expect(page.getByRole('main').getByText(/^4\sMarch to 10\sMarch$/).last()).toBeVisible();
 
     // Hana Aziz, the co-manager, reads the same note in their own list, written by Layla.
     const hana = await signedIn(await playwright.request.newContext({ baseURL: test.info().project.use.baseURL }), USERS.hana.email);
