@@ -59,6 +59,8 @@ const wordsIn = (letters: string) => {
   return new RegExp(`${word}(?:[ \\u00A0]+(?:[\\d&–-]+[ \\u00A0]+)*${word})*`, 'g');
 };
 const OTHER: Record<Locale, RegExp> = { ar: wordsIn(LATIN), en: wordsIn(ARABIC) };
+/** What shows that a line is the reader's own though its words are not: a letter of their language, or a mark that stands between two things it names or before one. */
+const OWN: Record<Locale, RegExp> = { ar: new RegExp(`[${ARABIC}·•→←|،؛]|:\\s*$`), en: new RegExp(`[${LATIN}·•→←|,;]|:\\s*$`) };
 
 export interface ScriptRun {
   text: string;
@@ -71,10 +73,17 @@ export interface ScriptRun {
 /**
  * A line in the reader's language, taken apart where it changes to the other one: a client's English name in an Arabic
  * sentence. Each such part keeps its own letters and direction. A part isolated already (`isolate`, `isolateName`)
- * stands apart as it was given, without its marks, since how it is held apart is up to whoever draws it.
+ * stands apart as it was given, without its marks, since how it is held apart is up to whoever draws it. A line with
+ * nothing of the reader's language in it is one name, with the numbers and the stop it begins or ends with: "2027
+ * Holidays from 16 to 20 May" would come apart around its words and read "May 20 to 16 Holidays from 2027".
  */
 export function scriptRuns(locale: Locale, text: string): ScriptRun[] {
   const other: Locale = locale === 'ar' ? 'en' : 'ar';
+  if (text.search(OTHER[locale]) >= 0 && !text.includes(ISOLATE_START) && !OWN[locale].test(text)) {
+    // The room beside it is the line's.
+    const [before, name, after] = [text.match(/^\s*/)![0], text.trim(), text.match(/\s*$/)![0]];
+    return [...(before ? [{ text: before, script: locale, apart: false }] : []), { text: name, script: other, apart: true }, ...(after ? [{ text: after, script: locale, apart: false }] : [])];
+  }
   return splitIsolates(text).flatMap(({ text: part, isolated }): ScriptRun[] => {
     if (isolated) {
       const plain = part.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');

@@ -74,6 +74,7 @@ export const archivePageEn = {
     lose: 'Lose access',
     loseNote: 'What was sent to them stays theirs.',
     none: 'Nobody outside our organisation has access to lose.',
+    invitations: plural({ one: '1 open invitation is withdrawn, and doesn’t come back if the project is restored.', other: '{count} open invitations are withdrawn, and don’t come back if the project is restored.' }),
     label: plural({ one: 'Why archive with 1 thing open?', other: 'Why archive with {count} things open?' }),
     help: 'It is kept with the archive.',
     needs: 'Write the reason first',
