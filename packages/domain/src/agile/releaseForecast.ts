@@ -98,7 +98,8 @@ export function releaseForecasts(input: ReleaseForecastInput): ReleaseForecast[]
   const averagedInPoints = measured && lastThree.every((s) => s.done!.pointsTenths !== null);
   return releases.map((release, index): ReleaseForecast => {
     const own = input.items.filter((i) => i.releaseId === release.id);
-    const earlier = new Set(releases.slice(0, index).filter((r) => r.deliveredOn === null).map((r) => r.id));
+    // A release delivered with work still open leaves that work to be done: it counts here as before (E52).
+    const earlier = new Set(releases.slice(0, index).map((r) => r.id));
     const leftItems = input.items.filter((i) => !i.done && (i.releaseId === release.id || (i.releaseId !== null && earlier.has(i.releaseId))));
     const counted = [...own, ...leftItems];
     const unestimated = new Set(counted.filter((i) => i.estimateTenths === null).map((i) => i.id)).size;

@@ -229,7 +229,7 @@ export async function insertAgileFixture(c: pg.Client): Promise<void> {
     await plan(I.branch, WG.sprints.s3);
     await one("select app.start_sprint($1, $2, '2027-02-14')", [WG.sprints.s3, await version('sprint', WG.sprints.s3)]);
     await move(I.search, 'done', '2027-02-24');
-    await one("select app.close_sprint($1, $2, $3, '2027-02-25')", [WG.sprints.s3, await version('sprint', WG.sprints.s3), JSON.stringify({ [I.branch]: 'next' })]);
+    await one("select app.close_sprint($1, $2, $3, $4, '2027-02-25')", [WG.sprints.s3, await version('sprint', WG.sprints.s3), JSON.stringify({ [I.branch]: 'next' }), WG.sprints.s4]);
     await c.query(
       "insert into sprint_review (id, org_id, project_id, sprint_id, held_on, people, next_line, recorded_by) values ($1, $2, $3, $4, '2027-02-25', $5, 'Payment next.', $6)",
       [WG.review, DEMO.org, WG.project, WG.sprints.s3, [P.layla, P.yousef, P.reem], U.yousef.id],

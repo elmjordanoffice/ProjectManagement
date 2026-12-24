@@ -196,7 +196,7 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
     await api('layla').sprints.moveItem.mutate({ projectId: J, taskId: added.id, version: (await owner.query('select version from plan_task where id = $1', [added.id])).rows[0].version, columnId: done });
     day('2027-03-25');
     const active = (await owner.query('select version from sprint where id = $1', [sprint.id])).rows[0];
-    await api('layla').sprints.close.mutate({ projectId: J, sprintId: sprint.id, version: active.version, choices: {} });
+    await api('layla').sprints.close.mutate({ projectId: J, sprintId: sprint.id, version: active.version, choices: {}, next: null });
     await api('layla').sprintReview.save.mutate({ projectId: J, sprintId: sprint.id, heldOn: '2027-03-25', people: [JABAL_SAHR.personLayla], nextLine: null, version: null });
     const retro = await api('layla').retrospective.save.mutate({ projectId: J, sprintId: sprint.id, heldOn: '2027-03-25', version: null });
     await api('layla').retrospective.addNote.mutate({ projectId: J, retrospectiveId: retro.id, list: 'helped', text: 'Short sprints kept the clinics close.' });

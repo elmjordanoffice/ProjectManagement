@@ -489,6 +489,8 @@ Each step adds one migration, named for its step. Its number is fixed when it is
 | New look | `0150_invitation_handed_on.sql` | Section 3.1: an invitation keeps the day its link was first copied or put in an email, so the team list says which invitations nobody has been told of. `invitations.handed` sets it, for whoever may withdraw the invitation. Links made before it count as sent, but for a guest's without a party. `packages/db/test/upgrade.test.ts` upgrades a database at Phase 5 whose archived project holds invitations |
 | New look | `0151_take_back_ask.sql`, `0152_take_back_rehearsal_answer.sql` | Undo on the server. `app.take_back_ask` and `app.take_back_rehearsal_answer` take back what one press sent: on the day it was pressed, by whoever pressed it, while nothing stands on it. An ask goes with its row, and the audit log keeps who took it back and about which work. A rehearsal's answer gives its place to the one it replaced (`rehearsal_answer.replaced`), and the draft risk it made is set aside. The audit log keeps that one taken back too, by ids alone, as `app.take_back_lesson_answer` (0144) does |
 | New look | `0160_portfolio_waits.sql` | Section 3.17: the key `commitmentsOverdueWaiting` of `app.portfolio_figure_keys`, so the organisation's leaders read how much of a project's late work only waits for earlier work |
+| New look | `0173_paper_number.sql` | A change request goes by one number everywhere, its own in the change log (E169). `app.paper_number` says which number a document of ours carries: a change request's is its request's, a payment request's and a report's is `outgoing.sequence`. `app.shared_outgoing`, `app.search_memory`, `app.archive_items`, `app.pack_item_facts` and `app.not_heard` name it by that |
+| New look | `0174_two_at_once.sql` | Section 4.2: `app.add_archive_file` holds the file that gets a new version, and `app.close_sprint` is told which sprint the unfinished work goes to, the one the person was shown |
 | New look | `0155_plan_point_words.sql` | `docs/plan-set.md`: `plan_challenge.words`, the words that would settle a point of Deputy's, ready to add to the section it is about. A figure that no record gives is left blank in them |
 | New look | `0156_report_file_by_link.sql` | Whoever holds a live report link takes the report along as a PDF: `app.report_file_by_link` gives the frozen content its approval is bound to while the link is live, and nothing else. Taking the file isn't counted as an opening |
 | New look | `0157_pack_exceptions.sql` | An acceptance of a closure pack, in the app or signed on paper, keeps the exceptions written with it in `outgoing.answer_reason`; a return still needs its reason |
@@ -1093,6 +1095,17 @@ Every rule above still holds. These are added with the tables of sections 3.7 to
 | **Direct messages are read by their two people alone** (step 3g-b2; owner decision 14) | `direct_thread`, `direct_message` and `direct_file` admit the thread's two people while they belong to the organisation, and `direct_place` its own person; no exception for owners, admins or the project manager, and never a guest. They hold no project, and are named in no search, evidence, job, index, export or audit function | `direct.test.ts`: every other role by direct SQL reads nothing; the catalogue finds no function outside the step that names them; the thread goes when the second membership ends |
 
 All the test files named are in `packages/db/test/` unless a path is given.
+
+### 4.2 Two people in the same moment
+
+Whoever presses second is told, or finds what the first one made. Neither is guessed at, and nothing is made twice.
+
+- **A row says which version was read.** A change names it, and a row that has moved on refuses the change (`version_conflict`), so the page reads it again and asks again.
+- **What one action reads and another writes is held, not only compared.** An edit of a client's request guards on the request's own state in the same statement that writes it: once its decision is made, the edit is refused (`alreadyDecided`) and nothing of it is kept, so the change log and the decision say the same words. Adding a new version of a file holds the old one: the second person's is refused (`alreadyReplaced`), its bytes are let go, and the page shows the version that came first.
+- **What is made once, whoever opens the page first,** is made under a lock in the transaction, for the project and the matter: the decisions on commitments that will miss their date (`:slips`), and the decision on an issue (`:decide`). The second person waits for the first, reads again, and lands on the same one.
+- **An action does what the page showed.** Closing a sprint names the sprint that its unfinished work goes to. When that sprint was cancelled, started or closed meanwhile, the close is refused rather than sent to the next one in order.
+
+The tests are `apps/server/test/two-at-once.test.ts` and, for the sprint, `packages/db/test/agile.test.ts`. They hold the table still until both have read, then let both go on.
 
 ## 5. The AI layer
 

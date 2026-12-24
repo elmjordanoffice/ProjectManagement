@@ -108,6 +108,13 @@ describe('the forecast in continuous flow (section 14.4, decision E61)', () => {
     expect([f.case, f.unit, f.flow.perWeek, f.flow.weeksNeeded, f.likely, f.leftWithBefore]).toEqual(['forecast', 'items', 0.7, 8, '2027-05-06', 5]);
   });
 
+  it('still counts what a delivered release left open, for the releases after it', () => {
+    const two = [{ ...releases[0]!, deliveredOn: '2027-03-01' }, { ...releases[0]!, id: 'r2', number: 2, milestoneId: null }];
+    const later = { id: 'x', releaseId: 'r2', done: false };
+    const [r1, r2] = flowReleaseForecasts({ today: '2027-03-10', releases: two, items: [...items(4, 5), later], finished: new Map(), calendar: cal });
+    expect([r1!.case, r2!.left, r2!.leftWithBefore]).toEqual(['delivered', 1, 6]);
+  });
+
   it('takes the day each done item last entered done from its history', () => {
     const rows = history([['a', '2027-03-01', 'doing'], ['a', '2027-03-02', 'done'], ['a', '2027-03-03', 'review'], ['a', '2027-03-04', 'done'], ['b', '2027-03-01', 'doing']]);
     expect([...finishedOn(rows)]).toEqual([['a', '2027-03-04']]);

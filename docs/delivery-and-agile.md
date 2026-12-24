@@ -510,7 +510,7 @@ The product owner accepts or returns each item the team has done:
 
 When a release's items are done, the project manager marks it delivered: "Mark Release {n} delivered" «تسجيل تسليم الإصدار {n}». When it is tied to a milestone owed to a party, this is step 3a's delivery of that milestone (`docs/living-plans.md` section 6): it records the delivery, starts the contract's review period, and the client accepts in the app or the project manager records the acceptance with its evidence, as for any milestone. So the client accepts releases through step 3a's acceptance (D11), and an accepted release meets its milestone for the status rule at once, as step 3c's rule says of an acceptance.
 
-The delivery's evidence lists the release's items and which the product owner accepted; what the release still waits for is flagged in the delivery sheet and on Backlog → Releases, in two counts that are never added together: "9 items are not finished and 4 wait for the product owner." «9 بنود لم تكتمل، و 4 بنود تنتظر مالك المنتج.», a part at zero left out, and the project manager can deliver anyway.
+The delivery's evidence lists the release's items and which the product owner accepted; what the release still waits for is flagged in the delivery sheet and on Backlog → Releases, in two counts that are never added together: "9 items are not finished and 4 wait for the product owner." «9 بنود لم تكتمل، و 4 بنود تنتظر مالك المنتج.», a part at zero left out, and the project manager can deliver anyway. What was not finished stays counted by the releases after it (section 12.3). A delivered release takes no new items, and stays with its milestone, on which its delivery is recorded.
 
 ### 8.4 The Releases view
 
@@ -649,7 +649,7 @@ The rhythm engine of `docs/second-additions.md` section 2 is not built (see the 
 | Stand-up «الوقفة اليومية» | Each working day of an active sprint | That day | – | – | Each person's card | Each answer |
 | Review «مراجعة الدورة» | The sprint's last day | 1 working day before | – | "Sprint {n} ends on {date} with {left} points left." «تنتهي الدورة {n} في {date}، والمتبقي {left نقطة}.» Options: move what will not land to the next sprint now, or at the close | The review record, with what was done | The review recorded |
 | Retrospective «وقفة التحسين» | The sprint's last day | 1 working day before | – | – | The retrospective, with last time's tries | The retrospective recorded |
-| Close «إغلاق الدورة» | From the sprint's last day | That day | – | Past its last day: "Sprint {n} ended on {date} and is not closed." «انتهت الدورة {n} في {date} ولم تُغلَق بعد.» | The close sheet, each unfinished item set for the next sprint | Closing |
+| Close «إغلاق الدورة» | From the sprint's last day | That day | – | Past its last day: "Sprint {n} ended on {date} and is not closed." «انتهت الدورة {n} في {date} ولم تُغلَق بعد.» | The close sheet, each unfinished item set for the next sprint; the work goes to the sprint the sheet named, and when that one was cancelled or started meanwhile the close is refused and the sheet reads it again | Closing |
 | Release «الإصدار» | Its planned date | 5 working days before, as step 3a's reminders | Its items done | "{release} is planned for {date} and {left} points are not done." «موعد «{release}» المخطَّط {date}، ولم يُنجز بعد {left نقطة}.» | The delivery sheet (section 8.3) | Delivered |
 
 ### 11.2 Where they show
@@ -730,7 +730,7 @@ Velocity in Jira's and Scrum's words; the interface says "done per sprint", and 
 
 **The forecast,** in `releaseForecast.ts` (decision E52):
 1. **Done per sprint:** the average of the points done in the last three closed sprints (items, if any item it counts has no estimate).
-2. **What is left:** the points not done in this release and in every release before it in order, because the team works through the backlog in order and earlier releases come first.
+2. **What is left:** the points not done in this release and in every release before it in order, because the team works through the backlog in order and earlier releases come first. That holds for a release that was delivered with items still open (section 8.3): they are the team's work until they are done or taken out of it, so delivering it brings no later release's date forward.
 3. **Sprints needed:** what is left divided by the average, rounded up.
 4. **Counted from the next sprint.** The current sprint's unfinished points are already in what is left, so its remaining days are not counted again. Sprints beyond those planned are laid out back to back at the project's sprint length, on its calendar.
 5. **The likely date** «الموعد المتوقَّع» is the last day of the last sprint needed. **The planned date** is the release's own.
