@@ -313,7 +313,10 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
   await expect(passed).toContainText('Its date was 25 January');
   await passed.getByRole('link', { name: 'Open the dependency', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=dependencies/);
-  await expect(heading(page, INTERFACE)).toBeVisible();
+  // Under its name, the page is headed by how long ago it was needed. It was drafted from a comment, on a day as people write it.
+  await expect(heading(page, 'Needed 44 days ago')).toBeVisible();
+  await expect(main.getByText(INTERFACE, { exact: true }).first()).toBeVisible();
+  await expect(main.getByText(/^A comment on Write the solution design document, \d{1,2}\s\w+\s\d{4}$/)).toBeVisible();
   await expect(late).toBeVisible();
 
   // A duplicate of the hosting approval, confirmed by mistake, is set aside with its reason: it leaves the

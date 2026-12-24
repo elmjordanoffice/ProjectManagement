@@ -562,7 +562,8 @@ test('a cell of the table never saves over a teammate’s change made while it w
     await changeElsewhere(page, UX, { notes: 'Prototype reviewed with the nurses.' });
     await third.press('Enter');
     await expect(length).toHaveText(days(16));
-    expect(await taskNamed(page.request, UX)).toMatchObject({ duration: 16, notes: 'Prototype reviewed with the nurses.' });
+    // The cell says it from the press on, before it is saved.
+    await expect.poll(() => taskNamed(page.request, UX)).toMatchObject({ duration: 16, notes: 'Prototype reviewed with the nurses.' });
   } finally {
     const task = await taskNamed(page.request, UX);
     await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration, notes: original.notes }, 'mutation');

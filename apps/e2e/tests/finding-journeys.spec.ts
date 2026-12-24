@@ -227,7 +227,7 @@ test('a client representative sees a party’s people on Team but no party page,
   await page.keyboard.press('Escape');
   const parties = await trpc<{ parties: { id: string; kind: string }[] }>(page.request, 'projects.people', { projectId: DEMO.project }, 'query');
   await page.goto(`/plan/team/${parties.parties.find((p) => p.kind === 'client')!.id}`);
-  await expect(page.getByText('Not shared with you')).toBeVisible();
+  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
 });
 
 test('Commitments by party lists what each outside party owes us and what we owe them, and opens its page', async ({ page }) => {
