@@ -140,8 +140,8 @@ export const taskPanelEn = {
   share: { figure: '{percent} done', label: 'How much of it is done', less: 'Less done', more: 'More done', type: '{percent} done. Press to type it', field: 'Done, in percent' },
   waits: {
     on: p('{count} commitment waits on it', '{count} commitments wait on it'),
-    onOther: p('{count} commitment waits on it and one other late task', '{count} commitments wait on it and one other late task'),
-    onOthers: p('{count} commitment waits on it and other late tasks', '{count} commitments wait on it and other late tasks'),
+    onOther: p('{count} commitment waits on it and on one other late task', '{count} commitments wait on it and on one other late task'),
+    onOthers: p('{count} commitment waits on it and on other late tasks', '{count} commitments wait on it and on other late tasks'),
     both: 'waits for both',
     several: 'waits for them all',
     it: 'waits for it',
