@@ -1,7 +1,8 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { archivePageWords, asLine, closurePaperWords, interpolate, paperWords, reportPaperWords } from '@almodeer/i18n';
+import { restored } from './benefits-fixture';
 import { approvedDaysAgo } from './database-clock';
-import { drawn, trpc, trpcStatus, USERS, whole } from './helpers';
+import { drawn, trpc, USERS, whole } from './helpers';
 import { EMPTY_PROJECT } from '../fixtures/second-project';
 import { makeJabalSahr } from './jabal-sahr';
 import { ensureKnowledge } from './knowledge-fixture';
@@ -51,15 +52,7 @@ async function project(request: APIRequestContext): Promise<string> {
   await as(request, 'hana');
   await moveDay(request, '2027-03-10');
   const qlr = await ensureKnowledge(request);
-  const p = await trpc<{ archived: unknown }>(request, 'projects.get', { projectId: qlr }, 'query');
-  if (p.archived) {
-    // An earlier shot may have asked for its deletion, which only an owner cancels; refused when none was asked for.
-    await as(request, 'faris');
-    await trpcStatus(request, 'retention.cancelDeletion', { projectId: qlr }, 'mutation');
-    await as(request, 'hana');
-    const sheet = await trpc<{ guests: { userId: string }[] }>(request, 'archive.restoreSheet', { projectId: qlr }, 'query');
-    await trpc(request, 'archive.restore', { projectId: qlr, note: 'Reopened to hand over the closure pack.', guests: sheet.guests.map((g) => g.userId), managerId: null }, 'mutation');
-  }
+  await restored(request, qlr, 'Reopened to hand over the closure pack.');
   return qlr;
 }
 
