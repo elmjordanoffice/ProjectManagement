@@ -256,7 +256,7 @@ test('Plan → Backlog exports to Excel for the managers, the team lead, the spo
     await page.context().close();
   }
   const lina = await open(browser, 'lina', '/plan/backlog');
-  await expect(lina.getByTestId('backlog-sentence')).toBeVisible();
+  await expect(lina.getByTestId('backlog-list')).toBeVisible();
   await lina.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
   await expect(lina.getByRole('menuitem').first()).toBeVisible();
   await expect(lina.getByRole('menuitem', { name: 'Export to Excel' })).toHaveCount(0);

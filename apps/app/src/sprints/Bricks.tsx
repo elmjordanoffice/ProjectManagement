@@ -35,14 +35,15 @@ const APART = 8;
  * is a bar filled as far as they are done, because a brick is a point and nothing else. With words before it, the two
  * stand together at the line's end.
  */
-export function Strip({ items, points, most = 460, words }: { items: readonly StripItem[]; /** The work is counted in points. */ points: boolean; most?: number; words?: ReactNode }) {
+export function Strip({ items, points, share, most = 460, words }: { items: readonly StripItem[]; /** The work is counted in points. */ points: boolean; /** How much is done, where it is a bar in a row of bars: then it is as long as they are. */ share?: number; most?: number; words?: ReactNode }) {
   const [room, setRoom] = useState(0);
   const [said, setSaid] = useState(0);
   const laid = useMemo(() => {
     const width = Math.min(room - (words ? said + APART : 0), most);
     if (width <= 0 || (words && !said)) return null;
-    return points ? layStrip(items, width) : shareBar(items.length ? items.filter((i) => i.done).length / items.length : 0, Math.min(width, 280));
-  }, [items, points, room, most, said, words]);
+    if (points) return layStrip(items, width);
+    return share === undefined ? shareBar(items.length ? items.filter((i) => i.done).length / items.length : 0, Math.min(width, 280)) : shareBar(share, width, 12);
+  }, [items, points, share, room, most, said, words]);
   return (
     <Measured onSize={({ width }) => setRoom(Math.floor(width))} style={{ alignSelf: 'stretch', minHeight: 14, flexDirection: 'row', alignItems: 'center', gap: APART, justifyContent: words ? 'flex-end' : 'flex-start' }}>
       {words ? <Measured onSize={({ width }) => setSaid(Math.ceil(width))}>{words}</Measured> : null}

@@ -1,7 +1,7 @@
 /** The epics: how much of each is done, and under each what is in it. */
 import { useState, type ComponentRef, type RefObject } from 'react';
 import { View } from 'react-native';
-import { countedInItemsText, epicsSentenceText, type SprintPageWords } from '@almodeer/i18n';
+import { countedInItemsText, type SprintPageWords } from '@almodeer/i18n';
 import { useLook } from '../kit/look';
 import { Field, Go, NotSaved, Panel, Second, Unfolds } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -11,7 +11,7 @@ import { useSession } from '../state/session';
 import type { BacklogPage } from './data';
 import { GroupHead, ItemLine, Some } from './ItemRows';
 import { homeOf } from './Panels';
-import { StripOf } from './ReleaseStrip';
+import { allCounted, StripOf } from './ReleaseBars';
 import { useLineKeys } from './useLineKeys';
 import { useSave } from './useWork';
 import { releaseLabel } from './words';
@@ -38,20 +38,15 @@ export function EpicsView({ page, w, area, onOpen, onAdd }: { page: BacklogPage;
         ) : null}
       </View>
     );
-  const done = epics.filter((e) => e.scope > 0 && e.done >= e.scope).length;
+  const counted = allCounted(epics);
   const beside = layout !== 'phone' && scale < 1.5;
   return (
     <View style={{ gap: 18, paddingTop: 8 }}>
       <RowStyle hover={c.hover} />
-      <View testID="epics-sentence">
-        <Words as="title" heading={2}>
-          {epicsSentenceText(locale, { total: epics.length, done })}
-        </Words>
-      </View>
       <View>
         {epics.map((e) => {
           const shown = open[e.id] ?? false;
-          const strip = <StripOf items={e.items} unit={e.unit} most={320} />;
+          const strip = <StripOf items={e.items} counted={counted} share={e.scope ? e.done / e.scope : 0} most={320} />;
           const unsized = e.unit === 'items' && e.unestimated > 0 && page.estimates === 'points';
           const note = [e.scope ? w.doneOf(w.tally, e.unit, e.done, e.scope) : null, e.release ? w.fill(b.most, { release: releaseLabel(locale, e.release) }) : null].filter(Boolean).join(' · ') || b.empty;
           return (

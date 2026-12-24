@@ -6,6 +6,7 @@ const plural = (p: Plural): Plural => p;
 export const backlogPageEn = {
   title: 'Backlog',
   count: plural({ one: '1 not done', other: '{count} not done' }),
+  allDone: 'all of it done',
   view: 'Backlog',
   add: 'Add an item',
   addBug: 'Add a bug',
@@ -15,9 +16,12 @@ export const backlogPageEn = {
   open: 'Open {sprint}',
   menu: { whole: 'Add an item with its conditions', export: 'Export to Excel', jira: 'Import from Jira' },
   empty: { title: 'The backlog is empty', words: 'What the team will do waits here, in the order it will be done.', add: 'Add the first item' },
-  release: { likely: 'likely {date} at the pace so far', early: 'too early to say when', due: 'due {date}', dueBy: 'due {date}, {clause}', after: 'Likely after its date' },
+  release: { early: 'too early to say when', due: 'due {date}', dueBy: 'due {date}, {clause}', after: 'Likely after its date' },
 
-  groups: { notInSprint: 'Not in a sprint', all: 'In order', done: 'Done', none: 'Nothing here yet.' },
+  groups: { notInSprint: 'Not in a sprint', all: 'In order', done: 'Done', none: 'nothing in it yet' },
+  /** Who else reads the list, said once over it. */
+  seen: 'Seen by {party}',
+  seenMostly: 'Seen by {party}, except where it says otherwise',
   typing: {
     name: 'Name of the item',
     bug: 'What goes wrong',
@@ -45,6 +49,7 @@ export const backlogPageEn = {
     put: 'In {sprint}: {name}',
     taken: 'Not in a sprint any more: {name}',
     seen: 'Seen by {party}',
+    unseen: 'Not seen by {party}',
     jira: 'From Jira, {key}',
     accepted: 'Accepted',
   },
@@ -65,6 +70,10 @@ export const backlogPageEn = {
     delivered: 'Delivered on {date}',
     allAccepted: 'All of it is accepted',
     empty: 'Nothing is in it yet',
+    /** What the likely days rest on, at the head of their line of time. */
+    basis: 'Likely done at the pace so far',
+    likely: '{date}, {stands}',
+    likelyOnly: 'likely {date}',
   },
 
   jira: { jump: 'Go to', dates: { deadlines: 'As deadlines', left: 'Left out' } },

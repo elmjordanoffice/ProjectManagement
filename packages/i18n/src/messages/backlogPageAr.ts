@@ -7,6 +7,7 @@ const plural = (p: Plural): Plural => p;
 export const backlogPageAr: typeof backlogPageEn = {
   title: 'قائمة العمل',
   count: plural({ one: 'بند واحد لم يكتمل', two: 'بندان لم يكتملا', few: '{count} بنود لم تكتمل', many: '{count} بندًا لم تكتمل', other: '{count} بند لم تكتمل' }),
+  allDone: 'اكتملت كلها',
   view: 'قائمة العمل',
   add: 'إضافة بند',
   addBug: 'إضافة عطل',
@@ -16,9 +17,11 @@ export const backlogPageAr: typeof backlogPageEn = {
   open: 'فتح {sprint}',
   menu: { whole: 'إضافة بند بشروطه', export: 'التصدير إلى Excel', jira: 'الاستيراد من Jira' },
   empty: { title: 'قائمة العمل فارغة', words: 'ينتظر هنا ما سيعمل عليه الفريق، بالترتيب الذي سيُنجز به.', add: 'إضافة أول بند' },
-  release: { likely: 'المتوقَّع {date} بالوتيرة الحالية', early: 'من المبكر تحديد موعده', due: 'الاستحقاق {date}', dueBy: 'الاستحقاق {date}، {clause}', after: 'المتوقَّع بعد موعده' },
+  release: { early: 'من المبكر تحديد موعده', due: 'الاستحقاق {date}', dueBy: 'الاستحقاق {date}، {clause}', after: 'المتوقَّع بعد موعده' },
 
-  groups: { notInSprint: 'خارج الدورات', all: 'بالترتيب', done: 'المنجز', none: 'لا شيء هنا بعد.' },
+  groups: { notInSprint: 'خارج الدورات', all: 'بالترتيب', done: 'المنجز', none: 'لا شيء فيها بعد' },
+  seen: 'يراها {party}',
+  seenMostly: 'يراها {party}، إلا ما كُتب عنده غير ذلك',
   typing: {
     name: 'اسم البند',
     bug: 'ما الذي لا يعمل',
@@ -46,6 +49,7 @@ export const backlogPageAr: typeof backlogPageEn = {
     put: 'في {sprint}: {name}',
     taken: 'أصبح خارج الدورات: {name}',
     seen: 'يراه {party}',
+    unseen: 'لا يراه {party}',
     jira: 'من Jira، {key}',
     accepted: 'مقبول',
   },
@@ -66,6 +70,9 @@ export const backlogPageAr: typeof backlogPageEn = {
     delivered: 'سُلِّم في {date}',
     allAccepted: 'قُبل كل ما فيه',
     empty: 'لا شيء فيه بعد',
+    basis: 'المتوقَّع بالوتيرة الحالية',
+    likely: '{date}، {stands}',
+    likelyOnly: 'المتوقَّع {date}',
   },
 
   jira: { jump: 'الذهاب إلى', dates: { deadlines: 'تصبح مواعيد نهائية', left: 'تُترك' } },

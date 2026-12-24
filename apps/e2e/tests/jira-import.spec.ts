@@ -121,7 +121,7 @@ async function fresh(browser: Browser): Promise<void> {
 
 /** Opens Plan → Backlog's "⋯", then "Import from Jira", and chooses a file; returns the sheet once its preview shows. */
 async function chooseFile(page: Page, file: string, m: Messages = en): Promise<Locator> {
-  await expect(page.getByTestId('backlog-sentence')).toBeVisible();
+  await expect(page.getByTestId('backlog-list')).toBeVisible();
   const w = sprintPageWords(m === ar ? 'ar' : 'en', '2027-03-10');
   await page.getByRole('main').getByRole('button', { name: w.more, exact: true }).click();
   await page.getByRole('menuitem', { name: w.backlog.menu.jira }).click();
@@ -187,7 +187,7 @@ test.describe('the import sheet', () => {
   test('is offered to the managers only', async ({ browser }) => {
     for (const who of ['yousef', 'lina', 'omar'] as const) {
       const page = await open(browser, who, '/plan/backlog');
-      await expect(page.getByTestId('backlog-sentence')).toBeVisible();
+      await expect(page.getByTestId('backlog-list')).toBeVisible();
       // The sponsor's More holds the export alone, a team member's a bug to add.
       await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
       await expect(page.getByRole('menuitem').first()).toBeVisible();
@@ -281,7 +281,7 @@ test.describe('F14 and F15', () => {
     await page.getByTestId('jira-banner').getByRole('button', { name: 'Dismiss' }).click();
     await expect(page.getByTestId('jira-banner')).toHaveCount(0);
     await page.reload();
-    await expect(page.getByTestId('backlog-sentence')).toBeVisible();
+    await expect(page.getByTestId('backlog-list')).toBeVisible();
     await expect(page.getByTestId('jira-banner')).toHaveCount(0);
     expect((await importedFrom(page)).items).toEqual(ITEMS);
     await page.context().close();

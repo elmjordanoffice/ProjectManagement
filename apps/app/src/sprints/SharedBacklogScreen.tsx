@@ -8,10 +8,10 @@ import { useMemo, useRef, useState, type ComponentRef, type ReactNode } from 're
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { BacklogMove } from '@almodeer/domain';
-import { backlogSentenceText, type SprintPageWords } from '@almodeer/i18n';
+import type { SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Field, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool, Unfolds } from '../kit/parts';
+import { Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Tool, Unfolds } from '../kit/parts';
 import { Facts } from '../kit/parts/Rows';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
@@ -31,7 +31,7 @@ import { useSharedBacklog, type SharedBacklog, type SharedItem } from './data';
 import { Section } from './ItemPanel';
 import { GroupHead, ItemLine, Some } from './ItemRows';
 import { AnswerActs, Lines } from './Panels';
-import { StripOf } from './ReleaseStrip';
+import { ReleaseBars } from './ReleaseBars';
 import { useExport } from './useExport';
 import { useLineKeys } from './useLineKeys';
 import { useSave, useSprintWords, waitsForAnswer } from './useWork';
@@ -64,7 +64,7 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
   const instant = useInstant();
   const say = useSaid();
   const exports = useExport();
-  const { items, releases, requests, can, productOwner, sentence } = page;
+  const { items, releases, requests, can, productOwner } = page;
   const { shared: b, groups: named, row, menu } = w.backlog;
   const party = { party: w.own(page.party) };
   const [asking, setAsking] = useState(false);
@@ -145,27 +145,24 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
           {ask && !phone ? <View style={{ marginStart: 10 }}>{ask}</View> : null}
         </>
       }
-      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : ask && phone ? <FootBar acts={ask}>{null}</FootBar> : undefined}
+      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : undefined}
       flow
     >
       <RowStyle hover={c.hover} />
       <CardStyle lifted={float} over="transparent" quiet={false} />
       <View style={{ gap: 26, paddingTop: 8 }}>
-        <View testID="backlog-sentence" style={{ gap: 4, maxWidth: 760 }}>
-          <Words as="title" heading={2}>
-            {items.length ? backlogSentenceText(locale, sentence, false) : w.fill(b.none.title, party)}
-          </Words>
-          {items.length ? null : <Words tone="mute">{b.none.words}</Words>}
-        </View>
-        {releases.length ? (
-          <View role="list" aria-label={m.agile.backlogViews.releases}>
-            {releases.map((r) => (
-              <Release key={r.id} release={r} items={items.filter((i) => i.release?.number === r.number)} w={w} />
-            ))}
+        {phone ? ask : null}
+        {items.length ? null : (
+          <View style={{ gap: 4, maxWidth: 760 }}>
+            <Words as="title" heading={2}>
+              {w.fill(b.none.title, party)}
+            </Words>
+            <Words tone="mute">{b.none.words}</Words>
           </View>
-        ) : null}
+        )}
+        <ReleaseBars label={m.agile.backlogViews.releases} w={w} of={releases.map((r) => ({ ...r, items: items.filter((i) => i.release?.number === r.number), under: <Facts of={daysOf(w, r)} /> }))} />
         {items.length ? (
-          <View ref={list}>
+          <View ref={list} testID="backlog-list">
             {waiting.length ? group('waiting', w.waiting.panel, waiting) : null}
             {open.length
               ? group(
@@ -211,29 +208,9 @@ function Shared({ page, w }: { page: SharedBacklog; w: SprintPageWords }) {
   );
 }
 
-/** A release that holds something of theirs: how much of it is done, the day it is due to them and the day it is planned for. */
-function Release({ release, items, w }: { release: SharedBacklog['releases'][number]; items: readonly SharedItem[]; w: SprintPageWords }) {
-  const { c, locale, layout, scale } = useLook();
-  const { due, plannedOn, deliveredOn, unit, done, scope } = release;
-  const { release: b, releases } = w.backlog;
-  const wide = layout !== 'phone' && scale < 1.5;
-  const strip = <StripOf items={items} unit={unit} most={520} />;
-  return (
-    <View role="listitem" style={{ paddingVertical: 10, borderTopWidth: 1, borderColor: c.hair, gap: 6 }}>
-      <View style={{ flexDirection: 'row', flexWrap: wide ? 'nowrap' : 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 18, rowGap: 6 }}>
-        <Words weight="600" record={!!release.name} style={wide ? { width: 150 } : { flexShrink: 1 }}>
-          {releaseLabel(locale, release)}
-        </Words>
-        {wide ? <View style={{ flex: 1, minWidth: 0 }}>{strip}</View> : null}
-        <Words as="note" weight="600" piece>
-          {w.doneOf(w.tally, unit, done, scope)}
-        </Words>
-      </View>
-      {wide ? null : strip}
-      <Facts of={[deliveredOn ? w.fill(releases.delivered, { date: w.day(deliveredOn) }) : null, due ? w.fill(b.due, { date: w.day(due) }) : null, plannedOn && !deliveredOn ? w.fill(releases.planned, { date: w.day(plannedOn) }) : null]} />
-    </View>
-  );
-}
+/** The day a release was handed over, or the day it is due to them and the day it is planned for. */
+const daysOf = (w: SprintPageWords, { due, plannedOn, deliveredOn }: SharedBacklog['releases'][number]): string[] =>
+  deliveredOn ? [w.fill(w.backlog.releases.delivered, { date: w.day(deliveredOn) })] : [...(due ? [w.fill(w.backlog.release.due, { date: w.day(due) })] : []), ...(plannedOn ? [w.fill(w.backlog.releases.planned, { date: w.day(plannedOn) })] : [])];
 
 function AskPanel({ w, onClose }: { w: SprintPageWords; onClose: () => void }) {
   const { locale } = useLook();

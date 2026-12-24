@@ -7,19 +7,21 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { FootBar, Go, Loading, Menu, NotLoaded, NotShared, Tool } from '../kit/parts';
+import { Go, Loading, Menu, NotLoaded, NotShared, Tool } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
 import { Filter } from '../kit/parts/Choosing';
 import { Workbench } from '../kit/Workbench';
+import { useManagesProject } from '../money/data';
 import { usePlanLive } from '../plan/data';
 import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { useAgileNav } from '../shell/nav';
 import { useSession } from '../state/session';
-import { DotsThreeIcon, DownloadSimpleIcon, PencilSimpleIcon, UploadSimpleIcon } from '../ui/icons';
+import { DotsThreeIcon, DownloadSimpleIcon, PencilSimpleIcon, PlusIcon, UploadSimpleIcon } from '../ui/icons';
 import { BacklogList } from './BacklogList';
-import { useBacklog, useReadsShared, type BacklogPage } from './data';
+import { useBacklog, useReadsShared, type BacklogItem, type BacklogPage } from './data';
 import { AddEpicPanel, EpicsView } from './EpicsView';
+import { GivePanel } from './GivePanel';
 import { ItemPanel } from './ItemPanel';
 import { JiraBanner, JiraPanel } from './JiraImport';
 import { AddItemPanel } from './Panels';
@@ -64,8 +66,9 @@ function Desk({ page }: { page: BacklogPage }) {
   const params = useLocalSearchParams<{ view?: string; item?: string; open?: string }>();
   const w = useSprintWords(page.today);
   const b = w.backlog;
+  const manages = useManagesProject();
   const view: Seen = VIEWS.find((v) => v === params.view) ?? 'backlog';
-  const [open, setOpen] = useState<{ kind: 'item'; name: string } | { kind: 'epic' | 'release' | 'jira' } | null>(params.open === 'jira' && page.can.importJira ? { kind: 'jira' } : null);
+  const [open, setOpen] = useState<{ kind: 'item'; name: string } | { kind: 'give'; item: BacklogItem } | { kind: 'epic' | 'release' | 'jira' } | null>(params.open === 'jira' && page.can.importJira ? { kind: 'jira' } : null);
   /** The line where items are typed one after another is open. */
   const [typing, setTyping] = useState(false);
   const area = useRef<ComponentRef<typeof View>>(null);
@@ -93,15 +96,11 @@ function Desk({ page }: { page: BacklogPage }) {
   const main =
     view === 'epics' ? (page.can.addEpic ? { words: b.addEpic, go: () => setOpen({ kind: 'epic' }) } : null) : view === 'releases' ? (page.can.setRelease ? { words: b.addRelease, go: () => setOpen({ kind: 'release' }) } : null) : adds && !nothing ? { words: onlyBugs ? b.addBug : b.add, go: () => setTyping(true) } : null;
   // While names are typed the button that opened the line has done its work.
-  const go = main && !(view === 'backlog' && typing) ? (
-    <Go wide={phone} landing="add" onPress={main.go}>
-      {main.words}
-    </Go>
-  ) : null;
+  const go = main && !(view === 'backlog' && typing) ? main : null;
   return (
     <Workbench
       name={b.title}
-      count={nothing || left === 0 ? undefined : w.count(b.count, left)}
+      count={nothing ? undefined : left ? w.count(b.count, left) : b.allDone}
       views={
         <Filter
           label={w.views.label}
@@ -113,10 +112,18 @@ function Desk({ page }: { page: BacklogPage }) {
       end={
         <>
           {ways.length ? <Menu label={w.more} button={(way) => <Tool icon={DotsThreeIcon} label={w.more} {...way} />} groups={ways} /> : null}
-          {go && !phone ? <View style={{ marginStart: 10 }}>{go}</View> : null}
+          {!go ? null : phone ? (
+            <Tool icon={PlusIcon} label={go.words} landing="add" onPress={go.go} />
+          ) : (
+            <View style={{ marginStart: 10 }}>
+              <Go landing="add" onPress={go.go}>
+                {go.words}
+              </Go>
+            </View>
+          )}
         </>
       }
-      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : go && phone ? <FootBar acts={go}>{null}</FootBar> : undefined}
+      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : undefined}
       flow
     >
       {page.can.importJira && project ? <JiraBanner projectId={project.id} /> : null}
@@ -126,12 +133,13 @@ function Desk({ page }: { page: BacklogPage }) {
         ) : view === 'releases' ? (
           <ReleasesView page={page} w={w} />
         ) : (
-          <BacklogList page={page} w={w} onOpen={openItem} typing={typing} onTyping={setTyping} onWhole={(name) => setOpen({ kind: 'item', name })} />
+          <BacklogList page={page} w={w} onOpen={openItem} onGive={manages ? (item) => setOpen({ kind: 'give', item }) : undefined} typing={typing} onTyping={setTyping} onWhole={(name) => setOpen({ kind: 'item', name })} />
         )}
       </View>
 
       <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
       {open?.kind === 'item' && project ? <AddItemPanel w={w} projectId={project.id} backlog={page} name={open.name} onClose={close} /> : null}
+      {open?.kind === 'give' && project ? <GivePanel items={[open.item]} projectId={project.id} w={w} onClose={close} /> : null}
       {open?.kind === 'epic' ? <AddEpicPanel page={page} w={w} onClose={close} /> : null}
       {open?.kind === 'release' ? <ReleasePanel w={w} milestones={page.milestones} release={null} nextNumber={Math.max(0, ...page.releases.map((r) => r.number)) + 1} onClose={close} /> : null}
       {open?.kind === 'jira' ? <JiraPanel onClose={close} /> : null}

@@ -13,6 +13,8 @@ const BETWEEN = 2;
 /** The least a brick can be and still be counted. */
 const LEAST = 5;
 const APART = 8;
+/** The most bricks that anyone counts. More of them are one bar. */
+export const COUNTED = 25;
 
 const brick = (x: number, w: number, h: number, full: boolean): Shape =>
   full ? { d: box(x, 0, w, h, Math.min(3, w / 2)), fill: 'ink' } : { d: box(x + 0.75, 0.75, Math.max(0.5, w - 1.5), h - 1.5, Math.min(2.4, w / 2)), line: 'control', width: 1.5 };
@@ -44,13 +46,13 @@ export interface StripItem {
   done: boolean;
 }
 
-/** The whole sprint in a strip, a run for each item: what is done first, then what isn't, the largest before the others. Where its bricks are too many to be counted it is one bar, filled as far as it is done. */
+/** The whole sprint in a strip, a run for each item: what is done first, then what isn't, the largest before the others. More points than anyone counts, or than the room has places for, are one bar filled as far as they are done. */
 export function layStrip(items: readonly StripItem[], room: number, { most = 18, height = 14 }: { most?: number; height?: number } = {}): Bricks {
   const sized = [...items].filter(({ points }) => points > 0).sort((a, b) => Number(b.done) - Number(a.done) || (a.done ? 0 : b.points - a.points));
   const total = sized.reduce((sum, { points }) => sum + points, 0);
   const between = sized.reduce((sum, { points }) => sum + BETWEEN * (Math.ceil(points) - 1), 0) + APART * Math.max(0, sized.length - 1);
   const size = Math.min(most, (room - between) / Math.max(1, total));
-  if (total && size >= LEAST) {
+  if (total && total <= COUNTED && size >= LEAST) {
     const shapes: Shape[] = [];
     let x = 0;
     for (const { points, done } of sized) {
