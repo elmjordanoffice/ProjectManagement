@@ -16,8 +16,6 @@ export const partyDayEn = {
     first: 'Before you can start',
     /** The pieces of our side's work that theirs can't start without. */
     needs: plural({ one: 'The delivery you need first', other: 'The {count} deliveries you need first' }),
-    ask: plural({ one: '{name} can say when to expect it', other: '{name} can say when to expect them' }),
-    askManager: plural({ one: 'The project manager can say when to expect it', other: 'The project manager can say when to expect them' }),
     waits: plural({ one: 'Waits for one delivery', other: 'Waits for {count} deliveries' }),
     both: 'Waits for both',
     /** A date first agreed with them, which is no deadline of the contract. */
