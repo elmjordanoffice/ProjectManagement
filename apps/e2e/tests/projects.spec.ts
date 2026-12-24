@@ -126,7 +126,7 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await expect(card.getByText('Deputy suggests: Mixed.')).toBeVisible();
   await expect(card.getByText(drawn('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).'))).toBeVisible();
   await expect(card.getByText('It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).')).toBeVisible();
-  await expect(card.getByText(/^Test text: what Deputy would suggest here was written by hand/)).toBeVisible();
+  await expect(card.getByText(/Hand-written test answer$/)).toBeVisible();
   // Each clause opens its passage, the quote marked.
   await card.getByRole('button', { name: 'Clause 3.4 of wadi-ghaim-contract' }).click();
   const passage = page.getByRole('dialog', { name: 'Clause 3.4 of wadi-ghaim-contract' });
