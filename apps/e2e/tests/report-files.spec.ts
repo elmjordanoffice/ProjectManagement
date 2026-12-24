@@ -114,9 +114,9 @@ async function choose(page: Page, button: ReturnType<Page['getByRole']>, file: s
 async function download(page: Page, report: string, format: ReportFormat, language: ReportLanguage, template: { id: string; label: string } | null = null): Promise<Downloaded> {
   await page.getByRole('button', { name: 'Download', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Download the report' });
-  await panel.getByRole('radiogroup', { name: 'What kind of file' }).getByRole('radio', { name: FORMATS[format] }).click();
-  const languages = panel.getByRole('radiogroup', { name: 'Language' });
-  if ((await languages.count()) > 0) await languages.getByRole('radio', { name: LANGUAGES[language] }).click();
+  await panel.getByRole('group', { name: 'What kind of file' }).getByRole('button', { name: FORMATS[format] }).click();
+  const languages = panel.getByRole('group', { name: 'Language' });
+  if ((await languages.count()) > 0) await languages.getByRole('button', { name: LANGUAGES[language] }).click();
   if (template) await panel.getByRole('radiogroup', { name: 'Layout' }).getByRole('radio', { name: template.label }).click();
   const file = page.waitForEvent('download');
   await panel.getByRole('button', { name: 'Download', exact: true }).click();

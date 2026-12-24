@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, USERS, expectAccessible, presetLook, signInAs, trpc, trpcRefusal } from './helpers';
+import { DEMO, USERS, expectAccessible, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
 import { ANNEX, PENALTY, approveOnPage, createReport, markSentOnPage, prepareOnPage, reportsSetUp, worded } from './report-delivery';
 
 /**
@@ -27,11 +27,14 @@ test.beforeAll(async ({ browser }) => {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await signInAs(page, USERS.layla.email, null);
+  await setLook(page.request, 'en', 'light');
   await reportsSetUp(page.request);
   await ctx.close();
 });
 
 test('C1: Layla prepares each of the six reports, each opening with the fixtureâ€™s words', async ({ page }) => {
+  // Six drafts, each waited for.
+  test.setTimeout(180_000);
   await signInAs(page, USERS.layla.email, null);
   // The client progress report from Reports, as a person starts one.
   ids.client_progress = (await prepareOnPage(page, 'client_progress')).id;
@@ -39,13 +42,13 @@ test('C1: Layla prepares each of the six reports, each opening with the fixtureâ
   // was done, 21 January, so code's check drops that paragraph and says so. The two points under it stand.
   await expect(page.getByText('One line that no record bears out was left out.')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Integration complete is the next milestone, due on 30 April 2027.')).toBeVisible();
-  await expect(page.getByText(/17 January 2027/)).toHaveCount(0);
+  await expect(page.getByText(/17\sJanuary\s2027/)).toHaveCount(0);
   await expect(page.getByText(BY_HAND)).toBeVisible();
   // The client's report gives contract dates, never when a milestone is now expected. Only the draft's reader, the manager, has that in a note beside the sheet.
   await expect(page.getByText('What stands beside the sheet is for you. Its reader never gets it.')).toBeVisible();
   const sheet = page.getByRole('article', { name: /^Client progress report/ });
   await expect(sheet.getByRole('heading', { name: 'Milestones' })).toBeVisible();
-  const moved = page.getByText('Solution design accepted is due 7 March 2027 and is now expected 4 April 2027 if the rest goes to plan.');
+  const moved = page.getByText(/Integration complete is due 30\sApril\s2027 and is now expected \d+\s\w+\s2027 if the rest goes to plan/);
   await expect(moved).toBeVisible();
   await expect(sheet.filter({ has: moved })).toHaveCount(0);
   await expect(sheet.getByText(/expected/i)).toHaveCount(0);

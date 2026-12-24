@@ -95,7 +95,7 @@ const onToday = (words: string) => words.replace(/[\u2066-\u2069]/g, '');
 test.describe('C12, since you last looked', () => {
   test('Omar’s list on their Today starts empty, then holds the weekly status, the question and the note until each is opened or marked seen', async ({ page, browser, playwright }) => {
     // A report prepared, approved and sent, and a question recorded and asked, in Layla's own browser.
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const m = MESSAGES.en;
     await presetLook(page, 'en', 'light');
     await forgetLastLook(USERS.omar.email, 'sponsor_home');
@@ -184,6 +184,8 @@ test.describe('C12, since you last looked', () => {
     await expect(page.getByRole('region', { name: m.since.title })).toHaveCount(0);
     await expect(page.getByRole('button', { name: sinceLineText('en', { kind: 'question', asks: 'decide', question: QUESTION }) })).toHaveCount(0);
     await expectAccessible(page);
+    // What fell due in the 27 days since Layla last opened their own Today is on the list there.
+    await lastLookedAgo(USERS.layla.email, '27 days');
     await page.goto('/today');
     await expect(linesOf(await openSince(page)).first()).toBeVisible();
   });

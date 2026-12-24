@@ -182,27 +182,26 @@ test('the closure pack on a phone: its signature boxes stand apart, in the app a
   test.setTimeout(120_000);
   const page = await open(browser, 'hana', '/report/stages', { project: QLR });
   await page.getByTestId('closure-card').getByRole('button', { name: 'Prepare the closure pack' }).click();
-  await expect(page.getByTestId('pack-sentence')).toHaveText(/ready for approval\.$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Closure pack' })).toBeVisible();
   const pack = page.url().split('/closure/')[1]!.split('?')[0]!;
   const phone = await open(browser, 'hana', `/report/stages/closure/${pack}`, { project: QLR, phone: true });
-  await phone.getByRole('radio', { name: 'The document' }).click();
   await expectApart(phone.getByTestId('pack-signature'), 2);
   await phone.context().close();
 
-  // Deputy's covering letter goes into the draft first: an approval of the draft as it stood before it is refused.
-  await expect(page.getByText(/^Kept \d+, dropped \d+$/)).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Approve' }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByTestId('pack-sentence')).toHaveText(/^Approved on 10 March 2027/);
-  await page.getByRole('button', { name: 'Make a link' }).click();
-  const link = page.getByRole('dialog');
-  await link.getByRole('button', { name: 'Make the link' }).click();
-  const url = (await link.getByTestId('pack-link-url').textContent())!;
+  // Deputy's covering letter goes into the draft first: it can't be approved while that is being written.
+  await expect(page.getByText(/^(One line|\d+ lines) that no record bears out/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Send without it' }).click();
+  await page.getByRole('button', { name: 'Approve the pack' }).click();
+  await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
+  await fromMore(page, 'Its links');
+  const links = page.getByRole('dialog', { name: 'Links to this pack' });
+  await links.getByRole('button', { name: 'Make a link and copy it' }).click();
+  const url = (await links.getByTestId('live-link-url').innerText()).trim();
   const anon = await browser.newContext({ viewport: PHONE, hasTouch: true, reducedMotion: 'reduce' });
   const reader = await anon.newPage();
   await presetLook(reader, 'en', 'light');
   await reader.goto(new URL(url).pathname);
-  await expect(reader.getByText(/^Approved by Layla Haddad, /)).toBeVisible();
+  await expect(reader.getByText('Approved by Hana Aziz, 10 March 2027')).toBeVisible();
   await expectApart(reader.getByTestId('pack-signature'), 2);
   await anon.close();
   await page.context().close();

@@ -276,7 +276,8 @@ test('a client report leaves the releases’ likely dates out until added, flagg
     const add = page.getByRole('button', { name: ar ? 'إضافة جزء' : 'Add a part' });
     const likely = ar ? 'المواعيد المتوقَّعة للإصدارات' : 'The releases’ likely dates';
     await expect(add).toBeVisible();
-    await expect(page.getByRole('article').getByText(likely)).toHaveCount(0);
+    // The report is written in English, whichever language its page is read in.
+    await expect(page.getByRole('article').getByText(/Likely done by/)).toHaveCount(0);
     await expectAccessible(page);
     await add.click();
     const panel = page.getByRole('dialog', { name: ar ? 'إضافة جزء' : 'Add a part' });
@@ -286,7 +287,7 @@ test('a client report leaves the releases’ likely dates out until added, flagg
     await expectAccessible(page);
     if (!ar) {
       await offered.getByRole('button').click();
-      await expect(page.getByRole('article').getByText(likely).first()).toBeVisible();
+      await expect(page.getByRole('article').getByText(/Likely done by/).first()).toBeVisible();
       await expect(page.getByText('It is in this report only if you say so.').first()).toBeVisible();
       await expect(page.getByRole('button', { name: /^Settle \d+ parts?$/ })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Approve the report', exact: true })).toHaveCount(0);

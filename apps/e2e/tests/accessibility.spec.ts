@@ -1130,7 +1130,7 @@ for (const locale of ['en', 'ar'] as const) {
       await expect(page.getByTestId('closure-card')).toBeVisible();
       await check(page);
       await page.goto(`/report/stages/closure/${pack}`);
-      await expect(page.getByTestId('pack-sentence')).toBeVisible();
+      await expect(page.getByRole('article', { name: 'Handover and acceptance' }).or(page.getByRole('article', { name: 'التسليم والقبول' }))).toBeVisible();
       await check(page);
     });
   }
