@@ -159,8 +159,9 @@ describe('versions, lifecycle, tags and preview', () => {
     expect(after.length).toBe(before);
     const kept = after.find((i) => i.title === 'Results screen')!;
     expect([kept.type, kept.taskName]).toEqual(['file', 'Design the results screen']);
-    // The day that was given is the file's own, in the index and on its page.
-    expect([kept.datedOn, (await p.api('hana').archive.file.query({ id: kept.id })).datedOn]).toEqual(['2027-01-14', '2027-01-14']);
+    // The day that was given stands on its page; the index goes by the day of its state, as for every file.
+    expect((await p.api('hana').archive.file.query({ id: kept.id })).datedOn).toBe('2027-01-14');
+    expect(kept.datedOn).toBe('2027-03-10');
   });
 });
 
