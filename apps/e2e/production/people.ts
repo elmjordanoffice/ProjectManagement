@@ -13,6 +13,7 @@ export const FIRST = someone('First Person', 'first@home.example');
 export const SECOND = someone('Second Person', 'second@home.example');
 /** Someone at the one domain the copy lets open accounts, for the steps in a browser. */
 export const OWNER = someone('Office Owner', 'owner@office.example');
+export const HELPER = someone('Office Helper', 'helper@office.example');
 export const GUEST = someone('Invited Colleague', 'colleague@partner.example');
 export const STRANGER = someone('A Stranger', 'stranger@elsewhere.example');
 
@@ -52,6 +53,13 @@ export class Visitor {
 
   /** The status a request ends with, for one that should be refused. */
   status = async (procedure: string, input?: unknown): Promise<number> => (await this.asked(procedure, input, 'query')).status();
+
+  /** Renames the organisation to something the database refuses and no check foresees, and gives back the answer. */
+  async breaks(name: string): Promise<{ status: number; words: string }> {
+    const { version, projectCreation } = await this.ask<{ version: number; projectCreation: string }>('organisation.general');
+    const res = await this.asked('organisation.updateGeneral', { name: `${name}\u0000`, projectCreation, version }, 'mutation');
+    return { status: res.status(), words: await res.text() };
+  }
 
   /** Goes to the provider and back as the sign-in screen does, and says where that led. */
   async comeIn(provider: OidcStandIn, person: Person): Promise<URL> {

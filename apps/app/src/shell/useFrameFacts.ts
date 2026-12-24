@@ -121,14 +121,14 @@ export function useFrameFacts(waiting: number): FrameFacts {
   // A link that is pressed is the current one at once, also while its page is on its way.
   const heading = useHeading();
   const pathname = usePathname();
-  const { me, org, orgRole, project, projects, projectsLoading: loading, held } = useSession();
+  const { me, org, orgRole, project, projects, projectsFailed, projectsLoading: loading, held } = useSession();
   const inOrganisation = useInOrganisation();
   const allShown = useAllProjectsShown();
   const guest = useGuest();
   const invited = useInvited();
   const needs = useNeeds();
   const goLive = useGoLive();
-  const running = projects.filter((p) => !p.archivedOn).length;
+  const running = projectsFailed ? null : projects.filter((p) => !p.archivedOn).length;
   const organisation = useOrganisationSpaces();
   const own = useProjectSpaces(allShown);
   const spaces = useMemo(() => (inOrganisation ? organisation : loading ? [] : own), [inOrganisation, organisation, loading, own]);
