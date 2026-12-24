@@ -8,6 +8,7 @@ import { useLook } from './look';
 import { cameFrom } from './parts/wayBack';
 import { pressed } from './pressed';
 import { both, useNear, ways } from './ways';
+import { whenOf, whereOf } from './where';
 
 export interface TargetState {
   pressed: boolean;
@@ -41,16 +42,6 @@ type Click = GestureResponderEvent & { metaKey?: boolean; ctrlKey?: boolean; shi
 /** A click meant for the browser itself: a new tab, a new window, a download. */
 const forBrowser = (e: Click) => isWeb && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (e.button ?? 0) !== 0);
 
-/** Where in the window it was pressed. By the keyboard, that is the middle of it. */
-function whereOf(e: GestureResponderEvent): { x: number; y: number } | null {
-  const { pageX, pageY } = e.nativeEvent;
-  if (!isWeb) return { x: pageX, y: pageY };
-  const { clientX = 0, clientY = 0 } = e.nativeEvent as unknown as Partial<MouseEvent>;
-  if (clientX || clientY) return { x: clientX, y: clientY };
-  const box = (e.currentTarget as unknown as HTMLElement | null)?.getBoundingClientRect?.();
-  return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
-}
-
 /** What React Native's own press takes Space for, on the web, is a button alone. These are pressed by it too, as every browser's own are. */
 const BY_SPACE = new Set(['radio', 'checkbox', 'option', 'tab', 'menuitem', 'menuitemradio', 'menuitemcheckbox']);
 
@@ -77,6 +68,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     return { pressed: s.pressed && !off, hovered: ((on.hovered ?? false) || lit) && !off, focused: (on.focused ?? false) && keyboard };
   };
   const press = (e: GestureResponderEvent) => {
+    if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
     pressed.note(own, node.current, whereOf(e));
     if (to.href === undefined) {
       if (off) lacks?.();

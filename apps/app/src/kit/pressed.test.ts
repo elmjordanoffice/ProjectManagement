@@ -36,6 +36,19 @@ describe('what was pressed', () => {
     expect(pressed.node()).toBe('its node');
   });
 
+  it('is pressed once by a double press where it opened something, and as often as it is pressed where it did not', () => {
+    vi.useFakeTimers();
+    pressed.note('row', null, null);
+    expect(pressed.twice('row', performance.now(), false)).toBe(false);
+    expect(pressed.twice('row', performance.now(), true)).toBe(true);
+    const close = pressed.hold();
+    expect(pressed.twice('row', performance.now(), false)).toBe(true);
+    expect(pressed.twice('another', performance.now(), false)).toBe(false);
+    vi.advanceTimersByTime(140);
+    expect(pressed.twice('row', performance.now(), false)).toBe(false);
+    close();
+  });
+
   it('has nothing to do with what opens by itself, long after', () => {
     vi.useFakeTimers();
     pressed.note('row', 'its node', { x: 10, y: 20 });

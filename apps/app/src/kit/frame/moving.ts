@@ -4,7 +4,7 @@
  * that listened, and what it took away is shown again, out of reach, until it has left. So whoever opened it has nothing to do.
  */
 import { movement } from '@almodeer/tokens';
-import { answers, framesOf, lasts, LEAVING, moves, springAt, strengthAt, type Going, type Growth } from './smooth';
+import { answers, framesOf, isSecond, lasts, LEAVING, moves, springAt, strengthAt, type Asked, type Going, type Growth } from './smooth';
 
 /** Under a sheet's own foot, so its shadow leaves the window with it. */
 const SHADOW = 24;
@@ -41,6 +41,8 @@ export interface Enters {
   /** How much of the window a sheet stands on; none where that is as much as it takes. */
   tall: number;
   still: boolean;
+  /** The press that opened it. */
+  asked: Asked | null;
 }
 
 interface Run {
@@ -103,6 +105,7 @@ export class Moving {
       this.whenDone(() => this.stop());
       return;
     }
+    for (const part of [o.box, o.dims]) part?.addEventListener('click', this.second as EventListener, { capture: true });
     this.goes(1, now?.going ?? { way: 0, speed: 0 }, now?.strength ?? 0);
   }
 
@@ -250,6 +253,12 @@ export class Moving {
     this.scrolled.clear();
     for (const [place, one] of places) if (one === this) places.delete(place);
   }
+
+  private readonly second = (e: MouseEvent): void => {
+    if (!isSecond(this.o?.asked ?? null, { x: e.clientX, y: e.clientY, time: e.timeStamp })) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
 
   private readonly scrolls = (e: Event): void => {
     const node = e.target;

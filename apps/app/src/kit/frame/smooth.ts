@@ -34,7 +34,7 @@ interface Moves {
 }
 
 export const moves: Record<Growth, Moves> = {
-  panel: { opens: 0.38, closes: 0.3, full: 0.45, gone: 0.7, scale: 0.97, from: 28 },
+  panel: { opens: 0.38, closes: 0.3, full: 0.36, gone: 0.7, scale: 0.97, from: 28 },
   sheet: { opens: 0.44, closes: 0.36, full: 0, gone: 1, scale: 1, from: 0 },
   menu: { opens: 0.3, closes: 0.22, full: 0.4, gone: 0.7, scale: 0.94, from: 0 },
   message: { opens: 0.36, closes: 0.28, full: 0.45, gone: 0.7, scale: 1, from: 16 },
@@ -44,6 +44,20 @@ export const moves: Record<Growth, Moves> = {
 export const folds = { opens: 0.32, closes: 0.26, from: 6 };
 /** How strong what is in a fold is on the way: it comes once there is room for its first line, and has gone while there still is. */
 export const unfolded = (way: number) => between((way - 0.15) / 0.6);
+
+/** A press: where in the window, and when, in milliseconds. */
+export interface Asked {
+  x: number;
+  y: number;
+  time: number;
+}
+
+/** What is in a box takes a press on the spot it was opened from only this long after, in milliseconds. */
+export const TAKES = 130;
+/** A finger's width, in points. */
+const SPOT = 44;
+/** Whether a press is only the second half of a double press on what opened the box: then it does nothing in there. */
+export const isSecond = (asked: Asked | null, one: Asked) => asked !== null && one.time - asked.time < TAKES && Math.hypot(one.x - asked.x, one.y - asked.y) < SPOT;
 
 /** Where something is on its way, and how fast it goes, in ways a second. */
 export interface Going {

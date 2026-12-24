@@ -84,13 +84,12 @@ export function Menu({ of, label, width, onClose, find, children }: { of: 'proje
   return (
     <Modal visible transparent {...goes} onRequestClose={onClose} {...domProps({ 'aria-label': label })}>
       <View style={{ flex: 1, direction: dir }}>
-        {/* A press anywhere else closes it. It is not a control, so nothing puts the keyboard on it. */}
-        <View aria-hidden onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={{ position: 'absolute', inset: 0 }} />
         <Grown
           ref={surface}
           how="menu"
           place={of}
           corner={`${side} ${of === 'projects' || phone ? 'top' : 'bottom'}`}
+          dims={{ colour: 'transparent', onPress: onClose }}
           style={{ position: 'absolute', width: most, ...place }}
           // A field keeps its keys to itself on the way up, so they are heard on the way down.
           {...((isWeb ? { onKeyDownCapture: leave } : {}) as object)}

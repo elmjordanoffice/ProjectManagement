@@ -27,7 +27,7 @@ export function Grown({ how, place, corner, middle, dims, ready = true, tall = 0
     if (!ready || !node) return;
     const { middle: at, rtl: turned, solid: one, ...as } = now.current;
     if (one) moving.holds(as.how === 'message' ? [node] : [...node.children]);
-    moving.enter({ ...as, box: node, dims: dim.current, from: towards(as.how, at ? pressed.at() : null, at ?? NOWHERE, turned) });
+    moving.enter({ ...as, box: node, dims: dim.current, asked: pressed.asked(), from: towards(as.how, at ? pressed.at() : null, at ?? NOWHERE, turned) });
     // Nothing was pressed for a message.
     const release = as.how === 'message' ? null : pressed.hold();
     return () => {

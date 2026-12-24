@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answers, framesOf, lasts, moves, springAt, strengthAt, towards, type Growth } from './smooth';
+import { answers, framesOf, isSecond, lasts, moves, springAt, strengthAt, towards, type Growth } from './smooth';
 
 const KINDS = Object.keys(moves) as Growth[];
 const steps = (all: number[]) => all.slice(1).map((way, i) => Math.abs(way - all[i]!));
@@ -68,7 +68,7 @@ describe('the way a box takes', () => {
 describe('how strong it is', () => {
   it('is all there early on the way in, and gone before the way out ends', () => {
     expect(strengthAt('panel', 1, { way: 0, strength: 0 }, 0)).toBe(0);
-    expect(strengthAt('panel', 1, { way: 0, strength: 0 }, 0.45)).toBeCloseTo(1);
+    expect(strengthAt('panel', 1, { way: 0, strength: 0 }, 0.36)).toBeCloseTo(1);
     expect(strengthAt('panel', 0, { way: 1, strength: 1 }, 1)).toBe(1);
     expect(strengthAt('panel', 0, { way: 1, strength: 1 }, 0.3)).toBeCloseTo(0);
   });
@@ -88,6 +88,20 @@ describe('how strong it is', () => {
       expect(strengthAt('sheet', 1, { way: 0, strength: 1 }, way)).toBe(1);
       expect(strengthAt('sheet', 0, { way: 1, strength: 1 }, way)).toBe(1);
     }
+  });
+});
+
+describe('a double press on what opens it', () => {
+  const asked = { x: 200, y: 450, time: 1000 };
+
+  it('is one press, and its second half does nothing in the box', () => {
+    expect(isSecond(asked, { x: 203, y: 452, time: 1090 })).toBe(true);
+  });
+
+  it('leaves every other press alone: a later one, one elsewhere, and one in a box that nothing pressed opened', () => {
+    expect(isSecond(asked, { x: 200, y: 450, time: 1130 })).toBe(false);
+    expect(isSecond(asked, { x: 900, y: 450, time: 1020 })).toBe(false);
+    expect(isSecond(null, { x: 200, y: 450, time: 1020 })).toBe(false);
   });
 });
 

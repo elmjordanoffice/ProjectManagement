@@ -232,6 +232,33 @@ const calm: Check[] = Object.entries(boxes).map(([name, of]) => ({
   },
 }));
 
+const twice: Check[] = Object.entries(boxes).map(([name, of]) => ({
+  name: `${name} stays open after a double press`,
+  ...of,
+  run: async (page, lang) => {
+    await ready(page, of);
+    const at = (await page.locator(of.button(lang)).first().boundingBox())!;
+    await page.evaluate(() => {
+      const when: number[] = [];
+      Object.assign(window, { when });
+      addEventListener('mouseup', (e) => when.push(e.timeStamp), true);
+    });
+    // The machine may be too busy for two presses to come as soon after each other as a hand makes them.
+    for (let i = 0; i < 40; i += 1) {
+      const half = (wait: number) => page.waitForTimeout(wait).then(() => page.mouse.click(at.x + at.width / 2, at.y + at.height / 2));
+      await Promise.all([half(0), half(60)]);
+      const between = await page.evaluate(() => (window as unknown as { when: number[] }).when.splice(0).reduce((a, b) => b - a));
+      await settle(page);
+      const now = await box(page);
+      const open = now !== null && !now.leaving && strength(now) === 1;
+      if (between < 120) return open ? null : 'the second half of the press closed it';
+      if (open) await (of.shut ?? escape)(page, lang);
+      await settle(page);
+    }
+    return 'the machine never pressed twice within 120 milliseconds';
+  },
+}));
+
 const another: Check = {
   name: 'a panel takes the place of another',
   story: 'p2-task/open',
@@ -440,7 +467,7 @@ const told: Check[] = [false, true].map((still) => ({
   },
 }));
 
-const checks: Check[] = [...opensAndGoes, ...turnedRound, ...calm, another, thrown, whole, ...foldChecks, ...told];
+const checks: Check[] = [...opensAndGoes, ...turnedRound, ...calm, ...twice, another, thrown, whole, ...foldChecks, ...told];
 
 async function main() {
   const asked = process.argv.slice(2);

@@ -1,3 +1,5 @@
+import { TAKES, type Asked } from './frame/smooth';
+
 /** What was pressed last: what it opens comes from its side, and it stays lit for as long as that is open. */
 interface Pressed {
   id: string;
@@ -26,9 +28,18 @@ export const pressed = {
   note(id: string, node: unknown, at: Pressed['at']): void {
     last = { id, node, at, time: performance.now() };
   },
+  /**
+   * Whether this is only the second half of a double press on what opened something: it doesn't close it again. What
+   * `opens` for sure needs no waiting for what it opened to be there.
+   */
+  twice: (id: string, time: number, opens: boolean): boolean => (opens || lit.has(id)) && last?.id === id && time - last.time < TAKES,
   /** Where what is opening now was opened from. */
   at(): Pressed['at'] {
     return last && performance.now() - last.time < RECENT ? last.at : null;
+  },
+  /** The press that opens what is opening now: where, and when. */
+  asked(): Asked | null {
+    return last?.at && performance.now() - last.time < RECENT ? { ...last.at, time: last.time } : null;
   },
   /** What it was, for a change that starts there. */
   node(): unknown {
