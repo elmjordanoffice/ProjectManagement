@@ -242,12 +242,15 @@ export const knowledgeRouter = router({
       requireMember(ctx.orgRole);
       const today = todayIn('UTC', ctx.config.ALMODEER_TODAY);
       const i = input.item;
-      const checked = checkKnowledge(i.kind, i.body, i.fields);
+      const current =
+        i.kind === 'template_file' && input.id !== null
+          ? ((await tx.execute<{ fields: Record<string, unknown> }>(sql`select fields from knowledge_item where id = ${input.id} and kind = 'template_file'`)).rows[0]?.fields ?? null)
+          : null;
+      // Nobody is told where a template's file is kept, so whoever changes only its words names none: it keeps the one it has.
+      const checked = checkKnowledge(i.kind, i.body, current && !('fileKey' in i.fields) ? current : i.fields);
       if (!checked) throw bad('invalid');
       if (i.kind === 'template_file') {
         // The file the item keeps now passes as it is; any other key must be one the saver uploaded.
-        const current =
-          input.id === null ? null : ((await tx.execute<{ fields: Record<string, unknown> }>(sql`select fields from knowledge_item where id = ${input.id} and kind = 'template_file'`)).rows[0]?.fields ?? null);
         await checkFileKey(tx, ctx.orgId, checked.fields as Record<string, unknown>, current);
       }
       const reviewOn = i.reviewOn ?? defaultReviewOn(i.kind, today);

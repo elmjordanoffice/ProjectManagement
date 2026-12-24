@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useKeptDraft } from '../task/drafts';
 import { beganAt, clashes, letGo, saved, set, tell, toSend, versionFor, type Held, type News } from './correction';
 
 /** A record as it stands, and what a person does with it. */
@@ -26,21 +27,44 @@ export type Correction<D extends object> = ReturnType<typeof correctionOf<D>>;
  * record has been read again, `news` is what they are told.
  */
 export function useCorrection<D extends object>(version: number, now: D, start?: Partial<D>) {
-  const [held, setHeld] = useState(() => (start ? set(beganAt(version, now), start, now) : beganAt(version, now)));
+  return useHeld(useState(() => (start ? set(beganAt(version, now), start, now) : beganAt(version, now))), version, now);
+}
+
+const holds = <D extends object>(held: Held<D>) => Object.keys(held.mine).length > 0;
+
+/** The same, with what the person sets kept as a draft of its `place`: it is there again, with what it was written over, when the panel is. */
+export function useKeptCorrection<D extends object>(place: string, version: number, now: D) {
+  const began = beganAt(version, now);
+  const [held, change] = useKeptDraft<Held<D>>(place, began, holds);
+  return { ...useHeld<D>([held, change], version, now), done: () => change(() => began) };
+}
+
+/** What a person judges by, in a panel that takes one decision: the record as it was when the panel opened, until they are told that it has changed. */
+export function useTold<T extends { version: number }>(now: T) {
+  const [of, setOf] = useState(now);
+  const [waits, setWaits] = useState(false);
+  if (waits && now.version > of.version) {
+    setOf(now);
+    setWaits(false);
+  }
+  return { of, refused: () => setWaits(true) };
+}
+
+function useHeld<D extends object>([held, change]: readonly [Held<D>, (to: (was: Held<D>) => Held<D>) => void], version: number, now: D) {
   const [news, setNews] = useState<News<keyof D> | 'to come' | null>(null);
   if (news === 'to come' && version > held.told.version) {
     const told = tell(held, version, now);
-    setHeld(told.held);
+    change(() => told.held);
     setNews(told.news);
   }
   const [sent, setSent] = useState<{ part: Partial<D>; over: number } | null>(null);
   if (sent && version > sent.over) {
     setSent(null);
-    setHeld(saved(held, sent.part, version, now));
+    change(() => saved(held, sent.part, version, now));
     setNews(null);
   }
   return {
-    ...correctionOf(held, version, now, news === 'to come' ? null : news, setHeld, () => setNews('to come')),
+    ...correctionOf(held, version, now, news === 'to come' ? null : news, change, () => setNews('to come')),
     /** `part` is saved over this version: for a panel or a line that stays open after it. It lets go once the record has been read again. */
     saved: (part: Partial<D>) => setSent({ part, over: version }),
   };

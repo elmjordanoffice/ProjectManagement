@@ -920,6 +920,114 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'plan: an answer that is lost on its way says so by its button, and a second press adds its line once',
+    story: 'p4-plan/answersLost',
+    width: 1440,
+    run: async (page, lang) => {
+      const main = page.getByRole('main');
+      const lines = async () => main.getByRole('textbox').evaluateAll((all) => all.map((el) => (el as HTMLTextAreaElement).value ?? el.textContent ?? ''));
+      const before = (await lines()).length;
+      const lost = main.getByRole('alert').filter({ hasText: pick(lang, 'It wasn’t saved.', 'لم يُحفظ.') });
+      const add = main.getByRole('button', { name: pick(lang, 'Add it', 'إضافته'), exact: true }).last();
+      await add.click();
+      await lost.waitFor({ timeout: 3000 });
+      const once = (await lines()).length;
+      await add.click();
+      await lost.waitFor({ state: 'detached', timeout: 3000 });
+      const twice = await lines();
+      if (twice.length !== once || new Set(twice).size !== twice.length) return `${before} lines were ${once} after one press and ${twice.length} after two`;
+      // A reason written on the card: its own form says it wasn't kept, and holds what was typed.
+      await main.getByRole('button', { name: pick(lang, 'Doesn’t apply', 'لا تنطبق'), exact: true }).first().click();
+      const why = pick(lang, 'The client signs it with the contract.', 'يوقّعه العميل مع العقد.');
+      const reason = main.getByRole('textbox', { name: pick(lang, 'Why doesn’t it apply?', 'لماذا لا تنطبق؟') });
+      await reason.fill(why);
+      const keep = main.getByRole('button', { name: pick(lang, 'Keep the reason', 'حفظ السبب'), exact: true });
+      await keep.click();
+      await lost.waitFor({ timeout: 3000 });
+      if ((await reason.inputValue()) !== why) return 'the reason that was typed is gone';
+      await keep.click();
+      await lost.waitFor({ state: 'detached', timeout: 3000 });
+      return (await main.getByText(why).count()) ? null : 'the point doesn’t say the reason';
+    },
+  },
+  {
+    name: 'library: what a colleague changed while a guide was being written is shown under it, stays where it wasn’t touched, and a second press keeps both',
+    story: 'p4-knowledge/changedMeanwhile',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('button', { name: pick(lang, 'Change it', 'تعديله'), exact: true }).click();
+      const body = panel.getByRole('textbox', { name: lang === 'ar' ? /^كيف نعمل ذلك/ : /^How we do it/ });
+      const mine = pick(lang, 'Ask the client for the environment before the plan is agreed.', 'طلب البيئة من العميل قبل الاتفاق على الخطة.');
+      await body.fill(mine);
+      const save = panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ'), exact: true });
+      await save.click();
+      await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
+      if ((await body.inputValue()) !== mine) return 'what was typed is gone';
+      if (!asWritten((await panel.textContent()) ?? '').includes('Ask for the environment in the first month.')) return 'what stands now isn’t shown under it';
+      if ((await panel.getByRole('textbox').first().inputValue()) !== 'Hosting: what to ask for first') return 'the title that wasn’t touched isn’t the colleague’s';
+      await save.click();
+      await body.waitFor({ state: 'detached', timeout: 3000 });
+      const now = asWritten((await panel.textContent()) ?? '');
+      return now.includes(mine) && now.includes('Hosting: what to ask for first') ? null : `it doesn’t say both now: ${now.slice(0, 200)}`;
+    },
+  },
+  {
+    name: 'file: who may see it isn’t written over unseen when a colleague changed it while the panel was open, and what stands can be taken',
+    story: 'p4-file/readersMeanwhile',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'Change who can see it', 'تعديل من يراه') }).first().click();
+      const panel = page.getByRole('dialog');
+      const boxes = panel.getByRole('checkbox');
+      const on = () => boxes.evaluateAll((all) => all.map((el) => el.getAttribute('aria-checked') === 'true'));
+      const before = await on();
+      await boxes.nth(before.indexOf(false)).click();
+      await panel.getByRole('button', { name: pick(lang, 'Save who can see it', 'حفظ من يمكنه رؤيته'), exact: true }).click();
+      await panel.getByRole('alert').filter({ hasText: pick(lang, 'while you were writing', 'أثناء الكتابة') }).waitFor({ timeout: 3000 });
+      const use = panel.getByRole('button', { name: lang === 'ar' ? /^اعتماد المحفوظ الآن/ : /^Use what stands now/ });
+      await use.click();
+      const now = await on();
+      if (now.filter(Boolean).length !== 1) return `${now.filter(Boolean).length} may see it, and the colleague left one`;
+      const has = await focused(page);
+      return has.tag === 'BODY' ? 'once what stands is taken, the keyboard is nowhere' : null;
+    },
+  },
+  {
+    name: 'slides: at the top the keyboard goes to the slide’s title, its place is told, and one that is taken out can be put back',
+    story: 'p4-kickoff/slides',
+    width: 834,
+    run: async (page, lang) => {
+      await listen(page);
+      const pencil = (n: number) => page.getByRole('main').getByRole('button', { name: pick(lang, `Change slide ${n}`, `تعديل الشريحة ${n}`), exact: true });
+      const count = await page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('heading') }).count();
+      await pencil(3).click();
+      const panel = page.getByRole('dialog');
+      const title = panel.getByRole('textbox').first();
+      const name = await title.inputValue();
+      const up = panel.getByRole('button', { name: pick(lang, 'Move up', 'نقل إلى أعلى'), exact: true });
+      await up.focus();
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      const on = await title.evaluate((el) => el === document.activeElement);
+      if (!on) return `at the top the keyboard is on "${(await focused(page)).name}"`;
+      const place = new RegExp(pick(lang, 'Slide 1 of \\d+', 'الشريحة 1 من \\d+'));
+      if (!place.test(await heard(page))) return `its place isn’t told: ${(await heard(page)) || 'silence'}`;
+      await page.keyboard.press('Enter');
+      if (!(await panel.isVisible()) || (await title.inputValue()) !== name) return 'one Enter more did something';
+      await panel.getByRole('button', { name: pick(lang, 'Take it out', 'حذفها'), exact: true }).click();
+      await panel.waitFor({ state: 'detached', timeout: 2000 });
+      const main = page.getByRole('main');
+      if (await main.getByText(name, { exact: true }).count()) return 'it is still there';
+      await page.getByRole('button', { name: pick(lang, 'Undo', 'تراجع'), exact: true }).first().click();
+      await main.getByText(name, { exact: true }).first().waitFor({ timeout: 2000 });
+      await pencil(1).click();
+      const back = await panel.getByRole('textbox').first().inputValue();
+      return back === name ? null : `of ${count} slides the first is "${back}", not "${name}"`;
+    },
+  },
+  {
     name: 'slides: a press on what stands under a full one that is written on lands there, and the slide shuts after it',
     story: 'p4-kickoff/long',
     width: 1440,
