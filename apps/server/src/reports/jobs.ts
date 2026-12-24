@@ -47,6 +47,16 @@ export async function draftingNow(tx: Tx, reportId: string): Promise<boolean> {
   return (await tx.execute(sql`select 1 from job where kind = 'draft_report' and subject_id = ${reportId} and status in ('queued', 'running')`)).rows.length > 0;
 }
 
+/** Whether Deputy's last try at a report's words failed, after its last success. */
+export async function draftFailed(tx: Tx, reportId: string): Promise<boolean> {
+  const last = (
+    await tx.execute<{ status: string }>(
+      sql`select status from assistant_action where task = 'draft_report' and subject_type = 'outgoing' and subject_id = ${reportId} order by created_at desc limit 1`,
+    )
+  ).rows[0];
+  return last?.status === 'failed';
+}
+
 // ---------------------------------------------------------------------------------------------
 // prepare_report
 // ---------------------------------------------------------------------------------------------

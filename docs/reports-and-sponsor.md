@@ -259,10 +259,17 @@ Answers "Will we finish on time?" with a range against the contract date. It mea
 1. **If the rest goes to plan** «إذا سار باقي العمل وفق الخطة». Code computes the Schedule as "Move unfinished work to after today" would set it (UX-40), in memory and without changing the plan: unstarted late tasks start from today, started tasks keep their done part and the rest starts today, and fixed constraints are kept. The key date's finish in that Schedule is the **earliest** date of the range.
 2. **The pace so far** «الوتيرة الحالية». Only work free to go ahead counts: tasks that are done, under way, or waiting for nothing unfinished. A task waits for another through a finish-to-start or start-to-start link, the rule of `docs/commitments.md` section 1. For those tasks:
    - work done is each task's percent complete times its duration, in days of work;
-   - work planned by today is what the baseline planned to be done by the start of today (`plannedPercentAt` in `packages/schedule`), in the same unit;
+   - work planned by today is what the baseline planned to be done by the start of today (`plannedPercentAt` in `packages/schedule`), in the same unit, and never more than the working days since the task was free to go ahead (E180, below);
    - the pace is work done divided by work planned, at most 1.
 
    Work that waits for something unfinished is left out, because step 1 already counts its delay; counting it twice would push the date out twice for one cause. Tasks added after the baseline have no planned work, so they are left out of the pace.
+
+   **Work that was freed counts from the day it was free (E180, 24 December 2026).** The same cause must not come back in on the day the wait ends. Before, the moment a late piece of work was done, everything the baseline had planned by then for the work after it came into the pace at once with nothing done, though nobody could have begun it: on the demo, finishing the design document made the likely date later, 16 December for 8 December, and marking "Solution design accepted" done moved it to February 2028. So a task's planned days are the lesser of two counts: what the baseline planned for it by today, and the working days it has been free to go ahead, from the working day after the last thing it waited for was done (or began, across a start-to-start link). The delay before that day is step 1's.
+   - **The limit holds for work under way and done too,** or beginning a freed task, or finishing one, would bring those days in after all. Work begun before what it waited for was done counts from its own start.
+   - **So work done never lowers the pace,** and work that is freed and left alone does, a day at a time, until it owes all that the baseline planned for it.
+   - **The days** are those the plan keeps: a task's actual start and actual finish. For a milestone delivered on one day and accepted on a later one (E164), it is the day it came to count as done, the day it was accepted or marked, because nothing after it could go ahead before.
+   - **Where no day is recorded** for what a task waited for (it was brought in as done), a task not yet begun owes nothing, however long ago that was: nothing says when it was free, and it is never blamed for that. A task that was already under way when its own record began, with no day of its start, counts as it was planned, as before.
+   - **What it leaves alone:** a link's lag. As in the rule for waiting, a task is taken to be free when the one before it is done, though the plan may leave some days between the two.
 3. **At the pace so far.** The working days left from today to the key date in step 1, divided by the pace and rounded up, give the working days needed. Counted on the project calendar from the working day after today, they give the **likely** date «الموعد المتوقَّع».
 4. **The latest date** of the range is the likely date in this first version. Nothing yet measures how much the pace varies, so no later end is drawn. Phase 4 adds one (section 6.5).
 
@@ -300,12 +307,12 @@ When a case of section 6.3 applies, that case's line stands as the card's title.
 English:
 > **If the rest goes to plan: {earliest}.** This is the Schedule with the unfinished work moved to start from today, as "Move unfinished work to after today" would show it.
 > **At the pace so far: {likely}.** Since the baseline was saved on {baseline date}, the work free to go ahead got {done} days of work done, of the {planned} the baseline planned by today: a pace of {pace}. At that pace, the {remaining} working days left take {needed}.
-> The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, because the first date already counts its delay.
+> The likely finish is the date at the pace so far, because nothing yet shows that the pace will change. Neither date says how likely it is. Work that waits for something unfinished is left out of the pace, and work that no longer waits counts only from the day it could go ahead, because the first date already counts the delay before that.
 
 Arabic:
 > **إذا سار باقي العمل وفق الخطة: {earliest}.** وهو الجدول الزمني بعد نقل العمل غير المنجز ليبدأ من اليوم، كما يعرضه أمر «انقل العمل غير المنجز إلى ما بعد اليوم».
 > **بالوتيرة الحالية: {likely}.** منذ حفظ خط الأساس في {baseline date}، أُنجز من العمل المتاح للتنفيذ ما يعادل {done يوم عمل}، وكان خط الأساس يخطط لإنجاز ما يعادل {planned يوم عمل} حتى اليوم، أي بوتيرة {pace}. وبهذه الوتيرة تحتاج أيام العمل المتبقية، وعددها {remaining}، إلى {needed يوم عمل}.
-> موعد الانتهاء المتوقَّع هو الموعد المحسوب بالوتيرة الحالية، إذ لا شيء حتى الآن يدل على أن الوتيرة ستتغير. ولا يبيّن أيٌّ من الموعدين مدى احتماله. ويُستثنى من الوتيرة العمل الذي ينتظر عملًا لم يُنجَز، لأن الموعد الأول يحتسب تأخّره.
+> موعد الانتهاء المتوقَّع هو الموعد المحسوب بالوتيرة الحالية، إذ لا شيء حتى الآن يدل على أن الوتيرة ستتغير. ولا يبيّن أيٌّ من الموعدين مدى احتماله. ويُستثنى من الوتيرة العمل الذي ينتظر عملًا لم يُنجَز، أما العمل الذي لم يعد ينتظر فلا يُحتسب إلا من اليوم الذي صار فيه متاحًا للتنفيذ، لأن الموعد الأول يحتسب ما سبق ذلك من تأخّر.
 
 ### 6.3 Too little data
 

@@ -380,6 +380,31 @@ describe('Deputy’s words (section 14)', { timeout: 60_000 }, () => {
     l.refusing.delete('draft_report');
   });
 
+  it('tells every manager that Deputy’s last try failed, whoever asked for it, until a later one succeeds', async () => {
+    const both = async (id: string) => [await get(id), await get(id, 'en', 'hana')].map((page) => page.draftFailed);
+    const { id } = await create({ kind: 'client_progress' });
+    // Nothing has failed while the first words are on their way.
+    expect(await get(id)).toMatchObject({ drafting: true, draftFailed: false });
+    l.refusing.add('draft_report');
+    try {
+      await l.built.worker.drain();
+    } finally {
+      l.refusing.delete('draft_report');
+    }
+    expect(await get(id)).toMatchObject({ drafting: false, draftFailed: true, words: { en: null } });
+    expect(await both(id)).toEqual([true, true]);
+    // Another report's failure is not this one's.
+    const other = await create({ kind: 'client_progress' });
+    await l.built.worker.drain();
+    expect(await both(other.id)).toEqual([false, false]);
+    expect(await both(id)).toEqual([true, true]);
+    // Hana asks again and it goes through, which Layla reads too.
+    expect(await l.api('hana').reports.draftWords.mutate({ id })).toEqual({ queued: true });
+    await l.built.worker.drain();
+    expect(await both(id)).toEqual([false, false]);
+    expect((await get(id)).words.en).toMatchObject({ kept: 2, dropped: 1 });
+  });
+
   it('asks Deputy for no words on the sponsor’s one-page summary, which holds the sponsor home’s blocks only', async () => {
     const created = await create({ kind: 'sponsor_summary' });
     expect(created.drafting).toBe(false);
@@ -417,6 +442,7 @@ describe('who may do what, and the live view (sections 12.8 and 15)', { timeout:
     const shared = await l.api('yousef').reports.get.query({ projectId: P, id, locale: 'en' });
     expect(shared).toMatchObject({ view: 'shared', live: true, sentOn: '2027-03-10', today: '2027-03-10' });
     expect(shared).not.toHaveProperty('composedOn');
+    expect(shared).not.toHaveProperty('draftFailed');
     const live = await l.api('yousef').reports.live.query({ projectId: P, id, locale: 'ar' });
     expect(live.sentOn).toBe('2027-03-10');
     expect(live.laid.blocks.map((b) => b.key)).not.toContain('budget');

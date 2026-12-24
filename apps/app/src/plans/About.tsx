@@ -87,7 +87,12 @@ function opinionHead(props: AboutProps): ReactNode {
   const { review } = props.desk.page;
   if (!review) return <NoOpinion key="opinion" {...props} />;
   if (isRunning(review.status)) return <Checking key="opinion" />;
-  if (review.open) return review.status === 'failed' || review.errorCode === 'not_configured' ? <OnlyChecks key="opinion" {...props} /> : null;
+  if (review.open) {
+    const only = review.status === 'failed' || review.errorCode === 'not_configured' ? <OnlyChecks key="opinion" {...props} /> : null;
+    const { changes: { ask }, why } = props;
+    // Another opinion is asked for in the page's menu while the points of this one are open.
+    return ask.error ? <View key="opinion" style={{ rowGap: 8 }}>{only}<NotSaved error={ask.error} why={why(ask.error)} /></View> : only;
+  }
   return <Settled key="opinion" {...props} />;
 }
 

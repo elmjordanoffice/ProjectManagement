@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { callDayWords } from '@almodeer/i18n';
 import type { CallBrief, CallOwed } from '@almodeer/domain';
-import { Act, DatedRow, Facts, Heading, Panel, Rows, SourceLink, useLook, type Source } from '../../kit';
+import { Act, closing, DatedRow, Facts, Heading, Panel, Rows, SourceLink, useLook, type Source } from '../../kit';
 import { ENTRY_PLACE, registerHref } from '../../registers/registerHref';
 import { useDayPage } from '../day';
 import { remember, standing, type Visit } from '../visit';
@@ -57,16 +57,6 @@ function OwedRow({ thing, two, leave }: { thing: OwedThing; two: boolean; /** Be
   const { go, openTask, today } = useDayPage();
   const { o, on, or, words, source, card } = thing;
   const to = o.kind === 'task' ? openTask(o.id) : go({ href: registerHref(ENTRY_PLACE.dependency, o.id) });
-  const { onPress } = to;
-  const open =
-    leave && onPress
-      ? {
-          onPress: () => {
-            leave();
-            onPress();
-          },
-        }
-      : to;
   const note = card ? (
     <>
       {words} <SourceLink source={card} />
@@ -76,7 +66,7 @@ function OwedRow({ thing, two, leave }: { thing: OwedThing; two: boolean; /** Be
   ) : (
     words
   );
-  return <DatedRow when={{ on, ...(or ? { or } : {}) }} today={today} two={two} name={o.name} note={note} open={open} />;
+  return <DatedRow when={{ on, ...(or ? { or } : {}) }} today={today} two={two} name={o.name} note={note} open={leave ? closing(to, leave) : to} />;
 }
 
 /** One side's list. A long one keeps the contract's next dates and its last, and the rest are a press away. */

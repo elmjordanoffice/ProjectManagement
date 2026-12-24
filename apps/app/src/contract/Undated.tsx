@@ -45,7 +45,7 @@ export function useUndated(undated: readonly UndatedPromise[]): Undating {
   const client = useTRPCClient();
   const refresh = useRefreshContract();
   const { project } = useSession();
-  const { locale } = useLook();
+  const { locale, m } = useLook();
   const tell = useTell();
   const [kept, setKept] = useState<Kept>({});
   const save = useMutation({
@@ -65,6 +65,7 @@ export function useUndated(undated: readonly UndatedPromise[]): Undating {
       await client.dates.stop.mutate({ id: ruleId, version });
       setKept((was) => Object.fromEntries(Object.entries(was).filter(([key]) => key !== id)));
     },
+    onSuccess: () => tell(m.plan.undone),
     onSettled: () => refresh(),
   });
   const gone = Object.values(kept).filter(({ promise }) => !undated.some((u) => u.id === promise.id)).map(({ promise }) => promise);

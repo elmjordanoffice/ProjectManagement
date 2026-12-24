@@ -6,9 +6,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { interpolate, isolate, kickoffHeld, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay } from '@almodeer/i18n';
+import { deputyDoneWords, interpolate, isolate, kickoffHeld, kickoffPageWords, kickoffStands, partsWords, personName, planPageWords, plansPageWords, slipDay } from '@almodeer/i18n';
 import { ClauseSources } from '../contract/clauses';
-import { Act, Acts, BackTo, Brief, ByHand, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
+import { Act, Acts, BackTo, Brief, ByHand, Either, Go, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Part, Second, useEnded, useInFrame, useLanding, useLook, useTell, Words, type LineNote, type MenuWay } from '../kit';
 import { Letterhead, OnFoot, PaperMore, SheetTitle, useSpots } from '../kit/sheet';
 import { copied as copies } from '../lib/copied';
 import { ForClient } from '../living/outgoing/ForClient';
@@ -83,7 +83,8 @@ interface PaperOf {
 
 function Papers({ of, email }: { of: KickoffPages; email: boolean }) {
   const { locale } = useLook();
-  const w = kickoffPageWords(locale).which;
+  const words = kickoffPageWords(locale);
+  const w = words.which;
   const router = useRouter();
   const { project } = useSession();
   const changes = useKickoffChanges();
@@ -105,6 +106,7 @@ function Papers({ of, email }: { of: KickoffPages; email: boolean }) {
     />
   );
   const one = of.drafts.find((d) => d.kind === kind);
+  useEnded(isRunning(one?.run?.status), one?.run?.status === 'failed' ? words.failed.title : deputyDoneWords(locale).paper, kind);
   if (!one) return null;
   const all = { of, one, changes, which, readOnly: !!project?.archivedOn };
   return one.draft ? <Written key={kind} {...all} draft={one.draft} /> : <Unwritten key={kind} {...all} />;

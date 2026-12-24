@@ -4,6 +4,7 @@ import whiteboard from '../../fixtures/conversation/qpp-booking-flow-whiteboard.
 import captured from '../answers/p1-conversation.json';
 import developer from '../answers/p1-mine.json';
 import manager from '../answers/p1-today.json';
+import { Pressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
 type Page = AppRouterOutputs['conversation']['page'];
@@ -61,6 +62,16 @@ const nothing: Answers = {
 };
 const to = layla['conversation.page'].messages[1]!;
 const failed = new Refused('INTERNAL_SERVER_ERROR', 500);
+/** Neither the messages before these nor the earlier replies to one can be read. */
+const unread: Answers = (() => {
+  const page = drawn(layla['conversation.page']);
+  const messages = page.messages.map((m) => (m.id === to.id ? { ...m, replies: { ...m.replies, count: m.replies.count + 9 } } : m));
+  return { 'conversation.page': ({ before }: { before?: number }) => (before === undefined ? { ...page, messages, hasOlder: true } : failed), 'conversation.replies': failed };
+})();
+const MORE = [
+  ['Show earlier replies', 'عرض ردود أقدم'],
+  ['Show older messages', 'عرض رسائل أقدم'],
+] as const;
 
 /** The project conversation: the manager's, a developer's own, what was recorded from it, and before anything was said. */
 export default {
@@ -77,4 +88,10 @@ export default {
   notsent: at(living(yousef, developer, { 'conversation.post': failed })),
   loading: at({ ...manager, ...layla, 'conversation.page': undefined }),
   failed: at({ ...manager, ...layla, 'conversation.page': failed }),
+  /** Asked for more, and told in the place of each that it couldn't be read. */
+  unread: served({ at: '/run/conversation', answers: living(layla, manager, unread) }, () => (
+    <Pressed each={MORE}>
+      <Conversation />
+    </Pressed>
+  )),
 };

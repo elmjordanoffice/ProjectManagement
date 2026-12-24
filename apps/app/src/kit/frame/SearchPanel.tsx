@@ -8,6 +8,7 @@ import { DeputyStone } from '../../ui/DeputyStone';
 import { Icon } from '../../ui/Icon';
 import { CaretRightIcon, ListBulletsIcon, MagnifyingGlassIcon, XIcon } from '../../ui/icons';
 import { domProps, isWeb, web } from '../../ui/web';
+import { useFollow } from '../follow';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Act, Acts, WayOut } from '../parts/Buttons';
@@ -63,6 +64,7 @@ export function SearchPanel(props: SearchPanelProps) {
 
 function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer, foot }: SearchPanelProps) {
   const { c, layout, locale, m, touch } = useLook();
+  const follow = useFollow();
   const base = useId();
   const phone = layout === 'phone';
   const typed = words.trim();
@@ -94,7 +96,7 @@ function Inside({ onClose, words, onWords, where, groups, onAsk, status, answer,
     const row = shown ?? (asks ? rows.find((r) => 'ask' in r) : undefined);
     if (!row) return;
     if (isWeb && row.open.href !== undefined) document.getElementById(idOf(row))?.click();
-    else row.open.onPress?.();
+    else follow(row.open);
   };
   const row = (r: Row) => <Result key={r.key} id={idOf(r)} row={r} words={typed} on={r === shown} onPoint={() => (touch ? undefined : setChosen({ of: words, at: rows.indexOf(r), moved: now.moved }))} />;
 

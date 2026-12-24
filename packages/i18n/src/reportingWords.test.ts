@@ -114,6 +114,9 @@ describe('the seeded patient portal on 10 March 2027', () => {
     expect(method.likelyBody).toBe(
       'Since the baseline was saved on 1 December 2026, the work free to go ahead got 36.5 days of work done, of the 50 days of work the baseline planned by today: a pace of 0.73. At that pace, the 142 working days left take 195 working days.',
     );
+    // Work that was freed owes only the days since, and the closing words say so in both languages (E180).
+    expect(method.closing).toContain('work that no longer waits counts only from the day it could go ahead, because the first date already counts the delay before that.');
+    expect(plain(forecastMethod('ar', f, seed.schedule.calendar)!.closing)).toContain('أما العمل الذي لم يعد ينتظر فلا يُحتسب إلا من اليوم الذي صار فيه متاحًا للتنفيذ، لأن الموعد الأول يحتسب ما سبق ذلك من تأخّر.');
     expect(method.earliest).toBe('If the rest goes to plan: 26 September 2027.');
     expect(method.basis).toBe('Worked out from the baseline saved on 1 December 2026, the Schedule as it is today, the progress recorded on each task, and the project calendar: Sunday to Thursday, with no holidays entered.');
     expect(forecastMethod('ar', f, seed.schedule.calendar)!.likelyBody).toBe(

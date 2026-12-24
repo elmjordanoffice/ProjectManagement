@@ -75,6 +75,7 @@ export const reportPaperEn = {
     out: 'Leave it out',
     included: 'It goes with the report, as you said.',
     typed: 'You see {value} because {name} changed it. The records say {counted}.',
+    typedAlone: 'You see {value} because it was changed by hand. The records say {counted}.',
     share: 'Add one of them',
     left: 'Left out by {name}: {parts}.',
   },
@@ -85,6 +86,8 @@ export const reportPaperEn = {
     says: 'The report says',
     counted: 'The records say {value}.',
     by: 'Changed by hand by {name}.',
+    /** The organisation no longer knows who did. */
+    byHand: 'Changed by hand.',
     fixed: 'This one always follows the records.',
     source: 'Open where it comes from',
     other: 'Say something else',

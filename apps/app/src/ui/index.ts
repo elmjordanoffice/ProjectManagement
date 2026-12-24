@@ -21,7 +21,6 @@ export * from './motion';
 export * from './Bento';
 export * from './Tooltip';
 export * from './keys';
-export * from './NumberInput';
 export * from './Table';
 export * from './BarActions';
 export * from './Grouped';

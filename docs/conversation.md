@@ -106,7 +106,7 @@ Checked on the seeded demo, with today pinned to Wednesday 10 March 2027 and Dep
 
 - Every new screen works in English and Arabic (right to left), in light and dark, on phone, tablet and desktop web. Desktop web is the daily reference (E2), and the phone layouts are built in the same part.
 - Every new screen answers its question first in one sentence (section 3.2) and has designed empty, loading, archived, offline and error states (section 3.5).
-- Every new screen passes axe with no violations and is in the screenshot matrix. New messages are announced to screen readers politely, and never move the focus.
+- Every new screen passes axe with no violations and is in the screenshot matrix. New messages are announced to screen readers politely, and never move the focus. Older ones that somebody asks for come in without being read out; where they can't be read, the button in their place says so and becomes "Try again". A file is told as it starts to go up and once it is attached.
 - No new visual is drawn, so `docs/design-system.md` section 14.4 does not change.
 - Row-level security tests cover every new table and function for every role (`docs/architecture.md` sections 3.20 and 4.1), and `isolation.test.ts` covers both organisations.
 - Everything works with Deputy switched off, except its proposals.

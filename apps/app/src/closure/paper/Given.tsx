@@ -54,9 +54,17 @@ export function Given(props: GivenProps) {
         <Note>{interpolate(w.cancelled.body, { party })}</Note>
       </Block>
     );
+  // "Reopen" is in the page's menu.
+  const menu = steps.reopen.error ? <NotSaved error={steps.reopen.error} why={refused(steps.reopen.error)} /> : null;
   if (pack.state === 'approved') {
     // Something in it changed since: whoever leads it reopens it. Anyone else isn't told more than they can do something about.
-    if (!props.leads || pack.actions.export) return <ToGive {...props} />;
+    if (!props.leads || pack.actions.export)
+      return (
+        <>
+          {menu}
+          <ToGive {...props} />
+        </>
+      );
     return (
       <Block first title={w.give.stale.title}>
         <Note>{pack.actions.reopen ? w.give.stale.body : w.give.stale.other}</Note>
@@ -65,13 +73,18 @@ export function Given(props: GivenProps) {
             <Go waiting={steps.reopen.isPending} onPress={() => steps.reopen.mutate(undefined, { onSuccess: ({ composed }) => tell(composed ? w.told.reopened : w.told.reopenedAsItWas) })}>
               {w.give.stale.go}
             </Go>
-            {steps.reopen.error ? <NotSaved error={steps.reopen.error} why={refused(steps.reopen.error)} /> : null}
+            {menu}
           </View>
         ) : null}
       </Block>
     );
   }
-  return pack.answer ? <Came {...props} /> : <Has {...props} />;
+  return (
+    <>
+      {menu}
+      {pack.answer ? <Came {...props} /> : <Has {...props} />}
+    </>
+  );
 }
 
 /** Its link and its file, to take along. The first of them is orange until one was taken. */

@@ -151,7 +151,7 @@ function Kept({ name, data, lost, manages, sees, list }: { name: string; data: S
       ) : null}
 
       {panel}
-      {open?.is === 'signed' && asks.is === 'unsigned' ? <SignedPanel id={asks.file.id} name={asks.code} parties={data.parties} onDone={shut} onClose={shut} /> : null}
+      {open?.is === 'signed' && asks.is === 'unsigned' ? <SignedPanel id={asks.file.id} name={asks.code} onDone={shut} onClose={shut} /> : null}
       {open?.is === 'why' ? <WhyPanel onDone={shut} onClose={shut} /> : null}
       {open?.is === 'export' ? <ExportAll onClose={shut} /> : null}
       {open?.is === 'keep' ? <KeepTaskFile file={open.file} tags={data.tags} onTask={() => (shut(), task.open(open.file.taskId!))} onClose={shut} /> : null}

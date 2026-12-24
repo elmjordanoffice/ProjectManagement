@@ -37,6 +37,7 @@ export const ritualsEn = {
     returnReason: 'Why it is returned',
     returnTitle: 'Return “{item}”',
     recordTitle: 'Record the answer of {name}',
+    recordAlone: 'Record the answer',
     outcome: 'Their answer',
     evidence: 'How it was given',
     note: 'A note, if any',

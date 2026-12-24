@@ -76,11 +76,13 @@ export function MenuRow({ to, words, note, icon, directional, end, chosen, recor
   );
 }
 
-/** A way that also closes the menu it stands in. */
+/** A way that first closes the menu or the panel it stands in. */
 export function closing(way: Press, onClose: () => void): Press {
+  const { href } = way;
+  const first = href === undefined ? way.onPress : way.before;
   const press = () => {
     onClose();
-    way.onPress?.();
+    first?.();
   };
-  return way.href === undefined ? { onPress: press } : { href: way.href, onPress: press };
+  return href === undefined ? { onPress: press } : { href, before: press };
 }

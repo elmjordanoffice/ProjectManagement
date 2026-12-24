@@ -118,13 +118,14 @@ const day1: Answers = {
   'decisions.list': { ...(those.manager['decisions.list'] as object), decisions: [] },
 };
 const refused = new Refused('INTERNAL_SERVER_ERROR');
-const proposal = (over: object) => ({ id: 'p1', subjectTable: 'register_entry', subjectId: 'e1', action: 'update', origin: 'deputy', subject: '', reason: null, changes: null, refs: [], outOfDate: false, ...over });
+const proposal = (over: object) => ({ id: 'p1', subjectTable: 'register_entry', subjectId: 'e1', action: 'update', origin: 'deputy', subject: '', reason: null, now: null, changes: null, refs: [], outOfDate: false, ...over });
 const entry = (those.manager['registers.entries'] as Out['registers']['entries']).entries.find((e) => e.kind === 'risk')!;
 const proposals = {
   'registers.proposals': {
     proposals: [
       proposal({ subjectId: entry.id, subject: entry.title, reason: 'Two check-ins in a row say that the approval is still with the hospital.', changes: { likelihood: 'high', reviewOn: '2027-03-17' } }),
       proposal({ id: 'p2', subjectId: 'e2', origin: 'code', action: 'set_aside', subject: 'The hospital’s test system is ready on time.', reason: 'Its work is done.' }),
+      proposal({ id: 'p3', subjectTable: 'raci_assignment', subjectId: 'e3', origin: 'plan', action: 'change', subject: 'Solution design · Yousef Karim', now: { letter: 'C' }, changes: { letter: 'R' } }),
     ],
   },
   'registers.entry': { entry, links: [], history: [], comments: [] },
@@ -149,6 +150,7 @@ const stories: Stories = {
   ideas: page(whatIf([])),
   bare: page(first),
   drafts: page({ ...those.drafts, ...proposals }, undefined, { focus: 'drafts-to-confirm' }),
+  proposed: page({ ...those.drafts, ...proposals }, [/^Solution design · Yousef Karim/], { focus: 'drafts-to-confirm' }),
   drafting: page({ 'drafting.state': { ...(those.drafts['drafting.state'] as object), deputy: { available: true, running: true, failed: false, handWritten: false } } }, undefined, { focus: 'drafts-to-confirm' }),
   day1: page(day1),
   noContract: page({ ...day1, ...calendarOf({ coming_up: [], needs_a_date: [] }), ...tasks(() => null, { counts: NO_TASKS, keyDate: null, links: [] }), ...status({ case: 'no_schedule', ...none, key: null, contract: null } as Partial<FinishForecast>), 'projects.documents': [], 'contractPage.missing': [], 'reading.state': { ...(those.first['reading.state'] as object), counts: null, stands: false } }),
