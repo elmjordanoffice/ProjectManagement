@@ -14,7 +14,7 @@ import { usePrivateReviews } from './data';
 export function MilestoneReviewLink({ taskId, onOpen }: { taskId: string; onOpen: () => void }) {
   const t = useTheme();
   const router = useRouter();
-  const reviews = usePrivateReviews(false);
+  const reviews = usePrivateReviews();
   const mine = (reviews.data ?? []).find((r) => r.milestoneTaskId === taskId);
   if (!mine) return null;
   return (

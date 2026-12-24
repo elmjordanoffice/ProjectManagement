@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { headlines } from '@almodeer/i18n';
 import type { Matter } from '@almodeer/domain';
 import { Band, Brief, Col, Cols, Deck, LargeThing, Pile, Strip, useInFrame, useLook, usePage, type DeckProps } from '../../kit';
+import { usePrepareReviews } from '../../foresight/data';
 import { usePrepareOnOpen } from '../../living/data';
 import { usePrepareRegisters } from '../../registers/data';
 import { useReadableContract } from '../../screens/hooks';
@@ -31,9 +32,10 @@ import { ComingUp, Foot, NextUp, Spare, useGoesOn } from './Rest';
  */
 export function ManagerToday({ projectId }: { projectId: string }) {
   const { m } = useLook();
-  // Opening Today keeps the registers and the contract's documents current for the managers.
+  // Opening Today keeps the registers and the contract's documents current for the managers, and makes ready the project manager's own reviews.
   usePrepareRegisters();
   usePrepareOnOpen();
+  usePrepareReviews();
   const day = useDay(projectId);
   const { people, accept, brief, moves } = useLocalSearchParams<{ people?: string; accept?: string; brief?: string; moves?: string }>();
   const asked: Over | null = people === 'open' ? 'people' : accept === 'open' ? 'accept' : brief === 'new' ? 'meeting' : moves === 'open' ? 'moves' : null;

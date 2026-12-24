@@ -83,7 +83,7 @@ export function SmallFoot({ others: names = true, since = true, children }: { /*
   const { c, layout, locale } = useLook();
   const { go, say, today } = useDayPage();
   const { chooseAllProjects, held } = useSession();
-  const reviews = usePrivateReviews(false);
+  const reviews = usePrivateReviews();
   const others = names && held.offered ? held.projects.length - 1 : 0;
   if (!since && !children && !others && !reviews.data?.length) return null;
   return (

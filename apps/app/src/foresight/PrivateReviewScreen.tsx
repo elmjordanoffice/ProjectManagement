@@ -95,7 +95,7 @@ export function PrivateReviewsScreen() {
   const t = useTheme();
   const w = t.m.privateReview;
   const router = useRouter();
-  const reviews = usePrivateReviews(false);
+  const reviews = usePrivateReviews();
   if (reviews.isPending) return <PageSkeleton rows={3} />;
   if (!reviews.data) return <ErrorState message={w.listLoadError} onRetry={() => void reviews.refetch()} detail={reviews.error?.message} />;
   return (
