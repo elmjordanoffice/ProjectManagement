@@ -71,7 +71,7 @@ import { opens } from './agile-pages';
 import { asked, more } from './decision-pages';
 import { exactly, show } from './plan-pages';
 import { failAnswer } from './shot-states';
-import { DAY, SDD, fromFoot, like, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, tableOf, taskPanel, toTop, todayReady, wordsOf } from './shot-page';
+import { DAY, SDD, fromFoot, like, localeOf, notLoaded, openTaskPanel, phoneSized, planReady, tableOf, taskPanel, toTop, todayReady, within, wordsOf } from './shot-page';
 import { onProject } from './new-projects';
 import { projectShots } from './projectShots';
 import { ritualShots } from './ritualShots';
@@ -414,7 +414,7 @@ function registerShots(): Shot[] {
     },
     page('scope', '/plan/scope', scope, (p, ar) => main(p).getByRole('list', { name: scopePageWords(localeOf(ar)).board.label }).getByRole('listitem')),
     page('scope-changes', '/plan/scope?view=changes', scope, (p) => main(p).getByText(drawn(CHANGE))),
-    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live|تُقاس المنافع بعد الإطلاق)$/ })),
+    page('scope-benefits', '/plan/scope?view=benefits', scope, (p) => main(p).getByRole('heading', { level: 1, name: /^(Benefits are measured after go-\u2060?live|تُقاس المنافع بعد التشغيل)$/ })),
     page('risks', '/plan/risks?show=risks', risks, (p) => listedEntry(p, ANNEX)),
     entry('risk-sheet', inRegisters(async (r) => `/plan/risks?entry=${await firstEntry(r, 'risks')}`), (p, ar) => main(p).getByRole('group', { name: riskWords(ar).stands }).getByRole('button')),
     page('risks-map', '/plan/risks/table?as=map', risks, (p) => main(p).getByRole('group', { name: /on the map|على الخريطة/ }).getByRole('button')),
@@ -717,7 +717,7 @@ function reportFileShots(): Shot[] {
   const files = async (p: Page, ar: boolean) => {
     const w = organisationPageWords(localeOf(ar));
     await at(p, ar, (m) => m.projects.organisation.pages.templates);
-    await expect(p.getByRole('list', { name: w.reports.name }).getByRole('listitem').filter({ hasText: 'sarab-steering' })).toBeVisible();
+    await expect(p.getByRole('list', { name: w.reports.name }).getByRole('listitem').filter({ hasText: within('sarab-steering') })).toBeVisible();
     return w.reports;
   };
   const approved = async (p: Page, ar: boolean) => {
