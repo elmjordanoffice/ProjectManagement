@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient, QueryObserver, type MutationKey } from '@tanstack/react-query';
+import { MutationCache, notifyManager, QueryCache, QueryClient, QueryObserver, type MutationKey } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { describe, expect, it } from 'vitest';
 import { rereadMatters, staysRead } from './reread';
@@ -51,7 +51,12 @@ describe('a page that is read again and gets no answer', () => {
       },
     });
     const told: string[] = [];
-    const stop = page.subscribe(({ status, data, isFetching }) => void (isFetching ? null : told.push(`${status}: ${data}`)));
+    // As `useQuery` hears it: a page looks at what stands once the change that it was told of is over.
+    const look = () => {
+      const { status, data, isFetching } = page.getCurrentResult();
+      if (!isFetching) told.push(`${status}: ${data}`);
+    };
+    const stop = page.subscribe(notifyManager.batchCalls(look));
     for (const _ of answers) {
       await page.refetch();
       await new Promise((heard) => setTimeout(heard));

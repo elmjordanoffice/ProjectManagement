@@ -126,7 +126,7 @@ describe('a draft', () => {
     await other.keepFor('layla');
     one.writeDraft(at(), RISK);
     other.writeDraft(at(LAYLA, 'comment', 't1'), { text: 'Ask Dana', files: [] });
-    await one.clearLocalData();
+    await one.clearLocalData({ signedOut: true });
     expect([...device.keys()].filter((key) => key.includes('draft'))).toEqual([]);
     for (const tab of [one, other]) {
       expect(tab.draftAt(at())).toBeUndefined();
@@ -134,6 +134,24 @@ describe('a draft', () => {
     }
     // A file that was on its way.
     other.writeDraft(at(LAYLA, 'comment', 't1'), { text: '', files: [{ id: 'f1' }] });
+    expect(words()).toEqual([]);
+  });
+
+  it('waits on the device for the same person where their session ran out by itself, and for nobody else', async () => {
+    const before = await openTab();
+    await before.keepFor('layla');
+    before.writeDraft(at(), RISK);
+    before.writeDraft(at(LAYLA, 'review', 'r1'), 'I should have asked for the date first');
+    await before.clearLocalData();
+    // Nothing of it is shown while nobody is signed in.
+    expect(before.draftAt(at())).toBeUndefined();
+    const after = await openTab();
+    await after.keepFor('layla');
+    expect(after.draftAt(at())).toEqual(RISK);
+    // The device never had what is private.
+    expect(after.draftAt(at(LAYLA, 'review', 'r1'))).toBeUndefined();
+    await after.clearLocalData();
+    await (await openTab()).keepFor('yousef');
     expect(words()).toEqual([]);
   });
 
