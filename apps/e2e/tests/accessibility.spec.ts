@@ -26,7 +26,7 @@ import {
   startRegisters,
   trpc,
 } from './helpers';
-import { exactly } from './plan-pages';
+import { exactly, show, shownBy } from './plan-pages';
 
 /** Waits until nothing around an element is still fading in, so contrast is measured on the colours people see. */
 async function settled(target: Locator) {
@@ -741,7 +741,7 @@ for (const locale of ['en', 'ar'] as const) {
 
       // The phone and tablet layouts (UX-09, UX-19, UX-52, UX-53, UX-54).
       test('the outline, quick add, a task, the calendar, the board and the workload on a phone, and the upright tablet', async ({ page }) => {
-        // Twelve screens, each measured, in one walk.
+        // Thirteen screens, each measured, in one walk.
         test.setTimeout(120_000);
         const en = locale === 'en';
         await page.setViewportSize({ width: 390, height: 844 });
@@ -749,7 +749,11 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(heading(page, en ? 'Schedule' : 'الجدول الزمني')).toBeVisible();
         await check(page);
 
-        await page.getByRole('main').getByRole('button', { name: schedule.byPhase, exact: true }).click();
+        await shownBy(page).click();
+        await settled(page.getByRole('dialog'));
+        await check(page);
+        await page.keyboard.press('Escape');
+        await show(page, schedule.byPhase);
         await check(page);
 
         await page.getByRole('main').getByRole('button', { name: schedule.add, exact: true }).click();
@@ -759,7 +763,7 @@ for (const locale of ['en', 'ar'] as const) {
         await page.keyboard.press('Escape');
         await expect(add).toHaveCount(0);
 
-        await page.getByRole('main').getByRole('button', { name: schedule.byDate, exact: true }).click();
+        await show(page, schedule.byDate);
         await page.getByRole('main').getByRole('button', { name: new RegExp(UX) }).first().click();
         const panel = page.getByRole('dialog', { name: UX });
         await settled(panel);

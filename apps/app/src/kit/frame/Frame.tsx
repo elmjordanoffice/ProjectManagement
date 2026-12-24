@@ -17,7 +17,9 @@ import { PageInFrameContext, type PageInFrame } from './room';
 import { Sidebar } from './Sidebar';
 import { SideLight } from './SideLight';
 import { TabBar } from './TabBar';
-import { TOP_BAR } from './TopBar';
+import { TOP_BAR, VEIL } from './TopBar';
+import { useFolding } from './useFolding';
+import { useKeysRoom } from './useKeysRoom';
 
 /** The page in its sidebar, its rail or its two bars, by the window's class and the person's own fold; and over it what its buttons open. */
 export function Frame(props: FrameProps) {
@@ -67,7 +69,7 @@ export function Frame(props: FrameProps) {
 
 function Inside({ facts, opened, beside, onOpen, projects, account, deputy, search, notice, children, page, told, tell, scroller, folded, onFold }: FrameProps & { page: ByPath | null; told: InFrame | null; tell: PageInFrame['tell']; scroller: Scroller; folded: boolean; onFold: () => void }) {
   const insets = useSafeAreaInsets();
-  const { layout, window, scale, dir } = useLook();
+  const { layout, window, scale, dir, keyboard } = useLook();
   const phone = layout === 'phone';
   const bare = phone && !!page?.alone;
   const openers = useOpeners();
@@ -84,7 +86,16 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
     setCleared((n) => n + 1);
     return () => setCleared((n) => n - 1);
   }, []);
-  const inFrame = useMemo<PageInFrame>(() => ({ page: told, tell, line: apart ? line : null, scroller, covered, inset, clears }), [told, tell, apart, line, scroller, covered, inset, clears]);
+  // Over the keys of a phone it would stand on what is being written.
+  const writing = useKeysRoom(phone).open;
+  const [staying, setStaying] = useState(0);
+  const stays = useCallback(() => {
+    setStaying((n) => n + 1);
+    return () => setStaying((n) => n - 1);
+  }, []);
+  // Whatever hangs from the bar at the head goes with it: its veil too, which ends a little under it.
+  const { away, small, unfold, follow } = useFolding(phone && !bare && !staying && !keyboard && !opened, covered + VEIL);
+  const inFrame = useMemo<PageInFrame>(() => ({ page: told, tell, line: apart ? line : null, scroller, covered, inset, clears, away, follow, stays }), [told, tell, apart, line, scroller, covered, inset, clears, away, follow, stays]);
   const bars = { facts, opened, onOpen };
   return (
     <OpenersContext.Provider value={openers}>
@@ -95,7 +106,7 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
           <View style={{ flex: 1, minHeight: 0 }}>
             <PageInFrameContext.Provider value={inFrame}>
               {phone ? (
-                bare ? null : <PageBar {...bars} page={page} height={bar} onHeight={setBar} />
+                bare ? null : <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
               ) : (
                 <>
                   <SideLight />
@@ -106,7 +117,7 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
                 {children}
               </View>
             </PageInFrameContext.Provider>
-            {phone && !bare ? <TabBar {...bars} scroller={scroller} /> : null}
+            {phone && !bare && !writing ? <TabBar {...bars} scroller={scroller} small={small} onUnfold={unfold} /> : null}
             {panel && facts.deputy ? (
               <View {...domProps({ 'data-over': 'deputy' })} pointerEvents="box-none" style={{ position: 'absolute', inset: 0, zIndex: 30 }}>
                 {deputy}

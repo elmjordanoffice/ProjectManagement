@@ -125,6 +125,7 @@ export function MentionInput({ label, value, onChange, onSend, end, focused = fa
           autoFocus={focused}
           multiline
           submitBehavior="submit"
+          enterKeyHint="send"
           onSubmitEditing={isWeb ? undefined : onSend}
           placeholder={label}
           placeholderTextColor={c.mute}

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { scheduleWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Act, Either, Filter, Go, Loading, NotLoaded, NotShared, Second, Tool } from '../kit/parts';
+import { Act, Either, Filter, Go, Loading, NotLoaded, NotShared, Second, Showing, Tool } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { useSlow } from '../lib/instant/Provider';
@@ -22,7 +22,7 @@ import { ArrowUUpLeftIcon, ArrowUUpRightIcon, PlusIcon } from '../ui/icons';
 import { isWeb } from '../ui/web';
 import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, PlanningBar, SaidBar } from './Bars';
 import { EmptySchedule } from './EmptySchedule';
-import { FilterMenu, filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
+import { filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
 import { useSession } from '../state/session';
 import { ByDate, ByPhase } from './Phone';
@@ -128,7 +128,8 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
     <Workbench
       name={w.name}
       count={empty ? undefined : w.count(w.tasks, snapshot.counts.tasks)}
-      views={empty ? undefined : phone ? <Filter label={w.views} kinds={[{ id: 'date', words: w.byDate }, { id: 'phase', words: w.byPhase }]} chosen={page.phoneView} onChoose={page.setPhoneView} /> : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
+      one={empty ? undefined : <PhoneShowing page={page} />}
+      views={empty || phone ? undefined : <Filter label={w.views} kinds={[{ id: 'timeline', words: w.timeline }, { id: 'table', words: w.table }]} chosen={page.view} onChoose={page.setView} />}
       end={
         <>
           {desktop && canEdit ? <UndoTools page={page} /> : null}
@@ -145,19 +146,13 @@ function Desk({ snapshot, viewers }: { snapshot: PlanSnapshot; viewers: string[]
         </>
       }
       row={
-        empty ? undefined : (
+        empty || phone ? undefined : (
           <>
-            {phone ? <Readings page={page} /> : <Filter small label={w.show} kinds={filtersOf(page, false)} chosen={page.filter} onChoose={page.setFilter} />}
-            <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, phone || desktop ? { marginStart: 'auto' } : { width: '100%', justifyContent: 'space-between' }]}>
-              {phone ? (
-                <FilterMenu page={page} />
-              ) : (
-                <>
-                  <Readings page={page} />
-                  {page.view === 'timeline' ? <ZoomMenu page={page} onToday={() => timeline.current?.toToday()} /> : null}
-                  {page.view === 'timeline' && desktop ? <LayersMenu page={page} /> : null}
-                </>
-              )}
+            <Filter small label={w.show} kinds={filtersOf(page, false)} chosen={page.filter} onChoose={page.setFilter} />
+            <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, desktop ? { marginStart: 'auto' } : { width: '100%', justifyContent: 'space-between' }]}>
+              <Readings page={page} />
+              {page.view === 'timeline' ? <ZoomMenu page={page} onToday={() => timeline.current?.toToday()} /> : null}
+              {page.view === 'timeline' && desktop ? <LayersMenu page={page} /> : null}
             </View>
           </>
         )
@@ -204,16 +199,23 @@ function UndoTools({ page: { w, actions } }: { page: SchedulePage }) {
   );
 }
 
+const readingsOf = (w: SchedulePage['w']) => [{ id: 'plan', words: w.reading.plan }, { id: 'today', words: w.reading.today }] as const;
+
 function Readings({ page: { w, reading, setReading } }: { page: SchedulePage }) {
+  return <Either label={w.reading.label} ways={readingsOf(w)} chosen={reading} onChoose={setReading} />;
+}
+
+/** What stands over the rows on a phone: by date or by phase, which tasks, and by which dates. */
+function PhoneShowing({ page }: { page: SchedulePage }) {
+  const { w, phoneView, setPhoneView, filter, setFilter, reading, setReading } = page;
+  const short = filtersOf(page, true);
   return (
-    <Either
-      label={w.reading.label}
-      ways={[
-        { id: 'plan', words: w.reading.plan },
-        { id: 'today', words: w.reading.today },
+    <Showing
+      groups={[
+        { label: w.views, kinds: [{ id: 'date', words: w.byDate }, { id: 'phase', words: w.byPhase }], chosen: phoneView, onChoose: (id) => setPhoneView(id as typeof phoneView) },
+        { label: w.show, kinds: filtersOf(page, false).map((kind, i) => ({ ...kind, short: short[i]!.words })), chosen: filter, onChoose: (id) => setFilter(id as typeof filter) },
+        { label: w.reading.label, kinds: readingsOf(w), chosen: reading, usual: 'plan', onChoose: (id) => setReading(id as typeof reading) },
       ]}
-      chosen={reading}
-      onChoose={setReading}
     />
   );
 }

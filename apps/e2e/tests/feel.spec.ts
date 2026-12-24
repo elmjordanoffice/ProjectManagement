@@ -509,3 +509,165 @@ test.describe('the first thing to do on a phone', () => {
     await expect(answer).toBeFocused();
   });
 });
+
+test.describe('a long list on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
+
+  /** The one control over the list, which says how it is shown and which of it. */
+  const control = (page: Page) => page.getByRole('main').getByRole('button', { name: /^(What is shown|ما يظهر): / });
+  /** Where the bars and the control stand, how wide the round or the tab bar is, and how tall the page is. */
+  const bars = (page: Page) =>
+    page.evaluate(() => {
+      const box = (at: Element | null | undefined) => at!.getBoundingClientRect();
+      const tall = [...document.querySelectorAll<HTMLElement>('#main *')].filter((at) => at.scrollHeight > at.clientHeight + 50 && getComputedStyle(at).overflowY === 'auto')[0]!;
+      return { bar: Math.round(box(document.querySelector('[role="banner"]')).top), tabs: Math.round(box([...document.querySelectorAll('[role="navigation"]')].at(-1)).width), tall: tall.scrollHeight, down: Math.round(tall.scrollTop) };
+    });
+  /** Reads on, or back: a wheel's steps, a little apart, as a finger's movement comes. */
+  async function read(page: Page, by: number, steps: number) {
+    for (let i = 0; i < steps; i += 1) {
+      await page.mouse.wheel(0, by);
+      await page.waitForTimeout(20);
+    }
+  }
+  async function openTasks(page: Page, locale: 'en' | 'ar' = 'en') {
+    await signInAs(page, USERS.layla.email, null);
+    await setLanguage(page.request, locale);
+    await page.goto('/run/tasks?view=list');
+    await expect(control(page)).toBeVisible();
+    await expect(page.getByRole('main').getByRole('listitem').nth(5)).toBeVisible();
+    await page.mouse.move(195, 400);
+    return bars(page);
+  }
+
+  for (const locale of ['en', 'ar'] as const)
+    test(`has the whole window while it is read, and its bars back with the first movement back, at its end, for the keyboard and for a press (${locale})`, async ({ page }) => {
+      const whole = await openTasks(page, locale);
+      expect(whole).toMatchObject({ bar: 0, down: 0 });
+      expect(whole.tabs).toBeGreaterThan(240);
+      const folded = async () => {
+        await expect.poll(async () => (await bars(page)).bar).toBeLessThanOrEqual(-80);
+        await expect.poll(async () => (await bars(page)).tabs).toBe(64);
+      };
+      const back = async () => {
+        await expect.poll(async () => (await bars(page)).bar).toBe(0);
+        await expect.poll(async () => (await bars(page)).tabs).toBe(whole.tabs);
+      };
+      await read(page, 20, 15);
+      await folded();
+      // The control stays, at the window's own edge, and nothing in the page has moved to make the room.
+      expect((await control(page).boundingBox())!.y).toBeLessThanOrEqual(16);
+      expect((await bars(page)).tall).toBe(whole.tall);
+      await read(page, -10, 12);
+      await back();
+      // A press on the round opens the tabs and goes nowhere.
+      await read(page, 20, 12);
+      await folded();
+      const address = page.url();
+      const round = (await page.getByRole('navigation').last().boundingBox())!;
+      await page.mouse.click(round.x + round.width / 2, round.y + round.height / 2);
+      await expect.poll(async () => (await bars(page)).tabs).toBe(whole.tabs);
+      expect(page.url()).toBe(address);
+      await page.mouse.move(195, 400);
+      await read(page, 20, 8);
+      await folded();
+      await page.keyboard.press('Tab');
+      await back();
+      await page.mouse.click(195, 4);
+      await read(page, 60, 40);
+      await back();
+      expect((await bars(page)).tall).toBe(whole.tall);
+    });
+
+  test('starts under one control, whose sheet has the views and what is kept, and Back closes it', async ({ page }) => {
+    await openTasks(page);
+    // One control's height between the page's title and the first row.
+    const at = (await control(page).boundingBox())!;
+    const first = (await page.getByRole('main').getByRole('listitem').first().boundingBox())!;
+    expect(at.height).toBeGreaterThanOrEqual(44);
+    expect(first.y - at.y - at.height).toBeLessThanOrEqual(24);
+    await expect(page.getByRole('main').getByRole('group', { name: 'How to see it' })).toHaveCount(0);
+
+    await control(page).click();
+    const sheet = page.getByRole('dialog', { name: 'What is shown' });
+    // A press applies at once, and the sheet stays for a second one.
+    await sheet.getByRole('radio', { name: /^Late \d+$/ }).click();
+    await expect(control(page).or(page.locator('[aria-haspopup="dialog"]').filter({ hasText: /^List · Late \d+$/ }))).toHaveCount(1);
+    await expect(sheet).toBeVisible();
+    await page.goBack();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/run\/tasks/);
+    await expect(control(page)).toHaveText(/^List · Late \d+$/);
+    await expect(control(page)).toBeFocused();
+
+    await control(page).click();
+    await sheet.getByRole('radio', { name: 'Board', exact: true }).click();
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/view=board/);
+    await expect(page.getByRole('group', { name: 'Column' })).toBeVisible();
+  });
+
+  /** A finger put down at `from` and brought `by` along, which is still down when this is over. */
+  async function finger(page: Page, from: number, by: number) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 195, y }] });
+    await send('touchStart', from);
+    for (let i = 1; i <= 8; i += 1) {
+      await send('touchMove', from + (by * i) / 8);
+      await page.waitForTimeout(16);
+    }
+    // It has come to rest: what is let go now is not thrown.
+    await page.waitForTimeout(150);
+    return () => send('touchEnd');
+  }
+
+  test('opens a task whose sheet comes along with a finger anywhere on it, and is given back or closed', async ({ page }) => {
+    await openTasks(page);
+    await page.getByRole('main').getByRole('button', { name: /Write the solution design document/ }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Write the solution design document' });
+    const top = async () => Math.round((await sheet.boundingBox())!.y);
+    await expect.poll(top).toBeLessThan(200);
+    await page.waitForTimeout(400);
+    const stood = await top();
+    let up = await finger(page, 420, 90);
+    expect(Math.abs((await top()) - stood - 90)).toBeLessThanOrEqual(2);
+    await up();
+    await expect.poll(top).toBe(stood);
+    // Read down first, its words come back under the finger before the sheet does.
+    up = await finger(page, 460, -160);
+    await up();
+    up = await finger(page, 320, 90);
+    expect(await top()).toBe(stood);
+    await up();
+    await expect.poll(top).toBe(stood);
+    await page.waitForTimeout(400);
+    // At its first words again, the same movement closes it.
+    up = await finger(page, 320, 200);
+    await up();
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(400);
+    up = await finger(page, 320, 260);
+    await up();
+    await expect(sheet).toHaveCount(0);
+    await expect(page).toHaveURL(/\/run\/tasks/);
+  });
+
+  test('leaves what is written and what sends it over the keys', async ({ page }) => {
+    await openTasks(page);
+    await page.getByRole('main').getByRole('button', { name: /Write the solution design document/ }).first().click();
+    const sheet = page.getByRole('dialog', { name: 'Write the solution design document' });
+    const field = sheet.getByRole('combobox', { name: 'Write a comment' });
+    await field.click();
+    // The keys take what they take of the window's height.
+    await page.setViewportSize({ width: 390, height: 364 });
+    const send = sheet.getByRole('button', { name: 'Send', exact: true });
+    for (const at of [field, send]) {
+      await expect(at).toBeInViewport({ ratio: 1 });
+      expect((await at.boundingBox())!.y).toBeGreaterThan(44);
+    }
+    await expect(sheet.getByRole('heading', { name: 'Write the solution design document' })).toBeInViewport();
+    await page.setViewportSize({ width: 390, height: 664 });
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThan(100);
+  });
+});

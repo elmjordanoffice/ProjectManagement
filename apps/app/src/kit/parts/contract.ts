@@ -211,6 +211,22 @@ export interface FilterProps<Id extends string = string> {
   small?: boolean;
 }
 
+/** `Showing`: a phone's one control over a list, in place of its tabs, its count and its filters. */
+export interface ShowingProps {
+  /** How it is shown, which of it, by which dates: one is chosen in each. A kind that holds nothing isn't offered. */
+  groups: readonly {
+    label: string;
+    /** `short` is what the control says of it, where its words are long. */
+    kinds: readonly (FilterProps['kinds'][number] & { short?: string })[];
+    chosen: string;
+    onChoose: (id: string) => void;
+    /** The kind that goes without saying: the control doesn't name it. */
+    usual?: string;
+  }[];
+  /** The way to everything else the list can be narrowed by, and how many of those are on. */
+  more?: { words: string; on: number; onPress: () => void };
+}
+
 /** `Tool`: a tool that is one shape. Its name is heard, and shows under a pointer. */
 export interface ToolProps {
   icon: IconComponent;

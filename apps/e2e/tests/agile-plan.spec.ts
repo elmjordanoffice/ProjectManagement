@@ -5,7 +5,7 @@ import { DEMO, expectAccessible, heading, presetLook, projectButton, signInAs, t
 import { confirmMilestones, onProject, WADI_CONTRACT_PATH } from './new-projects';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
 import { makeSprintsProject, readContractInto } from './agilePlanShots';
-import { closePanel, exactly, openTask } from './plan-pages';
+import { closePanel, exactly, openTask, show } from './plan-pages';
 
 /**
  * Work in sprints in the plan (docs/delivery-and-agile.md sections 4.2, 5.3, 6.2, 7.1, 17.1, 17.5 and
@@ -149,7 +149,7 @@ test('the Schedule draws Build as the block of its sprints, each item at its spr
   for (const look of LOOKS) {
     const ar = look[0] === 'ar';
     const phone = await open(browser, 'omar', '/plan/schedule', { phone: true, look });
-    await phone.getByRole('group', { name: ar ? 'طريقة العرض' : 'How to see it' }).getByRole('button', { name: ar ? 'حسب المرحلة' : 'By phase' }).click();
+    await show(phone, ar ? 'حسب المرحلة' : 'By phase');
     await expect(phone.getByRole('main').getByRole('link', { name: ar ? /^الدورة\s4 .*جارية$/ : /^Sprint\s4 .*running$/ })).toBeVisible();
     await expectAccessible(phone);
     await phone.context().close();

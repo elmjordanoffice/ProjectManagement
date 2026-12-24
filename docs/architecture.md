@@ -1203,6 +1203,15 @@ Tests: `apps/app/src/shell/places.test.ts`, `apps/e2e/tests/feel.spec.ts`.
 
 Tests: `apps/app/src/kit/parts/cut.test.ts`, `pnpm --filter @almodeer/e2e acts`, `apps/e2e/tests/feel.spec.ts`.
 
+### 7.4 A phone's window belongs to what is read
+
+- **The bars fold while a page is read** (`kit/frame/folding.ts`, `useFolding`). In a browser, once a page has been scrolled 24 points down in one go and is more than 120 from its top, the page's bar goes up with it, point for point, and the tab bar becomes a round of the space you are in. The bars come back 12 points into the first movement up, near the page's end, after a jump, and at once for the keyboard; a press on the round opens the tabs. They are drawn over the page, so nothing in it moves. A page takes this up by using `useScroller()`. `useWholeBars` keeps them whole where the page is a card and not a list. With less motion the bar doesn't follow, it fades.
+- **One control over a list** (`Showing`, through `one` on `Workbench`). Where a desktop has views, words and filters side by side, a phone has one button that says how the list is shown and which of it (*List · Late 5*), with both in its sheet. A press there applies at once and the sheet stays until it is closed. In a browser the button stays under the bar as the list goes by (`Stuck`).
+- **A sheet follows the finger from anywhere on it** (`usePull`). From its words it does so only when they are at their beginning, so that reading comes first, and it can be caught on its way. Let go past its half, or thrown, it closes at the speed it had. Its close button does the same.
+- **The keys cover nothing that is being written** (`useKeysRoom`). While a field has the keyboard, a sheet takes all the height the keys leave, with its title, the field and what sends it in sight, and the tab bar isn't drawn. `apps/app/public/index.html` is Expo's own page with one thing added: the keys make the page shorter (`interactive-widget=resizes-content`). Safari doesn't know that and lays the keys over the page, so there the sheet keeps clear by what `visualViewport` says they cover.
+
+Tests: `folding.test.ts` and `keysRoom.test.ts` in `apps/app/src/kit/frame`, `apps/app/src/kit/parts/pull.test.ts`, `apps/e2e/tests/feel.spec.ts`.
+
 ## 8. Files, exports and email
 
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.

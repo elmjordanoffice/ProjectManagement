@@ -11,7 +11,7 @@ import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
 import { Done } from './Buttons';
-import { useTabBarTop, useUnderBar } from '../frame/room';
+import { useTabBarTop, useUnderBar, useWholeBars } from '../frame/room';
 import type { DeckProps, StripProps } from './contract';
 import type { KeyPress } from './Floating';
 import { land, putOn, usePlace } from './landing';
@@ -75,6 +75,7 @@ export function Deck({ cards, settled = [] }: DeckProps) {
   const { columns, dir, locale, rtl, still, window } = useLook();
   const w = partsWords(locale);
   const tell = useTell();
+  useWholeBars(true);
   const held = useLeaving(cards);
   const [asked, setAsked] = useState(0);
   const [head, setHead] = useState(HEAD);

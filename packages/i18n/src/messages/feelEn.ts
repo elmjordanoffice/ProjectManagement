@@ -26,6 +26,11 @@ export const feelEn = {
   /** A phone's card shows part of what it rests on: the way to the rest of it, and back. */
   showAll: 'Show all of it',
   showLess: 'Show less',
+  /** A phone's one control over a list, before what it shows now, and over the sheet it opens. */
+  showing: 'What is shown',
+  showingDone: 'Done',
+  /** In that sheet, the way to everything else tasks can be narrowed by. */
+  narrowBy: 'By person, phase or due date',
   /** Under the days somebody chooses from, before one is chosen, and after it where the next piece waits for more than this one. */
   waitsForIt: '{name} waits for this.',
   startsWithMore: plural({ one: '{name} can start after it, once 1 more is in too.', other: '{name} can start after it, once {count} more are in too.' }),

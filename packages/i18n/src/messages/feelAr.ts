@@ -19,6 +19,9 @@ export const feelAr: typeof feelEn = {
   keysEnd: 'نقل النهاية يوم عمل واحدًا',
   showAll: 'عرض الكل',
   showLess: 'عرض أقل',
+  showing: 'ما يظهر',
+  showingDone: 'تم',
+  narrowBy: 'حسب الشخص أو المرحلة أو الموعد',
   waitsForIt: '{name} بانتظار هذا العمل.',
   startsWithMore: plural({
     one: 'يمكن أن تبدأ بعدها {name}، حين ينتهي عمل آخر أيضًا.',

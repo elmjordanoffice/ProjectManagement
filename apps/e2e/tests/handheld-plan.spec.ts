@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { DEMO, USERS, heading, presetLook, setLanguage, signInAs, trpc } from './helpers';
-import { chosenBar, closePanel, fact, line, openMore, panelOf, told, unfold } from './plan-pages';
+import { chosenBar, closePanel, fact, line, openMore, panelOf, show, shownBy, told, unfold } from './plan-pages';
 
 /**
  * The plan, the tasks and Overview on a phone and a tablet: the Schedule opens at today's work and
@@ -57,7 +57,7 @@ test.describe('on a phone', () => {
     await expect(item(page, 'Project kick-off')).toHaveCount(0);
 
     // By phase, Start-up is finished: it reads as one line, and its tasks are folded away until it is opened.
-    await page.getByRole('button', { name: 'By phase', exact: true }).click();
+    await show(page, 'By phase');
     const startUp = page.getByRole('button', { name: /^Start-up Done / });
     await expect(startUp).toBeVisible();
     await expect(startUp).not.toHaveAttribute('aria-expanded', 'true');
@@ -178,11 +178,12 @@ test.describe('on a phone', () => {
     await expect(sheet).toHaveCount(0);
     // That one is on stands over the board, which counts only what it keeps, and its panel lets it go again.
     await expect(page.getByRole('group', { name: 'Column' }).getByRole('button', { name: 'Not started 3' })).toBeVisible();
-    await page.getByRole('button', { name: 'Show: All +1', exact: true }).click();
-    await page.getByRole('menu', { name: 'Show' }).getByRole('menuitem', { name: 'Which tasks' }).click();
+    await expect(shownBy(page)).toHaveText(/^Board · All \d+ · \+1$/);
+    await shownBy(page).click();
+    await page.getByRole('dialog', { name: 'What is shown' }).getByRole('button', { name: 'By person, phase or due date' }).click();
     await sheet.getByRole('button', { name: 'Show all', exact: true }).click();
     await sheet.getByRole('button', { name: 'Show 28 tasks' }).click();
-    await expect(page.getByRole('button', { name: /^Show: / })).toHaveCount(0);
+    await expect(shownBy(page)).toHaveText('Board · All 28');
     await expect(page.getByRole('group', { name: 'Column' }).getByRole('button', { name: 'Not started 22' })).toBeVisible();
   });
 

@@ -4,6 +4,7 @@ import { PageArea, usePageWidth } from './Brief';
 import { Fade } from './Fade';
 import { FrameTop, useScroller } from './frame/FrameTop';
 import { useKeptClear } from './frame/room';
+import { Stuck, STUCK } from './frame/Stuck';
 import { Ground } from './Ground';
 import { useLook } from './look';
 import { Words } from './Words';
@@ -19,6 +20,8 @@ export interface WorkbenchProps {
   end?: ReactNode;
   /** One more line, of filters. */
   row?: ReactNode;
+  /** On a phone, the one control in the place of the views and the count (`Showing`). It stays under the bar as the page scrolls. */
+  one?: ReactNode;
   /** What waits for a decision, floating over the foot of the tool. */
   foot?: ReactNode;
   /** The page scrolls as a whole, where the tool isn't a surface with a scroll of its own. A phone's always does. */
@@ -37,12 +40,13 @@ export function useFootRoom(): number {
 }
 
 /** A page whose tool owns the window: one compact line, one line of filters, and the rest is the tool's. */
-export function Workbench({ name, count, back, views, end, row, foot, flow = false, children }: WorkbenchProps) {
+export function Workbench({ name, count, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
   const { c, columns, dir, layout, scale } = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller();
-  const kept = useKeptClear();
   const phone = layout === 'phone';
+  const alone = phone && !!one;
+  const kept = useKeptClear(alone ? STUCK : 0);
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
   const loose = scale >= 1.25;
   const after = { paddingEnd: phone ? 0 : EDGE };
@@ -51,21 +55,23 @@ export function Workbench({ name, count, back, views, end, row, foot, flow = fal
       {name}
     </Words>
   );
-  const head = (
+  const line = (
+    <View style={[{ minHeight: phone ? 48 : 56, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }, after]}>
+      {back}
+      {title}
+      {count && !alone ? (
+        <Words as="note" tone="mute">
+          {count}
+        </Words>
+      ) : null}
+      {/* Its words begin inside their own targets. */}
+      {views && !phone ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
+      {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
+    </View>
+  );
+  const under = (
     <>
-      <View style={[{ minHeight: phone ? 48 : 56, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }, after]}>
-        {back}
-        {title}
-        {count ? (
-          <Words as="note" tone="mute">
-            {count}
-          </Words>
-        ) : null}
-        {/* Its words begin inside their own targets. */}
-        {views && !phone ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
-        {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
-      </View>
-      {views && phone ? <View style={{ marginTop: 2, marginBottom: 8 }}>{views}</View> : null}
+      {views && phone && !alone ? <View style={{ marginTop: 2, marginBottom: 8 }}>{views}</View> : null}
       {row ? <View style={[{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8 }, after]}>{row}</View> : null}
     </>
   );
@@ -90,7 +96,9 @@ export function Workbench({ name, count, back, views, end, row, foot, flow = fal
             contentContainerStyle={{ flexGrow: 1, paddingTop: phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? (foot ? 204 : 128) : foot ? 128 : 40 }}
           >
             {phone ? <FrameTop inset={0} /> : null}
-            {head}
+            {line}
+            {alone ? <Stuck>{one}</Stuck> : null}
+            {under}
             <View onLayout={measure} style={phone ? null : { marginEnd: EDGE }}>
               {children}
             </View>
@@ -104,7 +112,8 @@ export function Workbench({ name, count, back, views, end, row, foot, flow = fal
     <PageArea page={page}>
       <Ground of="paper" style={{ flex: 1, direction: dir }}>
         <View style={{ flex: 1, minHeight: 0, paddingTop: 12, paddingStart: columns.start }}>
-          {head}
+          {line}
+          {under}
           <FootContext.Provider value={foot ? 128 : 0}>
             <View onLayout={measure} style={{ flex: 1, minHeight: 0, marginEnd: EDGE }}>
               {children}
