@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { estimateTextWidth } from '../../geometry';
 import type { StoneState } from '../marks';
 import { outside, overlapping, setWords, settle, type Said } from '../test/laws';
 import { layMonths, type MonthsData } from './index';
@@ -30,6 +31,16 @@ describe('every commitment by its month', () => {
       expect(overlapping(set)).toEqual([]);
       expect(outside(set, width, laid.height)).toEqual([]);
     }
+  });
+
+  it.each([[326, 1], [326, 2], [256, 1], [256, 2]])('gives every number room for all its figures in a tile %i wide at %i times the size, under the names where it has none beside them', (width, scale) => {
+    const { laid } = lay(width, many, scale);
+    const figures = estimateTextWidth('32', 15 * scale);
+    const numbers = laid.places.filter((p) => p.key.startsWith('count:'));
+    expect(numbers.length).toBeGreaterThan(9);
+    for (const { w } of numbers) expect(w).toBeGreaterThanOrEqual(figures);
+    const january = (kind: string) => laid.places.find((p) => p.key.startsWith(`${kind}:2027-01`))!.y;
+    expect(january('count') > january('name')).toBe(scale === 2);
   });
 
   it('draws a stone for each, one ground line on a wide page and one a month on a phone', () => {
