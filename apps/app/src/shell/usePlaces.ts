@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type { ScrollView } from 'react-native';
 import { useGlobalSearchParams, usePathname } from 'expo-router';
+import { PUT } from '../kit/frame/folding';
 import { stays } from '../kit/parts/stays';
 import { cameFrom } from '../kit/parts/wayBack';
 import { onLeft } from '../lib/query';
@@ -40,9 +41,11 @@ function bring({ y, pressed }: Here, page: () => HTMLElement | null, over: () =>
   let frame = 0;
   let still = 0;
   let last = -1;
+  let put: HTMLElement | null = null;
   const inHand = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
   const stop = () => {
     cancelAnimationFrame(frame);
+    put?.removeAttribute(PUT);
     for (const what of inHand) window.removeEventListener(what, stop, true);
     over();
   };
@@ -50,6 +53,8 @@ function bring({ y, pressed }: Here, page: () => HTMLElement | null, over: () =>
     const at = page();
     const row = pressed && found(pressed);
     if (at) {
+      put = at;
+      at.setAttribute(PUT, '');
       if (last < 0) at.scrollTop = y;
       // Rows that are drawn only now may be higher than they were reckoned: what was pressed is what stands where it stood.
       if (row && at.contains(row)) at.scrollTop += row.getBoundingClientRect().top - pressed.top;
