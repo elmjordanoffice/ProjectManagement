@@ -112,6 +112,7 @@ export const conversationAr: typeof conversationEn = {
   },
   files: {
     uploading: 'جارٍ رفع {name}',
+    attached: 'أُرفق {name}.',
     download: 'تنزيل {name}',
     photo: 'صورة: {name}',
     takeOut: 'إخراج {name}',
