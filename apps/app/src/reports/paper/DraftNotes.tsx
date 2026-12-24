@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, isolateName, personName, pluralise, reportPaperWords, type Locale, type Messages } from '@almodeer/i18n';
+import { interpolate, isolateName, personName, pluralise, reportPaperWords, typedFigure, type Locale, type Messages } from '@almodeer/i18n';
 import { Act, Acts, NotSaved, Second, useLanding, useLook, useTell, Words, type PartNote } from '../../kit';
 import { NoteCard } from '../../kit/sheet';
 import { useSaid } from '../../plan/said';
@@ -110,7 +110,7 @@ function quietLines(locale: Locale, m: Messages, page: ManagedReport, laid: Laid
     ...(settling.isSettled(key) ? [w.included] : []),
     // The column says once, at its head, that nothing in it is in the report.
     ...said.map((line) => line.replace(m.reports.report.draftNotes.notInReport, '').trim()).filter(Boolean),
-    ...figures.filter((f) => f.edited).map((f) => interpolate(w.typed, { value: f.value, name: personName(locale, f.edited!.by ?? ''), counted: f.computedText })),
+    ...figures.filter((f) => f.edited).map((f) => typedFigure(locale, { value: f.value, by: f.edited!.by, counted: f.computedText })),
   ];
 }
 
