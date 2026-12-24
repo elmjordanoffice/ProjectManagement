@@ -110,7 +110,7 @@ export function layRise(room: WorkRoom, { points, ahead, today, due }: RiseData,
   const beside = (key: string, x: number, y: number, or: number): { s: number; e: number } => {
     const { width: wide } = size(key, or);
     const s = Math.min(Math.max(0, x - wide / 2), width - wide);
-    places.push({ key, s, y, w: wide + 1 });
+    places.push({ key, s, y, w: width });
     return { s, e: s + wide };
   };
   const dueAt = due ? beside('due', X(due), 0, 130) : null;
@@ -124,21 +124,21 @@ export function layRise(room: WorkRoom, { points, ahead, today, due }: RiseData,
     const x = X(today);
     shapes.push({ d: down(x, small + 4, base), line: 'today', width: 2 });
     const s = Math.min(Math.max(0, x - wide / 2), width - wide);
-    if (!dueAt || s + wide + 8 <= dueAt.s || s >= dueAt.e + 8) places.push({ key: 'today', s, y: 0, w: wide + 1, silent: true });
+    if (!dueAt || s + wide + 8 <= dueAt.s || s >= dueAt.e + 8) places.push({ key: 'today', s, y: 0, w: width, silent: true });
   }
   if (now && now.done > 0) {
     const { a, b } = bars[points.length - 2] ?? { a: 0, b: 0 };
     const wide = (room.sizeOf('inside') ?? size('done', 60)).width;
     // In the last solid step where there is room for it, or over the ones before it.
     if (wide + 8 <= b - a && base - at(now.done) >= small + 8) places.push({ key: 'inside', s: (a + b) / 2, y: at(now.done) + 5, w: b - a, a: 'mid' });
-    else if (b - wide - 4 >= 0 && at(now.done) - small - 4 > at(now.scope) + 2) places.push({ key: 'done', s: b - wide - 4, y: at(now.done) - small - 4, w: wide + 1 });
+    else if (b - wide - 4 >= 0 && at(now.done) - small - 4 > at(now.scope) + 2) places.push({ key: 'done', s: b - wide - 4, y: at(now.done) - small - 4, w: width });
     else unsaid.push('done');
   }
   if (likely) {
     const over = size('scope', 70).width + 12;
     const wide = size('likely', 110).width;
     const s = Math.min(Math.max(0, X(likely.day) - wide), width - wide);
-    if (s >= over) places.push({ key: 'likely', s, y: at(now!.scope) - small - 4, w: wide + 1 });
+    if (s >= over) places.push({ key: 'likely', s, y: at(now!.scope) - small - 4, w: width });
     else unsaid.push('likely');
   }
 

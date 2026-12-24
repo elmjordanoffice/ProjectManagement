@@ -24,7 +24,7 @@ export function daysAhead(forecast: Forecast, chart: Pick<BurnupInput, 'sprints'
     .slice(-needed);
 }
 
-export function Rise({ forecast, chart, due, w, today, tall }: { forecast: Forecast; chart: BurnupInput; due: { date: string; clause: string | null } | null; w: SprintPageWords; today: string; tall: number }) {
+export function Rise({ forecast, chart, due, stands, w, today, tall }: { forecast: Forecast; chart: BurnupInput; due: { date: string; clause: string | null } | null; /** How far the likely day is from the day it is due. */ stands: { words: string; late: boolean } | null; w: SprintPageWords; today: string; tall: number }) {
   const { locale } = useLook();
   const roomOf = useWorkRoom();
   const { one, release: r } = w.backlog;
@@ -37,9 +37,10 @@ export function Rise({ forecast, chart, due, w, today, tall }: { forecast: Forec
     const sprint = sprints.find(({ endsOn }) => endsOn >= day);
     return sprint && !forecast.flow ? w.sprint({ number: sprint.number, name: null }) : w.day(day);
   });
+  const likely = forecast.likely && ahead.length ? w.fill(one.likely, { date: w.day(forecast.likely) }) : null;
   const lines: Record<string, string | null> = {
     done: w.fill(one.done, { n: w.n(forecast.done) }),
-    likely: forecast.likely && ahead.length ? w.fill(one.likely, { date: w.day(forecast.likely) }) : null,
+    likely: likely && stands ? `${likely}${w.comma}${stands.words}` : likely,
   };
   const words = (key: string): ReactNode => {
     if (key === 'scope')
@@ -62,7 +63,7 @@ export function Rise({ forecast, chart, due, w, today, tall }: { forecast: Forec
       );
     if (key === 'done' || key === 'inside' || key === 'likely')
       return (
-        <Words as="note" weight="600" tone={key === 'inside' ? 'paper' : 'ink'} piece>
+        <Words as="note" weight="600" tone={key === 'inside' ? 'paper' : key === 'likely' && stands?.late ? 'lateInk' : 'ink'} piece>
           {lines[key === 'inside' ? 'done' : key]}
         </Words>
       );
@@ -99,7 +100,7 @@ export function Rise({ forecast, chart, due, w, today, tall }: { forecast: Forec
               y: height + 4,
               w: room.width,
               words: (
-                <Words as="note" weight="600">
+                <Words as="note" weight="600" tone={key === 'likely' && stands?.late ? 'lateInk' : 'ink'}>
                   {lines[key]}
                 </Words>
               ),

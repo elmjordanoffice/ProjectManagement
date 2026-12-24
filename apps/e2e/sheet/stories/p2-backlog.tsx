@@ -55,6 +55,10 @@ const none = { add: [], addEpic: false, edit: false, order: false, estimate: fal
 const as = (role: string, can: Partial<Page['can']> = {}): Answers => ({ 'projects.list': [{ ...wadi, myRole: role }], 'projects.get': { ...base['projects.get'], myRole: role }, 'backlog.page': { ...page, can: { ...none, ...can } } });
 /** The page with its first release later than its milestone. */
 const late: Page = { ...page, releases: page.releases.map((r, i) => (i ? r : { ...r, forecast: { ...r.forecast, sprintsNeeded: 4, likely: '2027-05-06' } })) };
+const withRelease = (change: (r: Page['releases'][number], i: number) => Partial<Page['releases'][number]['forecast']>): Page => ({ ...page, releases: page.releases.map((r, i) => ({ ...r, forecast: { ...r.forecast, ...change(r, i) } })) });
+/** The first is likely on the very day it is due, the second on the day after. */
+const onTheDay = withRelease((r, i) => ({ likely: i ? '2027-07-02' : r.milestone!.due }));
+const noPace = withRelease(() => ({ case: 'too_early', likely: null, perSprint: null, sprintsNeeded: null }));
 const nothing: Page = { ...page, sentence: { case: 'empty' }, firstRelease: null, groups: { current: null, next: null, notInSprint: [], done: [] }, epics: [], releases: [], velocity: { ...page.velocity, sprints: [], average: null } };
 
 const { asReem } = other;
@@ -84,10 +88,13 @@ const stories: Stories = {
   releases: list({}, { params: { view: 'releases' } }),
   late: list({ 'backlog.page': late }),
   lateReleases: list({ 'backlog.page': late }, { params: { view: 'releases' } }),
+  onTheDay: list({ 'backlog.page': onTheDay }, { params: { view: 'releases' } }),
+  noPace: list({ 'backlog.page': { ...noPace, velocity: { ...noPace.velocity, sprints: [], average: null } } }, { params: { view: 'releases' } }),
   long: list({ 'backlog.page': { ...page, groups: { ...groups, notInSprint: [{ ...card, name: LONG, epic: { ...card.epic!, name: LONG }, sharedWith: ['Wadi Ghaim Pharmacies'], jiraKey: 'WGA-6', owners: ['Mohammed Abdulrahman Al-Ghamdi', 'Dana Yassin'] }, ...groups.notInSprint.slice(1)] } } }),
   many: list({ 'backlog.page': { ...page, groups: { ...groups, notInSprint: [...groups.notInSprint, ...many] } } }),
   menu: list({}, { press: [MORE] }),
   rowMenu: list({}, { press: [its((w) => w.named(w.backlog.row.more, card.name))] }),
+  give: list({}, { press: [its((w) => `${w.give.go}: ${card.name}`)] }),
   item: list({}, { params: { item: groups.current!.items[0]!.id } }),
   add: list({}, { press: [MORE, its((w) => w.backlog.menu.whole)] }),
   addEpic: list({}, { params: { view: 'epics' }, press: [its((w) => w.backlog.addEpic)] }),

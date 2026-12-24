@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
-import { Act, BackTo, FootBar, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Unfolds } from '../kit/parts';
+import { Act, BackTo, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Tool, Unfolds } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
 import { usePlanLive } from '../plan/data';
@@ -17,12 +17,14 @@ import { useHeard } from '../plan/said';
 import { SaidBar } from '../schedule/Bars';
 import { RowStyle } from '../schedule/RowStyle';
 import { useAgileNav } from '../shell/nav';
+import { PencilSimpleIcon } from '../ui/icons';
 import { useBacklog, useRelease, type ReleasePage } from './data';
 import { ItemPanel } from './ItemPanel';
 import { GroupHead, ItemLine, Some } from './ItemRows';
 import { useTall } from './Points';
 import { DeliverPanel, ReleasePanel } from './ReleasePanels';
-import { isAfter } from './ReleaseStrip';
+import { isAfter } from './ReleaseBars';
+import { useStands } from './ReleasesView';
 import { Rise } from './Rise';
 import { useLineKeys } from './useLineKeys';
 import { useSprintWords } from './useWork';
@@ -40,7 +42,8 @@ export default function ReleaseScreen() {
   const w = useSprintWords(page.data?.today ?? '');
   const { back } = w.backlog.one;
   const name = releaseLabel(locale, page.data?.release ?? { number, name: null });
-  useInFrame({ name, back: { words: back, href: LIST } });
+  // On a phone its action has the tabs' place.
+  useInFrame({ name, back: { words: back, href: LIST }, alone: true });
   if (page.data) return <Opened page={page.data} w={w} name={name} />;
   return (
     <Workbench name={name} back={layout === 'phone' ? undefined : <BackTo words={back} href={LIST} />} flow>
@@ -85,6 +88,8 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
   ) : null;
   const clause = milestone?.source ? clauseLabel(locale, milestone.source) : null;
   const how = releaseMethod(locale, forecast);
+  const due = { forecast, milestone };
+  const stands = useStands()(due);
   const facts: [string, string][] = [
     [one.facts.milestone, milestone ? w.own(milestone.name) : w.backlog.releases.noMilestone],
     ...(milestone?.due ? [[one.facts.due, clause ? `${w.long(milestone.due)}${w.comma}${clause}` : w.long(milestone.due)] as [string, string]] : []),
@@ -100,33 +105,36 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
       back={phone ? undefined : <BackTo words={one.back} href={LIST} />}
       end={
         <>
-          {can.edit ? (
+          {!can.edit ? null : phone ? (
+            <Tool icon={PencilSimpleIcon} label={one.change} landing="change" onPress={() => setOpen('change')} />
+          ) : (
             <Act landing="change" onPress={() => setOpen('change')}>
               {one.change}
             </Act>
-          ) : null}
+          )}
           {phone || !act ? null : <View style={{ marginStart: 12 }}>{act}</View>}
         </>
       }
-      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : act && phone ? <FootBar acts={act}>{null}</FootBar> : undefined}
+      foot={said ? <SaidBar said={said} w={w.schedule} onGone={hush} onBack={() => undefined} /> : act && phone ? act : undefined}
       flow
     >
       <RowStyle hover={c.hover} />
       <View style={{ gap: 30, paddingTop: 8 }}>
-        <View testID="release-title" style={{ gap: 4, alignItems: 'flex-start' }}>
-          <Words as="title" heading={2} tone={isAfter(page.release.milestone ? { forecast, milestone } : { forecast, milestone: null }) ? 'lateInk' : 'ink'} style={{ maxWidth: 760 }}>
-            {releaseTitle(locale, { ...forecast, name }, milestone?.due ?? null)}
-          </Words>
-          {how ? (
-            <Act small landing="how" onPress={() => setOpen('how')}>
-              {one.how}
-            </Act>
-          ) : null}
-        </View>
         <View style={beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 56 } : { gap: 30 }}>
-          <View style={beside ? { flex: 1, minWidth: 0 } : null}>
-            <Rise forecast={forecast} chart={chart} due={milestone?.due ? { date: milestone.due, clause } : null} w={w} today={today} tall={tall} />
-          </View>
+          {forecast.scope ? (
+            <View testID="release-days" style={beside ? { flex: 1, minWidth: 0 } : null}>
+              <Rise forecast={forecast} chart={chart} due={milestone?.due ? { date: milestone.due, clause } : null} stands={stands ? { words: stands, late: isAfter(due) } : null} w={w} today={today} tall={tall} />
+              {how ? (
+                <View style={{ flexDirection: 'row' }}>
+                  <Act small landing="how" onPress={() => setOpen('how')}>
+                    {one.how}
+                  </Act>
+                </View>
+              ) : forecast.case === 'delivered' ? null : (
+                <Words tone="mute">{releaseTitle(locale, { ...forecast, name }, milestone?.due ?? null)}</Words>
+              )}
+            </View>
+          ) : null}
           <View style={beside ? { width: 356 } : null}>
             <Rows label={name}>
               {facts.map(([what, said]) => (

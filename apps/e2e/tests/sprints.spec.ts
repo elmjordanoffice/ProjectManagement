@@ -60,20 +60,20 @@ test.afterAll(async ({ browser }) => {
 test('the screens of work in sprints pass the accessibility checks in both languages and appearances', async ({ browser }) => {
   test.setTimeout(600_000);
   const screens: { who: keyof typeof USERS; at: string; ready: (p: Page) => Promise<void> }[] = [
-    { who: 'layla', at: '/plan/backlog', ready: (p) => expect(p.getByTestId('backlog-sentence')).toBeVisible() },
+    { who: 'layla', at: '/plan/backlog', ready: (p) => expect(p.getByTestId('backlog-list')).toBeVisible() },
     { who: 'layla', at: '/plan/backlog?view=epics', ready: (p) => expect(p.getByRole('group', { name: 'Refill ordering', exact: true })).toBeVisible() },
-    { who: 'layla', at: '/plan/backlog?view=releases', ready: (p) => expect(p.getByTestId('velocity-sentence')).toBeVisible() },
+    { who: 'layla', at: '/plan/backlog?view=releases', ready: (p) => expect(p.getByTestId('velocity')).toBeVisible() },
     {
       who: 'yousef',
       at: '/plan/backlog',
       ready: async (p) => {
-        await expect(p.getByTestId('backlog-sentence')).toBeVisible();
+        await expect(p.getByTestId('backlog-list')).toBeVisible();
         await opens(p, BRANCH).click();
         await expect(p.getByRole('dialog', { name: BRANCH })).toBeVisible();
         await expect(p.getByRole('dialog', { name: BRANCH }).getByRole('heading', { name: 'Estimate' })).toBeVisible();
       },
     },
-    { who: 'layla', at: '/plan/backlog/releases/1', ready: (p) => expect(p.getByTestId('release-title')).toBeVisible() },
+    { who: 'layla', at: '/plan/backlog/releases/1', ready: (p) => expect(p.getByTestId('release-days')).toBeVisible() },
     { who: 'yousef', at: '/run/sprint?view=sprint', ready: (p) => expect(p.getByRole('img').first()).toBeVisible() },
     { who: 'yousef', at: '/run/sprint', ready: (p) => expect(p.getByText(REORDER, { exact: true }).first()).toBeVisible() },
     { who: 'yousef', at: '/run/sprint/next', ready: (p) => expect(p.getByTestId('planning-summary')).toBeVisible() },
@@ -207,7 +207,7 @@ test('on a touch screen, the small controls of work in sprints take a fingertip:
     const sheet = backlog.getByRole('dialog', { name: BRANCH });
     for (const chip of ['1 point', '3 points', '20 points', 'No estimate']) await fits(sheet.getByRole('button', { name: chip, exact: true }));
     await backlog.context().close();
-    // The small text buttons: a card's own menu, what done means, and the review's "Choose who took part".
+    // The small text buttons: a card's own menu, what done means, and the review's details.
     const board = await open(browser, 'yousef', '/run/sprint?view=board', device);
     await fits(board.getByRole('main').getByRole('button', { name: 'More', exact: true }));
     if (device.phone) await board.getByRole('radio', { name: /^Done/ }).click();
@@ -215,7 +215,7 @@ test('on a touch screen, the small controls of work in sprints take a fingertip:
     await fits(board.getByRole('button', { name: 'What done means', exact: true }));
     await board.context().close();
     const review = await open(browser, 'yousef', '/run/sprint/3/review', device);
-    await fits(review.getByRole('button', { name: 'Choose who took part', exact: true }));
+    await fits(review.getByRole('button', { name: 'Details', exact: true }));
     await review.context().close();
   }
 });
@@ -224,7 +224,9 @@ test('F7: Yousef Karim adds, estimates and orders the backlog; Lina Farouk adds 
   const page = await open(browser, 'yousef', '/today');
   await openFromSidebar(page, 'Plan', 'Backlog');
   await expect(heading(page, 'Backlog')).toBeVisible();
-  await expect(page.getByTestId('backlog-sentence')).toContainText('20 of 37 items are not done yet. Release 1 is likely done by 22 April 2027 at the pace so far.');
+  // Its count stands once, beside its name, and who sees it once, over the list.
+  await expect(page.getByRole('main').getByText(spaced('20 not done'))).toHaveCount(1);
+  await expect(page.getByRole('main').getByText('Seen by Wadi Ghaim Pharmacies, except where it says otherwise')).toHaveCount(1);
   for (const [release, points] of [['Release 1', '60 of 96 points done'], ['Release 2', '0 of 60 points done']] as const) await expect(listed(page, 'Releases').filter({ hasText: release })).toContainText(spaced(points));
 
   // A story at the top of "Not in a sprint", with what it has to do.
@@ -376,17 +378,19 @@ test('F8: Reem Khatib reads and orders what is shared with Wadi Ghaim Pharmacies
 
 test('F12, the releases: done per sprint, and Release 1 likely done by 22 April 2027 at the pace so far, before its due date', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/backlog?view=releases');
-  await expect(page.getByTestId('releases-sentence')).toContainText(spaced('At the pace so far, Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun.'));
+  // Both on one line of time, and heard whole.
+  const releases = page.getByTestId('releases');
+  await expect(releases.getByRole('img', { name: spaced('At the pace so far, Release 1 is likely done by 22 Apr, before its due date; Release 2 by 3 Jun.') })).toBeVisible();
   await expect(page.getByRole('img', { name: spaced('The last three sprints finished 13, 18 and 17 points: 16 on average.') })).toBeVisible();
-  const releases = listed(page, 'Releases');
-  await expect(releases.filter({ hasText: 'Release 1' })).toContainText(/likely\s22\sApril\sat the pace so far.*due\s29\sApril/);
-  await expect(releases.filter({ hasText: 'Release 2' })).toContainText(/likely\s3\sJune\sat the pace so far.*due\s1\sJuly/);
-  await releases.getByRole('link', { name: 'Release 1', exact: true }).click();
+  await expect(releases.getByText(spaced('at the pace so far'))).toBeVisible();
+  await expect(releases.getByText(spaced('22 Apr, 7 days early'))).toBeVisible();
+  await expect(releases.getByRole('link', { name: /^Release\s2\. 0 of 60\spoints done\. likely\s3\sJun, 28\sdays early\. due\s1\sJul/ })).toBeVisible();
+  await releases.getByRole('link', { name: /^Release\s1\. 60 of 96\spoints done\. likely\s22\sApr, 7\sdays early\. due\s29\sApr/ }).click();
   await expect(heading(page, 'Release 1')).toBeVisible();
-  await expect(page.getByTestId('release-title')).toContainText('Release 1 is likely done by 22 April 2027 at the pace so far, before its due date, 29 April 2027.');
+  await expect(page.getByTestId('release-days').getByText(spaced('likely 22 Apr, 7 days early'))).toBeVisible();
   const facts = page.getByRole('main');
   await expect(facts.getByText(spaced('60 of 96 points done')).first()).toBeVisible();
-  await expect(facts.getByText(spaced('8 April 2027')).first()).toBeVisible();
+  await expect(facts.getByText(spaced('8 April')).first()).toBeVisible();
   // How it rises to what is planned, with its values one press away, and how the likely day is worked out.
   await expect(page.getByRole('img', { name: /^Release 1 is likely done by 22 April 2027/ })).toBeVisible();
   await page.getByRole('button', { name: 'How this is worked out', exact: true }).click();

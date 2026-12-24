@@ -1,26 +1,28 @@
-/** The releases: when each is likely done beside the day its milestone is due, and what each sprint finished, which that rests on. */
-import { useMemo } from 'react';
+/** The releases: on one line of time, when each is likely done and the day it is due, and under it what each sprint finished, which that rests on. */
 import { View } from 'react-native';
-import { releaseLeftText, releasesSentenceText, type SprintPageWords } from '@almodeer/i18n';
+import { dayNumber, layDues } from '@almodeer/charts';
+import { calendarDaysBetween } from '@almodeer/domain';
+import { releasesSentenceText, slipLateness, type SprintPageWords } from '@almodeer/i18n';
+import { Drawing } from '../drawings/Drawing';
+import { monthOf, placed, useWorkRoom } from '../drawings/chain/shared';
+import { Shapes } from '../drawings/Shapes';
 import { useLook } from '../kit/look';
-import { Facts } from '../kit/parts/Rows';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
-import { LEVEL } from '../tasks/pieces';
-import type { BacklogItem, BacklogPage } from './data';
+import type { BacklogPage } from './data';
 import { PastDrawing, useTall } from './Points';
-import { isAfter, StripOf, whenOf } from './ReleaseStrip';
+import { isAfter } from './ReleaseBars';
 import { clauseLabel, releaseLabel } from './words';
 
+type Release = BacklogPage['releases'][number];
+
 export function ReleasesView({ page, w }: { page: BacklogPage; w: SprintPageWords }) {
-  const { locale, m, layout, scale } = useLook();
-  const { releases, velocity, groups } = page;
+  const { layout, scale } = useLook();
+  const { releases, velocity } = page;
   const b = w.backlog.releases;
   const height = useTall();
-  const items = useMemo(() => [...(groups.current?.items ?? []), ...(groups.next?.items ?? []), ...groups.notInSprint, ...groups.done], [groups]);
   const bars = velocity.sprints.map((s) => ({ number: s.number, name: w.sprint({ number: s.number, name: null }), planned: s.planned, done: s.done, href: `/run/sprint/${s.number}` }));
-  const beside = layout === 'desktop' && scale < 1.5;
   if (!releases.length)
     return (
       <View style={{ gap: 4, paddingTop: 12, maxWidth: 480 }}>
@@ -30,66 +32,134 @@ export function ReleasesView({ page, w }: { page: BacklogPage; w: SprintPageWord
         <Words tone="mute">{b.none.words}</Words>
       </View>
     );
-  const sentence = releasesSentenceText(
-    locale,
-    releases.map((r) => ({ name: releaseLabel(locale, r), case: r.forecast.case, likely: r.forecast.likely, due: r.milestone?.due ?? null })),
-  );
   return (
-    <View style={{ gap: 22, paddingTop: 8 }}>
-      <View testID="releases-sentence">
-        <Words as="title" heading={2} style={{ maxWidth: 760 }}>
-          {sentence}
-        </Words>
-      </View>
-      <View style={beside ? { flexDirection: 'row', alignItems: 'flex-start', gap: 56 } : { gap: 34 }}>
-        <View role="list" aria-label={m.agile.backlogViews.releases} style={beside ? { flex: 1, minWidth: 0 } : null}>
-          {releases.map((r, i) => (
-            <Release key={r.id} release={r} items={items.filter((item) => item.release?.id === r.id)} w={w} first={i === 0} />
-          ))}
+    <View style={{ gap: 40, paddingTop: 8 }}>
+      <Dues releases={releases} today={page.today} w={w} />
+      {velocity.sprints.length ? (
+        <View testID="velocity" style={layout === 'phone' || scale >= 1.5 ? null : { maxWidth: 560 }}>
+          <PastDrawing bars={bars} average={velocity.average} unit={velocity.unit} w={w} scale={{ most: Math.max(1, ...bars.flatMap((bar) => [bar.planned ?? 0, bar.done])), height }} />
         </View>
-        {velocity.sprints.length ? (
-          <View testID="velocity-sentence" style={beside ? { width: 356 } : null}>
-            <PastDrawing bars={bars} average={velocity.average} unit={velocity.unit} w={w} scale={{ most: Math.max(1, ...bars.flatMap((bar) => [bar.planned ?? 0, bar.done])), height }} />
-          </View>
-        ) : null}
-      </View>
+      ) : null}
     </View>
   );
 }
 
-function Release({ release, items, w, first }: { release: BacklogPage['releases'][number]; items: readonly BacklogItem[]; w: SprintPageWords; first: boolean }) {
-  const { c, locale } = useLook();
-  const place = usePlace<TargetNode>(`release:${release.number}`);
-  const b = w.backlog.releases;
-  const { forecast, milestone, plannedOn, deliveredOn } = release;
-  const name = releaseLabel(locale, release);
-  const say = (source: string) => clauseLabel(locale, source);
-  return (
-    <View role="listitem" style={[LEVEL, { borderTopWidth: first ? 0 : 1, borderColor: c.hair, paddingTop: first ? 0 : 18, paddingBottom: 18, gap: 8 }]}>
-      <Target ref={place} to={{ href: `/plan/backlog/releases/${release.number}` }} style={[LEVEL, { minHeight: 32, justifyContent: 'center' }]}>
-        {({ hovered }) => (
-          <>
-            <Words as="title" record={!!release.name} heading={3} style={hovered ? { textDecorationLine: 'underline' } : null}>
-              {name}
-            </Words>
-            <View style={{ position: 'absolute', top: 0, bottom: 0, start: 0, end: 0, zIndex: 1 }} />
-          </>
-        )}
-      </Target>
-      {forecast.scope ? <StripOf items={items} unit={forecast.unit} most={620} /> : null}
-      <Words weight="600">{forecast.scope ? w.doneOf(w.tally, forecast.unit, forecast.done, forecast.scope) : b.empty}</Words>
-      {isAfter(release) ? (
-        <Words as="note" weight="600" tone="lateInk">
-          {w.backlog.release.after}
+/** How far the likely day is from the day it is due, in days of the calendar: "7 days early". */
+export function useStands(): (release: Pick<Release, 'forecast'> & { milestone: { due: string | null } | null }) => string | null {
+  const { locale } = useLook();
+  return ({ forecast, milestone }) => (forecast.case === 'forecast' && forecast.likely && milestone?.due ? slipLateness(locale, calendarDaysBetween(milestone.due, forecast.likely)) : null);
+}
+
+function Dues({ releases, today, w }: { releases: readonly Release[]; today: string; w: SprintPageWords }) {
+  const { locale, letters } = useLook();
+  const roomOf = useWorkRoom();
+  const standsOf = useStands();
+  const { releases: b, release: r, one } = w.backlog;
+  const byId = new Map(releases.map((release) => [release.id, release]));
+  const month = monthOf(locale);
+  const size = letters('small').fontSize;
+  const tally = ({ forecast: { scope, unit, done } }: Release) => (scope ? w.doneOf(w.tally, unit, done, scope) : b.empty);
+  /** The words at its marks, as they stand there and as a screen reader hears them. */
+  const at = (release: Release) => {
+    const { forecast, milestone, deliveredOn } = release;
+    const due = milestone?.due;
+    const clause = milestone?.source ? clauseLabel(locale, milestone.source) : null;
+    return {
+      at: deliveredOn ? w.fill(b.delivered, { date: w.day(deliveredOn) }) : forecast.case === 'forecast' && forecast.likely ? { date: w.day(forecast.likely), stands: standsOf(release) } : null,
+      due: due ? (clause ? w.fill(r.dueBy, { date: w.day(due), clause }) : w.fill(r.due, { date: w.day(due) })) : null,
+      none: deliveredOn || forecast.case === 'forecast' ? null : forecast.scope ? r.early : null,
+    };
+  };
+  const heard = (release: Release): string => {
+    const said = at(release);
+    const likely = typeof said.at === 'string' || !said.at ? said.at : [w.fill(b.likelyOnly, { date: said.at.date }), said.at.stands].filter(Boolean).join(w.comma);
+    return [releaseLabel(locale, release), tally(release), likely, said.due, said.none].filter(Boolean).join('. ');
+  };
+  const words = (key: string) => {
+    if (key === 'today')
+      return (
+        <Words as="small" weight="600" tone="today" piece>
+          {one.today}
         </Words>
-      ) : null}
-      <Facts of={[...(milestone ? [w.own(milestone.name)] : [b.noMilestone]), ...whenOf(w, release, say)]} />
-      <Facts
-        of={[
-          deliveredOn ? w.fill(b.delivered, { date: w.day(deliveredOn) }) : plannedOn ? w.fill(b.planned, { date: w.day(plannedOn) }) : null,
-          release.items > 0 ? (releaseLeftText(locale, release.left) ?? b.allAccepted) : null,
-        ]}
+      );
+    if (key === 'basis')
+      return (
+        <Words as="small" tone="mute">
+          {b.basis}
+        </Words>
+      );
+    const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+    if (kind === 'month')
+      return (
+        <Words as="small" tone="mute" piece>
+          {month(Number(id))}
+        </Words>
+      );
+    const release = byId.get(id)!;
+    const said = at(release);
+    if (kind === 'name')
+      return (
+        <View>
+          <Words weight="600" record={!!release.name}>
+            {releaseLabel(locale, release)}
+          </Words>
+          <Words as="note" tone="mute">
+            {tally(release)}
+          </Words>
+        </View>
+      );
+    if (kind === 'due')
+      return (
+        <Words as="note" tone="mute" piece>
+          {said.due}
+        </Words>
+      );
+    if (kind === 'none')
+      return said.none ? (
+        <Words as="note" tone="mute" piece>
+          {said.none}
+        </Words>
+      ) : null;
+    if (typeof said.at === 'string' || !said.at)
+      return (
+        <Words as="note" weight="600" piece>
+          {said.at}
+        </Words>
+      );
+    return (
+      <Words as="note" weight="600" tone={isAfter(release) ? 'lateInk' : 'ink'} piece>
+        {said.at.stands ? w.fill(b.likely, { date: said.at.date, stands: said.at.stands }) : w.fill(b.likelyOnly, { date: said.at.date })}
+      </Words>
+    );
+  };
+  return (
+    <View testID="releases">
+      <Drawing
+        said={releasesSentenceText(
+          locale,
+          releases.map((release) => ({ name: releaseLabel(locale, release), case: release.forecast.case, likely: release.forecast.likely, due: release.milestone?.due ?? null })),
+        )}
+        draw={(room) => {
+          const laid = layDues(roomOf(room), {
+            today: dayNumber(today),
+            rows: releases.map(({ id, forecast, milestone, deliveredOn }) => ({ id, due: milestone?.due ? dayNumber(milestone.due) : null, likely: forecast.case === 'forecast' && forecast.likely ? dayNumber(forecast.likely) : null, delivered: deliveredOn ? dayNumber(deliveredOn) : null })),
+            nameWidth: (day) => month(day).length * size * 0.58 + 8,
+          });
+          return {
+            height: laid.height,
+            under: <Shapes of={laid.under} />,
+            over: <Shapes of={laid.over} />,
+            labels: placed(laid.places, words, (key) => /^(name|at|due|none):/.test(key)),
+            press: laid.rows.map(({ id, y, height }) => <Pressed key={id} number={byId.get(id)!.number} heard={heard(byId.get(id)!)} y={y} height={height} width={room.width} />),
+          };
+        }}
       />
     </View>
   );
+}
+
+function Pressed({ number, heard, y, height, width }: { number: number; heard: string; y: number; height: number; width: number }) {
+  const { c } = useLook();
+  const place = usePlace<TargetNode>(`release:${number}`);
+  return <Target ref={place} to={{ href: `/plan/backlog/releases/${number}` }} ring="inside" aria-label={heard} style={({ hovered }) => ({ position: 'absolute', start: 0, top: y, width, height, backgroundColor: hovered ? c.hover : 'transparent' })} />;
 }
