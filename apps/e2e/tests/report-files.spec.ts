@@ -270,7 +270,7 @@ test.describe('C5: the live link', () => {
 
     await fromMore(page, 'Its links');
     const panel = page.getByRole('dialog', { name: 'Links to this report' });
-    await panel.getByRole('radio', { name: 'A week' }).click();
+    await panel.getByRole('button', { name: 'A week' }).click();
     await panel.getByRole('button', { name: 'Make a link and copy it' }).click();
     await expect(panel.getByText('It is shown only now. Another one can be made at any time.')).toBeVisible();
     ids.token = (await panel.getByTestId('live-link-url').innerText()).split('/r/')[1]!;

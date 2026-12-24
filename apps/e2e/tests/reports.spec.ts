@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEMO, USERS, expectAccessible, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
+import { DEMO, USERS, drawn, expectAccessible, presetLook, setLook, signInAs, trpc, trpcRefusal } from './helpers';
 import { ANNEX, PENALTY, approveOnPage, createReport, markSentOnPage, prepareOnPage, reportsSetUp, worded } from './report-delivery';
 
 /**
@@ -117,8 +117,8 @@ test('C3: an internal risk Hana adds to a client progress report is ours alone b
   await expect(sheet.getByText(ANNEX)).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Add a part' }).click();
-  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('button', { name: PENALTY }).click();
-  await expect(sheet.getByText(PENALTY)).toBeVisible();
+  await page.getByRole('dialog', { name: 'Add a part' }).getByRole('button', { name: drawn(PENALTY) }).click();
+  await expect(sheet.getByText(drawn(PENALTY))).toBeVisible();
   await expect(page.getByText('It is in this report only if you say so.')).toBeVisible();
   // The co-manager prepares; only the project manager approves.
   await expect(page.getByRole('button', { name: /^(Approve the report|Settle \d+ parts?)$/ })).toHaveCount(0);

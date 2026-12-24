@@ -144,7 +144,7 @@ test('C3: the PDF side by side and the Word file, the pack with its files, and t
   const taking = page.getByRole('dialog', { name: 'Download the pack' });
   for (const [what, language, ending] of [['The pack as PDF', 'Both, side by side', /\.pdf$/], ['The pack as Word', 'English', /\.docx$/], [/^The pack and its files, in one file/, null, /\.zip$/]] as const) {
     await taking.getByRole('radio', { name: what }).click();
-    if (language) await taking.getByRole('radio', { name: language }).click();
+    if (language) await taking.getByRole('button', { name: language }).click();
     const download = page.waitForEvent('download', { timeout: 60_000 });
     await taking.getByRole('button', { name: 'Download', exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(ending);
