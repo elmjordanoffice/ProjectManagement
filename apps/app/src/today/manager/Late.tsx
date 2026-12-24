@@ -32,7 +32,7 @@ export function LateTile({ matter, lead, size = 'half' }: { matter: LateMatter; 
   const rows = [...tasks].sort((a, b) => order.indexOf(a.taskId) - order.indexOf(b.taskId)).slice(0, SHOWN);
   const all = tasks.length === 1 ? openTask(tasks[0]!.taskId) : go({ href: `${PAGE_HREF.commitments}?view=list&filter=risk` });
   const main = said ? (
-    <Done words={said} landing={matter.key} />
+    <Done {...said} landing={matter.key} />
   ) : toAsk.length ? (
     <Main lead={lead} onPress={() => void ask()} waiting={busy} wide={phone} landing={matter.key}>
       {say.askFor(names)}

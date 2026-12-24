@@ -35,7 +35,11 @@ function living(start: Matters): Answers {
         const left = m.tasks.map((t) => (reached.includes(t.taskId) ? { ...t, askedOn: start.today, needsDay: false } : t));
         return left.some((t) => t.needsDay) ? [{ ...m, tasks: left }] : [];
       });
-      return { asked: reached, notReached: tasks.filter((t) => away.includes(t.taskId)).map((t) => ({ taskId: t.taskId, name: t.name, owners: t.owners.map((o) => ({ name: o.name, ours: true })) })), yours: [] };
+      return { asked: reached, answerIds: reached, notReached: tasks.filter((t) => away.includes(t.taskId)).map((t) => ({ taskId: t.taskId, name: t.name, owners: t.owners.map((o) => ({ name: o.name, ours: true })) })), yours: [] };
+    },
+    'notHeard.takeBack': () => {
+      open = start.matters;
+      return { ok: true };
     },
     'matters.putOff': ({ parts, until }: { parts: string[]; until: string | null }) => {
       open = until ? open.filter((m) => !m.parts.every((p) => parts.includes(p))) : start.matters.filter((m) => open.includes(m) || m.parts.some((p) => parts.includes(p)));

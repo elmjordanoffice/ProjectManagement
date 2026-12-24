@@ -132,6 +132,8 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
     questions: standing(seen.questions, questions, questionKey, touched),
     isOpen: isLive,
     settled: (key: string) => of(key).did !== null && !of(key).still,
+    /** The way back from what was last done with it, though it is open again: part of a matter can be done. */
+    back: (key: string) => handled[key]?.did?.undo,
     of,
     act,
   };

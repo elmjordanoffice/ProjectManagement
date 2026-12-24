@@ -30,6 +30,7 @@ export function visitOf(visit: Visit, projectId: string): Visit {
     questions: its(visit.questions).map((q) => ({ ...q, key: own(q.key) })),
     isOpen: (key) => visit.isOpen(at(projectId, key)),
     settled: (key) => visit.settled(at(projectId, key)),
+    back: (key) => visit.back(at(projectId, key)),
     of: (key) => visit.of(at(projectId, key)),
     act: (key, doing, chosen) => visit.act(at(projectId, key), doing, chosen),
   };

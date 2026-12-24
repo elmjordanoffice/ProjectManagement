@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { Matter, OpenQuestion, ProjectRole } from '@almodeer/domain';
 import { interpolate, mineDayWords, slipLateness } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
-import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, Words, type LeadLineProps, type Press } from '../../kit';
+import { Act, Acts, Done, Facts, Go, LateRows, LeadFoot, LeadLine, Lines, NotSaved, Row, Rows, Second, SourceLink, Third, Tile, useLook, usePage, Words, type Did, type LeadLineProps, type Press } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import type { Over } from '../day';
 import { useDayActs } from '../dayData';
@@ -75,7 +75,7 @@ function LateFirst({ matter, project, visit, at, me }: MatterOf & { matter: Late
       {late.under}
       <LeadFoot>
         {late.said ? (
-          <Done words={late.said} landing={matter.key} />
+          <Done {...late.said} landing={matter.key} />
         ) : late.act ? (
           <Go arrow {...late.act.to} wide={phone} landing={matter.key}>
             {late.act.words}
@@ -243,7 +243,7 @@ function LateRow(of: MatterOf & { matter: LateMatter }) {
       notes={notes}
       acts={
         said ? (
-          <Done words={said} landing={matter.key} />
+          <Done {...said} landing={matter.key} />
         ) : act ? (
           <Acts>
             <Act small {...act.to} landing={matter.key} said={all.aboutOf(act.words, name)}>
@@ -274,7 +274,7 @@ function useMatter({ matter, project, visit, at, open }: MatterOf) {
 }
 
 /** Asking whoever has late work for a date, or giving one for the reader's own, and who couldn't be reached. */
-function useLate({ matter, project, visit, at, me }: Pick<MatterOf, 'project' | 'visit' | 'at' | 'me'> & { matter: LateMatter }): { said: string | null; act: { words: string; to: Press } | null; under: ReactNode } {
+function useLate({ matter, project, visit, at, me }: Pick<MatterOf, 'project' | 'visit' | 'at' | 'me'> & { matter: LateMatter }): { said: Did | null; act: { words: string; to: Press } | null; under: ReactNode } {
   const { say } = at;
   const acts = useDayActs(project.id, at.today);
   const opens = useOpens()(project.id);

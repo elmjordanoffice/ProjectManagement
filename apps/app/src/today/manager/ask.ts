@@ -19,13 +19,13 @@ export function useAsk({ matter, acts, visit, say, today, me }: { matter: LateMa
     visit.act(matter.key, async () => {
       const sent = await acts.ask(toAsk.map((t) => t.taskId));
       setAway(sent.notReached.length ? { taskIds: sent.notReached.map((n) => n.taskId), names: [...new Set(sent.notReached.flatMap((n) => n.owners.map((o) => o.name)))] } : null);
-      return sent.asked.length ? { words: say.asked(ownersOf(tasks.filter((t) => sent.asked.includes(t.taskId)))) } : null;
+      return sent.asked.length ? { words: say.asked(ownersOf(tasks.filter((t) => sent.asked.includes(t.taskId)))), undo: sent.undo } : null;
     });
   const inPerson = () =>
     visit.act(matter.key, async () => {
-      await acts.ask(away!.taskIds, true);
+      const { undo } = await acts.ask(away!.taskIds, true);
       setAway(null);
-      return { words: say.asked([...ownersOf(asked), ...away!.names]) };
+      return { words: say.asked([...ownersOf(asked), ...away!.names]), undo };
     });
 
   const yours = tasks.filter((t) => t.needsDay && mine(t));
@@ -37,7 +37,8 @@ export function useAsk({ matter, acts, visit, say, today, me }: { matter: LateMa
     /** The reader's own late work, which they say a day for themselves. */
     yours,
     names: ownersOf(toAsk),
-    said: did ? did.words : allAsked ? say.asked(ownersOf(asked)) : null,
+    /** What was said of asking, with the way back where it was done on this visit. */
+    said: did ?? (allAsked ? { words: say.asked(ownersOf(asked)), undo: visit.back(matter.key) } : null),
     /** Who has no account here to be asked through. */
     unreached,
     busy,
