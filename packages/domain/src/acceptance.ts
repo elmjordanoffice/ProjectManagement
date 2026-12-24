@@ -73,7 +73,16 @@ export interface AcceptanceView {
   frozen: boolean;
   /** Whether its review rule says silence counts as accepted, citing a confirmed clause. */
   silenceCounts: boolean;
+  /** Which delivery this is: 1, and one more each time the work was delivered again. */
+  round: number;
+  /** Whether the delivery this one replaced is kept, to be put back. One that a delivered release gave keeps none. */
+  replacesKept: boolean;
+  /** Whether the client gave the answer in Almodeer themselves. */
+  answeredInApp: boolean;
 }
+
+/** What was recorded last and may be taken back: a delivery made again, or an answer a manager recorded for the client. */
+export type TakenBack = 'delivery' | 'answer';
 
 export interface AcceptanceActions {
   /** Ask the client to answer in Almodeer. Project manager only. */
@@ -84,13 +93,21 @@ export interface AcceptanceActions {
   deliverAgain: boolean;
   /** Count a silent client as having accepted. Project manager only, from the day after the review ended. */
   countAsAccepted: boolean;
-  /** Remove a delivery recorded in error. Project manager only. */
+  /**
+   * Take back what was recorded last, where it was a mistake: a delivery made again, while nobody has answered it or was asked about
+   * it, so the one before it stands as it stood; or an answer a manager recorded. What the client answered in Almodeer stays.
+   */
+  takeBack: TakenBack | null;
+  /**
+   * Remove a delivery recorded in error, whole: the first one, with no answer. Project manager only. What the client said of it, in
+   * any round, doesn't go by one press.
+   */
   remove: boolean;
 }
 
 /** What the person may do next with a delivery, by their role and the date. */
 export function acceptanceActions(a: AcceptanceView, today: string, who: { manages: boolean; isProjectManager: boolean }): AcceptanceActions {
-  const none: AcceptanceActions = { share: false, record: false, deliverAgain: false, countAsAccepted: false, remove: false };
+  const none: AcceptanceActions = { share: false, record: false, deliverAgain: false, countAsAccepted: false, takeBack: null, remove: false };
   if (!who.manages || a.frozen) return none;
   const delivered = a.status === 'delivered';
   return {
@@ -98,7 +115,8 @@ export function acceptanceActions(a: AcceptanceView, today: string, who: { manag
     record: delivered,
     deliverAgain: a.status === 'defects',
     countAsAccepted: who.isProjectManager && a.silenceCounts && reviewState(a, today) === 'ended',
-    remove: who.isProjectManager && (delivered || a.status === 'defects'),
+    takeBack: delivered && a.replacesKept && !a.shared ? 'delivery' : a.status === 'defects' && !a.answeredInApp ? 'answer' : null,
+    remove: who.isProjectManager && delivered && a.round === 1,
   };
 }
 
