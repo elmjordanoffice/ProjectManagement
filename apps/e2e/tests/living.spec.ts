@@ -1040,7 +1040,7 @@ test('J3: a sent request reaches the client and those it was shared with, and no
   await signInAs(page, USERS.salma.email, '/plan/documents?view=sent');
   const row = page.locator('#main').getByRole('row').filter({ hasText: M2 });
   // Its number, what it asks for and when it went, in words that are heard too, not only drawn on its small cover.
-  await expect(row).toHaveAccessibleName(/^Payment request 1 SAR\s960,000 · .?Solution design accepted.? Payment request Sent 10 Mar$/);
+  await expect(row).toHaveAccessibleName(/^Payment request 1 SAR\s960,000 · .?Solution design accepted.? Payment request Sent 10\sMar$/);
   await (await requestIn(page, M2)).click();
   await expect(page.getByText('Paid today').filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('The full text is in the copy Layla Haddad sent you.').first()).toBeVisible();
