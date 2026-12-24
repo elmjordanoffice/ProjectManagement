@@ -7,7 +7,6 @@ import { onChangeEnded } from './heard';
 import { forgetDrafts, takeDrafts } from '../task/drafts';
 import { forgetKept } from './kept';
 import { kv } from './kv';
-import { local } from './local';
 import { cacheOwner, setCacheOwner, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
 import { rereadAfterConflict, rereadMatters } from './reread';
@@ -170,6 +169,8 @@ const leaveNow = () => leaving.forEach((leave) => leave());
 watchOwner(() => {
   if (holder === null || mayKeep()) return;
   forgetHere();
+  // What this tab still wrote under their name while the other one was forgetting it.
+  forgetKept(cacheOwner() ?? undefined);
   leaveNow();
 });
 
@@ -178,9 +179,8 @@ export async function clearLocalData(): Promise<boolean> {
   // First, so that no tab writes the copy again from here on.
   setCacheOwner(null);
   const held = forgetHere();
-  // Filters, saved views and recent palette items say what the person looked at, and so does Today's scope.
+  // The project they were in, the views they saved, the letters they were writing: everything here that was theirs.
   forgetKept();
-  local.forget('todayScope:');
   if (persister) await persister.removeClient();
   // Only now: whoever leaves loads the app anew, which would cut short what is still being taken away.
   if (held) leaveNow();
@@ -215,6 +215,8 @@ export async function keepFor(userId: string): Promise<void> {
     answersOrg = null;
     if (persister) await persister.removeClient();
   }
+  // Whoever was signed in here before and never signed out, and what an earlier version kept without a name.
+  forgetKept(userId);
   holder = userId;
   setCacheOwner(userId);
   takeDrafts(userId);

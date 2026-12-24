@@ -6,7 +6,8 @@ import { heldProjects } from '@almodeer/domain/today';
 import type { AppRouterOutputs as Outputs } from '@almodeer/server/router';
 import { allowVibration } from '../kit/vibrate';
 import { signOutOnServer } from '../lib/auth';
-import { local } from '../lib/local';
+import { lastProject, lastScope, theirOrg } from '../lib/choice';
+import { kept } from '../lib/kept';
 import { actIn, clearLocalData } from '../lib/query';
 import { setRequestOrg, useTRPC } from '../lib/trpc';
 import { justSignedIn } from '../lib/wayIn';
@@ -78,7 +79,8 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   // The choice is held in state as well as on the device, so choosing re-renders at once. A
   // refetched account that has not changed keeps the same object, so nothing derived from it
   // alone would ever see a new choice.
-  const [chosenOrg, setChosenOrg] = useState(() => draftAt<string>(HERE.org) ?? local.get('org'));
+  const userId = me.user.id;
+  const [chosenOrg, setChosenOrg] = useState(() => draftAt<string>(HERE.org) ?? kept.get(theirOrg(userId)));
   const org = useMemo(() => pickOrg(me, chosenOrg), [me, chosenOrg]);
   // Pages open only once this tab's requests act in the organisation and the answers it holds are
   // that organisation's (actIn). Choosing one does both at once. Opening the app, even with answers
@@ -90,13 +92,16 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
     actIn(org.id);
     setActingFor(org.id);
   }, [actingFor, org.id]);
-  const chooseOrg = useCallback((id: string) => {
-    local.set('org', id);
-    // Forgets the old organisation's answers before anything is asked in the new one.
-    actIn(id);
-    setActingFor(id);
-    setChosenOrg(id);
-  }, []);
+  const chooseOrg = useCallback(
+    (id: string) => {
+      kept.set(theirOrg(userId), id);
+      // Forgets the old organisation's answers before anything is asked in the new one.
+      actIn(id);
+      setActingFor(id);
+      setChosenOrg(id);
+    },
+    [userId],
+  );
 
   useEffect(() => writeDraft(HERE.org, org.id), [org.id]);
   useEffect(() => allowVibration(me.user.vibration), [me.user.vibration]);
@@ -131,9 +136,6 @@ export function SessionProvider({ me, children }: { me: Me; children: ReactNode 
   );
 }
 
-/** Where Today's scope is kept on this device for an organisation, beside the project open (`project:{org}`); forgotten with the device's copy. */
-const todayScopeKey = (orgId: string) => `todayScope:${orgId}`;
-
 /** Where the tab's own organisation, and what it has open in each, stand beside its drafts (`task/drafts.ts`). */
 const HERE = { org: 'tab org', choices: 'tab choices' };
 
@@ -144,19 +146,19 @@ interface Choice {
 }
 
 /** What the person last chose there on this device, in whichever tab. */
-const lastChosen = (orgId: string): Choice => ({ project: local.get(`project:${orgId}`), scope: local.get(todayScopeKey(orgId)) === 'project' ? 'project' : 'all' });
+const lastChosen = (userId: string, orgId: string): Choice => ({ project: kept.get(lastProject(userId, orgId)), scope: kept.get(lastScope(userId, orgId)) === 'project' ? 'project' : 'all' });
 
 /**
  * This tab's own choices, by organisation. It opens on what was chosen last on this device and keeps to that: what is chosen in
  * another tab is for the tabs opened after it, since a form that stands open here saves into the project this tab is on. When
  * the app loads itself again for a new version, the tab finds its own choices beside its drafts.
  */
-function useChoice(orgId: string): [Choice, (change: Partial<Choice>) => void] {
-  const [chosen, setChosen] = useState<Record<string, Choice>>(() => draftAt(HERE.choices) ?? { [orgId]: lastChosen(orgId) });
+function useChoice(userId: string, orgId: string): [Choice, (change: Partial<Choice>) => void] {
+  const [chosen, setChosen] = useState<Record<string, Choice>>(() => draftAt(HERE.choices) ?? { [orgId]: lastChosen(userId, orgId) });
   useEffect(() => writeDraft(HERE.choices, chosen), [chosen]);
-  const here = chosen[orgId] ?? lastChosen(orgId);
+  const here = chosen[orgId] ?? lastChosen(userId, orgId);
   if (!chosen[orgId]) setChosen({ ...chosen, [orgId]: here });
-  const choose = useCallback((change: Partial<Choice>) => setChosen((all) => ({ ...all, [orgId]: { ...(all[orgId] ?? lastChosen(orgId)), ...change } })), [orgId]);
+  const choose = useCallback((change: Partial<Choice>) => setChosen((all) => ({ ...all, [orgId]: { ...(all[orgId] ?? lastChosen(userId, orgId)), ...change } })), [userId, orgId]);
   return [here, choose];
 }
 
@@ -164,7 +166,7 @@ function useChoice(orgId: string): [Choice, (change: Partial<Choice>) => void] {
 function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisation; chooseOrg: (id: string) => void; children: ReactNode }) {
   const trpc = useTRPC();
   const router = useRouter();
-  const [chosen, choose] = useChoice(org.id);
+  const [chosen, choose] = useChoice(me.user.id, org.id);
   const projectsQuery = useQuery(trpc.projects.list.queryOptions());
   const projects = useMemo(() => projectsQuery.data ?? [], [projectsQuery.data]);
   const { refetch } = projectsQuery;
@@ -180,10 +182,10 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
   const todayScope = chosen.scope;
   const keepScope = useCallback(
     (scope: TodayScope) => {
-      local.set(todayScopeKey(org.id), scope);
+      kept.set(lastScope(me.user.id, org.id), scope);
       choose({ scope });
     },
-    [org.id, choose],
+    [me.user.id, org.id, choose],
   );
   const facts = useMemo<TodayFacts>(() => ({ offered: held.offered, scope: todayScope, sponsorOnly: held.sponsorOnly }), [held, todayScope]);
 
@@ -198,14 +200,14 @@ function OrgSession({ me, org, chooseOrg, children }: { me: Me; org: Organisatio
 
   const setProject = useCallback(
     (id: string, opts?: { stay?: boolean }) => {
-      local.set(`project:${org.id}`, id);
+      kept.set(lastProject(me.user.id, org.id), id);
       choose({ project: id });
       if (opts?.stay) return;
       // A project chosen opens on its Today, in the role held there, and Today is scoped to it; the organisation's leaders land on the portfolio only on signing in.
       keepScope('project');
       router.replace(landingFor(projects.find((p) => p.id === id)?.myRole ?? null, null, { ...facts, scope: 'project' }, id));
     },
-    [org.id, router, projects, choose, keepScope, facts],
+    [me.user.id, org.id, router, projects, choose, keepScope, facts],
   );
 
   const chooseAllProjects = useCallback(() => {

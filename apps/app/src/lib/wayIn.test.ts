@@ -3,7 +3,7 @@ import { local } from './local';
 import { justSignedIn, lastWayIn, signingIn } from './wayIn';
 
 describe('the way in used last on this device', () => {
-  beforeEach(() => local.forget(''));
+  beforeEach(() => local.set('lastWayIn', null));
 
   it('is the one that worked, from the moment it did', () => {
     signingIn('microsoft');

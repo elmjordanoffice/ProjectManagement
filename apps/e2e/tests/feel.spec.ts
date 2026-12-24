@@ -19,8 +19,9 @@ const keptCopy = (page: Page) =>
       }),
   );
 
-/** What this device keeps for whoever used it: nothing but how the app looks may stay. */
-const leftOver = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => !/^almodeer\.(locale|appearance|justSignedIn|sidebar|deputyPanel|org|project:.*)$/.test(key)));
+/** What this device still keeps of whoever used it: nothing may be left but the few names that say nothing of anybody (`STAYS` in lib/local.ts). */
+const leftOver = (page: Page) => page.evaluate((stays) => Object.keys(localStorage).filter((key) => !stays.includes(key.replace(/^almodeer\./, ''))), STAYS);
+const STAYS = ['locale', 'appearance', 'sidebar', 'deputyPanel', 'letters', 'lastWayIn', 'justSignedIn', 'signOutOwed'];
 
 /** Today is there: its largest words are what needs the reader, so its name is the tab's. */
 async function onToday(page: Page) {
@@ -44,6 +45,12 @@ test.describe('signing out', () => {
     await other.goto('/plan/schedule');
     await expect(other).toHaveTitle(/^Schedule/);
     await expect.poll(() => keptCopy(other), { timeout: 15_000 }).toContain('Qamar patient portal');
+    // A letter to the client that is being written, as every version of the app has kept one.
+    await other.evaluate((project) => {
+      const person = localStorage.getItem('almodeer.cacheOwner');
+      localStorage.setItem(`almodeer.kept.${person}.${project}.letter.questions`, JSON.stringify({ about: 'q1', to: 'salma', subject: 'Questions', words: 'Dear Salma', sentOn: null }));
+      localStorage.setItem(`almodeer.letter.${project}.questions`, JSON.stringify({ words: 'Dear Salma' }));
+    }, DEMO.project);
 
     await signOut(page);
     await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
@@ -302,7 +309,7 @@ const DAY = 13;
 /** The Schedule with its weeks in sight, and the last phase's bars in it. */
 async function openWeeks(page: Page, locale: 'en' | 'ar' = 'en') {
   await signInAs(page, USERS.layla.email, '/plan/schedule');
-  await page.evaluate(() => localStorage.setItem('almodeer.scheduleZoom', 'weeks'));
+  await page.evaluate(() => localStorage.setItem(`almodeer.kept.${localStorage.getItem('almodeer.cacheOwner')}.none.scheduleZoom`, 'weeks'));
   await setLanguage(page.request, locale);
   await page.reload();
   const grip = row(page, HYPERCARE).locator('[data-grip^="bar:"]');
