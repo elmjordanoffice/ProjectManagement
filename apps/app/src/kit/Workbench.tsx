@@ -78,11 +78,7 @@ export function BenchLine({ name, back, beside, views, end }: Pick<WorkbenchProp
       )}
       {/* Its words begin inside their own targets. */}
       {views ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
-<<<<<<< HEAD
-      {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', flexShrink: loose ? 1 : 0, alignItems: 'center', gap: 6 }}>{end}</View> : null}
-=======
       {end ? <View style={{ marginStart: phone ? 0 : 'auto', maxWidth: '100%', flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: 6 }}>{end}</View> : null}
->>>>>>> newlook-join
     </View>
   );
 }
