@@ -1,5 +1,5 @@
 /** Reading and writing the plan's dates, lengths and links the way people type them. */
-import { formatDate, formatPercent, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages, type Plural } from '@almodeer/i18n';
+import { formatDate, formatPercent, FSI, interpolate, intlTag, joinList, PDI, pluralise, shortMonths, type Locale, type Messages } from '@almodeer/i18n';
 import { parsePredecessors, type Calendar, type PredecessorParse } from '@almodeer/schedule';
 import { westernDigits } from '../lib/dates';
 import type { PlanLink } from './data';
@@ -82,14 +82,6 @@ export function weekStart(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** "10 Jan", or "10 Jan 2028" outside this year: a date that fits a narrow column. */
-export function dayCompact(locale: Locale, iso: string, today: string): string {
-  // The year is left out when it is this year, and written in full otherwise: "10 يناير 27" reads
-  // as a day number in Arabic (UX-70).
-  const year = iso.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric';
-  return shortMonths(locale, new Intl.DateTimeFormat(intlTag(locale), { day: 'numeric', month: 'short', year, timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`)));
-}
-
 /**
  * "10 Mar, 14:05": a comment or a change dated on the project's own day, with its time on the person's own
  * clock, so a project whose day is set apart from the calendar dates its changes as its other days.
@@ -149,13 +141,4 @@ export function taskNames(locale: Locale, list: string[], kind: 'and' | 'or' = '
   return joinList(locale, list.map((name) => taskName(locale, name)), kind);
 }
 
-/**
- * "1 of them at risk", counted out of a total. Out of exactly two, Arabic says "of the two" (منهما),
- * not "of them" (منها), so the wording for two is chosen then (UX-70).
- */
-export function countOf(locale: Locale, words: { of: Plural; ofTwo: Plural }, count: number, total: number): string {
-  return pluralise(locale, total === 2 ? words.ofTwo : words.of, count);
-}
-
 export { interpolate };
-

@@ -1,0 +1,198 @@
+import type { ComponentRef, ReactNode, Ref } from 'react';
+import type { ScrollView } from 'react-native';
+import type { TileSize, TileTone } from '@almodeer/tokens';
+import type { Day, Did, Person, Press, Span, Way } from '../hand';
+
+/** The parts of a page of tiles (docs/design-system.md section 15). Every word comes from the page, already in the reader's language. */
+
+/** `TilePage`: the pale ground, the line at its head and the tiles, which arrange themselves by the width they get. */
+export interface TilePageProps {
+  /** `PageHead`. */
+  head: ReactNode;
+  /** `Tile`s and `GroupHeading`s, in the order they are read. */
+  children: ReactNode;
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+}
+
+/** `PageHead`: the line at a page's head. */
+export interface PageHeadProps {
+  /** The day in a round, on Today alone. */
+  on?: Day;
+  /** The one thing the page says: "4 things need you". */
+  title: string;
+  /** Quieter, under it: the greeting and the date, or what a forecast rests on. */
+  line?: string;
+  /** The way back, before the title. */
+  back?: ReactNode;
+  /** The question field. It opens Deputy; on a phone Deputy's own button stands beside the tab bar, so it isn't there. */
+  onAsk?: () => void;
+  /** In its place, on a page with small tools of its own. */
+  end?: ReactNode;
+}
+
+/** `Tile`: one name, one number or one sentence, one drawing. */
+export interface TileProps {
+  /** What it is about. The lead tile has none: its line is its heading. */
+  name?: string;
+  /** One quieter line under the name. */
+  under?: string;
+  /** Whose tile it is. */
+  who?: Person;
+  /** The page behind it: a round arrow at its corner. Its words are heard, and shown under a pointer: "Open the forecast". */
+  open?: Way;
+  tone?: TileTone;
+  size?: TileSize;
+  children?: ReactNode;
+}
+
+/** `Figure`: a large light number in digits, or a sum. */
+export interface FigureProps {
+  /** Written out in the reader's language: "99", "3,908,654". */
+  value: string;
+  /** The currency, small before a sum. */
+  unit?: string;
+  size?: 'lead' | 'tile' | 'sum';
+}
+
+/** `FigureLine`: a tile's number with what it counts beside it. */
+export interface FigureLineProps {
+  value: string;
+  words: string;
+  /** Crimson is only for what is late or over. */
+  tone?: 'ink' | 'late' | 'risk';
+  /** Quieter, under them: "at the pace so far". */
+  note?: string;
+}
+
+/** `LeadLine`: the lead tile's figure and the sentence it begins. Without a figure the sentence stands alone. */
+export interface LeadLineProps {
+  figure?: string;
+  words: string;
+}
+
+/** `LateRows`: the one or two late things a lead tile is about. */
+export interface LateRow {
+  id: string;
+  who: Person;
+  /** The thing's own name, as it was typed. */
+  name: string;
+  days: number;
+  /** "24 days late". */
+  late: string;
+  open?: Press;
+}
+
+/** `LeadFoot`: a lead tile's action, and who waits behind it. */
+export interface LeadFootProps {
+  /** A `Go` with its `arrow`, and a `Second`. */
+  children: ReactNode;
+  /** One line of faces with the sentence that says who they are. */
+  behind?: { people: readonly Person[]; more?: number; words: string };
+}
+
+/** `TileActs`: a tile's own actions at its foot: a `Second`, and a `Third` to put it off. */
+export interface TileActsProps {
+  children: ReactNode;
+}
+
+/** `Third`: the quietest one, its words alone. It stands beside a `Second`, never by itself. */
+export type ThirdProps = Press & {
+  children: string;
+  said?: string;
+};
+
+/** `CardStack`: several of the same thing, the front one answered in place. */
+export interface StackCard {
+  id: string;
+  words: string;
+  /** What stands at the other end of its line while it waits: "15 or 22 June". */
+  beside?: string;
+  /** On the front card, under its words: "Needed by 15 March, in 5 days". */
+  note?: string;
+  answers: readonly { id: string; words: string }[];
+}
+export interface CardStackProps {
+  cards: readonly StackCard[];
+  onAnswer: (card: string, answer: string) => void;
+  /** What the last answer did, with the way back. */
+  did?: Did | null;
+  /** What stands there once every card has been answered. */
+  none: string;
+}
+
+/** `AnswerPills`: a question's answers, two to a row. A press answers. */
+export interface AnswerPillsProps {
+  answers: readonly { id: string; words: string }[];
+  onAnswer: (id: string) => void;
+  /** All on one line where the tile has room: four short words. */
+  inLine?: boolean;
+  landing?: string;
+}
+
+/** What a stone, or a part of a bar, says of what it stands for. */
+export type PartState = 'done' | 'late' | 'risk' | 'due';
+
+/** `CountStones`: a stone for each thing, by how it stands, and a key. */
+export interface CountStonesProps {
+  /** In the order they are drawn. `words` puts the state in the key: "4 done". What is still to come needs none. */
+  parts: readonly { is: PartState; count: number; words?: string }[];
+  /** The whole of it in one sentence. */
+  said: string;
+  /** What stands there while there is nothing to count. */
+  none: string;
+}
+
+/** `SumBar`: one sum in its parts, the unused part hatched. */
+export interface SumBarProps {
+  parts: readonly { id: string; share: number; is: 'done' | 'late' | 'unused' }[];
+  said: string;
+  /** Under its two ends. */
+  start?: ReactNode;
+  end?: ReactNode;
+}
+
+/** `TrackBars`: how much of each there is, on a track of the whole. */
+export interface TrackBarsProps {
+  rows: readonly { id: string; name: string; /** "288,000 of 480,000". */ amount: string; /** Of the whole, 1 being all of it. */ share: number; is?: 'done' | 'late' | 'risk' }[];
+  none: string;
+}
+
+/** `PinGrid`: days on a grid of months, the late ones hatched. It takes the tile's foot, from edge to edge. */
+export interface PinGridProps {
+  today: Day;
+  /** "31 Aug, contract". One late pin at the most. */
+  pins: readonly { id: string; on: Day; words: string; late?: boolean }[];
+  /** From the day that was promised to the day it lands. */
+  late?: Span | null;
+  said: string;
+}
+
+/** `MoveBars`: tasks where they stood, and where they go. The first ones are the ones that hold the rest. */
+export interface MoveBarsProps {
+  today: Day;
+  rows: readonly { id: string; was: Span; now: Span; holds?: boolean }[];
+  said: string;
+}
+
+/** `DayCards`: what comes next, a card a day, three to a row. */
+export interface DayCardsProps {
+  cards: readonly { id: string; on: Day; /** `risk` waits for a decision, `time` is a day that comes. */ tone: 'risk' | 'time' | 'late' | 'agreed'; name: string; note: string; open?: Press }[];
+  /** What stands there while no day comes. */
+  none: string;
+}
+
+/** `ChosenChip`: what was chosen, or accepted, in green with a tick. */
+export interface ChosenChipProps {
+  children: string;
+}
+
+/** `CountList`: undated work, each kind with its number and the way in. */
+export interface CountListProps {
+  rows: readonly { id: string; count: number; words: string; open: Press }[];
+  none: string;
+}
+
+/** `FootLinks`: the quiet ways on at a page's foot. */
+export interface FootLinksProps {
+  ways: readonly Way[];
+}

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, projectButton, searchField, signInAs, trpc } from './helpers';
+import { DEMO, USERS, heading, projectButton, searchField, signInAs, trpc, expectPage } from './helpers';
 
 /**
  * Project settings and the person's own Settings (UX-59). Project settings opens from the project's
@@ -42,7 +42,7 @@ async function newTeamMember(browser: Browser, page: Page, email: string) {
 
 test('the project manager opens Project settings from the project’s name, changes the name, and every page shows it', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   const calendar = await calendarOf(page.request);
   try {
     await page.getByRole('button', { name: /^Qamar patient portal/ }).click();
@@ -104,7 +104,7 @@ test('the project manager opens Project settings from the project’s name, chan
 
 test('search finds Project settings and Settings, the one way to language and appearance there', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
+  await expectPage(page, 'Today');
   await page.keyboard.press('Control+k');
   await searchField(page).fill('settings');
   await expect(page.getByRole('option', { name: /^Project settings/ })).toBeVisible();

@@ -112,7 +112,7 @@ describe('the SVG the exports embed', () => {
     const lines = lineBarsSvg(layoutLineBars({ lines: [{ id: 'a', plannedMinor: 10n, spentMinor: 12n, earnedMinor: 5n }], width: 200, thickness: 12 }), [{ name: 'Design', value: '12 of 10', over: 'Over' }], 'Lines', 'rtl');
     expect(lines).toContain('direction="rtl"');
     expect(lines).toContain('12 of 10 · Over');
-    expect(lines).toContain('#D92D3A');
+    expect(lines).toContain('#DB1F45');
     const line = dateLineSvg(layoutDateLine({ marks: [{ id: 'a', on: '2027-03-01', filled: false, late: true }], today: '2027-03-10', width: 300 }), { today: 'Today', late: 'Late', ticks: ['Mar'], title: 't' }, 'ltr');
     expect(line).toContain('>Late<');
     expect(partsBarSvg(layoutPartsBar({ parts: [{ key: 'x', count: 2, role: 'ink' }], width: 100, thickness: 12 }), { x: 'Signed 2' }, 'p', 'ltr')).toContain('>Signed 2<');

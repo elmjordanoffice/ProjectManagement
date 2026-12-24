@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { expectAccessible, presetLook, projectButton, searchField, signInAs, trpc, trpcRefusal, USERS } from './helpers';
+import { expectAccessible, mainNav, presetLook, projectButton, searchField, signInAs, trpc, trpcRefusal, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { ensureKnowledge } from './knowledge-fixture';
 import { qamarLabId } from './qamar-lab';
@@ -59,7 +59,10 @@ test('H8: Hana archives QLR: every space says so, offers no main action, and Sal
   await page.goto('/plan/documents');
   await expect(page.getByRole('button', { name: 'Add a file' })).toHaveCount(0);
   await page.goto('/today');
-  await expect(page.getByText('This project was archived on 10 March 2027. Nothing here needs you.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Archived on 10 March', exact: true })).toBeVisible();
+  // Nothing here needs anyone, so nothing is counted and nothing is asked.
+  await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Read the archive' })).toBeVisible();
   await expectAccessible(page);
   const salma = await (await browser.newContext()).newPage();
   await signInAs(salma, USERS.salma.email, null);
@@ -76,7 +79,7 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
   }
   // Gate item 9: Yousef's search for "released", with "All my projects", finds the user guide under QLR, marked Archived.
   const yousef = await open(browser, 'yousef', '/today');
-  await expect(yousef.getByText('This project was archived on 10 March 2027. Nothing here needs you.')).toBeVisible();
+  await expect(yousef.getByRole('heading', { level: 1, name: 'Archived on 10 March', exact: true })).toBeVisible();
   await yousef.keyboard.press('Control+k');
   const field = searchField(yousef);
   await expect(field).toBeVisible();

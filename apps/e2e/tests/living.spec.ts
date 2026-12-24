@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { ar, en, formatDate, interpolate, isolate, type Messages } from '@almodeer/i18n';
+import { ar, en, formatDate, isolate, taskPanelWords, type Messages } from '@almodeer/i18n';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import {
   CHANGE_QUOTE,
@@ -11,8 +11,8 @@ import {
   confirmFacts,
   drawn,
   ensureReading,
-  expectPage,
   expectAccessible,
+  expectPage,
   heading,
   outgoingList,
   planTasks,
@@ -20,15 +20,15 @@ import {
   presetLook,
   setIssue,
   setLanguage,
-  showMore,
-  waitingForDecision,
   settleDocuments,
   signInAs,
+  spareOnToday,
   trpc,
   trpcRefusal,
   trpcStatus,
   zipEntry,
 } from './helpers';
+import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
 /**
  * Phase 3a, the contract's dates and money (docs/living-plans.md, journeys J1 to J3 in section 15).
@@ -69,6 +69,8 @@ const CHANGE_RULE = 'Assess a requested change';
 const SDD = 'Write the solution design document';
 const M2 = 'Solution design accepted';
 const KICKOFF = 'Project kick-off';
+/** The phase that holds it, all of it done. */
+const STARTED = 'Start-up';
 const CLIENT = 'Qamar Health Cluster';
 /** The words of clause 8.2 the payment request quotes; readers other than the managers never see them. */
 const SHARE_QUOTE = '20% on acceptance of the solution design document';
@@ -131,35 +133,46 @@ async function inEveryLook(browser: Browser, who: keyof typeof USERS, path: stri
   }
 }
 
-/** Opens a task's sheet from the Schedule. */
+/** Opens a task from the Schedule. */
 async function openTask(page: Page, name: string) {
   await page.goto('/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
-  await page.getByRole('button', { name: `Open: ${name}`, exact: true }).click();
-  const panel = page.getByRole('dialog', { name });
-  await expect(panel.getByRole('radiogroup', { name: 'Status' })).toBeVisible();
-  return panel;
+  if (name === KICKOFF) await openPhase(page, STARTED);
+  return pressTask(page, name);
 }
 
-/** Opens a milestone's sheet, with its delivery and acceptance. */
+/** The way of a milestone to its acceptance, a line for each step. */
+const way = (panel: Locator, step: 'Delivered' | 'In review' | 'Accepted' | 'Invoiced') => panel.getByRole('list', { name: 'The way to its acceptance' }).getByRole('listitem').filter({ hasText: new RegExp(`^${step}`) });
+
+/**
+ * A press on a button whose form lacks something. It says beside it what that is, before it is pressed too, and stays in reach
+ * of the keyboard; the press saves nothing and puts the keyboard where the missing thing is given. Playwright holds back from
+ * what says it is not ready, and a person does not, so the press is made as it stands.
+ */
+async function pressTooSoon(button: Locator, why: string, missing: Locator) {
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAccessibleDescription(why);
+  await button.click({ force: true });
+  await expect(missing).toBeFocused();
+  await expect(button).toBeVisible();
+}
+
+/** Opens a milestone, with its delivery and acceptance. */
 async function openMilestone(page: Page, name: string) {
   const panel = await openTask(page, name);
-  await expect(panel.getByText('Delivery and acceptance')).toBeVisible();
+  await expect(way(panel, 'Delivered')).toBeVisible();
   return panel;
 }
 
-/** Opens a milestone's sheet from the Schedule in the language of the look. */
+/** Opens a milestone from the Schedule in the language of the look, and gives the panel with its words. */
 async function openMilestoneIn(page: Page, m: Messages, name: string) {
-  await page.getByRole('button', { name: `${m.plan.open}: ${name}`, exact: true }).first().click();
-  const panel = page.getByRole('dialog', { name });
-  await expect(panel.getByText(m.acceptance.title)).toBeVisible();
-  return panel;
-}
-
-async function markTaskDone(panel: Locator) {
-  const status = panel.getByRole('radiogroup', { name: 'Status' });
-  await status.getByRole('radio', { name: 'Done' }).click();
-  await expect(status.getByRole('radio', { name: 'Done', checked: true })).toBeVisible();
+  const w = taskPanelWords(m === ar ? 'ar' : 'en', '2027-03-10');
+  if (name === KICKOFF) await openPhase(page, STARTED);
+  await page.getByRole('button', { name: new RegExp(`^${name}\\. `) }).click();
+  const panel = page.getByRole('dialog');
+  await expect(panel).toHaveCount(1);
+  await expect(panel.getByRole('list', { name: w.path.label })).toBeVisible();
+  return { panel, w };
 }
 
 /** A promise that no date is set for yet: its own row on Contract, and with it the panel that says what would date it. */
@@ -302,8 +315,8 @@ async function closePanels(page: Page) {
 test('J1: the project manager confirms About the contract and every date the contract sets', async ({ page }) => {
   test.setTimeout(480_000);
   await signInAs(page, USERS.layla.email, '/today');
-  // With the reading reviewed and the plans approved, the contract's dates wait for a decision. The
-  // next step still leads with Layla's overdue contract milestone (UX-10), so the way in is the row.
+  // With the reading reviewed and the plans approved, the contract's dates wait to be set. Today leads with the late work, so
+  // the way in is among what has no date of its own.
   // What the contract gives for the first payment request is held back for a moment.
   let arrive = () => {};
   const held = new Promise<void>((resolve) => (arrive = resolve));
@@ -311,7 +324,7 @@ test('J1: the project manager confirms About the contract and every date the con
     await held;
     await route.continue();
   });
-  await (await waitingForDecision(page, (list) => list.getByText(/^\d+ dates? to set$/))).click();
+  await spareOnToday(page, /^\d+ contract dates? to set$/).click();
   await expect(page).toHaveURL(/\/plan\/contract\?view=dates/);
   await expectPage(page, 'Contract');
 
@@ -510,11 +523,10 @@ test('J1: the project manager confirms About the contract and every date the con
   await expect(await release()).toContainText('15 Jun');
   await expect(await release()).not.toContainText('22 Jun');
 
-  // Overview lists what comes up next, worked out by the server, under "Show more".
+  // Today lists what comes up next, worked out by the server.
   await page.goto('/today');
-  await showMore(page);
-  const coming = page.getByRole('list', { name: 'Coming up' });
-  await expect(coming.getByRole('listitem').filter({ hasText: REPORT })).toContainText('Thursday, 11 March 2027');
+  await expect(page.getByRole('heading', { name: 'Coming up', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toContainText('11 Mar');
 });
 
 test('J1 in Arabic: the contract’s dates read right to left, under the same groups', async ({ page }) => {
@@ -530,8 +542,8 @@ test('J1 in Arabic: the contract’s dates read right to left, under the same gr
   await report.getByRole('button').first().click();
   await expect(page.getByRole('dialog', { name: REPORT, exact: true })).toContainText('الخميس، 11 مارس 2027');
   await page.goto('/today');
-  await showMore(page, { more: 'عرض المزيد', less: 'عرض أقل' });
-  await expect(page.getByRole('list', { name: 'المواعيد القادمة' }).getByRole('listitem').filter({ hasText: REPORT })).toContainText('الخميس، 11 مارس 2027');
+  await expect(page.getByRole('heading', { name: 'المواعيد القادمة', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('listitem').filter({ hasText: REPORT })).toContainText('11 مارس');
   await backToEnglish(page);
 });
 
@@ -563,25 +575,32 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   test.setTimeout(480_000);
   // The design document is written.
   await signInAs(page, USERS.layla.email, null);
-  await markTaskDone(await openTask(page, SDD));
+  await setState(page, await openTask(page, SDD), 'Done');
 
   // Its delivery is recorded on the milestone; code computes when the review ends.
   let panel = await openMilestone(page, M2);
   await panel.getByRole('button', { name: 'Record the delivery' }).click();
-  await panel.getByRole('textbox', { name: 'Delivered on' }).fill('2027-03-10');
-  await expect(panel.getByRole('radio', { name: /^Review each deliverable/, checked: true })).toBeVisible();
-  // Every payment term is listed with its quote, and nothing is picked for the manager.
-  const instalments = panel.getByRole('radiogroup', { name: 'The instalment it releases' });
+  const form = panelOf(page, 'When was it delivered?');
+  await form.getByRole('textbox', { name: 'The day' }).fill('2027-03-10');
+  await expect(form.getByRole('radio', { name: /^Review each deliverable/, checked: true })).toBeVisible();
+  // Every payment term is listed with its clause, and nothing is picked for the manager.
+  const instalments = form.getByRole('radiogroup', { name: 'The payment it releases' });
   await expect(instalments.getByRole('radio', { checked: true })).toHaveCount(0);
-  await instalments.getByRole('radio', { name: `Acceptance of the solution design document. Clause 8.2 · “${isolate(SHARE_QUOTE)}”`, exact: true }).click();
-  await panel.getByRole('button', { name: 'Record the delivery' }).click();
-  await expect(page.getByText('The delivery is recorded.')).toBeVisible();
-  await expect(panel.getByText('Review ends on Wednesday, 24 March 2027')).toBeVisible();
+  await instalments.getByRole('radio', { name: /^Acceptance of the solution design document\b.*Clause 8\.2$/ }).click();
+  await form.getByRole('button', { name: 'Save 10 March', exact: true }).click();
+  await expect(panel.getByText('The delivery is recorded.')).toBeVisible();
+  await expect(way(panel, 'Delivered')).toContainText(/Today, 10\sMarch/);
+  await expect(way(panel, 'In review')).toContainText(/Until 24\sMarch/);
+  // The contract's own words are one press away from each step that rests on them.
+  await way(panel, 'Invoiced').getByRole('button', { name: /Clause 8\.2/ }).click();
+  await expect(page.getByText(SHARE_QUOTE).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText(SHARE_QUOTE)).toHaveCount(0);
   // The review is still open, so there is nothing to count as accepted.
-  await expect(panel.getByRole('button', { name: 'Record it' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Count it as accepted' })).toHaveCount(0);
 
   // Delivered, it is late no longer: it waits for the client, and how late it was is counted to that day (E168).
-  await expect(panel).toContainText('Delivered on 10 March 2027, 3 days after its date, waiting for the client');
+  await expect(panel).toContainText(/Delivered on 10\sMar, 3\sdays after its date, waiting for the client/);
 
   // The review window joins the contract's calendar, with its reminder; the milestone's own date is not among those gone by and unmarked.
   await page.goto('/plan/contract?view=dates');
@@ -595,66 +614,62 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(review).toContainText('from 17 Mar 2027');
   await closePanels(page);
   // The line says of the milestone that it was delivered, and calls it late nowhere.
-  const line = page.locator('#main').getByRole('img', { name: /Solution design accepted/ }).first();
-  await expect(line).toHaveAccessibleName(/delivered/);
+  const slip = page.locator('#main').getByRole('img', { name: /Solution design accepted/ }).first();
+  await expect(slip).toHaveAccessibleName(/delivered/);
 
   // Until the project manager asks, the client sees nothing.
   await switchTo(page, 'salma', '/today');
-  await expect(heading(page, 'Today')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Waiting for your answer' })).toHaveCount(0);
+  await expectPage(page, 'Today');
+  await expect(page.getByRole('main').getByRole('group', { name: 'Your answer' })).toHaveCount(0);
+  await expect(page.getByRole('main')).not.toContainText(/Delivered|waits? for your answer/);
   expect(await trpc<unknown[]>(page.request, 'acceptance.waiting', { projectId: DEMO.project }, 'query')).toEqual([]);
   await switchTo(page, 'layla', null);
   panel = await openMilestone(page, M2);
-  await panel.getByRole('button', { name: `Ask ${CLIENT} to answer in Almodeer` }).click();
-  await expect(page.getByText('The client can answer in Almodeer now.')).toBeVisible();
-  await expect(panel.getByText(`${CLIENT}’s representatives were asked to answer in Almodeer.`)).toBeVisible();
+  await expect(panel.getByText(`${CLIENT} sees nothing in Almodeer until you ask.`)).toBeVisible();
+  await panel.getByRole('button', { name: `Ask ${CLIENT} to answer here` }).click();
+  await expect(panel.getByText(`${CLIENT} can answer here now`)).toBeVisible();
 
   // The vendor's representative is asked nothing.
   await switchTo(page, 'rami', null);
   expect(await trpc<unknown[]>(page.request, 'acceptance.waiting', { projectId: DEMO.project }, 'query')).toEqual([]);
 
   // The design waits for the client's answer, which the client gives once: the screens of that wait are
-  // checked for accessibility now, in each language and appearance. The project manager's block offers
-  // an answer received outside Almodeer and the removal of a delivery recorded in error; each is left
-  // with Cancel.
+  // checked for accessibility now, in each language and appearance. The project manager's panel offers
+  // an answer received outside Almodeer and the removal of a delivery recorded in error; each takes the
+  // panel's place, with a way back.
   await inEveryLook(browser, 'layla', '/plan/schedule', async (look, m) => {
-    const block = await openMilestoneIn(look, m, M2);
-    await expect(block.getByText(interpolate(m.acceptance.shared, { party: CLIENT }))).toBeVisible();
+    const { panel: block, w } = await openMilestoneIn(look, m, M2);
+    const back = block.getByRole('button', { name: w.back, exact: true });
+    await expect(block.getByText(asShown(w.fill(w.path.asked, { party: w.record(CLIENT) })))).toBeVisible();
     await expectAccessible(look);
-    await block.getByRole('button', { name: m.acceptance.recordAnswer, exact: true }).click();
-    await expect(block.getByRole('textbox', { name: m.acceptance.answerOn })).toBeVisible();
+    await block.getByRole('button', { name: w.path.record, exact: true }).click();
+    await block.getByRole('button', { name: w.path.form.kinds.accepted, exact: true }).click();
+    await expect(block.getByRole('textbox', { name: w.path.form.on })).toBeVisible();
     await expectAccessible(look);
-    await block.getByRole('button', { name: m.common.cancel, exact: true }).click();
-    await block.getByRole('button', { name: m.acceptance.remove, exact: true }).click();
-    const removing = look.getByRole('dialog', { name: interpolate(m.acceptance.removeTitle, { task: isolate(M2) }) });
-    await expect(removing.getByText(m.acceptance.removeBody)).toBeVisible();
-    // Only the confirmation on top is modal; the task panel under it stops claiming to be.
-    await expect(removing).toHaveAttribute('aria-modal', 'true');
-    await expect(look.locator('[aria-modal="true"]')).toHaveCount(1);
+    await back.click();
+    await block.getByRole('button', { name: w.schedule.more, exact: true }).click();
+    await look.getByRole('menuitem', { name: w.path.remove, exact: true }).click();
+    await expect(block.getByText(w.path.removeBody)).toBeVisible();
+    // The question stands in the one panel, so nothing else claims to be on top.
+    await expect(look.getByRole('dialog')).toHaveCount(1);
     await expectAccessible(look);
-    await removing.getByRole('button', { name: m.common.cancel, exact: true }).click();
-    await expect(removing).toBeHidden();
-    await expect(block).toHaveAttribute('aria-modal', 'true');
+    await back.click();
+    await expect(block.getByRole('list', { name: w.path.label })).toBeVisible();
   });
-  // The client's list, the Accept sheet, and the List defects sheet saying what it needs; each sheet is left with Cancel.
+  // The client's own page: the delivery with its two answers, each opened, and what listing its defects still needs. Nothing is sent.
   await inEveryLook(browser, 'salma', '/today', async (look, m) => {
-    const c = m.acceptance.client;
-    const list = look.getByRole('region', { name: c.title });
-    await expect(list.getByRole('listitem').filter({ hasText: M2 })).toBeVisible();
+    const words = m.partyDay.delivery;
+    const delivery = look.getByRole('main').getByRole('region', { name: M2, exact: true });
+    const answers = delivery.getByRole('group', { name: words.label });
+    await expect(answers).toBeVisible();
     await expectAccessible(look);
-    await list.getByRole('button', { name: interpolate(m.common.rowAction, { action: c.accept, label: M2 }) }).click();
-    const accept = look.getByRole('dialog', { name: interpolate(c.acceptTitle, { task: M2 }) });
-    await expect(accept.getByRole('textbox', { name: c.acceptNote })).toBeVisible();
+    await answers.getByRole('button', { name: new RegExp(`^${words.accept}`) }).click();
+    await expect(delivery.getByRole('textbox', { name: words.note })).toBeVisible();
     await expectAccessible(look);
-    await accept.getByRole('button', { name: m.common.cancel, exact: true }).click();
-    await expect(accept).toBeHidden();
-    await list.getByRole('button', { name: interpolate(m.common.rowAction, { action: c.listDefects, label: M2 }) }).click();
-    const defects = look.getByRole('dialog', { name: interpolate(c.defectsTitle, { task: M2 }) });
-    await defects.getByRole('button', { name: c.send }).click();
-    await expect(defects.getByRole('alert').filter({ hasText: c.defectsNeeded })).toBeVisible();
+    await answers.getByRole('button', { name: new RegExp(`^${words.defects}`) }).click();
+    await delivery.getByRole('button', { name: words.sendDefects }).click();
+    await expect(delivery.getByText(words.needWrong)).toBeVisible();
     await expectAccessible(look);
-    await defects.getByRole('button', { name: m.common.cancel, exact: true }).click();
-    await expect(defects).toBeHidden();
   });
 
   // Until it is answered, the client's own page says when it was delivered and by when to answer, and calls it late nowhere.
@@ -663,28 +678,27 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
 
   // The client representative accepts it, with today's date and their name.
   await page.goto('/today');
-  const waiting = page.getByRole('region', { name: 'Waiting for your answer' });
-  const item = waiting.getByRole('listitem').filter({ hasText: M2 });
-  await expect(item).toContainText('Delivered on Wednesday, 10 March 2027');
-  await expect(item).toContainText('Review ends on Wednesday, 24 March 2027');
-  await item.getByRole('button', { name: `Accept: ${M2}` }).click();
-  const accept = page.getByRole('dialog', { name: `Accept ${M2}` });
-  await accept.getByRole('textbox', { name: 'Note (optional)' }).fill('Thank you.');
-  await accept.getByRole('button', { name: 'Send your answer' }).click();
-  await expect(waiting.getByText('Thank you. Your answer is recorded, and the project team can see it.')).toBeVisible();
-  await expect(waiting.getByRole('listitem')).toHaveCount(0);
-  // The thanks show only to the person who answered, where they answered, so they are checked here, in English and light.
+  await expect(heading(page, /deliver(y waits|ies wait) for your answer$/)).toBeVisible();
+  const delivery = page.getByRole('main').getByRole('region', { name: M2, exact: true });
+  await expect(delivery).toContainText('Delivered on 10 March');
+  await expect(delivery).toContainText('Answer by 24 March');
+  await delivery.getByRole('group', { name: 'Your answer' }).getByRole('button', { name: /^Accept it/ }).click();
+  await delivery.getByRole('textbox', { name: 'Anything to add, if you like' }).fill('Thank you.');
+  await delivery.getByRole('button', { name: 'Accept the delivery' }).click();
+  await expect(delivery.getByText('Accepted today')).toBeVisible();
+  await expect(delivery.getByRole('group', { name: 'Your answer' })).toHaveCount(0);
+  // What was answered stands in its place only until the page is opened again, so it is checked here, in English and light.
   await expectAccessible(page);
 
   // Opening the project composes the request once, and it waits for the project manager's approval.
-  // The next step leads with the late work that holds the most up (UX-10), so the way in is the decision row.
+  // Today leads with the late work that holds the most up (UX-10), so the way in is among what has no date of its own.
   await switchTo(page, 'layla', '/today');
-  await (await waitingForDecision(page, (list) => list.getByText('1 document to approve', { exact: true }))).click();
+  await spareOnToday(page, '1 document to approve').click();
   await expect(page).toHaveURL(/\/plan\/documents\?view=outgoing/);
   await (await requestIn(page, M2)).click();
   await expect(page).toHaveURL(/\/plan\/documents\/outgoing\/[0-9a-f-]+$/);
   requestId = page.url().split('/').pop()!;
-  await expect(heading(page, M2)).toBeVisible();
+  await expect(heading(page, 'Payment request 1')).toBeVisible();
   // It opens with what is asked, and by when.
   await expect(page.getByText('Please pay SAR 960,000, excluding VAT, within 45 days of receiving the valid invoice.')).toBeVisible();
   // Code computed the amount from the confirmed fee and the share of clause 8.2, and quotes the clauses it rests on.
@@ -791,21 +805,22 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   // The client reads the sent request with its clause numbers, never the contract's words.
   await switchTo(page, 'salma', '/plan/documents?view=sent');
   await (await requestIn(page, M2)).click();
-  await expect(heading(page, M2)).toBeVisible();
-  await expect(page.getByText('Payment request 1').filter({ visible: true }).first()).toBeVisible();
+  await expect(heading(page, 'Payment request 1')).toBeVisible();
+  await expect(page.getByText(M2).filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText('Clause 8.1', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(SHARE_QUOTE)).toHaveCount(0);
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);
 
   // The client's acceptance makes the milestone done on every page before anyone marks it in the plan, so the late prototype
-  // holds up only the client's review now. The next step names the late work that most others wait on, and not the milestone
-  // (UX-10). Layla marks it done on the Schedule.
+  // holds up only the client's review now. Today names the late work that most others wait on, and not the milestone (UX-10).
+  // Layla marks it done on the Schedule.
   await switchTo(page, 'layla', '/today');
-  await expect(page.getByTestId('next-step')).toContainText('Set up development and test environments');
-  await expect(page.getByTestId('next-step')).not.toContainText(M2);
+  await expect(page.getByRole('main').getByRole('button', { name: /^Set up development and test environments, .*days late/ })).toBeVisible();
+  await expect(page.getByRole('main').getByText(M2, { exact: true })).toHaveCount(0);
   await page.goto('/plan/schedule');
-  await page.getByRole('button', { name: `Open: ${M2}` }).click();
-  await markTaskDone(page.getByRole('dialog', { name: M2 }));
+  await line(page, M2).click();
+  await panelOf(page, M2).getByRole('button', { name: 'Mark it met', exact: true }).click();
+  await expect(panelOf(page, M2).getByText(/^Met on 10\sMarch$/)).toBeVisible();
 });
 
 test('the project manager records the payment; the co-manager reads it', async ({ page }) => {
@@ -916,19 +931,28 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
   await signInAs(page, USERS.hana.email, null);
   let panel = await openMilestone(page, KICKOFF);
   await panel.getByRole('button', { name: 'Record the delivery' }).click();
-  await panel.getByRole('textbox', { name: 'Delivered on' }).fill('2027-01-17');
-  await expect(panel.getByRole('radio', { name: /^Review each deliverable/, checked: true })).toBeVisible();
-  // No instalment is chosen for the manager, not even none.
-  await expect(panel.getByRole('button', { name: 'Record the delivery' })).toBeDisabled();
-  await panel.getByRole('radiogroup', { name: 'The instalment it releases' }).getByRole('radio', { name: 'None', exact: true }).click();
-  await panel.getByRole('button', { name: 'Record the delivery' }).click();
-  await expect(page.getByText('The delivery is recorded.')).toBeVisible();
+  const form = panelOf(page, 'When was it delivered?');
+  await form.getByRole('textbox', { name: 'The day' }).fill('2027-01-17');
+  await expect(form.getByRole('radio', { name: /^Review each deliverable/, checked: true })).toBeVisible();
+  // No payment is chosen for the manager, not even none: the button says what is still to be chosen, and saves nothing.
+  const save = form.getByRole('button', { name: 'Save 17 January', exact: true });
+  const payment = form.getByRole('radiogroup', { name: 'The payment it releases' });
+  await expect(form.getByText('Choose the payment first.')).toBeVisible();
+  await pressTooSoon(save, 'Choose the payment first.', payment.getByRole('radio').first());
+  await payment.getByRole('radio', { name: 'None', exact: true }).click();
+  await expect(form.getByText('Choose the payment first.')).toHaveCount(0);
+  await save.click();
+  await expect(panel.getByText('The delivery is recorded.')).toBeVisible();
 
   // Clause 7.3 says silence counts as acceptance: the co-manager sees the prompt, not the decision.
-  await expect(panel.getByText('The review ended on Sunday, 31 January 2027 without an answer')).toBeVisible();
-  await expect(panel.getByText(`${CLIENT} did not answer by Sunday, 31 January 2027.`)).toBeVisible();
-  await expect(panel.getByText(/^Clause 7\.3: “/)).toBeVisible();
-  for (const pm of ['Record it', 'Count as accepted', `Ask ${CLIENT} to answer in Almodeer`, 'Remove this delivery']) await expect(panel.getByRole('button', { name: pm })).toHaveCount(0);
+  await expect(way(panel, 'In review')).toContainText(/The review ended on 31\sJanuary with no answer/);
+  await expect(panel.getByText(/^Silence counts as acceptance/)).toBeVisible();
+  await expect(panel.getByText(/Clause 7\.3/)).toBeVisible();
+  for (const pm of ['Record the answer', 'Count it as accepted', `Ask ${CLIENT} to answer here`]) await expect(panel.getByRole('button', { name: pm })).toHaveCount(0);
+  await panel.getByRole('button', { name: 'More', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: 'Delete the milestone' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Remove this delivery' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   type ForTask = { delivery: { id: string; version: number } | null };
   const taskId = (await planTasks(page.request)).get(KICKOFF)!.id;
   const kickoff = (await trpc<ForTask>(page.request, 'acceptance.forTask', { taskId }, 'query')).delivery!;
@@ -938,24 +962,27 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
   // The kick-off is the demo's only delivery whose review ended in silence, and this journey counts it
   // as accepted, so the project manager's prompt and form are checked for accessibility here first.
   await inEveryLook(browser, 'layla', '/plan/schedule', async (look, m) => {
-    const block = await openMilestoneIn(look, m, KICKOFF);
-    await block.getByRole('button', { name: m.acceptance.recordDeemed, exact: true }).click();
-    await expect(block.getByRole('textbox', { name: m.acceptance.deemedField })).toBeVisible();
+    const { panel: block, w } = await openMilestoneIn(look, m, KICKOFF);
+    await block.getByRole('button', { name: w.path.count, exact: true }).click();
+    await expect(block.getByRole('textbox', { name: w.path.form.day })).toBeVisible();
     await expectAccessible(look);
   });
 
   // The project manager counts it as accepted. Code never picks the day: the project manager enters it, after the review ended.
   await switchTo(page, 'layla', null);
   panel = await openMilestone(page, KICKOFF);
-  await panel.getByRole('button', { name: 'Record it' }).click();
-  const day = panel.getByRole('textbox', { name: 'Counts as accepted on' });
+  await panel.getByRole('button', { name: 'Count it as accepted' }).click();
+  const counting = panelOf(page, 'From which day does it count as accepted?');
+  const day = counting.getByRole('textbox', { name: 'The day' });
+  await expect(counting.getByText(/^.*This is your decision as the project manager\. The day is after 31\sJanuary, and not after today\.$/)).toBeVisible();
   await day.fill('2027-01-31');
-  await expect(panel.getByText('Enter a day after the review ended on Sunday, 31 January 2027.')).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Count as accepted' })).toBeDisabled();
+  await expect(counting.getByText(en.contractErrors.reviewNotEnded)).toBeVisible();
+  const count = counting.getByRole('button', { name: 'Count it as accepted' });
+  await expect(counting.getByText('Choose a day first.')).toBeVisible();
+  await pressTooSoon(count, 'Choose a day first.', day);
   await day.fill('2027-02-01');
-  await panel.getByRole('button', { name: 'Count as accepted' }).click();
-  await expect(page.getByText('The delivery counts as accepted.')).toBeVisible();
-  await expect(panel.getByText('Counted as accepted on Monday, 1 February 2027')).toBeVisible();
+  await count.click();
+  await expect(way(panel, 'Accepted')).toContainText(/Counted as accepted on 1\sFebruary/);
 });
 
 test('J3: the co-manager stops a rule and confirms one in its place; keeping a fact off the calendar is the project manager’s', async ({ page }) => {
@@ -1017,17 +1044,12 @@ test('J3: only the managers see the contract’s dates', async ({ page }) => {
       await expect(page.getByRole('button', { name: 'Show as a list' })).toHaveCount(0);
     }
     expect(await trpcRefusal(page.request, 'dates.view', { projectId: DEMO.project }, 'query'), who).toEqual(REFUSED);
-    // Their Today lists no contract dates coming up: the project's status has drawn (UX-12), and the list has not. The
-    // sponsor's Today is their own home (docs/reports-and-sponsor.md section 3), which holds no such list either.
+    // Their Today, once it has said what it has to say, lists no contract dates coming up.
     await page.goto('/today');
-    if (who === 'omar') {
-      await expect(page.getByTestId('sponsor-home')).toBeVisible();
-    } else {
-      await expect(page.getByRole('list', { name: 'Project status' })).toBeVisible();
-      await showMore(page);
-    }
+    await expectPage(page, 'Today');
+    await expect(page.getByRole('main').getByRole('img', { name: 'Loading' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Coming up' })).toHaveCount(0);
-    await expect(page.getByRole('list', { name: 'Coming up' })).toHaveCount(0);
+    await expect(page.getByRole('main').getByText(REPORT)).toHaveCount(0);
   }
   // The organisation's owner, who holds no role on the project, and the guests are refused too.
   for (const who of ['faris', 'salma', 'rami'] as const) {
@@ -1050,7 +1072,7 @@ test('J3: a sent request reaches the client and those it was shared with, and no
   // Shared with the team when it was marked as sent: a team member reads its clause numbers, never the contract's words.
   await switchTo(page, 'yousef', '/plan/documents?view=sent');
   await (await requestIn(page, M2)).click();
-  await expect(heading(page, M2)).toBeVisible();
+  await expect(heading(page, 'Payment request 1')).toBeVisible();
   await expect(page.getByText('Clause 8.1', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(SHARE_QUOTE)).toHaveCount(0);
   await expect(page.getByText(FEE_QUOTE)).toHaveCount(0);

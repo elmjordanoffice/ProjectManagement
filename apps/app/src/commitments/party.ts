@@ -54,28 +54,10 @@ export function ownAtRisk(c: PartyRow, myPersonId: string | null, today: string)
   return !!mine && (c.overdue || LOW.includes(mine.confidence));
 }
 
-/**
- * The most urgent thing the person's side owes: what can start before what must wait, then what is
- * longest past its date, then what is due soonest, then what has no date. On the same date, the person's own commitment comes first, so
- * they can check in on it there and then. Nothing open means nothing urgent.
- */
-export function mostUrgent<T extends PartyRow>(rows: readonly T[], myPersonId: string | null): T | null {
-  const open = rows.filter((c) => c.relation === 'owes' && !c.kept && !c.delivered);
-  const mine = (c: T) => (myPersonId && c.owners.some((o) => o.personId === myPersonId) ? 0 : 1);
-  const waits = (c: T) => (c.waitsToStart ? 1 : 0);
-  const sorted = [...open].sort((a, b) => waits(a) - waits(b) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || mine(a) - mine(b) || a.name.localeCompare(b.name));
-  return sorted[0] ?? null;
-}
-
 /** A date on their page, by what it rests on: "Due 7 Mar" for the contract's, both while it gives two, and "23 May, as first agreed" for the one our saved plan holds. */
 export function partyDate(m: Messages, locale: Locale, c: { due: string; agreed: boolean; otherDue: string | null }): string {
   if (c.otherDue) return contractDateText(locale, { due: c.due, other: { date: c.otherDue } }, { length: 'short', start: true });
   return interpolate(c.agreed ? m.commitments.dueAgreed : m.commitments.due, { date: day(locale, c.due, 'short') });
-}
-
-/** Whole days from one ISO date to a later one. */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
 /**
@@ -105,22 +87,6 @@ export function waitingSentence(m: Messages, locale: Locale, c: PartyRow, rows: 
 export function waitsOnItSentence(locale: Locale, c: Pick<PartyRow, 'waiting' | 'teamWaits'>): string | null {
   const text = waitsOnItText(locale, c.waiting.map((w) => w.name), c.teamWaits);
   return text ? `${text}.` : null;
-}
-
-/**
- * The guest's Next step, in words: "Client review of the design is 10 days past its date. The project
- * team waits on it." Days are calendar days, as a client counts them; who waits is said only when
- * someone does. Work of theirs that is held up says what it waits for instead.
- */
-export function urgentSentence(m: Messages, locale: Locale, c: PartyRow, today: string, rows: readonly PartyRow[] = []): string {
-  if (heldUp(c, today)) return waitingSentence(m, locale, c, rows);
-  const when =
-    c.overdue && c.due
-      ? pluralise(locale, m.overview.guestOverdue, daysBetween(c.due, today), { name: c.name })
-      : c.due
-        ? interpolate(c.agreed ? m.overview.guestAgreed : m.overview.guestDue, { name: c.name, date: dueDayText(locale, c.due, c.otherDue, 'medium') })
-        : interpolate(m.overview.guestNoDate, { name: c.name });
-  return [when, waitsOnItSentence(locale, c)].filter(Boolean).join(' ');
 }
 
 export interface LinkedRow {

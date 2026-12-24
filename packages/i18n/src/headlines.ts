@@ -661,26 +661,37 @@ export const headlines = {
     none: fixed(['No tasks for you yet'], ['لا مهام لك بعد']),
     /** None of the above. */
     clear: fixed(['Nothing is due', 'from you this week'], ['لا شيء مطلوب منك', 'هذا الأسبوع']),
+    /** The same, once they have put off work of theirs that is past its date. */
+    rest: fixed(['Nothing else is due', 'from you this week'], ['لا شيء آخر مطلوب', 'منك هذا الأسبوع']),
   },
-  /** Today, for the client. */
+  /** Today, for the client and for a vendor. Nothing here says that anyone else is late. */
   client: {
     /** A delivery waits for the client to accept it or list its defects. */
     answer: form<{ n: number }>(
       ({ n }) => [atStart(n, 'delivery waits', 'deliveries wait'), 'for your answer'],
       ({ n }) => [counted(n, ['تسليم واحد', 'تسليمان', 'تسليمات', 'تسليمًا', 'تسليم']), 'بانتظار ردك'],
     ),
-    /** Their own work is past its date because of late work on our side. */
+    /** What they owe next can't start before so many pieces of ours reach them. It says nothing of when ours was promised. */
     ours: form<{ n: number }>(
-      ({ n }) => ['Your review waits', `on ${word(n)} late ${n === 1 ? 'design' : 'designs'}`],
-      ({ n }) => ['مراجعتك بانتظار', counted(n, ['تصميم متأخر', 'تصميمين متأخرين', 'تصاميم متأخرة', 'تصميمًا متأخرًا', 'تصميم متأخر'])],
+      ({ n }) => ['Your next step waits', `for ${word(n)} ${n === 1 ? 'delivery' : 'deliveries'}`],
+      ({ n }) => ['خطوتك التالية', `بانتظار ${counted(n, ['تسليم واحد', 'تسليمين', 'تسليمات', 'تسليمًا', 'تسليم'])}`],
     ),
     /** Nothing on their side waits for an answer or is late. */
     clear: fixed(['Nothing waits', 'for your answer'], ['لا شيء', 'بانتظار ردك']),
+    /** The same, once they have put off a delivery that waits for it. */
+    rest: fixed(['Nothing else waits', 'for your answer'], ['لا شيء آخر', 'بانتظار ردك']),
     /** The first thing they owe is still ahead. */
     first: form<{ on: string }>(
       ({ on: due }, on) => ['Your first date', `is ${on(due)}`],
       ({ on: due }, on) => ['أول موعد عليك', `في ${on(due)}`],
     ),
+    /** The next thing they owe, once some of it is done. */
+    next: form<{ on: string }>(
+      ({ on: due }, on) => ['Your next date', `is ${on(due)}`],
+      ({ on: due }, on) => ['موعدك التالي', `في ${on(due)}`],
+    ),
+    /** Everything they owe is done. */
+    done: fixed(['Everything you owe', 'is done'], ['أُنجز', 'كل ما عليك']),
   },
   /** Run: who hasn't been heard from. */
   unheard: {
@@ -839,8 +850,25 @@ export const headlines = {
       ({ on: day }, on) => ['Live since', on(day)],
       ({ on: day }, on) => ['بدأ التشغيل', `في ${on(day)}`],
     ),
+    /** Its last milestone was delivered and waits to be accepted. */
+    delivered: form<{ on: string }>(
+      ({ on: day }, on) => ['Go-live delivered', `on ${on(day)}`],
+      ({ on: day }, on) => ['سُلِّم التشغيل', `في ${on(day)}`],
+    ),
+    /** It was closed and put in the archive. */
+    archived: form<{ on: string }>(
+      ({ on: day }, on) => ['Archived', `on ${on(day)}`],
+      ({ on: day }, on) => ['في الأرشيف', `منذ ${on(day)}`],
+    ),
     /** No status yet. */
     none: fixed(['No status yet'], ['لا حالة بعد']),
+    /** For whoever isn't told the status: the contract's date for go-live. */
+    goLive: form<{ on: string }>(
+      ({ on: day }, on) => ['Go-live is', `on ${on(day)}`],
+      ({ on: day }, on) => ['بدء التشغيل', `في ${on(day)}`],
+    ),
+    /** The same, before the contract's date is known. */
+    undated: fixed(['Go-live has', 'no date yet'], ['لم يُحدَّد بعد', 'موعد بدء التشغيل']),
   },
   /** A milestone looked back on in private. */
   review: {

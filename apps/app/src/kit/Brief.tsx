@@ -67,6 +67,8 @@ export interface BriefProps {
   top: ReactNode;
   /** The bands under it (`Band`). */
   children?: ReactNode;
+  /** The ground of the first part: `quiet` on a phone whose page opens with a deck of cards. */
+  starts?: GroundRole;
   /** The ground of the last band, which the page ends in. */
   ends?: GroundRole;
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
@@ -76,7 +78,7 @@ export interface BriefProps {
  * A page that says one thing. Its line, its large thing and its bands stand where they stand on every other brief, so
  * moving between pages never makes the words jump. It fills the window under the bars and scrolls.
  */
-export function Brief({ name, beside, home = false, back, end, top, children, ends = 'paper', scrollRef }: BriefProps) {
+export function Brief({ name, beside, home = false, back, end, top, children, starts = 'paper', ends = 'paper', scrollRef }: BriefProps) {
   const look = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller(scrollRef);
@@ -88,17 +90,19 @@ export function Brief({ name, beside, home = false, back, end, top, children, en
   return (
     <PageArea page={page}>
       <ScrollView ref={scroller} style={[{ flex: 1, backgroundColor: look.c.paper }, kept]} contentContainerStyle={{ flexGrow: 1 }}>
-        {phone ? <FrameTop /> : null}
-        <Across onLayout={measure}>
-          {!phone ? (
-            <Masthead name={name} beside={beside} back={back} end={end} />
-          ) : home && !end ? (
-            <View style={{ height: 8 }} />
-          ) : (
-            <PhoneLine name={home ? undefined : name} beside={beside} back={back} end={end} />
-          )}
-          {top}
-        </Across>
+        <Ground of={starts}>
+          {phone ? <FrameTop /> : null}
+          <Across onLayout={measure}>
+            {!phone ? (
+              <Masthead name={name} beside={beside} back={back} end={end} />
+            ) : home && !end ? (
+              <View style={{ height: 8 }} />
+            ) : (
+              <PhoneLine name={home ? undefined : name} beside={beside} back={back} end={end} />
+            )}
+            {top}
+          </Across>
+        </Ground>
         {children}
         <Ground of={ends} style={{ minHeight: foot, flexGrow: 1 }} />
       </ScrollView>
@@ -121,8 +125,10 @@ function Masthead({ name, beside, back, end }: LineProps) {
 }
 
 function PhoneLine({ name, beside, back, end }: LineProps) {
+  const { scale } = useLook();
   return (
-    <View style={{ minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+    // Large letters get a line for each end of it.
+    <View style={{ minHeight: 32, flexDirection: 'row', flexWrap: scale > 1.3 ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 16 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
         {back}
         {name ? (
@@ -145,10 +151,10 @@ function PhoneLine({ name, beside, back, end }: LineProps) {
  * Part of a page, the page's width across, a band's space under whatever comes before it. On `quiet` it is a band that
  * changes the subject; its marks and labels know their ground.
  */
-export function Band({ ground = 'paper', close = false, children }: { ground?: GroundRole; /** Straight under the part before it: nothing between them. */ close?: boolean; children: ReactNode }) {
+export function Band({ ground = 'paper', close = false, near = false, children }: { ground?: GroundRole; /** Straight under the part before it: nothing between them. */ close?: boolean; /** Half the space at its start: what is asked in it belongs to what stands over it, and a phone shows both. */ near?: boolean; children: ReactNode }) {
   const { pad } = usePage();
   return (
-    <Ground of={ground} style={[{ marginTop: close ? 0 : pad }, ground === 'paper' ? null : { paddingVertical: pad }]}>
+    <Ground of={ground} style={[{ marginTop: close ? 0 : near ? pad / 2 : pad }, ground === 'paper' ? null : { paddingTop: near ? pad / 2 : pad, paddingBottom: pad }]}>
       <Across>{children}</Across>
     </Ground>
   );

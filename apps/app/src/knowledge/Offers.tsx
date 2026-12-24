@@ -2,14 +2,14 @@
  * Lessons from other projects, offered to this project's managers (docs/knowledge-and-archive.md
  * section 14; decision E76): code chose them and says why in words, so a manager can disagree. Each
  * offer answers with "Useful", "Not for this project" or "Make it a risk", which makes a draft risk
- * from the lesson's words for a manager to confirm. Today shows the highest unanswered one; Plan →
- * Decisions and lessons → From other projects shows every offer, answered or not, with its answer.
+ * from the lesson's words for a manager to confirm. Plan → Decisions and
+ * lessons → From other projects shows every offer, answered or not, with its answer.
  * The team is never shown them: they find the organisation's lessons in Knowledge.
  */
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
-import { detailLine, interpolate, offersSentence, pluralise } from '@almodeer/i18n';
+import { detailLine, interpolate, offersSentence } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
@@ -81,30 +81,6 @@ export function OfferCard({ offer, heading }: { offer: Offer; heading?: string }
         <Button label={o.openLesson} variant="quiet" size="small" onPress={() => router.push(`${KNOWLEDGE_HOME}/lessons/${offer.lessonId}` as Href)} />
       </View>
     </Card>
-  );
-}
-
-/** Today's card for the managers, while any offer is unanswered: the highest one, and how many more there are. */
-export function TodayOfferCard() {
-  const t = useTheme();
-  const router = useRouter();
-  const offers = useOffers();
-  const o = t.m.knowledge.offers;
-  const open = (offers.data?.offers ?? []).filter((x) => x.answer === null);
-  const first = open[0];
-  if (!offers.data?.canManage || !first) return null;
-  return (
-    <View style={{ gap: space[2] }}>
-      <OfferCard offer={first} heading={interpolate(o.card, { project: own(t.locale, first.projectName) })} />
-      {open.length > 1 ? (
-        <Button
-          label={pluralise(t.locale, t.m.knowledge.phrases.more, open.length - 1)}
-          variant="quiet"
-          size="small"
-          onPress={() => router.push('/plan/decisions?view=from-others' as Href)}
-        />
-      ) : null}
-    </View>
   );
 }
 

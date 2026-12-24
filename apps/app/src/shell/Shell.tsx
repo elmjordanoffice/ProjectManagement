@@ -16,6 +16,7 @@ import { PersonSheetHost, PersonSheetProvider } from '../people/PersonSheet';
 import { PlanActionsProvider } from '../plan/actions';
 import { TaskSheetProvider } from '../plan/TaskSheet';
 import { EntryForm } from '../registers/EntryForm';
+import { UndoProvider } from '../state/history';
 import { useSession } from '../state/session';
 import { ReadOnlyContext, isWeb } from '../ui';
 import { AboutSheet } from './About';
@@ -28,6 +29,7 @@ import { Search } from './Search';
 import { ShellContext, useShell, type ShellControls } from './ShellContext';
 import { ShortcutsSheet } from './Shortcuts';
 import { SearchEverywhere } from './everywhere';
+import { usePagesAhead } from './ahead';
 import { useByPath } from './useByPath';
 import { useDeputyWork } from './useDeputyWork';
 import { useFrameFacts } from './useFrameFacts';
@@ -115,21 +117,23 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <ShellContext.Provider value={controls}>
       <ReadOnlyContext.Provider value={!!project?.archivedOn && !inOrganisation}>
-        <PlanActionsProvider>
-          <PersonSheetProvider>
-            <TaskSheetProvider>
-              <Framed scroller={scroller} onAdd={setSheet}>
-                {children}
-              </Framed>
-              <AboutSheet open={sheet === 'about'} onClose={shut} />
-              {sheet === 'shortcuts' ? <ShortcutsSheet open onClose={shut} /> : null}
-              <NewProjectSheet open={sheet === 'project'} onClose={shut} />
-              {sheet === 'risk' ? <EntryForm open kind="risk" onClose={shut} /> : null}
-              {sheet === 'decision' ? <RecordDecisionSheet open space="plan" onClose={shut} /> : null}
-              <PersonSheetHost />
-            </TaskSheetProvider>
-          </PersonSheetProvider>
-        </PlanActionsProvider>
+        <UndoProvider keys>
+          <PlanActionsProvider>
+            <PersonSheetProvider>
+              <TaskSheetProvider>
+                <Framed scroller={scroller} onAdd={setSheet}>
+                  {children}
+                </Framed>
+                <AboutSheet open={sheet === 'about'} onClose={shut} />
+                {sheet === 'shortcuts' ? <ShortcutsSheet open onClose={shut} /> : null}
+                <NewProjectSheet open={sheet === 'project'} onClose={shut} />
+                {sheet === 'risk' ? <EntryForm open kind="risk" onClose={shut} /> : null}
+                {sheet === 'decision' ? <RecordDecisionSheet open space="plan" onClose={shut} /> : null}
+                <PersonSheetHost />
+              </TaskSheetProvider>
+            </PersonSheetProvider>
+          </PlanActionsProvider>
+        </UndoProvider>
       </ReadOnlyContext.Provider>
     </ShellContext.Provider>
   );
@@ -149,6 +153,9 @@ function Framed({ scroller, onAdd, children }: { scroller: { current: ComponentR
   const work = useDeputyWork();
   const facts = useFrameFacts(work.waiting);
   const byPath = useByPath();
+  // From a phone's bar every space is one press away; beside a desktop's page, the pages of its own space are.
+  const own = facts.spaces.find((space) => space.id === facts.here.space);
+  usePagesAhead(layout === 'phone' || !own ? facts.spaces.map((space) => space.href) : own.groups.flat().flatMap(({ href }) => href ?? []));
   const asks = useQuery(trpc.ask.offered.queryOptions()).data?.offered === true;
 
   const beside = deputy && facts.deputy !== null && layout === 'desktop';

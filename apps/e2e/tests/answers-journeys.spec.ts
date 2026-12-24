@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO, USERS, heading, setLanguage, signInAs, trpc } from './helpers';
+import { line } from './plan-pages';
 
 /**
  * Each space's answer, on the demo as seeded (docs/spaces-and-registers.md sections 1.1.2, 3.2 and
@@ -45,15 +46,21 @@ test('Plan’s home says its sentence once, as the title of its timeline, for ea
   await setLanguage(page.request, 'en');
 });
 
-test('The Schedule opens on when Go-live is expected and what each date rests on, as the title of its timeline, above the grid', async ({ page }) => {
+test('The Schedule says when Go-live is expected and what the date rests on, before its days, with the pace beside it on every page', async ({ page }) => {
+  // The pace stands on every page, with the contract's date, on the way to the project's others.
+  const way = page.getByRole('button', { name: /^Qamar patient portal/ });
   for (const who of ['layla', 'omar'] as const) {
     await openAs(page, who, 'en', '/plan/schedule');
-    await expect(answer(page, 'track-card'), who).toHaveText(GO_LIVE);
+    await expect(page.getByRole('main').getByText(/^The Schedule as planned, /), who).toHaveText(/^The Schedule as planned, from 10\sJanuary to 26\sSeptember\. Go-.?live lands on 26\sSeptember if the rest goes to plan\.$/);
+    await expect(way, who).toHaveAccessibleName(/31\sAug in the contract, 8\sDec at the pace so far$/);
+    // From today on, the same answer stands in the page's own bar, with the day the Schedule holds until the work is moved.
+    await page.getByRole('button', { name: 'From today', exact: true }).click();
+    const foot = page.getByRole('region', { name: 'Schedule', exact: true });
+    if (who === 'layla') await expect(foot).toContainText(/Go-.?live lands on 26\sSeptember\sif\sthe\srest\sgoes\sto\splan22\sAugust in the Schedule until the work is moved\./);
+    else await expect(page.getByRole('button', { name: /^Move \d+ tasks$/ })).toHaveCount(0);
   }
   await openAs(page, 'layla', 'ar', '/plan/schedule');
-  await expect.poll(() => said(answer(page, 'track-card'))).toBe(
-    '«Go-live» في 26 سبتمبر 2027 إذا سار باقي العمل وفق الخطة، بعد موعد العقد 31 أغسطس 2027 بـ26 يومًا. وبالوتيرة الحالية في 8 ديسمبر 2027، بعده بـ99 يومًا.',
-  );
+  await expect.poll(() => said(page.getByRole('main').getByText(/^الجدول الزمني كما خُطط، /))).toMatch(/^الجدول الزمني كما خُطط، من 10\sيناير إلى 26\sسبتمبر\. موعد التشغيل 26\sسبتمبر إذا سار باقي العمل وفق الخطة\.$/);
   await setLanguage(page.request, 'en');
 });
 
@@ -84,7 +91,7 @@ test('Run’s home says its sentence once, as the title of its work bar, and nob
 });
 
 test('the sponsor’s commitments at risk show their dated reasons only, never a mark from an owner’s check-in', async ({ page }) => {
-  // The sponsor's Today is their own home (docs/reports-and-sponsor.md section 3), so they read the commitments on Run → Commitments.
+  // The sponsor's Today is a page of its own (docs/reports-and-sponsor.md section 3), so they read the commitments on Run → Commitments.
   await openAs(page, 'omar', 'en', '/today');
   await expect(page).toHaveURL(/\/sponsor$/);
   await page.goto('/run/commitments');
@@ -100,7 +107,7 @@ test('the sponsor’s commitments at risk show their dated reasons only, never a
   await expect(ux.getByText(/^Dana Yassin: “/)).toHaveCount(0);
 });
 
-test('the Today ring is kept on the device: no request sends it and no response carries it', async ({ page }) => {
+test('Today keeps no score of what a person has handled: none on the page, none on the device, and none in any request', async ({ page }) => {
   const traffic: string[] = [];
   page.on('request', (r) => {
     if (r.url().includes('/trpc/') || r.url().includes('/api/')) traffic.push(`${decodeURIComponent(r.url())} ${r.postData() ?? ''}`);
@@ -108,51 +115,36 @@ test('the Today ring is kept on the device: no request sends it and no response 
   page.on('response', async (r) => {
     if (r.url().includes('/trpc/')) traffic.push(await r.text().catch(() => ''));
   });
-  // Yousef Karim's own overdue commitment is an item of their Today on the seed, so their ring is drawn.
+  // Yousef Karim's own overdue commitment leads their Today on the seed. The page says what is left, never how much is done.
   await openAs(page, 'yousef', 'en', '/today');
-  const ring = page.getByRole('button', { name: /^\d+ of \d+ handled today$/ });
-  await expect(ring).toBeVisible();
-  // Its list opens on the device too, and moving through the spaces sends nothing of it.
-  await ring.click();
-  await expect(page.getByRole('dialog', { name: 'What needs you today' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(/handled|\d+\sof\s\d+/i);
   await page.goto('/plan');
   await expect(heading(page, 'Plan')).toBeVisible();
   await page.goto('/today');
-  await expect(ring).toBeVisible();
-  // What the ring keeps is on this device, under the person and the project.
-  const keys = await page.evaluate(() => Object.keys(localStorage));
-  expect(keys.some((k) => k.endsWith('.todayRing'))).toBe(true);
+  await expect(heading(page, 'One of your tasks is past its date')).toBeVisible();
+  const kept = await page.evaluate(() => Object.entries(localStorage).flat().join(' '));
+  expect(kept).not.toMatch(/todayRing|handled/i);
   expect(traffic.length).toBeGreaterThan(0);
-  for (const line of traffic) {
-    expect(line).not.toMatch(/todayRing|handled today|"handled"/i);
-  }
+  for (const line of traffic) expect(line).not.toMatch(/todayRing|handled today|"handled"/i);
 });
 
-/** The fill behind a row, as the browser paints it; a row changed a moment ago flashes first, so it is read until it settles. */
-const fill = (row: Locator) => row.evaluate((el) => getComputedStyle(el).backgroundColor);
-
-test('the Schedule marks today’s work lightly, in words as well as a wash, and washes no work that waits for something unfinished', async ({ page }) => {
+test('the Schedule says in words how work stands today: what waits is never told that it should have started, and what is started no longer waits', async ({ page }) => {
   await openAs(page, 'layla', 'en', '/plan/schedule');
   await expect(heading(page, 'Schedule')).toBeVisible();
-  const grid = page.getByRole('list', { name: 'Task list' });
-  const row = (name: string) => grid.getByRole('listitem', { name: new RegExp(`^Row \\d+, ${name}`) });
-  const inState = (state: string) => grid.getByRole('listitem', { name: new RegExp(`, ${state}$`) });
+  const timeline = page.getByRole('list', { name: 'Timeline' });
   // On the seed, at 10 March 2027, three tasks were planned to have started and are still at 0%. They wait for
   // the late designs, so nobody is told they should have started; none is under way, and no milestone is due today.
-  await expect(inState('Should have started')).toHaveCount(0);
-  for (const name of ['Build appointment booking', 'Build secure messaging', 'Integrate with the hospital information system']) {
-    await expect(row(name)).toHaveAccessibleName(new RegExp(`^Row \\d+, ${name}, Waiting$`));
-    await expect.poll(() => fill(row(name))).toBe('rgba(0, 0, 0, 0)');
+  await expect(line(page, 'Build appointment booking')).toBeVisible();
+  for (const state of ['Should have started', 'Starts today', 'Due today', 'In progress']) await expect(timeline.getByRole('button', { name: new RegExp(state) }), state).toHaveCount(0);
+  for (const [name, waits] of [['Build appointment booking', 'Solution design accepted'], ['Build secure messaging', 'Set up development and test environments'], ['Integrate with the hospital information system', 'Solution design accepted']] as const) {
+    await expect(line(page, name)).toHaveAccessibleName(new RegExp(`\\. Waits for ${waits}`));
   }
-  await expect(inState('Under way today')).toHaveCount(0);
-  await expect(inState('Due today')).toHaveCount(0);
-  // Late work keeps its Late treatment alone, and a phase takes no wash.
-  await expect(row('Write the solution design document')).toHaveAccessibleName(/^Row \d+, Write the solution design document$/);
-  await expect.poll(() => fill(row('Write the solution design document'))).toBe('rgba(0, 0, 0, 0)');
-  await expect.poll(() => fill(row('Build and integrate'))).toBe('rgba(0, 0, 0, 0)');
+  // Late work says that it is late and by how much, and a phase only how much of it is done.
+  await expect(line(page, 'Write the solution design document')).toHaveAccessibleName(/\. 24\sdays late\. Yousef Karim/);
+  await expect(line(page, 'Design')).toHaveAccessibleName(/^Design\. 18\sJan to 28\sFeb\. 1 of 5 done$/);
 
-  // Once work on one of them starts, it is under way today: the today line's blue, said in its name.
+  // Once work on one of them starts, how it stands against its plan is said in its name, and no longer that it waits.
   type Task = { id: string; name: string; version: number };
   const tasks = (await trpc<{ tasks: Task[] }>(page.request, 'plan.get', { projectId: DEMO.project }, 'query')).tasks;
   const messaging = tasks.find((x) => x.name === 'Build secure messaging')!;
@@ -164,18 +156,16 @@ test('the Schedule marks today’s work lightly, in words as well as a wash, and
   );
   try {
     await page.reload();
-    await expect(row('Build secure messaging')).toHaveAccessibleName(/^Row \d+, Build secure messaging, Under way today$/);
-    await expect.poll(() => fill(row('Build secure messaging'))).toBe('rgba(0, 102, 204, 0.07)');
-    // On a phone the outline's rows take the same washes and words.
+    await expect(line(page, 'Build secure messaging')).toHaveAccessibleName(/\. Behind plan\. Sami Odeh$/);
+    // It waits on unfinished work before it, but it has started, so nothing of the row speaks of waiting.
+    await expect(line(page, 'Build secure messaging')).not.toHaveAccessibleName(/[Ww]ait/);
+    // On a phone the two stand under the word for each, the started one with how much of it is done.
     await page.setViewportSize({ width: 390, height: 844 });
-    const outline = (name: string) => page.getByRole('list', { name: 'Task list' }).getByRole('listitem').filter({ has: page.getByRole('button', { name: new RegExp(`^${name}`) }) });
-    await expect(outline('Build appointment booking')).toContainText('Waiting');
-    await expect.poll(() => fill(outline('Build appointment booking'))).toBe('rgba(0, 0, 0, 0)');
-    await expect(outline('Build secure messaging').getByRole('button')).toHaveAccessibleName(/Under way today/);
-    // It waits on unfinished work before it, but it has started: it reads as under way, not as waiting.
-    await expect(outline('Build secure messaging')).toContainText('Under way today');
-    await expect(outline('Build secure messaging')).not.toContainText('Waiting');
-    await expect.poll(() => fill(outline('Build secure messaging'))).toBe('rgba(0, 102, 204, 0.07)');
+    const under = (state: string) => page.getByRole('main').getByRole('heading', { name: state, exact: true }).locator('xpath=following::*[@role="list" or self::ul][1]');
+    await expect(under('Waiting')).toContainText('Build appointment booking');
+    await expect(under('Waiting')).not.toContainText('Build secure messaging');
+    await expect(under('In progress')).toContainText('Build secure messaging');
+    await expect(under('In progress')).toContainText(/30%/);
   } finally {
     await trpc(
       page.request,

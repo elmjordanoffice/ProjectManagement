@@ -22,6 +22,8 @@ export interface Space {
   words: string;
   href: string;
   icon: IconComponent;
+  /** Where the person was in it last, for its tab on a phone. */
+  last?: Press;
   /** Its pages in their groups, only those this person is offered. */
   groups: readonly (readonly PageLink[])[];
 }
@@ -65,6 +67,8 @@ export interface InFrame {
   wide?: boolean;
   /** The page starts on the grey, so a phone's bar does too. */
   quiet?: boolean;
+  /** It is a page of tiles, whose light is behind the bars as well. */
+  lit?: boolean;
   /** A paper: on a phone it is a page of its own, with a bar and a foot of its own in the place of the frame's. */
   alone?: boolean;
 }
@@ -116,6 +120,8 @@ export interface RailProps extends FrameActions {
   facts: FrameFacts;
   /** The page is read beside someone else, so a screen reader doesn't say the project's dates either. */
   shared?: boolean;
+  /** Over a page of tiles it is lit from behind, as the sidebar is. */
+  lit?: boolean;
   onUnfold?: () => void;
 }
 export interface PageBarProps extends FrameActions {
@@ -124,10 +130,15 @@ export interface PageBarProps extends FrameActions {
   /** How tall the bar is, and what it says once it has been measured: the page starts under it. */
   height: number;
   onHeight: (height: number) => void;
+  /** The page has its room now. */
+  small?: boolean;
 }
 export interface TabBarProps extends FrameActions {
   facts: FrameFacts;
   scroller: Scroller;
+  /** One round that says where you are, while the page has the bar's room. */
+  small?: boolean;
+  onUnfold?: () => void;
 }
 
 /** A project in the menu, with its state in words and its dates, which its own line is drawn from. */

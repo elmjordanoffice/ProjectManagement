@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isolate } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, waitingForDecision, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -282,10 +282,10 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 
 test('R7: looking back on the seeded decision, the hosting decision with Deputy’s options, and who reads it', async ({ page }) => {
   await switchTo(page, 'layla', '/today');
-  const lookBack = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^1 decision to look back on/ }));
-  await lookBack.click();
-  await expect(heading(page, 'Decisions')).toBeVisible();
-  await page.getByRole('link', { name: new RegExp(`^${SEEDED.replace(/[?]/g, '\\?')}`) }).click();
+  // Today asks how it turned out, in one press, and opens the decision itself for a note beside the answer.
+  const lookBack = page.getByRole('main').getByRole('region', { name: 'Look back on a decision' });
+  await expect(lookBack.getByRole('group', { name: 'How did it turn out?' }).getByRole('button')).toHaveText(['As expected', 'Better', 'Worse', 'Mixed']);
+  await lookBack.getByRole('link', { name: SEEDED, exact: true }).click();
   await expect(heading(page, SEEDED)).toBeVisible();
   await expect(page.getByText('One review workshop with the client').first()).toBeVisible();
   await expect(page.getByText('A workshop gathers all comments in one sitting, inside the ten working days clause 7.1 allows.')).toBeVisible();
@@ -328,10 +328,13 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(page.getByText('Deputy never recommends an option.')).toBeVisible();
   await expect(page.getByText('Hand-written test answer').first()).toBeVisible();
 
-  // Open, it is counted on Today and listed on Run → Decisions, each opening its page.
+  // Open, it has its own part on Today with the day it is needed by, and stands in Run → Decisions, each opening its page.
   await page.goto('/today');
-  const toMake = await waitingForDecision(page, (list) => list.getByRole('link', { name: /^1 decision to make/ }));
-  await toMake.click();
+  const toMake = page.getByRole('main').getByRole('region', { name: 'A decision to make' }).filter({ hasText: HOSTING });
+  await expect(toMake).toContainText('Decide by 15 March');
+  await toMake.getByRole('link', { name: 'Open the decision', exact: true }).click();
+  await expect(heading(page, HOSTING)).toBeVisible();
+  await page.goto('/run/decisions');
   await expect(heading(page, 'Decisions')).toBeVisible();
   await page.getByRole('link', { name: new RegExp(`^${HOSTING.replace(/[?]/g, '\\?')}`) }).click();
   await expect(heading(page, HOSTING)).toBeVisible();
@@ -404,8 +407,8 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   const settled = (await trpc<Finding[]>(page.request, 'reading.findings', { projectId: DEMO.project }, 'query')).find((f) => f.title === RHYTHMS)!;
   expect(settled).toMatchObject({ status: 'resolved', note: expect.stringMatching(/^Decided on 10 March 2027: One report every two weeks\./) });
 
-  // Yousef says Integration complete will miss its date; opening Today opens the slip decision, which the row opens.
-  // Opening the app as Yousef also clears the answers it kept for Layla, so her Today reads afresh.
+  // Yousef says Integration complete will miss its date; opening Today opens the slip decision, which the part about it opens.
+  // Opening the app as Yousef also clears the answers it kept for Layla, so their Today reads afresh.
   await switchTo(page, 'yousef', '/today');
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
   type Mine = { myPersonId: string; commitments: { taskId: string; name: string }[] };
@@ -413,13 +416,9 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   const m3 = mine.commitments.find((c) => c.name === M3)!;
   await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: m3.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
   await switchTo(page, 'layla', '/today');
-  // Once the slip is open, the row's button says so, and the row opens it.
-  await waitingForDecision(page, (list) => list.getByRole('button', { name: 'Decide the slip', exact: true }));
-  await page.getByRole('list', { name: 'Waiting for your decision' }).getByRole('link', { name: /will miss/ }).click();
-  // With one slip open the row opens it; with more, Run → Decisions lists them.
-  const slipLink = page.getByRole('link', { name: slipName });
-  await expect(heading(page, slipName).or(slipLink)).toBeVisible();
-  if (await slipLink.isVisible()) await slipLink.click();
+  // Once the slip is open, its part on Today opens the decision, not the task.
+  const willMiss = page.getByRole('main').getByRole('region', { name: 'A task will miss its date' }).filter({ hasText: M3 });
+  await willMiss.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(heading(page, slipName)).toBeVisible();
   const slipId = page.url().split('/').pop()!;
   await expect(page.getByText('Yousef Karim said on 10 March 2027 that it will miss its date.')).toBeVisible();

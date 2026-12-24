@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { StoneState } from '@almodeer/charts';
+import type { WorkCalendar } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
 import type { IconComponent } from '../../ui/Icon';
 import type { Day, Did, Due, Person, Press, Source, Way } from '../hand';
@@ -60,8 +61,12 @@ export type SecondProps = Press & {
   landing?: string;
 };
 export type GoProps = SecondProps & {
+  /** On a tile: a round dark arrow at its end, for the action a page leads with. */
+  arrow?: boolean;
   /** Why it can't be pressed yet. It stands beside the button, which keeps its place and can still be reached. */
   notYet?: string | null;
+  /** Where a press goes until then: to what is missing. */
+  missing?: () => void;
 };
 
 /** `Act`: the plain underlined action. */
@@ -155,6 +160,8 @@ export interface AnswersProps<Id extends string = string> {
   answers: readonly Answer<Id>[];
   chosen: Id | null;
   onAnswer: (id: Id) => void;
+  /** Short figures, up to five: centred, in one row on a phone too. */
+  snug?: boolean;
 }
 
 /** `Reason`: what covers it, or why. It can be left empty: the answer already holds. */
@@ -173,6 +180,22 @@ export interface ChoicesProps<Id extends string = string> {
   choices: readonly { id: Id; words: string; /** Its source, its size, whose it is. */ note?: ReactNode; date?: boolean }[];
   chosen: Id | null;
   onChoose: (id: Id) => void;
+  /** Side by side, they share the width they stand in. */
+  across?: boolean;
+}
+
+/** `DayChoice`: one day of the next weeks. A day off can be chosen, and stands back. */
+export interface DayChoiceProps {
+  /** What the day is for. */
+  label: string;
+  today: Day;
+  chosen: Day | null;
+  onChoose: (day: Day) => void;
+  /** How many weeks it shows, from this one. */
+  weeks: number;
+  /** The next seven days alone, from today: for the first screen of a phone. */
+  row?: boolean;
+  calendar: Pick<WorkCalendar, 'isWorkday'>;
 }
 
 /** `Tries`: changes that a drawing beside them bends to. Pressed again, one lets go. */
@@ -193,6 +216,22 @@ export interface FilterProps<Id extends string = string> {
   onChoose: (id: Id) => void;
   /** In a workbench's own line of filters, a size down. */
   small?: boolean;
+}
+
+/** `Showing`: a phone's one control over a list, in place of its tabs, its count and its filters. */
+export interface ShowingProps {
+  /** How it is shown, which of it, by which dates: one is chosen in each. A kind that holds nothing isn't offered. */
+  groups: readonly {
+    label: string;
+    /** `short` is what the control says of it, where its words are long. */
+    kinds: readonly (FilterProps['kinds'][number] & { short?: string })[];
+    chosen: string;
+    onChoose: (id: string) => void;
+    /** The kind that goes without saying: the control doesn't name it. */
+    usual?: string;
+  }[];
+  /** The way to everything else the list can be narrowed by, and how many of those are on. */
+  more?: { words: string; on: number; onPress: () => void };
 }
 
 /** `Tool`: a tool that is one shape. Its name is heard, and shows under a pointer. */
@@ -293,6 +332,8 @@ export interface MenuProps {
   label: string;
   /** Groups with a line between them. */
   groups: readonly (readonly MenuWay[])[];
+  /** Any number of those with `on` can be on together, so it stays open while they are chosen. */
+  many?: boolean;
 }
 
 /** One way of a menu. */
@@ -353,6 +394,8 @@ export interface DatedRowProps extends Omit<RowProps, 'mark' | 'face' | 'plain'>
   two?: boolean;
   /** Whose it is, first in its note. */
   who?: readonly Person[];
+  /** What can be done about it where it stands, on a line of its own under the note. */
+  acts?: ReactNode;
 }
 
 /** `CountRow`: undated work: a number, what it is, the way in. */
@@ -483,6 +526,8 @@ export interface QuestionProps {
   /** As a person would ask it. */
   title: string;
   size?: 'title' | 'name';
+  /** Where it stands among the page's headings: under a part's name unless said otherwise. */
+  level?: 2 | 3;
   source?: Source | null;
   /** The one fact that makes it matter, as a drawing where there is one. */
   proof?: ReactNode;
@@ -503,8 +548,20 @@ export interface PanelProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  /** The title is the name a person gave the thing: it keeps its own language, and is never cut. */
+  named?: boolean;
+  /** Pressing the title changes it. What a screen reader hears of the press, and the press. */
+  onTitle?: { words: string; onPress: () => void };
+  /** A line under the title: where it belongs, how it stands. */
+  sub?: ReactNode;
   /** Before the title: Deputy's stone, a face. */
   mark?: ReactNode;
+  /** The way back to what this was opened from, in the mark's place. */
+  back?: { words: string; onPress: () => void };
+  /** Its menu, before its close button: what is done with the whole of it, in groups. */
+  more?: MenuProps['groups'];
+  /** Which part of itself it shows. Another begins at its title, for the eye and for the keyboard. */
+  step?: string;
   /** Its action, which stays in sight, or follows the words where the letters are very large. While one is orange, the page's own stands back as an outline. */
   foot?: ReactNode;
   /** It is filled in rather than read, so on a phone it stands taller. */

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, trpc } from './helpers';
+import { DEMO, USERS, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, trpc, twoLateLead } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -32,9 +32,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await signInAs(page, USERS.layla.email);
   await setLanguage(page.request, 'en');
   await page.goto('/today');
-  // Reading the documents is setup work, which the Overview's next step ranks after the delivery:
-  // the two late pieces that hold up the most work come before it (UX-10). The reading starts from Documents.
-  await expect(page.getByTestId('next-step')).toHaveText(/^Two pieces are late: Write the solution design document \(Yousef Karim, \d+ days\) and UX design and clickable prototype \(Dana Yassin, \d+ days\)\./);
+  // Reading the documents is setup work, which Today ranks after the delivery: the two late pieces
+  // that hold up the most work lead the page (UX-10). The reading starts from Documents.
+  await twoLateLead(page);
   await openFromSidebar(page, 'Plan', 'Documents');
   await expectPage(page, 'Documents');
   await expect(heading(page, '2 files to read')).toBeVisible();
@@ -134,9 +134,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
   await page.goto('/plan/documents/review');
   await expect(page.getByText(/Deputy hasn’t used your answers yet\. It does when it reads the files again\./)).toBeVisible();
 
-  // Today now lists the facts still waiting for a decision.
+  // Today now holds the facts still waiting to be checked.
   await page.goto('/today');
-  await expect(page.getByRole('list', { name: 'Waiting for your decision' }).getByText('30 facts to review', { exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('region', { name: '30 facts to check in the contract' })).toBeVisible();
 
   // Each file is one row of the list: what it is, how many of its facts are left, and its date (UX-65).
   await page.goto('/plan/documents');

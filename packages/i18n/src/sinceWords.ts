@@ -140,11 +140,6 @@ export function earlierNotListedText(locale: Locale, count: number): string {
   return pluralise(locale, words(locale).earlierNotListed, count);
 }
 
-/** The managers' preview of the sponsor's home: their own list, said so, never the sponsor's. */
-export function sincePreviewText(locale: Locale, sponsor: string): string {
-  return interpolate(words(locale).preview, { name: own(locale, sponsor) });
-}
-
 /** The line under a visual's title on Plan's or Run's home: how much moved since the last look, and on what day. */
 export function movedText(locale: Locale, space: 'plan' | 'run', count: number, lastLookDay: string): string {
   return pluralise(locale, words(locale).moved[space], count, { date: longDate(locale, lastLookDay) });

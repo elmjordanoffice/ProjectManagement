@@ -16,21 +16,22 @@ const CLEAR = 8;
 
 /** Each light: its middle, as parts of the width and the height; how far it reaches; its colour, and how strong it is. */
 const LIGHTS = [
-  { x: 0.34, y: 0.96, rx: 230, ry: 200, colour: '#FF5F1A', strength: 0.26 },
-  { x: 0.74, y: 0.82, rx: 210, ry: 230, colour: '#F2386B', strength: 0.13 },
-  { x: 0.3, y: 0.6, rx: 280, ry: 260, colour: '#FFB23F', strength: 0.13 },
-  { x: 0.58, y: 0.03, rx: 300, ry: 300, colour: '#408CFF', strength: 0.22 },
-  { x: 0.22, y: 0.3, rx: 240, ry: 260, colour: '#6E4BD8', strength: 0.1 },
+  { x: 0.3, y: 0.98, rx: 330, ry: 300, colour: '#FFC7AC', strength: 0.75 },
+  { x: 0.36, y: 0.02, rx: 360, ry: 330, colour: '#C3D8FF', strength: 0.9 },
 ] as const;
 
 /** Where a light has gone out, as a part of its reach. */
 const OUT = 0.72;
 
-/** Behind the sidebar or the rail: warm from Deputy at its foot, cool from the morning at its head. Glass needs something to be glass over, and nothing of the page passes there. */
+/**
+ * Behind the sidebar or the rail in light: a little warmth at its foot, a little of the morning at its head. Glass needs
+ * something to be glass over, and nothing of the page passes there. A page of tiles has the same light behind all of it, and
+ * in dark there is none: the bar is a plain grey with a fine edge.
+ */
 export function SideLight() {
-  const { columns, frame, plain, rtl, window } = useLook();
+  const { appearance, columns, frame, plain, rtl, window } = useLook();
   const id = useId();
-  if (plain) return null;
+  if (plain || appearance === 'dark') return null;
   const bar = EDGE + (frame === 'desktop' ? SIDE : RAIL);
   const across = bar / WIDE.bar;
   const before = WIDE.before * across;

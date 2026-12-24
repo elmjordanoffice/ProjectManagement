@@ -106,7 +106,11 @@ test('F7: on 24 March, Layla asks Yousef for word; Yousef reads it on Today, bes
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const yousef = await ctx.newPage();
     await signInAs(yousef, USERS.yousef.email, '/today');
-    await expect(yousef.getByText(`${USERS.layla.name} asks for word on ${SDD}.`)).toBeVisible();
+    // Their own Today opens with the piece Layla asked about, ready to answer.
+    const own = yousef.getByRole('main');
+    await expect(own.getByText('Layla asked today', { exact: true })).toBeVisible();
+    await expect(own.getByText(SDD, { exact: true }).first()).toBeVisible();
+    await expect(own.getByRole('button', { name: 'Send to Layla', exact: true })).toBeVisible();
     await ctx.close();
   } finally {
     await moveDay(page.request, '2027-03-10');

@@ -325,7 +325,6 @@ export const plansAr: typeof plansEn = {
     exportGo: 'تنزيل',
     exportPreparing: 'جارٍ تجهيز الملف',
     exportFailed: 'تعذّر تجهيز الملف. حاول مرة أخرى.',
-    nextStep: 'التالي',
     kickoff: 'مسودات الانطلاق',
     labels: {
       clause: 'البند {ref}',

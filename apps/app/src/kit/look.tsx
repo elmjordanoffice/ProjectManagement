@@ -137,3 +137,8 @@ export function Quiet({ on, children }: { on: boolean; children: ReactNode }) {
   const quiet = useMemo<Look>(() => (on ? { ...look, c: { ...look.c, ink: look.c.mute, lateInk: look.c.mute, riskInk: look.c.mute } } : look), [on, look]);
   return <LookContext.Provider value={quiet}>{children}</LookContext.Provider>;
 }
+
+/** For what changes what the parts inside it are told of the page, as a tile does, whose ground is its own. */
+export function LookAs({ look, children }: { look: Look; children: ReactNode }) {
+  return <LookContext.Provider value={look}>{children}</LookContext.Provider>;
+}

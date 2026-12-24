@@ -1,0 +1,222 @@
+/** What is filled in on the way to acceptance: the day of a delivery, what the party answered, the day it counts as accepted. */
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useMutation } from '@tanstack/react-query';
+import { RECORDED_EVIDENCE, type RecordedEvidence } from '@almodeer/domain';
+import { isolate } from '@almodeer/i18n';
+import { Answers, Choices, DayField, Field, Go, NotSaved } from '../kit/parts';
+import { useLook } from '../kit/look';
+import { Words } from '../kit/Words';
+import { useRefreshLiving, type Delivery, type ForTask, type PaymentProblem } from '../living/data';
+import { amountWords } from '../living/words';
+import { enteredDay } from '../lib/dates';
+import { useTRPCClient } from '../lib/trpc';
+import { Clause } from './clause';
+import { useLivingWhy } from './Path';
+import { Block } from './parts';
+import { useSpots, type Spots } from './spots';
+import { useTaskPage } from './useTask';
+
+type Form = 'deliver' | 'again' | 'record' | 'count' | 'undeliver';
+const NONE = 'none';
+/** What came of drafting its payment request, where a payment rests on it. */
+type Payment = { ok: true; id: string | null } | { ok: false; problem: PaymentProblem } | null | undefined;
+
+const Label = ({ children }: { children: ReactNode }) => (
+  <Words as="note" weight="600" style={{ marginBottom: 8 }}>
+    {children}
+  </Words>
+);
+
+const Part = ({ at, spot, children }: { at: string; spot: Spots['spot']; children: ReactNode }) => (
+  <View ref={spot(at)} style={{ marginTop: 24 }}>
+    {children}
+  </View>
+);
+
+/** A form of the path, as the panel shows it: what it is called, its fields, its button. Null while no form is open. */
+export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode } | null {
+  const { m, locale } = useLook();
+  const { w, acceptance, today, go, say } = useTaskPage();
+  const client = useTRPCClient();
+  const refresh = useRefreshLiving();
+  const why = useLivingWhy();
+  const { spot, goTo } = useSpots();
+  const f = w.path.form;
+  const data = acceptance?.data ?? null;
+  const d = data?.delivery ?? null;
+  // Empty until someone enters it: the day of a delivery starts the review, so it is never assumed.
+  const [on, setOn] = useState('');
+  const [rule, setRule] = useState<string | null>(null);
+  const [pay, setPay] = useState<string | null>(null);
+  const [kind, setKind] = useState<'accepted' | 'defects' | null>(null);
+  const [evidence, setEvidence] = useState<RecordedEvidence | null>(null);
+  const [note, setNote] = useState('');
+  const [tried, setTried] = useState(false);
+  const [form, setForm] = useState(at);
+  if (form !== at) {
+    setForm(at);
+    setOn('');
+    setRule(data?.presetRuleId ?? (data?.rules.length === 0 ? NONE : null));
+    setPay(data?.paymentTerms.length === 0 ? NONE : null);
+    setKind(null);
+    setEvidence(null);
+    setNote('');
+    setTried(false);
+  }
+  const day = enteredDay(on, { today, ...(at === 'record' ? { from: d?.deliveredOn } : at === 'again' ? { from: d?.defectsOn } : at === 'count' ? { after: d?.reviewDue } : null) });
+
+  // The first thing that is still to be given: why it has to be, and the part of the form it is in.
+  const lacking =
+    !at || at === 'undeliver'
+      ? null
+      : at === 'record' && !kind
+        ? { why: f.kindFirst, spot: 'kind' }
+        : !day.ok
+          ? { why: f.first, spot: 'day' }
+          : at === 'deliver' && !rule
+            ? { why: f.ruleFirst, spot: 'rule' }
+            : at === 'deliver' && !pay
+              ? { why: f.payFirst, spot: 'pay' }
+              : at === 'record' && kind === 'accepted' && !evidence
+                ? { why: f.evidenceFirst, spot: 'evidence' }
+                : null;
+  const save = useMutation({
+    mutationFn: async (): Promise<Payment> => {
+      if (at === 'undeliver') return void (await client.acceptance.remove.mutate({ id: d!.id, version: d!.version }));
+      if (!day.ok) return;
+      if (at === 'deliver') return void (await client.acceptance.deliver.mutate({ taskId: data!.task.id, deliveredOn: day.day, reviewRuleId: rule === NONE ? null : rule, payFactId: pay === NONE ? null : pay }));
+      if (at === 'again') return void (await client.acceptance.deliverAgain.mutate({ id: d!.id, version: d!.version, deliveredOn: day.day }));
+      if (at === 'count') return (await client.acceptance.countAsAccepted.mutate({ id: d!.id, version: d!.version, deemedOn: day.day })).payment as Payment;
+      const words = note.trim() || null;
+      const answer = kind === 'accepted' ? { kind, on: day.day, evidence: evidence!, note: words } : { kind: 'defects' as const, on: day.day, note: words };
+      return (await client.acceptance.record.mutate({ id: d!.id, version: d!.version, answer })).payment as Payment;
+    },
+    meta: { saysWhy: true },
+    onSuccess: async (payment) => {
+      await refresh();
+      // An answer on a delivery that no payment rests on drafts no request, and says nothing of one.
+      if (payment && !payment.ok) say('delivered', { tone: 'error', words: w.fill(w.path.notComposed, { reason: m.payment.problems[payment.problem] }) });
+      else if (payment?.ok && payment.id !== null) say('delivered', { tone: 'success', words: w.path.composed });
+      else if (at === 'deliver' || at === 'again') say('delivered', { tone: 'success', words: m.acceptance.recorded });
+      go({ at: 'task' });
+    },
+  });
+  if (!at || !data) return null;
+  const party = w.record(data.task.partyName ?? '');
+  const early = day.ok || day.problem !== 'early' ? null : at === 'record' ? m.contractErrors.beforeDelivery : at === 'again' ? m.contractErrors.beforeDefects : m.contractErrors.reviewNotEnded;
+  const dayError = day.ok ? null : day.problem === 'future' ? m.contractErrors.dateInFuture : (early ?? (tried && day.problem === 'missing' ? f.first : null));
+  const field = (label: string, help?: string) => (
+    <View ref={spot('day')}>
+      <DayField label={label} value={on} onChange={setOn} help={help} error={dayError} />
+    </View>
+  );
+  const complete = () => {
+    setTried(true);
+    if (lacking) goTo(lacking.spot);
+  };
+  const titles: Record<Form, string> = { deliver: f.deliver, again: f.again, record: w.fill(f.record, { party }), count: f.count, undeliver: w.path.removeTitle };
+  const button = at === 'undeliver' ? w.path.remove : at === 'record' ? f.saveAnswer : at === 'count' ? w.path.count : day.ok ? w.fill(f.saveDay, { date: w.long(day.day) }) : f.save;
+  return {
+    title: titles[at],
+    foot: (
+      <View style={{ gap: 10 }}>
+        {save.error ? <NotSaved {...why(save.error)} /> : null}
+        <Go wide onPress={() => save.mutate()} waiting={save.isPending} notYet={lacking?.why} missing={complete}>
+          {save.error ? w.question.again : button}
+        </Go>
+      </View>
+    ),
+    body:
+      at === 'undeliver' ? (
+        <Words>{w.path.removeBody}</Words>
+      ) : at === 'deliver' ? (
+        <>
+          {field(f.day, f.dayWhy)}
+          <Part at="rule" spot={spot}>
+            <Label>{f.rule}</Label>
+            {data.rules.length ? (
+              <Choices
+                label={f.rule}
+                chosen={rule}
+                onChoose={setRule}
+                choices={[...data.rules.map((r) => ({ id: r.id, words: isolate(r.label), note: [r.offset ? amountWords(locale, m, r.offset) : null, r.clause ? w.fill(m.dates.source.clause, { clause: r.clause }) : null].filter(Boolean).join(w.comma) || undefined })), { id: NONE, words: f.noRule }]}
+              />
+            ) : (
+              <Words as="note" tone="mute">
+                {f.noRules}
+              </Words>
+            )}
+          </Part>
+          <Part at="pay" spot={spot}>
+            <Label>{f.pay}</Label>
+            {data.paymentTerms.length ? (
+              <Choices label={f.pay} chosen={pay} onChoose={setPay} choices={[...data.paymentTerms.map((x) => ({ id: x.fact.id, words: isolate(x.fact.label), note: x.clause ? w.fill(m.dates.source.clause, { clause: x.clause }) : undefined })), { id: NONE, words: f.noPay }]} />
+            ) : (
+              <Words as="note" tone="mute">
+                {f.noTerms}
+              </Words>
+            )}
+          </Part>
+        </>
+      ) : at === 'again' ? (
+        <>
+          {d ? <Asked delivery={d} /> : null}
+          {field(f.day, f.dayWhy)}
+        </>
+      ) : at === 'count' ? (
+        <>
+          {d ? <Silence data={d} /> : null}
+          {field(f.day, d?.reviewDue ? w.fill(f.countNote, { date: w.long(d.reviewDue) }) : undefined)}
+        </>
+      ) : (
+        <>
+          <View ref={spot('kind')}>
+            <Answers label={titles.record} answers={(['accepted', 'defects'] as const).map((id) => ({ id, words: f.kinds[id] }))} chosen={kind} onAnswer={setKind} />
+          </View>
+          {kind ? (
+            <>
+              <Block>{field(f.on)}</Block>
+              {kind === 'accepted' ? (
+                <Part at="evidence" spot={spot}>
+                  <Label>{f.evidence}</Label>
+                  <Choices label={f.evidence} chosen={evidence} onChoose={setEvidence} choices={RECORDED_EVIDENCE.map((id) => ({ id, words: m.acceptance.evidenceKinds[id] }))} />
+                </Part>
+              ) : null}
+              <Block>
+                <Field kind="lines" label={kind === 'accepted' ? f.note : f.changes} placeholder={f.optional} value={note} onChange={(words) => setNote(words.slice(0, kind === 'accepted' ? 500 : 2000))} />
+              </Block>
+            </>
+          ) : null}
+        </>
+      ),
+  };
+}
+
+/** What had to change, over the day of the new delivery. */
+function Asked({ delivery: d }: { delivery: Delivery }) {
+  const { w } = useTaskPage();
+  if (!d.defectsOn) return null;
+  return (
+    <View style={{ marginBottom: 20 }}>
+      <Words as="note" tone="mute">
+        {w.fill(w.path.changes, { date: w.long(d.defectsOn) })}
+      </Words>
+      {d.defectsNote ? (
+        <Words record="whole" weight="400" balance={false}>
+          {d.defectsNote}
+        </Words>
+      ) : null}
+    </View>
+  );
+}
+
+function Silence({ data: d }: { data: NonNullable<ForTask['delivery']> }) {
+  const { w } = useTaskPage();
+  if (!d.silence) return null;
+  return (
+    <Words as="note" tone="mute" style={{ marginBottom: 16 }}>
+      {w.path.form.clause} <Clause clause={d.silence.clause} quotes={d.silence.quotes} />
+    </Words>
+  );
+}

@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Portal from 'react-native-web/dist/exports/Modal/ModalPortal';
 import { SheetToasts } from '../../ui/Toast';
+import { useLook } from '../look';
 import { OwnWords } from '../Words';
 import type { LayerProps } from './Layer';
 import { giveBack, headingsBefore } from './landing';
+import { useWayBack } from './wayBack';
 
 /** What the keyboard was on when something opened. `in` is what that stood in, where that was open itself. */
 interface Opened {
@@ -49,6 +51,7 @@ export function Layer({ modal, here = false, onClose, children }: LayerProps) {
     return { opener, headings: headingsBefore(opener), in: over && holder ? { node: holder, from: over.from } : null };
   });
   const node = useRef<HTMLDivElement>(null);
+  useWayBack(useLook().layout === 'phone', onClose);
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;

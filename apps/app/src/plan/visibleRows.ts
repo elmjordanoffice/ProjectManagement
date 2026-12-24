@@ -5,10 +5,24 @@
 import type { PlanTask } from './data';
 
 /** Which tasks the plan shows: each filter keeps the tasks the count of the same name counts (`counts` on the snapshot). */
-export type PlanFilter = 'all' | 'mine' | 'late' | 'behind' | 'critical';
+export type PlanFilter = 'all' | 'mine' | 'late' | 'behind' | 'critical' | 'dates' | 'conflicts';
+
+/** Whether a filter keeps a row by itself. A phase is never kept so: it stands while something under it does. */
+export function keptBy(filter: PlanFilter, x: PlanTask, myPersonId: string | null, conflicts: ReadonlySet<string> = NONE): boolean {
+  if (filter === 'conflicts') return conflicts.has(x.id);
+  if (x.summary) return false;
+  if (filter === 'all') return true;
+  if (filter === 'mine') return !!myPersonId && x.assignees.some((a) => a.personId === myPersonId);
+  if (filter === 'late') return x.late;
+  if (filter === 'behind') return x.behind;
+  if (filter === 'dates') return x.status !== 'done' && x.deadlines.length > 0;
+  return x.critical && x.status !== 'done';
+}
+
+const NONE: ReadonlySet<string> = new Set();
 
 /** The rows to show: collapsed summaries hide what is under them; a filter keeps matches and their summaries. */
-export function visibleRows(tasks: PlanTask[], collapsed: Set<string>, filter: PlanFilter, myPersonId: string | null): PlanTask[] {
+export function visibleRows(tasks: PlanTask[], collapsed: ReadonlySet<string>, filter: PlanFilter, myPersonId: string | null, conflicts?: ReadonlySet<string>): PlanTask[] {
   if (filter === 'all') {
     const hidden = new Set<string>();
     return tasks.filter((x) => {
@@ -19,19 +33,10 @@ export function visibleRows(tasks: PlanTask[], collapsed: Set<string>, filter: P
       return true;
     });
   }
-  const matches = (x: PlanTask) =>
-    !x.summary &&
-    (filter === 'mine'
-      ? !!myPersonId && x.assignees.some((a) => a.personId === myPersonId)
-      : filter === 'late'
-        ? x.late
-        : filter === 'behind'
-          ? x.behind
-          : x.critical && x.status !== 'done');
   const byId = new Map(tasks.map((x) => [x.id, x]));
   const keep = new Set<string>();
   for (const x of tasks) {
-    if (!matches(x)) continue;
+    if (!keptBy(filter, x, myPersonId, conflicts)) continue;
     keep.add(x.id);
     for (let p = x.parentId; p; p = byId.get(p)?.parentId ?? null) keep.add(p);
   }

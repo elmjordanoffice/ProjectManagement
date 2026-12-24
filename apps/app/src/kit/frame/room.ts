@@ -1,9 +1,12 @@
-import { createContext, useContext, useLayoutEffect, type ReactNode } from 'react';
-import type { ViewStyle } from 'react-native';
+import { createContext, useContext, useLayoutEffect, type ComponentRef, type ReactNode } from 'react';
+import type { ScrollView, ViewStyle } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { web } from '../../ui/web';
 import { useLook } from '../look';
 import type { InFrame, Scroller } from './contract';
+
+export type Follow = (node: ComponentRef<typeof ScrollView> | null) => void;
 
 /** What the page tells the frame, and what the frame leaves to the page. */
 export interface PageInFrame {
@@ -21,10 +24,16 @@ export interface PageInFrame {
   dock: ReactNode;
   /** The page starts clear of the bar by itself. For one that doesn't, the frame does it. */
   clears: () => () => void;
+  /** How much of a phone's bar at the head is out of the window: what stands under the bar goes up with it. */
+  away: SharedValue<number> | null;
+  /** Told whatever scrolls the page, as it comes and as it goes: the bars make room by it. */
+  follow: Follow;
+  /** Something on this page needs the bars whole: a row of cards whose feet stand over them. */
+  stays: () => () => void;
 }
 
 const nothing = () => undefined;
-export const PageInFrameContext = createContext<PageInFrame>({ page: null, tell: nothing, line: null, scroller: { current: null }, covered: 0, inset: 0, dock: null, clears: () => nothing });
+export const PageInFrameContext = createContext<PageInFrame>({ page: null, tell: nothing, line: null, scroller: { current: null }, covered: 0, inset: 0, dock: null, clears: () => nothing, away: null, follow: nothing, stays: () => nothing });
 
 /** For whatever lays the head of a phone's page: the room it leaves there, which passes under the bar once it scrolls. */
 export function useClearOfHead(mine = true): number {
@@ -38,6 +47,12 @@ export function useUnderBar(): number {
   return useContext(PageInFrameContext).covered;
 }
 
+/** For a page that is read between a phone's bars, and measured for them: they never fold over it. */
+export function useWholeBars(on: boolean): void {
+  const { stays } = useContext(PageInFrameContext);
+  useLayoutEffect(() => (on ? stays() : undefined), [on, stays]);
+}
+
 /** The tab bar's height, and how far up from the window's foot it stands. */
 export const TAB_BAR = { height: 64, up: 18 } as const;
 
@@ -46,9 +61,9 @@ export function useTabBarTop(): number {
   return Math.max(TAB_BAR.up, useSafeAreaInsets().bottom) + TAB_BAR.height;
 }
 
-/** For whatever scrolls a phone's page: what the keyboard is on is never left under a bar. The web scrolls it clear, and the apps do it themselves. */
-export function useKeptClear(): ViewStyle | null {
+/** For whatever scrolls a phone's page: what the keyboard is on is never left under a bar, or under `more` that stays below it. The web scrolls it clear, and the apps do it themselves. */
+export function useKeptClear(more = 0): ViewStyle | null {
   const { layout } = useLook();
   const [head, foot] = [useUnderBar(), useTabBarTop()];
-  return layout === 'phone' ? (web({ scrollPaddingTop: head + 16, scrollPaddingBottom: foot + 20 }) as ViewStyle) : null;
+  return layout === 'phone' ? (web({ scrollPaddingTop: head + more + 16, scrollPaddingBottom: foot + 20 }) as ViewStyle) : null;
 }

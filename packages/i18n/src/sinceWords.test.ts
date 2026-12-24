@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ISOLATE_END, ISOLATE_START, type Locale } from './format';
 import { ar, en } from './index';
-import { earlierNotListedText, movedText, overdueSinceText, sinceDetail, sinceLineText, sincePreviewText, type SinceLineForWords } from './sinceWords';
+import { earlierNotListedText, movedText, overdueSinceText, sinceDetail, sinceLineText, type SinceLineForWords } from './sinceWords';
 
 /** Text with its isolating marks taken out, to compare with the words as written. */
 const plain = (text: string) => text.replaceAll(ISOLATE_START, '').replaceAll(ISOLATE_END, '');
@@ -153,13 +153,6 @@ describe('around the lines', () => {
       'ما فات موعده من الالتزامات منذ زيارتك الأخيرة في 5 مارس 2027: 11 التزامًا.',
     ]);
     expect(movedText('en', 'run', 1, '2027-03-05')).toBe('Since you last looked, on 5 March 2027: 1 more late commitment.');
-  });
-
-  it('says in the managers’ preview that the list is their own', () => {
-    expect(both((l) => sincePreviewText(l, 'Omar Saleh'))).toEqual([
-      'Since you last looked, by your own visits. Omar Saleh’s list is not shown here.',
-      'منذ آخر زيارة لك، بحسب زياراتك أنت. لا تظهر هنا قائمة Omar Saleh.',
-    ]);
   });
 
   it('uses the words the design gives for the list’s states', () => {
