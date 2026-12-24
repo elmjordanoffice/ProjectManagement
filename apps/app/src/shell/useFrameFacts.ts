@@ -2,9 +2,9 @@
  * The facts of the frame round every page (frameFacts.ts), read for the person and the project that is open. Who is offered which
  * space and page is navOrder's to say, and the number on Today is how many matters the server counts (matters/data.ts).
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { usePathname } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { runsProject } from '@almodeer/domain';
 import { pluralise, type Messages } from '@almodeer/i18n';
 import type { FrameFacts, PageLink, Space } from '../kit';
@@ -20,7 +20,7 @@ import { useSession, type Organisation } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { initialsOf } from '../ui';
 import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
-import { useHeading } from './ahead';
+import { sparing, STILL, useHeading } from './ahead';
 import { aroundOf, countedOf, goLiveOf, hereOf, type WentLive } from './frameFacts';
 import { PAGES, useAllProjectsShown, useInOrganisation, useNav } from './nav';
 import { groupsOf, REHEARSAL } from './navOrder';
@@ -99,9 +99,24 @@ function useGoLive(): ReturnType<typeof goLiveOf> {
   return useMemo(() => (details && !loading && !(asks && isLoading) ? goLiveOf(finish, live, details) : null), [details, loading, asks, isLoading, finish, live]);
 }
 
-export function useFrameFacts(waiting: number): FrameFacts {
-  // What the project's menu offers is known before it opens, so no row comes into it under a finger or an arrow key.
+/**
+ * What the project's menu says is there before it opens, so that no row comes into it, or grows, under a finger or an arrow key:
+ * whether it offers a new project with the frame, and its projects' dates, which take the server longer, once the page is still.
+ */
+function useMenuAhead(): void {
   useCreateAccess();
+  const { org } = useSession();
+  const trpc = useTRPC();
+  const client = useQueryClient();
+  useEffect(() => {
+    if (sparing()) return;
+    const wait = setTimeout(() => void client.prefetchQuery(trpc.status.finishes.queryOptions(undefined, { staleTime: Infinity })), STILL);
+    return () => clearTimeout(wait);
+  }, [client, trpc, org.id]);
+}
+
+export function useFrameFacts(waiting: number): FrameFacts {
+  useMenuAhead();
   const { m } = useTheme();
   // A link that is pressed is the current one at once, also while its page is on its way.
   const heading = useHeading();

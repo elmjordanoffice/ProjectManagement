@@ -578,6 +578,37 @@ test.describe('Enter and Space', () => {
   });
 });
 
+test.describe('the menu of projects', () => {
+  for (const [where, viewport] of [['on a phone', { width: 390, height: 664 }], ['on a computer', { width: 1280, height: 800 }]] as const)
+    test(`${where} has every row in its place from its first frame, with a server that is far away`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.route(/\/trpc\//, async (route) => {
+        await new Promise((then) => setTimeout(then, 300));
+        await route.continue().catch(() => undefined);
+      });
+      await signInAs(page, USERS.layla.email, '/run/tasks?view=list');
+      await expect(page.getByRole('main').getByRole('checkbox').first()).toBeVisible();
+      await page.waitForTimeout(3000);
+      // Where each row stands in the menu, however far the menu itself has come, as often as that changes.
+      await page.evaluate(() => {
+        const all: string[] = [];
+        Object.assign(window, { rows: all });
+        const look = () => {
+          const menu = document.querySelector<HTMLElement>('[role="menu"]:not([data-leaving] *)');
+          const topOf = (row: HTMLElement | null): number => (row && row !== menu && menu?.contains(row) ? row.offsetTop + topOf(row.offsetParent as HTMLElement | null) : 0);
+          const now = [...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])].map((row) => `${row.innerText.split('\n')[0]} ${topOf(row)}`).join(', ');
+          if (now && all.at(-1) !== now) all.push(now);
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await projectButton(page, 'Qamar patient portal').click();
+      await expect(page.getByRole('menuitem', { name: 'New project' })).toBeVisible();
+      await page.waitForTimeout(1500);
+      expect(await page.evaluate(() => (window as unknown as { rows: string[] }).rows)).toHaveLength(1);
+    });
+});
+
 test.describe('the first thing to do on a phone', () => {
   test.use({ hasTouch: true });
   test.afterEach(({ page }) => setLanguage(page.request, 'en'));
