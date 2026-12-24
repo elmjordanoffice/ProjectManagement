@@ -124,7 +124,7 @@ export function HoldBox({ tablet, onOut, ...box }: BoxProps & { tablet: boolean;
               {laid.slots.map(({ key, x, y, w: wide, h }) => {
                 const { item, dashed } = slot(key);
                 const line = h >= note + 8 ? note : small;
-                const lines = Math.floor((h - 2) / line);
+                const lines = h >= line ? Math.max(1, Math.floor((h - 2) / line)) : 0;
                 const out = !dashed && onOut;
                 return (
                   <View key={key} role="listitem" {...mark(out ? { card: key, flat: '' } : {})} style={{ position: 'absolute', start: x, top: y, width: wide, height: h, paddingStart: 11, paddingEnd: out ? 4 : 11, flexDirection: 'row', alignItems: 'center', gap: 10, overflow: 'hidden' }}>

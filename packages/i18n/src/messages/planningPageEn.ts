@@ -21,7 +21,6 @@ export const planningPageEn = {
   noAverage: 'The average stands here once three sprints have closed.',
   dashed: 'Dashed: goes back in if {sprint} doesn’t finish it',
   mark: { average: '{n} average', sprint: '{n} {sprint}' },
-  holds: '{sprint}: {chosen}. {room}',
   release: '{amount}, due {date}',
   noRelease: 'No release yet',
   add: 'Add {name} to {sprint}',

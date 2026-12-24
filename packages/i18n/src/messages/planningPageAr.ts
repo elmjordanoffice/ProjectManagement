@@ -21,7 +21,6 @@ export const planningPageAr: typeof planningPageEn = {
   noAverage: 'يظهر المتوسط هنا بعد إغلاق ثلاث دورات.',
   dashed: 'المتقطّع: يعود إن لم يكتمل في {sprint}',
   mark: { average: '{n} المتوسط', sprint: '{n} {sprint}' },
-  holds: '{sprint}: {chosen}. {room}',
   release: '{amount}، الاستحقاق {date}',
   noRelease: 'بلا إصدار بعد',
   add: 'إضافة {name} إلى {sprint}',

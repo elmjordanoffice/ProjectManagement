@@ -11,7 +11,7 @@ import type { Locale, SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useUnderBar } from '../kit/frame/room';
 import { useLook } from '../kit/look';
-import { BackTo, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool } from '../kit/parts';
+import { BackTo, FootBar, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, Unfolds } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
@@ -240,7 +240,7 @@ function Desk({ data }: { data: Planned }) {
         return (
           <View key={group.id} role="group" aria-label={group.name}>
             <GroupHead id={group.id || 'none'} name={group.name} record={group.record} note={group.note} folded={shut} onFold={() => setTurned({ ...turned, [group.id]: !shut })} />
-            {shut ? null : (
+            <Unfolds open={!shut}>
               <Some of={group.items} w={w}>
                 {(item) => {
                   const on = inIt.has(item.id);
@@ -259,7 +259,7 @@ function Desk({ data }: { data: Planned }) {
                   );
                 }}
               </Some>
-            )}
+            </Unfolds>
           </View>
         );
       })}
@@ -340,7 +340,7 @@ function Desk({ data }: { data: Planned }) {
           >
             <View role="region" aria-label={w.sprint(sprint)} testID="planning-summary">
               {goal}
-              <View role="status" style={{ paddingTop: 12 }}>
+              <View role="status" style={{ paddingTop: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 16 }}>
                 {sum}
                 {room && room.free <= 1 ? (
                   <Words as="note" weight="600">
