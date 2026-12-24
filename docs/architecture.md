@@ -1330,7 +1330,7 @@ The approved minutes export to Word and PDF, in Arabic, English or both (`docs/m
 
 - Encryption in transit (TLS) and at rest (database and storage encryption).
 - Secrets only in environment variables or the host's secret store. No secrets in the repository.
-- **No contract text in logs.** Logs carry ids, sizes and timings only; a lint rule and a test guard the logger.
+- **No contract text in logs.** Logs carry ids, sizes and timings only; a lint rule and a test guard the logger. An error nobody foresaw is logged by its code alone, in a request, at sign-in, in the worker and at the start: what a failed query says holds the values it was given. The browser gets the word `internal`, which the app says in the person's language.
 - Full audit of sign-in, membership changes, approvals and Deputy actions.
 - Confidence and workload data exist to help the person and the PM. There are no individual productivity scores and no hidden tracking.
 - The data sent to Claude for processing is the document text and the minimum project context a task needs. The privacy notice names Anthropic as a processor and says where processing happens.

@@ -9,7 +9,7 @@ import { createAuthDb } from '@almodeer/db';
 import { uuidv7 } from '@almodeer/domain';
 import { CLIENT_ADDRESS } from './clientAddress';
 import { isNamed, type Env } from './env';
-import { log } from './logger';
+import { fault, log } from './logger';
 import { oidcPlugins } from './oidc';
 
 /**
@@ -91,6 +91,18 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     return { error: 'not_invited' };
   };
 
+  /**
+   * What the library has to say, in the server's own log. Its sentences can hold a person's name and address, as
+   * a failed insert's do, so only a single word is kept, the code of what went wrong, and the word and number
+   * a provider refused with, such as `invalid_client` for a wrong secret.
+   */
+  const said = (level: string, words: unknown, ...more: unknown[]) => {
+    const about = more.find((one) => one !== null && typeof one === 'object') as { error?: unknown; status?: unknown } | undefined;
+    const refusal = typeof about?.error === 'string' ? { refused: about.error } : fault(about);
+    const status = typeof about?.status === 'number' ? about.status : undefined;
+    log(level === 'error' ? 'error' : 'warn', 'sign_in.failed', { said: typeof words === 'string' ? words : undefined, ...refusal, status });
+  };
+
   return betterAuth({
     baseURL: env.BETTER_AUTH_URL,
     basePath: '/api/auth',
@@ -106,7 +118,9 @@ export function createAuth(env: Env, authPool: pg.Pool) {
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24 },
     // A sign-in that fails after leaving for Google or Microsoft returns to the app's own sign-in
     // screen, which explains it in the person's language, never to the library's English error page.
-    onAPIError: { errorURL: `${env.APP_ORIGIN}/sign-in` },
+    // An error it does not foresee is thrown on, and app.ts answers it as it does any other.
+    onAPIError: { errorURL: `${env.APP_ORIGIN}/sign-in`, throw: true },
+    logger: { level: 'warn', log: said },
     // Both follow the server's own reading of NODE_ENV (unset means production), not Better Auth's,
     // which treats an unset NODE_ENV as not production and would then drop the Secure flag and the
     // sign-in rate limit. A server reached over https always sets Secure cookies.

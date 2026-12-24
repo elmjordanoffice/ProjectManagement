@@ -1,6 +1,8 @@
 import { Hono, type Context } from 'hono';
 import type { HttpBindings } from '@hono/node-server';
 import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
+import { routePath } from 'hono/route';
 import { secureHeaders } from 'hono/secure-headers';
 import { trpcServer } from '@hono/trpc-server';
 import path from 'node:path';
@@ -13,6 +15,7 @@ import { CLIENT_ADDRESS, clientAddress, proxiesFrom } from './clientAddress';
 import { signInWays, type Env } from './env';
 import type { ServerFileStore } from './files';
 import { fileStoreFrom } from './fileStore';
+import { fault, log } from './logger';
 import { Health, healthRoutes } from './health';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
@@ -62,6 +65,14 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const events = new PlanEvents(pools.app);
   const pdf = new PdfRenderer(env.CHROMIUM_PATH);
   const app = new Hono<{ Bindings: Partial<HttpBindings> }>();
+
+  // What nobody foresaw: its code goes to the log, never what it says, which can hold what people wrote, and
+  // the answer is one word, which the app says in the person's language.
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
+    log('error', 'request.failed', { method: c.req.method, path: routePath(c, -1), ...fault(error) });
+    return c.json({ error: 'internal' }, 500);
+  });
 
   app.use(
     '*',
@@ -123,7 +134,12 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
   const userOf = async (headers: Headers) => (await auth.api.getSession({ headers }))?.user.id ?? null;
   const asksAgain = new SignedIn(userOf);
   app.on(['GET', 'POST'], '/api/auth/*', async (c) => {
-    const answer = await auth.handler(fromItsAddress(c));
+    const answer = await auth.handler(fromItsAddress(c)).catch((error: unknown) => {
+      // Someone on their way back from the provider is looking at this address, so they are led to the page that says it.
+      if (c.req.method !== 'GET' || !c.req.header('accept')?.includes('text/html')) throw error;
+      log('error', 'sign_in.failed', fault(error));
+      return c.redirect(`${env.APP_ORIGIN}/sign-in?error=internal`);
+    });
     // Signing in or out, or ending a session: whoever is asked about next is found out anew.
     if (c.req.method === 'POST') asksAgain.forget();
     return answer;
@@ -185,12 +201,16 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     if (!(await sees())) return c.json({ error: 'notAllowed' }, 403);
     return streamSSE(c, async (stream) => {
       await stream.writeSSE({ event: 'ready', data: '{}' });
-      const unsubscribe = await events.subscribe(orgId, projectId, { userId: s.user.id, name: s.user.name }, (event, data) => {
-        void stream.writeSSE({ event, data: JSON.stringify(data) });
-      });
-      stream.onAbort(unsubscribe);
-      await holdOpen(stream, sees, options.liveBeatMs, events.ended);
-      unsubscribe();
+      try {
+        const unsubscribe = await events.subscribe(orgId, projectId, { userId: s.user.id, name: s.user.name }, (event, data) => {
+          void stream.writeSSE({ event, data: JSON.stringify(data) });
+        });
+        stream.onAbort(unsubscribe);
+        await holdOpen(stream, sees, options.liveBeatMs, events.ended);
+        unsubscribe();
+      } catch (error) {
+        log('warn', 'live.stream_failed', fault(error));
+      }
     });
   });
 
@@ -204,6 +224,10 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     trpcServer({
       endpoint: '/trpc',
       router: appRouter,
+      // A route logs its own (trpc.ts). Finding out who asks comes before any route.
+      onError: ({ error, path }) => {
+        if (path === undefined && error.code === 'INTERNAL_SERVER_ERROR') log('error', 'api.error', fault(error.cause));
+      },
       createContext: async (_opts, c) => {
         // That question alone: one asked in the same request as another is found out as any is.
         const { headers } = c.req.raw;

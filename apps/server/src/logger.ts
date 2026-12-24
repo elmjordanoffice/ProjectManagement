@@ -19,6 +19,22 @@ export function sanitise(fields: Record<string, Field>): Record<string, string |
   return out;
 }
 
+/**
+ * What went wrong, as the log may keep it: the error's kind, and the code the database, the system or a
+ * library gave it, both of the first error where one caused another. Never what it says: a failed query's
+ * words hold the values it was given, and a refused row's its contents.
+ */
+export function fault(error: unknown): { error: string; code?: string } {
+  let kind = 'unknown';
+  let code: string | undefined;
+  for (let at: unknown = error, deep = 0; at instanceof Error && deep < 8; at = at.cause, deep += 1) {
+    kind = at.name;
+    const own = (at as { code?: unknown }).code;
+    if (typeof own === 'string') code = own;
+  }
+  return { error: kind, code };
+}
+
 export function log(level: 'info' | 'warn' | 'error', event: string, fields: Record<string, Field> = {}): void {
   const line = JSON.stringify({ at: new Date().toISOString(), level, event, ...sanitise(fields) });
   process.stdout.write(`${line}\n`);
