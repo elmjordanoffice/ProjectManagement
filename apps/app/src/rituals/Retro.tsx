@@ -1,26 +1,27 @@
 /**
  * A retrospective as a record (docs/delivery-and-agile.md section 10.3), of a sprint or of work in flow: what came of last
- * time's tries, then three lists of notes, written one after another. A note carries no name for anyone but its author, who
+ * time's tries first, then three lists of notes, written one after another. A note carries no name for anyone but its author, who
  * sees "Yours" on it. A note of what to try becomes a task in the next sprint, and one of what held the team back or of what
- * to try a draft lesson. The counts read as counts. It is the team's own: never the sponsor's, the client's or a vendor's.
+ * to try a draft lesson. It is the team's own: never the sponsor's, the client's or a vendor's.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { RETRO_LISTS, type RetroList } from '@almodeer/domain';
-import { interpolate, retroSentenceText } from '@almodeer/i18n';
+import { interpolate } from '@almodeer/i18n';
 import { corners } from '@almodeer/tokens';
 import { Stone } from '../drawings/marks';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { Ground } from '../kit/Ground';
 import { useLook } from '../kit/look';
-import { Act, Acts, BackTo, Choices, DayField, Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, useLanding } from '../kit/parts';
+import { Act, Acts, BackTo, Choices, DayField, Facts, Field, Go, Loading, Menu, NotLoaded, NotSaved, NotShared, Panel, Second, Tool, useLanding } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { Workbench } from '../kit/Workbench';
+import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { usePlanLive } from '../plan/data';
 import { useAgileNav } from '../shell/nav';
-import { useSave, useSprintWords, type Work } from '../sprints/useWork';
+import { useSave, useSprintWords, type Save, type Work } from '../sprints/useWork';
 import { ArrowRightIcon, DotsThreeIcon, LightbulbIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
 import { ritualsWhy, useProjectId, type RetroView } from './data';
 import { useSprintNumber } from './Review';
@@ -34,12 +35,17 @@ const MOST = 300;
 /** What the lists read: a sprint's retrospective, or one of work in flow, whose notes become lessons and never a task, as no sprint holds one. */
 export interface RetroPage {
   lists: Record<RetroList, readonly Note[]>;
-  counts: RetroView['counts'];
   lastTries: RetroView['lastTries'];
   can: RetroView['can'];
   retrospective: RetroView['retrospective'];
   next?: RetroView['next'];
   people?: RetroView['people'];
+}
+
+/** Where the page stands: its name, and the way back from it. */
+interface Place {
+  name: string;
+  back: { words: string; href: string };
 }
 
 export function RetroScreen() {
@@ -56,114 +62,122 @@ export function RetroScreen() {
   const sprint = w.sprint({ number: number ?? 1, name: view?.sprint.name ?? null });
   const name = interpolate(m.rituals.retro.title, { sprint });
   const back = { words: sprint, href: number ? `/run/sprint/${number}` : '/run/sprint' };
-  useInFrame({ name, back });
+  useInFrame({ name, back, alone: true });
+  const shared = !nav || !!nav.sprint;
+  if (shared && view)
+    return (
+      <Retrospective
+        view={view}
+        w={w}
+        name={name}
+        back={back}
+        day={view.sprint.endsOn}
+        onDay={(heldOn) => client.retrospective.save.mutate({ projectId, sprintId: view.sprint.id, heldOn, version: view.retrospective?.version ?? null })}
+        waits={view.sprint.offered ? null : w.fill(m.rituals.retro.notYet, { date: w.long(view.sprint.endsOn) })}
+      />
+    );
   return (
     <Workbench name={name} back={layout === 'phone' ? undefined : <BackTo {...back} />} flow>
-      {nav && !nav.sprint ? (
+      {!shared ? (
         <NotShared back={{ words: m.nav.spaces.today, href: '/today' }} />
-      ) : view ? (
-        <Retrospective
-          view={view}
-          w={w}
-          day={view.sprint.endsOn}
-          onDay={(heldOn) => client.retrospective.save.mutate({ projectId, sprintId: view.sprint.id, heldOn, version: view.retrospective?.version ?? null })}
-          waits={view.sprint.offered ? null : w.fill(m.rituals.retro.notYet, { date: w.long(view.sprint.endsOn) })}
-        />
       ) : query.isError || number === null ? (
         <NotLoaded error={query.error} onRetry={() => void query.refetch()} />
       ) : (
-        <Loading blocks={[{ kind: 'title' }, { kind: 'button' }, { kind: 'rows', count: 4 }]} />
+        <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} />
       )}
     </Workbench>
   );
 }
 
-/** The page of one, whichever work it looks back on. */
-export function Retrospective({ view, w, day, onDay, waits = null }: { view: RetroPage; w: Say; /** The day it is taken to be held, until one is given. */ day: string; onDay: (heldOn: string) => Promise<unknown>; /** Why it can't be recorded yet. */ waits?: string | null }) {
-  const { locale, m, layout, scale } = useLook();
+/** The page of one, whichever work it looks back on: what came of last time's tries, then the three lists. */
+export function Retrospective({ view, w, name, back, day, onDay, waits = null }: Place & { view: RetroPage; w: Say; /** The day it is taken to be held, until one is given. */ day: string; onDay: (heldOn: string) => Promise<unknown>; /** Why it can't be recorded yet. */ waits?: string | null }) {
+  const { m, layout, scale } = useLook();
   const { retro: r } = m.rituals;
-  const { retrospective, lastTries } = view;
-  const three = layout !== 'phone' && scale < (layout === 'desktop' ? 1.6 : 1.2);
+  const { retrospective, lastTries, can } = view;
+  const save = useSave(ritualsWhy);
+  const [heldOn, setHeldOn] = useState(day);
+  const [open, setOpen] = useState(false);
+  const phone = layout === 'phone';
+  const three = !phone && scale < (layout === 'desktop' ? 1.6 : 1.2);
+  // Recording it is what starts it, so that notes can be added.
+  const starts = can.record && !retrospective && !waits;
+  const on = retrospective?.heldOn ?? heldOn;
+  const go = starts ? (
+    <Go wide={phone} waiting={save.busy} onPress={() => save.run(() => onDay(on), r.saved)}>
+      {w.records.retrospective}
+    </Go>
+  ) : null;
+  const facts = retrospective ? [w.fill(w.ritual.on, { date: w.long(on) }), w.fill(w.ritual.by, { name: w.own(retrospective.recordedBy) })] : [waits ?? (starts ? w.fill(w.ritual.will, { date: w.long(on) }) : w.records.notYet)];
   return (
-    <View style={{ gap: 30, paddingTop: 10 }}>
-      <View style={{ gap: 6 }}>
+    <Workbench name={name} back={phone ? undefined : <BackTo {...back} />} end={phone ? undefined : go} foot={phone && go ? go : undefined} flow>
+      <View style={{ gap: 30, paddingTop: phone ? 4 : 0 }}>
+        <View testID="retro-held-on" style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
+            <View style={{ flexShrink: 1 }}>
+              <Facts of={facts} />
+            </View>
+            {can.record && !waits ? (
+              <Act small={!phone} landing="day" onPress={() => setOpen(true)}>
+                {w.records.day}
+              </Act>
+            ) : null}
+          </View>
+          {save.why && !open ? <NotSaved why={save.why} /> : null}
+        </View>
+        <LastTries tries={lastTries} />
         {retrospective ? (
-          <View testID="retro-sentence">
-            <Words as="title" heading={2} balance={false}>
-              {retroSentenceText(locale, view.counts)}
-            </Words>
+          <View style={{ gap: 14 }}>
+            <View testID="retro-no-name">
+              <Words as="note" tone="mute">
+                {r.noName}
+              </Words>
+            </View>
+            <View style={three ? { flexDirection: 'row', alignItems: 'flex-start', gap: 16 } : { gap: 16 }}>
+              {RETRO_LISTS.map((list) => (
+                <NoteList key={list} list={list} view={view} w={w} even={three} />
+              ))}
+            </View>
           </View>
         ) : null}
-        {waits && !retrospective ? <Words tone="mute">{waits}</Words> : <HeldOn key={retrospective?.version ?? 'new'} view={view} w={w} day={day} onDay={onDay} />}
       </View>
-      <LastTries tries={lastTries} />
-      {retrospective ? (
-        <View style={{ gap: 14 }}>
-          <View testID="retro-no-name">
-            <Words as="note" tone="mute">
-              {r.noName}
-            </Words>
-          </View>
-          <View style={three ? { flexDirection: 'row', alignItems: 'flex-start', gap: 16 } : { gap: 16 }}>
-            {RETRO_LISTS.map((list) => (
-              <NoteList key={list} list={list} view={view} w={w} even={three} />
-            ))}
-          </View>
-        </View>
+      {open ? (
+        <DayPanel
+          from={on}
+          w={w}
+          save={save}
+          onClose={() => setOpen(false)}
+          onDay={(next) => {
+            if (retrospective) return save.run(() => onDay(next), r.saved, () => setOpen(false));
+            setHeldOn(next);
+            setOpen(false);
+          }}
+        />
       ) : null}
-    </View>
+    </Workbench>
   );
 }
 
-/** The day it was held and who recorded it. Recording it is what starts it, so notes can be added; from then on the day, like each note, is kept as soon as it is given. */
-function HeldOn({ view: { retrospective, can }, w, day, onDay }: { view: RetroPage; w: Say; day: string; onDay: (heldOn: string) => Promise<unknown> }) {
-  const { m, layout } = useLook();
-  const save = useSave(ritualsWhy);
-  const [heldOn, setHeldOn] = useState(retrospective?.heldOn ?? day);
-  const [open, setOpen] = useState(false);
-  const { retro: r } = m.rituals;
-  const said = retrospective ? w.fill(w.records.held, { date: w.long(retrospective.heldOn), name: w.own(retrospective.recordedBy) }) : null;
-  const keep = (next: string) => save.run(() => onDay(next), r.saved);
-  const field = (
-    <DayField
-      label={m.agile.review.heldOn}
-      value={heldOn}
-      onChange={(next) => {
-        setHeldOn(next ?? day);
-        if (retrospective && next && next !== retrospective.heldOn) keep(next);
-      }}
-    />
-  );
-  if (!can.record)
-    return said ? (
-      <Words as="note" tone="mute">
-        {said}
-      </Words>
-    ) : (
-      <Words tone="mute">{w.records.notYet}</Words>
-    );
+/** The day it was held, given again. */
+function DayPanel({ from, w, save, onDay, onClose }: { from: string; w: Say; save: Save; onDay: (day: string) => void; onClose: () => void }) {
+  const { m } = useLook();
+  const [typed, setTyped] = useState(from);
+  const day = parseDay(typed);
   return (
-    <View testID="retro-held-on" style={{ gap: 12, maxWidth: 420 }}>
-      {said ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14 }}>
-          <Words as="note" tone="mute">
-            {said}
-          </Words>
-          {open ? null : (
-            <Act small={layout !== 'phone'} onPress={() => setOpen(true)}>
-              {w.records.day}
-            </Act>
-          )}
-        </View>
-      ) : null}
-      {open || !retrospective ? field : null}
-      {save.why ? <NotSaved why={save.why} /> : null}
-      {retrospective ? null : (
-        <Go wide={layout === 'phone'} waiting={save.busy} onPress={() => keep(heldOn)}>
-          {w.records.retrospective}
+    <Panel
+      open
+      onClose={onClose}
+      title={w.records.day}
+      foot={
+        <Go wide waiting={save.busy} notYet={day ? null : m.dates.rule.errors.anchorDate} onPress={() => day && onDay(day)}>
+          {w.records.save}
         </Go>
-      )}
-    </View>
+      }
+    >
+      <View style={{ gap: 18 }}>
+        <DayField label={m.agile.review.heldOn} value={typed} onChange={setTyped} />
+        {save.why ? <NotSaved why={save.why} /> : null}
+      </View>
+    </Panel>
   );
 }
 
@@ -171,23 +185,24 @@ const TRIED = { done: 'done', not_done: 'open', not_made: 'none' } as const;
 
 /** What was to be tried after the one before, and what came of each. */
 function LastTries({ tries }: { tries: RetroPage['lastTries'] }) {
-  const { c, m } = useLook();
+  const { c, m, layout, scale } = useLook();
   const { lastTries, tryStates } = m.agile.retro;
+  const wide = layout !== 'phone' && scale < 1.5;
   return (
-    <View style={{ gap: 4 }}>
+    <View testID="retro-last" style={{ gap: 6 }}>
       <Words weight="600" heading={2} balance={false}>
         {lastTries}
       </Words>
       {tries.length ? (
         <View role="list" aria-label={lastTries}>
-          {tries.map((x, i) => (
-            <View key={x.noteId} role="listitem" style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 24, rowGap: 2, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
-              <Words record="whole" balance={false} style={{ flexShrink: 1 }}>
-                {x.text}
-              </Words>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                <Stone state={TRIED[x.state]} />
-                <Words as="note" tone={x.state === 'done' ? 'ink' : 'mute'} piece>
+          {tries.map((x) => (
+            <View key={x.noteId} role="listitem" style={{ flexDirection: 'row', alignItems: 'baseline', gap: 14, paddingVertical: 14, borderTopWidth: 1, borderColor: c.hair }}>
+              <Stone state={TRIED[x.state]} />
+              <View style={wide ? { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 24 } : { flex: 1, minWidth: 0, gap: 2 }}>
+                <Words as="name" weight="500" record="whole" balance={false} style={{ flexShrink: 1 }}>
+                  {x.text}
+                </Words>
+                <Words as="note" weight={x.state === 'done' ? '600' : '400'} tone={x.state === 'done' ? 'ink' : 'mute'} piece>
                   {tryStates[x.state]}
                 </Words>
               </View>
@@ -211,26 +226,21 @@ function NoteList({ list, view, w, even }: { list: RetroList; view: RetroPage; w
   const notes = view.lists[list];
   return (
     <Ground of="quiet" testID={`retro-${list}`} style={[{ borderRadius: corners.card, padding: 16, gap: 10 }, even ? { flex: 1, minWidth: 0 } : null]}>
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-        <Words weight="600" heading={2} balance={false}>
-          {name}
-        </Words>
-        <Words as="note" tone="mute" figures>
-          {w.n(notes.length)}
-        </Words>
-      </View>
+      <Words weight="600" heading={2} balance={false}>
+        {name}
+      </Words>
       {notes.length ? (
         <View role="list" aria-label={name} style={{ gap: 8 }}>
           {notes.map((note) => (
             <NoteCard key={note.id} note={note} view={view} w={w} />
           ))}
         </View>
-      ) : (
+      ) : view.can.add ? null : (
         <Words as="note" tone="mute">
           {r.emptyList}
         </Words>
       )}
-      {view.can.add ? <TypedLine label={interpolate(r.addTo, { list: name })} most={MOST} add={(text) => client.retrospective.addNote.mutate({ projectId, retrospectiveId: view.retrospective!.id, list, text })} /> : null}
+      {view.can.add ? <TypedLine label={interpolate(r.addTo, { list: name })} says={w.ritual.note} most={MOST} add={(text) => client.retrospective.addNote.mutate({ projectId, retrospectiveId: view.retrospective!.id, list, text })} /> : null}
     </Ground>
   );
 }
@@ -285,7 +295,7 @@ function NoteCard({ note, view, w }: { note: Note; view: RetroPage; w: Say }) {
     <Ground of="paper" role="listitem" style={{ borderRadius: corners.field, paddingVertical: 10, paddingStart: 14, paddingEnd: ways.length && !writing ? 2 : 14, gap: 8 }}>
       {writing ? (
         <View style={{ gap: 10 }}>
-          <Field label={r.edit} kind="lines" value={text} onChange={(v) => setText(v.slice(0, MOST))} focused />
+          <Field label={r.edit} unlabelled kind="lines" low value={text} onChange={(v) => setText(v.slice(0, MOST))} focused />
           <Acts>
             <Second waiting={save.busy} onPress={keep}>
               {r.save}

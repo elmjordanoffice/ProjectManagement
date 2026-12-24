@@ -30,22 +30,27 @@ export default function FlowRetroScreen() {
   const w = useSprintWords(view?.today ?? '');
   const name = flowRetrospectiveName(locale, number || 1);
   const back = { words: m.flow.page, href: '/run/flow' };
-  useInFrame({ name, back });
+  useInFrame({ name, back, alone: true });
+  const shared = !nav || !!nav.flow?.retrospective;
+  if (shared && view)
+    return (
+      <Retrospective
+        view={view}
+        w={w}
+        name={name}
+        back={back}
+        day={view.retrospective.heldOn}
+        onDay={(heldOn) => client.retrospective.flowSave.mutate({ projectId, retrospectiveId: view.retrospective.id, heldOn, version: view.retrospective.version })}
+      />
+    );
   return (
     <Workbench name={name} back={layout === 'phone' ? undefined : <BackTo {...back} />} flow>
-      {nav && !nav.flow?.retrospective ? (
+      {!shared ? (
         <NotShared back={{ words: m.nav.spaces.today, href: '/today' }} />
-      ) : view ? (
-        <Retrospective
-          view={view}
-          w={w}
-          day={view.retrospective.heldOn}
-          onDay={(heldOn) => client.retrospective.flowSave.mutate({ projectId, retrospectiveId: view.retrospective.id, heldOn, version: view.retrospective.version })}
-        />
       ) : query.isError || !(number > 0) ? (
         <NotLoaded error={query.error} onRetry={() => void query.refetch()} />
       ) : (
-        <Loading blocks={[{ kind: 'title' }, { kind: 'button' }, { kind: 'rows', count: 4 }]} />
+        <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 4 }]} />
       )}
     </Workbench>
   );
