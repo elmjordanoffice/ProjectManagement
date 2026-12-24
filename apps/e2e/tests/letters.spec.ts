@@ -60,7 +60,10 @@ test('a letter that Inter doesn’t have is written by the next face, and never 
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');
-  /** Which faces the letters of a name came from. A box would be a letter of a face that has none for it. */
+  /**
+   * Which faces the letters of a name came from. A box would be a letter of a face that has none for it. The browser is asked
+   * once it has given the name its place, since until then it knows of no letters, and what it says is there to see.
+   */
   const writes = async (name: string) => {
     await page.evaluate((name) => {
       const line = document.createElement('p');
@@ -68,11 +71,17 @@ test('a letter that Inter doesn’t have is written by the next face, and never 
       line.style.fontFamily = getComputedStyle(document.querySelector('[role="heading"], h1')!).fontFamily;
       line.textContent = name;
       document.getElementById('line')?.remove();
+      Object.assign(line.style, { position: 'fixed', top: '0', zIndex: '9999' });
       document.body.append(line);
+      line.getBoundingClientRect();
     }, name);
     const { root } = await cdp.send('DOM.getDocument');
     const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#line' });
     const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+    const line = page.locator('#line');
+    const drawn = await line.screenshot();
+    await line.evaluate((line) => (line.style.color = 'transparent'));
+    expect(drawn.equals(await line.screenshot()), `${name} is there to see`).toBe(false);
     return fonts.map(({ familyName, isCustomFont, glyphCount }) => ({ ours: isCustomFont, inter: familyName.startsWith('Inter'), letters: glyphCount }));
   };
   for (const name of ['Şebnem', 'Gündoğdu', 'Erdős', 'Łukasz', 'Şebnem'.normalize('NFD')]) expect(await writes(name), name).toEqual([{ ours: true, inter: true, letters: name.normalize('NFC').length }]);
