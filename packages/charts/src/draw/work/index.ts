@@ -8,6 +8,7 @@ export * from './moves';
 export * from './rating';
 export * from './ruler';
 export * from './sides';
+export * from './signs';
 export * from './slips';
 export * from './spans';
 export * from './taskTime';

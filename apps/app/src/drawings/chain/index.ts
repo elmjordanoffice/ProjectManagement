@@ -7,6 +7,7 @@ export { Countdown, HowFar, TwoWaits } from './Spans';
 export { Given, Term } from './Given';
 export { Sides } from './Sides';
 export { Slips } from './Slips';
+export { Reach, Signs } from './Signs';
 export { Finishes } from './Finishes';
 export { Steps } from './Steps';
 export { DayRuler } from './DayRuler';
