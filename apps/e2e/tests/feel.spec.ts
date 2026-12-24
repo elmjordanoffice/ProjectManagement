@@ -754,6 +754,8 @@ test.describe('a page that is there before it is asked for', () => {
     await run.click();
     await expect(run).toHaveAttribute('aria-current', /true|page/);
     await expect(shape).toBeVisible();
+    // It has its own entry in the browser's history a moment after it is seen, sooner than anybody could press.
+    await expect.poll(() => page.evaluate(() => (history.state as { over?: number }).over)).toBe(1);
     await page.goBack();
     await expect(shape).toHaveCount(0);
     await expect(heading(page, 'Schedule')).toBeVisible();
