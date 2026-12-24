@@ -8,7 +8,8 @@ import { closePanel } from './plan-pages';
  * another record, never over a colleague's newer words unseen, and gone once it is sent or they sign out. On the demo as seeded,
  * with a second project beside it.
  */
-test.describe.configure({ mode: 'serial' });
+// Each opens several pages anew, as a person who comes back does.
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const BACK = 'You wrote this earlier. It isn’t saved yet.';
 const UNSENT = 'You wrote this earlier. It hasn’t been sent yet.';
