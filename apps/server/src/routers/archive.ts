@@ -570,18 +570,19 @@ export const archiveRouter = router({
 
   /**
    * The restore sheet: the guests whose access ended at archiving, and for an owner or admin who doesn't manage it already the
-   * people who may (`app.restore_managers`). `managerJoins`: nobody of our side is left on it, so whoever is named joins it.
+   * people who may (`app.restore_managers`). `namesManager`: whoever manages it already names
+   * nobody. `managerJoins`: nobody of our side is left on it, so whoever is named joins it.
    */
   restoreSheet: orgProcedure.input(projectInput).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const guests = (await tx.execute<{ user_id: string; name: string; party_name: string | null }>(sql`select user_id, name, party_name from app.archived_guests(${input.projectId})`)).rows;
-      const { manages } = (await tx.execute<{ manages: boolean }>(sql`select app.is_project_manager(${input.projectId}) as manages`)).rows[0]!;
-      const managers = manages
+      const { names } = (await tx.execute<{ names: boolean }>(sql`select not app.is_project_manager(${input.projectId}) and app.org_role() in ('owner', 'admin') as names`)).rows[0]!;
+      const managers = !names
         ? []
         : (await tx.execute<{ user_id: string; name: string; role: string | null; joins: boolean }>(sql`select user_id, name, role::text as role, joins from app.restore_managers(${input.projectId})`)).rows;
       return {
         guests: guests.map((g) => ({ userId: g.user_id, name: g.name, party: g.party_name })),
-        namesManager: managers.length > 0,
+        namesManager: names,
         managerJoins: managers.some((m) => m.joins),
         managers: managers.map((m) => ({ userId: m.user_id, name: m.name, role: m.role })),
       };

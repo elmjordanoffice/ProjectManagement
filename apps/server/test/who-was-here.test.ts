@@ -204,5 +204,12 @@ describe('an archived project', () => {
     await expect(restore(DEMO.users.yousef.id)).rejects.toMatchObject({ message: 'managerNotOnProject' });
     await restore(DEMO.users.faris.id);
     expect((await l.api('faris').projects.get.query({ projectId: P })).myRole).toBe('manager');
+
+    // He manages it now, so he names nobody when he restores it once more, though he is an owner.
+    await l.api('faris').archive.archive.mutate({ projectId: P, note: 'Closed again for the test.' });
+    expect(await sheet('faris')).toMatchObject({ namesManager: false, managerJoins: false, managers: [] });
+    expect((await sheet('maha')).managers.map((m) => m.name)).toEqual([DEMO.users.faris.name]);
+    await restore(null);
+    expect((await l.api('faris').projects.get.query({ projectId: P })).archived).toBeNull();
   });
 });

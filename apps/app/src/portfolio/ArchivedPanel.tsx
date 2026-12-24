@@ -87,7 +87,7 @@ interface StepProps extends ArchivedPanelProps {
   onBack: () => void;
 }
 
-/** Restoring one: why, and who manages it from now on. */
+/** Restoring one: why, and who manages it from now on, unless whoever restores it does already. */
 function Restore({ row, onClose, onAgain, onBack }: StepProps) {
   const { locale, m, layout } = useLook();
   const client = useTRPCClient();
@@ -99,6 +99,8 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
   const [manager, setManager] = useState<string | null>(null);
   const w = m.archive.restoring;
   const { why: first } = portfolioPageWords(locale).archived;
+  /** Whoever restores it manages it already, and goes on doing so. */
+  const keeps = data?.namesManager === false;
   // Whoever manages it is there already chosen. Where nobody of our side is left on it, no one is put on it who wasn't chosen.
   const chosen = data?.managers.find((one) => one.userId === manager)?.userId ?? (data?.managerJoins ? null : data?.managers[0]?.userId) ?? null;
   const note = why.trim();
@@ -125,7 +127,7 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
       foot={
         <>
           {error ? <NotSaved error={error} /> : null}
-          <Go wide waiting={busy} notYet={!note ? first.reason : !chosen ? first.manager : null} onPress={restore}>
+          <Go wide waiting={busy} notYet={!note ? first.reason : !chosen && !keeps ? first.manager : null} onPress={restore}>
             {w.confirm}
           </Go>
         </>
@@ -133,7 +135,7 @@ function Restore({ row, onClose, onAgain, onBack }: StepProps) {
     >
       <View style={{ gap: 22 }}>
         <Field label={w.reason} kind="lines" value={why} onChange={(typed) => setWhy(typed.slice(0, MOST))} />
-        {data ? (
+        {keeps ? null : data ? (
           <View style={{ gap: 8 }}>
             <Words as="note" weight="600" heading={3}>
               {w.manager}
