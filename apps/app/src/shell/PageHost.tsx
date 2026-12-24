@@ -8,7 +8,7 @@ import { Redirect, usePathname, type Href } from 'expo-router';
 import { newProjectPageWords } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { ArchivedBanner, useArchivedLine } from '../archive/ArchivedBanner';
-import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
+import { Ground, NotLoaded, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFrame, useTabBarTop, useUnderBar } from '../kit';
 import { inKnowledge } from '../knowledge/place';
 import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
 import { useSession } from '../state/session';
@@ -17,7 +17,7 @@ import { stayHere, useComing, usePageCode } from './ahead';
 import { Coming } from './Coming';
 import { PageMissing } from './Missing';
 import { PAGE_HREF, PAGES, sectionFor, SPACE_LOOK, useAllProjectsShown } from './nav';
-import { inOrganisation, LANDING, needsProject, NEW_PROJECT, spaceHomeOf } from './navOrder';
+import { inOrganisation, LANDING, needsProject, NEW_PROJECT, outsideProjects, spaceHomeOf } from './navOrder';
 import { ACTIONS, PageActions } from './PageActions';
 import { usePagePlace } from './usePlaces';
 
@@ -77,7 +77,7 @@ export function PageHost({ scroller, beside, children }: {
 }) {
   const { appearance, columns, layout, window } = useLook();
   const tabBar = useTabBarTop();
-  const { project, projectsLoading } = useSession();
+  const { project, projectsFailed, projectsLoading } = useSession();
   const pathname = usePathname();
   const coming = useComing(pathname);
   const code = usePageCode(pathname);
@@ -146,6 +146,9 @@ export function PageHost({ scroller, beside, children }: {
                 {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
                 {projectsLoading ? (
                   <PageSkeleton rows={3} />
+                ) : projectsFailed && !outsideProjects(pathname) ? (
+                  // Nobody is told that they have no project, or sent elsewhere for it, because the list didn't come.
+                  <NotLoaded error={projectsFailed.error} onRetry={projectsFailed.retry} />
                 ) : !project && needsProject(pathname) ? (
                   <Redirect href={LANDING as Href} />
                 ) : code.there ? (

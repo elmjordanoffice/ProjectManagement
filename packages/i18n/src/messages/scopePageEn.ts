@@ -194,6 +194,8 @@ export const scopePageEn = {
     dayMissing: 'Give the day it came, today or before',
     person: 'Who asked',
     nobody: 'Not said',
+    /** Under who asked, when someone picked can't have asked it: the request was said to be the client's since. */
+    takenOut: '{name} was taken out: a client’s request names only someone on the client’s side.',
     missing: 'Write what they asked for first',
     recorded: 'Recorded as {label}',
     words: 'Change the words',

@@ -183,6 +183,8 @@ describe('Jabal Sahr clinics booking, from Step by step to Mixed and back (gate 
 });
 
 describe('a spell in sprints on Jabal Sahr: its records kept read-only once the work is Step by step again', () => {
+  let weekly = '';
+
   it('runs Sprint 4 with a story, records its review and retrospective, and keeps them read-only after converting back', async () => {
     const booking = await taskId(J, 'Open booking to patients');
     await convert(J, 'mixed', [booking]);
@@ -200,6 +202,9 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
     await api('layla').sprintReview.save.mutate({ projectId: J, sprintId: sprint.id, heldOn: '2027-03-25', people: [JABAL_SAHR.personLayla], nextLine: null, version: null });
     const retro = await api('layla').retrospective.save.mutate({ projectId: J, sprintId: sprint.id, heldOn: '2027-03-25', version: null });
     await api('layla').retrospective.addNote.mutate({ projectId: J, retrospectiveId: retro.id, list: 'helped', text: 'Short sprints kept the clinics close.' });
+    // A weekly report drafted while the work ran in sprints, which holds the story.
+    weekly = (await api('layla').reports.create.mutate({ projectId: J, kind: 'weekly_status', language: 'en' })).id;
+    expect((await owner.query('select content from outgoing where id = $1', [weekly])).rows[0].content).toMatchObject({ items: [added.id] });
 
     const preview = await convert(J, 'step_by_step');
     expect(preview.groups.flatMap((g) => g.changes.map((c) => c.change))).toEqual(['phase', 'task']);
@@ -212,6 +217,14 @@ describe('a spell in sprints on Jabal Sahr: its records kept read-only once the 
     // The sponsor reads the records but never the retrospective.
     expect((await api('omar').flow.keptSprints.query({ projectId: J })).sprints.find((s) => s.number === 4)!.retrospective).toBeNull();
     await expect(api('layla').retrospective.addNote.mutate({ projectId: J, retrospectiveId: retro.id, list: 'try', text: 'Another note.' })).rejects.toSatisfy((e) => /recordsReadOnly/.test(message(e) ?? ''));
+  });
+
+  it('lets a report drafted then be composed again and approved, holding no item or release of the sprints', async () => {
+    const { version } = (await owner.query('select version from outgoing where id = $1', [weekly])).rows[0];
+    const again = await api('layla').reports.composeAgain.mutate({ id: weekly, version });
+    const { content } = (await owner.query('select content from outgoing where id = $1', [weekly])).rows[0];
+    expect([content.items, content.releases, content.parts]).toEqual([undefined, undefined, undefined]);
+    await expect(api('layla').reports.approve.mutate({ id: weekly, version: again.version, includeOnPurpose: false })).resolves.toMatchObject({ version: expect.any(Number) });
     day('2027-03-10');
   });
 });

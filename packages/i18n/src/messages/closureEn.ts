@@ -157,6 +157,7 @@ export const closureEn = {
     reasonNeeded: 'Say what should change.',
     shareRefused: 'Someone ticked can’t read everything the pack holds.',
     alreadyAnswered: 'It was answered already.',
+    unknownItem: 'Something picked is no longer in the project, or isn’t offered to this party any more. The list shows what can go in now.',
     generic: 'That didn’t work. Try again.',
   },
   archive: {

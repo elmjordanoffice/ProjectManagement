@@ -72,8 +72,8 @@ const underway: Partial<ScopeReads> = {
 
 const edge = composeEdge(ITEMS, dates(), [TITLE], contract);
 const ASKERS = [
-  { id: 'faris', name: 'Faris Nasser', party: 'Al-Qamar Health Group' },
-  { id: 'layla', name: 'Layla Haddad', party: 'Rafid Digital' },
+  { id: 'faris', name: 'Faris Nasser', party: 'Al-Qamar Health Group', side: 'client' as const },
+  { id: 'layla', name: 'Layla Haddad', party: 'Rafid Digital', side: 'internal' as const },
 ];
 const CHANGES: ChangesActs = { record: async () => ({ id: 'request-1', label: 'CR1' }), reword: none, setAssessBy: none, exportLink: async () => ({ url: '' }) };
 const changes = (more: Partial<ChangesSeen> = {}, props: Partial<ChangesViewProps> = {}) =>

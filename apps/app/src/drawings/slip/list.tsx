@@ -39,7 +39,7 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
   /** What the list's first line says they all rest on: the pace, unless some of them have no date at that pace. A row that rests on the other says so. */
   const rests = paced && !open.some((one) => landingOf(lands, one).plan && !landingOf(lands, one).pace) ? 'pace' : 'plan';
   const due = (one: Milestone) => interpolate(w.dueRow, { date: slipDue(at, one.due, true) });
-  const goes = landingOf(lands, goLive).plan;
+  const goes = landingOf(lands, goLive);
 
   /** Where it lands, how late that is, and what it rests on where that isn't what the list's first line says. */
   const end = (one: Milestone, on: string, basis: 'plan' | 'pace' | null) => {
@@ -74,16 +74,21 @@ export function useSlipList(props: SlipListProps): Pick<ListPanelProps, 'title' 
     if (!on) return { id, name, note: null, end: <Words as="note" weight="600" align="end" piece>{slipDue(at, one.due, true)}</Words> };
     return { id, name, note: <Lines of={[due(one), inPlan(plan, pace)]} />, end: end(one, on, pace ? 'pace' : 'plan') };
   };
+  /** The room before go-live, counted between two landings that rest on one thing: the pace so far, or the plan where it has no date at that pace. */
+  const roomOf = (one: Milestone) => {
+    const { plan, pace } = landingOf(lands, one);
+    const [on, live] = pace ? [pace, goes.pace] : [plan, goes.plan];
+    return on && live ? dayNumber(live) - dayNumber(on) : null;
+  };
   const roomy = (one: Milestone): Item => {
     const { plan, pace } = landingOf(lands, one);
-    const room = plan && goes ? interpolate(w.list.ifPlan, { room: slipRoom(locale, dayNumber(goes) - dayNumber(plan)) }) : null;
+    const count = roomOf(one);
+    const words = count === null ? null : slipRoom(locale, count);
+    const room = words && paced && !pace ? interpolate(w.list.ifPlan, { room: words }) : words;
     return { ...row(one), note: <Lines of={[due(one), room && room.charAt(0).toUpperCase() + room.slice(1), !pace && paced ? w.list.noPace : inPlan(plan, pace)]} /> };
   };
   /** Go-live waits for all of them; those with room before it stand first and say so. */
-  const hasRoom = (one: Milestone) => {
-    const { plan } = landingOf(lands, one);
-    return !!plan && !!goes && plan < goes;
-  };
+  const hasRoom = (one: Milestone) => (roomOf(one) ?? 0) > 0;
   const [free, tight] = [apart.filter(hasRoom), apart.filter((one) => !hasRoom(one))];
   const note = paced && rests === 'pace' ? (change ? w.list.paceChange : w.list.pace) : plans_ ? (change ? w.list.planChange : w.list.plan) : w.list.contract;
   return {

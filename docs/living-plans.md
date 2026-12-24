@@ -311,6 +311,8 @@ It does three things in 3a:
 
 Unique keys make two managers opening at once harmless: the second does nothing and starts nothing.
 
+Each thing it prepares is held apart from the others: a payment request, a report or a slip decision that fails is undone by itself and logged, the rest are kept, and the next opening tries it again.
+
 **An honest limit.** Nothing is drafted while nobody opens the project. Readiness counts a report as late from its due date, not from its draft, so a missed week still shows. `docs/status.md` will say this. *(Superseded for reports from step 3c: they are prepared without anyone opening the project, and a report counts as late from the day after its date, `docs/reports-and-sponsor.md` sections 12.9 and 17.)*
 
 **Rejected:**

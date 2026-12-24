@@ -2,7 +2,7 @@
  * The ceremonies' and the agile charts' data (docs/delivery-and-agile.md sections 10 to 12): the
  * queries each screen reads, refreshed together after any change, and a refusal in the person's words.
  */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import type { Messages } from '@almodeer/i18n';
 import type { AppRouterOutputs } from '@almodeer/server/router';
 import { errorCode, useTRPC } from '../lib/trpc';
@@ -17,12 +17,6 @@ export type RetroView = AppRouterOutputs['retrospective']['get'];
 
 export function useProjectId(): string {
   return useSession().project?.id ?? '';
-}
-
-export function useReleases(enabled = true) {
-  const trpc = useTRPC();
-  const projectId = useProjectId();
-  return useQuery(trpc.agileCharts.releases.queryOptions({ projectId }, { enabled: !!projectId && enabled }));
 }
 
 /** Everything the ceremonies show, refreshed after a change: the cards on Today, the stand-up, the review, the retrospective and the charts. */

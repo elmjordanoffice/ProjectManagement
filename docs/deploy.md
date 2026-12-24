@@ -25,6 +25,25 @@ No email service is needed: an invitation is a link you copy and send yourself.
 
 You can move later: see *Moving* below.
 
+## What only you can decide
+
+| | What hangs on it |
+|---|---|
+| **The host** | One of the three ways above. The image and the settings are the same, so it can be changed later |
+| **The region**, the country where the data is kept | What your customers' contracts and the law ask for, and what the host has there. See below |
+| **How people sign in** | Which provider, and who registers Almodeer with it. See *Sign-in* |
+| **Who may open an account** | Only people who were invited and those you name: single addresses, or a whole domain |
+| **Deputy** | On or off, with whose key and which model. What it reads, contracts among it, goes to that provider |
+| **The backups** | Where they are kept, for how long, and who keeps `FILE_ENCRYPTION_KEY` in a second place. Without that key the uploaded files can't be read, by anyone |
+
+**The region.** The owner's decision E6 (`docs/prd.md` section 2) keeps stored data on AWS in the UAE, `me-central-1`. It was made before what follows was looked up. These are reports, read in search results on 24 December 2026: the pages themselves could not be opened from where this was written, and neither could AWS's own status page.
+
+- Drones hit AWS data centres in the UAE at the start of March 2026 ([The Register, 2 March 2026](https://www.theregister.com/2026/03/02/amazon_outages_middle_east/)).
+- On 15 September 2026 AWS wrote on its Health Dashboard that what was kept only in one of the region's three zones, `mec1-az2`, can't be restored, and that it is still recovering the two others. It wrote that its Bahrain region can't be restored ([The National, 15 September 2026](https://www.thenationalnews.com/future/technology/2026/09/15/amazon-web-services-unable-to-restore-bahrain-data-network-knocked-out-by-iran/); [InfoQ, September 2026](https://www.infoq.com/news/2026/09/aws-middle-east-data-loss/)).
+- AWS said in March 2024 that it will open a region in Saudi Arabia in 2026 ([AWS, March 2024](https://press.aboutamazon.com/2024/3/aws-to-launch-an-infrastructure-region-in-the-kingdom-of-saudi-arabia)). No announcement that it is open was found.
+
+What holds today only AWS can say: its [Health Dashboard](https://health.aws.amazon.com/health/status), and its support before you sign anything. This page recommends no region.
+
 ## Sign-in
 
 Do this first, for any of the three ways. You tell the provider one address, called the redirect address, and it gives you an id and a secret. In these, `pm.example.com` stands for your address.
@@ -45,7 +64,7 @@ Do this first, for any of the three ways. You tell the provider one address, cal
 6. Start: `docker compose up --detach --build --wait`. The first time takes a while, because it builds the image.
 7. Open `https://pm.example.com`. The certificate is fetched by itself, and renewed.
 
-- **See what it says:** `docker compose logs app`. A setting that is missing or wrong is said there in plain words. What goes wrong while people work is there as an event and a code, never with what they wrote.
+- **See what it says:** `docker compose logs app`. A setting that is missing or wrong is said there in plain words. What goes wrong while people work is there as an event and a code, never with what they wrote. Three warnings about `canvas`, `DOMMatrix` and `Path2D` at each start are the PDF reader's and mean nothing here: it reads text, and draws no pages.
 - **A new version:** get the new code, take a backup, then run step 6 again. The database is brought up to date as it starts.
 - **Back up:** `./backup.sh` writes the database and the files together into `backups/`, while people work. Run it every night, and copy the folder to another place. The database in it is not encrypted, so guard it. A line for `crontab -e`: `0 2 * * * /path/to/deploy/backup.sh`
 - **Restore:** `./restore.sh backups/<which>` puts it back, on this machine or on a new one that has the same `.env`.
@@ -98,9 +117,9 @@ create role almodeer_auth login password '…';
 | 6, 7 | Two ECS services on Fargate, with the commands `serve` and `worker`. ECS gives a container 30 seconds to stop unless told otherwise |
 | 8 | An Application Load Balancer with a certificate from Certificate Manager, whose target group asks `/readyz`. Its idle time-out is 60 seconds by default, which is enough |
 
-**App Runner is closed to new customers** since 30 April 2026; AWS points them to ECS Express Mode.
+**App Runner is closed to new customers** since 30 April 2026, and AWS points them to ECS Express Mode ([AWS](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html)).
 
-**The UAE region.** `docs/architecture.md` section 10 recommends AWS in the UAE (`me-central-1`). Its data centres were hit in March 2026, and in September 2026 the press reported that one of its three zones is lost for good and the others are still being recovered. Look at the AWS Health Dashboard, and ask AWS, before you choose it.
+The region is yours to choose: see *What only you can decide*.
 
 ## C. Render
 
@@ -124,6 +143,6 @@ On 24 December 2026, on one Linux machine with x86 processors:
 
 - **Tried, and kept as tests** (`pnpm walk`, which continuous integration runs on every change): the real image in production mode, from an empty database. It refuses each demo setting by name; one person signs in, names the organisation, makes a project, uploads a contract, exports a report to PDF and Word, and invites a second; a stranger is turned away; everything stops and starts again, and nothing is gone. Once as in B, with two servers, a worker, a database that takes encrypted connections alone and files in object storage; once as one container with its files on a disk, which then move to object storage. And as in A, with the folder `deploy` as it is: brought up, backed up, destroyed, restored, and the contract opened again.
 - **Tried once:** the uploaded files against two S3-compatible servers by other authors, Versity's gateway and SeaweedFS.
-- **Not tried:** any real host, AWS and Render included; Amazon S3 itself, and a container's role as its key; Google, Microsoft or any real sign-in provider, whose place a test provider took; a certificate for a real address; the image on ARM processors, which continuous integration builds and walks but nobody has seen run yet; how many people one server carries.
+- **Not tried:** any real host, AWS and Render included; Amazon S3 itself, and a container's role as its key; Google, Microsoft or any real sign-in provider, whose place a test provider took; a certificate for a real address; the steps in a browser with the image on ARM processors, where continuous integration built it and walked the rest; how many people one server carries.
 - **Not there yet: a phone app for a copy of your own.** People open Almodeer in a browser, at your address. A phone app would have to be given that address when it is built, and nothing here does that.
 - **Not read:** the pages of AWS, Render, Docker and Caddy could not be opened from where this was written. What this page says about them comes from search results of the same day, from the copies of Docker's and Caddy's documentation on GitHub, and from Microsoft's own page. That is why it names what to make on a host and not which buttons to press.

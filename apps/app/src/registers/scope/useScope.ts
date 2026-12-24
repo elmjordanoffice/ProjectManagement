@@ -125,7 +125,7 @@ function useWeighed(enabled: boolean) {
   const [items, dates, documents, people] = [useReadItems(enabled), useDatesView(), useDocuments(), usePeople()];
   const contractId = documents.data?.find(({ kind, access }) => kind === 'contract' && access === 'content')?.id;
   const contract = useQuery(trpc.projects.document.queryOptions({ documentId: contractId ?? '' }, { enabled: enabled && !!contractId }));
-  const askers = useMemo<readonly Asker[]>(() => people.data?.parties.flatMap((party) => party.people.map(({ id, name }) => ({ id, name, party: party.name }))) ?? [], [people.data]);
+  const askers = useMemo<readonly Asker[]>(() => people.data?.parties.flatMap((party) => party.people.map(({ id, name }) => ({ id, name, party: party.name, side: party.kind }))) ?? [], [people.data]);
   const edge = useMemo(
     () => (items.data && dates.data && documents.data && (contract.data || !contractId) ? composeEdge(items.data, dates.data, documents.data.map(({ title }) => title), contract.data ?? null) : null),
     [contractId, items.data, dates.data, documents.data, contract.data],

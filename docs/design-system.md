@@ -28,7 +28,7 @@ Read on 5 December 2026: the Human Interface Guidelines (foundations, materials,
 2. **Content is solid, controls float.** If something is not a control, it is not glass. What is read stays solid, and what floats over it is glass.
 3. **Light behind, never on.** Colour and light live in the canvas behind the interface (section 6.4), never behind text that has to be read.
 4. **Orange is the one accent.** Almodeer orange marks the one main action and where you are: the current page in the sidebar and the rail, and the current tab. A segmented control stays neutral, its chosen segment raised, as the phone's own control is. Labels on orange are ink, never white. Deputy is recognised by its orange stone, its name and its glow edge, which nothing else carries; on the canvas, orange light sits only where Deputy lives. Links and focus are blue, and status uses small coloured stones always next to a word.
-5. **Strong type, quiet chrome.** Hierarchy comes from size, weight and space. Page titles use the display style in Inter.
+5. **Strong type, quiet chrome.** Hierarchy comes from size, weight and space. Page titles stand in Inter.
 6. **Colour tells things apart, never status.** Projects and parties carry identity colours (section 3.5); status keeps its stones and words.
 7. **Every state is designed.** Empty, loading, partial, error, offline, success, disabled, long text and right-to-left (section 9).
 8. **Answer first, then show why.** A page that holds data opens with one sentence that states the answer and one visual that shows why; the detail follows (section 14).
@@ -150,15 +150,14 @@ Six colours tell projects and parties apart: #0066CC, #6E4BD8, #0F766E, #B4235A,
 
 Fonts are bundled with the app, never loaded from a font CDN, so the app works offline and no third party sees usage.
 
-**Licences**, checked on 7 December 2026 in the installed packages. Both bundled faces come from the npm packages in `pnpm-lock.yaml`: `@expo-google-fonts/inter` 0.4.2 (in `apps/app/package.json`) and `@expo-google-fonts/ibm-plex-sans-arabic` 0.4.2 (in `apps/app/package.json` and `apps/server/package.json`). Each package ships a `LICENSE_FONT` file, installed at `apps/app/node_modules/@expo-google-fonts/inter/LICENSE_FONT` and `apps/app/node_modules/@expo-google-fonts/ibm-plex-sans-arabic/LICENSE_FONT`. Both files say the font software is licensed under the SIL Open Font License, Version 1.1. Inter's file names The Inter Project Authors as the copyright holders. IBM Plex Sans Arabic's file names IBM Corp., with "Plex" as a Reserved Font Name. The packages' own code is under the MIT licence (`LICENSE`, and `"license": "MIT AND OFL-1.1"` in each package's `package.json`).
+**Licences**, checked on 7 December 2026 in the installed packages. Both bundled faces come from the npm packages in `pnpm-lock.yaml`: `@expo-google-fonts/inter` 0.4.2 (in `apps/app/package.json`) and `@expo-google-fonts/ibm-plex-sans-arabic` 0.4.2 (in `apps/app/package.json` and `apps/server/package.json`). Each package ships a `LICENSE_FONT` file, installed at `apps/app/node_modules/@expo-google-fonts/inter/LICENSE_FONT` and `apps/app/node_modules/@expo-google-fonts/ibm-plex-sans-arabic/LICENSE_FONT`. Both files say the font software is licensed under the SIL Open Font License, Version 1.1. Inter's file names The Inter Project Authors as the copyright holders. IBM Plex Sans Arabic's file names IBM Corp., with "Plex" as a Reserved Font Name. That is why the browser's copy of Inter may be cut to the letters the app writes, and its copy of Plex is only packed smaller (docs/architecture.md section 7.7); both licences are kept beside them in `apps/app/assets/letters`. The packages' own code is under the MIT licence (`LICENSE`, and `"license": "MIT AND OFL-1.1"` in each package's `package.json`).
 
-### 4.2 Scale: eight sizes per script
+### 4.2 Scale: five sizes per script
+
+For the parts that are not in the new look yet. A page's title, its text and its figures have the sizes of section 15.5.
 
 | Style | Latin size / line | Arabic size / line | Weight | Use |
 |---|---|---|---|---|
-| `display` | 44 / 50, tracking −0.03 em | 40 / 60 | 700 | Page title and greeting on desktop and tablet; in Inter |
-| `largeTitle` | 34 / 41 | 34 / 50 | 700 (Arabic 600) | Page title on phone |
-| `title1` | 28 / 34 | 28 / 42 | 700 (Arabic 600) | The project's name, the readiness heading, empty-state titles |
 | `title2` | 22 / 28 | 22 / 34 | 600 | Section heading, sheet title |
 | `headline` | 17 / 22 | 18 / 28 | 600 | Card and row titles; body text on phone uses this size at 400 with line 24 (Arabic 30) |
 | `body` | 15 / 22 | 16 / 27 | 400 | Body text on desktop and tablet; secondary text on phone |
@@ -166,7 +165,7 @@ Fonts are bundled with the app, never loaded from a font CDN, so the app works o
 | `caption` | 12 / 16 | 12 / 19 | 500 | Badges, timestamps, keyboard hints |
 
 Rules:
-- Latin tracking: −0.03 em at 44, −0.02 em at 34 and 28, −0.01 em at 22, none below. Arabic is never tracked. Small uppercase eyebrows above titles ("TODAY · SUNDAY, 6 DECEMBER") are tracked +0.08 em in English; Arabic has no case, so its eyebrows are plain.
+- Latin tracking: −0.01 em at 22, none below. Arabic is never tracked. Small uppercase eyebrows above titles ("TODAY · SUNDAY, 6 DECEMBER") are tracked +0.08 em in English; Arabic has no case, so its eyebrows are plain.
 - Arabic lines are taller (about 1.45 for titles, 1.7 for text) because Arabic letterforms have tall ascenders and deep descenders.
 - Numbers use tabular figures wherever they align (IDs such as MDR-142, dates in lists, amounts, durations).
 - Digits: Western digits (0–9) by default in both languages, which is the norm in Gulf business documents; a per-user setting for Eastern Arabic digits arrives with the settings screen. Contract quotes always show the digits the contract used.

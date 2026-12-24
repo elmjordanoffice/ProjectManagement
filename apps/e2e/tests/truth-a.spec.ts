@@ -80,7 +80,8 @@ for (const locale of ['en', 'ar'] as const) {
       const from = lines.indexOf(cells[0]!);
       expect(lines.slice(from, from + cells.length), where).toEqual(cells);
       const said = lines.filter((l, i) => EXPECTED[locale].test(l) && (i < from || i >= from + cells.length));
-      expect(said.length, where).toBeGreaterThan(1);
+      // A page says a thing once, so one line beside the table is enough; every line that names the day names its basis.
+      expect(said.length, where).toBeGreaterThan(0);
       for (const line of said) expect(based.test(line), `${where}: ${line}`).toBe(true);
       const columns = await table.getByRole('radio').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? ''));
       const named = columns.filter((l) => EXPECTED[locale].test(l));

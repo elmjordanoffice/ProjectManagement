@@ -11,14 +11,8 @@ const plural = (p: Plural): Plural => p;
  */
 export const ritualsEn = {
   standup: {
-    /** Under the card's title: the sprint and the days left. */
-    sprintLine: '{sprint} · {days} to go',
-    sprintLastDay: '{sprint} · its last day',
-    item: 'How sure are you about “{item}”?',
-    stuckLine: 'What holds “{item}” up?',
     saved: 'Your stand-up is saved. You can change it until the day ends.',
-    stuckWhy: '“{line}”',
-    noStandupForSponsor: 'The stand-up holds the team’s own words about their work, so it is not shown here.',
+    notAsked: 'No answer is asked of you today.',
   },
 
   review: {

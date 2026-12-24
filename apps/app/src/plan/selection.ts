@@ -116,13 +116,3 @@ export function sequenceLinks<T extends Row>(
 export function shiftedStarts<T extends Row>(tasks: readonly T[], days: number, calendar: Calendar): { taskId: string; version: number; start: string }[] {
   return tasks.map((t) => ({ taskId: t.id, version: t.version, start: calendar.addWorkdays(t.mode === 'manual' ? (t.manualStart ?? t.start) : t.start, days) }));
 }
-
-/** How a click chooses rows: this row alone, the rows from the selected one to it (Shift), or this one added or taken out (Ctrl or Cmd). */
-export type PickHow = 'only' | 'range' | 'toggle';
-
-export function pickHow(event: unknown): PickHow {
-  const e = event as { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean } | undefined;
-  if (e?.shiftKey) return 'range';
-  if (e?.metaKey || e?.ctrlKey) return 'toggle';
-  return 'only';
-}
