@@ -301,6 +301,7 @@ export const archiveAr: typeof archiveEn = {
     notClosing: 'يُؤرشف المشروع من مرحلة الإغلاق. انقله إلى الإغلاق من «التقارير ← المراحل» أولًا.',
     bannerReadOnly: 'للقراءة فقط.',
     banner: 'أُرشف في {date} · {name}.',
+    bannerAlone: 'أُرشف في {date}.',
     readArchive: 'قراءة الأرشيف',
     today: 'أُرشف هذا المشروع في {date}. لا شيء هنا يحتاج إليك.',
     readOnly: 'هذا المشروع مؤرشف، وهو للقراءة فقط.',

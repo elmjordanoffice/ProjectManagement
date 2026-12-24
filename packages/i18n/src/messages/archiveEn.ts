@@ -283,6 +283,8 @@ export const archiveEn = {
     /** The banner's first words, in bold, kept on one line. */
     bannerReadOnly: 'Read-only.',
     banner: 'Archived on {date} · {name}.',
+    /** For a reader who isn't told by whom. */
+    bannerAlone: 'Archived on {date}.',
     /** A quiet link on an archived project's Today, to its Documents. */
     readArchive: 'Read the archive',
     today: 'This project was archived on {date}. Nothing here needs you.',
