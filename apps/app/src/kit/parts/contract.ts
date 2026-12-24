@@ -335,6 +335,8 @@ export interface MenuProps {
   groups: readonly (readonly MenuWay[])[];
   /** Any number of those with `on` can be on together, so it stays open while they are chosen. */
   many?: boolean;
+  /** Its button is one of the words of a sentence, and runs on with them. */
+  inWords?: boolean;
 }
 
 /** One way of a menu. */

@@ -1,12 +1,17 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { movement } from '@almodeer/tokens';
+import { Measured } from '../ui/Measured';
+import { web } from '../ui/web';
 import { PageArea, usePageWidth } from './Brief';
 import { Fade } from './Fade';
 import { FrameTop, useScroller } from './frame/FrameTop';
-import { useKeptClear } from './frame/room';
+import { OwnTop } from './frame/OwnTop';
+import { PageInFrameContext, TAB_BAR, useKeptClear } from './frame/room';
 import { Stuck, STUCK } from './frame/Stuck';
+import { TOP_BAR } from './frame/TopBar';
 import { Ground } from './Ground';
 import { useLook } from './look';
 import { Words } from './Words';
@@ -24,7 +29,7 @@ export interface WorkbenchProps {
   row?: ReactNode;
   /** On a phone, the one control in the place of the views and the count (`Showing`). It stays under the bar as the page scrolls. */
   one?: ReactNode;
-  /** What waits for a decision, floating over the foot of the tool. */
+  /** What waits for a decision, floating over the foot of the tool. On a phone's page that is `alone` (`useInFrame`) it has the tab bar's place, beside Deputy. */
   foot?: ReactNode;
   /** The page scrolls as a whole, where the tool isn't a surface with a scroll of its own. A phone's always does. */
   flow?: boolean;
@@ -48,6 +53,12 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
   const scroller = useScroller();
   const phone = layout === 'phone';
   const alone = phone && !!one;
+  const { page: told, dock } = useContext(PageInFrameContext);
+  /** The frame's two bars gave way: the page has its own name at its head, and its action at its foot. */
+  const own = phone && !!told?.alone;
+  const [head, setHead] = useState(TOP_BAR);
+  const [act, setAct] = useState<number>(TAB_BAR.height);
+  const lowest = useSafeAreaInsets().bottom;
   const kept = useKeptClear(alone ? STUCK : 0);
   // With larger text the line's parts take lines of their own rather than push one another out of the window.
   const loose = scale >= 1.25;
@@ -57,15 +68,27 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
       {name}
     </Words>
   );
+  const said =
+    count && !alone ? (
+      <Words as="note" tone="mute">
+        {count}
+      </Words>
+    ) : null;
   const line = (
     <View style={[{ minHeight: phone ? 48 : 56, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }, after]}>
       {back}
-      {title}
-      {count && !alone ? (
-        <Words as="note" tone="mute">
-          {count}
-        </Words>
-      ) : null}
+      {phone ? (
+        // The count goes under the name where the two have no room beside each other.
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
+          {title}
+          {said}
+        </View>
+      ) : (
+        <>
+          {title}
+          {said}
+        </>
+      )}
       {/* Its words begin inside their own targets. */}
       {views && !phone ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
       {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
@@ -80,9 +103,19 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
   const bar = (
     <>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', bottom: 0, start: phone ? 0 : columns.start - 14, end: 0, opacity: foot ? 1 : 0, transitionProperty: 'opacity', transitionDuration: still ? movement.reducedFade : movement.standard }}>
-        <Fade height={phone ? 208 : 132} over={phone ? 56 : 44} />
+        <Fade height={own ? Math.max(TAB_BAR.up, lowest) + act + 52 : phone ? 208 : 132} over={phone ? 56 : 44} />
       </Animated.View>
-      {foot ? (
+      {own ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', bottom: Math.max(TAB_BAR.up, lowest), start: 16, end: 16, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'flex-end', gap: 10 }}>
+          {foot ? (
+            // Its action is level with Deputy's button, whatever stands over it.
+            <Measured role="region" aria-label={name} onSize={({ height }) => setAct(height)} style={{ flex: 1, minWidth: 0, minHeight: TAB_BAR.height, justifyContent: 'flex-end', paddingBottom: (TAB_BAR.height - 50) / 2 }}>
+              {foot}
+            </Measured>
+          ) : null}
+          {dock}
+        </View>
+      ) : foot ? (
         <View role="region" aria-label={name} pointerEvents="box-none" style={{ position: 'absolute', bottom: phone ? 94 : 20, start: phone ? 16 : columns.start, end: phone ? 16 : EDGE }}>
           {foot}
         </View>
@@ -96,17 +129,22 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
         <Ground of="paper" style={{ flex: 1, direction: dir }}>
           <ScrollView
             ref={scroller}
-            style={[{ flex: 1, backgroundColor: c.paper }, kept]}
-            contentContainerStyle={{ flexGrow: 1, paddingTop: phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? (foot ? 204 : 128) : foot ? 128 : 40 }}
+            style={[{ flex: 1, backgroundColor: c.paper }, kept, own ? web({ scrollPaddingTop: head + 16 }) : null]}
+            contentContainerStyle={{ flexGrow: 1, paddingTop: own ? head : phone ? 8 : 12, paddingStart: columns.start, paddingEnd: phone ? columns.end : 0, paddingBottom: phone ? (foot ? 204 : 128) : foot ? 128 : 40 }}
           >
-            {phone ? <FrameTop inset={0} /> : null}
-            {line}
+            {own ? null : (
+              <>
+                {phone ? <FrameTop inset={0} /> : null}
+                {line}
+              </>
+            )}
             {alone ? <Stuck>{one}</Stuck> : null}
             {under}
             <View onLayout={measure} style={phone ? null : { marginEnd: EDGE }}>
               {children}
             </View>
           </ScrollView>
+          {own ? <OwnTop name={name} state={count} end={end} height={head} onHeight={setHead} /> : null}
           {bar}
         </Ground>
       </PageArea>

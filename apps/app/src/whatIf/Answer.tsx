@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg from 'react-native-svg';
-import { calendarDaysBetween, type TwoDates, type WhatIfBase, type WhatIfMilestone } from '@almodeer/domain';
+import { calendarDaysBetween, whyStays, type ChangeDates, type TwoDates, type WhatIfBase, type WhatIfMilestone } from '@almodeer/domain';
 import { dayNumber, isoOfDay, landingAxis, layLanding } from '@almodeer/charts';
 import { chancesLine, formatNumber, sentenceBits, type WhatIfPageWords } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
@@ -18,42 +18,59 @@ import type { WhatIf } from './useWhatIf';
 const NAMES = 320;
 const ROW = 51;
 
-/** The end date the change gives, which answers what it asks, and which of the two forecasts it and every date under it are. */
+/** The end date the change gives, which answers what it asks: how it stands to the contract's, what it was, and why it stays where it does. Beside it, which of the two forecasts it and every date under it are. */
 export function Headline({ page }: { page: WhatIf }) {
-  const { w, answer, base, setBase, settled, plan } = page;
+  const { w, answer, base, setBase, settled, plan, result } = page;
   const { layout, scale } = useLook();
-  if (!answer) return null;
+  if (!answer || !result) return null;
   const { key } = answer;
   const at = base === 'pace' ? 'likely' : 'earliest';
   const [now, was] = [key.dates[at], key.asIs[at]];
-  const past = now && key.contract ? calendarDaysBetween(key.contract, now) : 0;
   const phone = layout === 'phone';
-  const says = now === was ? (key.name ? w.answer.stays : w.answer.staysEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
+  const stays = now === was;
+  const says = stays ? (key.name ? w.answer.stays : w.answer.staysEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
+  const stands = now ? standsOf(w, answer, now) : null;
+  const tone = stands?.late ? 'lateInk' : 'ink';
+  const why = stays && base === 'plan' && page.chosen?.state !== 'moved' ? whyStays(plan, result) : null;
   return (
-    <View style={{ flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'stretch' : 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 12 }}>
-      <View aria-busy={!settled} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, flexShrink: 1 }}>
-        <Words as="title" heading={2}>
-          {now
-            ? sentenceBits(w.keyed(says, key.name)).flat(2).map((bit, i) => ('part' in bit ? <Words key={i} as="title" tone={past > 0 ? 'lateInk' : 'ink'} piece>{w.long(now)}</Words> : `${bit.words} `))
-            : (key.name ?? w.list.end)}
-        </Words>
-        {now && was ? (
-          <Words tone="mute">
-            {past > 0 ? (
+    <View style={{ gap: phone ? 14 : 8 }}>
+      <View aria-busy={!settled} style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12 }}>
+          <Words as="title" heading={2}>
+            {now ? (
               <>
-                <Words tone="lateInk" piece>
-                  {w.stands(past)}
-                </Words>
-                {w.comma}
+                {sentenceBits(w.keyed(says, key.name)).map((bit, i) =>
+                  'part' in bit ? (
+                    <Words key={i} tone={tone} piece>
+                      {w.long(now)}
+                    </Words>
+                  ) : (
+                    bit.words
+                  ),
+                )}
+                {stands ? (
+                  <>
+                    {w.comma}
+                    <Words tone={tone}>{stands.words}</Words>
+                  </>
+                ) : null}
               </>
-            ) : null}
-            {now === was ? w.answer.asPlan : w.fill(w.answer.was, { date: w.long(was) })}
+            ) : (
+              w.keyName(key.name)
+            )}
           </Words>
+          {now && was && !stays ? <Words tone="mute">{w.fill(w.answer.was, { date: w.long(was) })}</Words> : null}
+        </View>
+        {!now ? (
+          <Words as="note" tone="mute">
+            {w.answer.noPace}
+          </Words>
+        ) : why ? (
+          <Words tone="mute">{why.why === 'still' ? w.answer.why.still : w.count(w.answer.why[why.why], why.tasks)}</Words>
         ) : null}
-        {!now ? <Words as="note" tone="mute">{w.answer.noPace}</Words> : null}
       </View>
       {plan.pace || base === 'pace' ? (
-        <View style={phone || scale >= 1.6 ? null : { flexShrink: 0 }}>
+        <View style={phone || scale >= 1.6 ? null : { alignSelf: 'flex-start' }}>
           <Either
             label={w.answer.basis}
             ways={[
@@ -71,6 +88,15 @@ export function Headline({ page }: { page: WhatIf }) {
       )}
     </View>
   );
+}
+
+/** How the end date stands to the contract's, or to the two it holds: on it, so many days before it, or late. */
+function standsOf(w: WhatIfPageWords, { key, milestones }: Pick<ChangeDates, 'key' | 'milestones'>, now: string): { words: string; late: boolean } | null {
+  if (!key.contract) return null;
+  const past = calendarDaysBetween(key.contract, now);
+  const other = milestones.find((m) => m.taskId === key.taskId)?.other;
+  if (other) return { words: w.stands(past, calendarDaysBetween(other.date, now)), late: past > 0 };
+  return { words: past === 0 ? w.answer.onContract : w.count(past < 0 ? w.answer.before : w.answer.after, Math.abs(past)), late: past > 0 };
 }
 
 /** How many contract dates and commitments the change leaves after their days, each with what it was. */

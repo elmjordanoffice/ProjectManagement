@@ -4,9 +4,8 @@ const plural = (p: Plural): Plural => p;
 
 /**
  * What if… (docs/ui/pages/workbench.md section 7), in English: a change to the plan tried before anyone makes it.
- * `whatIfPageAr.ts` has the same shape. In a sentence, `{…}` is a part that can be pressed; `|` parts the pieces that
- * stand beside each other and a line break the lines of one piece, which only Arabic uses. Nothing here has happened,
- * so what a change does is said as what would.
+ * `whatIfPageAr.ts` has the same shape. In a sentence, `{…}` is a part that can be pressed. Nothing here has happened, so
+ * what a change does is said as what would.
  */
 export const whatIfPageEn = {
   name: 'What if…',
@@ -34,12 +33,12 @@ export const whatIfPageEn = {
   workdays: plural({ one: '1 working day', other: '{count} working days' }),
 
   says: {
-    overlap: 'Start {task} once|{from} is {share} done',
+    overlap: 'Start {task} once {from} is {share} done',
     duration: '{task} takes {days}',
     start: 'Start {task} no earlier than {on}',
     dependency: '{entry} arrives on {on}',
-    duty: '{duty} arrives on {on}, and|{task} waits for it',
-    assumption: '{entry} proves wrong, and|{task} slips {days}',
+    duty: '{duty} arrives on {on}, and {task} waits for it',
+    assumption: '{entry} proves wrong, and {task} slips {days}',
     daysOff: 'Everyone is off from {offFrom} to {offTo}',
     weekdays: 'Everyone works {week} a week',
     defer: 'Move {task} to after go-live',
@@ -50,18 +49,18 @@ export const whatIfPageEn = {
   asks: {
     first: 'If',
     next: 'and if',
-    overlap: '{task} starts once|{from} is {share} done',
+    overlap: '{task} starts once {from} is {share} done',
     duration: '{task} takes {days}',
     start: '{task} starts no earlier than {on}',
-    dependency: '{entry} arrives on {on}|{late}',
-    duty: '{duty} arrives on {on} and|{task} waits for it',
-    assumption: '{entry} proves wrong and|{task} slips {days}',
+    dependency: '{entry} arrives on {on}{late}',
+    duty: '{duty} arrives on {on} and {task} waits for it',
+    assumption: '{entry} proves wrong and {task} slips {days}',
     daysOff: 'everyone is off from {offFrom} to {offTo}',
     weekdays: 'everyone works {week} a week',
     defer: '{task} moves to after go-live',
     cost: '{line} costs {amount} more',
   },
-  /** How far from the day it is needed a dependency would come, at the end of its question. */
+  /** How far from the day it is needed a dependency would come, at the end of its question, after a comma. */
   behind: plural({ one: '1 day late', other: '{count} days late' }),
   weekLength: plural({ one: '1 day', other: '{count} days' }),
 
@@ -74,7 +73,6 @@ export const whatIfPageEn = {
     asPlanned: 'As the plan has it.',
     planned: 'The plan gives it {days}.',
     plannedStart: 'The plan starts it on {date}.',
-    needed: 'It is needed by {date}, so it would come {days} late.',
     inTime: 'It is needed by {date}, so it would come in time.',
     noNeed: 'The plan gives no day it is needed by.',
     clause: 'The contract asks for it in {clause}.',
@@ -154,6 +152,16 @@ export const whatIfPageEn = {
     staysEnd: 'The plan still ends on {date}',
     was: 'was {date}',
     asPlan: 'as in the plan',
+    /** How the date stands to the contract's, after a comma. */
+    onContract: 'its contract date',
+    before: plural({ one: '1 day before its contract date', other: '{count} days before its contract date' }),
+    after: plural({ one: '1 day late', other: '{count} days late' }),
+    /** Why it stays although something changes. */
+    why: {
+      room: plural({ one: 'One task moves, within the room it has before that date.', other: '{count} tasks move, within the room they have before that date.' }),
+      others: plural({ one: 'One task comes sooner, but other work still sets the date.', other: '{count} tasks come sooner, but other work still sets the date.' }),
+      still: 'No task moves.',
+    },
     basis: 'Dates shown',
     plan: 'If the rest goes to plan',
     pace: 'At the pace so far',

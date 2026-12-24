@@ -5,7 +5,7 @@ import { whatIfPageEn } from './messages/whatIfPageEn';
 
 const en = whatIfPageWords('en', '2027-03-10');
 const ar = whatIfPageWords('ar', '2027-03-10');
-const parts = (template: string) => sentenceBits(template).flat(2).flatMap((bit) => ('part' in bit ? [bit.part] : []));
+const parts = (template: string) => sentenceBits(template).flatMap((bit) => ('part' in bit ? [bit.part] : []));
 
 describe('what What if says', () => {
   it('has the same parts to press in both languages, for every kind of change', () => {
@@ -13,18 +13,15 @@ describe('what What if says', () => {
     for (const kind of Object.keys(whatIfPageEn.says).filter((k) => k !== 'gone') as TryKind[]) for (const { asks } of [en, ar]) expect(parts(asks(kind, 0)).filter((part) => part !== 'late').sort()).toEqual(parts(whatIfPageEn.says[kind]).sort());
   });
 
-  it('breaks an English sentence between what it says of each task, and gives every name in an Arabic one a line of its own', () => {
-    expect(sentenceBits(whatIfPageEn.says.overlap)).toEqual([[[{ words: 'Start' }, { part: 'task' }, { words: 'once' }]], [[{ part: 'from' }, { words: 'is' }, { part: 'share' }, { words: 'done' }]]]);
-    expect(sentenceBits(whatIfPageAr.says.overlap)).toEqual([
-      [[{ words: 'بدء العمل على' }], [{ part: 'task' }]],
-      [[{ words: 'عند إنجاز' }, { part: 'share' }, { words: 'من' }], [{ part: 'from' }]],
-    ]);
+  it('runs as one sentence in both languages, its words with their spaces between the parts', () => {
+    expect(sentenceBits(whatIfPageEn.says.overlap)).toEqual([{ words: 'Start ' }, { part: 'task' }, { words: ' once ' }, { part: 'from' }, { words: ' is ' }, { part: 'share' }, { words: ' done' }]);
+    expect(sentenceBits(whatIfPageAr.says.overlap)).toEqual([{ words: 'بدء العمل على ' }, { part: 'task' }, { words: ' عند إنجاز ' }, { part: 'share' }, { words: ' من ' }, { part: 'from' }]);
   });
 
   it('asks each change as a question, the second after the first', () => {
-    expect(sentenceBits(en.asks('overlap', 0))[0]).toEqual([[{ words: 'If' }, { part: 'task' }, { words: 'starts once' }]]);
-    expect(sentenceBits(en.asks('duration', 1))).toEqual([[[{ words: 'and if' }, { part: 'task' }, { words: 'takes' }, { part: 'days' }]]]);
-    expect(sentenceBits(ar.asks('defer', 1))[0]).toEqual([[{ words: 'وإن نُقل العمل على' }], [{ part: 'task' }]]);
+    expect(sentenceBits(en.asks('dependency', 0))).toEqual([{ words: 'If ' }, { part: 'entry' }, { words: ' arrives on ' }, { part: 'on' }, { part: 'late' }]);
+    expect(sentenceBits(en.asks('duration', 1))).toEqual([{ words: 'and if ' }, { part: 'task' }, { words: ' takes ' }, { part: 'days' }]);
+    expect(sentenceBits(ar.asks('defer', 1))).toEqual([{ words: 'وإن نُقل العمل على ' }, { part: 'task' }, { words: ' إلى ما بعد التشغيل' }]);
   });
 
   it('says what a change does to the end date', () => {
@@ -33,6 +30,12 @@ describe('what What if says', () => {
     expect(en.gain(0, 'Go-live')).toBe('Go-live doesn’t move');
     expect(en.gain(0, null)).toBe('The plan’s end doesn’t move');
     expect(ar.gain(-2, 'Go-live')).toBe('يتقدّم يومين');
+  });
+
+  it('gives go-live the name the bar gives it, whatever its milestone is called', () => {
+    expect([en.keyName('Go-live'), en.keyName('Handover'), en.keyName(null)]).toEqual(['Go-live', 'Go-live', 'The plan’s end']);
+    expect(ar.keyed(ar.answer.moves, 'Go-live')).toBe('ينتقل التشغيل إلى {date}');
+    expect(ar.gain(0, 'Go-live')).toBe('لا يتغيّر موعد التشغيل');
   });
 
   it('counts what would be missed', () => {

@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { brings } from '@almodeer/domain';
+import { corners } from '@almodeer/tokens';
+import { Ground } from '../kit/Ground';
 import { useLook } from '../kit/look';
 import { Act, FootBar, Go, NotSaved, Second } from '../kit/parts';
 import { Words } from '../kit/Words';
@@ -14,7 +17,7 @@ export const UNDO = 'what-if-undo';
  * there. Once it is in, how many tasks moved, and the way back.
  */
 export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; option: Option; /** Side by side, it says which one it moves. */ named?: boolean; onDelete: (option: Option) => void }) {
-  const { w, busy, problem, keep, move, undo, putBack, letGo, request, moved, full, oldest } = page;
+  const { w, base, busy, problem, keep, move, undo, putBack, letGo, request, moved, full, oldest } = page;
   const { layout, locale } = useLook();
   const phone = layout === 'phone';
   const does = doesWhat(option);
@@ -48,28 +51,32 @@ export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; 
       </Bar>
     );
   const edited = option.state === 'edited';
+  /** A phone's one action is as wide as its place. */
+  const across = phone && !fresh && !edited;
   const stale = option.state === 'kept' && kept?.stale ? w.fill(w.bar.stale, { date: w.long(kept.workedOutOn) }) : null;
   const undone = option.state === 'kept' && kept?.undone ? (kept.undone.by ? w.fill(w.bar.takenBack, { date: w.long(kept.undone.on), name: personName(locale, kept.undone.by) }) : w.fill(w.bar.takenBackOn, { date: w.long(kept.undone.on) })) : null;
   const other = does.applies ? (does.scope ? w.bar.scopeToo : null) : does.scope ? w.bar.scope : does.cost ? w.bar.cost : null;
   const state = fresh ? w.bar.fresh : edited ? w.bar.edited : (stale ?? undone);
   const note = [named ? w.bar.not : null, state, other ?? (phone ? null : w.bar.stays)].filter(Boolean).join(named ? '. ' : ' ');
+  // The page's one loud action is for a change that brings something nearer to its day. One that brings nothing can still be moved, by a quieter button.
+  const Move = option.dates && brings(option.dates, base) ? Go : Second;
   const act = stale ? (
     // What it showed was worked out on another plan, so it is worked out again before it can be moved.
-    <Go landing={MOVE} waiting={busy === 'keep'} onPress={() => void keep(option)}>
+    <Go landing={MOVE} wide={across} waiting={busy === 'keep'} onPress={() => void keep(option)}>
       {w.bar.again}
     </Go>
   ) : does.applies ? (
-    <Go landing={MOVE} waiting={busy === 'move'} onPress={() => void move(option)}>
+    <Move landing={MOVE} wide={across} waiting={busy === 'move'} onPress={() => void move(option)}>
       {tasks ? w.count(w.bar.move, tasks) : w.bar.put}
-    </Go>
+    </Move>
   ) : does.scope ? (
-    <Go landing={MOVE} waiting={busy === 'request'} onPress={() => void request(option)}>
+    <Move landing={MOVE} wide={across} waiting={busy === 'request'} onPress={() => void request(option)}>
       {w.bar.request}
-    </Go>
+    </Move>
   ) : (
-    <Go landing={MOVE} href="/plan/budget">
+    <Move landing={MOVE} wide={across} href="/plan/budget">
       {w.bar.budget}
-    </Go>
+    </Move>
   );
   const small = fresh ? (
     <>
@@ -90,6 +97,7 @@ export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; 
     <Bar
       note={note}
       problem={problem}
+      across={across}
       acts={
         <>
           {small}
@@ -102,14 +110,35 @@ export function Foot({ page, option, named = false, onDelete }: { page: WhatIf; 
   );
 }
 
-/** The bar itself: on a phone it says one thing, over its actions where there are two. */
-function Bar({ children, note, problem, acts }: { children: string; note: string | null; problem: string | null; acts: ReactNode }) {
-  const { layout } = useLook();
-  const phone = layout === 'phone';
+/** The bar itself. On a phone its actions have the tab bar's place, under one small line that says where the change stands. */
+function Bar({ children, note, problem, across = false, acts }: { children: string; note: string | null; problem: string | null; across?: boolean; acts: ReactNode }) {
+  const { layout, float } = useLook();
+  if (layout === 'phone')
+    return (
+      <View style={{ gap: 8 }}>
+        {problem ? (
+          <Ground of="raised" style={{ borderRadius: corners.choice, paddingHorizontal: 16, paddingBottom: 14, boxShadow: float }}>
+            <NotSaved why={problem} />
+          </Ground>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 8 }}>
+            <Words as="small" weight="600" align="center">
+              {children}
+            </Words>
+            {note ? (
+              <Words as="small" tone="mute" align="center">
+                {note}
+              </Words>
+            ) : null}
+          </View>
+        )}
+        <View style={across ? null : { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>{acts}</View>
+      </View>
+    );
   return (
     <FootBar acts={acts}>
-      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: phone ? 100 : 0, minWidth: 0, paddingVertical: 4 }}>
-        <Words weight="600" record={phone ? undefined : 1}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, paddingVertical: 4 }}>
+        <Words weight="600" record={1}>
           {children}
         </Words>
         {problem ? (

@@ -7,6 +7,7 @@ import { Target } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon } from '../ui/icons';
+import { web } from '../ui/web';
 import type { Part, Said } from './changes';
 
 export interface Share {
@@ -27,8 +28,9 @@ interface SentenceProps {
   shares?: { of: () => readonly Share[]; chosen: number; onChoose: (percent: number) => void };
 }
 
-/** The height of a line that holds nothing to press. */
-const LINE = 34;
+/** From one line of the sentence to the next, and how far over and under its words a part is pressed: 34 to a pointer, 44 to a finger. */
+const LINE = { mouse: 34, touch: 36 } as const;
+const REACH = { mouse: 5, touch: 13 } as const;
 
 /** What a part that can be pressed is, for who hears it. */
 const saidOf = (w: WhatIfPageWords, part: Exclude<Part, 'late'>): string => {
@@ -40,99 +42,67 @@ const saidOf = (w: WhatIfPageWords, part: Exclude<Part, 'late'>): string => {
 /** A change in one line, as it is kept and as it is heard. */
 export const saidWhole = (w: WhatIfPageWords, change: WhatIfChange, parts: SentenceProps['parts']) => w.plain(change.kind, Object.fromEntries(Object.entries(parts).map(([part, said]) => [part, said.words])));
 
-/** A part that can be pressed: its words, underlined, and a caret. It wraps inside itself where a name is longer than the page. */
-function Live({ words, said, record, menu, onPress }: { words: string; said: string; record: boolean; menu?: { menu: true; open: boolean }; onPress: () => void }) {
+/** A part that can be pressed: its words, underlined, and a caret. It runs on in the sentence, over as many lines as its words need. */
+function Live({ words, said, menu, onPress }: { words: string; said: string; menu?: { menu: true; open: boolean }; onPress: () => void }) {
   const { c, touch } = useLook();
   return (
     <Target
+      inWords
       to={{ onPress }}
       aria-label={`${said}: ${words}`}
       aria-haspopup={menu ? 'menu' : 'dialog'}
       aria-expanded={menu?.open}
-      style={({ hovered }) => ({ maxWidth: '100%', minHeight: touch ? 44 : LINE, justifyContent: 'flex-end', borderBottomWidth: 1.5, borderColor: hovered || menu?.open ? c.ink : c.control })}
+      style={{ paddingVertical: touch ? REACH.touch : REACH.mouse }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 3 }}>
-        <Words as="name" weight="600" record={record ? 'whole' : undefined} piece={!record} style={{ flexShrink: 1 }}>
-          {words}
+      {({ hovered }) => (
+        <Words weight="600">
+          <Words style={[{ textDecorationLine: 'underline', textDecorationColor: hovered || menu?.open ? c.ink : c.control }, web({ textDecorationThickness: '1.5px', textUnderlineOffset: '5px' })]}>{words}</Words>
+          {/* Only a word joiner keeps a mark of its own shape on the line of the word before it. */}
+          {'\u00a0\u2060'}
+          <Icon icon={CaretDownIcon} size={13} weight="bold" color={c.mute} />
         </Words>
-        <Icon icon={CaretDownIcon} size={14} weight="bold" color={c.mute} />
-      </View>
+      )}
     </Target>
   );
 }
 
-/** What stands together at a line's end: a name alone, and the words around a number or a day with it, "is 50% done". */
-function together(line: readonly SentenceBit[], named: (part: Part) => boolean): SentenceBit[][] {
-  const out: SentenceBit[][] = [];
-  let run: SentenceBit[] | null = null;
-  for (const bit of line) {
-    if ('part' in bit && named(bit.part as Part)) {
-      out.push([bit]);
-      run = null;
-    } else if (run) run.push(bit);
-    else out.push((run = [bit]));
-  }
-  return out;
-}
-
-/** One change as a sentence whose parts are pressed to change it: a question that the end date under it answers. In Arabic each name has a line of its own, under the words that lead to it. */
+/** One change as a sentence whose parts are pressed to change it: a question that the end date under it answers. */
 export function Sentence({ w, change, parts, asked, onPart, shares }: SentenceProps) {
-  const { touch, rtl } = useLook();
-  const whole = saidWhole(w, change, parts);
-  const bitOf = (bit: SentenceBit, key: string) => {
-    if ('words' in bit)
-      return bit.words.split(' ').map((word, i) => (
-        <View key={`${key}:${i}`} style={{ minHeight: LINE, justifyContent: 'flex-end', paddingBottom: 4.5 }}>
-          <Words as="name" weight="500">
-            {word}
-          </Words>
-        </View>
-      ));
+  const { layout, letters, touch } = useLook();
+  const as = layout === 'phone' ? 'body' : 'name';
+  const lineHeight = Math.max(touch ? LINE.touch : LINE.mouse, letters(as).lineHeight * 1.25);
+  const bitOf = (bit: SentenceBit, key: number) => {
+    if ('words' in bit) return bit.words;
     const part = bit.part as Part;
     const said = parts[part];
     if (!said) return null;
-    if (part === 'late')
-      return (
-        <View key={key} style={{ minHeight: LINE, justifyContent: 'flex-end', paddingBottom: 4.5 }}>
-          <Words as="name" weight="500" piece>
-            {said.words}
-          </Words>
-        </View>
-      );
+    // It begins with a comma, which stays with the day before it.
+    if (part === 'late') return `\u2060${said.words}`;
     if (!onPart || part === 'week')
       return (
-        <View key={key} style={{ minHeight: LINE, maxWidth: '100%', justifyContent: 'flex-end', paddingBottom: 4.5 }}>
-          <Words as="name" weight="600" record={said.record ? 'whole' : undefined} piece={!said.record}>
-            {said.words}
-          </Words>
-        </View>
+        <Words key={key} weight="600" piece={!said.record}>
+          {said.words}
+        </Words>
       );
+    // A day, a share and a number of days hold together; a name breaks between its words, as the rest of the sentence does.
+    const words = said.record ? said.words : said.words.replaceAll(' ', '\u00a0');
     if (part === 'share' && shares)
       return (
         <Menu
           key={key}
+          inWords
           label={w.choose.share}
-          button={(way) => <Live words={said.words} said={saidOf(w, part)} record={false} menu={way.opens} onPress={way.onPress} />}
+          button={(way) => <Live words={words} said={saidOf(w, part)} menu={way.opens} onPress={way.onPress} />}
           groups={[shares.of().map(({ percent, note }) => ({ words: w.percent(percent), note, on: percent === shares.chosen, onPress: () => shares.onChoose(percent) }))]}
         />
       );
-    return <Live key={key} words={said.words} said={saidOf(w, part)} record={!!said.record} onPress={() => onPart(part)} />;
+    return <Live key={key} words={words} said={saidOf(w, part)} onPress={() => onPart(part)} />;
   };
   return (
-    <View role="group" aria-label={whole} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: rtl ? 40 : 6, rowGap: touch ? 0 : 2 }}>
-      {sentenceBits(asked === undefined ? w.says[change.kind] : w.asks(change.kind, asked)).map((piece, i) => (
-        <View key={i} style={{ maxWidth: '100%', rowGap: touch ? 0 : 2 }}>
-          {piece.map((line, j) => (
-            <View key={j} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 6, rowGap: touch ? 0 : 2 }}>
-              {together(line, (part) => !!parts[part]?.record).map((bits, k) => (
-                <View key={k} style={{ maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 6, rowGap: touch ? 0 : 2 }}>
-                  {bits.map((bit, n) => bitOf(bit, `${i}:${j}:${k}:${n}`))}
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-      ))}
+    <View role="group" aria-label={saidWhole(w, change, parts)}>
+      <Words as={as} weight="500" balance style={[{ lineHeight }, web({ whiteSpace: 'normal' })]}>
+        {sentenceBits(asked === undefined ? w.says[change.kind] : w.asks(change.kind, asked)).map(bitOf)}
+      </Words>
     </View>
   );
 }

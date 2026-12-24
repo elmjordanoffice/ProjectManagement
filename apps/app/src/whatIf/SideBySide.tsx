@@ -144,7 +144,7 @@ function Lanes({ page, lanes, picked, onPick, stacked, lateIn, all }: { page: Wh
     return (
       <View style={{ gap: 14 }}>
         <Words as="name" heading={2}>
-          {key.name ?? w.list.end}
+          {w.keyName(key.name)}
         </Words>
         {head}
         <View role="list">

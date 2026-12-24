@@ -74,7 +74,7 @@ export function KeptMenu({ page }: { page: WhatIf }) {
       label={w.list.label}
       button={(way) => (
         <Drop label={w.list.label} {...way}>
-          {chosen.name}
+          {w.name1(chosen.name)}
         </Drop>
       )}
       groups={listed(options).map(({ of }) => of.map((option) => ({ words: option.name, note: underOf(page, option), on: option.key === chosen.key, onPress: () => see(option) })))}

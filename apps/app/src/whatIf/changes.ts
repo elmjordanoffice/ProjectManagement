@@ -196,7 +196,7 @@ export function partsOf(locale: Locale, w: WhatIfPageWords, change: WhatIfChange
       // What was moved keeps only the names it was worked out with.
       const needed = entry && 'neededBy' in entry ? (entry as WhatIfPlan['dependencies'][number]).neededBy : null;
       const late = needed ? calendarDaysBetween(needed, change.on) : 0;
-      return parts && late > 0 ? { ...parts, late: { words: w.count(w.behind, late) } } : parts;
+      return parts && late > 0 ? { ...parts, late: { words: `${w.comma}${w.count(w.behind, late)}` } } : parts;
     }
     case 'assumption': {
       const entry = plan.assumptions.find((x) => x.id === change.entryId);

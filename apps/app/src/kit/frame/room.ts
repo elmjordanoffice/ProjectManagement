@@ -20,6 +20,8 @@ export interface PageInFrame {
   covered: number;
   /** What the bar at the head keeps clear of at the window's top: a camera, the time. */
   inset: number;
+  /** Deputy's button for a page with a foot of its own in the tab bar's place; null for whoever has no Deputy. */
+  dock: ReactNode;
   /** The page starts clear of the bar by itself. For one that doesn't, the frame does it. */
   clears: () => () => void;
   /** How much of a phone's bar at the head is out of the window: what stands under the bar goes up with it. */
@@ -31,7 +33,7 @@ export interface PageInFrame {
 }
 
 const nothing = () => undefined;
-export const PageInFrameContext = createContext<PageInFrame>({ page: null, tell: nothing, line: null, scroller: { current: null }, covered: 0, inset: 0, clears: () => nothing, away: null, follow: nothing, stays: () => nothing });
+export const PageInFrameContext = createContext<PageInFrame>({ page: null, tell: nothing, line: null, scroller: { current: null }, covered: 0, inset: 0, dock: null, clears: () => nothing, away: null, follow: nothing, stays: () => nothing });
 
 /** For whatever lays the head of a phone's page: the room it leaves there, which passes under the bar once it scrolls. */
 export function useClearOfHead(mine = true): number {

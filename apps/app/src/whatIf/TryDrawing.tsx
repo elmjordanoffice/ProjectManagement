@@ -78,7 +78,7 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
     if (key === 'line')
       return (
         <Words as="small" weight="600" piece>
-          {`${worked.result.key.name ?? w.list.end} ${w.day(worked.result.key.dates.earliest)}`}
+          {`${w.keyName(worked.result.key.name)} ${w.day(worked.result.key.dates.earliest)}`}
         </Words>
       );
     return <RowWords row={key.slice(4)} w={w} plan={plan} worked={worked} />;

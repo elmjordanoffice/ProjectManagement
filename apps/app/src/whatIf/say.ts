@@ -47,8 +47,8 @@ export function meansOf(about: About, change: WhatIfChange): string | null {
     case 'dependency': {
       const needed = plan.dependencies.find((x) => x.id === change.entryId)?.neededBy;
       if (!needed) return say.noNeed;
-      const late = calendarDaysBetween(needed, change.on);
-      return late > 0 ? w.fill(say.needed, { date: w.long(needed), days: w.count(w.days, late) }) : w.fill(say.inTime, { date: w.long(needed) });
+      // How late it comes is said in the question itself.
+      return change.on > needed ? null : w.fill(say.inTime, { date: w.long(needed) });
     }
     case 'duty': {
       const clause = plan.clientDuties.find((x) => x.id === change.itemId)?.clause;

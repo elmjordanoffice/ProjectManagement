@@ -63,6 +63,8 @@ export interface InFrame {
   back?: { words: string; href: string } | null;
   /** The brief for a call: folded while it is open, with no forecast in the page bar. */
   shared?: boolean;
+  /** It needs the window's whole width, as a paper with its parts and its notes does: the sidebar is folded while it is open. */
+  wide?: boolean;
   /** The page starts on the grey, so a phone's bar does too. */
   quiet?: boolean;
   /** It is a page of tiles, whose light is behind the bars as well. */

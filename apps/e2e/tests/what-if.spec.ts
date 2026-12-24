@@ -142,8 +142,10 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await tryOne(page, 'A dependency arrives on a date');
   await choose(page, 'What arrives', /hosting company/);
   await giveDay(page, 'When it arrives', '2027-05-03');
-  // The answer first: the end date with its forecast, and beside it the plan as it is. It is the same day.
-  expect(await rested(page)).toMatch(words('Go-live stays on 26 September 26 days late, as in the plan'));
+  // The answer first: the end date with its forecast, and what that is by the contract. It is the plan's own day.
+  expect(await rested(page)).toMatch(words('Go-live stays on 26 September, 26 days late'));
+  // Why it stays, as the plan works it out.
+  await expect(main(page).getByText('One task moves, within the room it has before that date.')).toBeVisible();
   await expect(page.getByRole('radio', { name: 'If the rest goes to plan' })).toBeChecked();
   await expect(main(page).getByText(/^24\sof\s\d+\scommitments\sland\safter\stheir\sdates/)).toBeVisible();
   // Every date the contract sets on open work, each with how far it lands from its day: the six that Health counts.
@@ -184,7 +186,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await choose(page, 'Which task it starts beside', /UX design and clickable prototype/);
   await act(page, /^How much is done: /).click();
   await page.getByRole('menuitemradio', { name: /^50%/ }).click();
-  expect(await rested(page)).toMatch(words('Go-live moves to 31 August was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date was 26 September'));
   await expect(main(page).getByText(/^21\sof\s\d+\scommitments\sland\safter\stheir\sdates.*was\s24/)).toBeVisible();
   await act(page, 'See the money').click();
   const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
@@ -198,7 +200,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await tryOne(page, 'Days off');
   await giveDay(page, 'The first day off', '2027-05-16');
   await giveDay(page, 'The last day off', '2027-05-20');
-  expect(await rested(page)).toMatch(words('Go-live moves to 3 October 33 days late, was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 3 October, 33 days late was 26 September'));
   // Go-live moves, so the question is asked, once.
   await expect(main(page).getByText(/the penalty needs the date it counts from/)).toBeVisible();
   await act(page, 'See the money').click();
@@ -273,7 +275,7 @@ test('F4e: moving it into the Schedule as one change, undo, and the move refused
   await expect(page.getByRole('group', { name: /^Start Build appointment booking once UX design and clickable prototype is 50% done$/ })).toBeVisible();
   await expect(main(page).getByText('As worked out when it was moved, on the plan as it was then.')).toBeVisible();
   // Its result is the one worked out when it was moved, not against the plan it changed.
-  expect(await rested(page)).toMatch(words('Go-live moves to 31 August was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 31 August, its contract date was 26 September'));
   await expectAccessible(page);
   const after = await planOf(page.request);
   const booking = after.tasks.find((t) => t.name === 'Build appointment booking')!;
@@ -316,7 +318,7 @@ test('F4f: on a 390-wide phone the answer follows the handle before it is let go
   const slider = page.getByRole('slider');
   await bring(slider, REVIEW_LONGER.from);
   const first = await rested(page);
-  expect(first).toMatch(words('Go-live stays on 26 September 26 days late, as in the plan'));
+  expect(first).toMatch(words('Go-live stays on 26 September, 26 days late'));
   const track = (await slider.boundingBox())!;
   const at = Number(await slider.getAttribute('aria-valuenow'));
   // A press beside the handle brings it there, so the pointer's place and the days it gives are read from the page.
@@ -328,7 +330,7 @@ test('F4f: on a 390-wide phone the answer follows the handle before it is let go
   expect(at).toBe(REVIEW_LONGER.from);
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
   // Still held: the answer has changed already, worked out on the phone.
-  await expect(answer(page).locator('..')).not.toHaveText(/as\sin\sthe\splan/);
+  await expect(answer(page)).not.toHaveText(words('Go-live stays on 26 September, 26 days late'));
   const live = await answerNow(page);
   await page.mouse.up();
   expect(await rested(page)).toBe(live);

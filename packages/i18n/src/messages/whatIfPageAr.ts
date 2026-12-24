@@ -4,9 +4,9 @@ import type { whatIfPageEn } from './whatIfPageEn';
 const plural = (p: Plural): Plural => p;
 
 /**
- * «ماذا لو…» (docs/ui/pages/workbench.md section 7), in Arabic, with the shape of `whatIfPageEn.ts`. A record's name
- * keeps a line of its own in a sentence, so what is written in another language never breaks the line around it. Buttons
- * are verbal nouns and nothing guesses anyone's gender; a task is feminine, a date and a milestone masculine.
+ * «ماذا لو…» (docs/ui/pages/workbench.md section 7), in Arabic, with the shape of `whatIfPageEn.ts`. A sentence runs on
+ * whatever language the names in it are in. Buttons are verbal nouns and nothing guesses anyone's gender; a task is
+ * feminine, a date and a milestone masculine.
  */
 export const whatIfPageAr: typeof whatIfPageEn = {
   name: 'ماذا لو…',
@@ -34,31 +34,31 @@ export const whatIfPageAr: typeof whatIfPageEn = {
   workdays: plural({ zero: '0 يوم عمل', one: 'يوم عمل واحدًا', two: 'يومي عمل', few: '{count} أيام عمل', many: '{count} يوم عمل', other: '{count} يوم عمل' }),
 
   says: {
-    overlap: 'بدء العمل على\n{task}|عند إنجاز {share} من\n{from}',
-    duration: '{task}\nتستغرق {days}',
-    start: 'بدء العمل على\n{task}|في {on} أو بعده',
-    dependency: '{entry}\nتصل في {on}',
-    duty: '{duty}\nيصل في {on}|وتنتظره\n{task}',
-    assumption: '{entry}\nيتبيّن خطؤه|وتتأخر {days}\n{task}',
+    overlap: 'بدء العمل على {task} عند إنجاز {share} من {from}',
+    duration: '{task} تستغرق {days}',
+    start: 'بدء العمل على {task} في {on} أو بعده',
+    dependency: '{entry} تصل في {on}',
+    duty: '{duty} يصل في {on} وتنتظره {task}',
+    assumption: '{entry} يتبيّن خطؤه وتتأخر {task} {days}',
     daysOff: 'عطلة للجميع من {offFrom} إلى {offTo}',
     weekdays: 'يعمل الجميع {week} في الأسبوع',
-    defer: 'نقل\n{task}|إلى ما بعد التشغيل',
-    cost: '{line}\nيكلّف {amount} إضافية',
+    defer: 'نقل {task} إلى ما بعد التشغيل',
+    cost: '{line} يكلّف {amount} إضافية',
     gone: 'يخص هذا التغيير شيئًا لم يعد في الخطة، فتُرك.',
   },
   asks: {
     first: 'إن',
     next: 'وإن',
-    overlap: 'بدأ العمل على\n{task}|عند إنجاز {share} من\n{from}',
-    duration: 'استغرقت\n{task}|{days}',
-    start: 'بدأ العمل على\n{task}|في {on} أو بعده',
-    dependency: 'وصلت\n{entry}|في {on}\n{late}',
-    duty: 'وصل في {on}\n{duty}|وانتظرته\n{task}',
-    assumption: 'تبيّن خطأ\n{entry}|وتأخرت {days}\n{task}',
+    overlap: 'بدأ العمل على {task} عند إنجاز {share} من {from}',
+    duration: 'استغرقت {task} {days}',
+    start: 'بدأ العمل على {task} في {on} أو بعده',
+    dependency: 'وصلت {entry} في {on}{late}',
+    duty: 'وصل {duty} في {on} وانتظرته {task}',
+    assumption: 'تبيّن خطأ {entry} وتأخرت {task} {days}',
     daysOff: 'كانت عطلة للجميع من {offFrom} إلى {offTo}',
     weekdays: 'عمل الجميع {week} في الأسبوع',
-    defer: 'نُقل العمل على\n{task}|إلى ما بعد التشغيل',
-    cost: 'كلّف بند\n{line}|{amount} إضافية',
+    defer: 'نُقل العمل على {task} إلى ما بعد التشغيل',
+    cost: 'كلّف بند {line} {amount} إضافية',
   },
   behind: plural({ zero: 'في وقتها', one: 'متأخرة يومًا واحدًا', two: 'متأخرة يومين', few: 'متأخرة {count} أيام', many: 'متأخرة {count} يومًا', other: 'متأخرة {count} يوم' }),
   weekLength: plural({ zero: '0 يوم', one: 'يومًا واحدًا', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
@@ -71,7 +71,6 @@ export const whatIfPageAr: typeof whatIfPageEn = {
     asPlanned: 'كما هي في الخطة.',
     planned: 'تعطيها الخطة {days}.',
     plannedStart: 'تبدأ في الخطة في {date}.',
-    needed: 'تلزم بحلول {date}، فتتأخر {days}.',
     inTime: 'تلزم بحلول {date}، فتصل في وقتها.',
     noNeed: 'لا تذكر الخطة يومًا تلزم فيه.',
     clause: 'يطلبه العقد في {clause}.',
@@ -148,6 +147,14 @@ export const whatIfPageAr: typeof whatIfPageEn = {
     staysEnd: 'تبقى نهاية الخطة في {date}',
     was: 'بدلًا من {date}',
     asPlan: 'كما في الخطة',
+    onContract: 'وهو موعد العقد',
+    before: plural({ zero: 'وهو موعد العقد', one: 'قبل موعد العقد بيوم واحد', two: 'قبل موعد العقد بيومين', few: 'قبل موعد العقد بـ{count} أيام', many: 'قبل موعد العقد بـ{count} يومًا', other: 'قبل موعد العقد بـ{count} يوم' }),
+    after: plural({ zero: 'وهو موعد العقد', one: 'بعد موعد العقد بيوم واحد', two: 'بعد موعد العقد بيومين', few: 'بعد موعد العقد بـ{count} أيام', many: 'بعد موعد العقد بـ{count} يومًا', other: 'بعد موعد العقد بـ{count} يوم' }),
+    why: {
+      room: plural({ zero: 'لا تتحرك أي مهمة.', one: 'تتحرك مهمة واحدة ضمن الوقت المتاح لها قبل هذا الموعد.', two: 'تتحرك مهمتان ضمن الوقت المتاح لهما قبل هذا الموعد.', few: 'تتحرك {count} مهام ضمن الوقت المتاح لها قبل هذا الموعد.', many: 'تتحرك {count} مهمة ضمن الوقت المتاح لها قبل هذا الموعد.', other: 'تتحرك {count} مهمة ضمن الوقت المتاح لها قبل هذا الموعد.' }),
+      others: plural({ zero: 'لا تتحرك أي مهمة.', one: 'تتقدّم مهمة واحدة، لكن عملًا آخر يحدّد هذا الموعد.', two: 'تتقدّم مهمتان، لكن عملًا آخر يحدّد هذا الموعد.', few: 'تتقدّم {count} مهام، لكن عملًا آخر يحدّد هذا الموعد.', many: 'تتقدّم {count} مهمة، لكن عملًا آخر يحدّد هذا الموعد.', other: 'تتقدّم {count} مهمة، لكن عملًا آخر يحدّد هذا الموعد.' }),
+      still: 'لا تتحرك أي مهمة.',
+    },
     basis: 'المواعيد المعروضة',
     plan: 'إن سار الباقي حسب الخطة',
     pace: 'بالوتيرة الحالية',
