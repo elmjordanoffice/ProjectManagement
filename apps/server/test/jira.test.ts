@@ -139,7 +139,7 @@ describe('the preview of the CSV fixture (journey F14)', () => {
     expect([...p.people.found].sort()).toEqual(['Dana Yassin', 'Lina Farouk', 'Sami Odeh', 'Tariq Habib', 'Yousef Karim']);
     expect(p.leftOut).toEqual({ comments: 12, attachments: 3, labels: 40, components: 0, priorities: 0, timeTracking: 0, watchers: 0 });
     expect(p).toMatchObject({ dueDates: 2, links: 1 });
-    expect(p.warnings).toMatchObject({ estimates: [], otherLinks: [], linksMissing: 0, linksEpics: 0, linksLooping: 0, parentsMissing: 0, moreVersions: 0, unreadableDates: 0 });
+    expect(p.warnings).toMatchObject({ estimates: [], otherLinks: [], linksMissing: 0, linksEpics: 0, linksLooping: 0, parentsMissing: 0, moreVersions: 0, delivered: [], unreadableDates: 0 });
   });
 
   it('matches each status to the board’s column of its name, and waits for a choice for Waiting for client before importing is offered', async () => {
@@ -424,6 +424,28 @@ describe('the manager’s other choices', () => {
     const done = await apply(file, { ...F14(), versions: {} });
     expect((await imported()).get('WGA-4')!.release_number).toBe(1);
     await undo(done.importId);
+  });
+
+  it('puts only what is done into a release that is delivered: the rest come in without one, and the preview says how many', async () => {
+    const api = t.api('layla');
+    const made = await api.releases.create.mutate({ projectId: t.wg.project, name: '2.1', milestoneId: null, plannedOn: null });
+    let brought: string | null = null;
+    try {
+      const file = await stored('wadi-ghaim-jira.csv', CSV);
+      expect((await preview(file, { ...F14(), versions: {} })).warnings.delivered).toEqual([]);
+      await api.releases.deliver.mutate({ projectId: t.wg.project, releaseId: made.id, version: made.version, deliveredOn: '2027-03-10', reviewRuleId: null });
+      // Of the ten of 2.1, four are done and six are not.
+      const p = await preview(file, { ...F14(), versions: {} });
+      expect(p.versions).toEqual([{ name: '2.1', issues: 10, releaseId: made.id }]);
+      expect(p.warnings.delivered).toEqual([{ releaseId: made.id, items: 6 }]);
+      brought = (await apply(file, { ...F14(), versions: {} })).importId;
+      const rows = [...(await imported()).values()];
+      expect(rows.filter((r) => r.release === '2.1').map((r) => [r.key, r.status]).sort()).toEqual([['WGA-19', 'done'], ['WGA-4', 'done'], ['WGA-5', 'done'], ['WGA-9', 'done']]);
+      expect(['WGA-6', 'WGA-7', 'WGA-8', 'WGA-10', 'WGA-11', 'WGA-14'].map((key) => rows.find((r) => r.key === key)!.release)).toEqual([null, null, null, null, null, null]);
+    } finally {
+      if (brought) await undo(brought);
+      await t.owner.query('delete from release where id = $1', [made.id]);
+    }
   });
 
   it('offers another issue type as a story or a task, and imports nothing until it is chosen', async () => {

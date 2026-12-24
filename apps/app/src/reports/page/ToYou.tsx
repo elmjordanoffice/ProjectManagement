@@ -17,13 +17,7 @@ export function ToYou({ of, others }: { of: Reports; others: ReportsList['others
   const w = reportsPageWords(locale);
   return (
     <TilePage head={<PageHead title={sentToYou(locale, of)} line={w.lineReader} />}>
-      {of.sent.length ? (
-        <SentTiles of={of} />
-      ) : (
-        <Tile size="full">
-          <Words tone="mute">{w.reader.empty}</Words>
-        </Tile>
-      )}
+      {of.sent.length ? <SentTiles of={of} /> : null}
       {others.length ? (
         <Tile size="full" name={w.others.name}>
           <Rows label={w.others.name}>

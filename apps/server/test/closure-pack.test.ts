@@ -11,9 +11,12 @@ import { createHash } from 'node:crypto';
 import { readdir, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
+import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readXlsx } from '@almodeer/documents';
 import { ClosurePackContent } from '@almodeer/domain';
+import { env } from '../../../packages/db/scripts/env';
+import { TEST_DB } from '../../../packages/db/test/harness';
 import { layoutPack, packExportDoc, packSheet } from '../src/closure/layout';
 import { LocalEncryptedStore } from '../src/files';
 import { code, message, whileReading } from './helpers';
@@ -108,6 +111,25 @@ describe('the document, from records (gate item 3)', () => {
     expect(sheet.items.flatMap((i) => (i.copyHeld === null ? [] : [[i.label, i.copyHeld]]))).toEqual([['1', true], ['2', false]]);
     // Hana has no role of their own on this project, so the certificate calls them what they are to it: the project manager.
     expect(sheet.manager).toEqual({ name: 'Hana Aziz', role: null });
+  });
+
+  it('names a paper by the number it carries now when it is composed again, though it was picked while it went by another', async () => {
+    const papers = async () => (await managerView()).sheet.items.flatMap((i) => (i.kind === 'change_request' ? [i.label] : []));
+    const files = async () =>
+      (await p.owner.query("select x->>'file' as file from outgoing o, jsonb_array_elements(o.content->'items') x where o.id = $1 and x->>'kind' = 'change_request'", [pack])).rows.map((r) => r.file as string);
+    const [named, called] = [await papers(), await files()];
+    expect(named).toEqual(['1', '2']);
+    // As a pack picked before a change request went by its own number still holds it: no role changes a picked item, so the test's superuser does.
+    const root = new pg.Client({ connectionString: env.superuserUrl.replace(/\/[^/]*$/, `/${TEST_DB}`) });
+    await root.connect();
+    try {
+      await root.query("set session_replication_role = 'replica'");
+      await root.query("update closure_pack_item set label = '27' where pack_id = $1 and kind = 'change_request' and label = '2'", [pack]);
+    } finally {
+      await root.end();
+    }
+    await p.api('hana').closurePack.composeAgain.mutate({ id: pack, version: (await managerView()).version });
+    expect([await papers(), await files()]).toEqual([named, called]);
   });
 
   it('holds no quote from the contract, only clause numbers, and no register entry not marked safe to share outside', async () => {

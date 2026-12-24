@@ -76,6 +76,11 @@ export default {
   writing: page(got(draft, { letter: { deputy: true, drafting: true, failed: false } })),
   off: page(got(draft, { letter: { deputy: false, drafting: false, failed: false } })),
   empty: page({ ...got(draft, { sheet: { ...draft.sheet, items: [] }, covers: {} }), 'closurePack.offers': { ...pack.offers, offers: [] } }),
+  /** What could go with it is on its way, or didn't come: it is never said that there is nothing. */
+  offersComing: page({ ...got(draft, { sheet: { ...draft.sheet, items: [] }, covers: {} }), 'closurePack.offers': undefined }),
+  offersLost: page({ ...got(draft, { sheet: { ...draft.sheet, items: [] }, covers: {} }), 'closurePack.offers': new Refused('INTERNAL_SERVER_ERROR', 500) }),
+  /** Whom it can go to didn't come, so it can't be marked as sent yet. */
+  optionsLost: page({ ...got(approved), 'closurePack.sendOptions': new Refused('INTERNAL_SERVER_ERROR', 500) }),
   coManager: page({ ...as({ myRole: 'co_manager' }), ...got(draft, { actions: { ...nothing, edit: true } }) }),
   approved: page(got(approved)),
   approvedCo: page({ ...as({ myRole: 'co_manager' }), ...got(approved, { actions: nothing }) }),

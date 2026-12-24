@@ -50,7 +50,7 @@ import {
 import { ADDED_KINDS, addBacklogItem } from '../agile/addItem';
 import { orderFor, placeFor } from '../agile/order';
 import { presenter, sprintRef, stuckToday } from '../agile/present';
-import { requestOptions } from '../decisions/changes';
+import { askRequest } from '../decisions/requests';
 import { projectClock } from '../plan/clock';
 import { todayIn } from '../plan/snapshot';
 import { orgProcedure, router } from '../trpc';
@@ -514,17 +514,15 @@ export const backlogRouter = router({
 
   /**
    * The client's product owner asks for something new: a client request in the change log, with its
-   * decision open at once, so it meets the scope guard as any client request does. The options are
-   * worded in the asker's language, as a manager's recorded request words them in theirs.
+   * decision open at once and the date the contract gives to answer it, so it meets the scope guard as
+   * any client request does. The options are worded in the asker's language, as a manager's recorded
+   * request words them in theirs.
    */
   ask: orgProcedure.input(projectInput.extend({ text: z.string().trim().min(1).max(4000), language: z.enum(['en', 'ar']) })).mutation(({ ctx, input }) =>
     ctx.run(async (tx) => {
       const f = await agileFacts(tx, input.projectId);
       requireSprints(f.works);
-      const id = (await tx.execute<{ id: string }>(sql`select app.client_request(${input.projectId}, ${input.text}, ${todayIn(f.timeZone, ctx.config.ALMODEER_TODAY)}::date) as id`)).rows[0]!
-        .id;
-      await tx.execute(sql`select app.open_client_decision(${id}, ${JSON.stringify(requestOptions(input.language))}::jsonb)`);
-      return { id };
+      return askRequest(tx, { deputy: ctx.ai().available }, { projectId: input.projectId, request: input.text, today: todayIn(f.timeZone, ctx.config.ALMODEER_TODAY), language: input.language });
     }),
   ),
 });

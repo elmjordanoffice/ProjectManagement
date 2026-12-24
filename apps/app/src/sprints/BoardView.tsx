@@ -46,7 +46,12 @@ export function BoardView({ page, before, after }: { page: Work; /** What stands
       <View ref={area} style={{ paddingTop: 10, gap: 16 }}>
         {style}
         {before}
-        {shown ? <InColumn page={page} column={shown} /> : null}
+        {shown ? (
+          <View style={{ gap: 12 }}>
+            <Held w={w} column={shown} />
+            <InColumn page={page} column={shown} />
+          </View>
+        ) : null}
         {after ? <View style={{ marginTop: 16 }}>{after}</View> : null}
       </View>
     );
@@ -88,12 +93,22 @@ export function BoardView({ page, before, after }: { page: Work; /** What stands
   );
 }
 
+/** How much a column holds against its limit, where it has one: beside its name, or on a phone over its cards, since the switch only counts them. */
+function Held({ w, column: { count, limit } }: { w: Work['w']; column: Column }) {
+  if (limit === null) return null;
+  const over = count > limit;
+  return (
+    <Words as="note" tone={over ? 'riskInk' : 'mute'} weight={over ? '600' : '400'} piece>
+      {w.held(count, limit)}
+    </Words>
+  );
+}
+
 function InBoard({ page, column, thin = false, style }: { page: Work; column: Column; thin?: boolean; style?: object }) {
   const { c } = useLook();
   const { w, flow, board, setOpen } = page;
   const { limit, count } = column;
   const done = column.category === 'done';
-  const over = limit !== null && count > limit;
   // A flow without any limit is asked once for its first, where the work is; the rest are set with it.
   const unlimited = page.columns.some((x) => x.limit !== null) ? undefined : page.columns.find((x) => x.category === 'in_progress');
   return (
@@ -103,9 +118,7 @@ function InBoard({ page, column, thin = false, style }: { page: Work; column: Co
           {w.column(column)}
         </Words>
         {limit !== null ? (
-          <Words as="note" tone={over ? 'riskInk' : 'mute'} weight={over ? '600' : '400'} piece>
-            {w.held(count, limit)}
-          </Words>
+          <Held w={w} column={column} />
         ) : thin ? null : (
           <Words as="note" tone="mute" figures>
             {String(flow && done ? column.items.length : count)}

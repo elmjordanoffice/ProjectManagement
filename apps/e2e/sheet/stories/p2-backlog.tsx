@@ -80,6 +80,10 @@ const delivered: Release = {
 };
 const lateOne: Release = { ...one, forecast: { ...one.forecast, sprintsNeeded: 4, likely: '2027-05-06' }, chart: { ...one.chart, likely: '2027-05-06' } };
 
+const DELIVER = [['Mark Release 1 delivered', 'تسجيل تسليم الإصدار 1']] as const;
+const sheet = other['releases.deliverSheet'];
+const delivering = (said: unknown) => release({ 'releases.get': one, 'releases.deliverSheet': said }, { params: { number: '1' }, press: DELIVER });
+
 const stories: Stories = {
   list: list(),
   typing: list({}, { press: [ADD] }),
@@ -118,7 +122,10 @@ const stories: Stories = {
   releaseHow: of(one, { press: [its((w) => w.backlog.one.how)] }),
   releaseChange: of(one, { press: [its((w) => w.backlog.one.change)] }),
   releaseDoneChange: of(delivered, { press: [its((w) => w.backlog.one.change)] }),
-  deliver: of(one, { press: [['Mark Release 1 delivered', 'تسجيل تسليم الإصدار 1']] }),
+  deliver: of(one, { press: DELIVER }),
+  deliverRules: delivering({ ...sheet, rules: [{ id: 'five', label: '5 working days' }, { id: 'ten', label: '10 working days' }] }),
+  deliverLoading: delivering(undefined),
+  deliverFailed: delivering(new Refused('INTERNAL_SERVER_ERROR')),
   releaseLoading: release({ 'releases.get': undefined }, { params: { number: '1' } }),
   releaseFailed: release({ 'releases.get': new Refused('INTERNAL_SERVER_ERROR') }, { params: { number: '1' } }),
 

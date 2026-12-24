@@ -34,6 +34,17 @@ describe('typed schema matches the migrations', () => {
   );
 });
 
+describe('who may run a function', () => {
+  it('no function of the app schema is open to every role: each is given to the roles that run it, by name', async () => {
+    const open = await owner.as(null, null, (q) =>
+      q(`select p.oid::regprocedure::text as name from pg_proc p
+         where p.pronamespace = 'app'::regnamespace and exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0)
+         order by 1`),
+    );
+    expect(open.map((r) => r.name)).toEqual([]);
+  });
+});
+
 describe('the demo seed', () => {
   it('pauses every audit trigger in the schema while it removes the old demo', async () => {
     const rows = await owner.as(null, null, (q) =>

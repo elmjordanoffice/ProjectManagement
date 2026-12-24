@@ -2,7 +2,7 @@
  * Contract (docs/ui/pages/roles.md section 17): the points it leaves open, each settled in its place; its dates and the fee
  * they release; and the promises that still need a date. A brief, for the project manager and the co-manager.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import type { DueRule } from '@almodeer/domain';
@@ -17,6 +17,7 @@ import { usePlanLive } from '../plan/data';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { initialsOf } from '../ui';
+import { lostOf } from '../ui/untilHere';
 import { Clause, ClauseSources, clauseSource } from './clauses';
 import { DatePanel, DatesList, rowKey, rowsOf, SharePanel } from './Dates';
 import { EventPanel } from './EventPanel';
@@ -60,7 +61,7 @@ export default function ContractPage() {
   return (
     <ClauseSources>
       {data.stage !== 'read' ? (
-        <NotReadYet name={name} stage={data.stage} data={data} clauses={clauses} written={written.data ?? null} onThrough={() => setThrough(true)} />
+        <NotReadYet name={name} stage={data.stage} data={data} clauses={clauses} written={written.data ?? null} lost={lostOf(written)} onThrough={() => setThrough(true)} />
       ) : (
         <ReadContract name={name} data={data} clauses={clauses} checked={pluralise(locale, w.checked, (data.state.counts?.confirmed ?? 0) + (data.state.counts?.corrected ?? 0))} days={days} onThrough={() => setThrough(true)} />
       )}
@@ -82,7 +83,7 @@ function useAsked({ dates, questions, view }: ContractData): AskedQuestion[] {
  * Before the facts are checked nothing rests on the contract, so the page says what comes first. From the moment its words
  * are out of the file it speaks with the contract's own dates, and what Deputy has found is there with each of its steps.
  */
-function NotReadYet({ name, stage, data, clauses, written, onThrough }: { name: string; stage: Exclude<ContractStage, 'read'>; data: ContractData; clauses: FactClauses; written: Written | null; onThrough: () => void }) {
+function NotReadYet({ name, stage, data, clauses, written, lost, onThrough }: { name: string; stage: Exclude<ContractStage, 'read'>; data: ContractData; clauses: FactClauses; written: Written | null; lost: ReactNode; onThrough: () => void }) {
   const { m, locale, layout } = useLook();
   const w = contractPageWords(locale);
   const { project } = useSession();
@@ -188,6 +189,8 @@ function NotReadYet({ name, stage, data, clauses, written, onThrough }: { name: 
         <Band ground="quiet">
           <WrittenDates written={written} today={today} />
         </Band>
+      ) : lost ? (
+        <Band ground="quiet">{lost}</Band>
       ) : null}
     </Brief>
   );

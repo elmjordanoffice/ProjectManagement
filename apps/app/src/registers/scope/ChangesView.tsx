@@ -230,7 +230,7 @@ function WeighBy({ request: { assessBy, receivedOn }, edge, today, onDay }: { re
     return (
       <Acts>
         <Words as="note" tone="mute">
-          {w.noRule}
+          {edge.within ? w.noDay : w.noRule}
         </Words>
         {onDay ? (
           <Act small onPress={onDay}>
