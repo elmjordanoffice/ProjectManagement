@@ -299,7 +299,8 @@ for (const { name, managed } of [
       const wrong: string[] = [];
       const open = async () => {
         const page = await (await browser.newContext()).newPage();
-        page.on('console', (m) => m.type() === 'error' && wrong.push(m.text()));
+        // The app asks who is signed in and is told nobody, before anybody is.
+        page.on('console', (m) => m.type() === 'error' && !/status of 401/.test(m.text()) && wrong.push(m.text()));
         page.on('pageerror', (e) => wrong.push(e.message));
         return page;
       };
@@ -307,18 +308,25 @@ for (const { name, managed } of [
       await page.goto(origin);
       await shot(page, '1-sign-in');
       await signIn(page, provider, OWNER);
-      await expect(page).toHaveURL(`${origin}/today`);
-      await shot(page, '2-today');
+      // An owner with no project lands where the first one starts, and so does any page that only a project fills.
+      const start = page.getByRole('button', { name: 'New project' }).first();
+      await expect(page).toHaveURL(`${origin}/organisation/projects`);
+      await expect(start).toBeVisible();
+      await shot(page, '2-first');
+      await page.goto(`${origin}/plan/team`);
+      await expect(start).toBeVisible();
 
       await page.goto(`${origin}/organisation/settings`);
-      await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Office');
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      const general = page.getByTestId('organisation-settings-form');
+      await general.getByRole('textbox', { name: 'Name' }).fill('Office');
+      await general.getByRole('button', { name: 'Save' }).click();
       await expect(page.getByText('Saved.')).toBeVisible();
       await shot(page, '3-named');
 
-      await page.goto(`${origin}/today`);
-      await page.getByRole('button', { name: 'New project' }).first().click();
+      await page.goto(origin);
+      await start.click();
       const sheet = page.getByRole('dialog', { name: 'New project' });
+      await sheet.getByRole('radio', { name: /^Step by step/ }).click();
       const chooser = page.waitForEvent('filechooser');
       await sheet.getByRole('button', { name: 'Add the contract and its annexes' }).click();
       await (await chooser).setFiles(CONTRACT);
@@ -348,7 +356,8 @@ for (const { name, managed } of [
       await guest.goto(link);
       await signIn(guest, provider, GUEST);
       await guest.getByRole('button', { name: 'Accept invitation' }).click();
-      await expect(guest).toHaveURL(`${origin}/today`);
+      await expect(guest).toHaveURL(/\/today/);
+      await expect(guest.getByText('Lab move').first()).toBeVisible();
       await shot(guest, '8-colleague');
 
       const stranger = await open();
