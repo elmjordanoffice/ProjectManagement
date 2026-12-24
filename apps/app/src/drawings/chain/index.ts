@@ -8,6 +8,7 @@ export { Given, Term } from './Given';
 export { Sides } from './Sides';
 export { Slips } from './Slips';
 export { Reach, Signs } from './Signs';
+export { Silence } from './Silence';
 export { Finishes } from './Finishes';
 export { Steps } from './Steps';
 export { DayRuler } from './DayRuler';
