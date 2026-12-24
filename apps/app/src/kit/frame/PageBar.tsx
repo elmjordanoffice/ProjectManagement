@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { View } from 'react-native';
 import { BAR_GROWS } from '@almodeer/tokens';
 import { frameWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
@@ -23,17 +24,22 @@ const BESIDE_BACK = 390;
 export function useHeadLine(facts: FrameFacts, page: ByPath | null) {
   const { locale, window } = useLook();
   const { around } = facts;
-  const w = frameWords(locale);
-  if (!around) return null;
-  // Read beside someone else, a page says no forecast.
-  if (around.kind === 'project') return around.goLive && !page?.shared ? <GoLiveWords {...around.goLive} brief={!!page?.back && window.width < BESIDE_BACK} /> : null;
-  if (around.count === null) return null;
-  const words = around.kind === 'projects' && around.open ? interpolate(w.isOpen, { name: isolate(around.open) }) : pluralise(locale, w.projects, around.count);
-  return (
-    <Words as="small" tone="mute">
-      {words}
-    </Words>
-  );
+  const shared = !!page?.shared;
+  const brief = !!page?.back && window.width < BESIDE_BACK;
+  // The same element for as long as it says the same: the page is told of it, and would be drawn again each time the bars fold.
+  return useMemo(() => {
+    if (!around) return null;
+    // Read beside someone else, a page says no forecast.
+    if (around.kind === 'project') return around.goLive && !shared ? <GoLiveWords {...around.goLive} brief={brief} /> : null;
+    if (around.count === null) return null;
+    const w = frameWords(locale);
+    const words = around.kind === 'projects' && around.open ? interpolate(w.isOpen, { name: isolate(around.open) }) : pluralise(locale, w.projects, around.count);
+    return (
+      <Words as="small" tone="mute">
+        {words}
+      </Words>
+    );
+  }, [around, shared, brief, locale]);
 }
 
 /** The bar at the head of a phone: the way back, the project with one line on go-live, and search with the person. */
