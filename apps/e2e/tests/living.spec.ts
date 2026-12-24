@@ -947,8 +947,11 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
   // Clause 7.3 says silence counts as acceptance: the co-manager sees the prompt, not the decision.
   await expect(way(panel, 'In review')).toContainText(/The review ended on 31\sJanuary with no answer/);
   await expect(panel.getByText(/^Silence counts as acceptance/)).toBeVisible();
-  await expect(panel.getByText(/Clause 7\.3/)).toBeVisible();
-  for (const pm of ['Record the answer', 'Count it as accepted', `Ask ${CLIENT} to answer here`]) await expect(panel.getByRole('button', { name: pm })).toHaveCount(0);
+  await expect(panel.getByText('the deliverable is deemed accepted')).toBeVisible();
+  await expect(panel.getByRole('button', { name: /^Clause\s7\.3$/ })).toBeVisible();
+  // An answer that came outside Almodeer is any manager's to record; asking for one and counting silence are not.
+  await expect(panel.getByRole('button', { name: 'Record the answer', exact: true })).toBeVisible();
+  for (const pm of ['Count it as accepted', `Ask ${CLIENT} to answer here`]) await expect(panel.getByRole('button', { name: pm })).toHaveCount(0);
   await panel.getByRole('button', { name: 'More', exact: true }).click();
   await expect(page.getByRole('menuitem', { name: 'Delete the milestone' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Remove this delivery' })).toHaveCount(0);
@@ -963,6 +966,8 @@ test('J3: the co-manager records a delivery; asking the client and counting sile
   // as accepted, so the project manager's prompt and form are checked for accessibility here first.
   await inEveryLook(browser, 'layla', '/plan/schedule', async (look, m) => {
     const { panel: block, w } = await openMilestoneIn(look, m, KICKOFF);
+    // The client was never asked in the app, so the project manager can still ask, beside counting the silence.
+    await expect(block.getByRole('button', { name: w.path.ask.replace('{party}', isolate(CLIENT)), exact: true }).or(block.getByRole('button', { name: w.path.ask.replace('{party}', CLIENT), exact: true }))).toBeVisible();
     await block.getByRole('button', { name: w.path.count, exact: true }).click();
     await expect(block.getByRole('textbox', { name: w.path.form.day })).toBeVisible();
     await expectAccessible(look);

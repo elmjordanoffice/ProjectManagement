@@ -24,4 +24,5 @@ export { Quote, SourceCard, SourceLink, Sources, SourceSpot, useSourceLine } fro
 export { ChangedMeanwhile, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';
 export { useTell } from './tell';
 export { Drop, Either, FootBar, Tool } from './Tools';
+export { Unfolds, useGrows } from './Unfolds';
 export { useWhole, WholeWay } from './Whole';

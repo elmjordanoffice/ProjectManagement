@@ -1,9 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
-import { serveStatic } from '@hono/node-server/serve-static';
 import { trpcServer } from '@hono/trpc-server';
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type pg from 'pg';
 import { createDb, DEMO, sql, withContext } from '@almodeer/db';
@@ -15,6 +13,7 @@ import { LocalEncryptedStore, type FileStore } from './files';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
 import { archiveRoutes } from './archive/routes';
+import { webApp } from './web';
 import { Worker } from './worker';
 import { holdOpen, PlanEvents } from './live';
 import { PreviewDrawer } from './archive/preview';
@@ -202,12 +201,7 @@ export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, opti
     }),
   );
 
-  if (env.WEB_DIST) {
-    const root = path.resolve(env.WEB_DIST);
-    app.use('/*', serveStatic({ root: path.relative(process.cwd(), root) }));
-    // A single-page app: unknown paths load the app, which routes on the client.
-    app.get('*', async (c) => c.html(await readFile(path.join(root, 'index.html'), 'utf8')));
-  }
+  if (env.WEB_DIST) app.route('/', webApp(path.resolve(env.WEB_DIST)));
 
   // The archive's jobs draw uploaded files' previews in a browser of their own for each file, never the
   // exports' browser, and its export fetches the server's own export routes in process through the signed

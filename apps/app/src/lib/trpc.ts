@@ -3,6 +3,7 @@ import { createTRPCContext } from '@trpc/tanstack-react-query';
 import superjson from 'superjson';
 import type { AppRouter } from '@almodeer/server/router';
 import { API_URL } from './config';
+import { felt } from './felt';
 
 export const { TRPCProvider, useTRPC, useTRPCClient } = createTRPCContext<AppRouter>();
 
@@ -29,7 +30,7 @@ export function createClient() {
       headers: orgHeaders,
       fetch: (url, init) => fetch(url, { ...(init as RequestInit), credentials: 'include' }),
     });
-  return createTRPCClient<AppRouter>({ links: [splitLink({ condition: ({ path }) => FRAME_ASKS.has(path), true: together(), false: together() })] });
+  return createTRPCClient<AppRouter>({ links: [felt(), splitLink({ condition: ({ path }) => FRAME_ASKS.has(path), true: together(), false: together() })] });
 }
 
 /** The API's error code for a failed request, for choosing the right message. */

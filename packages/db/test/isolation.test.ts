@@ -301,9 +301,9 @@ describe('writes are limited to what the product allows', () => {
     }
   });
 
-  it('a person can change their own language and appearance, and no one else\'s', async () => {
+  it('a person can change their own language, appearance and vibration, and no one else\'s', async () => {
     await app.as(U.layla.id, DEMO.org, async (q) => {
-      const own = await q(`update app_user set locale = 'ar', appearance = 'dark' where id = $1 returning id`, [U.layla.id]);
+      const own = await q(`update app_user set locale = 'ar', appearance = 'dark', vibration = false where id = $1 returning id`, [U.layla.id]);
       expect(own).toHaveLength(1);
       const other = await q(`update app_user set locale = 'ar' where id = $1 returning id`, [U.hana.id]);
       expect(other).toHaveLength(0);

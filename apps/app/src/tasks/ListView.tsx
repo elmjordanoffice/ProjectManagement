@@ -3,7 +3,7 @@ import { ScrollView, View } from 'react-native';
 import { Stone, Stones } from '../drawings/marks';
 import { Heard } from '../kit/Heard';
 import { useLook } from '../kit/look';
-import { Act, Acts, Field, Tool } from '../kit/parts';
+import { Act, Acts, Field, Tool, Unfolds } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -199,29 +199,27 @@ function Phase({ group, page, shape, faces, first }: { group: Group; page: Tasks
   return (
     <View role={shape ? 'rowgroup' : 'group'} aria-label={name} style={shape ? { borderTopWidth: first ? 0 : 1, borderColor: c.hair } : { marginTop: 10, borderBottomWidth: folded ? 1 : 0, borderColor: c.hair }}>
       {head}
-      {folded ? null : (
-        <View role={shape ? undefined : 'list'} style={shape || !rows.length ? null : { borderTopWidth: 1, borderColor: c.hair }}>
-          {rows.map((row, i) => (
-            <ListRow
-              key={row.task.id}
-              row={row}
-              waits={row.task.waiting ? row.task.waitingOn.flatMap((x) => every.get(x) ?? []) : []}
-              first={i === 0}
-              shape={shape}
-              w={w}
-              today={today}
-              faces={faces}
-              chosen={chosen.has(row.task.id)}
-              several={several}
-              may={may(row.task)}
-              onOpen={openTask}
-              onStand={stand}
-              onChoose={choose}
-              onTick={tick}
-            />
-          ))}
-        </View>
-      )}
+      <Unfolds open={!folded} role={shape ? undefined : 'list'} style={shape || !rows.length ? null : { borderTopWidth: 1, borderColor: c.hair }}>
+        {rows.map((row, i) => (
+          <ListRow
+            key={row.task.id}
+            row={row}
+            waits={row.task.waiting ? row.task.waitingOn.flatMap((x) => every.get(x) ?? []) : []}
+            first={i === 0}
+            shape={shape}
+            w={w}
+            today={today}
+            faces={faces}
+            chosen={chosen.has(row.task.id)}
+            several={several}
+            may={may(row.task)}
+            onOpen={openTask}
+            onStand={stand}
+            onChoose={choose}
+            onTick={tick}
+          />
+        ))}
+      </Unfolds>
       {adding === id && !folded ? <AddRow page={page} id={id} name={name} from={shape?.tick ?? 0} /> : null}
     </View>
   );

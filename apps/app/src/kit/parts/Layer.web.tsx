@@ -79,7 +79,7 @@ export function Layer({ modal, here = false, onClose, children }: LayerProps) {
     [from],
   );
   const held = (
-    <div ref={node} style={{ display: 'contents' }}>
+    <div ref={node} data-layer="" style={{ display: 'contents' }}>
       <OwnWords>{children}</OwnWords>
       {modal ? <SheetToasts open /> : null}
     </div>
