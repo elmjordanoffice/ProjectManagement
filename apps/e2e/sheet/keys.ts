@@ -287,6 +287,37 @@ const meantime: Check[] = [
   },
 ];
 
+/** Types a day in a ruler, and watches the button after it from the moment the field has gone. */
+async function typedDayStays(page: Page, ruler: Locator): Promise<string | null> {
+  await ruler.getByRole('button', { name: /Type a date|كتابة موعد/ }).click();
+  await ruler.getByRole('textbox').fill('2027-03-30');
+  await page.waitForTimeout(700);
+  const watched = await ruler.evaluateHandle((group) => {
+    const seen: { words: string; at: number; whole: boolean }[] = [];
+    const look = () => {
+      if (!group.querySelector('input:not([inert] *)')) {
+        const button = [...document.querySelectorAll('button')].find((one) => group.compareDocumentPosition(one) === Node.DOCUMENT_POSITION_FOLLOWING && !one.closest('[inert]'));
+        if (button) {
+          const { x, y, width, height } = button.getBoundingClientRect();
+          seen.push({ words: button.innerText, at: Math.round(y), whole: [y + 2, y + height - 2].every((edge) => button.contains(document.elementFromPoint(x + width / 2, edge))) });
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+    return seen;
+  });
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(900);
+  const seen = await watched.jsonValue();
+  const [came] = seen;
+  if (!came) return 'the typed day isn’t taken';
+  if (!/30/.test(came.words) && !/٣٠/.test(came.words)) return `the button after the ruler says “${came.words}”, not the typed day`;
+  if (!came.whole) return `“${came.words}” comes under something, at ${came.at}`;
+  const moved = seen.find(({ at }) => Math.abs(at - came.at) > 1);
+  return moved ? `“${came.words}” came at ${came.at} and went to ${moved.at}` : null;
+}
+
 const checks: Check[] = [
   ...TILE_PAGES.flatMap((story) => SAFARI.map(({ width, height }): Check => ({ name: `first action: whole above the tab bar on ${story} at ${width} by ${height}`, story, width, height, run: firstAction }))),
   {
@@ -670,32 +701,13 @@ const checks: Check[] = [
     name: 'a date typed in a task’s panel: what can be saved comes whole in sight and stays where it came, so a press on it isn’t lost',
     story: 'p2-task/start',
     width: 1440,
-    run: async (page, lang) => {
-      const group = page.getByRole('dialog').getByRole('group', { name: pick(lang, 'Start', 'البداية'), exact: true });
-      await group.getByRole('button', { name: pick(lang, 'Type a date', 'كتابة موعد'), exact: true }).click();
-      await group.getByRole('textbox').fill('2027-03-30');
-      await page.evaluate((save) => {
-        const seen: { at: number; whole: boolean }[] = [];
-        const look = () => {
-          const button = [...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((one) => one.innerText.startsWith(save));
-          if (button) {
-            const { x, y, width, height } = button.getBoundingClientRect();
-            seen.push({ at: Math.round(y), whole: [y + 2, y + height - 2].every((edge) => button.contains(document.elementFromPoint(x + width / 2, edge))) });
-          }
-          requestAnimationFrame(look);
-        };
-        look();
-        (window as unknown as { seen: typeof seen }).seen = seen;
-      }, pick(lang, 'Save', 'حفظ'));
-      await page.keyboard.press('Enter');
-      await page.waitForTimeout(900);
-      const seen = await page.evaluate(() => (window as unknown as { seen: { at: number; whole: boolean }[] }).seen);
-      if (!seen.length) return 'nothing can be saved';
-      const [came] = seen as [{ at: number; whole: boolean }];
-      if (!came.whole) return `Save comes under something, at ${came.at}`;
-      const moved = seen.find(({ at }) => Math.abs(at - came.at) > 1);
-      return moved ? `Save came at ${came.at} and went to ${moved.at}` : null;
-    },
+    run: (page, lang) => typedDayStays(page, page.getByRole('group', { name: pick(lang, 'Start', 'البداية'), exact: true })),
+  },
+  {
+    name: 'a date typed on a phone, for the task that waits for one: the button that gives it stays where it is once the field has gone',
+    story: 'p2-tasks/mine',
+    width: 390,
+    run: (page) => typedDayStays(page, page.getByRole('group').filter({ has: page.getByRole('slider') }).last()),
   },
   {
     name: 'a deleted comment: Undo puts the same one back in its place, and the keyboard stays in the part it was used in',
