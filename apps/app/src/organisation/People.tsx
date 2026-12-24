@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { seesEveryProject } from '@almodeer/domain';
 import { formatDate, interpolate, isolateName, organisationPageWords, pluralise } from '@almodeer/i18n';
 import { Face } from '../drawings/marks';
-import { Facts, Field, Go, Row, Rows, useLook, Words } from '../kit';
+import { Facts, Field, Go, Row, Rows, useFound, useLook, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useHere } from '../shell/usePlaces';
 import { Section, Sections } from '../settings/Section';
@@ -44,6 +44,7 @@ function Everyone({ people }: { people: Those }) {
   const asked = find.trim().toLocaleLowerCase();
   const found = <T extends { name?: string; email: string }>(all: readonly T[]) => all.filter(({ name = '', email }) => `${name} ${email}`.toLocaleLowerCase().includes(asked));
   const [ours, theirs, waiting] = [found(members), found(guests), found(invitations)];
+  useFound(asked, ours.length + theirs.length + waiting.length);
   const person = [...members, ...guests].find(({ userId }) => userId === open);
   const invitation = invitations.find(({ id }) => id === open);
   const close = () => setOpen(null);

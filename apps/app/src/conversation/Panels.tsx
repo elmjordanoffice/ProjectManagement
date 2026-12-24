@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, Linking, View } from 'react-native';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addCalendarDays, announcementLastDay, cleanWords, CONVERSATION_LIMITS, SAID_WHERE, teamsLink, uuidv7, wordsLength, type SaidWhere } from '@almodeer/domain';
-import { interpolate, isolate, names, removingRecordLine } from '@almodeer/i18n';
+import { interpolate, isolate, names, partsWords, removingRecordLine } from '@almodeer/i18n';
 import { corner, corners } from '@almodeer/tokens';
-import { Act, Acts, Answers, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Second, Target, Tool, useLook, Words } from '../kit';
+import { Act, Acts, Answers, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, PickField, Second, Target, Tool, useFound, useLook, Words } from '../kit';
 import { API_URL } from '../lib/config';
 import { parseDay } from '../lib/dates';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
@@ -338,6 +338,7 @@ function Teams({ channel, run }: { channel: Details['channel']; run: boolean }) 
 /** Finding a message by its words, or by the name of a file it carries. There is no way to look by person. */
 export function Find({ onClose, to }: { onClose: () => void; to: (messageId: string) => void }) {
   const { w, projectId } = useTalk();
+  const { locale } = useLook();
   const trpc = useTRPC();
   const [query, setQuery] = useState('');
   const [asked, setAsked] = useState('');
@@ -348,10 +349,11 @@ export function Find({ onClose, to }: { onClose: () => void; to: (messageId: str
   const read = useQuery(trpc.conversation.search.queryOptions({ projectId, query: asked }, { enabled: asked !== '', placeholderData: keepPreviousData }));
   const s = w.conversation.search;
   const found = asked ? read.data : undefined;
+  useFound(asked, !found || read.isPlaceholderData ? null : !found.hits.length ? s.none : found.more ? `${partsWords(locale).results(found.hits.length)}. ${s.more}` : found.hits.length);
   return (
     <Panel open fills onClose={onClose} title={w.find.title}>
       <Field label={s.label} unlabelled placeholder={s.label} kind="search" value={query} onChange={setQuery} focused />
-      <View role="status" aria-live="polite" style={{ marginTop: 16 }}>
+      <View style={{ marginTop: 16 }}>
         {!asked ? <Mute>{w.find.start}</Mute> : read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : !found ? <Loading blocks={[{ kind: 'rows', count: 3 }]} /> : !found.hits.length ? <Mute>{s.none}</Mute> : null}
       </View>
       {found?.hits.map(({ message, fileId }) => {

@@ -26,6 +26,7 @@ export { Showing } from './Showing';
 export { Quote, SourceCard, SourceLink, Sources, SourceSpot, useSourceLine } from './Source';
 export { ChangedMeanwhile, Loading, NoConnection, Nothing, NotLoaded, NotSaved, NotShared } from './States';
 export { useTell } from './tell';
+export { useFound } from './found';
 export { Drop, Either, FootBar, Tool } from './Tools';
 export { Toggle } from './Toggle';
 export { Unfolds, useGrows } from './Unfolds';

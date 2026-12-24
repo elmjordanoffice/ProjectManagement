@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { corners } from '@almodeer/tokens';
 import type { LinkKind } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Answers, Choices, Either, Field, Go, Menu, Row, Rows } from '../kit/parts';
+import { Act, Acts, Answers, Choices, Either, Field, Go, Menu, Row, Rows, useFound } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
@@ -183,7 +183,9 @@ export function AddLink() {
   const seen = () => backToOrder(go);
   const taken = new Set([task.id, ...snapshot.links.flatMap((l) => (way === 'before' ? (l.successorId === task.id ? [l.predecessorId] : []) : l.predecessorId === task.id ? [l.successorId] : []))]);
   const asked = query.trim().toLowerCase();
-  const found = snapshot.tasks.filter((t) => !t.summary && !taken.has(t.id) && (!asked || String(t.row) === asked || t.name.toLowerCase().includes(asked))).slice(0, FOUND);
+  const all = snapshot.tasks.filter((t) => !t.summary && !taken.has(t.id) && (!asked || String(t.row) === asked || t.name.toLowerCase().includes(asked)));
+  const found = all.slice(0, FOUND);
+  useFound(asked, all.length);
   const add = async (id: string) => {
     const made = await change('order', () => actions.addLink(way === 'before' ? { predecessorId: id, successorId: task.id } : { predecessorId: task.id, successorId: id }));
     if (made) seen();

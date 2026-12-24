@@ -35,7 +35,9 @@ const words = {
     noDate: 'No date',
     ways: 'More',
     find: 'Find a name',
-    found: plural({ one: '1 name', other: '{count} names' }),
+    found: plural({ zero: 'No names', one: '1 name', other: '{count} names' }),
+    /** How much a search found, told once typing stops. */
+    results: plural({ zero: 'No results', one: '1 result', other: '{count} results' }),
     nothingFound: 'Nothing matches “{query}”.',
     asList: 'Show as a list',
     toList: 'Back to the list',
@@ -94,6 +96,7 @@ const words = {
     ways: 'المزيد',
     find: 'البحث عن اسم',
     found: plural({ zero: 'لا أسماء', one: 'اسم واحد', two: 'اسمان', few: '{count} أسماء', many: '{count} اسمًا', other: '{count} اسم' }),
+    results: plural({ zero: 'لا نتائج', one: 'نتيجة واحدة', two: 'نتيجتان', few: '{count} نتائج', many: '{count} نتيجة', other: '{count} نتيجة' }),
     nothingFound: 'لا نتائج تطابق «{query}».',
     asList: 'عرضها كقائمة',
     toList: 'العودة إلى القائمة',
@@ -148,6 +151,7 @@ export function partsWords(locale: Locale) {
     /** A day whole, for whoever hears it: "Thursday 18 March 2027". */
     wholeDay: (on: string) => formatDate(locale, on, 'full'),
     found: (count: number) => pluralise(locale, w.found, count),
+    results: (count: number) => pluralise(locale, w.results, count),
     table: {
       /** "Owner: Layla Haddad", for a cell that can be changed. */
       cell: (column: string, said: string) => interpolate(w.table.cell, { column, words: said || w.table.nothing }),
