@@ -7,7 +7,9 @@ export class Fetched {
   private readonly pages = new Map<string, { is: 'coming' | 'there' | 'lost'; done: Promise<void> }>();
   private readonly tells = new Set<() => void>();
   /** The press that hasn't arrived yet. */
-  private going: { page: string; waits: boolean } | null = null;
+  private going: { page: string; waits: boolean; gone: boolean } | null = null;
+  /** The page the last press left for. It may still open while a newer press waits, also when it takes longer than `OVER`. */
+  private led: string | null = null;
 
   constructor(private readonly code: (page: string) => Promise<unknown>) {}
 
@@ -48,16 +50,25 @@ export class Fetched {
   go(page: string | null, leave: (ready: boolean) => void): void {
     this.stay();
     if (page === null) return leave(false);
-    const mine = { page, waits: !this.there(page) };
+    const mine = { page, waits: !this.there(page), gone: false };
     this.going = mine;
     this.tell();
     const now = () => {
       if (this.going !== mine) return;
+      mine.gone = true;
+      this.led = page;
       setTimeout(() => this.going === mine && this.stay(), OVER);
       leave(this.there(page));
     };
     if (mine.waits) void this.fetch(page).then(now);
     else now();
+  }
+
+  /** A page is open. That ends the press on its way, unless it is only where the press before it led. */
+  arrive(page: string | null): void {
+    if (page === null || page !== this.led) this.led = null;
+    else if (this.going && !this.going.gone) return;
+    this.stay();
   }
 
   /** The person is there, or went somewhere else meanwhile. */

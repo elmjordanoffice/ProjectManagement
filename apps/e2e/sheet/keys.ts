@@ -245,6 +245,32 @@ const checks: Check[] = [
         }),
     }),
   ),
+  ...['target', 'press'].map((which): Check => ({
+    name: `at once: a press in the moment the ${which} changes does what it says now`,
+    story: 'base/changes',
+    width: 390,
+    run: async (page, lang) => {
+      const home = pick(lang, 'Go home', 'إلى الرئيسية');
+      // Pressed from within the browser as soon as the words stand on the page: no hand is as quick, but a busy phone is as slow.
+      await page.evaluate(
+        ([id, words]) =>
+          new Promise<void>((done) => {
+            const control = document.querySelector<HTMLElement>(`[data-testid="changes-${id}"]`)!;
+            new MutationObserver((_, watch) => {
+              if (!control.textContent?.includes(words!)) return;
+              watch.disconnect();
+              control.click();
+              done();
+            }).observe(control, { subtree: true, childList: true, characterData: true });
+            window.dispatchEvent(new Event('change-them'));
+          }),
+        [which, home],
+      );
+      await page.waitForTimeout(100);
+      const did = await page.getByTestId(`did-${which}`).textContent();
+      return did === home ? null : `it did "${did}"`;
+    },
+  })),
   { name: 'space: a choice', story: 'parts/judging', width: 390, run: (page) => spaceOn(page, '[role=radio][aria-checked=false]', '[role=radio][aria-checked=true]:focus') },
   { name: 'space: a change to try', story: 'slip/change', width: 390, run: (page) => spaceOn(page, '[role=radio][aria-checked=false]', '[role=radio][aria-checked=true]:focus') },
   { name: 'space: finished projects', story: 'frame/projects', width: 1440, run: (page) => spaceOn(page, '[role=menuitem][aria-expanded=false]', '[role=menuitem][aria-expanded=true]:focus') },

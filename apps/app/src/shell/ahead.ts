@@ -71,7 +71,7 @@ export function usePagesAhead(likely: readonly string[]): void {
 
   // There, or somewhere else, which may be the same page read another way.
   const read = Object.entries(useGlobalSearchParams()).join('&');
-  useEffect(stayHere, [pathname, read]);
+  useEffect(() => fetched.arrive(pageAt(pathname)), [pathname, read]);
 
   const next = likely.join();
   useEffect(() => {
