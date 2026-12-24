@@ -78,7 +78,7 @@ function StartStep({ form, set, setup }: { form: Form; set: (patch: Partial<Form
             {w.contract}
           </Text>
           <Text variant="footnote" tone="muted">
-            {w.contractHelp}
+            {setup.deputy ? w.contractHelp : w.contractHelpAlone}
           </Text>
         </View>
         {form.files.length === 0 ? (

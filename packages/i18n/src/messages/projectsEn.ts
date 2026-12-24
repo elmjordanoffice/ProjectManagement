@@ -79,6 +79,8 @@ export const projectsEn = {
     addContract: 'Add the contract and its annexes',
     noContract: 'No contract yet',
     contractHelp: 'Word or PDF files with their text, not scans. They are added once the project is created, and Deputy reads them.',
+    /** With Deputy off. */
+    contractHelpAlone: 'Word or PDF files with their text, not scans. They are added once the project is created.',
     fileKinds: { contract: 'Contract', annex: 'Annex' },
     fileKind: 'What it is: {name}',
     removeFile: 'Remove {name}',

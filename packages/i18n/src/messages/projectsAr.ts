@@ -71,6 +71,7 @@ export const projectsAr: typeof projectsEn = {
     addContract: 'إضافة العقد وملاحقه',
     noContract: 'لا يوجد عقد بعد',
     contractHelp: 'ملفات Word أو PDF بنصّها، لا صور ممسوحة. تُضاف بعد إنشاء المشروع، ويقرؤها النائب.',
+    contractHelpAlone: 'ملفات Word أو PDF بنصّها، لا صور ممسوحة. تُضاف بعد إنشاء المشروع.',
     fileKinds: { contract: 'عقد', annex: 'ملحق' },
     fileKind: 'نوع الملف: {name}',
     removeFile: 'إزالة {name}',
