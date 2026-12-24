@@ -415,6 +415,28 @@ describe('manual tasks', () => {
   });
 });
 
+describe('work that is done', () => {
+  const held = { constraint: { type: 'MSO' as const, date: '2027-01-03' } };
+  const tasks = (percentComplete: number) => [task('A', 3), task('B', 2, { ...held, percentComplete }), task('C', 10)];
+
+  it('makes nothing critical by its own date or by a link it went ahead of, and the link is still named (E180)', () => {
+    // B is held on the first day, before the three days of A it waits for. C sets the end of the plan.
+    const open = plan(tasks(50), [link('A', 'B')]);
+    expect(get(open, 'A')).toMatchObject({ totalSlack: -3, critical: true });
+    expect(get(open, 'B')).toMatchObject({ totalSlack: 0, critical: true });
+    const done = plan(tasks(100), [link('A', 'B')]);
+    expect(get(done, 'A')).toMatchObject({ totalSlack: 7, freeSlack: 7, critical: false });
+    expect(get(done, 'B')).toMatchObject({ totalSlack: 8, critical: false });
+    expect(done.issues).toEqual([{ code: 'link_conflict', taskId: 'B', linkId: 'A>B' }]);
+    expect(done.criticalPath).toEqual(['C']);
+  });
+
+  it('still passes on the late dates of what follows it where it kept to its links', () => {
+    const r = plan([task('A', 3, { percentComplete: 100 }), task('B', 4), task('C', 5)], [link('A', 'B')]);
+    expect(get(r, 'A')).toMatchObject({ totalSlack: 0, critical: true });
+  });
+});
+
 describe('summary tasks', () => {
   const tree = () => [
     task('S', 99, { order: 1 }),

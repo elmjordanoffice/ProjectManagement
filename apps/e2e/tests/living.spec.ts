@@ -978,6 +978,72 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   expect(await trpcRefusal(page.request, 'outgoing.markSent', { id: eventRequestId, version: row.version, sentOn: '2027-03-10', share: [] }, 'mutation')).toEqual(REFUSED);
 });
 
+test('a delivery made again by mistake is undone: the first stands with its day and what the client asked for, and each step before it can be taken back', async ({ page }) => {
+  test.setTimeout(180_000);
+  const CHANGES = 'Name who signs for the hospital.';
+  const taken = taskPanelWords('en', '2027-03-10').path.back;
+  await signInAs(page, USERS.layla.email, null);
+  let panel = await openMilestone(page, KICKOFF);
+  await panel.getByRole('button', { name: 'Record the delivery' }).click();
+  const first = panelOf(page, 'When was it delivered?');
+  await first.getByRole('textbox', { name: 'The day' }).fill('2027-01-17');
+  await first.getByRole('radiogroup', { name: 'The payment it releases' }).getByRole('radio', { name: 'None', exact: true }).click();
+  await first.getByRole('button', { name: 'Save 17 January', exact: true }).click();
+  await expect(way(panel, 'Delivered')).toContainText(/On 17\sJanuary/);
+
+  // The client wrote back outside Almodeer, and the project manager records what they asked for.
+  await panel.getByRole('button', { name: 'Record the answer', exact: true }).click();
+  const answer = page.getByRole('dialog', { name: /^What did .*answer\?$/ });
+  await answer.getByRole('button', { name: 'Changes asked for', exact: true }).click();
+  await answer.getByRole('textbox', { name: 'The day of the answer' }).fill('2027-01-24');
+  await answer.getByRole('textbox', { name: 'What has to change' }).fill(CHANGES);
+  await answer.getByRole('button', { name: 'Save the answer', exact: true }).click();
+  await expect(way(panel, 'In review')).toContainText(/Changes asked on 24\sJanuary/);
+  await expect(panel.getByText(CHANGES)).toBeVisible();
+
+  // Delivered again, by mistake: the new delivery takes the first one's place, with a review of its own and nothing asked of it.
+  await panel.getByRole('button', { name: 'Record the new delivery', exact: true }).click();
+  const again = panelOf(page, 'When was it delivered again?');
+  await expect(again.getByText(CHANGES)).toBeVisible();
+  await again.getByRole('textbox', { name: 'The day' }).fill('2027-02-07');
+  await again.getByRole('button', { name: 'Save 7 February', exact: true }).click();
+  await expect(way(panel, 'Delivered')).toContainText(/Delivery 2, on 7\sFebruary/);
+  await expect(panel.getByText(CHANGES)).toHaveCount(0);
+
+  // Undo stands beside it: the first delivery comes back with its day, the day of the answer and its words, and it is said aloud.
+  await way(panel, 'Delivered').getByRole('button', { name: 'Undo', exact: true }).click();
+  const stands = async () => {
+    await expect(way(panel, 'Delivered')).toContainText(/On 17\sJanuary/);
+    await expect(way(panel, 'In review')).toContainText(/Changes asked on 24\sJanuary/);
+    await expect(panel.getByText(CHANGES)).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Record the new delivery', exact: true })).toBeVisible();
+    await expect(way(panel, 'Delivered').getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  };
+  await stands();
+  await expect(page.getByRole('status').filter({ hasText: taken.delivery.told })).toBeAttached();
+  // Not only on the page: it was put back in the project.
+  panel = await openMilestone(page, KICKOFF);
+  await stands();
+
+  // What the client answered doesn't go with the delivery by one press: the answer is taken back by its name first, then the delivery.
+  const takeBack = async (what: 'answer' | 'remove') => {
+    await panel.getByRole('button', { name: 'More', exact: true }).click();
+    if (what === 'answer') await expect(page.getByRole('menuitem', { name: taken.remove.words, exact: true })).toHaveCount(0);
+    await page.getByRole('menuitem', { name: taken[what].words, exact: true }).click();
+    const question = panelOf(page, taken[what].title);
+    await expect(question.getByText(taken[what].body)).toBeVisible();
+    await question.getByRole('button', { name: taken[what].words, exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: taken[what].told })).toBeAttached();
+  };
+  await takeBack('answer');
+  await expect(way(panel, 'In review')).toContainText(/The review ended on 31\sJanuary with no answer/);
+  await expect(panel.getByText(CHANGES)).toHaveCount(0);
+  await takeBack('remove');
+  // The kick-off is as it was before, with no delivery, as the next journey needs it.
+  await expect(way(panel, 'Delivered')).toContainText('Not yet');
+  await expect(panel.getByRole('button', { name: 'Record the delivery' })).toBeVisible();
+});
+
 test('J3: the co-manager records a delivery; asking the client and counting silence as acceptance are the project manager’s', async ({ page, browser }) => {
   test.setTimeout(240_000);
   // The kick-off was delivered on 17 January 2027, and its review under clause 7.1 ended in silence.

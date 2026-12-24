@@ -1,7 +1,8 @@
+import { useRef, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { correctionWords } from '@almodeer/i18n';
 import type { DraftKind } from '../drafts/names';
-import { Act, useLook, Words } from '../kit';
+import { Act, landOver, useLook, Words } from '../kit';
 import { errorCode } from '../lib/trpc';
 import { useCorrection, type Correction } from './useCorrection';
 
@@ -23,19 +24,34 @@ export function useStands<D extends object>(correction: Pick<Correction<D>, 'cla
     /** Under a field: `heard`, where the field says it already, leaves the press. */
     under: (key: keyof D, heard = false) =>
       clashes.includes(key) ? (
-        <View style={{ alignItems: 'flex-start', marginTop: heard ? 0 : 6 }}>
-          {heard ? null : (
-            <Words as="small" tone="mute">
-              {help(key)}
-            </Words>
-          )}
-          <Act small said={w.takeSaid(named[key].label)} onPress={() => letGo(key)}>
-            {w.take}
-          </Act>
-        </View>
+        <Under says={heard ? undefined : help(key)} said={w.takeSaid(named[key].label)} words={w.take} onTake={() => letGo(key)} />
       ) : null,
     why: news ? w.changed({ both: labels(news.both), theirs: labels(news.theirs) }) : undefined,
   };
+}
+
+/** The press goes once what stands is taken, so the keyboard goes to the field that holds it now. */
+function Under({ says, said, words, onTake }: { says: string | undefined; said: string; words: string; onTake: () => void }) {
+  const node = useRef<ComponentRef<typeof View>>(null);
+  return (
+    <View ref={node} style={{ alignItems: 'flex-start', marginTop: says ? 6 : 0 }}>
+      {says ? (
+        <Words as="small" tone="mute">
+          {says}
+        </Words>
+      ) : null}
+      <Act
+        small
+        said={said}
+        onPress={() => {
+          onTake();
+          landOver(node.current);
+        }}
+      >
+        {words}
+      </Act>
+    </View>
+  );
 }
 
 export type Stands<D extends object> = ReturnType<typeof useStands<D>>;

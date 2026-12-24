@@ -129,10 +129,14 @@ const NEVER_KEPT: ReadonlySet<unknown> = new Set(['session', 'serverConfig', 'pr
 /** That the person has no project: one may be made for them or shared with them before they come back, and a page opened by its link would send them away until the server said so. */
 const sentAway = ({ queryKey: [root], state: { data } }: Query) => Array.isArray(root) && root.join('.') === 'projects.list' && Array.isArray(data) && data.length === 0;
 
+/** Asked with what somebody is writing, at every letter: the draft alone holds their words, and goes when it is sent (`drafts/`). */
+const ASKED_BY_WORDS: ReadonlySet<string> = new Set(['lessons.forRisk', 'conversation.recordable']);
+const byWords = ({ queryKey: [root] }: Query) => Array.isArray(root) && ASKED_BY_WORDS.has(root.join('.'));
+
 /** Only project answers are kept for offline reading. A question to the server names its router first in its key. */
 export function shouldPersist(query: Query): boolean {
   const root = query.queryKey[0];
-  return query.state.status === 'success' && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query);
+  return query.state.status === 'success' && !NEVER_KEPT.has(Array.isArray(root) ? root[0] : root) && !sentAway(query) && !byWords(query);
 }
 
 export const PERSIST_MAX_AGE = 7 * 24 * 60 * 60 * 1000;

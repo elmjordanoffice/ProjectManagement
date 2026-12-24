@@ -63,7 +63,7 @@ export function ShortcutsPanel({ open, onClose }: { open: boolean; onClose: () =
   ];
   const tables: KeyRow[] = [
     { words: s.rows, keys: [keyText('ArrowUp'), keyText('ArrowDown')] },
-    { words: s.along, keys: [keyText('ArrowRight'), keyText('ArrowLeft')] },
+    { words: s.along, keys: [keyText('ArrowLeft'), keyText('ArrowRight')] },
     { words: s.openRow, keys: ['Enter'] },
     ...(edit
       ? [
@@ -84,7 +84,7 @@ export function ShortcutsPanel({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <Panel open={open} onClose={onClose} title={s.title} sub={s.intro}>
-      <View style={{ gap: 26 }}>
+      <View style={{ gap: 26, marginTop: 12 }}>
         {groups.map(({ title, rows }) => (
           <View key={title}>
             <Words as="note" weight="600" heading={3}>

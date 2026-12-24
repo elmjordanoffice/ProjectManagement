@@ -189,8 +189,9 @@ test('a session that ran out says so at sign-in, and gives the page and the word
   await expectAccessible(page);
   await page.getByRole('button', { name: /^Layla Haddad/ }).click();
   // The task that stood open over the page is open again, with the words in it.
-  await expect(comment).toHaveValue(words);
+  await expect(comment).toBeVisible();
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(at);
+  await expect(comment).toHaveValue(words);
 
   await runsOut();
   await page.getByRole('button', { name: /^Yousef Karim/ }).click();

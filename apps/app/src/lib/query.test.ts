@@ -28,6 +28,18 @@ it('keeps the list of projects on the device, but never that there are none', ()
   expect(kept()).toBe(true);
 });
 
+it('keeps no answer to a question that was asked with the words somebody is writing', () => {
+  for (const [asked, stays] of [
+    ['lessons.forRisk', false],
+    ['conversation.recordable', false],
+    ['lessons.list', true],
+  ] as const) {
+    const key = [asked.split('.'), { input: { title: 'Testers are away' }, type: 'query' }];
+    queryClient.setQueryData(key, [{ id: 'l1' }]);
+    expect(shouldPersist(queryClient.getQueryCache().find({ queryKey: key })!), asked).toBe(stays);
+  }
+});
+
 it('leaves a read that has just failed alone when another part of the page is drawn from it, and asks again when the page is opened later', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const ask = vi.fn(lost);

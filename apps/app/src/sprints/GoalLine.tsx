@@ -78,7 +78,6 @@ export function GoalLine({ sprint, may, projectId, w }: { sprint: NonNullable<Pl
           style={[text, { minHeight: 44, paddingTop: 10, paddingBottom: 12, color: c.ink, textAlign: rtl ? 'right' : 'left', writingDirection: side }, web({ outlineStyle: 'none', resize: 'none', fieldSizing: 'content' })]}
         />
       </View>
-      <Brought of={correction} changed={theirs} />
       {stands.help('goal') ? (
         <View>
           <Words as="note" tone="mute">
@@ -87,6 +86,7 @@ export function GoalLine({ sprint, may, projectId, w }: { sprint: NonNullable<Pl
           {stands.under('goal', true)}
         </View>
       ) : null}
+      <Brought of={correction} changed={theirs} />
       {save.error || theirs || (correction.back && !correction.back.cleared) ? (
         <View style={{ alignItems: 'flex-start' }}>
           {save.error ? <NotSaved error={save.error} why={stands.why ?? save.why} /> : null}

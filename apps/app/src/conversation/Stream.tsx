@@ -67,7 +67,7 @@ export interface StreamHandle {
 /** The messages, the oldest first, with what waits to be recorded level with the words it came from. */
 export function Stream({ channel, handle, head, cover, follow }: { channel: Channel; handle: { current: StreamHandle | null }; /** The page's own head, where there is no room to keep it in sight. */ head: ReactNode; /** How much of its top something stands over. */ cover: number; /** Told what scrolls. */ follow: Follow }) {
   const { c, still } = useLook();
-  const { w, held, projectId, waiting, beside } = useTalk();
+  const { w, held, waiting, beside } = useTalk();
   const client = useTRPCClient();
   const trpc = useTRPC();
   const qc = useQueryClient();
