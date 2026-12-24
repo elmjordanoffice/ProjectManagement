@@ -10,8 +10,6 @@ import { describe, expect, it } from 'vitest';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const READ = ['packages/i18n/src', 'packages/charts/src', 'apps/app/src', 'apps/server/src'];
-/** What Deputy reads stays as it was when what Deputy answers was recorded. */
-const RECORDED = /^recordedOptions$/;
 
 const ARABIC = /[\u0621-\u064A]/;
 
@@ -70,7 +68,7 @@ describe('how Arabic joins one thing to the next', () => {
       // Only a file that holds such a thing anywhere is read string by string.
       .filter(({ text }) => ARABIC.test(text) && RULES.some((rule) => rule.test(text.replaceAll('${', '{'))))
       .flatMap(({ file, text }) => strings(file, text))
-      .filter(({ said, node }) => ARABIC.test(said) && RULES.some((rule) => rule.test(said)) && !inside(node, (at) => named(at, RECORDED)));
+      .filter(({ said }) => ARABIC.test(said) && RULES.some((rule) => rule.test(said)));
     expect(wrong.map(({ at, said }) => `${at} ${said}`)).toEqual([]);
   });
 
