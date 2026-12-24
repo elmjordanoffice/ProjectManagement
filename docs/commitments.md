@@ -137,7 +137,7 @@ The dark tile holds their own late work and what waits behind it, "19 commitment
 - **A client's representative** reads the first thing that waits for them: a delivery to answer, "14 days left to answer", with the answer itself beside it; or what their side owes and can give now. Then the pieces the team is due to give them, and what their side is due to give the team. They never read that something of ours is late, a forecast, or one of our people's names beside a delay: a step of theirs that can't start "waits for two deliveries".
 - **A vendor's representative** has the same page without the client's answers.
 - **An observer** on our side reads the project's status, why, and what is coming; one from outside reads the contract's date for go-live, and nothing says that there is a status or a forecast. Nothing asks anything of either.
-- **"What you last said"** stands beside the piece it is about, with "Change your answer".
+- **"What you last said"** stands under the piece it is about, in a low tile of its own with "Change your answer", and who to ask stands beside the piece.
 
 On an **archived project** the page says so, and keeps only the values still due and the ways to what was kept.
 

@@ -217,7 +217,6 @@ function Stacks() {
           {say('Decided on 24 February', 'تقرّر في 24 فبراير')}
         </Words>
         <AnswerPills
-          inLine
           onAnswer={() => undefined}
           answers={[
             { id: 'better', words: say('Better', 'أفضل') },

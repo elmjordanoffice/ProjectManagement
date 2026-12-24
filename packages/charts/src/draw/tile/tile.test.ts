@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layMoveBars, lateTicks, MOST_MOVES, MOST_STONES, partWidths, stonesAcross, trackWidth, type MoveBarInput } from '.';
+import { layMoveBars, lateTicks, MOST_MOVES, moveBarsHeight, MOST_STONES, partWidths, stonesAcross, trackWidth, type MoveBarInput } from '.';
 import { layPins } from './pins';
 
 /** The figures are the sample project's, on 10 March 2027. */
@@ -147,5 +147,21 @@ describe('tasks before and after they are moved', () => {
     const many = Array.from({ length: 24 }, (_, i) => ({ ...rows[0]!, id: String(i) }));
     expect(layMoveBars(many, '2027-03-10', 188).rows).toHaveLength(MOST_MOVES);
     expect(layMoveBars([], '2027-03-10', 188)).toMatchObject({ height: 0, rows: [] });
+  });
+
+  it('share the height there is, within it, and stand in its middle where a few would be too far apart', () => {
+    const least = layMoveBars(rows, '2027-03-10', 400);
+    expect(least.height).toBe(moveBarsHeight(rows.length));
+    const tall = layMoveBars(rows, '2027-03-10', 400, 90);
+    expect(tall.height).toBe(90);
+    expect(tall.bar).toBeGreaterThan(least.bar);
+    expect(tall.rows[1]!.y - tall.rows[0]!.y).toBeCloseTo(30, 1);
+    const far = layMoveBars(rows, '2027-03-10', 400, 400);
+    for (const { rows: laid, bar, height } of [least, tall, far]) {
+      const [over, under] = [laid[0]!.y, height - laid.at(-1)!.y - bar];
+      expect(over).toBeGreaterThanOrEqual(0);
+      expect(over).toBeCloseTo(under, 0);
+    }
+    expect(far.rows[2]!.y - far.rows[0]!.y).toBeLessThan(100);
   });
 });

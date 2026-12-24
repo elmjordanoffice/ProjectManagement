@@ -4,7 +4,7 @@ import type { TileSize } from '@almodeer/tokens';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { headlines, isolateName, slipDay } from '@almodeer/i18n';
 import { Stone, Steps } from '../../drawings';
-import { Done, Facts, FigureLine, LateRows, LeadFoot, LeadLine, PinGrid, Row, Second, Tile, TileActs, useLook, Words } from '../../kit';
+import { Done, Facts, FigureLine, LateRows, LeadFoot, LeadLine, PinGrid, Row, Second, Sides, Tile, TileActs, useLook, Words } from '../../kit';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { useDayPage } from '../day';
 import { faceOf } from '../faces';
@@ -168,8 +168,7 @@ export function SaidTile({ next, size }: { next: Owe; size: TileSize }) {
   const piece = isolateName(locale, next.name);
   return (
     <Tile size={size} name={said ? say.time.last : piece} under={said ? piece : undefined}>
-      {said ? <Facts of={said} /> : <Words tone="mute">{say.mine(next.due, next.agreed)}</Words>}
-      <Give c={next} words={said ? say.time.change : say.time.say} />
+      <Sides acts={<Give c={next} words={said ? say.time.change : say.time.say} />}>{said ? <Facts of={said} /> : <Words tone="mute">{say.mine(next.due, next.agreed)}</Words>}</Sides>
     </Tile>
   );
 }
