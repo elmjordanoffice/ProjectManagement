@@ -1154,12 +1154,18 @@ for (const locale of ['en', 'ar'] as const) {
         await signInAs(page, USERS.layla.email, null);
         await trpc(page.request, 'privateReview.prepare', { projectId: DEMO.project }, 'mutation');
         const w = reviewPageWords(locale, '');
-        // The way to the reviews opens one, with the other at its foot.
+        // The way to the reviews opens the newest that is still to be read, which in this project is not always one of these two.
         await page.goto('/today/review');
         await expect(page).toHaveURL(/\/today\/review\/.+/);
+        const reviews = await trpc<{ id: string; milestone: string; occasion: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
+        const passed = reviews.find((r) => r.occasion === 'passed' && r.milestone === DESIGN_ACCEPTED)!;
+        await page.goto(`/today/review/${passed.id}`);
+        await expect(heading(page, DESIGN_ACCEPTED)).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: w.signs.title })).toBeVisible();
         await check(page);
-        await page.getByRole('main').getByRole('listitem').filter({ hasText: 'Project kick-off' }).getByRole('link').click();
+        // The one that came late is at its foot.
+        await page.getByRole('main').getByRole('listitem').filter({ hasText: drawn('Project kick-off') }).getByRole('link').click();
+        await expect(heading(page, 'Project kick-off')).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: w.next.title })).toBeVisible();
         await expect(page.getByRole('heading', { level: 2, name: w.signs.title })).toHaveCount(0);
         await check(page);
