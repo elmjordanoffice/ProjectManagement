@@ -39,7 +39,7 @@ function seen(of: BenefitGiven, more: Partial<BenefitSeen> = {}, today = TODAY):
     ...more,
   };
 }
-const show = (of: BenefitGiven, more: Partial<BenefitSeen> = {}, opens: BenefitOpen | null = null, today = TODAY) => page(<BenefitView seen={seen(of, more, today)} acts={ACTS} opens={opens} onLeave={() => {}} />);
+const show = (of: BenefitGiven, more: Partial<BenefitSeen> = {}, opens: BenefitOpen | null = null, today = TODAY) => page(<BenefitView seen={seen(of, more, today)} acts={ACTS} opens={opens} />);
 
 const later: Partial<BenefitGiven> = { startedOn: null, values: [] };
 const waits = { ...CALLS, values: CALLS.values!.slice(0, 3) };

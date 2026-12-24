@@ -408,6 +408,8 @@ export const archiveRouter = router({
         kind: z.enum(ARCHIVE_FILE_KINDS),
         title: z.string().trim().min(1).max(200),
         lifecycle: z.enum(FILE_LIFECYCLES_SET),
+        /** The day the file itself bears. Without one it is dated by the day it was added. */
+        datedOn: z.iso.date().nullable().default(null),
         description: z.string().trim().max(MAX_DESCRIPTION).nullable(),
         tags: FileTagsSchema,
         roles: z.array(z.enum(['team', 'sponsor', 'observer'])).max(3),
@@ -438,6 +440,7 @@ export const archiveRouter = router({
               textState,
               kind: input.kind,
               title: input.title,
+              datedOn: input.datedOn,
               lifecycle: input.lifecycle,
               description: input.description,
               tags: input.tags,
