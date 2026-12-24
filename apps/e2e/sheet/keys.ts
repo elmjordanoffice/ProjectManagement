@@ -566,8 +566,10 @@ const checks: Check[] = [
         if (i < 9 && !(await panel.evaluate((el) => el.contains(document.activeElement)))) return `after the date ${i + 1} the keyboard is outside, on ${on.tag} "${on.name}"`;
       }
       await panel.waitFor({ state: 'detached', timeout: 3000 });
-      const told = await heard(page);
-      return told.includes(pick(lang, '1 date kept', 'حُفظ موعد واحد')) ? null : `what was kept isn’t told: ${told || 'silence'}`;
+      // It is told once the page has settled, a moment after the panel has gone.
+      const kept = pick(lang, '1 date kept', 'حُفظ موعد واحد');
+      const told = await page.waitForFunction((words) => (window as unknown as { heard: string[] }).heard.at(-1)?.includes(words), kept, { timeout: 2000 }).then(() => true, () => false);
+      return told ? null : `what was kept isn’t told: ${(await heard(page)) || 'silence'}`;
     },
   },
   {
