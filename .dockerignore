@@ -12,3 +12,5 @@
 **/coverage
 **/*.tsbuildinfo
 docs/design-review
+deploy/almodeer.env
+**/backups
