@@ -143,14 +143,16 @@ test('C2: Deputy’s letter keeps its sentence on Go-live and drops the two rest
 
 test('C3: the PDF side by side and the Word file, the pack with its files, and the pack link opened with no account, then stopped', async ({ browser }) => {
   const page = await open(browser, 'hana', `/report/stages/closure/${PACK}`);
-  await page.getByRole('button', { name: 'Download', exact: true }).click();
   const taking = page.getByRole('dialog', { name: 'Download the pack' });
   for (const [what, language, ending] of [['The pack as PDF', 'Both, side by side', /\.pdf$/], ['The pack as Word', 'English', /\.docx$/], [/^The pack and its files, in one file/, null, /\.zip$/]] as const) {
+    await page.getByRole('button', { name: 'Download', exact: true }).click();
     await taking.getByRole('radio', { name: what }).click();
     if (language) await taking.getByRole('button', { name: language }).click();
     const download = page.waitForEvent('download', { timeout: 60_000 });
     await taking.getByRole('button', { name: 'Download', exact: true }).click();
     expect((await download).suggestedFilename()).toMatch(ending);
+    // A file that was taken leaves nothing to do here; the one with everything in it stays to be taken again.
+    if (language) await expect(taking).toBeHidden();
   }
   await expect(taking.getByText(/Ready until/)).toBeVisible();
   await expectAccessible(page);

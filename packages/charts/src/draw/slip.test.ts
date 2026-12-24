@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayNumber } from '../time';
 import {
-  alongAt, belowAt, flatMarks, flatSlip, flatStill, flatWords, goLiveLine, asideAt, lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomStill, roomWords, slipBetween, slipDays, spreadLabels, standing, standingMarks, standingStill, standingWords,
+  alongAt, belowAt, flatMarks, flatSlip, flatStill, flatWords, goLiveLine, asideAt, lying, lyingLeaders, lyingMarks, lyingPeeks, lyingStill, lyingWords, roomMarks, roomRows, roomStill, roomWords, slipBetween, slipDays, slipLane, spreadLabels, standing, standingMarks, standingStill, standingWords,
   type GoLiveDays, type Shape, type SlipFacts, type SlipLabel, type SlipLanding, type SlipPen, type SlipPiece, type SlipRoom,
 } from './index';
 
@@ -51,9 +51,9 @@ const PROJECT: SlipFacts = {
   live: null,
   apart: [{ on: day('2027-05-13'), or: null }],
   sets: [
-    { open: lands(['2027-04-04', '2027-04-13'], ['2027-05-30', '2027-06-29'], ['2027-07-11', '2027-08-25'], ['2027-08-29', '2027-11-01'], ['2027-09-26', '2027-12-08']), apart: [day('2027-05-30')] },
-    { open: lands(['2027-04-04', '2027-04-13'], ['2027-05-30', '2027-06-29'], ['2027-06-15', '2027-07-21'], ['2027-08-03', '2027-09-27'], ['2027-08-31', '2027-11-03']), apart: [day('2027-05-30')] },
-    { open: lands(['2027-04-04', '2027-04-13'], ['2027-06-06', '2027-07-06'], ['2027-07-18', '2027-09-01'], ['2027-09-05', '2027-11-08'], ['2027-10-03', '2027-12-15']), apart: [day('2027-06-06')] },
+    { open: lands(['2027-04-04', '2027-04-13'], ['2027-05-30', '2027-06-29'], ['2027-07-11', '2027-08-25'], ['2027-08-29', '2027-11-01'], ['2027-09-26', '2027-12-08']), apart: lands(['2027-05-30', null]) },
+    { open: lands(['2027-04-04', '2027-04-13'], ['2027-05-30', '2027-06-29'], ['2027-06-15', '2027-07-21'], ['2027-08-03', '2027-09-27'], ['2027-08-31', '2027-11-03']), apart: lands(['2027-05-30', null]) },
+    { open: lands(['2027-04-04', '2027-04-13'], ['2027-06-06', '2027-07-06'], ['2027-07-18', '2027-09-01'], ['2027-09-05', '2027-11-08'], ['2027-10-03', '2027-12-15']), apart: lands(['2027-06-06', null]) },
   ],
 };
 /** Go-live by itself, `plan` and `pace` days from its date, the other dates as far off. */
@@ -95,7 +95,7 @@ function* projects(count: number): Generator<{ facts: SlipFacts; width: number; 
       });
     };
     const apart = next() < 0.4 ? [{ on: open[0]!.on + 20, or: null }] : [];
-    const sets = Array.from({ length: whole(1, 4) }, () => ({ open: set(), apart: apart.map(({ on }) => on + whole(1, 40)) }));
+    const sets = Array.from({ length: whole(1, 4) }, () => ({ open: set(), apart: apart.map(({ on }): SlipLanding => { const plan = on + whole(1, 40); return [plan, plan % 2 ? null : plan + (plan % 40)]; }) }));
     yield { facts: { start, today, met: next() < 0.6 ? [start + 7] : [], open, live: null, apart, sets }, width: whole(620, 1500), k: next() < 0.7 ? 1 : 1 + next() };
   }
 }
@@ -359,6 +359,16 @@ describe('the slip line lying down', () => {
     expect([y, ink]).toEqual([Math.round(frame.lanes[0]! * 100) / 100, '']);
     const words = lyingWords(frame, PROJECT, 0, pen).find(({ key }) => key === 'apart:0')!;
     expect(words).toMatchObject({ mid: true, y: frame.lanes[0], piece: { is: 'apart', before: 119 } });
+  });
+
+  it('has that date land at the pace so far, as the line over it does, and says what it rests on where it has none', () => {
+    const [plan, pace] = [slipLane(PROJECT.sets[0]!, 0), slipLane({ ...PROJECT.sets[0]!, apart: lands(['2027-05-30', '2027-06-29']) }, 0)];
+    expect(plan).toEqual({ on: day('2027-05-30'), rests: 'plan', before: 119 });
+    // The room is counted between two landings that rest on one thing: 29 June to 8 December.
+    expect(pace).toEqual({ on: day('2027-06-29'), rests: null, before: 162 });
+    // Where go-live has no landing at the pace so far either, the whole drawing says what it rests on.
+    expect(slipLane({ open: lands(['2027-09-26', null]), apart: lands(['2027-05-30', null]) }, 0)).toEqual({ on: day('2027-05-30'), rests: null, before: 119 });
+    expect(slipLane({ open: lands([null, null]), apart: lands([null, null]) }, 0)).toEqual({ on: null, rests: null, before: null });
   });
 
   it('keeps the plan’s landings for whoever asks for them', () => {

@@ -213,6 +213,7 @@ export const scopePageAr: typeof scopePageEn = {
     dayMissing: 'يلزم يوم وروده، اليوم أو قبله',
     person: 'صاحب الطلب',
     nobody: 'غير مذكور',
+    takenOut: 'أُزيل اسم {name}: لا يُذكر في طلب العميل إلا من كان من طرفه.',
     missing: 'يلزم كتابة ما طُلب أولًا',
     recorded: 'سُجّل برقم {label}',
     words: 'تعديل النص',

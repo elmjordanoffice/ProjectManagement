@@ -174,7 +174,7 @@ test('H15: a slip decided drafts a lesson, confirmed with who may learn from it'
   );
   await page.reload();
   const main = page.getByRole('main');
-  const draft = main.getByRole('list', { name: 'To confirm', exact: true }).getByRole('listitem').filter({ hasText: /Integration complete moved from .* to 9 May 2027: The hospital’s interface arrives two weeks late\./ });
+  const draft = main.getByRole('list', { name: 'To confirm', exact: true }).getByRole('listitem').filter({ hasText: /Integration\scomplete\smoved\sfrom\s.*\sto\s9\sMay\s2027:\sThe\shospital’s\sinterface\sarrives\stwo\sweeks\slate\./ });
   await expect(draft).toBeVisible();
   await draft.getByRole('button', { name: /^Confirm it/ }).click();
   const scope = page.getByRole('dialog', { name: 'Confirm the lesson' });

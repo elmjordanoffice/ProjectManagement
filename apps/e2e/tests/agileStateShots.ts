@@ -1,14 +1,16 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { trpc, USERS } from './helpers';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { interpolate, sprintPageWords } from '@almodeer/i18n';
+import { drawn, trpc, USERS, whole } from './helpers';
+import { openStandup } from './ritualShots';
+import { DAY, like, localeOf, toTop, wordsOf } from './shot-page';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of the states of work in sprints that Wadi Ghaim refill app on 10 March
- * 2027 does not show (docs/delivery-and-agile.md sections 6.2, 8, 9, 10 and 12): the agile charts and
- * the backlog empty, loading and with too little data, the stand-up card with items to answer, the
- * summary with answers, the board past a column's limit, the product owner's Accept and Return (and
- * Return asking why), and a
- * retrospective's notes turned into a task and a lesson.
+ * 2027 does not show (docs/delivery-and-agile.md sections 6.2, 8, 9, 10 and 12): the sprint,
+ * the backlog and the releases empty, loading and with too little data, the stand-up with items to answer, the
+ * team's with answers, the board past a column's limit, the product owner's Accept and Return (and Return
+ * asking why), and a retrospective's notes turned into a task and a lesson.
  *
  * The charts' early states are on projects of their own in Sprints, made by Layla Haddad through the
  * app's routes, each once for the run, fictional and written by us: Kiosk app, before its first sprint
@@ -20,7 +22,7 @@ import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
  *
  * The rest are on Wadi Ghaim refill app and change it, through the same routes, in the order the shots
  * are listed: the product owner's answers are shown first, then Reem Khatib returns Lina Farouk's bug,
- * whose stand-up card then asks about it; the team's answers are recorded; three cards move into review;
+ * whose stand-up then asks about it; the team's answers are recorded; three cards move into review;
  * and two of Sprint 3's retrospective notes become a task and a lesson. So these shots come last in the
  * matrix, after every other shot of the project.
  */
@@ -291,73 +293,99 @@ async function notesConverted(request: APIRequestContext): Promise<string> {
   return id;
 }
 
-/** Brings a part of the page to the middle of the screen, clear of a phone's navigation bar. */
-async function toMiddle(page: Page, testId: string) {
-  const target = page.getByTestId(testId).first();
-  await expect(target).toBeVisible();
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-}
-
 /** Holds back every answer of a route, so the page stays loading for its shot. */
 const hold = (procedure: string) => async (page: Page) => {
   await page.route(new RegExp(`/trpc/[^?]*\\b${procedure.replace('.', '\\.')}\\b`), () => undefined);
 };
 
+const main = (page: Page) => page.getByRole('main');
+const words = (ar: boolean) => sprintPageWords(localeOf(ar), DAY);
+
+/** A page of the work in sprints with nothing on its way, and what the shot is of on it. */
+async function page(p: Page, name: string, shows: (main: Locator) => Locator) {
+  await whole(p, name);
+  await expect(shows(main(p)).first()).toBeVisible();
+}
+
+/** A page still loading: its shape in place of what is on its way. */
+const loading = (p: Page) => expect(main(p).getByTestId('loading').first()).toBeVisible();
+
+const releaseName = (ar: boolean, number: string) => interpolate(wordsOf(ar).m.agile.release.name, { number });
+
+/** A release on its page, with what its shot says of it, which more can follow. */
+const release1 = (p: Page, ar: boolean, says: (title: { tooEarly: string; nothingDone: string }) => string) =>
+  page(p, releaseName(ar, '1'), (all) => all.getByText(new RegExp(like(says(wordsOf(ar).m.agile.release.title)).source.slice(0, -1))));
+
+/** What is finished and waits for the client's product owner, over their own Today. */
+async function acceptance(p: Page, ar: boolean): Promise<Locator> {
+  const { m } = wordsOf(ar);
+  await whole(p, m.nav.spaces.today);
+  await main(p).getByRole('button', { name: drawn(m.day.matter.acceptItems), exact: true }).click();
+  const panel = p.getByRole('dialog', { name: m.rituals.today.waitingTitle });
+  await expect(panel.getByRole('listitem').first()).toBeVisible();
+  return panel;
+}
+/** The button that accepts or returns one of them, which says whose item it is. */
+const answers = (panel: Locator, way: string) => panel.getByRole('button', { name: new RegExp(`^${way}: `) });
+
 export function agileStateShots(): AgileStateShot[] {
   return [
-    // The backlog with nothing in it: the empty state teaches what belongs there, with adding as its one button.
+    // The backlog with nothing in it: what belongs there, with adding as its one button.
     {
       name: 'backlog-empty',
       signedIn: true,
       as: 'layla',
       path: '/plan/backlog',
       project: on('2027-03-10', emptyProject),
-      ready: (p, ar) => expect(p.getByRole('button', { name: ar ? 'إضافة بند' : 'Add an item' }).first()).toBeVisible(),
+      ready: (p, ar) => page(p, words(ar).backlog.title, (all) => all.getByRole('heading', { name: like(words(ar).backlog.empty.title) })),
     },
-    // Done per sprint with no sprint closed, and no release yet.
+    // The releases before there is one: what a release is for.
     {
-      name: 'velocity-none',
+      name: 'releases-none',
       signedIn: true,
       as: 'layla',
       path: '/plan/backlog?view=releases',
       project: on('2027-03-10', emptyProject),
-      ready: (p) => toMiddle(p, 'velocity-sentence'),
+      ready: (p, ar) => page(p, words(ar).backlog.title, (all) => all.getByRole('heading', { name: like(words(ar).backlog.releases.none.title) })),
     },
     // A sprint started with no item in it: the burndown says so and draws nothing.
     {
       name: 'burndown-no-items',
       signedIn: true,
       as: 'layla',
-      path: '/run/sprint',
+      path: '/run/sprint?view=sprint',
       project: on('2027-03-10', firstSprint),
-      ready: (p) => expect(p.getByTestId('burndown-title')).toBeVisible(),
+      ready: (p, ar) => page(p, words(ar).sprint({ number: 1, name: null }), (all) => all.getByText(words(ar).left.noItems, { exact: true })),
     },
-    // A planned sprint: its burndown starts when it starts.
+    // A planned sprint: it says that it has not started.
     {
       name: 'burndown-not-started',
       signedIn: true,
       as: 'layla',
       path: '/run/sprint/2',
       project: on('2027-03-10', firstSprint),
-      ready: (p) => expect(p.getByTestId('past-sprint-sentence')).toBeVisible(),
+      ready: (p, ar) => page(p, words(ar).sprint({ number: 2, name: null }), (all) => all.getByRole('heading', { name: like(words(ar).one.planned) })),
     },
-    // Items in no release: the backlog's sentence, and in the release bars' place, what a release is for.
+    // Items in no release and no sprint that is running.
     {
       name: 'backlog-no-release',
       signedIn: true,
       as: 'layla',
       path: '/plan/backlog',
       project: on('2027-03-10', firstSprint),
-      ready: (p) => expect(p.getByTestId('backlog-sentence')).toBeVisible(),
+      ready: (p, ar) => page(p, words(ar).backlog.title, (all) => all.getByTestId('backlog-list').getByText('Print the receipt', { exact: true })),
     },
-    // Done per sprint with two sprints closed: the average waits for a third, and the bars are drawn.
+    // Two sprints closed: the average waits for a third, and the bars are drawn.
     {
       name: 'velocity-few',
       signedIn: true,
       as: 'layla',
       path: '/plan/backlog?view=releases',
       project: on('2027-04-08', twoClosed),
-      ready: (p) => toMiddle(p, 'velocity-sentence'),
+      ready: async (p, ar) => {
+        await page(p, words(ar).backlog.title, (all) => all.getByTestId('velocity').getByRole('img'));
+        await toTop(p.getByTestId('velocity'));
+      },
     },
     // A release too early to forecast: its progress is drawn, with no likely date.
     {
@@ -366,16 +394,16 @@ export function agileStateShots(): AgileStateShot[] {
       as: 'layla',
       path: '/plan/backlog/releases/1',
       project: on('2027-04-08', twoClosed),
-      ready: (p) => expect(p.getByTestId('release-1-title')).toBeVisible(),
+      ready: (p, ar) => release1(p, ar, (title) => title.tooEarly),
     },
-    // A release delivered: its title says when, and nothing is left to forecast.
+    // A release delivered: it says when, and nothing is left to forecast.
     {
       name: 'release-delivered',
       signedIn: true,
       as: 'layla',
       path: '/plan/backlog/releases/2',
       project: on('2027-04-08', twoClosed),
-      ready: (p) => expect(p.getByTestId('release-2-title')).toBeVisible(),
+      ready: (p, ar) => page(p, releaseName(ar, '2'), (all) => all.getByText(words(ar).backlog.one.facts.delivered, { exact: true })),
     },
     // Three sprints closed with nothing finished: no date is given.
     {
@@ -384,40 +412,12 @@ export function agileStateShots(): AgileStateShot[] {
       as: 'layla',
       path: '/plan/backlog/releases/1',
       project: on('2027-04-22', nothingDone),
-      ready: (p) => expect(p.getByTestId('release-1-title')).toBeVisible(),
+      ready: (p, ar) => release1(p, ar, (title) => title.nothingDone),
     },
-    // Loading, each shaped like what it stands in for and still under reduced motion: the sprint with its burndown, the backlog, and the releases with done per sprint.
-    {
-      name: 'burndown-loading',
-      signedIn: true,
-      as: 'yousef',
-      path: '/run/sprint',
-      project: wadi,
-      before: hold('sprints.current'),
-      ready: (p) => expect(p.getByTestId('sprint-skeleton')).toBeVisible(),
-    },
-    {
-      name: 'backlog-loading',
-      signedIn: true,
-      as: 'layla',
-      path: '/plan/backlog',
-      project: wadi,
-      before: hold('backlog.page'),
-      ready: (p) => expect(p.getByTestId('backlog-skeleton')).toBeVisible(),
-    },
-    {
-      name: 'charts-loading',
-      signedIn: true,
-      as: 'layla',
-      path: '/report/health',
-      project: wadi,
-      before: hold('agileCharts.releases'),
-      ready: async (p, ar) => {
-        const skeleton = p.getByRole('progressbar', { name: ar ? 'جارٍ رسم المخطط' : 'Drawing the chart' }).first();
-        await expect(skeleton).toBeVisible();
-        await skeleton.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-      },
-    },
+    // Loading, each shaped like what it stands in for and still under reduced motion: the sprint, the backlog, and a release.
+    { name: 'sprint-loading', signedIn: true, as: 'yousef', path: '/run/sprint', project: wadi, before: hold('sprints.current'), ready: loading },
+    { name: 'backlog-loading', signedIn: true, as: 'layla', path: '/plan/backlog', project: wadi, before: hold('backlog.page'), ready: loading },
+    { name: 'release-loading', signedIn: true, as: 'layla', path: '/plan/backlog/releases/1', project: wadi, before: hold('releases.get'), ready: loading },
     // The product owner's answers: each done item with Accept and Return.
     {
       name: 'po-answers',
@@ -426,10 +426,9 @@ export function agileStateShots(): AgileStateShot[] {
       path: '/today',
       project: wadi,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'القبول أو الإعادة' : 'Accept or return' }).first().click();
-        const sheet = p.getByRole('dialog', { name: ar ? 'بانتظار قبولك' : 'Waiting for your acceptance' });
-        await expect(sheet.getByRole('listitem').first()).toBeVisible();
-        await expect(sheet.getByRole('button', { name: ar ? 'إعادة' : 'Return', exact: true }).first()).toBeVisible();
+        const panel = await acceptance(p, ar);
+        await expect(answers(panel, words(ar).waiting.accept).first()).toBeVisible();
+        await expect(answers(panel, words(ar).waiting.return).first()).toBeVisible();
       },
     },
     // Return asks why, before the item goes back into progress.
@@ -440,42 +439,37 @@ export function agileStateShots(): AgileStateShot[] {
       path: '/today',
       project: wadi,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'القبول أو الإعادة' : 'Accept or return' }).first().click();
-        const sheet = p.getByRole('dialog', { name: ar ? 'بانتظار قبولك' : 'Waiting for your acceptance' });
-        await expect(sheet.getByRole('listitem').first()).toBeVisible();
-        await sheet.getByRole('listitem').last().getByRole('button', { name: ar ? 'إعادة' : 'Return', exact: true }).click();
-        await expect(sheet.getByRole('textbox').first()).toBeVisible();
+        const panel = await acceptance(p, ar);
+        await answers(panel, words(ar).waiting.return).last().click();
+        await expect(panel.getByRole('textbox', { name: words(ar).waiting.why })).toBeVisible();
       },
     },
-    // Lina Farouk's stand-up card with her returned bug to answer: the four confidence buttons and the Stuck switch, turned on.
+    // Lina Farouk's stand-up with the returned bug to answer: how sure she is, with "Stuck" pressed and what would help asked.
     {
-      name: 'standup-card-items',
+      name: 'standup-items',
       signedIn: true,
       as: 'lina',
       path: '/today',
       project: bugReturned,
       ready: async (p, ar) => {
-        const card = p.getByTestId('standup-card');
-        await expect(card).toBeVisible();
-        await card.getByRole('switch').first().click();
-        await expect(card.getByRole('textbox').first()).toBeVisible();
-        await card.evaluate((el) => {
-          (el as HTMLElement).style.scrollMarginTop = '96px';
-          el.scrollIntoView({ block: 'start' });
-        });
-        if (ar) await expect(card.getByRole('switch').first()).toHaveAttribute('aria-checked', 'true');
+        const { standup } = words(ar);
+        const panel = await openStandup(p, ar);
+        const stuck = panel.getByRole('button', { name: standup.levels.stuck, exact: true }).first();
+        await stuck.click();
+        await expect(stuck).toHaveAttribute('aria-pressed', 'true');
+        await expect(panel.getByRole('textbox', { name: standup.help })).toBeVisible();
       },
     },
-    // The summary with answers in: the stuck one first, two recorded "as told to" the team lead, and one still to come.
+    // The team's stand-up with answers in: the stuck one, and two recorded as told to the team lead.
     {
       name: 'standup-summary-answers',
       signedIn: true,
       as: 'yousef',
       path: '/run/sprint?view=standup',
       project: standupAnswered,
-      ready: (p) => expect(p.getByTestId('standup-summary')).toBeVisible(),
+      ready: (p, ar) => page(p, words(ar).sprint({ number: 4, name: null }), (all) => all.getByRole('list', { name: words(ar).standup.answers }).getByRole('listitem').nth(2)),
     },
-    // The board past a column's limit: In review holds 4 of 3, with its amber edge; a phone or a tablet shows that column from its switch.
+    // The board past a column's limit: In review holds 4 with 3 allowed. A phone shows that column from the board's switch.
     {
       name: 'board-over-limit',
       signedIn: true,
@@ -483,13 +477,11 @@ export function agileStateShots(): AgileStateShot[] {
       path: '/run/sprint?view=board',
       project: pastLimit,
       ready: async (p, ar) => {
-        // The board has come once its sentence says In review is past its limit.
-        await expect(p.getByText(ar ? /فوق الحد: 4 من 3/ : /In review is over its limit: 4 of 3/).first()).toBeVisible();
-        // A phone and a tablet show one column at a time, from the board's switch.
-        const column = p.getByRole('radio', { name: ar ? /^قيد المراجعة/ : /^In review/ });
-        if (await column.count()) await column.click();
-        // The column's own line, under its name, with its amber edge.
-        await expect(p.getByText(ar ? /^فوق الحد: 4 من 3$/ : /^Over its limit: 4 of 3$/).first()).toBeVisible();
+        const w = words(ar);
+        await whole(p, w.sprint({ number: 4, name: null }));
+        const choose = main(p).getByRole('group', { name: w.board.column, exact: true });
+        if (await choose.count()) await choose.getByRole('button', { name: ar ? /^قيد المراجعة/ : /^In review/ }).click();
+        await expect(main(p).getByText(w.held(4, 3), { exact: true }).first()).toBeVisible();
       },
     },
     // Sprint 3's retrospective with a try made a task in Sprint 4 and a hold-up made a draft lesson.
@@ -499,9 +491,11 @@ export function agileStateShots(): AgileStateShot[] {
       as: 'yousef',
       path: '/run/sprint/3/retrospective',
       project: notesConverted,
-      ready: async (p) => {
-        await expect(p.getByTestId('retro-try')).toBeVisible();
-        await toMiddle(p, 'retro-held_back');
+      ready: async (p, ar) => {
+        await expect(p.getByRole('heading', { level: 1 })).toBeVisible();
+        const lesson = p.getByTestId('retro-held_back').getByText(wordsOf(ar).m.rituals.retro.becameLesson, { exact: true });
+        await expect(lesson.first()).toBeVisible();
+        await toTop(p.getByTestId('retro-held_back'));
       },
     },
   ];

@@ -141,6 +141,8 @@ export function briefHtml(doc: BriefDocument): string {
 body { margin: 0; color: #1D1D1F; background: #FFFFFF; font-family: ${regular}; font-size: 11pt; line-height: ${ar ? 1.7 : 1.45}; }
 h1, h2, .name, .label { font-family: ${strong}; font-weight: ${strongWeight}; }
 h1 { font-size: 20pt; line-height: 1.25; margin: 2pt 0 4pt; }
+/* A name in the other language stands at the page's own start, over the lines that are about it, as on screen. */
+h1, .name { text-align: ${ar ? 'right' : 'left'}; }
 h2 { font-size: 13pt; margin: 18pt 0 6pt; break-after: avoid; }
 p { margin: 0; }
 .eyebrow, .muted { color: #6E6E73; }

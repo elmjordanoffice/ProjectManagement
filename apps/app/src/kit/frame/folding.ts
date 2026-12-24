@@ -9,6 +9,9 @@ const END = 40;
 /** A page is worth folding them for from this many windows. */
 const LONG = 1.5;
 
+/** Marks whatever scrolls a page for as long as the page is brought to a place, so that it isn't taken for a person's scrolling. */
+export const PUT = 'data-put';
+
 export interface Folding {
   /** How far down the page is. */
   y: number;
@@ -23,12 +26,15 @@ export interface Folding {
 
 export const unfolded = (y: number): Folding => ({ y, from: y, down: true, away: 0, whole: true });
 
-/** After the page has moved to `y`. `height` is the bar's own, `end` how far down the page can go, `seen` how much of it is seen at once. */
-export function folding(was: Folding, { y: at, end, seen, height }: { y: number; end: number; seen: number; height: number }): Folding {
+/**
+ * After the page has moved to `y`. `height` is the bar's own, `end` how far down the page can go, `seen` how much of it is seen
+ * at once. `put` says that nobody scrolled it: it is being brought back to where it was left.
+ */
+export function folding(was: Folding, { y: at, end, seen, height, put = false }: { y: number; end: number; seen: number; height: number; put?: boolean }): Folding {
   // A browser lets a page be pulled past its ends.
   const y = Math.min(Math.max(at, 0), Math.max(end, 0));
   // A short page, and one that was put somewhere rather than scrolled there: at its top, or back at the place it was left.
-  if (end + seen < seen * LONG || Math.abs(y - was.y) > seen) return unfolded(y);
+  if (put || end + seen < seen * LONG || Math.abs(y - was.y) > seen) return unfolded(y);
   if (y === was.y) return was;
   const down = y > was.y;
   const from = down === was.down ? was.from : was.y;

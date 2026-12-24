@@ -6,6 +6,7 @@
  * Kept free of icons and components so it can be checked on its own.
  */
 import type { AgileNav, OrgRole, ProjectRole } from '@almodeer/domain';
+import { inKnowledge } from '../knowledge/place';
 import { ORGANISATION_HOME, ORG_PAGE_HREF } from '../organisation/pages';
 import { pageOffered, REGISTER_PAGES, type Reach, type RegisterPage } from '../registers/views';
 
@@ -335,6 +336,11 @@ export function spaceHomeOf(pathname: string): Space | null {
 export function needsProject(pathname: string): boolean {
   if (pathname === LANDING || pathname === ALL_TODAY) return false;
   return sectionFor(pathname) !== null || Object.values(SPACE_HOME).some((home) => pathname === home || pathname.startsWith(`${home}/`));
+}
+
+/** Whether a page is the same whatever projects the person has: the Organisation area, Knowledge, their own settings, and starting a project. */
+export function outsideProjects(pathname: string): boolean {
+  return inOrganisation(pathname) || inKnowledge(pathname) || pathname === '/settings' || pathname === NEW_PROJECT;
 }
 
 /** The rehearsal room's address. */

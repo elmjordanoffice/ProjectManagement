@@ -11,6 +11,7 @@ export const goLiveIn = (milestones: readonly Milestone[]): Milestone => milesto
 /** Two dates that are one aren't in question. */
 const dated = ({ on, or }: Due) => ({ on: dayNumber(on), or: or && or !== on ? dayNumber(or) : null });
 const day = (on: Day | null | undefined) => (on ? dayNumber(on) : null);
+const both = ({ plan, pace }: Landing): SlipLanding => [day(plan), day(pace)];
 export const landingOf = (lands: Landings, { id }: Milestone): Landing => lands[id] ?? { plan: null, pace: null };
 
 /** Whether a change gives go-live the days the plan as it is gives it. */
@@ -67,8 +68,8 @@ export function useSlip({ today, start, tried = null, ...given }: Omit<SlipProps
     const met = line.filter((one) => one !== goLive && one.metOn).sort((a, b) => a.metOn!.localeCompare(b.metOn!));
     const plans = [{ change: null, lands }, ...changes.map((change) => ({ change, lands: change.lands }))];
     const set = (of: Landings): SlipSet => ({
-      open: waiting.map((one): SlipLanding => [day(landingOf(of, one).plan), day(landingOf(of, one).pace)]),
-      apart: apart.map((one) => day(landingOf(of, one).plan)),
+      open: waiting.map((one) => both(landingOf(of, one))),
+      apart: apart.map((one) => both(landingOf(of, one))),
     });
     const sets = plans.map((plan) => set(plan.lands));
     const facts: SlipFacts = {
