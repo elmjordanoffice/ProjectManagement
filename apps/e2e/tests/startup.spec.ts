@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, heading, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, heading, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead, said } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -182,7 +182,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   const edit = page.getByRole('dialog', { name: 'Edit Purpose' });
   await edit.getByLabel('Purpose', { exact: true }).fill('Give Qamar Health Cluster’s patients one secure portal for appointments, results, prescriptions and messages, live by the go-live date in the contract.');
   await edit.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved.').filter({ visible: true })).toHaveCount(1);
+  await expect(said(page, 'Saved.')).toBeVisible();
   await expect(page.getByText('Give Qamar Health Cluster’s patients one secure portal for appointments')).toBeVisible();
   await expect(page.getByText('Edited by hand').first()).toBeVisible();
 
@@ -344,7 +344,7 @@ test('the kickoff drafts are written from the approved charter, edited, copied a
   await expect(page.getByText('Qamar patient portal: our team and the kickoff')).toBeVisible();
 
   await page.getByRole('button', { name: 'Copy the email' }).click();
-  await expect(page.getByText('Copied.')).toBeVisible();
+  await expect(said(page, 'Copied.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('Qamar patient portal: our team and the kickoff');
 
   // Almodeer sends nothing: the project manager marks the email as sent from their own mail.
@@ -667,7 +667,7 @@ test('an edit the co-manager saves while the project manager confirms the approv
   // Having seen the change, the project manager approves it.
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await dialog.getByRole('button', { name: 'Approve without one' }).click();
-  await expect(page.getByText('You approved the charter.')).toBeVisible();
+  await expect(said(page, 'You approved the charter.')).toBeVisible();
 });
 
 test('a section open for editing keeps what the manager typed when the co-manager saves it, and says so', async ({ page, request }) => {

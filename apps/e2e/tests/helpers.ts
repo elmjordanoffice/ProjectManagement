@@ -106,6 +106,9 @@ export async function expectPage(page: Page, name: string, why?: string) {
 /** Words as a page draws them: a word joined by a hyphen stays on one line. */
 export const drawn = (words: string) => words.replaceAll('-', '-\u2060');
 
+/** A short message the page says. A panel that is on its way out keeps the words it had, and nobody can read them there. */
+export const said = (page: Page, words: string, exact = false): Locator => page.getByText(words, { exact }).and(page.locator(':not([data-leaving] *)'));
+
 /** The tiles of a page of that name: a part of it, headed by what it is about. */
 export const tile = (page: Page, name: string | RegExp): Locator =>
   page

@@ -29,6 +29,7 @@ import {
   darkTile,
   leads,
   tile,
+  said,
 } from './helpers';
 import { asShown, line, openPhase, openTask as pressTask, panelOf, setState } from './plan-pages';
 
@@ -195,7 +196,7 @@ async function stopRule(page: Page, label: string) {
   await page.getByRole('button', { name: `Actions for ${label}` }).first().click();
   await page.getByRole('menuitem', { name: 'Stop the rule' }).click();
   await page.getByRole('dialog', { name: `Stop the rule for “${label}”?` }).getByRole('button', { name: 'Stop the rule' }).click();
-  await expect(page.getByText('The rule is stopped.')).toBeVisible();
+  await expect(said(page, 'The rule is stopped.')).toBeVisible();
 }
 
 /** Picks a plan task to count from, found by its name: none is picked for the manager. */
@@ -275,7 +276,7 @@ test('J1: the project manager confirms About the contract and every date the con
   await about.getByRole('radio', { name: /^Excluding VAT\./ }).click();
   await about.getByRole('radio', { name: /^Each valid invoice\. 45 days to pay/ }).click();
   await about.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByText('About the contract is confirmed.')).toBeVisible();
+  await expect(said(page, 'About the contract is confirmed.')).toBeVisible();
   // What was confirmed reads back, and the project manager can change it later.
   await expect(about.getByRole('button', { name: 'Change' })).toBeVisible();
   for (const value of ['SAR 4,800,000.00', 'Excluding VAT', '45 days to pay']) await expect(about.getByText(value, { exact: true })).toBeVisible();
@@ -413,7 +414,7 @@ test('J1: the project manager confirms About the contract and every date the con
   const mark = page.getByRole('dialog', { name: `Mark “${SPONSOR_DUTY}” done` });
   await mark.getByRole('textbox', { name: 'Note (optional)' }).fill('Named in the kick-off meeting.');
   await mark.getByRole('button', { name: 'Save the mark' }).click();
-  await expect(page.getByText('Marked.')).toBeVisible();
+  await expect(said(page, 'Marked.')).toBeVisible();
   await expect(sponsor).toContainText('Done');
   await expect(sponsor).toContainText('Named in the kick-off meeting.');
   await earlier.getByRole('button', { name: `Actions for ${ENVIRONMENTS_DUTY}` }).click();
@@ -615,7 +616,7 @@ test('J2: the client accepts a delivery in Almodeer, and the project manager app
   await expect(page.getByText('20%', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await page.getByRole('dialog', { name: `Approve “${M2}”` }).getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.getByText('Approved.', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(said(page, 'Approved.', true)).toBeVisible();
   await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();
   await expect(page.getByText('Almodeer sends nothing. You send it from your own email, then mark it as sent here.').first()).toBeVisible();
 
@@ -711,7 +712,7 @@ test('the project manager records the payment; the co-manager reads it', async (
   const paid = page.getByRole('dialog', { name: `Mark “${M2}” paid` });
   await paid.getByRole('textbox', { name: 'Paid on' }).fill('2027-03-10');
   await paid.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Marked paid.')).toBeVisible();
+  await expect(said(page, 'Marked paid.')).toBeVisible();
   await expect(page.getByText('Paid on Wednesday, 10 March 2027').first()).toBeVisible();
 });
 
@@ -747,7 +748,7 @@ test('the project manager prepares a payment request for an event, with the day 
   await sheet.getByRole('textbox', { name: 'It happened on' }).fill('2027-01-10');
   await sheet.getByRole('textbox', { name: 'What happened' }).fill('The agreement was signed.');
   await sheet.getByRole('button', { name: 'Prepare' }).click();
-  await expect(page.getByText('The payment request is composed.')).toBeVisible();
+  await expect(said(page, 'The payment request is composed.')).toBeVisible();
   await page.getByRole('button', { name: 'Open the payment request: Signature' }).click();
   await expect(page).toHaveURL(/\/plan\/documents\/outgoing\/[0-9a-f-]+$/);
   eventRequestId = page.url().split('/').pop()!;
@@ -778,7 +779,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   const edit = page.getByRole('dialog', { name: 'Edit the draft' });
   await edit.getByRole('textbox', { name: 'Note', exact: true }).fill(PAYMENT_NOTE);
   await edit.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(said(page, 'Saved.', true)).toBeVisible();
   await expect(edit).toBeHidden();
   await expect(page.getByText(PAYMENT_NOTE).first()).toBeVisible();
   await expect(status).toContainText('Draft, not approved');
@@ -790,7 +791,7 @@ test('J3: the co-manager changes a rule and edits a draft; approving and marking
   await switchTo(page, 'layla', `/plan/documents/outgoing/${eventRequestId}`);
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
   await page.getByRole('dialog', { name: 'Approve “The agreement was signed.”' }).getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(page.getByText('Approved.', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(said(page, 'Approved.', true)).toBeVisible();
   await switchTo(page, 'hana', `/plan/documents/outgoing/${eventRequestId}`);
   await expect(page.getByText('Approved on Wednesday, 10 March 2027').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Mark as sent', exact: true })).toHaveCount(0);
@@ -896,7 +897,7 @@ test('J3: the co-manager stops a rule and confirms one in its place; keeping a f
   await expect(keepOff.getByRole('button', { name: 'Keep off the calendar' })).toBeDisabled();
   await keepOff.getByRole('textbox', { name: 'Why it stays off the calendar' }).fill('Covered by the warranty plan');
   await keepOff.getByRole('button', { name: 'Keep off the calendar' }).click();
-  await expect(page.getByText('Kept off the calendar.')).toBeVisible();
+  await expect(said(page, 'Kept off the calendar.')).toBeVisible();
   await expect(region(page, UNSORTED)).toHaveCount(0);
   const off = region(page, 'Kept off the calendar');
   await expect(off).toContainText(HANDBOOK);

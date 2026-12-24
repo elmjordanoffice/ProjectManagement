@@ -1,6 +1,6 @@
 import { ar, en, formatDate, isolate, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
-import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, exportFrom, heading, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, ensureReading, expectAccessible, exportFrom, heading, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry, said } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -260,7 +260,7 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   const testing = page.getByRole('dialog', { name: `R1 · ${T.testing}` });
   await expect(testing.getByText('Next review on 11 March 2027, the next progress report.')).toBeVisible();
   await testing.getByRole('button', { name: 'Still likely', exact: true }).click();
-  await expect(page.getByText('Reviewed. Next review on 11 March 2027.')).toBeVisible();
+  await expect(said(page, 'Reviewed. Next review on 11 March 2027.')).toBeVisible();
   await expect(testing.getByText('Last reviewed on 10 March 2027')).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -273,7 +273,7 @@ test('R4: the risk’s owner records “Still likely” in one tap, and its revi
   const hosting = page.getByRole('dialog', { name: `R3 · ${T.hosting}` });
   await expect(hosting.getByText('Next review on 11 March 2027, the next progress report.')).toBeVisible();
   await hosting.getByRole('button', { name: 'Still likely', exact: true }).click();
-  await expect(page.getByText('Reviewed. Next review on 11 March 2027.')).toBeVisible();
+  await expect(said(page, 'Reviewed. Next review on 11 March 2027.')).toBeVisible();
   await expect(hosting.getByText('Choose when to review it next.')).toHaveCount(0);
   await expect(hosting.getByRole('textbox', { name: 'Next review' })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -298,7 +298,7 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   await form.getByRole('radiogroup', { name: 'Owner' }).getByRole('radio', { name: 'Yousef Karim' }).click();
   await form.getByRole('textbox', { name: 'Review on' }).fill('2027-03-25');
   await form.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Added.')).toBeVisible();
+  await expect(said(page, 'Added.')).toBeVisible();
   // Confirmed when saved, and numbered next.
   await row(page, 'Testers are not trained in time.').click();
   const sheet = page.getByRole('dialog', { name: 'R7 · Testers are not trained in time.' });
@@ -306,13 +306,13 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   const correct = page.getByRole('dialog', { name: 'Correct' });
   await correct.getByRole('textbox', { name: 'Title' }).fill('Testers are not trained before user acceptance testing.');
   await correct.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.').filter({ visible: true })).toHaveCount(1);
+  await expect(said(page, 'Saved.')).toBeVisible();
   const corrected = page.getByRole('dialog', { name: 'R7 · Testers are not trained before user acceptance testing.' });
   await corrected.getByRole('button', { name: 'Set aside', exact: true }).click();
   const reason = page.getByRole('dialog', { name: 'Set this entry aside' });
   await reason.getByRole('textbox', { name: 'Reason' }).fill('A duplicate of the integration risk.');
   await reason.getByRole('button', { name: 'Set aside', exact: true }).click();
-  await expect(page.getByText('Set aside.').filter({ visible: true })).toHaveCount(1);
+  await expect(said(page, 'Set aside.')).toBeVisible();
   // It leaves the register, the sentence and the visual.
   await expect(row(page, 'Testers are not trained before user acceptance testing.')).toHaveCount(0);
   await expect(answer(page, '4 risks need attention.')).toBeVisible();
@@ -323,7 +323,7 @@ test('the managers add an entry, correct it, mark one safe to share outside and 
   const share = page.getByRole('dialog', { name: 'Correct' });
   await share.getByRole('radio', { name: 'Safe to share outside' }).click();
   await share.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Saved.').filter({ visible: true })).toHaveCount(1);
+  await expect(said(page, 'Saved.')).toBeVisible();
   await page.keyboard.press('Escape');
 });
 
@@ -351,7 +351,7 @@ test('an open issue of the issue log is decided from its sheet: the decision ope
   // An open decision can be deleted; the issue stays open in its log, to be decided when the managers choose.
   await page.getByRole('button', { name: 'Delete the decision', exact: true }).click();
   await page.getByRole('dialog', { name: 'Delete this open decision' }).getByRole('button', { name: 'Delete the decision', exact: true }).click();
-  await expect(page.getByText('Deleted.')).toBeVisible();
+  await expect(said(page, 'Deleted.')).toBeVisible();
   const log = await trpc<{ decisions: { id: string }[] }>(page.request, 'decisions.list', { projectId: DEMO.project }, 'query');
   expect(log.decisions.some((d) => d.id === id)).toBe(false);
 });

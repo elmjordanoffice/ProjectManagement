@@ -1,7 +1,7 @@
 import { ar, en } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday } from './helpers';
+import { DEMO, USERS, expectAccessible, heading, mainNav, presetLook, projectButton, signInAs, trpc, expectPage, spareOnToday, said } from './helpers';
 import { told, undoBeside } from './plan-pages';
 import { choose, confirmMilestones, makeProject, onProject, suggested, WADI_CONTRACT_PATH } from './new-projects';
 
@@ -202,7 +202,7 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
   const form = maha.getByTestId('organisation-settings-form');
   await form.getByRole('radio', { name: 'Only the members listed' }).click();
   await form.getByRole('button', { name: 'Save' }).click();
-  await expect(maha.getByText('Saved.').filter({ visible: true })).toHaveCount(1);
+  await expect(said(maha, 'Saved.')).toBeVisible();
   await maha.getByRole('navigation', { name: 'Organisation' }).getByRole('link', { name: 'Members' }).click();
   await maha.getByTestId(`member-${USERS.layla.email}`).getByRole('switch', { name: 'May create projects' }).click();
   await expect(maha.getByTestId(`member-${USERS.layla.email}`).getByRole('switch', { name: 'May create projects' })).toHaveAttribute('aria-checked', 'true');
@@ -250,7 +250,7 @@ test('F3: with "Only the members listed", Yousef is offered no New project and i
   await maha.goto('/organisation/settings');
   await maha.getByTestId('organisation-settings-form').getByRole('radio', { name: 'Every member' }).click();
   await maha.getByTestId('organisation-settings-form').getByRole('button', { name: 'Save' }).click();
-  await expect(maha.getByText('Saved.').filter({ visible: true })).toHaveCount(1);
+  await expect(said(maha, 'Saved.')).toBeVisible();
   await maha.context().close();
 });
 
