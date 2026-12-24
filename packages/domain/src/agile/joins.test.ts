@@ -259,6 +259,9 @@ describe('the approach', () => {
       ['3.1', ['اصدار', 'دورات', 'مالك المنتج']],
       ['4.2', ['اصدار']],
     ]);
+    // The first of the words is quoted as the contract writes it, with the marks and prefixes that finding it leaves out.
+    expect([...approachPassages(contract), ...approachPassages(arabic)].map((p) => p.quote)).toEqual(['release', 'release', 'release', 'product owner', 'release', 'إصدار', 'وبالإصدار']);
+    expect(approachPassages([{ id: 'P1', clause: null, text: 'يُسمّى مالكُ المُنتَج، ثم تبدأ الأعمال.' }]).map((p) => p.quote)).toEqual(['مالكُ المُنتَج']);
   });
 });
 
