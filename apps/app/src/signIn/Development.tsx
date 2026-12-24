@@ -20,11 +20,15 @@ const GAP = 24;
 
 const sideOf = ({ orgRole, projectRole }: Person): Side => (projectRole === 'client_rep' ? 'client' : projectRole === 'vendor_rep' ? 'vendor' : orgRole === 'guest' ? 'none' : 'us');
 
-/** The demo organisation's people, one press from being signed in as them, where the server allows it. It stands folded: it is for those who build the app. */
-export function Development({ people, going, wrong, onChoose }: { people: readonly Person[]; going: string | null; wrong: Wrong | null; onChoose: (email: string) => void }) {
+/**
+ * The demo organisation's people, one press from being signed in as them, where the server allows it. Beside other ways in it
+ * stands folded, since it is for those who build the app. Where it is the only one it is open, and nothing folds it away.
+ */
+export function Development({ people, only, going, wrong, onChoose }: { people: readonly Person[]; only: boolean; going: string | null; wrong: Wrong | null; onChoose: (email: string) => void }) {
   const { c, locale, m, scale } = useLook();
   const w = signInWords(locale).dev;
-  const [open, setOpen] = useState(false);
+  const [unfolded, setUnfolded] = useState(false);
+  const open = only || unfolded;
   const [width, setWidth] = useState(0);
   const [address, setAddress] = useState<string | null>(null);
   const [lacking, setLacking] = useState(false);
@@ -36,16 +40,22 @@ export function Development({ people, going, wrong, onChoose }: { people: readon
   const cell = { width: share, borderTopWidth: 1, borderColor: c.hair };
   return (
     <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch' }}>
-      <Target to={{ onPress: () => setOpen(!open) }} aria-expanded={open} {...domProps({ 'aria-controls': open ? list : undefined })} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
-        {({ hovered }) => (
-          <>
-            <Words as="note" weight="500" tone={hovered ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
-              {w.title}
-            </Words>
-            <Icon icon={open ? CaretUpIcon : CaretDownIcon} weight="bold" size={12} color={c.mute} />
-          </>
-        )}
-      </Target>
+      {only ? (
+        <Words as="note" weight="500" tone="mute" style={{ marginBottom: 8 }}>
+          {w.title}
+        </Words>
+      ) : (
+        <Target to={{ onPress: () => setUnfolded(!open) }} aria-expanded={open} {...domProps({ 'aria-controls': open ? list : undefined })} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+          {({ hovered }) => (
+            <>
+              <Words as="note" weight="500" tone={hovered ? 'ink' : 'mute'} style={{ flexShrink: 1 }}>
+                {w.title}
+              </Words>
+              <Icon icon={open ? CaretUpIcon : CaretDownIcon} weight="bold" size={12} color={c.mute} />
+            </>
+          )}
+        </Target>
+      )}
       {wrong?.why === 'dev' ? (
         <View style={{ marginTop: 4, marginBottom: 16 }}>
           <WhatWentWrong why={wrong.why} />
