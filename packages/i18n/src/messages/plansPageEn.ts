@@ -17,12 +17,17 @@ export const plansPageEn = {
     approveAnyone: 'Every point on {plan} is settled. The project manager approves it.',
     write: plural({ one: 'Deputy writes them from the one fact you confirmed. You change what you like and approve each one.', other: 'Deputy writes them from the {count} facts you confirmed. You change what you like and approve each one.' }),
     writeAlone: 'They start from the facts you confirmed, and you write the rest: Deputy isn’t set up here.',
-    /** With no fact confirmed there is nothing to write them from: what comes before that. */
+    /** With no fact confirmed there is nothing to write them from. What comes before that is said after this, here and on a plan's own page. */
+    from: 'They are written from the contract’s facts.',
     first: {
-      contract: 'They are written from the contract, and it isn’t here yet.',
-      check: 'They are written from the contract’s facts, and none is confirmed yet.',
-      dates: 'They are written from the contract’s facts. Deputy isn’t set up here, so you confirm the contract’s own dates yourself.',
-      nothing: 'They are written from the contract’s facts. Deputy isn’t set up here to read them, and the contract has no date left to confirm by hand.',
+      contract: 'The contract isn’t here yet.',
+      read: 'Deputy hasn’t read the contract yet.',
+      reading: 'Deputy is reading the contract now. You check what it finds, and then a plan can be written.',
+      failed: 'Deputy’s reading of the contract stopped before it finished.',
+      empty: 'Deputy read the contract and found none in it.',
+      check: 'None of them is confirmed yet.',
+      dates: 'Deputy isn’t set up here, so you confirm the contract’s own dates yourself.',
+      nothing: 'Deputy isn’t set up here to read them, and the contract has no date left to confirm by hand.',
     },
     writing: 'Deputy is writing {plan}. You can leave this page.',
     writingMany: plural({ one: 'Deputy is writing one plan. You can leave this page.', other: 'Deputy is writing {count} plans. You can leave this page.' }),
@@ -43,7 +48,7 @@ export const plansPageEn = {
     writeAlone: 'Start them from the contract',
     /** Beside the orange action, while some aren't written. */
     rest: plural({ one: 'Write the other one', other: 'Write the other {count}' }),
-    first: { contract: 'Add the contract', check: 'Check what was read', dates: 'Go to the contract’s dates' },
+    first: { contract: 'Add the contract', read: 'Have Deputy read the contract', failed: 'Have the contract read again', empty: 'Have the contract read again', check: 'Check what was read', dates: 'Go to the contract’s dates' },
   },
   /** Under a plan's name, what it waits for. */
   needs: {

@@ -15,6 +15,7 @@ import { registerHref } from '../registers/registerHref';
 import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { runErrorText, type KickoffDrafts } from './data';
+import { FirstFactGo, goesOn } from './FirstFact';
 import { waitsOnYou } from './nextAction';
 import { usePlansPage, usePlanWork, type Plan, type Plans } from './usePlansPage';
 import { WritePlans } from './WritePlans';
@@ -46,7 +47,6 @@ function Shown({ name, data }: { name: string; data: Plans }) {
   return (
     <Brief
       name={name}
-      ends={under ? 'quiet' : 'paper'}
       top={
         <>
           <LargeThing says={headlineOf(data, at)} />
@@ -69,9 +69,6 @@ function Shown({ name, data }: { name: string; data: Plans }) {
     </Brief>
   );
 }
-
-/** Where the first fact comes from. */
-const FIRST_FACT = { contract: `${PAGE_HREF.documents}?add=contract`, check: `${PAGE_HREF.documents}/review`, dates: PAGE_HREF.contract } as const;
 
 const written = (data: Plans) => data.plans.length - data.missing.length;
 
@@ -112,7 +109,7 @@ function useLine(data: Plans): string | null {
         return interpolate(w.approve, plan);
     }
   }
-  if (!written(data)) return !data.facts ? w.first[data.first] : data.deputy ? pluralise(locale, w.write, data.facts) : w.writeAlone;
+  if (!written(data)) return data.first ? `${w.from} ${w.first[data.first]}` : data.deputy ? pluralise(locale, w.write, data.facts) : w.writeAlone;
   const read = data.plans.find((p) => p.action.key === 'reviewing');
   if (read) return interpolate(w.reading, { plan: read.named });
   const other = data.plans.find((p) => p.action.key === 'approveOther');
@@ -142,12 +139,7 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
   const none = !written(data);
   const go = (): ReactNode => {
     if (none) {
-      if (!data.facts)
-        return data.first === 'nothing' ? null : (
-          <Go wide={wide} href={FIRST_FACT[data.first]}>
-            {w.first[data.first]}
-          </Go>
-        );
+      if (data.first) return goesOn(data.first) ? <FirstFactGo is={data.first} wide={wide} /> : null;
       return (
         <Go wide={wide} landing="write" onPress={() => onWrite(missing, false)}>
           {data.deputy ? w.write : w.writeAlone}

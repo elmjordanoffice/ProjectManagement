@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useReducer, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { bandPad, contentWidth, WIDE } from '@almodeer/tokens';
 import { FrameTop, useScroller } from './frame/FrameTop';
@@ -71,20 +71,53 @@ export interface BriefProps {
   children?: ReactNode;
   /** The ground of the first part: `quiet` on a phone whose page opens with a deck of cards. */
   starts?: GroundRole;
-  /** The ground of the last band, which the page ends in. */
-  ends?: GroundRole;
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+}
+
+/** The last band's ground is the page's foot's, so a short page never ends in the middle of the window. */
+interface Last {
+  /** Counts up whenever a band comes, goes or changes its ground: then each says its own again, in the order they stand in. */
+  round: number;
+  again: () => void;
+  says: (ground: GroundRole) => void;
+}
+
+const LastContext = createContext<Last>({ round: 0, again: () => undefined, says: () => undefined });
+
+/** What the page ends in: its last band's ground, whichever part of the page draws that band, or the first part's where there is no band. */
+function useLast(first: GroundRole): { ground: GroundRole; last: Last } {
+  const [round, again] = useReducer((n: number) => n + 1, 0);
+  const [ground, setGround] = useState<GroundRole | null>(null);
+  const said = useRef<GroundRole | null>(null);
+  const last = useMemo<Last>(() => ({ round, again, says: (of) => void (said.current = of) }), [round]);
+  // The page's own effect comes after its bands', and before anything is painted.
+  useLayoutEffect(() => {
+    setGround(said.current);
+    said.current = null;
+  }, [round]);
+  return { ground: ground ?? first, last };
+}
+
+/** Tells the page which ground this band lays. */
+function useSaysGround(ground: GroundRole): void {
+  const { round, again, says } = useContext(LastContext);
+  useLayoutEffect(() => says(ground), [round, says, ground]);
+  useLayoutEffect(() => {
+    again();
+    return again;
+  }, [again, ground]);
 }
 
 /**
  * A page that says one thing. Its line, its large thing and its bands stand where they stand on every other brief, so
  * moving between pages never makes the words jump. It fills the window under the bars and scrolls.
  */
-export function Brief({ name, beside, home = false, waiting = false, back, end, top, children, starts = 'paper', ends = 'paper', scrollRef }: BriefProps) {
+export function Brief({ name, beside, home = false, waiting = false, back, end, top, children, starts = 'paper', scrollRef }: BriefProps) {
   const look = useLook();
   const { page, measure } = usePageWidth();
   const scroller = useScroller(scrollRef);
   const kept = useKeptClear();
+  const { ground: ends, last } = useLast(starts);
   const phone = look.layout === 'phone';
   // The page's foot is clear of a phone's tab bar, and takes the last band's colour. A band brings the space above it, so
   // what is under the last one, where it has no colour of its own to end in, is the foot's.
@@ -105,7 +138,7 @@ export function Brief({ name, beside, home = false, waiting = false, back, end, 
             {top}
           </Across>
         </Ground>
-        {children}
+        <LastContext.Provider value={last}>{children}</LastContext.Provider>
         <Ground of={ends} style={{ minHeight: foot, flexGrow: 1 }} />
       </ScrollView>
     </PageArea>
@@ -159,6 +192,7 @@ function PhoneLine({ name, beside, heading, back, end }: LineProps) {
  */
 export function Band({ ground = 'paper', close = false, near = false, children }: { ground?: GroundRole; /** Straight under the part before it: nothing between them. */ close?: boolean; /** Half the space at its start: what is asked in it belongs to what stands over it, and a phone shows both. */ near?: boolean; children: ReactNode }) {
   const { pad } = usePage();
+  useSaysGround(ground);
   return (
     <Ground of={ground} style={[{ marginTop: close ? 0 : near ? pad / 2 : pad }, ground === 'paper' ? null : { paddingTop: near ? pad / 2 : pad, paddingBottom: pad }]}>
       <Across>{children}</Across>

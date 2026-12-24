@@ -11,6 +11,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { entryLabel, findSigns, type RehearsalInput, type RehearsalSign } from '@almodeer/domain';
 import { runStatus } from '../status/pipeline';
 import { clauseOf, currentFacts } from '../living/load';
+import { latestRun } from '../reading/shared';
 import { offersOf } from '../routers/lessons';
 
 const OUR_SIDE = new Set(['internal', 'sponsor']);
@@ -31,6 +32,20 @@ const clauseLabel = (clause: string | null, fallback: string) => (clause ? `Clau
 async function outsideView(tx: Tx, projectId: string): Promise<RehearsalInput['outsideView']> {
   const view = (await tx.execute<{ v: { n?: number; late?: number } | null }>(sql`select app.outside_view(${projectId}) as v`)).rows[0]?.v;
   return view && typeof view.n === 'number' && typeof view.late === 'number' ? { finished: view.n, after: view.late } : null;
+}
+
+/**
+ * How far a rehearsal can rest on the contract. Its penalties, review periods and rules count once they are confirmed, so it is
+ * `ready` from the first confirmed fact; `unconfirmed` where it was read and nothing of it is confirmed; `unread` where it is
+ * only here.
+ */
+export async function contractFor(tx: Tx, projectId: string): Promise<'none' | 'unread' | 'unconfirmed' | 'ready'> {
+  if ((await currentFacts(tx, projectId)).length > 0) return 'ready';
+  const { rows } = await tx.execute(
+    sql`select 1 from source_document where project_id = ${projectId} and purpose = 'source' and kind = 'contract' and status not in ('refused', 'failed') limit 1`,
+  );
+  if (!rows.length) return 'none';
+  return (await latestRun(tx, projectId, true)) ? 'unconfirmed' : 'unread';
 }
 
 /** The records the signs rest on, for the project's today, as the manager reads them; null when the project has no status to read. */

@@ -46,7 +46,7 @@ export function KickoffPage({ email = false }: { /** The address opens the email
   const papers = state?.visible && (state.charterApproved || state.drafts.some((d) => d.draft)) ? state : null;
   const paper = !!papers || read.isPending;
   const held = state?.visible ? kickoffHeld({ locale, today: state.today }, state.started) : null;
-  useInFrame({ name: w.name, back, wide: paper, quiet: paper, alone: true });
+  useInFrame({ name: w.name, back, wide: paper, quiet: paper, alone: paper });
   if (papers) return <Papers of={papers} email={email} />;
   if (read.isPending) {
     return (
@@ -58,9 +58,11 @@ export function KickoffPage({ email = false }: { /** The address opens the email
   const says = () => {
     if (!state) return <NotLoaded error={read.error} onRetry={() => void read.refetch()} />;
     if (!state.visible) return <NotShared back={back} />;
-    if (held) return <NotHere words={held} known={w.record.none.both} />;
-    if (!state.ai.available) return <NotHere words={w.off} />;
-    return <NotHere words={w.needs.words} start={project?.archivedOn ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
+    const open = !project?.archivedOn;
+    const { minutes } = w.record;
+    if (held) return <NotHere words={held} known={open ? `${w.record.none.both} ${state.ai.available ? minutes.read : minutes.words}` : w.record.none.both} start={open ? { words: minutes.go, href: `${PAGE_HREF.documents}?add=minutes` } : undefined} />;
+    if (!state.ai.available) return <NotHere words={w.off} known={open ? w.elsewhere.words : null} start={open ? { words: w.elsewhere.go, href: `${PAGE_HREF.documents}?add=1` } : undefined} />;
+    return <NotHere words={w.needs.words} start={!open ? undefined : { words: w.needs.go, href: `${PAGE_HREF.plans}/charter` }} />;
   };
   return <Brief name={w.name} back={<BackTo {...back} />} top={says()} />;
 }

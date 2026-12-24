@@ -41,7 +41,6 @@ export function ScopeView({ seen, acts, views, tableHref, opens }: ScopeViewProp
     <>
       <ScopeFrame
         views={views}
-        ends={deliverables.length ? 'quiet' : 'paper'}
         says={scopeHeadline({ locale, today }, { total: deliverables.length, lacking, excused, accepted, found })}
         top={
           deliverables.length ? (

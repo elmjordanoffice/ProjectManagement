@@ -6,10 +6,12 @@ import { usePlace } from '../parts/landing';
 import { Target, type TargetNode } from '../Target';
 import { Words } from '../Words';
 import type { ThirdProps, TileActsProps } from './contract';
+import { useBeside } from './Tile';
 
-/** A tile's own actions, on its foot whatever stands over them. The orange one is only on the lead tile. */
+/** A tile's own actions, on its foot whatever stands over them, or at its end beside them (`Sides`). The orange one is only on the lead tile. */
 export function TileActs({ children }: TileActsProps) {
-  return <View style={{ marginTop: 'auto', paddingTop: 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>{children}</View>;
+  const beside = useBeside();
+  return <View style={{ marginTop: 'auto', paddingTop: beside ? 0 : 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: beside ? 'flex-end' : undefined, gap: 8 }}>{children}</View>;
 }
 
 /** The way to put a thing off. */

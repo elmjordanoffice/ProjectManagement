@@ -3,7 +3,7 @@ import { PlanPage } from '@/plans/PlanPage';
 import { around, lists, plan as anyPlan, type Get, type List } from '../answers/plans';
 import sources from '../answers/planSources.json';
 import { portal } from '../answers/documents';
-import { said } from '../answers/contract';
+import { noneRead, said, state } from '../answers/contract';
 import { Refused, served, type Answers } from '../served';
 
 /** One that is written. */
@@ -132,6 +132,9 @@ export default {
   teamWaits: page('scope', { ...none(plan('yousef:charter'), 'scope'), ...as({ myRole: 'team' }) }),
   teamRegister: page('risks', { 'plans.get': anyPlan('yousef:risks'), ...as({ myRole: 'team' }) }),
   unwritten: page('scope', { ...none(plan('3:scope'), 'scope'), 'plans.list': lists['1'] }),
+  /** No fact is confirmed: it can't be written yet. */
+  unread: page('charter', { ...none(plan('3:scope'), 'charter'), 'plans.list': lists['0'], 'reading.state': noneRead }),
+  toCheck: page('charter', { ...none(plan('3:scope'), 'charter'), 'plans.list': lists['0'], 'reading.state': { ...state, counts: { ...state.counts!, proposed: 33, confirmed: 0 } } }),
   finished: page('charter', { ...got(charter), ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }) }),
   client: page('charter', { ...as({ myRole: 'client_rep' }), 'plans.get': new Refused('notAllowed', 403) }),
   unknown: page('budget' as Kind, {}),

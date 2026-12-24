@@ -161,6 +161,11 @@ export default {
   said: page({ ...living(matters), 'conversation.marks': { channelId: 'c', mentions: { count: 1, first: 'm' }, announcements: [], fresh: true, waiting: 2 } }),
   due: page({ 'matters.list': { ...matters, matters: only('questions', 'look_back') } }),
   asides: page(living({ ...matters, matters: asides })),
+  /** A matter that has a row to itself: how a decision turned out, the late dates to move, one with its record alone, and several in one tile. */
+  alone: page(living({ ...matters, matters: only('chain', 'replan', 'look_back') })),
+  aloneMoves: page(living({ ...matters, matters: only('chain', 'questions', 'replan') })),
+  aloneAside: page(living({ ...matters, matters: [...only('chain', 'questions'), asides[1]!] })),
+  aloneOthers: page({ ...living(matters), ...flowing, 'matters.list': { ...matters, matters: [...only('chain', 'questions'), ...asides] } }),
   contract: page({ ...on('2027-01-11', {}), 'projects.documents': [], 'commitments.list': { ...work, commitments: [] }, 'status.read': landing('2027-01-11', { case: 'no_schedule', key: null, contract: null, earliest: null, likely: null }), 'budget.forecast': { ...BUDGET, forecast: { ...BUDGET.forecast, case: 'no_lines' } } }),
   delivered,
   many,

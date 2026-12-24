@@ -12,33 +12,42 @@ export interface MoveBarInput {
 
 export interface MoveBarsLayout {
   height: number;
+  /** How thick each bar is. */
+  bar: number;
   today: number;
   rows: { id: string; y: number; was: { x: number; w: number }; now: { x: number; w: number } }[];
 }
 
-/** The most rows the small drawing holds. The page behind it has them all. */
+/** The most rows the drawing holds. The page behind it has them all. */
 export const MOST_MOVES = 8;
 
-const ROW = { height: 8, gap: 4.5 } as const;
+/** A row where there is little room, and as far as one grows: past it a few tasks would look like blocks. */
+const ROW = { each: 12.5, most: 44, bar: 0.64, thickest: 14 } as const;
 /** A milestone, and a day too short to see. */
 const LEAST = 5;
 
-export function layMoveBars(rows: readonly MoveBarInput[], today: string, width: number): MoveBarsLayout {
+/** The least height those tasks are drawn in. */
+export const moveBarsHeight = (rows: number): number => Math.ceil(Math.min(rows, MOST_MOVES) * ROW.each);
+
+/** Its rows share the height there is, and stand in the middle of what they can't fill. */
+export function layMoveBars(rows: readonly MoveBarInput[], today: string, width: number, room = 0): MoveBarsLayout {
   const shown = rows.slice(0, MOST_MOVES);
   const days = [dayNumber(today), ...shown.flatMap(({ was, now }) => [...was, ...now].map(dayNumber))];
   const [first, last] = [Math.min(...days), Math.max(...days) + 1];
   const per = width / (last - first);
+  const height = Math.max(room, moveBarsHeight(shown.length));
+  const each = shown.length ? Math.min(ROW.most, height / shown.length) : 0;
+  const thick = Math.min(ROW.thickest, round(each * ROW.bar));
+  const top = (height - each * shown.length + each - thick) / 2;
   // A bar holds its last day whole.
   const bar = ([from, to]: readonly [string, string]) => {
     const w = Math.max(LEAST, (dayNumber(to) + 1 - dayNumber(from)) * per);
     return { x: round(Math.min((dayNumber(from) - first) * per, width - w)), w: round(w) };
   };
-  const each = ROW.height + ROW.gap;
   return {
-    height: Math.ceil(Math.max(0, shown.length * each - ROW.gap)),
+    height,
+    bar: thick,
     today: round((dayNumber(today) - first) * per),
-    rows: shown.map(({ id, was, now }, i) => ({ id, y: round(i * each), was: bar(was), now: bar(now) })),
+    rows: shown.map(({ id, was, now }, i) => ({ id, y: round(top + i * each), was: bar(was), now: bar(now) })),
   };
 }
-
-export const MOVE_BAR = ROW.height;

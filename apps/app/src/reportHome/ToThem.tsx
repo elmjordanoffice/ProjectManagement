@@ -1,0 +1,32 @@
+import type { Stage } from '@almodeer/domain';
+import { partyReportsSentence, reportsPageWords } from '@almodeer/i18n';
+import { Coming, PageHead, Tile, TilePage, useLook, Words } from '../kit';
+import { useReportsList } from '../reports/data';
+import { sentToYou, SentTiles } from '../reports/page/ToYou';
+import type { Reports } from '../reports/page/compose';
+import { useReportHomeFacts } from '../status/data';
+import { StagesTile } from './Tiles';
+
+/** The reports that were sent to a client's or a vendor's people, or to whoever follows from outside, and where the project is. That there is a status isn't said. */
+export function ToThem({ stage }: { stage: Stage }) {
+  const { locale, m } = useLook();
+  const w = reportsPageWords(locale);
+  const [sent, facts] = [useReportsList('sent'), useReportHomeFacts()];
+  if (!sent.data || facts.isLoading) return <Coming title={m.nav.spaces.report} failed={sent.error} onRetry={() => void sent.refetch()} />;
+  const of: Reports = { today: sent.data.today, waiting: [], sent: sent.data.reports, rules: [] };
+  const party = facts.data?.kind === 'party' ? partyReportsSentence(locale, facts.data) : null;
+  return (
+    <TilePage head={<PageHead title={sentToYou(locale, of)} line={party ?? w.lineReader} />}>
+      {of.sent.length ? (
+        <SentTiles of={of} />
+      ) : (
+        <Tile size="full" name={m.reports.page.title}>
+          <Words tone="mute" style={{ marginTop: 6 }}>
+            {w.reader.empty}
+          </Words>
+        </Tile>
+      )}
+      <StagesTile stage={stage} size="full" />
+    </TilePage>
+  );
+}

@@ -63,6 +63,18 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     // A phone's picture is twice as sharp, as the design's own pictures are.
     deviceScaleFactor: shot.width < 700 && shot.sharp !== false ? 2 : 1,
   });
+  try {
+    await shows(page, sheet, shot);
+    return page;
+  } catch (error) {
+    // Whoever asked for it never had it, so nobody else can close it: left open, it would keep its memory until the browser ends.
+    await page.close().catch(() => undefined);
+    throw error;
+  }
+}
+
+/** Shows a story in a page, and says all that is wrong in it. */
+async function shows(page: Page, sheet: string, shot: Shot): Promise<void> {
   if (shot.plain) {
     const features = { 'prefers-reduced-transparency': 'reduce', 'prefers-reduced-motion': shot.still ? 'reduce' : 'no-preference', 'prefers-contrast': shot.contrast ? 'more' : 'no-preference' };
     await (await page.context().newCDPSession(page)).send('Emulation.setEmulatedMedia', { features: Object.entries(features).map(([name, value]) => ({ name, value })) });
@@ -131,7 +143,6 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
   if (beside > 1) wrong.push(`words run ${Math.round(beside)} past the window's edge`);
   wrong.push(...cut);
   if (wrong.length > 0) throw new Error(`${shot.story}, ${shot.lang}, ${shot.look}, ${shot.width}: ${wrong.join('; ')}`);
-  return page;
 }
 
 /** Every story there is, as `track/story`. */

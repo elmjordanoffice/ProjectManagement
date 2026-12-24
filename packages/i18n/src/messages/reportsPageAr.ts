@@ -62,7 +62,7 @@ export const reportsPageAr: typeof reportsPageEn = {
     confirm: 'الإبقاء على المواعيد',
     confirmSaid: 'الإبقاء على مواعيد: {what}',
     kept: 'عادت تقاريرها تُعَدّ في مواعيدها.',
-    none: 'لا تذكر خطة التواصل أي تقرير.',
+    none: 'لا تقرير في خطة التواصل بعد.',
     plan: 'فتح خطة التواصل',
   },
   days: {
