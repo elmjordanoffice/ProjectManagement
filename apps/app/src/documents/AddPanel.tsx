@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DOCUMENT_KINDS, type DocumentKind } from '@almodeer/domain';
 import { clauseLabel, documentsPageWords, interpolate, isolate } from '@almodeer/i18n';
 import { ARCHIVE_TYPES, uploadArchiveFile, useArchiveRefresh } from '../archive/data';
-import { Act, Acts, Choices, Field, Go, NotSaved, Panel, PickField, useGrows, useLanding, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Choices, Field, Go, Lands, NotSaved, Panel, PickField, useLanding, useLook, useRest, useTell, Words } from '../kit';
 import { Chosen, DropPlace } from '../kit/sheet';
 import { pickDocument, uploadDocument, type PickedFile } from '../lib/files';
 import { useTRPC } from '../lib/trpc';
@@ -64,7 +64,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
   const [read, setRead] = useState<'yes' | 'no' | null>(adding.is === 'other' && !adding.kind ? null : 'yes');
   const [kind, setKind] = useState<(typeof READ_KINDS)[number]>((adding.is === 'other' && adding.kind) || 'annex');
   const [more, setMore] = useState(false);
-  const grows = useGrows();
+  const rest = useRest();
   const form = useKeptFields('correspondence');
   const [refused, setRefused] = useState<{ words: string; open?: string; needsWords?: boolean } | null>(null);
   const readable = !file || WORDED.test(file.name);
@@ -187,14 +187,14 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
             <KindField form={form} />
             <WordsField form={form} needed={needsWords} />
             {more ? (
-              <>
+              <Lands at="more-fields" style={{ gap: 24 }}>
                 <StateFields form={form} />
                 <TagsField form={form} tags={tags} />
                 <ReaderFields form={form} parties={parties} />
-              </>
+              </Lands>
             ) : (
               <Acts>
-                <Act small onPress={() => grows(() => setMore(true))}>
+                <Act small onPress={() => rest('more-fields', () => setMore(true))}>
                   {w.add.more}
                 </Act>
               </Acts>

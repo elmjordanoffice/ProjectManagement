@@ -9,7 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { clauseLabel, contractPageWords, contractPaperWords, documentsPageWords, formatNumber, headlines, interpolate, isolate, isolateName, missingLine, paperWords, pluralise, questionLetter, questionWords } from '@almodeer/i18n';
 import { Clause, ClauseSources } from '../contract/clauses';
 import { useStartReading } from '../contract/useContract';
-import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, useGrows, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
+import { Act, Acts, Band, Brief, Done, Filter, Go, LargeThing, Loading, Menu, NotLoaded, NotSaved, Showing, Stuck, Tool, Words, useInFrame, useLanding, useLook, type Headline, type Press } from '../kit';
 import { DropPlace, FindBox, useSpots } from '../kit/sheet';
 import type { PickedFile } from '../lib/files';
 import { local } from '../lib/local';
@@ -308,7 +308,6 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
   const [narrowing, setNarrowing] = useState(false);
   const [words, setWords] = useTyped();
   const [whole, setWhole] = useState(false);
-  const grows = useGrows();
   const looking = words.trim().length > 1;
   const left = narrowed(files, narrow);
   const held = only === null ? left : left.filter((f) => (only === 'outgoing' ? f.item.type === 'outgoing' : order === 'stage' ? f.item.stage === only : f.shelf === only));
@@ -390,7 +389,7 @@ function Rest({ data, small, sees, gaps, list, open, files, beside, onAdd, onExp
               {small ? (
                 <SmallShelf of={data} open={open} files={held.filter((f) => !beside.includes(f))} manages={sees} />
               ) : order === 'new' ? (
-                <Newest of={data} open={open} files={held} all={whole} onAll={() => grows(() => setWhole(true))} />
+                <Newest of={data} open={open} files={held} all={whole} onAll={() => setWhole(true)} />
               ) : (
                 <Shelves of={data} open={open} files={held} by={order} onAll={all} />
               )}

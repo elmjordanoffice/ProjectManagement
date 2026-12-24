@@ -5,7 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { earlierNotListedText } from '@almodeer/i18n';
-import { Act, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../kit';
+import { Act, NotSaved, Panel, Row, Rows, Second, useLook, useRest, useTell, Words } from '../kit';
 import { useTRPC } from '../lib/trpc';
 import { useSession } from '../state/session';
 import { lineWords, movedOf, shownLines, sinceOpen, withoutOpened, type SinceLineView, type SinceView } from './lines';
@@ -31,9 +31,11 @@ export function MovedPanel({ space, view, onClose }: { space: 'plan' | 'run'; vi
   const openLine = useMutation(trpc.since.open.mutationOptions({ onSettled: refresh }));
   const markAll = useMutation(trpc.since.markAll.mutationOptions({ onSettled: refresh, onSuccess: () => (onClose(), tell(m.since.nothingNew)), meta: { saysWhy: true } }));
   const [all, setAll] = useState(false);
+  const rest = useRest();
   // A line opened here leaves at once, before the server answers.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const { shown, more } = shownLines(withoutOpened(view.lines, opened), all);
+  const lines = withoutOpened(view.lines, opened);
+  const { shown, more } = shownLines(lines, all);
   const newest = view.newest;
   const follow = (line: SinceLineView) => {
     setOpened((was) => new Set([...was, line.id]));
@@ -58,13 +60,13 @@ export function MovedPanel({ space, view, onClose }: { space: 'plan' | 'run'; vi
         <Rows label={m.since.title}>
           {shown.map((line) => {
             const { text, detail } = lineWords(locale, line);
-            return <Row key={line.id} name={<Words weight="500">{text}</Words>} note={detail} open={{ onPress: () => follow(line) }} />;
+            return <Row key={line.id} landing={`since:${line.id}`} name={<Words weight="500">{text}</Words>} note={detail} open={{ onPress: () => follow(line) }} />;
           })}
         </Rows>
       ) : (
         <Words tone="mute">{m.since.nothingNew}</Words>
       )}
-      {more ? <Act onPress={() => setAll(true)}>{m.since.showEarlier}</Act> : null}
+      {more ? <Act onPress={() => rest(`since:${lines[shown.length]!.id}`, () => setAll(true))}>{m.since.showEarlier}</Act> : null}
       {view.earlier > 0 ? (
         <Words as="note" tone="mute" style={{ marginTop: 12 }}>
           {earlierNotListedText(locale, view.earlier)}
