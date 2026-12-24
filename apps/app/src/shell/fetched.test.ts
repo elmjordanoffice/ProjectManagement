@@ -34,6 +34,7 @@ describe('the way to a page', () => {
     pages.stay();
     expect(pages.onTheWay()).toBeNull();
     // A press that leads nowhere else is over by itself.
+    pages.arrive('/plan');
     press('/plan');
     await vi.advanceTimersByTimeAsync(1000);
     expect(pages.onTheWay()).toBeNull();
@@ -98,6 +99,28 @@ describe('the way to a page', () => {
     end('/money').come();
     await vi.advanceTimersByTimeAsync(0);
     expect(gone.map(([page]) => page)).toEqual(['/run', '/report', '/run']);
+  });
+
+  it('is on its way until the page is there, however long a slow phone takes to draw it, and is over soon where it leads to the page that is open', async () => {
+    const { pages, end, press } = site();
+    void pages.fetch('/run');
+    end('/run').come();
+    await pages.fetch('/run');
+    pages.arrive('/today');
+    press('/run');
+    // Its code is there and the router was told, and still the page takes seconds: the tab of Run stays the one that is lit.
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(pages.onTheWay()).toBe('/run');
+    pages.arrive('/run');
+    expect(pages.onTheWay()).toBeNull();
+    press('/run');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(pages.onTheWay()).toBeNull();
+    // One that never comes is given up in the end.
+    press('/plan');
+    end('/plan').come();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(pages.onTheWay()).toBeNull();
   });
 
   it('lets a page through whose code could not be reached, and asks again the next time', async () => {

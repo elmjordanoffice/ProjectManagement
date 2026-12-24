@@ -1,8 +1,10 @@
 /** The code of the pages, fetched once each, and what is on its way. Kept free of the browser and of React, so it can be tested. */
 import { PartLost } from '../lib/part';
 
-/** A press that has left and arrives nowhere, as one on the page that is open already, is over by then. */
+/** A press on the page that is open already leads nowhere, and is over by then. */
 const OVER = 1000;
+/** One that leads somewhere else is over when that page is there. A slow phone can take seconds to draw it; one that has not come by then won't. */
+const GIVEN_UP = 15_000;
 
 interface One {
   is: 'coming' | 'there' | 'lost';
@@ -15,8 +17,10 @@ export class Fetched {
   private readonly tells = new Set<() => void>();
   /** The press that hasn't arrived yet. */
   private going: { page: string; waits: boolean; gone: boolean } | null = null;
-  /** The page the last press left for. It may still open while a newer press waits, also when it takes longer than `OVER`. */
+  /** The page the last press left for. It may still open while a newer press waits, however long that takes. */
   private led: string | null = null;
+  /** The page that is open. */
+  private open: string | null = null;
 
   constructor(private readonly code: (page: string) => Promise<unknown>) {}
 
@@ -80,7 +84,7 @@ export class Fetched {
       if (this.going !== mine) return;
       mine.gone = true;
       this.led = page;
-      setTimeout(() => this.going === mine && this.stay(), OVER);
+      setTimeout(() => this.going === mine && this.stay(), page === this.open ? OVER : GIVEN_UP);
       leave(this.there(page));
     };
     if (mine.waits) void this.fetch(page).then(now);
@@ -89,6 +93,7 @@ export class Fetched {
 
   /** A page is open. That ends the press on its way, unless it is only where the press before it led. */
   arrive(page: string | null): void {
+    this.open = page;
     if (page === null || page !== this.led) this.led = null;
     else if (this.going && !this.going.gone) return;
     this.stay();
