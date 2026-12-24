@@ -163,13 +163,15 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
   const changes = await trpc<{ log: { id: string; number: number }[] }>(page.request, 'changes.list', { projectId: QLR }, 'query');
   const cr2 = changes.log.find((r) => r.number === 2)!;
   await page.goto(`/plan/scope/changes/${cr2.id}`);
-  await page.getByRole('button', { name: 'Attach the signed copy' }).click();
-  const sheet = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Add the signed copy' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Add the signed copy' });
+  // Who can read it is asked here too, the project's parties among them.
+  for (const reader of ['Team members', 'The sponsor', 'Observers', /Qamar/]) await expect(sheet.getByRole('checkbox', { name: reader })).not.toBeChecked();
   const chooser = page.waitForEvent('filechooser');
-  await sheet.getByRole('button', { name: 'Choose a file' }).click();
+  await sheet.getByRole('button', { name: /^Choose the file/ }).click();
   await (await chooser).setFiles(`${FIXTURES}qlr-cr2-signed-scan.pdf`);
-  await sheet.getByRole('textbox', { name: 'Description' }).fill('CR-2, Add a results history screen, signed by both parties.');
-  await sheet.getByRole('button', { name: 'Attach it' }).click();
+  await sheet.getByRole('textbox', { name: 'In a few words, what is it?' }).fill('CR-2, Add a results history screen, signed by both parties.');
+  await sheet.getByRole('button', { name: 'Add it', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Open the signed copy' })).toBeVisible();
   await page.goto('/report/stages/archive');
   await expect(page.getByRole('heading', { level: 1, name: 'Everything is kept and ready to archive' })).toBeVisible();

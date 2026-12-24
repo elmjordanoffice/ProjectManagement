@@ -113,33 +113,11 @@ export const archiveAr: typeof archiveEn = {
   },
 
   add: {
-    action: 'إضافة ملف',
-    title: 'إضافة ملف إلى الأرشيف',
-    versionTitle: 'إضافة نسخة',
-    signedTitle: 'إرفاق النسخة الموقَّعة',
-    file: 'الملف',
-    fileHint: 'PDF أو Word أو Excel أو PowerPoint أو PNG أو JPEG أو HEIC، حتى 50 ميغابايت.',
-    choose: 'اختيار ملف',
     kind: 'ما هو',
-    titleField: 'العنوان',
     date: 'تاريخه، إن كان يحمل تاريخًا',
-    lifecycle: 'حالته',
     description: 'الوصف',
     descriptionHint: 'كلمات قليلة تقول ما هو. مطلوب للنسخة الممسوحة ضوئيًا وللصورة، لأنهما تُعثر عليهما به.',
-    tags: 'الوسوم',
-    tagsHint: 'حتى 10 وسوم، كل منها حتى 40 حرفًا.',
-    addTag: 'إضافة وسم',
-    removeTag: 'إزالة الوسم {tag}',
-    suggested: 'مقترحة',
-    sharing: 'من يقرؤه',
-    sharingHint: 'يقرأ المديرون كل ملف، ولا يقرؤه غيرهم إلى أن يُشارَك.',
     roles: { team: 'أعضاء الفريق', sponsor: 'الراعي', observer: 'المراقبون' },
-    save: 'إضافة',
-    saveVersion: 'إضافة النسخة',
-    saveSigned: 'إرفاق',
-    versionNote: 'تأخذ النسخة الجديدة نوع «{title}» وعنوانه ووسومه ومشاركته، وتصير النسخة السابقة مستبدَلة.',
-    signedNote: 'تُحفظ النسخة الموقَّعة بجانب النسخة المجمَّدة من المستند، ولا يتغير المستند المعتمد.',
-    added: 'أُضيف إلى الأرشيف.',
     errors: {
       description_needed: 'هذه نسخة ممسوحة ضوئيًا أو صورة، فلا يُعثر عليها إلا بوصفها. يلزم وصف.',
       duplicate: 'هذا الملف موجود في المشروع من قبل.',
@@ -171,7 +149,7 @@ export const archiveAr: typeof archiveEn = {
   },
 
   signedCopy: {
-    action: 'إرفاق النسخة الموقَّعة',
+    action: 'إضافة النسخة الموقَّعة',
     open: 'فتح النسخة الموقَّعة',
   },
 
