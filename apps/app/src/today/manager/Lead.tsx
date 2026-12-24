@@ -2,7 +2,8 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { Matter } from '@almodeer/domain';
 import { headlines } from '@almodeer/i18n';
-import { Go, LeadFoot, LeadLine, Loading, NotLoaded, Second, Tile, useLook, usePage, Words } from '../../kit';
+import type { TileSize } from '@almodeer/tokens';
+import { Done, Go, LeadFoot, LeadLine, Loading, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, usePage, Words } from '../../kit';
 import { Target } from '../../kit/Target';
 import { useTRPC } from '../../lib/trpc';
 import { useOutgoing } from '../../living/data';
@@ -11,7 +12,7 @@ import { PAGE_HREF } from '../../shell/navOrder';
 import { AsideTile } from '../AsideParts';
 import { isAside } from '../aside';
 import type { DateMet } from '../chain';
-import { useDayPage } from '../day';
+import { useDayPage, useSays } from '../day';
 import { spoken } from '../says';
 import { LateTile } from './Late';
 import type { Lead } from './leading';
@@ -21,13 +22,13 @@ import { factsByKind } from './ready';
 export function LeadTile({ lead, matter }: { lead: Lead; matter: Matter | undefined }) {
   if (matter?.kind === 'chain' || matter?.kind === 'late') return <LateTile matter={matter} lead />;
   if (matter && isAside(matter)) return <AsideTile matter={matter} lead />;
-  if (lead.kind === 'facts') return <FactsTile count={lead.count} />;
+  if (lead.kind === 'facts') return <FactsLead count={lead.count} />;
   if (lead.kind === 'met') return <MetTile met={lead.met} />;
   return <ContractTile />;
 }
 
 /** What was read in the contract, by kind, for whoever hasn't checked it yet. */
-function FactsTile({ count }: { count: number }) {
+function FactsLead({ count }: { count: number }) {
   const { layout } = useLook();
   const { go, say } = useDayPage();
   const contract = useReadableContract();
@@ -54,6 +55,32 @@ function FactsTile({ count }: { count: number }) {
       {/* On a phone the action would fall under the tab bar after them. */}
       {wide ? foot : kinds}
       {wide ? kinds : foot}
+    </Tile>
+  );
+}
+
+/** The same where something late comes first: a tile among the others. */
+export function FactsTile({ matter, size }: { matter: Extract<Matter, { kind: 'facts' }>; size?: TileSize }) {
+  const { acts, go, say, visit } = useDayPage();
+  const name = spoken(useSays()(matter));
+  const { did, busy, error } = visit.of(matter.key);
+  return (
+    <Tile name={name} size={size}>
+      <Words tone="mute">{say.facts.note}</Words>
+      <Kinds />
+      {error ? <NotSaved error={error} /> : null}
+      <TileActs>
+        {did ? (
+          <Done {...did} landing={matter.key} />
+        ) : (
+          <>
+            <Second {...go({ href: `${PAGE_HREF.documents}/review` })}>{say.facts.first}</Second>
+            <Third landing={matter.key} onPress={() => (busy ? undefined : void visit.act(matter.key, async () => ({ words: say.notNow.done, undo: await acts.putOff(matter.parts) })))}>
+              {say.notNow.act}
+            </Third>
+          </>
+        )}
+      </TileActs>
     </Tile>
   );
 }

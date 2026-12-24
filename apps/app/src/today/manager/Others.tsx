@@ -29,6 +29,7 @@ function useCard(): (matter: Matter) => Stacked {
       return { id: matter.key, words: question, note: heading, answers: [to(say.matter.openDecision, `/run/decisions/${decisionId}`), ...later] };
     }
     if (matter.kind === 'replan') return { id: matter.key, words: heading, answers: [{ id: 'open', words: say.seeAll(matter.replan.plannedBeforeToday), press: () => open('moves') }, ...later] };
+    if (matter.kind === 'facts') return { id: matter.key, words: heading, answers: [to(say.facts.first, `${PAGE_HREF.documents}/review`), ...later] };
     if (!isAside(matter)) return { id: matter.key, words: heading, answers: [to(say.openTasks('tasks' in matter ? matter.tasks.length : 1), `${PAGE_HREF.commitments}?view=list&filter=risk`), ...later] };
     const { record, words, note, acts: does, remind } = asideOf(matter, { locale, m, say, today });
     const about = record ?? words;

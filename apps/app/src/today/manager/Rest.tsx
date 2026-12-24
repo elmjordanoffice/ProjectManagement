@@ -9,6 +9,7 @@ import { faceOf, sideOf } from '../faces';
 import type { Lead } from './leading';
 import { useDayPage } from '../day';
 import { FootWays, useSinceWay, useStandupWay } from '../Parts';
+import { useMarks, useTalkRows } from '../Talk';
 import { canStart, underWay } from './ready';
 import { cardOf, comingRow, laterThing } from './rows';
 
@@ -52,10 +53,12 @@ export function ComingPanel() {
   );
 }
 
-function useSpare() {
+/** What can wait: from the conversation first, since somebody asks there, then the undated work of the plan. */
+export function useSpare() {
   const { m } = useLook();
   const { day, say } = useDayPage();
-  return (day.list!.later ?? []).map((row) => laterThing(row, { m, say }));
+  const said = useTalkRows(useMarks());
+  return [...said, ...(day.list!.later ?? []).map((row) => laterThing(row, { m, say }))];
 }
 
 /** Work with no date: how many of each kind, and the way in. */
@@ -125,10 +128,11 @@ export function GoesOnTile({ lead, size }: { lead: Lead | null; size: TileSize }
   );
 }
 
-/** What is for the manager alone opens apart, for a screen that is shared; what changed and the next meeting stand beside it. */
+/** What is for the project manager alone, or for whoever still holds a review, opens apart, for a screen that is shared; what changed and the next meeting stand beside it. */
 export function Foot() {
-  const { open, say } = useDayPage();
-  return <FootWays ways={[{ words: say.tiles.private, onPress: () => open('private') }, useSinceWay(), { words: say.foot.meeting, onPress: () => open('meeting') }, useStandupWay()]} />;
+  const { open, pm, say } = useDayPage();
+  const holds = !!usePrivateReviews().data?.length;
+  return <FootWays ways={[pm || holds ? { words: say.tiles.private, onPress: () => open('private') } : null, useSinceWay(), { words: say.foot.meeting, onPress: () => open('meeting') }, useStandupWay()]} />;
 }
 
 /** The prompts about people, and the private reviews with how many of them the reader hasn't opened yet. */

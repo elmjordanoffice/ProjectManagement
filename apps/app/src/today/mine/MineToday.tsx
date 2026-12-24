@@ -14,6 +14,7 @@ import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Part
 import { useRetrospective } from '../Retrospective';
 import { spoken } from '../says';
 import { Stands, useStands } from '../Stands';
+import { AnnouncedTile, TalkTile, useMarks, useTalkRows } from '../Talk';
 import { AskTile, askerOf, useMineWords } from './Ask';
 import { PastTile, WordTile } from './Lead';
 import { askedAbout, dateOf, isMine, mineLead, ownMatter, shownNext, waitedFor, type MineLead } from './mine';
@@ -78,7 +79,10 @@ function TheDay() {
   // On a phone the dark tile has the way to the question, so its first action stands above the tab bar.
   const asking = asks.length > 0 && !(phone && dark);
   const taken = Number(dark) + Number(asking);
-  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), taken + Number(retrospective !== null));
+  const marks = useMarks();
+  const announced = marks?.announcements ?? [];
+  const said = useTalkRows(marks);
+  const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), taken + Number(retrospective !== null) + Number(announced.length > 0));
   const first = taken + own.length + Number(stacked.length > 0);
   // What the page asks about has its day said already.
   const next = !dark && 'next' in lead ? lead.next : null;
@@ -89,6 +93,7 @@ function TheDay() {
   const foot = [useSinceWay(), useStandupWay(), ...useOutWays()];
   return (
     <TilePage head={<PageHead on={today} title={useTitle(lead)} line={phone ? date : words.under(words.greet(new Date().getHours(), me), date)} onAsk={ask} />}>
+      {announced.length ? <AnnouncedTile of={announced} /> : null}
       {lead.kind === 'past' ? <PastTile late={lead.late} asks={asks} /> : null}
       {lead.kind === 'word' ? <WordTile about={lead.about} asked={lead.asked} asks={asks} /> : null}
       {leading && isAside(leading) ? <AsideTile matter={leading} lead /> : null}
@@ -98,6 +103,7 @@ function TheDay() {
       <Stands of={stands} name={say.parts.stands} beside={next ? { of: next, on: dateOf(work, next), name: say.parts.nextDate } : null} first={first === 0} />
       {comes ? <NextForYou but={asks} size={waits ? 'lead' : 'full'} /> : null}
       {waits ? <WaitsFor size={comes ? 'beside' : 'full'} /> : null}
+      {said.length ? <TalkTile of={said} /> : null}
       {retrospective}
       <FootWays ways={foot} />
     </TilePage>

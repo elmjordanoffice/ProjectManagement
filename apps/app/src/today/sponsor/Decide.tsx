@@ -25,8 +25,7 @@ interface Decisions extends InTurn<DecideMatter> {
 
 /** The decisions of the page, one asked about at a time. */
 export function useDecisions(of: readonly DecideMatter[]): Decisions | null {
-  const { visit } = useDayPage();
-  const [picked, pick] = useState<string | null>(null);
+  const { pick, picked, visit } = useDayPage();
   const turn = inTurn(of, (key) => visit.of(key).did !== null, picked);
   return turn && { ...turn, pick };
 }

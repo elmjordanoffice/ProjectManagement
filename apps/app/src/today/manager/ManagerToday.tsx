@@ -10,12 +10,11 @@ import { useReadableContract } from '../../screens/hooks';
 import { useAsk } from '../../shell/useAsk';
 import { TodaySources } from '../TodaySources';
 import { AsideTile } from '../AsideParts';
-import { isAside } from '../aside';
 import { dateJustMet } from '../chain';
 import { useDay } from '../dayData';
 import { DayProvider, useDayPage, type Over } from '../day';
 import { LateTile } from './Late';
-import { LeadTile } from './Lead';
+import { FactsTile, LeadTile } from './Lead';
 import { firstGroup, quietRoom } from './layout';
 import { leadOf, leads, type Lead } from './leading';
 import { LookBackTile } from './LookBack';
@@ -26,8 +25,9 @@ import { QuestionsTile } from './Questions';
 import { nextInContract } from './ready';
 import { ReplanTile } from './Replan';
 import { useRetrospective } from '../Retrospective';
-import { ComingTile, Foot, GoesOnTile, SpareTile, useGoesOn } from './Rest';
+import { ComingTile, Foot, GoesOnTile, SpareTile, useGoesOn, useSpare } from './Rest';
 import { Stands, useStands } from '../Stands';
+import { AnnouncedTile, useMarks } from '../Talk';
 
 /**
  * Today for the people who run a project (docs/design-system.md section 15): what needs them, the one thing that matters
@@ -72,18 +72,21 @@ function TheDay() {
   const leading = visit.shown.find((matter) => leads(lead, matter));
   const questions = visit.shown.find((matter) => matter.kind === 'questions');
   const taken = Number(lead !== null) + Number(questions !== undefined);
-  const { own, stacked } = firstGroup(visit.shown.filter((matter) => matter !== leading && matter !== questions), taken + Number(retrospective !== null));
+  const announced = useMarks()?.announcements ?? [];
+  const besides = Number(retrospective !== null) + Number(announced.length > 0);
+  const { own, stacked } = firstGroup(visit.shown.filter((matter) => matter !== leading && matter !== questions), taken + besides);
   const first = taken + own.length + Number(stacked.length > 0);
   // A project's first days have nothing that comes or waits yet, and say nothing of it.
   const begun = lead?.kind !== 'facts' && lead?.kind !== 'contract';
-  const { comingUp, later } = day.list!;
+  const { comingUp } = day.list!;
+  const waiting = useSpare().length > 0;
   const coming = begun || !!comingUp?.length;
   // A day with nothing late has the time for what is next, where the page has the room. What goes on has the place of an empty list.
   const calm = begun && (!lead || lead.kind === 'met');
-  const instead = calm && goesOn && !later?.length;
-  const spare = !instead && (begun || !!later?.length);
+  const instead = calm && goesOn && !waiting;
+  const spare = !instead && (begun || waiting);
   const next = calm && day.work.data ? nextInContract(day.work.data.commitments, today) : null;
-  const room = quietRoom(first + stands.length + Number(coming) + 1 + Number(retrospective !== null), { date: next !== null, goesOn: calm && goesOn && !instead });
+  const room = quietRoom(first + stands.length + Number(coming) + 1 + besides, { date: next !== null, goesOn: calm && goesOn && !instead });
   const date = say.day(today);
   const greeting = say.greet(new Date().getHours(), me);
   const n = visit.open.length;
@@ -101,6 +104,7 @@ function TheDay() {
           )
         }
       >
+        {announced.length ? <AnnouncedTile of={announced} /> : null}
         {lead ? <LeadTile lead={lead} matter={leading} /> : null}
         {questions?.kind === 'questions' ? <QuestionsTile matter={questions} first={!lead} /> : null}
         {own.map((matter, i) => (
@@ -121,8 +125,24 @@ function TheDay() {
 
 /** A matter in a tile of its own, by the form its kind has. */
 function OwnTile({ matter, size }: { matter: Matter; size: TileSize | undefined }) {
-  if (matter.kind === 'chain' || matter.kind === 'late') return <LateTile matter={matter} lead={false} size={size} />;
-  if (matter.kind === 'replan') return <ReplanTile matter={matter} size={size} />;
-  if (matter.kind === 'look_back') return <LookBackTile matter={matter} size={size} />;
-  return isAside(matter) ? <AsideTile matter={matter} size={size} /> : null;
+  switch (matter.kind) {
+    case 'chain':
+    case 'late':
+      return <LateTile matter={matter} lead={false} size={size} />;
+    case 'replan':
+      return <ReplanTile matter={matter} size={size} />;
+    case 'facts':
+      return <FactsTile matter={matter} size={size} />;
+    case 'look_back':
+      return <LookBackTile matter={matter} size={size} />;
+    // The questions for a call have their tile beside the lead, and the rest is never a manager's.
+    case 'questions':
+    case 'own':
+    case 'asked':
+    case 'decide':
+    case 'answer':
+      return null;
+    default:
+      return <AsideTile matter={matter} size={size} />;
+  }
 }

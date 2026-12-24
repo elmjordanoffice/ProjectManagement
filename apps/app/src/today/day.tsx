@@ -43,6 +43,9 @@ export interface DayPage {
   /** The unfinished work and where it would go. Once it was moved there is nothing left to show, so what the move showed is kept. */
   moves: { of: MovePreview; drawn: Moves } | null;
   keepMoves: (moved: MovePreview | null) => void;
+  /** Of the questions asked one at a time, the one the reader chose. */
+  picked: string | null;
+  pick: (key: string) => void;
   openTask: (taskId: string) => Press;
   go: (opens: Opens) => Press;
   over: Over | null;
@@ -78,6 +81,7 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
     router.setParams({ people: undefined, accept: undefined, brief: undefined, moves: undefined });
   }, [asked, router]);
   const [moved, keepMoves] = useState<MovePreview | null>(null);
+  const [picked, pick] = useState<string | null>(null);
   const say = useMemo(() => dayWords(locale, today), [locale, today]);
   const openTask = (taskId: string): Press => ({ onPress: () => sheet.open(taskId, elsewhere ? project.id : undefined) });
   const goTo = (href: string): Press => {
@@ -126,6 +130,8 @@ export function DayProvider({ day, asked, elsewhere = null, shared = false, chil
     from,
     moves: preview && from ? { of: preview, drawn: movesOf(preview, from) } : null,
     keepMoves,
+    picked,
+    pick,
     openTask,
     go: (opens) => ('task' in opens ? openTask(opens.task) : goTo(opens.href)),
     over,
