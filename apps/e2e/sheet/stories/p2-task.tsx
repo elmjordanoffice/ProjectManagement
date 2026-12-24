@@ -188,6 +188,7 @@ const stories: Stories = {
   deliveredRead: task(ACCEPTED, { by: own, over: { ...given, 'plan.get': { ...given['plan.get'], canEdit: false, myRole: 'team', myPersonId: YOUSEF.id } } }),
   deliveredBefore: task(idOf('Client review of the design'), { over: given }),
   ended: task(ACCEPTED, { over: { ...waiting('2027-02-22', 0), 'acceptance.forTask': delivery({ reviewState: 'ended', reviewDue: '2027-03-08', deliveredOn: '2027-02-22', actions: { ...NONE_YET, countAsAccepted: true, record: true, remove: true } }) } }),
+  endedUnasked: task(ACCEPTED, { over: { ...waiting('2027-02-22', 0), 'acceptance.forTask': delivery({ reviewState: 'ended', reviewDue: '2027-03-08', deliveredOn: '2027-02-22', actions: { ...NONE_YET, share: true, countAsAccepted: true, record: true, remove: true } }) } }),
   defects: task(ACCEPTED, { over: { 'acceptance.forTask': delivery({ status: 'defects', defectsOn: '2027-03-09', defectsNote: 'Section 5 names no owner for the interface.', deliveredOn: '2027-03-01', actions: { ...NONE_YET, deliverAgain: true } }), 'commitments.list': clear } }),
   accepted: task(ACCEPTED, {
     over: {
