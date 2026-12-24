@@ -1,4 +1,4 @@
-import { MutationCache, QueryClient, onlineManager, type Query } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, onlineManager, type Query } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { PersistedClient, Persister } from '@tanstack/react-query-persist-client';
 import { useSyncExternalStore } from 'react';
@@ -9,7 +9,7 @@ import { forgetAllButWaiting, forgetKept, forgetOthers, isKeptFor } from './kept
 import { kv } from './kv';
 import { cacheOwner, setCacheOwner, watchOwner } from './owner';
 import { faultOf } from './readErrorText';
-import { rereadAfterConflict, rereadMatters } from './reread';
+import { rereadAfterConflict, rereadMatters, staysRead } from './reread';
 import { tab } from './tab';
 import { httpStatus, setRequestOrg } from './trpc';
 
@@ -31,6 +31,7 @@ export const asksForFile = { saysWhy: true } as const;
 const SETTLES_MS = 5_000;
 
 export const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: staysRead }),
   mutationCache: new MutationCache({
     onError: (error, _variables, _context, mutation) => {
       if (faultOf(error) === 'unreachable' && !mutation.meta?.saysWhy) unanswered.forEach((tell) => tell(error));

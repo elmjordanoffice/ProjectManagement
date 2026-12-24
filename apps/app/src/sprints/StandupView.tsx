@@ -76,8 +76,12 @@ export function StandupView({ page, sprintId }: { page: Work; /** Null in flow, 
           </Words>
         ) : null}
       </View>
-      {mine.data ? <Mine page={page} view={mine.data} /> : null}
-      {others.length ? (
+      {mine.isError ? <NotLoaded error={mine.error} onRetry={() => void mine.refetch()} /> : mine.data ? <Mine page={page} view={mine.data} /> : null}
+      {records && team.isError ? (
+        <Part title={w.standup.others}>
+          <NotLoaded error={team.error} onRetry={() => void team.refetch()} />
+        </Part>
+      ) : others.length ? (
         <Part title={w.standup.others} note={w.standup.othersNote}>
           {others.flatMap((person) => {
             const items = person.items.filter((i) => !i.done);
