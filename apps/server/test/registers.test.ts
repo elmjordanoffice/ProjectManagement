@@ -200,6 +200,27 @@ describe('adding, confirming, correcting and setting aside', () => {
     );
   });
 
+  it('one thing of an entry changes by itself, by a manager, and what somebody else changed since is never written over', async () => {
+    const read = async () => (await api('layla').registers.entries.query({ projectId: P, view: 'raid' })).entries;
+    const before = (await read()).find((e) => e.kind === 'risk' && e.owner)!;
+    const at = { entryId: before.id, version: before.version };
+    for (const who of ['yousef', 'omar', ...NO_READERS] as const) {
+      await expect(api(who).registers.change.mutate({ ...at, entry: { title: 'Theirs' } }), who).rejects.toSatisfy(refused);
+    }
+    const { version } = await api('hana').registers.change.mutate({ ...at, fields: { response: 'Ask the host for a date this week.' } });
+    const owned = await api('layla').registers.change.mutate({ entryId: before.id, version, entry: { ownerPersonId: PEOPLE.hana } });
+    const after = (await read()).find((e) => e.id === before.id)!;
+    expect(after).toMatchObject({ title: before.title, reviewOn: before.reviewOn, status: before.status, sharing: before.sharing, version: owned.version });
+    expect(after.fields).toEqual({ ...before.fields, response: 'Ask the host for a date this week.' });
+    expect(after.owner?.id).toBe(PEOPLE.hana);
+    // The first version is behind by now, a field of another kind is no field of a risk, and to change nothing is no change.
+    await expect(api('layla').registers.change.mutate({ ...at, entry: { title: 'Late' } })).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    for (const wrong of [{ fields: { neededBy: '2027-04-01' } }, { fields: { response: 4 } }, { entry: { title: ' ' } }, {}]) {
+      await expect(api('layla').registers.change.mutate({ entryId: before.id, version: owned.version, ...wrong })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    }
+    expect((await read()).find((e) => e.id === before.id)).toEqual(after);
+  });
+
   it('who can see the entries someone chose changes for all of them at once, by a manager, and nothing else about them does', async () => {
     const read = async () => (await api('layla').registers.entries.query({ projectId: P, view: 'risks' })).entries;
     const before = (await read()).slice(0, 2);

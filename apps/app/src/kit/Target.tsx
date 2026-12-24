@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { createContext, useContext, useEffect, useImperativeHandle, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type PressableStateCallbackType, type StyleProp, type View, type ViewStyle } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { corner, movement } from '@almodeer/tokens';
@@ -35,6 +35,9 @@ export interface TargetProps extends Omit<PressableProps, 'style' | 'children' |
   ref?: Ref<TargetNode>;
 }
 
+/** In a table's row whatever is pressed is reached with the arrow keys, and only the row itself with Tab. */
+export const ByArrows = createContext(false);
+
 type Click = GestureResponderEvent & { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; button?: number };
 
 /** A click meant for the browser itself: a new tab, a new window, a download. */
@@ -48,6 +51,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
   const { c, focusRing, keyboard, still } = useLook();
   const router = useRouter();
   const link = to.href !== undefined;
+  const byArrows = useContext(ByArrows);
   const node = useRef<TargetNode>(null);
   useImperativeHandle(ref, () => node.current as TargetNode);
   // On the web a Pressable says only its own `disabled`, and a disabled button can't be reached by the keyboard. So the
@@ -90,6 +94,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
       ref={node}
       role={role ?? (link ? 'link' : 'button')}
       aria-disabled={off || undefined}
+      tabIndex={byArrows ? -1 : undefined}
       {...(link ? ({ href: to.href } as object) : null)}
       {...both(near, rest)}
       {...((isWeb ? { onKeyDown: bySpace } : {}) as object)}

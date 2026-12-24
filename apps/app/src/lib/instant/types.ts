@@ -7,6 +7,7 @@ import type { useTRPC, useTRPCClient } from '../trpc';
 /** The answers a person's own changes are drawn over, by the path they are asked at. Another page's answer joins with one line here. */
 export interface Drawn {
   'plan.get': DrawnPlan;
+  'registers.entries': AppRouterOutputs['registers']['entries'];
 }
 
 type Plan = AppRouterOutputs['plan']['get'];

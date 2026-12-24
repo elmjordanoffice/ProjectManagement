@@ -7,6 +7,7 @@ import { useLook, Words, type Column } from '../../kit';
 import { linksOf } from '../compute';
 import type { Entry } from '../data';
 import { personWord, ratingWord, sourcesText, statusWord } from '../words';
+import { useCellChanges } from './cells';
 import { ByDeputy } from './Part';
 import { stateOrder } from './table';
 import type { LogPage } from './useLog';
@@ -90,6 +91,9 @@ export function useLogColumns({ page, w, says, shown }: { page: LogPage; w: Risk
   const { scale, layout } = useLook();
   const tablet = layout === 'tablet';
   const phone = layout === 'phone';
+  const { parties } = page;
+  const { today } = page.log;
+  const changes = useCellChanges(page, w);
   return useMemo(() => {
     const words = (said: string) =>
       said ? (
@@ -105,7 +109,7 @@ export function useLogColumns({ page, w, says, shown }: { page: LogPage; w: Risk
         const who = says.whoOf(e);
         return (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} {...(who ? null : { role: 'img' as const, 'aria-label': says.text.owner(e) })}>
-            <Face size="small" {...(who ? personOf(page, who) : { side: 'none' as const })} />
+            <Face size="small" {...(who ? personOf({ parties }, who) : { side: 'none' as const })} />
             {who && !tablet ? (
               <Words as="note" style={{ flexShrink: 1 }}>
                 {w.person(says.text.owner(e))}
@@ -120,6 +124,7 @@ export function useLogColumns({ page, w, says, shown }: { page: LogPage; w: Risk
       title: w.log.col.entry,
       width: 'rest',
       sort: (e) => e.number ?? 0,
+      ...(changes.entry ? { change: changes.entry } : null),
       // A phone's row takes the name itself, and says its number under it.
       cell: phone ? (e) => e.title : (e) => (
         <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -145,12 +150,13 @@ export function useLogColumns({ page, w, says, shown }: { page: LogPage; w: Risk
           title: w.log.col[id],
           width: id === 'owner' && tablet ? 76 : WIDTH[id],
           end: DATES.includes(id),
-          sort: id === 'state' ? (e) => stateOrder(e, page.log.today) : (at ?? ((e) => says.text[id](e) || null)),
+          sort: id === 'state' ? (e) => stateOrder(e, today) : (at ?? ((e) => says.text[id](e) || null)),
+          ...(changes[id] ? { change: changes[id] } : null),
           cell: cell[id] ?? (DATES.includes(id) ? says.text[id] : (e) => words(says.text[id](e))),
         };
       }),
     ];
-  }, [page, w, says, shown, scale, tablet, phone]);
+  }, [parties, today, changes, w, says, shown, scale, tablet, phone]);
 }
 
 /** An entry's state: its stone, the word, and under them what it lacks, how it is rated or how late it is. */

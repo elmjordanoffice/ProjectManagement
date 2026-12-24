@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { Icon } from '../../ui/Icon';
@@ -6,15 +6,20 @@ import { ArrowDownIcon, ArrowUpIcon, CaretDownIcon, CaretRightIcon, CheckIcon } 
 import { domProps, isWeb, rowMark, web } from '../../ui/web';
 import { usePageWidth } from '../Brief';
 import { useLook } from '../look';
-import { Target, type TargetNode } from '../Target';
-import { Words } from '../Words';
+import { ByArrows, Target, type TargetNode } from '../Target';
+import { HEARD, Words } from '../Words';
 import { useFootRoom } from '../Workbench';
-import { formatNumber } from '@almodeer/i18n';
+import { formatNumber, partsWords } from '@almodeer/i18n';
+import { ChangeCell, Typed, type Leaving } from './Cells';
 import type { Column, FullTableProps, TableGroup } from './contract';
 import { columnWidths, EDGE, movedOn } from './columns';
 import { useFold } from './Fold';
 import { Row, Rows } from './Rows';
 import { nextSort, sorted, type Sort } from './sort';
+import { useStays } from './stays';
+import type { At } from './tableKeys';
+import { useTell } from './tell';
+import { useTableKeys } from './useTableKeys';
 
 /** Between one column's words and the next's. */
 const PAD = 12;
@@ -24,6 +29,8 @@ const MARK = 8;
 const TICK = 32;
 /** A group's head. */
 const GROUP = 48;
+/** How much of a row the name takes at most where something spans the rest. */
+const SPANS = 0.45;
 
 /**
  * One row a record, a line between two rows and none down them. Its heading stays at the top. Where the columns need
@@ -100,16 +107,54 @@ function GroupHead<R>({ group: { name, rows, fold }, level }: { group: TableGrou
   );
 }
 
-function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups, ticks, span, foot: under }: FullTableProps<R>) {
+function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups, ticks, span, foot: under, hold }: FullTableProps<R>) {
   const { c, dir, layout, locale, rtl, scale } = useLook();
   const foot = useFootRoom();
   const [room, setRoom] = useState<number | null>(null);
-  const [sort, setSort] = useState<Sort | null>(null);
+  // Come back to from a row's own page, it is in the order it was left in, with the same rows in sight.
+  const own = useStays();
+  const place = `table:${label}`;
+  const [sort, setSort] = useState(() => (own.get(place) as Left | undefined)?.sort ?? null);
+  const left = useRef<Left>({ x: 0, y: 0, ...(own.get(place) as Left | undefined), sort });
+  const leaves = (now: Partial<Left>) => void own.set(place, Object.assign(left.current, now));
+  const roller = useRef<ComponentRef<typeof ScrollView>>(null);
+  useLayoutEffect(() => {
+    const node = isWeb ? (roller.current?.getScrollableNode() as unknown as HTMLElement | undefined) : undefined;
+    if (node) [node.scrollLeft, node.scrollTop] = [left.current.x, left.current.y];
+  }, []);
   const by = columns.find((column) => column.id === sort?.id)?.sort;
   const { shown, heads } = useMemo(() => {
     const inOrder = (all: readonly R[]) => (sort && by ? sorted(all, by, sort.down, locale) : all);
     return groups ? { shown: [], heads: groups.map((group) => ({ group, rows: group.fold?.open === false ? [] : inOrder(group.rows) })) } : { shown: inOrder(rows), heads: null };
   }, [rows, groups, sort, by, locale]);
+  const inTurn = useMemo(() => (heads ? heads.flatMap(({ rows: all }) => all) : shown), [heads, shown]);
+  const ids = useMemo(() => inTurn.map(idOf), [inTurn, idOf]);
+  const recordOf = useMemo(() => new Map(ids.map((id, i) => [id, inTurn[i]!])), [ids, inTurn]);
+  const w = partsWords(locale).table;
+  const tell = useTell();
+  const area = useRef<ComponentRef<typeof View>>(null);
+  const changes = (id: string, column: Column<R>) => (span?.(recordOf.get(id)!) ? null : (column.change?.(recordOf.get(id)!) ?? null));
+  const keys = useTableKeys(area, {
+    rows: ids,
+    cells: (id) => columns.filter((column, i) => i > 0 && changes(id, column)).map((column) => column.id),
+    names: (id) => !!changes(id, columns[0]!),
+    chosen: ticks?.chosen ?? null,
+    onChoose: (all) => {
+      // What spans a row isn't a record yet, so it has no tick.
+      const next = new Set([...all].filter((id) => !span || !recordOf.has(id) || !span(recordOf.get(id)!)));
+      ticks!.onChoose(next);
+      tell(w.chosen(ids.filter((id) => next.has(id)).length));
+    },
+    onLetter: ({ row, cell }, letter) => {
+      const change = changes(row, columns.find((column) => column.id === cell)!);
+      const way = change?.as === 'one' ? change.ways.find((x) => x.key === letter) : undefined;
+      if (!way || change?.as !== 'one') return false;
+      if (!way.on) change.onGive(way.id);
+      return true;
+    },
+  });
+  useImperativeHandle(hold, () => ({ back: keys.back }));
+  const about = useId();
   const { page } = usePageWidth();
   const touch = layout !== 'desktop';
   const wide = room ?? page.width;
@@ -138,6 +183,10 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
   });
   const beyond = useAnimatedStyle(() => ({ opacity: moved.get() < far - 1 ? 1 : 0 }));
 
+  const order = (next: Sort | null) => {
+    setSort(next);
+    leaves({ sort: next });
+  };
   const head = (
     <View role="row" style={{ flexDirection: 'row', minHeight: touch ? 44 : 40, backgroundColor: c.paper }}>
       {columns.map((column, i) => {
@@ -150,7 +199,7 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
         return (
           <Cell key={column.id} first={i === 0} role="columnheader" slide={slide} lit={false} line={c.planned} {...domProps({ 'aria-sort': on ? (sort!.down ? 'descending' : 'ascending') : column.sort ? 'none' : undefined })} style={cells[i]!}>
             {column.sort ? (
-              <Target to={{ onPress: () => setSort(nextSort(sort, column.id)) }} ring="inside" style={{ flex: 1, flexDirection: column.end ? 'row-reverse' : 'row', alignItems: 'center', gap: 5, minWidth: touch ? 44 : 24 }}>
+              <Target to={{ onPress: () => order(nextSort(sort, column.id)) }} ring="inside" style={{ flex: 1, flexDirection: column.end ? 'row-reverse' : 'row', alignItems: 'center', gap: 5, minWidth: touch ? 44 : 24 }}>
                 {({ hovered }) => (
                   <>
                     {title(hovered)}
@@ -169,7 +218,8 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
   );
   const drawn = (row: R) => {
     const id = idOf(row);
-    return <TableRow key={id} id={id} row={row} columns={columns} styles={cells} touch={touch} slide={slide} on={id === chosen} onOpen={onOpen} ticked={ticks?.chosen.has(id)} onTick={ticks?.onChoose} tickLabel={ticks?.label} span={span} room={wide} />;
+    const its = (at: At | null) => (at?.row === id ? at : null);
+    return <TableRow key={id} id={id} row={row} columns={columns} styles={cells} touch={touch} slide={slide} on={id === chosen} onOpen={onOpen} ticked={ticks?.chosen.has(id)} onTick={ticks ? keys.pick : undefined} tickLabel={ticks?.label} span={span} room={wide} at={its(keys.at)} stop={its(keys.stop)} open={its(keys.open)} onCell={keys.press} onLeave={keys.leave} />;
   };
   /** A group's head is as wide as the window, however wide its rows are, and stays in it while they slide. */
   const headOf = (group: TableGroup<R>) => (
@@ -190,9 +240,15 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
     </View>
   ) : null;
   const count = (heads ? heads.reduce((sum, { rows: all }) => sum + all.length + 1, 0) : rows.length) + (under ? 1 : 0);
-  const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1 }) };
+  const worked = !!onOpen;
+  const table = { role: 'table' as const, 'aria-label': label, ...domProps({ 'aria-rowcount': count + 1, 'aria-describedby': worked ? about : undefined }) };
   return (
-    <View onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>
+    <View ref={area} onLayout={(e) => setRoom(e.nativeEvent.layout.width)} style={{ flex: 1, minHeight: 0, direction: dir }}>
+      {isWeb && worked ? (
+        <Words id={about} aria-hidden style={HEARD}>
+          {w.keys({ changes: columns.some((column) => column.change), chooses: ticked })}
+        </Words>
+      ) : null}
       {isWeb ? (
         // Every row stands in the page, so a browser finds a word in any of them.
         <ScrollView
@@ -200,7 +256,11 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
           style={[{ flex: 1, marginStart: -MARK }, web({ overflowX: 'auto', scrollPaddingInlineStart: slides ? `${cells[0]!.width as number}px` : undefined })]}
           contentContainerStyle={{ width: slides ? least : '100%', paddingBottom: foot }}
           stickyHeaderIndices={[0]}
-          onScroll={(e) => moved.set(Math.abs(e.nativeEvent.contentOffset.x))}
+          ref={roller}
+          onScroll={({ nativeEvent: { contentOffset: { x, y } } }) => {
+            moved.set(Math.abs(x));
+            leaves({ x, y });
+          }}
           scrollEventThrottle={16}
         >
           {head}
@@ -223,6 +283,16 @@ function AsTable<R>({ label, columns, rows, idOf, onOpen, chosen = null, groups,
     </View>
   );
 }
+
+/** How the table was left: its order, and how far its rows had gone. */
+interface Left {
+  sort: Sort | null;
+  x: number;
+  y: number;
+}
+
+/** The row on its element, for the keyboard (`useTableKeys`). */
+const lineMark = (id: string): object => (isWeb ? { dataSet: { line: id } } : {});
 
 /** What the apps' list holds, one under the other. */
 type Listed<R> = { group: TableGroup<R> } | { row: R };
@@ -321,10 +391,16 @@ interface TableRowProps<R> {
   tickLabel: ((row: R) => string) | undefined;
   span: ((row: R) => ReactNode) | undefined;
   room: number;
+  /** Where in this row the keyboard is, where Tab comes to, and which of its cells is being changed; null where that is another row. */
+  at: At | null;
+  stop: At | null;
+  open: At | null;
+  onCell: (row: string, column: string) => void;
+  onLeave: (from: At, how: Leaving) => void;
 }
 
 /** A row is pressed anywhere, and the one that is open has a line of ink at its start. Its name is the button that says so to the keyboard and a screen reader. */
-function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked, onTick, tickLabel, span, room }: TableRowProps<R>) {
+function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked, onTick, tickLabel, span, room, at, stop, open: changing, onCell, onLeave }: TableRowProps<R>) {
   const { c } = useLook();
   const name = useRef<TargetNode>(null);
   const plain = useRowGround(false);
@@ -347,39 +423,61 @@ function OneRow<R>({ id, row, columns, styles, touch, slide, on, onOpen, ticked,
       }
     : undefined;
   const across = span?.(row);
+  // Beside a name, what spans the row keeps its room, also where no other column stands to leave it any.
+  const named = across && !slide ? Math.min(styles[0]!.width as number, room * SPANS) : (styles[0]!.width as number);
+  const rename = across ? null : (columns[0]!.change?.(row) ?? null);
+  const called = columns[0]!.cell(row);
+  const its = rename?.said ?? (typeof called === 'string' ? called : '');
+  /** A column's cell after the first: something to change where somebody here may, and what it holds. */
+  const rest = (column: Column<R>) => {
+    const change = column.change?.(row) ?? null;
+    const held = holds(column, false);
+    if (!change) return held;
+    const mine = (at: At | null) => at?.cell === column.id;
+    return (
+      <ChangeCell row={id} column={column.id} title={column.title} name={its} change={change} here={mine(at)} stop={mine(stop)} open={mine(changing)} end={!!column.end} onPress={onCell} onLeave={(how) => onLeave({ row: id, cell: column.id }, how)}>
+        {held}
+      </ChangeCell>
+    );
+  };
   const isLit = (s: object) => on || !!ticked || (!!press && !!(s as { hovered?: boolean }).hovered);
   return (
     <Pressable
       role="row"
       accessible={false}
       tabIndex={-1}
+      {...lineMark(id)}
       onPress={press}
       disabled={!press}
       {...domProps({ 'aria-current': on ? 'true' : undefined, 'aria-disabled': undefined })}
       style={(s) => [{ flexDirection: 'row', minHeight: touch ? 52 : 44 }, isLit(s) ? lit : plain, web({ outlineStyle: 'none', cursor: press ? 'pointer' : 'auto' })]}
     >
       {(s) => (
-        <>
+        <ByArrows.Provider value={isWeb && !!open}>
           {columns.slice(0, across ? 1 : undefined).map((column, i) => (
-            <Cell key={column.id} first={i === 0} role={i ? 'cell' : 'rowheader'} slide={slide} lit={isLit(s)} line={c.hair} style={{ ...styles[i]!, paddingVertical: 6 }}>
+            <Cell key={column.id} first={i === 0} role={i ? 'cell' : 'rowheader'} slide={slide} lit={isLit(s)} line={c.hair} style={{ ...styles[i]!, ...(i ? null : { width: named }), paddingVertical: 6 }}>
               {i === 0 && on ? <View aria-hidden style={{ position: 'absolute', top: 0, bottom: 0, start: 0, width: 2, backgroundColor: c.ink }} /> : null}
               {i === 0 && onTick && !across ? <TickBox on={!!ticked} label={tickLabel!(row)} onPress={() => onTick(id)} /> : null}
-              {i === 0 && open ? (
-                <Target ref={name} to={{ onPress: open }} {...rowMark(id)} style={{ minHeight: 24, justifyContent: 'center' }}>
+              {i > 0 ? (
+                rest(column)
+              ) : rename?.as === 'words' && changing?.cell === null ? (
+                <Typed change={rename} label={column.title} onLeave={(how) => onLeave({ row: id, cell: null }, how)} />
+              ) : open ? (
+                <Target ref={name} to={{ onPress: open }} {...rowMark(id)} tabIndex={isWeb ? (stop?.cell === null ? 0 : -1) : undefined} style={{ minHeight: 24, justifyContent: 'center' }}>
                   {({ hovered }) => holds(column, true, hovered)}
                 </Target>
               ) : (
-                holds(column, i === 0)
+                holds(column, true)
               )}
             </Cell>
           ))}
           {across ? (
-            <View role="cell" style={{ width: room - (styles[0]!.width as number) + MARK - (slide ? EDGE : 0), justifyContent: 'center', paddingStart: PAD, paddingVertical: 6 }}>
+            <View role="cell" style={{ width: room - named + MARK - (slide ? EDGE : 0), justifyContent: 'center', paddingStart: PAD, paddingVertical: 6 }}>
               {across}
             </View>
           ) : null}
-          <Line start={styles[0]!.width as number} colour={c.hair} />
-        </>
+          <Line start={named} colour={c.hair} />
+        </ByArrows.Provider>
       )}
     </Pressable>
   );

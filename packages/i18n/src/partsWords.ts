@@ -46,6 +46,17 @@ const words = {
     /** The week from Sunday, as a column of days is headed: whole where it fits, then shorter. */
     week: { long: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], short: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], letter: ['S', 'M', 'T', 'W', 'T', 'F', 'S'] },
     notSaved: 'It wasn’t saved. Try again.',
+    /** A table that is worked by keyboard: what a cell that can be changed is called, and the keys, said once. */
+    table: {
+      cell: '{column}: {words}',
+      nothing: 'nothing yet',
+      of: '{column}, {row}',
+      keys: 'The arrow keys move from row to row, and Enter opens a row.',
+      change: 'Along a row they come to what can be changed: Enter changes it.',
+      choose: 'Space chooses a row, and Shift with an arrow the next one too.',
+      chosen: plural({ one: '1 row chosen', other: '{count} rows chosen' }),
+      none: 'No row chosen',
+    },
     changed: { title: 'Yours isn’t saved yet. Another was given a moment ago.', theirs: 'From {name}', someone: 'From someone else', yours: 'Yours' },
   },
   ar: {
@@ -93,6 +104,16 @@ const words = {
       letter: ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'],
     },
     notSaved: 'لم يُحفظ. يُرجى المحاولة مرة أخرى.',
+    table: {
+      cell: '{column}: {words}',
+      nothing: 'لا شيء بعد',
+      of: '{column}، {row}',
+      keys: 'الأسهم للتنقل من صف إلى صف، ومفتاح الإدخال لفتح الصف.',
+      change: 'والأسهم على طول الصف تصل إلى ما يمكن تغييره، ومفتاح الإدخال لتغييره.',
+      choose: 'ومفتاح المسافة لتحديد الصف، ومع Shift والسهم يُحدَّد الصف التالي أيضًا.',
+      chosen: plural({ zero: 'لا صفوف محددة', one: 'صف واحد محدد', two: 'صفان محددان', few: '{count} صفوف محددة', many: '{count} صفًا محددًا', other: '{count} صف محدد' }),
+      none: 'لا صفوف محددة',
+    },
     changed: { title: 'لم تُحفظ قيمتك بعد، فقد سُجّلت قيمة أخرى قبل لحظات.', theirs: 'من {name}', someone: 'من شخص آخر', yours: 'قيمتك' },
   },
 } as const satisfies Record<Locale, unknown>;
@@ -120,6 +141,15 @@ export function partsWords(locale: Locale) {
     /** A day whole, for whoever hears it: "Thursday 18 March 2027". */
     wholeDay: (on: string) => formatDate(locale, on, 'full'),
     found: (count: number) => pluralise(locale, w.found, count),
+    table: {
+      /** "Owner: Layla Haddad", for a cell that can be changed. */
+      cell: (column: string, said: string) => interpolate(w.table.cell, { column, words: said || w.table.nothing }),
+      /** The field that a cell becomes: "Response, Hosting ready late". */
+      of: (column: string, row: string) => interpolate(w.table.of, { column, row }),
+      /** The keys, for whoever comes into the table with one: only those that do something in it. */
+      keys: ({ changes, chooses }: { changes: boolean; chooses: boolean }) => [w.table.keys, changes ? w.table.change : null, chooses ? w.table.choose : null].filter(Boolean).join(' '),
+      chosen: (count: number) => (count ? pluralise(locale, w.table.chosen, count) : w.table.none),
+    },
     lower: (label: string) => interpolate(w.lower, { label }),
     higher: (label: string) => interpolate(w.higher, { label }),
     /** Whose value stands against yours. */

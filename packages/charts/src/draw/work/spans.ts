@@ -90,7 +90,13 @@ export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & {
   const least = Math.min(90 * k, share);
   const today = size('today').width;
   const own = noted.map((day) => data.notes.indexOf(day));
-  const [, ...dates] = apart([today / 2, ...own.map((i) => xs[i]!)], [today, ...own.map((i) => size(`on:${i}`).width)], w);
+  const dateW = own.map((i) => size(`on:${i}`).width);
+  // Where large text leaves no room for every date, the last one stays, with as many from the nearest on as fit: a day has its number too.
+  const takes = (count: number) => [today, ...dateW.slice(0, count), dateW.at(-1)!].reduce((sum, width) => sum + width + 8, -8);
+  let first = noted.length - 1;
+  while (first > 0 && takes(first) > w) first -= 1;
+  const dated = noted.map((_, i) => i).filter((i) => i < first || i === noted.length - 1);
+  const [, ...dates] = apart([today / 2, ...dated.map((i) => xs[own[i]!]!)], [today, ...dated.map((i) => dateW[i]!)], w);
   const words = apart(xs, data.notes.map((_, i) => size(`note:${i}`).width), w);
   // Diamonds that would touch are drawn smaller, and two that would still lie on each other are one.
   const closest = Math.min(Infinity, ...noted.slice(1).map((day, i) => (day - noted[i]!) * pitch));
@@ -98,8 +104,8 @@ export function layCountdown(room: WorkRoom, data: CountdownData): SpansLaid & {
   noted.forEach((day, i) => {
     shapes.push({ d: down(at(day), y - 24, y), line: 'planned', width: 1 });
     if (i === noted.length - 1 || !touching(at(day), at(noted[i + 1]!), r)) shapes.push(...diamond('promised', at(day), y - 33, { r }));
-    places.push({ key: `on:${own[i]!}`, s: dates[i]!, y: 0, w: 130 * k, a: 'mid' });
   });
+  dated.forEach((i, at) => places.push({ key: `on:${own[i]!}`, s: dates[at]!, y: 0, w: 130 * k, a: 'mid' }));
   data.notes.forEach((_, i) => places.push({ key: `note:${i}`, s: words[i]!, y: y + 9 + s, w: Math.max(wide, least), a: 'mid' }));
   return { height: y + 11 + s + Math.max(0, ...data.notes.map((_, i) => size(`note:${i}`).height)), shapes, places, numbers };
 }

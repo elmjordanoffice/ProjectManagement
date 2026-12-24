@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { entryLabel, RAID_KINDS, type RaidKind } from '@almodeer/domain';
@@ -32,7 +32,8 @@ export function RisksPage() {
   const reach = useRegisterReach();
   const offered = viewsOffered('risks', projectRole, reach.data?.views ?? null).length > 0;
   const { page, failed } = useLog(offered);
-  const w = riskPageWords(locale, page?.log.today ?? '');
+  const today = page?.log.today ?? '';
+  const w = useMemo(() => riskPageWords(locale, today), [locale, today]);
   const back = { words: m.nav.spaces.plan, href: PLAN };
   if (!offered && !reach.isLoading)
     return (

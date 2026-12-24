@@ -2,7 +2,9 @@ import TablePage from '@/registers/log/TablePage';
 import { as, entries, finished, idOf, nothing, project, said, with_ } from '../answers/p3Risks';
 import { Refused, served, type Answers } from '../served';
 
-const page = (params?: Record<string, string>, over: Answers = {}) => served({ at: '/plan/risks/table', params, answers: { ...said, ...over } }, TablePage);
+/** A cell that is changed is kept, one version on. */
+const kept = { 'registers.change': ({ version }: { version: number }) => ({ version: version + 1 }) };
+const page = (params?: Record<string, string>, over: Answers = {}) => served({ at: '/plan/risks/table', params, answers: { ...said, ...kept, ...over } }, TablePage);
 
 const long = 'The production environment for the patient portal of every hospital and clinic of the cluster is late because the hosting company has not been approved in writing';
 /** Two hundred entries, some with very long names. */

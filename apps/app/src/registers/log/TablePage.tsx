@@ -16,6 +16,7 @@ import { Icon } from '../../ui';
 import { DotsThreeIcon, FunnelIcon, MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon, XIcon } from '../../ui/icons';
 import { useGaps, useRefreshRegisters, useRegisterReach, type Entry } from '../data';
 import { viewsOffered } from '../views';
+import { useTableSaid } from '../useTableSaid';
 import { sourcesText } from '../words';
 import { ByContract } from './ByContract';
 import { COLUMNS, hasColumn, OPENS_WITH, useEntrySays, useLogColumns, type ColumnId } from './columns';
@@ -40,7 +41,8 @@ export default function TablePage() {
   const reach = useRegisterReach();
   const offered = viewsOffered('risks', projectRole, reach.data?.views ?? null).length > 0;
   const { page, failed } = useLog(offered);
-  const w = riskPageWords(locale, page?.log.today ?? '');
+  const today = page?.log.today ?? '';
+  const w = useMemo(() => riskPageWords(locale, today), [locale, today]);
   if (page) return <Loaded page={page} w={w} />;
   const waits = offered || reach.isLoading;
   // Someone the log isn't shared with has no list to go back to either.
@@ -170,7 +172,15 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
     />
   );
   const chips = [...on];
-  const foot = !phone && chosen.length ? <Chosen chosen={chosen} w={w} onExport={() => setPanel('chosen')} onClear={() => setTicked(new Set())} /> : null;
+  const { said, hold } = useTableSaid();
+  const picked = !phone && chosen.length ? <Chosen chosen={chosen} w={w} onExport={() => setPanel('chosen')} onClear={() => setTicked(new Set())} /> : null;
+  const foot =
+    said || picked ? (
+      <View style={{ gap: 8 }}>
+        {said}
+        {picked}
+      </View>
+    ) : null;
   const at = onMap(log);
   const count = [w.inLog(counts.all), ...(waiting ? [w.confirmOf(log.drafts.length)] : [])].join(' · ');
   const byContract = page.manages && (show === 'issue' || show === 'dependency') ? <ByContract of={show} today={log.today} w={w} /> : null;
@@ -223,7 +233,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             </View>
           )
         }
-        foot={map ? null : foot}
+        foot={map ? said : foot}
         flow={map || !rows.length}
       >
         {map ? (
@@ -239,6 +249,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             ) : null}
             {rows.length ? (
               <FullTable
+                hold={hold}
                 label={w.log.title}
                 columns={cells}
                 rows={rows}
@@ -251,7 +262,7 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
                     ? { mark: <Stone state="forecast" />, note: w.unconfirmed[e.kind as RaidKind] }
                     : { mark: <Stone state={stoneOf(e)} />, note: <Facts of={[e.label, says.state(e).first, says.state(e).under, says.text.date(e)]} />, end: <Face size="small" {...(who ? personOf(page, who) : { side: 'none' as const })} /> };
                 }}
-                {...(page.edits ? { ticks: { chosen: ticked, onChoose: (id: string) => setTicked((was) => new Set(was.has(id) ? [...was].filter((x) => x !== id) : [...was, id])), label: (e: Entry) => interpolate(w.log.choose, { name: e.title }) } } : null)}
+                {...(page.edits ? { ticks: { chosen: ticked, onChoose: setTicked, label: (e: Entry) => interpolate(w.log.choose, { name: e.title }) } } : null)}
                 span={(e) => (e.state === 'draft' ? <Drafted e={e} page={page} w={w} changes={changes} onAside={() => setAside(e)} /> : null)}
                 foot={
                   <>

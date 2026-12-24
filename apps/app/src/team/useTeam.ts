@@ -32,6 +32,8 @@ export interface TeamRead {
   guest: boolean;
   invites: boolean;
   manages: boolean;
+  /** A manager of a project that isn't archived, where alone anything can be changed. */
+  edits: boolean;
   /** Sees the plan, and with it each outside party's own page. */
   sees: boolean;
   parties: readonly Party[];
@@ -43,12 +45,12 @@ export interface TeamRead {
 
 export const EIGHT = 8;
 
-/** The open invitations, for whoever may invite. */
+/** The open invitations, for whoever may invite: nobody on an archived project. */
 export function useInvitations() {
   const trpc = useTRPC();
   const { project } = useSession();
   const about = useProject();
-  return useQuery(trpc.invitations.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && !!about.data?.can.invite }));
+  return useQuery(trpc.invitations.list.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && !project.archivedOn && !!about.data?.can.invite }));
 }
 
 /** `ahead`: with the weeks ahead of our own people, which Team and roles alone draws. */
@@ -63,7 +65,8 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
   const counts = manages && ahead;
   const plan = usePlan(counts);
   const weeks = useQuery(trpc.tasks.workload.queryOptions({ projectId: project?.id ?? '', from: plan.data?.today, weeks: EIGHT }, { enabled: counts && !!plan.data }));
-  const invites = !!about.data?.can.invite;
+  const live = !project?.archivedOn;
+  const invites = !!about.data?.can.invite && live;
   // What stands in the rows comes before they are drawn, so that nothing moves under the reader; what can't be read leaves its place out.
   const waits = (invites && invitations.isPending) || (counts && sees && (plan.isPending || (!!plan.data && weeks.isPending)));
   const read = useMemo(
@@ -75,6 +78,7 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
             guest: orgRole === 'guest',
             invites,
             manages,
+            edits: manages && live,
             sees,
             parties: people.data.parties,
             invitations: invitations.data ?? [],
@@ -82,7 +86,7 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
             plan: plan.data ?? null,
           }
         : null,
-    [people.data, about.data, waits, me.user.email, orgRole, invites, manages, sees, invitations.data, weeks.data, plan.data],
+    [people.data, about.data, waits, me.user.email, orgRole, invites, manages, live, sees, invitations.data, weeks.data, plan.data],
   );
   const failed = [people, about].filter((q) => q.error);
   return { read, error: read ? null : (failed[0]?.error ?? null), retry: () => void Promise.all(failed.map((q) => q.refetch())) };

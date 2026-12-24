@@ -8,6 +8,7 @@ import { useCommitments } from '../commitments/data';
 import { useDeliverables, useGaps, useLetters, useManagesRegisters, type Letter } from '../registers/data';
 import { ExportOf } from '../registers/log/ExportOf';
 import { useDid } from '../state/history';
+import { useSession } from '../state/session';
 import { Icon } from '../ui/Icon';
 import { CaretDownIcon, CaretUpIcon, PlusIcon } from '../ui/icons';
 import { DutyPanel } from './DutyPanel';
@@ -19,8 +20,10 @@ import { dutiesHeadline, dutiesOf, type Duty, type Member, type Party } from './
 export interface DutiesRead {
   duties: Duty[];
   drafts: readonly Letter[];
-  /** A manager, who gives the parts and reads the contract's deliverables. */
+  /** A manager, who reads the contract's deliverables. */
   manages: boolean;
+  /** A manager of a project that isn't archived, who gives the parts. */
+  edits: boolean;
   /** Somebody the page names, with the side they stand on. */
   who: (id: string) => { person: Member; party: Party } | null;
   dueOf: (duty: Duty) => string | null;
@@ -29,7 +32,9 @@ export interface DutiesRead {
 /** Who does what, as the reader may see it, and the days the work is owed on where they see the plan. */
 export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: DutiesRead | null; error: unknown; retry: () => void } {
   const { locale } = useLook();
+  const { project } = useSession();
   const manages = useManagesRegisters();
+  const edits = manages && !project?.archivedOn;
   const letters = useLetters();
   const deliverables = useDeliverables();
   const gaps = useGaps();
@@ -45,6 +50,7 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
       duties: dutiesOf({ deliverables: manages ? deliverables.data!.deliverables : null, letters: letters.data.letters, onProject, gaps: gaps.data ?? null }),
       drafts: letters.data.drafts,
       manages,
+      edits,
       who: (id) => named.get(id) ?? null,
       dueOf: ({ key, taskId }) => {
         const c = taskId ? due.get(taskId) : undefined;
@@ -54,7 +60,7 @@ export function useDuties(read: Pick<TeamRead, 'parties' | 'today'>): { of: Duti
         return dueDayText(locale, on, c?.otherDue, sameYear ? 'dayMonth' : 'long');
       },
     };
-  }, [letters.data, deliverables.data, gaps.data, owed.data, owed.isLoading, manages, parties, today, locale]);
+  }, [letters.data, deliverables.data, gaps.data, owed.data, owed.isLoading, manages, edits, parties, today, locale]);
   const needed = [letters, ...(manages ? [deliverables, gaps] : [])];
   return { of, error: of ? null : (needed.find((q) => q.error)?.error ?? null), retry: () => void Promise.all(needed.filter((q) => q.error).map((q) => q.refetch())) };
 }
@@ -87,7 +93,7 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
   const close = () => setBeside(null);
   const work = of.duties.filter((d) => d.kind === 'deliverable');
   const rest = of.duties.filter((d) => d.kind !== 'deliverable');
-  const asked = of.manages ? of.duties.find((d) => d.stands === 'none' || d.stands === 'several') : undefined;
+  const asked = of.edits ? of.duties.find((d) => d.stands === 'none' || d.stands === 'several') : undefined;
   const open = beside?.what === 'change' ? (of.duties.find((d) => d.key === beside.key) ?? null) : null;
 
   const unneeded = (duty: Duty) => {
@@ -128,7 +134,7 @@ function Shown({ read, of, w, end, tools }: { read: TeamRead; of: DutiesRead; w:
         }
       >
         <Band near>
-          {work.length ? list(work, w.views.duties, true) : <Nothing words={w.duties.none} {...(of.manages ? { start: { words: w.duties.contract, href: '/plan/contract' } } : null)} />}
+          {work.length ? list(work, w.views.duties, true) : <Nothing words={w.duties.none} {...(of.edits ? { start: { words: w.duties.contract, href: '/plan/contract' } } : null)} />}
           {of.duties.length ? (
             <View style={{ marginTop: 24 }}>
               <Acts>
@@ -213,7 +219,7 @@ function DutyList({ label, headed, duties, ...rest }: ListProps) {
 function DutyRow({ duty, columns, open, onFold, asked, read, of, w, onChange, onUnneeded, onNeeded, failed }: Omit<ListProps, 'label' | 'headed' | 'duties'> & { duty: Duty; columns: boolean; open: boolean; onFold: () => void }) {
   const { c } = useLook();
   const due = of.dueOf(duty);
-  const changes = of.manages && !!duty.subject;
+  const changes = of.edits && !!duty.subject;
   const name = (
     <Target to={{ onPress: onFold }} aria-expanded={open} style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' }}>
       {({ hovered }) => (

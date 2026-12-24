@@ -290,7 +290,7 @@ The rule for views holds here too: a team member or the sponsor is offered Decis
 - the team: the list and the responsibilities in Plan → Team and roles, and workload and who needs you in Run → Tasks;
 - decisions: the log in Plan → Decisions and lessons, and the open decisions and those to look back on in Run → Decisions.
 
-A decision's page is one page with two addresses. Its header names the space it was opened from, and its back button returns there. The old 3b's Decisions page, a page of its own beside the spaces, is not added (`docs/prd.md` section 7).
+A decision's page is one page with two addresses. Its header names the space it was opened from, and its back button returns there. Its title is the question itself, in every state, so whoever comes from a notification or a link reads what is asked first. Under it stand how long is left, whose answer it is or what became of it; then who has it and the one thing to do; then what each answer leads to and what it rests on. The old 3b's Decisions page, a page of its own beside the spaces, is not added (`docs/prd.md` section 7).
 
 **Report** «التقارير», `/report`. Its sub-pages, in this order:
 
@@ -535,7 +535,7 @@ Every register follows the same pattern:
 1. the sentence that answers its question;
 2. its visual (section 12);
 3. the plain list, each row in words, with what needs attention first;
-4. "Full table" «الجدول الكامل», one tap away, with every column, sorting and filters; no column is narrower than its heading, and a table wider than its sheet scrolls sideways with its first two columns held;
+4. "Full table" «الجدول الكامل», one tap away, with every column, sorting and filters; no column is narrower than its heading, and a table wider than its sheet scrolls sideways with its first two columns held; whoever may correct an entry changes what it is called, who has it, its date and its words in the cells themselves, while its state, its rating and who it is shared with stay on its own page, where what follows from them is said;
 5. "Export" (section 14).
 
 Tapping an entry opens its sheet: a side sheet on desktop and tablet, a sheet at the large detent on phone. The sheet holds every field, the sources (each opens its passage, task, check-in or decision), the links, any gap check on it, its history and, for a draft, "Confirm" «تأكيد» as an ink primary button.
@@ -557,7 +557,7 @@ Plan → Team and roles → Responsibilities.
 - **Drafted from:** confirmed deliverables (facts), the team list with parties and roles, and clauses that name who reviews or accepts (the client reviews each deliverable under 7.1, which suggests C for the client's representative). **Kept current from:** people joining or leaving the project, and new confirmed deliverables, each of which adds an empty row. A person who leaves keeps their letters, marked "No longer on the project", until a manager reassigns them (section 5).
 - **Confirmed by** the project manager or co-manager, row by row. Only they edit it.
 - **As built,** `?view=responsibilities` is a list of the deliverables in the contract's order, the ones to settle first: each with its date and the face of whoever answers for it, or *Choose*. Its large words say how it stands (`headlines.duties`): who has nobody, who has more than one, or that every deliverable has its person; to a reader who doesn't read the contract, only how many have somebody to answer. A row opens to who does the work, who is asked and who is told. The managers give the four parts in one panel, where a person has one part, with an undo; a deliverable that needs nobody is said so with the reason kept (`no_accountable` set aside), also with an undo. Tasks and activities that have a letter stand under the deliverables.
-- **Visual.** The list draws nothing: the faces are the picture. The whole matrix, with the people as columns and a letter in each cell, is the full table at `/plan/team/table`, with the export; whoever reads who does what opens it.
+- **Visual.** The list draws nothing: the faces are the picture. The whole matrix, with the people as columns and a letter in each cell, is the full table at `/plan/team/table`, with the export; whoever reads who does what opens it. There a manager gives a letter by typing it (A, R, C or I) and takes it away with Delete; an A given to somebody is taken from whoever had it.
 
 ### 6.2 Risk register and RAID log
 

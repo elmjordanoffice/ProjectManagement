@@ -119,6 +119,22 @@ describe('days to a date', () => {
     }
   });
 
+  it('leaves out the dates in the middle where large text has no room for them all, and never the nearest or the last while they fit', () => {
+    const notes = ['2027-04-22', '2027-04-23', '2027-04-30', '2027-05-02'].map(d);
+    for (const [width, scale, kept] of [
+      [350, 1, [0, 1, 2, 3]],
+      [350, 2, [0, 3]],
+      [280, 2, [3]],
+    ] as const) {
+      const { laid, room } = settle(width, scale, (key) => (key.startsWith('note') ? 'You' : say(key)), (r) => layCountdown(r, { ...data, until: notes[3]!, notes }));
+      const all = setWords(laid.places, room);
+      expect(outside(all, width, laid.height), `${width} ${scale}`).toEqual([]);
+      expect(overlapping(all), `${width} ${scale}`).toEqual([]);
+      expect(laid.places.filter((p) => p.key.startsWith('on')).map((p) => Number(p.key.slice(3)))).toEqual(kept);
+      expect(laid.places.filter((p) => p.key.startsWith('note'))).toHaveLength(notes.length);
+    }
+  });
+
   it('is a bar once nobody would count the days', () => {
     const { laid } = settle(1064, 1, say, (r) => layCountdown(r, { ...data, until: d('2027-08-31'), notes: [d('2027-08-31')] }));
     expect(laid.shapes.filter((s) => s.width === 2)).toHaveLength(0);

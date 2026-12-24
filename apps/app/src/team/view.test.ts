@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DismissedGap, Letter, OpenGap } from '../registers/data';
 import { ahead, task } from '../tasks/fixture';
-import { changesOf, daysIn, dutiesHeadline, dutiesOf, inOrder, invitationOf, leftOut, overOf, sidesFor, speaksFor, strangers, teamHeadline, withPart, type Duty, type Invitation, type Member, type Party } from './view';
+import { changesOf, daysIn, dutiesHeadline, dutiesOf, inOrder, invitationOf, leftOut, overOf, sidesFor, speaksFor, strangers, teamHeadline, withLetter, withPart, type Duty, type Invitation, type Member, type Party } from './view';
 
 const person = (id: string, projectRole: Member['projectRole'] = null, email: string | null = `${id}@sarab.example`) => ({ id, name: id, roleTitle: null, email, hasAccount: !!projectRole, projectRole }) as Member;
 const party = (kind: Party['kind'], people: Member[], id: string = kind) => ({ id, name: id, kind, people }) as Party;
@@ -122,5 +122,13 @@ describe('changing who does what', () => {
 
   it('gives a person one part: a new one takes them out of the old', () => {
     expect(withPart({ ...none, A: ['layla'], R: ['dana', 'sami'] }, 'C', ['dana'])).toEqual({ A: ['layla'], R: ['sami'], C: ['dana'], I: [] });
+  });
+
+  it('gives a letter in the table to one person: whoever answered for it before gives that up, and one taken away changes nobody else’s', () => {
+    const held = { ...none, A: ['layla'], R: ['dana', 'sami'] };
+    expect(withLetter(held, 'dana', 'A')).toEqual({ A: ['dana'], R: ['sami'], C: [], I: [] });
+    expect(withLetter(held, 'omar', 'R')).toEqual({ A: ['layla'], R: ['dana', 'sami', 'omar'], C: [], I: [] });
+    expect(withLetter(held, 'dana', 'R')).toEqual({ A: ['layla'], R: ['sami', 'dana'], C: [], I: [] });
+    expect(withLetter(held, 'sami', null)).toEqual({ A: ['layla'], R: ['dana'], C: [], I: [] });
   });
 });

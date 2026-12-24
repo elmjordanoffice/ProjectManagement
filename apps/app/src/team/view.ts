@@ -144,6 +144,15 @@ export function withPart(parts: Record<RaciLetter, readonly string[]>, letter: R
   return Object.fromEntries(RACI.map((l) => [l, l === letter ? [...people] : parts[l].filter((id) => !people.includes(id))])) as Record<RaciLetter, string[]>;
 }
 
+/** Who holds which part of a piece of work, by their ids. */
+export type PartIds = Record<RaciLetter, readonly string[]>;
+
+/** One letter given to somebody in the table, or taken away. Whoever answered for it before gives that up to the next. */
+export function withLetter(parts: PartIds, personId: string, letter: RaciLetter | null): PartIds {
+  if (letter) return withPart(parts, letter, letter === 'A' ? [personId] : [...parts[letter].filter((id) => id !== personId), personId]);
+  return Object.fromEntries(RACI.map((l) => [l, parts[l].filter((id) => id !== personId)])) as Record<RaciLetter, string[]>;
+}
+
 /** Which parties somebody with this role comes from. Nobody has to say whose side a member of our own team is on. */
 export function sidesFor(role: ProjectRole, parties: readonly Party[]): Party[] {
   const of = (...kinds: PartyKind[]) => parties.filter((p) => kinds.includes(p.kind));

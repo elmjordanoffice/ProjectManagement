@@ -7,14 +7,16 @@
  * register after a change, because one record shows in many views.
  */
 import { useCallback, useEffect, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { EntryView } from '@almodeer/domain';
 import type { AppRouterOutputs } from '@almodeer/server/router';
+import { useDrawn } from '../lib/instant/Provider';
 import { useTRPC } from '../lib/trpc';
 import { useDecisionLog } from '../money/data';
 import { useSession } from '../state/session';
 import { stepRan } from '../today/prepared';
 import { useTheme } from '../theme/ThemeProvider';
+import { refreshRegisters } from './refresh';
 import { managesRegisters, viewsOffered, type RegisterView } from './views';
 
 export type EntriesData = AppRouterOutputs['registers']['entries'];
@@ -86,7 +88,7 @@ export function useDecisionsViews(): { offered: RegisterView[]; loading: boolean
 export function useEntries(view: EntryView, enabled = true) {
   const trpc = useTRPC();
   const q = useProjectQuery();
-  return useQuery(trpc.registers.entries.queryOptions({ projectId: q.projectId, view }, { enabled: q.enabled && enabled }));
+  return useQuery(trpc.registers.entries.queryOptions({ projectId: q.projectId, view }, { enabled: q.enabled && enabled, select: useDrawn('registers.entries') }));
 }
 
 export function useEntry(entryId: string | null) {
@@ -164,25 +166,7 @@ export function useDeliverables(enabled = true) {
   return useQuery(trpc.registerPages.deliverables.queryOptions({ projectId: q.projectId }, { enabled: q.enabled && manages && enabled }));
 }
 
-/**
- * After any change: every register and view, since one record shows in many, what the navigation
- * offers, the checks and drafts waiting, readiness and the plans drawn from the registers.
- */
-export function refreshRegisters(qc: QueryClient, trpc: ReturnType<typeof useTRPC>): Promise<unknown> {
-  return Promise.all([
-    qc.invalidateQueries(trpc.registers.pathFilter()),
-    qc.invalidateQueries(trpc.registerPages.pathFilter()),
-    qc.invalidateQueries(trpc.stakeholders.pathFilter()),
-    qc.invalidateQueries(trpc.communication.pathFilter()),
-    qc.invalidateQueries(trpc.matrix.pathFilter()),
-    qc.invalidateQueries(trpc.quality.pathFilter()),
-    qc.invalidateQueries(trpc.gaps.pathFilter()),
-    qc.invalidateQueries(trpc.drafting.pathFilter()),
-    qc.invalidateQueries(trpc.plans.pathFilter()),
-    qc.invalidateQueries(trpc.readiness.pathFilter()),
-  ]);
-}
-
+/** Reads every register and view again after a change. */
 export function useRefreshRegisters(): () => Promise<unknown> {
   const qc = useQueryClient();
   const trpc = useTRPC();

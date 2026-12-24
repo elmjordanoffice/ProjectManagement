@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { StoneState } from '@almodeer/charts';
 import type { WorkCalendar } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
@@ -22,6 +22,8 @@ export interface Headline {
 /** `LargeThing`: the page's one heading of the first level. It keeps the frame's height at every width, and holds Arabic's air itself. */
 export interface LargeThingProps {
   says: Headline;
+  /** The words are a person's own, such as a question they asked: set in their own language, and never cut. */
+  record?: boolean;
   /** In a deck, every card's but the first is a heading of the second level. */
   level?: 1 | 2;
   /** Small ways on from it, at the end of the line under it: "Show as a list". */
@@ -477,6 +479,27 @@ export interface Column<R> {
   cell: (row: R) => ReactNode;
   /** Its words for sorting, where the column can sort. */
   sort?: (row: R) => string | number | null;
+  /** What changes this row's cell where it stands, or null where nobody here may. The first column's changes what the row is called. */
+  change?: (row: R) => CellChange | null;
+}
+
+/**
+ * What a cell holds while it is changed: words, a day, or one of a few. The cell takes a press or the arrow keys, and a
+ * second press or Enter opens it. `said` is what it holds now, in words, for whoever hears it.
+ */
+export type CellChange =
+  | { as: 'words'; said: string; onGive: (words: string | null) => void; /** It can't be left with nothing in it. */ needed?: boolean; /** As many letters as it may hold. */ most?: number }
+  | { as: 'day'; said: string; day: string | null; today: string; onGive: (day: string | null) => void; needed?: boolean }
+  | { as: 'one'; said: string; ways: readonly CellWay[]; onGive: (id: string | null) => void };
+
+/** One of the few a cell can hold. `id` is null for none of them. */
+export interface CellWay {
+  id: string | null;
+  words: string;
+  note?: string;
+  on: boolean;
+  /** A letter that gives it from the cell itself. It is known by its place, so it works on an Arabic keyboard too. */
+  key?: string;
 }
 
 /** `FullTable`: a workbench's table. Its heading stays, and so does its first column where the rest slides under it. On a phone it is a list, which it makes itself. */
@@ -496,11 +519,17 @@ export interface FullTableProps<R> {
   /** The rows under heads of their own. They then take the place of `rows`, and a sort orders each group within itself. */
   groups?: readonly TableGroup<R>[];
   /** Rows to choose, a tick before each name. A phone has none. */
-  ticks?: { chosen: ReadonlySet<string>; onChoose: (id: string) => void; /** "Choose Penalty for delay". */ label: (row: R) => string };
+  ticks?: { chosen: ReadonlySet<string>; onChoose: (chosen: ReadonlySet<string>) => void; /** "Choose Penalty for delay". */ label: (row: R) => string };
   /** One thing across every column but the first: what to do with a record that isn't one yet. */
   span?: (row: R) => ReactNode;
   /** Under the last row: which columns have nothing in them yet, and so aren't drawn. */
   foot?: ReactNode;
+  /** For what stands outside it and took the keyboard: gives it back. */
+  hold?: Ref<TableHold>;
+}
+export interface TableHold {
+  /** Puts the keyboard back where it was in the table. */
+  back: () => void;
 }
 
 /** Rows that belong together, under a head that stays while they pass. */

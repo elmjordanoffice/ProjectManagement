@@ -235,6 +235,29 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await expect(page.getByRole('table', { name: 'Messages' })).toContainText(T.standup);
 });
 
+test('a full table is found again as it was left, once a decision was opened from it', async ({ page }) => {
+  // So low that the last row is out of sight at the top of the table.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await signInAs(page, USERS.layla.email, '/plan/decisions/table');
+  const table = page.getByRole('table', { name: 'Full table' });
+  const first = table.getByRole('columnheader').first();
+  await first.getByRole('button').click();
+  await expect(first).toHaveAttribute('aria-sort', 'ascending');
+  const last = table.locator('[data-row]').last();
+  const named = await last.innerText();
+  await last.scrollIntoViewIfNeeded();
+  const down = () => table.evaluate((x) => x.scrollTop);
+  const left = await down();
+  expect(left).toBeGreaterThan(0);
+  await last.click();
+  await expect(table).toHaveCount(0);
+  await page.goBack();
+  await expect(first).toHaveAttribute('aria-sort', 'ascending');
+  await expect(table.locator('[data-row]').last()).toHaveText(named);
+  await expect.poll(async () => Math.abs((await down()) - left)).toBeLessThan(4);
+  await expect(table.locator('[data-row]').last()).toBeFocused();
+});
+
 /** How many entries the list holds and how many need attention, in its own line. */
 const inHand = (page: Page, words: string) => page.getByText(words, { exact: true });
 
@@ -297,6 +320,57 @@ test('risks, issues and what we rely on are one list by when each bites, with th
   // Its response is whichever the drafting journeys left (R9 corrects it), so it is known by its early sign and its source.
   await expect(main.getByText('No approval a month before the environment is due.')).toBeVisible();
   await expect(main.getByText('No date for approving the hosting company')).toBeVisible();
+});
+
+test('One thing of an entry is changed where it stands in the full table, from the keyboard, and kept, undone and done again', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signInAs(page, USERS.layla.email, '/plan/risks/table?show=risks');
+  const table = page.getByRole('table', { name: 'Full table' });
+  const row = table.getByRole('row').filter({ hasText: T.hosting });
+  const name = row.getByRole('button', { name: new RegExp(`^R\\d+\\s*${escape(T.hosting)}`) });
+  const cell = row.getByRole('button', { name: /^What we do:/ });
+  const before = ((await cell.textContent()) ?? '').trim();
+  const after = 'Get the approval in writing before the environment is ordered.';
+  const says = (words: string) => new RegExp(`^${escape(words).replace(/\s+/g, '\\s+')}$`);
+  const retype = async (words: string) => {
+    await name.focus();
+    await page.keyboard.press('End');
+    await expect(cell).toBeFocused();
+    await page.keyboard.press('Enter');
+    const field = page.getByRole('textbox', { name: /^What we do/ });
+    await expect(field).toBeFocused();
+    await page.keyboard.type(words);
+    await page.keyboard.press('Enter');
+    // The keyboard is on the cell again, and its words are there in the press.
+    await expect(cell).toBeFocused();
+    await expect(cell).toHaveText(says(words));
+  };
+  const landed = () => page.waitForResponse((answer) => answer.url().includes('registers.change') && answer.ok());
+
+  let kept = landed();
+  await retype(after);
+  await kept;
+  await page.reload();
+  await expect(cell).toHaveText(says(after));
+
+  kept = landed();
+  await retype(before);
+  await kept;
+  kept = landed();
+  await page.keyboard.press('Control+z');
+  await expect(cell).toHaveText(says(after));
+  await kept;
+  kept = landed();
+  await page.keyboard.press('Control+y');
+  await expect(cell).toHaveText(says(before));
+  await kept;
+
+  // Escape goes back to the row's name, whose Enter still opens the entry.
+  await cell.focus();
+  await page.keyboard.press('Escape');
+  await expect(name).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/entry=/);
 });
 
 test('R4: the risk’s owner records “Still likely” in one tap, and its review date moves to the next progress report, among the risks and in the whole list', async ({ page }) => {

@@ -4,11 +4,13 @@ import { formatNumber, interpolate, isolateName, type TeamPageWords } from '@alm
 import { BackTo, FullTable, Lines, Loading, Menu, NotLoaded, Nothing, NotShared, Tool, useInFrame, useLook, Words, Workbench } from '../kit';
 import type { Column } from '../kit/parts/contract';
 import { ExportOf } from '../registers/log/ExportOf';
+import { useTableSaid } from '../registers/useTableSaid';
 import { DotsThreeIcon } from '../ui/icons';
 import { DutyPanel } from './DutyPanel';
 import { useDuties, type DutiesRead } from './Duties';
 import { useTeamViews } from './TeamPage';
 import { useGiving } from './useGiving';
+import { useLetters } from './useLetters';
 import { useTeam, useTeamWords, type TeamRead } from './useTeam';
 import { inOrder, type Duty } from './view';
 
@@ -36,7 +38,7 @@ function NotTheirs() {
   );
 }
 
-function Framed({ count, onExport, children }: { count?: string; onExport?: () => void; children: ReactNode }) {
+function Framed({ count, onExport, foot, children }: { count?: string; onExport?: () => void; foot?: ReactNode; children: ReactNode }) {
   const { m } = useLook();
   const w = useTeamWords('');
   const back = { words: m.team.title, href: PAGE };
@@ -48,6 +50,7 @@ function Framed({ count, onExport, children }: { count?: string; onExport?: () =
       {...(count ? { count } : null)}
       back={<BackTo {...back} />}
       end={onExport ? <Menu label={w.views.more} groups={[[{ words: w.duties.export, onPress: onExport }]]} button={(way) => <Tool icon={DotsThreeIcon} label={w.views.more} {...way} />} /> : null}
+      foot={foot}
       flow={!count}
     >
       {children}
@@ -64,7 +67,8 @@ function Lettered({ read }: { read: TeamRead }) {
 function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
   const { locale, m } = useLook();
   const w = useTeamWords(read.today);
-  const columns = useColumns(read, of, w);
+  const columns = useColumns(read, of, w, useLetters(w));
+  const { said, hold } = useTableSaid();
   const { giving, save } = useGiving(w);
   const [exporting, setExporting] = useState(false);
   const [openKey, setOpen] = useState<string | null>(null);
@@ -78,16 +82,17 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
   };
   return (
     <>
-      <Framed {...(n ? { count: formatNumber(locale, n), onExport: () => setExporting(true) } : null)}>
+      <Framed foot={said} {...(n ? { count: formatNumber(locale, n), onExport: () => setExporting(true) } : null)}>
         {n ? (
           <FullTable
+            hold={hold}
             label={w.views.duties}
             columns={columns}
             rows={of.duties}
             idOf={(d) => d.key}
             entry={(d) => ({ note: parts(d) })}
             chosen={openKey}
-            {...(of.manages ? { onOpen: (d: Duty) => (giving.reset(), d.subject ? setOpen(d.key) : undefined) } : null)}
+            {...(of.edits ? { onOpen: (d: Duty) => (giving.reset(), d.subject ? setOpen(d.key) : undefined) } : null)}
             foot={
               <Words as="note" tone="mute">
                 {w.duties.legend}
@@ -105,12 +110,12 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
 }
 
 /** What the work is and when it is due, then everyone on the project in the page's own order, then whoever has left and still holds a part. */
-function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords): Column<Duty>[] {
+function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords, { partsOf, give }: ReturnType<typeof useLetters>): Column<Duty>[] {
   return useMemo(() => {
     const here = read.parties.flatMap((party) => inOrder(party.people));
     const held = new Map(of.duties.flatMap((d) => RACI.flatMap((l) => d.parts[l].map((p) => [p.id, p.name] as const))));
     const people = [...here.map(({ id, name }) => ({ id, name })), ...[...held].filter(([id]) => !here.some((p) => p.id === id)).map(([id, name]) => ({ id, name }))];
-    const letterOf = (d: Duty, id: string): RaciLetter | null => RACI.find((l) => d.parts[l].some((p) => p.id === id)) ?? null;
+    const letterOf = (d: Duty, id: string): RaciLetter | null => RACI.find((l) => partsOf(d)[l].includes(id)) ?? null;
     const dues = of.duties.some((d) => of.dueOf(d));
     return [
       { id: 'work', title: w.duties.deliverable, width: 'rest', cell: (d) => d.name, sort: (d) => d.name },
@@ -120,6 +125,18 @@ function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords): Column<Du
           id,
           title: name,
           width: LETTER,
+          ...(of.edits
+            ? {
+                change: (d: Duty) => {
+                  const now = letterOf(d, id);
+                  const left = !here.some((p) => p.id === id);
+                  // Whoever has left can only be let go.
+                  if (!d.subject || (left && !now)) return null;
+                  const ways = RACI.filter((l) => !left || l === now).map((l) => ({ id: l as string, words: w.partOf(l), on: l === now, key: l.toLowerCase() }));
+                  return { as: 'one' as const, said: now ? w.letterOf(now) : '', ways: [...ways, { id: null, words: w.duties.noPart, on: !now, key: 'Delete' }], onGive: (letter: string | null) => give(d, id, letter as RaciLetter | null) };
+                },
+              }
+            : null),
           cell: (d) => {
             const letter = letterOf(d, id);
             return letter ? (
@@ -133,5 +150,5 @@ function useColumns(read: TeamRead, of: DutiesRead, w: TeamPageWords): Column<Du
         }),
       ),
     ];
-  }, [read.parties, of, w]);
+  }, [read.parties, of, w, partsOf, give]);
 }
