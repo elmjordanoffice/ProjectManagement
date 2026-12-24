@@ -51,6 +51,8 @@ export const moneyAr: typeof moneyEn = {
     first_date: { label: 'العمل على موعد {date} (البند {clause}).', consequence: 'تُبقي الخطة على {date}، بينما يحدّد البند {other} موعد {otherDate}.' },
     second_date: { label: 'العمل على موعد {date} (البند {clause}).', consequence: 'تُبقي الخطة على {date}، بينما يحدّد البند {other} موعد {otherDate}.' },
     confirm_date: { label: 'طلب تأكيد الموعد كتابيًا من {client}.', consequence: 'يبقى الموعدان قائمين إلى أن يردّ {client}.' },
+    agreed_date: { label: 'الالتزام بموعد {date} المتفق عليه بين الطرفين.', consequence: 'الموافقة عن {client}: {who}.' },
+    contract_date: { label: 'الإبقاء على {date}، موعد العقد الأصلي.', consequence: 'لا يتغير شيء.' },
     approve: { label: 'الموافقة', consequence: 'لا يتغير شيء من تلقاء نفسه: يُجري مدير المشروع التغيير بعد ذلك، وتكون هذه الموافقة سببه.' },
     decline: { label: 'الرفض', consequence: 'لا يتغير شيء.' },
     take_on: { label: 'تولّي الراعي الأمر', consequence: 'يتولّى الراعي الأمر بنفسه.' },

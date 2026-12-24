@@ -37,6 +37,8 @@ export const moneyEn = {
     first_date: { label: 'Work to {date} (clause {clause}).', consequence: 'The plan keeps {date}. Clause {other} gives {otherDate}.' },
     second_date: { label: 'Work to {date} (clause {clause}).', consequence: 'The plan keeps {date}. Clause {other} gives {otherDate}.' },
     confirm_date: { label: 'Ask {client} to confirm the date in writing.', consequence: 'Both dates stand until {client} answers.' },
+    agreed_date: { label: 'Work to {date}, the date both sides agreed.', consequence: '{who} agreed for {client}.' },
+    contract_date: { label: 'Keep {date}, the contract’s own date.', consequence: 'Nothing changes.' },
     // A question addressed to the sponsor (docs/reports-and-sponsor.md section 11.2), as the managers read its choices.
     approve: { label: 'Approve', consequence: 'Nothing changes by itself: the project manager then makes the change, with this approval as its reason.' },
     decline: { label: 'Decline', consequence: 'Nothing changes.' },
