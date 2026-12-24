@@ -4,7 +4,7 @@
  * Kept apart from the components so they can be tested without a renderer.
  */
 import { impactWord, likelihoodWord, type RegisterKind, type RiskPoint, type RiskRating } from '@almodeer/domain';
-import { detailLine, formatDate, interpolate, isolate, type Locale, type Messages } from '@almodeer/i18n';
+import { detailLine, formatDate, interpolate, isolate, sourceLabel, type Locale, type Messages } from '@almodeer/i18n';
 import type { Entry } from './data';
 
 export interface Words {
@@ -73,7 +73,7 @@ export function writtenTitle(w: Words, text: string): string {
 /** A row's sources as the full table names them: clause numbers, which only the managers read, then its other sources by label; never a quote. */
 export function sourcesText(w: Words, e: Pick<Entry, 'id' | 'refs'>, clauses: Record<string, string[]> | undefined): string {
   const named = (clauses?.[e.id] ?? []).map((clause) => interpolate(w.m.outgoingDoc.clause, { clause }));
-  return [...named, ...e.refs.map((r) => r.label)].join(w.locale === 'ar' ? '، ' : ', ');
+  return [...named, ...e.refs.map((r) => sourceLabel(w.locale, r))].join(w.locale === 'ar' ? '، ' : ', ');
 }
 
 /** One part of a proposed change to an entry, in words: what it changes, as it reads now and as proposed. */

@@ -14,7 +14,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import { ENTRY_STATUSES_3B, entryNeedsAttention, type RegisterKind } from '@almodeer/domain';
-import { formatDate, interpolate } from '@almodeer/i18n';
+import { formatDate, interpolate, sourceLabel } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
 import { useTRPC } from '../lib/trpc';
 import { parseDay } from '../lib/dates';
@@ -355,7 +355,7 @@ export function EntrySheet({ entryId, onClose }: { entryId: string | null; onClo
             ))}
             {e.refs.map((r) => (
               <Text key={`${r.kind}${r.id}`} variant="footnote" autoDirection>
-                {r.label}
+                {sourceLabel(t.locale, r)}
               </Text>
             ))}
             {d.checkin ? (
