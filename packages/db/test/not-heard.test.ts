@@ -148,7 +148,7 @@ describe('who reads it', () => {
     });
   });
 
-  it('"We heard" needs a note, and "Not needed" a reason and the record’s date', async () => {
+  it('"We heard" needs how or a note, and "Not needed" the record’s date', async () => {
     await app.as(U.layla.id, DEMO.org, async (raw) => {
       const q = guarded(raw);
       const key = `commitment:${planId('review')}`;
@@ -156,6 +156,41 @@ describe('who reads it', () => {
       await expect(q("select app.answer_not_heard($1, $2, 'not_needed', 'The client is away.', null)", [P, key])).rejects.toThrow(/invalid/);
       await q("select app.answer_not_heard($1, $2, 'not_needed', 'The review moved to April.', '2027-03-21')", [P, key]);
       expect(await q('select answer, record_on::text, quiet_until from not_heard_answer')).toEqual([{ answer: 'not_needed', record_on: '2027-03-21', quiet_until: null }]);
+      await q("select app.answer_not_heard($1, $2, 'not_needed', null, '2027-03-21')", [P, key]);
+      await expect(q("select app.answer_not_heard($1, $2, 'heard', null, null, 'pigeon')", [P, key])).rejects.toThrow(/how_check/);
+      await q("select app.answer_not_heard($1, $2, 'heard', null, null, 'phone')", [P, key]);
+      expect(await q("select how, note from not_heard_answer where answer = 'heard'")).toEqual([{ how: 'phone', note: null }]);
+    });
+  });
+
+  it('is taken back by whoever gave it, on its own day, while it is the last on its line', async () => {
+    await app.as(U.layla.id, DEMO.org, async (raw) => {
+      const q = guarded(raw);
+      await pinDay(q, '2027-03-24');
+      const key = `commitment:${planId('sdd')}`;
+      const heard = async () => (await q("select app.answer_not_heard($1, $2, 'heard', null, null, 'meeting') as id", [P, key]))[0]!.id as string;
+      const back = (id: string) => q('select app.take_back_not_heard($1)', [id]);
+      const first = await heard();
+      for (const who of [U.yousef, U.salma, U.noura]) {
+        await actAs(q, who.id);
+        await expect(back(first)).rejects.toThrow(/not found/);
+      }
+      await actAs(q, U.hana.id);
+      await expect(back(first)).rejects.toThrow(/only its author/);
+      await actAs(q, U.layla.id);
+      await pinDay(q, '2027-03-25');
+      await expect(back(first)).rejects.toThrow(/on its own day/);
+      await pinDay(q, '2027-03-24');
+      await back(first);
+      expect((await q('select count(*)::int as n from not_heard_answer'))[0]!.n).toBe(0);
+      await expect(back(first)).rejects.toThrow(/not found/);
+
+      // An ask goes the same way until its owner has checked in.
+      const asked = (await q('select app.ask_for_word($1, $2, $3::uuid[], null, null, null, null) as id', [P, key, [PEOPLE.yousef]]))[0]!.id as string;
+      await actAs(q, U.yousef.id);
+      await q("select * from app.check_in($1, $2, 'likely', 70::smallint, null, null, '2027-03-24'::date)", [planId('sdd'), PEOPLE.yousef]);
+      await actAs(q, U.layla.id);
+      await expect(back(asked)).rejects.toThrow(/nothing stands on it/);
     });
   });
 });

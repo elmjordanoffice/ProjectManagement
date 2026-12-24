@@ -82,7 +82,7 @@ function gapLine(locale: Locale, check: ArchiveCheckKey, items: { label: string 
  */
 export function archivedBanner(locale: Locale, a: { on: string; by: string | null }): { readOnly: string; rest: string } {
   const w = words(locale).archiving;
-  return { readOnly: w.bannerReadOnly, rest: interpolate(w.banner, { date: longDate(locale, a.on), name: own(locale, a.by ?? '') }) };
+  return { readOnly: w.bannerReadOnly, rest: a.by ? interpolate(w.banner, { date: longDate(locale, a.on), name: own(locale, a.by) }) : interpolate(w.bannerAlone, { date: longDate(locale, a.on) }) };
 }
 
 /** Organisation → Projects → Archived's sentence (section 3.2). */

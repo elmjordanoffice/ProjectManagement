@@ -49,16 +49,34 @@ describe('the answer', () => {
   });
 });
 
-describe('what stands behind it', () => {
-  it('is counted right in both languages', () => {
-    expect([1, 19].map(en.waitOnIt)).toEqual(['1 commitment waits on it', '19 commitments wait on it']);
-    expect(en.after(15, 2)).toEqual({ count: '15 more', rest: 'start after it, and 2 wait on this task alone' });
-    expect(en.after(1, 1).rest).toBe('starts after it, and 1 waits on this task alone');
-    expect(new Set([1, 2, 5, 11, 100].map(ar.waitOnIt)).size).toBe(5);
-    expect(ar.after(15, 2).rest).toBe('تبدأ بعدها، واثنان ينتظران هذه المهمة وحدها');
+describe('the dark tile’s line', () => {
+  const whole = ({ figure, words }: { figure?: string; words: string }) => plain([figure, words].filter(Boolean).join(' '));
+
+  it('says what waits on their late work, once, after its figure', () => {
+    expect([[1, 1], [19, 1], [19, 2]].map(([held, late]) => whole(en.waitsOnYours(held!, late!)))).toEqual(['1 commitment waits on your late task', '19 commitments wait on your late task', '19 commitments wait on your two late tasks']);
+    expect([[1, 1], [2, 1], [19, 2], [5, 3]].map(([held, late]) => whole(ar.waitsOnYours(held!, late!)))).toEqual([
+      'التزام واحد بانتظار مهمتك التي فات موعدها',
+      'التزامان بانتظار مهمتك التي فات موعدها',
+      '19 التزامًا بانتظار مهمتيك اللتين فات موعدهما',
+      '5 التزامات بانتظار ثلاث من مهامك فات موعدها',
+    ]);
   });
 
-  it('counts the reader’s other projects as a person would', () => {
+  it('says that their work is late where nothing is known to wait on it, and that it is done once it is', () => {
+    expect([1, 3].map((n) => whole(en.pastDate(n)))).toEqual(['1 of your tasks is past its date', '3 of your tasks are past their dates']);
+    expect([1, 2, 3].map((n) => whole(ar.pastDate(n)))).toEqual(['إحدى مهامك فات موعدها', 'اثنتان من مهامك فات موعدهما', '3 من مهامك فات موعدها']);
+    expect([1, 2].map(en.allDone)).toEqual(['Your late task is done', 'Your two late tasks are done']);
+  });
+
+  it('says how many days are left for a piece they were asked about, or that may miss its day', () => {
+    expect([8, 1, 0].map((days) => whole(en.left(days, true)))).toEqual(['8 days left for a task you are asked about', '1 day left for a task you are asked about', 'A task you are asked about is due today']);
+    expect(whole(en.left(8, false))).toBe('8 days left for a task that may miss its date');
+    expect([8, 2, 0].map((days) => whole(ar.left(days, true)))).toEqual(['8 أيام متبقية لمهمة بانتظار إجابتك', 'يومان متبقيان لمهمة بانتظار إجابتك', 'مهمة بانتظار إجابتك موعدها اليوم']);
+  });
+});
+
+describe('their other projects', () => {
+  it('are counted as a person would', () => {
     expect([1, 2, 4].map(en.others)).toEqual(['Your other project', 'Your other two projects', 'Your other four projects']);
     expect([1, 2, 4].map(ar.others).map(plain)).toEqual(['مشروعك الآخر', 'مشروعاك الآخران', 'مشاريعك الـ4 الأخرى']);
   });

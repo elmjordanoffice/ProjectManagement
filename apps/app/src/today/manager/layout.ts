@@ -1,0 +1,42 @@
+import type { Matter } from '@almodeer/domain';
+
+/** A page has nine tiles at the most: how the project stands takes three, and what can wait two. */
+const MOST = 9;
+/** The first group, whatever else the page has. */
+const FIRST = 4;
+
+export interface FirstGroup {
+  /** Each in a tile of its own, in the page's order. */
+  own: Matter[];
+  /** The rest in one tile, one in front of the other, when they are more than the group has room for. */
+  stacked: Matter[];
+}
+
+/** What is drawn, or asks several things at once, has a tile of its own before what one press answers. */
+const DRAWN: readonly Matter['kind'][] = ['chain', 'late', 'replan'];
+
+/**
+ * What needs the person after the lead and the client's questions, a tile each, in the list's order. What there is no
+ * room for stands in one tile together.
+ */
+export function firstGroup(rest: readonly Matter[], taken: number): FirstGroup {
+  const room = FIRST - taken;
+  if (rest.length <= room) return { own: [...rest], stacked: [] };
+  const drawn = rest.filter((m) => DRAWN.includes(m.kind)).slice(0, room - 1);
+  const others = rest.filter((m) => !drawn.includes(m));
+  const own = new Set([...drawn, ...others.slice(0, room - 1 - drawn.length)]);
+  return { own: rest.filter((m) => own.has(m)), stacked: rest.filter((m) => !own.has(m)) };
+}
+
+interface Calm {
+  /** The next date the contract asks for. */
+  date: boolean;
+  /** What is under way, or can begin. */
+  goesOn: boolean;
+}
+
+/** What a day with nothing late has room for beside its other tiles: the next date first, then what goes on. */
+export function quietRoom(tiles: number, there: Calm): Calm {
+  const date = there.date && tiles < MOST;
+  return { date, goesOn: there.goesOn && tiles + Number(date) < MOST };
+}

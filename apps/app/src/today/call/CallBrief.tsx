@@ -26,23 +26,22 @@ export function useToToday(): Way {
 }
 
 /**
- * The brief for a call with the client (docs/ui/house-style.md sections 7 and 20): one page to talk from. What to ask, with
+ * The brief for a call with the client (docs/commitments.md section 7): one page to talk from. What to ask, with
  * room for each answer as it comes, and what each side owes the other. It is read where someone else may be looking, so the
  * sidebar is folded, a phone's bar has no forecast, and nothing that stands open is about a colleague or counts anyone's
  * days late. What the client may raise is behind the locked row, and isn't asked for until that is opened.
  */
 export function CallBrief() {
+  const { locale } = useLook();
   const { project, projectRole } = useSession();
-  if (!project || !isManagerRole(projectRole)) return <NotYours />;
+  if (!project || !isManagerRole(projectRole)) return <NotYours name={dayWords(locale, '').questions.call} />;
   return <ForManagers key={project.id} project={project} />;
 }
 
 /** The same words to whoever it isn't for, as for a page that isn't there. */
-export function NotYours() {
-  const { locale } = useLook();
+export function NotYours({ name }: { name: string }) {
   const back = useToToday();
-  const { call } = dayWords(locale, '').questions;
-  return <NoPage name={call} back={{ words: back.words, href: back.href! }} />;
+  return <NoPage name={name} back={{ words: back.words, href: back.href! }} />;
 }
 
 function ForManagers({ project }: { project: ProjectSummary }) {
@@ -53,7 +52,7 @@ function ForManagers({ project }: { project: ProjectSummary }) {
   useInFrame({ name, back: { words: back.words, href: back.href! }, shared: true });
   if (!call || !day.list) {
     const { isError, error, refetch } = day.call;
-    return <Brief name={name} back={<BackTo {...back} />} top={isError ? <NotLoaded error={error} onRetry={() => void refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 200 }, { kind: 'drawing', height: 140 }]} />} />;
+    return <Brief name={name} waiting back={<BackTo {...back} />} top={isError ? <NotLoaded error={error} onRetry={() => void refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'title' }, { kind: 'drawing', height: 200 }, { kind: 'drawing', height: 140 }]} />} />;
   }
   return (
     <DayProvider day={day} asked={null} shared>

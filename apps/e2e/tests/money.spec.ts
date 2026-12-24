@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { isolate } from '@almodeer/i18n';
 import { expect, test, type Page } from '@playwright/test';
 import { anotherDay, asked, chooseDay, more, option } from './decision-pages';
-import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, trpc, trpcRefusal, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, drawn, expectPage, heading, openFromSidebar, openSpace, setIssue, setLanguage, setUpContract, signInAs, tile, trpc, trpcRefusal, zipEntry } from './helpers';
 
 /**
  * Step 3b, the budget, the decision log and the change log (docs/spaces-and-registers.md section
@@ -335,9 +335,10 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
 test('R7: looking back on the seeded decision, the hosting decision with Deputy’s options, and who reads it', async ({ page }) => {
   await switchTo(page, 'layla', '/today');
   // Today asks how it turned out, in one press, and opens the decision itself for a note beside the answer.
-  const lookBack = page.getByRole('main').getByRole('region', { name: 'Look back on a decision' });
-  await expect(lookBack.getByRole('group', { name: 'How did it turn out?' }).getByRole('button')).toHaveText(['As expected', 'Better', 'Worse', 'Mixed']);
-  await lookBack.getByRole('link', { name: SEEDED, exact: true }).click();
+  const lookBack = tile(page, 'How did this decision turn out?');
+  await expect(lookBack).toContainText(SEEDED);
+  for (const outcome of ['Better', 'As expected', 'Mixed', 'Worse']) await expect(lookBack.getByRole('button', { name: outcome, exact: true })).toBeVisible();
+  await lookBack.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(asked(page, SEEDED)).toBeVisible();
   const main = page.getByRole('main');
   await expect(main.getByText('One review workshop with the client').first()).toBeVisible();
@@ -390,7 +391,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
 
   // Open, it has its own part on Today with the day it is needed by, and stands in Run → Decisions, each opening its page.
   await page.goto('/today');
-  const toMake = page.getByRole('main').getByRole('region', { name: 'A decision to make' }).filter({ hasText: HOSTING });
+  const toMake = tile(page, 'A decision to make').filter({ hasText: HOSTING });
   await expect(toMake).toContainText('Decide by 15 March');
   await toMake.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(asked(page, HOSTING)).toBeVisible();
@@ -474,7 +475,7 @@ test('R7, continued: the rhythms decided from the options code words, a slip fro
   await trpc(page.request, 'commitments.checkIn', { projectId: DEMO.project, taskId: m3.taskId, personId: mine.myPersonId, confidence: 'will_miss' }, 'mutation');
   await switchTo(page, 'layla', '/today');
   // Once the slip is open, its part on Today opens the decision, not the task.
-  const willMiss = page.getByRole('main').getByRole('region', { name: 'A task will miss its date' }).filter({ hasText: M3 });
+  const willMiss = tile(page, 'A task will miss its date').filter({ hasText: M3 });
   await willMiss.getByRole('link', { name: 'Open the decision', exact: true }).click();
   await expect(asked(page, slipName)).toBeVisible();
   const slipId = page.url().split('/').pop()!;

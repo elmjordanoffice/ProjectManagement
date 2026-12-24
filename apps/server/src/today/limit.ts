@@ -1,7 +1,7 @@
 /**
  * At most four of one person's digests composed at once in one server process (docs/one-today.md
  * section 8.1; decision E139), as the portfolio works out four projects at a time
- * (apps/server/src/portfolio/read.ts). A digest's calls run one after another, so one person's All my
+ * (apps/server/src/portfolio/read.ts). A digest reads over one connection, so one person's All my
  * projects holds at most four of the pool's connections (packages/db/src/client.ts) and never starves
  * other requests; a fifth digest waits for one of the four to finish.
  */

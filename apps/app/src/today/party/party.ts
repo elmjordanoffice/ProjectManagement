@@ -74,22 +74,17 @@ export function partyLead({ youOwe, youAreOwed, undated }: Sides, today: string,
   return { kind: youOwe.some((p) => p.kept || p.overdue) ? 'next' : 'first', next };
 }
 
-/** What the page's question is about: their late work, or the next piece, whose day can be given at any time. */
-export function askable(lead: PartyLead): Owe[] {
-  return lead.kind === 'past' ? lead.late : 'next' in lead ? [lead.next] : [];
+/** The pieces of their own that need a word from the reader: what is late, and what they were asked about. */
+export function askedOf({ youOwe }: Pick<Sides, 'youOwe'>, matters: readonly Matter[]): Owe[] {
+  return matters.flatMap((m) => (m.kind === 'own' || m.kind === 'asked' ? (youOwe.find((p) => `own:${p.taskId}` === m.key) ?? []) : []));
 }
 
 /** A piece as the question about it takes it. A guest's work is always a task. */
 export const ownPiece = (p: Owe): OwnPiece => ({ ...p, milestone: false });
 
-/** The way from what they need first to what comes after their part, and how many dates are left after these. */
-export function pathOf({ youOwe, youAreOwed }: Sides, next: Owe): { then: Owed | null; more: number } {
-  const owed = toCome(youAreOwed);
-  // What waits for their side waits for this piece while nothing else of theirs comes before it.
-  const then = owed.find((p) => p.needsYou && p.due >= next.due && !toCome(youOwe).some((mine) => mine !== next && mine.due <= p.due)) ?? null;
-  const after = then?.due ?? next.due;
-  return { then, more: [...owed, ...toCome(youOwe)].filter((p) => p !== then && p !== next && p.due >= after).length };
-}
+/** What comes after their part: what waits for their side waits for this piece while nothing else of theirs comes before it. */
+export const afterOf = ({ youOwe, youAreOwed }: Pick<Sides, 'youOwe' | 'youAreOwed'>, next: Owe): Owed | null =>
+  toCome(youAreOwed).find((p) => p.needsYou && p.due >= next.due && !toCome(youOwe).some((mine) => mine !== next && mine.due <= p.due)) ?? null;
 
 /** How far the last day of a review is: under nought once it has passed. */
 export const daysLeft = (today: string, due: string): number => calendarDaysBetween(today, due);

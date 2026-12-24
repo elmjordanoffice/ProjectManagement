@@ -146,6 +146,8 @@ export interface MessageButtonProps {
   wide?: boolean;
   /** An `act` in the letters of a note, in a list of them. */
   small?: boolean;
+  /** A `go` on a page of tiles has its arrow. */
+  arrow?: boolean;
   onDraft: () => void;
   onRead: () => void;
   onUndo: () => void;
@@ -350,6 +352,18 @@ export interface PickFieldProps<Id extends string = string> {
   none?: string;
   help?: string;
   error?: string | null;
+  /** It is read more than it is changed: a line of facts, the label at its start and what is chosen at its end. */
+  fact?: boolean;
+}
+
+/** `Fact`: one thing that is known, on a line of its own in a panel: what it is at its start, what it holds at its end. */
+export interface FactProps {
+  label: string;
+  words: string;
+  /** A name a person typed. */
+  record?: boolean;
+  /** Where a press on it leads. */
+  open?: Press;
 }
 
 /** `Stepper`: two rings, and the word between them. */
@@ -677,7 +691,7 @@ export interface PanelProps {
 }
 
 /** `ListPanel`: a drawing as a list: the same names and dates, all of them, in the drawing's order. */
-export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'title'> {
+export interface ListPanelProps extends Pick<PanelProps, 'open' | 'onClose' | 'title' | 'foot'> {
   note?: string;
   groups: readonly {
     id: string;

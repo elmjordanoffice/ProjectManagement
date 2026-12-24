@@ -138,3 +138,7 @@ export { TableIcon } from 'phosphor-react-native/src/icons/Table';
 export { ArrowsSplitIcon } from 'phosphor-react-native/src/icons/ArrowsSplit';
 export { ArrowClockwiseIcon } from 'phosphor-react-native/src/icons/ArrowClockwise';
 export { SlidersHorizontalIcon } from 'phosphor-react-native/src/icons/SlidersHorizontal';
+export { MegaphoneIcon } from 'phosphor-react-native/src/icons/Megaphone';
+export { PushPinIcon } from 'phosphor-react-native/src/icons/PushPin';
+export { PushPinSlashIcon } from 'phosphor-react-native/src/icons/PushPinSlash';
+export { ArrowBendUpLeftIcon } from 'phosphor-react-native/src/icons/ArrowBendUpLeft';

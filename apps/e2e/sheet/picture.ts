@@ -67,6 +67,8 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
     const features = { 'prefers-reduced-transparency': 'reduce', 'prefers-reduced-motion': shot.still ? 'reduce' : 'no-preference', 'prefers-contrast': shot.contrast ? 'more' : 'no-preference' };
     await (await page.context().newCDPSession(page)).send('Emulation.setEmulatedMedia', { features: Object.entries(features).map(([name, value]) => ({ name, value })) });
   }
+  // A picture a story's server sends is one of the sheet's own files.
+  await page.route('http://sheet/*.png', (route) => route.fulfill({ path: path.join(out, path.basename(new URL(route.request().url()).pathname)) }));
   const wrong: string[] = [];
   page.on('pageerror', (error) => wrong.push(error.message));
   page.on('console', (message) => {
@@ -100,10 +102,14 @@ export async function openStory(browser: Browser, sheet: string, shot: Shot): Pr
       const own = [...el.childNodes].filter((node): node is Text => node instanceof Text);
       const box = hides(el)?.getBoundingClientRect();
       if (!box || own.length === 0) return [];
-      const lines = own.flatMap((node) => {
-        range.selectNodeContents(node);
-        return [...range.getClientRects()].filter(({ width }) => width > 0);
-      });
+      // Word by word: the space a line ends in may hang over its edge, and nothing of it is seen.
+      const lines = own.flatMap((node) =>
+        [...node.data.matchAll(/\S+/g)].flatMap(({ 0: word, index }) => {
+          range.setStart(node, index);
+          range.setEnd(node, index + word.length);
+          return [...range.getClientRects()].filter(({ width }) => width > 0);
+        }),
+      );
       const over = Math.max(0, ...lines.map((line) => Math.max(box.left - line.left, line.right - box.right)));
       return over > 1 ? [`"${(el.textContent ?? '').slice(0, 40)}" is cut by ${Math.round(over)}`] : [];
     });

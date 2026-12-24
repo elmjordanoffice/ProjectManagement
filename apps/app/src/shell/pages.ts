@@ -34,6 +34,7 @@ const commitments = (t: Trpc, { projectId, role }: Reader) => {
   if (role && PLAN_ROLES.includes(role)) return [t.commitments.list.queryOptions({ projectId })];
   return role === 'client_rep' || role === 'vendor_rep' ? [t.commitments.party.queryOptions({ projectId })] : [];
 };
+const conversation = (t: Trpc, { projectId, role }: Reader) => (role === 'manager' || role === 'co_manager' || role === 'team' ? [t.conversation.page.queryOptions({ projectId })] : []);
 const log = (t: Trpc, reader: Reader) => (manages(reader) ? [t.registers.entries.queryOptions({ projectId: reader.projectId, view: 'raid' }), t.registerPages.links.queryOptions({ projectId: reader.projectId })] : []);
 const room = (t: Trpc, reader: Reader) => (manages(reader) ? [t.rehearsal.get.queryOptions({ projectId: reader.projectId, rehearsalId: null })] : []);
 /** What the project's papers were read for: how far the reading is, and what is still open in it. */
@@ -142,6 +143,7 @@ export const PAGES: Readonly<Record<string, PageNeeds>> = {
   '/run': { code: () => import('../../app/(app)/run/index'), asks: (t, reader) => (reader.role && PLAN_ROLES.includes(reader.role) ? [...commitments(t, reader), ...plan(t, reader)] : []) },
   '/run/tasks': { code: () => import('../../app/(app)/run/tasks'), asks: plan },
   '/run/commitments': { code: () => import('../../app/(app)/run/commitments'), asks: commitments },
+  '/run/conversation': { code: () => import('../../app/(app)/run/conversation'), asks: conversation },
   '/run/decisions': { code: () => import('../../app/(app)/run/decisions/index'), asks: decisions },
   '/run/decisions/[id]': { code: () => import('../../app/(app)/run/decisions/[id]') },
   '/run/not-heard': { code: () => import('../../app/(app)/run/not-heard') },

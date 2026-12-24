@@ -21,7 +21,7 @@ export interface WordsProps {
   weight?: StyleWeight;
   tone?: Tone;
   /** A heading, at its level on the page. */
-  heading?: 1 | 2 | 3;
+  heading?: 1 | 2 | 3 | 4;
   /**
    * A name a person typed, on a line of its own: it keeps its own language's direction and letters, starts at the
    * reading side, and takes two lines (more with larger text) before it is cut at a word's end, the whole name still

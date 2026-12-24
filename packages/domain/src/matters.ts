@@ -295,7 +295,7 @@ function ownMatters(own: readonly TodayCommitment[], asks: TodayDigest['wordAsks
  * a client's or vendor's side of the project, the sponsor's questions. A manager's need more than a
  * digest holds, and come from `managerMatters`.
  */
-export function mattersOf(d: TodayDigest): Matter[] {
+export function mattersOf(d: Pick<TodayDigest, 'role' | 'today' | 'own' | 'wordAsks' | 'moments' | 'due' | 'guest' | 'asks'>): Matter[] {
   switch (d.role) {
     case 'manager':
     case 'co_manager':

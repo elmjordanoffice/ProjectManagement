@@ -44,6 +44,8 @@ export const callDayEn = {
   },
   /** The brief for any other meeting. Its large thing is the one difficult topic. */
   meeting: {
+    /** While the brief is on its way, and when it isn't there. */
+    name: 'Meeting brief',
     topic: { one: 'One hard topic', two: 'to open with' },
     working: { one: 'Deputy is choosing', two: 'the hard topic' },
     none: { one: 'Nothing here', two: 'looks hard to raise' },

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, expectPage, exportFrom, exportFromPanel, heading, listedEntry, preparePlanSet, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, trpc } from './helpers';
+import { DEMO, USERS, answerPoints, confirmRegisters, expectAccessible, expectPage, exportFrom, exportFromPanel, heading, listedEntry, preparePlanSet, said, searchField, setLanguage, sheetWords, signInAs, spareOnToday, startRegisters, tile, trpc } from './helpers';
 
 /**
  * Step 3b's drafting, gap checks, memory and the plans drawn from the registers
@@ -165,7 +165,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s home, and 
 
   // A deliverable's dismissal is reopened on its own.
   await kept.first().getByRole('button', { name: /^Reopen: / }).click();
-  await expect(page.getByText('The check is open again.')).toBeVisible();
+  await expect(said(page, 'The check is open again.')).toBeVisible();
   await expect(kept).toHaveCount(4);
 });
 
@@ -206,16 +206,43 @@ test('R3: the managers confirm a draft Deputy wrote, apply a change it proposes,
   await expect(page.getByRole('heading', { level: 2, name: 'Drafts to confirm' })).toBeInViewport();
   await expect(page.getByRole('list', { name: 'Changes proposed' }).getByRole('button')).toHaveCount(2);
   await expectAccessible(page);
-  // The Deputy panel lists the same: each register with drafts, opening it, and the proposed changes.
+  // Deputy's panel holds each draft of an entry in its own words, and the proposed changes after them.
   await page.getByRole('button', { name: /^Deputy/ }).click();
-  const work = page.getByRole('complementary', { name: 'Deputy' }).getByRole('list', { name: 'Drafted for you' });
+  const deputy = page.getByRole('complementary', { name: 'Deputy' });
+  const work = deputy.getByRole('list', { name: 'Drafted for you' });
+  const draftOf = work.getByRole('listitem').filter({ hasText: BOOKING });
+  await expect(draftOf).toContainText('An issue');
+  const more = deputy.getByRole('button', { name: /^\d+ more$/ });
+  if (await more.isVisible()) await more.click();
   const changes = work.getByRole('listitem').filter({ has: page.getByText('2 proposed changes', { exact: true }) });
   await expect(changes).toContainText('A proposed change edits a confirmed entry.');
-  const issues = work.getByRole('listitem').filter({ has: page.getByText('Issues', { exact: true }) });
-  await expect(issues).toContainText(/\d+ drafts? waits? for you to confirm, correct or set aside/);
   await expectAccessible(page);
-  await issues.getByRole('link').click();
-  await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=issues$/);
+  const waiting = async () => (await trpc<{ drafts: { title: string }[] }>(page.request, 'registers.drafts', { projectId: DEMO.project }, 'query')).drafts.map((d) => d.title);
+  const before = await waiting();
+
+  // One opens in the panel itself: Dana's own words beside it, who owns it, and whose name it goes in under.
+  await draftOf.getByRole('button').click();
+  const one = page.getByRole('complementary', { name: 'An issue' });
+  await expect(one.getByRole('heading', { level: 3, name: BOOKING })).toBeVisible();
+  await expect(one).toContainText('From Dana Yassin’s check-in, 4 March');
+  await expect(one).toContainText(DANA_NOTE);
+  await expect(one.getByRole('button', { name: 'Owner: Dana Yassin' })).toBeVisible();
+  await expect(one.getByText('Put together from the project’s own records. You record it in your own name.')).toBeVisible();
+  await expectAccessible(page);
+
+  // Set aside by a slip, it is put back where it was.
+  await one.getByRole('button', { name: 'Set aside' }).click();
+  await expect(one.getByRole('button', { name: 'Undo' })).toBeVisible();
+  expect(await waiting()).toEqual(before.filter((title) => title !== BOOKING));
+  await one.getByRole('button', { name: 'Undo' }).click();
+  await expect(one.getByRole('button', { name: 'Record as an issue' })).toBeVisible();
+  expect(await waiting()).toEqual(before);
+
+  // Its own page is one press away, where the rest of it is read and changed.
+  await one.getByRole('link', { name: 'Open it' }).click();
+  await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=issues&entry=/);
+  await expect(heading(page, BOOKING)).toBeVisible();
+  await page.goto('/plan/risks?view=raid&filter=issues');
   await expect(listedEntry(page, BOOKING, 'To confirm')).toBeVisible();
 
   // The changes stand on the entry itself, each beside what it says now and in Deputy's name; making one changes the entry.
@@ -308,10 +335,12 @@ test('R3: Omar reads the issue drafted from Dana’s check-in without it or its 
     'mutation',
   );
   await page.goto('/today');
-  const passed = page.getByRole('main').getByRole('region', { name: 'A dependency is past its date' });
-  await expect(passed).toContainText(INTERFACE);
-  await expect(passed).toContainText('Its date was 25 January');
-  await passed.getByRole('link', { name: 'Open the dependency', exact: true }).click();
+  // The page has no tile left for it, so it stands with what else needs her: pressed, it comes to the front.
+  const others = tile(page, '2 more things need you');
+  await others.getByRole('button', { name: `Show it first: ${INTERFACE}`, exact: true }).click();
+  await expect(others.getByRole('heading', { level: 3, name: INTERFACE })).toBeVisible();
+  await expect(others).toContainText('A dependency is past its date. Its date was 25 January');
+  await others.getByRole('button', { name: 'Open the dependency', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/risks\?view=raid&filter=dependencies/);
   await expect(heading(page, INTERFACE)).toBeVisible();
   await expect(late).toBeVisible();

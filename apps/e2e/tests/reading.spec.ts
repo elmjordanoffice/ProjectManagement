@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEMO, USERS, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, trpc, twoLateLead } from './helpers';
+import { DEMO, USERS, ensureReading, expectPage, heading, openFromSidebar, setLanguage, signInAs, tile, trpc, twoLateLead } from './helpers';
 
 /**
  * Phase 1a journeys: the project manager asks Deputy to read the documents, reviews the facts,
@@ -151,7 +151,9 @@ test('the project manager asks Deputy to read the documents and reviews what it 
 
   // Today now holds the facts still waiting to be checked.
   await page.goto('/today');
-  await expect(page.getByRole('main').getByRole('region', { name: '30 facts to check in the contract' })).toBeVisible();
+  const facts = tile(page, '30 facts to check in the contract');
+  await expect(facts).toBeVisible();
+  await expect(facts.getByRole('link', { name: 'Check the first fact', exact: true })).toHaveAttribute('href', '/plan/documents/review');
 
   // Each file is one row of the list: what it is, how many of its facts are left, and its date (UX-65).
   await page.goto('/plan/documents');

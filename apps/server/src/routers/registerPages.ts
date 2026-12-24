@@ -172,16 +172,14 @@ export const registerPagesRouter = router({
       ).rows;
       const entryIds = rows.flatMap((r) => [r.from_type === 'register_entry' ? r.from_id : null, r.to_type === 'register_entry' ? r.to_id : null]).filter((x): x is string => !!x);
       const taskIds = rows.flatMap((r) => [r.from_type === 'plan_task' ? r.from_id : null, r.to_type === 'plan_task' ? r.to_id : null]).filter((x): x is string => !!x);
-      const entries = new Map(
-        (
-          await tx.execute<{ id: string; kind: string; number: number | null; title: string; state: string }>(
-            sql`select id, kind::text as kind, number, title, state::text as state from register_entry where id = any(${sql.param(entryIds)}::uuid[])`,
-          )
-        ).rows.map((e) => [e.id, e]),
-      );
-      const tasks = new Map(
-        (await tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where id = any(${sql.param(taskIds)}::uuid[])`)).rows.map((t) => [t.id, t.name]),
-      );
+      const [linkedEntries, linkedTasks] = await Promise.all([
+        tx.execute<{ id: string; kind: string; number: number | null; title: string; state: string }>(
+          sql`select id, kind::text as kind, number, title, state::text as state from register_entry where id = any(${sql.param(entryIds)}::uuid[])`,
+        ),
+        tx.execute<{ id: string; name: string }>(sql`select id, name from plan_task where id = any(${sql.param(taskIds)}::uuid[])`),
+      ]);
+      const entries = new Map(linkedEntries.rows.map((e) => [e.id, e]));
+      const tasks = new Map(linkedTasks.rows.map((t) => [t.id, t.name]));
       const end = (type: string, id: string | null, factLabel: string | null) => {
         if (type === 'deliverable') return { type, id: null, label: factLabel ?? '' };
         if (type === 'plan_task') return { type, id, label: id ? (tasks.get(id) ?? null) : null };

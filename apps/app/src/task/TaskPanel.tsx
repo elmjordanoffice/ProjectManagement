@@ -218,7 +218,7 @@ function ReviewRow() {
   const { c } = useLook();
   const { w, task, close } = useTaskPage();
   const router = useRouter();
-  const review = usePrivateReviews(false).data?.find((r) => r.milestoneTaskId === task.id);
+  const review = usePrivateReviews().data?.find((r) => r.milestoneTaskId === task.id);
   if (!task.milestone || !review) return null;
   return (
     <View style={{ borderTopWidth: 1, borderColor: c.hair }}>

@@ -12,12 +12,35 @@
  * and is marked as prepared, so it is never tried again on the next Today; only that it failed is logged.
  */
 import { sql, type Tx } from '@almodeer/db';
-import { composeReview, habitsFor, reviewsDue, type HabitKey, type ReviewFacts, type ReviewOccasion } from '@almodeer/domain';
-import { loadCommitments } from '../commitments/load';
+import { composeReview, habitsFor, nextReviewed, reviewsDue, type HabitKey, type ReviewFacts, type ReviewMilestone, type ReviewOccasion } from '@almodeer/domain';
+import { loadCommitments, type CommitmentsData } from '../commitments/load';
 import { log } from '../logger';
 
 async function isProjectManager(tx: Tx, projectId: string): Promise<boolean> {
   return (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok === true;
+}
+
+/** The plan's milestones as a review looks at them. One is done on the day recorded for it; with none recorded there is no day to look back to, so no review is prepared. */
+function milestonesOf({ commitments, snapshot }: CommitmentsData): ReviewMilestone[] {
+  const due = new Map(commitments.map((c) => [c.taskId, c.due]));
+  return snapshot.tasks
+    .filter((t) => t.milestone && !t.summary)
+    .map((t) => ({
+      taskId: t.id,
+      name: t.name,
+      done: t.status === 'done',
+      doneOn: t.doneOn,
+      delivered: !!t.delivered,
+      dateOn: due.get(t.id) ?? t.deadline ?? t.baseline?.finish ?? t.finish,
+    }));
+}
+
+/** The milestone the project manager's next review waits for, with the project's start and its day. Null for anyone else, and with none ahead. */
+export async function reviewToCome(tx: Tx, projectId: string, userId: string, pinned: string | undefined): Promise<{ name: string; on: string; from: string; today: string } | null> {
+  if (!(await isProjectManager(tx, projectId))) return null;
+  const data = await loadCommitments(tx, projectId, userId, pinned);
+  const next = data && nextReviewed(milestonesOf(data), data.snapshot.today);
+  return next ? { name: next.name, on: next.dateOn, from: data.snapshot.projectStart, today: data.snapshot.today } : null;
 }
 
 /**
@@ -30,18 +53,7 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
   if (!data) return 0;
   const { snapshot, calendar } = data;
   const today = snapshot.today;
-  const due = new Map(data.commitments.map((c) => [c.taskId, c]));
-  // A milestone done on the day recorded for it; with none recorded there is no day to look back to, so no review is prepared.
-  const milestones = snapshot.tasks
-    .filter((t) => t.milestone && !t.summary)
-    .map((t) => ({
-      taskId: t.id,
-      name: t.name,
-      done: t.status === 'done',
-      doneOn: t.doneOn,
-      delivered: !!t.delivered,
-      dateOn: due.get(t.id)?.due ?? t.deadline ?? t.baseline?.finish ?? t.finish,
-    }));
+  const milestones = milestonesOf(data);
   const made = (
     await tx.execute<{ milestone_task_id: string | null; occasion: ReviewOccasion; milestone_on: string }>(
       sql`select milestone_task_id, occasion, milestone_on::text from private_review_made where project_id = ${projectId} order by milestone_on`,
@@ -124,7 +136,7 @@ export async function prepareReviews(tx: Tx, projectId: string, userId: string, 
     const from = madeBefore ?? earlier?.milestone_on ?? snapshot.projectStart;
     const facts: ReviewFacts = composeReview({
       calendar,
-      milestone: { taskId: w.taskId, name: kept(w.name), occasion: w.occasion, on: w.on },
+      milestone: { taskId: w.taskId, name: kept(w.name), occasion: w.occasion, on: w.on, due: w.due },
       from: from < w.on ? from : snapshot.projectStart,
       to: w.on,
       lowCheckins,

@@ -5,6 +5,7 @@ import type { Locale } from '@almodeer/i18n';
 import type { IconComponent } from '../../ui/Icon';
 import type { GoLiveProps } from '../../drawings/slip/contract';
 import type { Person, Press, Way } from '../hand';
+import type { PanelProps } from '../parts/contract';
 import type { KeptFold } from './fold';
 
 /** The frame round every page (docs/ui/house-style.md 11). */
@@ -194,12 +195,19 @@ export interface Draft {
   words: string;
   /** Null while it is still at work on it. */
   open: Press | null;
+  /** The key of the place the keyboard lands on, back from it. */
+  landing?: string;
 }
+
+/** The draft that is open, in the place of the rest: what it is, the way back, and what is done with it. */
+export type OpenDraft = Pick<PanelProps, 'title' | 'step' | 'foot' | 'fills' | 'children'> & { back: { words: string; onPress: () => void } };
 
 /** `DeputyPanel`: what it drafted and is waiting for a person, questions that fit the page, then the field. */
 export interface DeputyPanelProps {
   onClose: () => void;
   drafts: readonly Draft[];
+  /** In the place of drafts that aren't read yet: blocks of their size, or why they can't be. */
+  reading?: ReactNode;
   /** Questions that can be asked with one press, and whether they are about the page that is open. */
   questions: { about: 'page' | 'project'; ask: readonly string[] };
   /** Asks in search, which is where answers stand. Null where nothing can be asked. */
@@ -207,8 +215,7 @@ export interface DeputyPanelProps {
   /** What it did, by day, and how it works, each a way in the panel to its own place. */
   did: ReactNode;
   how: Way | null;
-  /** The draft that is open, in the place of the rest. */
-  children?: ReactNode;
+  one?: OpenDraft | null;
 }
 
 /** Something Deputy did: "Drafted a plan", who asked and what became of it, and what was kept. */

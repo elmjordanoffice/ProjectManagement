@@ -30,9 +30,10 @@ export function Loading({ blocks }: LoadingProps) {
     return { large: line * 2 + 12, title: 12, button: layout === 'phone' ? 50 : 44 }[block.kind];
   };
   // The room is kept from the first moment.
-  if (!long) return <View style={{ alignSelf: 'stretch', height: blocks.reduce((sum, block) => sum + height(block), 0) + 12 * (blocks.length - 1) }} />;
+  if (!long) return <View testID="loading" style={{ alignSelf: 'stretch', height: blocks.reduce((sum, block) => sum + height(block), 0) + 12 * (blocks.length - 1) }} />;
   return (
     <Animated.View
+      testID="loading"
       role="img"
       accessible
       aria-label={partsWords(locale).loading}

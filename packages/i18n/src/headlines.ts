@@ -95,6 +95,8 @@ const PERSON: Noun = ['شخص واحد', 'شخصان', 'أشخاص', 'شخصًا
 
 /** By how much: «بيوم واحد», «بسبعة أيام», «بـ35 يومًا». */
 const byDays = (n: number) => (n <= 10 ? `ب${spelt(n, DAY_OF)}` : `بـ${counted(n, DAY_OF)}`);
+/** The same with its count as a figure from three on: «بيومين», «بـ4 أيام». */
+const inDays = (n: number) => `${n <= 2 ? 'ب' : 'بـ'}${counted(n, DAY_OF)}`;
 
 type On = (iso: string) => string;
 const sameYear = ({ today }: HeadlineAt, iso: string) => iso.slice(0, 4) === today.slice(0, 4);
@@ -1156,17 +1158,29 @@ export const headlines = {
     /** The same, before the contract's date is known. */
     undated: fixed(['Go-live has', 'no date yet'], ['لم يُحدَّد بعد', 'موعد بدء التشغيل']),
   },
-  /** A milestone looked back on in private. */
+  /** A milestone looked back on in private. Its name stands over the form. */
   review: {
-    /** It passed its date without being reached. */
-    passed: fixed(['This milestone', 'passed its date'], ['تجاوز المَعلَم', 'موعده']),
+    /** It passed its date without being reached, and hasn't been since. */
+    passed: form<{ n: number }>(
+      ({ n }) => ['It passed its date', `${inLine(n, 'day', 'days')} ago`],
+      ({ n }) => ['تجاوز موعده', `قبل ${counted(n, DAY_OF)}`],
+    ),
+    /** The same, and it was reached since, or is no longer in the reader's plan. */
+    missed: fixed(['It passed its date'], ['تجاوز موعده']),
     /** Reached after its date. */
     late: form<{ n: number }>(
-      ({ n }) => ['This milestone', `came ${inLine(n, 'day', 'days')} late`],
-      ({ n }) => ['جاء المَعلَم', `متأخرًا ${counted(n, DAY_LONG)}`],
+      ({ n }) => ['It came', `${inLine(n, 'day', 'days')} late`],
+      ({ n }) => ['اكتمل بعد موعده', inDays(n)],
     ),
-    /** Reached by its date. */
-    met: fixed(['This milestone', 'was met on its date'], ['أُنجز المَعلَم', 'في موعده']),
+    /** Reached on its date. */
+    met: fixed(['It was met', 'on its date'], ['اكتمل في موعده']),
+    /** Reached before its date. */
+    early: form<{ n: number }>(
+      ({ n }) => ['It came', `${inLine(n, 'day', 'days')} early`],
+      ({ n }) => ['اكتمل قبل موعده', inDays(n)],
+    ),
+    /** Reached, where the date it had isn't known. */
+    reached: fixed(['It was reached'], ['اكتمل']),
     /** No milestone has come yet. */
     none: fixed(['Your first review', 'is still to come'], ['مراجعتك الأولى', 'لم يحن موعدها']),
   },

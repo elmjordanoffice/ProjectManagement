@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { Act, Acts, Done, Go, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
-import { useTRPC } from '../lib/trpc';
+import { useTRPCClient } from '../lib/trpc';
+import { useDid } from '../state/history';
 import { useTaskPage } from './useTask';
 import type { Owner } from './view';
 
@@ -18,14 +19,38 @@ const reached = (owners: readonly Owner[]) => owners.some((o) => o.side === 'us'
 /** Asking the owners of late work for the day it lands. Whoever can't be asked here is asked in person, and the manager says so. */
 export function AskForDate({ about, record, beside }: { about: readonly Asked[]; /** Whose answer the manager can write down here. */ record: readonly Owner[]; /** Another way, after these. */ beside?: ReactNode }) {
   const { w, asked, projectId, today, refresh, go } = useTaskPage();
-  const trpc = useTRPC();
+  const client = useTRPCClient();
+  const did = useDid();
   const a = w.ask;
-  const ask = useMutation(trpc.notHeard.askForDate.mutationOptions({ meta: { saysWhy: true }, onSuccess: () => refresh() }));
   const open = about.filter((x) => !asked.has(x.id));
   const can = open.filter((x) => reached(x.owners));
   const cannot = open.filter((x) => !reached(x.owners));
   const done = about.filter((x) => asked.has(x.id));
-  const send = (list: readonly Asked[], inPerson: boolean) => ask.mutate({ projectId, taskIds: list.map((x) => x.id), inPerson });
+  const saidOf = (n: number) => (n === 2 ? a.askedBoth : w.count(a.askedAll, n));
+  /** The way back from what was asked here, until it is taken. */
+  const [undo, setUndo] = useState<(() => void) | null>(null);
+  const ask = useMutation({
+    meta: { saysWhy: true },
+    mutationFn: async ({ list, inPerson }: { list: readonly Asked[]; inPerson: boolean }) => {
+      const sends = () => client.notHeard.askForDate.mutate({ projectId, taskIds: list.map((x) => x.id), inPerson });
+      let { answerIds } = await sends();
+      if (!answerIds.length) return;
+      const press = did(
+        saidOf(answerIds.length),
+        async () => {
+          await client.notHeard.takeBack.mutate({ projectId, answerIds });
+          setUndo(null);
+        },
+        async () => {
+          ({ answerIds } = await sends());
+          setUndo(() => press);
+        },
+      );
+      setUndo(() => press);
+    },
+    onSuccess: () => refresh(),
+  });
+  const send = (list: readonly Asked[], inPerson: boolean) => ask.mutate({ list, inPerson });
   const n = can.length;
   // One of several is asked by name; the others can't be asked here, or have been.
   const [one] = n === 1 && about.length > 1 ? can[0]!.owners.filter((o) => o.side === 'us' && o.hasAccount) : [];
@@ -41,7 +66,7 @@ export function AskForDate({ about, record, beside }: { about: readonly Asked[];
     <View style={{ gap: 10 }}>
       {done.length ? (
         <View>
-          <Done words={on === today ? (done.length === 2 ? a.askedBoth : w.count(a.askedAll, done.length)) : w.fill(a.askedOn, { date: w.long(on!) })} landing="ask" />
+          <Done words={on === today ? saidOf(done.length) : w.fill(a.askedOn, { date: w.long(on!) })} undo={undo ?? undefined} landing="ask" />
           {done.some((x) => reached(x.owners)) ? (
             <Words as="note" tone="mute">
               {names.length === 1 ? w.person(a.shows, names[0]!) : a.showsAll}

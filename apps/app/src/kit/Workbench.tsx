@@ -46,6 +46,39 @@ export function useFootRoom(): number {
   return useContext(FootContext);
 }
 
+/** The one line over a tool: its name, what is said beside it, its views, and at the line's other end the few tools. */
+export function BenchLine({ name, back, beside, views, end }: Pick<WorkbenchProps, 'name' | 'back' | 'views' | 'end'> & { beside?: ReactNode }) {
+  const { layout, scale } = useLook();
+  const phone = layout === 'phone';
+  // With larger text the line's parts take lines of their own rather than push one another out of the window.
+  const loose = scale >= 1.25;
+  const title = (
+    <Words as={phone ? 'title' : 'name'} heading={1} landing style={loose ? { flexShrink: 1 } : undefined}>
+      {name}
+    </Words>
+  );
+  return (
+    <View style={{ minHeight: phone ? 48 : 56, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }}>
+      {back}
+      {phone ? (
+        // What is said beside the name goes under it where the two have no room beside each other.
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
+          {title}
+          {beside}
+        </View>
+      ) : (
+        <>
+          {title}
+          {beside}
+        </>
+      )}
+      {/* Its words begin inside their own targets. */}
+      {views ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
+      {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
+    </View>
+  );
+}
+
 /** A page whose tool owns the window: one compact line, one line of filters, and the rest is the tool's. */
 export function Workbench({ name, count, back, views, end, row, one, foot, flow = false, children }: WorkbenchProps) {
   const { c, columns, dir, layout, scale, still } = useLook();
@@ -60,44 +93,27 @@ export function Workbench({ name, count, back, views, end, row, one, foot, flow 
   const [act, setAct] = useState<number>(TAB_BAR.height);
   const lowest = useSafeAreaInsets().bottom;
   const kept = useKeptClear(alone ? STUCK : 0);
-  // With larger text the line's parts take lines of their own rather than push one another out of the window.
-  const loose = scale >= 1.25;
-  const after = { paddingEnd: phone ? 0 : EDGE };
-  const title = (
-    <Words as={phone ? 'title' : 'name'} heading={1} landing style={loose ? { flexShrink: 1 } : undefined}>
-      {name}
-    </Words>
-  );
-  const said =
-    count && !alone ? (
-      <Words as="note" tone="mute">
-        {count}
-      </Words>
-    ) : null;
   const line = (
-    <View style={[{ minHeight: phone ? 48 : 56, flexDirection: 'row', flexWrap: loose ? 'wrap' : 'nowrap', alignItems: 'center', gap: phone ? 10 : 16 }, after]}>
-      {back}
-      {phone ? (
-        // The count goes under the name where the two have no room beside each other.
-        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 10 }}>
-          {title}
-          {said}
-        </View>
-      ) : (
-        <>
-          {title}
-          {said}
-        </>
-      )}
-      {/* Its words begin inside their own targets. */}
-      {views && !phone ? <View style={{ marginStart: loose ? 9 : 25, flexShrink: loose ? 1 : 0 }}>{views}</View> : null}
-      {end ? <View style={{ marginStart: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 }}>{end}</View> : null}
+    <View style={{ paddingEnd: phone ? 0 : EDGE }}>
+      <BenchLine
+        name={name}
+        back={back}
+        beside={
+          count && !alone ? (
+            <Words as="note" tone="mute">
+              {count}
+            </Words>
+          ) : null
+        }
+        views={phone ? null : views}
+        end={end}
+      />
     </View>
   );
   const under = (
     <>
       {views && phone && !alone ? <View style={{ marginTop: 2, marginBottom: 8 }}>{views}</View> : null}
-      {row ? <View style={[{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8 }, after]}>{row}</View> : null}
+      {row ? <View style={{ minHeight: phone ? 44 : 48, flexDirection: 'row', flexWrap: phone && scale < 1.6 ? 'nowrap' : 'wrap', alignItems: 'center', alignContent: 'center', columnGap: 16, rowGap: 8, paddingEnd: phone ? 0 : EDGE }}>{row}</View> : null}
     </>
   );
   const bar = (

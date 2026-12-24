@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, expectPage, heading, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, todayLink, trpc } from './helpers';
+import { DEMO, USERS, expectPage, heading, leads, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, tile, todayLink, trpc } from './helpers';
 import { line } from './plan-pages';
 
 /**
@@ -25,15 +25,15 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await expect(projectButton(page, 'Qamar patient portal')).toHaveAccessibleName('Qamar patient portal, 31 Aug in the contract, 8 Dec at the pace so far');
   await expect(page.getByText('Your role: Project manager')).toHaveCount(0);
   // The page is headed by the one thing that matters most, delivery before setup (UX-10): Layla's own contract milestone waits
-  // for two late pieces, so it is those two, each with who owns it, how far it is and how late, and what waits behind them.
-  await expect(heading(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
+  // for two late pieces, so it is those two, each with who owns it and how late it is, and what waits behind them.
+  await expect(leads(page, /^\d+ commitments wait on two late tasks$/)).toBeVisible();
   const main = page.getByRole('main');
-  await expect(main.getByRole('button', { name: /^Write the solution design document, Yousef Karim, .+, 24 days late, due 14 February$/ })).toBeVisible();
-  await expect(main.getByRole('button', { name: /^UX design and clickable prototype, Dana Yassin, .+, 28 days late, due 10 February$/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Write the solution design document\s*Yousef Karim\s*24\sdays\slate$/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^UX design and clickable prototype\s*Dana Yassin\s*28\sdays\slate$/ })).toBeVisible();
   // It asks whoever hasn't said when: both, or one of them where an earlier journey gave the other's day.
   await expect(main.getByRole('button', { name: /^Ask (both|Yousef|Dana) for a date$/ })).toBeVisible();
-  // Everything that waits can be read as a list, from the drawing itself.
-  await main.getByRole('button', { name: 'Show as a list', exact: true }).click();
+  // Everything that waits can be read as a list, from the tile itself.
+  await main.getByRole('button', { name: 'See what waits', exact: true }).click();
   const list = page.getByRole('dialog');
   await expect(list.getByText('Client review of the design', { exact: true }).first()).toBeVisible();
   await page.keyboard.press('Escape');
@@ -299,7 +299,7 @@ test('an organisation owner without a project role lands on the portfolio, and s
   // The owner reads neither the plan nor the commitments, so the page is how the project stands, since when, and whom to ask.
   await expect(heading(page, 'At risk since 8 March')).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Management stage: Starting up', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Who to ask' }).getByText(USERS.layla.name, { exact: true })).toBeVisible();
+  await expect(tile(page, 'Who to ask').getByText(USERS.layla.name, { exact: true })).toBeVisible();
   // Nothing on the project needs them, so nothing is counted and nothing is there to answer.
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await expect(page.getByText(/things? needs? you/)).toHaveCount(0);
@@ -369,19 +369,19 @@ const SPACES: Record<Who, Partial<Record<SpaceName, string[]>>> = {
   layla: {
     Today: [],
     Plan: ['Contract', 'Scope and quality', 'Charter and plans', 'Documents', 'Schedule', 'Budget', 'Stakeholders', 'Team and roles', 'Risks and issues', 'Rehearsal room', 'Decisions and lessons', 'What if…'],
-    Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
+    Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions', 'Not heard yet'],
     // Report → Reports is the managers' always; Health and What the sponsor sees are theirs alone (decision E30; docs/reports-and-sponsor.md section 3).
     Report: ['Stages', 'Reports', 'Project health', 'What the sponsor sees'],
   },
   hana: {
     Today: [],
     Plan: ['Contract', 'Scope and quality', 'Charter and plans', 'Documents', 'Schedule', 'Budget', 'Stakeholders', 'Team and roles', 'Risks and issues', 'Rehearsal room', 'Decisions and lessons', 'What if…'],
-    Run: ['Tasks', 'Commitments', 'Decisions', 'Not heard yet'],
+    Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions', 'Not heard yet'],
     Report: ['Stages', 'Reports', 'Project health', 'What the sponsor sees'],
   },
   // The contract's dates and About the contract, the change log and the budget are the managers' (steps 3a and 3b). The
   // decision pages are offered while a decision involves them: the seeded one does (docs/living-plans.md section 15).
-  yousef: { Today: [], Plan: ['Charter and plans', 'Documents', 'Schedule', 'Team and roles', 'Decisions and lessons'], Run: ['Tasks', 'Commitments', 'Decisions'], Report: ['Stages'] },
+  yousef: { Today: [], Plan: ['Charter and plans', 'Documents', 'Schedule', 'Team and roles', 'Decisions and lessons'], Run: ['Tasks', 'Commitments', 'Conversation', 'Decisions'], Report: ['Stages'] },
   // The sponsor is assigned no work, so their Run holds no Tasks. They read the two questions the seed asks of them
   // (docs/reports-and-sponsor.md section 18.1), so the decision pages are theirs.
   omar: { Today: [], Plan: ['Charter and plans', 'Documents', 'Schedule', 'Team and roles', 'Decisions and lessons'], Run: ['Commitments', 'Decisions'], Report: ['Stages'] },
@@ -849,7 +849,7 @@ test('in Arabic, a sentence the app writes runs right to left even when it opens
     await expectPage(page, 'اليوم');
     // What the page says first, and the line the app writes under a row whose name is English: the row keeps the name's own
     // direction, and the line runs right to left.
-    const says = heading(page, /^\d+ التزامًا بانتظار مهمتين متأخرتين$/);
+    const says = leads(page, /^\d+ التزامًا بانتظار مهمتين فات موعدهما$/);
     await expect(says).toBeVisible();
     expect(await direction(says)).toBe('rtl');
     const under = page.getByRole('listitem').filter({ hasText: 'Build secure messaging' }).getByText('لا تقدير بعد');

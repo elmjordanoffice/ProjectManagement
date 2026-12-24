@@ -1,4 +1,4 @@
-import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, formatDate, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planPageWords, questionWords, riskPageWords, runWords, scheduleWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
+import { ar, commitmentPageWords, contractPageWords, contractPaperWords, dayWords, decisionPageWords, documentsPageWords, en, factsPageWords, formatDate, frameWords, interpolate, isolate, kickoffPageWords, outgoingPageWords, paperWords, partsWords, planPageWords, questionWords, reviewPageWords, riskPageWords, runWords, scheduleWords, taskPanelWords, tasksWords, whatIfPageWords } from '@almodeer/i18n';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1122,20 +1122,22 @@ for (const locale of ['en', 'ar'] as const) {
 
       test('Not heard yet', async ({ page }) => {
         await signInAs(page, USERS.layla.email, '/run/not-heard');
-        await expect(heading(page, m.notHeard.title)).toBeVisible();
+        await expect(page.getByRole('main').getByText(m.notHeard.title, { exact: true })).toBeVisible();
         await check(page);
       });
 
-      test('the private review: the list of reviews, and a review', async ({ page }) => {
+      test('a private review: one that passed its date, and one that came late', async ({ page }) => {
         await signInAs(page, USERS.layla.email, null);
         await trpc(page.request, 'privateReview.prepare', { projectId: DEMO.project }, 'mutation');
-        const reviews = await trpc<{ id: string; milestone: string }[]>(page.request, 'privateReview.list', { projectId: DEMO.project }, 'query');
+        const w = reviewPageWords(locale, '');
+        // The way to the reviews opens one, with the other at its foot.
         await page.goto('/today/review');
-        await expect(heading(page, m.privateReview.listTitle)).toBeVisible();
+        await expect(page).toHaveURL(/\/today\/review\/.+/);
+        await expect(page.getByRole('heading', { level: 2, name: w.signs.title })).toBeVisible();
         await check(page);
-        await page.goto(`/today/review/${reviews.find((r) => r.milestone === 'Solution design accepted')!.id}`);
-        await expect(heading(page, m.privateReview.title)).toBeVisible();
-        await expect(page.getByRole('heading', { name: m.privateReview.sections.habit })).toBeVisible();
+        await page.getByRole('main').getByRole('listitem').filter({ hasText: 'Project kick-off' }).getByRole('link').click();
+        await expect(page.getByRole('heading', { level: 2, name: w.next.title })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 2, name: w.signs.title })).toHaveCount(0);
         await check(page);
       });
     });

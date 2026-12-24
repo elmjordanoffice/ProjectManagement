@@ -243,7 +243,7 @@ Whatever floats over a page is liquid glass. One part makes it, `apps/app/src/ki
 
 **Words on glass** take their colours from the pane and not from the page: grey, red, blue, amber and orange each go a step stronger in a panel, and another in the bars, which are thinner. The names in a phone's two bars are ink. Any part put in a pane gets them from `useLook()` without being told. A drawing in a pane has no ground of its own behind its labels. `pnpm contrast` in `apps/e2e` measures every word and mark on every kind of glass, in both appearances and both languages, over the page and over solid ink, white, orange and violet: 4.5:1 for words, 3:1 for marks that carry meaning. The brand's orange has 2.99:1 on plain white. It is let off beside a word that says the same, and Deputy's stone, which stands alone, keeps at least 2.5:1.
 
-**Words in a drawing** never lie on each other, and a window pulled quickly to a new width shows what one opened there shows. `pnpm words` in `apps/e2e` reads where every word stands in every drawing of dates, people and work, and in every part of a tile (section 15): from 1240 to 320 wide, in both languages, at the usual text and at twice it, then after quick pulls across the edges between a phone, a tablet and a desktop.
+**Words in a drawing** never lie on each other, and a window pulled quickly to a new width shows what one opened there shows. `pnpm words` in `apps/e2e` reads where every word stands in every drawing of dates, people and work, and in every part of a tile (section 15): from 1240 to 320 wide, in both languages, at the usual text and at twice it, then after quick pulls across the edges between a phone, a tablet and a desktop. `pnpm words --large` reads every page in the sheet, or the stories named, at twice the text: no word may lie on another, run past the window or be cut by the box it stands in.
 
 **A long name** is cut at the end of a word, and tried as it is drawn. It is tried again when its width or its letters change, and never for nothing: each try has the page laid out, which a movement would have to wait for. `pnpm names` in `apps/e2e` changes the window, the text size, the room beside a panel and the letters themselves on an open page, and holds every name to those of a page opened that way.
 
@@ -334,6 +334,7 @@ The product has four spaces, with Deputy beside them (on a phone, a round button
 > - The account menu holds the appearance, the language, Settings and Sign out. The keyboard shortcuts open from "?", from search and from Settings, and About Almodeer from Settings and from "How Deputy works".
 > - A phone's page has two pieces of glass at its head, the project or the page's name, and search with the account, and it passes under them (section 6.2).
 > - Search shows what was opened lately and the last questions asked before anything is typed, and places once something is.
+> - Deputy's panel lists what it drafted in the draft's own words, and one draft opens in the panel itself, where it is recorded or set aside (`docs/spaces-and-registers.md` section 15). This takes the place of the panel's part of 8.4, from "Waiting for you from Deputy" to "Nothing from Deputy right now."
 
 ### 8.1 The spaces and their sub-pages
 

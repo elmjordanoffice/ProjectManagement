@@ -12,7 +12,7 @@ import type { DayPage } from './day';
 export const askPlace = (decisionId: string) => `ask-${decisionId}`;
 
 /** What changed since the reader last cleared this page's list, and the two ways a line leaves it: it is opened, or all of them are marked as seen. */
-export function useSince({ away, go, open, openTask, projectId, shut, space }: Pick<DayPage, 'away' | 'go' | 'open' | 'openTask' | 'projectId' | 'shut' | 'space'>) {
+export function useSince({ away, go, open, openTask, pick, projectId, shut, space, visit }: Pick<DayPage, 'away' | 'go' | 'open' | 'openTask' | 'projectId' | 'shut' | 'space'> & Partial<Pick<DayPage, 'pick' | 'visit'>>) {
   const { projectRole, setProject } = useSession();
   const { still } = useLook();
   const land = useLanding();
@@ -30,15 +30,19 @@ export function useSince({ away, go, open, openTask, projectId, shut, space }: P
   const newest = list.data?.newest ?? null;
   const follow = (line: SinceLineView) => {
     openLine.mutate({ ...input, lineId: line.id, newest: newest ?? line.at });
-    // A question the reader is asked stands on this page: the list closes, and the page goes to it.
-    const asked = isWeb && 'decision' in line.opens ? document.getElementById(askPlace(line.opens.decision)) : null;
-    if (asked) {
+    // A question that waits for the reader is answered on this page: the list closes, and the page asks it.
+    const { opens } = line;
+    const decision = 'decision' in opens ? opens.decision : null;
+    const asked = visit?.open.find((matter) => matter.kind === 'decide' && matter.ask.id === decision);
+    if (asked && decision) {
+      const place = askPlace(decision);
+      pick?.(asked.key);
       shut();
-      land(asked.id);
-      setTimeout(() => asked.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }), 0);
+      land(place);
+      if (isWeb) setTimeout(() => document.getElementById(place)?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }), 0);
       return;
     }
-    const to = sinceOpen(line.opens, projectRole);
+    const to = sinceOpen(opens, projectRole);
     // The sponsor reads the status and the money on this page: what is behind them is its own panel.
     if ('href' in to && to.href === PAGE_HREF.sponsorHome) return away ? setProject(projectId) : open('know');
     shut();

@@ -20,6 +20,7 @@ export const allDayAr = {
   lateBy: '{name}، {late}',
   due: { on: 'الاستحقاق {date}', or: 'الاستحقاق {date} أو {other}' },
   more: plural({ one: 'ومهمة أخرى', two: 'ومهمتان أخريان', few: 'و{count} مهام أخرى', many: 'و{count} مهمة أخرى', other: 'و{count} مهمة أخرى' }),
+  moreThings: plural({ one: 'أمر آخر', two: 'أمران آخران', few: '{count} أمور أخرى', many: '{count} أمرًا آخر', other: '{count} أمر آخر' }),
   first: 'أولها: {question}',
   askedBy: { today: 'وصلك السؤال اليوم من {name}', on: 'وصلك السؤال في {date} من {name}' },
   moves: { to: 'نقلها يجعل موعد {name} في {date}', stays: 'نقلها لا يغيّر موعد {name}: {date}' },
@@ -54,7 +55,6 @@ export const allDayAr = {
     word: { since: 'لا خبر منذ {date}', never: 'لا خبر بعد' },
     reply: 'أُرسل في {date} ولم يصل رد بعد',
     look: 'لم يُراجَع من جديد بعد',
-    more: plural({ one: 'واحد آخر', two: 'اثنان آخران', few: '{count} أخرى', other: '{count} أخرى' }),
   },
   lesson: {
     title: 'من مشروع سابق',

@@ -23,13 +23,15 @@ export interface DatedThing {
   who: Person[];
   note: string | null;
   opens: Opens;
+  /** Which of what comes up it is. */
+  kind: ComingUp['kind'];
 }
 
 type Planned = Pick<Commitment, 'dueSource' | 'finish' | 'due' | 'delivered'>;
 
 export function comingRow(row: ComingUp, { locale, m, say, me, today, planned }: { locale: Locale; m: Messages; say: DayWords; me: string; today: string; /** What the plan holds for a commitment. */ planned?: Planned }): DatedThing {
   const w = say.coming;
-  const base = { when: { on: row.on }, record: null, words: null, who: [], note: null };
+  const base = { when: { on: row.on }, record: null, words: null, who: [], note: null, kind: row.kind };
   switch (row.kind) {
     case 'commitment': {
       if (planned?.delivered) return { ...base, id: `task:${row.taskId}`, when: { on: row.on, ...(row.other ? { or: row.other } : {}) }, record: row.name, note: deliveryWords(locale, today, planned.delivered).line, opens: { task: row.taskId } };
@@ -53,6 +55,18 @@ export function comingRow(row: ComingUp, { locale, m, say, me, today, planned }:
     case 'status':
       return { ...base, id: 'status', words: say.status(m.reporting.status.words[row.status]), note: w.statusNote, opens: { href: PAGE_HREF.sponsorView } };
   }
+}
+
+/** The same as a card of its day. What waits for a decision has its colour; a second day the contract holds is said under the first. */
+export function cardOf({ id, when, record, words, who, note, kind }: DatedThing, say: DayWords): { id: string; on: string; tone: 'risk' | 'time'; name: string; note: string } {
+  const whose = who.flatMap((p) => (p.name ? [say.person(p.name)] : []));
+  return {
+    id,
+    on: when.on,
+    tone: kind === 'decision' || kind === 'status' ? 'risk' : 'time',
+    name: record ?? words ?? '',
+    note: [...(when.or ? [say.orOn(when.or)] : []), [...whose, ...(note ? [note] : [])].join(say.comma)].filter(Boolean).join('. '),
+  };
 }
 
 /** Undated work: how many, of what, and the page that has them. */

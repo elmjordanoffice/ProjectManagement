@@ -60,6 +60,9 @@ const OWN = { kind: 'own', key: `own:${review.taskId}`, parts: [`own:${review.ta
 /** Today for the client's and the vendor's representatives, on what the demo project's server says. */
 export default {
   client: day(salma, living(salma, [])),
+  /** The contract's facts aren't confirmed yet, so nobody knows its days: what she last said stands there. */
+  said: day(salma, living(salma, [], { terms: [] })),
+  unsaid: day(salma, living(salma, [], { terms: [], youOwe: [{ ...review, owners: review.owners.map((o) => ({ ...o, checkedOn: null, confidence: null })) }, data] })),
   delivery: day(later(salma), living(later(salma), [answer('d1', 'Solution design document')], DELIVERED)),
   deliveries: day(later(salma), living(later(salma), [answer('d1', 'Solution design document', { round: 2, reviewDue: '2027-03-18', deliveredOn: '2027-03-04' }), answer('d2', 'UX design and clickable prototype for the patient and the clinic’s own staff', { reviewDue: null })], DELIVERED)),
   /** Asked for an answer that is due in two weeks: the line of what each owes says the day it was delivered. */

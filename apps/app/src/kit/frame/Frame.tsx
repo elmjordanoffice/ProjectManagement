@@ -8,6 +8,7 @@ import { Ground } from '../Ground';
 import { LookProvider, useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
+import { AskingDeputy } from './asking';
 import type { ByPath, FrameProps, InFrame, Opened, Scroller } from './contract';
 import { DeputyButton } from './DeputyButton';
 import { barForm, isFolded } from './fold';
@@ -45,6 +46,7 @@ export function Frame(props: FrameProps) {
   }, [shared, folded, onKept]);
   const toggle = useCallback((what: Exclude<Opened, null>) => onOpen(opened === what ? null : what), [onOpen, opened]);
   const deputy = facts.deputy !== null;
+  const ask = useMemo(() => (deputy ? () => onOpen('deputy') : null), [deputy, onOpen]);
 
   useEffect(() => {
     if (!isWeb) return;
@@ -64,7 +66,9 @@ export function Frame(props: FrameProps) {
 
   return (
     <LookProvider railed={folded} alone={page?.alone === 'always'}>
-      <Inside {...props} beside={beside} page={page} told={told} tell={tell} scroller={scroller ?? own} folded={folded} onFold={fold} />
+      <AskingDeputy onOpen={ask}>
+        <Inside {...props} beside={beside} page={page} told={told} tell={tell} scroller={scroller ?? own} folded={folded} onFold={fold} />
+      </AskingDeputy>
     </LookProvider>
   );
 }

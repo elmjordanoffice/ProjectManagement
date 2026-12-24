@@ -230,6 +230,56 @@ export interface TaskTimeProps {
   milestone?: boolean;
 }
 
+/** `Signs`: when the first sign of each piece of work came, against its own date. */
+export interface SignsProps {
+  today: Day;
+  /** Whether today stands on it: not once it is far from what is looked back on. */
+  now: boolean;
+  /** What a screen reader hears for the picture before its rows. */
+  label: string;
+  from: Day;
+  to: Day;
+  rows: readonly {
+    id: string;
+    name: string;
+    /** The day it was due, or came. */
+    on: Day;
+    /** The row's name and day, as a screen reader hears them. */
+    said: string;
+    /** Its first sign, with what it was and the rest of its line; null where none came. */
+    sign: { on: Day; kind: string; rest: string } | null;
+    milestone: boolean;
+    /** It is still not done. */
+    open: boolean;
+  }[];
+  /** What is heard of a row without a sign. */
+  noSign: string;
+}
+
+/** `Silence`: the days without a word, and the day it is needed by, which may be ahead. */
+export interface SilenceProps {
+  today: Day;
+  /** The day of the last word; null where there was none. */
+  since: Day | null;
+  /** The day word is needed by, and how it is said there. */
+  needed: { on: Day; words: string };
+  /** A day off, among those still to come. */
+  off?: (day: Day) => boolean;
+  /** Another stands beside it, and the two share their ground. */
+  level?: boolean;
+  /** Under the days: the last word and how long ago, or how long there is. */
+  words: string;
+}
+
+/** `Reach`: one milestone on its way to its date, or reached after it. */
+export interface ReachProps {
+  from: Day;
+  due: { on: Day; words: string };
+  /** The day it was reached, after its date. */
+  on?: { on: Day; words: string };
+  today?: Day;
+}
+
 /** `Countdown`: a tick a day from today to a date, days off lowest. */
 export interface CountdownProps {
   today: Day;
@@ -512,8 +562,8 @@ export interface RatingPickProps {
   error?: string | null;
 }
 
-/** `Silence`: a tick for each day since somebody's last word, up to today at the end of the room. */
-export interface SilenceProps {
+/** `LastWord`: a tick for each day since somebody's last word, up to today at the end of the room. */
+export interface LastWordProps {
   days: number;
   /** What a screen reader hears for it. */
   said: string;
