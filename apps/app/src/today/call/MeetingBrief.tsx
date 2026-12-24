@@ -181,10 +181,9 @@ function Owes({ item, today, two }: { item: Owed; today: string; two: boolean })
 /** What the contract asks of one side with no day of its own, or an issue still open. */
 function Undated({ item }: { item: Exclude<BriefItem, Owed> }) {
   const { locale, m } = useLook();
-  const router = useRouter();
   if (item.source === 'finding') {
     const href = `${PAGE_HREF.documents}/review?tab=issues` as const;
-    return <Row plain name={itemName(item)} note={<Facts of={[m.findings.kinds[item.kind], m.findings.severity[item.severity]]} />} open={{ href, onPress: () => router.push(href) }} />;
+    return <Row plain name={itemName(item)} note={<Facts of={[m.findings.kinds[item.kind], m.findings.severity[item.severity]]} />} open={{ href }} />;
   }
   return <Row plain name={itemName(item)} note={<Lines of={[item.dueRule && isolate(item.dueRule), item.clause && clauseLabel(locale, item.clause)]} />} />;
 }
