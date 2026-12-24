@@ -10,8 +10,8 @@ import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, si
  * the dependency log confirmed from step 3b's drafts, as the journeys of steps 3a and 3b leave them:
  *
  * - Layla opens it from the Schedule's days as they would be from today, and tries the client's written approval of the
- *   hosting company arriving on 3 May 2027. The answer stands under the sentence: the end date, each contract date, the
- *   commitments, the money and what else moves. The plan's fingerprint is the same after as before.
+ *   hosting company arriving on 3 May 2027. The end date answers the question, and under the drawing stand each contract
+ *   date, the commitments, the money and what else moves. The plan's fingerprint is the same after as before.
  * - "Start the build while the design is reviewed" and days off from 16 to 20 May 2027; the days off move Go-live, so the
  *   penalty's question is asked once and Go-live picked, and the penalty reads both ways.
  * - Moving Build secure messaging to after go-live is drafted as a change request, and nothing is sent.
@@ -101,11 +101,17 @@ async function giveDay(page: Page, part: string, iso: string) {
   await expect(panel(page)).toHaveCount(0);
 }
 
+/** The end date's line as it stands, with what it was beside it. */
+const answerNow = (page: Page) =>
+  answer(page)
+    .locator('..')
+    .evaluate((line) => [...line.children].map((part) => part.textContent).join(' ').replace(/\s+/g, ' '));
+
 /** Waits until the server's own figures stand there, and gives the end date's line. */
 async function rested(page: Page): Promise<string> {
   await expect(main(page).locator('[aria-busy="true"]')).toHaveCount(0);
   await expect(answer(page)).toBeVisible();
-  return ((await answer(page).locator('..').textContent()) ?? '').replace(/\s+/g, ' ');
+  return answerNow(page);
 }
 
 /** Keeps what is open and gives it the name the journeys know it by. */
@@ -137,7 +143,7 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
   await choose(page, 'What arrives', /hosting company/);
   await giveDay(page, 'When it arrives', '2027-05-03');
   // The answer first: the end date with its forecast, and beside it the plan as it is. It is the same day.
-  expect(await rested(page)).toMatch(words('Go-live 26 September as in the plan'));
+  expect(await rested(page)).toMatch(words('Go-live stays on 26 September 26 days late, as in the plan'));
   await expect(page.getByRole('radio', { name: 'If the rest goes to plan' })).toBeChecked();
   await expect(main(page).getByText(/^24\sof\s\d+\scommitments\sland\safter\stheir\sdates/)).toBeVisible();
   // Every date the contract sets on open work, each with how far it lands from its day: the six that Health counts.
@@ -152,7 +158,7 @@ test('F4a: What if changes nothing until it is moved: the hosting approval seven
 
   // The forecast's chances stand with the forecast they are of: the project has five of the eight four-week stretches they need.
   await page.getByRole('radio', { name: 'At the pace so far' }).click();
-  expect(await rested(page)).toMatch(words('Go-live 8 December'));
+  expect(await rested(page)).toMatch(words('Go-live stays on 8 December'));
   await expect(main(page).getByText('Too early for chances: they need eight four-week stretches of work, and this project has 5.')).toBeVisible();
   await page.getByRole('radio', { name: 'If the rest goes to plan' }).click();
 
@@ -178,7 +184,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await choose(page, 'Which task it starts beside', /UX design and clickable prototype/);
   await act(page, /^How much is done: /).click();
   await page.getByRole('menuitemradio', { name: /^50%/ }).click();
-  expect(await rested(page)).toMatch(words('Go-live 31 August was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 31 August was 26 September'));
   await expect(main(page).getByText(/^21\sof\s\d+\scommitments\sland\safter\stheir\sdates.*was\s24/)).toBeVisible();
   await act(page, 'See the money').click();
   const payments = panel(page, 'Money').getByRole('list').first().locator(':scope > *');
@@ -192,7 +198,7 @@ test('F4b: two more changes, and the penalty read both ways once its date is nam
   await tryOne(page, 'Days off');
   await giveDay(page, 'The first day off', '2027-05-16');
   await giveDay(page, 'The last day off', '2027-05-20');
-  expect(await rested(page)).toMatch(words('Go-live 3 October was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 3 October 33 days late, was 26 September'));
   // Go-live moves, so the question is asked, once.
   await expect(main(page).getByText(/the penalty needs the date it counts from/)).toBeVisible();
   await act(page, 'See the money').click();
@@ -267,7 +273,7 @@ test('F4e: moving it into the Schedule as one change, undo, and the move refused
   await expect(page.getByRole('group', { name: /^Start Build appointment booking once UX design and clickable prototype is 50% done$/ })).toBeVisible();
   await expect(main(page).getByText('As worked out when it was moved, on the plan as it was then.')).toBeVisible();
   // Its result is the one worked out when it was moved, not against the plan it changed.
-  expect(await rested(page)).toMatch(words('Go-live 31 August was 26 September'));
+  expect(await rested(page)).toMatch(words('Go-live moves to 31 August was 26 September'));
   await expectAccessible(page);
   const after = await planOf(page.request);
   const booking = after.tasks.find((t) => t.name === 'Build appointment booking')!;
@@ -291,7 +297,7 @@ test('F4e: moving it into the Schedule as one change, undo, and the move refused
   await trpc(hanaPage.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: 32 }, 'mutation');
   await hana.close();
   await act(page, 'Move 14 tasks').click();
-  await expect(main(page).getByText(/^Since this was worked out, Hana\sAziz changed .*Build\sappointment\sbooking.*\. Work it out again before/)).toBeVisible();
+  await expect(main(page).getByText(/^Since this was worked out, Hana\sAziz changed .*Build\sappointment\sbooking.*\. Work it out again first/)).toBeVisible();
   // The page says that the Schedule has changed, and offers only to work it out again.
   await page.reload();
   await expect(main(page).getByText(/The Schedule has changed since 10\sMarch\./)).toBeVisible();
@@ -310,7 +316,7 @@ test('F4f: on a 390-wide phone the answer follows the handle before it is let go
   const slider = page.getByRole('slider');
   await bring(slider, REVIEW_LONGER.from);
   const first = await rested(page);
-  expect(first).toMatch(words('Go-live 26 September as in the plan'));
+  expect(first).toMatch(words('Go-live stays on 26 September 26 days late, as in the plan'));
   const track = (await slider.boundingBox())!;
   const at = Number(await slider.getAttribute('aria-valuenow'));
   // A press beside the handle brings it there, so the pointer's place and the days it gives are read from the page.
@@ -323,7 +329,7 @@ test('F4f: on a 390-wide phone the answer follows the handle before it is let go
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
   // Still held: the answer has changed already, worked out on the phone.
   await expect(answer(page).locator('..')).not.toHaveText(/as\sin\sthe\splan/);
-  const live = ((await answer(page).locator('..').textContent()) ?? '').replace(/\s+/g, ' ');
+  const live = await answerNow(page);
   await page.mouse.up();
   expect(await rested(page)).toBe(live);
   // The same by the two buttons under it.

@@ -29,10 +29,9 @@ interface TryDrawingProps {
   change: WhatIfChange;
   /** What the plan makes of it, which may come a moment after the hand. */
   worked: { change: WhatIfChange; result: WhatIfResult };
-  /** Without it the drawing is only looked at. */
-  onChange?: (next: WhatIfChange) => void;
+  onChange: (next: WhatIfChange) => void;
   /** The hand has let go. */
-  onRest?: () => void;
+  onRest: () => void;
 }
 
 type Held = Tried['holds'][number];
@@ -84,7 +83,7 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
       );
     return <RowWords row={key.slice(4)} w={w} plan={plan} worked={worked} />;
   };
-  const wasFrom = (value: Held, on: number) => onChange?.(value.set(on));
+  const give = (hold: Held, to: number) => onChange(hold.set(to));
   return (
     <View style={{ gap: 4 }}>
       <Drawing
@@ -105,13 +104,14 @@ export function TryDrawing({ w, plan, change, worked, onChange, onRest }: TryDra
                 label={handleOf(about, change, hold.id)}
                 heard={(value) => standsAt(about, change, hold.id, value).heard}
                 onHold={(on) => setStill(on ? { from: tried.from, to: tried.to } : null)}
-                {...(onChange ? { onChange: (value: number) => wasFrom(hold, value), onRest } : {})}
+                onChange={(value) => give(hold, value)}
+                onRest={onRest}
               />
             )),
           };
         }}
       />
-      {layout === 'phone' && onChange ? tried.holds.map((hold) => <Between key={hold.id} hold={{ ...hold, value: valueOf(change, hold, plan) }} says={standsAt(about, change, hold.id, valueOf(change, hold, plan))} label={handleOf(about, change, hold.id)} w={w} onChange={(value) => wasFrom(hold, value)} />) : null}
+      {layout === 'phone' ? tried.holds.map((hold) => <Between key={hold.id} hold={{ ...hold, value: valueOf(change, hold, plan) }} says={standsAt(about, change, hold.id, valueOf(change, hold, plan))} label={handleOf(about, change, hold.id)} w={w} onChange={(value) => give(hold, value)} />) : null}
     </View>
   );
 }
@@ -178,8 +178,8 @@ interface HandleProps {
   label: string;
   heard: (value: number) => string;
   onHold: (held: boolean) => void;
-  onChange?: (value: number) => void;
-  onRest?: () => void;
+  onChange: (value: number) => void;
+  onRest: () => void;
 }
 
 /** A round handle on its own stretch of the drawing: pulled, pressed where it should go, or moved with the keys. */
@@ -193,7 +193,7 @@ function Handle({ hold, at, value, label, heard, onHold, onChange, onRest }: Han
   const knob = Math.min(wide, Math.max(0, xOf(value)));
   const give = (to: number) => {
     const next = clamped(hold, Math.round(to));
-    if (next !== value) onChange?.(next);
+    if (next !== value) onChange(next);
   };
   const live = useRef({ wide, span, rtl, hold, knob, give, onHold, onRest });
   useLayoutEffect(() => {
@@ -211,7 +211,7 @@ function Handle({ hold, at, value, label, heard, onHold, onChange, onRest }: Han
     const end = () => {
       setHeld(false);
       live.current.onHold(false);
-      live.current.onRest?.();
+      live.current.onRest();
     };
     return PanResponder.create({
       onStartShouldSetPanResponder: () => true,
@@ -252,9 +252,8 @@ function Handle({ hold, at, value, label, heard, onHold, onChange, onRest }: Han
     <View
       role="slider"
       accessible
-      focusable={!!onChange}
+      focusable
       aria-label={label}
-      aria-readonly={onChange ? undefined : true}
       aria-valuemin={hold.min}
       aria-valuemax={hold.max}
       aria-valuenow={value}
@@ -263,8 +262,8 @@ function Handle({ hold, at, value, label, heard, onHold, onChange, onRest }: Han
       onAccessibilityAction={(e) => give(stepped({ ...hold, value }, e.nativeEvent.actionName === 'increment' ? hold.step : -hold.step))}
       onFocus={() => setOn(true)}
       onBlur={() => setOn(false)}
-      {...(onChange ? ({ onKeyDown, ...hand.panHandlers } as object) : {})}
-      style={[{ position: 'absolute', top: at.y - REACH / 2, start: at.from - REACH / 2, width: wide + REACH, height: REACH }, web({ cursor: onChange ? (held ? 'grabbing' : 'grab') : 'default', touchAction: 'pan-y', userSelect: 'none', outlineStyle: 'none' })]}
+      {...({ onKeyDown, ...hand.panHandlers } as object)}
+      style={[{ position: 'absolute', top: at.y - REACH / 2, start: at.from - REACH / 2, width: wide + REACH, height: REACH }, web({ cursor: held ? 'grabbing' : 'grab', touchAction: 'pan-y', userSelect: 'none', outlineStyle: 'none' })]}
     >
       <View
         pointerEvents="none"

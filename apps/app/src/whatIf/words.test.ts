@@ -70,9 +70,9 @@ describe('a change in a line', () => {
 describe('a refused apply (gate item 11)', () => {
   it('names who changed which task', () => {
     expect(strip(refusal(en.whatIf, 'en', [{ taskId: 'b', name: 'Build appointment booking', by: 'Hana Aziz' }], plan, 'apply'))).toBe(
-      'Since this was worked out, Hana Aziz changed Build appointment booking. Work it out again before applying.',
+      'Since this was worked out, Hana Aziz changed Build appointment booking. Work it out again first.',
     );
-    expect(strip(refusal(en.whatIf, 'en', [{ taskId: null, name: null, by: null, calendar: true }], plan, 'undo'))).toBe('Since this was applied, the project calendar changed. Nothing was put back.');
+    expect(strip(refusal(en.whatIf, 'en', [{ taskId: null, name: null, by: null, calendar: true }], plan, 'undo'))).toBe('Since the tasks were moved, the project calendar changed. Nothing was put back.');
   });
 
   it('keeps the person’s name on one line in Arabic, so a phone never splits it', () => {
@@ -82,7 +82,7 @@ describe('a refused apply (gate item 11)', () => {
 
   it('says the history names no one, rather than naming whoever applied it, when the change since has no one named', () => {
     expect(strip(refusal(en.whatIf, 'en', [{ taskId: 'b', name: 'Build appointment booking', by: null }], plan, 'undo'))).toBe(
-      'Since this was applied, Build appointment booking changed, and the project’s history does not say who changed it. Nothing was put back.',
+      'Since the tasks were moved, Build appointment booking changed, and the project’s history does not say who changed it. Nothing was put back.',
     );
     // Two tasks changed by different people, or one by no one: no single person is named for both.
     const two = [
@@ -90,17 +90,17 @@ describe('a refused apply (gate item 11)', () => {
       { taskId: 'c', name: 'Write the operations handbook', by: null },
     ];
     expect(strip(refusal(en.whatIf, 'en', two, plan, 'apply'))).toBe(
-      'Since this was worked out, Build appointment booking, Write the operations handbook changed, and the project’s history does not say who changed it. Work it out again before applying.',
+      'Since this was worked out, Build appointment booking, Write the operations handbook changed, and the project’s history does not say who changed it. Work it out again first.',
     );
   });
 
   it('names what changed when a change can no longer be applied at all', () => {
     expect(refusal(en.whatIf, 'en', [{ taskId: 'x', name: null, by: null, reason: 'gone' }], plan, 'apply')).toBe(en.whatIf.apply.refusedGone);
     expect(strip(refusal(en.whatIf, 'en', [{ taskId: 'b', name: 'Build appointment booking', by: null, reason: 'summary' }], plan, 'apply'))).toBe(
-      'Since this was worked out, Build appointment booking has tasks under it, and its dates come from them. Work it out again before applying.',
+      'Since this was worked out, Build appointment booking has tasks under it, and its dates come from them. Work it out again first.',
     );
     expect(strip(refusal(en.whatIf, 'en', [{ taskId: null, name: 'Hosting approval', by: null, entry: true, entryId: 'e' }], plan, 'apply'))).toBe(
-      'Since this was worked out, Hosting approval is linked to another task, to none, or is no longer open. Work it out again before applying.',
+      'Since this was worked out, Hosting approval is linked to another task, to none, or is no longer open. Work it out again first.',
     );
     expect(strip(refusal(ar.whatIf, 'ar', [{ taskId: 'b', name: 'Build appointment booking', by: null, reason: 'kind' }], plan, 'apply'))).toContain('بين مَعلَم ومهمة');
   });

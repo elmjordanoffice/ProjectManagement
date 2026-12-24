@@ -19,18 +19,26 @@ interface SentenceProps {
   w: WhatIfPageWords;
   change: WhatIfChange;
   parts: Partial<Record<Part, Said>>;
+  /** Which of the questions asked together it is, from nought; without it the change is said and nothing is asked. */
+  asked?: number;
   /** Opens what a part can be; without it the sentence is only read. */
   onPart?: (part: Part) => void;
   /** The shares it can be, worked out when they are asked for. */
   shares?: { of: () => readonly Share[]; chosen: number; onChoose: (percent: number) => void };
 }
 
-/** What a part is, for who hears it. */
-const saidOf = (w: WhatIfPageWords, part: Part): string => {
+/** The height of a line that holds nothing to press. */
+const LINE = 34;
+
+/** What a part that can be pressed is, for who hears it. */
+const saidOf = (w: WhatIfPageWords, part: Exclude<Part, 'late'>): string => {
   const c = w.choose;
-  const said: Record<Part, string> = { task: c.task, from: c.from, share: c.share, days: c.days, on: w.hold.arrives, entry: c.entry, duty: c.duty, offFrom: w.hold.offFrom, offTo: w.hold.offTo, week: c.week, line: c.line, amount: w.hold.amount };
+  const said: Record<Exclude<Part, 'late'>, string> = { task: c.task, from: c.from, share: c.share, days: c.days, on: w.hold.arrives, entry: c.entry, duty: c.duty, offFrom: w.hold.offFrom, offTo: w.hold.offTo, week: c.week, line: c.line, amount: w.hold.amount };
   return said[part];
 };
+
+/** A change in one line, as it is kept and as it is heard. */
+export const saidWhole = (w: WhatIfPageWords, change: WhatIfChange, parts: SentenceProps['parts']) => w.plain(change.kind, Object.fromEntries(Object.entries(parts).map(([part, said]) => [part, said.words])));
 
 /** A part that can be pressed: its words, underlined, and a caret. It wraps inside itself where a name is longer than the page. */
 function Live({ words, said, record, menu, onPress }: { words: string; said: string; record: boolean; menu?: { menu: true; open: boolean }; onPress: () => void }) {
@@ -41,7 +49,7 @@ function Live({ words, said, record, menu, onPress }: { words: string; said: str
       aria-label={`${said}: ${words}`}
       aria-haspopup={menu ? 'menu' : 'dialog'}
       aria-expanded={menu?.open}
-      style={({ hovered }) => ({ maxWidth: '100%', minHeight: touch ? 44 : 34, justifyContent: 'flex-end', borderBottomWidth: 1.5, borderColor: hovered || menu?.open ? c.ink : c.control })}
+      style={({ hovered }) => ({ maxWidth: '100%', minHeight: touch ? 44 : LINE, justifyContent: 'flex-end', borderBottomWidth: 1.5, borderColor: hovered || menu?.open ? c.ink : c.control })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 3 }}>
         <Words as="name" weight="600" record={record ? 'whole' : undefined} piece={!record} style={{ flexShrink: 1 }}>
@@ -67,14 +75,14 @@ function together(line: readonly SentenceBit[], named: (part: Part) => boolean):
   return out;
 }
 
-/** One change as a sentence whose parts are pressed to change it. In Arabic each name has a line of its own, under the words that lead to it. */
-export function Sentence({ w, change, parts, onPart, shares }: SentenceProps) {
+/** One change as a sentence whose parts are pressed to change it: a question that the end date under it answers. In Arabic each name has a line of its own, under the words that lead to it. */
+export function Sentence({ w, change, parts, asked, onPart, shares }: SentenceProps) {
   const { touch, rtl } = useLook();
-  const whole = w.plain(change.kind, Object.fromEntries(Object.entries(parts).map(([part, said]) => [part, said.words])));
+  const whole = saidWhole(w, change, parts);
   const bitOf = (bit: SentenceBit, key: string) => {
     if ('words' in bit)
       return bit.words.split(' ').map((word, i) => (
-        <View key={`${key}:${i}`} style={{ minHeight: touch ? 44 : 34, justifyContent: 'flex-end', paddingBottom: 4.5 }}>
+        <View key={`${key}:${i}`} style={{ minHeight: LINE, justifyContent: 'flex-end', paddingBottom: 4.5 }}>
           <Words as="name" weight="500">
             {word}
           </Words>
@@ -83,9 +91,17 @@ export function Sentence({ w, change, parts, onPart, shares }: SentenceProps) {
     const part = bit.part as Part;
     const said = parts[part];
     if (!said) return null;
+    if (part === 'late')
+      return (
+        <View key={key} style={{ minHeight: LINE, justifyContent: 'flex-end', paddingBottom: 4.5 }}>
+          <Words as="name" weight="500" piece>
+            {said.words}
+          </Words>
+        </View>
+      );
     if (!onPart || part === 'week')
       return (
-        <View key={key} style={{ minHeight: touch ? 44 : 34, maxWidth: '100%', justifyContent: 'flex-end', paddingBottom: 4.5 }}>
+        <View key={key} style={{ minHeight: LINE, maxWidth: '100%', justifyContent: 'flex-end', paddingBottom: 4.5 }}>
           <Words as="name" weight="600" record={said.record ? 'whole' : undefined} piece={!said.record}>
             {said.words}
           </Words>
@@ -104,7 +120,7 @@ export function Sentence({ w, change, parts, onPart, shares }: SentenceProps) {
   };
   return (
     <View role="group" aria-label={whole} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: rtl ? 40 : 6, rowGap: touch ? 0 : 2 }}>
-      {sentenceBits(w.says[change.kind]).map((piece, i) => (
+      {sentenceBits(asked === undefined ? w.says[change.kind] : w.asks(change.kind, asked)).map((piece, i) => (
         <View key={i} style={{ maxWidth: '100%', rowGap: touch ? 0 : 2 }}>
           {piece.map((line, j) => (
             <View key={j} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 6, rowGap: touch ? 0 : 2 }}>

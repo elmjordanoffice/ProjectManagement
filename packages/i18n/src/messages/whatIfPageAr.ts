@@ -46,6 +46,21 @@ export const whatIfPageAr: typeof whatIfPageEn = {
     cost: '{line}\nيكلّف {amount} إضافية',
     gone: 'يخص هذا التغيير شيئًا لم يعد في الخطة، فتُرك.',
   },
+  asks: {
+    first: 'إن',
+    next: 'وإن',
+    overlap: 'بدأ العمل على\n{task}|عند إنجاز {share} من\n{from}',
+    duration: 'استغرقت\n{task}|{days}',
+    start: 'بدأ العمل على\n{task}|في {on} أو بعده',
+    dependency: 'وصلت\n{entry}|في {on}\n{late}',
+    duty: 'وصل في {on}\n{duty}|وانتظرته\n{task}',
+    assumption: 'تبيّن خطأ\n{entry}|وتأخرت {days}\n{task}',
+    daysOff: 'كانت عطلة للجميع من {offFrom} إلى {offTo}',
+    weekdays: 'عمل الجميع {week} في الأسبوع',
+    defer: 'نُقل العمل على\n{task}|إلى ما بعد التشغيل',
+    cost: 'كلّف بند\n{line}|{amount} إضافية',
+  },
+  behind: plural({ zero: 'في وقتها', one: 'متأخرة يومًا واحدًا', two: 'متأخرة يومين', few: 'متأخرة {count} أيام', many: 'متأخرة {count} يومًا', other: 'متأخرة {count} يوم' }),
   weekLength: plural({ zero: '0 يوم', one: 'يومًا واحدًا', two: 'يومين', few: '{count} أيام', many: '{count} يومًا', other: '{count} يوم' }),
 
   means: {
@@ -127,6 +142,10 @@ export const whatIfPageAr: typeof whatIfPageEn = {
   full: 'يضم الخيار الواحد {max} تغييرًا على الأكثر.',
 
   answer: {
+    moves: 'ينتقل {key} إلى {date}',
+    movesEnd: 'تنتهي الخطة في {date}',
+    stays: 'يبقى {key} في {date}',
+    staysEnd: 'تبقى نهاية الخطة في {date}',
     was: 'بدلًا من {date}',
     asPlan: 'كما في الخطة',
     basis: 'المواعيد المعروضة',

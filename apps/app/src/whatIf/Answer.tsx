@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Svg from 'react-native-svg';
 import { calendarDaysBetween, type TwoDates, type WhatIfBase, type WhatIfMilestone } from '@almodeer/domain';
 import { dayNumber, isoOfDay, landingAxis, layLanding } from '@almodeer/charts';
-import { chancesLine, formatNumber, type WhatIfPageWords } from '@almodeer/i18n';
+import { chancesLine, formatNumber, sentenceBits, type WhatIfPageWords } from '@almodeer/i18n';
 import { styleOf } from '@almodeer/tokens';
 import { Shapes } from '../drawings/Shapes';
 import { monthOf } from '../drawings/chain/shared';
@@ -18,7 +18,7 @@ import type { WhatIf } from './useWhatIf';
 const NAMES = 320;
 const ROW = 51;
 
-/** The end date the change gives, and which of the two forecasts every date under it is. */
+/** The end date the change gives, which answers what it asks, and which of the two forecasts it and every date under it are. */
 export function Headline({ page }: { page: WhatIf }) {
   const { w, answer, base, setBase, settled, plan } = page;
   const { layout, scale } = useLook();
@@ -26,21 +26,27 @@ export function Headline({ page }: { page: WhatIf }) {
   const { key } = answer;
   const at = base === 'pace' ? 'likely' : 'earliest';
   const [now, was] = [key.dates[at], key.asIs[at]];
-  const late = !!now && !!key.contract && now > key.contract;
+  const past = now && key.contract ? calendarDaysBetween(key.contract, now) : 0;
   const phone = layout === 'phone';
+  const says = now === was ? (key.name ? w.answer.stays : w.answer.staysEnd) : key.name ? w.answer.moves : w.answer.movesEnd;
   return (
-    <View style={{ flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'stretch' : 'center', justifyContent: 'space-between', columnGap: 16, rowGap: 14 }}>
+    <View style={{ flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', alignItems: phone ? 'stretch' : 'center', justifyContent: 'space-between', columnGap: 24, rowGap: 12 }}>
       <View aria-busy={!settled} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, flexShrink: 1 }}>
-        <Words as="name" heading={2}>
-          <Words as="name">{key.name ?? w.list.end}</Words>{' '}
-          {now ? (
-            <Words as="name" tone={late ? 'lateInk' : 'ink'} piece>
-              {w.long(now)}
-            </Words>
-          ) : null}
+        <Words as="title" heading={2}>
+          {now
+            ? sentenceBits(w.keyed(says, key.name)).flat(2).map((bit, i) => ('part' in bit ? <Words key={i} as="title" tone={past > 0 ? 'lateInk' : 'ink'} piece>{w.long(now)}</Words> : `${bit.words} `))
+            : (key.name ?? w.list.end)}
         </Words>
         {now && was ? (
-          <Words tone="mute" piece>
+          <Words tone="mute">
+            {past > 0 ? (
+              <>
+                <Words tone="lateInk" piece>
+                  {w.stands(past)}
+                </Words>
+                {w.comma}
+              </>
+            ) : null}
             {now === was ? w.answer.asPlan : w.fill(w.answer.was, { date: w.long(was) })}
           </Words>
         ) : null}

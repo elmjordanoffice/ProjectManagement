@@ -32,7 +32,10 @@ export function whatIfPageWords(locale: Locale, today: string) {
   const w: typeof whatIfPageEn = locale === 'ar' ? whatIfPageAr : whatIfPageEn;
   const s = scheduleWords(locale, today);
   const count = (message: Plural, n: number, params?: Record<string, string | number>) => pluralise(locale, message, n, params);
-  const plain = (kind: TryKind, parts: Record<string, string>) => interpolate(w.says[kind].replace(/[|\n]/g, ' '), Object.fromEntries(Object.entries(parts).map(([part, words]) => [part, isolateName(locale, words)])));
+  const named = (parts: Record<string, string>) => Object.fromEntries(Object.entries(parts).map(([part, words]) => [part, isolateName(locale, words)]));
+  /** A change as the question the end date answers: the first of several, or one after it. */
+  const asks = (kind: TryKind, nth: number) => `${nth ? w.asks.next : w.asks.first} ${w.asks[kind]}`;
+  const plain = (kind: TryKind, parts: Record<string, string>) => interpolate(w.says[kind].replace(/[|\n]/g, ' '), named(parts));
   return {
     ...w,
     schedule: s,
@@ -55,6 +58,7 @@ export function whatIfPageWords(locale: Locale, today: string) {
     stands: (days: number, or?: number) => slipLateness(locale, days, or),
     /** A change in one line: the name it is kept under, until a person gives it another. */
     plain,
+    asks,
   };
 }
 

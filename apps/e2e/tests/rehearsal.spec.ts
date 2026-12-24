@@ -97,7 +97,7 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await expect(page).toHaveURL(/\/plan\/what-if\/new\?name=Hosting\+approval\+takes\+weeks%2C\+not\+days&change=dependency&task=[0-9a-f-]+&entry=[0-9a-f-]+&on=2027-05-03&rehearsal=[0-9a-f-]+$/);
   await expect(page.getByRole('heading', { level: 1, name: 'What if…' })).toBeVisible();
   // The dependency, and the approval seven weeks after it is needed, as the lesson says, both in the change's sentence.
-  await expect(page.getByRole('group', { name: new RegExp(`${DEPENDENCY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}.* arrives on 3 May`) }).first()).toBeVisible();
+  await expect(page.getByRole('group', { name: new RegExp(`${DEPENDENCY.replace(/\.$/, '')}.* arrives on 3 May`) }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /^When it arrives: 3\sMay/ })).toBeVisible();
   // The server's figures have replaced the app's: the answer is no longer busy.
   await expect(page.getByRole('main').locator('[aria-busy="true"]')).toHaveCount(0);

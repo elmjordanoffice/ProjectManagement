@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sentenceBits, whatIfPageWords } from './index';
+import { sentenceBits, whatIfPageWords, type TryKind } from './index';
 import { whatIfPageAr } from './messages/whatIfPageAr';
 import { whatIfPageEn } from './messages/whatIfPageEn';
 
@@ -10,6 +10,7 @@ const parts = (template: string) => sentenceBits(template).flat(2).flatMap((bit)
 describe('what What if says', () => {
   it('has the same parts to press in both languages, for every kind of change', () => {
     for (const kind of Object.keys(whatIfPageEn.says) as (keyof typeof whatIfPageEn.says)[]) expect(parts(whatIfPageAr.says[kind]).sort()).toEqual(parts(whatIfPageEn.says[kind]).sort());
+    for (const kind of Object.keys(whatIfPageEn.says).filter((k) => k !== 'gone') as TryKind[]) for (const { asks } of [en, ar]) expect(parts(asks(kind, 0)).filter((part) => part !== 'late').sort()).toEqual(parts(whatIfPageEn.says[kind]).sort());
   });
 
   it('breaks an English sentence between what it says of each task, and gives every name in an Arabic one a line of its own', () => {
@@ -18,6 +19,12 @@ describe('what What if says', () => {
       [[{ words: 'بدء العمل على' }], [{ part: 'task' }]],
       [[{ words: 'عند إنجاز' }, { part: 'share' }, { words: 'من' }], [{ part: 'from' }]],
     ]);
+  });
+
+  it('asks each change as a question, the second after the first', () => {
+    expect(sentenceBits(en.asks('overlap', 0))[0]).toEqual([[{ words: 'If' }, { part: 'task' }, { words: 'starts once' }]]);
+    expect(sentenceBits(en.asks('duration', 1))).toEqual([[[{ words: 'and if' }, { part: 'task' }, { words: 'takes' }, { part: 'days' }]]]);
+    expect(sentenceBits(ar.asks('defer', 1))[0]).toEqual([[{ words: 'وإن نُقل العمل على' }], [{ part: 'task' }]]);
   });
 
   it('says what a change does to the end date', () => {

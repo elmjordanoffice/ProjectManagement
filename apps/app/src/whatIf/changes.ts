@@ -3,15 +3,15 @@
  * about, a new one filled in from the plan so it can be worked out at once, and what its sentence and its name say.
  */
 import type { WhatIfChange, WhatIfChangeKind, WhatIfNames, WhatIfPlan } from '@almodeer/domain';
-import { WHAT_IF_LIMITS } from '@almodeer/domain';
+import { calendarDaysBetween, WHAT_IF_LIMITS } from '@almodeer/domain';
 import { budgetAmount, changeShortName, type WhatIfPageWords } from '@almodeer/i18n';
 import type { Locale } from '@almodeer/i18n';
 import { createCalendar, type Calendar } from '@almodeer/schedule';
 
 export type PlanTask = WhatIfPlan['schedule']['tasks'][number];
 
-/** The parts of a sentence that can be pressed. */
-export type Part = 'task' | 'from' | 'share' | 'days' | 'on' | 'entry' | 'duty' | 'offFrom' | 'offTo' | 'week' | 'line' | 'amount';
+/** The parts of a sentence. Each can be pressed but `late`, which only says how far from its day a dependency would come. */
+export type Part = 'task' | 'from' | 'share' | 'days' | 'on' | 'late' | 'entry' | 'duty' | 'offFrom' | 'offTo' | 'week' | 'line' | 'amount';
 
 export const GROUPS: readonly { id: 'work' | 'waits' | 'money'; kinds: readonly WhatIfChangeKind[] }[] = [
   { id: 'work', kinds: ['overlap', 'duration', 'start', 'defer', 'daysOff', 'weekdays'] },
@@ -163,6 +163,9 @@ type Named = WhatIfNames & Pick<WhatIfPlan, 'money'>;
 /** An amount of the project's money, or the bare figure while no currency is confirmed. */
 export const amountOf = (locale: Locale, plan: Pick<WhatIfPlan, 'money'>, minor: string): string => (plan.money ? budgetAmount(locale, minor, plan.money.digits, plan.money.currency) : minor);
 
+/** A record's own words inside a sentence, which has the only full stop. An abbreviation keeps its own. */
+const inside = (title: string): string => title.replace(/(\p{L}{4})\.\s*$/u, '$1');
+
 /** What each part of a change's sentence says; null when the record it is about has gone from the plan. */
 export function partsOf(locale: Locale, w: WhatIfPageWords, change: WhatIfChange, plan: Named): Partial<Record<Part, Said>> | null {
   const task = (id: string): Said | null => {
@@ -189,15 +192,19 @@ export function partsOf(locale: Locale, w: WhatIfPageWords, change: WhatIfChange
       return { week: { words: w.count(w.weekLength, change.workingWeekdays.length) } };
     case 'dependency': {
       const entry = plan.dependencies.find((x) => x.id === change.entryId);
-      return whole({ entry: entry && { words: entry.title, record: true }, on: day(change.on) });
+      const parts = whole({ entry: entry && { words: inside(entry.title), record: true }, on: day(change.on) });
+      // What was moved keeps only the names it was worked out with.
+      const needed = entry && 'neededBy' in entry ? (entry as WhatIfPlan['dependencies'][number]).neededBy : null;
+      const late = needed ? calendarDaysBetween(needed, change.on) : 0;
+      return parts && late > 0 ? { ...parts, late: { words: w.count(w.behind, late) } } : parts;
     }
     case 'assumption': {
       const entry = plan.assumptions.find((x) => x.id === change.entryId);
-      return whole({ entry: entry && { words: entry.title, record: true }, task: entry?.taskId ? task(entry.taskId) : null, days: days(change.days) });
+      return whole({ entry: entry && { words: inside(entry.title), record: true }, task: entry?.taskId ? task(entry.taskId) : null, days: days(change.days) });
     }
     case 'duty': {
       const duty = plan.clientDuties.find((x) => x.id === change.itemId);
-      return whole({ duty: duty && { words: duty.label, record: true }, task: task(change.taskId), on: day(change.on) });
+      return whole({ duty: duty && { words: inside(duty.label), record: true }, task: task(change.taskId), on: day(change.on) });
     }
     case 'cost': {
       const line = plan.lines.find((l) => l.id === change.lineId);

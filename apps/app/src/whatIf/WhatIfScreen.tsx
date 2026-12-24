@@ -1,7 +1,7 @@
 /**
- * What if… (docs/ui/pages/workbench.md section 7): a change to the plan as one sentence whose parts are pressed, with a
- * drawing under it whose handle sets the same, and under that what it would do to every date the contract gives. Nothing
- * is in the plan until the bar at the foot moves it there. For the project's managers alone: everyone else is sent to
+ * What if… (docs/ui/pages/workbench.md section 7): a change to the plan as a question whose parts are pressed, the end
+ * date that answers it, a drawing whose handle sets the same, and under that every date the contract gives. Nothing is
+ * in the plan until the bar at the foot moves it there. For the project's managers alone: everyone else is sent to
  * Plan, and the server refuses them anyway.
  */
 import { useMemo, useState, type ReactNode } from 'react';
@@ -29,7 +29,7 @@ import { DeletePanel, LatePanel, PartPanel, RenamePanel, TasksPanel, TryPanel } 
 import { Rest } from './Rest';
 import { Sentence } from './Sentence';
 import { SideBySide } from './SideBySide';
-import { TryOne } from './TryOne';
+import { Trying } from './Trying';
 import { useWhatIf, type Option, type View as Shown, type WhatIf } from './useWhatIf';
 
 /** The list of what is kept, and the air between it and the change. */
@@ -200,7 +200,7 @@ interface OneProps {
   replace: (index: number) => (next: WhatIfChange) => void;
 }
 
-/** One option: its sentences, each over its own drawing, and what they would do together. */
+/** One option: what it asks, the end date that answers it, a drawing for each change, and what they would do together. */
 function One({ page, option, setOpen, replace }: OneProps) {
   const { w, result, failed, frozen, recordPending } = page;
   const { c, layout, locale } = useLook();
@@ -229,32 +229,27 @@ function One({ page, option, setOpen, replace }: OneProps) {
       </Words>
     </View>
   ) : (
-    <View style={{ gap: 26 }}>
-      {changes.map((change, i) => (
-        <TryOne
-          key={`${option.key}:${i}`}
-          page={page}
-          changes={changes}
-          index={i}
-          onChange={replace(i)}
-          onPart={(part) => setOpen({ kind: 'part', index: i, part })}
-          {...(changes.length > 1 ? { onTakeOut: () => page.change(option, changes.filter((_, j) => j !== i)) } : {})}
-          end={i === changes.length - 1 ? add : null}
-        />
-      ))}
-    </View>
+    <Trying
+      key={option.key}
+      page={page}
+      changes={changes}
+      onChange={(index, next) => replace(index)(next)}
+      onPart={(index, part) => setOpen({ kind: 'part', index, part })}
+      {...(changes.length > 1 ? { onTakeOut: (index: number) => page.change(option, changes.filter((_, j) => j !== index)) } : {})}
+      answer={<Headline page={page} />}
+      end={add}
+    />
   );
   const notes = [failed ? w.answer.failed : null, result?.skipped.length ? w.count(w.answer.skipped, result.skipped.length) : null].filter((x) => x !== null);
   const rule = <View style={{ height: 1, backgroundColor: c.hair }} />;
   return (
     <View style={{ gap: phone ? 24 : 12 }}>
-      {phone ? <Headline page={page} /> : null}
       {said}
+      {moved ? <Headline page={page} /> : null}
       {result ? (
         <>
           {rule}
           <View style={{ gap: phone ? 14 : 10 }}>
-            {phone ? null : <Headline page={page} />}
             <Counts page={page} />
             {notes.map((words) => (
               <Words key={words} as="note" tone="mute">

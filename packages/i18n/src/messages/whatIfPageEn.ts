@@ -46,6 +46,23 @@ export const whatIfPageEn = {
     cost: '{line} costs {amount} more',
     gone: 'This change is about something the plan no longer holds, so it is left out.',
   },
+  /** The same as a question that the end date under it answers. The first change begins with `first`, the others with `next`. */
+  asks: {
+    first: 'If',
+    next: 'and if',
+    overlap: '{task} starts once|{from} is {share} done',
+    duration: '{task} takes {days}',
+    start: '{task} starts no earlier than {on}',
+    dependency: '{entry} arrives on {on}|{late}',
+    duty: '{duty} arrives on {on} and|{task} waits for it',
+    assumption: '{entry} proves wrong and|{task} slips {days}',
+    daysOff: 'everyone is off from {offFrom} to {offTo}',
+    weekdays: 'everyone works {week} a week',
+    defer: '{task} moves to after go-live',
+    cost: '{line} costs {amount} more',
+  },
+  /** How far from the day it is needed a dependency would come, at the end of its question. */
+  behind: plural({ one: '1 day late', other: '{count} days late' }),
   weekLength: plural({ one: '1 day', other: '{count} days' }),
 
   /** The line under the drawing: what the change means on this plan. */
@@ -131,6 +148,10 @@ export const whatIfPageEn = {
   full: 'One option holds up to {max} changes.',
 
   answer: {
+    moves: '{key} moves to {date}',
+    movesEnd: 'The plan ends on {date}',
+    stays: '{key} stays on {date}',
+    staysEnd: 'The plan still ends on {date}',
     was: 'was {date}',
     asPlan: 'as in the plan',
     basis: 'Dates shown',

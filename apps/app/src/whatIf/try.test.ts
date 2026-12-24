@@ -62,6 +62,15 @@ describe('what a change says', () => {
     expect(read(lineOf('en', w, overlap, plan))).toContain('Build appointment booking');
   });
 
+  it('says how long after its day a dependency would come, and nothing where it comes in time', () => {
+    const { id, neededBy, title } = plan.dependencies.find((d) => d.neededBy)!;
+    const on = (days: number) => partsOf('en', w, { kind: 'dependency', entryId: id, on: new Date(Date.parse(`${neededBy}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10) }, { ...plan, dependencies: plan.dependencies.map((d) => ({ ...d, title: `${title.replace(/\.$/, '')}.` })) })!;
+    expect(on(49).late?.words).toBe('49 days late');
+    expect(on(0).late).toBeUndefined();
+    // The sentence has the only full stop.
+    expect(on(0).entry?.words).toBe(title.replace(/\.$/, ''));
+  });
+
   it('says so when its record has gone from the plan', () => {
     expect(lineOf('en', w, { kind: 'defer', taskId: 'gone' }, plan)).toBe(w.says.gone);
     expect(partsOf('en', w, { ...overlap, linkId: 'gone' }, plan)).toBeNull();
