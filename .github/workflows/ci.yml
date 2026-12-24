@@ -216,6 +216,11 @@ jobs:
         if: always()
         run: pnpm --filter @almodeer/eval conversation
 
+      # The words of the closure pack's letter (docs/closure-and-portfolio.md), guarded the same way (handover:record).
+      - name: Closure pack letter evaluation (recorded responses)
+        if: always()
+        run: pnpm --filter @almodeer/eval handover
+
   # The image every host runs (docs/deploy.md): built on both kinds of processor, then walked in production
   # mode from an empty database, as a managed host runs it and as one machine does.
   image:
