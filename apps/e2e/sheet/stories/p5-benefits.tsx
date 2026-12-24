@@ -29,6 +29,8 @@ const DRAFTS = [
 ];
 const gap = (id: string, variant: 'owner' | 'measure') => ({ check: 'benefit_incomplete', key: `entry:${id}`, variant, target: { kind: 'entry', id, entryKind: 'benefit' }, register: 'benefits' }) as never;
 const bare = benefit({ id: 'B4', title: 'Fewer missed appointments.', owner: null, start: null, startedOn: null, measure: {}, words: { target: 'A third fewer by the end of 2027' }, targetDate: '2027-12-31' });
+// As the contract gave them: what they are, and nothing yet of how they are measured.
+const fresh = ['Patients book appointments without calling the clinic.', 'Patients see their test results and request prescription renewals in the portal.'].map((title, i) => benefit({ id: `B${i + 1}`, title, start: null, startedOn: null, before: null, targetDate: null, verdict: null, values: [], measure: {}, words: {} }));
 const many = Array.from({ length: 13 }, (_, i) => benefit({ ...[CALLS, SOONER, PRINTS][i % 3]!, id: `B${i + 1}`, title: `${[CALLS, SOONER, PRINTS][i % 3]!.title.replace('.', '')} in area ${i + 1}.` }));
 const missed = benefit({ ...CALLS, targetDate: '2027-02-28' });
 
@@ -39,6 +41,7 @@ const stories: Stories = {
   record: show({ benefits: [waits, ...THREE.slice(1)] }, { is: 'record', id: 'B1', for: '2027-01-31' }),
   missed: show({ benefits: [missed, benefit({ ...PRINTS, verdict: { verdict: 'not_realised', on: '2027-03-02', reason: 'The clinics still print for the file.' } }), THREE[1]!] }),
   before: show({ benefits: [benefit({ ...CALLS, ...later }), benefit({ ...SOONER, ...later, before: null, verdict: null }), bare], lastImport: null }),
+  fresh: show({ benefits: fresh, lastImport: null }),
   undated: show({ benefits: [benefit({ ...CALLS, ...later, start: { kind: 'go_live', undated: true } }), benefit({ ...SOONER, ...later, before: null, verdict: null, start: { kind: 'milestone', name: 'Staff trained' } })], lastImport: null }),
   empty: show({ benefits: [], lastImport: null }),
   drafts: show({ drafts: DRAFTS, gaps: [gap('B1', 'owner')] }),

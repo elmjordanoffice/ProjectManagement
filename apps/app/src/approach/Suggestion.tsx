@@ -1,14 +1,16 @@
 import { APPROACH_CHOICES, type ApproachChoice } from '@almodeer/domain';
 import { View } from 'react-native';
 import { approachLine, approachName, interpolate, keptDroppedText, quotesMatched, settingsPageWords, suggestionWords } from '@almodeer/i18n';
-import { Act, NotSaved, useLook, Words } from '../kit';
+import { Act, NotSaved, SourceLink, useLook, Words } from '../kit';
 import { DeputyStone } from '../ui';
+import { web } from '../ui/web';
 import { useSaving } from '../lib/useSaving';
 import { useTRPCClient } from '../lib/trpc';
 import { Clause, ClauseSources } from '../registers/clauses';
-import { citedAt } from '../registers/clauseAt';
+import { citedAt, clauseSource } from '../registers/clauseAt';
 import { useSession } from '../state/session';
 import { Held } from '../settings/Section';
+import { citedIn } from './cited';
 import { useRefreshApproach, type ApproachView } from './data';
 import { whyNot } from './refusals';
 import { WayPicture } from './WayPicture';
@@ -98,10 +100,7 @@ function Suggested({ data: { suggestion, passages, deputy } }: { data: ApproachV
       <View style={{ gap: 10 }} testID="approach-suggestion">
         <Words>{head}</Words>
         {latest.sentences.map((sentence, i) => (
-          <Words key={i} record="whole">
-            {sentence.texts?.[locale] ?? sentence.text}
-            <Clauses of={sentence.quotes} />
-          </Words>
+          <Sentence key={i} words={sentence.texts?.[locale] ?? sentence.text} quotes={sentence.quotes} />
         ))}
         {under ? (
           <Words as="note" tone="mute">
@@ -137,6 +136,29 @@ function Suggested({ data: { suggestion, passages, deputy } }: { data: ApproachV
         </View>
       ) : null}
     </>
+  );
+}
+
+/** A sentence as Deputy wrote it. The clauses it names open where it names them. */
+function Sentence({ words, quotes }: { words: string; quotes: readonly Passage[] }) {
+  const { locale } = useLook();
+  const { parts, rest } = citedIn(words, quotes);
+  return (
+    <Words record="whole">
+      {parts.map((part, i) => {
+        if (typeof part === 'string') return part;
+        const source = clauseSource(locale, citedAt(part.quote));
+        // A bracket never stands alone at a line's end, nor a full stop at the start of one.
+        return (
+          <Words key={i} style={web({ whiteSpace: 'nowrap' })}>
+            {part.before}
+            {source ? <SourceLink source={source} named={part.words} /> : part.words}
+            {part.after}
+          </Words>
+        );
+      })}
+      <Clauses of={rest} />
+    </Words>
   );
 }
 
