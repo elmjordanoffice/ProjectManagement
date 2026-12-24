@@ -171,7 +171,6 @@ export const archiveAr: typeof archiveEn = {
 
   signedCopy: {
     action: 'إرفاق النسخة الموقَّعة',
-    attached: 'النسخة الموقَّعة',
     open: 'فتح النسخة الموقَّعة',
   },
 

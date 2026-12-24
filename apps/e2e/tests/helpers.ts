@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
+import { holdHyphens } from '@almodeer/i18n';
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 
 export const USERS = {
@@ -88,7 +89,7 @@ export async function presetLook(page: Page, locale: 'en' | 'ar', appearance: 'l
 }
 
 /** Words as they are written, capitals and all: Today says "19 commitments wait", and is not the page Commitments. */
-const asWritten = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'));
+const asWritten = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+').replace(/-/g, '-\\u2060?'));
 
 export function heading(page: Page, name: string | RegExp) {
   return page.getByRole('heading', { level: 1, name: typeof name === 'string' ? asWritten(name) : name });
@@ -106,8 +107,8 @@ export async function expectPage(page: Page, name: string, why?: string) {
   await expect.poll(async () => (await page.title()).startsWith(`${name} · `) || (await headed.filter({ hasText: asWritten(name) }).count()) > 0, why).toBe(true);
 }
 
-/** Words as a page draws them: a word joined by a hyphen stays on one line. */
-export const drawn = (words: string) => words.replaceAll('-', '-\u2060');
+/** Words as a page draws them: a word with a hyphen in it stays on one line, by a mark that is read here as it is there. */
+export const drawn = holdHyphens;
 
 /** A short message the page says. A panel that is on its way out keeps the words it had, and nobody can read them there. */
 export const said = (page: Page, words: string, exact = false): Locator => page.getByText(words, { exact }).and(page.locator(':not([data-leaving] *)'));

@@ -62,8 +62,9 @@ export function dayWords(locale: Locale, today: string) {
     asked: (people: readonly string[]) => interpolate(w.ask.asked, { names: whose(people.map(firstName)) }),
     askedInPerson: (people: readonly string[]) => interpolate(w.ask.askedInPerson, { names: whose(people.map(firstName)) }),
     noAccount: (people: readonly string[]) => interpolate(w.ask.noAccount, { names: whose(people) }),
-    stands: (people: readonly string[], on: string) => interpolate(w.ask.stands, { names: whose(people), date: date(on) }),
-    gives: (name: string, on: string) => interpolate(w.ask.gives, { name: personName(locale, name), date: date(on) }),
+    /** What is known of late work, beside whoever has it: the day they gave, or that they were asked for one before today. */
+    known: ({ expectedOn, askedOn }: { expectedOn: string | null; askedOn: string | null }): string | undefined =>
+      expectedOn ? interpolate(w.ask.expected, { date: date(expectedOn) }) : askedOn && askedOn < today ? interpolate(w.ask.askedOn, { date: date(askedOn) }) : undefined,
     openTasks: (n: number) => plural(w.ask.open, n),
     /** What was last recorded from another company. It follows the answers given on the page. */
     heard: ({ on, party: who, client, short }: { on: string | null; party: string; client: boolean; short?: boolean }) =>
