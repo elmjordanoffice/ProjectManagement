@@ -39,6 +39,7 @@ import { conversationRecordsAr } from './conversationRecordsAr';
 import { contractPageAr } from './contractPageAr';
 import { questionAr } from './questionAr';
 import { healthPageAr } from './healthPageAr';
+import { reportHomeAr } from './reportHomeAr';
 import { organisationPageAr } from './organisationPageAr';
 import { portfolioPageAr } from './portfolioPageAr';
 import { newProjectPageAr } from './newProjectPageAr';
@@ -2640,6 +2641,7 @@ export const ar: Messages = {
   exportPanel: exportPanelAr,
   budgetPage: budgetPageAr,
   healthPage: healthPageAr,
+  reportHome: reportHomeAr,
   organisationPage: organisationPageAr,
   portfolioPage: portfolioPageAr,
   newProjectPage: newProjectPageAr,

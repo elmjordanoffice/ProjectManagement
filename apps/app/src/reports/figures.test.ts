@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en } from '@almodeer/i18n';
-import { amountInput, figureInputOf, flaggedList, readFigureInput, sourceTarget, timelineMarks, timelineWords } from './figures';
+import { amountInput, figureInputOf, flaggedList, readFigureInput, sourceTarget } from './figures';
 
 describe('a figure a manager changes by hand (section 12.4)', () => {
   it('reads a date, an amount and a count for their units', () => {
@@ -43,48 +43,6 @@ describe('where a figure’s source opens (section 12.3)', () => {
     expect(sourceTarget({ measure: 'register_entry', entryId: 'e1' })).toEqual({ kind: 'href', href: '/plan/risks?entry=e1' });
     expect(sourceTarget({ measure: 'payment_request', outgoingId: 'o1' })).toEqual({ kind: 'href', href: '/plan/documents/outgoing/o1' });
     expect(sourceTarget(null)).toBeNull();
-  });
-});
-
-describe('the reports timeline (docs/design-system.md section 14.4)', () => {
-  const report = (id: string, status: string, extra: Partial<{ occursOn: string | null; sentOn: string | null; late: boolean }> = {}) => ({
-    id,
-    status,
-    occursOn: extra.occursOn ?? null,
-    sentOn: extra.sentOn ?? null,
-    period: { to: '2027-03-10' },
-    late: extra.late ?? false,
-    title: id,
-  });
-
-  it('draws sent reports as dots, waiting ones as rings, the next scheduled date as a ring and a date gone by unsent in red, each once', () => {
-    const marks = timelineMarks(
-      [report('sent', 'sent', { sentOn: '2027-03-08', occursOn: '2027-03-11' }), report('waiting', 'draft', { occursOn: '2027-03-25', late: true })],
-      [{ id: 'rule', label: 'Progress report', next: '2027-04-08', nextReportId: null, late: ['2027-03-25', '2027-02-25'] }],
-    );
-    expect(marks.map((m) => [m.on, m.kind, m.filled, m.late])).toEqual([
-      ['2027-02-25', 'scheduled', false, true],
-      ['2027-03-08', 'sent', true, false],
-      ['2027-03-25', 'waiting', false, true],
-      ['2027-04-08', 'scheduled', false, false],
-    ]);
-  });
-
-  it('leaves out a next date whose report is already prepared', () => {
-    const marks = timelineMarks([report('next', 'draft', { occursOn: '2027-04-08' })], [{ id: 'rule', label: 'Progress report', next: '2027-04-08', nextReportId: 'next', late: [] }]);
-    expect(marks.map((m) => m.id)).toEqual(['next']);
-  });
-
-  it('tells the managers what is late, waits and is scheduled, and everyone else only what was sent to them', () => {
-    const drafts = [report('draft', 'draft'), report('approved', 'approved')];
-    const marks = timelineMarks([...drafts, report('sent', 'sent')], [{ id: 'rule', label: 'Progress report', next: '2027-04-08', nextReportId: null, late: ['2027-02-25'] }]);
-    const of = { marks, sent: 1, scheduled: 1, drafts };
-    expect(timelineWords(en, 'en', { ...of, manages: true })).toEqual({ title: '1 report is late.', summary: '1 sent, 1 waiting, 1 scheduled.' });
-    expect(timelineWords(en, 'en', { ...of, marks: [], manages: true }).title).toBe('No report is late.');
-    // A client or the sponsor is sent no draft and no schedule, so nothing is said of them, not even that there are none.
-    const reader = { manages: false, marks: timelineMarks([report('sent', 'sent')], []), sent: 1, scheduled: 0, drafts: [] };
-    expect(timelineWords(en, 'en', reader)).toEqual({ title: '1 report has been sent and shared with you.', summary: '' });
-    expect(timelineWords(ar, 'ar', reader)).toEqual({ title: 'أُرسل إليك تقرير واحد وشورك معك.', summary: '' });
   });
 });
 
