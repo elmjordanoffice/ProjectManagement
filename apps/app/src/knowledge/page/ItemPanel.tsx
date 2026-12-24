@@ -325,7 +325,8 @@ function Body({ of: { item } }: { of: ItemDetail }) {
   return (
     <View style={{ gap: 16 }}>
       {item.body ? <Words record="whole">{item.body}</Words> : null}
-      {item.kind === 'term' ? [said(w.english, 'english'), said(w.arabic, 'arabic')] : null}
+      {/* The panel is titled by the name in the reader's language: only the other one is left to say. */}
+      {item.kind === 'term' ? (['english', 'arabic'] as const).map((key) => (fieldOf(item, key) === termName(locale, item) ? null : said(w[key], key))) : null}
       {item.kind === 'client_question' ? said(w.client, 'client') : null}
     </View>
   );
