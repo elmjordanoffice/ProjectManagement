@@ -43,8 +43,8 @@ const alignedAnchor = (box: { align: LabelAlign }) => (box.align === 'left' ? 's
 /** A month's name, with its year where the axis runs past a year and the tick carries it (each January and the ends). */
 const withYear = (month: (day: number) => string, day: number, year: boolean) => (year ? `${month(day)} ${new Date(day * 86_400_000).getUTCFullYear()}` : month(day));
 
-function monthLabels(ticks: readonly MonthTick[], y: number, dir: Dir, month: (day: number) => string): string[] {
-  return ticks.flatMap((t) => (t.label ? [text(labelX(t.label, dir), y, withYear(month, t.day, !!t.year), { anchor: labelAnchor(dir) })] : []));
+function monthLabels(ticks: readonly MonthTick[], y: number, dir: Dir, month: (day: number) => string, c: ColorRoles): string[] {
+  return ticks.flatMap((t) => (t.label ? [text(labelX(t.label, dir), y, withYear(month, t.day, !!t.year), { anchor: labelAnchor(dir), fill: c.inkMuted })] : []));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -114,16 +114,16 @@ export function finishForecastSvg(o: FinishForecastInput & { width: number; word
     parts.push(`<circle cx="${layout.earliest.x}" cy="${round(axisY)}" r="${MARK.labelGap}" fill="${c.card}" stroke="${c.inkMuted}" stroke-width="1.5"/>`);
   }
   if (layout.today.label) parts.push(text(alignedX(layout.today.label), topY(layout.today.label.row), o.words.today, { anchor: alignedAnchor(layout.today.label), fill: c.link }));
-  if (layout.contract?.label && o.words.contract) parts.push(text(alignedX(layout.contract.label), topY(layout.contract.label.row), o.words.contract, { anchor: alignedAnchor(layout.contract.label) }));
+  if (layout.contract?.label && o.words.contract) parts.push(text(alignedX(layout.contract.label), topY(layout.contract.label.row), o.words.contract, { anchor: alignedAnchor(layout.contract.label), fill: c.inkMuted }));
   const belowY = (row: number) => below + row * rowHeight;
   if (layout.likely?.label && o.words.likely) {
     const l = layout.likely.label;
     parts.push(text(alignedX(l), belowY(l.row), o.words.likely, { anchor: alignedAnchor(l), fill: missing ? c.red : c.ink, weight: 600 }));
     if (missing) parts.push(text(alignedX(l), belowY(l.row) + LINE, o.words.miss, { anchor: alignedAnchor(l), fill: c.red }));
   }
-  if (layout.earliest.label) parts.push(text(alignedX(layout.earliest.label), belowY(layout.earliest.label.row), o.words.earliest, { anchor: alignedAnchor(layout.earliest.label) }));
-  parts.push(...monthLabels(layout.ticks, ticksY, o.dir, o.month));
-  return doc(o.width, height, parts.join(''), o.title);
+  if (layout.earliest.label) parts.push(text(alignedX(layout.earliest.label), belowY(layout.earliest.label.row), o.words.earliest, { anchor: alignedAnchor(layout.earliest.label), fill: c.inkMuted }));
+  parts.push(...monthLabels(layout.ticks, ticksY, o.dir, o.month, c));
+  return doc(o.width, height, parts.join(''), o.title, c);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -201,7 +201,7 @@ export function budgetForecastSvg(o: {
       parts.push(text(alignedX(l), l.y + i * LINE, words[key], { size: key === 'spent' || key === 'earned' ? FOOTNOTE : CAPTION, fill, anchor: alignedAnchor(l) }));
     });
   }
-  return doc(o.width, chart.height, parts.join(''), o.title);
+  return doc(o.width, chart.height, parts.join(''), o.title, c);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -284,7 +284,7 @@ function milestonesAcross(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual
   if (layout.contract?.label && o.words.contract) {
     const l = layout.contract.label;
     parts.push(`<rect x="${l.x}" y="${round(topLabelY(l.row))}" width="${l.width}" height="${cap}" fill="${c.card}"/>`);
-    parts.push(text(labelX(l, o.dir), topLabelY(l.row), o.words.contract, { anchor: labelAnchor(o.dir) }));
+    parts.push(text(labelX(l, o.dir), topLabelY(l.row), o.words.contract, { anchor: labelAnchor(o.dir), fill: c.inkMuted }));
   }
   for (const m of layout.marks) {
     if (!m.label) continue;
@@ -298,8 +298,8 @@ function milestonesAcross(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual
     names.forEach((line, i) => parts.push(text(labelX(m.label!, o.dir), top + i * cap, line, { anchor: labelAnchor(o.dir), fill: c.ink, weight: m.key ? 600 : 500 })));
     parts.push(text(labelX(m.label, o.dir), top + names.length * cap, source.dateText, { anchor: labelAnchor(o.dir), fill: late ? c.red : c.inkMuted }));
   }
-  parts.push(...monthLabels(layout.ticks, height - cap, o.dir, o.month));
-  return doc(o.width, height, parts.join(''), o.title);
+  parts.push(...monthLabels(layout.ticks, height - cap, o.dir, o.month, c));
+  return doc(o.width, height, parts.join(''), o.title, c);
 }
 
 /** The phone drawing: time running down, a spine on the start side, a contract-date row after the key date, today as a line between rows. */
@@ -320,7 +320,7 @@ function milestonesDown(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual {
     const cy = top + r.y + row / 2;
     if (r.kind === 'contract') {
       parts.push(`<line x1="${round(mid - HALF)}" x2="${round(mid + HALF)}" y1="${round(cy)}" y2="${round(cy)}" stroke="${c.inkMuted}" stroke-width="${STROKE.reference}"/>`);
-      if (o.words.contract) parts.push(text(textX, cy - LINE / 2, o.words.contract, { size: FOOTNOTE, anchor }));
+      if (o.words.contract) parts.push(text(textX, cy - LINE / 2, o.words.contract, { size: FOOTNOTE, anchor, fill: c.inkMuted }));
       continue;
     }
     const source = byId.get(r.id)!;
@@ -335,5 +335,5 @@ function milestonesDown(o: Parameters<typeof milestoneTrackSvg>[0]): SvgVisual {
     parts.push(`<line x1="0" x2="${o.width}" y1="${y}" y2="${y}" stroke="${c.link}" stroke-width="${STROKE.today}"/>`);
     parts.push(text(o.dir === 'rtl' ? 0 : o.width, y - LINE, o.words.today, { anchor: o.dir === 'rtl' ? 'start' : 'end', fill: c.link }));
   }
-  return doc(o.width, height, parts.join(''), o.title);
+  return doc(o.width, height, parts.join(''), o.title, c);
 }
