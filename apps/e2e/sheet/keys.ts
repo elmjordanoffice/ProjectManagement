@@ -435,6 +435,21 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'table: everything that waits is confirmed at its own head, which says there what stopped it',
+    story: 'p3-register/unconfirmed',
+    width: 1440,
+    run: async (page, lang) => {
+      const head = page.locator('main [role=rowheader]', { hasText: pick(lang, 'To confirm', 'بانتظار التأكيد') });
+      const all = head.getByRole('button', { name: pick(lang, 'Confirm all', 'تأكيد') });
+      await all.focus();
+      await page.keyboard.press('Enter');
+      const why = head.getByRole('alert');
+      await why.waitFor({ timeout: 3000 }).catch(() => undefined);
+      if (!(await why.count())) return 'nothing says that it was refused';
+      return (await focused(page)).name === asWritten((await all.textContent()) ?? '') ? null : `the keyboard is on "${(await focused(page)).name}"`;
+    },
+  },
+  {
     name: 'table: its rows are one stop, the arrows go from row to row and along one to what can be changed, and Escape back to its name',
     story: RISKS,
     width: 1440,

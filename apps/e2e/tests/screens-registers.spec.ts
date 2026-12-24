@@ -300,7 +300,7 @@ test('risks, issues and what we rely on are one list by when each bites, with th
   await page.goto('/plan/risks');
   await page.getByRole('link', { name: 'Full table', exact: true }).click();
   await expect(page).toHaveURL(/\/plan\/risks\/table$/);
-  await expect(page.getByText('12 in the log', { exact: true })).toBeVisible();
+  await expect(page.getByText('13 in the log, 1 of them closed', { exact: true })).toBeVisible();
   const table = page.getByRole('table', { name: 'Full table' });
   await expect(table.getByRole('rowheader').filter({ hasText: /^(Risks|Issues|Assumptions|Dependencies)\s*\d+$/ })).toHaveText([/^Risks\s*6$/, /^Assumptions\s*3$/, /^Issues\s*1$/, /^Dependencies\s*2$/]);
   await expect(table.getByRole('row').filter({ hasText: T.hosting })).toContainText('Possible, major');
