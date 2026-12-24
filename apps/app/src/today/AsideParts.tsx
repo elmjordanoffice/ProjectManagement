@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import type { TileSize } from '@almodeer/tokens';
 import { Tick } from '../drawings';
-import { Done, Facts, Go, LeadFoot, LeadLine, NotSaved, Second, Third, Tile, TileActs, useLook, Words } from '../kit';
+import { Done, Facts, Go, LeadFoot, LeadLine, NotSaved, Second, Sides, Third, Tile, TileActs, useLook, Words } from '../kit';
 import { asideOf, type AsideMatter, type AsideOpens } from './aside';
 import { useDayPage, useSays } from './day';
 import { spoken } from './says';
@@ -105,9 +105,17 @@ export function AsideTile({ matter, lead = false, size }: { matter: AsideMatter;
   const says = spoken(useSays()(matter));
   return (
     <Tile tone={lead ? 'lead' : 'plain'} size={size ?? (lead ? 'lead' : 'half')} name={lead ? undefined : says}>
-      {lead ? <LeadLine words={says} /> : null}
-      <AsideBody matter={matter} lead={lead} />
-      <AsideActs matter={matter} lead={lead} />
+      {lead ? (
+        <>
+          <LeadLine words={says} />
+          <AsideBody matter={matter} lead />
+          <AsideActs matter={matter} lead />
+        </>
+      ) : (
+        <Sides acts={<AsideActs matter={matter} lead={false} />}>
+          <AsideBody matter={matter} lead={false} />
+        </Sides>
+      )}
     </Tile>
   );
 }

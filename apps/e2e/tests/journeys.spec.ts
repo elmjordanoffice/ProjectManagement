@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { DEMO, USERS, expectPage, heading, leads, mainNav, openSpace, projectButton, searchField, setLanguage, signInAs, tile, todayLink, trpc } from './helpers';
-import { line } from './plan-pages';
+import { line, openPhase } from './plan-pages';
 
 /**
  * Phase 0 is done when a person can sign in, switch language and appearance, see the demo
@@ -58,7 +58,9 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   const late = page.getByRole('main').getByRole('button', { name: /^Late \d+$/ });
   await expect(late).toHaveAttribute('aria-pressed', 'true');
   await expect(line(page, 'Write the solution design document')).toBeVisible();
-  const kickOff = line(page, 'Project kick-off');
+  // Nothing of the finished phase is late, so it isn't there at all.
+  const [startUp, kickOff] = [line(page, 'Start-up'), line(page, 'Project kick-off')];
+  await expect(startUp).toHaveCount(0);
   await expect(kickOff).toHaveCount(0);
   await page.reload();
   await expect(late).toHaveAttribute('aria-pressed', 'true');
@@ -66,6 +68,8 @@ test('signs in from the sign-in screen: a manager lands on Today', async ({ page
   await page.getByRole('group', { name: 'Show', exact: true }).getByRole('button', { name: /^All \d+$/ }).click();
   await expect(late).toHaveAttribute('aria-pressed', 'false');
   await expect(page).not.toHaveURL(/filter=/);
+  await expect(startUp).toBeVisible();
+  await openPhase(page, 'Start-up');
   await expect(kickOff).toBeVisible();
 
   // Run says how many are late and at risk, and the page behind its drawing holds exactly those.
@@ -432,6 +436,8 @@ const WHO = Object.keys(SPACES) as Who[];
 
 /** What Plan's home lists last, since it lists the pages of the plan before the room that tries them (docs/foresight.md section 3.1). */
 const ROOM = 'Rehearsal room';
+/** On a phone it has a bar of its own in the tab bar's place, whose way back leads to its space. */
+const ALONE = 'What if…';
 const homePages = (who: Who, space: SpaceName): string[] => {
   const pages = SPACES[who][space]!;
   return pages.includes(ROOM) ? [...pages.filter((name) => name !== ROOM), ROOM] : pages;
@@ -731,9 +737,9 @@ test('one number stands in the navigation, beside Today: what needs you on the p
   // for that document and for Dana's designs, so nothing calls it late.
   await openSpace(page, 'Run');
   // An earlier journey gives the day they expect it.
-  const theirs = page.getByRole('main').getByRole('button', { name: /\sYou\s·\s/ });
+  const theirs = page.getByRole('main').getByRole('button', { name: /\sYou\s/ });
   await expect(theirs).toHaveCount(1);
-  await expect(theirs).toHaveAccessibleName(/^Write\sthe\ssolution\sdesign\sdocument\s+You\s·\s(No\snew\sdate\syet|Expected\s21\sMar)\s+24\s+days\s+late$/);
+  await expect(theirs).toHaveAccessibleName(/^Write\sthe\ssolution\sdesign\sdocument\s+You\s+(No\snew\sdate\syet|Expected\s21\sMar)\s+24\s+days\s+late$/);
 });
 
 test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, and every sub-page is two taps from it: its tab, then its row', async ({ page }) => {
@@ -824,6 +830,13 @@ test('on a phone, the tab bar holds each role’s spaces with Deputy beside it, 
         await expectPage(page, name, `${who}: ${name}`);
         expect(taps, `${who}: ${name}`).toBeLessThanOrEqual(again ? 3 : 2);
         left = name;
+        if (name === ALONE) {
+          await expect(bar).toHaveCount(0);
+          await page.getByRole('link', { name: `Back to ${space}`, exact: true }).click();
+          await expectPage(page, space, `${who}: back from ${name}`);
+          await expect(todayLink(bar)).toBeVisible();
+          left = null;
+        }
       }
     }
   }
