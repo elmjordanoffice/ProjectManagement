@@ -112,6 +112,11 @@ describe('the rating square', () => {
     expect(layRating({ likelihood: 3, impact: 4 }, () => false).shapes.some((s) => s.dash)).toBe(false);
   });
 
+  it('has no stone before anything is rated', () => {
+    const stones = (value: RatingPlace | null) => layRating(value, needs).shapes.filter((s) => s.width !== 4.5).length;
+    expect(stones(null)).toBe(stones({ likelihood: 1, impact: 1 }) - 1);
+  });
+
   it('has 25 places as large as a finger, likelihood up and impact across', () => {
     const { side, places } = layRating({ likelihood: 1, impact: 1 }, needs);
     expect([side, places.length]).toEqual([220, 25]);

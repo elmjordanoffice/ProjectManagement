@@ -62,8 +62,8 @@ export function benefitRows(benefits: readonly BenefitReading[], flagged: boolea
     fig('target_date', 'target date', 'date', b.targetDate);
     fig('unit', 'unit', 'text', b.measure.unit);
     if (r.key === 'met') {
-      fig('met_on', 'met its target on', 'date', r.on);
-      fig('met_value', 'value that met its target', 'text', kept(r.value));
+      fig('met_on', 'reached its target on', 'date', r.on);
+      fig('met_value', 'value that reached its target', 'text', kept(r.value));
     }
     if (r.key === 'no_value') fig('first_for', 'first value due for', 'date', r.firstFor);
     if (r.key === 'no_value' || r.key === 'too_early') fig('started_on', 'measuring started on', 'date', r.startedOn);

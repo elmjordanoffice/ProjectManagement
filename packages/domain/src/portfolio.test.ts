@@ -5,8 +5,8 @@ import {
   datedCommitments,
   datedPlace,
   finishSide,
+  lateAndWaits,
   PORTFOLIO_FIGURE_KEYS,
-  portfolioCounts,
   portfolioFigures,
   portfolioFinish,
   portfolioStatus,
@@ -55,6 +55,17 @@ describe('commitments counted by their dates', () => {
     expect(datedPlace({ kept: false, reasons: [] })).toBe('onTime');
   });
 
+  it('tells what only waits for earlier work from what is late by itself', () => {
+    const late = { kept: false, reasons: ['overdue' as const] };
+    const waits = { kept: false, reasons: ['overdue' as const, 'held_up' as const] };
+    expect([late, waits, { kept: false, reasons: ['held_up' as const] }, { ...waits, kept: true }].map(lateAndWaits)).toEqual([false, true, false, false]);
+    const figures = portfolioFigures({ ...base, commitments: [late, waits, waits] });
+    expect(datedCommitments(figures)).toMatchObject({ late: 3, lateWaiting: 2, atRisk: 0 });
+    // Figures recorded before it was counted don't say none.
+    const { commitmentsOverdueWaiting: _, ...before } = figures;
+    expect(datedCommitments(before).lateWaiting).toBeNull();
+  });
+
   it('built with no check-in, an owner’s word never reaches them: the same tasks count the same with or without will miss', () => {
     const tasks = [
       task('done', { status: 'done', percentComplete: 100 }),
@@ -68,7 +79,7 @@ describe('commitments counted by their dates', () => {
     const figures = portfolioFigures({ ...base, commitments: without });
     expect(figures).toMatchObject({ commitmentsOpen: 4, commitmentsDone: 1, commitmentsOverdue: 1, commitmentsLandLate: 1, commitmentsBehind: 1 });
     // Late is past its due date. The one the plan lands after its due date is not late yet: it is at risk, as is the one behind.
-    expect(datedCommitments(figures)).toEqual({ done: 1, onTime: 1, atRisk: 2, late: 1, open: 4 });
+    expect(datedCommitments(figures)).toEqual({ done: 1, onTime: 1, atRisk: 2, late: 1, lateWaiting: 0, open: 4 });
     // The same commitments read with owners saying will miss: their reasons gain the owners' words, and
     // the server never gives them, which is why it builds them with no check-in at all.
     const marked = buildCommitments({
@@ -210,25 +221,10 @@ describe('the list, worst first, and the finish against the contract date', () =
     const waits = { status: 'on_track' as const, contract: '2027-08-31', likely: '2027-12-08', doneOn: null, deliveredOn: '2027-08-29' };
     expect(portfolioFinish(waits)).toEqual({ at: '2027-08-29', done: false, delivered: true, side: 'before', doneDays: null, deliveredDays: 0 });
     expect(portfolioStatus(waits)).toBe('on_track');
-    expect(portfolioCounts([waits, { ...waits, deliveredOn: '2027-09-05' }])).toMatchObject({ n: 2, deliveredBy: 1, deliveredAfter: 1, likelyAfter: 0, likelyBy: 0, finishedAfter: 0, finishedBy: 0, unknown: 0 });
     // Once done, the day it was done is read, whatever was delivered.
     expect(portfolioFinish({ ...waits, doneOn: '2027-08-29' })).toMatchObject({ done: true, delivered: false, doneDays: -2 });
     // Built from the commitments, it is open and on time.
     const [c] = buildCommitments({ today: TODAY, tasks: [task('m', { deadline: '2027-03-01', deliveredOn: '2027-03-05', progress: 'late' })], links: [], checkins: [], managerPersonId: null });
     expect(datedPlace(c!)).toBe('onTime');
-  });
-
-  it('counts likely after and finished after apart, never as one number, and those nobody can compare yet', () => {
-    const portal = { status: 'at_risk' as const, contract: '2027-08-31', likely: '2027-12-08', doneOn: null };
-    const lab = { status: 'on_track' as const, contract: '2026-09-30', likely: '2026-04-30', doneOn: '2026-10-28' };
-    const early = { status: 'on_track' as const, contract: '2027-07-29', likely: null, doneOn: null };
-    expect(portfolioCounts([portal, { ...early, likely: '2027-07-15' }, lab])).toEqual({
-      n: 3, off: 0, risk: 1, noStatus: 0, likelyAfter: 1, finishedAfter: 1, likelyBy: 1, finishedBy: 0, deliveredAfter: 0, deliveredBy: 0, unknown: 0, tooEarly: 0, noContract: 0, noManager: 0,
-    });
-    expect(portfolioCounts([portal, lab, early])).toMatchObject({ n: 3, likelyAfter: 1, finishedAfter: 1, likelyBy: 0, finishedBy: 0, unknown: 1, tooEarly: 1 });
-    // A project with no contract date has nothing to be after, and one with no project manager has no forecast to wait for: neither is too early.
-    expect(portfolioCounts([{ ...early, contract: null, likely: '2027-07-15' }, { ...early, status: null, needsManager: true }, { ...lab, doneOn: '2026-09-30' }])).toMatchObject({
-      noStatus: 1, unknown: 2, tooEarly: 0, noContract: 1, noManager: 1, finishedBy: 1,
-    });
   });
 });

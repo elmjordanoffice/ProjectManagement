@@ -18,7 +18,13 @@ export function TwoWaits({ items }: TwoWaitsProps) {
   const roomOf = useWorkRoom();
   const byId = new Map(items.map((item) => [item.id, item]));
   const words = (key: string): ReactNode => {
-    const { long, words: rest, source } = byId.get(key)!;
+    const { long, words: rest, source, more } = byId.get(key.replace(/:more$/, ''))!;
+    if (key.endsWith(':more'))
+      return (
+        <Words as="small" weight="600" piece>
+          {more!.words}
+        </Words>
+      );
     return (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: GAP * scale }}>
         <Words as="note">
@@ -31,11 +37,11 @@ export function TwoWaits({ items }: TwoWaitsProps) {
   };
   return (
     <Drawing
-      said={items.map((item) => `${item.long} ${item.words}`).join('. ')}
+      said={items.map((item) => `${item.long} ${item.words}${item.more ? `, ${item.more.words}` : ''}`).join('. ')}
       draw={(room) => {
         const laid = layTwoWaits(
           roomOf(room),
-          items.map(({ id, days, past }) => ({ id, days, past: !!past })),
+          items.map(({ id, days, past, more }) => ({ id, days, past: !!past, ...(more ? { more: more.days } : null) })),
         );
         return { height: laid.height, over: <Shapes of={laid.shapes} />, labels: placed(laid.places, words) };
       }}

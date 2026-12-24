@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { reviewPageWords } from './reviewPageWords';
+
+const en = reviewPageWords('en', '2027-03-10');
+const ar = reviewPageWords('ar', '2027-03-10');
+const bare = (s: string) => s.replace(/[\u2066-\u2069]/g, '').replaceAll('\u00a0', ' ');
+
+describe('the words of a private review', () => {
+  it('says the milestone’s date or the day it was reached, and how far back it looks', () => {
+    expect(bare(en.when({ on: '2027-03-07', from: '2027-01-21', reached: false }))).toBe('Due 7 March, looking back to 21 January');
+    expect(bare(en.when({ on: '2027-01-21', from: null, reached: true }))).toBe('Reached 21 January');
+    expect(bare(ar.when({ on: '2027-03-07', from: '2027-01-21', reached: false }))).toBe('كان موعده 7 مارس، والمراجعة منذ 21 يناير');
+  });
+
+  it('says a sign with the day it came and how it stands to its date', () => {
+    const at = (w: typeof en, days: number, came = false) => {
+      const { kind, rest } = w.sign({ kind: 'at_risk', on: '2027-03-04', days, came });
+      return bare(kind + rest);
+    };
+    expect(at(en, 22)).toBe('At risk, 4 March, 22 days after its date');
+    expect(at(en, -1)).toBe('At risk, 4 March, 1 day before its date');
+    expect(at(en, 0)).toBe('At risk, 4 March, on its date');
+    expect(at(ar, 22)).toBe('في خطر، 4 مارس، بعد الموعد بـ22 يومًا');
+    expect(at(ar, 2)).toBe('في خطر، 4 مارس، بعد الموعد بيومين');
+    expect(at(ar, -5)).toBe('في خطر، 4 مارس، قبل الموعد بـ5 أيام');
+    expect(bare(en.sign({ kind: 'risk', on: '2027-02-01', days: -12, came: true }).rest)).toBe(', 1 February, 12 days before it came');
+  });
+
+  it('says once which rows had no sign', () => {
+    expect(en.without(0, 5)).toBeNull();
+    expect(en.without(4, 5)).toBe('No sign came for the other four.');
+    expect(en.without(1, 2)).toBe('No sign came for the other one.');
+    expect(en.without(3, 3)).toBe('No sign came for any of them.');
+    expect(en.without(1, 1)).toBe('No sign came.');
+    expect(ar.without(4, 5)).toBe('لم تظهر إشارة على الأربعة الأخرى.');
+    expect(ar.without(2, 5)).toBe('لم تظهر إشارة على البندين الآخرين.');
+    expect(ar.without(12, 15)).toBe('لم تظهر إشارة على البقية، وعددها 12.');
+  });
+
+  it('offers a habit without the stop of a sentence, and a record by its own name', () => {
+    expect(en.habit('ask_before_review_ends')).toBe('Ask for word a week before a review period ends');
+    expect(bare(en.drawnFrom(['Client review of the design'])!)).toBe('From Client review of the design');
+  });
+
+  it('names the records a habit is drawn from, and counts the rest of many', () => {
+    expect(en.drawnFrom([])).toBeUndefined();
+    expect(en.drawnFrom(['A', 'B', 'C', 'D'])).toBe('From these\nA\nB\nC\nD');
+    expect(en.drawnFrom(['A', 'B', 'C', 'D', 'E'])).toBe('From these\nA\nB\nC\nand 2 more');
+    expect(ar.drawnFrom(['A', 'B', 'C', 'D', 'E'])).toBe('مستمدة من\nA\nB\nC\nواثنان آخران');
+  });
+
+  it('says when a decision is to be looked back on, or how it turned out', () => {
+    const d = { decidedOn: '2027-02-24', lookBackOn: '2027-03-10', outcome: null, outcomeOn: null };
+    expect(bare(en.decided(d))).toBe('Decided 24 February, to look back on today');
+    expect(bare(en.decided({ ...d, lookBackOn: '2027-03-15' }))).toBe('Decided 24 February, to look back on 15 March');
+    expect(bare(en.decided({ ...d, lookBackOn: '2027-03-01' }))).toBe('Decided 24 February. It was to be looked back on 1 March.');
+    expect(bare(en.decided({ ...d, lookBackOn: null }))).toBe('Decided 24 February, with no outcome recorded yet');
+    expect(bare(en.decided({ ...d, outcome: 'It held.', outcomeOn: '2027-03-09' }))).toBe('Decided 24 February. It held.');
+    expect(bare(ar.decided(d))).toBe('بُتّ فيه في 24 فبراير، ومراجعته اليوم');
+  });
+
+  it('says what became of the other reviews’ milestones', () => {
+    expect(bare(en.other({ on: '2027-01-21', reached: true, days: 4 }))).toBe('Reached 21 January, 4 days after its date');
+    expect(bare(en.other({ on: '2027-01-21', reached: true, days: null }))).toBe('Reached 21 January');
+    expect(bare(en.other({ on: '2027-03-07', reached: false, days: null }))).toBe('Passed its date, 7 March');
+    expect(bare(ar.other({ on: '2027-01-21', reached: true, days: 4 }))).toBe('أُنجز في 21 يناير، بعد موعده بـ4 أيام');
+  });
+
+  it('says when the first one opens', () => {
+    expect(bare(en.opensAt('Project kick-off'))).toBe('It opens when Project kick-off is reached or passes its date.');
+    expect(en.opensAt(null)).toBe('It opens when a milestone is reached or passes its date.');
+  });
+});

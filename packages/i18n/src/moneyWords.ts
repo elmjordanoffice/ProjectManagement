@@ -20,25 +20,6 @@ export function budgetSentence(
   return interpolate(b.sentence, { spent: amount(figures.spentMinor), budget: amount(figures.plannedMinor), earned: amount(figures.earnedMinor), currency });
 }
 
-/**
- * Beside a forecast above the budget, how that can be while no line has spent more than its own: "No line has
- * spent more than its budget so far. Design has spent SAR 33,600.00 more than its work is worth." The line is
- * the one whose spending runs furthest ahead of what its work is worth; null when none does. A line that has
- * spent more than its budget is counted apart, so the first sentence is then left out.
- */
-export function budgetDriverText(
-  locale: Locale,
-  lines: readonly { name: string; plannedMinor: string; spentMinor: string; earnedMinor: string }[],
-  money: { currency: string; digits: number },
-): string | null {
-  const b = messages(locale).money.budget;
-  const ahead = (l: (typeof lines)[number]) => BigInt(l.spentMinor) - BigInt(l.earnedMinor);
-  const most = lines.reduce<(typeof lines)[number] | null>((m, l) => (ahead(l) > (m ? ahead(m) : 0n) ? l : m), null);
-  if (!most) return null;
-  const driver = interpolate(b.driver, { line: locale === 'ar' ? isolate(most.name) : most.name, amount: budgetAmount(locale, ahead(most), money.digits, money.currency) });
-  return lines.some((l) => BigInt(l.spentMinor) > BigInt(l.plannedMinor)) ? driver : `${b.noneOver} ${driver}`;
-}
-
 /** One amount of the budget as its sentence writes it: "SAR 64,000.00", «64,000.00 ريال». Whole minor units. */
 export function budgetAmount(locale: Locale, minor: bigint | string, digits: number, currency: string): string {
   const b = messages(locale).money.budget;

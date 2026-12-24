@@ -438,7 +438,7 @@ function budgetBlock(s: ReportSources, f: Figures): ContentBlock {
     workDone: f.add('budget.work_done', 'Work done', 'minor', source, String(b.earnedMinor)),
   };
   if (b.case !== 'no_costs') figures.asBudgeted = f.add('budget.as_budgeted', 'If the rest goes as budgeted', 'minor', source, String(b.asBudgetedMinor));
-  if (b.atRateMinor !== null) figures.forecast = f.add('budget.forecast', 'At the rate so far', 'minor', source, String(b.atRateMinor));
+  if (b.atRateMinor !== null) figures.forecast = f.add('budget.forecast', 'If costs carry on', 'minor', source, String(b.atRateMinor));
   if (b.costsTo) figures.costsTo = f.add('budget.costs_to', 'Costs entered up to', 'date', source, b.costsTo);
   return { key: 'budget', case: b.case, currency: b.currency, digits: b.digits, figures };
 }

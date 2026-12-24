@@ -112,6 +112,7 @@ export const PLAN_ANSWERS: FixtureAnswers = {
         why: 'The client and the team may plan for different dates.',
         usually: 'Testing starts 23 working days late and the dispute surfaces at acceptance.',
         fix: 'Name the agreed date once the client confirms it.',
+        words: 'The client confirms the testing date by ____.',
         refs: [numberOf(d, 'G', 'Two dates')],
       },
     ],

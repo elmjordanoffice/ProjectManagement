@@ -12,7 +12,7 @@ import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { pluralise } from '@almodeer/i18n';
 import { space } from '@almodeer/tokens';
-import { ComingUp } from '../living/ComingUp';
+import { ComingUp, useComingUp } from '../living/ComingUp';
 import { usePlanLive } from '../plan/data';
 import { useSession } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
@@ -176,6 +176,11 @@ function Gaps() {
       </Card>
     </View>
   );
+}
+
+/** Whether any of the managers' things is still on its way: what stands under them waits, so that nothing moves away from a press. */
+export function usePlanThingsComing(): boolean {
+  return [useDraftingState(), useGaps(), useProposals(), useComingUp()].some((asked) => asked.isLoading);
 }
 
 export function PlanThings() {

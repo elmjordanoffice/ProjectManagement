@@ -8,10 +8,6 @@ export const feelEn = {
   signOutOwed: 'You’re offline. The pages kept on this device are gone, and signing out finishes when it is online again.',
   /** A change has been on its way for more than a second. */
   saving: 'Saving',
-  /** Settings, in the apps for iPhone and Android: when the phone vibrates, and the switch. */
-  vibration: 'Vibration',
-  vibrationBody: 'Your phone vibrates lightly when you let go of a date you have moved, when an approval or an acceptance is recorded, when a milestone is met, and when a change is refused. Saved to your account.',
-  vibrationSwitch: 'Vibrate at these moments',
   /** What was undone or made again, in the words that were said of it. */
   undone: 'Undone: {words}',
   redone: 'Made again: {words}',
@@ -38,4 +34,13 @@ export const feelEn = {
   /** Under the days somebody chooses from, before one is chosen, and after it where the next piece waits for more than this one. */
   waitsForIt: '{name} waits for this.',
   startsWithMore: plural({ one: '{name} can start after it, once 1 more is in too.', other: '{name} can start after it, once {count} more are in too.' }),
+  /** A part of the app, which a browser fetches as it is needed, can't be had: a new version has taken its place. */
+  newVersion: 'Almodeer has a new version',
+  newVersionBody: 'It has to load again to open this.',
+  /** Beside that, where something stands in a field that is kept nowhere. */
+  notKept: 'What you typed on this page and didn’t save is lost when it does.',
+  loadAgain: 'Load it again',
+  /** Such a part has been on its way for long. */
+  slowPart: 'This is taking longer than usual',
+  slowPartBody: 'The connection is slow. It opens by itself as soon as it is here.',
 };

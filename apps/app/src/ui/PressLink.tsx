@@ -35,7 +35,7 @@ export const PressLink = forwardRef<PressRef, Omit<PressProps, 'href' | 'role'> 
         if (isWeb && (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || (ev.button ?? 0) !== 0)) return;
         ev.preventDefault?.();
         onPress?.(e);
-        ways.go(href, (ready) => router.navigate(href as Href, { inTransition: ready }));
+        ways.go(href, (ready) => router[ways.beside(href) ? 'push' : 'navigate'](href as Href, { inTransition: ready }));
       }}
     />
   );

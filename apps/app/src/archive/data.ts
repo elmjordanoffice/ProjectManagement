@@ -46,10 +46,10 @@ export function useArchiveFile(id: string) {
   );
 }
 
-export function useArchiveCheck() {
+export function useArchiveCheck(enabled = true) {
   const trpc = useTRPC();
   const { project } = useSession();
-  return useQuery(trpc.archive.check.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
+  return useQuery(trpc.archive.check.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && enabled }));
 }
 
 export function useExports(enabled: boolean) {

@@ -22,6 +22,7 @@ import {
   type Issue,
   type LinkType,
   type MoveInput,
+  type MoveResult,
   type MoveTaskInput,
   type Progress,
   type ScheduledTask,
@@ -201,58 +202,32 @@ async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise
                                      from project where id = ${projectId} and app.sees_plan(id)`)
   ).rows[0];
   if (!project) return null;
-  // One connection answers one query at a time, so these run in turn.
-  const tasks = await tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
+  // Asked for together, in one trip to the database.
+  const [tasks, links, assignments, people, parties, baseline, manager, inSprints, accepted, done, delivered] = await Promise.all([
+    tx.execute<TaskRow>(sql`select t.id, t.parent_id, t.position, t.name, t.duration, t.mode, t.manual_start::text, t.constraint_type,
                                  t.constraint_date::text, t.deadline::text, t.deadline_source, t.alt_deadline::text, t.alt_deadline_source, t.percent_complete, t.status, t.notes, t.owed_to_party_id, t.version,
                                  t.actual_start_on::text, t.actual_finish_on::text,
                                  (select count(*)::int from task_comment c where c.task_id = t.id) as comments,
                                  t.kind::text as kind, t.in_sprints, t.planned_sprints, t.sprint_id, t.estimate::text as estimate, t.backlog_rank, t.release_id
-                          from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`);
-  const links = await tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
-                          where project_id = ${projectId} order by created_at, id`);
-  const assignments = await tx.execute<AssignmentRow>(sql`select task_id, person_id, allocation from task_assignment where project_id = ${projectId} order by created_at, id`);
-  const people = await tx.execute<PersonRow>(sql`select pe.id, pe.name, pe.role_title, pe.party_id, pa.name as party_name, pa.kind as party_kind, pe.user_id
+                          from plan_task t where t.project_id = ${projectId} order by t.parent_id nulls first, t.position, t.created_at`),
+    tx.execute<LinkRow>(sql`select id, predecessor_id, successor_id, type, lag, lag_unit, version from task_link
+                          where project_id = ${projectId} order by created_at, id`),
+    tx.execute<AssignmentRow>(sql`select task_id, person_id, allocation from task_assignment where project_id = ${projectId} order by created_at, id`),
+    tx.execute<PersonRow>(sql`select pe.id, pe.name, pe.role_title, pe.party_id, pa.name as party_name, pa.kind as party_kind, pe.user_id
                             from person pe join party pa on pa.id = pe.party_id
                             where pe.project_id = ${projectId}
-                            order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], pa.kind), pe.name`);
-  const parties = await tx.execute<PartyRow>(sql`select id, name, kind from party where project_id = ${projectId}
-                           order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], kind), name`);
-  const baseline = await tx.execute<BaselineRow>(sql`select b.saved_at, u.name as saved_by, b.tasks from plan_baseline b left join app_user u on u.id = b.saved_by
-                              where b.project_id = ${projectId} order by b.saved_at desc limit 1`);
-  const manager = await tx.execute<{ person_id: string }>(sql`select pe.id as person_id from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
-                                        where m.project_id = ${projectId} and m.role = 'manager' limit 1`);
-  // Work in sprints: how it runs and its sprints, read only where the project's work runs in sprints, so every other plan reads as it did.
-  const agileRow = (
-    await tx.execute<AgileRow>(sql`select p.approach::text as approach, a.cadence, a.sprint_weeks, a.estimates::text as estimates, app.runs_sprints(p.id) as runs_sprints
-                                   from project p join agile_setup a on a.project_id = p.id
-                                   where p.id = ${projectId} and app.works_agile(p.id) and p.approach in ('agile', 'hybrid')`)
-  ).rows[0];
-  const sprints = agileRow
-    ? (
-        await tx.execute<{ id: string; number: number; name: string | null; starts_on: string; ends_on: string; state: SprintState; phase_id: string | null; done_items: number | null; done_points: string | null; done_unestimated: number | null }>(
-          sql`select id, number, name, starts_on::text, ends_on::text, state::text as state, phase_id, done_items, done_points::text, done_unestimated
-              from sprint where project_id = ${projectId} order by starts_on, number`,
-        )
-      ).rows
-    : [];
-  const releases = agileRow ? (await tx.execute<ReleaseRow>(sql`select id, number, name, milestone_id, planned_on::text, delivered_on::text from release where project_id = ${projectId} order by number`)).rows : [];
-  // In continuous flow, the day each done item last came into done by a move made here, as the status evidence counts it (app.agile_evidence): Jira's history is not the team's pace.
-  const finished =
-    agileRow?.cadence === 'flow'
-      ? (
-          await tx.execute<{ id: string; on: string }>(
-            sql`select f.task_id as id, f.on_day::text as on
-                from (select distinct on (y.task_id) y.task_id, y.on_day, y.cause
-                      from (select st.task_id, st.on_day, st.at, st.id, st.status, st.cause, lag(st.status) over (partition by st.task_id order by st.at, st.id) as before
-                            from item_state st where st.project_id = ${projectId}) y
-                      join plan_task t on t.id = y.task_id and t.status = 'done' and t.backlog_rank is not null
-                      where y.status = 'done' and y.before is distinct from 'done'
-                      order by y.task_id, y.at desc, y.id desc) f
-                where f.cause <> 'jira'`,
-          )
-        ).rows
-      : [];
-  const accepted = await acceptedMilestones(tx, projectId);
+                            order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], pa.kind), pe.name`),
+    tx.execute<PartyRow>(sql`select id, name, kind from party where project_id = ${projectId}
+                           order by array_position(array['internal','sponsor','client','vendor','partner']::party_kind[], kind), name`),
+    tx.execute<BaselineRow>(sql`select b.saved_at, u.name as saved_by, b.tasks from plan_baseline b left join app_user u on u.id = b.saved_by
+                              where b.project_id = ${projectId} order by b.saved_at desc limit 1`),
+    tx.execute<{ person_id: string }>(sql`select pe.id as person_id from project_member m join person pe on pe.project_id = m.project_id and pe.user_id = m.user_id
+                                        where m.project_id = ${projectId} and m.role = 'manager' limit 1`),
+    readSprints(tx, projectId),
+    acceptedMilestones(tx, projectId),
+    doneDays(tx, projectId),
+    deliveredMilestones(tx, projectId),
+  ]);
   return {
     projectId,
     project,
@@ -266,17 +241,49 @@ async function readPlanNow(tx: Tx, projectId: string, myUserId: string): Promise
     baseline: baseline.rows[0] ?? null,
     managerPersonId: manager.rows[0]?.person_id ?? null,
     myUserId,
-    doneDays: await doneDays(tx, projectId),
-    delivered: await deliveredMilestones(tx, projectId),
-    agile: agileRow
-      ? {
-          ...agileRow,
-          sprints: sprints.map((r): SprintLaneRow => ({ id: r.id, number: r.number, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, state: r.state, phaseId: r.phase_id })),
-          releases,
-          done: new Map(sprints.map((r) => [r.id, sprintTotals(r.done_items, r.done_points, r.done_unestimated)])),
-          finished: new Map(finished.map((f) => [f.id, f.on])),
-        }
-      : null,
+    doneDays: done,
+    delivered,
+    agile: inSprints,
+  };
+}
+
+/** How the work runs and its sprints: read only where the project's work runs in sprints or in flow, and null on every other plan. */
+async function readSprints(tx: Tx, projectId: string): Promise<PlanData['agile']> {
+  const agileRow = (
+    await tx.execute<AgileRow>(sql`select p.approach::text as approach, a.cadence, a.sprint_weeks, a.estimates::text as estimates, app.runs_sprints(p.id) as runs_sprints
+                                   from project p join agile_setup a on a.project_id = p.id
+                                   where p.id = ${projectId} and app.works_agile(p.id) and p.approach in ('agile', 'hybrid')`)
+  ).rows[0];
+  if (!agileRow) return null;
+  const sprints = (
+    await tx.execute<{ id: string; number: number; name: string | null; starts_on: string; ends_on: string; state: SprintState; phase_id: string | null; done_items: number | null; done_points: string | null; done_unestimated: number | null }>(
+      sql`select id, number, name, starts_on::text, ends_on::text, state::text as state, phase_id, done_items, done_points::text, done_unestimated
+          from sprint where project_id = ${projectId} order by starts_on, number`,
+    )
+  ).rows;
+  const releases = (await tx.execute<ReleaseRow>(sql`select id, number, name, milestone_id, planned_on::text, delivered_on::text from release where project_id = ${projectId} order by number`)).rows;
+  // In continuous flow, the day each done item last came into done by a move made here, as the status evidence counts it (app.agile_evidence): Jira's history is not the team's pace.
+  const finished =
+    agileRow.cadence === 'flow'
+      ? (
+          await tx.execute<{ id: string; on: string }>(
+            sql`select f.task_id as id, f.on_day::text as on
+                from (select distinct on (y.task_id) y.task_id, y.on_day, y.cause
+                      from (select st.task_id, st.on_day, st.at, st.id, st.status, st.cause, lag(st.status) over (partition by st.task_id order by st.at, st.id) as before
+                            from item_state st where st.project_id = ${projectId}) y
+                      join plan_task t on t.id = y.task_id and t.status = 'done' and t.backlog_rank is not null
+                      where y.status = 'done' and y.before is distinct from 'done'
+                      order by y.task_id, y.at desc, y.id desc) f
+                where f.cause <> 'jira'`,
+          )
+        ).rows
+      : [];
+  return {
+    ...agileRow,
+    sprints: sprints.map((r): SprintLaneRow => ({ id: r.id, number: r.number, name: r.name, startsOn: r.starts_on, endsOn: r.ends_on, state: r.state, phaseId: r.phase_id })),
+    releases,
+    done: new Map(sprints.map((r) => [r.id, sprintTotals(r.done_items, r.done_points, r.done_unestimated)])),
+    finished: new Map(finished.map((f) => [f.id, f.on])),
   };
 }
 
@@ -724,8 +731,27 @@ function releaseDates(data: PlanData, calendar: Calendar, today: string): Map<st
   return new Map(forecasts.flatMap((f) => (f.milestoneId && f.likely ? [[f.milestoneId, f.likely] as const] : [])));
 }
 
-/** Computes the schedule and everything the plan and task screens show. */
-export function computePlan(data: PlanData, today: string): { snapshot: PlanSnapshot; result: ScheduleResult; calendar: Calendar } {
+/** A plan worked out for a day: what the screens show, the schedule under it, and the same plan with its unfinished work moved to after today. */
+export interface ComputedPlan {
+  snapshot: PlanSnapshot;
+  result: ScheduleResult;
+  calendar: Calendar;
+  move: MoveResult;
+}
+
+/** What each reading of a plan came to, for as long as that reading is held: the plan is worked out once for everything one answer asks of it. */
+const computed = new WeakMap<PlanData, Map<string, ComputedPlan>>();
+
+/** Computes the schedule and everything the plan and task screens show. Whoever is handed it leaves it as it is. */
+export function computePlan(data: PlanData, today: string): ComputedPlan {
+  const days = computed.get(data) ?? new Map<string, ComputedPlan>();
+  computed.set(data, days);
+  const found = days.get(today) ?? computePlanNow(data, today);
+  days.set(today, found);
+  return found;
+}
+
+function computePlanNow(data: PlanData, today: string): ComputedPlan {
   const calendar = calendarOf(data.project);
   const projectStart = data.project.starts_on ?? today;
   const sprinted = data.agile ? sprintPlan(data, data.agile, calendar, projectStart, today) : null;
@@ -773,7 +799,7 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
   }
 
   // The plan once unfinished work is moved to after today, and each release at its pace: when things are expected.
-  const move = moveUnfinishedWork(moveInput(data, today));
+  const move = moveUnfinishedWork({ ...moveInput(data, today), before: sprinted ? undefined : result });
   const moved = move.after;
   const movedDates = new Map(moved.tasks.map((t) => [t.id, { start: t.start, finish: t.finish }]));
   // Where the unfinished work whose dates have passed goes; what follows it keeps its own planned dates here.
@@ -975,5 +1001,5 @@ export function computePlan(data: PlanData, today: string): { snapshot: PlanSnap
         }
       : null,
   };
-  return { snapshot, result, calendar };
+  return { snapshot, result, calendar, move };
 }

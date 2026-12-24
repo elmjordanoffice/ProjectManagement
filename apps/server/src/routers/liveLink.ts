@@ -4,7 +4,8 @@
  * is needed: app.report_by_link checks the token against its stored hash, serves the report only
  * while the link has not expired or been revoked and the report still matches the approval the link
  * was made for, counts the open and audits it with ids only. An expired, revoked or unknown token
- * gives the organisation's name at most, for "Ask {organisation} for a new one".
+ * gives the organisation's name at most, for "Ask {organisation} for a new one". The page asks for its
+ * PDF when somebody wants it (delivery/routes.ts), which is no opening.
  *
  * Opening counts, so it is a mutation, asked once by the page: a read a browser could repeat or keep
  * would count opens nobody made. The token is never logged.
@@ -15,6 +16,7 @@ import { z } from 'zod';
 import type { ReportAudience } from '../exports/reportFields';
 import { reportDocument } from '../delivery/document';
 import { frozenLogo } from '../delivery/load';
+import { linkedReport, signReportFile } from '../delivery/routes';
 import { todayIn } from '../plan/snapshot';
 import { publicProcedure, router } from '../trpc';
 
@@ -84,5 +86,11 @@ export const liveLinkRouter = router({
       versions: doc.versions.map((v) => ({ language: v.language, title: v.title, period: v.period, blocks: v.blocks })),
       logo: logo ? { uri: `data:image/${logo.type};base64,${Buffer.from(logo.data).toString('base64')}`, width: logo.width, height: logo.height } : null,
     };
+  }),
+
+  /** A five-minute link to the report's PDF, in one of its languages; null once the live link opens nothing. */
+  file: publicProcedure.input(z.object({ token: z.string().max(100), language: z.enum(['en', 'ar']) })).mutation(async ({ ctx, input }) => {
+    const live = await linkedReport(ctx.db, input.token, input.language);
+    return live ? { url: signReportFile(ctx.config, input.token, input.language) } : null;
   }),
 });

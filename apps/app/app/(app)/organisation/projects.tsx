@@ -1,6 +1,4 @@
-import { ProjectsPage } from '../../../src/organisation/ProjectsPage';
+import { Portfolio } from '../../../src/portfolio/Portfolio';
 
-/** Organisation → Projects, for owners, admins and portfolio leads. */
-export default function OrganisationProjectsRoute() {
-  return <ProjectsPage />;
-}
+/** Organisation, Projects: the portfolio, for owners, admins and portfolio leads. */
+export default Portfolio;

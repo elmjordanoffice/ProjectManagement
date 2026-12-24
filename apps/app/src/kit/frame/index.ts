@@ -1,6 +1,7 @@
 /** The frame round every page: the sidebar, the rail, a phone's two bars, their menus, Deputy's panel and search, and the glass they are made of. */
 export type * from './contract';
 export { AccountMenu } from './AccountMenu';
+export { useAskDeputy } from './asking';
 export { DeputyDid } from './DeputyDid';
 export { DeputyPanel } from './DeputyPanel';
 export type { KeptFold } from './fold';

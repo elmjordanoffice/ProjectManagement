@@ -46,7 +46,7 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
-      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      // Who the contract is between (step 3f-a): the New project page fills its client from these.
       { kind: 'party', fields: { name: 'هيئة الواحة للنقل العام', side: 'client' }, cites: ['~أُبرم هذا العقد'] },
       { kind: 'party', fields: { name: 'معهد آفاق المعرفة للتدريب', side: 'supplier' }, cites: ['~أُبرم هذا العقد'] },
       { kind: 'scope', fields: { statement: 'برنامج تدريبي حضوري في إدارة المشاريع', boundary: 'included' }, cites: ['١-١'] },

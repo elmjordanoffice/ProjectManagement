@@ -12,12 +12,13 @@ import { z } from 'zod';
 import { expectUpdated, requireManager, requireProjectManager } from '../access';
 import { orgProcedure, router } from '../trpc';
 import { EXPORT_FORMATS, signLink } from '../exports/links';
-import { layoutOutgoing, outgoingText } from '../living/export';
+import { headOf, layoutOutgoing, outgoingText } from '../living/export';
 import { currentFacts, factById, linkFrom, projectCalendar, todayOf, type LiveFact } from '../living/load';
 import { approvalDay, approvalMatches, readOutgoing, readShared, sharedSource, sourceFor, type OutgoingRow } from '../living/outgoing';
 import { composeFromAcceptance, composeFromEvent, instalmentClaimed, methodChoiceFor, recompose } from '../living/payments';
 import { refreshLinks } from '../living/prepare';
 import { changeApprovalMatches, layoutChangeRequest, readChangeDocs } from '../decisions/changes';
+import { layoutWordRequest, readWordRequest, type WordRequestContent } from '../foresight/wordRequestExport';
 
 const bad = (message: string) => new TRPCError({ code: 'BAD_REQUEST', message });
 const isoDate = z.string().refine(isIsoDate, 'Not a calendar date (YYYY-MM-DD)');
@@ -39,9 +40,14 @@ async function isProjectManager(tx: Tx, projectId: string): Promise<boolean> {
   return (await tx.execute<{ ok: boolean }>(sql`select app.is_project_manager(${projectId}) as ok`)).rows[0]?.ok ?? false;
 }
 
-/** Each fact the document rests on, with whether it still says what it said. */
+/** Each fact the document rests on, with whether it still says what it said, and which part of the document rests on it. */
 function sourceStates(row: OutgoingRow, facts: readonly LiveFact[]) {
-  return outgoingFactLinks(row.content, linkFrom(row, 'deemed')).map((link) => ({ fact: link, state: resolveFactLink(link, facts).state }));
+  const { basis, due } = row.content;
+  return outgoingFactLinks(row.content, linkFrom(row, 'deemed')).map((link) => ({
+    fact: link,
+    state: resolveFactLink(link, facts).state,
+    under: link.id === basis.instalment.id ? ('basis' as const) : link.id === due.term.id ? ('due' as const) : ('milestone' as const),
+  }));
 }
 
 async function requireSourcesHold(tx: Tx, row: OutgoingRow): Promise<void> {
@@ -208,7 +214,8 @@ export const outgoingRouter = router({
    * One document laid out as it will be exported. The managers get its quotes, the state of each fact
    * it rests on, what they may do, and the dates the forms are bounded by: no date after today, a sent
    * date no earlier than the approval, and a payment no earlier than the day it was sent. Everyone else
-   * gets a sent document shared with them, with each quote as its clause number only.
+   * gets a sent document shared with them, with each quote as its clause number only. A request for word
+   * is approved and marked sent from Not heard yet, so here the managers read it as its reader does.
    */
   get: orgProcedure.input(z.object({ projectId: z.uuid(), id: z.uuid(), language: languageInput.optional() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {
@@ -217,28 +224,73 @@ export const outgoingRouter = router({
         const shared = (await readShared(tx, input.projectId, input.id))[0];
         if (!shared) throw new TRPCError({ code: 'NOT_FOUND', message: 'notFound' });
         const language = input.language ?? shared.language;
+        const source = await sharedSource(tx, input.projectId, shared);
         let doc;
         if (shared.kind === 'change_request') {
           // A change request shared with the reader: each quote as its clause number, and who sent the full text.
-          const source = await sharedSource(tx, input.projectId, shared);
           doc = layoutChangeRequest(
             { ...source, outcome: shared.outcome, outcomeOn: shared.outcome_on, content: ChangeRequestContent.parse(shared.content) },
             language,
           );
+        } else if (shared.kind === 'word_request') {
+          doc = layoutWordRequest(
+            {
+              status: 'sent',
+              content: shared.content as unknown as WordRequestContent,
+              sent_on: shared.sent_on,
+              approved_by: null,
+              approved_on: null,
+              project: source.project.name,
+              code: source.project.code,
+              organisation: source.organisation,
+            },
+            language,
+          );
         } else {
-          doc = layoutOutgoing(await sharedSource(tx, input.projectId, shared), language);
+          doc = layoutOutgoing(source, language);
         }
         return {
           view: 'shared' as const,
           id: shared.id,
+          kind: shared.kind,
+          sequence: shared.sequence,
           status: 'sent' as OutgoingStatus,
           title: shared.title,
           language: shared.language,
+          head: headOf(source, doc),
           doc,
           sources: [],
           actions: null,
           version: null,
+          today: await todayOf(tx, input.projectId, ctx.config.ALMODEER_TODAY),
+          approvedOn: null as string | null,
           sentOn: shared.sent_on as string | null,
+          /** What came of it, as the list of what was sent says it. */
+          outcome: shared.outcome,
+          outcomeOn: shared.outcome_on,
+        };
+      }
+      const word = await readWordRequest(tx, input.id, ctx.config.ALMODEER_TODAY);
+      if (word?.project_id === input.projectId) {
+        const doc = layoutWordRequest(word, input.language ?? word.language);
+        return {
+          view: 'shared' as const,
+          id: word.id,
+          kind: 'word_request' as const,
+          sequence: word.sequence,
+          status: word.status as OutgoingStatus,
+          title: word.title,
+          language: word.language,
+          head: headOf({ organisation: word.organisation, client: word.content.party.name, project: { name: word.project, code: word.code } }, doc),
+          doc,
+          sources: [],
+          actions: null,
+          version: null,
+          today: await todayOf(tx, word.project_id, ctx.config.ALMODEER_TODAY),
+          approvedOn: word.approved_on,
+          sentOn: word.sent_on,
+          outcome: null,
+          outcomeOn: null,
         };
       }
       const row = await mustRead(tx, input.id);
@@ -246,25 +298,32 @@ export const outgoingRouter = router({
       const facts = await currentFacts(tx, row.project_id);
       const now = await todayOf(tx, row.project_id, ctx.config.ALMODEER_TODAY);
       const source = await sourceFor(tx, row, now);
+      const doc = layoutOutgoing(source, input.language ?? row.language);
       return {
         view: 'manager' as const,
         id: row.id,
+        kind: row.kind,
+        sequence: row.sequence,
         status: row.status,
         title: row.title,
         language: row.language,
-        doc: layoutOutgoing(source, input.language ?? row.language),
+        head: headOf(source, doc),
+        doc,
         sources: sourceStates(row, facts),
         method: row.content.basis.method,
         // A percentage and an amount that disagree: both figures, and the project manager's choice if they made one.
         methodChoice: row.status === 'draft' ? await methodChoiceFor(tx, row, facts) : null,
         note: row.content.note,
+        /** The payment period, for a page that says what the due date waits for. */
+        due: { days: row.content.due.days, unit: row.content.due.unit },
         actions: actionsFor(row, await isProjectManager(tx, row.project_id)),
         version: row.version,
         today: now,
         approvedOn: row.status === 'approved' || row.status === 'sent' ? approvalDay(row, now) : null,
         sentOn: row.sent_on,
+        /** The roles that were given it to read here, besides the managers and the client. */
+        readers: row.shared_with_roles as (typeof SHARE_ROLES)[number][],
         // What followed the sending, so the page shows its whole status from one answer.
-        sequence: row.sequence,
         invoiceReceivedOn: row.invoice_received_on,
         dueOn: row.due_on,
         dueNonWorking: source.dueNonWorking,

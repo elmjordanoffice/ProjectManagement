@@ -1,3 +1,4 @@
+import './net';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AppRegistry, View, type RootTag } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';

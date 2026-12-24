@@ -1,3 +1,3 @@
-import ChangeRequestScreen from '../../../../../src/money/ChangeRequestScreen';
+import Change from '../../../../../src/registers/scope/change/Change';
 
-export default ChangeRequestScreen;
+export default Change;

@@ -540,6 +540,43 @@ describe('while a reading runs', () => {
     expect((await owner.query('select status, attempts from job where subject_id = $1', [runId])).rows[0]).toEqual({ status: 'done', attempts: 2 });
   });
 
+  it('a server that is stopping hands a long reading back, and another worker takes it up at once and stores it once', async () => {
+    const real = provider.complete.bind(provider);
+    let answer!: () => void;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    let asked!: () => void;
+    const waiting = new Promise<void>((resolve) => (asked = resolve));
+    let first = true;
+    provider.complete = async (request) => {
+      if (request.task === 'extract_contract' && first) {
+        first = false;
+        asked();
+        await answered;
+      }
+      return real(request);
+    };
+    const stopping = worker();
+    try {
+      const { runId } = await api(layla).reading.start.mutate({ projectId: DEMO.project });
+      const job = async () => (await owner.query('select status, attempts, run_after <= now() as due, last_error from job where subject_id = $1', [runId])).rows[0];
+      stopping.start();
+      await waiting;
+      await stopping.stop(50);
+      expect(await job()).toEqual({ status: 'queued', attempts: 1, due: true, last_error: 'stopped' });
+      // The other server's worker, long before the lease of the first would have run out.
+      await built.worker.drain();
+      expect(await job()).toMatchObject({ status: 'done', attempts: 2 });
+      // Were the first still there when its answer came, it would store nothing.
+      answer();
+      await stopping.stop();
+      expect((await owner.query('select count(*)::int as n from contract_item where run_id = $1', [runId])).rows[0].n).toBe(4);
+      expect(await job()).toMatchObject({ status: 'done', attempts: 2 });
+    } finally {
+      answer();
+      provider.complete = real;
+    }
+  });
+
   /**
    * The first worker's lease runs out while it waits for the model to read the contract, and a
    * second worker takes the job. The first worker's answer, or the model's refusal, comes back

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DueRule, FactLink } from '@almodeer/domain';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
-import { calendarLine, listOf, logOutcome, markWords, moneyWords, monthWords, nonWorkingWords, occurrenceWords, readsAs, reminderWords, rowTitle, rowWhen, ruleWords, sourceWords, stateWords, workingDaysWords } from './words';
+import { listOf, logOutcome, markWords, moneyWords, monthWords, nonWorkingWords, occurrenceWords, rowTitle, ruleWords, sourceWords, stateWords, workingDaysWords } from './words';
 
 const link: FactLink = { id: '00000000-0000-4000-8000-000000000001', key: 'milestone:start', hash: 'a'.repeat(64), label: 'Start Date' };
 
@@ -47,11 +47,6 @@ describe('working days', () => {
     expect(workingDaysWords('en', en, [5, 6])).toBe('Friday and Saturday');
     expect(workingDaysWords('en', en, [1])).toBe('Monday');
     expect(workingDaysWords('en', en, [])).toBe('');
-  });
-
-  it('writes the header line with the holidays entered', () => {
-    expect(calendarLine('en', en, [0, 1, 2, 3, 4], 0)).toBe('Working days: Sunday to Thursday. Holidays entered on the plan’s calendar: none.');
-    expect(calendarLine('en', en, [1, 2, 3, 4, 5], 3)).toBe('Working days: Monday to Friday. Holidays entered on the plan’s calendar: 3.');
   });
 });
 
@@ -110,20 +105,6 @@ describe('dates in words', () => {
   it('names a month under Later', () => {
     expect(monthWords('en', '2027-09')).toBe('September 2027');
     expect(monthWords('ar', '2027-09')).toContain('2027');
-  });
-});
-
-describe('what an undated clause reads as', () => {
-  const read = (on: string) => ({ on, candidates: null, nonWorking: false });
-
-  it('says the day it reads as, that it is not confirmed, and that it has gone by when it has', () => {
-    expect(readsAs('en', en, read('2027-02-24'), '2027-03-10')).toBe('The clause reads as 24 February 2027, already passed. Not confirmed.');
-    expect(readsAs('en', en, read('2027-04-24'), '2027-03-10')).toBe('The clause reads as 24 April 2027. Not confirmed.');
-    expect(readsAs('ar', ar, read('2027-02-24'), '2027-03-10')).toBe('بحسب قراءة البند، الموعد 24 فبراير 2027، وقد مضى. لم يؤكَّد بعد.');
-    expect(readsAs('en', en, { ...read('2027-02-24'), on: null }, '2027-03-10')).toBeNull();
-    const row = { group: 'needs_a_date', needs: 'rule', rule: null, occurrence: null } as const;
-    expect(rowWhen('en', en, row, new Map(), 'The clause reads as 24 April 2027. Not confirmed.')).toEqual({ when: 'No rule yet', rule: 'The clause reads as 24 April 2027. Not confirmed.' });
-    expect(rowWhen('en', en, row)).toEqual({ when: 'No rule yet', rule: null });
   });
 });
 
@@ -198,69 +179,19 @@ describe('rules as sentences', () => {
   });
 });
 
-describe('the date line of a row', () => {
-  const review = rule({ mode: 'on_event', event: 'delivery', offset: { n: 10, unit: 'working_days', direction: 'after' } });
-
-  it('shows the date of a recorded review window, with its rule beneath', () => {
-    expect(rowWhen('en', en, { group: 'when_it_happens', needs: null, rule: review, occurrence: { on: '2027-03-24', candidates: null, nonWorking: false } as never })).toEqual({
-      when: 'Wednesday, 24 March 2027',
-      rule: '10 working days after a delivery',
-    });
-  });
-
-  it('shows the rule of one still waiting for its event, and of a duty with no date', () => {
-    expect(rowWhen('en', en, { group: 'when_it_happens', needs: null, rule: review, occurrence: null })).toEqual({ when: '10 working days after a delivery', rule: null });
-    expect(rowWhen('en', en, { group: 'always', needs: null, rule: rule({ mode: 'ongoing' }), occurrence: null })).toEqual({ when: 'Applies throughout', rule: null });
-  });
-
-  it('says that the date of a done row is the day it was due, beside the day it was done', () => {
-    const goLive = { on: '2026-09-30', candidates: null, nonWorking: false, mark: { status: 'done', note: null, on: '2026-10-28' } } as never;
-    expect(rowWhen('en', en, { group: 'earlier', needs: null, rule: null, occurrence: goLive })).toEqual({ when: 'Due Wednesday, 30 September 2026', rule: null });
-    expect(rowWhen('ar', ar, { group: 'earlier', needs: null, rule: null, occurrence: goLive }).when).toBe('الاستحقاق الأربعاء، 30 سبتمبر 2026');
+describe('what a marked date says of itself', () => {
+  it('says the day it was done, or only that it was, or that it is not needed', () => {
     expect(markWords('en', en, { status: 'done', note: null, on: '2026-10-28' })).toBe('Done 28 October 2026');
     expect(markWords('ar', ar, { status: 'done', note: null, on: '2026-10-28' })).toBe('أُنجز في 28 أكتوبر 2026');
     expect(markWords('en', en, { status: 'done', note: null, on: null })).toBe('Done');
     expect(markWords('en', en, { status: 'not_needed', note: null, on: null })).toBe('Not needed');
   });
 
-  it('says a milestone delivered and waiting for its party beside its name, with the day it was due and no reminder', () => {
-    const delivered = { on: '2027-03-07', candidates: null, nonWorking: false, state: 'marked', mark: null, remindFrom: '2027-02-28', delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } } as never;
+  it('says a milestone delivered and waiting for its party beside its name', () => {
+    const delivered = { on: '2027-03-07', candidates: null, nonWorking: false, state: 'marked', mark: null, delivered: { on: '2027-03-10', daysAfter: 3, to: 'client' } } as never;
     expect(stateWords('en', en, delivered)).toBe('Delivered on 10 March 2027, 3 days after its date, waiting for the client');
     expect(stateWords('ar', ar, delivered)).toBe('سُلِّم في 10 مارس 2027، بعد موعده بـ3 أيام، وهو بانتظار العميل');
-    expect(rowWhen('en', en, { group: 'earlier', needs: null, rule: null, occurrence: delivered })).toEqual({ when: 'Due Sunday, 7 March 2027', rule: null });
-    expect(reminderWords('en', en, { rule: null, occurrence: delivered })).toBeNull();
     expect(stateWords('en', en, { mark: null })).toBeNull();
-  });
-
-  it('shows a dated row’s date, and why a row has none', () => {
-    expect(rowWhen('en', en, { group: 'earlier', needs: null, rule: null, occurrence: { on: '2027-01-17', candidates: null, nonWorking: false } as never })).toEqual({
-      when: 'Sunday, 17 January 2027',
-      rule: null,
-    });
-    expect(rowWhen('en', en, { group: 'needs_a_date', needs: 'anchor', rule: null, occurrence: null })).toEqual({ when: 'Needs something to count from', rule: null });
-    expect(rowWhen('en', en, { group: 'needs_a_date', needs: null, rule: null, occurrence: null })).toEqual({ when: 'No rule yet', rule: null });
-  });
-});
-
-describe('the reminder line of a row', () => {
-  const upcoming = { on: '2027-04-24', state: 'upcoming', mark: null, remindFrom: '2027-04-15' };
-
-  it('says when the reminder of a rule starts, unless the rule reminds no days ahead', () => {
-    expect(reminderWords('en', en, { rule: rule({}), occurrence: upcoming as never })).toEqual({ text: 'Reminder from Thursday, 15 April 2027' });
-    expect(reminderWords('en', en, { rule: rule({ remindDays: 0 }), occurrence: { ...upcoming, remindFrom: '2027-04-22' } as never })).toBeNull();
-  });
-
-  it('says when the default reminder of a payment due date starts, though it has no rule', () => {
-    // Due on Saturday 24 April 2027 (docs/living-plans.md 4.6): five working days counted back from the Thursday before.
-    expect(reminderWords('en', en, { rule: null, occurrence: upcoming as never })).toEqual({ text: 'Reminder from Thursday, 15 April 2027' });
-    expect(reminderWords('ar', ar, { rule: null, occurrence: upcoming as never })).toEqual({ text: 'يبدأ التذكير في الخميس، 15 أبريل 2027' });
-  });
-
-  it('gives an earlier date no reminder, warns of a passed one, and says nothing once a date is marked', () => {
-    expect(reminderWords('en', en, { rule: rule({}), occurrence: { ...upcoming, state: 'earlier', remindFrom: null } as never })).toEqual({ text: 'No reminder: it fell before the rule was confirmed' });
-    expect(reminderWords('en', en, { rule: null, occurrence: { ...upcoming, state: 'passed' } as never })).toEqual({ text: 'Passed and not marked', late: true });
-    expect(reminderWords('en', en, { rule: rule({}), occurrence: { ...upcoming, mark: { status: 'done', note: null } } as never })).toBeNull();
-    expect(reminderWords('en', en, { rule: rule({}), occurrence: null })).toBeNull();
   });
 });
 

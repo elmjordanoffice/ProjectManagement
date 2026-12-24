@@ -165,6 +165,47 @@ describe('the project’s details', () => {
   });
 });
 
+describe('a change of the contract’s date both sides agreed to', () => {
+  const agree = (version: number, change: Partial<Parameters<ReturnType<typeof clientFor>['projects']['agreeFinish']['mutate']>[0]> = {}) => ({
+    projectId: P, version, finishesOn: '2027-09-30', agreedBy: { personId: DEMO.people.salma }, said: 'Agreed at the steering committee.', language: 'en' as const, ...change,
+  });
+  const key = async (who: Who) => (await api(who).plan.get.query({ projectId: P })).tasks.filter((t) => t.milestone).map((t) => ({ name: t.name, deadline: t.deadline, source: t.deadlineSource }));
+
+  it('only the project manager records it, with a day that differs, after the start, and someone who is on the project', async () => {
+    const { version } = await details('layla');
+    for (const who of ['hana', 'yousef', 'omar', 'salma', 'faris'] as const) expect((await refusal(api(who).projects.agreeFinish.mutate(agree(version)))).code).toBe('FORBIDDEN');
+    expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version - 1)))).message).toBe('changedElsewhere');
+    expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { finishesOn: SEEDED.finishesOn })))).message).toBe('sameDate');
+    expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { finishesOn: '2027-01-01' })))).message).toBe('finishBeforeStart');
+    expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { agreedBy: { personId: P } })))).message).toBe('personNotFound');
+    expect((await refusal(api('layla').projects.agreeFinish.mutate(agree(version, { said: '  ' })))).code).toBe('BAD_REQUEST');
+    expect(await details('layla')).toMatchObject({ finishesOn: SEEDED.finishesOn, agreedFinish: null, version });
+  });
+
+  it('moves the project and its key milestone to the date agreed, and keeps a decision with who agreed and the contract’s own date', async () => {
+    const { version } = await details('layla');
+    const was = (await key('layla')).find((t) => t.deadline === SEEDED.finishesOn)!;
+    const made = await api('layla').projects.agreeFinish.mutate(agree(version));
+    const now = await details('layla');
+    expect(now).toMatchObject({ finishesOn: '2027-09-30', version: made.version });
+    expect(now.agreedFinish).toEqual({ decisionId: made.decisionId, agreedOn: '2027-03-10', contract: { on: SEEDED.finishesOn, source: was.source } });
+    expect((await key('layla')).find((t) => t.name === was.name)).toEqual({ name: was.name, deadline: '2027-09-30', source: 'Agreed on 10 Mar 2027' });
+
+    const { decision } = await api('layla').decisions.get.query({ projectId: P, id: made.decisionId });
+    expect(decision).toMatchObject({ question: `The agreed date for ${was.name}`, status: 'decided', reason: 'Agreed at the steering committee.' });
+    expect(decision.agreed.map((p) => p.name)).toEqual([DEMO.users.salma.name]);
+    // Someone who doesn't read the decision reads the date and not what was agreed.
+    expect(await details('yousef')).toMatchObject({ finishesOn: '2027-09-30', agreedFinish: null });
+
+    // Agreed again, with someone who isn't on the project: the contract's own date is still the one kept beside it.
+    const again = await api('layla').projects.agreeFinish.mutate(agree(made.version, { finishesOn: '2027-10-14', agreedBy: { name: 'Dr Huda Salem' }, said: 'By letter, 9 March.' }));
+    expect((await details('layla')).agreedFinish).toMatchObject({ decisionId: again.decisionId, contract: { on: SEEDED.finishesOn, source: was.source } });
+    // The contract's date set back by the project manager's own edit: no agreed change is said to stand.
+    await api('layla').projects.updateDetails.mutate({ projectId: P, version: again.version, ...SEEDED });
+    expect((await details('layla')).agreedFinish).toBeNull();
+  });
+});
+
 describe('the person’s own name', () => {
   it('a person renames their account, and nobody else’s; the project’s team keeps its own names', async () => {
     expect(await api('yousef').me.updateProfile.mutate({ name: '  Yousef K. Karim ' })).toEqual({ name: 'Yousef K. Karim' });

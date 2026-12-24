@@ -76,7 +76,7 @@ describe('the large thing’s fixed forms', () => {
           return new RegExp(`(?<![\\d,.])${n}(?![\\d,.])`).test(words.replace(/\d+[ \u00a0](?:يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر|[JFMASOND][a-z]+)/g, '')) ? [`${path}: ${words}`] : [];
         };
         // "2 of 2" areas: the whole is a figure beside the part.
-        return numbers.length === 0 || path === 'health.some' ? [] : [...figure(1, en), ...figure(1, ar), ...figure(2, ar)];
+        return numbers.length === 0 || path === 'health.some' || path === 'health.most' ? [] : [...figure(1, en), ...figure(1, ar), ...figure(2, ar)];
       }),
     );
     expect(wrong).toEqual([]);
@@ -141,7 +141,7 @@ describe('the large thing’s fixed forms', () => {
     const by = { minor: '30865400', digits: 2, currency: 'SAR' };
     expect(shown(headlines.budget.over(en, { sum, by }))).toEqual(['SAR 3.91 million']);
     expect(shown(headlines.budget.over(ar, { sum, by }))).toEqual(['3.91 مليون ريال']);
-    expect(plain(headlines.budget.over(en, { sum, by }))).toEqual({ words: 'Final cost at the cost so far', against: { words: 'SAR 308,654 over the budget', late: true } });
+    expect(plain(headlines.budget.over(en, { sum, by }))).toEqual({ words: 'If costs carry on as they have so far', against: { words: 'SAR 308,654 over the budget', late: true } });
     expect(shown(headlines.budget.unspent(en, { sum: { ...sum, minor: '84000000' } }))).toEqual(['SAR 840,000']);
     for (const page of [headlines.plan, headlines.budget]) for (const [key, form] of Object.entries(page)) if (key !== 'none') expect((form as AnyForm)(en, { on: TODAY, late: 1, early: 1, sum, by }).basis, key).toBeTruthy();
   });

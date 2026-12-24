@@ -4,16 +4,18 @@ export interface NotePlace {
   /** Where its words stand, from the sheet's top. */
   y: number;
   height: number;
+  /** Before the next one. */
+  apart?: number | undefined;
 }
 
-/** Between one note and the next. */
-const APART = 16;
+/** Between one note and the next, and between two that are a line each. */
+export const APART = { notes: 16, lines: 4 } as const;
 
 /** How far below its words each note stands: nothing, unless the note above needs the room. */
-export function settleNotes(notes: readonly NotePlace[], apart = APART): Record<string, number> {
+export function settleNotes(notes: readonly NotePlace[]): Record<string, number> {
   let free = Number.NEGATIVE_INFINITY;
   const moved: Record<string, number> = {};
-  for (const { key, y, height } of [...notes].sort((a, b) => a.y - b.y)) {
+  for (const { key, y, height, apart = APART.notes } of [...notes].sort((a, b) => a.y - b.y)) {
     const top = Math.max(y, free);
     moved[key] = top - y;
     free = top + height + apart;

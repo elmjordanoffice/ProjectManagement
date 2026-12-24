@@ -5,7 +5,7 @@
  */
 import { chainWords } from './chainWords';
 import { ARABIC, secondCount } from './counts';
-import { dayWords, firstName } from './dayWords';
+import { dayWords, figured, firstName, type Figured } from './dayWords';
 import { formatNumber, formatPercent, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
@@ -34,7 +34,6 @@ export function partyDayWords(locale: Locale, today: string) {
     mine: (on: string, agreed: boolean) => interpolate(agreed ? w.steps.agreed : w.steps.due, { date: date(on) }),
     /** The date of something owed to them that comes after their own part. */
     follows: (on: string, agreed: boolean) => interpolate(agreed ? w.steps.follows : w.steps.contract, { date: date(on) }),
-    more: (n: number) => pluralise(locale, w.steps.more, n),
     askWhen: (n: number, manager: string | null) => (calls(manager) === null ? pluralise(locale, w.ask.whenManager, n) : pluralise(locale, w.ask.when, n, { name: calls(manager)! })),
     /** The letter that asks, from the reader to the one who runs the project. */
     write: ({ project, name, manager, from, needs, deliveredOn }: { project: string; name: string; manager: string | null; from: string } & ({ needs: number; deliveredOn?: undefined } | { needs?: undefined; deliveredOn: string })) => {
@@ -46,13 +45,11 @@ export function partyDayWords(locale: Locale, today: string) {
       };
     },
     days: (n: number) => pluralise(locale, w.rights.days, n),
-    toAnswer: (n: number) => pluralise(locale, w.time.title, n),
     /** What they last said of a piece, and how far it is: a fact each. */
     last: ({ percent, level, on, day }: { percent: number; level: keyof typeof en.confidence | null; on: string; day: string | null }) => [
       ...(day !== null ? [interpolate(w.time.day, { day: date(day), date: date(on) })] : level !== null ? [interpolate(w.time.level, { level: (locale === 'ar' ? ar : en).confidence[level], date: date(on) })] : []),
       ...(percent > 0 ? [interpolate(w.time.done, { percent: isolate(formatPercent(locale, percent / 100)) })] : []),
     ],
-    howSure: (on: string) => interpolate(w.time.none, { date: date(on) }),
     seen: (manager: string | null) => (calls(manager) === null ? w.time.seesManager : interpolate(w.time.sees, { name: calls(manager)! })),
     /** Both sides' open pieces in one line, and only the side that has any. */
     owes: (mine: number, theirs: number, by: string) =>
@@ -62,9 +59,11 @@ export function partyDayWords(locale: Locale, today: string) {
     late: workLate,
     delivered: (on: string, round: number) => pluralise(locale, w.delivery.round, round, { date: date(on) }),
     answerBy: (on: string) => interpolate(w.delivery.by, { date: date(on) }),
-    /** How far the end of a review is: before the day, on it, and after it. */
-    left: (days: number) => (days === 0 ? w.delivery.today : pluralise(locale, days > 0 ? w.delivery.left : w.delivery.over, Math.abs(days))),
+    /** How far the end of their review is: before the day, on it and after it, or none that the contract sets. */
+    forAnswer: (days: number | null): Figured =>
+      days === null ? { words: w.delivery.undated } : days === 0 ? { words: w.delivery.today } : figured(locale, Math.abs(days), pluralise(locale, days > 0 ? w.delivery.left : w.delivery.over, Math.abs(days))),
     papersAll: (n: number) => interpolate(w.papers.all, { count: formatNumber(locale, n) }),
+    about: (act: string, name: string) => interpolate(w.about, { act, name: isolateName(locale, name) }),
     messageTo: (name: string) => interpolate(w.people.to, { name: personName(locale, name) }),
     stageIs: (stage: string) => interpolate(w.stage, { stage }),
   };

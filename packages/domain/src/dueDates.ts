@@ -233,6 +233,8 @@ export interface CalendarRow {
   sourceLabel: SourceLabel;
   /** The Project plan task the date follows, or that carries the same date of the contract. */
   planTask: { id: string; name: string; edge: 'start' | 'finish' } | null;
+  /** The plan's own dated task that has no row of its own, since this one gives the same day of the same clause. */
+  standsFor: { id: string; name: string } | null;
   needs: NeedsReason | null;
   /**
    * The worst state of the facts the row relies on, for every row, dated or not: "changed" shows
@@ -561,14 +563,14 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
   for (const u of unplaced) {
     groups.needs_a_date.push({
       group: 'needs_a_date', month: null, source: 'fact', occurrence: null, rule: null, fact: u.fact, label: u.fact.label, owedBy: u.owedBy,
-      sourceLabel: { kind: 'clause', clause: u.clause }, planTask: null, needs: 'rule',
+      sourceLabel: { kind: 'clause', clause: u.clause }, planTask: null, standsFor: null, needs: 'rule',
       linkState: resolveFactLink(u.fact, ctx.facts).state, issueIds: disputeOf(factsOf(u.fact, ctx.facts), ctx.issues).issueIds,
     });
   }
   const push = (rule: DueRule, group: CalendarGroup, occurrence: Occurrence | null, needs: NeedsReason | null, source: CalendarRow['source'] = 'rule') => {
     groups[group].push({
       group, month: occurrence?.on ? monthOf(occurrence.on) : null, source, occurrence, rule, fact: rule.fact, label: rule.label, owedBy: rule.owedBy,
-      sourceLabel: sourceLabelOf(rule), planTask: planTaskOf(rule, ctx), needs,
+      sourceLabel: sourceLabelOf(rule), planTask: planTaskOf(rule, ctx), standsFor: null, needs,
       linkState: ruleLinkState(rule, ctx.facts), issueIds: ruleIssueIds(rule, ctx),
     });
   };
@@ -617,13 +619,14 @@ export function calendarView(rules: readonly DueRule[], unplaced: readonly Unpla
     const same = sameRow({ x, occurrence });
     if (same) {
       same.planTask ??= { id: x.id, name: x.label, edge: 'finish' };
+      same.standsFor = { id: x.id, name: x.label };
       if (same.occurrence?.mark?.status === 'done' && x.doneOn) same.occurrence = { ...same.occurrence, mark: { ...same.occurrence.mark, on: x.doneOn } };
       continue;
     }
     const group = place(occurrence, 'later', ctx.today);
     groups[group].push({
       group, month: monthOf(x.on), source: x.source, occurrence, rule: null, fact: null, label: x.label, owedBy: x.owedBy, sourceLabel: x.sourceLabel,
-      planTask: null, needs: null, linkState: 'current', issueIds: x.issueIds ?? [],
+      planTask: null, standsFor: null, needs: null, linkState: 'current', issueIds: x.issueIds ?? [],
     });
   }
 

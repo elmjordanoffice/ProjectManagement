@@ -59,6 +59,7 @@ export function useDayActs(projectId: string, today: string) {
     onSuccess: () => void reread(),
   });
   const ask = useMutation(change('ask', (input: { taskIds: string[]; inPerson: boolean }) => client.notHeard.askForDate.mutate({ projectId, ...input }), () => qc.invalidateQueries(trpc.notHeard.pathFilter())));
+  const unask = useMutation(change('unask', (answerIds: string[]) => client.notHeard.takeBack.mutate({ projectId, answerIds }), () => qc.invalidateQueries(trpc.notHeard.pathFilter())));
   const answer = useMutation(
     change(
       'answer',
@@ -116,7 +117,11 @@ export function useDayActs(projectId: string, today: string) {
   const remind = useMutation(change('remind', (input: { id: string; on: boolean }) => client.decisions.remind.mutate(input), () => qc.invalidateQueries(trpc.decisions.pathFilter())));
 
   return {
-    ask: (taskIds: string[], inPerson = false) => ask.mutateAsync({ taskIds, inPerson }),
+    /** Asks the owners for a day, and gives the way back. */
+    ask: async (taskIds: string[], inPerson = false) => {
+      const sent = await ask.mutateAsync({ taskIds, inPerson });
+      return { ...sent, undo: () => unask.mutateAsync(sent.answerIds) };
+    },
     answer: (question: OpenQuestion, given: Answered) => answer.mutateAsync({ question, given }),
     notYet: (question: OpenQuestion, note: string) => notYet.mutateAsync({ key: question.key, note }),
     /** Puts the matter off until this day next week, and gives the way back. */

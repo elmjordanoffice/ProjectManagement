@@ -1,3 +1,3 @@
-import BenefitScreen from '../../../../../src/benefits/BenefitScreen';
+import Benefit from '../../../../../src/benefits/Benefit';
 
-export default BenefitScreen;
+export default Benefit;

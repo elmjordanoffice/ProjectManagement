@@ -6,6 +6,8 @@
  * The photo is stored where the server that will read it again stores files: the file store and key in the
  * environment (the development server's from the repository's .env), or a folder of its own when none is set.
  * Its thumbnail is drawn by the first worker that runs.
+ *
+ * With the name of one of them, such as `qpp`, it plays that one alone, as the end-to-end journeys do.
  */
 import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
@@ -14,9 +16,11 @@ import { createPool } from '@almodeer/db';
 import { roleUrl } from '../../../packages/db/scripts/env';
 import { createApp } from '../src/app';
 import { loadEnv } from '../src/env';
-import { CONVERSATIONS, playConversation } from './conversation';
+import { CONVERSATIONS, playConversation, type Conversation } from './conversation';
 
 if (process.env.NODE_ENV === 'production') throw new Error('The demo fixtures are for development and CI only.');
+const asked = process.argv[2] as Conversation | undefined;
+if (asked && !(asked in CONVERSATIONS)) throw new Error(`No conversation is named ${asked}. They are ${Object.keys(CONVERSATIONS).join(', ')}.`);
 const origin = 'http://localhost:8787';
 const stored = process.env.FILE_STORAGE_DIR && process.env.FILE_ENCRYPTION_KEY;
 const env = loadEnv({
@@ -36,8 +40,9 @@ const env = loadEnv({
 const pools = { app: createPool(env.DATABASE_URL), auth: createPool(env.AUTH_DATABASE_URL) };
 const built = createApp(env, pools, { ai: () => ({ available: false, reason: 'off', effort: 'high' }) });
 try {
-  for (const which of ['qpp', 'wgr'] as const) await playConversation({ app: built.app, env }, which);
-  console.log('Played the team channels of Qamar patient portal, ten messages from 7 to 10 March 2027, and of Wadi Ghaim refill app, one.');
+  const played: readonly Conversation[] = asked ? [asked] : ['qpp', 'wgr'];
+  for (const which of played) await playConversation({ app: built.app, env }, which);
+  console.log(`Played ${played.map((which) => `${CONVERSATIONS[which].messages.length} messages of ${CONVERSATIONS[which].code}`).join(' and ')}.`);
 } finally {
   await built.pdf.stop();
   await Promise.all([pools.app.end(), pools.auth.end()]);

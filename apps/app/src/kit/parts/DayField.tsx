@@ -10,7 +10,7 @@ import { Field } from './Fields';
  * it is typed the help under it says which day was read, or gives an example, so nobody learns the format from an error;
  * then the field itself holds the day in words. What isn't one calendar day says so once the person has left the field.
  */
-export function DayField({ label, value, onChange, help, error }: DayFieldProps) {
+export function DayField({ label, beside, value, onChange, help, error }: DayFieldProps) {
   const { locale, m } = useLook();
   const [typed, setTyped] = useState(false);
   const [left, setLeft] = useState(false);
@@ -18,6 +18,7 @@ export function DayField({ label, value, onChange, help, error }: DayFieldProps)
   return (
     <Field
       label={label}
+      beside={beside}
       value={day && !typed ? formatDate(locale, day, 'long') : value}
       onChange={(text) => {
         setTyped(true);

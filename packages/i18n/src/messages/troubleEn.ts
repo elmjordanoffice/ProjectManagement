@@ -50,6 +50,8 @@ export const troubleEn = {
   /** For a client or vendor: earlier work that is not on their own page, and everyone who waits on theirs outside their own side. Never which, whose, who or how much. */
   projectTeam: 'the project team',
   projectTeamAlone: 'The project team',
+  /** Work of ours that a client's or vendor's own needs first: how much of it, and nothing else. */
+  fromTeam: plural({ one: 'one delivery from the project team', other: '{count} deliveries from the project team' }),
   /** Who waits on a client's or vendor's own work, as they read it (E165). */
   teamWaitsOnIt: 'The project team waits on it',
   waitOnIt: plural({ one: '{who} waits on it', other: '{who} wait on it' }),

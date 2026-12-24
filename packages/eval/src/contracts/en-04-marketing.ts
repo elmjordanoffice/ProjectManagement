@@ -50,7 +50,7 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
-      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      // Who the contract is between (step 3f-a): the New project page fills its client from these.
       { kind: 'party', fields: { name: 'Thamra Orchards Trading Company W.L.L.', side: 'client' }, cites: ['~This Agreement is made'] },
       { kind: 'party', fields: { name: 'Najm Creative Studio', side: 'supplier' }, cites: ['~This Agreement is made'] },
       { kind: 'scope', fields: { statement: 'Creative concept and launch campaign for Thamra Gold', boundary: 'included' }, cites: ['1.1'] },

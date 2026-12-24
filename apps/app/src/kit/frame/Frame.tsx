@@ -8,6 +8,7 @@ import { Ground } from '../Ground';
 import { LookProvider, useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
+import { AskingDeputy } from './asking';
 import type { ByPath, FrameProps, InFrame, Opened, Scroller } from './contract';
 import { DeputyButton } from './DeputyButton';
 import { barForm, isFolded } from './fold';
@@ -45,6 +46,7 @@ export function Frame(props: FrameProps) {
   }, [shared, folded, onKept]);
   const toggle = useCallback((what: Exclude<Opened, null>) => onOpen(opened === what ? null : what), [onOpen, opened]);
   const deputy = facts.deputy !== null;
+  const ask = useMemo(() => (deputy ? () => onOpen('deputy') : null), [deputy, onOpen]);
 
   useEffect(() => {
     if (!isWeb) return;
@@ -63,8 +65,10 @@ export function Frame(props: FrameProps) {
   }, [toggle, fold, deputy, layout]);
 
   return (
-    <LookProvider railed={folded}>
-      <Inside {...props} beside={beside} page={page} told={told} tell={tell} scroller={scroller ?? own} folded={folded} onFold={fold} />
+    <LookProvider railed={folded} alone={page?.alone === 'always'}>
+      <AskingDeputy onOpen={ask}>
+        <Inside {...props} beside={beside} page={page} told={told} tell={tell} scroller={scroller ?? own} folded={folded} onFold={fold} />
+      </AskingDeputy>
     </LookProvider>
   );
 }
@@ -73,7 +77,7 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
   const insets = useSafeAreaInsets();
   const { layout, window, scale, dir, keyboard } = useLook();
   const phone = layout === 'phone';
-  const bare = phone && !!page?.alone;
+  const bare = page?.alone === 'always' || (phone && !!page?.alone);
   const openers = useOpeners();
   const panel = opened === 'deputy' || beside;
   const moved = useKeyboardBack(opened, openers);
@@ -109,8 +113,8 @@ function Inside({ facts, opened, beside, onOpen, projects, account, deputy, sear
           {notice ? <View style={{ paddingHorizontal: 20 }}>{notice}</View> : null}
           <View style={{ flex: 1, minHeight: 0 }}>
             <PageInFrameContext.Provider value={inFrame}>
-              {phone ? (
-                bare ? null : <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
+              {bare ? null : phone ? (
+                <PageBar {...bars} page={page} height={bar} onHeight={setBar} small={small} />
               ) : (
                 <>
                   {page?.lit ? null : <SideLight />}

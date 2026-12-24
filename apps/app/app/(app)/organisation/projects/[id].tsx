@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
-import { PortfolioProjectPage } from '../../../../src/portfolio/ProjectPage';
+import { Project } from '../../../../src/portfolio/Project';
 
-/** A project in the portfolio, for owners, admins and portfolio leads (docs/closure-and-portfolio.md section 6.3). */
+/** A project in the portfolio, for owners, admins and portfolio leads. */
 export default function PortfolioProjectRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <PortfolioProjectPage projectId={typeof id === 'string' ? id : ''} />;
+  return <Project key={id} id={typeof id === 'string' ? id : ''} />;
 }

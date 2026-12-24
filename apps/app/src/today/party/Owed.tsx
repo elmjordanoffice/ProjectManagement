@@ -1,7 +1,8 @@
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { Sides, type SidesPiece } from '../../drawings';
-import { Act, Acts, Heading, ListPanel, Row, Rows, useLook, Words } from '../../kit';
+import { ListPanel, Row, Rows, Second, Tile, TileActs, useLook, Words } from '../../kit';
+import { PAGE_HREF } from '../../shell/navOrder';
 import { deliveredToYouText, deliveryWords, slipDue } from '@almodeer/i18n';
 import { useDayPage } from '../day';
 import { openOf } from './party';
@@ -13,7 +14,7 @@ const byDue = (a: SidesPiece, b: SidesPiece) => a.due.on.localeCompare(b.due.on)
  * What each side owes the other, on one line of time. Of ours it says the day that was promised and whether it is done:
  * the reader is never told that something of ours is late, and a day that has gone by is drawn like any other.
  */
-export function Owed() {
+export function OwedTile() {
   const { layout, locale } = useLook();
   const { go, open, over, shut, today } = useDayPage();
   const { reads, sides, us } = usePartySides();
@@ -62,17 +63,7 @@ export function Owed() {
     ...undated.filter((p) => p.kept).map((p) => ({ id: p.taskId, name: p.name, state: 'done' as const, end: undefined })),
   ];
   return (
-    <View role="region" aria-label={heading}>
-      <Heading
-        end={
-          <Acts>
-            <Act {...go({ href: '/run/commitments' })}>{say.owed.open}</Act>
-            {layout === 'phone' ? null : <Act onPress={() => open('dates')}>{say.owed.list}</Act>}
-          </Acts>
-        }
-      >
-        {heading}
-      </Heading>
+    <Tile size="full" name={heading} open={{ words: say.owed.open, ...go({ href: PAGE_HREF.commitments }) }}>
       <View style={{ marginTop: 20 }}>
         <Sides today={today} from={from} label={say.between(us)} mine={say.owed.you} theirs={say.them(us)} pieces={[...mine, ...theirs]} onList={() => open('dates')} />
       </View>
@@ -85,6 +76,12 @@ export function Owed() {
           </Rows>
         </View>
       ) : null}
+      {/* On a phone the drawing's own "more" opens it. */}
+      {layout === 'phone' ? null : (
+        <TileActs>
+          <Second onPress={() => open('dates')}>{say.owed.list}</Second>
+        </TileActs>
+      )}
       <ListPanel
         open={over === 'dates'}
         onClose={shut}
@@ -95,6 +92,6 @@ export function Owed() {
           { id: 'done', title: say.owed.finished, items: finished },
         ].filter((group) => group.items.length > 0)}
       />
-    </View>
+    </Tile>
   );
 }

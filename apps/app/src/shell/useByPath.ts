@@ -5,7 +5,7 @@ import type { Messages } from '@almodeer/i18n';
 import { useLook, type ByPath } from '../kit';
 import { useSession } from '../state/session';
 import { PAGES, SPACE_LOOK, useNav } from './nav';
-import { phoneParent, type Parent } from './navOrder';
+import { NEW_PROJECT, phoneParent, type Parent } from './navOrder';
 
 function nameOf(m: Messages, parent: Parent): string {
   switch (parent.kind) {
@@ -32,5 +32,5 @@ export function useByPath(): ByPath {
     spaces.map((s) => ({ key: s.key, href: s.href, home: s.home, pages: s.pages.map((p) => p.key) })),
     runsProject(projectRole),
   );
-  return { back: parent ? { href: parent.href, words: nameOf(m, parent) } : null, quiet: appearance === 'light' };
+  return { alone: pathname === NEW_PROJECT ? 'always' : undefined, back: parent ? { href: parent.href, words: nameOf(m, parent) } : null, quiet: appearance === 'light' };
 }

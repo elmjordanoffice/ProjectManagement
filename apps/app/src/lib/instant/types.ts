@@ -13,6 +13,7 @@ export interface Drawn {
   'sprints.planning': AppRouterOutputs['sprints']['planning'];
   'backlog.page': AppRouterOutputs['backlog']['page'];
   'backlog.shared': AppRouterOutputs['backlog']['shared'];
+  'registers.entries': AppRouterOutputs['registers']['entries'];
 }
 
 type Plan = AppRouterOutputs['plan']['get'];

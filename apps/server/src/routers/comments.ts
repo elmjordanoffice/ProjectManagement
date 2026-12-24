@@ -30,7 +30,7 @@ export interface CommentView {
 export const commentsRouter = router({
   /**
    * A subject's thread, oldest first, each comment on the project's day it was written, and whether the
-   * reader may add to it. Anyone who may not read the subject's comments gets an
+   * reader may add to it, which nobody may on an archived project. Anyone who may not read the subject's comments gets an
    * empty thread and may not write: a guest, an observer, or someone who no longer reads the subject.
    */
   list: orgProcedure.input(subjectInput).query(({ ctx, input }) =>
@@ -48,8 +48,9 @@ export const commentsRouter = router({
               order by c.created_at, c.id`,
         )
       ).rows;
+      const live = (await tx.execute<{ live: boolean }>(sql`select archived_at is null as live from project where id = ${input.projectId}`)).rows[0]?.live ?? false;
       return {
-        canWrite: true,
+        canWrite: live,
         comments: rows.map((r): CommentView => ({ id: r.id, replyTo: r.reply_to_id, authorName: r.author_name, mine: r.mine, body: r.body, on: projectDayOf(clock, r.created_at) })),
       };
     }),

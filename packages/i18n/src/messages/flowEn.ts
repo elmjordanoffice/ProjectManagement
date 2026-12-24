@@ -92,18 +92,11 @@ export const flowEn = {
   },
 
   convert: {
-    action: 'Convert',
-    title: 'Convert to {approach}',
-    intro: 'Converting changes how rows of the plan are kept, never what they hold. Nothing is deleted.',
-    to: 'Convert to',
-    notOffered: 'From {from}, the project converts to {targets}.',
     phases: {
       label: 'The phases to run in sprints',
       help: 'Each one becomes a block of sprints covering its dates; its rows become backlog items.',
       none: 'Choose at least one phase.',
     },
-    sprintWeeks: 'Sprint length',
-    preview: 'What changes',
     previewFor: 'What changes in {phase}',
     atTheTop: 'At the top of the Schedule',
     change: {
@@ -137,9 +130,6 @@ export const flowEn = {
     keeps: 'Names, people, comments, files, check-ins, history, links, register entries, decisions, acceptances, documents and contract dates stay as they are.',
     status: 'How the status is set changes with it: the next read uses the rule for {approach}.',
     noUndo: 'A conversion is not undone with one tap. Converting back is another conversion.',
-    confirm: 'Convert',
-    done: 'Converted to {approach}.',
-    projectManagerOnly: 'Only the project manager converts the project.',
     errors: {
       conversionNotOffered: 'This conversion is not offered from how the work runs now.',
       notAPhase: 'A phase that runs in sprints is a row at the top of the Schedule that is not a milestone.',

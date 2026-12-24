@@ -1,0 +1,217 @@
+import { useState, type ReactNode } from 'react';
+import { commitmentPageWords } from '@almodeer/i18n';
+import { CommitmentsView, type CommitmentsTab } from '@/commitments/page/CommitmentsView';
+import { FilterPanel } from '@/commitments/page/FilterPanel';
+import { PartyView } from '@/commitments/page/PartyView';
+import { Say } from '@/commitments/page/Say';
+import { SayHow } from '@/commitments/page/SayHow';
+import { SayWhen } from '@/commitments/page/SayWhen';
+import { piecesOf, standing, type Shown } from '@/commitments/page/view';
+import type { OwnCommitment, PartyData } from '@/commitments/data';
+import { oweRows } from '@/commitments/party';
+import { Loading, Nothing, NotLoaded, useLook, Workbench } from '@/kit';
+import { NO_FILTERS, type Filters } from '@/tasks/filters';
+import { useSay, type Stories } from '../story';
+import { useAsksOf } from './p3Asks';
+import { inFrame } from './p3Frame';
+import { commitmentsOf, CONTRACT, LINKS, planOf, TODAY, type PlanAs } from './p3Records';
+
+/** Commitments, as each person who reads it finds it. The records are the demo project's. */
+
+const LONG = 'Write the solution design document with the interface specification of the national appointments exchange and the data dictionary of the hospital information system';
+const calendar = { isWorkday: (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() < 5 };
+
+interface At extends PlanAs {
+  view?: CommitmentsTab;
+  who?: string;
+  show?: Shown;
+  manages?: boolean;
+  dated?: boolean;
+  asked?: boolean;
+  saying?: string;
+  filtering?: boolean;
+  exportFailed?: string;
+  exporting?: boolean;
+}
+
+function Commitments({ view: first = 'people', who: whom, show: kind = 'all', manages = true, dated = false, asked = false, saying = undefined, filtering = false, exportFailed, exporting = false, ...as }: At) {
+  const { locale } = useLook();
+  const w = commitmentPageWords(locale, TODAY);
+  const data = commitmentsOf(as);
+  const plan = planOf(as);
+  const pieces = piecesOf(data, plan, { manages, dated });
+  const [view, setView] = useState(first);
+  const [who, setWho] = useState(whom ?? pieces.cast[0] ?? null);
+  const [show, setShow] = useState(kind);
+  const [open, setOpen] = useState(saying ?? null);
+  const [filter, setFilter] = useState(filtering);
+  const [filters, setFilters] = useState<Filters>(filtering ? { ...NO_FILTERS, people: ['tariq'] } : NO_FILTERS);
+  const asks = useAsksOf(manages, asked ? ['7'] : []);
+  const piece = open ? pieces.byId.get(open)! : null;
+  return (
+    <CommitmentsView
+      w={w}
+      pieces={pieces}
+      view={view}
+      onView={setView}
+      who={who}
+      onWho={(id) => {
+        setWho(id);
+        setView('people');
+      }}
+      show={show}
+      onShow={setShow}
+      filtered={{ rows: pieces.all.filter((c) => !filters.people.length || c.owners.some((p) => filters.people.includes(p.id))), on: filters.people.length, open: filter, onOpen: () => setFilter(true), onClear: () => setFilters(NO_FILTERS) }}
+      asks={asks}
+      sayFor={(c) => (c.state === 'late' && c.group === 'own' ? (c.owners.find((p) => p.id === data.myPersonId || (manages && !p.account))?.id ?? null) : null)}
+      onSay={setOpen}
+      onPerson={() => undefined}
+      onOpen={() => undefined}
+      partyHref={(id) => `/plan/team/${id}`}
+      fromToday="/plan/schedule"
+      contract={CONTRACT}
+      links={LINKS}
+      onExport={() => undefined}
+      exporting={exporting}
+      exportFailed={exportFailed ?? null}
+      onTrend={manages ? () => undefined : null}
+    >
+      <SayWhen
+        w={w}
+        about={piece ? { id: piece.id, name: piece.name, who: piece.owners[0] ?? null, state: <Say of={standing(w, piece)} />, first: piece.lands, expected: null } : null}
+        today={TODAY}
+        last="2028-03-10"
+        calendar={calendar}
+        saving={false}
+        error={null}
+        onSay={() => setOpen(null)}
+        onClose={() => setOpen(null)}
+      />
+      <FilterPanel
+        w={w}
+        open={filter}
+        onClose={() => setFilter(false)}
+        choices={{ people: data.people.map((p) => ({ id: p.id, name: p.name, partyName: p.partyName })), parties: data.parties.map((p) => ({ id: p.id, name: p.name })), phases: plan.filter((t) => t.summary).map((t) => ({ id: t.id, name: t.name })), myPersonId: data.myPersonId, nobody: false, status: false, group: false }}
+        filters={filters}
+        onChange={setFilters}
+        saved={[]}
+        onSave={() => undefined}
+        onRemove={() => undefined}
+      />
+    </CommitmentsView>
+  );
+}
+
+const here = { space: 'run', page: 'commitments' } as const;
+const at = (as: At = {}, reader: 'manager' | 'team' | 'sponsor' = 'manager') => inFrame({ here, reader }, <Commitments {...as} />);
+
+/** What Salma reads of the same plan: her side's own in the order the server sends it, what she can act on first, and the project team by no name. */
+const PARTY: PartyData = {
+  today: TODAY,
+  myPersonId: 'salma',
+  partyName: 'Qamar Health Cluster',
+  teamName: 'Sarab Systems',
+  managerName: 'Layla Haddad',
+  calendar: { workingWeekdays: [0, 1, 2, 3, 4], holidays: [] },
+  links: [{ predecessorId: '9', successorId: '10' }],
+  commitments: [],
+};
+type PartyRow = PartyData['commitments'][number];
+const promised = (taskId: string, name: string, due: string) => ({ taskId, name, due, agreed: false, otherDue: null, kept: false, doneOn: null, waiting: [] });
+const owes = (taskId: string, name: string, due: string, more: Partial<OwnCommitment> = {}): OwnCommitment => ({
+  ...promised(taskId, name, due),
+  relation: 'owes',
+  percentComplete: 0,
+  overdue: false,
+  waitsToStart: false,
+  needs: 0,
+  heldUpBy: [],
+  teamWaits: true,
+  owners: [{ personId: 'salma', name: 'Salma Rahman', partyName: 'Qamar Health Cluster', confidence: null, checkedOn: null, expectedOn: null, stale: false, note: null }],
+  ...more,
+});
+const owed = (taskId: string, name: string, due: string, more: Partial<Extract<PartyRow, { relation: 'owed' }>> = {}): PartyRow => ({ ...promised(taskId, name, due), relation: 'owed', needsYou: false, ...more });
+const SALMA: PartyRow[] = [
+  owes('35', 'Name the test environment’s approver', '2027-03-01', { overdue: true }),
+  owes('9', 'Client review of the design', '2027-02-28', { agreed: true, waitsToStart: true, needs: 2 }),
+  owes('21', 'Anonymised test data from the client', '2027-05-23', { agreed: true }),
+  owed('10', 'Solution design accepted', '2027-03-07', { needsYou: true }),
+  owed('17', 'Integration complete', '2027-04-30'),
+];
+
+function Party({ rows = SALMA, saying }: { rows?: PartyRow[]; saying?: string }) {
+  const { locale } = useLook();
+  const w = commitmentPageWords(locale, TODAY);
+  const [open, setOpen] = useState(oweRows(rows).find((r) => r.taskId === saying) ?? null);
+  const close = () => setOpen(null);
+  return (
+    <PartyView w={w} side="client" data={{ ...PARTY, commitments: rows }} said={new Map()} onSay={setOpen} onExport={() => undefined} exporting={false} exportFailed={null}>
+      <SayHow about={open && !open.overdue ? { id: open.taskId, name: open.name, due: open.due, otherDue: null, percent: 0, confidence: 'at_risk', note: null } : null} managerName="Layla Haddad" saving={false} error={null} onSay={close} onClose={close} />
+      <SayWhen w={w} about={open?.overdue ? { id: open.taskId, name: open.name, who: { name: 'Salma Rahman', initials: 'SR', side: 'you' }, state: null, first: null, expected: null, percent: 0 } : null} today={TODAY} last="2028-03-10" calendar={calendar} saving={false} error={null} onSay={close} onClose={close} />
+    </PartyView>
+  );
+}
+const party = (page: ReactNode) => inFrame({ here, reader: 'client' }, page);
+
+function Bare({ kind }: { kind: 'loading' | 'failed' | 'empty' | 'hidden' }) {
+  const { locale } = useLook();
+  const say = useSay();
+  const w = commitmentPageWords(locale, TODAY);
+  return (
+    <Workbench name={w.title} flow>
+      {kind === 'loading' ? (
+        <Loading blocks={[{ kind: 'rows', count: 1 }, { kind: 'drawing', height: 420 }]} />
+      ) : kind === 'failed' ? (
+        <NotLoaded error={new Error(say('no answer', 'لا رد'))} onRetry={() => undefined} />
+      ) : kind === 'empty' ? (
+        <Nothing words={`${w.empty.title}. ${w.empty.body}`} start={{ words: w.empty.start, href: '/plan/schedule' }} />
+      ) : (
+        <Nothing words={`${w.hidden.title}. ${w.hidden.body}`} start={{ words: w.hidden.start, href: '/today' }} />
+      )}
+    </Workbench>
+  );
+}
+const bare = (kind: 'loading' | 'failed' | 'empty' | 'hidden') => inFrame({ here }, <Bare kind={kind} />);
+
+const stories: Stories = {
+  who: at(),
+  tariq: at({ who: 'tariq' }),
+  yousef: at({ who: 'yousef' }),
+  salma: at({ who: 'salma' }),
+  dana: at({ who: 'dana' }),
+  asked: at({ who: 'yousef', asked: true }),
+  holding: at({ view: 'chains' }),
+  say: at({ view: 'chains', saying: '8' }),
+  clear: at({ view: 'chains', calm: true }),
+  delivered: at({ view: 'list', delivered: true }),
+  deliveredWho: at({ who: 'layla', delivered: true }),
+  deliveredWaits: at({ who: 'tariq', delivered: true }),
+  deliveredHolding: at({ view: 'chains', delivered: true }),
+  deliveredParties: at({ view: 'parties', delivered: true }),
+  list: at({ view: 'list' }),
+  late: at({ view: 'list', show: 'late' }),
+  filters: at({ view: 'list', filtering: true }),
+  parties: at({ view: 'parties' }),
+  finished: at({ view: 'list', finished: true }),
+  long: at({ who: 'yousef', long: LONG }),
+  longHolding: at({ view: 'chains', long: LONG }),
+  member: at({ reader: 'yousef', manages: false }, 'team'),
+  memberHolding: at({ reader: 'yousef', manages: false, view: 'chains' }, 'team'),
+  sponsor: at({ reader: 'omar', manages: false, dated: true }, 'sponsor'),
+  sponsorList: at({ reader: 'omar', manages: false, dated: true, view: 'list' }, 'sponsor'),
+  exporting: at({ exporting: true }),
+  exportFailed: at({ view: 'list', exportFailed: 'The spreadsheet could not be made. Try again.' }),
+  client: party(<Party />),
+  clientDelivered: party(<Party rows={[owed('10', 'Solution design accepted', '2027-03-07', { delivered: { on: '2027-03-10', daysAfter: null, answerBy: '2027-03-24' } }), ...SALMA.filter((r) => r.taskId !== '10' && r.taskId !== '9')]} />),
+  /** Their own side's milestone, which our side counts as delivered and which they weren't asked about: nothing is said, and nothing is asked. */
+  clientOwn: party(<Party rows={SALMA.map((r) => (r.relation === 'owes' && r.taskId === '35' ? { ...r, overdue: false, delivered: { on: null, daysAfter: null, answerBy: null } } : r))} />),
+  clientHow: party(<Party saying="21" />),
+  clientWhen: party(<Party saying="35" />),
+  clientEmpty: party(<Party rows={[]} />),
+  loading: bare('loading'),
+  failed: bare('failed'),
+  empty: bare('empty'),
+  hidden: bare('hidden'),
+};
+
+export default stories;

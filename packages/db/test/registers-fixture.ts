@@ -31,6 +31,25 @@ export const TITLES = {
   testers: 'The client provides at least 12 testers for user acceptance testing.',
 } as const;
 
+/** Why Deputy drafted each entry, as it says it: from the demo's contract and Schedule. */
+export const WHY: Readonly<Record<string, string>> = {
+  [TITLES.testingDate]: 'The contract gives two dates for this release, 15 June and 22 June, and nothing says which one was agreed.',
+  [TITLES.annexA]: 'Clause 2.4 measures every request against Annex A, and Annex A isn’t among the documents.',
+  [TITLES.hosting]: 'Clause 11.2 asks for the client’s written approval of the hosting company, and none is recorded.',
+  [TITLES.integration]: 'Integration can’t be tested without the hospital’s test environments, which clause 5.2 leaves to the client.',
+  [TITLES.penalty]: 'Clause 9.1 takes 0.5% of the total fee for each week that go-live is late.',
+  [TITLES.testers]: 'Testing at this size needs a team, and the contract doesn’t say how large.',
+  'The client names its sponsor and single point of contact on time.': 'Every review and decision goes through them, and clause 5.1 gives the client five working days to name them.',
+  'Test environments of the hospital information system are available when integration starts.': 'The Schedule starts the integration on a set date, and clause 5.2 leaves the environments to the client.',
+  'Annex A, once found, matches the scope in the agreement.': 'The scope was planned from the agreement alone, because Annex A is missing.',
+  'The client supplies anonymised test data before testing starts.': 'Clause 5.3 asks the client for it ten working days before testing starts.',
+  'The client’s written approval of the hosting company.': 'Clause 11.2 asks for it in writing before a hosting company is used.',
+  'The interface specification of the hospital information system.': 'The integration design can’t be finished without it.',
+  'Patients book appointments without calling the clinic.': 'Booking is the first service the contract asks the portal for.',
+  'Patients see their test results and request prescription renewals in the portal.': 'The contract asks the portal for both.',
+  [`${TITLES.hosting} (again)`]: 'Clause 11.2 asks for the client’s written approval of the hosting company.',
+};
+
 const RISKS: { key: string; title: string; likelihood: number; impact: number; owner: string; response: string; earlySign: string }[] = [
   { key: 'testing', title: TITLES.testingDate, likelihood: 4, impact: 4, owner: P.layla, response: 'Get the agreed date in writing from the client before the design is accepted.', earlySign: 'The client’s test plan names a different week.' },
   { key: 'annex', title: TITLES.annexA, likelihood: 3, impact: 4, owner: P.layla, response: 'Ask the client for Annex A this week and record the scope we assume until it arrives.', earlySign: 'A request arrives for a feature we cannot place in the contract.' },
@@ -122,7 +141,7 @@ const entry = (c: pg.Client, v: {
      values ($1, $2, $3, $4, $5, $6, $7, $8, '2027-03-01', $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
     [
       v.id, DEMO.org, DEMO.project, v.kind, v.title, v.owner ?? null, v.named ?? [], v.status ?? (v.kind === 'benefit' ? 'planned' : 'open'),
-      v.reviewOn ?? null, v.fields, v.state ?? 'confirmed', v.origin ?? 'deputy', v.why === undefined ? (v.origin ?? 'deputy') === 'deputy' ? 'Drafted from the fixture.' : null : v.why,
+      v.reviewOn ?? null, v.fields, v.state ?? 'confirmed', v.origin ?? 'deputy', v.why === undefined ? ((v.origin ?? 'deputy') === 'deputy' ? WHY[v.title]! : null) : v.why,
       v.checkin ?? null, v.sharing ?? 'internal', v.state === 'draft' ? null : LAYLA, LAYLA,
     ],
   );

@@ -11,7 +11,7 @@ import { moveDay } from './wadi-ghaim';
  * Step 3f-b's journeys of continuous flow (docs/delivery-and-agile.md section 22.3), on Jabal Sahr
  * clinics booking, step 3c's fixture project, made afresh on 10 March 2027:
  *
- * - F16: Layla converts Jabal Sahr to Continuous flow from Project settings → How the work runs. The
+ * - F16: Layla converts Jabal Sahr to Continuous flow from the project's Settings → Way of working. The
  *   preview lists its two tasks becoming items and its two milestones staying; Run → Flow shows the
  *   board, and Flow over time says it shows once five working days hold a move.
  * - F17: with the database clock moved over six working days while Layla moves items, Flow over time
@@ -47,8 +47,8 @@ test.beforeAll(async ({ browser }) => {
 
 test('F16: Layla converts Jabal Sahr to Continuous flow, and Run → Flow shows the board', async ({ browser }) => {
   const page = await open(browser, 'layla', '/settings/project');
-  await page.getByTestId('convert-open').click();
-  const sheet = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Change: Way of working' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Way of working' });
   await sheet.getByRole('radio', { name: /^Continuous flow/ }).check();
   const preview = sheet.getByTestId('convert-preview');
   await expect(preview).toBeVisible();
@@ -57,7 +57,7 @@ test('F16: Layla converts Jabal Sahr to Continuous flow, and Run → Flow shows 
   await expect(preview.getByText('2 milestones at the top stay where they are.')).toBeVisible();
   await expect(sheet.getByTestId('convert-summary')).toHaveText('2 rows of the plan change. Nothing is deleted.');
   await expectAccessible(page);
-  await sheet.getByTestId('convert-confirm').click();
+  await sheet.getByRole('button', { name: 'Change to Continuous flow' }).click();
   // The conversion is listed for the managers.
   await expect(page.getByText(/Step by step to Continuous flow/)).toBeVisible();
 
@@ -120,8 +120,8 @@ test('F17: over six working days of moves, Flow over time draws, Item age lists 
   await expect(age.getByText(USERS.layla.name)).toHaveCount(0);
   await expectAccessible(page);
 
-  await page.goto('/report/health');
-  await expect(page.getByTestId('release-1-title')).toHaveText(/^Too early to forecast/);
+  await page.goto('/report/health?ring=schedule');
+  await expect(page.getByTestId('health-releases')).toContainText('Too early for a likely date');
   await page.context().close();
 });
 

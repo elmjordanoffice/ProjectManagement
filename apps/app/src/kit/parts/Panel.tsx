@@ -245,9 +245,9 @@ function Handle({ pull }: { pull: Pull }) {
 const SEARCHED = 20;
 
 /** A drawing as a list: the same names and dates, all of them, in the drawing's order. */
-export function ListPanel({ open, onClose, title, note, groups }: ListPanelProps) {
+export function ListPanel({ open, onClose, title, foot, note, groups }: ListPanelProps) {
   return (
-    <Panel open={open} onClose={onClose} title={title}>
+    <Panel open={open} onClose={onClose} title={title} foot={foot}>
       <Listed note={note} groups={groups} />
     </Panel>
   );

@@ -15,13 +15,19 @@ import { ArrowRightIcon } from '../ui/icons';
 import { livingErrorText, useManages, type CalendarRowView } from './data';
 import { occurrenceWords, rowTitle, sourceWords } from './words';
 
-export function ComingUp() {
-  const t = useTheme();
+/** The dates themselves, for the managers. */
+export function useComingUp() {
   const trpc = useTRPC();
-  const router = useRouter();
   const { project } = useSession();
   const manages = useManages();
-  const coming = useQuery(trpc.dates.comingUp.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
+  return useQuery(trpc.dates.comingUp.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && manages }));
+}
+
+export function ComingUp() {
+  const t = useTheme();
+  const router = useRouter();
+  const manages = useManages();
+  const coming = useComingUp();
   if (!manages) return null;
   const rows = coming.data?.rows ?? [];
   const passed = rows.filter((r) => r.group === 'passed');

@@ -16,7 +16,7 @@ interface Around {
   /** What scrolls it, and how far it was. */
   scroller: HTMLElement | null;
   scrolled: number;
-  /** The tiles and cards that hold it, whose own foot goes with it. */
+  /** The tiles and cards that hold it, whose own foot goes with it, and those beside them that are as tall as they are. */
   grounds: (Moved & { round: string })[];
   /** The layers of the glass that holds it. */
   panes: Moved[];
@@ -99,14 +99,22 @@ const seen = (node: Element, by: number) => {
   return Math.min(box.top, box.top + by) < window.innerHeight && Math.max(box.bottom, box.bottom + by) > 0;
 };
 
+/** The tile that a part of the page is, or is the only thing in. */
+function tileOf(node: Element): Element | null {
+  for (let one: Element | null = node; one; one = one.children.length === 1 ? one.firstElementChild : null) if (painted(one)) return one;
+  return null;
+}
+
 interface Places {
   stands: number[];
+  /** The feet of what is beside it, and of what holds it. */
+  ends: number[];
   feet: number[];
   scrolled: number;
 }
 
 function read({ beside, holds, scroller, under }: Near): Places {
-  return { stands: beside.map((one) => (under.has(one) ? foot(one) : top(one))), feet: holds.map(foot), scrolled: scroller?.scrollTop ?? 0 };
+  return { stands: beside.map((one) => (under.has(one) ? foot(one) : top(one))), ends: beside.map(foot), feet: holds.map(foot), scrolled: scroller?.scrollTop ?? 0 };
 }
 
 function between(all: Near, shut: Places, open: Places): Around {
@@ -119,6 +127,13 @@ function between(all: Near, shut: Places, open: Places): Around {
     if (Math.abs(by) > 0.5 && seen(node, by + less)) moved.push({ node, by });
   }
   const [grounds, panes]: [Around['grounds'], Moved[]] = [[], []];
+  // A tile in the same row is as tall as the one that opens, and grows with it.
+  for (const [i, node] of all.beside.entries()) {
+    const by = off(shut.ends[i]!, open.ends[i]!) - off(shut.stands[i]!, open.stands[i]!);
+    if (by > -0.5 || all.under.has(node)) continue;
+    const tile = tileOf(node);
+    if (tile) grounds.push({ node: tile, by, round: painted(tile)! });
+  }
   for (const [i, node] of all.holds.entries()) {
     const by = off(shut.feet[i]!, open.feet[i]!);
     if (by > -0.5) continue;
@@ -240,7 +255,7 @@ export class Unfolding {
   widens(node: HTMLElement): void {
     this.clear();
     const all = near(node);
-    this.small = { node, all, flows: all.beside.length, height: node.offsetHeight, shut: { stands: [], feet: [], scrolled: 0 } };
+    this.small = { node, all, flows: all.beside.length, height: node.offsetHeight, shut: { stands: [], ends: [], feet: [], scrolled: 0 } };
     all.beside.push(...sticks(all));
     this.small.shut = read(all);
   }
@@ -266,7 +281,7 @@ export class Unfolding {
       scrolled = Math.max(0, scrolled + Math.min(0, over(node, scroller) + now - scrolled));
     }
     const by = shut.scrolled - scrolled;
-    this.resizes(small, { stands: shut.stands.map((at, i) => (i < flows ? at + by : at)), feet: shut.feet.map((at) => at + by), scrolled }, 0, going, then);
+    this.resizes(small, { stands: shut.stands.map((at, i) => (i < flows ? at + by : at)), ends: shut.ends.map((at, i) => (i < flows ? at + by : at)), feet: shut.feet.map((at) => at + by), scrolled }, 0, going, then);
   }
 
   /** It has been drawn small, and what holds it is seen from its top. */

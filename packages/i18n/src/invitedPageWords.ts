@@ -1,0 +1,112 @@
+/**
+ * What somebody reads who opens an invitation (docs/ui/pages/sheets-states.md section 10): who asks, to what and as what,
+ * and what stands there when the link can't be opened. It is said to the person who was invited, so in Arabic nothing
+ * gives them a gender.
+ */
+import { formatDate, interpolate, type Locale } from './format';
+import { isolateName, personName } from './names';
+
+const words = {
+  en: {
+    invites: '{name} invites you',
+    as: {
+      manager: 'as the project manager',
+      co_manager: 'as co-manager',
+      team: 'as a team member',
+      sponsor: 'as the sponsor',
+      client_rep: 'as a client representative',
+      vendor_rep: 'as a vendor representative',
+      observer: 'as an observer',
+    },
+    asIn: {
+      owner: 'as an owner',
+      admin: 'as an administrator',
+      portfolio_lead: 'as a portfolio lead',
+      member: 'as a member',
+      guest: 'as a guest',
+    },
+    of: 'A project of {organisation}',
+    sees: {
+      manager: 'You run the project, and approve what goes out.',
+      co_manager: 'You run the project with the project manager.',
+      team: 'You see the plan, and say how your own work is going.',
+      sponsor: 'You read the reports, and decide what is asked of you.',
+      client_rep: 'You see only what the project team shares with your organisation.',
+      vendor_rep: 'You see only what the project team shares with your company.',
+      observer: 'You read what is shared with you, and change nothing.',
+    },
+    join: 'Join the project',
+    joinOrganisation: 'Join the organisation',
+    joinOf: 'Join {name}',
+    notNow: 'Not now',
+    until: 'It waits for you until {date}.',
+    staysGuest: 'You take part in this organisation for a client or vendor, so you can’t join it as a member. Ask {name} to invite you as a representative of your own organisation.',
+    over: 'This invitation has just ended or been withdrawn.',
+    shut: 'It is for another account, or it has expired or been withdrawn. Whoever invited you can send a new link.',
+    unconfirmed: 'Your sign-in didn’t confirm that {email} is yours, so invitations sent to it can’t be opened. Ask whoever invited you to send it to another address, one that your Google or Microsoft sign-in confirms.',
+    account: 'You are signed in as',
+    another: 'Use another account',
+    signOut: 'Sign out',
+    toApp: 'Go to Almodeer',
+    /** The other language, by its own name. */
+    language: 'العربية',
+  },
+  ar: {
+    invites: 'الدعوة من {name}',
+    as: {
+      manager: 'بدور مدير المشروع',
+      co_manager: 'بدور مدير مشارك',
+      team: 'بدور عضو في الفريق',
+      sponsor: 'بدور الراعي',
+      client_rep: 'بدور ممثل العميل',
+      vendor_rep: 'بدور ممثل المورّد',
+      observer: 'بدور مراقب',
+    },
+    asIn: {
+      owner: 'بدور المالك',
+      admin: 'بدور مسؤول النظام',
+      portfolio_lead: 'بدور قائد المحفظة',
+      member: 'بدور عضو',
+      guest: 'بدور ضيف',
+    },
+    of: 'من مشاريع {organisation}',
+    sees: {
+      manager: 'إدارة المشروع، واعتماد ما يخرج منه.',
+      co_manager: 'إدارة المشروع مع مديره.',
+      team: 'الاطلاع على الخطة، وإبلاغ الفريق بسير عملك.',
+      sponsor: 'الاطلاع على التقارير، والبتّ فيما يُطلب منك.',
+      client_rep: 'الاطلاع على ما يشاركه فريق المشروع مع جهتك فقط.',
+      vendor_rep: 'الاطلاع على ما يشاركه فريق المشروع مع شركتك فقط.',
+      observer: 'الاطلاع على ما يُشارَك معك، دون تعديل.',
+    },
+    join: 'الانضمام إلى المشروع',
+    joinOrganisation: 'الانضمام إلى المؤسسة',
+    joinOf: 'الانضمام إلى {name}',
+    notNow: 'ليس الآن',
+    until: 'الدعوة سارية حتى {date}.',
+    staysGuest: 'تشارك في هذه المؤسسة نيابةً عن عميل أو مورّد، لذا لا يمكن الانضمام إليها بصفة عضو. ويمكن طلب دعوة بصفة ممثل لجهتك من {name}.',
+    over: 'انتهت هذه الدعوة أو سُحبت قبل لحظات.',
+    shut: 'هي لحساب آخر، أو انتهت صلاحيتها، أو سُحبت. ويمكن طلب رابط جديد من صاحب الدعوة.',
+    unconfirmed: 'لم يؤكّد تسجيل الدخول أن {email} بريدك، لذا لا يمكن فتح الدعوات المرسلة إليه. ويمكن طلب إرسالها إلى عنوان آخر يؤكّده الدخول بحساب Google أو Microsoft.',
+    account: 'الحساب المستخدم الآن',
+    another: 'استخدام حساب آخر',
+    signOut: 'تسجيل الخروج',
+    toApp: 'الانتقال إلى «المدير»',
+    language: 'English',
+  },
+} as const satisfies Record<Locale, unknown>;
+
+export type InvitedPageWords = ReturnType<typeof invitedPageWords>;
+
+export function invitedPageWords(locale: Locale) {
+  const w = words[locale];
+  return {
+    ...w,
+    invitesYou: (name: string) => interpolate(w.invites, { name: personName(locale, name) }),
+    ofOrganisation: (organisation: string) => interpolate(w.of, { organisation: isolateName(locale, organisation) }),
+    joinTo: (name: string) => interpolate(w.joinOf, { name: isolateName(locale, name) }),
+    untilDay: (on: Date) => interpolate(w.until, { date: formatDate(locale, on, 'long') }),
+    guestOf: (name: string) => interpolate(w.staysGuest, { name: personName(locale, name) }),
+    unconfirmedAt: (email: string) => interpolate(w.unconfirmed, { email: isolateName(locale, email) }),
+  };
+}

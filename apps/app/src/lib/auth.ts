@@ -24,7 +24,8 @@ export async function settleSignOut(): Promise<void> {
 }
 
 export interface ServerConfig {
-  providers: { google: boolean; microsoft: boolean };
+  /** The ways to sign in this copy has; `oidc` is the name of a provider of its own, for the button. */
+  providers: { google: boolean; microsoft: boolean; oidc: string | null };
   devSignIn: boolean;
   devUsers: { email: string; name: string; orgRole: OrgRole; projectRole: ProjectRole | null }[];
 }

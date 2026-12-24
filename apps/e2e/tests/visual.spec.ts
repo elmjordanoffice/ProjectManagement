@@ -160,8 +160,8 @@ const SCREENS: Screen[] = [
     looks: [EN],
     ready: async (p, ar) => {
       await h1(p, 'Commitments', 'الالتزامات', ar);
-      // The chains open on what holds the most up (UX-56), with its sentence.
-      await expect(p.getByText(ar ? /يعطّل/ : /holds? up \d+ commitments?\.$/).first()).toBeVisible();
+      // It opens on who waits on whom, at the reader.
+      await expect(p.getByRole('button', { name: ar ? 'من ينتظر من' : 'Who waits on whom', pressed: true })).toBeVisible();
     },
   },
   {

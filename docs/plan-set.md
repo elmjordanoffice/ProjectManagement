@@ -103,6 +103,7 @@ Asking for a second opinion runs two things on the current version.
    - why it matters;
    - what usually goes wrong;
    - the fix it suggests;
+   - where one more line would settle it, that line, ready to add. A figure, date or name that no record gives is left blank in it for the manager;
    - the facts it relies on.
 
 The manager answers each point:
@@ -131,7 +132,7 @@ Every answer is kept with the version. Approving with a point still unanswered i
 - **Not applying.** Any item can be marked as not applying, with a note. An item that is checked automatically cannot be marked ready by hand.
 - **What the evidence holds.** It is counts and approved plans only, read through one database function, so everyone on our side of the project sees the same readiness without seeing the contract. Client and vendor representatives do not see it: readiness is the manager's own checklist. On Stages they see the stage strip and its one-line summary only ("Where the project stands: its four stages, and the one it is in now."), with no readiness panel and no fixed list in its place, because an empty circle beside "The client's real objective in one sentence" reads to a client as "not done". The same applies to anyone the database does not show readiness to (`app.sees_readiness`), such as someone outside the organisation.
 - **When it does not load.** The Stages page says so and offers to try again. It never shows the checklist as if nothing were checked.
-- **Moving stage.** The project manager moves the project to the next stage from the Stages page. When items are still missing, the move asks for confirmation first.
+- **Moving stage.** The project manager moves the project to the next stage from the Stages page. The button says when items are still open ("Start Planning with these open"), and what it did has an Undo. While the stage is Starting up or Planning, the tile that offers it counts the tasks that have started already (`begun` in `readiness.get`), so a stage nobody has moved is not read as work that hasn't begun.
 - **Almodeer's own note on how the list is checked** ("Almodeer checks the items it can see in the project; the project manager confirms the rest.") carries a plain information icon, not Deputy's orange mark: it is the product speaking, not Deputy (UX-66).
 - **What clears each item (UX-25).** For whoever can mark items, each item not ready yet carries a link to the page that clears it, worded for what it does: "Open the charter", "Review the facts", "Settle the issues", "Name the sponsor", "Open the documents" (`clearLink` in `apps/app/src/plans/readinessNext.ts`). An item only the project manager's mark clears has none.
 - **Words on the page (UX-68).** Stages' eyebrow is "Management stage 1 of 4 · Starting up" ("مرحلة الإدارة 1 من 4"), so a stage is not mistaken for a phase of the Project plan, and the Overview's stage tile is headed "Management stage" with "Stage" over "1 of 4" inside its ring, never "1/4", which reads in Arabic as the fraction a quarter. The Delivering readiness item says "Every change goes through a change request" ("كل تغيير يمرّ بطلب تغيير معتمد"). A stage's one-line summary is its aim, never a claim that it is met ("The work is to be accepted, paid for and handed over…", «المطلوب: قبول العمل…»), and a stage behind the current one reads "Passed" «سابقة», whatever was ready in it.
@@ -139,7 +140,7 @@ Every answer is kept with the version. Approving with a point still unanswered i
 
 ## 7. Drafts for the kickoff
 
-Once any task has started, the drafts' card and page say so before anything else, "The kick-off was held on 21 January 2027. These drafts are for it." (the day the Schedule's kick-off was done, or no date when it records none), and they never ask for the charter "first": while it is not approved they say "Both are built from the approved charter."
+Once the kick-off was held, the page is a record of it. It says "Held on 21 January" before anything else (the day the Schedule's kick-off was done; "The work has started" when tasks have started and the Schedule has no kick-off, or no day for it), and nothing on it or on Charter and plans asks for more: copying a draft, changing it, having it written and marking the email as sent stand under "More". An email that nobody marked as sent says so in one line. While the Schedule's own kick-off is still ahead the page helps to prepare it, whatever else has started.
 
 From Charter and plans, Deputy drafts two things:
 - the **kickoff deck outline**: slides with their points;

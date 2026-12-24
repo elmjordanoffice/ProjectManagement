@@ -4,7 +4,8 @@
  * `tryHref` in packages/domain/src/rehearsal.ts): `/plan/what-if/new?name=…&change=<kind>&task=…&entry=…&on=…`,
  * with `base=pace` for "At the pace so far" and `rehearsal=<way or sign>` for the answer the scenario
  * is kept on once saved. The kinds are the rehearsal room's: `duration`, `start`, `dependency`,
- * `assumption`, `side_by_side`, `days_off` and `base`. Each is read against the plan the page holds;
+ * `assumption`, `side_by_side`, `days_off`, `base`, and `overlap` with its `link`, `from` and `share` where the room has
+ * drawn the change already. Each is read against the plan the page holds;
  * a record the plan does not hold, a date that is not one, or no kind at all opens the scenario with
  * the name alone, and nothing here ever fails. Days off need their dates: Almodeer knows no holiday
  * dates, so without them the manager types them (section 2). The scenario is not kept until the
@@ -19,6 +20,9 @@ export interface PresetParams {
   entry?: string | string[];
   on?: string | string[];
   base?: string | string[];
+  link?: string | string[];
+  from?: string | string[];
+  share?: string | string[];
   rehearsal?: string | string[];
 }
 
@@ -66,6 +70,11 @@ export function presetFrom(params: PresetParams, plan: WhatIfPlan): Preset {
         const link = task ? plan.schedule.links.find((l) => l.successorId === task.id && l.type === 'FS') : undefined;
         const from = link ? plan.schedule.tasks.find((t) => t.id === link.predecessorId) : undefined;
         return link && from && from.duration > 0 ? { kind: 'overlap', linkId: link.id, fromTaskId: from.id, percent: 50 } : null;
+      }
+      case 'overlap': {
+        const link = plan.schedule.links.find((l) => l.id === one(params.link) && l.type === 'FS');
+        const from = plan.schedule.tasks.find((t) => t.id === one(params.from) && !parents.has(t.id) && t.duration > 0);
+        return link && from ? { kind: 'overlap', linkId: link.id, fromTaskId: from.id, percent: Number(one(params.share) ?? 50) } : null;
       }
       case 'days_off':
         return isDay(on) ? { kind: 'daysOff', from: on, to: on } : null;

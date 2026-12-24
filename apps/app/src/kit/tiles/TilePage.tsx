@@ -64,7 +64,7 @@ function Whole({ head, children, scrollRef }: TilePageProps) {
 }
 
 /** The line a page starts with: what it says, quieter what stands under it, and at its end the question field. */
-export function PageHead({ on, title, line, back, onAsk, end }: PageHeadProps) {
+export function PageHead({ on, title, record = false, stands, line, back, onAsk, end }: PageHeadProps) {
   const { layout, scale, window } = useLook();
   const { width } = usePage();
   const phone = layout === 'phone';
@@ -75,12 +75,19 @@ export function PageHead({ on, title, line, back, onAsk, end }: PageHeadProps) {
     <View style={{ flexDirection: 'row', flexWrap: phone ? 'nowrap' : 'wrap', alignItems: 'center', columnGap: phone ? 14 : 18, rowGap: 14, paddingTop: phone ? 12 : 28, paddingHorizontal: phone ? 6 : 4, paddingBottom: low ? 12 : phone ? 18 : 20 }}>
       {back}
       {on ? <RoundDate on={on} /> : null}
-      <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0 }}>
-        <Words as="lead" heading={1}>
+      {/* A long name takes more lines beside the way back, and never a place under it. */}
+      <View style={{ flexShrink: 1, flexGrow: 1, minWidth: 0, ...(record ? { flexBasis: 0 } : null) }}>
+        <Words as="lead" heading={1} {...(record ? { record: 'whole' as const } : null)}>
           {title}
         </Words>
-        {line ? (
+        {stands || line ? (
           <Words tone="mute" style={{ marginTop: 3 }}>
+            {stands ? (
+              <Words tone="ink" weight="500">
+                {stands}
+              </Words>
+            ) : null}
+            {stands && line ? ' · ' : null}
             {line}
           </Words>
         ) : null}

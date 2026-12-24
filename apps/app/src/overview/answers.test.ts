@@ -4,7 +4,7 @@ import { ar, en, FSI, PDI } from '@almodeer/i18n';
 import type { Commitment, PartyData } from '../commitments/data';
 import type { PlanSnapshot, PlanTask } from '../plan/data';
 import { finishTone } from '../plan/finishDates';
-import { clauseOf, guestPlanSentence, ownedPlanSentence, runSentence, teamPlanSentence, trackMilestones, trackTitle, workPlace, workSentence, workState, type WorkState } from './answers';
+import { clauseOf, guestPlanSentence, ownedPlanSentence, teamPlanSentence, trackMilestones, trackTitle, workPlace, type WorkPlace } from './answers';
 
 const TODAY = '2027-03-10';
 const plain = (s: string) => s.replaceAll(FSI, '').replaceAll(PDI, '');
@@ -24,85 +24,24 @@ function demo(): Commitment[] {
   return list;
 }
 
-describe('the work bar’s counts', () => {
+describe('where a commitment stands among those planned to have started', () => {
+  const counted = (dated = false) => {
+    const counts: Partial<Record<WorkPlace, number>> = {};
+    for (const c of demo()) counts[workPlace(c, TODAY, dated)] = (counts[workPlace(c, TODAY, dated)] ?? 0) + 1;
+    return counts;
+  };
+
   it('counts each commitment once, in the place the one rule gives it (`placeOf`)', () => {
-    const w = workState(demo(), TODAY);
     // Landing late is at risk until its due date passes; only work past its due date is late.
-    expect(w.counts).toEqual({ done: 4, onTrack: 0, late: 5, atRisk: 3, later: 16 });
-    expect(w.started).toBe(12);
-    expect(w.trouble).toBe(8);
-    expect(w.firstStart).toBe('2027-04-10');
-    expect(w.troubleIds.has('heldUp1')).toBe(true);
+    expect(counted()).toEqual({ done: 4, late: 5, atRisk: 3, later: 16 });
     expect(workPlace(commitment('a', { reasons: ['will_miss'] }), TODAY)).toBe('atRisk');
   });
 
   it('counts for the sponsor by the dated reasons alone', () => {
     // On the demo the sponsor's count matches the managers' (docs/spaces-and-registers.md section 3.2).
-    expect(workState(demo(), TODAY, true).counts).toEqual({ done: 4, onTrack: 0, late: 5, atRisk: 3, later: 16 });
+    expect(counted(true)).toEqual({ done: 4, late: 5, atRisk: 3, later: 16 });
     expect(workPlace(commitment('a', { reasons: ['will_miss'] }), TODAY, true)).toBe('onTrack');
     expect(workPlace(commitment('a', { reasons: ['at_risk', 'behind'] }), TODAY, true)).toBe('atRisk');
-  });
-});
-
-/** The bar's counts as `workState` gives them. */
-const work = (late: number, atRisk: number, done = 0, onTrack = 0, later = 0, ahead = 0): WorkState => ({
-  counts: { done, onTrack, late, atRisk, later },
-  started: done + onTrack + late + atRisk,
-  trouble: late + atRisk,
-  ahead,
-  firstStart: later > 0 ? '2027-04-01' : null,
-  troubleIds: new Set<string>(),
-});
-
-describe('the work bar’s title', () => {
-  it('says how many of those planned to have started by now are late and at risk, as the demo does', () => {
-    expect(workSentence(en, 'en', workState(demo().filter((c) => c.taskId !== 'heldUp1').concat(commitment('heldUp1', { reasons: ['held_up'], start: '2027-02-22' })), TODAY))).toBe(
-      'Of the 12 commitments planned to have started by now, 5 are late and 3 at risk.',
-    );
-    expect(workSentence(ar, 'ar', work(5, 3, 4, 0, 16))).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر.');
-    expect(workSentence(en, 'en', work(1, 1, 10))).toBe('Of the 12 commitments planned to have started by now, 1 is late and 1 at risk.');
-    expect(workSentence(ar, 'ar', work(1, 2, 0))).toBe('من بين 3 التزامات كان مخططًا أن تبدأ حتى اليوم، فات موعد واحد، واثنان في خطر.');
-    expect(workSentence(en, 'en', work(2, 0, 10))).toBe('Of the 12 commitments planned to have started by now, 2 are late.');
-    expect(workSentence(en, 'en', work(0, 1, 11))).toBe('Of the 12 commitments planned to have started by now, 1 is at risk.');
-    expect(workSentence(en, 'en', work(0, 0, 2, 3))).toBe('Of the 5 commitments planned to have started by now, 3 are on track and none is late or at risk.');
-    expect(workSentence(ar, 'ar', work(0, 0, 4, 1))).toBe('من بين 5 التزامات كان مخططًا أن تبدأ حتى اليوم، واحد في موعده، ولا شيء منها فات موعده أو في خطر.');
-    expect(workSentence(en, 'en', work(1, 0))).toBe('The one commitment planned to have started by now is late.');
-    expect(workSentence(ar, 'ar', work(0, 1))).toBe('الالتزام الوحيد الذي كان مخططًا أن يبدأ حتى اليوم في خطر.');
-  });
-
-  it('says that all are done when they are, and that those started are done when others start later', () => {
-    expect(workSentence(en, 'en', work(0, 0, 5))).toBe('All 5 commitments are done.');
-    expect(workSentence(ar, 'ar', work(0, 0, 5))).toBe('أُنجزت كل الالتزامات، وعددها 5.');
-    expect(workSentence(en, 'en', work(0, 0, 5, 0, 2))).toBe('The 5 that have started are done.');
-    expect(workSentence(ar, 'ar', work(0, 0, 2, 0, 2))).toBe('أُنجز الالتزامان اللذان بدآ.');
-    expect(workSentence(en, 'en', work(0, 0, 0, 0, 2))).toBe('No commitment has started yet; the first starts on 1 April 2027.');
-    expect(workSentence(en, 'en', work(0, 0))).toBe('No commitment has started yet.');
-  });
-
-  it('never counts one at risk that starts later among those planned to have started', () => {
-    // The demo's own list has none; here Build secure messaging would start on 21 March.
-    const w = workState(demo(), TODAY);
-    expect(w.ahead).toBe(1);
-    expect(workSentence(en, 'en', w)).toBe('Of the 11 commitments planned to have started by now, 5 are late and 2 at risk. 1 more, not due to start yet, is at risk.');
-    expect(workSentence(ar, 'ar', w)).toBe('من بين 11 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، واثنان في خطر. وواحد آخر لم يحن بدؤه في خطر.');
-  });
-
-  it('calls nothing stuck or moving: those words are not the bar’s', () => {
-    const say = (value: unknown): string[] => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(say) : []);
-    for (const m of [en, ar]) for (const text of say([m.todayScreen.work, m.visuals.workBar, m.spaceHomes.runWaiting, m.find.filters.parts])) expect(text).not.toMatch(/stuck|moving|تعثّ?ر|يتقدّم/i);
-  });
-});
-
-describe('Run’s sentence', () => {
-  it('goes on to the people waiting on the reader, as docs/spaces-and-registers.md section 3.2 says it', () => {
-    expect(runSentence(en, 'en', work(5, 3, 4, 0, 16), 3)).toBe('Of the 12 commitments planned to have started by now, 5 are late and 3 at risk, and 3 people are waiting on you.');
-    expect(runSentence(ar, 'ar', work(5, 3, 4, 0, 16), 3)).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر، وينتظرك 3 أشخاص.');
-    expect(runSentence(en, 'en', work(1, 0, 11), 1)).toBe('Of the 12 commitments planned to have started by now, 1 is late, and 1 person is waiting on you.');
-    expect(runSentence(ar, 'ar', work(5, 3, 4), 2)).toBe('من بين 12 التزامًا كان مخططًا أن تبدأ حتى اليوم، فات موعد 5، و3 في خطر، وينتظرك شخصان.');
-  });
-
-  it('leaves the second clause out when nobody waits on the reader, as for Hana and the sponsor', () => {
-    expect(runSentence(en, 'en', work(5, 3, 4), 0)).toBe('Of the 12 commitments planned to have started by now, 5 are late and 3 at risk.');
   });
 });
 
@@ -246,11 +185,11 @@ describe('Plan’s sentence for those who read no Schedule', () => {
     const party = {
       today: TODAY,
       partyName: 'Qamar Health Cluster',
+      teamName: 'Sarab Systems',
       commitments: [
-        { name: 'Provide the test data', relation: 'owes', kept: false, due: '2027-03-20', owners: [{ partyName: 'Qamar Health Cluster' }] },
-        { name: 'Go-live', relation: 'owed', kept: false, due: '2027-08-31', owners: [{ partyName: 'Sarab Systems' }] },
-        { name: 'Project kick-off', relation: 'owed', kept: true, due: '2027-01-17', owners: [{ partyName: 'Sarab Systems' }] },
-        { name: 'Write the design', relation: 'waits_on', kept: false, due: '2027-02-20', owners: [{ partyName: 'Sarab Systems' }] },
+        { name: 'Provide the test data', relation: 'owes', kept: false, due: '2027-03-20' },
+        { name: 'Go-live', relation: 'owed', kept: false, due: '2027-08-31' },
+        { name: 'Project kick-off', relation: 'owed', kept: true, due: '2027-01-17' },
       ],
     } as unknown as PartyData;
     expect(guestPlanSentence(en, 'en', party)).toBe('2 of 3 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Provide the test data, is due 20 March 2027.');
@@ -268,17 +207,20 @@ describe('Plan’s sentence for those who read no Schedule', () => {
     // A date that has passed is never called the next one.
     const passed = { ...party, commitments: party.commitments.map((c, i) => (i === 0 ? { ...c, due: '2027-02-28' } : c)) } as PartyData;
     expect(guestPlanSentence(en, 'en', passed)).toBe('2 of 3 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Go-live, is due 31 August 2027.');
-    expect(guestPlanSentence(en, 'en', { ...passed, commitments: passed.commitments.slice(0, 1) } as PartyData)).toBeNull();
-    // What has passed its date is said first, and the next one after it; their own piece above only waits, so it is not said to be late.
-    const milestone = { name: 'Solution design accepted', relation: 'owed', kept: false, due: '2027-03-07', overdue: true, owners: [{ partyName: 'Sarab Systems' }] };
+    expect(guestPlanSentence(en, 'en', { ...passed, commitments: [] } as PartyData)).toBeNull();
+    // What we owe them is never said to be late, only counted; what they owe that is past its date is said first, and the next one after it.
+    const milestone = { name: 'Solution design accepted', relation: 'owed', kept: false, due: '2027-03-07' };
     const late = { ...passed, commitments: [...passed.commitments, milestone] } as unknown as PartyData;
-    expect(guestPlanSentence(en, 'en', late)).toBe(
-      '3 of 4 commitments between Qamar Health Cluster and Sarab Systems are still open. Solution design accepted was due 7 March 2027 and is not done. The next, Go-live, is due 31 August 2027.',
+    expect(guestPlanSentence(en, 'en', late)).toBe('3 of 4 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Go-live, is due 31 August 2027.');
+    const theirs = { ...late, commitments: late.commitments.map((c, i) => (i === 0 ? { ...c, overdue: true } : c)) } as PartyData;
+    expect(guestPlanSentence(en, 'en', theirs)).toBe(
+      '3 of 4 commitments between Qamar Health Cluster and Sarab Systems are still open. Provide the test data was due 28 February 2027 and is not done. The next, Go-live, is due 31 August 2027.',
     );
-    expect(plain(guestPlanSentence(ar, 'ar', late)!)).toBe(
-      '3 من أصل 4 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد. «Solution design accepted» كان استحقاقه 7 مارس 2027، ولم يُنجَز بعد. الموعد التالي: «Go-live»، في 31 أغسطس 2027.',
+    expect(plain(guestPlanSentence(ar, 'ar', theirs)!)).toBe(
+      '3 من أصل 4 التزامات بين Qamar Health Cluster و Sarab Systems لم تُنجَز بعد. «Provide the test data» كان استحقاقه 28 فبراير 2027، ولم يُنجَز بعد. الموعد التالي: «Go-live»، في 31 أغسطس 2027.',
     );
-    const two = { ...late, commitments: late.commitments.map((c, i) => (i === 0 ? { ...c, overdue: true, agreed: true } : c)) } as PartyData;
+    const second = { name: 'Name the approver', relation: 'owes', kept: false, due: '2027-03-01', overdue: true };
+    const two = { ...theirs, commitments: [...theirs.commitments.map((c, i) => (i === 0 ? { ...c, agreed: true } : c)), second] } as unknown as PartyData;
     expect(guestPlanSentence(en, 'en', two)).toContain('2 are past their dates and not done. The earliest, Provide the test data, was first agreed for 28 February 2027.');
     // While the contract gives two dates for the next one, both are said.
     const release = { ...late, commitments: late.commitments.map((c) => (c.name === 'Go-live' ? { ...c, due: '2027-06-15', otherDue: '2027-06-22' } : c)) } as PartyData;

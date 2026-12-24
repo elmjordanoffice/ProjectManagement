@@ -15,6 +15,7 @@ export const useRouter = () => router;
 export const usePathname = () => place.path;
 export const useLocalSearchParams = () => place.params;
 export const useGlobalSearchParams = () => place.params;
+export const useUnstableGlobalHref = () => (Object.keys(place.params).length ? `${place.path}?${new URLSearchParams(place.params)}` : place.path);
 export const useFocusEffect = () => undefined;
 export function Redirect({ href }: { href: unknown }) {
   went(href);

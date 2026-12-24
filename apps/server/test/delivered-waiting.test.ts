@@ -101,7 +101,7 @@ describe('every page', () => {
   it('says it was delivered on time, and counts it neither late nor done', async () => {
     const open = await everyPage();
     const counted = await portfolioRow();
-    expect([open.task.late, open.team.late, open.commitment.overdue, open.client.overdue, open.between.kept, open.sponsor.late]).toEqual([true, true, true, true, false, true]);
+    expect([open.task.late, open.team.late, open.commitment.overdue, open.between.kept, open.sponsor.late]).toEqual([true, true, true, false, true]);
 
     const d = await deliver(ON_TIME);
     expect(d.reviewDue).not.toBeNull();
@@ -110,8 +110,8 @@ describe('every page', () => {
     // Whoever reads the plan reads the day, how late that was, and whom it waits for: nothing else of the acceptance.
     expect([now.task.delivered, now.team.delivered, now.commitment.delivered, now.sponsor.delivered]).toEqual(Array(4).fill({ ...delivered, to: 'client' }));
     // The client was asked, so they read the day and by when their answer is due.
-    expect([now.client.delivered, now.between.delivered]).toEqual(Array(2).fill({ ...delivered, answerBy: d.reviewDue }));
-    expect([now.task.late, now.team.late, now.commitment.overdue, now.client.overdue, now.sponsor.late]).toEqual([false, false, false, false, false]);
+    expect([now.client.delivered, now.between.delivered]).toEqual(Array(2).fill({ on: ON_TIME, daysAfter: null, answerBy: d.reviewDue }));
+    expect([now.task.late, now.team.late, now.commitment.overdue, now.sponsor.late]).toEqual([false, false, false, false]);
     expect([now.task.status, now.commitment.kept, now.client.kept, now.sponsor.done]).toEqual(['not_started', false, false, false]);
     expect(now.commitment).toMatchObject({ due: DUE, lateBy: 0, reasons: [], heldUp: false });
     expect(now.task).toMatchObject({ behind: false, waiting: false, ready: false, expected: null });
@@ -137,8 +137,9 @@ describe('every page', () => {
     const now = await everyPage();
     const delivered = { on: LATE, daysAfter: 2, to: 'client' };
     expect([now.task.delivered, now.commitment.delivered, now.sponsor.delivered]).toEqual([delivered, delivered, delivered]);
-    expect(now.client.delivered).toMatchObject({ on: LATE, daysAfter: 2 });
-    expect([now.task.late, now.commitment.overdue, now.client.overdue, now.sponsor.late]).toEqual([false, false, false, false]);
+    // How late we were is nobody's to tell the client: they read the day it reached them.
+    expect([now.client.delivered, now.between.delivered]).toEqual(Array(2).fill(expect.objectContaining({ on: LATE, daysAfter: null })));
+    expect([now.task.late, now.commitment.overdue, now.sponsor.late]).toEqual([false, false, false]);
     // Met after its date: neither missed nor kept, and still no reason for the status.
     expect((await statusOf('layla'))!.reasons).toEqual([]);
     p.day('2027-03-20');
@@ -153,9 +154,7 @@ describe('every page', () => {
 
   it('is late again from its due date once it is sent back, and tells the client nothing of a delivery they were not asked about', async () => {
     await deliver(ON_TIME, false);
-    // Not shared: it is not late on the client's page, and what their page is sent holds no word of a delivery.
-    const quiet = await everyPage();
-    expect(quiet.client.overdue).toBe(false);
+    // Not shared: what the client's page is sent holds no word of a delivery.
     const sent = JSON.stringify([
       await p.api('salma').commitments.party.query({ projectId: P }),
       await p.api('salma').commitments.between.query({ projectId: P }),
@@ -165,7 +164,7 @@ describe('every page', () => {
     expect(sent).not.toContain('delivered');
     await sendBack('2027-03-10');
     const back = await everyPage();
-    expect([back.task.late, back.team.late, back.commitment.overdue, back.client.overdue, back.sponsor.late]).toEqual([true, true, true, true, true]);
+    expect([back.task.late, back.team.late, back.commitment.overdue, back.sponsor.late]).toEqual([true, true, true, true]);
     expect([back.task.delivered ?? null, back.commitment.delivered ?? null, back.client.delivered ?? null, back.sponsor.delivered ?? null]).toEqual([null, null, null, null]);
     expect(back.commitment.lateBy).toBe(3);
   });
@@ -215,10 +214,10 @@ describe('the files and the reports', () => {
     await deliver(ON_TIME);
     const { records: [card] } = await p.api('yousef').conversation.previews.query({ projectId: P, records: [{ type: 'plan_task', id: taskId }] });
     expect(card).toMatchObject({ open: true, name: NAME, overdue: false, delivered: { on: ON_TIME, daysAfter: 0, to: 'client' } });
-    // The team finds a commitment by its owner, a client by its name.
-    for (const [who, query] of [['yousef', 'Layla'], ['salma', NAME]] as const) {
+    // The team finds a commitment by its owner, a client by its name; how the day stood to its date is the team's to read.
+    for (const [who, query, daysAfter] of [['yousef', 'Layla', 0], ['salma', NAME, null]] as const) {
       const { hits } = await p.api(who).search.find.query({ projectId: P, query });
-      expect(hits.find((h) => h.kind === 'commitment' && h.id === taskId), who).toMatchObject({ overdue: false, delivered: { on: ON_TIME, daysAfter: 0 } });
+      expect(hits.find((h) => h.kind === 'commitment' && h.id === taskId), who).toMatchObject({ overdue: false, delivered: { on: ON_TIME, daysAfter } });
     }
   });
 });

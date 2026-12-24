@@ -52,6 +52,7 @@ export const callDayAr = {
     whole: 'كل ما يخص هذا الاجتماع',
   },
   meeting: {
+    name: 'إحاطة الاجتماع',
     topic: { one: 'موضوع صعب واحد', two: 'يُطرح أولًا' },
     working: { one: 'يختار النائب', two: 'الموضوع الصعب' },
     none: { one: 'لا شيء هنا', two: 'يصعب طرحه' },

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  agileCheckReason,
   agileReadinessReasonText,
   agileSinceLineText,
   approachLine,
@@ -33,7 +32,6 @@ import {
   standupSummaryText,
   releasesSentenceText,
   suggestionWords,
-  templateWords,
   velocityListRows,
   velocityTitle,
   waitingForAcceptanceText,
@@ -77,10 +75,6 @@ describe('new projects and the approach', () => {
     expect(both((l) => approachName(l, 'sprints'))).toEqual(['Sprints', 'دورات قصيرة']);
     expect(both((l) => approachName(l, 'mixed'))).toEqual(['Mixed', 'مختلط']);
     expect(both((l) => approachLine(l, 'mixed'))).toEqual(['Phases and contract milestones outside; sprints inside the phases you choose.', 'مراحل ومعالم العقد في الإطار، ودورات قصيرة داخل المراحل التي تختارها.']);
-    // Every built-in template starts with an empty Schedule; what is Blank's own is that it sets no way of working.
-    expect(both((l) => templateWords(l, 'blank').line)).toEqual(['Choose how the work runs in the next step.', 'تُختار طريقة العمل في الخطوة التالية.']);
-    // The others are named by the way of working they set, in the words used for it everywhere.
-    for (const way of ['step_by_step', 'sprints', 'mixed', 'flow'] as const) expect(both((l) => templateWords(l, way).name)).toEqual(both((l) => approachName(l, way)));
   });
 
   it('says what Deputy suggests, and how many sentences were kept and dropped', () => {
@@ -248,15 +242,7 @@ describe('the Scrum moments', () => {
   });
 });
 
-describe('rings, "Since you last looked" and readiness', () => {
-  it('give the reasons of the new ring checks', () => {
-    expect(plain(agileCheckReason('en', { key: 'items_without_criteria', state: 'attention', count: 1, items: [{ name: 'Pay on pick-up or online' }] })!.line)).toBe('1 item in the sprint with no acceptance criteria: Pay on pick-up or online.');
-    expect(plain(agileCheckReason('ar', { key: 'items_without_criteria', state: 'attention', count: 1, items: [{ name: 'Pay on pick-up or online' }] })!.heading)).toBe('بنود في الدورة بلا معايير قبول: بند واحد');
-    expect(plain(agileCheckReason('en', { key: 'releases_after_due', state: 'late', count: 1, items: [{ name: 'Release 1', likely: '2027-07-15', due: '2027-04-29', source: 'Clause 3.2' }] })!.items[0]!)).toBe('Release 1, likely 15 July 2027 at the pace so far, due 29 April 2027 (Clause 3.2)');
-    expect(plain(agileCheckReason('en', { key: 'sprints_unrecorded', state: 'attention', count: 1, items: [{ name: '', number: 3, lacks: ['retrospective'] }] })!.items[0]!)).toBe('Sprint 3: no retrospective');
-    expect(agileCheckReason('en', { key: 'columns_over_limit', state: 'fine', count: 0, items: [] })).toBeNull();
-  });
-
+describe('"Since you last looked" and readiness', () => {
   it('word each new kind of line, with no person as its subject', () => {
     expect(both((l) => agileSinceLineText(l, { kind: 'sprint_started', number: 4, goal: 'Pharmacists approve refills in the app.' }))).toEqual([
       'Sprint 4 started. Goal: Pharmacists approve refills in the app.',

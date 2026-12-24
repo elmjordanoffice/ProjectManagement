@@ -170,12 +170,26 @@ describe('writing readings and reviews', () => {
         "insert into contract_item (id, org_id, project_id, run_id, kind, fields, origin) values ($1, $2, $3, $4, 'obligation', '{\"description\": \"Report progress\"}', 'extracted')",
         [item, DEMO.org, DEMO.project, run],
       );
+      await q("select set_config('app.carrying', 'on', true)");
       await q("update contract_item set review_status = 'confirmed', reviewed_by = $1, reviewed_at = now() - interval '1 day' where id = $2", [U.layla.id, item]);
+      await q("select set_config('app.carrying', '', true)");
       await q("update extraction_run set status = 'succeeded', step = 'done', finished_at = now() where id = $1", [run]);
       // Once the reading has finished, a decision on its fact is the PM's, and is audited.
       await q("update contract_item set review_status = 'proposed', reviewed_by = null, reviewed_at = null where id = $1", [item]);
       await actAs(q, U.faris.id);
       expect((await q('select action from audit_event where subject_id = $1', [item])).map((a) => a.action)).toEqual(['contract_item.reopen']);
+    });
+  });
+
+  it('a person’s decision on a fact is audited while the rest of its reading still runs', async () => {
+    const run = '01a2309f-0000-7000-8000-0000000000a8';
+    const item = '01a2309f-0000-7000-8000-0000000000a9';
+    await app.as(U.layla.id, DEMO.org, async (q) => {
+      await q("insert into extraction_run (id, org_id, project_id, document_ids, language, status, step, requested_by) values ($1, $2, $3, $4, 'en', 'running', 'questions', $5)", [run, DEMO.org, DEMO.project, [DEMO.docContract], U.layla.id]);
+      await q("insert into contract_item (id, org_id, project_id, run_id, kind, fields, origin) values ($1, $2, $3, $4, 'obligation', '{\"description\": \"Report progress\"}', 'extracted')", [item, DEMO.org, DEMO.project, run]);
+      await q("update contract_item set review_status = 'confirmed', reviewed_by = $1, reviewed_at = now() where id = $2", [U.layla.id, item]);
+      await actAs(q, U.faris.id);
+      expect((await q('select action from audit_event where subject_id = $1', [item])).map((a) => a.action)).toEqual(['contract_item.confirm']);
     });
   });
 

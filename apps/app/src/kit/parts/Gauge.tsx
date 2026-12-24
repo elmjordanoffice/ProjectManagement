@@ -11,10 +11,22 @@ export function useWidths(count: number): { widths: readonly number[] | null; me
   return { widths: widths.every((w) => w !== undefined) ? (widths as number[]) : null, measure };
 }
 
+/** What is there to be measured and never seen: a check of what a reader sees passes it over by this mark. */
+const UNSEEN = { 'aria-hidden': true, pointerEvents: 'none', ...(isWeb ? ({ dataSet: { gauge: '' } } as object) : null) } as const;
+
+/** Keeps the width of what it holds and takes no height, so what stands in its place can change without moving what is beside it. */
+export function Room({ children }: { children: ReactNode }) {
+  return (
+    <View {...UNSEEN} style={{ height: 0, overflow: 'hidden' }}>
+      {children}
+    </View>
+  );
+}
+
 /** Sets things out of sight, each as wide as it wants to be, and says how wide that is. It takes no room, and a screen reader passes it over. */
 export function Gauge({ of, measure }: { of: readonly ReactNode[]; measure: (i: number, width: number) => void }) {
   return (
-    <View aria-hidden pointerEvents="none" {...(isWeb ? ({ dataSet: { gauge: '' } } as object) : null)} style={{ height: 0, overflow: 'hidden' }}>
+    <View {...UNSEEN} style={{ height: 0, overflow: 'hidden' }}>
       <View style={{ width: 4000, opacity: 0 }}>
         {of.map((thing, i) => (
           <Measured key={i} onSize={({ width }) => measure(i, width)} style={{ alignSelf: 'flex-start' }}>

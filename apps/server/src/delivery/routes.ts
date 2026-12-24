@@ -5,6 +5,8 @@
  *   an organisation template, from a link signed for one person a moment ago. The report is read again
  *   here as that person, under row-level security, and the file is made from its frozen content only
  *   while its latest approval still matches it exactly;
+ * - the same report as a PDF, for whoever holds its live link, with no account: signed by the link's page a
+ *   moment ago, and given only while the link still opens;
  * - an organisation template or logo, uploaded by the organisation's owners and admins, checked by its
  *   content and refused with the reason in words;
  * - the organisation's logo, from a signed link, for its members.
@@ -14,16 +16,19 @@ import { Hono, type Context as HonoContext } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { sql, withContext, type Db, type Tx } from '@almodeer/db';
 import { MAX_TEMPLATE_BYTES } from '@almodeer/documents';
-import { templateFits, templateLanguage } from '@almodeer/domain';
+import { dayOnCalendar, FrozenReportContent, templateFits, templateLanguage, type ReportKind, type ReportLanguage } from '@almodeer/domain';
+import type { Locale } from '@almodeer/i18n';
 import type { Env } from '../env';
 import type { FileStore } from '../files';
 import { log } from '../logger';
 import { verifyReportLink } from '../exports/links';
 import type { PdfRenderer } from '../exports/render';
 import { REPORT_MEDIA_TYPES, renderReport } from '../exports/report';
+import type { ReportAudience } from '../exports/reportFields';
 import { checkLogo, checkTemplate, fillReportTemplate, logoProblemWords, MAX_LOGO_BYTES, templateBranding, templateProblemWords } from '../exports/reportTemplates';
 import { todayOf } from '../living/load';
-import { verifyLink } from '../transfer/links';
+import { todayIn } from '../plan/snapshot';
+import { signLink, verifyLink } from '../transfer/links';
 import { reportDocument } from './document';
 import { frozenContent, frozenLogo, readReport, readTemplates, reportApproved, reportFacts, templateServesAudience } from './load';
 
@@ -31,6 +36,46 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** Where the organisation's logo is read from, with a link signed for one member (organisation.settings). */
 export const LOGO_PATH = '/api/organisation/logo';
+
+const LINK_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+/** Signed for no one: the live link's own token is the key. */
+const NO_ONE = { userId: 'link', orgId: 'link' };
+const linkFile = (token: string) => `/api/r/${token}/file`;
+/** The PDF of the report behind a live link, in one language, for five minutes. */
+export const signReportFile = (env: Pick<Env, 'FILE_SIGNING_SECRET'>, token: string, language: Locale) => signLink(env.FILE_SIGNING_SECRET, linkFile(token), { l: language }, NO_ONE);
+
+type LinkedReport = {
+  org_name: string;
+  project_name: string;
+  project_code: string;
+  party_name: string | null;
+  title: string;
+  report_kind: ReportKind;
+  audience: ReportAudience;
+  language: ReportLanguage;
+  period_from: string | null;
+  period_to: string | null;
+  content: unknown;
+  approved_by_name: string | null;
+  approved_on: string;
+};
+
+/** The report behind a live link that still opens, in a language it was approved in. Reading it is no opening. */
+export async function linkedReport(db: Db, token: string, language: Locale): Promise<LinkedReport | null> {
+  if (!LINK_TOKEN.test(token)) return null;
+  // A transaction acting for no one: app.report_file_by_link is the only door.
+  const row = await db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.user_id', '', true), set_config('app.org_id', '', true)`);
+    return (
+      await tx.execute<LinkedReport>(
+        sql`select org_name, project_name, project_code, party_name, title, report_kind, audience, language::text as language, period_from::text, period_to::text, content,
+                   approved_by_name, (approved_at at time zone 'UTC')::date::text as approved_on
+            from app.report_file_by_link(${token})`,
+      )
+    ).rows[0];
+  });
+  return row && (row.language === 'both' || row.language === language) ? row : null;
+}
 
 interface Deps {
   env: Env;
@@ -105,6 +150,37 @@ export function deliveryRoutes({ env, db, pdf, files, session, orgHeader }: Deps
     return c.body(new Uint8Array(bytes), 200, {
       'content-type': REPORT_MEDIA_TYPES[grant.format],
       'content-disposition': `attachment; filename="${facts.names.code}-report-${suffix}.${grant.format}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      'cache-control': 'private, no-store',
+    });
+  });
+
+  routes.get('/api/r/:token/file', async (c) => {
+    const token = c.req.param('token');
+    const link = verifyLink(env.FILE_SIGNING_SECRET, linkFile(token), c.req.query(), ['l']);
+    const language = link?.params.l;
+    if (language !== 'en' && language !== 'ar') return refuse(c, 403, 'link_expired');
+    const row = await linkedReport(db, token, language);
+    if (!row) return refuse(c, 404, 'not_found');
+    const content = FrozenReportContent.parse(row.content);
+    // It names whom its page names: who approved it, and nobody else of the organisation.
+    const facts = {
+      kind: row.report_kind,
+      audience: row.audience,
+      language: row.language,
+      title: row.title,
+      periodFrom: row.period_from,
+      periodTo: row.period_to,
+      dated: null,
+      preparedBy: null,
+      approvedBy: row.approved_by_name,
+      approvedOn: dayOnCalendar(row.approved_on, todayIn('UTC'), todayIn('UTC', env.ALMODEER_TODAY)),
+      names: { organisation: row.org_name, project: row.project_name, code: row.project_code, client: row.party_name, manager: null, sponsor: null },
+    };
+    const { bytes } = await renderReport(reportDocument(content, facts, language, await frozenLogo(files, content.logo, row.org_name)), 'pdf', pdf);
+    log('info', 'report.link_file', { language });
+    return c.body(new Uint8Array(bytes), 200, {
+      'content-type': REPORT_MEDIA_TYPES.pdf,
+      'content-disposition': `attachment; filename="${row.project_code}-report-${language.toUpperCase()}.pdf"; filename*=UTF-8''${encodeURIComponent(`${row.project_code} ${row.title} ${language.toUpperCase()}.pdf`)}`,
       'cache-control': 'private, no-store',
     });
   });

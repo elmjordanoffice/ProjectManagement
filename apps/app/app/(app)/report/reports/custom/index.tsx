@@ -1,7 +1,4 @@
-import { Redirect } from 'expo-router';
-import { CUSTOM_HREF } from '../../../../../src/customReports/SavedReportScreen';
+import { CustomPage } from '../../../../../src/customReports/CustomPage';
 
-/** The custom reports are Report → Reports' Custom view (docs/reports-and-sponsor.md section 3). */
-export default function CustomReportsPage() {
-  return <Redirect href={CUSTOM_HREF} />;
-}
+/** Report → Reports: a report asked for in words, or chosen, and the kept ones. */
+export default CustomPage;

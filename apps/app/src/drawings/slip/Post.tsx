@@ -50,9 +50,9 @@ export function Post({ lanes, before = lanes }: PostProps) {
   const lay = useCallback(
     (room: PenRoom, pen: Pen<Piece>) => {
       const brief = formOf('post', room.width, room.scale) === 0;
-      return postFrame(to, room, { width: (piece) => pen.width({ ...piece, brief }), height: (piece, w) => pen.height({ ...piece, brief }, w) });
+      return { of: words, ...postFrame(to, room, { width: (piece) => pen.width({ ...piece, brief }), height: (piece, w) => pen.height({ ...piece, brief }, w) }) };
     },
-    [to],
+    [to, words],
   );
   const write = useCallback((piece: Piece) => <LaneWords piece={piece} words={words} />, [words]);
   const { onLayout, laid, unseen } = useLaid(lay, write, key);
@@ -72,11 +72,11 @@ export function Post({ lanes, before = lanes }: PostProps) {
             silent: piece.is !== 'name',
             words:
               piece.is === 'name' ? (
-                <Said words={postLaneSaid(locale, words[piece.lane]!)}>
-                  <LaneWords piece={{ ...piece, brief: laid!.narrow }} words={words} />
+                <Said words={postLaneSaid(locale, laid!.of[piece.lane]!)}>
+                  <LaneWords piece={{ ...piece, brief: laid!.narrow }} words={laid!.of} />
                 </Said>
               ) : (
-                <LaneWords piece={{ ...piece, brief: laid!.narrow }} words={words} />
+                <LaneWords piece={{ ...piece, brief: laid!.narrow }} words={laid!.of} />
               ),
           })),
         })}

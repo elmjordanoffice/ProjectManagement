@@ -21,9 +21,10 @@ export interface Folds {
 
 /**
  * A phone's bars, folding as the page is scrolled down and back as it is scrolled up. They follow the page and take no
- * part in it: nothing in it changes its height. `on` is false where they stay whole, and brings them back.
+ * part in it: nothing in it changes its height. `on` is false where they stay whole, and brings them back. `upwards` is for a
+ * page that opens at its foot and is read towards its top, as a conversation is.
  */
-export function useFolding(on: boolean, height: number): Folds {
+export function useFolding(on: boolean, height: number, upwards = false): Folds {
   const { still } = useLook();
   const away = useSharedValue(0);
   const [small, setSmall] = useState(false);
@@ -45,10 +46,12 @@ export function useFolding(on: boolean, height: number): Folds {
   useEffect(() => {
     if (!page || !on) return;
     let rest: ReturnType<typeof setTimeout> | undefined;
-    now.current = unfolded(page.scrollTop);
+    const end = () => page.scrollHeight - page.clientHeight;
+    const y = () => (upwards ? end() - page.scrollTop : page.scrollTop);
+    now.current = unfolded(y());
     const moved = () => {
       const was = now.current;
-      const next = folding(was, { y: page.scrollTop, end: page.scrollHeight - page.clientHeight, seen: page.clientHeight, height });
+      const next = folding(was, { y: y(), end: end(), seen: page.clientHeight, height });
       clearTimeout(rest);
       if (next.whole) {
         now.current = { ...next, away: 0 };
@@ -74,10 +77,10 @@ export function useFolding(on: boolean, height: number): Folds {
     return () => {
       clearTimeout(rest);
       page.removeEventListener('scroll', moved);
-      now.current = unfolded(page.scrollTop);
+      now.current = unfolded(y());
       goTo(0);
     };
-  }, [page, on, height, still, away, goTo]);
+  }, [page, on, height, upwards, still, away, goTo]);
 
   const follow = useCallback<Follow>((node) => setPage(isWeb && node ? (node.getScrollableNode() as unknown as HTMLElement) : null), []);
   return { away, small, unfold, follow };

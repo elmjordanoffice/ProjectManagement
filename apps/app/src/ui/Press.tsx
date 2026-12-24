@@ -11,6 +11,7 @@ import {
 import { corner, motion } from '@almodeer/tokens';
 import { bySpace } from '../kit/bySpace';
 import { pressed } from '../kit/pressed';
+import { useNow } from '../kit/useNow';
 import { whenOf, whereOf } from '../kit/where';
 import { useTheme } from '../theme/ThemeProvider';
 import { isWeb, web } from './web';
@@ -52,13 +53,12 @@ export const Press = forwardRef<PressRef, PressProps>(function Press(
     return { pressed: s.pressed, hovered: ws.hovered ?? false, focused, focusVisible: focused && t.keyboard };
   };
   const { onKeyDown } = rest as { onKeyDown?: (e: KeyboardEvent & GestureResponderEvent) => void };
-  const press =
-    onPress &&
-    ((e: GestureResponderEvent) => {
-      if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
-      pressed.note(own, null, whereOf(e));
-      onPress(e);
-    });
+  const does = useNow((e: GestureResponderEvent) => {
+    if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
+    pressed.note(own, null, whereOf(e));
+    onPress?.(e);
+  });
+  const press = onPress && does;
   return (
     <Pressable
       ref={ref}

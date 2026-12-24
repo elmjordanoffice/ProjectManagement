@@ -1,0 +1,50 @@
+import { ArchivePage } from '@/archive/check/ArchivePage';
+import { check, project, type Check } from '../answers/files';
+import { as } from '../answers/reports';
+import { Refused, served, type Answers } from '../served';
+
+const answers = (over: Answers) => served({ at: '/report/stages/archive', answers: { ...project, 'archive.history': [], ...over } }, () => <ArchivePage />);
+const page = (of: Partial<Check>, who: Answers = {}) => answers({ ...who, 'archive.check': { ...check, ...of } });
+type Line = Check['lines'][number];
+const line = (key: Line['check'], state: Line['state'], items: [kind: Line['items'][number]['kind'], id: string, label: string][] = [], reason?: string): Line => ({ check: key, state, items: items.map(([kind, id, label]) => ({ kind, id, label })), answer: reason ? { reason, by: 'Hana Aziz', on: '2027-03-08' } : null });
+const long = 'The lead of the second building left, and the hospital’s legal team will confirm the last clause after the holiday.';
+const every = check.lines.map((l) => line(l.check, 'in_place'));
+const replaced = (...of: Line[]) => every.map((l) => of.find((x) => x.check === l.check) ?? l);
+const summary = (lines: Line[]) => {
+  const [gaps, total] = [lines.filter((l) => l.state === 'gap').length, lines.filter((l) => l.state !== 'nothing').length];
+  return { lines, summary: { met: total - gaps, total, gaps } };
+};
+const several = summary(
+  replaced(
+    line('plan_not_approved', 'gap', [['plan', 'p1', 'risks']]),
+    line('acceptance_missing', 'gap', [['task', 't1', 'Training accepted'], ['task', 't2', 'The results screen at the second clinic is accepted']]),
+    line('signed_copy_missing', 'answered', [['outgoing', 'o1', 'CR-2']], long),
+    line('outgoing_unsent', 'gap', [['outgoing', 'a', 'Letter to the hosting provider about the account'], ['outgoing', 'b', 'Weekly status, 3 March 2027'], ['outgoing', 'c', 'Final acceptance'], ['outgoing', 'd', 'Handover note'], ['outgoing', 'e', 'Thank-you letter']], long),
+    line('final_payment_unclaimed', 'nothing'),
+    line('drafts_left', 'gap', [['entry', 'x', ''], ['entry', 'y', '']]),
+  ),
+);
+const packs = [{ id: 'c1', number: 1, party: 'Qamar Health Cluster', sentOn: '2027-03-03' }];
+const links = [{ id: 'l1', title: 'Closure report, 3 November 2026', expiresOn: '2027-04-02' }];
+const kept = summary(every);
+const past = [
+  { event: 'archived', on: '2027-03-10', by: 'Hana Aziz', note: long, gaps: 2, guests: 1, deleteAfter: null },
+  { event: 'restored', on: '2027-03-10', by: 'Hana Aziz', note: 'Warranty fix for the results screen.', gaps: 0, guests: 0, deleteAfter: null },
+];
+const restore = { guests: [{ userId: 'u1', name: 'Salma Rahman', party: 'Qamar Health Cluster' }], namesManager: false, managers: [] };
+
+export default {
+  /** One thing is open, and a link of the pack still opens. */
+  one: page({}),
+  several: page({ ...several, packs, links }),
+  kept: page({ ...kept, packLinks: [] }),
+  /** The co-manager looks through it, and the project manager archives it. */
+  coManager: page({ ...kept, canArchive: false, packs }, { 'archive.items': { ...(project['archive.items'] as object), isProjectManager: false } }),
+  /** Long before the project closes. */
+  early: page({ ...several, stage: 'executing', canArchive: false, packLinks: [] }),
+  earlyKept: page({ ...kept, stage: 'executing', canArchive: false, packLinks: [] }),
+  archived: page({ ...several, archived: true, canArchive: false }, { 'archive.history': past, 'archive.restoreSheet': restore }),
+  notShared: answers(as({ myRole: 'team' })),
+  failed: answers({ 'archive.check': new Refused('INTERNAL_SERVER_ERROR') }),
+  loading: answers({ 'archive.check': undefined }),
+};

@@ -1,16 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
-import { deliveryWords, headlines, isolate, landsWords, noteMeta, updatedLine, type Locale, type SponsorDayWords } from '@almodeer/i18n';
-import { Post, Stone } from '../../drawings';
-import { Act, Acts, useLook, Words, type Headline } from '../../kit';
+import type { TileSize } from '@almodeer/tokens';
+import { headlines, isolate, noteMeta, projectStatusWord, updatedLine, type Locale, type SponsorDayWords } from '@almodeer/i18n';
+import { Stone } from '../../drawings';
+import { Second, Third, Tile, TileActs, useLook, Words, type Headline } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import type { SponsorHome } from '../../status/data';
 import { whyLines } from '../../status/words';
 import { useSession } from '../../state/session';
 import { useDayPage } from '../day';
 import { spoken } from '../says';
-import { useSponsorWords } from './Asks';
-import { goLiveDelivered, lanesOf, statusSaid, type Stood } from './sponsor';
+import { useSponsorWords } from './Decide';
+import { statusSaid, type Stood } from './sponsor';
 
 /** How the project stands, in the words of the page's large thing. */
 export function useStanding(home: Stood): Headline {
@@ -46,90 +47,53 @@ function reasonsOf(locale: Locale, status: SponsorHome['status'], say: SponsorDa
   );
 }
 
-/** Go-live delivered and waiting to be accepted, said by its own name: it has no forecast then. */
-function deliveryOf(locale: Locale, home: Stood): { key: string; text: string; source?: null }[] {
-  const waits = goLiveDelivered(home);
-  const name = home.milestones.find((m) => m.key)?.name ?? home.status.forecast?.key?.name;
-  return waits && name ? [{ key: 'delivered', text: landsWords(locale, home.today).named(name, [deliveryWords(locale, home.today, waits).line]) }] : [];
-}
-
 /** How many of the reasons stand on the page. All of them are behind "How we know". */
 const REASONS = 2;
 
-/** How the project stands and why, against what was promised in time and in money. `leads`: its words are the page's large thing already. */
-export function Standing({ home, leads, preview = false }: { home: Stood; leads: boolean; /** The managers are reading the sponsor's page. */ preview?: boolean }) {
-  const { layout, locale } = useLook();
-  const say = useSponsorWords();
-  const says = useStanding(home);
-  const start = useStart();
-  const phone = layout === 'phone';
-  const { updated, timeZone } = home.status;
-  const why = [...deliveryOf(locale, home), ...reasonsOf(locale, home.status, say).slice(0, REASONS)];
-  const lanes = lanesOf(home, start);
-  const reasons = why.map((line) => (
-    <Words key={line.key} as={leads ? 'body' : 'note'} weight={leads ? '500' : undefined} tone={leads ? 'ink' : 'mute'}>
-      {line.text}
-      {line.source ? (
-        <Words as="small" tone="mute" piece>
-          {`  ${isolate(line.source)}`}
-        </Words>
-      ) : null}
-    </Words>
-  ));
-  return (
-    <View>
-      <View style={{ flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: phone ? 'flex-start' : 'center', columnGap: 40, rowGap: 10 }}>
-        <View style={{ flexShrink: 1, gap: 4 }}>
-          {leads ? null : (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              {says.stone ? <Stone state={says.stone} size={phone ? 1.25 : 1.6} /> : null}
-              <Words as="title" heading={2} style={{ flexShrink: 1 }}>
-                {spoken(says)}
-              </Words>
-            </View>
-          )}
-          {reasons}
-          {leads && !reasons.length ? (
-            <Words as="note" tone="mute">
-              {updatedLine(locale, updated.at, timeZone, updated.on)}
-            </Words>
-          ) : null}
-        </View>
-        <Acts>
-          <WaysIn preview={preview} small={phone} />
-        </Acts>
-      </View>
-      {home.status.note ? <TheNote note={home.status.note} /> : null}
-      {lanes.length ? (
-        <View style={{ marginTop: phone ? 24 : 32 }}>
-          <Post lanes={lanes} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** Whether there is more to say of how it stands than the page's large thing. */
-export const standsAlone = (home: Stood, start: string | null): boolean => !home.status.reasons.length && !home.status.note && !goLiveDelivered(home) && !lanesOf(home, start).length;
-
-/** Behind the status: how it was reached, and the last report that was sent. */
-export function WaysIn({ preview = false, small }: { preview?: boolean; small: boolean }) {
+/** How the project stands and why, with the project manager's own words beside it. `leads`: how it stands is what the page itself says. */
+export function StatusTile({ home, leads, preview = false, size }: { home: Stood; leads: boolean; /** The managers are reading the sponsor's page. */ preview?: boolean; size: TileSize }) {
+  const { locale } = useLook();
   const { go, open, projectId } = useDayPage();
   const say = useSponsorWords();
+  const says = useStanding(home);
   // The managers read other reports than the sponsor does, so theirs isn't offered in the preview.
   const reports = useQuery(useTRPC().reports.list.queryOptions({ projectId, view: 'sent' }, { enabled: !preview }));
   const latest = reports.data?.reports[0];
+  const { updated, timeZone, note, reasons, shown } = home.status;
+  const why = reasonsOf(locale, home.status, say).slice(0, REASONS);
   return (
-    <>
-      <Act small={small} onPress={() => open('know')}>
-        {say.status.how}
-      </Act>
-      {latest ? (
-        <Act small={small} {...go({ href: `/report/reports/${latest.id}` })}>
-          {say.status.report}
-        </Act>
-      ) : null}
-    </>
+    <Tile size={size} name={leads && reasons.length ? say.why(projectStatusWord(locale, shown)) : say.status.title}>
+      {leads ? null : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
+          {says.stone ? <Stone state={says.stone} size={1.25} /> : null}
+          <Words as="title" heading={3} style={{ flexShrink: 1 }}>
+            {spoken(says)}
+          </Words>
+        </View>
+      )}
+      <View style={{ marginTop: 8, gap: 6 }}>
+        {why.map((line) => (
+          <Words key={line.key} tone={leads ? 'ink' : 'mute'}>
+            {line.text}
+            {line.source ? (
+              <Words as="small" tone="mute" piece>
+                {`  ${isolate(line.source)}`}
+              </Words>
+            ) : null}
+          </Words>
+        ))}
+        {why.length ? null : (
+          <Words as="note" tone="mute">
+            {updatedLine(locale, updated.at, timeZone, updated.on)}
+          </Words>
+        )}
+      </View>
+      {note ? <TheNote note={note} /> : null}
+      <TileActs>
+        <Second onPress={() => open('know')}>{say.status.how}</Second>
+        {latest ? <Third {...go({ href: `/report/reports/${latest.id}` })}>{say.status.report}</Third> : null}
+      </TileActs>
+    </Tile>
   );
 }
 
@@ -137,7 +101,7 @@ export function WaysIn({ preview = false, small }: { preview?: boolean; small: b
 function TheNote({ note }: { note: NonNullable<SponsorHome['status']['note']> }) {
   const { c, locale, m } = useLook();
   return (
-    <View style={{ marginTop: 20, paddingTop: 16, borderTopWidth: 1, borderColor: c.hair, gap: 2, maxWidth: 720 }}>
+    <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderColor: c.hair, gap: 2, maxWidth: 720 }}>
       <Words record="whole">{note.body}</Words>
       <Words as="note" tone="mute">
         {[noteMeta(locale, note), note.changedSince ? m.sponsor.note.changed : null].filter(Boolean).join(' ')}

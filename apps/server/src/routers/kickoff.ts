@@ -64,6 +64,7 @@ export const kickoffRouter = router({
       const clock = await projectClock(tx, input.projectId, ctx.config.ALMODEER_TODAY);
       return {
         visible: true as const,
+        today: clock.today,
         canMarkSent: roles.approves,
         ai: { available: ctx.ai().available },
         /** The work has started, and the day the kick-off was held, so the page never says these come first. */

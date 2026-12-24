@@ -8,8 +8,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPdf, readXlsx } from '@almodeer/documents';
-import { datedCommitments, portfolioCounts, portfolioFinish, portfolioStatus, stateCounts } from '@almodeer/domain';
-import { closureLines, finishTitle, portfolioBenefitsLine, portfolioSentence, projectSentence } from '@almodeer/i18n';
+import { datedCommitments, portfolioFinish, portfolioStatus, stateCounts } from '@almodeer/domain';
+import { closureLines, portfolioBenefitsLine } from '@almodeer/i18n';
 import { DEMO } from '@almodeer/db';
 import { refusal } from './new-project-setup';
 import { playedPortfolio, type PlayedPortfolio, type Who } from './portfolio-setup';
@@ -52,11 +52,6 @@ describe('the list, worst first, and each finish against its contract date (gate
       ['QLR', 'on_track', '2026-11-04', '2026-10-28', '2026-10-28', '2026-09-30', false],
       ['WGR', 'on_track', '2026-12-31', '2027-07-15', null, '2027-07-29', false],
     ]);
-    const counts = portfolioCounts(rows);
-    // Likely after and finished after are two facts, so the page never adds them into one number.
-    expect(counts).toMatchObject({ n: 3, off: 0, risk: 1, noStatus: 0, likelyAfter: 1, finishedAfter: 1, likelyBy: 1, unknown: 0 });
-    expect(portfolioSentence('en', { ...counts, allOnTrack: false })).toBe('3 projects: 1 at risk; 1 likely to finish after its contract date; 1 finished after it.');
-    expect(finishTitle('en', counts)).toBe('1 likely to finish after its contract date; 1 finished after it.');
   });
 
   it('carries each row’s counts for the desktop’s columns, and no budget', async () => {
@@ -88,9 +83,7 @@ describe('a finished project in the portfolio (E144)', () => {
     expect(qlr.row).toMatchObject({ status: 'on_track', since: '2026-11-04', likely: '2026-10-28', doneOn: '2026-10-28', contract: '2026-09-30' });
     expect(portfolioFinish(qlr.row)).toEqual({ at: '2026-10-28', done: true, delivered: false, side: 'after', doneDays: 28, deliveredDays: null });
     expect(portfolioStatus(qlr.row)).toBe('finished');
-    expect(projectSentence('en', { ...qlr.row, status: portfolioStatus(qlr.row), doneDays: portfolioFinish(qlr.row).doneDays })).toBe(
-      'Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.',
-    );
+    expect(qlr.today).toBe('2027-03-10');
     // "Last changed" is when its status, finish or reasons last changed: the snapshot of 10 November 2026, which already holds the
     // done day as its finish, read on 10 March 2027 with nothing changed since.
     expect(qlr.row.updated?.on).toBe('2026-11-10');
@@ -102,11 +95,13 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     const qpp = await p.api('noura').portfolio.project.query({ projectId: p.ids.qpp });
     expect(qpp.row).toMatchObject({ name: 'Qamar patient portal', status: 'at_risk', since: '2027-03-08', likely: '2027-12-08', contract: '2027-08-31', stage: 'initiating' });
     expect(qpp.row.updated?.on).toBe('2027-03-10');
-    // By their dates alone: 5 late, past their due date, and 3 at risk (1 the plan lands late, 2 behind) of 24 open, 4 done. The
+    // By their dates alone: 5 late, past their due date, 3 of them only waiting, and 3 at risk (1 the plan lands late, 2 behind) of 24 open, 4 done. The
     // commitment planned to land late is due on a day still to come, so it is not among the late, as on Commitments.
-    expect(datedCommitments(qpp.row.counts!)).toEqual({ done: 4, onTime: 16, atRisk: 3, late: 5, open: 24 });
+    expect(datedCommitments(qpp.row.counts!)).toEqual({ done: 4, onTime: 16, atRisk: 3, late: 5, lateWaiting: 3, open: 24 });
     const own = await p.api('layla').commitments.list.query({ projectId: p.ids.qpp });
     expect(own.commitments.filter((c) => !c.kept && c.overdue)).toHaveLength(5);
+    // Three of the five only wait for the two that are late by themselves, as Run tells its manager.
+    expect(own.commitments.filter((c) => !c.kept && c.overdue && c.heldUp)).toHaveLength(3);
     // The two decisions asked of the sponsor, due 15 and 24 March 2027.
     expect([qpp.row.counts!.decisionsOpen, qpp.row.counts!.decisionsPastDecideBy]).toEqual([2, 0]);
     // On the seed alone no register entry is confirmed.
@@ -128,11 +123,11 @@ describe('a project in the portfolio, in counts (gate item 26)', () => {
     // Phase 5's join: closure work is Closing's readiness, 2 of 4 before any pack, and its benefits by state, as the Benefits page counts them.
     expect(qlr.row.counts).toMatchObject({ closureDone: 2, closureTotal: 4, packsSent: 0, packsAnswered: 0, packsAccepted: 0 });
     expect(closureLines('en', qlr.row.counts!)).toEqual({ work: '2 of 4 done', packs: 'None sent yet' });
-    expect(portfolioBenefitsLine('en', qlr.row.benefits)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+    expect(portfolioBenefitsLine('en', qlr.row.benefits)).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
     const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });
     expect(qlr.row.benefits).toEqual(stateCounts(page.benefits.map((b) => b.state)));
     const wgr = await p.api('faris').portfolio.project.query({ projectId: p.ids.wgr });
-    expect(datedCommitments(wgr.row.counts!)).toEqual({ done: 19, onTime: 5, atRisk: 0, late: 0, open: 5 });
+    expect(datedCommitments(wgr.row.counts!)).toEqual({ done: 19, onTime: 5, atRisk: 0, late: 0, lateWaiting: 0, open: 5 });
     expect([wgr.row.counts!.readyNow, wgr.row.counts!.readyTotal, wgr.manager]).toEqual([2, 6, 'Layla Haddad']);
     expect(wgr.row.benefits).toEqual([]);
   });
@@ -207,7 +202,7 @@ describe('the export (gate item 31)', () => {
       expect(qpp[language === 'en' ? 'At risk by their dates' : 'في خطر بحسب مواعيدها']).toBe('3');
       // Phase 5's join: closure work, the packs and the benefits by state, as counts.
       const qlr = Object.fromEntries(header.map((h, i) => [h, body[1]![i]]));
-      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Realised', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
+      const h = language === 'en' ? { work: 'Closure work done', sent: 'Closure packs sent', benefits: 'Benefits', realised: 'Met', short: 'Short of their target' } : { work: 'أعمال إغلاق منجزة', sent: 'حزم إغلاق مُرسَلة', benefits: 'المنافع', realised: 'تحققت', short: 'دون المستهدف' };
       expect([qlr[h.work], qlr[h.sent], qlr[h.benefits], qlr[h.realised], qlr[h.short]]).toEqual(['2', '0', '3', '1', '1']);
     }
   });
@@ -239,13 +234,13 @@ describe('benefits across the organisation, in the Archived view (gate item 30)'
     try {
       await p.api('hana').archive.archive.mutate({ projectId: p.ids.qlr, note: 'Handed over; closing the project.' });
       const archived = async () => (await p.api('noura').retention.archived.query()).projects.find((x) => x.id === p.ids.qlr)!;
-      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 realised, 1 short of its target, 1 too early to say.');
+      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 met, 1 short of its target, 1 too early to say.');
       expect(portfolioBenefitsLine('ar', (await archived()).benefits).replace(/[\u2066-\u2069]/g, '')).toBe('3 منافع: منفعة واحدة تحققت، ومنفعة واحدة دون المستهدف، ومنفعة واحدة من السابق لأوانه الحكم عليها.');
       // QLR leaves the active portfolio.
       expect((await p.api('noura').portfolio.list.query()).rows.map((r) => r.code)).toEqual(['QPP', 'WGR']);
       // Omar records B1's March value, below its target of 1,500: B1 meets it.
       await p.api('omar').benefits.recordValue.mutate({ id: p.benefits.B1, kind: 'value', for: '2027-03-31', value: '1450', fromWords: 'Qamar’s call centre report for March 2027' });
-      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 realised, 1 met its target, 1 too early to say.');
+      expect(portfolioBenefitsLine('en', (await archived()).benefits)).toBe('3 benefits: 1 met, 1 reached its target, 1 too early to say.');
       // The owner and the admin read the same; the archived project's own Benefits page agrees.
       for (const who of ['faris', 'maha'] as const) expect([who, (await p.api(who).retention.archived.query()).projects.find((x) => x.id === p.ids.qlr)!.benefits]).toEqual([who, (await archived()).benefits]);
       const page = await p.api('hana').benefits.list.query({ projectId: p.ids.qlr });

@@ -6,6 +6,7 @@
  */
 import { onlineManager } from '@tanstack/react-query';
 import type { Messages } from '@almodeer/i18n';
+import { PartLost } from './part';
 import { errorCode } from './trpc';
 
 type Words = { m: Messages };
@@ -23,6 +24,7 @@ const malformed = (message: string) => /^\s*\[\s*\{/.test(message);
 
 /** Why a request failed, from the error itself or from the message a page passes on as its detail. */
 export function faultOf(error: unknown): Fault {
+  if (error instanceof PartLost) return error.why === 'line' ? 'unreachable' : 'ours';
   const message = typeof error === 'string' ? error : error instanceof Error ? error.message : '';
   const code = errorCode(error) ?? message;
   if (code === 'notFound' || code === 'NOT_FOUND' || malformed(message)) return 'notFound';

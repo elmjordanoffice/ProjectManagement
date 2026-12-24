@@ -97,23 +97,12 @@ export const sponsorEn = {
     noneToParty: 'No report has been sent to {party} yet.',
     stillMissing: 'Still missing for {stage}',
     nothingMissing: 'Every readiness item for {stage} is ready.',
-    pages: { health: 'Health', sponsorView: 'What the sponsor sees' },
+    pages: { health: 'Project health', sponsorView: 'What the sponsor sees' },
     pageLines: {
-      health: 'The seven health rings, the finish forecast and budget against work done.',
+      health: 'The seven areas of the project, what needs attention in each, and how the finish is worked out.',
       sponsorView: 'The sponsor’s home as they see it, with a place for your note beside the status.',
     },
     things: { forecast: 'Finish forecast', budget: 'Budget against work done' },
-    seeHealth: 'Open Health',
-  },
-  /** Report → Health (sections 5 to 7). */
-  health: {
-    reasonsHeading: 'Why each ring reads as it does',
-    noReasons: 'No check with data needs attention.',
-    budgetHeading: 'Budget against work done',
-    forecastHeading: 'Finish forecast',
-    checkFine: 'Fine',
-    checkNoData: 'No data yet',
-    opensList: 'Opens the list',
   },
   /**
    * The project's confidence trend's title, which says which way it moves (docs/design-system.md section 14.4).

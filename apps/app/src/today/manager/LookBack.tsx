@@ -1,12 +1,16 @@
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { DECISION_OUTCOMES, type Matter } from '@almodeer/domain';
-import { Answers, Done, Loading, NotLoaded, NotSaved, Row, useLook, Words } from '../../kit';
+import type { TileSize } from '@almodeer/tokens';
+import { DECISION_OUTCOMES, type DecisionOutcome, type Matter } from '@almodeer/domain';
+import { AnswerPills, Answers, ChosenChip, Done, Loading, NotLoaded, NotSaved, Row, Tile, TileActs, useLook, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { optionLabel } from '../../money/decisionWords';
 import { Icon } from '../../ui/Icon';
 import { CheckIcon } from '../../ui/icons';
 import { useDayPage } from '../day';
+
+/** From the best to the worst, as the tile has them on one line. */
+const IN_ORDER: readonly DecisionOutcome[] = ['better', 'as_expected', 'mixed', 'worse'];
 
 export type LookBackMatter = Extract<Matter, { kind: 'look_back' }>;
 
@@ -16,7 +20,57 @@ const useDecision = (matter: LookBackMatter) => {
   return useQuery(trpc.decisions.get.queryOptions({ projectId, id: matter.decision.decisionId }));
 };
 
-/** A decision that has reached the day it is looked back on: what was asked, what was chosen, and why. */
+/** Keeps how it turned out. A decision that was not as expected leaves a lesson to confirm. */
+function useTurned(matter: LookBackMatter) {
+  const { acts, visit, say } = useDayPage();
+  const version = useDecision(matter).data?.decision.version;
+  return (turned: DecisionOutcome) => {
+    if (version === undefined) return;
+    void visit.act(
+      matter.key,
+      async () => {
+        await acts.outcome(matter.decision.decisionId, version, turned);
+        return { words: say.turnedOut(say.look.outcomes[turned]) };
+      },
+      turned,
+    );
+  };
+}
+
+/** A decision that has reached the day it is looked back on: what was asked, what was chosen, and how it turned out, in one press. */
+export function LookBackTile({ matter, size }: { matter: LookBackMatter; size?: TileSize }) {
+  const { locale } = useLook();
+  const { go, visit, say } = useDayPage();
+  const read = useDecision(matter);
+  const turned = useTurned(matter);
+  const { did, error } = visit.of(matter.key);
+  const { decidedOn, question, decisionId } = matter.decision;
+  const chosen = read.data?.options.find((o) => o.id === read.data.decision.chosen?.id);
+  return (
+    <Tile name={say.tiles.look} size={size} open={{ words: say.matter.openDecision, ...go({ href: `/run/decisions/${decisionId}` }) }}>
+      <Words record="longer" style={{ marginTop: 4 }}>
+        {question}
+      </Words>
+      {read.isPending ? <Loading blocks={[{ kind: 'button' }]} /> : read.isError ? <NotLoaded error={read.error} onRetry={() => void read.refetch()} /> : null}
+      {chosen ? <ChosenChip>{optionLabel(locale, chosen)}</ChosenChip> : null}
+      {decidedOn ? (
+        <Words as="note" tone="mute" style={{ marginTop: 10 }}>
+          {say.decidedOn(decidedOn, false)}
+        </Words>
+      ) : null}
+      {error ? <NotSaved error={error} /> : null}
+      {did ? (
+        <TileActs>
+          <Done {...did} landing={matter.key} />
+        </TileActs>
+      ) : (
+        <AnswerPills inLine landing={matter.key} answers={IN_ORDER.map((id) => ({ id, words: say.look.outcomes[id] }))} onAnswer={(id) => turned(id as DecisionOutcome)} />
+      )}
+    </Tile>
+  );
+}
+
+/** The same in a panel, with every option there was and why this one was chosen. */
 export function Decided({ matter }: { matter: LookBackMatter }) {
   const { c, locale, scale } = useLook();
   const { go, say } = useDayPage();
@@ -57,13 +111,12 @@ export function Decided({ matter }: { matter: LookBackMatter }) {
   );
 }
 
-/** How it turned out: four equal answers. A decision that was not as expected leaves a lesson to confirm. */
+/** How it turned out, under it: four equal answers. */
 export function TurnedOut({ matter }: { matter: LookBackMatter }) {
   const { layout } = useLook();
-  const { acts, visit, say } = useDayPage();
-  const read = useDecision(matter);
+  const { visit, say } = useDayPage();
+  const turned = useTurned(matter);
   const { did, chosen, error } = visit.of(matter.key);
-  const version = read.data?.decision.version;
   return (
     <>
       {/* Over the answers, which stay where the thumb is. */}
@@ -74,22 +127,7 @@ export function TurnedOut({ matter }: { matter: LookBackMatter }) {
       {did ? (
         <Done {...did} landing={matter.key} />
       ) : (
-        <Answers
-          label={say.look.question}
-          answers={DECISION_OUTCOMES.map((id) => ({ id, words: say.look.outcomes[id] }))}
-          chosen={chosen as (typeof DECISION_OUTCOMES)[number] | null}
-          onAnswer={(turned) => {
-            if (version === undefined) return;
-            void visit.act(
-              matter.key,
-              async () => {
-                await acts.outcome(matter.decision.decisionId, version, turned);
-                return { words: say.turnedOut(say.look.outcomes[turned]) };
-              },
-              turned,
-            );
-          }}
-        />
+        <Answers label={say.look.question} answers={DECISION_OUTCOMES.map((id) => ({ id, words: say.look.outcomes[id] }))} chosen={chosen as DecisionOutcome | null} onAnswer={turned} />
       )}
     </>
   );

@@ -66,7 +66,7 @@ export const contract: EvalContract = {
   ],
   expected: {
     items: [
-      // Who the contract is between (step 3f-a): the New project sheet fills its client from these.
+      // Who the contract is between (step 3f-a): the New project page fills its client from these.
       { kind: 'party', fields: { name: 'Nahr Logistics Company', side: 'client' }, cites: ['~This Agreement is made'] },
       { kind: 'party', fields: { name: 'Sahab Cloud Services', side: 'supplier' }, cites: ['~This Agreement is made'] },
       // What the agreement is for and when it starts: a reader might name it or leave it, so neither missed nor extra.

@@ -1,6 +1,7 @@
 import { Linking, View } from 'react-native';
+import type { TileSize } from '@almodeer/tokens';
 import { Face } from '../../drawings';
-import { Act, Col, Cols, Heading, Loading, NotLoaded, Row, Rows, useLook, Words } from '../../kit';
+import { Act, Loading, NotLoaded, Row, Rows, Tile, useLook, Words } from '../../kit';
 import { useDayPage } from '../day';
 import { faceOf } from '../faces';
 import { whoToAsk } from './party';
@@ -17,9 +18,9 @@ export function Around({ reads }: { reads: Pick<PartyReads, 'papers' | 'people'>
   const papers = (reads.papers.data ?? []).filter((d) => d.access === 'content');
   const people = whoToAsk(reads.people.data?.parties ?? []).filter((p) => p.name !== me);
   const [papersThere, peopleThere] = [papers.length > 0 || reads.papers.isError || reads.papers.isPending, people.length > 0 || reads.people.isError || reads.people.isPending];
+  const size: TileSize = papersThere && peopleThere ? 'half' : 'full';
   const shared = papersThere ? (
-    <View role="region" aria-label={say.papers.title}>
-      <Heading end={papers.length > FEW ? <Act small {...go({ href: '/plan/documents' })}>{say.papersAll(papers.length)}</Act> : undefined}>{say.papers.title}</Heading>
+    <Tile size={size} name={say.papers.title} open={papers.length > FEW ? { words: say.papersAll(papers.length), ...go({ href: '/plan/documents' }) } : undefined}>
       <View style={{ marginTop: 4 }}>
         {reads.papers.isPending ? (
           <Loading blocks={[{ kind: 'rows', count: 2 }]} />
@@ -33,11 +34,10 @@ export function Around({ reads }: { reads: Pick<PartyReads, 'papers' | 'people'>
           </Rows>
         )}
       </View>
-    </View>
+    </Tile>
   ) : null;
   const asked = peopleThere ? (
-    <View role="region" aria-label={say.people.title}>
-      <Heading>{say.people.title}</Heading>
+    <Tile size={size} name={say.people.title}>
       <View style={{ marginTop: 4 }}>
         {reads.people.isPending ? (
           <Loading blocks={[{ kind: 'rows', count: 2 }]} />
@@ -63,13 +63,12 @@ export function Around({ reads }: { reads: Pick<PartyReads, 'papers' | 'people'>
           </Rows>
         )}
       </View>
-    </View>
+    </Tile>
   ) : null;
-  if (!shared && !asked) return null;
   return (
-    <Cols apart={40}>
-      {shared ? <Col of={asked ? 6 : 7}>{shared}</Col> : null}
-      {asked ? <Col of={shared ? 6 : 7}>{asked}</Col> : null}
-    </Cols>
+    <>
+      {shared}
+      {asked}
+    </>
   );
 }

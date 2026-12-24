@@ -1,0 +1,387 @@
+/**
+ * A report (docs/ui/pages/paper.md, sections 1 and 2): the sheet its reader gets, and what is said about it beside it. A manager
+ * settles what must be settled and the project manager approves it; then it is given to whoever it is for and never changes.
+ * Whoever got it reads the same sheet with nothing beside it but the day it came.
+ */
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { dayNumber, isoOfDay } from '@almodeer/charts';
+import { formatDate, interpolate, personName, pluralise, reportPaperWords, slipDay, type Locale } from '@almodeer/i18n';
+import { Act, Acts, Brief, Loading, NotLoaded, NotSaved, NotShared, Panel, Paper, Tool, useInFrame, useLanding, useLook, useTell, Words } from '../../kit';
+import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet';
+import { Menu } from '../../kit/parts/Menu';
+import { DotsThreeIcon } from '../../ui/icons';
+import { errorCode } from '../../lib/trpc';
+import { useProjectManager } from '../../living/outgoing/useOutgoingPage';
+import { useTaskSheet } from '../../plan/TaskSheet';
+import { useSession } from '../../state/session';
+import { Talk } from '../../status/Talk';
+import { useReport, useReportLive, type LaidFigure, type LaidReport, type ManagedReport, type ReportPage as Served } from '../data';
+import { sourceTarget } from '../figures';
+import { REPORTS_PAGE, reportPage } from '../page/hrefs';
+import { useReportRefusal } from '../page/refusals';
+import { reportNamed } from '../page/words';
+import { useDraftNotes, useInOrOut, useToSettle } from './DraftNotes';
+import { ApproveGo } from '../../links/ApproveGo';
+import { copied, type Made } from '../../links/giving';
+import { InLanguage } from '../../links/InLanguage';
+import { Given, LinksPanel } from './Given';
+import { AddPanel, CancelPanel, DownloadPanel, FigurePanel, FiguresPanel, WordsPanel } from './panels';
+import { sheetOfLaid } from './parts';
+import { ReportSheet, toOf, type Opens } from './ReportSheet';
+import { useReportSteps, type BlockKey, type ReportSteps } from './useReportSteps';
+
+/** The same report with today's figures has an address of its own, so going back leads to the copy. */
+const TODAY = 'live';
+const todays = (id: string) => `${reportPage(id)}?view=${TODAY}`;
+
+const useBack = () => ({ words: useLook().m.reports.page.title, href: REPORTS_PAGE });
+
+export function ReportPage({ id }: { id: string }) {
+  const { locale, m } = useLook();
+  const back = useBack();
+  const read = useReport(id, locale);
+  const page = read.data;
+  const [chosen, setChosen] = useState<Locale | null>(null);
+  const today = useLocalSearchParams<{ view?: string }>().view === TODAY;
+  const name = page ? reportNamed(locale, { title: page.title, kind: page.kind, occursOn: page.view === 'manager' ? page.occursOn : null, period: { to: page.view === 'manager' ? page.period.to : page.sentOn } }).name : m.reports.page.title;
+  useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: true });
+  if (!page) {
+    if (read.isPending)
+      return (
+        <Paper name={name} back={back}>
+          <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
+        </Paper>
+      );
+    return <Brief name={name} top={errorCode(read.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={read.error} onRetry={() => void read.refetch()} />} />;
+  }
+  const laid = page.laid.find((l) => l.language === (chosen ?? locale)) ?? page.laid[0]!;
+  if (today && page.status === 'sent' && (page.view === 'manager' || page.live))
+    return <Todays id={page.id} name={name} sentOn={page.sentOn ? slipDay({ locale, today: page.today }, page.sentOn) : null} language={laid.language} languages={page.laid.map((l) => l.language)} onLanguage={setChosen} />;
+  const shown = { name, laid, languages: page.laid.map((l) => l.language), onLanguage: setChosen };
+  return page.view === 'manager' ? <Managed key={page.id} page={page} {...shown} /> : <ToRead page={page} {...shown} />;
+}
+
+interface Shown {
+  name: string;
+  laid: LaidReport;
+  languages: readonly Locale[];
+  onLanguage: (language: Locale) => void;
+}
+
+const figuresOf = (laid: LaidReport): Map<string, LaidFigure> => new Map(laid.blocks.flatMap((b) => b.figures.map((f) => [f.key, f] as const)));
+
+/** Whoever it was given to: the copy as it was approved, and, for our own side, what the records say today. */
+function ToRead({ page, name, laid, languages, onLanguage }: { page: Extract<Served, { view: 'shared' }> } & Shown) {
+  const { locale } = useLook();
+  const words = reportPaperWords(locale);
+  const { org, project, projectRole } = useSession();
+  const tasks = useTaskSheet();
+  const [talk, setTalk] = useState(false);
+  const date = slipDay({ locale, today: page.today }, page.sentOn);
+  const figures = figuresOf(laid);
+  const taskOf = (key: string) => {
+    const target = sourceTarget(figures.get(key)?.source as never);
+    return target?.kind === 'task' ? target.taskId : null;
+  };
+  // Whoever reads the schedule opens a task from its date; nothing else of the project is theirs to open from here.
+  const opens: Opens | undefined = projectRole === 'team' || projectRole === 'sponsor' ? { can: (key) => taskOf(key) !== null, open: (key) => { const task = taskOf(key); if (task) tasks.open(task); } } : undefined;
+  const speaks = page.commentReaders.team || page.commentReaders.sponsor;
+  return (
+    <>
+      <Paper
+        name={name}
+        back={useBack()}
+        language={laid.language}
+        label={laid.title}
+        end={
+          <>
+            <InLanguage label={words.language} language={laid.language} languages={languages} onLanguage={onLanguage} />
+            <PaperMore groups={[speaks && opens ? [{ words: words.menu.talk, onPress: () => setTalk(true) }] : []]} />
+          </>
+        }
+        aside={
+          <View>
+            <Words as="name" weight="600" heading={2}>
+              {words.readers.title}
+            </Words>
+            <Words as="note" tone="mute">
+              {[interpolate(words.readers.on, { date }), page.live ? words.readers.live : null].filter(Boolean).join(' ')}
+            </Words>
+            {page.live ? (
+              <Acts>
+                <Act href={todays(page.id)}>{words.menu.today}</Act>
+              </Acts>
+            ) : null}
+          </View>
+        }
+      >
+        <ReportSheet sheet={sheetOfLaid(laid, page.words[laid.language])} from={org.name} project={project?.name ?? ''} to={toOf(laid.language, page)} foot={reportPaperWords(laid.language).sheet.copy} opens={opens} />
+      </Paper>
+      {talk && project ? (
+        <Panel open onClose={() => setTalk(false)} title={words.talk}>
+          <Talk target={{ projectId: project.id, subjectType: 'report', subjectId: page.id, readers: { kind: 'report', ...page.commentReaders } }} />
+        </Panel>
+      ) : null}
+    </>
+  );
+}
+
+/** The same report with what the records say now, under the reader's own access. */
+function Todays({ id, name, sentOn, language, languages, onLanguage }: { id: string; name: string; sentOn: string | null; language: Locale; languages: readonly Locale[]; onLanguage: (language: Locale) => void }) {
+  const { locale } = useLook();
+  const w = reportPaperWords(locale).todays;
+  const { org, project } = useSession();
+  const live = useReportLive(id, language, true);
+  const back = { words: w.copy, href: reportPage(id) };
+  return (
+    <Paper
+      name={name}
+      state={w.title}
+      back={back}
+      language={language}
+      end={<InLanguage label={reportPaperWords(locale).language} language={language} languages={languages} onLanguage={onLanguage} />}
+      aside={
+        <View>
+          <Words as="name" weight="600" heading={2} landing>
+            {w.title}
+          </Words>
+          <Words as="note" tone="mute">
+            {sentOn ? interpolate(w.body, { date: sentOn }) : w.bodyNone}
+          </Words>
+          <Acts>
+            <Act href={reportPage(id)}>{w.back}</Act>
+          </Acts>
+        </View>
+      }
+    >
+      {live.data ? (
+        <ReportSheet sheet={sheetOfLaid(live.data.laid, null)} from={org.name} project={project?.name ?? ''} to="" foot={reportPaperWords(language).sheet.todays} />
+      ) : live.isPending ? (
+        <Loading blocks={[{ kind: 'title' }, { kind: 'words', count: 5 }]} />
+      ) : (
+        <NotLoaded error={live.error} onRetry={() => void live.refetch()} />
+      )}
+    </Paper>
+  );
+}
+
+function stepsOf(locale: Locale, page: ManagedReport): PaperStep[] {
+  const w = reportPaperWords(locale).steps;
+  const on = (day: string | null) => day && slipDay({ locale, today: page.today }, day, true);
+  const sent = page.status === 'sent';
+  const approved = sent || page.status === 'approved';
+  return [
+    { words: w.prepared, is: 'done' },
+    approved ? { words: w.approved, is: 'done', on: on(page.approvedOn) } : { words: w.approve, is: 'now' },
+    sent ? { words: w.sent, is: 'done', on: on(page.sentOn) } : { words: w.give[page.audience], is: approved ? 'now' : 'next' },
+  ];
+}
+
+/** How far it has come, in a word: what a phone says under its name. */
+function stateOf(locale: Locale, page: ManagedReport): string {
+  const w = reportPaperWords(locale);
+  const { statuses } = useLook().m.reports.page;
+  const late = page.late && page.occursOn ? dayNumber(page.today) - dayNumber(page.occursOn) : 0;
+  return late > 0 ? `${statuses[page.status]}${locale === 'ar' ? '، ' : ', '}${pluralise(locale, w.states.late, late)}` : statuses[page.status];
+}
+
+type Open = { is: 'words' | 'add' | 'download' | 'links' | 'talk' | 'cancel' } | { is: 'figure'; key: string } | { is: 'figures'; part: string };
+
+function Managed({ page, name, laid, languages, onLanguage }: { page: ManagedReport } & Shown) {
+  const { locale, layout, scale } = useLook();
+  const words = reportPaperWords(locale);
+  const { org, project, projectRole } = useSession();
+  const phone = layout === 'phone';
+  // With larger letters a phone's bar has room for the report's name and one more thing.
+  const tight = phone && scale > 1.4;
+  const readOnly = !!project?.archivedOn;
+  const manager = useProjectManager();
+  const steps = useReportSteps(page);
+  const spots = useSpots();
+  const land = useLanding();
+  const tell = useTell();
+  const inOrOut = useInOrOut(steps);
+  const [open, setOpen] = useState<Open | null>(null);
+  const [made, setMade] = useState<Made | null>(null);
+  // Only what was taken as it stands now counts: a reopened report starts again.
+  const [taken, setTaken] = useState<number | null>(null);
+  const sheet = sheetOfLaid(laid, page.words[laid.language]);
+  const settling = useToSettle(page, laid, sheet);
+  const draft = page.status === 'draft';
+  const edits = draft && page.actions.edit && !readOnly;
+  const noteOf = useDraftNotes({ page, laid, steps, settling, onWords: () => setOpen({ is: 'words' }), onAdd: () => setOpen({ is: 'add' }), onOut: (change, part) => inOrOut(change, part, false) });
+  const figures = figuresOf(laid);
+  const date = (day: string) => slipDay({ locale, today: page.today }, day);
+  const shut = () => setOpen(null);
+
+  const link = async (days = 30): Promise<boolean> => {
+    if (made && open?.is !== 'links') return copyIt(made.url);
+    try {
+      const { url } = await steps.link.mutateAsync(days);
+      setMade({ url, until: date(isoOfDay(dayNumber(page.today) + days)) });
+      setTaken(page.version);
+      return await copyIt(url);
+    } catch {
+      // The step says itself why it failed.
+      return true;
+    }
+  };
+  async function copyIt(url: string): Promise<boolean> {
+    const ok = await copied(url);
+    if (ok) tell(words.give.copied);
+    return ok;
+  }
+  const settle = (key: string) => {
+    spots.goTo(key);
+    land(`note:${key}`);
+  };
+  const go = <Approve page={page} steps={steps} waits={settling.waits} manager={manager} readOnly={readOnly} onSettle={settle} />;
+  const block = open?.is === 'figures' ? laid.blocks.find((b) => b.key === open.part) : undefined;
+  const figure = open?.is === 'figure' ? figures.get(open.key) : undefined;
+  const heads = (part: { key: string; heading: string }) => {
+    const some = laid.blocks.find((b) => b.key === part.key)?.figures.length ?? 0;
+    const label = interpolate(words.menu.more, { part: part.heading });
+    return (
+      <Menu
+        label={label}
+        button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={label} opens={opens} onPress={onPress} />}
+        groups={[[...(some ? [{ words: words.menu.figures, onPress: () => setOpen({ is: 'figures', part: part.key }) }] : [])], [{ words: words.menu.out, onPress: () => inOrOut({ of: 'block', key: part.key as BlockKey }, part.heading, false) }]].filter((g) => g.length)}
+      />
+    );
+  };
+  const more = (
+    <PaperMore
+      groups={[
+        tight && languages.length > 1 ? (['en', 'ar'] as const).map((id) => ({ words: words.languages[id], on: laid.language === id, onPress: () => onLanguage(id) })) : [],
+        [
+          ...(edits ? [{ words: words.menu.add, onPress: () => setOpen({ is: 'add' }) }, { words: words.menu.fresh, onPress: () => steps.fresh.mutate(undefined, { onSuccess: () => tell(words.told.fresh) }) }] : []),
+          ...(page.actions.deliver ? [{ words: words.menu.links, onPress: () => setOpen({ is: 'links' }) }] : []),
+          { words: words.menu.talk, onPress: () => setOpen({ is: 'talk' }) },
+          ...(page.actions.reopen && !readOnly ? [{ words: words.menu.reopen, onPress: () => steps.reopen.mutate(undefined, { onSuccess: () => tell(words.told.reopened) }) }] : []),
+        ],
+        page.actions.cancel && !readOnly ? [{ words: words.menu.cancel, onPress: () => setOpen({ is: 'cancel' }) }] : [],
+      ]}
+    />
+  );
+  const failed = [steps.fresh, steps.reopen].find((s) => s.error)?.error;
+  return (
+    <>
+      <Paper
+        name={name}
+        state={stateOf(locale, page)}
+        steps={page.status === 'cancelled' ? undefined : <PaperSteps label={words.steps.label} of={stepsOf(locale, page)} />}
+        back={useBack()}
+        language={laid.language}
+        label={laid.title}
+        end={
+          <>
+            {tight ? null : <InLanguage label={words.language} language={laid.language} languages={languages} onLanguage={onLanguage} />}
+            {more}
+            {draft && !phone ? go : null}
+          </>
+        }
+        aside={
+          draft ? (
+            <Beside page={page} failed={failed} />
+          ) : (
+            <Given
+              page={page}
+              steps={steps}
+              manager={manager}
+              isManager={projectRole === 'manager'}
+              readOnly={readOnly}
+              made={made}
+              taken={taken === page.version}
+              onLink={link}
+              onDownload={() => setOpen({ is: 'download' })}
+              onLinks={() => setOpen({ is: 'links' })}
+              today={todays(page.id)}
+            />
+          )
+        }
+        foot={draft && phone && !readOnly ? go : undefined}
+        below={
+          edits ? (
+            <Acts>
+              <Act onPress={() => setOpen({ is: 'add' })} landing="add">
+                {words.menu.add}
+              </Act>
+            </Acts>
+          ) : undefined
+        }
+      >
+        <ReportSheet
+          sheet={sheet}
+          from={org.name}
+          project={project?.name ?? ''}
+          to={toOf(laid.language, page)}
+          foot={page.approvedBy && page.approvedOn ? interpolate(reportPaperWords(laid.language).sheet.approved, { name: personName(laid.language, page.approvedBy), date: formatDate(laid.language, page.approvedOn, 'long') }) : reportPaperWords(laid.language).sheet.draft}
+          opens={{ can: (key) => figures.has(key), open: (key) => setOpen({ is: 'figure', key }) }}
+          noteOf={noteOf}
+          headOf={edits ? heads : undefined}
+          asideKeys={draft ? [...laid.blocks.filter((b) => b.leftOut).map((b) => b.key), ...page.removed.map((r) => r.key)] : []}
+          spot={spots.spot}
+        />
+      </Paper>
+      {open?.is === 'words' ? <WordsPanel steps={steps} language={laid.language} words={page.words[laid.language]} onClose={shut} /> : null}
+      {open?.is === 'add' ? <AddPanel page={page} steps={steps} onClose={shut} /> : null}
+      {open?.is === 'cancel' ? <CancelPanel steps={steps} onClose={shut} /> : null}
+      {open?.is === 'links' ? <LinksPanel page={page} steps={steps} made={made} onLink={link} onClose={shut} /> : null}
+      {open?.is === 'download' ? <DownloadPanel id={page.id} language={laid.language} onClose={shut} onTaken={() => setTaken(page.version)} /> : null}
+      {open?.is === 'talk' ? (
+        <Panel open onClose={shut} title={words.talk}>
+          <Talk target={{ projectId: page.projectId, subjectType: 'report', subjectId: page.id, readers: { kind: 'report', ...page.commentReaders } }} />
+        </Panel>
+      ) : null}
+      {figure ? <FigurePanel page={page} steps={steps} figure={figure} onClose={shut} /> : null}
+      {block ? <FiguresPanel page={page} steps={steps} name={block.heading} figures={block.figures} onClose={shut} /> : null}
+    </>
+  );
+}
+
+/** At the head of a draft's column: whose the notes are, the day its figures are from where that isn't today, and when it is due. */
+function Beside({ page, failed }: { page: ManagedReport; failed: unknown }) {
+  const { locale } = useLook();
+  const w = reportPaperWords(locale).note;
+  const refused = useReportRefusal();
+  const date = (day: string) => slipDay({ locale, today: page.today }, day);
+  const lines = [w.yours, page.composedOn < page.today ? interpolate(w.from, { date: date(page.composedOn) }) : null, page.occursOn ? interpolate(page.occursOn < page.today ? w.due.was : w.due.on, { date: date(page.occursOn) }) : null].filter(Boolean);
+  return (
+    <View>
+      <Words as="note" tone="mute">
+        {lines.join(' ')}
+      </Words>
+      {failed ? <NotSaved error={failed} why={refused(failed)} /> : null}
+    </View>
+  );
+}
+
+function Approve({ page, steps: { approve }, waits, manager, readOnly, onSettle }: { page: ManagedReport; steps: ReportSteps; waits: readonly string[]; manager: string | null; readOnly: boolean; onSettle: (key: string) => void }) {
+  const { locale } = useLook();
+  const words = reportPaperWords(locale);
+  const w = words.go;
+  const refused = useReportRefusal();
+  const tell = useTell();
+  const land = useLanding();
+  if (readOnly) return null;
+  return (
+    <ApproveGo
+      waits={page.actions.approve ? null : manager ? interpolate(w.waits, { name: personName(locale, manager) }) : w.waitsAnyone}
+      settle={waits.length ? { words: pluralise(locale, w.settle, waits.length), to: { onPress: () => onSettle(waits[0]!) } } : null}
+      writing={page.drafting ? words.note.writing : null}
+      words={w}
+      approve={approve}
+      why={refused}
+      onApprove={() =>
+        approve.mutate(page.flagged.blocks.length + page.flagged.entries.length > 0, {
+          onSuccess: () => {
+            tell(words.told.approved);
+            land('link');
+          },
+        })
+      }
+    />
+  );
+}

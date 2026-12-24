@@ -211,7 +211,7 @@ export function ReportHome() {
         </View>
         {manages ? (
           health.data ? (
-            <RingsCard rings={health.data.rings} money={health.data.money} reasons={false} />
+            <RingsCard rings={health.data.rings} />
           ) : (
             <Skeleton height={140} />
           )

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Matter } from '@almodeer/domain';
 import type { Commitment } from '../../commitments/data';
-import { askedAbout, dateOf, mineLead, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, waitedFor, type Work } from './mine';
+import { askedAbout, dateOf, heldBy, mineLead, ownOpen, pathOfMine, sharesFrom, shownNext, startsAfter, waitedFor, type Work } from './mine';
 
 const said = JSON.parse(readFileSync(new URL('../../../../e2e/sheet/answers/p1-mine.json', import.meta.url), 'utf8')) as { 'commitments.list': Work; 'matters.list': { matters: Matter[] } };
 const work = said['commitments.list'];
@@ -78,6 +78,15 @@ describe('what stands behind their work', () => {
     expect(path.then.map((s) => s.name)).toEqual(['Client review of the design', 'Solution design accepted']);
     expect(path.waiting).toBe(15);
     expect(path.waits.filter((w) => w.on).length).toBe(2);
+  });
+
+  it('is counted the same with the plan and without it, and for several pieces only once the plan is here', () => {
+    const doc = work.commitments.find((c) => c.name === DOC)!;
+    expect([heldBy([doc], pathOfMine(work, [doc], from)), heldBy([doc], null)]).toEqual([19, 19]);
+    const [, other] = work.commitments.filter((c) => c.owners.some((o) => o.personId === work.myPersonId) && !c.kept);
+    expect(heldBy([doc, other!], null)).toBe(0);
+    // The second waits on the first, and late work isn't among what waits on it.
+    expect(heldBy([doc, other!], pathOfMine(work, [doc, other!], from))).toBe(18);
   });
 
   it('starts after it, once what else it waits for is in', () => {

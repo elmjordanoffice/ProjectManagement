@@ -113,6 +113,8 @@ export function FootBar({ children, acts, tight = false, place = 'foot' }: FootB
         minHeight: 64,
         flexDirection: 'row',
         flexWrap: phone ? 'wrap' : 'nowrap',
+        // One line of a bar that may wrap stands in its middle.
+        alignContent: 'center',
         alignItems: 'center',
         columnGap: tight ? 6 : 20,
         rowGap: 4,

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { USERS, expectAccessible, heading, projectButton, setLanguage, signInAs } from './helpers';
+import { DEMO, USERS, expectAccessible, heading, projectButton, setLanguage, signInAs, trpc } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
 
@@ -46,9 +46,9 @@ test.describe('signing out', () => {
     await expect.poll(() => keptCopy(other), { timeout: 15_000 }).toContain('Qamar patient portal');
 
     await signOut(page);
-    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     // Nobody touches the other tab.
-    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     await expect(other).toHaveURL(/\/sign-in$/);
     // The copy is written up to a second after an answer changes, so it is given longer than that to come back.
     await other.waitForTimeout(2500);
@@ -56,7 +56,7 @@ test.describe('signing out', () => {
     expect(await leftOver(other)).toEqual([]);
     // Back shows nothing of theirs either.
     await other.goBack();
-    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(other.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     await expect(other.getByText('Qamar patient portal')).toHaveCount(0);
   });
 
@@ -72,11 +72,11 @@ test.describe('signing out', () => {
     await expectAccessible(page);
 
     await context.setOffline(false);
-    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
     // The session is gone from the server too, not only from this device.
     await expect.poll(async () => (await page.request.get('/api/auth/get-session')).json()).toBeNull();
     await page.goto('/today');
-    await expect(page.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Every project needs a manager' })).toBeVisible();
   });
 });
 
@@ -587,10 +587,10 @@ test.describe('Enter and Space', () => {
       await expect(row).toBeVisible();
       await row.focus();
       await page.keyboard.press(key);
-      const sheet = page.getByRole('dialog', { name: 'New project' });
-      await expect(sheet).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(sheet).toHaveCount(0);
+      await expect(page).toHaveURL(/\/projects\/new$/);
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+      await page.goBack();
+      await expect(task).toBeVisible();
     }
     await page.goto('/plan/team');
     await page.getByRole('button', { name: 'Invite someone' }).focus();
@@ -1028,4 +1028,199 @@ test.describe('a page that is there before it is asked for', () => {
     await expect(page.getByRole('list', { name: 'Pages in Run' })).toBeVisible();
     await expect(shape).toHaveCount(0);
   });
+});
+
+test.describe('a part of the app that the browser doesn’t have', () => {
+  const TASK = /\/TaskPanel-[0-9a-f]+\.js/;
+  const COMMITMENTS = /\/commitments-[0-9a-f]+\.js/;
+  const LIST = '/run/tasks?view=list';
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
+  /** As a server that has a newer version answers. */
+  const gone = (route: Route) => route.fulfill({ status: 404, contentType: 'text/plain; charset=UTF-8', headers: { 'cache-control': 'no-store' }, body: 'Not found' });
+  /** How often the browser loads the app itself from here on. */
+  function loads(page: Page) {
+    const all: string[] = [];
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) all.push(new URL(request.url()).pathname);
+    });
+    return all;
+  }
+  const firstTask = (page: Page) => page.getByRole('main').getByRole('row').filter({ has: page.getByRole('checkbox') }).first().getByRole('button').first();
+  /** Counts the frames in which a sheet stands open with nothing in it. */
+  const watch = (page: Page) =>
+    page.evaluate(() => {
+      const w = window as unknown as { empty: number };
+      w.empty = 0;
+      const look = () => {
+        for (const box of document.querySelectorAll('[role="dialog"]')) {
+          const title = box.getAttribute('aria-label') ?? '';
+          if ((box as HTMLElement).innerText.replace(title, '').trim() === '' && !box.querySelector('[role="img"]')) w.empty += 1;
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+  const empty = (page: Page) => page.evaluate(() => (window as unknown as { empty: number }).empty);
+
+  test('because a new version has replaced it: the app loads again once, on the page that was pressed, with the comment that was being written', async ({ page }) => {
+    let replaced = true;
+    await page.route(COMMITMENTS, (route) => (replaced ? gone(route) : route.continue()));
+    await signInAs(page, USERS.layla.email, LIST);
+    await firstTask(page).click();
+    const panel = page.getByRole('dialog');
+    await panel.getByRole('combobox', { name: 'Write a comment' }).fill('Ask Dana about the forms');
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    const again = loads(page);
+    page.on('framenavigated', () => (replaced = again.length === 0));
+    await page.getByRole('navigation').getByRole('link', { name: 'Commitments', exact: true }).click();
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    expect(again).toEqual(['/run/commitments']);
+    await page.getByRole('navigation').getByRole('link', { name: 'Tasks', exact: true }).click();
+    // The person's own way of seeing them may be another one.
+    await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'List', exact: true }).click();
+    await firstTask(page).click();
+    await expect(page.getByRole('dialog').getByRole('combobox', { name: 'Write a comment' })).toHaveValue('Ask Dana about the forms');
+    expect(again).toHaveLength(1);
+    // Nothing of it is left in the tab's own store.
+    expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Ask Dana');
+  });
+
+  test('and still doesn’t after that: it says there is a new version, and leaves loading it again to the person', async ({ page }) => {
+    await page.route(COMMITMENTS, gone);
+    await signInAs(page, USERS.layla.email, LIST);
+    await expect(firstTask(page)).toBeVisible();
+    const again = loads(page);
+    await page.getByRole('navigation').getByRole('link', { name: 'Commitments', exact: true }).click();
+    const words = page.getByRole('main').getByRole('status').filter({ hasText: 'Almodeer has a new version' });
+    await expect(words).toBeVisible();
+    await page.waitForTimeout(3000);
+    expect(again).toEqual(['/run/commitments']);
+    await expectAccessible(page);
+    await page.unroute(COMMITMENTS);
+    await words.getByRole('button', { name: 'Load it again' }).click();
+    await expect(heading(page, 'Commitments')).toBeVisible();
+    expect(again).toHaveLength(2);
+  });
+
+  for (const lang of ['en', 'ar'] as const) {
+    const w = { en: { lost: 'This didn’t load', again: 'Try again' }, ar: { lost: 'تعذّر التحميل', again: 'إعادة المحاولة' } }[lang];
+    test(`because the line is down: a task’s sheet says so with a way to try again, and has the task in it once the line is back, ${lang}`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 664 });
+      await page.route(TASK, (route) => route.abort('internetdisconnected'));
+      await signInAs(page, USERS.layla.email, null);
+      await setLanguage(page.request, lang);
+      await page.goto(LIST);
+      const row = page.getByRole('main').getByRole('listitem').getByRole('button').first();
+      await expect(row).toBeVisible();
+      const again = loads(page);
+      await watch(page);
+      await row.click();
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.getByRole('alert')).toContainText(w.lost);
+      await expectAccessible(page);
+      await page.unroute(TASK);
+      await sheet.getByRole('button', { name: w.again }).click();
+      await expect(sheet.getByRole('combobox')).toBeVisible();
+      expect(await empty(page)).toBe(0);
+      expect(again).toEqual([]);
+    });
+  }
+
+  test('because the line is slow: a task’s sheet has the shape of a task, then says that it takes long, and opens by itself', async ({ page }) => {
+    let come = () => {};
+    const slow = new Promise<void>((resolve) => (come = resolve));
+    await page.route(TASK, async (route) => {
+      await slow;
+      await route.continue();
+    });
+    await signInAs(page, USERS.layla.email, LIST);
+    await expect(firstTask(page)).toBeVisible();
+    const again = loads(page);
+    await watch(page);
+    await firstTask(page).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet).toHaveAccessibleName('Opening the task');
+    await expect(sheet.getByLabel('Loading')).toBeVisible();
+    await expect(sheet.getByRole('status')).toContainText('This is taking longer than usual');
+    await expect(sheet.getByRole('button', { name: 'Try again' })).toBeVisible();
+    come();
+    await expect(sheet.getByRole('combobox', { name: 'Write a comment' })).toBeVisible();
+    expect(await empty(page)).toBe(0);
+    expect(again).toEqual([]);
+    // It can be put away while it is on its way as well, and stays away.
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+  });
+
+  test('at the address the app is opened with: the page says so in its place, and before anybody is signed in the app does', async ({ page }) => {
+    await page.route(COMMITMENTS, (route) => route.abort('internetdisconnected'));
+    await signInAs(page, USERS.layla.email, '/run/commitments');
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('This didn’t load');
+    await page.unroute(COMMITMENTS);
+    await page.getByRole('main').getByRole('button', { name: 'Try again' }).click();
+    await expect(heading(page, 'Commitments')).toBeVisible();
+
+    const guest = await page.context().browser()!.newContext();
+    const other = await guest.newPage();
+    const SIGN_IN = /\/sign-in-[0-9a-f]+\.js/;
+    await other.route(SIGN_IN, (route) => route.abort('internetdisconnected'));
+    await other.goto('/sign-in');
+    await expect(other.getByRole('alert')).toContainText('This didn’t load');
+    await other.unroute(SIGN_IN);
+    await other.getByRole('button', { name: 'Try again' }).click();
+    await expect(other.getByRole('heading', { name: 'Sign in to Almodeer' })).toBeVisible();
+    await guest.close();
+  });
+
+  test('isn’t brought to anybody who can’t open it, nor is what it would ask for', async ({ page }) => {
+    /** How each is told: by the name of its file or, where it shares one with a page, by what only its code asks for. */
+    const NAMED = { 'a task’s panel': '/TaskPanel-', 'the Schedule': '/schedule-', 'the budget': '/budget-', 'the list of risks': '/risks-' };
+    const ASKS = { 'the form of a risk': 'lessons.forRisk', 'the form of a decision': 'decisions.sponsors' };
+    const code = new Set<string>();
+    const asked: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (/^\/_expo\/.+\.js$/.test(pathname)) code.add(pathname);
+      if (pathname.includes('/trpc/')) asked.push(...decodeURIComponent(pathname).split('/').pop()!.split(','));
+    });
+    /** What somebody has been brought once their first page has been still, with nothing pressed. */
+    const brought = async (email: string) => {
+      await page.goto('about:blank');
+      code.clear();
+      asked.length = 0;
+      await signInAs(page, email, '/today');
+      await onToday(page);
+      // The last of what is fetched ahead.
+      await expect.poll(() => [...code].some((path) => path.includes('/About-')), { timeout: 20_000 }).toBe(true);
+      const paths = [...code];
+      const all = await Promise.all(paths.map(async (path) => (await page.request.get(path)).text()));
+      const among = (of: Record<string, string>, where: string[]) => Object.keys(of).filter((name) => where.some((one) => one.includes(of[name]!)));
+      return [...among(NAMED, paths), ...among(ASKS, all)];
+    };
+    expect(await brought(USERS.layla.email)).toEqual(expect.arrayContaining(['a task’s panel', 'the form of a risk', 'the form of a decision']));
+    expect(await brought(USERS.salma.email)).toEqual([]);
+    expect(asked).toContain('matters.list');
+    // The frame asks for the project's plans whoever reads it, and is told that they aren't for them. Nothing else of the plan is asked for.
+    const ofThePlan = new Set(asked.filter((name) => /^(plan|tasks|money|budget|risks|registers|stakeholders|commitments\.list)/.test(name)));
+    for (const name of ofThePlan) expect(await trpc(page.request, name, { projectId: DEMO.project }, 'query'), name).toMatchObject({ visible: false });
+  });
+});
+
+test.describe('what is filled in wrongly', () => {
+  test.afterEach(({ page }) => setLanguage(page.request, 'en'));
+  for (const [lang, w] of [
+    ['en', { invite: 'Invite someone', create: 'Create invitation', wrong: 'Enter an email address, like name@company.com.' }],
+    ['ar', { invite: 'دعوة شخص', create: 'إنشاء الدعوة', wrong: 'أدخل بريدًا إلكترونيًا مثل name@company.com.' }],
+  ] as const)
+    test(`is told in the app’s own words, ${lang}`, async ({ page }) => {
+      await signInAs(page, USERS.layla.email, null);
+      await setLanguage(page.request, lang);
+      await page.goto('/plan/team');
+      await page.getByRole('button', { name: w.invite }).click();
+      const sheet = page.getByRole('dialog');
+      await sheet.getByRole('textbox').first().fill('layla at qamar');
+      await sheet.getByRole('button', { name: w.create }).click();
+      await expect(sheet.getByText(w.wrong)).toBeVisible();
+    });
 });

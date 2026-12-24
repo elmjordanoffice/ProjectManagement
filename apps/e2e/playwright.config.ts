@@ -35,7 +35,7 @@ export default defineConfig({
   },
   projects: [
     // The plan's journeys of work in sprints run in the third `sprints` project (below), on a database of their own.
-    { name: 'journeys', testMatch: /(journeys|reading|plan|startup|commitments|session)\.spec\.ts/, testIgnore: /agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'journeys', testMatch: /(journeys|reading|plan|stage-said|startup|commitments|session)\.spec\.ts/, testIgnore: /agile-plan\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // The contract's journeys build on the reading and the approved plans that the journeys above walk
     // through from the demo as seeded. Files in a project run in name order, which would put living
     // before plan, reading and startup, so it is a second project of the same name: projects run in
@@ -131,6 +131,9 @@ export default defineConfig({
     // What the pages of the truth-first work say (docs/architecture.md section 3.19), on a database the file makes afresh:
     // `playwright test --project=truth-b`.
     { name: 'truth-b', testMatch: /\/truth-b\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
+    // The team's conversation (docs/conversation.md section 14.3) on QPP, on a database the file makes afresh, with the channel's ten
+    // messages: `playwright test --project=conversation`.
+    { name: 'conversation', testMatch: /\/conversation\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     // How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded: `playwright test --project=feel`.
     { name: 'feel', testMatch: /\/feel\.spec\.ts$/, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },

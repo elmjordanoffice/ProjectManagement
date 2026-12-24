@@ -1,9 +1,9 @@
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { confirmFacts, DEMO, ensureReading, heading, preparePlanSet, presetLook, signInAs, trpc, USERS } from './helpers';
+import { confirmFacts, DEMO, ensureReading, expectPage, heading, preparePlanSet, presetLook, signInAs, trpc, USERS } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
-import { approveOnPage, createReport, markSentOnPage, reportsSetUp, worded } from './report-delivery';
+import { approveOnPage, createReport, fromMore, markSentOnPage, reportsSetUp, worded } from './report-delivery';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 /**
@@ -60,14 +60,15 @@ test.beforeAll(async ({ browser }) => {
 
 test('the review: a rejection waits for a reason someone chooses, and a finished review names what is still open', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/documents/review');
-  await expect(heading(page, 'Review')).toBeVisible();
-  await page.getByRole('button', { name: 'Reject' }).click();
-  const sheet = page.getByRole('dialog');
+  await expectPage(page, 'Facts');
+  await page.getByRole('button', { name: /^More for this fact/ }).first().click();
+  await page.getByRole('menuitem', { name: 'It isn’t in the contract' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Leave this fact out?' });
   await expect(sheet.getByRole('radio')).toHaveCount(4);
   await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(0);
-  await expect(sheet.getByRole('button', { name: 'Reject' })).toBeDisabled();
+  await expect(sheet.getByRole('button', { name: 'Leave it out' })).toBeDisabled();
   await sheet.getByRole('radio', { name: 'It’s read wrongly' }).click();
-  await sheet.getByRole('button', { name: 'Reject' }).click();
+  await sheet.getByRole('button', { name: 'Leave it out' }).click();
   await expect(sheet).toBeHidden();
   type Item = { reviewStatus: string; rejectionReason: string | null };
   const rejected = (await trpc<Item[]>(page.request, 'reading.items', { projectId: DEMO.project }, 'query')).filter((i) => i.reviewStatus === 'rejected');
@@ -75,46 +76,63 @@ test('the review: a rejection waits for a reason someone chooses, and a finished
 
   await confirmFacts(page.request);
   await page.reload();
-  await expect(page.getByText(/4 issues and 3 questions are still open; settle them before planning\./)).toBeVisible();
+  await expect(heading(page, 'Every fact is checked')).toBeVisible();
+  await expect(page.getByText(/The contract still leaves 4 points to settle\.$/)).toBeVisible();
   await expect(page.getByText(/ready for planning/)).toHaveCount(0);
+  // They are settled where they stand, and Contract counts the same ones.
+  await page.getByRole('link', { name: 'Settle 4 points' }).click();
+  await expect(heading(page, '4 points to settle in the contract')).toBeVisible();
   await page.context().close();
 });
 
-test('the plans: the scope’s card names what it lacks and is not full, the kickoff drafts know the work has started, and test text is never Deputy’s', async ({ browser }) => {
+test('the kick-off: its page says that the meeting was held, while its papers wait for the charter', async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await open(browser, 'layla', '/plan/plans');
   await preparePlanSet(page.request);
   await page.reload();
-  const tile = page.getByRole('link').filter({ hasText: '5 deliverables have no acceptance criteria' });
-  await expect(tile).toHaveCount(1);
-  const bar = tile.getByTestId('plan-written');
-  const [track, written] = await Promise.all([bar.boundingBox(), bar.locator('> *').boundingBox()]);
-  expect(written!.width).toBeLessThan(track!.width - 1);
-  await page.goto('/plan/plans/charter');
-  await expect(heading(page, 'Charter')).toBeVisible();
-  await expect(page.getByText('Written by hand for the demo').first()).toBeVisible();
-  await expect(page.getByText(/Suggested by Deputy/)).toHaveCount(0);
-
+  await expect(page.getByRole('region', { name: 'For the kick-off' })).toContainText('The kick-off was held on 21 January.');
   await page.goto('/plan/plans/kickoff');
-  await expect(page.getByText('The kick-off was held on 21 January 2027. These drafts are for it.')).toBeVisible();
+  await expect(page.getByText('Deputy writes the slides and the first email from the approved charter. Nobody has approved it yet.')).toBeVisible();
+  await expect(page.getByText('The kick-off was held on 21 January.')).toBeVisible();
   await expect(page.getByText(/Approve the charter first/)).toHaveCount(0);
   await page.context().close();
 });
 
-test('the plans as a team member reads them: the header and the sentence count the same plans, and the charter has one name', async ({ browser }) => {
+test('the plans: what the scope statement lacks is named before anyone approves it, and test text is never Deputy’s', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const page = await open(browser, 'layla', '/plan/plans');
+  await preparePlanSet(page.request);
+  await page.reload();
+  // The charter comes first; once it is approved it is the scope statement's turn, and what that lacks is said before anyone approves it.
+  await preparePlanSet(page.request, { approve: ['charter'] });
+  await page.reload();
+  await expect(heading(page, '6 plans are not approved yet')).toBeVisible();
+  await expect(page.getByText(/^5 deliverables have no acceptance criteria\./)).toBeVisible();
+  await page.getByRole('list', { name: 'The plans' }).getByRole('link', { name: /^Scope statement/ }).click();
+  await expect(page.getByText('5 deliverables have no acceptance criteria.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('article').getByText('Not written yet', { exact: true })).toHaveCount(5);
+  await page.getByRole('button', { name: 'Approve without it' }).click();
+  await expect(page.getByRole('dialog', { name: 'Approve version 1' })).toContainText('5 deliverables have no acceptance criteria.');
+  await page.goto('/plan/plans/charter');
+  await expect(heading(page, 'Charter')).toBeVisible();
+  await expect(page.getByText(/written by hand for the demo/)).toBeVisible();
+  await expect(page.getByText(/Suggested by Deputy/)).toHaveCount(0);
+  await page.context().close();
+});
+
+test('the plans as a team member reads them: the sentence counts the plans that are there, and the charter has one name', async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await open(browser, 'layla', '/plan/plans');
   await preparePlanSet(page.request, { approve: ['charter'] });
   await page.context().close();
   const yousef = await open(browser, 'yousef', '/plan/plans');
-  const sentence = yousef.getByTestId('plans-sentence');
-  await expect(sentence).toBeVisible();
-  // The charter is named apart in the subtitle, so its count is of the plans after it.
-  const of = Number(/of (\d+)/.exec((await sentence.textContent())!)![1]);
-  await expect(yousef.getByText(new RegExp(`^The charter and (the )?${of - 1} plans? `))).toBeVisible();
+  await expect(heading(yousef, 'One plan you can read')).toBeVisible();
+  const plans = yousef.getByRole('list', { name: 'The plans' }).getByRole('listitem');
+  await expect(plans).toHaveCount(1);
+  await expect(plans).toContainText('Charter');
   await yousef.context().close();
   // The approved charter has the same name among the documents as on its own page.
-  const layla = await open(browser, 'layla', '/plan/documents?view=files');
+  const layla = await open(browser, 'layla', '/plan/documents');
   await expect(layla.locator('#main').getByText('Charter', { exact: true }).first()).toBeVisible();
   await expect(layla.getByText('Project charter')).toHaveCount(0);
   await layla.context().close();
@@ -132,15 +150,15 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const approvedWith = await charts.count();
   await approveOnPage(page, steering.id);
   await expect(charts).toHaveCount(approvedWith);
-  await page.getByRole('button', { name: 'Live link', exact: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Live link' });
-  await sheet.getByRole('button', { name: 'Make the link' }).click();
-  const token = (await sheet.getByTestId('live-link-url').innerText()).split('/r/')[1]!;
+  await fromMore(page, 'Its links');
+  const links = page.getByRole('dialog', { name: 'Links to this report' });
+  await links.getByRole('button', { name: 'Make a link and copy it' }).click();
+  const token = (await links.getByTestId('live-link-url').innerText()).split('/r/')[1]!;
   const anon = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const reader = await anon.newPage();
   await presetLook(reader, 'en', 'light');
   await reader.goto(`/r/${token}`);
-  await expect(reader.getByText(/This is the approved version, and it does not change\.$/)).toBeVisible();
+  await expect(reader.getByText(/^Approved by Layla Haddad, /)).toBeVisible();
   await expect(reader.getByTestId('report-chart')).toHaveCount(approvedWith);
   await anon.close();
 
@@ -150,41 +168,40 @@ test('a report: the approval page draws the charts its readers get, and a reader
   const draft = await trpc<{ title: string; version: number }>(page.request, 'reports.get', { projectId: DEMO.project, id: monthly.id, locale: 'en' }, 'query');
   await trpc(page.request, 'reports.editWords', { id: monthly.id, version: draft.version, language: 'en', summary: null, points: [] }, 'mutation');
   await page.goto(`/report/reports/${monthly.id}`);
-  await expect(page.getByText(/^No summary yet/)).toBeVisible();
+  await expect(page.getByText('The report has no opening words yet.')).toBeVisible();
   await approveOnPage(page, monthly.id);
-  await markSentOnPage(page, draft.title, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
+  await markSentOnPage(page, [{ name: USERS.omar.name, party: 'Sarab Systems' }], ['The sponsor']);
   await page.context().close();
   const omar = await open(browser, 'omar', `/report/reports/${monthly.id}`);
   await expect(heading(omar, draft.title)).toBeVisible();
-  await expect(omar.getByText(/No summary yet/)).toHaveCount(0);
+  await expect(omar.getByText(/no opening words/)).toHaveCount(0);
   await omar.context().close();
 });
 
 test('the closure pack on a phone: its signature boxes stand apart, in the app and on the link page', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await open(browser, 'hana', '/report/stages', { project: QLR });
-  await page.getByTestId('closure-card').getByRole('button', { name: 'Prepare the closure pack' }).click();
-  await expect(page.getByTestId('pack-sentence')).toHaveText(/ready for approval\.$/);
+  await page.getByRole('button', { name: /^Prepare the closure pack/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Closure pack' })).toBeVisible();
   const pack = page.url().split('/closure/')[1]!.split('?')[0]!;
   const phone = await open(browser, 'hana', `/report/stages/closure/${pack}`, { project: QLR, phone: true });
-  await phone.getByRole('radio', { name: 'The document' }).click();
   await expectApart(phone.getByTestId('pack-signature'), 2);
   await phone.context().close();
 
-  // Deputy's covering letter goes into the draft first: an approval of the draft as it stood before it is refused.
-  await expect(page.getByText(/^Kept \d+, dropped \d+$/)).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Approve' }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
-  await expect(page.getByTestId('pack-sentence')).toHaveText(/^Approved on 10 March 2027/);
-  await page.getByRole('button', { name: 'Make a link' }).click();
-  const link = page.getByRole('dialog');
-  await link.getByRole('button', { name: 'Make the link' }).click();
-  const url = (await link.getByTestId('pack-link-url').textContent())!;
+  // Deputy's covering letter goes into the draft first: it can't be approved while that is being written.
+  await expect(page.getByText(/^(One line|\d+ lines) that no record bears out/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Send without it' }).click();
+  await page.getByRole('button', { name: 'Approve the pack' }).click();
+  await expect(page.getByRole('heading', { name: 'Give it to Qamar Health Cluster' })).toBeVisible();
+  await fromMore(page, 'Its links');
+  const links = page.getByRole('dialog', { name: 'Links to this pack' });
+  await links.getByRole('button', { name: 'Make a link and copy it' }).click();
+  const url = (await links.getByTestId('live-link-url').innerText()).trim();
   const anon = await browser.newContext({ viewport: PHONE, hasTouch: true, reducedMotion: 'reduce' });
   const reader = await anon.newPage();
   await presetLook(reader, 'en', 'light');
   await reader.goto(new URL(url).pathname);
-  await expect(reader.getByText(/This is the approved version, and it does not change\.$/)).toBeVisible();
+  await expect(reader.getByText('Approved by Hana Aziz, 10 March 2027')).toBeVisible();
   await expectApart(reader.getByTestId('pack-signature'), 2);
   await anon.close();
   await page.context().close();
@@ -202,40 +219,50 @@ test('planning Sprint 5 on a phone: the two lists stand one over the other, and 
 
 test('a page or a save that failed says why, where the person is looking', async ({ browser }) => {
   const page = await open(browser, 'layla', '/plan/decisions/01a2309e-0000-7000-8000-00000000dead');
-  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(page.getByRole('main').getByText('This isn’t here, or it isn’t shared with you.')).toBeVisible();
   await expect(page.getByText(/did not save/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 
-  // The server refuses the entry: the message shows inside the sheet, over its buttons.
+  // The server refuses the entry: the message shows inside the panel, over its button, and what was written stays.
   await page.goto('/plan/risks');
-  await page.getByRole('button', { name: 'Add a risk', exact: true }).click();
-  const form = page.getByRole('dialog', { name: 'Add a risk' });
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(form.getByText('Write a title.')).toBeVisible();
-  await form.getByRole('textbox', { name: 'Title' }).fill('The rollout has no owner.');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const form = page.getByRole('dialog', { name: 'A new risk' });
+  const add = form.getByRole('button', { name: 'Add the risk', exact: true });
+  await add.click();
+  await expect(form.getByText('Say it in a few words first')).toBeVisible();
+  const title = form.getByRole('textbox', { name: 'What could go wrong?' });
+  await title.fill('The rollout has no owner.');
   await page.route('**/trpc/registers.create*', (route) =>
     route.fulfill({ status: 500, json: { error: { json: { message: 'The database did not answer', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: 'registers.create' } } } } }),
   );
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await add.click();
   await expect(form.getByRole('alert')).toBeVisible();
+  await expect(title).toHaveValue('The rollout has no owner.');
   await page.unroute('**/trpc/registers.create*');
   // Offline, a save fails at once and says that nothing was saved.
   await page.context().setOffline(true);
-  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await add.click();
   await expect(form.getByText('You’re offline. Nothing was saved.').first()).toBeVisible();
   await page.context().setOffline(false);
   await page.context().close();
 
-  // An address that is no page answers in the reader's language, with one way on.
+  // An address that is no page answers in the reader's language, inside the app, with a search and a way on.
   const arabic = await open(browser, 'layla', '/no/such/page', { locale: 'ar' });
-  await expect(heading(arabic, 'لا توجد صفحة على هذا العنوان')).toBeVisible();
-  await expect(arabic.getByRole('link', { name: 'الانتقال إلى اليوم' })).toBeVisible();
+  await expect(heading(arabic, 'هذه الصفحة غير موجودة')).toBeVisible();
+  await expect(arabic.getByRole('main').getByRole('link', { name: 'العودة إلى «اليوم»' })).toBeVisible();
+  // After a page of theirs, it offers that one.
+  await arabic.goto('/plan/schedule');
+  await expect(arabic).toHaveTitle(/^الجدول الزمني/);
+  await arabic.goto('/plan/shedule');
+  await expect(arabic.getByRole('list', { name: 'آخر ما فُتح' }).getByRole('link')).toHaveText(['الجدول الزمني']);
+  await arabic.getByRole('main').getByRole('button', { name: 'البحث عنها' }).click();
+  await expect(arabic.getByRole('dialog').getByRole('combobox')).toBeFocused();
   await arabic.context().close();
 });
 
 test('search says nothing was found only once it has looked, looks across all projects from Knowledge, and a refusal is not Deputy’s answer', async ({ browser }) => {
   const page = await open(browser, 'hana', '/knowledge', { project: QLR });
-  await expect(heading(page, 'Knowledge')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^3 lessons/ })).toBeVisible();
   let answer: () => void = () => undefined;
   const held = new Promise<void>((resolve) => (answer = resolve));
   await page.route('**/trpc/**search.everywhere**', async (route) => {
@@ -264,14 +291,17 @@ test('search says nothing was found only once it has looked, looks across all pr
 
 test('the organisation’s pages: a withdrawn invitation, a leader with no role, and archived projects kept until an owner deletes them', async ({ browser }) => {
   const maha = await open(browser, 'maha', '/organisation/members');
-  await expect(maha.getByRole('row').filter({ hasText: USERS.faris.name }).getByText('No role on a project; sees them all.')).toBeVisible();
+  await expect(maha.getByRole('listitem').filter({ hasText: USERS.faris.name }).getByText('Sees every project')).toBeVisible();
   const made = await trpc<{ id: string }>(maha.request, 'invitations.create', { email: USERS.lina.email, orgRole: 'member', projectId: DEMO.project, projectRole: 'team' }, 'mutation');
   await trpc(maha.request, 'invitations.revoke', { id: made.id }, 'mutation');
   const lina = await open(browser, 'lina', `/invite/${made.id}`);
-  await expect(heading(lina, 'This invitation can’t be opened')).toBeVisible();
-  await expect(lina.getByText('You’ve been invited')).toHaveCount(0);
+  await expect(heading(lina, /^This invitation\s+can’t be opened$/)).toBeVisible();
+  await expect(lina.getByText(/^You’re invited/)).toHaveCount(0);
   await expect(lina).not.toHaveTitle(/invited/);
-  await lina.getByRole('button', { name: 'Go to Almodeer' }).click();
+  // They are told which account they are in, since the link may be for another.
+  await expect(lina.getByText('You are signed in as')).toBeVisible();
+  await expect(lina.getByText(USERS.lina.email)).toBeVisible();
+  await lina.getByRole('link', { name: 'Go to Almodeer' }).click();
   await expect(lina).not.toHaveURL(/invite/);
   await lina.context().close();
 
@@ -281,7 +311,7 @@ test('the organisation’s pages: a withdrawn invitation, a leader with no role,
   await expect(maha.getByText(/this period/)).toHaveCount(0);
   await trpc(maha.request, 'retention.setYears', { years: 5 }, 'mutation');
   await maha.reload();
-  await expect(maha.getByText('Archived projects are kept for 5 years; owners and admins are told when one passes it.')).toBeVisible();
+  await expect(maha.getByText('Archived projects are kept for 5 years; owners and administrators are told when one passes it.')).toBeVisible();
   await trpc(maha.request, 'retention.setYears', { years: null }, 'mutation');
   await maha.context().close();
 });
@@ -301,7 +331,7 @@ test('the Library in Arabic: a term has one name in the list, on its page and in
   // The hosting guide's check fell due on 1 March, nine days before.
   const english = await open(browser, 'hana', '/knowledge?view=library', { project: QLR });
   await english.getByText('Getting a hosting environment approved at Qamar Health Cluster').click();
-  await expect(english.getByText('Due for a check since 1 March 2027')).toBeVisible();
-  await expect(english.getByText(/^Review on/)).toHaveCount(0);
+  await expect(english.getByRole('dialog').getByText('Due for a check since 1 March')).toBeVisible();
+  await expect(english.getByText(/^The next check is on/)).toHaveCount(0);
   await english.context().close();
 });
