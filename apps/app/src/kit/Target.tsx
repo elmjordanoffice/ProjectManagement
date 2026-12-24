@@ -8,6 +8,7 @@ import type { Press } from './hand';
 import { useLook } from './look';
 import { cameFrom } from './parts/wayBack';
 import { pressed } from './pressed';
+import { useNow } from './useNow';
 import { both, useNear, ways } from './ways';
 import { whenOf, whereOf } from './where';
 
@@ -65,7 +66,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     const on = s as PressableStateCallbackType & { hovered?: boolean; focused?: boolean };
     return { pressed: s.pressed && !off, hovered: ((on.hovered ?? false) || lit) && !off, focused: (on.focused ?? false) && keyboard };
   };
-  const press = (e: GestureResponderEvent) => {
+  const press = useNow((e: GestureResponderEvent) => {
     if (pressed.twice(own, whenOf(e), 'aria-haspopup' in rest)) return e.preventDefault();
     pressed.note(own, node.current, whereOf(e));
     if (to.href === undefined) {
@@ -81,7 +82,7 @@ export function Target({ to, off = false, lacks, ring = 'around', gives = false,
     // A place on this page is one the press has gone to already.
     const { href } = to;
     if (!href.startsWith('#')) ways.go(href, (ready) => router.navigate(href as Href, { inTransition: ready }));
-  };
+  });
   return (
     <Pressable
       ref={node}
