@@ -1109,6 +1109,16 @@ test('the project manager reads the plan with unfinished work from today, moves 
   await expect(foot).toContainText('22 August in the Schedule until the work is moved. 5 contract dates would be missed.');
   await expect(line(page, 'Solution design accepted')).toHaveAccessibleName(/^Solution design accepted\. Milestone\. 4 Apr\. Due 7 Mar\. /);
   await expect(line(page, SDD)).toHaveAccessibleName(/ to 17 Mar\. /);
+  // All of it by name: each task with how it goes on and its new finish, where the plan then ends, and the contract dates missed, those already missed said to be.
+  await foot.getByRole('button', { name: 'See the tasks', exact: true }).click();
+  const list = page.getByRole('dialog', { name: /^\d+ tasks that would move$/ });
+  await expect(list).toContainText('Plan ends 26 Sep 2027, now ');
+  const named = (name: string) => list.getByRole('listitem').filter({ hasText: name });
+  await expect(named(SDD).first()).toContainText('What is left starts 10 Mar 2027');
+  await expect(named('Solution design accepted').first()).toContainText('Moves with what it waits for');
+  await expect(named('Solution design accepted').last()).toContainText(/Due 7 Mar 2027 · planned \d+ \w+ 2027 · Already missed/);
+  await list.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(list).toHaveCount(0);
   // Nothing changes until the move is made.
   expect(await plannedFor()).toBe('2027-08-22');
 
