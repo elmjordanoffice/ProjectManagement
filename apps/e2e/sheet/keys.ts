@@ -1104,7 +1104,12 @@ async function main() {
   try {
     for (const check of checks.filter(({ name }) => asked.every((word) => name.includes(word))).filter((_, at) => mine(at))) {
       for (const lang of ['en', 'ar'] as const) {
-        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false });
+        const page = await openStory(browser, sheet, { story: check.story, lang, look: 'light', text: 100, width: check.width, height: check.height ?? HEIGHT, still: true, sharp: false }).catch((error: Error) => error);
+        if (page instanceof Error) {
+          // What is wrong in one story is said, and the others are still asked.
+          done([`${check.name} (${lang}): ${page.message.split('\n')[0]!}`]);
+          continue;
+        }
         page.setDefaultTimeout(5000);
         const wrong = await check.run(page, lang).catch((error: Error) => error.message.split('\n')[0]!);
         done(wrong ? [`${check.name} (${lang}): ${wrong}`] : []);
