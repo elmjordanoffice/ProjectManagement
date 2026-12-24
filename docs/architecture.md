@@ -1237,6 +1237,14 @@ Tests: `pages.test.ts`, `fetched.test.ts` and `places.test.ts` in `apps/app/src/
 
 `pnpm smooth` in `apps/e2e` steps all of this a sixtieth of a second at a time in the sheet's stories, in both languages: no edge goes further than 24 points between two frames on a computer and 64 on a phone, nothing that leaves takes a press or can be reached, the keyboard is back as it starts to leave, what stands under a fold goes from exactly where it stood to exactly where it stays, and nothing is left behind. Tests: `smooth.test.ts` in `apps/app/src/kit/frame`, `pressed.test.ts` and `vibrate.test.ts` (which lists every place that calls it) in `apps/app/src/kit`, `felt.test.ts` in `apps/app/src/lib`.
 
+### 7.7 The app's own files
+
+- **What never changes is kept** (`apps/server/src/web.ts`). The build writes the sum of its content into the name of each part of the app, each picture and each font. A browser keeps those for a year without asking again. Everything else, `index.html` first, is asked for each time, so a new version is there at the next visit.
+- **They are sent small.** `pnpm build:web` ends by writing a brotli and a gzip copy beside each file (`apps/app/scripts/smaller.mts`), and the server sends the one the browser can read. Only the app's own files: an answer, an export or a signed link is sent as it always was.
+- **A file that isn't there is said to be missing.** A tab that was open before a new version asks for parts that are gone. Under `/_expo/` and `/assets/` that is a 404 that nothing keeps, and never the app's page, which a browser would try to run.
+
+Tests: `apps/server/src/web.test.ts`.
+
 ## 8. Files, exports and email
 
 - Files are stored encrypted at rest. Every download is a signed link valid for five minutes, issued after a permission check.
