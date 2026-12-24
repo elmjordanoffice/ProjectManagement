@@ -1,0 +1,337 @@
+/**
+ * A fold on its way open or shut, in a browser. What it holds has its whole place from the first moment to the last, and
+ * what stands under it is moved back over that place and let go: so nothing is laid out again on the way, and it can be turned
+ * round at any moment.
+ */
+import { movement } from '@almodeer/tokens';
+import { folds, framesOf, lasts, LEAVING, springAt, unfolded, type Going } from '../frame/smooth';
+
+/** What moves with a fold, and how far off its place it stands while that is shut. */
+interface Moved {
+  node: Element;
+  by: number;
+}
+interface Around {
+  moved: Moved[];
+  /** What scrolls it, and how far it was. */
+  scroller: HTMLElement | null;
+  scrolled: number;
+  /** The tiles and cards that hold it, whose own foot goes with it. */
+  grounds: (Moved & { round: string })[];
+  /** The layers of the glass that holds it. */
+  panes: Moved[];
+}
+/** A part of what it holds: how much of it stands under this one, and what isn't there yet is seen up to no further than that. */
+interface Held {
+  node: Element;
+  under: number;
+}
+/** How a part that is there in two sizes stood when it was small. */
+interface Small {
+  node: HTMLElement;
+  all: Near;
+  /** So many of what is beside it are in the page's flow. The rest stays in sight. */
+  flows: number;
+  height: number;
+  shut: Places;
+}
+interface Run {
+  from: Going;
+  to: 0 | 1;
+  soon: number;
+  clock: Animation;
+}
+
+/** Room for a ring or a shadow round what is seen. */
+const ROUND = 24;
+
+const scrolls = (node: Element) => /auto|scroll/.test(getComputedStyle(node).overflowY);
+const top = (node: Element) => node.getBoundingClientRect().top;
+const foot = (node: Element) => node.getBoundingClientRect().bottom;
+
+/** The page round a part of it. */
+interface Near {
+  /** Everything beside it in the flow, and beside what holds it. */
+  beside: Element[];
+  holds: Element[];
+  scroller: HTMLElement | null;
+  /** All that is scrolled with it. */
+  whole: Element;
+  /** What stands right under it, whose foot is what stays with what it says, should its head come closer. */
+  under: Set<Element>;
+}
+
+function near(node: Element): Near {
+  const [beside, holds]: Element[][] = [[], []];
+  let part = node;
+  let [scroller, whole]: [HTMLElement | null, Element | null] = [null, null];
+  for (let parent = part.parentElement; parent && parent !== document.body; parent = part.parentElement) {
+    for (const other of parent.children) if (other !== part) beside!.push(other);
+    if (!scroller && scrolls(parent)) {
+      [scroller, whole] = [parent, part];
+      // A box that all of its list has room in grows with the list. One that scrolls keeps its size.
+      if (parent.scrollHeight > parent.clientHeight + 1) break;
+    }
+    holds!.push(parent);
+    part = parent;
+  }
+  const own = [...(node.parentElement?.children ?? [])];
+  return { beside: beside!, holds: holds!, scroller, whole: whole ?? part, under: new Set(own.slice(own.indexOf(node) + 1)) };
+}
+
+/** What stays in sight while the page is scrolled, and so doesn't go with the rest of it. */
+function sticks({ beside, whole }: Near): Element[] {
+  const known = new Set(beside);
+  return [...whole.querySelectorAll('*')].filter((node) => getComputedStyle(node).position === 'sticky' && !known.has(node));
+}
+
+const painted = (node: Element) => {
+  const { backgroundColor, boxShadow, borderEndEndRadius } = getComputedStyle(node);
+  return parseFloat(borderEndEndRadius) > 0 && (boxShadow !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(backgroundColor)) ? borderEndEndRadius : null;
+};
+
+/** A pane's layers are laid over it, and hold nothing that would have to be laid out again with them. */
+const layersOf = (node: Element) => (node.querySelector(':scope > [data-glass]') ? [...node.children].filter((layer) => layer.getAttribute('aria-hidden') === 'true') : []);
+
+/** Seen where it stands or where it comes from. */
+const seen = (node: Element, by: number) => {
+  const box = node.getBoundingClientRect();
+  return Math.min(box.top, box.top + by) < window.innerHeight && Math.max(box.bottom, box.bottom + by) > 0;
+};
+
+interface Places {
+  stands: number[];
+  feet: number[];
+  scrolled: number;
+}
+
+function read({ beside, holds, scroller, under }: Near): Places {
+  return { stands: beside.map((one) => (under.has(one) ? foot(one) : top(one))), feet: holds.map(foot), scrolled: scroller?.scrollTop ?? 0 };
+}
+
+function between(all: Near, shut: Places, open: Places): Around {
+  // The page is scrolled by this much between the two, and all of it goes with that.
+  const less = open.scrolled - shut.scrolled;
+  const off = (was: number, now: number) => was - now - less;
+  const moved: Moved[] = [];
+  for (const [i, node] of all.beside.entries()) {
+    const by = off(shut.stands[i]!, open.stands[i]!) - (moved.find((one) => one.node.contains(node))?.by ?? 0);
+    if (Math.abs(by) > 0.5 && seen(node, by + less)) moved.push({ node, by });
+  }
+  const [grounds, panes]: [Around['grounds'], Moved[]] = [[], []];
+  for (const [i, node] of all.holds.entries()) {
+    const by = off(shut.feet[i]!, open.feet[i]!);
+    if (by > -0.5) continue;
+    const round = painted(node);
+    if (round) grounds.push({ node, by, round });
+    for (const layer of layersOf(node)) panes.push({ node: layer, by });
+  }
+  if (Math.abs(less) > 0.5) moved.push({ node: all.whole, by: less });
+  return { moved, grounds, panes, scroller: all.scroller, scrolled: open.scrolled };
+}
+
+/**
+ * What a part of the page moves while it is there and while it isn't, measured by leaving it out for a moment.
+ * With `bring` the page is scrolled to where it is seen best, as a part of the same movement.
+ */
+function around(node: HTMLElement, bring = false): Around {
+  const all = near(node);
+  const { scroller } = all;
+  const scrolled = scroller?.scrollTop ?? 0;
+  const { display } = node.style;
+  node.style.display = 'none';
+  if (bring || (scroller && scroller.scrollTop !== scrolled)) all.beside.push(...sticks(all));
+  const shut = read(all);
+  node.style.display = display;
+  if (scroller) scroller.scrollTop = scrolled;
+  if (bring) comes(node, scroller);
+  return between(all, shut, read(all));
+}
+
+/** As much of it as there is room for, with its name still over it. */
+function comes(node: HTMLElement, scroller: HTMLElement | null): void {
+  const whole = node.parentElement!;
+  whole.scrollIntoView({ block: whole.offsetHeight > (scroller?.clientHeight ?? window.innerHeight) * 0.8 ? 'start' : 'nearest', behavior: 'instant' });
+}
+
+/** How far the head of what holds a part is under the page's bar: less than nothing, where some of it is out of sight. */
+const over = (node: Element, scroller: Element) => top(node.parentElement ?? node) - top(scroller) - (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0);
+
+export class Unfolding {
+  private run: Run | null = null;
+  private playing: Animation[] = [];
+  private about: Around = { moved: [], grounds: [], panes: [], scroller: null, scrolled: 0 };
+  private held: Held[] = [];
+  private tall = 0;
+  private sizes: ResizeObserver | null = null;
+  /** What is in it comes and goes. Otherwise it is there all along, and more or less of it is seen. */
+  private fades = true;
+  private small: Small | null = null;
+  /** What the page has let go of and is still seen on its way shut. */
+  private left: HTMLElement | null = null;
+
+  /** It is there now, in the page's flow. */
+  opens(node: HTMLElement, still: boolean, bring: boolean): void {
+    const going = this.going();
+    this.clear();
+    this.about = around(node, bring);
+    this.holds([node]);
+    this.goes(1, going ?? { way: 0, speed: 0 }, still);
+    // What it holds may come to more once it is laid out: the rest of the way is to where it ends then.
+    this.sizes = new ResizeObserver(() => {
+      const now = this.going();
+      if (!now || Math.abs(node.offsetHeight - this.tall) < 1) return;
+      this.stop();
+      this.holds([node]);
+      this.about = around(node);
+      this.goes(1, now, still);
+    });
+    this.sizes.observe(node);
+  }
+
+  /** The page is about to let go of it. */
+  shuts(node: HTMLElement, still: boolean): void {
+    const { parentElement: parent, nextSibling: next, previousSibling: before } = node;
+    const going = this.going() ?? { way: 1, speed: 0 };
+    if (!this.run) this.about = around(node);
+    queueMicrotask(() => {
+      // It went with the page or the panel it stood in, or it is still there.
+      if (node.parentNode || !parent?.isConnected) return this.clear();
+      if (next?.parentNode === parent) parent.insertBefore(node, next);
+      else if (before?.parentNode === parent) parent.insertBefore(node, before.nextSibling);
+      else parent.append(node);
+      node.setAttribute(LEAVING, '');
+      node.setAttribute('aria-hidden', 'true');
+      node.inert = true;
+      for (const one of [node, ...node.querySelectorAll('[id], [data-testid]')]) {
+        if (!(one instanceof HTMLElement)) continue;
+        one.removeAttribute('id');
+        one.removeAttribute('data-testid');
+      }
+      this.clear();
+      // Without it the page was shorter for a moment, and may have been scrolled back by that much.
+      const { scroller, scrolled } = this.about;
+      if (scroller) scroller.scrollTop = scrolled;
+      this.holds([node]);
+      this.left = node;
+      this.goes(0, going, still);
+    });
+  }
+
+  /** More of a list, put in where `from` stands: `change` puts it in. */
+  grows(from: Element, change: () => void, still: boolean): void {
+    this.clear();
+    const all = near(from);
+    const shut = read(all);
+    const come = new MutationObserver(() => undefined);
+    come.observe(all.whole, { childList: true, subtree: true });
+    change();
+    queueMicrotask(() => {
+      const added = come.takeRecords().flatMap((record) => [...record.addedNodes]).filter((node) => node instanceof Element && node.isConnected) as Element[];
+      come.disconnect();
+      if (!added.length) return;
+      this.holds(added);
+      this.about = between(all, shut, read(all));
+      this.goes(1, { way: 0, speed: 0 }, still);
+    });
+  }
+
+  /** A part that is there in two sizes is about to be drawn large. */
+  widens(node: HTMLElement): void {
+    this.clear();
+    const all = near(node);
+    this.small = { node, all, flows: all.beside.length, height: node.offsetHeight, shut: { stands: [], feet: [], scrolled: 0 } };
+    all.beside.push(...sticks(all));
+    this.small.shut = read(all);
+  }
+
+  /** It has been drawn large, and is seen no further than it was. */
+  wide(): void {
+    if (this.small) this.resizes(this.small, this.small.shut, 1, { way: 0, speed: 0 });
+  }
+
+  /** Back to where it was. It is still drawn large on the way, and `then` draws it small. Asked again meanwhile, it turns round. */
+  narrows(then: () => void): void {
+    const { small } = this;
+    if (!small) return then();
+    const going = this.going() ?? { way: 1, speed: 0 };
+    if (this.run?.to === 0) return this.goes(1, going, false);
+    this.stop();
+    const { node, all, flows, height, shut } = small;
+    const { scroller } = all;
+    let scrolled = scroller?.scrollTop ?? 0;
+    if (scroller) {
+      const now = scrolled;
+      scrolled = Math.min(now, Math.max(0, scroller.scrollHeight - (node.offsetHeight - height) - scroller.clientHeight));
+      scrolled = Math.max(0, scrolled + Math.min(0, over(node, scroller) + now - scrolled));
+    }
+    const by = shut.scrolled - scrolled;
+    this.resizes(small, { stands: shut.stands.map((at, i) => (i < flows ? at + by : at)), feet: shut.feet.map((at) => at + by), scrolled }, 0, going, then);
+  }
+
+  /** It has been drawn small, and what holds it is seen from its top. */
+  narrow(node: HTMLElement): void {
+    this.clear();
+    const { scroller } = near(node);
+    if (scroller) scroller.scrollTop += Math.min(0, over(node, scroller));
+  }
+
+  private resizes({ node, all, height }: Small, shut: Places, to: 0 | 1, from: Going, then?: () => void): void {
+    this.about = between(all, shut, read(all));
+    this.held = [{ node, under: 0 }];
+    this.tall = node.offsetHeight - height;
+    this.fades = false;
+    this.goes(to, from, false, then);
+  }
+
+  clear(): void {
+    this.fades = true;
+    this.sizes?.disconnect();
+    this.sizes = null;
+    this.stop();
+    this.left?.remove();
+    this.left = null;
+  }
+
+  private holds(nodes: Element[]): void {
+    const boxes = nodes.map((node) => node.getBoundingClientRect());
+    const end = Math.max(...boxes.map((box) => box.bottom));
+    this.held = nodes.map((node, i) => ({ node, under: end - boxes[i]!.bottom }));
+    this.tall = end - Math.min(...boxes.map((box) => box.top));
+  }
+
+  private going(): Going | null {
+    const { run } = this;
+    return run && springAt(run.from, run.to, run.soon, Number(run.clock.currentTime ?? 0) / 1000);
+  }
+
+  private goes(to: 0 | 1, from: Going, still: boolean, then?: () => void): void {
+    this.stop();
+    const soon = to ? folds.opens : folds.closes;
+    const ways = still ? [1 - to, to] : framesOf(from, to, soon).map((way) => Math.min(1, Math.max(0, way)));
+    const timing = { duration: still ? movement.reducedFade : lasts(ways.length), easing: 'linear', fill: 'both' } as const;
+    const play = (node: Element, frame: (way: number) => Keyframe, composite: CompositeOperation = 'replace') => this.playing.push(node.animate(ways.map(frame), { ...timing, composite }));
+    // What stands under it passes over its place, so it is seen as far as there is room for it and never through other words.
+    const room = (way: number, under: number) => `inset(-${ROUND}px -${ROUND}px ${Math.max(-ROUND, this.tall * (1 - way) - under).toFixed(2)}px -${ROUND}px)`;
+    for (const { node, under } of this.held) play(node, (way) => (still ? { opacity: way } : { ...(this.fades ? { opacity: unfolded(way), transform: `translateY(${(-folds.from * (1 - way)).toFixed(2)}px)` } : null), clipPath: room(way, under) }));
+    if (!still) {
+      for (const { node, by } of this.about.moved) if (node.isConnected) play(node, (way) => ({ transform: `translateY(${(by * (1 - way)).toFixed(2)}px)` }), 'add');
+      for (const { node, by, round } of this.about.grounds) play(node, (way) => ({ clipPath: `inset(-1px -1px ${(-by * (1 - way)).toFixed(2)}px -1px round ${round})` }));
+    }
+    for (const { node, by } of still ? [] : this.about.panes) play(node, (way) => ({ marginBottom: `${(-by * (1 - way)).toFixed(2)}px` }));
+    const clock = this.playing[0];
+    if (!clock) return this.clear();
+    this.run = { from, to, soon, clock };
+    // What draws it anew takes the movement away with that, so nothing is seen between the two.
+    clock.onfinish = then ?? (() => this.clear());
+  }
+
+  private stop(): void {
+    this.run = null;
+    for (const one of this.playing) {
+      one.onfinish = null;
+      one.cancel();
+    }
+    this.playing = [];
+  }
+}

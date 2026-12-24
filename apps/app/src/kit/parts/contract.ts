@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { ViewProps } from 'react-native';
 import type { StoneState } from '@almodeer/charts';
 import type { WorkCalendar } from '@almodeer/domain';
 import type { Locale } from '@almodeer/i18n';
@@ -346,6 +347,19 @@ export type MenuWay = Way & {
 };
 
 /* ---------------------------------------------------------------- lists and tables */
+
+/**
+ * `Unfolds`: what opens under a row or a button, and shuts again. It is always written, and `open` says whether it is there:
+ * what stands under it moves out of the way and back, and never jumps. The button that opens it says `aria-expanded`.
+ */
+export interface UnfoldsProps extends Pick<ViewProps, 'style' | 'role' | 'aria-label' | 'testID'> {
+  open: boolean;
+  /** For the `aria-controls` of its button. */
+  id?: string;
+  /** In a browser, what opens is brought into sight with the name over it. */
+  bring?: boolean;
+  children: ReactNode;
+}
 
 /** `Rows`: rows under each other, a line of 1 between them. */
 export interface RowsProps {

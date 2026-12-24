@@ -307,6 +307,7 @@ Everything moves like a physical object: spring-based, interruptible, and starti
 | A panel on a computer or a tablet | 380 ms | 300 ms | 28 points and from 97% of its size; all there by 45% of the way, gone by 70% |
 | A phone's sheet | 440 ms | 360 ms, or as fast as the finger | From below, whole; what is behind it dims with it |
 | A menu, the search, a source's card | 300 ms | 220 ms | From 94% of its size, from its button's corner |
+| A fold in a list or a card | 320 ms | 260 ms | What is under it moves out of its way; what opens fades in from 6 points above |
 
 - Skeletons pulse gently (opacity 0.6 ↔ 1, 1.2 s); with reduced motion they are still.
 - Cards that open somewhere lift 2 px on hover with a deeper shadow, and settle to 98.5% while pressed.

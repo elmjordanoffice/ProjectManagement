@@ -36,17 +36,18 @@ export const steady = {
   env: { ...process.env, FONTCONFIG_FILE: fileURLToPath(new URL('../fonts/fonts.conf', import.meta.url)) },
 };
 
-/** Waits until no word has moved for a few frames: a drawing sets its words once it has measured them, later on a busy machine. */
+/** Waits until what opens has come to its place, and no word has moved for a few frames: a drawing sets its words once it has measured them, later on a busy machine. */
 export async function atRest(page: Page): Promise<void> {
   await page.evaluate(async () => {
     const frame = () => new Promise(requestAnimationFrame);
     const places = () => [...document.querySelectorAll('[role=heading],[dir]')].map((el) => el.getBoundingClientRect()).map(({ x, y, width }) => `${x} ${y} ${width}`).join();
+    const comes = () => document.getAnimations().some((one) => one.playState === 'running' && Number.isFinite(Number(one.effect?.getComputedTiming().endTime)));
     const until = performance.now() + 3000;
     let before = places();
     for (let same = 0; same < 6 && performance.now() < until; ) {
       await frame();
       const now = places();
-      same = now === before ? same + 1 : 0;
+      same = now === before && !comes() ? same + 1 : 0;
       before = now;
     }
   });

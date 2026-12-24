@@ -6,7 +6,7 @@ import { Drawing } from '../drawings/Drawing';
 import { Face } from '../drawings/marks';
 import { Shapes } from '../drawings/Shapes';
 import { useLook } from '../kit/look';
-import { Act, Acts, Loading, NotLoaded, Tool } from '../kit/parts';
+import { Act, Acts, Loading, NotLoaded, Tool, Unfolds } from '../kit/parts';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
@@ -185,13 +185,11 @@ function Weeks({ page, load, room, strip }: { page: TasksPage; load: LoadPage; r
             </Words>
             <Icon icon={calm ? CaretUpIcon : CaretDownIcon} weight="bold" size={12} color={c.mute} />
           </Target>
-          {calm ? (
-            <View style={{ paddingBottom: 18 }}>
-              {within.map((x, i) => (
-                <PersonWeeks key={x.person.personId} load={x} {...weekly} first={i === 0} />
-              ))}
-            </View>
-          ) : null}
+          <Unfolds open={calm} style={{ paddingBottom: 18 }}>
+            {within.map((x, i) => (
+              <PersonWeeks key={x.person.personId} load={x} {...weekly} first={i === 0} />
+            ))}
+          </Unfolds>
         </View>
       ) : null}
       {idle.length ? (

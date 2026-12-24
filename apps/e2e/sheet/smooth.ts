@@ -2,11 +2,12 @@
  * Steps everything that opens and shuts a sixtieth of a second at a time, in both languages, and looks at every frame.
  *
  *   node sheet/smooth.ts              every check
- *   node sheet/smooth.ts sheet        those whose name holds the word
+ *   node sheet/smooth.ts fold         those whose name holds the word
  *
  * A box and its words are one thing: they are as strong as each other in every frame, and no edge jumps. It goes the way it
  * came, can be turned round on its way, and while it leaves it takes no press, is out of reach, and has given the keyboard
- * back. With less motion there is one short fade. The run fails where any of it is not so.
+ * back. What stands under a fold moves out of the way and back, from exactly where it stood to exactly where it stays.
+ * With less motion there is one short fade. The run fails where any of it is not so.
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
@@ -271,6 +272,7 @@ const whole: Check = {
   run: async (page) => {
     for (const way of ['up', 'down'] as const) {
       const { x, y } = await handle(page);
+      const from = y;
       const seen = page.evaluate(
         () =>
           new Promise<{ top: number; height: number; foot: number }[]>((then) => {
@@ -293,14 +295,90 @@ const whole: Check = {
       if (heights.size > 2) return `going ${way} it is ${heights.size} heights`;
       const off = all.find(({ foot }) => Math.abs(foot - all[0]!.foot) > 1);
       if (off) return `going ${way} its foot leaves its place by ${Math.round(off.foot - all[0]!.foot)} points`;
-      const far = all.at(-1)!.top - all[0]!.top;
+      const far = (await handle(page)).y - from;
       if (way === 'up' ? far > -20 : far < 20) return `it doesn't go ${way}`;
     }
     return null;
   },
 };
 
-const checks: Check[] = [...opensAndGoes, ...turnedRound, ...calm, another, thrown, whole];
+/* ---------------------------------------------------------------- folds */
+
+interface Folds {
+  story: string;
+  width: number;
+  height?: number;
+  before?: (page: Page) => Promise<void>;
+  /** The row or button it opens under. */
+  button: (lang: Lang) => string;
+}
+
+const folds: Record<string, Folds> = {
+  'a phase in the list of tasks': { story: 'p2-tasks/list', width: 1440, button: () => '[role="row"] [aria-expanded="false"]' },
+  'a part of a task on a phone': { story: 'p2-task/more', width: 390, height: 844, before: escape, button: () => '[role="dialog"] h3 [aria-expanded="false"]' },
+  'the finished projects in the menu': {
+    story: 'frame/projects',
+    width: 1440,
+    button: () => '[role="menuitem"][aria-expanded]',
+  },
+  'all of a card that is cut': { story: 'p1-today/trouble', width: 390, height: 664, button: (lang) => `[aria-expanded]:has-text("${pick(lang, 'Show all of it', 'عرض الكل')}")` },
+  'what Deputy did': { story: 'frame/deputy', width: 1440, button: (lang) => `[role="complementary"] [aria-expanded]:has-text("${pick(lang, 'What Deputy did', 'ما أنجزه النائب')}")` },
+};
+
+/** Where what stands under the fold is, how far down what the fold holds is seen, and how strong it is. */
+const stand = (page: Page) =>
+  page.evaluate(() => {
+    const button = document.querySelector('[data-pressed-here]')!;
+    const fold = [...document.querySelectorAll('*')].find((node) => getComputedStyle(node).clipPath.startsWith('inset') && node.getAnimations().length > 0 && node.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_PRECEDING);
+    const foot = fold ? fold.getBoundingClientRect().bottom - Math.max(0, parseFloat(getComputedStyle(fold).clipPath.split(' ')[2] ?? '0')) : null;
+    return { next: document.querySelector('[data-next-here]')!.getBoundingClientRect().top, foot, seen: fold ? Number(getComputedStyle(fold).opacity) : null };
+  });
+
+const foldChecks: Check[] = Object.entries(folds).map(([name, of]) => ({
+  name: `the fold of ${name} moves what is under it`,
+  ...of,
+  run: async (page, lang) => {
+    await hold(page);
+    await of.before?.(page);
+    await settle(page);
+    const button = page.locator(of.button(lang)).first();
+    await button.scrollIntoViewIfNeeded();
+    await button.evaluate((node) => {
+      node.setAttribute('data-pressed-here', '');
+      const foot = node.getBoundingClientRect().bottom;
+      const after = [...document.querySelectorAll('[aria-expanded], [role="menuitem"], a[href], button')].find((one) => node.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING && one.getBoundingClientRect().top >= foot);
+      after!.setAttribute('data-next-here', '');
+    });
+    const pressed = page.locator('[data-pressed-here]');
+    for (const way of ['opens', 'shuts'] as const) {
+      const from = await stand(page);
+      await pressed.dispatchEvent('click');
+      await page.waitForTimeout(40);
+      let last = await stand(page);
+      if (Math.abs(last.next - from.next) > 1.5) return `it ${way}: what is under it goes ${Math.round(last.next - from.next)} points at once`;
+      const steps: number[] = [];
+      for (let frame = 0; frame < 40; frame += 1) {
+        await step(page);
+        const now = await stand(page);
+        steps.push(now.next - last.next);
+        if (now.foot !== null && now.seen && now.foot > now.next + 1.5) return `it ${way}, frame ${frame}: what it holds is seen through what is under it`;
+        last = now;
+      }
+      const far = Math.abs(steps.reduce((sum, one) => sum + one, 0));
+      // The fastest frame of the spring goes an eighth of the way; one that goes much further is a jump.
+      const jump = steps.find((one) => Math.abs(one) > far / 6 + 2);
+      if (jump !== undefined) return `it ${way}: what is under it jumps ${Math.round(jump)} of ${Math.round(far)} points in a frame`;
+      const rest = await stand(page);
+      await settle(page);
+      const end = await stand(page);
+      if (Math.abs(end.next - rest.next) > 1.5) return `it ${way}: it isn't where it stays when the movement ends`;
+      if (!(await nothingLeft(page))) return `it ${way}: what was in it is still there`;
+    }
+    return null;
+  },
+}));
+
+const checks: Check[] = [...opensAndGoes, ...turnedRound, ...calm, another, thrown, whole, ...foldChecks];
 
 async function main() {
   const asked = process.argv.slice(2);

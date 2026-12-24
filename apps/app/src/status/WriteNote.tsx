@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { noteMeta } from '@almodeer/i18n';
-import { Act, Acts, Field, Heading, NotSaved, Row, Rows, Second, useLook, Words } from '../kit';
+import { Act, Acts, Field, Heading, NotSaved, Row, Rows, Second, Unfolds, useLook, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useRefreshStatus, useStatusNotes } from './data';
 
@@ -53,15 +53,13 @@ export function WriteNote({ projectId, canWrite }: { projectId: string; canWrite
           {write.error ? <NotSaved error={write.error} /> : null}
         </>
       ) : null}
-      {open || !canWrite ? (
-        <View nativeID="earlier-notes">
-          <Rows>
-            {earlier.map((note) => (
-              <Row key={note.id} name={<Words record="whole">{note.body}</Words>} note={note.under ? noteMeta(locale, { byName: note.byName, on: note.on, under: note.under }) : note.byName} />
-            ))}
-          </Rows>
-        </View>
-      ) : null}
+      <Unfolds open={open || !canWrite} id="earlier-notes">
+        <Rows>
+          {earlier.map((note) => (
+            <Row key={note.id} name={<Words record="whole">{note.body}</Words>} note={note.under ? noteMeta(locale, { byName: note.byName, on: note.on, under: note.under }) : note.byName} />
+          ))}
+        </Rows>
+      </Unfolds>
     </View>
   );
 }
