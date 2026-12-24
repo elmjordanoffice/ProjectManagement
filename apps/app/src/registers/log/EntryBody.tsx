@@ -311,7 +311,7 @@ export function Tied({ page, e, w, onOpen, onTask }: Of & { onOpen: (id: string)
 export function Record({ page, e, detail, w }: Of & { detail: EntryDetail | undefined }) {
   const { m, locale } = useLook();
   const trpc = useTRPC();
-  const origin = useQuery(trpc.lessons.riskOrigin.queryOptions({ riskId: e.id }, { enabled: page.manages && e.kind === 'risk' && e.state === 'confirmed' }));
+  const origin = useQuery(trpc.lessons.riskOrigin.queryOptions({ riskId: e.id }, { enabled: page.manages && e.kind === 'risk' }));
   const p = m.registerPages.sheet;
   const quotes = detail?.quotes ?? [];
   const sources = sourcesOf(e, page.log);

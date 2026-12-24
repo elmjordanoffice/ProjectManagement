@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { dayNumber, feeBar, isoOfDay, terms, TERMS_WIDE, type TermFacts, type TermsDrawn } from '@almodeer/charts';
-import { contractPageWords, formatDate, interpolate, ofHundred, pluralise, slipDue, slipWords, type Locale } from '@almodeer/i18n';
+import { contractPageWords, formatDate, interpolate, ofHundred, slipDue, slipLateness, slipWords, type Locale } from '@almodeer/i18n';
 import type { Day, Due } from '../../kit/hand';
 import { useLook } from '../../kit/look';
 import { useSourceLine } from '../../kit/parts/Source';
@@ -76,7 +76,7 @@ function termsSaid(locale: Locale, { today, dates, shares }: TermsProps): string
   const said = dates.map((d) => {
     const date = slipDue(at, d.due);
     const late = lateOf(d, today);
-    if (late > 0) return interpolate(w.saidLate, { date, name: d.name, late: pluralise(locale, w.late, late) });
+    if (late > 0) return interpolate(w.saidLate, { date, name: d.name, late: slipLateness(locale, late) });
     return interpolate(w.said, { date, name: d.name }) + (d.met ? ` (${d.after ?? w.done})` : d.delivered ? ` (${w.delivered})` : '');
   });
   const fee = shares.map((s) => interpolate(w.share, { percent: ofHundred(locale, s.percent), trigger: s.trigger }));
@@ -197,7 +197,7 @@ function TermsWords({ piece, of }: { piece: Piece; of: TermsProps }) {
         <>
           {' '}
           <Words weight="600" tone="lateInk">
-            {pluralise(locale, w.late, late)}
+            {slipLateness(locale, late)}
           </Words>
         </>
       ) : date.met || date.delivered ? (
@@ -245,7 +245,7 @@ function Standing({ of, said, onDate }: { of: TermsProps; said: string; onDate: 
                         <>
                           {' · '}
                           <Words weight="600" tone="lateInk">
-                            {pluralise(locale, w.late, late)}
+                            {slipLateness(locale, late)}
                           </Words>
                         </>
                       ) : date.delivered ? (
