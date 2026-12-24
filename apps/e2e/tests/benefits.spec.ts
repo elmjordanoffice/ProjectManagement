@@ -124,7 +124,7 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
   await expect(yousef.getByText('A benefit is read by the project’s managers, the sponsor, its owner and the people named in it.')).toBeVisible();
   expect((await trpc<{ benefits: unknown[] }>(yousef.request, 'benefits.list', { projectId: QLR }, 'query')).benefits).toEqual([]);
   const omar = await open(browser, 'omar', `/plan/scope/benefits/${ids.B1}`);
-  await expect(omar.getByRole('heading', { level: 2, name: B1 })).toBeVisible();
+  await expect(titled(omar, B1)).toBeVisible();
   await expect(omar.getByRole('heading', { level: 2, name: 'How it is measured' })).toBeVisible();
   await expect(omar.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
   for (const who of [yousef, omar]) {

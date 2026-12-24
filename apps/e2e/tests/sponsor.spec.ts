@@ -355,8 +355,9 @@ test('C11: Report and Project health: the status Omar sees, the eyebrow to Stage
   await expect(layla.getByText('No risk is confirmed yet')).toBeVisible();
   // Our contract duties have data from journey J1, and none is late; dependencies still have none.
   await layla.getByRole('link', { name: 'Open Schedule', exact: true }).click();
-  await expect(heading(layla, 'Six contract dates land late')).toBeVisible();
+  await expect(heading(layla, 'Schedule')).toBeVisible();
   const schedule = layla.getByRole('main');
+  await expect(schedule.getByText('Six contract dates land late', { exact: true })).toBeVisible();
   const checked = schedule.getByRole('list', { name: 'The measures' });
   await expect(checked).toContainText('One contract date is missed');
   await expect(checked).toContainText(/Five\s+more\s+land\s+late\s+if\s+the\s+rest\s+goes\s+to\s+plan/);
