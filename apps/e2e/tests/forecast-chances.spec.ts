@@ -1,6 +1,7 @@
 import { expect, test, type Browser } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
 import { USERS, expectAccessible, heading, presetLook, signInAs } from './helpers';
+import { openTask, unfold } from './plan-pages';
 
 /**
  * Phase 4a's journey F1 (docs/foresight.md section 14.3): the progress history and the finish forecast's
@@ -78,11 +79,12 @@ test('F1: the sponsor and a team member read the same line, and no outside view'
 test('F1: the task sheet shows Requirements workshops\' actual dates, kept from the progress history', async ({ browser }) => {
   const yousef = await open(browser, 'yousef', '/plan/schedule');
   await expect(heading(yousef, 'Schedule')).toBeVisible();
-  await yousef.getByRole('button', { name: 'Open: Requirements workshops' }).click();
-  const panel = yousef.getByRole('dialog', { name: 'Requirements workshops' });
-  await expect(panel.getByTestId('task-actual')).toContainText('Actual');
-  // In the sheet's own date style, each date kept on one line.
-  await expect(panel.getByTestId('task-actual')).toContainText(/Started\s24\sJan\s2027 · Finished\s4\sFeb\s2027/);
+  const panel = await openTask(yousef, 'Requirements workshops');
+  await unfold(panel, 'Dates');
+  // Each day under its own name, apart from the plan's own start and finish, and kept on one line.
+  const lines = (await panel.innerText()).split('\n').map((l) => l.trim());
+  expect(lines[lines.indexOf('Started') + 1]).toMatch(/^24\sJanuary$/);
+  expect(lines[lines.indexOf('Ended') + 1]).toMatch(/^4\sFebruary$/);
   await yousef.context().close();
 });
 

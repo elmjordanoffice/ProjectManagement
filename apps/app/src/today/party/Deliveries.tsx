@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Tick } from '../../drawings';
-import { Act, Acts, Answers, Col, Cols, Done, Facts, Field, Go, NotSaved, Second, useLook, usePage, useTell, Words } from '../../kit';
+import { Act, Acts, Answers, Col, Cols, Done, Facts, Field, Go, NotSaved, Second, useBringUp, useLook, usePage, useTell, Words } from '../../kit';
 import { useDayPage } from '../day';
 import { AskThem } from './Letters';
 import { daysLeft, type AnswerMatter } from './party';
@@ -59,6 +59,7 @@ function Delivery({ matter, lead }: { matter: AnswerMatter; lead: boolean }) {
   const [note, setNote] = useState('');
   const [missing, setMissing] = useState(false);
   const left = reviewDue === null ? null : daysLeft(today, reviewDue);
+  const opened = useBringUp(reply);
   const lacks = missing && reply === 'defects' && !note.trim();
   const send = () => {
     if (reply === 'defects' && !note.trim()) {
@@ -116,14 +117,14 @@ function Delivery({ matter, lead }: { matter: AnswerMatter; lead: boolean }) {
               }}
             />
             {reply ? (
-              <>
+              <View ref={opened} style={{ gap: 18 }}>
                 <Field label={reply === 'accept' ? say.delivery.note : say.delivery.wrong} value={note} onChange={(next) => setNote(next.slice(0, reply === 'accept' ? SHORT : LONG))} kind="lines" error={lacks ? say.delivery.needWrong : undefined} focused={reply === 'defects'} />
                 <View style={{ alignItems: phone ? 'stretch' : 'flex-start' }}>
                   <Send onPress={send} waiting={busy && chosen !== LEFT} wide={phone} landing={matter.key}>
                     {reply === 'accept' ? say.delivery.sendAccept : say.delivery.sendDefects}
                   </Send>
                 </View>
-              </>
+              </View>
             ) : null}
             {error ? <NotSaved error={error} /> : null}
           </View>

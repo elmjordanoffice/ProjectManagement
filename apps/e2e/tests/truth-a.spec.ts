@@ -1,9 +1,10 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
-import { ar, en, finishBasis, interpolate, isolate, piecesText, type Locale } from '@almodeer/i18n';
+import { ar, en, finishBasis, interpolate, isolate, piecesText, scheduleWords, taskPanelWords, tasksWords, type Locale } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { confirmFacts, confirmRegisters, DEMO, ensureReading, expectAccessible, expectPage, heading, planTasks, presetLook, projectButton, signInAs, startRegisters, trpc, USERS } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
 import { onProject } from './new-projects';
+import { panelOf, unfold } from './plan-pages';
 import { ensureWadiGhaim, moveDay } from './wadi-ghaim';
 
 /**
@@ -27,9 +28,10 @@ test.describe.configure({ mode: 'serial' });
 
 const SIZES = { phone: { width: 390, height: 844 }, tablet: { width: 820, height: 1180 }, desktop: { width: 1440, height: 900 } } as const;
 const WORDS = { en, ar } as const;
-/** 22 August and 26 September as either page writes them, in full or cut short. */
+/** 22 August and 26 September as either page writes them, in full or cut short, their two words kept on one line or not. */
 const PLANNED = { en: /22\sAug/, ar: /22\sأغسطس/ } as const;
 const EXPECTED = { en: /26\sSep/, ar: /26\sسبتمبر/ } as const;
+const GO_LIVE = /^Go-\u2060?live/;
 const DESIGN = 'Write the solution design document';
 const PROTOTYPE = 'UX design and clickable prototype';
 const REVIEW = 'Client review of the design';
@@ -69,12 +71,14 @@ test.beforeAll(async ({ browser }) => {
 for (const locale of ['en', 'ar'] as const) {
   test(`TA1 (${locale}): when Go-live will happen has one answer, with what it rests on beside it`, async ({ browser }) => {
     const basis = finishBasis(locale, 'restToPlan');
-    const based = new RegExp(basis, 'i');
+    // A page may keep the words of a line together, so any space counts as one.
+    const spaced = (words: string) => words.replace(/ /g, '\\s');
+    const based = new RegExp(spaced(basis), 'i');
     /** 26 September stands beside its basis, or in the milestone's own label under the note that gives it. */
     const rests = async (page: Page, part: Locator, where: string) => {
       const lines = await linesOf(part);
       expect(lines.filter((l) => PLANNED[locale].test(l)), where).toEqual([]);
-      const said = lines.filter((l) => EXPECTED[locale].test(l) && l !== (locale === 'en' ? '26 Sep' : '26 سبتمبر'));
+      const said = lines.filter((l) => EXPECTED[locale].test(l) && !new RegExp(`^${EXPECTED[locale].source}$`).test(l));
       expect(said.length, where).toBeGreaterThan(0);
       for (const line of said) expect(based.test(line), `${where}: ${line}`).toBe(true);
       await expect(page.getByTestId('track-card')).toContainText(based);
@@ -90,19 +94,39 @@ for (const locale of ['en', 'ar'] as const) {
     await page.goto('/plan');
     await expect(page.getByTestId('track-card')).toBeVisible();
     await rests(page, page.getByRole('main'), 'Plan');
+    // The Schedule says it in the sentence over its days, and again beside the offer to move what is unfinished, where the
+    // plan's own day is named as what the Schedule holds until then. The days themselves are the plan's or, from today, the expected ones.
     await page.goto('/plan/schedule');
-    await expect(page.getByTestId('track-card')).toBeVisible();
-    await rests(page, page.getByTestId('track-card'), 'Schedule');
-    await expect(page.getByTestId('plan-key-date')).toContainText(based);
-    for (const fact of ['plan-key-date', 'plan-end']) await expect(page.getByTestId(fact)).not.toContainText(PLANNED[locale]);
+    const schedule = page.getByRole('main');
+    const said = scheduleWords(locale, '2027-03-10');
+    await expect(schedule.getByText(based).first()).toContainText(EXPECTED[locale]);
+    await expect(schedule.getByText(based).first()).not.toContainText(PLANNED[locale]);
+    await schedule.getByRole('button', { name: said.reading.today, exact: true }).click();
+    const foot = page.getByRole('region', { name: said.name, exact: true });
+    await expect(foot).toContainText(based);
+    const until = new RegExp(spaced(said.fill(said.foot.until, { date: `${PLANNED[locale].source}\\S*` }).replace(/\.$/, '')));
+    for (const line of (await linesOf(foot)).filter((l) => PLANNED[locale].test(l) || EXPECTED[locale].test(l))) expect(until.test(line) || based.test(line), `the foot: ${line}`).toBe(true);
 
-    // The sheet of the milestone itself, from the Tasks page, where it is one of Layla's own.
-    await page.goto('/run/tasks');
-    await page.getByRole('main').getByRole('button', { name: /Go-live/ }).first().click();
-    const sheet = page.getByRole('dialog', { name: /Go-live/ });
-    await expect(sheet.getByTestId('commitment-lands')).toContainText(based);
-    await expect(sheet).toContainText(EXPECTED[locale]);
+    // The panel of the milestone itself, from My tasks, where it is one of Layla's own: folded, its dates say when it is expected
+    // and why; unfolded, the plan's day stands under the plan's name.
+    await page.goto('/run/tasks?view=mine');
+    const work = tasksWords(locale, '2027-03-10');
+    const golive = page.getByRole('main').getByRole('button', { name: GO_LIVE }).first();
+    await expect(golive).toBeVisible();
+    const lands = (await linesOf(page.getByRole('main'))).filter((l) => new RegExp(spaced(work.fill(work.mine.lands, { date: EXPECTED[locale].source }))).test(l));
+    expect(lands.length).toBeGreaterThan(0);
+    for (const line of lands) expect(line).toMatch(new RegExp(spaced(work.mine.basis)));
+    await golive.click();
+    const sheet = page.getByRole('dialog', { name: GO_LIVE });
+    const dates = taskPanelWords(locale, '2027-03-10').dates;
+    const fold = sheet.getByRole('button', { name: new RegExp(`^${dates.title}\\. `) });
+    await expect(fold).toContainText(EXPECTED[locale]);
+    await expect(fold).toContainText(based);
     expect((await linesOf(sheet)).filter((l) => PLANNED[locale].test(l))).toEqual([]);
+    await fold.click();
+    await expect(sheet.getByRole('button', { name: new RegExp(`^${dates.on}: `) })).toContainText(PLANNED[locale]);
+    const facts = await linesOf(sheet);
+    expect(facts[facts.findIndex((l) => l === dates.plan) + 1]).toMatch(EXPECTED[locale]);
 
     // The move is about the plan as it stands, so what it lists names each task's day now and the one it would become.
     await page.goto('/today');
@@ -140,17 +164,20 @@ test('TA2: late and at risk are counted once: 5 and 3 on every page, and one’s
   await page.goto('/run/commitments');
   await expect(page.getByRole('main')).toContainText('24 open · 5 late · 3 at risk');
   await page.goto('/run/tasks?view=list');
-  await expect(page.getByRole('main')).toContainText('28 tasks · 5 late');
-  await page.goto('/plan/schedule');
-  await expect(page.getByRole('button', { name: /^5 late tasks/ })).toBeVisible();
+  // Tasks and the Schedule count them on the word that shows them, beside how many tasks there are.
+  for (const at of [null, '/plan/schedule']) {
+    if (at) await page.goto(at);
+    await expect(page.getByRole('main').getByText(/^28\stasks$/)).toBeVisible();
+    await expect(page.getByRole('main').getByRole('button', { name: 'Late 5', exact: true })).toBeVisible();
+  }
 
   // Yousef's own page counts Yousef's tasks alone.
   const yousef = await open(browser, 'yousef', '/today');
   await expect(heading(yousef, 'One of your tasks is past its date')).toBeVisible();
   await expect(yousef.getByRole('main')).not.toContainText(/\d\slate/);
   await yousef.goto('/run/tasks');
-  await expect(yousef.getByRole('main')).toContainText('8 tasks · 1 late');
-  await expect(yousef.getByRole('main')).not.toContainText('5 late');
+  await expect(yousef.getByRole('main').getByText(/^1\slate, 6\slater$/)).toBeVisible();
+  await expect(yousef.getByRole('main')).not.toContainText(/5\slate/);
 });
 
 test('TA4: a date gone by stands under its own heading, and Coming up starts today', async ({ browser }) => {
@@ -229,28 +256,36 @@ test('TA5: the drawings say what they hold: risk names, the current place, the p
 
   await page.context().close();
 
-  // In an Arabic line the word before a name stands apart from it: «من» and the name are two boxes with a space between.
-  const arabic = await open(browser, 'layla', '/run/tasks', { locale: 'ar' });
-  await expect(arabic.getByText(ar.now.youWaitOn, { exact: true })).toBeVisible();
+  // In an Arabic line the word before a name stands apart from it, whether the two are in one line of words or in two boxes side by side.
+  const arabic = await open(browser, 'layla', '/run/tasks?view=mine', { locale: 'ar' });
+  await expect(arabic.getByText(tasksWords('ar', '2027-03-10').mine.waits, { exact: true })).toBeVisible();
   const gaps = await arabic.getByRole('main').evaluate((main) => {
-    const found: number[] = [];
+    const found: { between: string; gap: number }[] = [];
     const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    let last: { letter: string; box: DOMRect } | null = null;
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const text = n.textContent ?? '';
-      if (text.trim() !== 'من') continue;
-      const name = n.parentElement?.nextElementSibling;
-      if (!name) continue;
-      const word = document.createRange();
-      word.setStart(n, text.indexOf('من'));
-      word.setEnd(n, text.indexOf('من') + 2);
-      const letters = document.createRange();
-      letters.selectNodeContents(name);
-      found.push(word.getBoundingClientRect().left - Math.min(name.getBoundingClientRect().right, letters.getBoundingClientRect().right));
+      for (const { 0: letter, index } of (n.textContent ?? '').matchAll(/[\p{Script=Arabic}A-Za-z]/gu)) {
+        const at = document.createRange();
+        at.setStart(n, index);
+        at.setEnd(n, index + letter.length);
+        const box = at.getBoundingClientRect();
+        if (!box.width) continue;
+        // A Latin letter straight after an Arabic one, on its line and to its left, begins a name in the sentence.
+        const line = last && Math.abs(last.box.bottom - box.bottom) < 4 && box.left < last.box.left;
+        if (line && /[A-Za-z]/.test(letter) && /\p{Script=Arabic}/u.test(last!.letter)) {
+          // The run of letters that this one opens, on this line: its right edge is what stands beside the word.
+          const words = document.createRange();
+          words.selectNodeContents(n);
+          const run = [...words.getClientRects()].find((r) => r.left <= box.left + 1 && r.right >= box.right - 1 && r.top <= box.bottom && r.bottom >= box.top) ?? box;
+          found.push({ between: `${last!.letter} ${n.textContent}`, gap: last!.box.left - run.right });
+        }
+        last = { letter, box };
+      }
     }
     return found;
   });
   expect(gaps.length).toBeGreaterThan(0);
-  for (const gap of gaps) expect(gap).toBeGreaterThan(2);
+  for (const { between, gap } of gaps) expect(gap, between).toBeGreaterThan(2);
   await arabic.context().close();
 
   // The full table's headings each keep to their own column.
@@ -271,13 +306,18 @@ test('TA5: the drawings say what they hold: risk names, the current place, the p
 });
 
 test('TA6: a held-up task names its cause under What it waits on, and Fix on a grouped gap opens its entries', async ({ browser }) => {
-  const page = await open(browser, 'layla', '/run/tasks');
-  await page.getByRole('main').getByRole('button', { name: /Solution design accepted/ }).first().click();
-  const sheet = page.getByRole('dialog', { name: /Solution design accepted/ });
-  const before = sheet.getByRole('list', { name: en.commitments.chainBefore });
-  await expect(before).toContainText(REVIEW);
-  await expect(before).toContainText(DESIGN);
-  await expect(sheet).toContainText('Held up by two late pieces');
+  const page = await open(browser, 'layla', '/run/tasks?view=mine');
+  await page.getByRole('main').getByRole('button', { name: 'Solution design accepted', exact: true }).first().click();
+  const sheet = panelOf(page, 'Solution design accepted');
+  // Both late pieces are named with who has them and how late they are, and what stands straight before it under its order.
+  const before = sheet.getByRole('list', { name: 'Waits for', exact: true });
+  for (const [name, owner, late] of [[DESIGN, 'Yousef Karim', 24], [PROTOTYPE, 'Dana Yassin', 28]] as const) {
+    const piece = before.getByRole('listitem').filter({ hasText: name });
+    await expect(piece).toContainText(owner);
+    await expect(piece).toContainText(new RegExp(`${late}\\sdays late`));
+  }
+  await unfold(sheet, 'Order');
+  await expect(sheet.getByRole('list', { name: 'Starts after', exact: true })).toContainText(REVIEW);
 
   await page.goto('/plan/risks');
   const gaps = page.getByTestId('register-gaps');

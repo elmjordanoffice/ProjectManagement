@@ -1,3 +1,3 @@
-import PlanScreen from '../../../src/plan/PlanScreen';
+import { ScheduleScreen } from '../../../src/schedule/ScheduleScreen';
 
-export default PlanScreen;
+export default ScheduleScreen;

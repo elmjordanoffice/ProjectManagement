@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ar, en, interpolate, intlTag } from '@almodeer/i18n';
 import { SAUDI_WEEK, createCalendar } from '@almodeer/schedule';
-import { dayAndTime, dayCompact, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, quotedName, readPredecessors, taskNames, weekdayName } from './format';
-import { makeScale, ticks } from './scale';
+import { dayAndTime, durationToFinish, isolate, joinList, linkLabel, names, parseLag, personName, quotedName, readPredecessors, taskNames, weekdayName } from './format';
 
 describe('how a link reads in words', () => {
   it('says how long the second task waits', () => {
@@ -72,12 +71,10 @@ describe('plan dates use the app’s locale tag: Western digits and the Gregoria
 
   const localesOf = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map((c) => c[0]);
 
-  it('for the grid’s dates, comment times, weekday names, timeline labels and lists of names', () => {
+  it('for comment times, weekday names and lists of names', () => {
     const dates = vi.spyOn(Intl, 'DateTimeFormat');
-    dayCompact('ar', '2027-03-10', '2027-03-10');
     dayAndTime('ar', '2027-03-10', '2027-03-10T10:00:00Z');
     weekdayName('ar', 0);
-    ticks(makeScale({ zoom: 'months', from: '2027-01-10', to: '2027-03-10', rtl: true, weekStart: 0 }), 'ar', 0);
     expect(dates).toHaveBeenCalled();
     expect(new Set(localesOf(dates))).toEqual(new Set([intlTag('ar')]));
 
@@ -87,18 +84,6 @@ describe('plan dates use the app’s locale tag: Western digits and the Gregoria
       names('en', ['Layla', 'Omar']);
       expect(localesOf(lists)).toEqual([intlTag('en')]);
     }
-  });
-
-  it('so the digits are Western even where an engine would write bare Arabic with Arabic-Indic digits', () => {
-    expect(dayCompact('ar', '2027-03-10', '2027-03-10')).toMatch(/10/);
-    expect(dayCompact('ar', '2028-03-10', '2027-03-10')).not.toMatch(/[٠-٩]/);
-  });
-
-  it('leaves out this year and writes any other year in full, never as two digits', () => {
-    expect(dayCompact('en', '2027-01-10', '2027-03-10')).toBe('10 Jan');
-    expect(dayCompact('en', '2028-01-10', '2027-03-10')).toBe('10 Jan 2028');
-    expect(dayCompact('ar', '2027-01-10', '2027-03-10')).toBe('10 يناير');
-    expect(dayCompact('ar', '2028-01-10', '2027-03-10')).toBe('10 يناير 2028');
   });
 });
 

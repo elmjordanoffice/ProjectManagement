@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { View, type DimensionValue } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { partsWords } from '@almodeer/i18n';
@@ -7,6 +7,7 @@ import { faultOf, readErrorText, saveErrorText } from '../../lib/readErrorText';
 import { Icon } from '../../ui/Icon';
 import { LockSimpleIcon, WifiSlashIcon } from '../../ui/icons';
 import { edge } from '../edge';
+import { useLongWait } from '../longWait';
 import { useLook } from '../look';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -15,18 +16,12 @@ import type { ChangedMeanwhileProps, LoadingProps, NothingProps, NotLoadedProps,
 import { useTell } from './tell';
 import { Warning } from './Warning';
 
-/** Nothing is drawn for a wait shorter than this. */
-const WAITS = 300;
 const breath = { from: { opacity: 0.6 }, to: { opacity: 1 } };
 
 /** Blocks the size of what is coming, so nothing moves when it is there. */
 export function Loading({ blocks }: LoadingProps) {
   const { locale, still, layout, letters, scale } = useLook();
-  const [long, setLong] = useState(false);
-  useEffect(() => {
-    const wait = setTimeout(() => setLong(true), WAITS);
-    return () => clearTimeout(wait);
-  }, []);
+  const long = useLongWait();
   const line = Math.round(letters('lead').lineHeight * 0.62);
   const height = (block: LoadingProps['blocks'][number]) => {
     if (block.kind === 'rows') return block.count * 50 * scale + (block.count - 1) * 12;

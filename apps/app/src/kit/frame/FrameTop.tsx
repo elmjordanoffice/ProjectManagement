@@ -1,7 +1,7 @@
 import { useCallback, useContext, useLayoutEffect, useMemo, type ComponentRef, type ReactNode, type Ref, type RefCallback } from 'react';
 import { View, type ScrollView } from 'react-native';
 import type { InFrame } from './contract';
-import { PageInFrameContext, useClearOfHead, type PageInFrame } from './room';
+import { PageInFrameContext, useClearOfHead, useWholeBars, type PageInFrame } from './room';
 
 /** A page of the new look says its name, the space above it on a phone, and whether it is read beside someone else. */
 export function useInFrame({ name, back, shared, quiet, lit, alone }: InFrame): void {
@@ -21,7 +21,7 @@ export function usePageInFrame(): InFrame | null {
 
 /** The `ref` of whatever scrolls the page, so that a press on its tab goes back to its top. */
 export function useScroller(own?: Ref<ComponentRef<typeof ScrollView>>): RefCallback<ComponentRef<typeof ScrollView>> {
-  const { scroller } = useContext(PageInFrameContext);
+  const { scroller, follow } = useContext(PageInFrameContext);
   return useCallback(
     (node: ComponentRef<typeof ScrollView> | null) => {
       const give = (to: ComponentRef<typeof ScrollView> | null) => {
@@ -30,12 +30,16 @@ export function useScroller(own?: Ref<ComponentRef<typeof ScrollView>>): RefCall
       };
       scroller.current = node;
       give(node);
+      follow(node);
       return () => {
-        if (scroller.current === node) scroller.current = null;
+        if (scroller.current === node) {
+          scroller.current = null;
+          follow(null);
+        }
         give(null);
       };
     },
-    [scroller, own],
+    [scroller, own, follow],
   );
 }
 
@@ -51,6 +55,7 @@ export function UnderTheBar({ held, add = 0, children }: { /** It stands there n
   const frame = useContext(PageInFrameContext);
   const { covered, inset } = frame;
   useClearOfHead(held);
+  useWholeBars(held);
   const under = useMemo<PageInFrame>(() => (held ? { ...frame, covered: add, inset: 0 } : add ? { ...frame, covered: covered + add } : frame), [held, add, frame, covered]);
   return (
     <PageInFrameContext.Provider value={under}>

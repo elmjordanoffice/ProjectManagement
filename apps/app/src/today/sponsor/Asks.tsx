@@ -2,7 +2,7 @@ import { useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { sponsorDayWords } from '@almodeer/i18n';
-import { Act, Acts, Answers, Choices, Done, Field, Go, NotSaved, Panel, useLook, usePage, usePlace, Words } from '../../kit';
+import { Act, Acts, Answers, Choices, Done, Field, Go, NotSaved, Panel, useBringUp, useLook, usePage, usePlace, Words } from '../../kit';
 import { errorCode } from '../../lib/trpc';
 import { Talk } from '../../status/Talk';
 import { useDayPage } from '../day';
@@ -77,6 +77,7 @@ function Ask({ matter, managerName, titled }: { matter: DecideMatter; managerNam
   const { busy, error } = visit.of(matter.key);
   const options = ask.options.map((option) => ({ id: option.id, ...say.option(option) }));
   const guides = chosen === 'back_to_project';
+  const opened = useBringUp(chosen);
   const late = ask.decideBy !== null && ask.decideBy < today;
   const send = () => {
     const given = options.find((o) => o.id === chosen);
@@ -120,7 +121,7 @@ function Ask({ matter, managerName, titled }: { matter: DecideMatter; managerNam
         )}
       </View>
       {chosen ? (
-        <View style={{ marginTop: 14, gap: 14 }}>
+        <View ref={opened} style={{ marginTop: 14, gap: 14 }}>
           <Field label={guides ? say.guidance : say.reason} value={reason} onChange={(typed) => setReason(typed.replace(ONE_LINE, ' ').slice(0, MAX))} onSubmit={send} error={oneLine ? (guides ? say.notYet.guidance : say.notYet.reason) : null} />
           <Acts>
             <Go onPress={send} waiting={busy} wide={phone} landing={matter.key} notYet={reason.trim() ? undefined : guides ? say.notYet.guidance : say.notYet.reason} said={say.about(say.send(managerName), ask.question)}>

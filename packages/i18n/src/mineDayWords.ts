@@ -69,6 +69,9 @@ export function mineDayWords(locale: Locale, today: string) {
     once: (others: readonly string[]) => (others.length === 0 ? null : interpolate(others.length === 1 ? w.told.once : w.told.onceAll, { names: pieces(others) })),
     /** The same as a sentence of its own, naming what starts. */
     nextStarts: (name: string, others: readonly string[]) => interpolate(others.length === 0 ? w.told.next : others.length === 1 ? w.told.nextOnce : w.told.nextOnceAll, { name: pieces([name]), names: pieces(others) }),
+    /** The same in two lines of a phone, where a day is being chosen: what waits before there is one, and how many more it waits for after. */
+    waitsForIt: (name: string) => interpolate(m.feel.waitsForIt, { name: pieces([name]) }),
+    nextStartsShort: (name: string, others: number) => (others === 0 ? interpolate(w.told.next, { name: pieces([name]) }) : plural(m.feel.startsWithMore, others, { name: pieces([name]) })),
     waitOnIt: (n: number) => plural(w.behind.count, n),
     /** "15 more" and "start after it, and 2 wait on this task alone". */
     after: (n: number, alone: number) => ({ count: plural(w.behind.more, n), rest: [plural(w.behind.follows, n), alone > 0 ? plural(w.behind.alone, alone) : null].filter(Boolean).join(locale === 'ar' ? '، ' : ', ') }),

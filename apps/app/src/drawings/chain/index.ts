@@ -10,4 +10,5 @@ export { Slips } from './Slips';
 export { Finishes } from './Finishes';
 export { Steps } from './Steps';
 export { DayRuler } from './DayRuler';
+export { TaskTime } from './TaskTime';
 export { RatingSquare } from './RatingSquare';

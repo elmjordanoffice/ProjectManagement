@@ -129,7 +129,7 @@ export function useRefreshSprints() {
 }
 
 /** Why the server refused a step here, in the person's words. */
-export function sprintsErrorText(t: ReturnType<typeof useTheme>, error: unknown): string {
+export function sprintsErrorText(t: Pick<ReturnType<typeof useTheme>, 'm'>, error: unknown): string {
   const code = errorCode(error);
   const own = t.m.sprints.errors as Record<string, string>;
   if (code && code in own) return own[code]!;

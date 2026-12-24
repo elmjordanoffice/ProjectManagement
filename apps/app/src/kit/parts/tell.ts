@@ -28,7 +28,7 @@ function liveLine(): HTMLElement {
 
 function tell(words: string, locale: Locale): void {
   if (!isWeb) {
-    AccessibilityInfo.announceForAccessibility(words);
+    if (words) AccessibilityInfo.announceForAccessibility(words);
     return;
   }
   const at = liveLine();
@@ -43,7 +43,7 @@ function tell(words: string, locale: Locale): void {
 
 const tellers: Record<Locale, Tell> = { en: (words, language = 'en') => tell(words, language), ar: (words, language = 'ar') => tell(words, language) };
 
-/** Says what a press changed, for someone who can't see it change. What takes the keyboard's focus is read by that, and isn't told as well. */
+/** Says what a press changed (or, with no words, takes back what was told), for someone who can't see it change. What takes the keyboard's focus is read by that, and isn't told as well. */
 export function useTell(): Tell {
   const { locale } = useLook();
   useEffect(() => {

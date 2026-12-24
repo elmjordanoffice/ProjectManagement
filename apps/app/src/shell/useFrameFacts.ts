@@ -19,9 +19,11 @@ import { useSession, type Organisation } from '../state/session';
 import { useTheme } from '../theme/ThemeProvider';
 import { initialsOf } from '../ui';
 import { BookOpenTextIcon, BuildingsIcon, SquaresFourIcon } from '../ui/icons';
+import { useHeading } from './ahead';
 import { aroundOf, countedOf, goLiveOf, hereOf, type WentLive } from './frameFacts';
 import { PAGES, useAllProjectsShown, useInOrganisation, useNav } from './nav';
 import { groupsOf, REHEARSAL } from './navOrder';
+import { useSpaces } from './usePlaces';
 
 /** A client's or a vendor's representative, who has no Deputy and reads no forecast. */
 export function useGuest(): boolean {
@@ -98,6 +100,8 @@ function useGoLive(): ReturnType<typeof goLiveOf> {
 
 export function useFrameFacts(waiting: number): FrameFacts {
   const { m } = useTheme();
+  // A link that is pressed is the current one at once, also while its page is on its way.
+  const heading = useHeading();
   const pathname = usePathname();
   const { me, org, orgRole, project, projects, projectsLoading: loading, held } = useSession();
   const inOrganisation = useInOrganisation();
@@ -109,8 +113,10 @@ export function useFrameFacts(waiting: number): FrameFacts {
   const running = projects.filter((p) => !p.archivedOn).length;
   const organisation = useOrganisationSpaces();
   const own = useProjectSpaces(allShown);
+  const spaces = useMemo(() => (inOrganisation ? organisation : loading ? [] : own), [inOrganisation, organisation, loading, own]);
+  const here = useMemo(() => hereOf(heading, spaces), [heading, spaces]);
+  const lastIn = useSpaces(useMemo(() => hereOf(pathname, spaces).space, [pathname, spaces]));
   return useMemo(() => {
-    const spaces = inOrganisation ? organisation : loading ? [] : own;
     return {
       around: aroundOf({
         loading,
@@ -121,14 +127,14 @@ export function useFrameFacts(waiting: number): FrameFacts {
         goLive,
         org: { name: orgName(m, org), projects: running },
       }),
-      spaces,
+      spaces: spaces.map((space) => ({ ...space, last: lastIn(space.id) ?? undefined })),
       // Knowledge is the organisation's, for its members (docs/knowledge-and-archive.md section 3.4).
       others: orgRole === 'guest' ? [] : [{ id: 'knowledge', words: m.knowledge.nav.knowledge, href: KNOWLEDGE_HOME, icon: BookOpenTextIcon }],
-      here: hereOf(pathname, spaces),
+      here,
       needs,
       deputy: project && !inOrganisation && !guest ? { waiting } : null,
       me: { name: me.user.name, initials: initialsOf(me.user.name), side: 'you' },
       invited,
     };
-  }, [m, pathname, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, organisation, own, waiting]);
+  }, [m, me.user.name, org, orgRole, project, running, loading, held.projects.length, inOrganisation, allShown, guest, invited, needs, goLive, spaces, here, lastIn, waiting]);
 }

@@ -135,7 +135,11 @@ export function usePlace<N extends Node>(key: string | undefined, { leaves = fal
         else places.delete(key);
       }
       // A page that said where the press leads is obeyed.
-      if (isWeb && !wanted?.asked && element(node)?.contains(document.activeElement)) want(key, element(node), false);
+      if (isWeb && !wanted?.asked && element(node)?.contains(document.activeElement)) {
+        want(key, element(node), false);
+        // What takes its place may have been there all along, as the words beside an "Undo" are.
+        setTimeout(arrive, 0);
+      }
     };
   }, [key, leaves]);
   return ref;

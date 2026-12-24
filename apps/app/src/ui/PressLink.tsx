@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import type { GestureResponderEvent } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
+import { both, useNear, ways } from '../kit/ways';
 import { Press, type PressProps, type PressRef } from './Press';
 import { isWeb } from './web';
 
@@ -22,18 +23,19 @@ export const PressLink = forwardRef<PressRef, Omit<PressProps, 'href' | 'role'> 
   ref,
 ) {
   const router = useRouter();
+  const near = useNear(rest.disabled ? undefined : href);
   return (
     <Press
       ref={ref}
       role="link"
       href={href}
-      {...rest}
+      {...both(near, rest)}
       onPress={(e) => {
         const ev = e as ClickLike;
         if (isWeb && (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey || (ev.button ?? 0) !== 0)) return;
         ev.preventDefault?.();
         onPress?.(e);
-        router.navigate(href as Href);
+        ways.go(href, (ready) => router.navigate(href as Href, { inTransition: ready }));
       }}
     />
   );

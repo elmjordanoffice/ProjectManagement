@@ -10,7 +10,7 @@ export function BackTo({ words, ...to }: Way) {
   const { c, layout, m } = useLook();
   if (layout === 'phone') return null;
   return (
-    <Target to={to} gives aria-label={interpolate(m.nav.back, { page: words })} style={({ hovered }) => ({ width: 44, height: 44, marginStart: -14, marginEnd: -8, marginVertical: -6, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? c.hover : undefined })}>
+    <Target to={to.href === undefined ? to : { ...to, back: true }} gives aria-label={interpolate(m.nav.back, { page: words })} style={({ hovered }) => ({ width: 44, height: 44, marginStart: -14, marginEnd: -8, marginVertical: -6, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? c.hover : undefined })}>
       <Icon icon={CaretLeftIcon} weight="bold" size={18} directional color={c.ink} />
     </Target>
   );

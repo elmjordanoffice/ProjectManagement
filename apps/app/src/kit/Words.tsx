@@ -25,7 +25,7 @@ export interface WordsProps {
    * reading side, and takes two lines (more with larger text) before it is cut at a word's end, the whole name still
    * read aloud. `longer` gives it one line more, in a narrow list. A number is the lines it may take where a drawing has
    * no more room for it: one, on the flag of a date. `whole` is the same name on the page it belongs to, or where someone
-   * has to decide on it: never cut.
+   * has to decide on it: never cut. Only there may a part of it be set apart, as a person named in a comment is.
    */
   record?: boolean | 'longer' | 'whole' | number;
   /** A name in a row or on a button: the closer line the house style gives it. Closer still in a panel's list. */
@@ -71,6 +71,12 @@ export function Words(props: WordsProps) {
   return inside ? <Within {...props} inside={inside} /> : <Line {...props} />;
 }
 
+/** The words alone, whatever is set apart in them. */
+const textOf = (children: ReactNode): string =>
+  Children.toArray(children)
+    .map((child) => (isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : typeof child === 'string' || typeof child === 'number' ? String(child) : ''))
+    .join('');
+
 /** The words themselves, each run in its own letters. */
 function useRuns(as: StyleName, weight: StyleWeight, piece: boolean) {
   const look = useLook();
@@ -115,7 +121,8 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, ti
   const own = { as, weight: weight ?? typeStyles[as].weight };
   const runs = useRuns(own.as, own.weight, piece);
   // A record is one name in one language; a line is the reader's, whatever names stand in it.
-  const name = record ? Children.toArray(children).join('') : null;
+  const name = record ? textOf(children) : null;
+  const parts = record === 'whole' && Children.toArray(children).some((child) => isValidElement(child));
   const script: Locale = name !== null && textDirection(name, look.dir) !== look.dir ? (look.locale === 'ar' ? 'en' : 'ar') : look.locale;
   const letters = look.letters(as, { weight: own.weight, script, grows });
   const line = tight ? (TIGHT[tight === 'panel' ? 'panel' : 'row'][script] * letters.fontSize) / 16 : letters.lineHeight;
@@ -153,7 +160,7 @@ function Line({ children, as = 'body', weight, tone = 'ink', heading, record, ti
           style,
         ]}
       >
-        {name === null ? runs(children) : cut.shown === null ? keepTogether(name) : <CutName shown={cut.shown} whole={name} />}
+        {name === null || parts ? runs(children) : cut.shown === null ? keepTogether(name) : <CutName shown={cut.shown} whole={name} />}
       </Text>
     </InWords.Provider>
   );

@@ -3,6 +3,8 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import superjson from 'superjson';
 import type { AppRouter } from '@almodeer/server/router';
+import { InstantProvider } from '@/lib/instant/Provider';
+import { local } from '@/lib/local';
 import { queryClient } from '@/lib/query';
 import { TRPCProvider } from '@/lib/trpc';
 import { Shell } from '@/shell/Shell';
@@ -67,12 +69,15 @@ function Served({ at, params, answers, children }: Place & { children: ReactNode
     queryClient.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
     return createTRPCClient<AppRouter>({ links: [answered(answers)] });
   });
+  const me = answers['me.get'] as Parameters<typeof SessionProvider>[0]['me'];
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={client} queryClient={queryClient}>
         <ToastProvider>
-          <SessionProvider me={answers['me.get'] as Parameters<typeof SessionProvider>[0]['me']}>
-            <Shell>{children}</Shell>
+          <SessionProvider me={{ ...me, user: { ...me.user, locale: local.get('locale') === 'ar' ? 'ar' : 'en', appearance: local.get('appearance') === 'dark' ? 'dark' : 'light' } }}>
+            <InstantProvider>
+              <Shell>{children}</Shell>
+            </InstantProvider>
           </SessionProvider>
         </ToastProvider>
       </TRPCProvider>

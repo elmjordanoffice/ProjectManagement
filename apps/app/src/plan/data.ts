@@ -5,29 +5,27 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createCalendar, schedule, type Calendar, type PlanTaskInput, type ScheduleResult } from '@almodeer/schedule';
-import type { AppRouterOutputs } from '@almodeer/server/router';
+import type { Calendar } from '@almodeer/schedule';
 import { API_URL } from '../lib/config';
+import { useChanges, useDrawn } from '../lib/instant/Provider';
+import type { DrawnPlan } from '../lib/instant/types';
 import { useTRPC } from '../lib/trpc';
 import { PLAN_ROLES } from '../shell/navOrder';
 import { useSession } from '../state/session';
 import { isWeb } from '../ui';
+import { calendarOf } from './engine';
 import { refreshFromPlan } from './refresh';
 
-export type PlanSnapshot = AppRouterOutputs['plan']['get'];
+export type PlanSnapshot = DrawnPlan;
 export type PlanTask = PlanSnapshot['tasks'][number];
 export type PlanLink = PlanSnapshot['links'][number];
 export type PlanPerson = PlanSnapshot['people'][number];
 
 export { visibleRows, type PlanFilter } from './visibleRows';
 
-/**
- * What the plan itself says of a task's progress, for the places that change it. A milestone its party has
- * accepted reads as done on every page before anyone marks it so; here it is still what was last recorded.
- */
-export function recordedProgress(task: Pick<PlanTask, 'recorded' | 'status' | 'percentComplete'>): { status: PlanTask['status']; percent: number } {
-  return task.recorded ?? { status: task.status, percent: task.percentComplete };
-}
+export { calendarOf, inputFor, previewSchedule, type Preview } from './engine';
+
+export { recordedProgress } from './recorded';
 
 export interface Viewer {
   userId: string;
@@ -44,13 +42,15 @@ export function usePlan(enabled = true) {
   const trpc = useTRPC();
   const { project } = useSession();
   const sees = useSeesPlan();
-  return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees && enabled }));
+  return useQuery(trpc.plan.get.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && sees && enabled, select: useDrawn('plan.get') }));
 }
 
 export { refreshFromPlan };
 
 /** When the plan cannot stream changes (a native app without EventSource), it checks this often. */
 const POLL_MS = 15_000;
+/** What is heard while the person's own change is on its way waits for it, this long at most. */
+const QUIET_MS = 2_000;
 /** How long to wait before opening the stream again after the server refused it; the wait doubles each time, up to a minute. */
 const REOPEN_FIRST_MS = 3_000;
 const REOPEN_MAX_MS = 60_000;
@@ -69,23 +69,33 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
   const sees = useSeesPlan();
   const [viewers, setViewers] = useState<Viewer[]>([]);
   const [live, setLive] = useState(false);
+  const changes = useChanges();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!project || !sees) return;
+    let ended = false;
     const refresh = () => {
       if (timer.current) clearTimeout(timer.current);
-      // Changes often come in bursts (a drag moves several tasks); fetch once after they settle.
-      timer.current = setTimeout(() => void refreshFromPlan(qc, trpc), 120);
+      const heardAt = Date.now();
+      // Changes often come in bursts (a drag moves several tasks); fetch once after they settle. A change of the person's own
+      // that is on its way is read again when it lands, so what is heard meanwhile waits for that and isn't fetched twice.
+      timer.current = setTimeout(() => {
+        void changes.quiet(QUIET_MS).then(() => {
+          if (!ended && !changes.readSince(heardAt, refreshFromPlan)) void refreshFromPlan(qc, trpc);
+        });
+      }, 120);
     };
     if (typeof EventSource === 'undefined') {
       const poll = setInterval(refresh, POLL_MS);
-      return () => clearInterval(poll);
+      return () => {
+        ended = true;
+        clearInterval(poll);
+      };
     }
     let source: EventSource | null = null;
     let reopen: ReturnType<typeof setTimeout> | null = null;
     let wait = REOPEN_FIRST_MS;
-    let ended = false;
     const connect = () => {
       reopen = null;
       if (ended) return;
@@ -124,13 +134,9 @@ export function usePlanLive(): { viewers: Viewer[]; live: boolean } {
       setLive(false);
       setViewers([]);
     };
-  }, [project, org.id, sees, qc, trpc]);
+  }, [project, org.id, sees, qc, trpc, changes]);
 
   return { viewers, live: live && isWeb };
-}
-
-export function calendarOf(snapshot: Pick<PlanSnapshot, 'calendar'>): Calendar {
-  return createCalendar({ workingWeekdays: snapshot.calendar.workingWeekdays, holidays: snapshot.calendar.holidays });
 }
 
 export function useCalendar(snapshot: PlanSnapshot | undefined): Calendar | null {
@@ -138,56 +144,6 @@ export function useCalendar(snapshot: PlanSnapshot | undefined): Calendar | null
   const holidays = snapshot?.calendar.holidays.join(',');
   // The calendar changes only when its days do, not every time the plan is fetched again.
   return useMemo(() => (snapshot ? calendarOf(snapshot) : null), [weekdays, holidays]);
-}
-
-/** A change to try before saving it, to see where everything would land. */
-export interface Preview {
-  taskId: string;
-  duration?: number;
-  /** For an automatic task, the "start no earlier than" date a drag would set; for a manual task, its start. */
-  start?: string;
-}
-
-/**
- * The engine's input for the plan as it stands, with one change applied. On a plan with sprints, rows
- * dated by their sprint stay out, as links never move them, and a phase that runs in sprints is the one
- * block of its planned sprints, kept at its first sprint's day once that has started (section 17.1).
- */
-export function inputFor(snapshot: PlanSnapshot, calendar: Calendar, preview?: Preview) {
-  const fixed = new Set(snapshot.tasks.filter((t) => t.sprintDated).map((t) => t.id));
-  const started = new Set((snapshot.agile?.sprints ?? []).filter((s) => s.phaseId && (s.state === 'active' || s.state === 'closed')).map((s) => s.phaseId!));
-  const tasks: PlanTaskInput[] = snapshot.tasks
-    .filter((t) => !fixed.has(t.id))
-    .map((t) => {
-      const changed = preview?.taskId === t.id ? preview : undefined;
-      const manual = t.mode === 'manual' || started.has(t.id);
-      return {
-        id: t.id,
-        parentId: t.parentId,
-        order: t.row,
-        duration: t.summary && !t.inSprints ? 0 : (changed?.duration ?? t.duration),
-        mode: manual ? 'manual' : 'auto',
-        start: manual ? (changed?.start ?? (started.has(t.id) ? t.start : t.manualStart)) : null,
-        constraint: changed?.start && !manual ? { type: 'SNET', date: changed.start } : t.constraint,
-        deadline: t.deadline,
-        percentComplete: t.percentComplete,
-      };
-    });
-  return {
-    projectStart: snapshot.projectStart,
-    calendar,
-    statusDate: snapshot.today,
-    tasks,
-    links: snapshot.links
-      .filter((l) => !fixed.has(l.predecessorId) && !fixed.has(l.successorId))
-      .map((l) => ({ id: l.id, predecessorId: l.predecessorId, successorId: l.successorId, type: l.type, lag: { value: l.lag, unit: l.lagUnit } })),
-  };
-}
-
-/** Where every task would be with the change; null when nothing is being tried. */
-export function previewSchedule(snapshot: PlanSnapshot, calendar: Calendar, preview: Preview | null): ScheduleResult | null {
-  if (!preview) return null;
-  return schedule(inputFor(snapshot, calendar, preview));
 }
 
 /** "Layla H." for tight spaces. */

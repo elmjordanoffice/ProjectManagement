@@ -10,5 +10,6 @@ export * from './ruler';
 export * from './sides';
 export * from './slips';
 export * from './spans';
+export * from './taskTime';
 export * from './travel';
 export * from './wait';

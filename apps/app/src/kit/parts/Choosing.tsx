@@ -199,28 +199,33 @@ export function Tries({ label, tries, chosen, onTry, others = [] }: TriesProps) 
 }
 
 /** Views of one list, each a word with a line under the one that is on. A kind that holds nothing isn't offered. */
-export function Filter<Id extends string>({ label, kinds, chosen, onChoose }: FilterProps<Id>) {
+export function Filter<Id extends string>({ label, kinds, chosen, onChoose, small = false }: FilterProps<Id>) {
   const { c, locale } = useLook();
+  const as = small ? 'note' : 'body';
+  const pad = small ? 11 : 13;
   return (
-    <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -13 }}>
+    <View role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -pad }}>
       {kinds
         .filter((kind) => kind.count !== 0 || kind.id === chosen)
-        .map(({ id, words, count }) => {
+        .map(({ id, words, count, late }) => {
           const on = id === chosen;
-          const said = [words, count === undefined ? null : ` ${formatNumber(locale, count)}`];
+          const number = count === undefined ? null : `${small ? '\u2002' : ' '}${formatNumber(locale, count)}`;
           return (
-            <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 13 }}>
-              {({ hovered }) => (
-                <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
-                  <Words weight={on ? '600' : '500'} tight figures tone={on || hovered ? 'ink' : 'mute'}>
-                    {said}
-                  </Words>
-                  {/* The bolder letters are wider: their room is kept, so choosing one moves none of the others. */}
-                  <Words weight="600" tight figures hidden style={{ height: 0, overflow: 'hidden' }}>
-                    {said}
-                  </Words>
-                </View>
-              )}
+            <Target key={id} to={{ onPress: () => onChoose(id) }} ring="inside" {...pressedIn(on)} style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: pad }}>
+              {({ hovered }) => {
+                const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number];
+                return (
+                  <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
+                    <Words as={as} weight={on ? '600' : '500'} tight={!small} figures tone={on || hovered ? 'ink' : 'mute'}>
+                      {said(on)}
+                    </Words>
+                    {/* The bolder letters are wider: their room is kept, so choosing one moves none of the others. */}
+                    <Words as={as} weight="600" tight={!small} figures hidden style={{ height: 0, overflow: 'hidden' }}>
+                      {said(true)}
+                    </Words>
+                  </View>
+                );
+              }}
             </Target>
           );
         })}

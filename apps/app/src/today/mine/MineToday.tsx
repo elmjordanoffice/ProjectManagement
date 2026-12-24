@@ -1,6 +1,5 @@
 import { View } from 'react-native';
 import { headlines } from '@almodeer/i18n';
-import { calendarDaysBetween } from '@almodeer/domain';
 import type { Commitment } from '../../commitments/data';
 import { Chain, Countdown, Face, StepLines, Steps, useChainList, type LateWork } from '../../drawings';
 import { Band, Brief, Col, Cols, Heading, LargeThing, ListPanel, Pile, useInFrame, useLook, usePage, Words, type Headline } from '../../kit';
@@ -14,7 +13,7 @@ import { faceOf, NOBODY } from '../faces';
 import { Panels } from '../Panels';
 import { AsidePart, NoDay, SmallFoot, StandupAgain, useStrip } from '../was/Parts';
 import { useRetrospective } from '../Retrospective';
-import { AskBand, askerOf, LastSaid, useMineWords } from './Ask';
+import { AskBand, askerOf, LastSaid, Late, useMineWords } from './Ask';
 import { askedAbout, dateOf, lastWord, mineLead, othersBefore, ownMatter, pathOfMine, shownNext, waitedFor, type MineLead } from './mine';
 import { NextForYou, WaitsFor } from './Rest';
 
@@ -58,7 +57,8 @@ function useLeadSays(lead: MineLead): Headline {
 
 function TheDay() {
   const { layout, m } = useLook();
-  const { day, from, me, say, today, visit } = useDayPage();
+  const { day, from, me, say: words, today, visit } = useDayPage();
+  const say = useMineWords();
   const work = day.work.data!;
   const lead = mineLead(work, visit.shown);
   const asked = askedAbout(lead);
@@ -72,13 +72,18 @@ function TheDay() {
   const path = lead.kind === 'past' && from ? pathOfMine(work, lead.late, from) : null;
   const asides = visit.shown.filter((matter) => isAside(matter) && !(lead.kind === 'aside' && lead.key === matter.key));
   return (
-    <Brief name={say.greet(new Date().getHours(), me)} beside={say.day(today)} home end={strip ?? (phone ? <View /> : undefined)} top={<Lead lead={lead} path={path} />}>
+    <Brief name={words.greet(new Date().getHours(), me)} beside={words.day(today)} home end={strip ?? (phone ? <View /> : undefined)} top={<Lead lead={lead} path={path} />}>
       {asks.length ? (
-        <Band ground="quiet">
+        <Band ground="quiet" near={phone}>
           <AskBand of={asks} by={askerOf(work)} />
         </Band>
       ) : null}
       {phone && path?.then.length ? <Behind path={path} /> : null}
+      {phone && lead.kind === 'word' && !lead.about.overdue ? (
+        <Band>
+          <Until c={lead.about} words={say.row.itsDate} />
+        </Band>
+      ) : null}
       <Band>
         <Pile>
           {asides.map((matter) => (
@@ -143,18 +148,21 @@ function Lead({ lead, path }: { lead: MineLead; path: PathOfWork | null }) {
   const said = useSaid(path);
   const list = useChainList({ today, late: said?.late ?? [], then: said?.then ?? [], waits: said?.waits ?? [] });
   const matter = lead.kind === 'aside' ? visit.shown.find((m) => m.key === lead.key) : undefined;
-  const to = 'next' in lead ? lead.next : lead.kind === 'word' && !lead.about.overdue ? lead.about : null;
+  // On a phone the question comes first, and the days left to its date under it.
+  const to = 'next' in lead ? lead.next : lead.kind === 'word' && !lead.about.overdue && !phone ? lead.about : null;
   const about = lead.kind === 'past' ? lead.late : lead.kind === 'word' ? [lead.about] : [];
   return (
     <>
       <LargeThing says={says} />
-      <AskedBy about={about} />
+      {/* A phone says it under the button, beside who sees the answer. */}
+      {phone ? null : <AskedBy about={about} />}
       {said && !phone ? (
         <View style={{ marginTop: rtl ? 24 : 32 }}>
           <Chain today={today} late={said.late} then={said.then} waiting={said.waiting} onList={() => open('chain')} />
         </View>
       ) : null}
-      {about.length && (phone || lead.kind === 'word') ? <Pieces of={about} /> : null}
+      {/* On a phone the question comes straight after, and names each of several itself. */}
+      {(phone ? about.length === 1 : lead.kind === 'word') ? <Pieces of={about} /> : null}
       {matter && isAside(matter) ? (
         <>
           <AsideBody matter={matter} lead above={phone ? 28 : 18} />
@@ -201,11 +209,11 @@ function AskedBy({ about }: { about: readonly Commitment[] }) {
 
 /** The pieces themselves, each with its day and what was last said of it. */
 function Pieces({ of }: { of: readonly Commitment[] }) {
-  const { day, openTask, say: words, today } = useDayPage();
+  const { day, openTask, today } = useDayPage();
   const say = useMineWords();
   const phone = useLook().layout === 'phone';
   return (
-    <View style={{ marginTop: 16, gap: 14 }}>
+    <View style={{ marginTop: phone ? 10 : 16, gap: 14 }}>
       {of.map((c) => (
         <View key={c.taskId}>
           <Target to={openTask(c.taskId)}>
@@ -213,14 +221,7 @@ function Pieces({ of }: { of: readonly Commitment[] }) {
               {c.name}
             </Words>
           </Target>
-          {c.overdue ? (
-            <Words as="note" tone="mute">
-              <Words weight="600" tone="lateInk" piece>
-                {say.late(calendarDaysBetween(c.due, today), c.milestone)}
-              </Words>
-              {`${words.comma}${words.fill(words.matter.due, { date: say.date(c.due) })}`}
-            </Words>
-          ) : null}
+          {c.overdue ? <Late c={c} /> : null}
           {of.length > 1 && c.downstream > 0 ? (
             <Words as="note" tone="mute">
               {say.waitOnIt(c.downstream)}

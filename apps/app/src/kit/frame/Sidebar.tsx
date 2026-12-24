@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 import { corner, placeColours } from '@almodeer/tokens';
 import { frameWords, interpolate, pluralise, spokenCount } from '@almodeer/i18n';
@@ -7,7 +7,7 @@ import { GoLiveLine } from '../../drawings/slip/GoLive';
 import { Tooltip } from '../../ui';
 import { Icon, type IconComponent } from '../../ui/Icon';
 import { CaretUpDownIcon, MagnifyingGlassIcon, SidebarSimpleIcon } from '../../ui/icons';
-import { domProps } from '../../ui/web';
+import { domProps, isWeb, web } from '../../ui/web';
 import type { Press } from '../hand';
 import { useLook } from '../look';
 import { Target } from '../Target';
@@ -37,14 +37,41 @@ const SUB_ROW = 32;
 /** A space with more pages than this has room between their groups. A shorter list needs none. */
 const MANY = 8;
 
-/** The floating sidebar of a desktop: the project with its dates, search, the four spaces with the open one's pages, Knowledge, Deputy and the person. */
+/** The pages fade out before the foot, so no row is cut through. */
+const FADE = 24;
+const FADED = `linear-gradient(#000 calc(100% - ${FADE}px), transparent)`;
+
+/**
+ * The floating sidebar of a desktop: the project with its dates, search, the four spaces with the open one's pages, Knowledge,
+ * Deputy and the person. Deputy and the person stand at its foot in a window of any height; what is over them scrolls.
+ */
 export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
-  const { m } = useLook();
+  const { c, m } = useLook();
   const { spaces, others, here } = facts;
   const bar = useSamePlace();
+  // The line over the foot says that there is more under it than can be seen.
+  const [more, setMore] = useState(false);
+  const reach = useRef({ room: 0, all: 0, at: 0 });
+  const measure = (part: Partial<typeof reach.current>) => {
+    const { room, all, at } = Object.assign(reach.current, part);
+    setMore(all - at - room > FADE);
+  };
+  // The page a person is on is never one of the rows that are scrolled away.
+  useEffect(() => {
+    if (!isWeb) return;
+    (bar.current as unknown as HTMLElement | null)?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [bar, here.space, here.page]);
   return (
     <Glass ref={bar} role="navigation" aria-label={m.nav.mainNavigation} kind="side" radius={BAR_RADIUS} style={{ position: 'absolute', zIndex: 20, top: 12, bottom: 12, start: 12, width: SIDE, maxHeight: 900 }}>
-      <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, padding: 12, paddingTop: 10 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onLayout={(e) => measure({ room: e.nativeEvent.layout.height })}
+        onContentSizeChange={(_, all) => measure({ all })}
+        onScroll={(e) => measure({ at: e.nativeEvent.contentOffset.y })}
+        style={[{ flex: 1 }, web({ maskImage: FADED, WebkitMaskImage: FADED, scrollPaddingBottom: FADE })]}
+        contentContainerStyle={{ padding: 12, paddingTop: 10, paddingBottom: FADE }}
+      >
         <Head facts={facts} opened={opened} onOpen={onOpen} />
         <Tools opened={opened} onOpen={onOpen} onFold={onFold} />
         {spaces.map((space, i) => (
@@ -58,11 +85,11 @@ export function Sidebar({ facts, opened, onOpen, onFold }: SidebarProps) {
             <Row to={{ href: place.href }} words={place.words} icon={place.icon} open={here.space === place.id} on={here.space === place.id} inside={here.inside} />
           </View>
         ))}
-        <View style={{ marginTop: 'auto', paddingTop: 10, gap: 6 }}>
-          {facts.deputy ? <DeputyButton form="row" waiting={facts.deputy.waiting} opened={opened} onOpen={onOpen} /> : null}
-          <Account facts={facts} opened={opened} onOpen={onOpen} />
-        </View>
       </ScrollView>
+      <View style={{ marginHorizontal: 12, paddingTop: 7, paddingBottom: 12, gap: 6, borderTopWidth: 1, borderColor: more ? c.hair : 'transparent' }}>
+        {facts.deputy ? <DeputyButton form="row" waiting={facts.deputy.waiting} opened={opened} onOpen={onOpen} /> : null}
+        <Account facts={facts} opened={opened} onOpen={onOpen} />
+      </View>
     </Glass>
   );
 }

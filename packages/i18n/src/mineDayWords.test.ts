@@ -36,6 +36,13 @@ describe('the answer', () => {
     expect(en.then(['A', 'B'])).toBe('can start after it, once A and B are in too');
   });
 
+  it('says the same in two lines of a phone: what waits before a day is chosen, and how many more it waits for after', () => {
+    expect(plain(en.waitsForIt('Client review of the design'))).toBe('Client review of the design waits for this.');
+    expect([0, 1, 2].map((n) => plain(en.nextStartsShort('Client review', n)))).toEqual(['Client review can start after it.', 'Client review can start after it, once 1 more is in too.', 'Client review can start after it, once 2 more are in too.']);
+    expect(plain(ar.nextStartsShort('مراجعة التصميم', 2))).toBe('يمكن أن تبدأ بعدها «مراجعة التصميم»، حين ينتهي عملان آخران أيضًا.');
+    expect(plain(ar.waitsForIt('مراجعة التصميم'))).toBe('«مراجعة التصميم» بانتظار هذا العمل.');
+  });
+
   it('names both dates while the contract holds two', () => {
     expect(plain(en.holds('2027-06-15', '2027-06-22'))).toBe('Will it be done by 15 or 22 June?');
     expect(plain(ar.holds('2027-06-15', null))).toBe('هل تنتهي بحلول 15 يونيو؟');

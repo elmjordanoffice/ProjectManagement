@@ -194,6 +194,25 @@ const checks: Check[] = [
       return on.href === '/plan' ? null : `the keyboard is on ${on.tag} "${on.name}"`;
     },
   },
+  ...[900, 720, 560].map(
+    (height): Check => ({
+      name: `sidebar: in a window ${height} high, the person, Deputy and the page they are on are all in view`,
+      story: 'frame/plan',
+      width: 1440,
+      height,
+      run: (page) =>
+        page.evaluate(() => {
+          const bar = document.querySelector('[role=navigation]');
+          const pages = bar && [...bar.querySelectorAll('*')].find((e) => getComputedStyle(e).overflowY === 'auto');
+          const on = bar?.querySelector('[aria-current]');
+          const foot = bar ? [...bar.querySelectorAll('[aria-expanded]')].slice(-2) : [];
+          if (!bar || !pages || !on || foot.length < 2) return 'the sidebar has no pages, no current page or no foot';
+          const within = (part: Element, whole: Element) => part.getBoundingClientRect().top >= whole.getBoundingClientRect().top && part.getBoundingClientRect().bottom <= whole.getBoundingClientRect().bottom;
+          if (!within(on, pages)) return 'the page they are on is scrolled away';
+          return foot.every((part) => within(part, bar) && !pages.contains(part)) ? null : 'the foot is cut off or scrolls away';
+        }),
+    }),
+  ),
   { name: 'space: a choice', story: 'parts/judging', width: 390, run: (page) => spaceOn(page, '[role=radio][aria-checked=false]', '[role=radio][aria-checked=true]:focus') },
   { name: 'space: a change to try', story: 'slip/change', width: 390, run: (page) => spaceOn(page, '[role=radio][aria-checked=false]', '[role=radio][aria-checked=true]:focus') },
   { name: 'space: finished projects', story: 'frame/projects', width: 1440, run: (page) => spaceOn(page, '[role=menuitem][aria-expanded=false]', '[role=menuitem][aria-expanded=true]:focus') },
