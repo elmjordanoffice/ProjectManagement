@@ -231,7 +231,7 @@ function Written({ desk, name, named, refresh, why, focus }: { desk: Desk; name:
 
   const waitsIn = (part: PlanPart) => {
     const n = cards.filter((c) => part.defs.some((d) => d.key === c.section)).reduce((sum, c) => sum + c.open, 0) + (moved && part.defs.some((d) => d.key === 'milestones') ? 1 : 0);
-    return n ? pluralise(locale, w.parts.waits, n) : null;
+    return n ? [pluralise(locale, w.parts.waits, n)] : [];
   };
   const outlined = parts.length > 1 ? parts.map((p) => ({ id: p.key, words: partName(locale, kind, p), waits: waitsIn(p) })) : [];
   const about = { label: interpolate(w.parts.label, { plan: named }), parts: outlined, onGo: (id: string) => goTo(`part:${id}`) };

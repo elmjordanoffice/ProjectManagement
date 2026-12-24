@@ -305,7 +305,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     const all = passages.map((p) => beside.get(p.id) ?? NOTHING_READ);
     const settle = all.reduce((n, b) => n + b.points.length, 0);
     const check = new Set(all.flatMap((b) => b.facts.filter((f) => isOpen(f.fact)).map((f) => f.fact.id))).size;
-    return hidden ? null : settle ? pluralise(locale, w.state.toSettle, settle) : check ? pluralise(locale, w.state.toCheck, check) : null;
+    return hidden ? [] : [...(check ? [pluralise(locale, w.state.toCheck, check)] : []), ...(settle ? [pluralise(locale, w.state.toSettle, settle)] : [])];
   };
   const list = outlined.map((p) => ({ id: p.id, words: p.heading!, waits: waitsIn(p.passages) }));
   const chip = list.length > 1 ? <OutlineChip label={about.label} words={pluralise(locale, about.count, list.length)} parts={list} onGo={(id) => goTo(`part:${id}`)} /> : null;
