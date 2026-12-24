@@ -9,6 +9,8 @@ export interface Handled {
   busy: boolean;
   /** What it did, in the place of the button. */
   did: Did | null;
+  /** What was done with a part of it before a press that kept nothing. Its way back stays. */
+  earlier: Did | null;
   /** It was recorded and settles nothing: "Not yet". */
   still: boolean;
   /** The answer that was pressed, by its id. */
@@ -19,7 +21,7 @@ export interface Handled {
   error: unknown;
 }
 
-const UNTOUCHED: Handled = { busy: false, did: null, still: false, chosen: null, kept: null, error: null };
+const UNTOUCHED: Handled = { busy: false, did: null, earlier: null, still: false, chosen: null, kept: null, error: null };
 
 /** What a press did, and what the page says of it. Where there is a way back it is a step of the app's one history. */
 export interface Done {
@@ -89,11 +91,15 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
   /** Does it, says it in the button's place, and gives the way back. */
   const act = async (key: string, doing: Doing, chosen: string | null = null) => {
     if (of(key).busy) return;
+    // Part of a matter may be done before the rest of it, so the way back is to what stood here before this press.
+    const was = handled[key];
+    const part = was?.did ?? was?.earlier ?? null;
+    const before: Handled = part ? { ...was!, did: part, earlier: null, error: null } : UNTOUCHED;
     set(key, { busy: true, error: null, chosen });
     try {
       const done = await doing();
       if (!done) {
-        set(key, { ...UNTOUCHED });
+        set(key, { ...UNTOUCHED, earlier: part });
         return;
       }
       const { words, kept = null, still = false } = done;
@@ -103,7 +109,7 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
         set(key, { busy: true });
         try {
           await undo!();
-          set(key, { ...UNTOUCHED });
+          set(key, { ...before });
         } catch (refused) {
           // The history says why. It stands as it was done, with no way back any more.
           set(key, { ...said, did: { words } });
@@ -119,7 +125,7 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
       const did: Did = { words, ...(press ? { undo: press } : {}) };
       set(key, { ...said, did });
     } catch (error) {
-      set(key, { ...UNTOUCHED, error });
+      set(key, { ...UNTOUCHED, error, earlier: part });
     }
   };
 
@@ -133,7 +139,7 @@ export function useVisit(live: readonly Matter[], /** Keeps the way back in the 
     isOpen: isLive,
     settled: (key: string) => of(key).did !== null && !of(key).still,
     /** The way back from what was last done with it, though it is open again: part of a matter can be done. */
-    back: (key: string) => handled[key]?.did?.undo,
+    back: (key: string) => (handled[key]?.did ?? handled[key]?.earlier)?.undo,
     of,
     act,
   };
