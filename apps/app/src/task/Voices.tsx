@@ -6,7 +6,7 @@ import { mentionRuns, type Confidence } from '@almodeer/domain';
 import { interpolate, isolate, personName } from '@almodeer/i18n';
 import type { StoneState } from '@almodeer/charts';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Filter, Go, Menu, Loading, NotLoaded, NotSaved } from '../kit/parts';
+import { Act, Acts, Filter, Go, Menu, Loading, NotLoaded, NotSaved, useTell } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
@@ -108,6 +108,7 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
   const client = useTRPCClient();
   const qc = useQueryClient();
   const side = useSide();
+  const tell = useTell();
   const [words, setWords] = useState<string | null>(null);
   const refetch = () => qc.invalidateQueries(trpc.tasks.activity.pathFilter());
   const edit = useMutation({
@@ -116,6 +117,7 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
     onSuccess: async () => {
       await refetch();
       setWords(null);
+      tell(w.said.kept);
     },
   });
   const remove = useMutation({

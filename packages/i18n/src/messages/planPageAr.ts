@@ -52,6 +52,7 @@ export const planPageAr: typeof planPageEn = {
     line: '{section}، السطر {number}',
     text: '{section}، النص',
     up: 'نقله إلى أعلى',
+    moved: 'نُقل إلى أعلى',
     out: 'حذفه',
     add: 'إضافة سطر',
     done: 'تم',

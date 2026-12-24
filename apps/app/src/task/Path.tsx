@@ -6,7 +6,7 @@ import type { StoneState } from '@almodeer/charts';
 import { calendarDaysBetween } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
 import { Stone } from '../drawings/marks';
-import { Act, Acts, Go, Loading, NotLoaded, NotSaved } from '../kit/parts';
+import { Act, Acts, Go, Loading, NotLoaded, NotSaved, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useRefreshLiving, type ForTask } from '../living/data';
@@ -83,14 +83,15 @@ function Way({ data }: { data: ForTask }) {
   const refresh = useRefreshLiving();
   const why = useLivingWhy();
   const router = useRouter();
+  const tell = useTell();
   const p = w.path;
   const d = data.delivery;
   const party = data.task.partyName ?? '';
   const dates = task.deadlines.map((x) => x.date);
   const [due] = dates;
   const rule = data.rules.find((r) => r.id === (d ? d.reviewRuleId : data.presetRuleId));
-  const share = useMutation({ mutationFn: () => client.acceptance.share.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: refresh });
-  const remove = useMutation({ mutationFn: () => client.acceptance.remove.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: refresh });
+  const share = useMutation({ mutationFn: () => client.acceptance.share.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: () => (tell(w.fill(p.asked, { party: w.record(party) })), refresh()) });
+  const remove = useMutation({ mutationFn: () => client.acceptance.remove.mutate({ id: d!.id, version: d!.version }), meta: { saysWhy: true }, onSuccess: () => (tell(p.removed), refresh()) });
   const [justGiven] = useState(() => new Set<string>());
   if (said?.tone === 'success' && saidAt === 'delivered' && d) justGiven.add(d.id);
 

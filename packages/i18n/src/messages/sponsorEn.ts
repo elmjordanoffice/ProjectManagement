@@ -60,6 +60,7 @@ export const sponsorEn = {
     label: 'A note beside the status',
     readers: 'The co-manager, the team, the sponsor and observers on this project can read this.',
     write: 'Add the note',
+    added: 'Note added',
     tooLong: 'A note holds up to 500 characters.',
   },
   /** Comments on a subject (section 11.2). */
@@ -70,6 +71,7 @@ export const sponsorEn = {
     none: 'No comment yet.',
     label: 'Your comment',
     add: 'Comment',
+    added: 'Comment added',
     reply: 'Reply',
     replyLabel: 'Your reply to {name}',
     replyingTo: 'Replying to {name}',

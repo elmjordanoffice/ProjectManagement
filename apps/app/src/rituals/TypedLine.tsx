@@ -5,7 +5,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLook } from '../kit/look';
-import { Act, Field, NotSaved, useGrows, useLanding, usePlace } from '../kit/parts';
+import { Act, Field, NotSaved, useGrows, useLanding, usePlace, useTell } from '../kit/parts';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { useRefreshSprints } from '../sprints/data';
@@ -23,6 +23,7 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
   const refresh = useRefreshSprints();
   const grows = useGrows();
   const land = useLanding();
+  const tell = useTell();
   const place = `typed:${label}`;
   const [open, setOpen] = useState(false);
   const [line, setLine] = useState('');
@@ -40,6 +41,7 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
     turn.current = turn.current.then(async () => {
       try {
         await add(next);
+        tell(records.added);
         await refresh();
       } catch (error) {
         setWhy(ritualsErrorText(m, error));
