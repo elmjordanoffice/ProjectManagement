@@ -74,10 +74,10 @@ test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; S
   await page.getByRole('button', { name: 'Another day, or other people' }).click();
   const how = page.getByRole('dialog', { name: 'How it was sent' });
   const readers = how.getByRole('group', { name: 'Who else reads it here' });
-  await expect(readers.getByRole('checkbox', { name: 'The team' })).toBeDisabled();
+  await expect(readers.getByRole('checkbox', { name: /^The team/ })).toBeDisabled();
   await expect(readers.getByText(/Holds payments, which the team does not see\./)).toBeVisible();
   await expect(how.getByRole('checkbox', { name: /^Salma Rahman/ })).toBeChecked();
-  await readers.getByRole('checkbox', { name: 'The sponsor' }).click();
+  await readers.getByRole('checkbox', { name: /^The sponsor/ }).click();
   await expectAccessible(page);
   await how.getByRole('button', { name: 'Keep these' }).click();
   await page.getByRole('button', { name: 'Mark as sent today' }).click();

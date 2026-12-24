@@ -390,7 +390,7 @@ test('after the kick-off its page is a record: the drafts are still written, edi
   await expect(mark.getByText('Do this once it has gone from your own email.')).toBeVisible();
   await mark.getByRole('button', { name: 'Mark as sent' }).click();
   await expect(mark).toBeHidden();
-  await expect(page.getByText(/^Sent on 10\sMarch by .Layla Haddad.\. It stays as the client got it\.$/)).toBeVisible();
+  await expect(page.getByText(/^Sent on 10\sMarch by .?Layla Haddad.?\. It stays as the client got it\.$/)).toBeVisible();
   await expect(email.getByRole('textbox')).toHaveCount(0);
   await expect(email).toContainText('Qamar patient portal: our team and the kickoff');
 

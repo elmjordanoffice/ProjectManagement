@@ -127,7 +127,8 @@ export async function markSentOnPage(page: Page, recipients: { name: string; par
     if ((await tick.getAttribute('aria-checked')) !== 'true') await tick.click();
   }
   const roles = panel.getByRole('group', { name: 'Who else reads it in Almodeer' });
-  for (const role of readers) await roles.getByRole('checkbox', { name: role }).click();
+  // Found by how its name begins: a choice that is off says why in its name, and another reader can stand in that reason.
+  for (const role of readers) await roles.getByRole('checkbox', { name: new RegExp(`^${role}`) }).click();
   await panel.getByRole('button', { name: 'Keep these', exact: true }).click();
   await expect(panel).toBeHidden();
   await page.getByRole('button', { name: 'Mark as sent today', exact: true }).click();
