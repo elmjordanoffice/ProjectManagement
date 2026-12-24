@@ -84,6 +84,7 @@ export function InviteSheet({
         const code = errorCode(e);
         if (code === 'alreadyMember') setErrors({ email: t.m.invite.alreadyMember });
         else if (code === 'alreadyInvited') setErrors({ email: t.m.invite.alreadyInvited });
+        else if (code === 'guestNeedsParty') setErrors({ email: t.m.invite.guestNeedsParty });
         else toast.error(saveErrorText(t, e));
       },
     }),
