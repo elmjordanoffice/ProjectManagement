@@ -153,7 +153,7 @@ test('T2: Yousef says when his late work will be done, over the list, and QPP’
   await page.getByRole('menuitemradio', { name: /^Qamar patient portal/ }).click();
   await expect(page).toHaveURL(/\/today$/);
   await expectPage(page, 'Today');
-  await expect(page.getByRole('main').getByText(/things? needs? you/)).toHaveCount(0);
+  await expect(heading(page, 'Nothing needs you today')).toBeVisible();
   await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toBeVisible();
   await page.context().close();
 });
