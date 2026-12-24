@@ -122,7 +122,7 @@ test('F1: Today sends Layla to choose how the work will run, with Deputy’s Mix
   await spareOnToday(page, '1 choice to make: how the work will run').click();
   await expect(page).toHaveURL(/\/settings\/project$/);
   const card = page.getByTestId('choose-approach');
-  await expect(card.getByRole('heading', { name: 'The way of working isn’t chosen yet' })).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'Choose how the work will run' })).toBeVisible();
   await expect(card.getByText('Deputy suggests: Mixed.')).toBeVisible();
   await expect(card.getByText('The contract asks for each release to be built in two-week iterations with the customer’s product owner (Clause 3.1).')).toBeVisible();
   await expect(card.getByText('It also fixes acceptance dates for each release and a rollout to every branch by 29 July 2027 (Clauses 3.2 and 3.4).')).toBeVisible();
@@ -201,7 +201,7 @@ test('F2: before the contract is read, as with Deputy off, the card lists the pa
   const page = await open(browser, 'layla', '/today', { project: projectId });
   await spareOnToday(page, '1 choice to make: how the work will run').click();
   const card = page.getByTestId('choose-approach');
-  await expect(card.getByRole('heading', { name: 'The way of working isn’t chosen yet' })).toBeVisible();
+  await expect(card.getByRole('heading', { name: 'Choose how the work will run' })).toBeVisible();
   await expect(card.getByText('Passages that bear on it')).toBeVisible();
   const chips = card.getByTestId('approach-passages').getByRole('button');
   await expect(chips).toHaveText(['Clause 3.1', 'Clause 3.2', 'Clause 3.3', 'Clause 5.1', 'Clause 7.1']);

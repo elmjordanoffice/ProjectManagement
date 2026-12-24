@@ -62,7 +62,7 @@ test('PF1: Noura lands on the portfolio, reads what needs attention and where ea
   await expect(main.getByText('3 of them only wait for earlier work')).toBeVisible();
   await expect(main.getByText('open decisions', { exact: true })).toBeVisible();
   await expect(main.getByText('No risk is confirmed yet')).toBeVisible();
-  await expect(main.getByText(/^Worked out on 10 March 2027, \d\d:\d\d\.?$/)).toBeVisible();
+  await expect(main.getByText(/^Worked out on 10\s+March\s+2027, \d\d:\d\d\.?$/)).toBeVisible();
   await expectAccessible(page);
 
   // Filters by stage, status, client and how the work runs; none by person.
@@ -122,7 +122,7 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   // Phase 5's join: no closure tile in Starting up with no pack sent; on the seed alone no benefit is confirmed.
   await expect(heading(page, 'Closure')).toHaveCount(0);
   await expect(main.getByText('No benefit confirmed yet')).toBeVisible();
-  await expect(main.getByText(/^Last changed 10 March 2027, \d\d:\d\d · Worked out on 10 March 2027, \d\d:\d\d$/)).toBeVisible();
+  await expect(main.getByText(/^Last changed 10\s+March\s+2027, \d\d:\d\d · Worked out on 10\s+March\s+2027, \d\d:\d\d$/)).toBeVisible();
   // Nothing on it names anyone else on the project.
   for (const name of ['Hana Aziz', 'Yousef Karim', 'Omar Saleh', 'Dana Yassin', 'Tariq Habib']) await expect(page.getByText(name)).toHaveCount(0);
   await expectAccessible(page);
