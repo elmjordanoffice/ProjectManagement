@@ -149,6 +149,52 @@ test('the project manager runs the week from Today: the late work others wait on
   await expect(people.getByRole('listitem').filter({ hasText: 'Dana Yassin' })).toHaveCount(0);
 });
 
+test('two owners asked in one press are both unasked by one step back, though one of the two was taken back before it', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, null);
+  type Assignees = { personId: string; allocation: number }[];
+  type Owned = { people: { id: string; name: string }[]; tasks: { id: string; name: string; assignees: Assignees }[] };
+  const plan = () => trpc<Owned>(page.request, 'plan.get', { projectId: DEMO.project }, 'query');
+  const before = await plan();
+  const design = before.tasks.find((t) => t.name === UX)!;
+  const give = async (to: Assignees) => {
+    const now = (await plan()).tasks.find((t) => t.id === design.id)!;
+    await trpc(page.request, 'plan.assign', { taskId: design.id, assignees: to, expected: now.assignees }, 'mutation');
+  };
+  const asks = () => trpc<{ answerId: string | null }[]>(page.request, 'notHeard.askedForDate', { projectId: DEMO.project }, 'query');
+  // Dana has no account, so for this once the second late piece is Hana's, who can be asked in the app as Yousef can.
+  await give([{ personId: before.people.find((p) => p.name === USERS.hana.name)!.id, allocation: 100 }]);
+  try {
+    await page.goto('/run');
+    const main = page.getByRole('main');
+    await main.getByRole('button', { name: 'Ask both for a date', exact: true }).click();
+    await expect(main.getByText('Asked Yousef and Hana today', { exact: true })).toBeVisible();
+
+    // Each stands asked on Commitments, and one of them is taken back there by itself.
+    await main.getByRole('link', { name: 'Open Commitments', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/run\/commitments/);
+    await page.getByRole('group', { name: 'How to see it' }).getByRole('button', { name: 'Holding others up' }).click();
+    const card = (name: string) => page.getByRole('group', { name, exact: true });
+    const asked = main.getByText('Asked today', { exact: true });
+    await expect(card(SDD).getByText('Asked today', { exact: true })).toBeVisible();
+    await card(UX).getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(card(UX).getByRole('button', { name: 'Ask Hana for a date', exact: true })).toBeVisible();
+    await expect(asked).toHaveCount(1);
+
+    // The press on Run was the last step. It is taken back from here once the page has said where it was made, and takes back what is left of it.
+    await page.keyboard.press('Control+z');
+    await page.getByRole('button', { name: 'Undo it', exact: true }).click();
+    await expect(page.getByText('Undone: Asked Yousef and Hana today', { exact: true }).first()).toBeVisible();
+    await expect(card(SDD).getByRole('button', { name: 'Ask Yousef for a date', exact: true })).toBeVisible();
+    await expect(asked).toHaveCount(0);
+    expect(await asks()).toEqual([]);
+  } finally {
+    // Where a step failed first, somebody still stands asked, and the journeys after this one ask Yousef themselves.
+    const answerIds = (await asks()).flatMap((ask) => ask.answerId ?? []);
+    if (answerIds.length) await trpc(page.request, 'notHeard.takeBack', { projectId: DEMO.project, answerIds }, 'mutation');
+    await give(design.assignees);
+  }
+});
+
 test('a team member updates every commitment they own in under a minute, confirming Deputy’s draft', async ({ page }) => {
   await signInAs(page, USERS.yousef.email, '/run/tasks?view=mine');
   const main = page.getByRole('main');
