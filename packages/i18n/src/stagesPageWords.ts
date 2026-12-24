@@ -76,6 +76,12 @@ export function stagesHeadline(at: HeadlineAt, stage: StageKey, checks: { open: 
   return stage === 'initiating' && !checks.ready ? headlines.stages.first(at, { n: checks.open }) : headlines.stages.open(at, { stage, n: checks.open });
 }
 
+/** The same on a page that the stage's name heads already: "2 things still open". */
+export function stageStands(at: HeadlineAt, stage: StageKey, checks: { open: number; ready: number }): string {
+  const { lines } = stagesHeadline(at, stage, checks);
+  return checks.open ? lines[0]! : lines.join(' ');
+}
+
 /** "2 of 5 ready". */
 export const readyOf = (locale: Locale, { ready, total }: { ready: number; total: number }): string => interpolate(stagesPageWords(locale).path.ready, { ready: formatNumber(locale, ready), total: formatNumber(locale, total) });
 

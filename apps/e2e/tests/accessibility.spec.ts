@@ -831,11 +831,9 @@ for (const locale of ['en', 'ar'] as const) {
  * money journeys (money.spec.ts) run before these and leave three requests; on their own, these
  * record the one request they open.
  */
-/** The forecast's own heading is where the cost ends, which the journeys before these move. */
-const COST = () => /^(SAR 3\.\d+ million|3\.\d+ مليون ريال)$/;
 const MONEY_SCREENS: { path: string; title: (m: typeof en) => string | RegExp }[] = [
   { path: '/plan/budget', title: (m) => m.money.budget.title },
-  { path: '/plan/budget?view=forecast', title: COST },
+  { path: '/plan/budget?view=forecast', title: (m) => m.budgetPage.tiles.final },
   { path: '/plan/budget?view=costs', title: (m) => m.budgetPage.costs.title },
   { path: '/plan/budget?view=table', title: (m) => (m === ar ? 'سبعة بنود' : 'Seven lines') },
   { path: '/plan/scope', title: (m) => (m === ar ? DELIVERED.ar : DELIVERED.en) },

@@ -18,8 +18,12 @@ export interface TilePageProps {
 export interface PageHeadProps {
   /** The day in a round, on Today alone. */
   on?: Day;
-  /** The one thing the page says: "4 things need you". */
+  /** The one thing the page says: "4 things need you". On a page about one thing, its name. */
   title: string;
+  /** The title is a name a person typed: in its own language, and never cut. */
+  record?: boolean;
+  /** Under a name: how the thing stands, before the line. */
+  stands?: string;
   /** Quieter, under it: the greeting and the date, or what a forecast rests on. */
   line?: string;
   /** The way back, before the title. */

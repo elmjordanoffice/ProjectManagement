@@ -4,7 +4,7 @@
  * of their own behind its name. A manager sets the stage, so it is said as the management stage, and beside it stands how
  * much of the work has begun, which nothing here changes. Whoever isn't given the checks has the path alone.
  */
-import { interpolate, managementStage, stagesHeadline, stagesPageWords } from '@almodeer/i18n';
+import { interpolate, managementStage, stagesHeadline, stageStands, stagesPageWords } from '@almodeer/i18n';
 import { FootLinks, GroupHeading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { useSaid } from '../registers/useSaid';
@@ -52,17 +52,16 @@ export function StagesView({ seen, acts, shows, opens }: StagesViewProps) {
       </TilePage>
     );
   const list = { seen, checks: known, shown, acts, opens };
-  const line = `${name}. ${managementStage(locale, stage)}`;
   if (!here)
     return (
-      <TilePage head={<PageHead back={<BackTo {...home} />} title={says} line={line} />}>
-        <CheckList key={shown} {...list} name={m.stages[shown]} onward={onward} />
+      <TilePage head={<PageHead back={<BackTo {...home} />} title={m.stages[shown]} stands={stageStands({ locale, today: seen.today }, shown, countOf(itemsOf(known, shown)))} line={managementStage(locale, stage)} />}>
+        <CheckList key={shown} {...list} onward={onward} />
       </TilePage>
     );
   const lead = known.canMark && !seen.archivedOn ? firstOpen(itemsOf(known, shown)) : null;
   const first = lead || onward.main;
   return (
-    <TilePage head={<PageHead title={says} line={line} />}>
+    <TilePage head={<PageHead title={says} line={`${name}. ${managementStage(locale, stage)}`} />}>
       {lead ? <LeadCheck key={lead.key} {...list} item={lead} size={onward.next ? 'lead' : 'full'} /> : onward.main ? <LeadOn onward={onward} /> : null}
       {onward.next ? <NextTile of={onward} /> : null}
       {first ? <GroupHeading>{w.path.label}</GroupHeading> : null}

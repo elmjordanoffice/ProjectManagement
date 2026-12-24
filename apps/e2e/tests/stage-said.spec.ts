@@ -28,7 +28,7 @@ for (const locale of ['en', 'ar'] as const) {
 
     await manager.goto('/report');
     await expect(manager.getByTestId('report-eyebrow')).toHaveText(w.eyebrow(stage));
-    await expect(manager.getByRole('main').getByText(`${stated}.`)).toBeVisible();
+    await expect(manager.getByRole('main').getByText(`${stated}.`).first()).toBeVisible();
 
     for (const who of ['maha', 'salma'] as const) {
       const today = await open(browser, who, '/today', locale);

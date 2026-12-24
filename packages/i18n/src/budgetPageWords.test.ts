@@ -15,7 +15,7 @@ describe('the Budget page’s sentences', () => {
       const { lines, basis } = budgetHeadline(at, values, MONEY);
       return plain([lines.join(' '), basis?.words, basis?.against?.words, basis?.against?.late].filter((part) => part !== undefined).join(' | '));
     };
-    expect(said({ case: 'forecast', ...of })).toBe('SAR 3.91 million | Final cost if costs carry on as they have so far | SAR 308,654 over the budget | true');
+    expect(said({ case: 'forecast', ...of })).toBe('SAR 3.91 million | If costs carry on as they have so far | SAR 308,654 over the budget | true');
     expect(said({ case: 'forecast', ...of, atRateMinor: 359_850_000n })).toContain('SAR 1,500 inside the budget | false');
     expect(said({ case: 'forecast', ...of, atRateMinor: 360_000_000n })).toContain('on the budget | false');
     expect(said({ case: 'too_early', ...of, atRateMinor: null })).toBe('SAR 406,500 | Spent so far | Too early to forecast the final cost | false');

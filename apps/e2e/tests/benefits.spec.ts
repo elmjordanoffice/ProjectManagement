@@ -16,6 +16,10 @@ const words = (say: string, end = '') => new RegExp(`${say.replace(/[.*+?^${}()|
 const valueOf = (page: Page, period: string) => page.getByRole('list', { name: 'Where each value came from' }).getByRole('listitem').filter({ hasText: new RegExp(`^\\s*${words(period).source}`) });
 /** How it is measured, by what each line is of. */
 const measureOf = (page: Page, of: string) => page.getByRole('list', { name: 'How it is measured' }).getByRole('listitem').filter({ hasText: of });
+/** A benefit's own page, which its name heads. */
+const titled = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+/** How it stands, under its name. */
+const stands = (page: Page, said: string | RegExp) => page.getByRole('main').getByText(said, typeof said === 'string' ? { exact: true } : {}).first();
 
 /**
  * Phase 5b's journeys, benefits after go-live (docs/closure-and-portfolio.md section 12.3, journeys M1 to
@@ -87,7 +91,8 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
     await expect(at.getByRole('img', { name: new RegExp(`^${B1}: Short of its target`) })).toBeVisible();
     await expectAccessible(at);
     await at.goto(`/plan/scope/benefits/${ids.B1}`);
-    await expect(at.getByRole('heading', { level: 1, name: '850 to go by 30 April' })).toBeVisible();
+    await expect(titled(at, B1)).toBeVisible();
+    await expect(stands(at, '850 to go by 30 April')).toBeVisible();
     await expect(at.getByRole('img', { name: words('February: 2,350 calls; Target 1,500 calls by 30 April', '$') })).toBeVisible();
     await expectAccessible(at);
     await at.context().close();
@@ -95,8 +100,8 @@ test('M1: Benefits answers first at three widths and as a list; B1’s page says
 
   await page.goto('/plan/scope?view=benefits');
   await page.getByRole('link', { name: `Open ${B1}` }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '850 to go by 30 April' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: B1 })).toBeVisible();
+  await expect(titled(page, B1)).toBeVisible();
+  await expect(stands(page, '850 to go by 30 April')).toBeVisible();
   await expect(page.getByRole('img', { name: 'September 2026, before: 4,200 calls; November 2026: 3,900 calls; December 2026: 3,100 calls; January: 2,600 calls; February: 2,350 calls; Target 1,500 calls by 30 April' })).toBeVisible();
   await expect(valueOf(page, 'November 2026')).toContainText(words('Recorded on 3 December 2026 · Omar Saleh'));
   await expect(valueOf(page, 'February')).toContainText(words('Imported on 4 March from … Hana Aziz'));
@@ -132,7 +137,7 @@ test('M2: every month of B1 holds a value, so Omar is told when March’s can be
   const page = await open(browser, 'omar', '/plan/scope?view=benefits');
   await expect(page.getByRole('listitem').filter({ hasText: 'values can be recorded' }).first()).toContainText(words('March’s values can be recorded'));
   await page.goto(`/plan/scope/benefits/${ids.B1}`);
-  await expect(page.getByRole('heading', { level: 1, name: '850 to go by 30 April' })).toBeVisible();
+  await expect(stands(page, '850 to go by 30 April')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Record / })).toHaveCount(0);
   expect(await trpcRefusal(page.request, 'benefits.recordValue', { id: ids.B1, kind: 'value', for: '2027-03-31', value: '2200' }, 'mutation')).toEqual({ status: 400, message: 'periodNotEnded' });
   await page.getByRole('button', { name: 'Correct a value' }).click();
@@ -155,12 +160,12 @@ test('M2: every month of B1 holds a value, so Omar is told when March’s can be
 
 test('M3: B3 too early, one value of three; B2 met; a verdict without a reason refused; the Qamar patient portal measures after go-live', async ({ browser }) => {
   const page = await open(browser, 'hana', `/plan/scope/benefits/${ids.B3}`);
-  await expect(page.getByRole('heading', { level: 1, name: /^Too early to say/ })).toBeVisible();
+  await expect(stands(page, /^Too\s+early\s+to\s+say/)).toBeVisible();
   await expect(page.getByText('1 value since measuring started on 1 February. 3 are needed.')).toBeVisible();
   await expect(page.getByRole('img', { name: /February: 7,400/ })).toBeVisible();
   await page.goto(`/plan/scope/benefits/${ids.B2}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Met on 8 February' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: B2 })).toBeVisible();
+  await expect(titled(page, B2)).toBeVisible();
+  await expect(stands(page, 'Met on 8 February')).toBeVisible();
   await expect(page.getByText('8 February, Hana Aziz')).toBeVisible();
   await expect(page.getByText('Met its target in December and held in January.')).toBeVisible();
   // Met, it asks for no value until it is measured again.
@@ -187,7 +192,7 @@ test('M3: B3 too early, one value of three; B2 met; a verdict without a reason r
   const qpp = (await trpc<{ benefits: { id: string; state: string }[] }>(layla.request, 'benefits.list', { projectId: DEMO.project }, 'query')).benefits;
   expect(qpp.map((b) => b.state)).toEqual(['not_started', 'not_started']);
   await layla.goto(`/plan/scope/benefits/${qpp[0]!.id}`);
-  await expect(layla.getByRole('heading', { level: 1, name: 'How it is measured isn’t set yet' })).toBeVisible();
+  await expect(stands(layla, 'How it is measured isn’t set yet')).toBeVisible();
   await expect(layla.getByText('No value is recorded yet.')).toBeVisible();
   await expect(layla.getByRole('button', { name: /^Record / })).toHaveCount(0);
   await expectAccessible(layla);

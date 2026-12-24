@@ -8,8 +8,6 @@ import { Moved, type Onward } from './Onward';
 import { useRows, type ChecksOf } from './useRows';
 
 export interface CheckListProps extends ChecksOf {
-  /** Its heading, where nothing over the tile names the stage. */
-  name?: string | undefined;
   /** The check that stands on a tile of its own. */
   but?: string | undefined;
   /** On another stage's page the way to move the project to it stands at the list's end. */
@@ -17,7 +15,7 @@ export interface CheckListProps extends ChecksOf {
 }
 
 /** What one stage is for, and its checks: the open ones first, each with what would settle it. */
-export function CheckList({ name, but, onward, ...of }: CheckListProps) {
+export function CheckList({ but, onward, ...of }: CheckListProps) {
   const { locale, m } = useLook();
   const w = stagesPageWords(locale);
   const { seen, checks, shown } = of;
@@ -30,8 +28,8 @@ export function CheckList({ name, but, onward, ...of }: CheckListProps) {
   const canLeave = canMark && items.some((item) => item.status === 'ready' && !checks.marks.some(({ key }) => key === item.key));
   const rows = inOrder(items, before).filter(({ key }) => key !== but);
   return (
-    <Tile size="full" name={name} under={name ? w.aims[shown] : undefined}>
-      {name ? null : <Words tone="mute">{w.aims[shown]}</Words>}
+    <Tile size="full">
+      <Words tone="mute">{w.aims[shown]}</Words>
       {rows.length ? (
         <Rows label={m.stages[shown]}>
           {rows.map((item) => (

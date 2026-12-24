@@ -33,9 +33,9 @@ const FINANCE = path.resolve(here, '../fixtures/finance-costs.xlsx');
  * 312,000.00, and Start-up's SAR 120,000.00. On the seed as it stands, with the document at 60%, the work
  * is worth SAR 374,400.00 (docs/spaces-and-registers.md section 18.1).
  */
-const BUDGET = { final: 'SAR 3,574,500', stands: '25,500 inside the budget', cost: 'SAR 3.57 million', against: 'Final cost if costs carry on as they have so far. SAR 25,500 inside the budget', extra: 'No line has cost more than its work is worth', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,574,500 if the rest is on budget.' };
+const BUDGET = { final: 'SAR 3,574,500', stands: '25,500 inside the budget', cost: 'SAR 3.57 million', against: 'If costs carry on as they have so far. SAR 25,500 inside the budget', extra: 'No line has cost more than its work is worth', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,574,500 if the rest is on budget.' };
 /** With SAR 64,000 of tools on Build and integrate, whose work hasn't started, each riyal of work has cost more than it is worth. */
-const IMPORTED = { final: 'SAR 3,920,833', stands: '320,833 over the budget', cost: 'SAR 3.92 million', against: 'Final cost if costs carry on as they have so far. SAR 320,833 over the budget', extra: 'The extra so far is all in Build and integrate', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,638,500 if the rest is on budget. SAR 3,920,833 if costs carry on as they have so far.' };
+const IMPORTED = { final: 'SAR 3,920,833', stands: '320,833 over the budget', cost: 'SAR 3.92 million', against: 'If costs carry on as they have so far. SAR 320,833 over the budget', extra: 'The extra so far is all in Build and integrate', drawn: 'The budget, SAR 3,600,000, cut by its lines. SAR 3,638,500 if the rest is on budget. SAR 3,920,833 if costs carry on as they have so far.' };
 /** The demo's three client requests, as the Deputy fixtures read them (fixtures/demo-decisions.ts). */
 const TRAINING = 'Please train 60 of our staff as trainers before go-live.';
 const PHARMACY = 'Connect the portal to our pharmacy stock system so patients can see if a medicine is available.';
@@ -86,7 +86,8 @@ async function expectBudget(page: Page, { final, stands }: typeof BUDGET) {
 /** The page behind the final cost: the same in its first line, where the extra is, and the whole of it drawn. Then back to Budget. */
 async function expectForecast(page: Page, { cost, against, extra, drawn }: typeof BUDGET) {
   await page.getByRole('link', { name: 'Open the forecast', exact: true }).click();
-  await expect(heading(page, cost)).toBeVisible();
+  await expect(heading(page, 'Final cost')).toBeVisible();
+  await expect(page.getByRole('main').getByText(cost, { exact: true }).first()).toBeVisible();
   await expect(page.getByText(against, { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: extra, exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: drawn, exact: true })).toBeVisible();

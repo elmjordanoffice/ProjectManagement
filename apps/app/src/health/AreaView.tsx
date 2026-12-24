@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { healthDatesTitle, healthPageWords, interpolate, landsWords, partsWords, slipBasis, type HealthAt } from '@almodeer/i18n';
 import { Slips } from '../drawings';
-import { Act, DatedRow, Facts, GroupHeading, ListPanel, NotLoaded, PageHead, Row, Rows, Second, Tile, TileActs, TilePage, useLanding, useLook, useTilesInFrame, Words, type Press } from '../kit';
+import { Act, DatedRow, Facts, GroupHeading, ListPanel, NotLoaded, PageHead, Row, Rows, Second, Tile, TileActs, TilePage, useGrows, useLanding, useLook, useTilesInFrame, Words, type Press } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { Checked } from './Checked';
 import { askOf, checkedOf, datesOf, healthAt, heldOver, isDated, linesOf, type Area, type HealthLine } from './compose';
@@ -50,7 +50,7 @@ export function AreaView({ seen, acts, area, opens }: AreaViewProps) {
   const [first, ...rest] = wrong;
   const basis = datesOf(area).some(({ lands }) => lands) ? opening(slipBasis(locale, ['plan'])) : null;
   return (
-    <TilePage head={<PageHead back={<BackTo {...home} />} title={title} line={[area.name, basis].filter(Boolean).join('. ')} />}>
+    <TilePage head={<PageHead back={<BackTo {...home} />} title={area.name} stands={title} line={basis ?? undefined} />}>
       {first ? (
         <Tile size="lead" name={first.name}>
           {first.shows}
@@ -144,7 +144,7 @@ function Dates({ at, seen, acts, dates, list }: { at: HealthAt; seen: HealthSeen
 function Records({ lines, today, press, label }: { lines: readonly HealthLine[]; today: string; press: (opens: Opens) => Press; label: string }) {
   const { locale } = useLook();
   const [all, setAll] = useState(false);
-  const land = useLanding();
+  const [land, grows] = [useLanding(), useGrows()];
   const shown = all ? lines : lines.slice(0, MOST);
   const more = lines.length - shown.length;
   const far = shown.some(({ on }) => !!on && on.slice(0, 4) !== today.slice(0, 4));
@@ -170,7 +170,7 @@ function Records({ lines, today, press, label }: { lines: readonly HealthLine[];
         <Act
           small
           onPress={() => {
-            setAll(true);
+            grows(() => setAll(true));
             land(`record:${lines[MOST]!.id}`);
           }}
           said={`${partsWords(locale).more(more)}: ${label}`}

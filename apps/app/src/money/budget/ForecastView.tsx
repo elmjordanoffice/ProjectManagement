@@ -25,7 +25,7 @@ export function ForecastView({ seen, acts, back, pages }: { seen: BudgetSeen; ac
   const started = startedOf(page.lines);
   return (
     <>
-      <TilePage head={<PageHead back={<BackTo {...home} />} title={lines.join(' ')} line={[basis?.words, basis?.against?.words].filter(Boolean).join('. ')} />}>
+      <TilePage head={<PageHead back={<BackTo {...home} />} title={w.tiles.final} stands={lines.join(' ')} line={[basis?.words, basis?.against?.words].filter(Boolean).join('. ')} />}>
         <Tile size="full" name={w.tiles.againstBudget}>
           <Against {...{ seen, onLine }} tableHref={pages.table} />
         </Tile>

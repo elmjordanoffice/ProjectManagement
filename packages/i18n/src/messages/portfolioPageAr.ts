@@ -82,7 +82,7 @@ export const portfolioPageAr: typeof portfolioPageEn = {
     deleted: 'مشاريع محذوفة',
   },
   one: {
-    for: '{project}، لصالح {client}',
+    for: 'لصالح {client}',
     stands: 'حال المشروع',
     rest: 'ما هو مسجّل أيضًا',
     ask: { name: 'لمن السؤال', manager: 'مدير المشروع: {name}', none: 'لا مدير لهذا المشروع', open: 'فتح المشروع' },

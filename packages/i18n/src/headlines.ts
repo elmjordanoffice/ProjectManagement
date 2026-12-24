@@ -430,14 +430,14 @@ export const headlines = {
     /** The final cost, if costs carry on as they have so far, is over the budget. */
     over: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
       locale === 'ar'
-        ? { words: 'التكلفة النهائية إذا استمرت التكاليف على معدلها الحالي', against: { words: `تتجاوز الميزانية بمبلغ ${amount(locale, by)}`, late: true } }
-        : { words: 'Final cost if costs carry on as they have so far', against: { words: `${amount(locale, by)} over the budget`, late: true } },
+        ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: `تتجاوز الميزانية بمبلغ ${amount(locale, by)}`, late: true } }
+        : { words: 'If costs carry on as they have so far', against: { words: `${amount(locale, by)} over the budget`, late: true } },
     ),
     /** It is inside the budget. */
     inside: costed<{ sum: HeadlineSum; by: HeadlineSum }>(({ by }, locale) =>
       locale === 'ar'
-        ? { words: 'التكلفة النهائية إذا استمرت التكاليف على معدلها الحالي', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
-        : { words: 'Final cost if costs carry on as they have so far', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
+        ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: `دون الميزانية بمبلغ ${amount(locale, by)}`, late: false } }
+        : { words: 'If costs carry on as they have so far', against: { words: `${amount(locale, by)} inside the budget`, late: false } },
     ),
     /** A budget and no costs. */
     unspent: costed((_, locale) =>
@@ -445,7 +445,7 @@ export const headlines = {
     ),
     /** The final cost, if costs carry on as they have so far, is the budget itself. */
     even: costed((_, locale) =>
-      locale === 'ar' ? { words: 'التكلفة النهائية إذا استمرت التكاليف على معدلها الحالي', against: { words: 'بقدر الميزانية', late: false } } : { words: 'Final cost if costs carry on as they have so far', against: { words: 'on the budget', late: false } },
+      locale === 'ar' ? { words: 'إذا استمرت التكاليف على معدلها الحالي', against: { words: 'بقدر الميزانية', late: false } } : { words: 'If costs carry on as they have so far', against: { words: 'on the budget', late: false } },
     ),
     /** Costs, and too little work done to say where they lead: `sum` is what is spent. */
     early: costed((_, locale) =>

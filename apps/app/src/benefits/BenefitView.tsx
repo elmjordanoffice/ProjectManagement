@@ -91,7 +91,7 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
   );
   return (
     <ClauseSources>
-      <TilePage head={<PageHead back={<BackTo {...back} />} title={benefitHeadline(at, standingOf(benefit), benefit.measure).lines.join(' ')} line={name} />}>
+      <TilePage head={<PageHead back={<BackTo {...back} />} title={benefitName(benefit.title)} record stands={benefitHeadline(at, standingOf(benefit), benefit.measure).lines.join(' ')} line={name} />}>
         {lead ? (
           <>
             <Tile tone="lead" size="lead">
@@ -107,7 +107,7 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
         ) : null}
         {said ? <Told>{said}</Told> : null}
         {lead ? <GroupHeading>{w.tiles.itStands}</GroupHeading> : null}
-        <Tile size="full" name={benefitName(benefit.title)} record under={benefit.words.measure ? benefitName(benefit.words.measure) : undefined}>
+        <Tile size="full" name={benefit.words.measure ? benefitName(benefit.words.measure) : lead ? undefined : w.tiles.itStands} record={!!benefit.words.measure}>
           {verdict?.on === today && verdictBy ? (
             <Words as="note" weight="500">
               {interpolate(w.page.markedToday, { name: isolateName(locale, personName(locale, verdictBy)) })}

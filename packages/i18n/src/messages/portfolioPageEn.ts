@@ -87,7 +87,7 @@ export const portfolioPageEn = {
   /** One project. */
   one: {
     /** Its name, and whom it is for. */
-    for: '{project}, for {client}',
+    for: 'For {client}',
     stands: 'How it stands',
     rest: 'What else is recorded',
     ask: { name: 'Who to ask', manager: '{name} manages this project', none: 'This project has no project manager', open: 'Open the project' },

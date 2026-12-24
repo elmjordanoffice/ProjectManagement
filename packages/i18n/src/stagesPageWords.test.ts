@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asLine, markLine, readinessName, readinessReason, stageSaid, stagesHeadline, startWithOpen, type CheckSaid } from './stagesPageWords';
+import { asLine, markLine, readinessName, readinessReason, stageSaid, stagesHeadline, stageStands, startWithOpen, type CheckSaid } from './stagesPageWords';
 
 const LOCALES = ['en', 'ar'] as const;
 /** As it is read, without the marks that keep a date or a name in one piece. */
@@ -51,6 +51,12 @@ describe('the page’s large thing', () => {
     expect(say({ open: 5, ready: 0 })[0]).toBe('5 things to do in Starting up');
     expect(say({ open: 6, ready: 0 }, 'planning')[0]).toBe('6 things still open in Planning');
     expect(say({ open: 0, ready: 5 })[0]).toBe('Nothing is open in this stage');
+  });
+
+  it('leaves the stage out under its own name', () => {
+    const under = (checks: { open: number; ready: number }) => both((locale) => stageStands({ locale, today: TODAY }, 'planning', checks));
+    expect(under({ open: 2, ready: 1 })).toEqual(['2 things still open', 'بقي بندان']);
+    expect(under({ open: 0, ready: 4 })).toEqual(['Nothing is open in this stage', 'لا شيء معلّق في هذه المرحلة']);
   });
 
   it('is the management stage alone for whoever is given nothing more, never a fact about the work', () => {

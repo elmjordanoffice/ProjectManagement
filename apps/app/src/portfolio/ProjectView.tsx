@@ -45,7 +45,6 @@ export function ProjectView({ data, onOpen, onAgain }: ProjectViewProps) {
   const w = portfolioPageWords(locale);
   const back = { words: w.title, href: PROJECTS };
   useTilesInFrame({ name: row.name, back });
-  const name = isolateName(locale, row.name);
   const { counts } = row;
   const attention = needsAttention(row);
   const closing = !!counts && (row.stage === 'closing' || counts.packsSent > 0);
@@ -59,7 +58,7 @@ export function ProjectView({ data, onOpen, onAgain }: ProjectViewProps) {
     attention ? null : <Ask key="ask" {...{ manager, onOpen }} />,
   ].filter(Boolean);
   return (
-    <TilePage head={<PageHead back={<BackTo {...back} />} title={projectHeadline({ locale, today }, row).lines.join(' ')} line={row.client ? interpolate(w.one.for, { project: name, client: isolateName(locale, row.client) }) : name} />}>
+    <TilePage head={<PageHead back={<BackTo {...back} />} title={row.name} record stands={projectHeadline({ locale, today }, row).lines.join(' ')} line={row.client ? interpolate(w.one.for, { client: isolateName(locale, row.client) }) : undefined} />}>
       {attention ? <Lead {...{ row, today, manager, onOpen }} /> : null}
       {attention ? late : null}
       {attention ? <GroupHeading>{w.one.stands}</GroupHeading> : null}

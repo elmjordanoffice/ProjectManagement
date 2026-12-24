@@ -105,9 +105,9 @@ test('PF2: the Qamar patient portal’s page, in counts, with its project manage
   const page = await open(browser, 'noura', '/organisation/projects');
   await rows(page).first().click();
   await expect(page).toHaveURL(/\/organisation\/projects\/[0-9a-f-]{36}$/);
-  await expect(heading(page, 'At risk since 8 March', 1)).toBeVisible({ timeout: 30_000 });
+  await expect(heading(page, 'Qamar patient portal', 1)).toBeVisible({ timeout: 30_000 });
   const main = page.getByRole('main');
-  await expect(main.getByText('Qamar patient portal, for Qamar Health Cluster')).toBeVisible();
+  await expect(main.getByText('At risk since 8 March · For Qamar Health Cluster')).toBeVisible();
   await expect(heading(page, '99 days late at the pace so far')).toBeVisible();
   await expect(main.getByText('Layla Haddad manages this project')).toBeVisible();
   await expect(main.getByText('of 24 open commitments are past their dates')).toBeVisible();
@@ -135,8 +135,9 @@ test('PF2: Qamar lab results app’s page, in Closing: closure work and its pack
   const page = await open(browser, 'noura', '/organisation/projects');
   await rows(page).nth(1).click();
   // A finished project reads the day it went live against its contract date, never "On track" (E144, E164).
-  await expect(heading(page, 'Live since 28 Oct 2026', 1)).toBeVisible({ timeout: 30_000 });
+  await expect(heading(page, 'Qamar lab results app', 1)).toBeVisible({ timeout: 30_000 });
   const main = page.getByRole('main');
+  await expect(main.getByText('Live since 28 Oct 2026', { exact: true })).toBeVisible();
   await expect(main.getByText('28 days late')).toBeVisible();
   await expect(heading(page, 'Closure')).toBeVisible();
   await expect(main.getByText('2 of 4 done')).toBeVisible();

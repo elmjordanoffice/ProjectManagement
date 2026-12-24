@@ -99,16 +99,16 @@ test.describe('accessibility of the new screens', () => {
   /** Each new screen, and what shows once its figures have arrived. */
   const SCREENS: { who: keyof typeof USERS; path: string; title: (m: typeof en) => string | RegExp; ready?: string | ((page: Page, words: typeof DAY) => Locator); phone?: boolean }[] = [
     { who: 'layla', path: '/report', title: (m) => m.nav.spaces.report, ready: 'rings-title' },
-    // Its head counts the areas that need attention, and an area's own page says what is wrong in it.
+    // Its head counts the areas that need attention, and an area's own page is headed by its name.
     { who: 'layla', path: '/report/health', title: () => /areas|مجالات|مجالان|مجال / },
-    { who: 'layla', path: '/report/health?ring=schedule', title: () => /contract dates|مواعيد/, ready: 'health-finish' },
+    { who: 'layla', path: '/report/health?ring=schedule', title: () => /^(Schedule|الجدول الزمني)$/, ready: 'health-finish' },
     { who: 'layla', path: '/report/sponsor', title: (m) => m.sponsor.report.pages.sponsorView, ready: dates },
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: dates, phone: true },
     { who: 'omar', path: '/sponsor', title: (m) => m.nav.spaces.today, ready: dates },
     { who: 'yousef', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
     { who: 'salma', path: '/report', title: (m) => m.nav.spaces.report, ready: 'report-sentence' },
     { who: 'layla', path: '/run/commitments', title: (m) => m.commitments.title, ready: 'project-trend' },
-    { who: 'layla', path: '/plan/budget?view=forecast', title: () => /^(SAR 3\.91 million|3\.91 مليون ريال)$/, ready: 'budget-forecast' },
+    { who: 'layla', path: '/plan/budget?view=forecast', title: () => /^(Final cost|التكلفة النهائية)$/, ready: 'budget-forecast' },
   ];
   for (const locale of ['en', 'ar'] as const) {
     for (const appearance of ['light', 'dark'] as const) {
