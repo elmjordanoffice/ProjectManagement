@@ -451,6 +451,11 @@ describe('invitations', () => {
       insertInvite(q, U.layla.id, { email: 'f@x.example', orgRole: 'guest', projectId: DEMO.project, projectRole: 'client_rep' }))).rejects.toThrow(/check constraint/);
   });
 
+  it('the database refuses any guest without a party, an outside observer too', async () => {
+    await expect(app.as(U.layla.id, DEMO.org, (q) =>
+      insertInvite(q, U.layla.id, { email: 'g@x.example', orgRole: 'guest', projectId: DEMO.project, projectRole: 'observer' }))).rejects.toThrow(/invitation_guest_party/);
+  });
+
   it('an invited person accepts, joins with the right roles, and the audit trail records it', async () => {
     const owner = await Conn.open('owner');
     const newcomer = '01a230a0-0000-7000-8000-00000000aaaa';
@@ -623,6 +628,11 @@ describe('invitations', () => {
       // The project manager's invitation adds the auditor to the project and leaves them a guest.
       expect(await roleAfter(byManager)).toBe('guest');
       // The administrator's raises them to member.
+      expect(await roleAfter(byAdmin)).toBe('member');
+      // Without a party named, the auditor is still a guest after the manager's, so they aren't put on our side for
+      // want of one. After the administrator's they are a member, whose default is our side.
+      await owner.commitAs(null, null, (q) => q('update invitation set party_id = null where id = any($1)', [[byManager, byAdmin]]));
+      await expect(roleAfter(byManager)).rejects.toThrow(/a guest needs the party they come from/);
       expect(await roleAfter(byAdmin)).toBe('member');
     } finally {
       await owner.commitAs(null, null, async (q) => {
