@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { calendarDaysBetween, type RaidKind } from '@almodeer/domain';
-import { dependencyLetter, headlines, interpolate, isolate, isolateName, questionLetter, type RiskPageWords } from '@almodeer/i18n';
+import { dependencyLetter, headlines, interpolate, isolate, isolateName, questionLetter, textDirection, type RiskPageWords } from '@almodeer/i18n';
 import { Countdown } from '../../drawings';
 import { Act, Acts, Go, LargeThing, Loading, Menu, Tool, useLook, Words, type Person } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
@@ -94,28 +94,38 @@ export function EntryTop({ page, e, date, w, changes, onGive, onAside, onConfirm
   );
 }
 
-/** The line under the large thing: what the date is for, in the record's words, and what rests on it. */
+/** The words under the large thing: what the date is for, in the record's words, and what rests on it. A record in the reader's language stands in their sentence; one in the other language has a line of its own. */
 function Told({ e, date, w, task, proof, today, again, large }: { e: Entry; proof: OpenQuestion | undefined; date: EntryDate; w: RiskPageWords; task: string | null; today: string; again: string | null; large: boolean }) {
-  const { layout } = useLook();
+  const { dir, layout } = useLook();
+  if (e.state === 'draft' || !e.open) return null;
   const past = !!date.on && date.on < today;
   const day = date.on ? w.day(date.on) : '';
-  const said: ReactNode[] = [];
   /** Where the contract asks for what this waits for. */
   const quote = proof?.quotes[0];
-  const record = (words: string) => <Words key={words} record>{isolate(words)}</Words>;
-  if (e.state === 'draft') return null;
-  if (!e.open) return null;
-  if (e.asksIfHeld) said.push(w.ahead.held);
-  else if (date.on && date.for === 'act' && date.by) said.push(interpolate(w.ahead[past ? 'wasBy' : 'by'], { date: day }), ' ', record(date.by.title), <Clause key="clause" at={quote} />);
-  else if (date.on && date.for !== 'act') said.push(interpolate(w.ahead[({ review: past ? 'wasReview' : 'review', check: past ? 'wasCheck' : 'check', need: past ? 'wasNeed' : 'need', give: past ? 'wasGive' : 'give' } as const)[date.for]], { date: day }));
-  if (!again && task && (e.kind === 'assumption' || e.kind === 'dependency')) said.push(said.length ? ' ' : '', e.kind === 'assumption' ? w.ahead.rests : w.ahead.waits, ' ', record(task));
-  if (again) said.push(' ', again);
-  if (!said.length) return null;
-  return (
-    <Words tone="mute" style={{ marginTop: large ? 6 : layout === 'phone' ? 8 : 10, maxWidth: 640 }}>
-      {said}
-    </Words>
-  );
+  const said: ReactNode[] = [];
+  const lines: ReactNode[] = [];
+  const say = (...words: ReactNode[]) => said.push(...(said.length ? [' '] : []), ...words);
+  const endLine = () => {
+    if (said.length) lines.push(<Words key={lines.length} tone="mute">{said.splice(0)}</Words>);
+  };
+  const named = (label: string, name: string, at?: typeof quote) => {
+    if (textDirection(name, dir) === dir) return void say(label, ' ', <Words key={name} record>{isolate(name)}</Words>, at ? <Clause key="clause" at={at} /> : null);
+    say(...(at ? [label.replace(/:$/, '،'), <Clause key="clause" at={at} after=":" />] : [label]));
+    endLine();
+    lines.push(
+      <Words key={lines.length} record="whole">
+        {name}
+      </Words>,
+    );
+  };
+  if (e.asksIfHeld) say(w.ahead.held);
+  else if (date.on && date.for === 'act' && date.by) named(interpolate(w.ahead[past ? 'wasBy' : 'by'], { date: day }), date.by.title, quote);
+  else if (date.on && date.for !== 'act') say(interpolate(w.ahead[({ review: past ? 'wasReview' : 'review', check: past ? 'wasCheck' : 'check', need: past ? 'wasNeed' : 'need', give: past ? 'wasGive' : 'give' } as const)[date.for]], { date: day }));
+  if (!again && task && (e.kind === 'assumption' || e.kind === 'dependency')) named(e.kind === 'assumption' ? w.ahead.rests : w.ahead.waits, task);
+  if (again) say(again);
+  endLine();
+  if (!lines.length) return null;
+  return <View style={{ marginTop: large ? 6 : layout === 'phone' ? 8 : 10, maxWidth: 640 }}>{lines}</View>;
 }
 
 /** What the wait does to the work behind it, or the days to a date that is near. Nothing for a date that has passed or is far. */
