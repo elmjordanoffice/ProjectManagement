@@ -1,61 +1,18 @@
 /**
- * The words of the sponsor's home, Report's home, the project manager's note, comments and the
- * project's confidence trend's title (docs/reports-and-sponsor.md sections 4, 5.5, 9.7, 11 and 11.2),
+ * The words of the sponsor's home, the project manager's note, comments and the title of the
+ * project's confidence trend (docs/reports-and-sponsor.md sections 5.5, 9.7, 11 and 11.2),
  * composed from what the server computed. Names, clauses and words in another language keep their
  * own direction inside an Arabic sentence; counts take the plural forms Arabic grammar sets.
  */
-import { contractDateText, deliveredText, expectedText, finishBasis, finishedText, type DeliveredForWords, type FinishForWords } from './finishWords';
+import { contractDateText, deliveredText, expectedText, finishedText, type DeliveredForWords, type FinishForWords } from './finishWords';
 import { formatDate, interpolate, isolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { contractSource, finishedSentence, forecastSentence, forecastTitle, likelyToMissLabel, noBreak, projectStatusWord, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
+import { forecastSentence, projectStatusWord, type ForecastForWords, type ProjectStatusWord } from './reportingWords';
 
 const words = (locale: Locale) => (locale === 'ar' ? ar : en).sponsor;
 const own = (locale: Locale, text: string) => (locale === 'ar' ? isolate(text) : text);
 const longDate = (locale: Locale, date: string) => formatDate(locale, date, 'long');
-
-// ---------------------------------------------------------------------------------------------
-// Report's home
-// ---------------------------------------------------------------------------------------------
-
-/** Report's eyebrow, which names the current stage and links to Stages: "Report · Management stage 1 of 4 · Starting up". */
-export function reportEyebrow(locale: Locale, stageNumber: number, stageName: string): string {
-  return interpolate(words(locale).report.eyebrow, { k: String(stageNumber), stage: stageName });
-}
-
-/**
- * Report's opening sentence about the status (section 4.1): for the managers, what the sponsor
- * sees; for everyone else who reads the status, and for the managers of a project with no sponsor,
- * the project's status. An observer's sentence ends with the finish forecast's title. A finished project's
- * sentence is its finish, for every reader.
- */
-export function reportStatusSentence(
-  locale: Locale,
-  input: { status: ProjectStatusWord; since: string; sponsor: string | null; forecast?: ForecastForWords | null },
-): string {
-  const w = words(locale).report;
-  // A finished project's sentence says so, the same for every reader (decision of 20 December 2026).
-  const finished = input.status === 'finished' && input.forecast ? finishedSentence(locale, input.forecast) : null;
-  if (finished) return finished;
-  const params = { status: projectStatusWord(locale, input.status), date: longDate(locale, input.since) };
-  const first = input.sponsor ? interpolate(w.sponsorSees, { ...params, sponsor: own(locale, input.sponsor) }) : interpolate(w.projectIs, params);
-  return input.forecast ? `${first} ${forecastTitle(locale, input.forecast, 'other')}` : first;
-}
-
-/** The managers' second sentence: reports waiting for approval, else the next one due, else that none is scheduled. */
-export function reportsLine(locale: Locale, input: { waiting: number; nextDue: string | null }): string {
-  const w = words(locale).report;
-  if (input.waiting > 0) return pluralise(locale, w.waiting, input.waiting);
-  return input.nextDue ? interpolate(w.nextDue, { date: longDate(locale, input.nextDue) }) : w.noSchedule;
-}
-
-/** A client's or vendor's representative's sentence: the reports sent to their party. */
-export function partyReportsSentence(locale: Locale, input: { party: string; sent: number }): string {
-  const w = words(locale).report;
-  // The party's name is kept on one line and, in Arabic, set apart from the sentence.
-  const party = own(locale, noBreak(input.party));
-  return input.sent === 0 ? interpolate(w.noneToParty, { party }) : pluralise(locale, w.sentToParty, input.sent, { party });
-}
 
 // ---------------------------------------------------------------------------------------------
 // The sponsor's home
@@ -165,36 +122,6 @@ export function commentReaders(locale: Locale, subject: CommentSubject): string 
   if (subject.team) return r.reportTeam;
   if (subject.sponsor) return r.reportSponsor;
   return r.reportManagers;
-}
-
-// ---------------------------------------------------------------------------------------------
-// The finish forecast's drawing
-// ---------------------------------------------------------------------------------------------
-
-/**
- * The labels on the finish forecast's drawing (docs/reports-and-sponsor.md section 6.2): today, the
- * contract date with its source, the two forecast dates by what each rests on, and "Likely to miss the contract
- * date". The app's drawing and a report's take them from here, so the two carry the same words.
- */
-export function forecastChartWords(
-  locale: Locale,
-  marks: { earliest: string; likely: string | null; contract: { date: string; source: string | null } | null },
-): { today: string; contract: string | null; likely: string | null; earliest: string; miss: string } {
-  const v = words(locale).visuals;
-  // Each date and the clause stay whole on a line.
-  const short = (date: string) => noBreak(formatDate(locale, date, 'medium'));
-  const contract = marks.contract
-    ? marks.contract.source
-      ? interpolate(v.contractLineSource, { date: short(marks.contract.date), source: noBreak(contractSource(locale, marks.contract.source)) })
-      : interpolate(v.contractLine, { date: short(marks.contract.date) })
-    : null;
-  return {
-    today: v.today,
-    contract,
-    likely: marks.likely ? interpolate(v.dateLabel, { basis: finishBasis(locale, 'atPace'), date: short(marks.likely) }) : null,
-    earliest: interpolate(v.dateLabel, { basis: finishBasis(locale, 'restToPlan'), date: short(marks.earliest) }),
-    miss: likelyToMissLabel(locale),
-  };
 }
 
 // ---------------------------------------------------------------------------------------------

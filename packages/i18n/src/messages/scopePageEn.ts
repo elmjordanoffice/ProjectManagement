@@ -163,6 +163,12 @@ export const scopePageEn = {
     foundGo: 'Read what was found',
     none: 'What we deliver comes from the contract. Add it, and each deliverable is listed here with its test, its milestone and its share of the fee.',
     noneGo: 'Open the contract',
+    /** The contract is here: how far its reading is. */
+    unread: 'The contract is here, and Deputy hasn’t read it yet. Once it is read and you have checked what it found, each deliverable is listed here with its test, its milestone and its share of the fee.',
+    reading: 'Deputy is reading the contract. Each deliverable comes here once you have checked what was found.',
+    failed: 'Reading the contract stopped before it finished, so what we deliver isn’t known yet.',
+    read: 'The contract was read, and it gave no deliverable to list here.',
+    archived: 'This project was archived before its deliverables were listed.',
   },
   /** What someone who doesn't manage reads: the checks alone. */
   reader: {

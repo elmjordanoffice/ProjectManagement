@@ -7,7 +7,7 @@ import { landsIn } from '../whatIf/landings';
 import { contractLine, landsFrom } from './line';
 
 const plan = schedule['plan.get'] as unknown as PlanSnapshot;
-const forecast = schedule['status.read'].forecast as unknown as FinishForecast;
+const forecast = schedule['status.read'].forecast as unknown as FinishForecast & { agile: unknown };
 const finish = finishOf(forecast);
 const scenarios = whatIf as unknown as WhatIfPlan;
 

@@ -63,6 +63,7 @@ const TILE_PAGES = [
   ...['p5-stages/start', 'p5-stages/ready', 'p5-stages/closing', 'p5-stages/lead-mark'],
   ...['p5-benefits/due', 'p5-benefits/drafts', 'p5-benefits/empty', 'p5-benefits/gaps'],
   ...['p5-benefit/due', 'p5-benefit/unset', 'p5-benefit/met'],
+  ...['p5-report/trouble', 'p5-report/told', 'p5-report/first', 'p5-report/closing', 'p5-report/sponsor', 'p5-report/client'],
   ...['p5-portfolio/risk', 'p5-portfolio/many', 'p5-portfolio/empty'],
   ...['p5-project/risk', 'p5-project/unmanaged'],
   ...['p4-reports/waiting', 'p4-reports/next', 'p4-reports/late'],

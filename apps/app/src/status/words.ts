@@ -1,7 +1,7 @@
 /**
  * The status in the reader's words (docs/reports-and-sponsor.md sections 9.2, 9.6 and 11), from
- * what the server sent this reader: the reasons that count, the managers' "Not counting yet", the
- * stone beside the word, and the sponsor's top three risks and milestones. The server sends each
+ * what the server sent this reader: the reasons that count, the managers' "Not counting yet", and
+ * the sponsor's top three risks and milestones. The server sends each
  * reader only the parts their words read; a part a reader's words never read is not sent, and is
  * filled here only so the shared words can be called with one shape.
  */
@@ -57,11 +57,6 @@ export function buildingLines(locale: Locale, view: Pick<StatusView, 'reader' | 
       countsFrom: r.countsFrom ? countsFromLine(locale, r.countsFrom) : null,
     })),
   );
-}
-
-/** The stone beside the status word: neutral ink on track or finished, amber at risk, red off track. */
-export function statusTone(status: ShownStatus): 'ink' | 'amber' | 'red' {
-  return status === 'off_track' ? 'red' : status === 'at_risk' ? 'amber' : 'ink';
 }
 
 /**

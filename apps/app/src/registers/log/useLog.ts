@@ -48,9 +48,10 @@ export function useLog(reads: boolean): { page: LogPage | null; failed: { error:
   const people = usePeople();
   const data: EntriesData | undefined = entries.data;
   // What an entry is tied to decides its date and its place in the list, so the list waits for it. A tie that can't be read is left out.
+  // Without the people nobody could be named or written to, so the list needs them as it needs its entries.
   const waits = links.isPending || (manages && questions.isPending) || (sees && plan.isPending) || (manages && drafting.isPending);
   const page = useMemo((): LogPage | null => {
-    if (!data?.today || waits) return null;
+    if (!data?.today || !people.data || waits) return null;
     const ids = new Set([...data.entries, ...(data.drafts ?? [])].map((e) => e.id));
     const deputy = drafting.data?.visible ? drafting.data : null;
     // Nothing in a project in the archive can be answered, by its owner either.
@@ -64,13 +65,14 @@ export function useLog(reads: boolean): { page: LogPage | null; failed: { error:
       clauses: clauses.data?.clauses ?? {},
       asked: questions.data ?? null,
       plan: plan.data ?? null,
-      parties: people.data?.parties ?? [],
+      parties: people.data.parties,
       drafting: !!deputy?.deputy.running,
       started: !!deputy?.started,
       byHand: !!deputy?.deputy.handWritten,
     };
   }, [data, waits, drafting.data, links.data, questions.data, manages, project?.archivedOn, proposals.data, gaps.data, clauses.data, plan.data, people.data]);
-  return { page, failed: entries.isError && !data ? { error: entries.error, retry: () => void entries.refetch() } : null };
+  const unread = [entries, people].filter((q) => q.isError && !q.data);
+  return { page, failed: unread[0] ? { error: unread[0].error, retry: () => void Promise.all(unread.map((q) => q.refetch())) } : null };
 }
 
 type Set = Omit<AppRouterInputs['registers']['change'], 'entryId' | 'version'>;

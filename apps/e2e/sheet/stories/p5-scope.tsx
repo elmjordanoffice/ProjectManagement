@@ -89,6 +89,8 @@ const LOG = [
   request(1, 'Move the design review to the client’s office', { receivedOn: '2027-01-21', origin: 'our_side', status: 'signed', decision: done('change', 'It adds two days of travel') }),
 ];
 
+const NOTHING: Partial<ScopeReads> = { deliverables: { ...deliverables(), deliverables: [] }, items: [] };
+
 const stories: Stories = {
   scope: scope(),
   set: scope({ checks: { canManage: true, checks: [carried('uat'), carried('production')], drafts: [] } }),
@@ -96,7 +98,13 @@ const stories: Stories = {
   delivered: scope({ tasks: deliveredWork('design', '2027-03-09') }),
   excused: scope({ gaps: gaps(['design', 'uat', 'production', 'training', 'handbook'].map((id) => excusedGap(id, 'Agreed with the client'))) }),
   found: scope({ deliverables: { ...deliverables(), deliverables: [] }, items: ITEMS.map((fact) => ({ ...fact, reviewStatus: 'proposed' as const })) }),
-  none: scope({ deliverables: { ...deliverables(), deliverables: [] }, items: [] }),
+  none: scope(NOTHING, { contract: 'none' }),
+  /** The contract is here: not read yet, being read, read halfway, and read with nothing found. */
+  'none-unread': scope(NOTHING, { contract: 'unread' }),
+  'none-reading': scope(NOTHING, { contract: 'reading' }),
+  'none-failed': scope(NOTHING, { contract: 'failed' }),
+  'none-read': scope(NOTHING, { contract: 'read' }),
+  'none-archived': scope({ ...NOTHING, readOnly: true }, { contract: 'none' }),
   archived: scope({ ...underway, readOnly: true }),
   loading: page(<ScopeFrame views={views('deliverables')} top={<Loading blocks={[{ kind: 'large' }, { kind: 'button' }, { kind: 'rows', count: 5 }]} />} />),
   failed: page(<ScopeFrame views={views('deliverables')} top={<NotLoaded error={new Error('x')} onRetry={() => {}} />} />),

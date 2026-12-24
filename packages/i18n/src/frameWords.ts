@@ -72,6 +72,9 @@ const en = {
     apart: 'Tasks and commitments are searched in one project at a time.',
     short: 'Write at least two letters to search the records',
     failed: 'Search didn’t work',
+    /** Beside whatever else was found, while a list it looks through isn't there: "Search didn’t reach the plans and the documents". */
+    missed: 'Search didn’t reach {parts}',
+    parts: { plans: 'the plans', people: 'the people', parties: 'the parties', documents: 'the documents' },
     everywhere: 'Search all my projects',
     helped: 'It helped',
     wrong: 'Something is wrong',
@@ -170,6 +173,8 @@ const ar: FrameWords = {
     apart: 'يجري البحث عن المهام والالتزامات في مشروع واحد في كل مرة.',
     short: 'يلزم حرفان على الأقل للبحث في السجلات',
     failed: 'تعذّر البحث',
+    missed: 'تعذّر البحث في {parts}',
+    parts: { plans: 'الخطط', people: 'الأشخاص', parties: 'الأطراف', documents: 'المستندات' },
     everywhere: 'البحث في كل مشاريعي',
     helped: 'إجابة مفيدة',
     wrong: 'فيها خطأ',

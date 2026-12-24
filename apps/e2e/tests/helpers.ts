@@ -214,6 +214,30 @@ export async function trpc<T>(request: APIRequestContext, procedure: string, inp
   return ((await res.json()) as { result: { data: { json: T } } }).result.data.json;
 }
 
+/**
+ * What this page is told when it asks for one thing: the server's own answer, a failure, or nothing until it is let go. What
+ * is asked for in the same request is answered as usual, and comes with it.
+ */
+export async function answerTo(page: Page, procedure: string): Promise<{ hold: () => void; fail: () => void; serve: () => void }> {
+  let fails = false;
+  let go = () => undefined as void;
+  let held = Promise.resolve();
+  await page.route(
+    (url) => url.pathname.includes(procedure),
+    async (route) => {
+      await held;
+      const response = await route.fetch();
+      if (!fails) return route.fulfill({ response });
+      const procedures = decodeURIComponent(new URL(route.request().url()).pathname).split('/trpc/')[1]!.split(',');
+      const failed = { error: { json: { message: 'unavailable', code: -32603, data: { code: 'INTERNAL_SERVER_ERROR', httpStatus: 500, path: procedure } } } };
+      const body = (await response.json()) as unknown;
+      await route.fulfill({ response, json: Array.isArray(body) ? body.map((item, i) => (procedures[i] === procedure ? failed : item)) : failed });
+    },
+  );
+  const from = (now: boolean) => () => ((fails = now), go());
+  return { hold: () => void (held = new Promise((resolve) => (go = resolve))), fail: from(true), serve: from(false) };
+}
+
 /** Saves the signed-in person's language on their account, as the account menu does. */
 export async function setLanguage(request: APIRequestContext, locale: 'en' | 'ar'): Promise<void> {
   await trpc(request, 'me.updatePreferences', { locale }, 'mutation');

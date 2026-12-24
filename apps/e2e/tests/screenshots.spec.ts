@@ -471,8 +471,7 @@ function statusShots(): Shot[] {
       path: '/report',
       ready: async (p, ar) => {
         await title(p, ar, (m) => m.nav.spaces.report);
-        await at(p, 'rings-title');
-        await at(p, 'report-forecast');
+        await at(p, 'tile-lead');
       },
     },
     {
@@ -481,7 +480,7 @@ function statusShots(): Shot[] {
       path: '/report/health',
       ready: async (p, ar) => {
         await title(p, ar, (m) => m.sponsor.report.pages.health);
-        await at(p, 'ring-reasons');
+        await at(p, 'tile-lead');
       },
     },
     {
@@ -544,7 +543,7 @@ function statusShots(): Shot[] {
       path: '/report',
       ready: async (p, ar) => {
         await title(p, ar, (m) => m.nav.spaces.report);
-        await at(p, 'report-sentence');
+        await at(p, 'tile');
       },
     },
     // A decision's question for the sponsor (section 11.2): the sheet that prepares or asks it, on an open decision of its own.

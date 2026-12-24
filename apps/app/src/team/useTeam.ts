@@ -37,11 +37,20 @@ export interface TeamRead {
   /** Sees the plan, and with it each outside party's own page. */
   sees: boolean;
   parties: readonly Party[];
-  invitations: readonly Invitation[];
+  /** The open ones, or `null` where they couldn't be read: then nobody is said to have none. */
+  invitations: readonly Invitation[] | null;
   /** The eight weeks ahead of everyone on our side, for the managers. */
   weeks: Workload | null;
   plan: PlanSnapshot | null;
 }
+
+/** What stands beside the people and couldn't be read, with the way to ask for it again. */
+export interface TeamMissed {
+  invitations: Missed | null;
+  weeks: Missed | null;
+}
+type Missed = { error: unknown; retry: () => void };
+const missed = (of: { data: unknown; error: unknown; refetch: () => Promise<unknown> }): Missed | null => (of.error && !of.data ? { error: of.error, retry: () => void of.refetch() } : null);
 
 export const EIGHT = 8;
 
@@ -54,7 +63,7 @@ export function useInvitations() {
 }
 
 /** `ahead`: with the weeks ahead of our own people, which Team and roles alone draws. */
-export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: TeamRead | null; error: unknown; retry: () => void } {
+export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: TeamRead | null; missing: TeamMissed; error: unknown; retry: () => void } {
   const trpc = useTRPC();
   const { project, me, orgRole } = useSession();
   const sees = useSeesPlan();
@@ -67,7 +76,7 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
   const weeks = useQuery(trpc.tasks.workload.queryOptions({ projectId: project?.id ?? '', from: plan.data?.today, weeks: EIGHT }, { enabled: counts && !!plan.data }));
   const live = !project?.archivedOn;
   const invites = !!about.data?.can.invite && live;
-  // What stands in the rows comes before they are drawn, so that nothing moves under the reader; what can't be read leaves its place out.
+  // What stands in the rows comes before they are drawn, so that nothing moves under the reader.
   const waits = (invites && invitations.isPending) || (counts && sees && (plan.isPending || (!!plan.data && weeks.isPending)));
   const read = useMemo(
     (): TeamRead | null =>
@@ -81,7 +90,7 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
             edits: manages && live,
             sees,
             parties: people.data.parties,
-            invitations: invitations.data ?? [],
+            invitations: invitations.data ?? (invites ? null : []),
             weeks: weeks.data ?? null,
             plan: plan.data ?? null,
           }
@@ -89,7 +98,8 @@ export function useTeam({ ahead = true }: { ahead?: boolean } = {}): { read: Tea
     [people.data, about.data, waits, me.user.email, orgRole, invites, manages, live, sees, invitations.data, weeks.data, plan.data],
   );
   const failed = [people, about].filter((q) => q.error);
-  return { read, error: read ? null : (failed[0]?.error ?? null), retry: () => void Promise.all(failed.map((q) => q.refetch())) };
+  const missing = { invitations: missed(invitations), weeks: counts ? (missed(plan) ?? missed(weeks)) : null };
+  return { read, missing, error: read ? null : (failed[0]?.error ?? null), retry: () => void Promise.all(failed.map((q) => q.refetch())) };
 }
 
 /** Someone as the drawings take them: ink for the reader, a colour for another company. */

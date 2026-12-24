@@ -47,6 +47,8 @@ const drafted: Answers = { 'registers.entries': { ...lessons, drafts: [draft] } 
 const answered: Offers = { ...offers, offers: offers.offers.map((o, i) => (i === 0 ? { ...o, answer: 'useful' as const } : i === 1 ? { ...o, answer: 'made_risk' as const, riskId: '01a2a6e6-0000-7000-8000-000000000002' } : { ...o, answer: 'not_relevant' as const })) };
 const [first] = lessons.entries;
 const LESSONS = { view: 'lessons' };
+/** Writes a lesson down, with who answers for it in sight. */
+const OWNER = [/^Write a lesson$|^كتابة درس$/, /^What it cost, and more$|^تكلفته، والمزيد$/];
 const OTHERS = { view: 'from-others' };
 
 export default {
@@ -77,6 +79,9 @@ export default {
   lessonDraft: plan({ params: { ...LESSONS, entry: draft.id }, over: drafted }),
   lessonConfirms: plan({ params: LESSONS, over: drafted, press: [/^Confirm it|^تأكيده/] }),
   lessonWritten: plan({ params: LESSONS, over: kept, press: [/^Write a lesson$|^كتابة درس$/] }),
+  lessonOwner: plan({ params: LESSONS, over: kept, press: OWNER }),
+  lessonOwnerWaits: plan({ params: LESSONS, over: { ...kept, 'projects.people': undefined }, press: OWNER }),
+  lessonOwnerFailed: plan({ params: LESSONS, over: { ...kept, 'projects.people': new Refused('INTERNAL_SERVER_ERROR') }, press: OWNER }),
   lessonCosts: plan({ params: { ...LESSONS, entry: first!.id }, over: kept, press: [/^Correct it$|^تصحيحه$/] }),
   offered: plan({ params: OTHERS, over: { 'lessons.offers': offers } }),
   offeredAnswered: plan({ params: OTHERS, over: { 'lessons.offers': answered } }),

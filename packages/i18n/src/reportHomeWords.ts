@@ -6,7 +6,7 @@ import { interpolate, pluralise, type Locale } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
 import { firstName, isolateName } from './names';
-import { conditionsSaid, projectStatusWord, type ProjectStatusWord, type ReasonContext, type ReasonForWords } from './reportingWords';
+import { conditionsSaid, noBreak, projectStatusWord, type ProjectStatusWord, type ReasonContext, type ReasonForWords } from './reportingWords';
 import { slipDay, type SlipReader } from './slipWords';
 
 export const reportHomeWords = (locale: Locale): typeof en.reportHome => (locale === 'ar' ? ar : en).reportHome;
@@ -36,6 +36,13 @@ export function noStatusSaid(locale: Locale, sponsor: string | null, { drawn }: 
   const { sees: w } = reportHomeWords(locale);
   const none = sponsor ? interpolate(w.none, { name: isolateName(locale, sponsor) }) : w.noneAlone;
   return drawn ? `${none} ${w.joins}` : none;
+}
+
+/** Under "5 reports for you": "The latest was given to Qamar Health Cluster on 10 March." Without a party, only the day. */
+export function givenSaid(at: SlipReader, of: { count: number; party: string | null; on: string }): string {
+  const { given: w } = reportHomeWords(at.locale);
+  const date = slipDay(at, of.on);
+  return of.party ? pluralise(at.locale, w.to, of.count, { party: isolateName(at.locale, noBreak(of.party)), date }) : pluralise(at.locale, w.on, of.count, { date });
 }
 
 /** "2 decisions wait for Omar". */
