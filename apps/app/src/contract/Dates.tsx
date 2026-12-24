@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
 import type { DueMarkStatus } from '@almodeer/domain';
-import { clauseLabel, contractPageWords, formatDate, interpolate, isolate, ofHundred, pluralise, slipDue } from '@almodeer/i18n';
+import { clauseLabel, contractPageWords, formatDate, interpolate, isolate, ofHundred, pluralise, slipDue, slipLateness } from '@almodeer/i18n';
 import { Act, Acts, Done, Field, Go, Lines, ListPanel, NotSaved, Panel, Second, useLook, useTell, Words, type ListPanelProps } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { useDeliveries, type CalendarRowView, type DatesView } from '../living/data';
@@ -69,7 +69,7 @@ export function DatesList({ view, shares, readOnly, onRow, onShare, onPut, onClo
           </Words>
           {late > 0 ? (
             <Words as="note" tone="lateInk" align="end" piece>
-              {pluralise(locale, words.dates.late, late)}
+              {slipLateness(locale, late)}
             </Words>
           ) : null}
         </View>
@@ -172,7 +172,7 @@ export function DatePanel({ row, view, clauses, proofs, readOnly, onEdit, onClos
           value: (
             <>
               {o.candidates && o.candidates.length > 1 ? dueWords(locale, view.today, row, false) : occurrenceWords(locale, m, o)}
-              {late > 0 ? <Words tone="lateInk">{` · ${pluralise(locale, words.dates.late, late)}`}</Words> : null}
+              {late > 0 ? <Words tone="lateInk">{` · ${slipLateness(locale, late)}`}</Words> : null}
             </>
           ),
         }

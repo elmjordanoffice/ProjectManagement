@@ -85,10 +85,9 @@ export function turnsInto(person: ChannelPerson, archived: boolean): 'record' | 
   return person.projectRole === 'team' ? 'propose' : 'record';
 }
 
-/** The kinds offered for a message: a client request only for the words of a client's or a vendor's person. */
+/** The kinds offered for a message: a client request only for the words of the client's person, since a vendor's would stand in the change log as the client's (section 6.2). */
 export function kindsOffered(speakerSide: PartyKind | null): RecordKind[] {
-  const outside = speakerSide === 'client' || speakerSide === 'vendor';
-  return RECORD_KINDS.filter((k) => k !== 'request' || outside);
+  return RECORD_KINDS.filter((k) => k !== 'request' || speakerSide === 'client');
 }
 
 // What the sheet holds, kind by kind.

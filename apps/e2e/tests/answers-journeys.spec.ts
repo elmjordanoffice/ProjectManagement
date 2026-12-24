@@ -1,10 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { DEMO, USERS, heading, setLanguage, signInAs, trpc, leads } from './helpers';
+import { DEMO, USERS, heading, setLanguage, signInAs, trpc, leads, darkTile, expectPage } from './helpers';
 import { line } from './plan-pages';
 
 /**
  * Each space's answer, on the demo as seeded (docs/spaces-and-registers.md sections 1.1.2, 3.2 and
- * 4): the sentences Plan's and Run's homes open with, said once as the title of their visual; the
+ * 4): what Plan's own page and Run's home open with, each thing said once; the
  * sponsor's commitments at risk with their dated reasons only; and the Today ring, kept on the device.
  * This file runs first among the journeys (files run in name order), so it reads the seed before any
  * journey changes it.
@@ -17,9 +17,6 @@ async function said(l: Locator): Promise<string> {
   return ((await l.textContent()) ?? '').replace(FSI_PDI, '').trim();
 }
 
-/** The title of a home's visual: the space's sentence. */
-const answer = (page: Page, card: 'track-card') => page.getByTestId(card).getByRole('heading', { level: 2 });
-
 async function openAs(page: Page, who: keyof typeof USERS, locale: 'en' | 'ar', path: string) {
   await page.context().clearCookies();
   await signInAs(page, USERS[who].email, null);
@@ -27,22 +24,44 @@ async function openAs(page: Page, who: keyof typeof USERS, locale: 'en' | 'ar', 
   await page.goto(path);
 }
 
-const PLAN = '7 of 8 commitments owed to Qamar Health Cluster are still open. Go-live is due 31 August 2027.';
-const GO_LIVE = 'If the rest goes to plan, Go-live is on 26 September 2027, 26 days after its contract date, 31 August 2027. At the pace so far, it is on 8 December 2027, 99 days after it.';
+/** What Plan's own page says of go-live: its title at the pace so far, under it the contract's day and the plan's, how late the pace is, then every date as a list. */
+const PLAN = {
+  en: {
+    title: 'At the pace so far, go-live lands on 8 December',
+    under: 'The contract asks for 31 August. If the rest goes to plan, it is 26 September',
+    late: '99 days late at the pace so far',
+    owed: '7 of 8 commitments owed to Qamar Health Cluster are still open.',
+    plan: /^The plan as it is\. 26 September if the rest goes to plan, 26 days late\. 8 December at the pace so far, 99 days late\.$/,
+  },
+  ar: {
+    title: 'بالوتيرة الحالية، موعد التشغيل 8 ديسمبر',
+    under: 'موعده في العقد 31 أغسطس. وإذا سار باقي العمل وفق الخطة، فموعده 26 سبتمبر.',
+    late: '99 يومًا من التأخير بالوتيرة الحالية',
+    owed: '7 من أصل 8 التزامات تجاه Qamar Health Cluster لم تُنجَز بعد.',
+  },
+} as const;
 const RUN = '5 commitments are past their dates';
 
-test('Plan’s home says its sentence once, as the title of its timeline, for each role that reads the Schedule', async ({ page }) => {
+test('Plan’s home says once when go-live lands, how late that is and what each date rests on, for each role that reads the Schedule', async ({ page }) => {
+  const main = page.getByRole('main');
   for (const who of ['layla', 'hana', 'yousef', 'omar'] as const) {
     await openAs(page, who, 'en', '/plan');
-    await expect(heading(page, 'Plan'), who).toBeVisible();
-    await expect(answer(page, 'track-card'), who).toHaveText(PLAN);
-    await expect(page.getByText(PLAN, { exact: true }), who).toHaveCount(1);
-    // When Go-live is expected, with what each date rests on, is the timeline's own answer, in the muted line under the sentence.
-    await expect(page.getByTestId('track-card-note'), who).toHaveText(GO_LIVE);
+    await expectPage(page, 'Plan', who);
+    await expect(heading(page, PLAN.en.title), who).toBeVisible();
+    await expect(darkTile(page).getByRole('heading', { level: 2 }), who).toHaveAccessibleName(PLAN.en.late);
+    // The contract's day and the plan's stand under the title. The managers read how late the plan's is beside what a change would do; everyone else there.
+    const manages = who === 'layla' || who === 'hana';
+    await expect(main.getByText(`${PLAN.en.under}${manages ? '.' : ', 26 days late.'}`, { exact: true }), who).toBeVisible();
+    await expect(main.getByRole('radio', { name: PLAN.en.plan }), who).toHaveCount(manages ? 1 : 0);
+    // What is owed to the client is said once, and once alone.
+    await expect(main.getByText(PLAN.en.owed, { exact: true }), who).toHaveCount(1);
+    await expect(main.getByText(PLAN.en.under), who).toHaveCount(1);
   }
   await openAs(page, 'layla', 'ar', '/plan');
-  await expect(heading(page, 'الخطة')).toBeVisible();
-  await expect.poll(() => said(answer(page, 'track-card'))).toBe('7 من أصل 8 التزامات تجاه Qamar Health Cluster لم تُنجَز بعد. موعد Go-live في العقد 31 أغسطس 2027.');
+  await expect(heading(page, PLAN.ar.title)).toBeVisible();
+  await expect(darkTile(page).getByRole('heading', { level: 2 })).toHaveAccessibleName(PLAN.ar.late);
+  await expect(main.getByText(PLAN.ar.under, { exact: true })).toBeVisible();
+  await expect.poll(() => said(main.getByText(/^7 من أصل /))).toBe(PLAN.ar.owed);
   await setLanguage(page.request, 'en');
 });
 
@@ -71,7 +90,9 @@ test('Plan’s home gives those who read no Schedule the sentence they may read'
   await expect(page.getByTestId('space-sentence')).toHaveText(
     '9 of 10 commitments between Qamar Health Cluster and Sarab Systems are still open. The next, Integration complete, is due 30 April 2027.',
   );
-  await expect(page.getByTestId('track-card')).toHaveCount(0);
+  // Nothing says when go-live is expected, or draws it.
+  await expect(page.getByRole('main')).not.toContainText(/pace so\sfar|goes to\splan|\slate/);
+  await expect(page.getByRole('main').getByRole('button', { name: 'Show as a list' })).toHaveCount(0);
   await openAs(page, 'faris', 'en', '/plan');
   await expect(page.getByTestId('space-sentence')).toHaveText('The project’s contract date is 31 August 2027, and 11 people from 3 parties are on its team.');
 });
@@ -128,7 +149,7 @@ test('Today keeps no score of what a person has handled: none on the page, none 
   await expect(leads(page, /^\d+ commitments wait on your late task$/)).toBeVisible();
   await expect(page.getByRole('main')).not.toContainText(/handled|\d+\sof\s\d+/i);
   await page.goto('/plan');
-  await expect(heading(page, 'Plan')).toBeVisible();
+  await expectPage(page, 'Plan');
   await page.goto('/today');
   await expect(leads(page, /^\d+ commitments wait on your late task$/)).toBeVisible();
   const kept = await page.evaluate(() => Object.entries(localStorage).flat().join(' '));

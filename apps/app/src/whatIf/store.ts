@@ -59,3 +59,10 @@ export const withDraft = (tries: Tries, draft: Draft): Tries => ({
 export const withoutDraft = (tries: Tries, key: string): Tries => ({ ...tries, drafts: tries.drafts.filter((draft) => draft.key !== key) });
 export const withEdit = (tries: Tries, id: string, edit: Tries['edits'][string] | null): Tries => ({ ...tries, edits: edit ? { ...tries.edits, [id]: edit } : without(tries.edits, id) });
 export const withMoved = (tries: Tries, id: string, moved: Tries['moved'][string] | null): Tries => ({ ...tries, moved: moved ? { ...tries.moved, [id]: moved } : without(tries.moved, id) });
+
+/** A new change begun on another page, and the address What if… opens it at. */
+export function beginTry(projectId: string, change: WhatIfChange): string {
+  const key = nextKey(triesOf(projectId));
+  keepTries(projectId, (was) => withDraft(was, { key, changes: [change], name: null, rehearsal: null }));
+  return `/plan/what-if/new?try=${encodeURIComponent(key)}`;
+}

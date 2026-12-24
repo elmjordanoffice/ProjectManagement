@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
-import { Act, Acts, Field, NotSaved } from '../kit/parts';
+import { Act, Acts, Field, Loading, NotLoaded, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { usePlanActions, type Saved } from '../plan/actions';
 import { File } from './Comment';
@@ -12,7 +12,7 @@ import { useTaskPage } from './useTask';
 export function NotesFold({ first = false }: { first?: boolean }) {
   const { w, task, activity } = useTaskPage();
   return (
-    <Fold id="notes" title={w.notes.title} note={w.notesLine(!!task.notes, activity.data?.files.length ?? 0)} first={first}>
+    <Fold id="notes" title={w.notes.title} note={w.notesLine(!!task.notes, activity.data ? activity.data.files.length : activity.error ? 'failed' : null)} first={first}>
       <Inside key={task.id} />
     </Fold>
   );
@@ -101,9 +101,10 @@ function Inside() {
         <Words record="whole" weight="400" balance={false}>
           {saved}
         </Words>
-      ) : files.length ? null : (
+      ) : files.length || !activity.data ? null : (
         <Words tone="mute">{w.notes.none}</Words>
       )}
+      {activity.data ? null : activity.error ? <NotLoaded error={activity.error} onRetry={activity.retry} /> : <Loading blocks={[{ kind: 'rows', count: 1 }]} />}
       {files.length ? (
         <View>
           <Heading>{w.notes.filesTitle}</Heading>

@@ -429,6 +429,8 @@ export default {
   /** Today, open and folded; every space opens its own pages. */
   today: whole({ facts: manager() }),
   plan: whole({ facts: manager(() => ({ here: { space: 'plan', page: 'risks' } })), is: { back: { words: 'Plan', href: '/plan' } } }),
+  /** The longest name of a page in the sidebar, and it is the one that is open. */
+  report: whole({ facts: manager(() => ({ here: { space: 'report', page: 'sponsor' } })), is: { back: { words: 'Report', href: '/report' } } }),
   document: whole({ facts: manager(() => ({ here: { space: 'plan', page: 'documents', inside: true } })), is: { back: { words: 'Documents', href: '/plan/documents' }, quiet: true } }),
   folded: whole({ facts: manager(), kept: 'rail' }),
   /** The brief for a call: read beside someone, so no forecast and no project’s name. */
@@ -528,6 +530,16 @@ export default {
       words: say('risks', 'المخاطر'),
       groups: [{ id: 'goTo', title: say('Go to', 'انتقال'), found: [{ id: 'risks', name: say('Risks', 'المخاطر'), note: say('Plan', 'الخطة'), mark: { icon: WarningIcon }, open }] }],
       status: { words: say('Search didn’t work', 'تعذّر البحث'), ways: [{ ...open, words: say('Try again', 'إعادة المحاولة') }] },
+    }),
+  }),
+  /** One of the project's lists didn't come, so it says which part it didn't look through, beside what it found in the others. */
+  'search-partly': whole({
+    facts: manager(),
+    open: 'search',
+    search: (say) => ({
+      words: 'hosting',
+      groups: hosting(say),
+      status: { words: say('Search didn’t reach the plans and the documents', 'تعذّر البحث في الخطط والمستندات'), ways: [{ ...open, words: say('Try again', 'إعادة المحاولة') }] },
     }),
   }),
 } satisfies Stories;

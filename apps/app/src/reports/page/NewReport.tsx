@@ -57,14 +57,16 @@ export function NewReport({ today, onClose }: { today: string; onClose: () => vo
       onClose={onClose}
       title={w.title}
       foot={
-        <>
-          <Acts>
-            <Go waiting={create.isPending} notYet={nobody ? w.noClient : null} onPress={() => create.mutate()}>
-              {w.go}
-            </Go>
-          </Acts>
-          {create.error ? <NotSaved error={create.error} why={why(create.error)} /> : null}
-        </>
+        offer.data ? (
+          <>
+            <Acts>
+              <Go waiting={create.isPending} notYet={nobody ? w.noClient : null} onPress={() => create.mutate()}>
+                {w.go}
+              </Go>
+            </Acts>
+            {create.error ? <NotSaved error={create.error} why={why(create.error)} /> : null}
+          </>
+        ) : undefined
       }
     >
       {!offer.data ? (

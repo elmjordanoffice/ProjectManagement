@@ -12,7 +12,7 @@ import { Ground, UnderTheBar, useClearOfHead, useKeptClear, useLook, usePageInFr
 import { inKnowledge } from '../knowledge/place';
 import { ORGANISATION_HOME, orgPageOf } from '../organisation/pages';
 import { useSession } from '../state/session';
-import { BarActionsContext, PageSkeleton, PageTitleContext, useDocumentTitle, web, type BarAction } from '../ui';
+import { BarActionsContext, PageSkeleton, useDocumentTitle, web, type BarAction } from '../ui';
 import { stayHere, useComing, usePageCode } from './ahead';
 import { Coming } from './Coming';
 import { PageMissing } from './Missing';
@@ -84,7 +84,6 @@ export function PageHost({ scroller, beside, children }: {
   const told = usePageInFrame();
   const archived = useArchivedLine() !== null;
   const host = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [name, setName] = useState<string | null>(null);
   // The buttons a page hands over on a phone, by the part of the page that put them there.
   const [actions, setActions] = useState<Record<string, BarAction[]>>({});
   const put = useCallback(
@@ -96,7 +95,7 @@ export function PageHost({ scroller, beside, children }: {
       }),
     [],
   );
-  useTitle(told?.name ?? name, told?.back?.href);
+  useTitle(told?.name ?? null, told?.back?.href);
   usePagePlace(scroller, project?.id);
   // A page of the new look scrolls itself; the rest are scrolled here.
   useEffect(() => {
@@ -143,20 +142,18 @@ export function PageHost({ scroller, beside, children }: {
           >
             {told ? null : <ArchivedBanner />}
             <View style={told || fills ? whole : { width: '100%', maxWidth: readingWidth(pathname) }}>
-              <PageTitleContext.Provider value={setName}>
-                <BarActionsContext.Provider value={phone ? put : null}>
-                  {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
-                  {projectsLoading ? (
-                    <PageSkeleton rows={3} />
-                  ) : !project && needsProject(pathname) ? (
-                    <Redirect href={LANDING as Href} />
-                  ) : code.there ? (
-                    children
-                  ) : code.lost ? (
-                    <PageMissing lost={code.lost} onRetry={code.again} />
-                  ) : null}
-                </BarActionsContext.Provider>
-              </PageTitleContext.Provider>
+              <BarActionsContext.Provider value={phone ? put : null}>
+                {/* A page waits for the person's projects: until then their role is unknown, and a page that offers itself by role would send them elsewhere. */}
+                {projectsLoading ? (
+                  <PageSkeleton rows={3} />
+                ) : !project && needsProject(pathname) ? (
+                  <Redirect href={LANDING as Href} />
+                ) : code.there ? (
+                  children
+                ) : code.lost ? (
+                  <PageMissing lost={code.lost} onRetry={code.again} />
+                ) : null}
+              </BarActionsContext.Provider>
             </View>
           </UnderTheBar>
         </View>

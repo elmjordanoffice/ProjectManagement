@@ -85,6 +85,12 @@ function attachMarks(marks: Mark[], glyphs: Glyph[]): void {
   }
 }
 
+/**
+ * How far apart two glyphs stand, in the type's size, where a word ends. An Arabic font may kern two letters of one word
+ * 0.14 apart, and its space is 0.236 wide, which a program that sets letters on whole pixels prints as 0.214.
+ */
+const WORD_GAP = 0.18;
+
 /** Builds the page's lines, each in reading order. Exported for its tests. */
 export function linesOfPage(items: TextItem[], page: number): Line[] {
   const bases: Glyph[] = [];
@@ -123,7 +129,7 @@ export function linesOfPage(items: TextItem[], page: number): Line[] {
     const atoms: string[] = [];
     let lastEnd: number | null = null;
     for (const g of row) {
-      const gap = lastEnd !== null && g.x - lastEnd > g.size * 0.22;
+      const gap = lastEnd !== null && g.x - lastEnd > g.size * WORD_GAP;
       if (gap && atoms[atoms.length - 1] !== ' ' && g.atoms[0] !== ' ') atoms.push(' ');
       atoms.push(...g.atoms);
       lastEnd = g.x + g.w;

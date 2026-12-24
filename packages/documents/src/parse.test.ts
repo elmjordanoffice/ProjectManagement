@@ -383,6 +383,17 @@ describe('Arabic in PDFs', () => {
     ).toEqual(['تأكيداً كتابياً']);
   });
 
+  it('reads the words of a line apart where the program that printed it set its letters on whole pixels', () => {
+    // A space of 3 pixels at a type size of 14, beside an English name: 2.46pt at 11.5pt.
+    expect(
+      lines([
+        ['أبريل', 'rtl', 200, 503.88, 20],
+        ['30', 'ltr', 222.46, 503.88, 12],
+        ['الاستحقاق', 'rtl', 236.92, 503.88, 40],
+      ]),
+    ).toEqual(['الاستحقاق 30 أبريل']);
+  });
+
   it('leaves out a glyph the PDF maps to no character', () => {
     // The font draws shadda with fatha as one glyph, which the PDF maps to U+0000: those two marks are lost.
     expect(

@@ -10,10 +10,6 @@ export const finishAr: typeof finishEn = {
   restToPlan: '{date} إذا سار باقي العمل وفق الخطة',
   atPace: '{date} بالوتيرة الحالية',
   both: '{first}، أو {second}',
-  named: '«{name}»',
-  sentence: '{name} في {date} إذا سار باقي العمل وفق الخطة{distance}.',
-  paceSentence: 'وبالوتيرة الحالية في {date}{distance}.',
-  theFinish: 'نهاية العمل',
   distance: {
     after: plural({
       one: '، بعد موعد العقد{contract} بيوم واحد',
@@ -31,11 +27,6 @@ export const finishAr: typeof finishEn = {
     }),
     on: '، وهو موعد العقد',
     contract: ' {date}',
-    again: {
-      after: plural({ one: '، بعده بيوم واحد', two: '، بعده بيومين', few: '، بعده بـ{count} أيام', many: '، بعده بـ{count} يومًا', other: '، بعده بـ{count} يوم' }),
-      before: plural({ one: '، قبله بيوم واحد', two: '، قبله بيومين', few: '، قبله بـ{count} أيام', many: '، قبله بـ{count} يومًا', other: '، قبله بـ{count} يوم' }),
-      on: '، وهو موعد العقد',
-    },
   },
   finished: 'انتهى في {date}{distance}',
   accepted: 'وقُبل في {date}.',
@@ -58,10 +49,6 @@ export const finishAr: typeof finishEn = {
     too_slow: 'بالوتيرة الحالية يستغرق العمل أكثر من خمسة أضعاف المدة المخطط لها، فلا يُعطى لها موعد.',
     no_schedule: 'لا توجد مهام في الجدول الزمني بعد، فلا يمكن إعطاء موعد.',
     held_before_today: 'يثبّته الجدول الزمني على يوم مضى، فلا يمكن إعطاء موعد.',
-  },
-  drawn: {
-    restToPlan: 'يظهر كل مَعلَم مفتوح في اليوم المتوقَّع له إذا سار باقي العمل وفق الخطة.',
-    withPace: 'يظهر كل مَعلَم مفتوح في اليوم المتوقَّع له إذا سار باقي العمل وفق الخطة، ومَعلَم الإصدار بالوتيرة الحالية.',
   },
   due: 'الاستحقاق {date}',
   dueTwo: 'الاستحقاق {first} أو {second}؛ وفي العقد موعدان',
