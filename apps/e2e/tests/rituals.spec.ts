@@ -195,7 +195,7 @@ test('F11: Reem accepts two of Sprint 4’s four done items and returns one; a r
   // Reem, the client's product owner, answers from Today.
   const reem = await open(browser, 'reem', '/today');
   // Sprint 4's four done items: Reem accepts two and returns one, and "Reorder a refill from the prescription history" is left for later.
-  await expect(heading(reem, 'Finished work to accept')).toBeVisible();
+  await expect(leads(reem, 'Finished work to accept')).toBeVisible();
   await expect(reem.getByText('4 items wait for your acceptance.')).toBeVisible();
   // The page opens their list, and never the sprint, which a client's product owner is not shown.
   await expect(reem.getByRole('button', { name: 'Open the sprint' })).toHaveCount(0);

@@ -180,7 +180,6 @@ export const taskPanelEn = {
     levelTold: '{level}, told to {name} on {date}',
     day: 'Lands on {day}, said on {date}',
     dayTold: 'Lands on {day}, told to {name} on {date}',
-    failed: 'What was said didn’t load',
   },
   dates: {
     title: 'Dates',
@@ -271,7 +270,7 @@ export const taskPanelEn = {
     },
     share: '{percent} of its length',
   },
-  notes: { title: 'Notes and files', one: 'One note', files: p('{count} file', '{count} files'), none: 'None', hint: 'A note for whoever opens this', label: 'Note', filesTitle: 'Files', theirs: 'Someone wrote this meanwhile:', emptied: 'Someone emptied it meanwhile.', mine: 'Put mine in its place', keepTheirs: 'Keep theirs' },
+  notes: { title: 'Notes and files', one: 'One note', files: p('{count} file', '{count} files'), none: 'None', unread: 'The files didn’t load', oneUnread: 'One note. The files didn’t load', hint: 'A note for whoever opens this', label: 'Note', filesTitle: 'Files', theirs: 'Someone wrote this meanwhile:', emptied: 'Someone emptied it meanwhile.', mine: 'Put mine in its place', keepTheirs: 'Keep theirs' },
   path: {
     label: 'The way to its acceptance',
     delivered: 'Delivered',
@@ -352,4 +351,6 @@ export const taskPanelEn = {
   gone: 'This task was deleted',
   loading: 'Opening the task',
   failed: 'The task didn’t load',
+  /** Beside a part’s name, where that part alone didn’t load. */
+  unread: 'Didn’t load',
 };
