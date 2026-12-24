@@ -127,7 +127,7 @@ export interface ContentRow {
  * are in the managers' words alone, and no report is in those.
  */
 export type StoredReasonWords =
-  | { key: 'key_date_missed' | 'contract_date_missed'; items: { taskId: string; name: string; due: string; source: string | null; other?: { date: string; source: string | null }; owedToParty: boolean }[] }
+  | { key: 'key_date_missed' | 'contract_date_missed'; items: { taskId: string; name: string; due: string; source: string | null; other?: { date: string; source: string | null }; owedToParty: boolean; /** Its date stands with its source under Milestones, so the reason names it alone. */ dated?: true }[] }
   | { key: 'duty_missed'; items: { label: string; due: string; clause: string | null }[] }
   | { key: 'payment_overdue'; items: { due: string }[] }
   | { key: 'spent_over_budget'; amounts: { spentMinor: string; plannedMinor: string; currency: string; digits: number } | null }

@@ -37,11 +37,9 @@ export interface BenefitViewProps {
   seen: BenefitSeen;
   acts: BenefitActs;
   opens?: BenefitOpen | null;
-  /** The benefit was set aside: there is no page of it any more. */
-  onLeave: () => void;
 }
 
-export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewProps) {
+export function BenefitView({ seen, acts, opens = null }: BenefitViewProps) {
   const { locale, m } = useLook();
   const { today, manages, archivedOn, benefit, entry, entryLost, gap, excused, verdictBy } = seen;
   const w = benefitPageWords(locale);
@@ -203,10 +201,7 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
           label={w.aside.why}
           missing={w.aside.missing}
           action={w.aside.save}
-          onSave={async (why) => {
-            await acts.setAside(entry, why);
-            onLeave();
-          }}
+          onSave={(why) => acts.setAside(entry, why)}
           onClose={close}
         />
       ) : null}

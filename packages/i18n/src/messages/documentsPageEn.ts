@@ -71,7 +71,7 @@ export const documentsPageEn = {
     someMany: '{approved} approved, {drafts} still drafts',
     approved: plural({ one: 'The one plan is approved', other: 'All {count} are approved' }),
     charter: 'Charter and plans',
-    sent: 'Sent and signed',
+    sent: 'What has gone out',
     nothingSent: 'Nothing has gone out yet. Reports, change requests and payment requests stand here once they do.',
     waiting: 'Waiting to go out',
     other: 'Letters and other files',
@@ -88,10 +88,10 @@ export const documentsPageEn = {
     payment_request: 'Payment request', change_request: 'Change request', report: 'Report', word_request: 'Request for word', closure_pack: 'Closure pack', plan: 'Plan',
     deliverable: 'Deliverable', correspondence: 'Letter', approval: 'Approval', signed_copy: 'Signed copy', drawing: 'Drawing', photo: 'Photo', other: 'Other file', task_file: 'Task file',
   },
-  /** One word for one state, on every paper: a list, a filter and a file's own page say the same. */
-  state: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', in_conversation: 'In the conversation', cancelled: 'Cancelled', toSend: 'Approved, not sent yet' },
+  /** One word for one state, on every paper: a list, a filter and a file's own page say the same. Reports and packs are given, as their own buttons say; letters and requests are sent. */
+  state: { received: 'Received', draft: 'Draft', approved: 'Approved', sent: 'Sent', given: 'Given', signed: 'Signed', replaced: 'Replaced', on_task: 'On a task', in_conversation: 'In the conversation', cancelled: 'Cancelled', toSend: 'Approved, not sent yet', toGive: 'Approved, not given yet' },
   /** The same with its day. */
-  on: { received: 'Received {date}', draft: 'Drafted {date}', approved: 'Approved {date}', sent: 'Sent {date}', signed: 'Signed {date}', replaced: 'Replaced {date}', cancelled: 'Cancelled {date}' },
+  on: { received: 'Received {date}', draft: 'Drafted {date}', approved: 'Approved {date}', sent: 'Sent {date}', given: 'Given {date}', signed: 'Signed {date}', replaced: 'Replaced {date}', cancelled: 'Cancelled {date}' },
   /** Where a file's words can't be read here. The rest of a reading's states are the paper's own (`contractPaperWords`). */
   reading: { failed: 'It couldn’t be opened', notShared: 'Not shared with you' },
   found: {

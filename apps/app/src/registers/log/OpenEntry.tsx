@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { interpolate, type RiskPageWords } from '@almodeer/i18n';
+import { interpolate, madeWords, type RiskPageWords } from '@almodeer/i18n';
 import { ClauseSources } from '../../contract/clauses';
 import { Act, Acts, Done, useLook } from '../../kit';
 import { useTRPCClient } from '../../lib/trpc';
+import { useGoOn } from '../../state/goOn';
 import { useSession } from '../../state/session';
 import { useEntry, useGaps, useRefreshRegisters, type Entry } from '../data';
 import { Dated, Does, Rated, Record, Stands, Tied, type SaidNow } from './EntryBody';
@@ -23,15 +24,17 @@ export type Beside = 'give' | 'aside' | 'comments' | 'correct' | 'gaps';
 function useDecide(e: Entry) {
   const client = useTRPCClient();
   const router = useRouter();
+  const atPress = useGoOn();
   const refresh = useRefreshRegisters();
   const { locale } = useLook();
   const { project } = useSession();
   return useMutation({
     meta: { saysWhy: true },
     mutationFn: () => client.decisions.fromIssue.mutate({ projectId: project!.id, entryId: e.id, language: locale }),
-    onSuccess: async ({ id }) => {
+    onMutate: atPress,
+    onSuccess: async ({ id }, _given, goOn) => {
       await refresh();
-      router.push(`/plan/decisions/${id}` as Href);
+      goOn(() => router.push(`/plan/decisions/${id}` as Href), madeWords(locale).decision);
     },
   });
 }

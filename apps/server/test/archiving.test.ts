@@ -57,7 +57,13 @@ describe('archiving and restoring', () => {
     const thread = { projectId: P(), subjectType: 'status_snapshot' as const, subjectId: status!.id };
     await p.api('hana').comments.add.mutate({ ...thread, replyTo: null, body: 'Closed with the contract.' });
     expect((await p.api('hana').comments.list.query(thread)).canWrite).toBe(true);
+    // Somebody was invited and hasn't answered: the check says that archiving withdraws it, before it is done.
+    const { id: invitation } = await p.api('hana').invitations.create.mutate({ projectId: P(), email: 'late@qamar-health.example', orgRole: 'member', projectRole: 'team' });
+    expect((await p.api('hana').archive.check.query({ projectId: P() })).invitations).toBe(1);
     await p.api('hana').archive.archive.mutate({ projectId: P(), note: null });
+    expect((await p.api('hana').archive.check.query({ projectId: P() })).invitations).toBe(0);
+    // Their link says that it was withdrawn to them alone.
+    expect(await p.api('hana').invitations.withdrawn.query({ id: invitation })).toEqual({ withdrawn: false });
     // What was said is still read, and nobody is offered a box the database would refuse.
     expect(await p.api('hana').comments.list.query(thread)).toMatchObject({ canWrite: false, comments: [{ body: 'Closed with the contract.' }] });
     const before = await snapshots();

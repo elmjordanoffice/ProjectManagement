@@ -914,6 +914,8 @@ export const acceptance = pgTable('acceptance', {
   answeredBy: uuid('answered_by'),
   answeredAt: ts('answered_at'),
   deemedOn: date('deemed_on', { mode: 'string' }),
+  /** The round the last new delivery replaced, as it stood, for its Undo (migration 0183). */
+  replaced: jsonb('replaced'),
   ...factLink('deemed'),
   ...factLink('pay'),
   recordedBy: uuid('recorded_by').notNull(),

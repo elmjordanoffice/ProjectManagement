@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ar, en, FSI, PDI } from '@almodeer/i18n';
+import type { SentDocumentKind } from '@almodeer/domain';
 import { answerSentence, barsOf, cellText, describeQuery, dimensionsFor, documentGroups, filtersFor, periodText, valueLabel, valueText, type RunResult } from './words';
 
 const EN = { m: en, locale: 'en' as const };
@@ -118,7 +119,7 @@ describe('the answer a result’s title states', () => {
 
 describe('the history question', () => {
   it('lists the reports, then the other documents, each with when it was sent, to whom and by whom', () => {
-    const doc = (id: string, kind: 'client_progress' | 'payment_request' | 'steering_pack', title: string, recipients: { name: string; party: string }[], byLink = false) => ({
+    const doc = (id: string, kind: SentDocumentKind, title: string, recipients: { name: string; party: string }[], byLink = false) => ({
       type: 'outgoing' as const,
       id,
       label: title,
@@ -142,9 +143,9 @@ describe('the history question', () => {
           id: 'cp',
           report: true,
           title: 'Progress report, 11 March 2027',
-          line: 'Client progress report · sent on 10 March 2027',
+          line: 'Client progress report · given on 10 March 2027',
           to: 'To Salma Rahman (Qamar Health Cluster), Khalid Mansour (Qamar Health Cluster)',
-          by: 'Marked as sent by Layla Haddad',
+          by: 'Marked as given by Layla Haddad',
           byLink: false,
         },
         { id: 'sp', report: true, title: 'Steering committee pack', line: 'Steering committee pack · first opened by link on 10 March 2027', to: 'To Qamar Health Cluster', by: null, byLink: true },
@@ -153,6 +154,14 @@ describe('the history question', () => {
     });
     expect(answerSentence(EN, run)).toBe('3 documents sent.');
     expect(documentGroups(EN, delays)).toBeNull();
+    // A pack is given, as a report is, and each paper goes by its own name.
+    const others = [doc('pack', 'closure_pack', 'Handover and acceptance', []), doc('word', 'word_request', 'The licences of the lab app', [])];
+    const named = documentGroups(EN, { ...run, result: { ...run.result, totalItems: [others] } })!.other;
+    expect(named.map((x) => [x.title, x.line, x.by])).toEqual([
+      ['Closure pack 1', 'Handover and acceptance · given on 10 March 2027', 'Marked as given by Layla Haddad'],
+      ['Request for word', 'The licences of the lab app · sent on 10 March 2027', 'Marked as sent by Layla Haddad'],
+    ]);
+    expect(valueLabel(AR, 'document_kind', 'closure_pack', {})).toBe('حزمة الإغلاق');
   });
 });
 

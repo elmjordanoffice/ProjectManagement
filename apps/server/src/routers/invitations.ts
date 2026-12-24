@@ -20,6 +20,11 @@ export const invitationsRouter = router({
     }),
   ),
 
+  /** Whether an invitation that doesn't open was withdrawn: said to whom it was sent, and to anybody else it wasn't. */
+  withdrawn: authedProcedure.input(z.object({ id: z.uuid() })).query(({ ctx, input }) =>
+    ctx.asUser(async (tx) => (await tx.execute<{ withdrawn: boolean }>(sql`select app.invitation_withdrawn(${input.id}) as withdrawn`)).rows[0]!),
+  ),
+
   /** Open invitations to a project. Visible to the people who run it. */
   list: orgProcedure.input(z.object({ projectId: z.uuid() })).query(({ ctx, input }) =>
     ctx.run(async (tx) => {

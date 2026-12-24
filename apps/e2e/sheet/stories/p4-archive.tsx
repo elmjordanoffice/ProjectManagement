@@ -1,10 +1,16 @@
 import { ArchivePage } from '@/archive/check/ArchivePage';
 import { check, project, type Check } from '../answers/files';
 import { as } from '../answers/reports';
+import { usePressed } from '../pressed';
 import { Refused, served, type Answers } from '../served';
 
-const answers = (over: Answers) => served({ at: '/report/stages/archive', answers: { ...project, 'archive.history': [], ...over } }, () => <ArchivePage />);
-const page = (of: Partial<Check>, who: Answers = {}) => answers({ ...who, 'archive.check': { ...check, ...of } });
+const NONE: readonly RegExp[] = [];
+const answers = (over: Answers, press = NONE) =>
+  served({ at: '/report/stages/archive', answers: { ...project, 'archive.history': [], ...over } }, function Archive() {
+    usePressed(press);
+    return <ArchivePage />;
+  });
+const page = (of: Partial<Check>, who: Answers = {}, press = NONE) => answers({ ...who, 'archive.check': { ...check, ...of } }, press);
 type Line = Check['lines'][number];
 const line = (key: Line['check'], state: Line['state'], items: [kind: Line['items'][number]['kind'], id: string, label: string][] = [], reason?: string): Line => ({ check: key, state, items: items.map(([kind, id, label]) => ({ kind, id, label })), answer: reason ? { reason, by: 'Hana Aziz', on: '2027-03-08' } : null });
 const long = 'The lead of the second building left, and the hospital’s legal team will confirm the last clause after the holiday.';
@@ -24,6 +30,14 @@ const several = summary(
     line('drafts_left', 'gap', [['entry', 'x', ''], ['entry', 'y', '']]),
   ),
 );
+/** The first of the open ones names six papers, and the next two signed copies. */
+const six = summary(
+  replaced(
+    line('plan_not_approved', 'in_place'),
+    line('acceptance_missing', 'gap', ['Project kick-off', 'Solution design accepted', 'Integration complete', 'Release for user acceptance testing', 'Training accepted', 'The results screen at the second clinic is accepted'].map((name, i) => ['task', `t${i}`, name])),
+    line('signed_copy_missing', 'gap', [['outgoing', 'o1', 'CR-2'], ['outgoing', 'o2', 'CR-3']]),
+  ),
+);
 const packs = [{ id: 'c1', number: 1, party: 'Qamar Health Cluster', sentOn: '2027-03-03' }];
 const links = [{ id: 'l1', title: 'Closure report, 3 November 2026', expiresOn: '2027-04-02' }];
 const kept = summary(every);
@@ -37,7 +51,11 @@ export default {
   /** One thing is open, and a link of the pack still opens. */
   one: page({}),
   several: page({ ...several, packs, links }),
+  six: page(six),
+  signed: page(summary(six.lines.map((l) => (l.check === 'acceptance_missing' ? line(l.check, 'in_place') : l)))),
   kept: page({ ...kept, packLinks: [] }),
+  /** What ends with it is said before it is archived: the guests' access, and the invitations nobody has answered. */
+  archiving: page({ ...kept, packLinks: [], invitations: 2 }, {}, [/^Archive the project$|^أرشفة المشروع$/]),
   /** The co-manager looks through it, and the project manager archives it. */
   coManager: page({ ...kept, canArchive: false, packs }, { 'archive.items': { ...(project['archive.items'] as object), isProjectManager: false } }),
   /** Long before the project closes. */

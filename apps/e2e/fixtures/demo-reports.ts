@@ -53,7 +53,8 @@ export const DEMO_REPORTS = {
     const ar = arabic(request);
     const kind = KINDS.find(([, name]) => name.test(request.documents))?.[0] ?? 'weekly_status';
     const kickoff = find('Project kick-off');
-    const design = find('Solution design accepted');
+    // The line that gives its date: the status names it without one.
+    const design = lines.find((l) => l.text.includes('Solution design accepted') && /7 (March|مارس) 2027/.test(l.text))?.ref;
     const integration = find('Integration complete');
     const designWords: Part = {
       text: ar ? 'كان موعد Solution design accepted في 7 مارس 2027، ولم يُقبَل بعد.' : 'Solution design accepted was due on 7 March 2027 and is not yet accepted.',

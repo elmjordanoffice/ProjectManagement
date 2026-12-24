@@ -89,7 +89,7 @@ const BETWEEN = 8;
  */
 const TURNS = { small: { size: 11, apart: 4, gives: 6 }, other: { size: 14, apart: 6, gives: 7 } } as const;
 
-function Button({ look, children, wide = false, small = false, on, waiting = false, notYet, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
+function Button({ look, children, wide = false, small = false, on, waiting = false, notYet, whyAt, missing, said, landing, arrow = false, ...to }: GoProps & { look: 'go' | 'line' | 'off' }) {
   const { appearance, c, layout, rtl, still } = useLook();
   const spins = useSpins(waiting);
   const tile = useInTile();
@@ -97,7 +97,8 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
   // On a phone the lead tile's buttons are as wide as it is, under each other.
   const across = wide || (led && layout === 'phone');
   const beside = useContext(Beside);
-  const why = useId();
+  const own = useId();
+  const why = whyAt ?? own;
   const node = usePlace<TargetNode>(landing);
   const mark = look === 'go' ? actionArrow.mark : c.ink;
   const turns = spins && !arrow ? TURNS[small ? 'small' : 'other'] : null;
@@ -148,7 +149,7 @@ function Button({ look, children, wide = false, small = false, on, waiting = fal
       ) : null}
     </Target>
   );
-  if (!notYet) return button;
+  if (!notYet || whyAt) return button;
   return (
     <View style={across ? { gap: 8, maxWidth: '100%' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 6, maxWidth: '100%' }}>
       {button}

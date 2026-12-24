@@ -262,6 +262,8 @@ describe('approval, export and the package (gate items 5 and 6)', () => {
     const now = await contentNow();
     expect(now.items).toEqual(was.items);
     expect(now.includedOnPurpose).toEqual(was.includedOnPurpose);
+    // What was let go with it isn't asked again.
+    expect((await managerView()).flagged).toEqual([]);
     expect([now.letter.en, now.letter.ar!.sentences.map((s) => s.text)]).toEqual([was.letter.en, ['وُقّع CR-2.']]);
     expect(reopened).toMatchObject({ composed: true });
     expect(await approve()).toMatchObject({ ok: true });
