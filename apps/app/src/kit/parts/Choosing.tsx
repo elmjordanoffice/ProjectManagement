@@ -216,11 +216,11 @@ export function Filter<Id extends string>({ label, kinds, chosen, onChoose, smal
                 const said = (bold: boolean) => [words, number && (late || small) ? <Words key="n" as={as} weight={bold && !small ? '600' : '500'} tone={late ? 'lateInk' : on || hovered ? 'ink' : 'mute'}>{number}</Words> : number];
                 return (
                   <View style={{ paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent', marginTop: 8 }}>
-                    <Words as={as} weight={on ? '600' : '500'} tight={!small} figures tone={on || hovered ? 'ink' : 'mute'}>
+                    <Words as={as} weight={on ? '600' : '500'} tight={!small} figures={number !== null} tone={on || hovered ? 'ink' : 'mute'}>
                       {said(on)}
                     </Words>
                     {/* The bolder letters are wider: their room is kept, so choosing one moves none of the others. */}
-                    <Words as={as} weight="600" tight={!small} figures hidden style={{ height: 0, overflow: 'hidden' }}>
+                    <Words as={as} weight="600" tight={!small} figures={number !== null} hidden style={{ height: 0, overflow: 'hidden' }}>
                       {said(true)}
                     </Words>
                   </View>
