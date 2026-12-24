@@ -718,6 +718,28 @@ const checks: Check[] = [
     run: (page, lang) => typedDayStays(page, page.getByRole('group', { name: pick(lang, 'Start', 'البداية'), exact: true })),
   },
   {
+    name: 'a length saved with Enter: the keyboard stays in the field, and what is typed on goes after what is there',
+    story: 'p2-task/start',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: pick(lang, 'Length: ', 'المدة: ') }).press('Enter');
+      const field = page.getByRole('textbox', { name: pick(lang, 'Length', 'المدة'), exact: true });
+      await field.fill('30');
+      const left = await field.evaluateHandle((input) => {
+        const times = { count: 0 };
+        input.addEventListener('blur', () => (times.count += 1));
+        return times;
+      });
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(50);
+      await page.keyboard.type('1');
+      const { count } = await left.jsonValue();
+      if (count) return 'the keyboard left the field on Enter';
+      const value = await field.inputValue();
+      return value === '301' ? null : `the field holds ${value}`;
+    },
+  },
+  {
     name: 'a date typed on a phone, for the task that waits for one: the button that gives it stays where it is once the field has gone',
     story: 'p2-tasks/mine',
     width: 390,
