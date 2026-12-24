@@ -135,6 +135,8 @@ export default {
   /** No fact is confirmed: it can't be written yet. */
   unread: page('charter', { ...none(plan('3:scope'), 'charter'), 'plans.list': lists['0'], 'reading.state': noneRead }),
   toCheck: page('charter', { ...none(plan('3:scope'), 'charter'), 'plans.list': lists['0'], 'reading.state': { ...state, counts: { ...state.counts!, proposed: 33, confirmed: 0 } } }),
+  /** Nothing is confirmed in the register that it is written from. */
+  registerEmpty: page('risks', none(plan('6:risks'), 'risks')),
   finished: page('charter', { ...got(charter), ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }) }),
   client: page('charter', { ...as({ myRole: 'client_rep' }), 'plans.get': new Refused('notAllowed', 403) }),
   unknown: page('budget' as Kind, {}),

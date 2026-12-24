@@ -568,6 +568,8 @@ Saving with an item stuck says "Thank you for saying so early. It reaches Yousef
 
 **Recorded for someone else.** The team lead and the managers can record an answer for a person without an account, or as said in a stand-up held in the room: "Record an answer for {name}" «تسجيل إجابة {name}». It reads "as told to {lead}" «كما نُقل إلى {lead}», as a check-in recorded for someone does (`docs/commitments.md` section 2).
 
+**Two people who write one answer.** An answer is saved whole, so it is saved over the one it was written from. When somebody changed that one meanwhile, the second person is told so in the usual words ("Someone changed this meanwhile. It now shows as it is." «غيّر أحدٌ هذا في الأثناء، وهو يظهر الآن كما صار.»), nothing of the first is lost, and what the second typed stays in its field, with the newer words beside it, to be saved over them or left. A field they didn't type in shows the newer answer.
+
 **The summary,** Run → Sprint → Stand-up, for the team lead, the managers and the team members:
 
 | Case | English | Arabic |
@@ -583,6 +585,7 @@ Saving with an item stuck says "Thank you for saying so early. It reaches Yousef
 - Then the answers, stuck items first, each "{name} · {time}" with the person's items, their latest level and the stuck line, then "Today: {line}".
 - **Never who has not answered** (D6). The summary shows a count of answers still to come and no list of names, on screen, in any response and in any export. A person's reminder is the card on their own Today, which nobody else sees.
 - **"Make it an issue"** «تحويله إلى مشكلة» on a stuck item: for a manager, a confirmed issue in the issue log, owned by the team lead, linked to the item (`affects`); for a team lead who is a team member, a draft issue that a manager confirms, as every register draft is (`docs/spaces-and-registers.md` section 8). Its title is the person's own choice, prefilled "{item} is held up" «{item} متعثّر»; the stuck line is not copied into it, so the person's own words stay in the stand-up.
+- **Once.** Where the button was, the issue then stands with its link, "Issue: {title}" «المشكلة: {title}», for whoever reads it in the register; the team lead, who doesn't read a draft, reads "It was made an issue" «حُوِّل إلى مشكلة» until a manager confirms it. Somebody who presses the button on a page that hasn't caught up is told so, and makes no second one. The issue stays when the person changes their answer, and is still the one that stuck item became if they say it is stuck again that day. The next day's stand-up is a new answer, which can become an issue of its own.
 
 **Who reads stand-up answers:** the managers, the team lead and the team members on our side. A vendor's person on the team answers their own and reads their own party's. The sponsor, client representatives, observers and the organisation's leaders read none (decision E55; section 20). The answers hold people's own words about their work, as check-ins do, and the sponsor reads no one else's check-in (E32).
 
@@ -798,7 +801,7 @@ A backlog item reaches another party only when the project manager shares it (pr
 Their Plan → Backlog holds the items shared with their party, in order, with Releases. They:
 - **order the shared items** «ترتيب البنود المشارَكة»: their order moves the shared items among the places those items already hold in the backlog, so an item not shared never moves, and the order of the rest is unchanged (`app.order_shared`);
 - **accept or return** done items, with a reason to return (section 8.2);
-- **ask for something new** «طلب شيء جديد», up to 4,000 characters, which arrives as a client request in Plan → Scope and quality → Changes, from them, and goes through the scope guard as any client request does (`docs/spaces-and-registers.md` section 9). If it is decided in scope, the managers add it to the backlog, shared with their party, with one tap; if it is a change, it follows the change request's path. The client sees their own request with its state in words: "Being looked at" «قيد الدراسة», "Added to the backlog" «أُضيف إلى قائمة العمل», "Treated as a change" «عُومل بوصفه تغييرًا»;
+- **ask for something new** «طلب شيء جديد», up to 4,000 characters, which arrives as a client request in Plan → Scope and quality → Changes, from them, and goes through the scope guard as any client request does (`docs/spaces-and-registers.md` section 9): its decision is open at once, with the date the contract gives to answer it, by the one calculation that dates a request the managers record, and Deputy, when it is set up and the contract has been read, is asked to read it. The date, the rule it is counted by and Deputy's reading are the managers' alone, so Deputy is asked as the project manager and in the language they read. If it is decided in scope, the managers add it to the backlog, shared with their party, with one tap; if it is a change, it follows the change request's path. The client sees their own request with its state in words: "Being looked at" «قيد الدراسة», "Added to the backlog" «أُضيف إلى قائمة العمل», "Treated as a change" «عُومل بوصفه تغييرًا»;
 - **accept a release** through step 3a's acceptance, as any client representative accepts a milestone.
 
 They do not add an item straight to the backlog, estimate, plan sprints, move cards or read the team's records. The project manager sees every reorder and request in "Since you last looked" (section 17.6) and on Today.
@@ -825,7 +828,7 @@ Continuous flow is agile work with no sprints: items are pulled through the boar
 ### 14.1 What changes
 
 - **The approach:** `agile` with cadence `flow`, named Continuous flow «تدفّق مستمر» (section 5.1). The check `agile_setup_cadence_3fa`, which holds cadence to `sprints` in 3f-a, is replaced by `agile_setup_cadence_3fb`.
-- **No sprints.** The backlog is the same; there is no sprint, no planning and no review. The stand-up runs each working day for everyone with an item in a column of category `in_progress`. The retrospective is offered every four weeks from the project's start, or when the team lead starts one.
+- **No sprints.** The backlog is the same; there is no sprint, no planning and no review. The stand-up runs each working day for everyone with an item in a column of category `in_progress`. The retrospective is offered every four weeks from the project's start, or when the team lead starts one; there is one a day, so two who start it at once are in the same one.
 - **Run → Flow** «التدفّق»: views Board «اللوحة», Flow over time «التدفّق عبر الزمن», Item age «عمر البنود». Today's stand-up and the retrospectives sit under the Board, for the team, as built: a fourth segment does not fit a 390-wide phone in Arabic (section 3.5).
 - **The board** is section 9's, the same columns and limits, showing every item not done, and the done items of the last two weeks.
 - **Commitments.** An item in continuous flow has no sprint and so no planned date. It is a commitment once it has an owner and is in a column of category `in_progress`, or has a deadline; it is due on its deadline, and with none it reads "In progress since {date}" «قيد التنفيذ منذ {date}» and is never overdue.
@@ -904,7 +907,7 @@ What could not be confirmed from Atlassian's public pages about these two format
 | Parent, Parent id, Epic Link | The epic or parent in the outline | By key or by id |
 | Status | A column | Matched by name to the board's columns; a status with no column of its name must be matched in the preview before importing is offered |
 | Sprint (repeated) | The last value is the issue's current or latest sprint | Every item lands in the backlog, outside any sprint: a CSV or XML export gives sprints' names, not their dates, so a sprint cannot be made from it honestly. The preview lists the sprints found, and each item keeps "In Jira: {sprints}" «في Jira: {sprints}» in its history |
-| Fix Version/s | A release | Matched by name; otherwise "Create a release" «إنشاء إصدار» or "Leave without a release" «دون إصدار», chosen in the preview |
+| Fix Version/s | A release | Matched by name; otherwise "Create a release" «إنشاء إصدار» or "Leave without a release" «دون إصدار», chosen in the preview. An item that isn't done doesn't go into a release that is delivered (section 8.3): it comes in without one, and the preview says how many |
 | Story Points, Story point estimate | Estimate | Kept as given, 0 to 100 with one decimal; outside that, left out and listed |
 | Rank | Backlog order | When present; otherwise the file's order |
 | Assignee | Owner | By name or email among the people on the project, as the Microsoft Project import matches people; anyone not found is listed, and their items come in unassigned |
@@ -1149,6 +1152,7 @@ The tables, columns and functions in full are `docs/architecture.md` section 3.1
 | `item_acceptance` | Append-only: a product owner's accept or return, with evidence |
 | `backlog_share` | What the project manager shared with which party |
 | `standup_answer` | One per person, sprint and day |
+| `standup_issue` | Which stuck item of an answer became which issue, once |
 | `sprint_review`, `review_feedback` | Section 10.2 |
 | `retrospective`, `retro_note` | Section 10.3 |
 | `plan_baseline.releases` | Each release's planned date when a baseline is saved |

@@ -14,6 +14,7 @@ import { Block, Note, opened, People, ShownLink, type Made } from '../../links/g
 import { HowPanel, type HowSent } from '../../links/HowPanel';
 import { Links } from '../../links/LinksPanel';
 import { usePeople } from '../../screens/hooks';
+import { lostOf, untilHere } from '../../ui/untilHere';
 import { allowedShare, shareTicks } from '../delivery/words';
 import { useReportsList, type ManagedReport } from '../data';
 import { REPORTS_PAGE } from '../page/hrefs';
@@ -125,7 +126,8 @@ function ToGive(props: GivenProps) {
   const land = useLanding();
   const trpc = useTRPC();
   const marks = isManager && !readOnly;
-  const sending = useQuery(trpc.reportDelivery.sendOptions.queryOptions({ id: page.id }, { enabled: marks })).data;
+  const options = useQuery(trpc.reportDelivery.sendOptions.queryOptions({ id: page.id }, { enabled: marks }));
+  const sending = options.data;
   const first = useFirst(page, sending);
   const [kept, setKept] = useState<HowSent | null>(null);
   const [open, setOpen] = useState(false);
@@ -165,7 +167,9 @@ function ToGive(props: GivenProps) {
             </Acts>
           ) : null}
         </View>
-      ) : null}
+      ) : (
+        <View style={{ marginTop: 22 }}>{untilHere(options)}</View>
+      )}
       {open && sending ? (
         <HowPanel
           words={words.how}
@@ -196,7 +200,8 @@ function Has(props: GivenProps) {
   const { today } = page;
   const date = (day: string) => slipDay({ locale, today }, day);
   const sentOn = page.sentOn ?? today;
-  const live = useQuery(trpc.reportDelivery.links.queryOptions({ id: page.id })).data?.links.find((l) => l.state === 'live');
+  const links = useQuery(trpc.reportDelivery.links.queryOptions({ id: page.id }));
+  const live = links.data?.links.find((l) => l.state === 'live');
   const next = useReportsList('drafts').data?.rules.find((r) => r.kind === page.kind && r.next && r.next > sentOn)?.next ?? null;
   const readers = ([page.commentReaders.sponsor ? 'sponsor' : null, page.commentReaders.team ? 'team' : null] as const).flatMap((r) => (r ? [r] : []));
   return (
@@ -218,6 +223,7 @@ function Has(props: GivenProps) {
             <Note>{`${interpolate(words.links.now, { date: date(live.expiresOn) })} ${opened(locale, date, live)}`}</Note>
           </View>
         ) : null}
+        {lostOf(links)}
         <Take go={false} {...props} />
         <Acts>
           {page.actions.live ? <Act href={props.today}>{words.menu.today}</Act> : null}

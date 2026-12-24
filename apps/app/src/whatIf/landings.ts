@@ -4,6 +4,7 @@
  */
 import { calendarDaysBetween, type ChangeDates, type WhatIfBase } from '@almodeer/domain';
 import type { Change, Landings, Milestone } from '../drawings/slip/contract';
+import type { Day } from '../kit/hand';
 
 /** The end date's own name in a list of landings, where no milestone ends the project. */
 const END = 'end';

@@ -179,6 +179,9 @@ test('F10: the stand-up — Lina answers on Lina’s own Today, Yousef records t
   await expect(issue.getByRole('textbox', { name: 'Title of the issue' })).toHaveValue('Show each branch’s opening hours is held up');
   await issue.getByRole('button', { name: 'Make it an issue' }).click();
   await expect(main.getByText('It is a draft in the issue log until a manager confirms it')).toBeVisible();
+  // It becomes one once: where the button was, the page says that it did. The draft itself is the managers' to read.
+  await expect(main.getByText('It was made an issue')).toBeVisible();
+  await expect(yousef.getByRole('button', { name: 'Make it an issue' })).toHaveCount(0);
   await yousef.context().close();
 
   // The sponsor reads no stand-up answer: the summary is refused, and Omar has no card of his own.

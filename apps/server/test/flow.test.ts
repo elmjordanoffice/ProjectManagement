@@ -174,9 +174,13 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
     const mine = (await api('layla').standup.mine.query({ projectId: J }))!;
     expect(mine.sprint).toBeNull();
     expect(mine.items.map((i) => i.name)).toEqual(['Load the clinic list']);
-    await api('layla').standup.answer.mutate({ projectId: J, sprintId: null, personId: null, todayLine: 'Loading the last clinics.', stuck: [] });
+    await api('layla').standup.answer.mutate({ projectId: J, sprintId: null, personId: null, todayLine: 'Loading the last clinics.', stuck: [], version: mine.answer?.version ?? null });
     const summary = await api('layla').standup.summary.query({ projectId: J });
     expect([summary.flow, summary.summary]).toEqual([true, { case: 'all_in', asked: 1, answered: 1, toCome: 0, stuck: 0 }]);
+    // Saved over the answer that was read, as in a sprint: from a page that still shows none, it is refused.
+    const again = (version: number | null) => api('layla').standup.answer.mutate({ projectId: J, sprintId: null, personId: null, todayLine: 'Checking the last clinics.', stuck: [], version });
+    await expect(again(null)).rejects.toSatisfy((e) => code(e) === 'CONFLICT');
+    expect((await again(summary.answers[0]!.version)).version).toBe(summary.answers[0]!.version + 1);
     await expect(api('omar').standup.summary.query({ projectId: J })).rejects.toSatisfy((e) => code(e) === 'FORBIDDEN');
   });
 
@@ -186,8 +190,11 @@ describe('Jabal Sahr clinics booking in continuous flow (gate item 25)', () => {
     day('2027-04-07');
     const r = await api('layla').flow.retrospectives.query({ projectId: J });
     expect([r.due, r.since, r.retrospectives]).toEqual([true, '2027-03-10', []]);
-    const started = await api('layla').flow.startRetrospective.mutate({ projectId: J });
-    expect(started.number).toBe(1);
+    // Started by two at the same moment, or pressed twice: it is one, and both land on it.
+    const start = () => api('layla').flow.startRetrospective.mutate({ projectId: J });
+    expect(await Promise.all([start(), start()])).toEqual([{ number: 1 }, { number: 1 }]);
+    expect(await start()).toEqual({ number: 1 });
+    expect((await api('layla').flow.retrospectives.query({ projectId: J })).retrospectives.map((x) => x.heldOn)).toEqual(['2027-04-07']);
     const view = await api('layla').retrospective.flowGet.query({ projectId: J, number: 1 });
     await api('layla').retrospective.addNote.mutate({ projectId: J, retrospectiveId: view.retrospective.id, list: 'helped', text: 'Limits kept us finishing.' });
     expect((await api('layla').retrospective.flowGet.query({ projectId: J, number: 1 })).counts).toMatchObject({ helped: 1 });

@@ -14,6 +14,7 @@ import { Links } from '../../links/LinksPanel';
 import { useTRPC } from '../../lib/trpc';
 import { allowedShare, shareTicks } from '../../reports/delivery/words';
 import { usePeople } from '../../screens/hooks';
+import { lostOf, untilHere } from '../../ui/untilHere';
 import { useClosureList, usePackLinks, type ManagerPack } from '../data';
 import { usePackRefusal } from '../refusals';
 import { packName } from './facts';
@@ -126,7 +127,8 @@ function ToGive(props: GivenProps) {
   const tell = useTell();
   const land = useLanding();
   const marks = pack.actions.markSent;
-  const sending = useQuery(useTRPC().closurePack.sendOptions.queryOptions({ id: pack.id }, { enabled: marks })).data;
+  const options = useQuery(useTRPC().closurePack.sendOptions.queryOptions({ id: pack.id }, { enabled: marks }));
+  const sending = options.data;
   const first = useFirst(pack, sending?.people);
   const [kept, setKept] = useState<HowSent | null>(null);
   const [open, setOpen] = useState(false);
@@ -175,7 +177,9 @@ function ToGive(props: GivenProps) {
             </Acts>
           ) : null}
         </View>
-      ) : null}
+      ) : (
+        <View style={{ marginTop: 22 }}>{untilHere(options)}</View>
+      )}
       {open && sending ? (
         <HowPanel
           words={{ ...words.how, toNote: interpolate(words.how.toNote, { party }) }}
@@ -246,7 +250,8 @@ function Came(props: GivenProps) {
   const words = closurePaperWords(locale);
   const w = words.came;
   const refused = usePackRefusal(pack.party);
-  const packs = useClosureList().data?.packs ?? [];
+  const list = useClosureList();
+  const packs = list.data?.packs ?? [];
   const answer = pack.answer!;
   const party = isolateName(locale, pack.party);
   const day = slipDay({ locale, today: pack.today }, answer.on);
@@ -270,7 +275,9 @@ function Came(props: GivenProps) {
               </Go>
             ) : next ? (
               <Act href={packHref(next.id)}>{packName(locale, next.number)}</Act>
-            ) : null}
+            ) : (
+              lostOf(list)
+            )}
           </Acts>
           {steps.again.error ? <NotSaved error={steps.again.error} why={refused(steps.again.error)} /> : null}
         </View>

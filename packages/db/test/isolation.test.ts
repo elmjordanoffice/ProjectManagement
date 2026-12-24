@@ -94,7 +94,7 @@ describe('tenant isolation', () => {
     await app.as(OTHER.pm.id, OTHER.org, async (q) => {
       for (const [table, n] of [
         ['project_template', 1], ['agile_setup', 1], ['board_column', 3], ['sprint', 1], ['release', 1], ['item_state', 1], ['item_acceptance', 1],
-        ['backlog_share', 1], ['standup_answer', 1], ['sprint_review', 1], ['review_feedback', 1], ['retrospective', 1], ['retro_note', 1],
+        ['backlog_share', 1], ['standup_answer', 1], ['standup_issue', 1], ['sprint_review', 1], ['review_feedback', 1], ['retrospective', 1], ['retro_note', 1],
         ['jira_import', 1],
       ] as const) {
         expect([table, await count(q, `select count(*) as n from ${table}`)]).toEqual([table, n]);

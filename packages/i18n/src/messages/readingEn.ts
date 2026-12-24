@@ -35,7 +35,7 @@ export const readingEn = {
     start: 'Read the documents',
     startAgain: 'Read again',
     startWhy: 'Deputy reads every document and lists what it commits each side to, with the passage behind every fact.',
-    notConfigured: 'Deputy isn’t connected here, so it can’t read the files.',
+    notConfigured: 'Deputy isn’t set up here, so it can’t read the files.',
     noDocuments: 'Add the contract first. Deputy reads the documents once they’ve been processed.',
     waiting: plural({ one: 'Waiting for 1 file to finish processing.', other: 'Waiting for {count} files to finish processing.' }),
     queued: 'Waiting to start',
@@ -51,7 +51,7 @@ export const readingEn = {
     failedTitle: 'The reading stopped',
     errors: {
       unavailable: 'Deputy couldn’t be reached for too long. Try again in a few minutes.',
-      not_configured: 'Deputy isn’t connected here any more.',
+      not_configured: 'Deputy isn’t set up here any more.',
       refused: 'Deputy couldn’t read these files. Check that they are the right ones.',
       truncated: 'The files were too long to be read in one go. Try once more.',
       invalid_output: 'What came back couldn’t be checked, so it wasn’t kept. Try again.',

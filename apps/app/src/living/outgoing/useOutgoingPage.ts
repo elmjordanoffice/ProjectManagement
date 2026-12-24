@@ -1,5 +1,5 @@
 /** One paper that goes out: what the server says of it for this person, and what may be done with it now. */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import type { Locale } from '@almodeer/i18n';
@@ -9,6 +9,7 @@ import { useLook } from '../../kit';
 import { errorCode, useTRPC, useTRPCClient } from '../../lib/trpc';
 import { usePeople } from '../../screens/hooks';
 import { useSession } from '../../state/session';
+import { lostOf } from '../../ui/untilHere';
 import { useRefreshLiving, type ManagerPage } from '../data';
 
 export function usePaperOut(id: string) {
@@ -19,10 +20,17 @@ export function usePaperOut(id: string) {
   return { read, language: language ?? read.data?.language ?? null, setLanguage };
 }
 
-/** The signed copy of a paper, where one was added. */
-export function useSignedCopy(id: string): string | null {
-  const files = useArchiveItems().data?.items ?? [];
-  return files.find((i) => i.type === 'file' && i.subKind === 'signed_copy' && i.linkedId === id)?.id ?? null;
+export interface SignedCopy {
+  /** Where one was added. */
+  id: string | null;
+  /** Whether there is one couldn't be asked. */
+  lost: ReactNode;
+}
+
+export function useSignedCopy(id: string): SignedCopy {
+  const files = useArchiveItems();
+  const copy = files.data?.items.find((i) => i.type === 'file' && i.subKind === 'signed_copy' && i.linkedId === id);
+  return { id: copy?.id ?? null, lost: lostOf(files) };
 }
 
 /** Who approves and marks as sent: the project manager, by name where the page may say it. */

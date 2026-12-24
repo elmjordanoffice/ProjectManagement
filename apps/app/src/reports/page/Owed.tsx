@@ -9,10 +9,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { readTiming } from '@almodeer/domain';
 import { clausePlace, interpolate, isolateName, reportsPageWords, slipDay, type Locale } from '@almodeer/i18n';
 import { AnswerWays, useAnswering } from '../../contract/Points';
-import { Act, Acts, Loading, NotLoaded, NotSaved, Rows, Second, Tile, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, NotSaved, Rows, Second, Tile, useLook, useTell, Words } from '../../kit';
 import { useTRPC, useTRPCClient } from '../../lib/trpc';
 import { askQuestion } from '../../matters/questions';
 import { useSession } from '../../state/session';
+import { untilHere } from '../../ui/untilHere';
 import { useRefreshReports, type ReportRule } from '../data';
 import { ScheduleRowSheet, type SchedulableRow } from '../ScheduleRowSheet';
 import { everyWords, type Every } from './words';
@@ -38,7 +39,7 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: readonl
   const asked = (questions.data?.questions ?? []).filter((q) => q.options?.some((o) => o.id === 'two_weekly')).map((q) => askQuestion(locale, today, q, { missing: [], nameOf: () => null }));
   const answering = useAnswering(asked);
   const [setting, setSetting] = useState<SchedulableRow | null>(null);
-  const failed = items.error ?? kept.error;
+  const waits = untilHere([items, kept, questions], 2);
   const point = answering.points[0];
   const promised = (items.data?.items ?? []).filter((i) => i.kind === 'report');
 
@@ -59,11 +60,7 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: readonl
   }
   return (
     <Tile tone="client" size="beside" name={w.owed.name} under={w.owed.under}>
-      {failed ? (
-        <NotLoaded error={failed} onRetry={() => void Promise.all([items.refetch(), kept.refetch()])} />
-      ) : !items.data || !kept.data || questions.isPending ? (
-        <Loading blocks={[{ kind: 'rows', count: 2 }]} />
-      ) : promised.length ? (
+      {waits ?? (promised.length ? (
         <Rows label={w.owed.name}>
           {promised.map((item) => {
             const plan = kept.data!.rules.find((r) => r.itemId === item.id) ?? null;
@@ -79,7 +76,7 @@ export function Owed({ today, rules, readOnly }: { today: string; rules: readonl
             <Second href="/plan/stakeholders?view=communication">{w.owed.plan}</Second>
           </Acts>
         </>
-      )}
+      ))}
       {setting ? <ScheduleRowSheet row={setting} onClose={() => setSetting(null)} /> : null}
     </Tile>
   );

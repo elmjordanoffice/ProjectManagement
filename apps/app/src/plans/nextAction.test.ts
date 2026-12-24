@@ -53,6 +53,19 @@ describe('whose turn it is', () => {
   });
 });
 
+describe('a plan kept in a register', () => {
+  const kept = (filled: number, more: object = {}) => ({ kind: 'risks', fromRegister: true, current: { status: 'draft', summary: { filled } }, approved: null, draftRun: null, review: null, ...more }) as unknown as PlanItem;
+  it('has nothing to check or to approve while nothing is confirmed in its register, and comes after every other', () => {
+    expect(planAction(kept(0), pm)).toEqual({ key: 'empty' });
+    expect(planAction(kept(1), pm)).toEqual({ key: 'ask' });
+    const charter = item('charter', { review: { status: 'succeeded', open: 0, stale: false } });
+    expect(nextOf([kept(0), charter].map((p) => ({ kind: p.kind, action: planAction(p, pm) })))?.kind).toBe('charter');
+  });
+  it('is still its reader’s where a version of it was approved and its register was emptied since', () => {
+    expect(planAction(kept(0, { approved: { id: 'v1', approvedOn: '2027-02-01' } }), pm)).toEqual({ key: 'ask' });
+  });
+});
+
 describe('what comes before the first plan', () => {
   const from = { stage: 'unread', deputy: true, toCheck: 0, leftOut: 0, dates: null } as const;
   it('is the contract, then its reading, then a look at what was read', () => {

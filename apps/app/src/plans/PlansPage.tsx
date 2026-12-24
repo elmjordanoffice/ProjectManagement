@@ -5,8 +5,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { PLAN_REGISTER } from '@almodeer/domain';
-import { headlines, interpolate, kickoffHeld, kickoffPageWords, kickoffStands, personName, planLacks, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
+import { isRegisterPlan, PLAN_REGISTER } from '@almodeer/domain';
+import { headlines, interpolate, kickoffHeld, kickoffPageWords, kickoffStands, personName, planLacks, planPageWords, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, Words, type Headline } from '../kit';
 import { Cover, coverHeight, Filed, FiledRow, NoCover, type CoverOf } from '../kit/sheet';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -16,7 +16,7 @@ import { PAGE_HREF } from '../shell/nav';
 import { useSession } from '../state/session';
 import { runErrorText, type KickoffDrafts } from './data';
 import { FirstFactGo, goesOn } from './FirstFact';
-import { waitsOnYou } from './nextAction';
+import { nothingIn, waitsOnYou } from './nextAction';
 import { usePlansPage, usePlanWork, type Plan, type Plans } from './usePlansPage';
 import { WritePlans } from './WritePlans';
 
@@ -105,6 +105,8 @@ function useLine(data: Plans): string | null {
         return [planLacks(locale, next.of.gaps), interpolate(data.deputy ? w.ask : w.askAlone, plan)].filter(Boolean).join(' ');
       case 'askAgain':
         return interpolate(w.askAgain, plan);
+      case 'empty':
+        return interpolate(w.empty, plan);
       default:
         return interpolate(w.approve, plan);
     }
@@ -168,6 +170,12 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
             {pluralise(locale, w.answer, next.action.count)}
           </Go>
         );
+      case 'empty':
+        return isRegisterPlan(next.of.kind) ? (
+          <Go wide={wide} href={registerHref(PLAN_REGISTER[next.of.kind])}>
+            {planPageWords(locale).register.go}
+          </Go>
+        ) : null;
       default:
         return (
           <Go wide={wide} href={open}>
@@ -263,7 +271,7 @@ function Papers({ data }: { data: Plans }) {
 /** A plan's first page as it reads now. One that isn't written is the shape of a page, and nothing on it. */
 function PlanCover({ plan, width, on }: { plan: Plan; width: number; on: boolean }) {
   const { locale } = useLook();
-  return plan.of.current ? <Cover of={plan.cover ?? { language: locale, lines: [{ as: 'title', text: plan.name }] }} width={width} /> : <NoCover width={width} strong={on} />;
+  return plan.of.current && !nothingIn(plan.of) ? <Cover of={plan.cover ?? { language: locale, lines: [{ as: 'title', text: plan.name }] }} width={width} /> : <NoCover width={width} strong={on} />;
 }
 
 /** The same as rows, on a phone and in large letters. */

@@ -361,7 +361,7 @@ export const plansRouter = router({
       const roles = await rolesIn(tx, input.projectId);
       if (!roles.sees) throw new TRPCError({ code: 'FORBIDDEN', message: 'notAllowed' });
       // A plan drawn from a register: a manager's read composes its draft from the confirmed rows first.
-      const composedNow = roles.manages && isRegisterPlan(input.kind) ? await composeDraft(tx, ctx.orgId, input.projectId, input.kind, input.language ?? 'en') : null;
+      const composedNow = roles.manages && isRegisterPlan(input.kind) ? await composeDraft(tx, ctx.orgId, input.projectId, input.kind, input.language ?? 'en', { evenEmpty: false }) : null;
       const doc = (
         await tx.execute<{ id: string; current_version_id: string | null; approved_version_id: string | null; version: number }>(
           sql`select id, current_version_id, approved_version_id, version from plan_document where project_id = ${input.projectId} and kind = ${input.kind}`,
@@ -467,7 +467,7 @@ export const plansRouter = router({
         for (const kind of kinds) {
           // A plan drawn from a register is composed from its confirmed rows, never drafted by Deputy.
           if (isRegisterPlan(kind)) {
-            await composeDraft(tx, ctx.orgId, input.projectId, kind, input.language);
+            await composeDraft(tx, ctx.orgId, input.projectId, kind, input.language, { evenEmpty: true });
             continue;
           }
           let doc = (

@@ -13,6 +13,8 @@ export const plansPageEn = {
     /** Without Deputy only the app's own checks answer. */
     askAlone: 'Before {plan} is approved, Almodeer can check it for gaps. Deputy isn’t set up here.',
     approve: 'Every point on {plan} is settled, so it is yours to approve.',
+    /** One that is kept in a register, with nothing in it. */
+    empty: 'Nothing is confirmed in {plan} yet, so there is nothing to approve.',
     approveOther: 'Every point on {plan} is settled. {name} approves it.',
     approveAnyone: 'Every point on {plan} is settled. The project manager approves it.',
     write: plural({ one: 'Deputy writes them from the one fact you confirmed. You change what you like and approve each one.', other: 'Deputy writes them from the {count} facts you confirmed. You change what you like and approve each one.' }),
@@ -59,6 +61,7 @@ export const plansPageEn = {
     ask: 'No second opinion yet',
     askAgain: 'Changed since its opinion',
     approve: 'Ready to approve',
+    empty: 'Nothing confirmed in it yet',
     approveOther: 'Waits for {name}',
     approveAnyone: 'Waits for approval',
     reviewing: 'Deputy is checking it',
