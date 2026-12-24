@@ -45,7 +45,7 @@ export const archivePageEn = {
   answered: 'Answered by {name}: {reason}',
   back: 'It came back since it was answered: {reason}',
   before: 'Before it is archived',
-  pack: 'Sent {date} and not answered yet. After archiving, an answer can be recorded only once the project is restored.',
+  pack: 'Given {date} and not answered yet. After archiving, an answer can be recorded only once the project is restored.',
   links: 'Links that still open',
   until: 'Opens until {date}',
   linksStay: 'Archiving doesn’t stop them: a client may be reading through one.',
