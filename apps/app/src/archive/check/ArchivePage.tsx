@@ -12,13 +12,14 @@ import { ExportAll } from '../../documents/ExportAll';
 import { heldOf } from '../../documents/held';
 import { SignedPanel } from '../../documents/SignedPanel';
 import { Stone, Stones } from '../../drawings';
-import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useGrows, useInFrame, useLook, useTell, Words } from '../../kit';
+import { Act, Acts, BackTo, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotSaved, NotShared, Pile, Row, Rows, Second, useGrows, useInFrame, useLook, useTell, Words } from '../../kit';
 import { useTRPC } from '../../lib/trpc';
 import { useManages } from '../../living/data';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { useProject } from '../../screens/hooks';
 import { PAGE_HREF } from '../../shell/nav';
 import { useSession } from '../../state/session';
+import { lostOf } from '../../ui/untilHere';
 import { useArchiveCheck, useArchiveItems, useArchiveRefresh, type ArchiveCheck } from '../data';
 import { AnswerPanel, ArchivePanel, RestorePanel } from './panels';
 import { namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
@@ -36,9 +37,12 @@ export function ArchivePage() {
   useInFrame({ name, back });
   const manages = useManages();
   const check = useArchiveCheck(manages);
-  const today = useProject().data?.today;
+  const files = useArchiveItems();
+  const project = useProject();
+  const today = project.data?.today;
   if (!manages) return <Brief name={name} back={<BackTo {...back} />} top={<NotShared back={back} />} />;
-  if (!check.data || !today) return <Brief name={name} back={<BackTo {...back} />} top={check.error ? <NotLoaded error={check.error} onRetry={() => void check.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+  // The list of files says where each paper is read. Without it the rest of the page still stands.
+  if (!check.data || !today || (!files.data && !files.isError)) return <Brief name={name} back={<BackTo {...back} />} top={lostOf(check) ?? lostOf(project) ?? <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
   return <Checked of={check.data} today={today} back={<BackTo {...back} />} />;
 }
 
@@ -48,20 +52,22 @@ const pressOf = (to: WayTo, open: (o: Open) => void, task: (id: string) => void)
 function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: ReactNode }) {
   const { locale, m } = useLook();
   const w = archivePageWords(locale);
-  const { project } = useSession();
+  const { project, projectRole } = useSession();
   const task = useTaskSheet().open;
-  const index = useArchiveItems().data;
+  const files = useArchiveItems();
   const [panel, setPanel] = useState<Open | null>(null);
   const shut = () => setPanel(null);
   const date = (on: string) => slipDay({ locale, today }, on);
   const num = (n: number) => formatNumber(locale, n);
-  const manager = index?.isProjectManager === true;
+  const manager = projectRole === 'manager';
   const { open, settled } = sorted(of.lines.map((l) => namedLine(m, l)));
   const hrefOf = (id: string) => {
-    const item = index?.items.find((i) => i.id === id);
+    const item = files.data?.items.find((i) => i.id === id);
     return (item && heldOf(locale, m, item).href) ?? `/plan/documents/outgoing/${id}`;
   };
-  const ways = (l: CheckLine) => waysOf({ locale, m, hrefOf }, of.lines.find((x) => x.check === l.check)!);
+  /** Where the papers that a check names are read isn't known: that is said in their place. */
+  const lost = (l: CheckLine) => (l.check === 'outgoing_unsent' ? lostOf(files) : null);
+  const ways = (l: CheckLine) => (lost(l) ? [] : waysOf({ locale, m, hrefOf }, of.lines.find((x) => x.check === l.check)!));
   const [first, ...others] = of.archived ? [] : open;
   const [way] = first ? ways(first) : [];
   const answer = (line: CheckLine) => setPanel({ is: 'answer', line });
@@ -77,8 +83,8 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
     ) : null
   ) : first ? (
     <>
-      {way ? <Go {...pressOf(way, setPanel, task)}>{way.words}</Go> : <Go onPress={() => answer(first)}>{w.answer}</Go>}
-      {way ? <Act onPress={() => answer(first)}>{w.answer}</Act> : null}
+      {way ? <Go {...pressOf(way, setPanel, task)}>{way.words}</Go> : lost(first) ? null : <Go onPress={() => answer(first)}>{w.answer}</Go>}
+      {way || lost(first) ? <Act onPress={() => answer(first)}>{w.answer}</Act> : null}
     </>
   ) : of.canArchive ? (
     <Go landing="archive" onPress={archive}>
@@ -92,6 +98,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
       <LargeThing says={{ lines: says }} />
       {about ? <Words style={{ maxWidth: 640 }}>{about}</Words> : null}
       {first?.answer ? <Came of={first} /> : null}
+      {first ? lost(first) : null}
       {acts ? <Acts>{acts}</Acts> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 4 }}>
         <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...Array.from({ length: of.summary.total - of.summary.met }, () => 'open' as const)]} size={1.2} fixed />
@@ -108,7 +115,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
         <Heading>{w.others}</Heading>
         <Rows label={w.others}>
           {others.map((l) => (
-            <OpenCheck key={l.check} of={l} ways={ways(l)} press={(to) => pressOf(to, setPanel, task)} onAnswer={() => answer(l)} />
+            <OpenCheck key={l.check} of={l} ways={ways(l)} lost={lost(l)} press={(to) => pressOf(to, setPanel, task)} onAnswer={() => answer(l)} />
           ))}
         </Rows>
       </View>
@@ -196,7 +203,7 @@ function Checked({ of, today, back }: { of: ArchiveCheck; today: string; back: R
         </Cols>
       </Band>
       {panel?.is === 'answer' ? <AnswerPanel line={panel.line} onClose={shut} /> : null}
-      {panel?.is === 'signed' ? <SignedPanel id={panel.id} name={panel.name} parties={index?.parties ?? []} onDone={shut} onClose={shut} /> : null}
+      {panel?.is === 'signed' ? <SignedPanel id={panel.id} name={panel.name} onDone={shut} onClose={shut} /> : null}
       {panel?.is === 'archive' ? <ArchivePanel of={of} onClose={shut} /> : null}
       {panel?.is === 'restore' ? <RestorePanel onClose={shut} /> : null}
       {panel?.is === 'export' ? <ExportAll onClose={shut} /> : null}
@@ -216,7 +223,7 @@ function Came({ of }: { of: CheckLine }) {
 }
 
 /** A check that is still open: what it found, the way to each paper it names, and the way to leave it as it is. */
-function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonly WayTo[]; press: (to: WayTo) => { href: string } | { onPress: () => void }; onAnswer: () => void }) {
+function OpenCheck({ of, ways, lost, press, onAnswer }: { of: CheckLine; ways: readonly WayTo[]; lost: ReactNode; press: (to: WayTo) => { href: string } | { onPress: () => void }; onAnswer: () => void }) {
   const { locale } = useLook();
   const w = archivePageWords(locale);
   const [all, setAll] = useState(false);
@@ -227,6 +234,7 @@ function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonl
     <View style={{ paddingVertical: 12, gap: 4 }}>
       <Words weight="600">{words}</Words>
       <Came of={of} />
+      {lost}
       <Acts>
         {shown.map((to) => (
           <Act key={to.key} small {...press(to)}>
@@ -310,7 +318,16 @@ function Past({ date }: { date: (on: string) => string }) {
   const { locale } = useLook();
   const { project } = useSession();
   const w = archivePageWords(locale);
-  const past = useQuery(useTRPC().archive.history.queryOptions({ projectId: project!.id })).data;
+  const history = useQuery(useTRPC().archive.history.queryOptions({ projectId: project!.id }));
+  const past = history.data;
+  const lost = lostOf(history);
+  if (lost)
+    return (
+      <View>
+        <Heading>{w.history}</Heading>
+        {lost}
+      </View>
+    );
   if (!past?.length) return null;
   return (
     <View>
