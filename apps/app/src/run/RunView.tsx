@@ -147,11 +147,11 @@ function PageTile({ page, w }: RunViewProps & { page: RunPage }) {
       </Tile>
     );
   if (holds?.is === 'tasks') {
-    const { count, words, parts } = w.startedParts(holds.counts);
+    const { count, words, parts, none } = w.startedParts(holds.counts);
     return (
       <Tile size="beside" name={name} open={open}>
         {count > 0 ? <FigureLine value={formatNumber(locale, count)} words={words} /> : null}
-        <TrackBars rows={parts} none={w.startedBy(holds.counts)} />
+        <TrackBars rows={parts} none={none} />
       </Tile>
     );
   }

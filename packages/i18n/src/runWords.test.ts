@@ -26,13 +26,6 @@ describe('what Run says', () => {
     expect(plain(ar.daysIn([{ on: '2027-06-15', or: '2027-06-22' }]))).toBe('15 أو 22 يونيو');
   });
 
-  it('tells work that waits as held up, never as work that should have started', () => {
-    expect(en.startedBy({ done: 4, onTrack: 0, late: 5, risk: 0, held: 3 })).toBe('12 were planned to start by now: 4 done, 5 past their dates, 3 held up');
-    expect(ar.startedBy({ done: 4, onTrack: 0, late: 5, risk: 0, held: 3 })).toBe('12 التزامًا خُطط لبدئها حتى الآن: 4 منجزة، و5 تجاوزت مواعيدها، و3 معطّلة');
-    expect(en.startedBy({ done: 0, onTrack: 0, late: 0, risk: 0, held: 0 })).toBe('None was planned to start by now');
-    expect(en.startedBy({ done: 28, onTrack: 0, late: 0, risk: 0, held: 0 })).toBe('28 done');
-  });
-
   it('gives what was delivered and what is to come one mark and one line', () => {
     expect([en.openOf(12, 0), en.openOf(12, 1), en.openOf(0, 2)]).toEqual(['12 to come', '12 to come, 1 delivered, waiting to be accepted', '2 delivered, waiting to be accepted']);
     expect([ar.openOf(12, 1), ar.openOf(0, 2)]).toEqual(['12 قادمة، و1 سُلِّم وينتظر القبول', '2 سُلِّما وينتظران القبول']);
@@ -76,6 +69,7 @@ describe('what Run says', () => {
         { id: 'held', is: 'risk', name: 'Held up', amount: '6', share: 0.3 },
         { id: 'risk', is: 'risk', name: 'At risk', amount: '4', share: 0.2 },
       ],
+      none: 'None was planned to start by now',
     });
     expect(part(ar)).toMatchObject({ count: 20, words: 'التزامًا خُطط لبدئها حتى الآن', parts: [{ name: 'المنجزة' }, { name: 'تجاوزت مواعيدها' }, { name: 'المعطّلة' }, { name: 'المعرّضة للخطر' }] });
     expect(en.startedParts({ done: 0, onTrack: 2, late: 0, risk: 0, held: 0 }).parts).toEqual([{ id: 'onTrack', name: 'On track', amount: '2', share: 1 }]);
