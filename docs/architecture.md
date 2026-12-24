@@ -514,6 +514,7 @@ Each step adds one migration, named for its step. Its number is fixed when it is
 | Truth first | `0128_late_measures.sql` | Section 3.19: `app.custom_measure_rule` gains `tasks_overdue` and `milestones_overdue`, what a custom report counts as late, under the rule of the tasks and milestones beside them |
 | The app's feel | `0165_vibration.sql` | Section 7.6: whether a person's phone vibrates, `app_user.vibration` |
 | New look | `0189_one_key_shortcuts.sql` | Section 7.6: whether keys pressed by themselves do something anywhere in the app, `app_user.one_key_shortcuts` |
+| New look | `0190_somebody_left.sql` | `docs/knowledge-and-archive.md` section 15: whoever keeps an item of the Library is looked at as they come to keep it, no longer on every change, so the item of a keeper who left can be confirmed, changed and retired; `app.ask_keeper` refuses to ask them (`keeperLeft`) |
 | 3g-a | `0112_3ga_channel.sql`, `0113_3ga_records.sql`, `0114_3ga_join.sql` | Section 3.20: the team channel, its messages, files and marks; the proposals, `record_link`'s message end and Deputy's task; search, the archive's index, keeping a file and deleting a project widened. Built (sections 3.20.1 to 3.20.3) |
 | 3g-b | `0115_3gb_shared_channels.sql`, `0116_3gb_direct_messages.sql`, `0117_3gb_voice_and_reactions.sql`, one for each piece that is built | Section 3.20: a party's channel; the direct tables; voice files and reactions |
 | 3d | `…_3d_meetings.sql` | Section 3.10, with `app.invitee_availability` |

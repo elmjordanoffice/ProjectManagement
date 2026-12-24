@@ -60,6 +60,11 @@ beforeAll(async () => {
     version: null,
     item: { kind: 'term', title: 'Handover', body: 'The day the client takes the app over.', fields: { english: 'Handover', arabic: 'التسليم' }, tags: [], reviewOn: null, links: [] },
   });
+  await l.api('hana').knowledge.save.mutate({
+    id: null,
+    version: null,
+    item: { kind: 'guide', title: 'Booking the training room', body: 'Write to the client’s office a month before.', fields: {}, tags: [], reviewOn: null, links: [] },
+  });
   await l.api('hana').customReports.save.mutate({ projectId: P, name: 'This year’s tasks', request: null, query: { ...REPORT, measures: ['tasks'], dimensions: [], filters: [] }, actionId: null });
   imported = await importCosts();
   // And what the client's representative answers.
@@ -103,6 +108,34 @@ describe('what somebody wrote, once they are removed', () => {
   it('is under the client’s representative’s name where the team reads their answer', async () => {
     const { delivery } = await l.api('layla').acceptance.forTask.query({ taskId: planId('m2') });
     expect(delivery).toMatchObject({ status: 'accepted', answeredBy: 'Salma Rahman' });
+  });
+});
+
+describe('an item of the Library whose keeper was removed', () => {
+  const find = async (who: Who, title: string) => (await l.api(who).knowledge.library.query()).items.find((i) => i.title === title)!;
+
+  it('says so, and nobody can be asked about it', async () => {
+    const item = await find('yousef', 'Handover');
+    expect([item.keeperLeft, item.canEdit]).toEqual([true, false]);
+    await expect(l.api('yousef').knowledge.askKeeper.mutate({ id: item.id, on: true })).rejects.toMatchObject({ message: 'keeperLeft' });
+  });
+
+  it('is said to be right, changed and handed on by an owner or admin, and then kept as any other', async () => {
+    const guide = await find('faris', 'Booking the training room');
+    expect([guide.keeperLeft, guide.canEdit]).toEqual([true, true]);
+    await l.api('faris').knowledge.stillRight.mutate({ id: guide.id, version: guide.version });
+    expect((await find('faris', guide.title)).lastCheckedOn).toBe('2027-03-10');
+
+    const term = await find('maha', 'Handover');
+    const { version } = await l.api('maha').knowledge.save.mutate({
+      id: term.id,
+      version: term.version,
+      item: { kind: 'term', title: 'Handover', body: 'The day the client takes the app over, with its files.', fields: { english: 'Handover', arabic: 'التسليم' }, tags: [], reviewOn: null, links: [] },
+    });
+    await expect(l.api('maha').knowledge.handOn.mutate({ id: term.id, version, keeperId: DEMO.users.hana.id })).rejects.toSatisfy((e) => code(e) === 'BAD_REQUEST');
+    await l.api('maha').knowledge.handOn.mutate({ id: term.id, version, keeperId: DEMO.users.noura.id });
+    expect(await find('noura', 'Handover')).toMatchObject({ keeper: { name: DEMO.users.noura.name }, keeperLeft: false, canEdit: true });
+    expect((await l.api('yousef').knowledge.askKeeper.mutate({ id: term.id, on: true })).asked).toMatchObject({ byMe: true });
   });
 });
 
