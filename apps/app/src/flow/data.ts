@@ -52,11 +52,11 @@ export function useFlowRetrospective(number: number) {
   return useQuery(trpc.retrospective.flowGet.queryOptions({ projectId: project?.id ?? '', number }, { enabled: !!project && number > 0 && !!offer?.retrospective }));
 }
 
-/** The sprints the project keeps from when its work ran in sprints, read-only; only when it has some and no longer runs in sprints. */
-export function useKeptSprints(enabled: boolean) {
+/** The sprints the project keeps from when its work ran in sprints, read-only. The page asks once the project says it keeps some. */
+export function useKeptSprints() {
   const trpc = useTRPC();
   const { project } = useSession();
-  return useQuery(trpc.flow.keptSprints.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project && enabled }));
+  return useQuery(trpc.flow.keptSprints.queryOptions({ projectId: project?.id ?? '' }, { enabled: !!project }));
 }
 
 /** A conversion's preview, as the project manager asks it. */

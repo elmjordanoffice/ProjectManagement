@@ -80,6 +80,12 @@ describe('the folded rows', () => {
     expect(en.notesLine(false, 0)).toBe('None');
     expect(ar.notesLine(true, 2)).toBe('ملاحظة واحدة، ملفان');
   });
+  it('never say that nothing is there while the files load, or when they did not', () => {
+    expect([en, ar].map((w) => w.notesLine(false, null))).toEqual(['', '']);
+    expect(en.notesLine(true, null)).toBe('One note');
+    expect([en, ar].map((w) => w.notesLine(false, 'failed'))).toEqual(['The files didn’t load', 'تعذّر تحميل الملفات']);
+    expect(en.notesLine(true, 'failed')).toBe('One note. The files didn’t load');
+  });
   it('say what waits, and on how many other late tasks', () => {
     expect(en.waitOn(19, 0)).toBe('19 commitments wait on it');
     expect(en.waitOn(19, 1)).toBe('19 commitments wait on it and one other late task');

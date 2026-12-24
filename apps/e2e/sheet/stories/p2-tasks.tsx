@@ -94,6 +94,37 @@ const many: Plan = {
 };
 const empty: Plan = { ...plan, tasks: [], links: [], criticalPath: [], keyDate: null, counts: { ...plan.counts, tasks: 0, late: 0, behind: 0, critical: 0, done: 0 }, baseline: null };
 
+/** The work ran in sprints before, and the project keeps what they were. */
+type KeptSprint = Out['flow']['keptSprints']['sprints'][number];
+const kept = (number: number, over: Partial<KeptSprint>): KeptSprint => ({
+  id: `sprint-${number}`,
+  number,
+  name: null,
+  goal: null,
+  startsOn: '2027-01-17',
+  endsOn: '2027-01-28',
+  state: 'closed',
+  unit: 'points',
+  planned: 18,
+  done: 15,
+  cancelReason: null,
+  started: true,
+  cancelledOn: null,
+  accepted: 3,
+  returned: 1,
+  items: [],
+  review: null,
+  retrospective: null,
+  ...over,
+});
+const inFlow: Answers = { 'projects.get': { ...base['projects.get'], keptSprints: true } };
+const sprints: Out['flow']['keptSprints'] = {
+  sprints: [
+    kept(1, { goal: 'Patients can see their next appointment' }),
+    kept(2, { startsOn: '2027-01-31', endsOn: '2027-02-11', planned: 20, done: 20, returned: 0 }),
+  ],
+};
+
 /* ---- what is pressed ---- */
 
 const [en, ar] = [tasksWords('en', today), tasksWords('ar', today)];
@@ -152,6 +183,9 @@ const stories: Stories = {
   listMany: page('list', { over: { 'plan.get': many }, params: { filter: 'late' } }),
   deliveredList: page('list', { over: given }),
   listReader: page('list', { who: sponsor }),
+  kept: page('list', { over: { ...inFlow, 'flow.keptSprints': sprints }, params: { filter: 'late' } }),
+  keptComing: page('list', { over: { ...inFlow, 'flow.keptSprints': undefined }, params: { filter: 'late' } }),
+  keptFailed: page('list', { over: { ...inFlow, 'flow.keptSprints': new Refused('INTERNAL_SERVER_ERROR') }, params: { filter: 'late' } }),
   mine: page('mine'),
   told: page('mine', { over: told }),
   minePerson: page('mine', { who: member }),
