@@ -6,6 +6,8 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { formatDate, interpolate } from '@almodeer/i18n';
+import { Brought } from '../drafts/Brought';
+import { useForm } from '../drafts/useDraft';
 import { DayRuler } from '../drawings/chain';
 import { Field, Go, Panel, PickField } from '../kit/parts';
 import { useLook } from '../kit/look';
@@ -33,17 +35,25 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
   const actions = usePlanActions();
   const say = useSaid();
   const phases = useMemo(() => snapshot.tasks.filter((x) => x.summary && x.parentId === null), [snapshot.tasks]);
-  const [name, setName] = useState('');
+  const from = snapshot.today > snapshot.projectStart ? snapshot.today : snapshot.projectStart;
   // The phase today's work is in, as that is where a task added now most likely belongs.
-  const [phase, setPhase] = useState<string>(() => {
+  const [usual] = useState<string>(() => {
     const today = todayRow(snapshot.tasks, snapshot.today);
     return (today && phaseOf(snapshot, today)?.id) ?? NONE;
   });
-  const [person, setPerson] = useState<string>(NONE);
-  const [due, setDue] = useState<string | null>(null);
+  const form = useForm('newTask', null, { name: '', phase: usual, person: NONE, due: null as string | null }, {
+    holds: (it) => !!it.name.trim() || it.person !== NONE || it.due !== null,
+    // A phase or a person that has left the project since, or a day that has passed, can't be chosen any more.
+    brings: (was) => ({
+      ...was,
+      phase: was.phase === NONE || phases.some((p) => p.id === was.phase) ? was.phase : usual,
+      person: snapshot.people.some((p) => p.id === was.person) ? was.person : NONE,
+      due: was.due && was.due >= from ? was.due : null,
+    }),
+  });
+  const { name, phase, person, due } = form.written;
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
-  const from = snapshot.today > snapshot.projectStart ? snapshot.today : snapshot.projectStart;
   const calendar = useMemo(() => calendarOf(snapshot), [snapshot]);
 
   const submit = async () => {
@@ -54,6 +64,7 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
     const id = await actions.addTask({ name: trimmed, parentId: phase || null, start: from, ...(due ? { deadline: due } : {}), ...(person ? { assignees: [{ personId: person, allocation: 100 }] } : {}) });
     setSaving(false);
     if (!id) return;
+    form.letGo();
     onClose();
     say.success(interpolate(q.added, { name: trimmed }));
     onAdded(id);
@@ -72,9 +83,10 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
       }
     >
       <View style={{ gap: 20 }}>
-        <Field label={q.name} value={name} onChange={setName} placeholder={q.namePlaceholder} error={tried && !name.trim() ? q.nameNeeded : null} onSubmit={() => void submit()} />
-        {phases.length ? <PickField label={q.phase} groups={[phases.map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noPhase }]]} chosen={phase} onChoose={setPhase} /> : null}
-        {snapshot.people.length ? <PickField label={q.person} groups={[toChoose(snapshot.people).map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noOne }]]} chosen={person} onChoose={setPerson} /> : null}
+        <Brought of={form} />
+        <Field label={q.name} value={name} onChange={(to) => form.set({ name: to })} placeholder={q.namePlaceholder} error={tried && !name.trim() ? q.nameNeeded : null} onSubmit={() => void submit()} />
+        {phases.length ? <PickField label={q.phase} groups={[phases.map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noPhase }]]} chosen={phase} onChoose={(to) => form.set({ phase: to })} /> : null}
+        {snapshot.people.length ? <PickField label={q.person} groups={[toChoose(snapshot.people).map((p) => ({ id: p.id, words: p.name, record: true })), [{ id: NONE, words: q.noOne }]]} chosen={person} onChoose={(to) => form.set({ person: to })} /> : null}
         <View>
           <Words as="note" weight="600" style={{ marginBottom: 6 }}>
             {q.due}
@@ -83,8 +95,8 @@ function Opened({ onClose, snapshot, onAdded }: { onClose: () => void; snapshot:
             label={q.due}
             today={snapshot.today}
             value={due}
-            onChange={setDue}
-            onClear={() => setDue(null)}
+            onChange={(to) => form.set({ due: to })}
+            onClear={() => form.set({ due: null })}
             first={from}
             last={isoOf(dayNumber(from) + FAR)}
             says={(on) => formatDate(locale, on, 'full')}
