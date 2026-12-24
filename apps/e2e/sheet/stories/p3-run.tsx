@@ -1,11 +1,10 @@
-import { useState } from 'react';
 import { commitmentPageWords, runWords } from '@almodeer/i18n';
-import type { Asks } from '@/commitments/page/asks';
 import { piecesOf, type Piece, type Pieces } from '@/commitments/page/view';
 import { Loading, NotLoaded, PageHead, Tile, TilePage, useLook, useTilesInFrame } from '@/kit';
 import { RunView, type RunPage } from '@/run/RunView';
 import { contractDays, leadOf, startedCounts, type DecisionDay } from '@/run/view';
 import { useSay, type Stories } from '../story';
+import { useAsksOf } from './p3Asks';
 import { inFrame } from './p3Frame';
 import { commitmentsOf, planOf, TODAY, type PlanAs } from './p3Records';
 
@@ -36,8 +35,7 @@ function Run({ manages = true, dated = false, asked = [], unheard = 0, moved = f
   const plan = planOf(as);
   const whole = piecesOf(data, plan, { manages, dated });
   const pieces = change ? read(whole, change(whole.all)) : whole;
-  const [askedOn, setAsked] = useState<ReadonlyMap<string, string>>(new Map(asked.map((id) => [id, TODAY])));
-  const asks: Asks | null = manages ? { askedOn, waiting: [], failed: null, ask: (ids) => setAsked(new Map([...askedOn, ...ids.map((id) => [id, TODAY] as const)])) } : null;
+  const asks = useAsksOf(manages, asked);
   const open = pieces.all.filter((c) => c.state === 'open').slice(0, unheard);
   const omar = { name: 'Omar Saleh', me: dated };
   const days: DecisionDay[] = [

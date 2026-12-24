@@ -174,9 +174,9 @@ function Late(props: RunViewProps) {
   const ahead = held.filter((c) => c.state !== 'late');
   // What is known of a late piece since: an answer, or that it was asked for. That nothing is known is said by the action.
   const since = (c: Piece) => {
-    const asked = asks?.askedOn.get(c.id);
+    const asked = asks?.asked.get(c.id);
     if (c.word?.expected && c.word.expected >= pieces.today) return interpolate(w.expected, { date: w.day(c.word.expected) });
-    if (asked) return cw.askedOn(asked);
+    if (asked) return cw.askedOn(asked.on);
     return c.owners.length === 0 || phone ? undefined : w.noDate;
   };
   const person = (c: Piece): Person => (c.owners[0] ? { ...c.owners[0], name: whose(props, c)! } : { name: w.nobody, initials: '?', side: 'none' });
@@ -248,8 +248,8 @@ const item = (props: RunViewProps, c: Piece) => ({
 });
 
 /**
- * One question to whoever holds the rest up. Those the app can reach read it at once, so what was asked has no way back
- * and stands in the button's place; the rest are asked in person, and that is kept too. Someone whose own work is late
+ * One question to whoever holds the rest up. Those the app can reach read it at once, and what was asked stands in the
+ * button's place, with its way back that day; the rest are asked in person, and that is kept too. Someone whose own work is late
  * says when it will land, and whoever can do neither is led to the commitments themselves.
  */
 function Asking({ w, cw, pieces, asks, sayFor, onSay, first, behind, children }: RunViewProps & { first: readonly Piece[]; behind: Parameters<typeof LeadFoot>[0]['behind']; children: ReactNode }) {
@@ -257,10 +257,11 @@ function Asking({ w, cw, pieces, asks, sayFor, onSay, first, behind, children }:
   const firsts = (list: readonly Piece[]) => [...new Set(list.flatMap((c) => c.owners.slice(0, 1).map((p) => cw.first(p.name))))];
   const others = first.filter((c) => !isMine(c) && c.owners.length > 0 && !(c.word?.expected && c.word.expected >= pieces.today));
   const reached = (c: Piece) => c.owners.some((p) => p.ours && p.account);
-  const left = asks ? others.filter((c) => !asks.askedOn.has(c.id)) : [];
+  const left = asks ? others.filter((c) => !asks.asked.has(c.id)) : [];
   const canAsk = left.filter(reached);
   const inPerson = left.filter((c) => !reached(c));
-  const askedToday = asks ? others.filter((c) => asks.askedOn.get(c.id) === pieces.today) : [];
+  const askedToday = asks ? others.filter((c) => asks.asked.get(c.id)?.on === pieces.today) : [];
+  const back = askedToday.filter((c) => asks!.asked.get(c.id)?.mayTakeBack).map((c) => c.id);
   const mine = first.find((c) => isMine(c) && sayFor(c) !== null);
   const waiting = (asks?.waiting.length ?? 0) > 0;
   const say = mine ? { words: mine.word?.expected ? cw.land.change : w.say, onPress: () => onSay(mine.id) } : null;
@@ -270,7 +271,7 @@ function Asking({ w, cw, pieces, asks, sayFor, onSay, first, behind, children }:
         {w.askFor(firsts(canAsk))}
       </Go>
     ) : askedToday.length > 0 ? (
-      <Done words={w.askedFor(firsts(askedToday))} landing="run:ask" />
+      <Done words={w.askedFor(firsts(askedToday))} landing="run:ask" {...(back.length > 0 ? { undo: () => asks!.takeBack(back) } : null)} />
     ) : null;
   const apart = inPerson.length > 0 && canAsk.length === 0;
   return (

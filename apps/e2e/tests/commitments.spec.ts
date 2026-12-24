@@ -458,7 +458,14 @@ test('Commitments opens on who waits on whom, and each person shows what they wa
   await expect(page.getByRole('heading', { name: 'Tariq Habib' })).toBeVisible();
   // Tariq waits on the design document, which is Yousef's: so it is Yousef who is asked, not Tariq.
   await expect(page.getByRole('button', { name: new RegExp(`^${SDD}`) }).first()).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Ask Yousef for a date' })).toBeVisible();
+  const ask = page.getByRole('button', { name: 'Ask Yousef for a date' });
+  await expect(ask).toBeVisible();
+  // One press asks. Taken back on the same day, he was never asked, and the button is there again under the keyboard.
+  await ask.click();
+  await expect(page.getByText('Asked today', { exact: true }).first()).toBeVisible();
+  await page.getByRole('main').getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect(ask).toBeFocused();
+  await expect(page.getByText('Asked today', { exact: true })).toHaveCount(0);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Layla Haddad' })).toBeVisible();
 });

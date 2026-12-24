@@ -6,12 +6,14 @@ import type { Piece } from './view';
 
 /** Asking the owners of late work for a day. For the project manager and the co-manager. */
 export interface Asks {
-  /** The day each was asked, by the piece's id, while the ask stands. */
-  askedOn: ReadonlyMap<string, Day>;
+  /** The day each was asked, by the piece's id, while the ask stands, and whether the reader can still take it back. */
+  asked: ReadonlyMap<string, { on: Day; mayTakeBack: boolean }>;
   /** The pieces whose ask is on its way, and those it failed for. */
   waiting: readonly string[];
   failed: { ids: readonly string[]; error: unknown } | null;
   ask: (ids: readonly string[], inPerson: boolean) => void;
+  /** On the day it was asked, by whoever asked. */
+  takeBack: (ids: readonly string[]) => void;
 }
 
 /** Saying the day a piece will land: whose word it is, or null where it isn't this person's to say. */
@@ -34,7 +36,7 @@ interface AskProps {
 /**
  * What can be done about a late piece. Its own owner says when it lands. For anyone else the project manager asks: here,
  * where the owner has an account on our side; in person, where the app can't reach them. What was asked stands in the
- * button's place. An ask reaches its owner at once, so it has no way back.
+ * button's place, with the way back for whoever asked, on that day.
  */
 export function AskForDate({ w, piece, asks, sayFor, me, onSay, onOpen, as, place }: AskProps) {
   const { layout } = useLook();
@@ -55,9 +57,15 @@ export function AskForDate({ w, piece, asks, sayFor, me, onSay, onOpen, as, plac
   if (mine) return say ? press(say.words, say.onPress) : null;
   if (!asks) return null;
   if (piece.owners.length === 0) return press(w.giveIt, () => onOpen(piece.id));
-  const asked = asks.askedOn.get(piece.id);
+  const asked = asks.asked.get(piece.id);
   const failed = asks.failed?.ids.includes(piece.id) ? <NotSaved error={asks.failed.error} /> : null;
-  if (asked) return <Done words={w.askedOn(asked)} landing={key} />;
+  if (asked)
+    return (
+      <>
+        <Done words={w.askedOn(asked.on)} landing={key} {...(asked.mayTakeBack ? { undo: () => asks.takeBack([piece.id]) } : null)} />
+        {failed}
+      </>
+    );
   const reached = piece.owners.filter((p) => p.ours && p.account);
   const waiting = asks.waiting.includes(piece.id);
   if (reached.length > 0)

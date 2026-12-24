@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { commitmentPageWords } from '@almodeer/i18n';
 import { CommitmentsView, type CommitmentsTab } from '@/commitments/page/CommitmentsView';
-import type { Asks } from '@/commitments/page/asks';
 import { FilterPanel } from '@/commitments/page/FilterPanel';
 import { PartyView } from '@/commitments/page/PartyView';
 import { Say } from '@/commitments/page/Say';
@@ -13,6 +12,7 @@ import { oweRows } from '@/commitments/party';
 import { Loading, Nothing, NotLoaded, useLook, Workbench } from '@/kit';
 import { NO_FILTERS, type Filters } from '@/tasks/filters';
 import { useSay, type Stories } from '../story';
+import { useAsksOf } from './p3Asks';
 import { inFrame } from './p3Frame';
 import { commitmentsOf, CONTRACT, LINKS, planOf, TODAY, type PlanAs } from './p3Records';
 
@@ -46,8 +46,7 @@ function Commitments({ view: first = 'people', who: whom, show: kind = 'all', ma
   const [open, setOpen] = useState(saying ?? null);
   const [filter, setFilter] = useState(filtering);
   const [filters, setFilters] = useState<Filters>(filtering ? { ...NO_FILTERS, people: ['tariq'] } : NO_FILTERS);
-  const [askedOn, setAsked] = useState<ReadonlyMap<string, string>>(new Map(asked ? [['7', TODAY]] : []));
-  const asks: Asks | null = manages ? { askedOn, waiting: [], failed: null, ask: (ids) => setAsked(new Map([...askedOn, ...ids.map((id) => [id, TODAY] as const)])) } : null;
+  const asks = useAsksOf(manages, asked ? ['7'] : []);
   const piece = open ? pieces.byId.get(open)! : null;
   return (
     <CommitmentsView
