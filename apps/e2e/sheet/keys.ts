@@ -475,6 +475,27 @@ const checks: Check[] = [
   },
   ...meantime,
   {
+    name: 'what if: a change made while the one before it is being kept isn’t lost, and is still to be kept',
+    story: 'p2-whatif/slowly',
+    width: 1440,
+    run: async (page, lang) => {
+      const [hand, keep] = [page.getByRole('slider').first(), page.getByRole('button', { name: pick(lang, 'Keep it', 'حفظه'), exact: true })];
+      const at = () => hand.getAttribute('aria-valuenow');
+      const on = pick(lang, 'ArrowRight', 'ArrowLeft');
+      await hand.press(on);
+      await keep.click();
+      const sent = await at();
+      await hand.press(on);
+      const later = await at();
+      if (later === sent) return `the handle doesn’t go on from ${sent}`;
+      await listen(page);
+      await page.waitForTimeout(2600);
+      if (!asWritten(await heard(page))) return 'nothing says that it is kept';
+      if ((await at()) !== later) return `it stands at ${await at()} and not at ${later}`;
+      return (await keep.isVisible()) ? null : 'it is said to be kept though a part of it isn’t';
+    },
+  },
+  {
     name: 'a new link: Enter ties nothing while the field is empty, and with a row’s number takes that row, which is marked and told',
     story: 'p2-task/addLink',
     width: 1440,
@@ -508,6 +529,52 @@ const checks: Check[] = [
       return (await again.count()) === (story === 'releaseChangeFailed' ? 1 : 0) ? null : 'what it says of the milestones isn’t so';
     },
   })),
+  {
+    name: 'a new backlog: the first items typed in it are pulled and moved with the keys at once',
+    story: 'p2-backlog/typedIn',
+    width: 1440,
+    run: async (page, lang) => {
+      const field = page.getByRole('textbox', { name: pick(lang, 'Name of the item', 'اسم البند') });
+      const lines = page.getByTestId('backlog-list').locator('[data-line]');
+      const order = async () => (await lines.allInnerTexts()).map((words) => ['Sign in', 'Order again', 'See the queue'].find((name) => asWritten(words).includes(name))).join(', ');
+      for (const [i, name] of ['Sign in', 'Order again', 'See the queue'].entries()) {
+        await field.fill(name);
+        await field.press('Enter');
+        await lines.nth(i).waitFor({ timeout: 5000 });
+      }
+      await field.press('Escape');
+      const [from, to] = [(await lines.nth(2).boundingBox())!, (await lines.nth(0).boundingBox())!];
+      await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(400);
+      if ((await order()) !== 'See the queue, Sign in, Order again') return `after a pull it is "${await order()}"`;
+      await lines.nth(0).getByRole('button', { name: 'See the queue' }).first().focus();
+      await page.keyboard.press('Alt+ArrowDown');
+      await page.waitForTimeout(400);
+      return (await order()) === 'Sign in, See the queue, Order again' ? null : `after Alt with the arrow it is "${await order()}"`;
+    },
+  },
+  {
+    name: 'my stand-up: a second try sends what is left and not the check-in that was kept',
+    story: 'p2-sprint/formRefused',
+    width: 1440,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      await panel.getByRole('textbox', { name: pick(lang, 'What would help?', 'ما الذي يساعد؟') }).first().fill('A second pair of eyes');
+      const save = panel.getByRole('button', { name: pick(lang, 'Save', 'حفظ'), exact: true }).last();
+      const sent = () => page.evaluate(() => performance.getEntriesByName('checkIn').length);
+      const before = await sent();
+      for (let tries = 1; tries <= 2; tries += 1) {
+        await save.click();
+        await page.waitForTimeout(700);
+        if (!(await panel.getByRole('alert').count())) return 'nothing says that it wasn’t saved';
+        if ((await sent()) - before !== 1) return `after ${tries} ${tries === 1 ? 'try' : 'tries'} the check-in was sent ${(await sent()) - before} times`;
+      }
+      return null;
+    },
+  },
   {
     name: 'typed lines: two that are refused both stay with why, the field closed or not, and each goes when it is asked for again',
     story: 'p2-backlog/typingRefused',

@@ -200,6 +200,8 @@ const stories: Stories = {
   cancelled: past({ 'sprints.one': { ...base['sprints.one'], sprint: { ...base['sprints.one'].sprint, state: 'cancelled', cancelReason: 'The client asked to stop until the new licence is signed.' } } }),
   formStandup: form(StandupPanel, {}),
   formStuck: form(StandupPanel, {}, [[en.standup.levels.stuck, ar.standup.levels.stuck]]),
+  // The check-ins are kept, and what is asked for after them is refused.
+  formRefused: form(StandupPanel, { 'commitments.checkIn': () => performance.mark('checkIn') && { checkinId: 'one' }, 'standup.answer': new Refused('INTERNAL_SERVER_ERROR') }, [[en.standup.levels.at_risk, ar.standup.levels.at_risk]]),
   formAgain: form(StandupPanel, { 'standup.mine': stuckToday }),
   formDone: form(StandupPanel, { 'standup.mine': base.asLina['standup.mine'] }),
   formFlow: form(StandupPanel, { 'standup.mine': { ...mine, sprint: null } }),

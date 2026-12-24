@@ -48,14 +48,14 @@ const answered = (answers: Answers) =>
   httpLink<AppRouter>({
     url: 'http://sheet/trpc',
     transformer: superjson,
-    fetch: (url, asked) => {
+    fetch: async (url, asked) => {
       const { pathname, searchParams } = new URL(String(url));
       const name = pathname.slice('/trpc/'.length);
       const answer = answers[name];
       if (answer === undefined && asked?.method !== 'POST') return new Promise<never>(() => undefined);
-      const say = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
+      const say = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
       const input = superjson.parse(String((asked?.method === 'POST' ? asked.body : searchParams.get('input')) ?? '{"json":null}'));
-      const given = typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : answer;
+      const given = await (typeof answer === 'function' ? (answer as (input: unknown) => unknown)(input) : answer);
       if (given instanceof Refused) return say(given.status, { error: superjson.serialize({ message: given.code, code: -32600, data: { code: given.code, httpStatus: given.status, path: name } }) });
       return say(200, { result: { data: superjson.serialize(given === undefined ? {} : given) } });
     },

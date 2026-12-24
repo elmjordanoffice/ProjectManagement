@@ -61,6 +61,26 @@ const onTheDay = withRelease((r, i) => ({ likely: i ? '2027-07-02' : r.milestone
 const noPace = withRelease(() => ({ case: 'too_early', likely: null, perSprint: null, sprintsNeeded: null }));
 const nothing: Page = { ...page, sentence: { case: 'empty' }, firstRelease: null, groups: { current: null, next: null, notInSprint: [], done: [] }, epics: [], releases: [], velocity: { ...page.velocity, sprints: [], average: null } };
 
+/** A new backlog, whose items are typed on the page. */
+const typedIn = (): Answers => {
+  let items: Item[] = [];
+  let read = 0;
+  const now = (): Page => ({ ...nothing, readAt: (read += 1), sentence: items.length ? page.sentence : nothing.sentence, groups: { ...nothing.groups, notInSprint: items } });
+  return {
+    'backlog.page': now,
+    'backlog.add': ({ name, kind }: { name: string; kind: Item['kind'] }) => {
+      items = [...items, { ...card, id: `typed-${items.length}`, name, kind, epic: null, release: null, estimate: null, rank: String(items.length) }];
+      return {};
+    },
+    'backlog.move': ({ taskId, to }: { taskId: string; to: number }) => {
+      const others = items.filter(({ id }) => id !== taskId);
+      others.splice(to, 0, items.find(({ id }) => id === taskId)!);
+      items = others.map((item, i) => ({ ...item, rank: String(i) }));
+      return { at: read + 1 };
+    },
+  };
+};
+
 const { asReem } = other;
 const shared: Shared = { ...asReem['backlog.shared'], readAt: 0 };
 const reem = (over: Partial<Shared> = {}, how: Parameters<typeof list>[1] = {}) => list({ ...asReem, 'status.read': undefined, 'backlog.shared': { ...shared, ...over } }, how);
@@ -111,6 +131,7 @@ const stories: Stories = {
   item: list({}, { params: { item: groups.current!.items[0]!.id } }),
   add: list({}, { press: [MORE, its((w) => w.backlog.menu.whole)] }),
   typingRefused: covering(list({ 'backlog.add': () => (gone > 0 ? ((gone -= 1), new Refused('INTERNAL_SERVER_ERROR')) : {}) }, { press: [ADD] }), FOLDED),
+  typedIn: list(typedIn(), { press: [its((w) => w.backlog.empty.add)] }),
   itemElsewhere: list(
     {
       'backlog.item': () => ({ ...Object.values(base['backlog.item'])[0]!, item: elsewhere.item.now() }),
