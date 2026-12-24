@@ -39,30 +39,41 @@ describe('what was pressed', () => {
   it('is pressed once by a double press where it opened something, and as often as it is pressed where it did not', () => {
     vi.useFakeTimers();
     pressed.note('row', null, null);
-    expect(pressed.twice('row', performance.now(), false)).toBe(false);
-    expect(pressed.twice('row', performance.now(), true)).toBe(true);
+    expect(pressed.twice('row', performance.now(), {})).toBe(false);
+    expect(pressed.twice('row', performance.now(), { 'aria-haspopup': undefined })).toBe(false);
+    expect(pressed.twice('row', performance.now(), { 'aria-haspopup': 'dialog' })).toBe(true);
     const close = pressed.hold();
-    expect(pressed.twice('row', performance.now(), false)).toBe(true);
-    expect(pressed.twice('another', performance.now(), false)).toBe(false);
+    expect(pressed.twice('row', performance.now(), {})).toBe(true);
+    expect(pressed.twice('another', performance.now(), {})).toBe(false);
     vi.advanceTimersByTime(140);
-    expect(pressed.twice('row', performance.now(), false)).toBe(false);
+    expect(pressed.twice('row', performance.now(), {})).toBe(false);
     close();
   });
 
-  it('opens again what has been shut since, however soon the next press comes, and a double press that shuts it shuts it once', () => {
+  it('opens again what has been shut since, however soon the next press comes', () => {
     vi.useFakeTimers();
-    pressed.note('row', null, null);
-    const escape = pressed.hold();
-    vi.advanceTimersByTime(40);
-    escape();
-    expect(pressed.twice('row', performance.now(), true)).toBe(false);
-    pressed.note('row', null, null);
-    const shut = pressed.hold();
+    for (const says of [{ 'aria-haspopup': 'dialog' }, { 'aria-haspopup': 'dialog', 'aria-expanded': false }]) {
+      pressed.note('row', null, null, says);
+      const escape = pressed.hold();
+      vi.advanceTimersByTime(40);
+      escape();
+      expect(pressed.twice('row', performance.now(), says)).toBe(false);
+    }
+  });
+
+  it('goes by what the first of two presses did: a menu is opened once and shut once, and a cell that was only come to opens at the second', () => {
+    vi.useFakeTimers();
+    const says = (open: boolean) => ({ 'aria-haspopup': 'menu', 'aria-expanded': open });
+    pressed.note('menu', null, null, says(false));
+    expect(pressed.twice('menu', performance.now(), says(true))).toBe(true);
     vi.advanceTimersByTime(600);
-    pressed.note('row', null, null);
-    shut();
-    vi.advanceTimersByTime(40);
-    expect(pressed.twice('row', performance.now(), true)).toBe(true);
+    pressed.note('menu', null, null, says(true));
+    expect(pressed.twice('menu', performance.now(), says(false))).toBe(true);
+    // A fold follows each press.
+    pressed.note('fold', null, null, { 'aria-expanded': false });
+    expect(pressed.twice('fold', performance.now(), { 'aria-expanded': true })).toBe(false);
+    pressed.note('cell', null, null, says(false));
+    expect(pressed.twice('cell', performance.now(), says(false))).toBe(false);
   });
 
   it('has nothing to do with what opens by itself, long after', () => {
