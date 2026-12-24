@@ -8,6 +8,7 @@
  * row-level security; no line carries a person's id.
  */
 import { sql, type Tx } from '@almodeer/db';
+import { canBeAsked } from '@almodeer/domain';
 import { requireManager } from '../access';
 import { loadCommitments, myPerson } from '../commitments/load';
 import { todayOf } from '../living/load';
@@ -15,8 +16,8 @@ import { todayOf } from '../living/load';
 export interface StandingAsk {
   taskId: string;
   askedOn: string;
-  /** The reader asked today, in the app or in person, so they can still take it back (app.take_back_ask). */
-  mayTakeBack: boolean;
+  /** The ask itself, for `notHeard.takeBack`, where the reader asked today, in the app or in person; null where it isn't theirs to take back. */
+  answerId: string | null;
 }
 
 /** The late work asked about while the ask stands: no owner has checked in on it since, and a letter it went in is not cancelled. */
@@ -24,16 +25,17 @@ export async function standingAsks(tx: Tx, projectId: string, pinned: string | u
   await requireManager(tx, projectId);
   const today = await todayOf(tx, projectId, pinned);
   return (
-    await tx.execute<{ task_id: string; asked_on: string; may_take_back: boolean }>(
+    await tx.execute<{ task_id: string; asked_on: string; answer_id: string | null }>(
       sql`select split_part(n.line_key, ':', 2) as task_id, max(n.answered_on)::text as asked_on,
-                 bool_and(n.outgoing_id is null and n.answered_by = app.user_id() and n.answered_on = ${today}::date) as may_take_back
+                 (array_agg(case when n.outgoing_id is null and n.answered_by = app.user_id() and n.answered_on = ${today}::date then n.id end
+                            order by n.answered_at desc, n.id desc))[1] as answer_id
           from not_heard_answer n left join outgoing o on o.id = n.outgoing_id
           where n.project_id = ${projectId} and n.answer = 'asked' and n.line_key like 'commitment:%'
             and n.quiet_until >= ${today}::date and (o.id is null or o.status <> 'cancelled')
             and not exists (select 1 from commitment_checkin c where c.task_id = split_part(n.line_key, ':', 2)::uuid and c.created_at >= n.answered_at)
           group by 1 order by 2, 1`,
     )
-  ).rows.map((r) => ({ taskId: r.task_id, askedOn: r.asked_on, mayTakeBack: r.may_take_back }));
+  ).rows.map((r) => ({ taskId: r.task_id, askedOn: r.asked_on, answerId: r.answer_id }));
 }
 
 export interface AskedForDate {
@@ -68,7 +70,7 @@ export async function askForDate(tx: Tx, args: { projectId: string; userId: stri
   for (const c of data.commitments) {
     if (!wanted.has(c.taskId) || !c.overdue || c.heldUp || standing.has(c.taskId)) continue;
     const owners = c.owners.flatMap((o) => people.get(o.personId) ?? []).filter((p) => p.id !== me);
-    const reached = owners.filter((p) => p.partyKind === 'internal' && p.hasAccount);
+    const reached = owners.filter((p) => canBeAsked({ ours: p.partyKind === 'internal', account: p.hasAccount }));
     const asked = args.inPerson ? owners : reached;
     if (asked.length === 0) {
       if (owners.length === 0) out.yours.push({ taskId: c.taskId, name: c.name });
@@ -85,12 +87,4 @@ export async function askForDate(tx: Tx, args: { projectId: string; userId: stri
     out.asked.push(c.taskId);
   }
   return out;
-}
-
-/** Takes back what the caller asked today, as if it had not been asked. Gives back the work it was about; refused when nothing of it can be taken back. */
-export async function takeBackAsk(tx: Tx, args: { projectId: string; pinned: string | undefined; taskIds: readonly string[] }): Promise<{ takenBack: string[] }> {
-  await requireManager(tx, args.projectId);
-  const today = await todayOf(tx, args.projectId, args.pinned);
-  const rows = (await tx.execute<{ id: string }>(sql`select app.take_back_ask(${args.projectId}, ${sql.param([...args.taskIds])}::uuid[], ${today}::date) as id`)).rows;
-  return { takenBack: rows.map((r) => r.id) };
 }

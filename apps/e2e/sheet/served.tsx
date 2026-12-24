@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import superjson from 'superjson';
 import type { AppRouter } from '@almodeer/server/router';
+import { heard } from '@/lib/heard';
 import { InstantProvider } from '@/lib/instant/Provider';
 import { local } from '@/lib/local';
 import { queryClient } from '@/lib/query';
@@ -70,7 +71,7 @@ function Served({ at, params, outside = false, answers, children }: Place & { ch
     standAt(at, params);
     Object.assign(globalThis, { EventSource: Silent });
     queryClient.setDefaultOptions({ queries: { retry: false, staleTime: Infinity } });
-    return createTRPCClient<AppRouter>({ links: [answered(answers)] });
+    return createTRPCClient<AppRouter>({ links: [heard(), answered(answers)] });
   });
   const me = answers['me.get'] as Parameters<typeof SessionProvider>[0]['me'];
   return (

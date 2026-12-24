@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { canBeAsked } from '@almodeer/domain';
 import { formatNumber, headlines, interpolate, partsWords, type CommitmentPageWords, type HeadlineSaid, type RunCounts, type RunWords } from '@almodeer/i18n';
 import type { Asks, SayFor } from '../commitments/page/asks';
 import type { Piece, Pieces } from '../commitments/page/view';
@@ -8,7 +9,6 @@ import {
   Act,
   DatedRow,
   DayCards,
-  Done,
   Facts,
   FigureLine,
   FootLinks,
@@ -254,9 +254,10 @@ const item = (props: RunViewProps, c: Piece) => ({
  */
 function Asking({ w, cw, pieces, asks, sayFor, onSay, first, behind, children }: RunViewProps & { first: readonly Piece[]; behind: Parameters<typeof LeadFoot>[0]['behind']; children: ReactNode }) {
   const isMine = (c: Piece) => c.owners.some((p) => p.id === pieces.me);
-  const firsts = (list: readonly Piece[]) => [...new Set(list.flatMap((c) => c.owners.slice(0, 1).map((p) => cw.first(p.name))))];
   const others = first.filter((c) => !isMine(c) && c.owners.length > 0 && !(c.word?.expected && c.word.expected >= pieces.today));
-  const reached = (c: Piece) => c.owners.some((p) => p.ours && p.account);
+  const reached = (c: Piece) => c.owners.some(canBeAsked);
+  /** Whoever has each piece and can be asked here, or else its first owner, each once. */
+  const askedOf = (list: readonly Piece[]) => [...new Set(list.map((c) => (c.owners.find(canBeAsked) ?? c.owners[0]!).name))];
   const left = asks ? others.filter((c) => !asks.asked.has(c.id)) : [];
   const canAsk = left.filter(reached);
   const inPerson = left.filter((c) => !reached(c));
@@ -264,52 +265,31 @@ function Asking({ w, cw, pieces, asks, sayFor, onSay, first, behind, children }:
   const back = askedToday.filter((c) => asks!.asked.get(c.id)?.mayTakeBack).map((c) => c.id);
   const mine = first.find((c) => isMine(c) && sayFor(c) !== null);
   const waiting = (asks?.waiting.length ?? 0) > 0;
-  const say = mine ? { words: mine.word?.expected ? cw.land.change : w.say, onPress: () => onSay(mine.id) } : null;
-  const ask =
-    canAsk.length > 0 && asks ? (
-      <Go arrow waiting={waiting} landing="run:ask" onPress={() => asks.ask(canAsk.map((c) => c.id), false)}>
-        {w.askFor(firsts(canAsk))}
-      </Go>
-    ) : askedToday.length > 0 ? (
-      <Done words={w.askedFor(firsts(askedToday))} landing="run:ask" {...(back.length > 0 ? { undo: () => asks!.takeBack(back) } : null)} />
-    ) : null;
-  const apart = inPerson.length > 0 && canAsk.length === 0;
+  const say = mine ? { children: mine.word?.expected ? cw.land.change : w.say, onPress: () => onSay(mine.id), landing: 'run:say' } : null;
+  const done = canAsk.length === 0 && askedToday.length > 0 ? { words: w.asked(askedOf(askedToday)), landing: 'run:ask', ...(back.length > 0 ? { undo: () => asks!.takeBack(back) } : null) } : undefined;
+  const person = { children: w.inPerson, waiting, landing: 'run:ask', onPress: () => asks!.ask(inPerson.map((c) => c.id), true) };
+  const apart = inPerson.length > 0 && canAsk.length === 0 ? { note: w.unreached(askedOf(inPerson)), ...(done || say ? { act: person } : null) } : undefined;
   return (
     <>
-      <LeadFoot behind={behind}>
-        {ask ??
-          (say ? (
-            <Go arrow onPress={say.onPress} landing="run:say">
-              {say.words}
-            </Go>
-          ) : apart ? (
-            <Go arrow waiting={waiting} landing="run:person" onPress={() => asks!.ask(inPerson.map((c) => c.id), true)}>
-              {w.ask.did}
-            </Go>
-          ) : (
-            <Go arrow href={COMMITMENTS}>
-              {w.open}
-            </Go>
-          ))}
-        {ask && say ? (
-          <Second onPress={say.onPress} landing="run:say">
-            {say.words}
-          </Second>
+      <LeadFoot behind={behind} done={done} apart={apart}>
+        {canAsk.length > 0 && asks ? (
+          <Go arrow waiting={waiting} landing="run:ask" onPress={() => asks.ask(canAsk.map((c) => c.id), false)}>
+            {w.askFor(askedOf(canAsk))}
+          </Go>
         ) : null}
+        {canAsk.length > 0 || done ? (
+          say && <Second {...say} />
+        ) : say ? (
+          <Go arrow {...say} />
+        ) : apart ? (
+          <Go arrow {...person} />
+        ) : (
+          <Go arrow href={COMMITMENTS}>
+            {w.open}
+          </Go>
+        )}
         {children}
       </LeadFoot>
-      {apart ? (
-        <View style={{ marginTop: 12, gap: 8, alignItems: 'flex-start' }}>
-          <Words as="note" tone="mute">
-            {w.unreachable(firsts(inPerson))}
-          </Words>
-          {ask || say ? (
-            <Second waiting={waiting} landing="run:person" onPress={() => asks!.ask(inPerson.map((c) => c.id), true)}>
-              {w.ask.did}
-            </Second>
-          ) : null}
-        </View>
-      ) : null}
       {asks?.failed ? <NotSaved error={asks.failed.error} /> : null}
     </>
   );

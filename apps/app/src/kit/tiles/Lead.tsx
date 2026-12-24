@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Children, Fragment } from 'react';
 import { View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 import { FIGURE_GROWS } from '@almodeer/tokens';
@@ -8,6 +8,7 @@ import { Face } from '../../drawings/marks';
 import { domProps } from '../../ui/web';
 import { useGround } from '../Ground';
 import { useLook } from '../look';
+import { Act, Acts, Done } from '../parts/Buttons';
 import { Facts } from '../parts/Rows';
 import { Target } from '../Target';
 import { Words } from '../Words';
@@ -130,10 +131,25 @@ function DayTicks({ days }: { days: number }) {
 }
 
 /** The lead tile's action, whole and early: on a phone it stands before the line of who waits, or the tab bar would cover it. */
-export function LeadFoot({ children, behind }: LeadFootProps) {
+export function LeadFoot({ children, done, apart, behind }: LeadFootProps) {
   const { layout } = useLook();
   const phone = layout === 'phone';
-  const acts = <View style={phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>{children}</View>;
+  const acts = (
+    <View style={{ gap: 4 }}>
+      {done ? <Done {...done} /> : null}
+      {apart ? (
+        <Acts>
+          <Words as="note" tone="mute">
+            {apart.note}
+          </Words>
+          {apart.act ? <Act small {...apart.act} leaves /> : null}
+        </Acts>
+      ) : null}
+      {Children.toArray(children).length ? (
+        <View style={[phone ? { gap: 8 } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, done || apart ? { marginTop: 8 } : null]}>{children}</View>
+      ) : null}
+    </View>
+  );
   return (
     <View style={{ marginTop: 'auto', paddingTop: phone ? 14 : behind ? 8 : 22, gap: phone ? 16 : 22 }}>
       {phone ? acts : null}

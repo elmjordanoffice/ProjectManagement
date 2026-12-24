@@ -176,8 +176,6 @@ const WRITES = new Set([
   'record_status', 'open_seen_line', 'mark_all_seen', 'put_off_matters', 'remind_sponsor', 'ask_keeper', 'make_report_link', 'revoke_report_link', 'set_organisation_logo',
   // The new pages: whoever gave an answer takes it back the same day. It returns the task and its version, and refuses the sponsor another's (commitments.test.ts).
   'take_back_checkin',
-  // The new pages: a manager takes back the day they asked for, the same day. It returns the work's ids and refuses everyone else (matters.test.ts).
-  'take_back_ask',
   // The new pages: a manager takes back their own answer to the rehearsal, the same day; anyone else reads no and is refused (foresight.test.ts).
   'take_back_rehearsal_answer', 'may_take_back_rehearsal_answer',
   // Step 3f: creating projects and adding their people, the organisation's members and templates, how the work runs, the

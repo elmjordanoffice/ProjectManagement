@@ -53,6 +53,7 @@ export * from './slipWords';
 export * from './landsWords';
 export * from './budgetPageWords';
 export * from './chainWords';
+export * from './askDateWords';
 export * from './dayWords';
 export * from './allDayWords';
 export * from './callDayWords';

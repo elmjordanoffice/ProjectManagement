@@ -12,12 +12,6 @@ describe('what Run says', () => {
     expect([ar.behindThem(1, 1), ar.behindThem(2, 2), ar.behindThem(3, 2), ar.behindThem(12, 3)].map(plain)).toEqual(['التزام آخر متأخر بسببه', 'التزامان آخران متأخران بسببهما', 'ثلاثة أخرى متأخرة بسببهما', '12 أخرى متأخرة بسببها']);
   });
 
-  it('asks one person by name, both, or all of them', () => {
-    expect([en.askFor(['Yousef']), en.askFor(['Yousef', 'Dana']), en.askFor(['a', 'b', 'c'])].map(plain)).toEqual(['Ask Yousef for a date', 'Ask both for a date', 'Ask all three for a date']);
-    expect(plain(ar.askFor(['Yousef', 'Dana']))).toBe('طلب موعد من كليهما');
-    expect(plain(ar.askedFor(['Yousef', 'Dana']))).toBe('طُلب الموعد اليوم من Yousef و Dana');
-  });
-
   it('says the days the contract gives in a month once with their month', () => {
     expect(plain(en.daysIn([{ on: '2027-08-03', or: null }, { on: '2027-08-31', or: null }]))).toBe('3 and 31 Aug');
     expect(plain(en.daysIn([{ on: '2027-06-15', or: '2027-06-22' }]))).toBe('15 or 22 Jun');

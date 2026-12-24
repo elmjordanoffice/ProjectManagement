@@ -67,6 +67,7 @@
           "side": "internal"
          }
         ],
+        "reached": ["Yousef Karim"],
         "askedOn": null,
         "expectedOn": null,
         "needsDay": true
@@ -84,6 +85,7 @@
           "side": "internal"
          }
         ],
+        "reached": [],
         "askedOn": null,
         "expectedOn": null,
         "needsDay": true

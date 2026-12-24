@@ -5,12 +5,12 @@
  */
 import { chainWords } from './chainWords';
 import { secondCount } from './counts';
-import { dayWords, figured, firstName, type Figured, type TwoLines } from './dayWords';
+import { dayWords, figured, type Figured, type TwoLines } from './dayWords';
 import { formatPercent, interpolate, isolate, pluralise, type Locale, type Plural } from './format';
 import type { HeadlineSaid } from './headlines';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { isolateName, names, personName } from './names';
+import { firstName, isolateName, names, personName } from './names';
 import { piecesText } from './troubleWords';
 
 const ARABIC_LETTER = /[\u0600-\u06FF]/;

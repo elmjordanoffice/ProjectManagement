@@ -1,51 +1,45 @@
-import { useState } from 'react';
 import type { Matter, MatterTask } from '@almodeer/domain';
+import type { LeadFootProps, SecondProps } from '../../kit';
 import type { DayPage } from '../day';
 
 export type LateMatter = Extract<Matter, { kind: 'chain' | 'late' }>;
 
-const ownersOf = (tasks: readonly MatterTask[]) => [...new Set(tasks.flatMap((t) => t.owners.slice(0, 1).map((o) => o.name)))];
+/** Who each piece is asked of: whoever has it and can be asked here, or else its first owner. Each is named once. */
+const askedOf = (tasks: readonly MatterTask[]) => [...new Set(tasks.flatMap((t) => t.reached[0] ?? t.owners[0]?.name ?? []))];
 
-/** Asking for a date: who is still to be asked, what was said of it, and who couldn't be reached. */
+/** Asking for a date: whom the app can ask, who has to be asked in person, and what was said of either. */
 export function useAsk({ matter, acts, visit, say, today, me }: { matter: LateMatter } & Pick<DayPage, 'acts' | 'visit' | 'say' | 'today' | 'me'>) {
-  const [away, setAway] = useState<{ taskIds: string[]; names: string[] } | null>(null);
   const { did, busy, error } = visit.of(matter.key);
   const { tasks } = matter;
   const mine = (t: MatterTask) => t.owners.some((o) => o.name === me);
   const toAsk = tasks.filter((t) => t.needsDay && !mine(t) && t.owners.length > 0);
+  const here = toAsk.filter((t) => t.reached.length > 0);
+  const away = toAsk.filter((t) => t.reached.length === 0);
   const asked = tasks.filter((t) => t.askedOn === today);
-
-  const ask = () =>
-    visit.act(matter.key, async () => {
-      const sent = await acts.ask(toAsk.map((t) => t.taskId));
-      setAway(sent.notReached.length ? { taskIds: sent.notReached.map((n) => n.taskId), names: [...new Set(sent.notReached.flatMap((n) => n.owners.map((o) => o.name)))] } : null);
-      return sent.asked.length ? { words: say.asked(ownersOf(tasks.filter((t) => sent.asked.includes(t.taskId)))), undo: () => sent.undo().then(() => setAway(null)) } : null;
-    });
-  const inPerson = () => {
-    const them = away!;
-    return visit.act(matter.key, async () => {
-      const { undo } = await acts.ask(them.taskIds, true);
-      setAway(null);
-      return { words: say.asked([...ownersOf(asked), ...them.names]), undo: () => undo().then(() => setAway(them)) };
-    });
-  };
-
+  /** The reader's own late work, which they say a day for themselves. */
   const yours = tasks.filter((t) => t.needsDay && mine(t));
-  const unreached = away !== null && toAsk.some((t) => away.taskIds.includes(t.taskId)) ? away.names : null;
+
+  const send = (of: readonly MatterTask[], inPerson: boolean) =>
+    visit.act(matter.key, async () => {
+      const sent = await acts.ask(of.map((t) => t.taskId), inPerson);
+      return sent.asked.length ? { words: say.asked(askedOf(tasks.filter((t) => asked.includes(t) || sent.asked.includes(t.taskId)))), undo: sent.undo } : null;
+    });
+
   // Work that became late since the others were asked can still be asked about.
-  const allAsked = asked.length > 0 && (unreached !== null || toAsk.length + yours.length === 0);
+  const said = did ?? (asked.length > 0 && here.length + yours.length === 0 ? { words: say.asked(askedOf(asked)), undo: visit.back(matter.key) } : null);
+  const inPerson: SecondProps = { children: say.inPerson, onPress: () => void send(away, true), waiting: busy, landing: matter.key };
+  const first = here.length ? { ...inPerson, children: say.askFor(askedOf(here)), onPress: () => void send(here, false) } : away.length && !yours.length ? inPerson : null;
+  /** Whoever can only be asked in person, once nothing else is asked before them. */
+  const apart: LeadFootProps['apart'] = away.length && !here.length && (!did || busy) ? { note: say.unreached(askedOf(away)), ...(said || yours.length ? { act: inPerson } : null) } : undefined;
   return {
-    toAsk,
-    /** The reader's own late work, which they say a day for themselves. */
     yours,
-    names: ownersOf(toAsk),
     /** What was said of asking, with the way back where it was done on this visit. */
-    said: did ?? (allAsked ? { words: say.asked(ownersOf(asked)), undo: visit.back(matter.key) } : null),
-    /** Who has no account here to be asked through. */
-    unreached,
-    busy,
+    said,
+    /** How many pieces of work that is. */
+    saidOf: did ? tasks.length - (here.length ? away.length : 0) : asked.length,
+    /** The one question to those the app can ask, or, where it can ask nobody, that they were asked in person. */
+    ask: first,
+    apart,
     error,
-    ask,
-    inPerson,
   };
 }

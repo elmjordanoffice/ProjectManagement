@@ -34,7 +34,7 @@ const PATH = [
   work('integrate', { waitsToStart: true, due: '2027-03-20' }),
   work('handbook', { waitsToStart: true }),
 ];
-const late = (taskId: string, name: string, daysLate: number, percent: number) => ({ taskId, name: taskId, due: '2027-02-10', otherDue: null, daysLate, percent, owners: [{ name, side: 'internal' as const }], askedOn: null, expectedOn: null, needsDay: true });
+const late = (taskId: string, name: string, daysLate: number, percent: number) => ({ taskId, name: taskId, due: '2027-02-10', otherDue: null, daysLate, percent, owners: [{ name, side: 'internal' as const }], reached: [name], askedOn: null, expectedOn: null, needsDay: true });
 const chain = { tasks: [late('document', 'Yousef Karim', 24, 60), late('design', 'Dana Yassin', 28, 50)], next: ['review', 'accepted', 'handbook', 'build', 'integrate'].map((taskId) => ({ taskId, name: taskId })) };
 
 describe('the path of late work', () => {
