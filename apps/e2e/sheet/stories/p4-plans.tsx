@@ -49,6 +49,10 @@ export default {
   newer: page(step('9', { kick: '7', over: { 'plans.list': each(approvedAll, (p) => (p.kind === 'charter' ? { status: 'changes', current: lists['9'].plans[0]!.current, review: lists['9'].plans[0]!.review } : {})) } })),
   /** Written before the first meeting: nothing was held yet, and the email went out. */
   sent: page(step('7', { kick: '7', over: { 'plans.list': approvedAll, 'kickoff.state': { ...kickoff['7'], started: null, drafts: kickoff['7'].drafts.map((d) => (d.kind === 'client_email' ? { ...d, draft: { ...d.draft!, sentOn: '2027-01-12', sentBy: 'Layla Haddad' } } : d)) } } })),
+  /** The charter is approved, and the kick-off is still ahead. */
+  ahead: page(step('9', { kick: '7', over: { 'kickoff.state': { ...kickoff['5'], started: null } } })),
+  /** It was held, and nobody had its papers written. */
+  heldNone: page(step('9', { kick: '5' })),
   sprints: page(step('9', { kick: '7', over: { 'plans.list': each(lists['9'], (p) => ({ sprints: true, releasePlan: p.kind === 'schedule' })) } })),
   sponsor: page(step('omar', { over: { ...as({ myRole: 'sponsor' }), 'shelf.covers': covers.omar, 'kickoff.state': { visible: false } } })),
   team: page(step('yousef', { over: { ...as({ myRole: 'team' }), 'shelf.covers': covers.yousef, 'kickoff.state': { visible: false } } })),

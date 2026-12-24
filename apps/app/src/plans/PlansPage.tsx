@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { PLAN_REGISTER } from '@almodeer/domain';
-import { headlines, interpolate, kickoffStands, personName, planLacks, planStands, plansPageWords, pluralise, slipDay } from '@almodeer/i18n';
+import { headlines, interpolate, kickoffHeld, kickoffStands, personName, planLacks, planStands, plansPageWords, pluralise } from '@almodeer/i18n';
 import { Act, Acts, Band, Brief, Go, Heading, LargeThing, Loading, NotLoaded, NotSaved, NotShared, Row, Rows, useInFrame, useLook, usePage, Words, type Headline } from '../kit';
 import { Cover, coverHeight, Filed, FiledRow, NoCover, type CoverOf } from '../kit/sheet';
 import { useProjectManager } from '../living/outgoing/useOutgoingPage';
@@ -41,7 +41,8 @@ function Shown({ name, data }: { name: string; data: Plans }) {
   const rows = layout === 'phone' || scale >= 1.5;
   const at = { locale, today: data.today };
   const registers = projectRole === 'team';
-  const under = !!data.kickoff || registers || (rows && data.plans.length > 0);
+  const kickoff = data.kickoff && standsForKickoff(data.kickoff) ? data.kickoff : null;
+  const under = !!kickoff || registers || (rows && data.plans.length > 0);
   return (
     <Brief
       name={name}
@@ -59,7 +60,7 @@ function Shown({ name, data }: { name: string; data: Plans }) {
         <Band ground="quiet">
           <View style={{ gap: layout === 'phone' ? 36 : 44 }}>
             {rows && data.plans.length ? <PaperRows data={data} /> : null}
-            {data.kickoff ? <ForKickoff of={data.kickoff} today={data.today} rows={rows} /> : null}
+            {kickoff ? <ForKickoff of={kickoff} today={data.today} rows={rows} /> : null}
             {registers ? <InRegisters /> : null}
           </View>
         </Band>
@@ -300,36 +301,49 @@ function kickoffCover({ draft }: Draft): CoverOf | null {
   return null;
 }
 
-/** The outline of the slides and the first email: how far each is, and whether the email has gone. */
-function ForKickoff({ of, today, rows }: { of: NonNullable<Plans['kickoff']>; today: string; rows: boolean }) {
+type Kickoff = NonNullable<Plans['kickoff']>;
+const begun = ({ draft, run }: Draft) => !!draft || !!run;
+/** Before the kick-off both its papers stand here. Once it was held, what was written for it does, where anything can have been. */
+const standsForKickoff = (of: Kickoff) => !of.started || of.charterApproved || of.drafts.some(begun);
+
+/** The outline of the slides and the first email: how far each is, and whether the email has gone. After the kick-off, what was written for it. */
+function ForKickoff({ of, today, rows }: { of: Kickoff; today: string; rows: boolean }) {
   const { c, locale } = useLook();
   const { width } = usePage();
   const w = plansPageWords(locale).kickoff;
   const at = { locale, today };
-  const note = of.started ? (of.started.on ? interpolate(w.held, { date: slipDay(at, of.started.on) }) : w.started) : of.charterApproved ? null : w.charter;
+  const held = kickoffHeld(at, of.started);
+  const title = held ? w.record.title : w.title;
+  const note = held ? `${held}.` : of.charterApproved ? null : w.charter;
+  const drafts = held ? of.drafts.filter(begun) : of.drafts;
   const across = rows ? '100%' : Math.min(400, Math.floor((width - 32) / 2));
   return (
-    <View role="region" aria-label={w.title}>
-      <Heading>{w.title}</Heading>
+    <View role="region" aria-label={title}>
+      <Heading>{title}</Heading>
       {note ? (
         <Words as="note" tone="mute" style={{ marginTop: 4 }}>
           {note}
         </Words>
       ) : null}
       <View role="list" style={{ flexDirection: rows ? 'column' : 'row', columnGap: 32, marginTop: 12 }}>
-        {of.drafts.map((d, i) => {
+        {drafts.map((d, i) => {
           const cover = kickoffCover(d);
           return (
             <View key={d.kind} role="listitem" style={{ width: across, borderTopWidth: rows && !i ? 0 : 1, borderTopColor: c.hair }}>
               <FiledRow
                 cover={(on) => (cover ? <Cover of={cover} width={56} /> : <NoCover width={56} strong={on} />)}
                 name={d.kind === 'kickoff_outline' ? w.outline : w.email}
-                notes={[kickoffStands(at, { kind: d.kind, charterApproved: of.charterApproved, run: d.run?.status ?? null, written: !!d.draft, sentOn: d.draft?.sentOn ?? null })]}
+                notes={[kickoffStands(at, { kind: d.kind, charterApproved: of.charterApproved, run: d.run?.status ?? null, written: !!d.draft, sentOn: d.draft?.sentOn ?? null, held: !!held })]}
                 to={{ href: `${PAGE_HREF.plans}/kickoff${d.kind === 'client_email' ? '?draft=email' : ''}` }}
               />
             </View>
           );
         })}
+        {drafts.length ? null : (
+          <View role="listitem" style={{ width: across, borderTopWidth: rows ? 0 : 1, borderTopColor: c.hair }}>
+            <FiledRow cover={(on) => <NoCover width={56} strong={on} />} name={w.record.both} notes={[w.record.none]} to={{ href: `${PAGE_HREF.plans}/kickoff` }} />
+          </View>
+        )}
       </View>
     </View>
   );

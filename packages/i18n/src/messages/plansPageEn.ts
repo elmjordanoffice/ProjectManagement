@@ -71,8 +71,8 @@ export const plansPageEn = {
   },
   kickoff: {
     title: 'For the kick-off',
-    held: 'The kick-off was held on {date}.',
-    started: 'The work has started, so these are for the record.',
+    /** Once it was held: the papers are a record, and nothing asks for them. */
+    record: { title: 'Kick-off', held: 'Held on {date}', started: 'The work has started', both: 'Slides and first email', none: 'Not written', written: 'Written for it', notSent: 'Not marked as sent' },
     /** Neither is written before the charter is approved. */
     charter: 'Deputy writes both from the approved charter.',
     outline: 'Outline for the slides',

@@ -13,7 +13,10 @@ const read: Answers = { ...around, 'reading.items': sources.items, 'reading.find
 const page = (answers: Answers, email = false) => served({ at: '/plan/plans/kickoff', params: email ? { draft: 'email' } : {}, answers: { ...read, ...answers } }, () => <KickoffPage email={email} />);
 const as = (over: Partial<(typeof portal)['projects.list'][number]>) => ({ 'projects.list': portal['projects.list'].map((p) => ({ ...p, ...over })) });
 
-const both = kickoff['7'];
+/** The demo's answers were given after its kick-off. These are the same before it. */
+const ahead = (of: Kickoff): Kickoff => ({ ...of, started: null });
+const after = (of: Kickoff, on: string | null = '2027-01-21'): Kickoff => ({ ...of, started: { on } });
+const both = ahead(kickoff['7']);
 const draftOf = (of: Kickoff, kind: Kind) => of.drafts.find((d) => d.kind === kind)!.draft!;
 const outline = draftOf(both, 'kickoff_outline').outline!;
 const email = draftOf(both, 'client_email').email!;
@@ -92,16 +95,27 @@ export default {
   long: page(kept(long)),
   longEmail: page(kept(long), true),
   /** The charter is approved and neither is written. */
-  none: page(kept(kickoff['5'])),
+  none: page(kept(ahead(kickoff['5']))),
   onlySlides: page(kept(without(both, 'client_email')), true),
-  drafting: page(got(running(kickoff['5']))),
+  drafting: page(got(running(ahead(kickoff['5'])))),
   again: page(got(running(both)), true),
-  draftFailed: page(kept(failed(kickoff['5'], 'kickoff_outline'))),
+  draftFailed: page(kept(failed(ahead(kickoff['5']), 'kickoff_outline'))),
   againFailed: page(kept(failed(both, 'client_email')), true),
-  alone: page(got({ ...kickoff['5'], ai: { available: false } })),
-  charter: page(got(kickoff['1'])),
-  notHeld: page(got({ ...both, started: null })),
-  coManager: page({ ...kept(kickoff.hana), ...as({ myRole: 'co_manager' }) }, true),
+  alone: page(got({ ...ahead(kickoff['5']), ai: { available: false } })),
+  charter: page(got(ahead(kickoff['1']))),
+  /** It was held on 21 January, and both papers are a record of it. */
+  held: page(kept(after(both))),
+  heldEmail: page(kept(after(both)), true),
+  heldSent: page(kept(after(sent)), true),
+  heldOneMissing: page(kept(after(without(both, 'client_email'))), true),
+  heldNone: page(kept(after(kickoff['5']))),
+  heldBeforeCharter: page(got(after(kickoff['1']))),
+  heldFailed: page(kept(after(failed(kickoff['5'], 'kickoff_outline')))),
+  heldArabic: page(kept(after(arabic))),
+  heldFinished: page({ ...got(after(both)), ...as({ archivedOn: '2027-03-01', archivedBy: 'Layla Haddad' }) }, true),
+  /** Tasks have started, and the Schedule has no kick-off. */
+  started: page(kept(after(both, null))),
+  coManager: page({ ...kept(ahead(kickoff.hana)), ...as({ myRole: 'co_manager' }) }, true),
   notSaved: page({ ...got(both), 'kickoff.edit': new Refused('INTERNAL_SERVER_ERROR', 500) }, true),
   meanwhile: page(
     (() => {

@@ -32,12 +32,21 @@ export function planLacks(locale: Locale, gaps: readonly { code: string; count: 
   return said.length ? `${joinList(locale, said)}.` : null;
 }
 
-/** How far one of the two papers for the kick-off is. Only the email goes to anyone. */
-export function kickoffStands(at: SlipReader, of: { kind: 'kickoff_outline' | 'client_email'; charterApproved: boolean; run: 'queued' | 'running' | 'succeeded' | 'failed' | null; written: boolean; sentOn: string | null }): string {
+/** The day the kick-off was held; that the work has started, where no day is known for it; null while it is still ahead. */
+export function kickoffHeld(at: SlipReader, started: { on: string | null } | null): string | null {
+  const w = plansPageWords(at.locale).kickoff.record;
+  if (!started) return null;
+  return started.on ? interpolate(w.held, { date: slipDay(at, started.on) }) : w.started;
+}
+
+/** How far one of the two papers for the kick-off is. Only the email goes to anyone. Once the kick-off was held, neither waits for anything. */
+export function kickoffStands(at: SlipReader, of: { kind: 'kickoff_outline' | 'client_email'; charterApproved: boolean; run: 'queued' | 'running' | 'succeeded' | 'failed' | null; written: boolean; sentOn: string | null; held: boolean }): string {
   const w = plansPageWords(at.locale).kickoff;
   if (of.sentOn) return interpolate(w.sent, { date: slipDay(at, of.sentOn) });
   if (of.run === 'queued' || of.run === 'running') return w.drafting;
+  if (of.written && of.held) return of.kind === 'client_email' ? w.record.notSent : w.record.written;
   if (of.written) return of.kind === 'client_email' ? w.notSent : w.drafted;
   if (of.run === 'failed') return w.failed;
+  if (of.held) return w.record.none;
   return of.charterApproved ? w.none : w.waits;
 }

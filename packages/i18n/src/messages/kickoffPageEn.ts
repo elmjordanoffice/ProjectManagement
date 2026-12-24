@@ -26,6 +26,15 @@ export const kickoffPageEn = {
     subject: 'Subject',
     text: 'The message',
   },
+  /** Once the kick-off was held: what was written for it, as a record. */
+  record: {
+    outline: 'These slides were written for the kick-off. Only the project’s managers see them here.',
+    email: 'Nobody marked this email as sent.',
+    sent: 'Sent on {date} by {name}. It stays as the client got it.',
+    sentOn: 'Sent on {date}. It stays as the client got it.',
+    slides: 'Change the slides',
+    none: { outline: 'No slides were written here for the kick-off.', email: 'No email was written here for the kick-off.', both: 'Nothing was written here for the kick-off.' },
+  },
   stands: 'What it stands on',
   check: { title: 'Check {value}', body: 'Neither the confirmed facts nor the charter gives it.' },
   /** Why what was typed isn't kept yet. */

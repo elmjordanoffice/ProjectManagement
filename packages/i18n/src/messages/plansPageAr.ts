@@ -88,8 +88,7 @@ export const plansPageAr: typeof plansPageEn = {
   },
   kickoff: {
     title: 'لاجتماع الانطلاق',
-    held: 'عُقد اجتماع الانطلاق في {date}.',
-    started: 'بدأ العمل، وهذه للحفظ مع المشروع.',
+    record: { title: 'اجتماع الانطلاق', held: 'عُقد في {date}', started: 'بدأ العمل', both: 'الشرائح وأول رسالة', none: 'لم تُكتب', written: 'كُتب له', notSent: 'لم يُؤكَّد إرسالها' },
     charter: 'يكتبهما النائب من ميثاق المشروع بعد اعتماده.',
     outline: 'مخطط شرائح الاجتماع',
     email: 'أول رسالة إلى العميل',
