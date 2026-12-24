@@ -230,8 +230,10 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await page.goto('/plan/stakeholders');
   await expect(heading(page, UNREACHED)).toBeVisible();
   const told = (party: string) => page.getByRole('list', { name: 'What they are told', exact: true }).getByRole('listitem').filter({ has: page.getByRole('heading', { name: party }) });
-  await expect(told('Qamar Health Cluster').getByRole('button', { name: T.report })).toBeVisible();
+  await expect(told('Qamar Health Cluster').getByRole('button', { name: T.report, exact: true })).toBeVisible();
   await expect(told('Qamar Health Cluster').getByText('11 March', { exact: true })).toBeVisible();
+  // It has its days from the contract, so nobody is asked for a first one.
+  await expect(told('Qamar Health Cluster').getByRole('button', { name: `Change its days: ${T.report}`, exact: true })).toBeVisible();
   await expect(told('Bayan Hosting').getByText('No message planned', { exact: true })).toBeVisible();
   await expect(page.getByRole('list', { name: 'How to deal with each person' }).getByRole('listitem').filter({ hasText: 'Salma Rahman' })).toContainText('Manage closely');
   await page.goto('/plan/stakeholders/table?view=messages');
