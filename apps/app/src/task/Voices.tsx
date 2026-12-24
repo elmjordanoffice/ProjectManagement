@@ -11,7 +11,7 @@ import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
-import { puttingBack } from '../lib/putBack';
+import { puttingBack, standsAgain } from '../lib/putBack';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { joinList } from '../plan/format';
 import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '../ui/icons';
@@ -130,10 +130,15 @@ function Comment({ item, onFail }: { item: Extract<ActivityItem, { kind: 'commen
     meta: { saysWhy: true },
     onSuccess: async () => {
       await refetch();
-      const undo = puttingBack(m, () => client.tasks.putBackComment.mutate({ commentId: item.id }).then(refetch), (tone, words, again) => {
-        say('said', { tone, words, of: item.id, ...(again ? { undo: again } : null) });
-        land('said');
-      });
+      const undo = puttingBack(
+        m,
+        () => client.tasks.putBackComment.mutate({ commentId: item.id }).then(refetch),
+        () => standsAgain(qc, trpc.tasks.activity.pathFilter(), item.id),
+        (tone, words, again) => {
+          say('said', { tone, words, of: item.id, ...(again ? { undo: again } : null) });
+          land('said');
+        },
+      );
       say('said', { tone: 'success', words: w.said.removed, of: item.id, undo });
       land('said');
     },

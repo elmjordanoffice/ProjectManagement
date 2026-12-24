@@ -263,7 +263,7 @@ function NoteCard({ note, view, w }: { note: Note; view: RetroPage; w: Say }) {
   const projectId = useProjectId();
   const land = useLanding();
   const save = useSave(ritualsWhy);
-  const remove = useRemoving(save);
+  const remove = useRemoving(save, 'retrospective');
   const { retro: r } = m.rituals;
   const { retro: words } = m.agile;
   const [writing, setWriting] = useState(false);
@@ -287,7 +287,7 @@ function NoteCard({ note, view, w }: { note: Note; view: RetroPage; w: Say }) {
     yours && !became
       ? [
           { words: r.edit, icon: PencilSimpleIcon, onPress: () => setWriting(true) },
-          { words: r.remove, icon: TrashIcon, onPress: () => remove(() => client.retrospective.removeNote.mutate(at), () => client.retrospective.putBackNote.mutate(at)) },
+          { words: r.remove, icon: TrashIcon, onPress: () => remove(note.id, () => client.retrospective.removeNote.mutate(at), () => client.retrospective.putBackNote.mutate(at)) },
         ]
       : [],
   ].filter((group) => group.length);
