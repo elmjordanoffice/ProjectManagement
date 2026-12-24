@@ -5,7 +5,7 @@
  */
 import { formatNumber, interpolate, pluralise, type Locale, type Plural } from './format';
 import { isolateName, joinList } from './names';
-import { slipDay, slipDue, slipMoved, slipSum, type SlipDue, type SlipReader } from './slipWords';
+import { landedLateness, slipDay, slipDue, slipMoved, slipSum, type SlipDue, type SlipReader } from './slipWords';
 
 const plural = (p: Plural): Plural => p;
 
@@ -27,8 +27,8 @@ const words = {
       contract: 'The contract asks for {date}.',
       plan: 'If the rest goes to plan, it is {date}.',
       onPlan: 'It is the same day if the rest goes to plan.',
-      noKey: 'The contract sets no go-live. It is set on the Schedule, on the milestone it belongs to.',
-      noKeyReader: 'The contract sets no go-live.',
+      noKey: 'No milestone carries a go-live date yet. It is set on the Schedule, on the milestone it belongs to.',
+      noKeyReader: 'No milestone carries a go-live date yet.',
     },
     lead: {
       late: { pace: plural({ one: 'day late at the pace so far', other: 'days late at the pace so far' }), plan: plural({ one: 'day late if the rest goes to plan', other: 'days late if the rest goes to plan' }) },
@@ -37,8 +37,6 @@ const words = {
       after: plural({ one: 'day after its contract date', other: 'days after its contract date' }),
       before: plural({ one: 'day before its contract date', other: 'days before its contract date' }),
       met: 'On its contract date',
-      none: 'Set go-live and the dates before it, and this line is drawn from them.',
-      noneReader: 'The line is drawn once a go-live date is set.',
       firstFacts: 'The dates become a plan once you confirm them. The pace is measured after four weeks of work.',
       firstTasks: 'The dates of the contract are here. The work that reaches them is not on the Schedule yet.',
       firstNone: 'The plan starts from the contract. Add it, and its dates stand here.',
@@ -72,10 +70,10 @@ const words = {
     rests: {
       title: 'What the plan rests on',
       groups: { contract: 'What we promised', schedule: 'How we get there', risks: 'What could change it' },
+      noGaps: 'No gaps',
       gaps: plural({ one: '1 gap', other: '{count} gaps' }),
       drafts: plural({ one: '1 draft to confirm', other: '{count} drafts to confirm' }),
       changes: plural({ one: '1 proposed change', other: '{count} proposed changes' }),
-      open: 'Open {page}',
     },
     facts: {
       toCheck: plural({ one: '1 fact to check', other: '{count} facts to check' }),
@@ -132,8 +130,8 @@ const words = {
       contract: 'موعده في العقد {date}.',
       plan: 'وإذا سار باقي العمل وفق الخطة، فموعده {date}.',
       onPlan: 'وهو اليوم نفسه إذا سار باقي العمل وفق الخطة.',
-      noKey: 'لا يحدد العقد موعدًا للتشغيل. يُحدَّد في الجدول الزمني، على المَعلَم الخاص به.',
-      noKeyReader: 'لا يحدد العقد موعدًا للتشغيل.',
+      noKey: 'لا يحمل أي مَعلَم موعد التشغيل بعد. يُحدَّد في الجدول الزمني، على المَعلَم الخاص به.',
+      noKeyReader: 'لا يحمل أي مَعلَم موعد التشغيل بعد.',
     },
     lead: {
       late: {
@@ -148,8 +146,6 @@ const words = {
       after: plural({ zero: 'يوم بعد موعده في العقد', one: 'يوم بعد موعده في العقد', two: 'يومان بعد موعده في العقد', few: 'أيام بعد موعده في العقد', many: 'يومًا بعد موعده في العقد', other: 'يوم بعد موعده في العقد' }),
       before: plural({ zero: 'يوم قبل موعده في العقد', one: 'يوم قبل موعده في العقد', two: 'يومان قبل موعده في العقد', few: 'أيام قبل موعده في العقد', many: 'يومًا قبل موعده في العقد', other: 'يوم قبل موعده في العقد' }),
       met: 'في موعده المحدد في العقد',
-      none: 'حدّد موعد التشغيل والمواعيد التي تسبقه، فيُرسم الخط منها.',
-      noneReader: 'يُرسم الخط عند تحديد موعد للتشغيل.',
       firstFacts: 'تصبح هذه المواعيد خطة بعد تأكيدها. ولا تُقاس الوتيرة قبل مضيّ أربعة أسابيع عمل.',
       firstTasks: 'هذه مواعيد العقد، أما العمل الذي يوصل إليها فليس في الجدول الزمني بعد.',
       firstNone: 'تبدأ الخطة من العقد. أضفه فتظهر مواعيده هنا.',
@@ -192,10 +188,10 @@ const words = {
     rests: {
       title: 'ما تقوم عليه الخطة',
       groups: { contract: 'ما التزمنا به', schedule: 'كيف نصل إليه', risks: 'ما قد يغيّره' },
+      noGaps: 'لا فجوات',
       gaps: plural({ one: 'فجوة واحدة', two: 'فجوتان', few: '{count} فجوات', many: '{count} فجوة', other: '{count} فجوة' }),
       drafts: plural({ one: 'مسودة للتأكيد', two: 'مسودتان للتأكيد', few: '{count} مسودات للتأكيد', many: '{count} مسودة للتأكيد', other: '{count} مسودة للتأكيد' }),
       changes: plural({ one: 'تغيير مقترح', two: 'تغييران مقترحان', few: '{count} تغييرات مقترحة', many: '{count} تغييرًا مقترحًا', other: '{count} تغيير مقترح' }),
-      open: 'فتح {page}',
     },
     facts: {
       toCheck: plural({ one: 'معلومة واحدة بانتظار المراجعة', two: 'معلومتان بانتظار المراجعة', few: '{count} معلومات بانتظار المراجعة', many: '{count} معلومة بانتظار المراجعة', other: '{count} معلومة بانتظار المراجعة' }),
@@ -327,10 +323,10 @@ export function planHomeWords(locale: Locale, today: string) {
     at,
     day,
     title: (head: PlanHead): string => ('on' in head ? interpolate(w.head[head.is === 'pace' && head.tried ? 'tried' : head.is], { date: day(head.on) }) : w.head[head.is]),
-    /** Under the title: the contract's date, then what go-live is if the rest goes to plan, where the title says the pace. */
-    under: ({ due, plan, title }: { due: SlipDue | null; plan: string | null; title: PlanHead }): string => {
+    /** Under the title: the contract's date, then what go-live is if the rest goes to plan, where the title says the pace. `days`: how late that is as well, where nothing else on the page says it. */
+    under: ({ due, plan, title, days = false }: { due: SlipDue | null; plan: string | null; title: PlanHead; days?: boolean }): string => {
       const said = 'on' in title ? title.on : null;
-      return [due && title.is !== 'asked' ? interpolate(w.line.contract, { date: slipDue(at, due) }) : null, title.is === 'pace' && plan ? (plan === said ? w.line.onPlan : interpolate(w.line.plan, { date: day(plan) })) : null].filter(Boolean).join(' ');
+      return [due && title.is !== 'asked' ? interpolate(w.line.contract, { date: slipDue(at, due) }) : null, title.is === 'pace' && plan ? (plan === said ? w.line.onPlan : interpolate(w.line.plan, { date: [day(plan), days && due ? landedLateness(locale, plan, due) : null].filter(Boolean).join(comma) })) : null].filter(Boolean).join(' ');
     },
     /** How go-live stands to the contract: how many days, and the words they begin. On its very day there is no number. */
     against: (days: number, basis: 'pace' | 'plan'): { figure?: string; words: string } => (days === 0 ? { words: w.lead.on[basis] } : { figure: count(Math.abs(days)), words: plenty(w.lead[days > 0 ? 'late' : 'early'][basis], Math.abs(days)) }),
@@ -355,10 +351,9 @@ export function planHomeWords(locale: Locale, today: string) {
     openThis: (name: string) => interpolate(w.changes.openThis, { name: isolateName(locale, name) }),
     staleSince: (on: string) => interpolate(w.changes.stale, { date: day(on) }),
     fact,
-    gaps: (n: number) => plenty(w.rests.gaps, n),
+    gaps: (n: number) => (n ? plenty(w.rests.gaps, n) : w.rests.noGaps),
     drafts: (n: number) => plenty(w.rests.drafts, n),
     proposals: (n: number) => plenty(w.rests.changes, n),
-    openPageOf: (page: string) => interpolate(w.rests.open, { page }),
   };
 }
 

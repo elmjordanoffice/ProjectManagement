@@ -78,6 +78,7 @@ const TILE_PAGES = [
   ...['p1-all/day', 'p1-all/longer', 'p1-all/team', 'p1-all/sponsor'],
   ...['p1-party/client', 'p1-party/delivery', 'p1-party/late', 'p1-party/said'],
   ...['p1-observer/value'],
+  ...['p2-plan/worked', 'p2-plan/noPace', 'p2-plan/day1', 'p2-plan/noContract', 'p2-plan/noGoLive'],
 ];
 /** What Safari leaves of the window on a phone of today, and on the smallest one still in use. */
 const SAFARI = [

@@ -89,11 +89,6 @@ export const en = {
     search: 'Search',
     skipToContent: 'Skip to content',
     mainNavigation: 'Main navigation',
-    /** Read out after a page's name when its badge shows: only what needs the person's action. */
-    badges: {
-      atRisk: plural({ one: '1 of yours late or at risk', other: '{count} of yours late or at risk' }),
-      invitations: plural({ one: '1 invitation waiting to be accepted', other: '{count} invitations waiting to be accepted' }),
-    },
   },
   orgRoles: {
     owner: 'Owner',
@@ -157,11 +152,6 @@ export const en = {
    * and 12), as the spaces and the stand-up say it: the one button on each card, and the visuals' titles.
    */
   todayScreen: {
-    /** The milestone track's title when no milestone carries the contract's date; `expected` comes with what it rests on. Otherwise it is the project's finish (finishWords.ts). */
-    trackNext: 'The next milestone is {name}: {expected}.',
-    trackEmpty: 'Add a milestone to see the timeline.',
-    /** The same, for those who cannot add one. */
-    trackNone: 'No milestones yet.',
     /** The people card's title, its two sets each with its own count, never one count of both. The first is Run's sentence's, the second the people prompts'. */
     peopleWaiting: plural({ one: '1 person is waiting on you', other: '{count} people are waiting on you' }),
     peopleBoth: '{waiting}; {talk}',
@@ -191,7 +181,6 @@ export const en = {
     planSomeUnowned: plural({ one: 'No one owns 1 of them yet.', other: 'No one owns {count} of them yet.' }),
     planOwedDone: 'Every commitment owed to {client} is done.',
     planNothingOwed: 'Nothing is owed to {client} yet.',
-    planKeyDue: '{key} is due {due}.',
     planTeam: plural({
       one: 'The project’s contract date is {finish}, and 1 person from {parties} is on its team.',
       other: 'The project’s contract date is {finish}, and {count} people from {parties} are on its team.',
@@ -858,8 +847,6 @@ export const en = {
     pastDate: 'A date has passed: fixed on the entry itself.',
     dismiss: 'Dismiss',
     dismissAll: 'Dismiss all',
-    dismissTitle: 'Dismiss this check',
-    dismissAllTitle: 'Dismiss these checks',
     dismissBody: 'Say why it needs no fix. The reason is kept, and shown again if the facts change and the check comes back.',
     dismissAllBody: 'One reason for every check left ticked. Each is kept on its own, so one whose facts change comes back on its own.',
     reason: 'Why it needs no fix',
@@ -873,6 +860,8 @@ export const en = {
     fixFor: 'Fix: {line}',
     dismissFor: 'Dismiss: {line}',
     dismissAllFor: 'Dismiss all: {line}',
+    /** Under the action while none of the checks is ticked. */
+    chooseOne: 'Tick at least one check.',
     /** "Show the 5 deliverables": what a group lists, by the word for what it is about. */
     showItems: {
       deliverables: plural({ one: 'Show the deliverable', other: 'Show the {count} deliverables' }),
@@ -1525,7 +1514,6 @@ export const en = {
       why: 'Deputy’s reason',
       correct: 'Correct',
       setAside: 'Set aside',
-      setAsideTitle: 'Set this entry aside',
       setAsideBody: 'It leaves every view, sentence, figure and export, and stays in the audit trail with your reason. A risk that stopped mattering is closed instead, so its history stays in the register.',
       reason: 'Reason',
       draft: 'Draft',
@@ -2155,31 +2143,6 @@ export const en = {
     stack: {
       more: plural({ one: 'Show 1 more', other: 'Show {count} more' }),
       fewer: 'Show fewer',
-    },
-    milestones: {
-      contract: 'Contract date · {date}',
-      contractClause: 'Contract date · {date} · {clause}',
-      done: '{name}: done, {date}',
-      now: '{name}: next, planned for {date}',
-      upcoming: '{name}: planned for {date}',
-      lateMark: '{name}: late, planned for {date}',
-      /** A milestone's row on a phone. */
-      planned: 'Planned {date}',
-      plannedDue: 'Planned {planned} · due {due}',
-      /** The key date's milestone once done, drawn on the day it was done (E144). */
-      doneDue: 'Done {done} · due {due}',
-      doneOn: 'Done {date}',
-      /** An open milestone's row where it is drawn on the day it is expected: {expected} is each date with what it rests on, {due} its contract date (finishWords). */
-      expected: 'Expected {expected}',
-      expectedDue: 'Expected {expected} · {due}',
-      expectedAfter: 'Expected after its due date',
-      nowExpected: '{name}: next, expected on {date}',
-      upcomingExpected: '{name}: expected on {date}',
-      lateExpected: '{name}: late, expected on {date}',
-      summary: plural({ one: '{done} of 1 milestone done.', other: '{done} of {count} milestones done.' }),
-      next: 'Next: {name}, planned for {date}.',
-      nextExpected: 'Next: {name}, expected on {date}.',
-      empty: 'No milestones in the Schedule yet.',
     },
     people: {
       name: '{name}: {load}',

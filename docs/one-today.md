@@ -331,7 +331,7 @@ No table, column, function or migration is added. The scope is kept on the devic
 - Shared with each project's own Today, in `apps/app/src/today/`: `says.ts` (the words of a matter), `visit.ts` (what was done on this visit, and its undo), `Ends.tsx` (the projects on one calendar) and `prepared.ts` (the opening steps' guard per person and project for the app's session: once All my projects has run a project's steps, its Today runs none of them again in that session; a project's Today opened first still runs them).
 - `apps/app/src/state/session.tsx`: Today's scope, kept per organisation, and `setTodayScope`; `InProject`, which gives the part of the page under it the line's project and the role held there.
 - `apps/app/src/shell/navOrder.ts` and `nav.ts`: `ALL_TODAY`, `todayHref`, `landingFor` with the scope, `isLanding` for `/today/all`; `navOrder.test.ts`.
-- `apps/app/src/shell/Projects.tsx`, `Search.tsx`, `useFrameFacts.ts` and `badges.ts`: the choice in the project's menu, search's entry, the head's words, the Today tab and its count.
+- `apps/app/src/shell/Projects.tsx`, `Search.tsx` and `useFrameFacts.ts`: the choice in the project's menu, search's entry, the head's words, the Today tab and its count.
 - The people prompts' row opens its project's Today at `/today?people=open`, which opens the prompts as the button there does.
 - `packages/i18n`: the page's words in `allDayEn.ts` and `allDayAr.ts`, its line in `headlines.ts`, and the scope's name in `todayAllEn.ts` and `todayAllAr.ts`.
 

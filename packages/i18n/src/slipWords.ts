@@ -43,6 +43,9 @@ export interface SlipBit {
 /** A line's words alone. */
 export const slipText = (bits: readonly SlipBit[]): string => bits.map((bit) => bit.words).join('');
 
+/** A line read out as sentences: each ends with a full stop, or with the mark it has. A change can be a question. */
+export const slipSentences = (said: readonly string[]): string => said.map((one) => (/[.!?؟][\u2069”»]*$/.test(one) ? one : `${one}.`)).join(' ');
+
 const NBSP = '\u00A0';
 const days = (from: string, to: string) => Math.round((Date.parse(`${to.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
 

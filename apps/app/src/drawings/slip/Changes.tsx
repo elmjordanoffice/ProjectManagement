@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { interpolate, slipByDay, slipChanged, slipDated, slipMoves, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
+import { interpolate, slipByDay, slipChanged, slipDated, slipMoves, slipSentences, slipTold, slipWords, type SlipBit, type SlipReader } from '@almodeer/i18n';
 import { corners, formOf } from '@almodeer/tokens';
 import { edge } from '../../kit/edge';
 import { useLook } from '../../kit/look';
@@ -51,7 +51,7 @@ export function useOptions({ today, milestones, lands, changes }: Pick<ChangesPr
         change,
         name,
         stays,
-        said: `${[name, ...(stays ? [...moves, w.fixed] : told)].join('. ')}.`,
+        said: slipSentences([name, ...(stays ? [...moves, w.fixed] : told)]),
         cell,
         days: slipByDay(due.or ? '' : due.on, gives)
           .filter(({ of }) => of.some((basis) => basis !== 'due'))
@@ -104,7 +104,7 @@ export function Changes(props: ChangesProps) {
   return (
     <View onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
       {width > 0 ? (
-        <View role="radiogroup" aria-label={w.label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)}>
+        <View role="radiogroup" aria-label={props.label ?? w.label} {...(isWeb ? ({ onKeyDown: keys } as object) : null)}>
           <Form options={options} bases={bases} at={at} radio={radio} ends={form === 1} under={under} />
         </View>
       ) : null}
