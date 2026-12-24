@@ -107,3 +107,4 @@ export * from './tasksWords';
 export * from './whatIfPageWords';
 export * from './sprintPageWords';
 export * from './copyWords';
+export * from './deputyDoneWords';

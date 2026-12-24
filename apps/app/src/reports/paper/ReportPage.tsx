@@ -177,7 +177,7 @@ function stepsOf(locale: Locale, page: ManagedReport): PaperStep[] {
   return [
     { words: w.prepared, is: 'done' },
     approved ? { words: w.approved, is: 'done', on: on(page.approvedOn) } : { words: w.approve, is: 'now' },
-    sent ? { words: w.sent, is: 'done', on: on(page.sentOn) } : { words: w.give[page.audience], is: approved ? 'now' : 'next' },
+    sent ? { words: w.given, is: 'done', on: on(page.sentOn) } : { words: w.give[page.audience], is: approved ? 'now' : 'next' },
   ];
 }
 

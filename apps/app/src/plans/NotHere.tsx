@@ -12,7 +12,7 @@ export function NotHere({ words, known, start, way = null }: { words: string; kn
       {known ? <Words tone="mute">{known}</Words> : null}
       {start ? (
         <View style={{ alignItems: 'flex-start' }}>
-          <Go {...(start.href === undefined ? { onPress: start.onPress } : { href: start.href, onPress: start.onPress })}>{start.words}</Go>
+          <Go {...(start.href === undefined ? { onPress: start.onPress } : { href: start.href, before: start.before })}>{start.words}</Go>
         </View>
       ) : null}
       {way ? <View style={{ alignItems: 'flex-start' }}>{way}</View> : null}

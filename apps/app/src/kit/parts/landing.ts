@@ -54,7 +54,9 @@ export function putOn(node: Node | HTMLElement, coming = false): void {
   const whole = element(node);
   const at = whole && holders.has(whole) ? (whole.querySelector<HTMLElement>(REACHED) ?? whole) : whole;
   if (!at) {
-    AccessibilityInfo.sendAccessibilityEvent(node as Node, 'focus');
+    // On a device a field is written in as soon as it is gone to, and anything else is only read out.
+    if ('isFocused' in node) node.focus();
+    else AccessibilityInfo.sendAccessibilityEvent(node as Node, 'focus');
     return;
   }
   if (!at.hasAttribute('tabindex') && !at.matches('a[href], button, input, textarea, select')) {

@@ -1,14 +1,21 @@
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { commentMeta, commentReaders, interpolate } from '@almodeer/i18n';
+import { commentMeta, commentReaders, type CommentSubject, interpolate } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
-import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLook, Words } from '../kit';
+import { Act, Acts, Field, Loading, NotLoaded, NotSaved, Second, useLanding, useLook, useTell, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
-import type { CommentTarget } from './Comments';
 import { NOTHING_SAID, useComments, useRefreshStatus } from './data';
 
 const MAX = 2000;
+
+export interface CommentTarget {
+  projectId: string;
+  subjectType: 'status_snapshot' | 'register_entry' | 'decision' | 'report';
+  subjectId: string;
+  /** What the box says about who reads it. */
+  readers: CommentSubject;
+}
 
 /** What was said about a status or a decision, oldest first, and a place to say more. The box names who can read it, and nothing is sent anywhere. */
 export function Talk({ target }: { target: CommentTarget }) {
@@ -16,23 +23,34 @@ export function Talk({ target }: { target: CommentTarget }) {
   const w = m.sponsor.comments;
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
+  const tell = useTell();
   const subject = { projectId: target.projectId, subjectType: target.subjectType, subjectId: target.subjectId };
   const thread = useComments(subject);
   const form = useForm('thread', target.subjectId, NOTHING_SAID);
   const { body } = form.written;
   const over = thread.data?.comments.find((x) => x.id === form.written.to);
   const replyTo = over ? { id: over.id, name: over.authorName } : null;
+  const box = `comment ${target.subjectId}`;
+  const land = useLanding();
+  /** The box is under everything that was said, so whoever answers one of them is taken to it. */
+  const answer = (to: string | null) => {
+    form.set({ to });
+    land(box);
+  };
   const add = useMutation({
     mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }).then(form.letGo),
     meta: { saysWhy: true },
-    onSuccess: refresh,
+    onSuccess: () => {
+      tell(w.added);
+      return refresh();
+    },
   });
   if (thread.isError && !thread.data) return <NotLoaded error={thread.error} onRetry={() => void thread.refetch()} />;
   if (!thread.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
   const { canWrite, comments } = thread.data;
   const byId = new Map(comments.map((x) => [x.id, x]));
   return (
-    <View style={{ gap: 20 }}>
+    <View testID="comment-thread" style={{ gap: 20 }}>
       {comments.length ? (
         <View role="list" aria-label={w.heading} style={{ gap: 18 }}>
           {comments.map((x) => {
@@ -44,7 +62,7 @@ export function Talk({ target }: { target: CommentTarget }) {
                   {[commentMeta(locale, x), parent ? interpolate(w.replyingTo, { name: parent.authorName }) : null].filter(Boolean).join(' · ')}
                 </Words>
                 {canWrite && !x.mine ? (
-                  <Act small onPress={() => form.set({ to: x.id })} said={interpolate(w.replyLabel, { name: x.authorName })}>
+                  <Act small onPress={() => answer(x.id)} said={interpolate(w.replyLabel, { name: x.authorName })}>
                     {w.reply}
                   </Act>
                 ) : null}
@@ -58,13 +76,13 @@ export function Talk({ target }: { target: CommentTarget }) {
       {canWrite ? (
         <View style={{ gap: 12 }}>
           <Brought of={form} sends />
-          <Field label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => form.set({ body: words.slice(0, MAX) })} />
+          <Field landing={box} label={replyTo ? interpolate(w.replyLabel, { name: replyTo.name }) : w.label} help={commentReaders(locale, target.readers)} kind="lines" value={body} onChange={(words) => form.set({ body: words.slice(0, MAX) })} />
           <Acts>
-            <Second onPress={() => (body.trim() ? add.mutate() : undefined)} waiting={add.isPending}>
+            <Second onPress={() => add.mutate()} waiting={add.isPending} notYet={body.trim() ? null : replyTo ? w.replyFirst : w.first} missing={() => land(box)}>
               {replyTo ? w.reply : w.add}
             </Second>
             {replyTo ? (
-              <Act small onPress={() => form.set({ to: null })}>
+              <Act small onPress={() => answer(null)}>
                 {w.cancelReply}
               </Act>
             ) : null}

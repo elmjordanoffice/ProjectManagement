@@ -12,7 +12,6 @@ import { useSession } from '../state/session';
 
 export type CommitmentsData = AppRouterOutputs['commitments']['list'];
 export type Commitment = CommitmentsData['commitments'][number];
-export type CommitmentPerson = CommitmentsData['people'][number];
 export type Chain = CommitmentsData['chains'][number];
 export type PartyData = AppRouterOutputs['commitments']['party'];
 export type PartyCommitment = PartyData['commitments'][number];
@@ -68,12 +67,23 @@ export function useDrafts(enabled: boolean) {
   );
 }
 
+/** Fetches again everything a check-in changes: commitments, the plan's progress, prompts and briefs. */
+export function useRefreshCommitments() {
+  const trpc = useTRPC();
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries(trpc.commitments.pathFilter()),
+      qc.invalidateQueries(trpc.plan.pathFilter()),
+      qc.invalidateQueries(trpc.tasks.pathFilter()),
+      qc.invalidateQueries(trpc.people.pathFilter()),
+      qc.invalidateQueries(trpc.briefs.pathFilter()),
+    ]);
+}
+
 export function isManagerRole(role: string | null): boolean {
   return role === 'manager' || role === 'co_manager';
 }
-
-/** Statuses' colours for a confidence level, from the one map of status colours; no check-in is grey. */
-export { CONFIDENCE_TONE } from '../ui/statusColours';
 
 const LOW: readonly Confidence[] = ['at_risk', 'will_miss'];
 const ORDER: readonly Confidence[] = ['sure', 'likely', 'at_risk', 'will_miss'];
@@ -82,11 +92,4 @@ const ORDER: readonly Confidence[] = ['sure', 'likely', 'at_risk', 'will_miss'];
 export function lowersConfidence(previous: Confidence | null, next: Confidence): boolean {
   if (!LOW.includes(next)) return false;
   return previous === null || ORDER.indexOf(next) > ORDER.indexOf(previous);
-}
-
-/** The earliest date an owner raised this commitment, with who raised it. */
-export function raised(c: Commitment, people: ReadonlyMap<string, CommitmentPerson>): { name: string; on: string } | null {
-  const first = c.owners.filter((o) => o.raisedOn).sort((a, b) => a.raisedOn!.localeCompare(b.raisedOn!))[0];
-  if (!first?.raisedOn) return null;
-  return { name: people.get(first.personId)?.name ?? '', on: first.raisedOn };
 }

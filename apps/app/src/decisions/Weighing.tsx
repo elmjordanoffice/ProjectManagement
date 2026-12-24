@@ -1,10 +1,10 @@
 /** Adding to what there is to choose between: an option of one's own, or Deputy's, which it lists and never recommends. */
 import { useState } from 'react';
 import { View } from 'react-native';
-import { keptDroppedText, type DecisionPageWords } from '@almodeer/i18n';
+import { deputyDoneWords, keptDroppedText, type DecisionPageWords } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
-import { Act, Acts, Field, Go, Panel, useLook, useTell, Words } from '../kit';
+import { Act, Acts, Field, Go, Panel, useEnded, useLook, useTell, Words } from '../kit';
 import { ByDeputy } from '../registers/log/Part';
 import { Refused } from './parts';
 import type { DecisionActs, DecisionRead } from './useDecision';
@@ -16,10 +16,11 @@ export function Weighing({ read, acts, w }: { read: DecisionRead; acts: Decision
   const { locale, m } = useLook();
   const [writing, setWriting] = useState(false);
   const { decision, deputy, options, ask, canManage } = read.of;
+  const wrote = options.filter((o) => o.origin === 'deputy').length;
+  useEnded(!!deputy?.running, deputy?.failed ? w.deputy.failed : deputyDoneWords(locale).options(wrote));
   // A question that was sent, or that asks for an approval, has its answers already; a slip's and a request's are Almodeer's own.
   if (!canManage || decision.status !== 'open' || decision.kind !== 'general' || ask?.askedAt || (ask && ask.asks !== 'decide')) return null;
   const { askDeputy } = acts;
-  const again = options.some((o) => o.origin === 'deputy');
   return (
     <View style={{ marginTop: 8, gap: 8 }}>
       {options.length < MOST || deputy?.available ? (
@@ -31,7 +32,7 @@ export function Weighing({ read, acts, w }: { read: DecisionRead; acts: Decision
           ) : null}
           {deputy?.available && !deputy.running ? (
             <Act small onPress={() => askDeputy.mutate()} waiting={askDeputy.isPending} landing="deputy">
-              {again ? w.deputy.again : w.deputy.ask}
+              {wrote ? w.deputy.again : w.deputy.ask}
             </Act>
           ) : null}
         </Acts>

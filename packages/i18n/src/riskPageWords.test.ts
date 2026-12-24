@@ -12,6 +12,13 @@ describe('the words of Risks and issues', () => {
     expect([ar.inHand(6, 5), ar.inHand(2, 1), ar.inHand(12, 0)]).toEqual(['6 بنود، منها 5 بحاجة إلى انتباه', 'بندان، واحد منها بحاجة إلى انتباه', '12 بندًا، لا شيء منها بحاجة إلى انتباه']);
   });
 
+  it('count what the log holds, what of it is closed, and how much of it a search leaves', () => {
+    expect([en.inLog(40, 0), en.inLog(13, 1), en.inLog(40, 5)]).toEqual(['40 in the log', '13 in the log, 1 of them closed', '40 in the log, 5 of them closed']);
+    expect([0, 1, 2].map((n) => ar.inLog(40, n))).toEqual(['40 في السجل', '40 في السجل، واحد منها مغلق', '40 في السجل، اثنان منها مغلقان']);
+    expect([0, 1, 2].map((n) => en.shownOf(n, 40))).toEqual(['0 of 40 shown', '1 of 40 shown', '2 of 40 shown']);
+    expect([0, 1, 2, 3, 12].map((n) => ar.shownOf(n, 40))).toEqual(['لا يظهر أي بند من 40', 'يظهر بند واحد من 40', 'يظهر بندان من 40', 'تظهر 3 بنود من 40', 'يظهر 12 بندًا من 40']);
+  });
+
   it('say what an entry lacks before its date, and start with a capital whichever comes first', () => {
     expect(en.entryNote({ lacks: 'owner', on: '2027-03-15', for: 'need', asks: false })).toEqual(['No owner', 'needed by 15 March']);
     expect(en.entryNote({ lacks: null, on: '2027-03-15', for: 'act', asks: false })).toEqual(['To act on by 15 March']);

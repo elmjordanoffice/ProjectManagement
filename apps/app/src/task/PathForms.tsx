@@ -6,7 +6,7 @@ import { RECORDED_EVIDENCE, type RecordedEvidence } from '@almodeer/domain';
 import { isolate } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useForm } from '../drafts/useDraft';
-import { Answers, Choices, DayField, Field, Go, NotSaved } from '../kit/parts';
+import { Answers, Choices, DayField, Field, Go, NotSaved, useTell } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { useRefreshLiving, type Delivery, type ForTask, type PaymentProblem } from '../living/data';
@@ -49,6 +49,7 @@ const Part = ({ at, spot, children }: { at: string; spot: Spots['spot']; childre
 export function usePathForm(at: Form | null): { title: string; body: ReactNode; foot: ReactNode } | null {
   const { m, locale } = useLook();
   const { w, task, acceptance, today, go, say } = useTaskPage();
+  const tell = useTell();
   const client = useTRPCClient();
   const refresh = useRefreshLiving();
   const why = useLivingWhy();
@@ -99,6 +100,7 @@ export function usePathForm(at: Form | null): { title: string; body: ReactNode; 
       if (payment && !payment.ok) say('delivered', { tone: 'error', words: w.fill(w.path.notComposed, { reason: m.payment.problems[payment.problem] }) });
       else if (payment?.ok && payment.id !== null) say('delivered', { tone: 'success', words: w.path.composed });
       else if (at === 'deliver' || at === 'again') say('delivered', { tone: 'success', words: m.acceptance.recorded });
+      else tell(at === 'undeliver' ? w.path.removed : m.acceptance.answerSaved);
       go({ at: 'task' });
     },
   });

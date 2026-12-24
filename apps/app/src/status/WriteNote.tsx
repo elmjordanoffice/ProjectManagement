@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { noteMeta } from '@almodeer/i18n';
 import { Brought } from '../drafts/Brought';
 import { useDraft } from '../drafts/useDraft';
-import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLook, Words } from '../kit';
+import { Act, Acts, Field, NotSaved, Row, Rows, Second, Tile, Unfolds, useLook, useTell, Words } from '../kit';
 import { useTRPCClient } from '../lib/trpc';
 import { lostOf } from '../ui/untilHere';
 import { useRefreshStatus, useStatusNotes } from './data';
@@ -49,12 +49,16 @@ function Write({ projectId }: { projectId: string }) {
   const w = m.sponsor.note;
   const client = useTRPCClient();
   const refresh = useRefreshStatus();
+  const tell = useTell();
   const draft = useDraft('statusNote', null, '');
   const body = draft.written;
   const write = useMutation({
     mutationFn: () => client.status.writeNote.mutate({ projectId, body: body.trim() }).then(draft.letGo),
     meta: { saysWhy: true },
-    onSuccess: refresh,
+    onSuccess: () => {
+      tell(w.added);
+      return refresh();
+    },
   });
   const long = body.trim().length > MAX;
   return (

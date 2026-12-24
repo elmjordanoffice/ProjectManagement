@@ -14,7 +14,6 @@ import { PaperMore, PaperSteps, useSpots, type PaperStep } from '../../kit/sheet
 import { Menu } from '../../kit/parts/Menu';
 import type { MenuWay } from '../../kit/parts/contract';
 import { SignedPanel } from '../../documents/SignedPanel';
-import { useArchiveItems } from '../../archive/data';
 import { openFileLink } from '../../lib/files';
 import { asksForFile } from '../../lib/query';
 import { errorCode } from '../../lib/trpc';
@@ -204,7 +203,6 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
   const links = usePackLinks(pack.id, !!made).data?.links;
   // Only a file taken as it stands now counts: a reopened pack starts again.
   const [taken, setTaken] = useState<number | null>(null);
-  const parties = useArchiveItems().data?.parties ?? [];
   const edits = pack.actions.edit;
   const draft = pack.state === 'draft';
   // Opening the pack again stops its links, so approving it anew starts with none.
@@ -290,7 +288,7 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
       ]}
     />
   );
-  const failed = [steps.fresh, steps.reopen, steps.line].find((s) => s.error)?.error;
+  const failed = [steps.fresh, steps.reopen].find((s) => s.error)?.error;
   return (
     <>
       <Paper
@@ -357,9 +355,9 @@ function Managed({ pack, name, back, language, languages, onLanguage }: { pack: 
       {open?.is === 'links' ? <LinksPanel pack={pack} steps={steps} made={made} onLink={link} onStopped={(id) => setMade((was) => (was?.id === id ? null : was))} onClose={shut} /> : null}
       {open?.is === 'record' ? <RecordPanel pack={pack} steps={steps} onClose={shut} /> : null}
       {open?.is === 'cancel' ? <CancelPanel pack={pack} steps={steps} onClose={shut} /> : null}
-      {open?.is === 'signed' ? <SignedPanel id={pack.id} name={name} parties={parties} onDone={() => void steps.refresh().then(shut)} onClose={shut} /> : null}
+      {open?.is === 'signed' ? <SignedPanel id={pack.id} name={name} onDone={() => void steps.refresh().then(shut)} onClose={shut} /> : null}
       {/* The pack reads from the records that the copy is here now. */}
-      {open?.is === 'copy' ? <SignedPanel id={open.item.id} name={shortName(locale, open.item)} parties={parties} onDone={() => steps.fresh.mutate(undefined, { onSettled: shut })} onClose={shut} /> : null}
+      {open?.is === 'copy' ? <SignedPanel id={open.item.id} name={shortName(locale, open.item)} onDone={() => steps.fresh.mutate(undefined, { onSettled: shut })} onClose={shut} /> : null}
     </>
   );
 }

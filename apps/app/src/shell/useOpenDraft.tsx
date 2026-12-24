@@ -323,7 +323,7 @@ function OneDraft({ detail, w, parties, owner, onWords, onOwner, onTask, onLeave
       </View>
       {end}
       <View style={{ marginTop: 14 }}>
-        <Act small href={registerHref(ENTRY_PLACE[entry.kind], entry.id)} onPress={onLeave}>
+        <Act small href={registerHref(ENTRY_PLACE[entry.kind], entry.id)} before={onLeave}>
           {w.open}
         </Act>
       </View>
@@ -361,7 +361,7 @@ function Said({ said, w, onLeave }: { said: NonNullable<ReturnType<typeof saidBy
           source={source}
           place={interpolate(m.day.source.place, { title, page: String(q.page) })}
           quote={quotedIn(q.passageText, q.quote, q.language)}
-          ways={[{ words: m.day.source.read, href: `/plan/documents/${q.documentId}?${new URLSearchParams({ passage: q.passageId, quote: q.quote })}`, onPress: onLeave }]}
+          ways={[{ words: m.day.source.read, href: `/plan/documents/${q.documentId}?${new URLSearchParams({ passage: q.passageId, quote: q.quote })}`, before: onLeave }]}
           onClose={onClose}
         />
       )}

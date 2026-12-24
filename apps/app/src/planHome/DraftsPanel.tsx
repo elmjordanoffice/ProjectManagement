@@ -6,12 +6,12 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
-import { formatNumber, keptDroppedText, pluralise, sourceLabel, type Locale, type Messages } from '@almodeer/i18n';
+import { formatNumber, keptDroppedText, pluralise, sourceLabel, type Messages } from '@almodeer/i18n';
 import { Facts, Field, Go, Heading, Lines, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../kit';
 import { httpStatus, useTRPC } from '../lib/trpc';
 import { useEntry, useRefreshRegisters, type DraftKind, type Proposal, type VisibleDraftingState } from '../registers/data';
 import { DRAFT_HREF, DRAFT_PLACES, type DraftPlace } from '../registers/registerHref';
-import { entryChangeLines, type ChangeLine } from '../registers/words';
+import { entryChangeLines, rowChangeLines, type ChangeLine } from '../registers/words';
 import { usePeople } from '../screens/hooks';
 import { DeputyStone } from '../ui';
 
@@ -176,10 +176,8 @@ function One({ open, proposal, byHand, onClose, onBack }: { open: boolean; propo
               <Field label={m.registerPages.sheet.reason} value={why} onChange={(to) => (setWhy(to), setMissing(false))} onSubmit={make} error={missing ? m.gapChecks.reasonRequired : null} />
             </View>
           )
-        ) : proposal.subjectTable === 'register_entry' ? (
-          <EntryChange proposal={proposal} />
         ) : (
-          <Beside of={[{ key: 'whole', label: null, now: proposal.subject, proposed: valueText(locale, proposal.changes) }]} />
+          <Change proposal={proposal} />
         )}
         {proposal.refs.map((ref) => (
           <Words key={`${ref.kind}${ref.id}`} as="note" tone="mute" record="whole">
@@ -191,18 +189,21 @@ function One({ open, proposal, byHand, onClose, onBack }: { open: boolean; propo
   );
 }
 
-/** Read against the entry as it is now. */
-function EntryChange({ proposal }: { proposal: Proposal }) {
+/** Read against the row as it is now: an entry whole, and any other in the columns the change is to. */
+function Change({ proposal }: { proposal: Proposal }) {
   const { locale, m } = useLook();
-  const entry = useEntry(proposal.subjectId);
+  const entry = useEntry(proposal.subjectTable === 'register_entry' ? proposal.subjectId : null);
   const people = usePeople();
   const names = useMemo(() => new Map((people.data?.parties ?? []).flatMap((party) => [[party.id, party.name] as const, ...party.people.map((one) => [one.id, one.name] as const)])), [people.data]);
-  if (entry.data) return <Beside of={entryChangeLines({ m, locale }, entry.data.entry, proposal.changes ?? {}, names)} />;
-  return entry.isError ? <NotLoaded error={entry.error} onRetry={() => void entry.refetch()} /> : <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
+  // Until the names have come, whoever a change is to can't be said, and is not called nobody.
+  const failed = [people, entry].find((one) => one.isError && !one.data);
+  if (failed) return <NotLoaded error={failed.error} onRetry={() => void failed.refetch()} />;
+  if (!people.data || (proposal.subjectTable === 'register_entry' && !entry.data)) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;
+  return <Beside of={entry.data ? entryChangeLines({ m, locale }, entry.data.entry, proposal.changes ?? {}, names) : rowChangeLines({ m, locale }, proposal, names)} />;
 }
 
 /** Each part of the change, what it says now and what it would say. */
-function Beside({ of }: { of: readonly (Omit<ChangeLine, 'label'> & { label: string | null })[] }) {
+function Beside({ of }: { of: readonly ChangeLine[] }) {
   const { m } = useLook();
   const p = m.registerPages.proposals;
   return of.map(({ key, label, now, proposed }) => (
@@ -223,15 +224,4 @@ function Beside({ of }: { of: readonly (Omit<ChangeLine, 'label'> & { label: str
       ))}
     </View>
   ));
-}
-
-/** A proposed value as text: a list joined, and a set of fields one to a line. */
-function valueText(locale: Locale, value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value !== 'object') return String(value);
-  if (Array.isArray(value)) return value.map((of) => valueText(locale, of)).join(locale === 'ar' ? '، ' : ', ');
-  return Object.entries(value)
-    .filter(([, of]) => of !== null && of !== undefined && of !== '')
-    .map(([key, of]) => `${key}: ${valueText(locale, of)}`)
-    .join('\n');
 }

@@ -60,6 +60,7 @@ export const planPageEn = {
     line: '{section}, line {number}',
     text: '{section}, the words',
     up: 'Move up',
+    moved: 'Moved up',
     out: 'Take it out',
     took: 'Line {number} of “{section}” was taken out',
     add: 'Add a line',

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { corners } from '@almodeer/tokens';
-import { Act, Acts, Field, Filter, useGrows } from '../kit/parts';
+import { Act, Acts, Field, Filter, useFound, useGrows } from '../kit/parts';
 import { Round } from '../kit/parts/Choosing';
 import { land } from '../kit/parts/landing';
 import { heardAs } from '../kit/Heard';
@@ -39,6 +39,7 @@ export function Who() {
   const asked = plain(query.trim());
   const found = asked ? others.filter((p) => plain(`${p.name} ${p.roleTitle ?? ''}`).includes(asked)) : others;
   const shown = all ? found : others.slice(0, FACES);
+  useFound(asked, found.length);
   const s = w.who;
   if (!snapshot.people.length) return <Words tone="mute">{s.none}</Words>;
   return (

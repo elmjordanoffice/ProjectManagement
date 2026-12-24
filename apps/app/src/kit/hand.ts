@@ -27,11 +27,12 @@ export interface Person extends Required<Pick<FaceProps, 'initials' | 'side'>>, 
 }
 
 /**
- * What a press does (`Target`): it goes to a page, a real link with an address, or it does something here. `onPress` beside an
- * address runs first. `back` is the way back to the page above: where that is the page the person came from, it is the
- * browser's own way back, to the place they left.
+ * What a press does (`Target`): it goes to a page, a real link with an address, or it does something here. `before` is what is
+ * done first on the way to an address. An address has no `onPress`: the type refuses to be given one, and to have it called,
+ * because code that calls it would go nowhere. `useFollow` follows a `Press` from code. `back` is the way back to the page above: where
+ * that is the page the person came from, it is the browser's own way back, to the place they left.
  */
-export type Press = { href: string; onPress?: () => void; back?: boolean } | { onPress: () => void; href?: undefined };
+export type Press = { href: string; before?: () => void; back?: boolean; onPress?: 'use `before`, or `useFollow`' } | { onPress: () => void; href?: undefined };
 
 /** A small way to something, under its own words. */
 export type Way = Press & {

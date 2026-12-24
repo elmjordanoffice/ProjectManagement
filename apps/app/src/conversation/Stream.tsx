@@ -4,12 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { corners, movement } from '@almodeer/tokens';
 import { Act, Acts, edge, Target, useLook, useScroller, Words } from '../kit';
 import type { Follow } from '../kit/frame/room';
+import { readErrorText } from '../lib/readErrorText';
 import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { Icon } from '../ui/Icon';
 import { ArrowDownIcon } from '../ui/icons';
 import { isWeb, web } from '../ui/web';
 import { Card } from './Card';
-import type { Channel } from './data';
+import type { Channel, More } from './data';
 import { levels, opensAt, rowsOf, type Row } from './hold';
 import { Message, UnsentMessage } from './Message';
 import { outbox, useOutboxPlace } from './outbox';
@@ -26,6 +27,8 @@ const OVER = 40;
 const NEAR = 80;
 /** This near its top, older messages are read. */
 const EARLY = 600;
+/** How long after more was read the log is still busy: by then what was read stands in it. */
+const SETTLES = 600;
 /** How far a lit message's ground reaches past its words, on both sides. */
 export const LEAN = 14;
 
@@ -94,6 +97,7 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
   const [tall, setTall] = useState(0);
   const { hasOlder, hasNewer } = held;
   const { further, more, earlier } = channel;
+  const failedAbove = typeof more.older === 'object';
 
   const box = useCallback(() => (isWeb ? (scroll.current?.getScrollableNode() as HTMLElement | undefined) : undefined), []);
   /** The head's height, where the head goes with the messages. */
@@ -149,9 +153,11 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
     if (!node || (node.scrollHeight === at.current.whole && node.clientHeight === at.current.view)) return;
     const { near, on, y } = at.current;
     if (near && !held.hasNewer) return move(null, false);
+    // Why no more could be read stands over the messages. Whoever is at their very top sees it come, so it may push them down.
+    if (failedAbove && y < OVER) return look();
     const top = on && topOf(on.id);
     if (on && top !== null) move(y + ahead() + top - on.top, false);
-  }, [held, topOf, ahead, move, box, cover]);
+  }, [held, topOf, ahead, move, box, cover, failedAbove, look]);
   useLayoutEffect(() => {
     const before = was.current;
     was.current = { count, first: held.messages[0]?.id, unsent: unsent.length };
@@ -167,10 +173,12 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
     else at.current = { ...at.current, y: contentOffset.y, near: contentSize.height - contentOffset.y - layoutMeasurement.height < NEAR };
     const { near } = at.current;
     if (near && below) setBelow(false);
-    if (more || !begun.current) return;
-    if (contentOffset.y < EARLY && hasOlder) void further('older').catch(() => undefined);
-    else if (near && hasNewer) void further('newer').catch(() => undefined);
-    else if (near) reached();
+    if (more.older === 'reading' || more.newer === 'reading' || !begun.current) return;
+    // What couldn't be read is asked for again by a press, not by every turn of the wheel.
+    if (contentOffset.y < EARLY && hasOlder && !more.older) further('older');
+    else if (near && hasNewer) {
+      if (!more.newer) further('newer');
+    } else if (near) reached();
   };
 
   // Where the reader left off is kept once they have the newest before them, for the line that says what is new next time.
@@ -201,6 +209,7 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
         ref={scroller}
         role="log"
         aria-label={w.messages}
+        aria-busy={useBusy(more, count) || undefined}
         {...(isWeb ? ({ tabIndex: 0 } as object) : null)}
         onScroll={read}
         scrollEventThrottle={32}
@@ -216,13 +225,7 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
         {head}
         <View ref={content} onLayout={(e) => void (over.current = e.nativeEvent.layout.y)} style={beside ? { flexDirection: 'row', gap: APART } : null}>
           <View style={beside ? { flex: 1, minWidth: 0 } : null}>
-            {hasOlder ? (
-              <Acts centred>
-                <Act small onPress={() => void further('older').catch(() => undefined)}>
-                  {w.conversation.showOlder}
-                </Act>
-              </Acts>
-            ) : null}
+            {hasOlder ? <ReadsMore now={more.older} words={w.conversation.showOlder} onPress={() => further('older')} centred /> : null}
             {rows.map((row, i) => (
               <View key={row.key} onLayout={isWeb || row.kind !== 'message' ? undefined : laid(row.said.id)}>
                 {row.kind === 'day' ? (
@@ -231,29 +234,22 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
                   <DayLine words={null} fresh={w.conversation.newLine} first={false} />
                 ) : row.kind === 'earlier' ? (
                   <View style={{ paddingStart: 46 }}>
-                    <Act
-                      small
+                    <ReadsMore
+                      now={more[row.to.id]}
+                      words={w.earlierReplies}
                       onPress={() => {
                         setOpened((o) => new Set([...o, row.to.id]));
                         const from = row.to.replies.shown[0]?.number;
-                        if (from !== undefined && row.to.replies.shown.length < row.to.replies.count) void earlier(row.to.id, from).catch(() => undefined);
+                        if (from !== undefined && row.to.replies.shown.length < row.to.replies.count) earlier(row.to.id, from);
                       }}
-                    >
-                      {w.earlierReplies}
-                    </Act>
+                    />
                   </View>
                 ) : (
                   <Message said={row.said} answers={row.answers} fresh={row.fresh} day={day(i)} place={place} />
                 )}
               </View>
             ))}
-            {hasNewer ? (
-              <Acts centred>
-                <Act small onPress={() => void further('newer').catch(() => undefined)}>
-                  {w.conversation.showNewer}
-                </Act>
-              </Acts>
-            ) : null}
+            {hasNewer ? <ReadsMore now={more.newer} words={w.conversation.showNewer} onPress={() => further('newer')} centred /> : null}
             {unsent.map((one) => (
               <UnsentMessage key={one.id} one={one} name={held.readers.find((r) => r.personId === held.me.personId)?.name ?? ''} />
             ))}
@@ -277,6 +273,55 @@ export function Stream({ channel, handle, head, cover, follow }: { channel: Chan
       ) : null}
     </View>
   );
+}
+
+/** The way to more of what was said. It waits while that is read, and says why where it couldn't be; the same press then asks again, so the keyboard stays on it. */
+function ReadsMore({ now, words, onPress, centred = false }: { now: More | undefined; words: string; onPress: () => void; centred?: boolean }) {
+  const { m } = useLook();
+  const failed = now !== undefined && now !== 'reading' ? readErrorText({ m }, now.error) : null;
+  return (
+    <View style={{ paddingTop: failed ? 8 : 0 }}>
+      <Acts centred={centred}>
+        {failed ? (
+          <View role="alert" style={{ flexShrink: 1 }}>
+            <Words as="note" weight="600">
+              {failed.body ? `${failed.title}. ` : failed.title}
+              {failed.body ? (
+                <Words weight="400" tone="mute">
+                  {failed.body}
+                </Words>
+              ) : null}
+            </Words>
+          </View>
+        ) : null}
+        {failed && !failed.again ? null : (
+          <Act small waiting={now === 'reading'} onPress={onPress}>
+            {failed ? m.common.retry : words}
+          </Act>
+        )}
+      </Acts>
+    </View>
+  );
+}
+
+/**
+ * A log reads out all that is put into it, so it is busy while more is read and until that stands in it: only what is said
+ * from then on is heard. Where nothing could be read it is busy no longer, so that its saying so is heard at once.
+ */
+function useBusy(more: Channel['more'], count: number): boolean {
+  const all = Object.values(more);
+  const reads = all.includes('reading');
+  const failed = all.filter((now) => now !== undefined && now !== 'reading').length;
+  /** How many had failed when the reading began. Null while nothing is read. */
+  const [since, setSince] = useState<number | null>(null);
+  if (reads && since === null) setSince(failed);
+  if (!reads && since !== null && failed > since) setSince(null);
+  useEffect(() => {
+    if (reads || since === null) return;
+    const settled = setTimeout(() => setSince(null), SETTLES);
+    return () => clearTimeout(settled);
+  }, [reads, since, count]);
+  return since !== null;
 }
 
 /** A day's line over its messages; what is new begins under a line in ink with the word at its end. */

@@ -9,13 +9,13 @@ import type { Answerer, BenefitSeen } from './contract';
 import { useLetter } from './useLetter';
 
 /** Who answers for a benefit, with a way to write to them, and the deliverables it rests on. */
-export function Owner({ seen: { benefit, owner }, at, size, ways, children }: { seen: BenefitSeen; at: SlipReader; size: TileSize; /** What can be done while nobody does. */ ways: ReactNode; children: ReactNode }) {
+export function Owner({ seen: { benefit, owner, letterKept }, at, size, ways, children }: { seen: BenefitSeen; at: SlipReader; size: TileSize; /** What can be done while nobody does. */ ways: ReactNode; children: ReactNode }) {
   const w = benefitPageWords(at.locale).owner;
   return (
     <Tile size={size} name={w.title}>
       <View style={{ marginTop: 10, gap: 12 }}>
         {owner ? (
-          <Someone key={owner.id} owner={owner} benefit={benefit} at={at} />
+          <Someone key={owner.id} owner={owner} benefit={benefit} kept={letterKept} at={at} />
         ) : (
           <>
             <Words tone="mute">{w.none}</Words>
@@ -33,7 +33,7 @@ export function Owner({ seen: { benefit, owner }, at, size, ways, children }: { 
   );
 }
 
-function Someone({ owner, benefit, at }: { owner: Answerer; benefit: BenefitSeen['benefit']; at: SlipReader }) {
+function Someone({ owner, benefit, kept, at }: { owner: Answerer; benefit: BenefitSeen['benefit']; kept: BenefitSeen['letterKept']; at: SlipReader }) {
   const { scale } = useLook();
   const { locale } = at;
   const { owner: w, letter: l } = benefitPageWords(locale);
@@ -48,7 +48,7 @@ function Someone({ owner, benefit, at }: { owner: Answerer; benefit: BenefitSeen
       l.thanks,
     ].join('\n\n'),
   };
-  const { button, panel } = useLetter(benefit.id, w.message, person, letter);
+  const { button, panel } = useLetter(kept, w.message, person, letter);
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 10 }}>
       <Face initials={person.initials} side={person.side} />

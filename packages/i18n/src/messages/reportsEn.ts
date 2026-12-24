@@ -13,7 +13,7 @@ export const reportsEn = {
     title: 'Reports',
     /** The sub-page's line on Report's home and in the palette. */
     line: 'Reports prepared from the project’s data, approved by the project manager, and the history of what was sent.',
-    statuses: { draft: 'Draft', approved: 'Approved', sent: 'Sent', cancelled: 'Cancelled' },
+    statuses: { draft: 'Draft', approved: 'Approved', sent: 'Given', cancelled: 'Cancelled' },
   },
   /** A report's page. */
   report: {

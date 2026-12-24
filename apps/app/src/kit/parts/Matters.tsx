@@ -189,7 +189,7 @@ export function Deck({ cards, settled = [] }: DeckProps) {
                     accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
                     onAccessibilityAction: adjust,
                   })}
-              style={{ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, marginHorizontal: -11 }}
+              style={{ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, marginHorizontal: -13 }}
             >
               {cards.map((card, i) => (
                 <Dot key={card.id} state={card.state} on={i === at} label={about(i)} onPress={() => go(i)} />
@@ -247,7 +247,7 @@ function marked(data: Record<string, string | undefined>): object | null {
 function Dot({ state, on, label, onPress }: { state: DeckProps['cards'][number]['state']; on: boolean; label: string; onPress: () => void }) {
   const { c } = useLook();
   return (
-    <Target to={{ onPress }} aria-label={label} {...domProps({ 'aria-current': on ? 'true' : undefined })} {...marked({ dot: '' })} style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+    <Target to={{ onPress }} aria-label={label} {...domProps({ 'aria-current': on ? 'true' : undefined })} {...marked({ dot: '' })} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: 18, alignItems: 'center', paddingBottom: 6, borderBottomWidth: 2, borderColor: on ? c.ink : 'transparent' }}>
         <Stones of={[state]} fixed />
       </View>

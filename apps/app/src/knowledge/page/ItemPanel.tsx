@@ -354,7 +354,7 @@ function Links({ of }: { of: ItemDetail }) {
       <Rows label={w.goesWith}>
         {of.links.map((l) =>
           l.reads && l.projectId ? (
-            <Row key={l.id} name={l.label ?? ''} note={l.project} open={{ href: href(l), onPress: () => setProject(l.projectId!, { stay: true }) }} caret />
+            <Row key={l.id} name={l.label ?? ''} note={l.project} open={{ href: href(l), before: () => setProject(l.projectId!, { stay: true }) }} caret />
           ) : (
             <View key={l.id} testID="link-closed">
               <Row plain name={<>{w.closed}</>} />

@@ -128,6 +128,7 @@ const words = {
     asideDone: 'Set aside',
     confirmAll: plural({ one: 'Confirm it', other: 'Confirm all {count}' }),
     changedNow: 'Someone changed this entry a moment ago. It stands here as it is now: try again.',
+    changedSome: 'Someone changed one of them a moment ago. They stand here as they are now: try again.',
     allConfirmed: plural({ one: '1 entry confirmed', other: '{count} entries confirmed' }),
     asidePanel: { title: 'Set it aside', body: 'It leaves every list, count and export. Your reason stays in the project’s history. A risk that no longer matters can be closed instead, and then it stays in the register.', reason: 'Why', save: 'Set it aside' },
     change: { title: 'A change is proposed', titleMany: '{count} changes are proposed', now: 'Now', to: 'Proposed', apply: 'Make the change', not: 'Leave it as it is', stale: 'The entry changed after this was proposed.', aside: 'Set this entry aside', applied: 'Changed', left: 'Left as it is' },
@@ -190,6 +191,9 @@ const words = {
     log: {
       title: 'Full table',
       count: '{count} in the log',
+      closed: plural({ one: '{all}, 1 of them closed', other: '{all}, {count} of them closed' }),
+      /** Beside what is looked for or filtered: how much of it is on the page. */
+      shown: plural({ one: '1 of {all} shown', other: '{count} of {all} shown' }),
       ways: { label: 'How to see it', table: 'Table', map: 'Map' },
       confirm: 'To confirm',
       kinds: 'Which entries',
@@ -329,6 +333,7 @@ const words = {
     asideDone: 'استُبعد',
     confirmAll: plural({ one: 'تأكيده', two: 'تأكيد البندين', few: 'تأكيد البنود الـ{count}', many: 'تأكيد البنود الـ{count}', other: 'تأكيد البنود الـ{count}' }),
     changedNow: 'غيّر شخص آخر هذا البند قبل لحظات. يظهر هنا كما هو الآن، ويمكن إعادة المحاولة.',
+    changedSome: 'غيّر شخص آخر أحد هذه البنود قبل لحظات. تظهر هنا كما هي الآن، ويمكن إعادة المحاولة.',
     allConfirmed: plural({ one: 'أُكّد بند واحد', two: 'أُكّد بندان', few: 'أُكّدت {count} بنود', many: 'أُكّد {count} بندًا', other: 'أُكّد {count} بند' }),
     asidePanel: { title: 'استبعاد البند', body: 'يخرج البند من كل القوائم والأعداد والملفات المصدّرة، ويبقى السبب في سجل المشروع. ويمكن إغلاق الخطر الذي لم يعد مهمًا بدلًا من استبعاده، فيبقى في السجل.', reason: 'السبب', save: 'استبعاد البند' },
     change: { title: 'تعديل مقترح', titleMany: 'تعديلات مقترحة، وعددها {count}', now: 'الآن', to: 'المقترح', apply: 'إجراء التعديل', not: 'إبقاؤه كما هو', stale: 'تغيّر البند بعد اقتراح هذا التعديل.', aside: 'استبعاد هذا البند', applied: 'جرى التعديل', left: 'بقي كما هو' },
@@ -390,6 +395,8 @@ const words = {
     log: {
       title: 'الجدول الكامل',
       count: '{count} في السجل',
+      closed: plural({ one: '{all}، واحد منها مغلق', two: '{all}، اثنان منها مغلقان', few: '{all}، {count} منها مغلقة', many: '{all}، {count} منها مغلقة', other: '{all}، {count} منها مغلقة' }),
+      shown: plural({ zero: 'لا يظهر أي بند من {all}', one: 'يظهر بند واحد من {all}', two: 'يظهر بندان من {all}', few: 'تظهر {count} بنود من {all}', many: 'يظهر {count} بندًا من {all}', other: 'يظهر {count} بند من {all}' }),
       ways: { label: 'طريقة العرض', table: 'جدول', map: 'خريطة' },
       confirm: 'بانتظار التأكيد',
       kinds: 'أي البنود',
@@ -481,7 +488,12 @@ export function riskPageWords(locale: Locale, today: string) {
     gapsOf: (n: number) => pluralise(locale, w.gaps.count, n),
     lateBy: (n: number) => pluralise(locale, w.log.late, n),
     chosenOf: (n: number) => pluralise(locale, w.log.chosen, n),
-    inLog: (n: number) => interpolate(w.log.count, { count: count(n) }),
+    /** How much the log holds, and how much of it is closed, which the table leaves out until it is asked for. */
+    inLog: (n: number, closed: number) => {
+      const all = interpolate(w.log.count, { count: count(n) });
+      return closed ? pluralise(locale, w.log.closed, closed, { all }) : all;
+    },
+    shownOf: (n: number, all: number) => pluralise(locale, w.log.shown, n, { all: count(all) }),
     confirmOf: (n: number) => interpolate(w.toConfirm, { count: count(n) }),
     hiddenColumns: (columns: readonly string[]) => interpolate(w.log.emptyColumns, { columns: joinList(locale, columns.map((c) => (locale === 'en' ? c.toLowerCase() : c))), these: pluralise(locale, w.log.these, columns.length) }),
     mapSaid: (all: number, attention: number) => interpolate(w.map.said, { count: count(all), attention: count(attention) }),

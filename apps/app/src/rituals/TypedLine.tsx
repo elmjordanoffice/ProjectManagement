@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { Brought } from '../drafts/Brought';
 import { useDraft } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
-import { Act, Field, useGrows, useLanding, usePlace } from '../kit/parts';
+import { Act, Field, useGrows, useLanding, usePlace, useTell } from '../kit/parts';
 import { Target, type TargetNode } from '../kit/Target';
 import { Words } from '../kit/Words';
 import { useRefreshSprints } from '../sprints/data';
@@ -28,13 +28,14 @@ export function TypedLine({ list, label, says, most, add, as = null, end }: { /*
   const refresh = useRefreshSprints();
   const grows = useGrows();
   const land = useLanding();
+  const tell = useTell();
   const place = `typed:${label}`;
   const [open, setOpen] = useState(false);
   const next = useDraft('typedLine', `${list} next`, '', { holds: (it) => it.trim() !== '' });
   const line = next.written;
   /** A new field after each line that a button added, so the next is typed at once. */
   const [turnOf, setTurnOf] = useState(0);
-  const lines = useTypedLines(list, (each, with_) => add(each, with_).then(refresh), (error) => ritualsErrorText(m, error));
+  const lines = useTypedLines(list, (each, with_) => add(each, with_).then(() => (tell(records.added), refresh())), (error) => ritualsErrorText(m, error));
   const typed = line.trim() !== '';
   const put = () => {
     if (!typed) return;

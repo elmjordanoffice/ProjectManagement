@@ -92,7 +92,7 @@ function Shown({ read, of }: { read: TeamRead; of: DutiesRead }) {
             idOf={(d) => d.key}
             entry={(d) => ({ note: parts(d) })}
             chosen={openKey}
-            {...(of.edits ? { onOpen: (d: Duty) => (giving.reset(), d.subject ? setOpen(d.key) : undefined) } : null)}
+            {...(of.edits ? { onOpen: (d: Duty) => (giving.reset(), setOpen(d.key)), opens: (d: Duty) => !!d.subject } : null)}
             foot={
               <Words as="note" tone="mute">
                 {w.duties.legend}

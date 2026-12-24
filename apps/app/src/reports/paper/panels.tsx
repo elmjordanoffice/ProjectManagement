@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { ReportFormat, ReportLanguage } from '@almodeer/domain';
-import { formatDate, interpolate, isolate, personName, reportPaperWords } from '@almodeer/i18n';
+import { changedByHand, formatDate, interpolate, isolate, personName, reportPaperWords } from '@almodeer/i18n';
 import { Brought } from '../../drafts/Brought';
 import { Act, Acts, Answers, Choices, DayField, Field, Go, Loading, NotLoaded, NotSaved, Panel, Row, Rows, Second, useLook, useTell, Words } from '../../kit';
 import { openFileLink } from '../../lib/files';
@@ -86,7 +86,7 @@ export function FigurePanel({ page, steps, figure, back, onClose }: PanelOf & { 
         <View>
           <Quiet>{w.says}</Quiet>
           <Words as="name">{figure.value}</Words>
-          {figure.edited ? <Quiet>{[interpolate(w.by, { name: personName(locale, figure.edited.by ?? '') }), interpolate(w.counted, { value: figure.computedText })].join(' ')}</Quiet> : null}
+          {figure.edited ? <Quiet>{[changedByHand(locale, figure.edited.by), interpolate(w.counted, { value: figure.computedText })].join(' ')}</Quiet> : null}
           {page.actions.edit && !figure.editable ? <Quiet>{w.fixed}</Quiet> : null}
           {target && target.kind !== 'reasons' ? (
             <Acts>
@@ -136,7 +136,7 @@ export function FiguresPanel({ page, steps, name, figures, onClose }: PanelOf & 
       </Words>
       <Rows label={title}>
         {figures.map((f) => (
-          <Row key={f.key} name={<>{f.label}</>} plain note={f.edited ? interpolate(w.by, { name: personName(locale, f.edited.by ?? '') }) : undefined} end={<Words as="note" weight="600" piece>{f.value}</Words>} open={{ onPress: () => setChosen(f.key) }} />
+          <Row key={f.key} name={<>{f.label}</>} plain note={f.edited ? changedByHand(locale, f.edited.by) : undefined} end={<Words as="note" weight="600" piece>{f.value}</Words>} open={{ onPress: () => setChosen(f.key) }} />
         ))}
       </Rows>
     </Panel>

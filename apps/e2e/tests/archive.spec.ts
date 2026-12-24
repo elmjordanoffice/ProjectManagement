@@ -243,7 +243,8 @@ test('H6: Hana tags the hosting letter, filters by the tag, and keeps a task’s
   await date.fill('24/3/2027');
   await expect(save).toHaveAccessibleDescription('Nothing has changed');
   await panel.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'Undo' }).click();
+  // What was said of the tags can still stand above it: the newest is the last.
+  await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect(page.getByText(/dated 24\sMarch/)).toHaveCount(0);
   // Whoever loses it loses it everywhere, so the panel says so before anything is kept.
   await page.getByRole('button', { name: 'Change who can see it' }).click();

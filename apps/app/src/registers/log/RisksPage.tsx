@@ -84,6 +84,8 @@ function Coming({ name, back }: { name: string; back: { words: string; href: str
 interface Added {
   id: string;
   words: string;
+  /** Why it couldn't be taken back. */
+  failed?: unknown;
 }
 /** What was added a moment ago: on a phone its entry is a page of its own, which is drawn anew. */
 const latest: { added: Added | null } = { added: null };
@@ -209,7 +211,12 @@ function Loaded({ page, w }: { page: LogPage; w: RiskPageWords }) {
             w={w}
             changes={changes}
             justAdded={added?.id === entry.id ? added.words : null}
-            onUndoAdd={() => changes.aside.mutate({ of: entry, reason: null }, { onSuccess: () => (setAdded(null), tell(w.asideDone), openAt(null)) })}
+            undoFailed={added?.failed}
+            onUndoAdd={() => {
+              const failed = (why: unknown) => setAdded((was) => was && { ...was, failed: why });
+              failed(null);
+              changes.aside.mutate({ of: entry, reason: null }, { onSuccess: () => (setAdded(null), tell(w.asideDone), openAt(null)), onError: failed });
+            }}
             onBeside={(what) => (what === 'correct' ? setAsked({ entry }) : setBeside(what))}
             onOpen={(id) => openAt(id, 'all')}
             onStay={() => openAt(entry.id)}

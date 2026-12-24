@@ -113,12 +113,13 @@ export function Basis({ of: { words, against } }: { of: NonNullable<Headline['ba
 }
 
 /** The name of a part, and the ways on from it: at the end of its line, or under it on a phone. One height, so two that stand side by side share a line. */
-export function Heading({ children, size = 'title', end, id }: HeadingProps) {
+export function Heading({ children, size = 'title', end, id, landing }: HeadingProps) {
   const { layout } = useLook();
+  const node = usePlace<TextNode>(landing);
   const phone = layout === 'phone';
   return (
     <View style={phone ? { alignItems: 'flex-start' } : { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', columnGap: 24, minHeight: size === 'title' ? 48 : undefined }}>
-      <Words as={size} heading={2} landing id={id} style={{ flexShrink: 1 }}>
+      <Words ref={node} as={size} heading={2} landing id={id} style={{ flexShrink: 1 }}>
         {children}
       </Words>
       {end ? (

@@ -158,7 +158,7 @@ export function AddPanel({ adding, first = null, parties, tags, hasContract, dep
             </Words>
             {refused.open ? (
               <Acts>
-                <Act small href={refused.open} onPress={onClose}>
+                <Act small href={refused.open} before={onClose}>
                   {w.add.open}
                 </Act>
               </Acts>

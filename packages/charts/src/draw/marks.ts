@@ -48,7 +48,8 @@ export function stone(state: StoneState, x: number, y: number, k = 1): Shape {
   if (state === 'none') return { ...look, d: `M${round(x - w * 0.3)} ${round(y - h * 0.5)}H${round(x + w * 0.3)}` };
   // An edge is drawn inside the stone's own size, so every stance keeps its box.
   const inset = look.line ? ((look.width ?? 0) * k) / 2 : 0;
-  return { ...look, d: outline(state === 'late' ? STANDING : PEBBLE, x - w / 2 + inset, y - h + inset, w - inset * 2, h - inset * 2) };
+  // Drawn larger its edge is stronger with it, or it would look weak beside large words. Smaller, it stays clear.
+  return { ...look, ...(look.width ? { width: look.width * Math.max(1, k) } : null), d: outline(state === 'late' ? STANDING : PEBBLE, x - w / 2 + inset, y - h + inset, w - inset * 2, h - inset * 2) };
 }
 
 export interface StoneRow {

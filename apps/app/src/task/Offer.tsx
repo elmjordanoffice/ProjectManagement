@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDrafts } from '../commitments/data';
 import { useForm } from '../drafts/useDraft';
 import { useLook } from '../kit/look';
-import { Act, Field } from '../kit/parts';
+import { Act, Field, NotSaved } from '../kit/parts';
 import { Words } from '../kit/Words';
 import { useTRPC } from '../lib/trpc';
 import { DeputyStone } from '../ui';
@@ -37,6 +37,8 @@ export function useWhy(owner: Owner | null) {
     offer,
     used,
     given,
+    /** Why the offer couldn't be set aside. */
+    error: aside.error,
     use: () => {
       if (offer) form.set(withOffer(form.written, offer));
     },
@@ -105,6 +107,7 @@ export function OfferLine({ why }: { why: Why }) {
           </Act>
         </View>
       ) : null}
+      {why.error ? <NotSaved error={why.error} /> : null}
     </View>
   );
 }
