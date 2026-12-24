@@ -1,8 +1,8 @@
-import { ar, en, formatDate, isolate, riskPageWords, type Messages } from '@almodeer/i18n';
+import { ar, en, formatDate, riskPageWords, type Messages } from '@almodeer/i18n';
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { asked, more } from './decision-pages';
 import { show, shownBy } from './plan-pages';
-import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFrom, exportFromPanel, heading, listedEntry, mainNav, presetLook, said, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
+import { DEMO, USERS, confirmDates, confirmFacts, drawn, ensureReading, expectAccessible, expectPage, exportFromPanel, heading, listedEntry, mainNav, presetLook, setLanguage, sheetWords, signInAs, trpc, zipEntry } from './helpers';
 
 /**
  * The register pages of Plan (docs/spaces-and-registers.md sections 3.3, 6, 12, 14, 16 and 18.3): every
@@ -191,8 +191,6 @@ async function switchTo(page: Page, who: keyof typeof USERS, path: string | null
 
 /** What Stakeholders opens on once Qamar has its report and Bayan nothing. */
 const UNREACHED = /^No message planned\s*for one party$/;
-/** The card whose title is the page's sentence. */
-const answer = (page: Page, sentence: string | RegExp) => page.getByRole('heading', { level: 2, name: sentence });
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${escape(title)}`) }).first();
 /** The names of a list's links or buttons, in order. */
@@ -201,15 +199,6 @@ const namesIn = async (page: Page, list: string, role: 'link' | 'button' = 'link
 test('every register opens on its sentence and its visual, with its plain list, and the full table one tap away', async ({ page }) => {
   test.setTimeout(180_000);
   await signInAs(page, USERS.layla.email, null);
-  const pages: [string, string, string | null][] = [
-  ];
-  for (const [path, sentence, first] of pages) {
-    await page.goto(path);
-    await expect(answer(page, sentence), path).toBeVisible();
-    // The visual carries the sentence as its accessible name, so the answer is said once.
-    await expect(page.locator(`[aria-label^="${sentence.replace(/"/g, '\\"')}"]`).first(), path).toBeVisible();
-    if (first) await expect(row(page, first), path).toBeVisible();
-  }
   // Deputy's letters, confirmed with the risks in journey R1, give every deliverable one person to answer for it.
   await page.goto('/plan/team?view=responsibilities');
   await expect(heading(page, /^Every deliverable\s+has its person$/)).toBeVisible();
