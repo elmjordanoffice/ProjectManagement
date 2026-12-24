@@ -1,6 +1,7 @@
 /**
  * One item of the Library, beside the page: its words, what it goes with and who keeps it. Everybody reads it and can ask for it
- * to be checked; whoever keeps it is asked one thing, whether it is still right.
+ * to be checked; whoever keeps it is asked one thing, whether it is still right. Where they have left, nobody can be asked, and an
+ * owner or admin hands it on.
  */
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -169,8 +170,11 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   );
   const asked = item.asked;
   const checks = mine && (item.due || !!asked);
-  const why = asked && !asked.byMe ? interpolate(w.youAsked, { name: who(asked.by), date: day(asked.on) }) : item.due && item.reviewOn ? (item.keeper.id === me.user.id ? interpolate(w.youDue, { date: day(item.reviewOn) }) : interpolate(w.theirsDue, { name: who(item.keeper.name), date: day(item.reviewOn) })) : null;
+  const left = item.keeperLeft ? interpolate(mine ? w.left : w.leftAsk, { name: who(item.keeper.name) }) : null;
+  const why = asked && !asked.byMe ? interpolate(w.youAsked, { name: who(asked.by), date: day(asked.on) }) : item.due && item.reviewOn && !left ? (item.keeper.id === me.user.id ? interpolate(w.youDue, { date: day(item.reviewOn) }) : interpolate(w.theirsDue, { name: who(item.keeper.name), date: day(item.reviewOn) })) : null;
   const first = who(firstName(item.keeper.name));
+  /** They left while this was open: the refusal says so, and the panel doesn't say it twice. */
+  const unasked = !!steps.askKeeper.error && errorCode(steps.askKeeper.error) === 'keeperLeft';
   const ask = (on: boolean) => steps.askKeeper.mutate(on, { onSuccess: () => land('ask') });
   const foot = !kept ? null : checks ? (
     <View style={{ gap: 10 }}>
@@ -178,33 +182,47 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
         <Words weight="600" heading={3}>
           {w.still}
         </Words>
-        {why ? (
-          <Words as="note" tone="mute">
-            {why}
-          </Words>
-        ) : null}
+        {[why, left].map((line) =>
+          line ? (
+            <Words key={line} as="note" tone="mute">
+              {line}
+            </Words>
+          ) : null,
+        )}
       </View>
       <Acts>
         <Go waiting={steps.stillRight.isPending} onPress={() => steps.stillRight.mutate(undefined, { onSuccess: () => land('change') })}>
           {w.stillRight}
         </Go>
         <Act onPress={() => setStep('change')}>{w.change}</Act>
+        {left ? <Act onPress={() => setStep('hand')}>{w.handOn}</Act> : null}
       </Acts>
       {steps.stillRight.error ? <NotSaved error={steps.stillRight.error} /> : null}
     </View>
   ) : mine ? (
-    <>
+    <View style={{ gap: 8 }}>
       {byHand}
+      {left ? (
+        <Words as="note" tone="mute">
+          {left}
+        </Words>
+      ) : null}
       <Acts>
+        {left ? <Second onPress={() => setStep('hand')}>{w.handOn}</Second> : null}
         <Second landing="change" onPress={() => setStep('change')}>
           {w.change}
         </Second>
         {copy}
       </Acts>
-    </>
+    </View>
   ) : (
     <View style={{ gap: 8 }}>
       {byHand}
+      {left && !unasked ? (
+        <Words as="note" tone="mute">
+          {left}
+        </Words>
+      ) : null}
       <Acts>
         {asked?.byMe ? (
           <>
@@ -213,18 +231,18 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
               {w.takeBack}
             </Act>
           </>
-        ) : asked ? null : (
+        ) : asked || left ? null : (
           <Second landing="ask" waiting={steps.askKeeper.isPending} onPress={() => ask(true)}>
             {interpolate(w.askKeeper, { name: first })}
           </Second>
         )}
         {copy}
       </Acts>
-      {steps.askKeeper.error ? <NotSaved error={steps.askKeeper.error} /> : null}
+      {steps.askKeeper.error ? <NotSaved error={steps.askKeeper.error} why={unasked ? interpolate(w.leftAsk, { name: who(item.keeper.name) }) : undefined} /> : null}
     </View>
   );
   const more: MenuProps['groups'] | undefined = mine
-    ? [[{ words: w.handOn, onPress: () => setStep('hand') }], [{ words: w.retire, onPress: () => setStep('leave'), quiet: true }]]
+    ? [...(left ? [] : [[{ words: w.handOn, onPress: () => setStep('hand') }]]), [{ words: w.retire, onPress: () => setStep('leave'), quiet: true }]]
     : undefined;
   return (
     <Panel open onClose={onClose} title={name} named sub={kept ? kind : `${kind}. ${w.retired}`} step={step} more={more} foot={foot}>
@@ -261,7 +279,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
           note={
             <Lines
               of={[
-                w.keeps,
+                left ? w.kept : w.keeps,
                 REVIEWED_KINDS.includes(item.kind) && item.reviewOn ? interpolate(item.due ? w.due : w.next, { date: day(item.reviewOn) }) : null,
                 item.lastCheckedOn ? interpolate(w.checked, { date: day(item.lastCheckedOn) }) : null,
                 asked && !asked.byMe && !checks ? interpolate(w.someAsked, { name: who(asked.by), date: day(asked.on) }) : null,
