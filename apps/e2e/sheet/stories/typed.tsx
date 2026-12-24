@@ -49,6 +49,7 @@ const stories: Stories = {
       <TasksScreen />
     </Pressed>
   )),
+  newTask: served({ at: '/run/tasks', params: { view: 'list' }, answers: { ...manager, 'plan.addTask': new Refused('INTERNAL_SERVER_ERROR') } }, TasksScreen),
 };
 
 export default stories;

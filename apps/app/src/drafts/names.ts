@@ -18,6 +18,8 @@ export const DRAFTS = {
   /** A task's own. */
   comment: inProject,
   taskName: inProject,
+  /** The short form of a new task: its name, its phase, who does it and when it is due. */
+  newTask: inProject,
   taskNote: inProject,
   /** What was said about anything else, under its record. */
   thread: inProject,

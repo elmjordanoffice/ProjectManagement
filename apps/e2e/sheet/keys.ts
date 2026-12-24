@@ -810,6 +810,34 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'a new task: what was typed and chosen is back when the panel is opened again, also after it was refused, and can be cleared',
+    story: 'typed/newTask',
+    width: 390,
+    run: async (page, lang) => {
+      const panel = page.getByRole('dialog');
+      const field = panel.getByRole('textbox', { name: pick(lang, 'Task name', 'اسم المهمة') });
+      const due = panel.getByRole('slider');
+      const open = () => page.getByRole('button', { name: pick(lang, 'Add a task', 'إضافة مهمة'), exact: true }).first().click();
+      const holds = async () => `${await field.inputValue()} | ${await due.getAttribute('aria-valuetext')}`;
+      await open();
+      const none = await holds();
+      await field.fill('Agree the icons');
+      await due.focus();
+      await page.keyboard.press('ArrowRight');
+      const typed = await holds();
+      if (typed.split(' | ')[1] === none.split(' | ')[1]) return 'the arrow chose no day';
+      await panel.getByRole('button', { name: pick(lang, 'Add task', 'إضافة المهمة'), exact: true }).click();
+      await page.getByText(pick(lang, 'That did not save. Try again.', 'لم يُحفظ ذلك. حاول مرة أخرى.')).first().waitFor();
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'hidden' });
+      await open();
+      await panel.getByText(pick(lang, 'You wrote this earlier. It isn’t saved yet.', 'هذا ما كتبته من قبل، ولم يُحفظ بعد.')).waitFor();
+      if ((await holds()) !== typed) return `opened again, it holds "${await holds()}" in place of "${typed}"`;
+      await panel.getByRole('button', { name: pick(lang, 'Clear it', 'مسح ما كُتب') }).click();
+      return (await holds()) === none ? null : `cleared, it holds "${await holds()}"`;
+    },
+  },
+  {
     name: 'my stand-up: what was typed is back when the panel is opened again, says so, and can be cleared and had back',
     story: 'typed/standup',
     width: 1440,
