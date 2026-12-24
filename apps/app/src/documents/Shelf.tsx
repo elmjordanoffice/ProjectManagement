@@ -33,7 +33,7 @@ function useNotes(of: Shelved, brief = false) {
   const at = { locale, today: of.today };
   const w = documentsPageWords(locale);
   /** Its state with no day: it has none yet, or its name says it. */
-  const plain = (f: Held): string | null => (f.toSend ? w.state.toSend : namesItsDay(f.name, f.on) ? w.state[f.state] : null);
+  const plain = (f: Held): string | null => (f.toGo ? w.state[f.toGo] : namesItsDay(f.name, f.on) ? w.state[f.state] : null);
   const lines = (f: Held): readonly string[] => {
     const state = plain(f);
     return state ? [state] : fileOnLines(at, f.state, f.on, brief);
@@ -155,7 +155,7 @@ export function SmallShelf({ of, open, files, manages }: OnShelf & { files: read
   const w = documentsPageWords(locale);
   const plans = files.filter((f) => f.shelf === 'plans').sort((a, b) => planAt(a) - planAt(b) || (b.item.version ?? 0) - (a.item.version ?? 0));
   const ours = files.filter((f) => f.item.type === 'outgoing');
-  const waiting = inOrder(ours.filter((f) => f.state === 'draft' || f.toSend));
+  const waiting = inOrder(ours.filter((f) => f.state === 'draft' || f.toGo));
   const gone = inOrder(ours.filter((f) => !waiting.includes(f)));
   const rest = inOrder(files.filter((f) => f.shelf !== 'plans' && f.item.type !== 'outgoing'));
   const { rows, n, width } = useLine();

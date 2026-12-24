@@ -4,7 +4,7 @@ const plural = (p: Plural): Plural => p;
 
 /** A report as a paper (`reportPaperWords`): what stands round its sheet. The words on the sheet are the report's own. */
 export const reportPaperEn = {
-  steps: { label: 'How far it has come', prepared: 'Prepared', approve: 'Approve', approved: 'Approved', give: { client: 'Give to the client', sponsor: 'Give to the sponsor', team: 'Give to the team' }, sent: 'Sent' },
+  steps: { label: 'How far it has come', prepared: 'Prepared', approve: 'Approve', approved: 'Approved', give: { client: 'Give to the client', sponsor: 'Give to the sponsor', team: 'Give to the team' }, given: 'Given' },
   /** On the sheet, in the report's own language. */
   sheet: {
     for: { party: 'For {name}', sponsor: 'For the sponsor', team: 'For the project team' },
