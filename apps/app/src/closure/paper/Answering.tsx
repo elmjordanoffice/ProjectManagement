@@ -94,12 +94,12 @@ function Ask({ pack, language, form }: AnsweringProps) {
     meta: { saysWhy: true },
     mutationFn: () => client.closurePack.answer.mutate({ projectId: project!.id, id: pack.id, accept: accepts, reason: said || null }),
     onSuccess: async () => {
-      form.letGo();
       await refresh();
       tell(accepts ? words.told.accepted : words.told.returned);
       land('answered');
     },
   });
+  const send = () => void answer.mutateAsync().then(form.letGo, () => undefined);
   const date = slipDay({ locale, today: pack.today }, pack.answerBy);
   const sender = pack.sheet.manager?.name;
   const failed = answer.error ? <NotSaved error={answer.error} why={refused(answer.error)} /> : null;
@@ -126,7 +126,7 @@ function Ask({ pack, language, form }: AnsweringProps) {
           <Note>{w.signs}</Note>
           <Field kind="lines" label={w.exceptions} value={exceptions} onChange={(x) => form.set({ exceptions: x.slice(0, MOST) })} />
           <Acts>
-            <Go waiting={answer.isPending} landing="answer" onPress={() => answer.mutate()}>
+            <Go waiting={answer.isPending} landing="answer" onPress={send}>
               {w.acceptGo}
             </Go>
           </Acts>
@@ -137,7 +137,7 @@ function Ask({ pack, language, form }: AnsweringProps) {
         <View style={{ marginTop: 18, gap: 16 }}>
           <Field kind="lines" focused label={w.reason} help={sender ? interpolate(w.reasonHelp, { name: personName(locale, sender) }) : w.reasonHelpAnyone} value={reason} onChange={(x) => form.set({ reason: x.slice(0, MOST) })} />
           <Acts>
-            <Go waiting={answer.isPending} landing="answer" notYet={said ? null : w.reasonFirst} onPress={() => answer.mutate()}>
+            <Go waiting={answer.isPending} landing="answer" notYet={said ? null : w.reasonFirst} onPress={send}>
               {w.returnGo}
             </Go>
           </Acts>

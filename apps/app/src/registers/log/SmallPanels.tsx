@@ -125,9 +125,8 @@ function Thread({ of, w, onClose }: { w: RiskPageWords; of: { projectId: string;
   const { body } = form.written;
   const add = useMutation({
     meta: { saysWhy: true },
-    mutationFn: () => client.comments.add.mutate({ ...of, replyTo: to?.id ?? null, body: body.trim().slice(0, MOST) }),
+    mutationFn: () => client.comments.add.mutate({ ...of, replyTo: to?.id ?? null, body: body.trim().slice(0, MOST) }).then(form.letGo),
     onSuccess: async () => {
-      form.letGo();
       await refresh();
       tell(w.commented);
     },

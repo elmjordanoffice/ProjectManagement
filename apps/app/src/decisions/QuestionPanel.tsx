@@ -156,12 +156,11 @@ export function QuestionPanel({ today, onClose, onAdded }: { today: string; onCl
     },
     onSuccess: ({ id, sent }) => {
       tell(sent && sponsor ? w.askedOf(sponsor.name) : w.panel.added);
-      form.letGo();
       onClose();
       onAdded(id);
     },
   });
-  const add = () => !missing && project && !save.isPending && save.mutate();
+  const add = () => !missing && project && !save.isPending && void save.mutateAsync().then(form.letGo, () => undefined);
   const labels = [w.panel.first, w.panel.second];
   return (
     <Panel

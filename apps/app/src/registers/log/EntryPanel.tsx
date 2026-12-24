@@ -119,7 +119,6 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
       return { ...row, kind, untied: tied || !task ? null : { id: task, name: page.plan?.tasks.find((t) => t.id === task)?.name ?? '' } };
     },
     onSuccess: (added) => {
-      correction.done();
       if (added?.untied) {
         const { untied: to, ...row } = added;
         if (open.current) {
@@ -141,7 +140,7 @@ function Asking({ asked, page, w, changes, onClose, onAdded }: { asked: EntryAsk
   });
   const press = () => {
     setTried(true);
-    if (draft.title.trim() && !badClosed && project && !save.isPending) save.mutate();
+    if (draft.title.trim() && !badClosed && project && !save.isPending) void save.mutateAsync().then(correction.done, () => undefined);
   };
 
   const nameOf = (id: string | null) => page.parties.flatMap((x) => x.people).find((x) => x.id === id)?.name ?? p.nobody;

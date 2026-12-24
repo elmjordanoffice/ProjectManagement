@@ -77,10 +77,10 @@ export function CommentFoot() {
   const [why, setWhy] = useState<string | null>(null);
   const a = m.task.activity;
   const send = useMutation({
-    mutationFn: (body: string) => client.tasks.addComment.mutate({ taskId: task.id, body, files: files.map((f) => f.id) }),
+    // It lets go of what it sent: what is typed while that is on its way stays.
+    mutationFn: (body: string) => client.tasks.addComment.mutate({ taskId: task.id, body, files: files.map((f) => f.id) }).then(form.letGo),
     meta: { saysWhy: true },
     onSuccess: (_id, body) => {
-      form.letGo();
       toggle('said', true);
       void qc.invalidateQueries(trpc.tasks.activity.pathFilter());
       void qc.invalidateQueries(trpc.plan.pathFilter());

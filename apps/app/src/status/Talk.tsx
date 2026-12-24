@@ -23,12 +23,9 @@ export function Talk({ target }: { target: CommentTarget }) {
   const over = thread.data?.comments.find((x) => x.id === form.written.to);
   const replyTo = over ? { id: over.id, name: over.authorName } : null;
   const add = useMutation({
-    mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }),
+    mutationFn: () => client.comments.add.mutate({ ...subject, replyTo: replyTo?.id ?? null, body: body.trim() }).then(form.letGo),
     meta: { saysWhy: true },
-    onSuccess: () => {
-      form.letGo();
-      return refresh();
-    },
+    onSuccess: refresh,
   });
   if (thread.isError && !thread.data) return <NotLoaded error={thread.error} onRetry={() => void thread.refetch()} />;
   if (!thread.data) return <Loading blocks={[{ kind: 'rows', count: 2 }]} />;

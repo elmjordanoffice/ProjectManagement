@@ -52,12 +52,9 @@ function Write({ projectId }: { projectId: string }) {
   const draft = useDraft('statusNote', null, '');
   const body = draft.written;
   const write = useMutation({
-    mutationFn: () => client.status.writeNote.mutate({ projectId, body: body.trim() }),
+    mutationFn: () => client.status.writeNote.mutate({ projectId, body: body.trim() }).then(draft.letGo),
     meta: { saysWhy: true },
-    onSuccess: () => {
-      draft.letGo();
-      return refresh();
-    },
+    onSuccess: refresh,
   });
   const long = body.trim().length > MAX;
   return (
