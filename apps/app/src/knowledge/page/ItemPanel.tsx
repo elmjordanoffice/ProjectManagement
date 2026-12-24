@@ -50,7 +50,7 @@ function Open({ of, today, tags, onTag, onClose }: Omit<ItemPanelProps, 'id'> & 
   const w = words.item;
   const steps = useItemSteps(item);
   const form = useItemForm(item.kind, of);
-  const stands = useItemStands(form, of, today);
+  const stands = useItemStands(form, of);
   const [step, setStep] = useState<Step>('read');
   const [keeper, setKeeper] = useState<string | null>(null);
   const trpc = useTRPC();

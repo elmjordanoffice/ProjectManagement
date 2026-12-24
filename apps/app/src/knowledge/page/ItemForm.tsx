@@ -7,7 +7,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { KNOWLEDGE_FIELDS, KNOWLEDGE_LIMITS, REVIEWED_KINDS, type KnowledgeInput, type KnowledgeKind, type KnowledgeLink } from '@almodeer/domain';
-import { allOf, documentsPageWords, joinList, knowledgePageWords, shownOfLine, slipDay } from '@almodeer/i18n';
+import { allOf, documentsPageWords, formatDate, joinList, knowledgePageWords, shownOfLine } from '@almodeer/i18n';
 import { dropped } from '../../documents/AddPanel';
 import { Brought } from '../../drafts/Brought';
 import { Named, TagsField, Ticks } from '../../documents/FileFields';
@@ -120,14 +120,14 @@ function useLabels(kind: KnowledgeKind): Record<keyof Written, string> {
 const bare = (label: string) => label.replace(/\s*\([^)]*\)$/, '');
 
 /** What somebody else changed in the item while the person was writing, under the field it is in. */
-export function useItemStands(form: ItemForm, { links }: ItemDetail, today: string): Stands<Written> {
+export function useItemStands(form: ItemForm, { links }: ItemDetail): Stands<Written> {
   const { locale } = useLook();
   const labels = useLabels(form.kind);
   const now = form.correction.stands;
   const said: Record<keyof Written, string> = {
     ...now,
     tags: joinList(locale, [...now.tags]),
-    reviewOn: now.reviewOn && slipDay({ locale, today }, now.reviewOn),
+    reviewOn: now.reviewOn && formatDate(locale, now.reviewOn, 'long'),
     file: now.file?.fileName ?? '',
     links: joinList(locale, links.flatMap((l) => (l.reads && l.label ? [l.label] : []))),
   };
