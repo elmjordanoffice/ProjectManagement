@@ -175,7 +175,7 @@ function Desk({ data, board, offer }: { data: Running; board: BoardPage; offer: 
             <>
               {over}
               {phone ? (
-                <View style={{ marginTop: 14 }}>
+                <View style={{ marginTop: over ? -8 : 0 }}>
                   <Filter small label={w.board.column} kinds={columns.filter((c) => c.count).map((c) => ({ id: c.id, words: w.column(c), count: c.count }))} chosen={shown?.id ?? ''} onChoose={page.pick} />
                 </View>
               ) : null}

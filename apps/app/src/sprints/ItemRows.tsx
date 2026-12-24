@@ -5,7 +5,7 @@ import { ESTIMATE_BUTTONS } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
 import { edge } from '../kit/edge';
 import { useLook } from '../kit/look';
-import { Act, Acts, Menu, Tool } from '../kit/parts';
+import { Act, Acts, Menu, Tool, useGrows } from '../kit/parts';
 import type { MenuWay } from '../kit/parts/contract';
 import { usePlace } from '../kit/parts/landing';
 import { Target, type TargetNode } from '../kit/Target';
@@ -185,13 +185,14 @@ export function Chooses({ on, label, onPress }: { on: boolean; label: string; on
 /** Many of a group: the first of them, and the rest once they are asked for. */
 export function Some<T>({ of, w, children }: { of: readonly T[]; w: SprintPageWords; children: (item: T, index: number) => ReactNode }) {
   const [all, setAll] = useState(false);
+  const grows = useGrows();
   const left = of.length - LONG;
   return (
     <>
       <View role="list">{(all ? of : of.slice(0, LONG)).map(children)}</View>
       {left > 0 ? (
         <Acts>
-          <Act onPress={() => setAll(!all)}>{all ? w.board.fewer : w.count(w.board.more, left)}</Act>
+          <Act onPress={() => (all ? setAll(false) : grows(() => setAll(true)))}>{all ? w.board.fewer : w.count(w.board.more, left)}</Act>
         </Acts>
       ) : null}
     </>

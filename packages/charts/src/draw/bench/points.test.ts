@@ -45,6 +45,14 @@ describe('the whole sprint in a strip', () => {
     expect([...starts].sort((a, b) => a - b)).toEqual(starts);
   });
 
+  it('has what isn’t done with the largest before the others', () => {
+    const open = layStrip([1, 5, 3].map((points) => ({ points, done: false })), 400);
+    const starts = open.shapes.map((s) => Number(/^M(-?[\d.]+)/.exec(s.d)![1]));
+    const apart = starts.slice(1).map((at, i) => Math.round(at - starts[i]!));
+    const wide = Math.max(...apart);
+    expect(apart.map((gap, i) => (gap === wide ? i + 1 : 0)).filter(Boolean)).toEqual([5, 8]);
+  });
+
   it('is one bar filled as far as it is done once its bricks are too many', () => {
     const strip = layStrip(Array.from({ length: 30 }, (_, i) => ({ points: 5, done: i < 15 })), 400);
     expect(strip.shapes).toHaveLength(2);

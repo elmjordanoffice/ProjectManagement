@@ -20,7 +20,6 @@ export const sprintPageAr: typeof sprintPageEn = {
   close: 'إغلاق {sprint}',
   cancel: 'إلغاء',
   tally: { points: 'أُنجزت {done} من {total}', items: 'أُنجز {done} من {total}' },
-  stripSaid: 'كل مربّع نقطة، ويمتلئ حين تُنجز',
   records: {
     review: 'تسجيل المراجعة',
     retrospective: 'تسجيل وقفة التحسين',
@@ -48,7 +47,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     label: 'اللوحة',
     column: 'العمود',
     move: 'نقل {name}',
-    moveTo: 'نقل إلى',
     held: { under: '{count} من {limit} كحد أقصى', at: '{count} من {limit}، حدّه الأقصى', over: '{count}، فوق حدّه وهو {limit}' },
     empty: { not_started: 'لا شيء بانتظار البدء', in_progress: 'لا شيء هنا', done: 'لم يُنجز شيء بعد' },
     means: 'تعريف الإنجاز',
@@ -56,7 +54,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     from: 'من {sprint}',
     added: 'أُضيف في {date}',
     moved: 'نُقل إلى {column}: {name}',
-    moveBack: 'أُعيد إلى {column}: {name}',
     stuck: 'متعثّر',
     returned: 'أُعيد: {reason}',
     accepted: 'مقبول',
@@ -111,7 +108,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     planned: 'المخطط {n}',
     average: 'المتوسط {n}',
     outline: 'الإطار هو المخطط.',
-    none: 'ينزل الخط هنا حين يُنجز شيء.',
     noItems: 'لا شيء في هذه الدورة بعد.',
     noPast: 'يظهر هنا ما تنجزه كل دورة بعد إغلاق أولها.',
     open: 'ما زال مفتوحًا',
@@ -124,7 +120,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     in: plural({ one: 'وصلت الإجابة', two: 'وصلت الإجابتان', few: 'وصلت الإجابات كلها، وعددها {count}', many: 'وصلت الإجابات كلها، وعددها {count}', other: 'وصلت الإجابات كلها، وعددها {count}' }),
     some: 'وصلت {answered} من {asked}',
     none: plural({ one: 'لم تصل الإجابة بعد', two: 'لم تصل أي من الإجابتين بعد', few: 'لم تصل أي إجابة بعد من {count} إجابات', many: 'لم تصل أي إجابة بعد من {count} إجابة', other: 'لم تصل أي إجابة بعد من {count} إجابة' }),
-    toCome: plural({ one: 'بقيت إجابة واحدة', two: 'بقيت إجابتان', few: 'بقيت {count} إجابات', many: 'بقيت {count} إجابة', other: 'بقيت {count} إجابة' }),
     stuck: plural({ one: 'بند واحد متعثّر', two: 'بندان متعثّران', few: '{count} بنود متعثّرة', many: '{count} بندًا متعثّرًا', other: '{count} بند متعثّر' }),
     notRunning: 'تُفتح الوقفة اليومية في أيام العمل من دورة جارية.',
     notRunningFlow: 'تُفتح الوقفة اليومية في أيام العمل.',
@@ -142,7 +137,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     miss: 'سيفوت موعده',
     missed: 'سيفوت موعده. يُحدَّد له موعد جديد في المهمة.',
     save: 'حفظ',
-    saved: 'حُفظ: {name}، {level}',
     savedToday: 'حُفظت إجابتك لهذا اليوم',
     thanks: 'حُفظت إجابتك، وشكرًا لقول ذلك مبكرًا. يصل ذلك إلى {lead}، قائد الفريق.',
     told: 'كما ذكر {name}، اليوم',
@@ -161,7 +155,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     recorded: 'سُجّلت إجابة: {name}',
     theirs: 'مدى الثقة يجيب عنه صاحب البند نفسه في صفحة اليوم.',
     stuckOn: 'المتعثّر',
-    stuckNone: 'لا شيء',
   },
 
   closing: {
@@ -194,7 +187,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     next: 'يمكن بدء {sprint} في {date}.',
     nextNow: 'يمكن بدء {sprint} الآن.',
     noNext: 'تُخطَّط الأولى من قائمة العمل.',
-    past: 'الدورات الأخيرة',
   },
   pastList: {
     title: 'الدورات السابقة',
@@ -230,7 +222,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     kinds: { not_started: 'لم يبدأ', in_progress: 'قيد التنفيذ', done: 'منجزًا' },
     after: 'موضعه بعد',
     added: 'أُضيف: {column}',
-    remove: 'إزالة',
     removeIt: 'إزالة {column}',
     removeEmpty: 'ليس فيه شيء، فلا يُنقل شيء.',
     removeHolds: plural({ one: 'ينتقل بنده الوحيد إلى العمود الذي تختاره.', two: 'ينتقل بنداه إلى العمود الذي تختاره.', few: 'تنتقل بنوده، وعددها {count}، إلى العمود الذي تختاره.', many: 'تنتقل بنوده، وعددها {count}، إلى العمود الذي تختاره.', other: 'تنتقل بنوده، وعددها {count}، إلى العمود الذي تختاره.' }),
@@ -254,9 +245,7 @@ export const sprintPageAr: typeof sprintPageEn = {
     noSprint: 'ليس في دورة',
     release: 'الإصدار',
     noRelease: 'بلا إصدار',
-    column: 'على اللوحة',
     who: 'المسؤول عنه',
-    whoNote: 'يُحدَّد في المهمة',
     openTask: 'فتح المهمة',
     name: 'الاسم',
     criteria: 'ما الذي ينبغي أن يفعله',
@@ -280,7 +269,6 @@ export const sprintPageAr: typeof sprintPageEn = {
     save: 'حفظ',
     saved: 'حُفظ',
     change: 'تغيير',
-    gone: 'لم يعد هذا البند في المشروع.',
   },
 
   add: {
@@ -292,6 +280,4 @@ export const sprintPageAr: typeof sprintPageEn = {
     add: 'إضافته',
     added: 'أُضيف إلى قائمة العمل: {name}',
   },
-
-  errors: { full: 'غيّر شخص آخر هذا في الأثناء، وهو معروض الآن كما هو.' },
 };

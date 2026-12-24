@@ -20,7 +20,6 @@ export const sprintPageEn = {
   cancel: 'Cancel',
   /** `total` is a counted phrase, "21 points". */
   tally: { points: '{done} of {total} done', items: '{done} of {total} done' },
-  stripSaid: 'Each brick is a point, solid once it is done',
   records: {
     review: 'Record the review',
     retrospective: 'Record the retrospective',
@@ -48,7 +47,6 @@ export const sprintPageEn = {
     label: 'The board',
     column: 'Column',
     move: 'Move {name}',
-    moveTo: 'Move to',
     held: { under: '{count} of {limit} allowed', at: '{count} of {limit}, its limit', over: '{count}, over its limit of {limit}' },
     empty: { not_started: 'Nothing left to start', in_progress: 'Nothing here', done: 'Nothing done yet' },
     means: 'What done means',
@@ -56,7 +54,6 @@ export const sprintPageEn = {
     from: 'from {sprint}',
     added: 'added {date}',
     moved: 'Moved to {column}: {name}',
-    moveBack: 'Moved back to {column}: {name}',
     stuck: 'Stuck',
     returned: 'Returned: {reason}',
     accepted: 'Accepted',
@@ -106,7 +103,6 @@ export const sprintPageEn = {
     planned: '{n} planned',
     average: '{n} on average',
     outline: 'The outline is what was planned.',
-    none: 'Its bricks come down here once something is done.',
     noItems: 'Nothing is in this sprint yet.',
     noPast: 'What each sprint finishes stands here once one has closed.',
     open: 'Still open',
@@ -119,7 +115,6 @@ export const sprintPageEn = {
     in: plural({ one: 'The answer is in', other: 'All {count} answers are in' }),
     some: '{answered} of {asked} are in',
     none: plural({ one: 'No answer is in yet, 1 is to come', other: 'No answer is in yet, {count} are to come' }),
-    toCome: plural({ one: '1 still to come', other: '{count} still to come' }),
     stuck: plural({ one: '1 item is stuck', other: '{count} items are stuck' }),
     notRunning: 'The stand-up opens on a working day of a running sprint.',
     notRunningFlow: 'The stand-up opens on working days.',
@@ -137,7 +132,6 @@ export const sprintPageEn = {
     miss: 'It will miss its day',
     missed: 'It will miss its day. Give it a new one in the task.',
     save: 'Save',
-    saved: 'Saved: {name}, {level}',
     savedToday: 'Your answer for today is saved',
     thanks: 'Saved, and thank you for saying so early. It reaches {lead}, the team lead.',
     told: 'As {name} told you, today',
@@ -156,7 +150,6 @@ export const sprintPageEn = {
     recorded: 'Recorded: {name}',
     theirs: 'How sure they are is theirs to say, on their own Today.',
     stuckOn: 'What is stuck',
-    stuckNone: 'Nothing',
   },
 
   closing: {
@@ -189,7 +182,6 @@ export const sprintPageEn = {
     next: '{sprint} can start on {date}.',
     nextNow: '{sprint} can start now.',
     noNext: 'Plan the first one from the backlog.',
-    past: 'The last sprints',
   },
   pastList: {
     title: 'Past sprints',
@@ -225,7 +217,6 @@ export const sprintPageEn = {
     kinds: { not_started: 'Not started', in_progress: 'In progress', done: 'Done' },
     after: 'It stands after',
     added: 'Added: {column}',
-    remove: 'Remove',
     removeIt: 'Remove {column}',
     removeEmpty: 'It holds nothing, so nothing moves.',
     removeHolds: plural({ one: 'Its one item goes to the column you choose.', other: 'Its {count} items go to the column you choose.' }),
@@ -249,9 +240,7 @@ export const sprintPageEn = {
     noSprint: 'Not in a sprint',
     release: 'Release',
     noRelease: 'No release',
-    column: 'On the board',
     who: 'Who does it',
-    whoNote: 'Given in the task',
     openTask: 'Open the task',
     name: 'Name',
     criteria: 'What it has to do',
@@ -275,7 +264,6 @@ export const sprintPageEn = {
     save: 'Save',
     saved: 'Saved',
     change: 'Change',
-    gone: 'This item is no longer on the project.',
   },
 
   add: {
@@ -287,6 +275,4 @@ export const sprintPageEn = {
     add: 'Add it',
     added: 'Added to the backlog: {name}',
   },
-
-  errors: { full: 'Someone changed this meanwhile. It shows as it is now.' },
 };
