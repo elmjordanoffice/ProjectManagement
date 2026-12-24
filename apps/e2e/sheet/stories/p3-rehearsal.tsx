@@ -52,12 +52,15 @@ export default {
   clear: page(signsOnly({ deputy: false, waysState: 'off', signs: [] })),
   noLonger: page(roomWith({ ways: answered(4), noLonger: rehearsal.signs.slice(0, 3) })),
   long: page(roomWith({ ways: rehearsal.ways.map((way, i) => (i ? way : { ...way, title: long, changes: way.changes.map((c) => ({ ...c, text: long })) })) })),
-  first: page({ 'rehearsal.get': { ...first, reads: { contract: true, schedule: false } }, ...nothing }),
-  noPlan: page({ 'rehearsal.get': { ...first, reads: { contract: false, schedule: false } }, ...nothing }),
+  first: page({ 'rehearsal.get': { ...first, reads: { contract: 'ready', schedule: false } }, ...nothing }),
+  /** The contract is here, and nobody has read it, or confirmed what it says. */
+  unread: page({ 'rehearsal.get': { ...first, reads: { contract: 'unread', schedule: true } }, ...nothing }),
+  unconfirmed: page({ 'rehearsal.get': { ...first, reads: { contract: 'unconfirmed', schedule: true } }, ...nothing }),
+  noPlan: page({ 'rehearsal.get': { ...first, reads: { contract: 'none', schedule: false } }, ...nothing }),
   earlier: page(roomWith({ ways: answered(3, false), readOnly: true, heldOn: '2027-03-03', id: '01a2a2dc-0000-7000-8000-000000000001' }), () => <RehearsalPage rehearsalId="01a2a2dc-0000-7000-8000-000000000001" />),
   /** The project is archived: a rehearsal that was never finished, and none at all. */
   finished: page(finished),
-  finishedFirst: page({ ...finished, 'rehearsal.get': { ...first, reads: { contract: true, schedule: true } } }),
+  finishedFirst: page({ ...finished, 'rehearsal.get': { ...first, reads: { contract: 'ready', schedule: true } } }),
   loading: page({ 'rehearsal.get': undefined }),
   failed: page({ 'rehearsal.get': new Refused('INTERNAL_SERVER_ERROR') }),
   /** The room is the managers' alone. */

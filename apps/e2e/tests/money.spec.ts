@@ -158,7 +158,8 @@ test('R5: the budget, a finance import left out where it matches no line, and it
 
   // Omar opens a link to it: he is told it isn't shared with him, and no figure of it stands there.
   await switchTo(page, 'omar', '/plan/budget');
-  await expect(heading(page, /^The budget isn’t\s*shared with you$/)).toBeVisible();
+  await expect(heading(page, 'This isn’t here, or it isn’t shared with you.')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Budget', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText(/SAR/)).toHaveCount(0);
 
   // Omar, the sponsor, is offered no Budget; Omar, Yousef and Salma are refused the lines and costs.
@@ -227,7 +228,7 @@ test('R6: a client request read as a change, decided, approved, sent and signed;
   // Deputy's hand-written reading: a change, relying on clauses 2.3 and 2.4, labelled as a test answer.
   await expect(page.getByText('Deputy reads this as a change')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'The clauses behind it', exact: true }).click();
-  await expect(page.getByText('Hand-written test answer').first()).toBeVisible();
+  await expect(page.getByText(drawn('Hand-written test answer')).first()).toBeVisible();
   await expect(page.getByText(drawn('train up to forty (40) Client staff as trainers before Go-live')).first()).toBeVisible();
   await expect(page.getByText('is outside the scope of this Agreement and may be added only through clause 10', { exact: false }).first()).toBeVisible();
   // The co-manager records and reads what the answer can be; only the project manager answers.
@@ -386,7 +387,7 @@ test('R7: looking back on the seeded decision, the hosting decision with Deputy�
   await expect(main.getByText(/^From Deputy\./)).toHaveCount(3);
   await expect(main.getByText('Has the Client already approved Bayan Hosting in writing?')).toBeVisible();
   await expect(main.getByText(/Deputy never recommends an option/)).toBeVisible();
-  await expect(page.getByText('Hand-written test answer').first()).toBeVisible();
+  await expect(page.getByText(drawn('Hand-written test answer')).first()).toBeVisible();
 
   // Open, it has its own part on Today with the day it is needed by, and stands in Run → Decisions, each opening its page.
   await page.goto('/today');

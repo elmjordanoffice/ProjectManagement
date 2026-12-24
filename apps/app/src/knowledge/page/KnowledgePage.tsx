@@ -105,7 +105,6 @@ function Kept({ lessons: org, library, offers, at }: { lessons: OrgLessons; libr
     <Brief
       name={m.knowledge.title}
       starts={looking ? 'quiet' : 'paper'}
-      ends="quiet"
       end={ways.length ? <Menu label={w.more.label} button={({ opens, onPress }) => <Tool icon={DotsThreeIcon} label={w.more.label} opens={opens} onPress={onPress} />} groups={[ways]} /> : undefined}
       top={
         looking ? null : (
