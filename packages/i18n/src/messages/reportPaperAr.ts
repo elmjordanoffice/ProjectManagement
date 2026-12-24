@@ -143,6 +143,7 @@ export const reportPaperAr: typeof reportPaperEn = {
     until: 'يفتح حتى {date}',
     ended: 'توقف عن الفتح في {date}',
     stopped: 'أُوقف في {date}',
+    older: 'لم يعد يفتح منذ اعتُمد التقرير من جديد',
     by: 'أنشأه {name} في {date}',
     opened: { zero: 'لم يُفتح بعد', one: 'فُتح مرة واحدة في {date}', two: 'فُتح مرتين، آخرهما في {date}', few: 'فُتح {count} مرات، آخرها في {date}', many: 'فُتح {count} مرة، آخرها في {date}', other: 'فُتح {count} مرة، آخرها في {date}' },
     notOpened: 'لم يُفتح بعد',

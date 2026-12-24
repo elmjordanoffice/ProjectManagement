@@ -8,12 +8,6 @@ import { Words, type TextNode } from '../kit';
 import { usePlace } from '../kit/parts/landing';
 import { initialsOf } from '../ui';
 
-/** A link that was just made. The server keeps no copy of it, so it lives only as long as the page. */
-export interface Made {
-  url: string;
-  until: string;
-}
-
 export function Block({ title, first = false, size = 'name', place, children }: { title: string; first?: boolean; size?: 'name' | 'body'; place?: string; children?: ReactNode }) {
   const node = usePlace<TextNode>(place);
   return (

@@ -151,6 +151,7 @@ export const reportPaperEn = {
     until: 'Opens until {date}',
     ended: 'Stopped opening on {date}',
     stopped: 'Stopped on {date}',
+    older: 'No longer opens, since the report was approved again',
     by: 'Made on {date} by {name}',
     opened: plural({ one: 'Opened once, on {date}', other: 'Opened {count} times, the last on {date}' }),
     notOpened: 'Not opened yet',

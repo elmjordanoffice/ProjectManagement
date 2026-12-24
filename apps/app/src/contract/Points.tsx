@@ -200,7 +200,8 @@ export function AnswerWays({ point, of, readOnly, small = false, beside }: {
     <>
       {ways}
       {failed ? <NotSaved error={failed} why={errorCode(failed) === 'changedElsewhere' ? contractPageWords(locale).answeredElsewhere : undefined} /> : null}
-      {writing ? <WriteAnswer asked={asked} saving={saving} failed={failed} onClose={() => setWriting(false)} onRecord={(words, fromClient) => record({ words, fromClient })} /> : null}
+      {/* Recorded, it is done with: the point says the answer in its place. */}
+      {writing && !settled ? <WriteAnswer asked={asked} saving={saving} failed={failed} onClose={() => setWriting(false)} onRecord={(words, fromClient) => record({ words, fromClient })} /> : null}
     </>
   );
 }

@@ -531,6 +531,23 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'contract: an answer in one’s own words is recorded once: its panel shuts, and the point says the answer',
+    story: 'p4-contract/ownWords',
+    width: 1440,
+    run: async (page, lang) => {
+      await page.getByRole('button', { name: lang === 'ar' ? /^كتابة الإجابة/ : /^Write the answer/ }).first().click();
+      const panel = page.getByRole('dialog');
+      const said = pick(lang, 'The mirror is ours to build.', 'بناء المرآة علينا.');
+      await panel.getByRole('textbox').fill(said);
+      await panel.getByRole('button', { name: pick(lang, 'We know it', 'نعرفها نحن') }).click();
+      await panel.getByRole('button', { name: pick(lang, 'Record this answer', 'تسجيل هذه الإجابة') }).click();
+      await panel.waitFor({ state: 'detached', timeout: 2000 });
+      if (!(await page.getByText(said).first().isVisible())) return 'the point doesn’t say what was answered';
+      const on = await focused(page);
+      return on.tag === 'BODY' ? 'the keyboard is nowhere' : null;
+    },
+  },
+  {
     name: 'plan: a press on what stands under a line that was emptied lands there, and the line goes after it',
     story: 'p4-plan/ready',
     width: 1440,
