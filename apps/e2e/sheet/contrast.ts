@@ -12,9 +12,12 @@ import { parseArgs } from 'node:util';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { buildSheet } from './build.ts';
 import type { View } from './options.ts';
-import { openStory, steady } from './picture.ts';
+import { atRest, openStory, steady } from './picture.ts';
 
-/** Each view, and how far its page is scrolled, so that words and marks stand under a phone's bars. */
+/**
+ * Each view, and how far its page is scrolled, so that a page's words and marks stand under a phone's bars. Those are read twice:
+ * as they are after a scroll down, when they have made room for the page, and once they are back over it after a scroll up.
+ */
 const VIEWS: readonly { story: string; width: number; scrolled?: number }[] = [
   { story: 'look-today/page', width: 1440 },
   { story: 'look-today/page', width: 820, scrolled: 300 },
@@ -89,21 +92,23 @@ function find(page: Page): Promise<Seen[]> {
       const here = over(at.x + at.width / 2, at.y + at.height / 2);
       if (at.width >= 2 && at.height >= 2 && !halved(el.parentElement, at) && here.includes(el) && paneOf(here[0]) === paneOf(el)) add(words, [colour], [[at.x, at.y + 1, at.width, at.height - 2]], 4.5);
     };
+    // What has made room for the page is not there to be read: a bar that faded, a tab folded into another.
+    const shown = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     for (const pane of panes) {
       const texts = document.createTreeWalker(pane, NodeFilter.SHOW_TEXT);
       for (let node = texts.nextNode(); node; node = texts.nextNode()) {
         const el = node.parentElement!;
         // A button that waits for something is let off, as the guidelines let it off.
-        if (!node.textContent?.trim() || paneOf(el) !== pane || el.closest('[aria-disabled=true]')) continue;
+        if (!node.textContent?.trim() || paneOf(el) !== pane || !shown(el) || el.closest('[aria-disabled=true]')) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         word(el, range.getBoundingClientRect(), node.textContent.trim(), getComputedStyle(el).color);
       }
-      for (const field of pane.querySelectorAll<HTMLInputElement>('input, textarea')) if (field.placeholder && !field.value) word(field, field.getBoundingClientRect(), field.placeholder, getComputedStyle(field, '::placeholder').color);
+      for (const field of pane.querySelectorAll<HTMLInputElement>('input, textarea')) if (field.placeholder && !field.value && shown(field)) word(field, field.getBoundingClientRect(), field.placeholder, getComputedStyle(field, '::placeholder').color);
       for (const mark of pane.querySelectorAll<SVGGraphicsElement>('svg :is(path, rect, circle, ellipse, line)')) {
         const { fill, stroke, strokeWidth } = getComputedStyle(mark);
         // A line as thin as a hair parts things and says nothing.
-        if (paneOf(mark) !== pane || mark.closest('[aria-disabled=true], defs, mask') || (fill === 'none' && parseFloat(strokeWidth) < 1.25)) continue;
+        if (paneOf(mark) !== pane || !shown(mark) || mark.closest('[aria-disabled=true], defs, mask') || (fill === 'none' && parseFloat(strokeWidth) < 1.25)) continue;
         // The brand's orange has 3 to 1 on white and no more. Beside its words it says nothing alone; alone it is held to nearly that.
         const orange = brand.some((one) => one === fill || one === stroke);
         if (orange && (mark.closest('[aria-current]') || pane.innerText.trim())) continue;
@@ -186,14 +191,22 @@ interface Read {
   least: { words: string; contrast: number; needs: number }[];
 }
 
-async function read(browser: Browser, reader: Page, sheet: string, view: (typeof VIEWS)[number], lang: View['lang'], look: View['look']): Promise<Read[]> {
+/** How far up a page is scrolled before a phone's bars are whole again. */
+const UP_AGAIN = 100;
+
+async function read(browser: Browser, reader: Page, sheet: string, view: (typeof VIEWS)[number], lang: View['lang'], look: View['look'], back: boolean): Promise<Read[]> {
   const page = await openStory(browser, sheet, { ...view, lang, look, text: 100, still: true, sharp: false, height: view.width === 390 ? 844 : view.width === 820 ? 1180 : 900 });
-  await page.evaluate((to) => {
-    const page = [...document.querySelectorAll<HTMLElement>('main *')].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowY) && one.scrollHeight > one.clientHeight);
-    if (page) page.scrollTop = to;
-  }, view.scrolled ?? 0);
-  // What grows shows itself in 150 milliseconds.
+  for (const to of back ? [view.scrolled! + UP_AGAIN, view.scrolled!] : [view.scrolled ?? 0]) {
+    await page.evaluate(async (to) => {
+      const page = [...document.querySelectorAll<HTMLElement>('main *')].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowY) && one.scrollHeight > one.clientHeight);
+      if (page) page.scrollTop = to;
+      // The page tells of a scroll with its next picture.
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    }, to);
+  }
+  // What grows shows itself in 150 milliseconds, and a bar is there or gone, not on its way.
   await page.waitForTimeout(250);
+  await atRest(page);
   const seen = await find(page);
   const all: Read[] = [];
   for (const behind of BEHIND) {
@@ -201,7 +214,7 @@ async function read(browser: Browser, reader: Page, sheet: string, view: (typeof
     const under = await grounds(page, reader, seen);
     const held = seen.map(({ words, colours, needs }, i) => ({ words, needs, contrast: Math.max(...colours.map((colour) => Math.min(...under[i]!.map((ground) => contrast(colour, ground))))) }));
     held.sort((a, b) => a.contrast / a.needs - b.contrast / b.needs);
-    all.push({ view: `${view.story} ${view.width} ${lang} ${look} over ${behind}`, count: seen.length, least: held });
+    all.push({ view: `${view.story} ${view.width} ${lang} ${look}${back ? ', scrolled up again' : ''} over ${behind}`, count: seen.length, least: held });
   }
   await page.close();
   return all;
@@ -211,13 +224,13 @@ async function main() {
   const { values } = parseArgs({ options: { all: { type: 'boolean', default: false } } });
   const sheet = await buildSheet();
   const browser = await chromium.launch(steady);
-  const jobs = (['light', 'dark'] as const).flatMap((look) => (['en', 'ar'] as const).flatMap((lang) => VIEWS.map((view) => ({ view, lang, look }))));
+  const jobs = (['light', 'dark'] as const).flatMap((look) => (['en', 'ar'] as const).flatMap((lang) => VIEWS.flatMap((view) => (view.scrolled && view.width === 390 ? [false, true] : [false]).map((back) => ({ view, lang, look, back })))));
   const reads: Read[] = [];
   try {
     await Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
         const reader = await browser.newPage();
-        for (let job = jobs.shift(); job; job = jobs.shift()) reads.push(...(await read(browser, reader, sheet, job.view, job.lang, job.look)));
+        for (let job = jobs.shift(); job; job = jobs.shift()) reads.push(...(await read(browser, reader, sheet, job.view, job.lang, job.look, job.back)));
       }),
     );
   } finally {
