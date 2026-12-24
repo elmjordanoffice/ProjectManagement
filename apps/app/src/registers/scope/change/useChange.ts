@@ -70,7 +70,7 @@ export function useChange(id: string, enabled: boolean): { seen: ChangeSeen | nu
         await Promise.all([refreshSprints(), backlog.refetch()]);
       },
       compose: () => after(changes.composeDocument.mutate({ id: request.id, language: locale })),
-      write: (input) => after(changes.editDocument.mutate({ ...paper(), ...input })),
+      write: (version, input) => after(changes.editDocument.mutate({ id: document!.id, version, ...input })),
       approve: () => after(changes.approve.mutate(paper())),
       reopen: () => after(changes.reopen.mutate(paper())),
       cancel: () => after(changes.cancel.mutate(paper())),
