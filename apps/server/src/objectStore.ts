@@ -9,7 +9,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { uuidv7 } from '@almodeer/domain';
-import { isFileKey, keyParts, Sealer, sha256, StorageError, type ServerFileStore } from './files';
+import { FileGone, isFileKey, keyParts, Sealer, sha256, StorageError, type ServerFileStore } from './files';
 import { S3Error, type Listed, type S3 } from './s3';
 
 /** The time in a UUID version 7, in milliseconds. */
@@ -75,7 +75,7 @@ export class ObjectStore implements ServerFileStore {
       const data = await this.s3.get(newest.name);
       if (data) return this.sealer.open(key, data);
     }
-    throw new Error('No file is stored under this key');
+    throw new FileGone();
   }
 
   async has(key: string): Promise<boolean> {
