@@ -54,10 +54,19 @@ describe('whose turn it is', () => {
 });
 
 describe('what comes before the first plan', () => {
-  const from = { contract: true, deputy: true, toCheck: 0, dates: null };
-  it('is the contract, then what was read in it', () => {
-    expect(firstFact({ ...from, contract: false, deputy: false })).toBe('contract');
-    expect(firstFact(from)).toBe('check');
+  const from = { stage: 'unread', deputy: true, toCheck: 0, leftOut: 0, dates: null } as const;
+  it('is the contract, then its reading, then a look at what was read', () => {
+    expect(firstFact({ ...from, stage: 'none', deputy: false })).toBe('contract');
+    expect(firstFact(from)).toBe('read');
+    expect(firstFact({ ...from, stage: 'reading' })).toBe('reading');
+    expect(firstFact({ ...from, stage: 'facts', toCheck: 5 })).toBe('check');
+    expect(firstFact({ ...from, stage: 'partly', toCheck: 5 })).toBe('check');
+  });
+  it('is a look only where there is something to look at: what was left out can be taken back, and nothing found is read again', () => {
+    expect(firstFact({ ...from, stage: 'read', leftOut: 3 })).toBe('check');
+    expect(firstFact({ ...from, stage: 'read' })).toBe('empty');
+    expect(firstFact({ ...from, stage: 'failed' })).toBe('failed');
+    expect(firstFact({ ...from, stage: 'failed', leftOut: 3 })).toBe('check');
   });
   it('is the contract’s own dates without Deputy, unless something it read earlier still waits', () => {
     expect(firstFact({ ...from, deputy: false, dates: 4 })).toBe('dates');

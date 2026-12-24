@@ -64,7 +64,6 @@ export function ChangeView({ seen, acts, opens = null, attach }: ChangeViewProps
     <ClauseSources>
       <Brief
         name={name}
-        ends={document ? 'paper' : 'quiet'}
         top={
           <>
             <Subject key={request.version} words={request.request} />

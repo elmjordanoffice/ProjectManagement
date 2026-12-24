@@ -72,7 +72,7 @@ export const reportsPageEn = {
     confirm: 'Keep these days',
     confirmSaid: 'Keep the days of: {what}',
     kept: 'Its reports are prepared again.',
-    none: 'The communication plan names no report.',
+    none: 'No report is in the communication plan yet.',
     plan: 'Open the communication plan',
   },
   /** The days of reports: what went, what is missing, what comes. */

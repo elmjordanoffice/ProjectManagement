@@ -149,12 +149,16 @@ export interface CardStackProps {
   none: string;
 }
 
+/** `Sides`: what a tile says, and its `TileActs` or `AnswerPills`, which stand beside it in a tile that has a row to itself. */
+export interface SidesProps {
+  acts: ReactNode;
+  children: ReactNode;
+}
+
 /** `AnswerPills`: a question's answers, two to a row. A press answers. */
 export interface AnswerPillsProps {
   answers: readonly { id: string; words: string }[];
   onAnswer: (id: string) => void;
-  /** All on one line where the tile has room: four short words. */
-  inLine?: boolean;
   landing?: string;
 }
 

@@ -14,7 +14,7 @@ import { lastWord } from '../mine/mine';
 import { Panels } from '../Panels';
 import { FootWays, NoDay, useOutWays, useSinceWay, useStandupWay } from '../Parts';
 import { spoken } from '../says';
-import { Around } from './Around';
+import { Around, PapersTile, PeopleTile, useAround } from './Around';
 import { DeliveryTile, ReplyTile, useDeliveries } from './Deliveries';
 import { FirstTile, LateRow, NextTile, OursTile, PastTile, SaidTile, useAsker } from './Lead';
 import { OwedTile } from './Owed';
@@ -94,6 +94,9 @@ function TheDay() {
   const { own, stacked } = firstGroup(visit.shown.filter((matter) => isAside(matter) && matter !== leading), Number(dark) + Number(deliveries !== null || asking || told) + Number(next !== null));
   const rights = between.terms.length > 0;
   const needs = next !== null && next.needs > 0;
+  // What they last said is a line, too little to stand beside the dark tile: who to ask stands there, and the line under both.
+  const around = useAround(reads);
+  const nearby = told && layout === 'desktop' ? (around.people ? 'people' : around.papers ? 'papers' : null) : null;
   // What stands beside the first tile, when nothing else does: the days the contract gives them.
   const beside = dark && !deliveries && !asking && !told;
   const first = dark || asking || next !== null || own.length > 0 || stacked.length > 0;
@@ -116,7 +119,8 @@ function TheDay() {
       {!deliveries && lead.kind === 'past' ? <PastTile late={lead.late} asks={asks} /> : null}
       {leading && isAside(leading) ? <AsideTile matter={leading} lead /> : null}
       {ours ? <OursTile next={ours} leads={!asking} /> : null}
-      {told ? <SaidTile next={give} size="beside" /> : null}
+      {nearby === 'people' ? <PeopleTile reads={reads} size="beside" /> : nearby ? <PapersTile reads={reads} size="beside" /> : null}
+      {told ? <SaidTile next={give} size="full" /> : null}
       {asking ? <AskTile of={asks.map(ownPiece)} by={by} size={dark ? 'beside' : 'full'} named={lead.kind !== 'past'} /> : null}
       {next ? <NextTile next={next} size={rights || needs ? 'half' : 'full'} /> : null}
       {next && needs ? <FirstTile next={next} size="half" /> : null}
@@ -130,7 +134,7 @@ function TheDay() {
         </>
       ) : null}
       {first ? null : contract}
-      <Around reads={reads} />
+      <Around reads={reads} placed={nearby} />
       <FootWays ways={foot} />
     </TilePage>
   );

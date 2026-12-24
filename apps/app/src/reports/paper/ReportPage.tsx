@@ -46,7 +46,7 @@ export function ReportPage({ id }: { id: string }) {
   const [chosen, setChosen] = useState<Locale | null>(null);
   const today = useLocalSearchParams<{ view?: string }>().view === TODAY;
   const name = page ? reportNamed(locale, { title: page.title, kind: page.kind, occursOn: page.view === 'manager' ? page.occursOn : null, period: { to: page.view === 'manager' ? page.period.to : page.sentOn } }).name : m.reports.page.title;
-  useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: true });
+  useInFrame({ name, back, wide: !read.error, quiet: !read.error, alone: !read.error });
   if (!page) {
     if (read.isPending)
       return (

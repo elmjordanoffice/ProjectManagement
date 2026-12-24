@@ -66,7 +66,6 @@ export function ChangesView({ seen, acts, views, tableHref, opens = null, record
     <>
       <ScopeFrame
         views={views}
-        ends="quiet"
         says={changesHeadline({ locale, today }, { total: log.length, waiting })}
         top={
           <>

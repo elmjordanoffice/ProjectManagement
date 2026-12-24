@@ -15,6 +15,7 @@ export const archivePageAr: typeof archivePageEn = {
   stages: 'فتح المراحل',
   others: 'مفتوح أيضًا',
   inPlace: 'مكتمل',
+  nothing: 'لا شيء للفحص',
   left: 'بقي مفتوحًا',
   ways: {
     contract: 'إضافة العقد',

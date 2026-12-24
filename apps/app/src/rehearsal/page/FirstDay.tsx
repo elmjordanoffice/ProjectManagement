@@ -12,8 +12,8 @@ export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page
   const { contract, schedule } = page.room.reads;
   const entries = useEntries('raid');
   const n = entries.data?.entries.length;
-  const none = !contract && !schedule;
-  const lacks = none ? w.needs.both : !contract ? w.needs.contract : !schedule ? w.needs.schedule : null;
+  const none = contract === 'none' && !schedule;
+  const lacks = none ? w.needs.both : contract === 'none' ? w.needs.contract : !schedule ? w.needs.schedule : contract === 'ready' ? null : w.needs.confirmed;
   return (
     <Brief
       name={w.title}
@@ -56,7 +56,7 @@ export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page
           <Cols>
             <Col of={7}>
               <Rows label={w.reads.title}>
-                <Row mark={<Stone state={contract ? 'done' : 'open'} />} name={w.reads.contract} plain end={contract ? w.reads.read : w.reads.none} />
+                <Row mark={<Stone state={contract === 'ready' ? 'done' : 'open'} />} name={w.reads.contract} plain end={w.reads[contract]} />
                 <Row mark={<Stone state={schedule ? 'done' : 'open'} />} name={w.reads.schedule} plain end={schedule ? w.reads.ready : w.reads.none} />
                 <Row mark={<Stone state={n ? 'done' : 'open'} />} name={w.reads.registers} plain end={n === undefined ? undefined : w.entries(n)} />
               </Rows>
