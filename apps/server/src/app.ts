@@ -9,7 +9,8 @@ import { streamSSE } from 'hono/streaming';
 import { aiFromEnv, type AiSetup } from '@almodeer/ai';
 import { createAuth } from './auth';
 import type { Env } from './env';
-import { LocalEncryptedStore, type FileStore } from './files';
+import type { FileStore } from './files';
+import { fileStoreFrom } from './fileStore';
 import { appRouter } from './router';
 import { fileRoutes } from './uploads';
 import { archiveRoutes } from './archive/routes';
@@ -51,7 +52,7 @@ export interface AppOptions {
 export function createApp(env: Env, pools: { app: pg.Pool; auth: pg.Pool }, options: AppOptions = {}) {
   const db = createDb(pools.app);
   const auth = createAuth(env, pools.auth);
-  const files = options.files ?? new LocalEncryptedStore(env.FILE_STORAGE_DIR, env.FILE_ENCRYPTION_KEY);
+  const files = options.files ?? fileStoreFrom(env);
   const fromEnv = aiFromEnv(process.env);
   const ai = options.ai ?? (() => fromEnv);
   const worker = new Worker(db, files, ai, () => env.ALMODEER_TODAY);

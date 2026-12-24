@@ -20,8 +20,18 @@ const schema = z.object({
   MICROSOFT_TENANT_ID: z.string().default('common'),
   ALMODEER_DEV_SIGNIN: z.string().optional(),
   WEB_DIST: z.string().optional(),
-  /** Where uploaded files are kept, encrypted. */
+  /** Where uploaded files are kept, encrypted: in a folder on a disk that lasts (FILE_STORAGE_DIR), or in S3-compatible object storage (the S3_ settings). */
+  FILE_STORAGE: z.enum(['disk', 's3']).default('disk'),
   FILE_STORAGE_DIR: z.string().min(1).default('.data/files'),
+  S3_BUCKET: z.string().min(1).optional(),
+  /** The bucket's region; a store without regions says what to put here, often `auto` or `us-east-1`. */
+  S3_REGION: z.string().min(1).optional(),
+  /** The store's address, when it is not AWS. */
+  S3_ENDPOINT: z.url({ protocol: /^https?$/ }).optional(),
+  /** Whether the bucket is named in the path. Unset: for every store but AWS, which wants it in the host. */
+  S3_PATH_STYLE: z.enum(['0', '1']).optional(),
+  /** Goes before every name in the bucket, when it holds other things too, such as `almodeer/`. */
+  S3_PREFIX: z.string().regex(/^([A-Za-z0-9_.-]+\/)+$/, 'S3_PREFIX must be letters, digits, dots, dashes and underscores, ending in a slash, such as almodeer/').optional(),
   /** 32 random bytes, base64: the AES-256-GCM key for files at rest. */
   FILE_ENCRYPTION_KEY: z
     .string()
@@ -65,6 +75,9 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
   }
   if (parsed.AI_FIXTURES && parsed.NODE_ENV === 'production') {
     throw new Error('AI_FIXTURES is set in production. Remove it: hand-written test answers must never stand in for Deputy in production.');
+  }
+  if (parsed.FILE_STORAGE === 's3' && !(parsed.S3_BUCKET && (parsed.S3_REGION ?? source.AWS_REGION))) {
+    throw new Error('FILE_STORAGE=s3 needs S3_BUCKET, the name of the bucket, and S3_REGION, its region.');
   }
   return { ...parsed, devSignIn };
 }
