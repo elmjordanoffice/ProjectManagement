@@ -120,8 +120,6 @@ export const agileEn = {
   },
 
   velocity: {
-    name: 'Done per sprint',
-    help: 'Velocity, in plain words: what the team finished in each sprint.',
     title: 'The last three sprints finished {a}, {b} and {c}: {average} on average.',
     tooFew: plural({ one: '1 sprint has closed. The average needs three.', other: '{count} sprints have closed. The average needs three.' }),
     none: 'No sprint has closed yet.',
@@ -131,7 +129,6 @@ export const agileEn = {
   release: {
     name: 'Release {number}',
     question: 'Will the release land, and when?',
-    progress: 'Release progress',
     title: {
       before: '{release} is likely done by {likely} at the pace so far, before its due date, {due}.',
       on: '{release} is likely done by {likely} at the pace so far, its due date.',

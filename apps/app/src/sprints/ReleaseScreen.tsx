@@ -6,7 +6,7 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
+import { flowWeeksSoFar, markDeliveredText, releaseLeftText, releaseMethod, releaseTitle, type SprintPageWords } from '@almodeer/i18n';
 import { useInFrame } from '../kit/frame/FrameTop';
 import { useLook } from '../kit/look';
 import { Act, BackTo, Go, Loading, NotLoaded, NotShared, Panel, Row, Rows, Second, Tool, Unfolds } from '../kit/parts';
@@ -25,7 +25,7 @@ import { useTall } from './Points';
 import { DeliverPanel, ReleasePanel } from './ReleasePanels';
 import { isAfter } from './ReleaseBars';
 import { useStands } from './ReleasesView';
-import { Rise } from './Rise';
+import { Rise, type Forecast } from './Rise';
 import { useLineKeys } from './useLineKeys';
 import { useSprintWords } from './useWork';
 import { clauseLabel, releaseLabel } from './words';
@@ -64,6 +64,7 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
   const params = useLocalSearchParams<{ item?: string }>();
   const backlog = useBacklog();
   const { release, forecast, chart, groups, can, today } = page;
+  const { flow }: Forecast = forecast;
   const { milestone, plannedOn, deliveredOn } = release;
   const { one } = w.backlog;
   const [open, setOpen] = useState<'change' | 'deliver' | 'how' | null>(null);
@@ -131,7 +132,9 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
                   </Act>
                 </View>
               ) : forecast.case === 'delivered' ? null : (
-                <Words tone="mute">{releaseTitle(locale, { ...forecast, name }, milestone?.due ?? null)}</Words>
+                <Words tone="mute">
+                  {[releaseTitle(locale, { ...forecast, name }, milestone?.due ?? null), forecast.case === 'too_early' && flow ? flowWeeksSoFar(locale, flow.weeks) : null].filter(Boolean).join(' ')}
+                </Words>
               )}
             </View>
           ) : null}

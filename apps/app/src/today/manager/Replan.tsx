@@ -2,7 +2,8 @@ import { interpolate } from '@almodeer/i18n';
 import type { TileSize } from '@almodeer/tokens';
 import type { Matter } from '@almodeer/domain';
 import { useMovingWorkList } from '../../drawings';
-import { Done, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, WithDrawing, Words, type ListPanelProps } from '../../kit';
+import { Done, ListPanel, Loading, MoveBars, NotLoaded, NotSaved, Second, Third, Tile, TileActs, useLook, WithDrawing, Words } from '../../kit';
+import { useMoveGroups } from '../../plan/moveGroups';
 import { PAGE_HREF } from '../../shell/navOrder';
 import { sprintLabel } from '../../sprints/words';
 import { useDayPage, useSays, type DayPage } from '../day';
@@ -95,23 +96,10 @@ export function MovesPanel() {
 }
 
 function MovesList({ moves, preview }: { moves: Moves; preview: MovePreview }) {
-  const { m } = useLook();
   const { go, over, openTask, shut, say } = useDayPage();
   const { keyDate } = preview;
   const { groups, ...list } = useMovingWorkList(moves.list);
+  const more = useMoveGroups(preview, openTask);
   const back = keyDate && keyDate.after > keyDate.deadline ? <Second {...go({ href: PAGE_HREF.whatIf })}>{say.bringsBack(keyDate.deadline, false)}</Second> : undefined;
-  const more: ListPanelProps['groups'] = [
-    {
-      id: 'missed',
-      title: m.plan.moveMissed,
-      items: preview.missed.map((late) => ({
-        id: late.taskId,
-        name: late.name,
-        note: `${say.fill(say.matter.due, { date: say.date(late.deadline) })} · ${interpolate(m.commitments.planned, { date: say.date(late.finish) })}`,
-        open: openTask(late.taskId),
-      })),
-    },
-    { id: 'kept', title: m.plan.moveKept, items: preview.kept.map((held) => ({ id: held.taskId, name: held.name, note: m.plan.constraints[held.constraint], open: openTask(held.taskId) })) },
-  ];
-  return <ListPanel {...list} groups={[...groups, ...more.filter((group) => group.items.length > 0)]} open={over === 'moves'} onClose={shut} foot={back} />;
+  return <ListPanel {...list} groups={[...groups, ...more]} open={over === 'moves'} onClose={shut} foot={back} />;
 }

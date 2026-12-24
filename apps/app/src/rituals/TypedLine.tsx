@@ -18,12 +18,12 @@ import { ritualsErrorText } from './data';
 type Pressed = { key: string; shiftKey: boolean; target: EventTarget; nativeEvent: { isComposing: boolean }; preventDefault: () => void; stopPropagation: () => void };
 
 export function TypedLine({ label, says, most, add, end }: { /** What a screen reader hears: which list it goes to. */ label: string; /** What the closed line says. */ says: string; /** The longest a line may be. */ most: number; add: (line: string) => Promise<unknown>; /** What goes with each line. */ end?: ReactNode }) {
-  const { c, m, touch, layout } = useLook();
+  const { m, touch, layout } = useLook();
   const { records } = useSprintWords('');
   const refresh = useRefreshSprints();
   const grows = useGrows();
   const land = useLanding();
-  const place = usePlace<TargetNode>(`typed:${label}`);
+  const place = `typed:${label}`;
   const [open, setOpen] = useState(false);
   const [line, setLine] = useState('');
   /** A new field after each line that a button added, so the next is typed at once. */
@@ -53,7 +53,7 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
     grows(() => {
       setOpen(false);
       setWhy(null);
-      land(`typed:${label}`);
+      land(place);
     });
   // Shift and Enter still break a line. A touch keyboard has no other way to break one, so there the button adds it.
   const keys = (e: Pressed) => {
@@ -93,17 +93,26 @@ export function TypedLine({ label, says, most, add, end }: { /** What a screen r
           </View>
         </>
       ) : (
-        <Target ref={place} to={{ onPress: () => grows(() => setOpen(true)) }} aria-label={label} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 }}>
-          {({ hovered }) => (
-            <>
-              <Icon icon={PlusIcon} weight="bold" size={14} color={c.mute} />
-              <Words as="note" weight="600" tone="mute" style={hovered ? { color: c.ink } : null}>
-                {says}
-              </Words>
-            </>
-          )}
-        </Target>
+        <Closed label={label} says={says} place={place} onPress={() => grows(() => setOpen(true))} />
       )}
     </View>
+  );
+}
+
+/** The line at rest. The keyboard comes back to it when the field closes, so it is a place of its own, made each time it is there. */
+function Closed({ label, says, place, onPress }: { label: string; says: string; place: string; onPress: () => void }) {
+  const { c } = useLook();
+  const node = usePlace<TargetNode>(place);
+  return (
+    <Target ref={node} to={{ onPress }} aria-label={label} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 }}>
+      {({ hovered }) => (
+        <>
+          <Icon icon={PlusIcon} weight="bold" size={14} color={c.mute} />
+          <Words as="note" weight="600" tone="mute" style={hovered ? { color: c.ink } : null}>
+            {says}
+          </Words>
+        </>
+      )}
+    </Target>
   );
 }
