@@ -104,6 +104,11 @@ export const jiraEn = {
   linksLooping: plural({ one: '1 link that would make a loop is left out.', other: '{count} links that would make a loop are left out.' }),
   parentsMissing: plural({ one: '1 issue names a parent or epic not in the file, and comes in without one.', other: '{count} issues name a parent or epic not in the file, and come in without one.' }),
   moreVersions: plural({ one: '1 item has more than one fix version: the first is kept.', other: '{count} items have more than one fix version: the first is kept.' }),
+  /** Items not done whose fix version is a release already delivered. */
+  delivered: plural({
+    one: '{release} is delivered, so 1 item that isn’t done doesn’t go into it, and comes in without a release.',
+    other: '{release} is delivered, so {count} items that aren’t done don’t go into it, and come in without a release.',
+  }),
   unreadableDates: plural({
     one: '1 date couldn’t be read: “{example}”. Its item comes in without it.',
     other: '{count} dates couldn’t be read, such as “{example}”. Their items come in without them.',

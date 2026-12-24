@@ -11,7 +11,7 @@ import { requestStones } from './compose';
 import type { ChangesActs, ChangesSeen } from './contract';
 
 /** Every request with everything that is kept of it, a row each. */
-export function ChangesTable({ seen: { today, log }, acts, back }: { seen: ChangesSeen; acts: Pick<ChangesActs, 'exportLink'>; back: string }) {
+export function ChangesTable({ seen: { today, log, edge }, acts, back }: { seen: ChangesSeen; acts: Pick<ChangesActs, 'exportLink'>; back: string }) {
   const { locale, m, layout } = useLook();
   const router = useRouter();
   const facts = useRequestFacts(today);
@@ -38,7 +38,7 @@ export function ChangesTable({ seen: { today, log }, acts, back }: { seen: Chang
         id: 'by',
         title: c.columns.assessBy,
         width: 150,
-        cell: (one) => note(one.assessBy ? `${day(one.assessBy)}${one.assessRule?.clause ? ` · ${clauseLabel(locale, one.assessRule.clause)}` : ''}` : c.noRule, one.status === 'assessing' && !!one.assessBy && one.assessBy < today),
+        cell: (one) => note(one.assessBy ? `${day(one.assessBy)}${one.assessRule?.clause ? ` · ${clauseLabel(locale, one.assessRule.clause)}` : ''}` : edge.within ? words.weigh.noDay : c.noRule, one.status === 'assessing' && !!one.assessBy && one.assessBy < today),
         sort: (one) => one.assessBy,
       },
       { id: 'from', title: c.columns.from, width: 150, cell: (one) => note(one.from && isolateName(locale, one.from.name)), sort: (one) => one.from?.name ?? null },
@@ -46,7 +46,7 @@ export function ChangesTable({ seen: { today, log }, acts, back }: { seen: Chang
       { id: 'decision', title: c.columns.decision, width: 220, cell: (one) => note(one.decision?.reason) },
       { id: 'effects', title: c.columns.effects, width: 240, cell: (one) => note(effects(one)) },
     ];
-  }, [words, c, locale, today]);
+  }, [words, c, locale, today, edge]);
   return (
     <>
       <Workbench

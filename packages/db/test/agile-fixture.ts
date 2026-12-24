@@ -277,13 +277,13 @@ export async function insertAgileFixture(c: pg.Client): Promise<void> {
 
     // The stand-up of 10 March: Lina answers; Yousef records Tariq's and Sami's, Sami's with an item stuck. Dana's is still to come.
     await day('2027-03-10');
-    WG.answers.lina = (await one("select answer_id from app.answer_standup($1, $2, $3, '[]', '2027-03-10')", [WG.sprints.s4, P.lina, TEAM_WORDS.linaToday])).answer_id as string;
+    WG.answers.lina = (await one("select answer_id from app.answer_standup($1, $2, $3, '[]', '2027-03-10', null)", [WG.sprints.s4, P.lina, TEAM_WORDS.linaToday])).answer_id as string;
     WG.checkins.push((await one("select checkin_id from app.check_in($1, $2, 'sure', null, null, null, '2027-03-10')", [I.bug, P.lina])).checkin_id as string);
     await as(U.yousef.id);
-    WG.answers.tariq = (await one("select answer_id from app.answer_standup($1, $2, $3, '[]', '2027-03-10')", [WG.sprints.s4, P.tariq, TEAM_WORDS.tariqToday])).answer_id as string;
+    WG.answers.tariq = (await one("select answer_id from app.answer_standup($1, $2, $3, '[]', '2027-03-10', null)", [WG.sprints.s4, P.tariq, TEAM_WORDS.tariqToday])).answer_id as string;
     WG.checkins.push((await one("select checkin_id from app.check_in($1, $2, 'at_risk', null, null, null, '2027-03-10')", [I.branch, P.tariq])).checkin_id as string);
     WG.answers.sami = (
-      await one("select answer_id from app.answer_standup($1, $2, null, $3, '2027-03-10')", [WG.sprints.s4, P.sami, JSON.stringify([{ taskId: I.hours, line: TEAM_WORDS.samiStuck }])])
+      await one("select answer_id from app.answer_standup($1, $2, null, $3, '2027-03-10', null)", [WG.sprints.s4, P.sami, JSON.stringify([{ taskId: I.hours, line: TEAM_WORDS.samiStuck }])])
     ).answer_id as string;
     WG.checkins.push((await one("select checkin_id from app.check_in($1, $2, 'will_miss', null, null, null, '2027-03-10')", [I.hours, P.sami])).checkin_id as string);
     await c.query("select set_config('app.today', '', true)");

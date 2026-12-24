@@ -201,6 +201,8 @@ export const scopePageEn = {
     from: '{days} from the day it came',
     fromToday: '{days} from today',
     noRule: 'The contract gives no time to answer in.',
+    /** The contract gives a time, and this request has no day. */
+    noDay: 'No day is set for it yet.',
     set: 'Set a day',
     setTitle: 'The day to answer by',
     keep: 'Keep this day',
