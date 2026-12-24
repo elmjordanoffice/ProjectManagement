@@ -331,8 +331,9 @@ function ReadContract({ name, data, clauses, checked }: { name: string; data: Co
               ) : proposing.error ? (
                 <NotLoaded error={proposing.error} onRetry={proposing.retry} />
               ) : (
-                <View style={{ marginTop: 12 }}>
-                  <Loading blocks={[{ kind: 'rows', count: 4 }, { kind: 'button' }]} />
+                // As tall as what comes, so what is below it stays where it is.
+                <View style={{ marginTop: 24 }}>
+                  <Loading blocks={[{ kind: 'title' }, { kind: 'rows', count: 2 }, { kind: 'button' }]} />
                 </View>
               )}
             </Col>
