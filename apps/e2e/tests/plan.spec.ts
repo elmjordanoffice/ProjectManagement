@@ -269,6 +269,62 @@ test('what is typed in the task panel while its last save is still on the way is
   }
 });
 
+test('the task panel put away before its last save is answered still saves what was given, and keeps what was only typed', async ({ page }) => {
+  await signInAs(page, USERS.layla.email, '/plan/schedule');
+  // The server has kept it, and its answer is late.
+  await page.route(
+    (url) => url.pathname.includes('plan.updateTask'),
+    async (route) => {
+      const response = await route.fetch();
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await route.fulfill({ response });
+    },
+  );
+  const original = await taskNamed(page.request, SDD);
+  const now = () => taskNamed(page.request, SDD);
+  const openNote = async (): Promise<Locator> => {
+    const panel = await openTask(page, SDD);
+    await unfold(panel, 'Notes and files');
+    return panel;
+  };
+  const noteOf = (panel: Locator) => panel.getByRole('textbox', { name: 'Note' });
+  try {
+    let panel = await openTask(page, SDD);
+    const length = await openLength(panel);
+    await length.fill('20');
+    await length.press('Enter');
+    await length.fill('25');
+    await length.press('Enter');
+    await closePanel(page, panel);
+    await expect.poll(async () => (await now()).duration).toBe(25);
+
+    // A note is left by the press that puts the panel away.
+    panel = await openNote();
+    await noteOf(panel).fill('Agreed with the client');
+    await noteOf(panel).press('Tab');
+    await noteOf(panel).click();
+    await noteOf(panel).press('End');
+    await noteOf(panel).pressSequentially(' on Tuesday.');
+    await closePanel(page, panel);
+    await expect.poll(async () => (await now()).notes).toBe('Agreed with the client on Tuesday.');
+
+    // Escape leaves no field: what was typed waits in it.
+    panel = await openNote();
+    await expect(noteOf(panel)).toHaveValue('Agreed with the client on Tuesday.');
+    await noteOf(panel).press('End');
+    await noteOf(panel).pressSequentially(' Hana wrote it down.');
+    await noteOf(panel).press('Escape');
+    await expect(panel).toHaveCount(0);
+    panel = await openNote();
+    await expect(noteOf(panel)).toHaveValue('Agreed with the client on Tuesday. Hana wrote it down.');
+    await expect(page.getByText(CONFLICT)).toHaveCount(0);
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    const task = await now();
+    await trpc(page.request, 'plan.updateTask', { taskId: task.id, version: task.version, duration: original.duration, notes: original.notes }, 'mutation');
+  }
+});
+
 test('a note in the task panel never saves over a teammate’s note written meanwhile, and one’s own words are kept until one of them is chosen', async ({ page }) => {
   await signInAs(page, USERS.layla.email, '/plan/schedule');
   const panel = await openTask(page, SDD);

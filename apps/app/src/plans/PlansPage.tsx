@@ -187,16 +187,19 @@ function Next({ data, onWrite }: { data: Plans; onWrite: (plans: Plan[], again: 
   const first = go();
   const rest = !none && missing.length && data.facts && !busy ? missing : null;
   if (!first && !rest) return null;
+  const both = (
+    <>
+      {first}
+      {rest ? (
+        <Act landing="rest" onPress={() => onWrite(rest, false)}>
+          {pluralise(locale, w.rest, rest.length)}
+        </Act>
+      ) : null}
+    </>
+  );
   return (
-    <View style={{ marginTop: layout === 'phone' ? 20 : 28 }}>
-      <Acts>
-        {first}
-        {rest ? (
-          <Act landing="rest" onPress={() => onWrite(rest, false)}>
-            {pluralise(locale, w.rest, rest.length)}
-          </Act>
-        ) : null}
-      </Acts>
+    <View style={{ marginTop: wide ? 20 : 28 }}>
+      {wide ? <View style={{ gap: 8 }}>{both}</View> : <Acts>{both}</Acts>}
       {ask.error ? <NotSaved error={ask.error} why={why(ask.error)} /> : null}
     </View>
   );

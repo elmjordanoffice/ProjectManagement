@@ -1,21 +1,25 @@
 import { readFileSync } from 'node:fs';
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { DEMO, trpc, USERS } from './helpers';
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { archivePageWords, documentsPageWords, filePageWords, frameWords, organisationPageWords, paperWords, portfolioPageWords } from '@almodeer/i18n';
+import { DEMO, drawn, projectButton, tile, trpc, USERS, whole } from './helpers';
 import { ensureKnowledge } from './knowledge-fixture';
+import { show, shownBy } from './plan-pages';
+import { forms, like, localeOf, tableOf, toTop, wordsOf } from './shot-page';
 import { moveDay } from './wadi-ghaim';
 
 /**
  * The screenshot matrix's shots of step 3h-a's archive (docs/knowledge-and-archive.md sections 3 to 12),
- * on Qamar lab results app as its fixture and its knowledge play it, on Wednesday 10 March 2027: Files in each
- * grouping and with its filters open, a scan's page with its "⋯" menu and its lifecycle, tags and sharing
- * sheets, the user guide's pages, the add sheet, the full table, the archive check, the archiving sheet
- * empty and with a reason typed; then the states later shots build on, in order: the gap answered with a
- * reason, a workbook kept from its task (no preview), the guide's second version and, with CR-2's signed
- * copy attached, every check in place. Once a shot has archived QLR: an archived project's Today, Files and
- * a register, the restore sheet with a guest switched on, the sponsor's home with its Archived row, an
- * export made, Organisation → Projects → Archived and Organisation → Settings with the keeping period; last,
- * with a year's keeping period passed, the project past it, the delete confirmation and the deletion asked
- * for. The project is made the first time a shot needs it; each shot leaves what the next ones expect.
+ * on Qamar lab results app as its fixture and its knowledge play it, on Wednesday 10 March 2027: Documents in
+ * each order, narrowed, searched and as a list; a scan's page with what stands behind its three dots and its
+ * state, tags and readers being changed; the user guide's pages, a photo, and a file being added; the archive
+ * check, and the project being archived with something open, then with the reason typed; then the states later
+ * shots build on, in order: the gap answered with a reason, a workbook kept from its task (which can't be shown
+ * here), the guide's second version and, with CR-2's signed copy attached, every check in place, as its project
+ * manager and as a co-manager. Once a shot has archived QLR: an archived project's Today, Documents and a
+ * register, restoring it, then with a guest ticked, the sponsor's home and the project under Finished in the
+ * projects' menu, an export made, Projects → Archived and the organisation's settings with the keeping period;
+ * last, with a year's keeping period passed, the project past it, its deletion being asked for, and asked for.
+ * The project is made the first time a shot needs it; each shot leaves what the next ones expect.
  */
 export interface ArchiveShot {
   name: string;
@@ -157,55 +161,177 @@ async function exported(request: APIRequestContext): Promise<string> {
   return qlr;
 }
 
-const sentence = (p: Page) => expect(p.getByRole('status').first()).toBeVisible();
-/** A file's "⋯" menu, opened from the page's header, or on a phone from the bar at its foot. */
-const fileMenu = async (p: Page, ar: boolean) => {
-  await firstPage(p, ar);
-  await p.getByRole('button', { name: ar ? 'المزيد' : 'More', exact: true }).click();
-  // A menu beside the button, or on a phone a sheet from the foot.
-  await expect(p.getByRole('menuitem').first()).toBeVisible();
+const main = (p: Page) => p.getByRole('main');
+
+/** Documents, whole, with the first of its files, or with what the shot asks of the page. */
+const documents = (shows?: (p: Page, ar: boolean) => Promise<void>) => async (p: Page, ar: boolean) => {
+  await whole(p, wordsOf(ar).m.nav.documents);
+  await expect(main(p).getByRole('listitem').getByRole('link').first()).toBeVisible();
+  await shows?.(p, ar);
 };
-const fileSheet = (en: string, arabic: string) => async (p: Page, ar: boolean) => {
-  await fileMenu(p, ar);
-  await p.getByRole('menuitem', { name: ar ? arabic : en }).click();
-  await expect(p.getByRole('dialog')).toBeVisible();
-};
-/** A file's page once its first page's picture has loaded. */
+/** Its files in another order: a button of its own, or on a phone in the sheet that says what is shown. */
+const inOrder = (order: 'kind' | 'stage' | 'new', shows: (w: ReturnType<typeof documentsPageWords>) => string | null) =>
+  documents(async (p, ar) => {
+    const w = documentsPageWords(localeOf(ar));
+    if (await shownBy(p).count()) await show(p, w.order[order]);
+    else {
+      const button = main(p).getByRole('group', { name: w.order.label }).getByRole('button', { name: w.order[order], exact: true });
+      await button.click();
+      await expect(button).toHaveAttribute('aria-pressed', 'true');
+    }
+    const shelf = shows(w);
+    const files = shelf === null ? main(p) : main(p).getByRole('region', { name: shelf });
+    await expect(files.getByRole('listitem').first()).toBeVisible();
+    await toTop(shelf === null ? main(p).getByRole('searchbox', { name: w.find.label }) : files);
+  });
+
+/** A file's own page once its first page's picture has loaded. */
 const firstPage = async (p: Page, ar: boolean) => {
-  const page = p.getByRole('img', { name: ar ? 'الصفحة 1' : 'Page 1' });
+  const w = filePageWords(localeOf(ar));
+  const page = main(p).getByRole('img', { name: like(w.page) }).or(main(p).getByRole('img', { name: like(w.scanned) })).first();
   await expect(page).toBeVisible();
   await page.evaluate(async (el) => {
     const img = el.querySelector('img');
     if (img && !img.complete) await new Promise((r) => img.addEventListener('load', r, { once: true }));
   });
 };
+/** What stands behind the three dots of a page. */
+async function dots(p: Page, ar: boolean): Promise<void> {
+  await main(p).getByRole('button', { name: paperWords(localeOf(ar)).more, exact: true }).click();
+  await expect(p.getByRole('menuitem').first()).toBeVisible();
+}
+const fileMenu = async (p: Page, ar: boolean) => {
+  await firstPage(p, ar);
+  await dots(p, ar);
+};
+async function opened(p: Page, title: string | RegExp): Promise<Locator> {
+  const panel = p.getByRole('dialog', { name: title });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('loading')).toHaveCount(0);
+  return panel;
+}
+
+/** The archive check, whole, with how many of its checks are in place. */
+const check = async (p: Page, ar: boolean) => {
+  const w = archivePageWords(localeOf(ar));
+  await whole(p, w.name);
+  await expect(main(p).getByText(like(w.counted))).toBeVisible();
+};
+/** Archiving it with something still open, which asks why. */
+async function archiving(p: Page, ar: boolean): Promise<Locator> {
+  const w = archivePageWords(localeOf(ar));
+  await check(p, ar);
+  await main(p).getByRole('button', { name: forms(w.archiveOpen) }).click();
+  const panel = await opened(p, w.close.title);
+  await expect(panel.getByRole('textbox', { name: forms(w.close.label) })).toBeVisible();
+  return panel;
+}
+/** Restoring it, with whoever lost their access when it was archived. */
+async function restoring(p: Page, ar: boolean): Promise<Locator> {
+  const { name, restore } = archivePageWords(localeOf(ar));
+  await whole(p, name);
+  await main(p).getByRole('button', { name: restore.go, exact: true }).click();
+  const panel = await opened(p, restore.title);
+  await expect(panel.getByRole('checkbox').first()).toBeVisible();
+  return panel;
+}
+
+/** That the page says its project is archived, over whatever it shows. */
+const readOnly = (p: Page, ar: boolean) => expect(p.getByText(drawn(wordsOf(ar).m.archive.archiving.bannerReadOnly)).first()).toBeVisible();
+/** The archived projects of the organisation. */
+const kept = async (p: Page, ar: boolean) => {
+  await whole(p, portfolioPageWords(localeOf(ar)).title);
+  await expect(main(p).getByRole('button', { name: /Qamar lab results app/ }).first()).toBeVisible();
+};
+/** What can be done with one of them. */
+async function keptOne(p: Page, ar: boolean): Promise<Locator> {
+  await kept(p, ar);
+  await main(p).getByRole('button', { name: /Qamar lab results app/ }).first().click();
+  return opened(p, /Qamar lab results app/);
+}
+
+const CERTIFICATE = async (r: APIRequestContext) => `/plan/documents/${await itemWith(r, 'Acceptance certificate')}`;
 
 export function archiveShots(): ArchiveShot[] {
   return [
-    { name: 'archive-files', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: sentence },
-    { name: 'archive-files-by-stage', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: async (p, ar) => {
-      await p.getByRole('radio', { name: ar ? 'حسب المرحلة' : 'By stage' }).click();
-      await sentence(p);
-    } },
-    { name: 'archive-files-by-kind', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: async (p, ar) => {
-      await p.getByRole('radio', { name: ar ? 'حسب النوع' : 'By kind' }).click();
-      await sentence(p);
-    } },
-    { name: 'archive-files-by-month', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: async (p, ar) => {
-      await p.getByRole('radio', { name: ar ? 'حسب الشهر' : 'By month' }).click();
-      await sentence(p);
-    } },
-    // The filters open: on a phone under their button, elsewhere always in view, with a word typed.
-    { name: 'archive-files-filter', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: async (p, ar) => {
-      if ((p.viewportSize()?.width ?? 0) < 600) await p.getByRole('button', { name: ar ? 'تصفية الملفات' : 'Filter the files' }).tap();
-      await p.getByRole('searchbox', { name: ar ? 'كلمات' : 'Words' }).fill('certificate');
-      await sentence(p);
-    } },
-    { name: 'archive-file-scan', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'Acceptance certificate')}`, project, ready: firstPage },
-    { name: 'archive-file-menu', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'Acceptance certificate')}`, project, ready: fileMenu },
-    { name: 'archive-file-lifecycle-sheet', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'Acceptance certificate')}`, project, ready: fileSheet('Set the lifecycle', 'تحديد الحالة') },
-    { name: 'archive-file-tags-sheet', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'Acceptance certificate')}`, project, ready: fileSheet('Tags', 'الوسوم') },
-    { name: 'archive-file-sharing-sheet', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'Acceptance certificate')}`, project, ready: fileSheet('Sharing', 'المشاركة') },
+    { name: 'archive-files', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: documents() },
+    { name: 'archive-files-by-stage', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: inOrder('stage', (w) => w.stages.planning) },
+    { name: 'archive-files-by-kind', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: inOrder('kind', (w) => w.kinds.plans) },
+    { name: 'archive-files-newest', signedIn: true, as: 'hana', path: '/plan/documents', project, ready: inOrder('new', () => null) },
+    {
+      // What the files can be narrowed by: from its own button, or on a phone from the sheet that says what is shown.
+      name: 'archive-files-filter',
+      signedIn: true,
+      as: 'hana',
+      path: '/plan/documents',
+      project,
+      ready: documents(async (p, ar) => {
+        const { filter } = documentsPageWords(localeOf(ar));
+        const phone = (await shownBy(p).count()) > 0;
+        if (phone) await shownBy(p).click();
+        await (phone ? p.getByRole('dialog') : main(p)).getByRole('button', { name: filter.open, exact: true }).click();
+        const panel = await opened(p, filter.open);
+        await expect(panel.getByRole('radiogroup', { name: filter.state })).toBeVisible();
+      }),
+    },
+    {
+      // A word typed: the files that have it in their names, and the places in the contract that say it.
+      name: 'archive-files-found',
+      signedIn: true,
+      as: 'hana',
+      path: '/plan/documents',
+      project,
+      ready: documents(async (p, ar) => {
+        const { find, found } = documentsPageWords(localeOf(ar));
+        const field = main(p).getByRole('searchbox', { name: find.label });
+        await field.fill('certificate');
+        const named = main(p).getByRole('heading', { name: forms(found.named) });
+        await expect(named).toBeVisible();
+        await expect(main(p).getByText(found.looking)).toHaveCount(0);
+        await toTop(field);
+      }),
+    },
+    { name: 'archive-file-scan', signedIn: true, as: 'hana', path: CERTIFICATE, project, ready: firstPage },
+    { name: 'archive-file-menu', signedIn: true, as: 'hana', path: CERTIFICATE, project, ready: fileMenu },
+    {
+      name: 'archive-file-lifecycle-sheet',
+      signedIn: true,
+      as: 'hana',
+      path: CERTIFICATE,
+      project,
+      ready: async (p, ar) => {
+        const { menu, state } = filePageWords(localeOf(ar));
+        await fileMenu(p, ar);
+        await p.getByRole('menuitem', { name: menu.state, exact: true }).click();
+        await expect((await opened(p, state.title)).getByRole('radio', { checked: true })).toBeVisible();
+      },
+    },
+    {
+      name: 'archive-file-tags-sheet',
+      signedIn: true,
+      as: 'hana',
+      path: CERTIFICATE,
+      project,
+      ready: async (p, ar) => {
+        const { what } = filePageWords(localeOf(ar));
+        await firstPage(p, ar);
+        await main(p).getByRole('button', { name: what.addTag, exact: true }).or(main(p).getByRole('button', { name: what.changeTags, exact: true })).click();
+        await expect((await opened(p, what.tags)).getByRole('textbox', { name: what.tags })).toBeVisible();
+      },
+    },
+    {
+      name: 'archive-file-sharing-sheet',
+      signedIn: true,
+      as: 'hana',
+      path: CERTIFICATE,
+      project,
+      ready: async (p, ar) => {
+        const { who } = filePageWords(localeOf(ar));
+        await firstPage(p, ar);
+        await main(p).getByRole('button', { name: who.change, exact: true }).click();
+        await expect((await opened(p, who.title)).getByRole('checkbox').first()).toBeVisible();
+      },
+    },
     { name: 'archive-file-guide', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await itemWith(r, 'User guide')}`, project, ready: firstPage },
     {
       name: 'archive-file-photo',
@@ -221,38 +347,30 @@ export function archiveShots(): ArchiveShot[] {
       as: 'hana',
       path: '/plan/documents',
       project,
-      ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'إضافة ملف' : 'Add a file' }).first().click();
-        await expect(p.getByRole('dialog')).toBeVisible();
-      },
+      ready: documents(async (p, ar) => {
+        const w = documentsPageWords(localeOf(ar));
+        await p.getByRole('button', { name: w.go.file, exact: true }).first().click();
+        const panel = await opened(p, w.go.file);
+        await expect(panel.getByRole('button', { name: new RegExp(`^(${w.add.drop}|${w.add.tap})`) })).toBeVisible();
+      }),
     },
-    // A table on a tablet and a computer; a phone stacks each item in a list.
-    { name: 'archive-table', signedIn: true, as: 'hana', path: '/plan/documents/all', project, ready: (p, ar) => expect(p.getByRole('table').or(p.getByRole('list', { name: ar ? 'كل ما في الأرشيف' : 'Every item in the archive' })).first()).toBeVisible() },
-    { name: 'archive-check', signedIn: true, as: 'hana', path: '/report/stages/archive', project, ready: sentence },
-    // The co-manager's view: the same check, with no Archive button and the reason why.
+    // Every file as a list, at its own address: a table on a tablet and a computer, and rows on a phone.
     {
-      name: 'archive-check-co-manager',
-      signedIn: true,
-      as: 'layla',
-      path: '/report/stages/archive',
-      project: coManaged,
-      ready: async (p, ar) => {
-        await expect(p.getByText(ar ? 'مدير المشروع وحده يؤرشف المشروع.' : 'Only the project manager archives the project.')).toBeVisible();
-        await expect(p.getByRole('button', { name: ar ? 'أرشفة المشروع' : 'Archive the project' })).toHaveCount(0);
-      },
-    },
-    {
-      name: 'archive-sheet',
+      name: 'archive-table',
       signedIn: true,
       as: 'hana',
-      path: '/report/stages/archive',
+      path: '/plan/documents/all',
       project,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'أرشفة المشروع' : 'Archive the project' }).first().click();
-        await expect(p.getByRole('dialog')).toBeVisible();
+        await whole(p, wordsOf(ar).m.nav.documents);
+        const table = tableOf(p, documentsPageWords(localeOf(ar)).as.list);
+        await expect(table).toBeVisible();
+        await toTop(table);
       },
     },
-    // The reason typed, so "Archive" is enabled.
+    { name: 'archive-check', signedIn: true, as: 'hana', path: '/report/stages/archive', project, ready: check },
+    { name: 'archive-sheet', signedIn: true, as: 'hana', path: '/report/stages/archive', project, ready: async (p, ar) => void (await archiving(p, ar)) },
+    // The reason typed, so "Archive it" can be pressed.
     {
       name: 'archive-sheet-reason',
       signedIn: true,
@@ -260,47 +378,103 @@ export function archiveShots(): ArchiveShot[] {
       path: '/report/stages/archive',
       project,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'أرشفة المشروع' : 'Archive the project' }).first().click();
-        const sheet = p.getByRole('dialog');
-        await sheet.getByRole('textbox').first().fill(ar ? 'النسخة الموقَّعة من CR-2 في الطريق من قمر.' : 'CR-2’s signed copy is on its way from Qamar.');
-        await expect(sheet.getByRole('button', { name: ar ? 'أرشفة' : 'Archive', exact: true })).toBeEnabled();
+        const panel = await archiving(p, ar);
+        await panel.getByRole('textbox').first().fill(ar ? 'النسخة الموقَّعة من CR-2 في الطريق من قمر.' : 'CR-2’s signed copy is on its way from Qamar.');
+        await expect(panel.getByRole('button', { name: archivePageWords(localeOf(ar)).close.go, exact: true })).toBeEnabled();
       },
     },
     // From here the gap is answered with a reason.
-    { name: 'archive-check-answered', signedIn: true, as: 'hana', path: '/report/stages/archive', project: answered, ready: sentence },
-    // A workbook kept from its task: there is no preview, and the page says to download it.
-    { name: 'archive-file-no-preview', signedIn: true, as: 'hana', path: async (r) => `/plan/documents/${await keptWorkbook(r)}`, project, ready: sentence },
-    // The user guide's second version, with the track of its versions.
+    {
+      name: 'archive-check-answered',
+      signedIn: true,
+      as: 'hana',
+      path: '/report/stages/archive',
+      project: answered,
+      ready: async (p, ar) => {
+        await check(p, ar);
+        await expect(main(p).getByText(like(archivePageWords(localeOf(ar)).answered)).first()).toBeVisible();
+      },
+    },
+    // A workbook kept from its task: it can't be shown here, and the page says to download it.
+    {
+      name: 'archive-file-no-preview',
+      signedIn: true,
+      as: 'hana',
+      path: async (r) => `/plan/documents/${await keptWorkbook(r)}`,
+      project,
+      ready: async (p, ar) => {
+        await whole(p, 'Test report');
+        await expect(main(p).getByText(filePageWords(localeOf(ar)).noPreview)).toBeVisible();
+      },
+    },
+    // The user guide's second version, with its other version at the top of the picture.
     {
       name: 'archive-file-versions',
       signedIn: true,
       as: 'hana',
       path: async (r) => `/plan/documents/${await guideVersion2(r)}`,
       project,
-      // The track of versions sits under the pages: scrolled into view.
       ready: async (p, ar) => {
+        const { came } = filePageWords(localeOf(ar));
         await firstPage(p, ar);
-        const track = p.getByRole('heading', { name: ar ? 'النسخ' : 'Versions', exact: true });
-        await expect(track).toBeVisible();
-        await track.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        const others = main(p).getByRole('list', { name: came.others, exact: true });
+        await expect(others.getByRole('link').first()).toBeVisible();
+        await toTop(main(p).getByRole('heading', { name: came.title }));
       },
     },
     // From here CR-2's signed copy is in the archive, and every check is in place.
-    { name: 'archive-check-met', signedIn: true, as: 'hana', path: '/report/stages/archive', project: allMet, ready: (p, ar) => expect(p.getByRole('status').filter({ hasText: ar ? /اكتملت الفحوص كلها/ : /All 10 checks are in place/ })).toBeVisible() },
-    // From here QLR is archived.
-    { name: 'archived-today', signedIn: true, as: 'yousef', path: '/today', project: archived, ready: sentence },
-    { name: 'archived-files', signedIn: true, as: 'omar', path: '/plan/documents', project: archived, ready: sentence },
     {
-      name: 'archived-restore-sheet',
+      name: 'archive-check-met',
       signedIn: true,
       as: 'hana',
       path: '/report/stages/archive',
-      project: archived,
+      project: allMet,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'استعادة المشروع' : 'Restore the project' }).click();
-        await expect(p.getByRole('dialog')).toBeVisible();
+        const w = archivePageWords(localeOf(ar));
+        await check(p, ar);
+        await expect(main(p).getByRole('heading', { level: 1, name: like(w.kept.join(' ')) })).toBeVisible();
+        await expect(main(p).getByRole('button', { name: w.archive, exact: true })).toBeVisible();
       },
     },
+    // The same for a co-manager: nothing archives the project, and the page says who does.
+    {
+      name: 'archive-check-co-manager',
+      signedIn: true,
+      as: 'layla',
+      path: '/report/stages/archive',
+      project: async (r) => {
+        await allMet(r);
+        return coManaged(r);
+      },
+      ready: async (p, ar) => {
+        await check(p, ar);
+        await expect(main(p).getByText(wordsOf(ar).m.archive.archiving.onlyPm)).toBeVisible();
+        await expect(main(p).getByRole('button', { name: archivePageWords(localeOf(ar)).archive, exact: true })).toHaveCount(0);
+      },
+    },
+    // From here QLR is archived.
+    {
+      name: 'archived-today',
+      signedIn: true,
+      as: 'yousef',
+      path: '/today',
+      project: archived,
+      ready: async (p, ar) => {
+        const { archive, nav } = wordsOf(ar).m;
+        await whole(p, nav.spaces.today);
+        await readOnly(p, ar);
+        await expect(tile(p, archive.archiving.readOnly)).toBeVisible();
+      },
+    },
+    {
+      name: 'archived-files',
+      signedIn: true,
+      as: 'omar',
+      path: '/plan/documents',
+      project: archived,
+      ready: documents(readOnly),
+    },
+    { name: 'archived-restore-sheet', signedIn: true, as: 'hana', path: '/report/stages/archive', project: archived, ready: async (p, ar) => void (await restoring(p, ar)) },
     {
       name: 'archived-restore-sheet-switch',
       signedIn: true,
@@ -308,55 +482,96 @@ export function archiveShots(): ArchiveShot[] {
       path: '/report/stages/archive',
       project: archived,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'استعادة المشروع' : 'Restore the project' }).click();
-        const sheet = p.getByRole('dialog');
-        await sheet.getByRole('switch').first().click();
-        await expect(sheet.getByRole('switch').first()).toBeChecked();
+        const guest = (await restoring(p, ar)).getByRole('checkbox').first();
+        await guest.click();
+        await expect(guest).toBeChecked();
       },
     },
     // A register of an archived project: read, with nothing that writes.
-    { name: 'archived-register', signedIn: true, as: 'hana', path: '/plan/risks', project: archived, ready: (p, ar) => expect(p.getByText(ar ? 'للقراءة فقط.' : 'Read-only.').first()).toBeVisible() },
-    // The sponsor's home, with QLR under its own "Archived" row, opened.
+    {
+      name: 'archived-register',
+      signedIn: true,
+      as: 'hana',
+      path: '/plan/risks',
+      project: archived,
+      ready: async (p, ar) => {
+        await whole(p, wordsOf(ar).m.registerPages.pages.risks);
+        await readOnly(p, ar);
+      },
+    },
+    // How the archived project ended, as its sponsor reads it.
     {
       name: 'archived-sponsor-home',
       signedIn: true,
       as: 'omar',
-      path: '/sponsor',
+      path: async (r) => `/sponsor?project=${await archived(r)}`,
       project: archived,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? /^المؤرشفة \(/ : /^Archived \(/ }).click();
-        await expect(p.getByText('Qamar lab results app').first()).toBeVisible();
+        await whole(p, wordsOf(ar).m.nav.spaces.today);
+        await readOnly(p, ar);
+        await expect(main(p).getByTestId(/^tile/).first()).toBeVisible();
       },
     },
-    // The export panel with an export made and ready to download.
+    // The projects' menu, with the archived one under Finished.
+    {
+      name: 'archived-in-menu',
+      signedIn: true,
+      as: 'hana',
+      path: '/today',
+      project: archived,
+      ready: async (p, ar) => {
+        await whole(p, wordsOf(ar).m.nav.spaces.today);
+        await projectButton(p, '\\u2068?Qamar lab results app').click();
+        await p.getByRole('menuitem', { name: new RegExp(`^${frameWords(localeOf(ar)).menu.finished}`) }).click();
+        await expect(p.getByRole('menuitemradio', { name: /Qamar lab results app/ })).toBeVisible();
+      },
+    },
+    // Every file in one, with a copy made and ready to download.
     {
       name: 'archived-export-ready',
       signedIn: true,
       as: 'hana',
       path: '/plan/documents',
       project: exported,
-      ready: async (p, ar) => {
-        const made = p.getByText(ar ? /أُعدّ في/ : /made on/).first();
-        await expect(made).toBeVisible();
-        await made.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-      },
+      ready: documents(async (p, ar) => {
+        const w = documentsPageWords(localeOf(ar));
+        const way = main(p).getByRole('button', { name: w.go.export, exact: true });
+        if (await way.count()) await way.click();
+        else {
+          await dots(p, ar);
+          await p.getByRole('menuitem', { name: w.go.export, exact: true }).click();
+        }
+        const panel = await opened(p, w.go.export);
+        await expect(panel.getByRole('list', { name: w.export.earlier }).getByText(forms(w.export.ready)).first()).toBeVisible();
+      }),
     },
-    { name: 'organisation-archived', signedIn: true, as: 'faris', path: '/organisation/projects?view=archived', project: archived, ready: (p) => expect(p.getByText(/QLR/).first()).toBeVisible() },
+    { name: 'organisation-archived', signedIn: true, as: 'faris', path: '/organisation/projects?view=archived', project: archived, ready: kept },
     {
       name: 'organisation-keeping-period',
       signedIn: true,
       as: 'faris',
       path: '/organisation/settings',
       project: archived,
-      // The card is below the fold: scrolled into view.
+      // How long archived projects are kept is below the fold.
       ready: async (p, ar) => {
-        const title = p.getByText(ar ? 'مدة حفظ المشاريع المؤرشفة' : 'Keeping archived projects');
-        await expect(title).toBeVisible();
-        await title.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        const { settings } = organisationPageWords(localeOf(ar));
+        await whole(p, wordsOf(ar).m.projects.organisation.pages.settings);
+        await expect(main(p).getByRole('button', { name: new RegExp(`^${settings.keep}: `) })).toBeVisible();
+        await toTop(main(p).getByRole('heading', { name: settings.keeping }));
       },
     },
     // From here the keeping period is a year, and the day is 1 June 2028, past it.
-    { name: 'organisation-archived-past', signedIn: true, as: 'faris', path: '/organisation/projects?view=archived', project: pastKeeping, ready: (p, ar) => expect(p.getByText(ar ? 'تجاوز مدة الحفظ' : 'Past the keeping period').first()).toBeVisible() },
+    {
+      name: 'organisation-archived-past',
+      signedIn: true,
+      as: 'faris',
+      path: '/organisation/projects?view=archived',
+      project: pastKeeping,
+      ready: async (p, ar) => {
+        await kept(p, ar);
+        await expect(main(p).getByText(wordsOf(ar).m.archive.retention.past).first()).toBeVisible();
+      },
+    },
     {
       name: 'organisation-delete-sheet',
       signedIn: true,
@@ -364,8 +579,10 @@ export function archiveShots(): ArchiveShot[] {
       path: '/organisation/projects?view=archived',
       project: pastKeeping,
       ready: async (p, ar) => {
-        await p.getByRole('button', { name: ar ? 'حذف هذا المشروع نهائيًا' : 'Delete this project for good' }).click();
-        await expect(p.getByRole('dialog')).toBeVisible();
+        const { retention } = wordsOf(ar).m.archive;
+        await (await keptOne(p, ar)).getByRole('button', { name: retention.delete, exact: true }).click();
+        const panel = await opened(p, like(retention.deleteTitle));
+        await expect(panel.getByRole('textbox', { name: like(retention.typeCode) })).toBeVisible();
       },
     },
     {
@@ -380,7 +597,12 @@ export function archiveShots(): ArchiveShot[] {
         if (!row.deletion) await trpc(r, 'retention.requestDeletion', { projectId: qlr, code: row.code, note: 'The contract’s keeping period has ended.' }, 'mutation');
         return qlr;
       },
-      ready: (p, ar) => expect(p.getByRole('button', { name: ar ? 'إلغاء الحذف' : 'Cancel the deletion' })).toBeVisible(),
+      ready: async (p, ar) => {
+        const { retention } = wordsOf(ar).m.archive;
+        const panel = await keptOne(p, ar);
+        await expect(panel.getByText(like(retention.requested))).toBeVisible();
+        await expect(panel.getByRole('button', { name: retention.cancel, exact: true })).toBeVisible();
+      },
     },
   ];
 }

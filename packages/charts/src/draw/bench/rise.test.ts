@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dayNumber } from '../../time';
 import type { WorkRoom } from '../work';
 import { layRise, stepsAhead, type RiseData } from './rise';
 
@@ -57,6 +58,18 @@ describe('a release on its way', () => {
         expect(s + wide).toBeLessThanOrEqual(width + 0.01);
       }
       for (const key of ['scope', 'due', 'likely', 'done']) expect(laid.places.some((p) => p.key === key || (key === 'done' && p.key === 'inside')) || laid.unsaid.includes(key)).toBe(true);
+    }
+  });
+
+  it('never writes the likely day over today’s line or its milestone’s', () => {
+    for (const width of [330, 480, 620, 900]) {
+      const { places, unsaid } = layRise(room(width), data, 240);
+      const likely = places.find(({ key }) => key === 'likely');
+      const X = (day: string) => ((dayNumber(day) - dayNumber('2027-01-17')) / (dayNumber('2027-04-29') - dayNumber('2027-01-17'))) * (width - 8);
+      if (likely) {
+        expect(likely.s).toBeGreaterThan(X('2027-03-10'));
+        expect(likely.s + 110).toBeLessThan(X('2027-04-29'));
+      } else expect(unsaid).toContain('likely');
     }
   });
 

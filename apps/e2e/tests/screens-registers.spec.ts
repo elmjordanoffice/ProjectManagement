@@ -193,7 +193,6 @@ async function switchTo(page: Page, who: keyof typeof USERS, path: string | null
 const UNREACHED = /^No message planned\s*for one party$/;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const row = (page: Page, title: string) => page.getByRole('button', { name: new RegExp(`^${escape(drawn(title))}`) }).first();
-/** The names of a list's links or buttons, in order. */
 
 test('every register opens on its sentence and its visual, with its plain list, and the full table one tap away', async ({ page }) => {
   test.setTimeout(180_000);
@@ -217,9 +216,16 @@ test('every register opens on its sentence and its visual, with its plain list, 
   await page.goto('/plan/scope?view=benefits');
   await expect(heading(page, drawn('Benefits are measured after go-live'))).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: `Open ${T.bookings.replace(/\.$/, '')}` })).toBeVisible();
+  // The lessons Almodeer drafted from what happened lead, as many as the managers have not answered yet, and those written down follow.
+  const { entries: written, drafts } = await trpc<{ entries: Entry[]; drafts: Entry[] }>(page.request, 'registers.entries', { projectId: DEMO.project, view: 'lessons' }, 'query');
   await page.goto('/plan/decisions?view=lessons');
-  await expect(heading(page, /^Two lessons\s+from this project$|^2\slessons\s*from this project$/)).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Written down', exact: true }).getByRole('button', { name: T.lesson })).toBeVisible();
+  await expect(heading(page, drafts.length === 1 ? /^One\slesson\s+waits to be confirmed$/ : new RegExp(`^${drafts.length === 2 ? '(Two|2)' : drafts.length}\\slessons\\s+wait to be confirmed$`))).toBeVisible();
+  const toConfirm = page.getByRole('list', { name: 'To confirm', exact: true });
+  await expect(toConfirm.getByRole('button', { name: /^Confirm: / })).toHaveCount(drafts.length);
+  await expect(toConfirm.getByRole('button', { name: /^Confirm: Solution\sdesign\saccepted\swas\sdue\son\s7\sMarch\s2027/ })).toBeVisible();
+  const kept = page.getByRole('list', { name: 'Written down', exact: true });
+  await expect(kept.getByRole('listitem')).toHaveCount(written.length);
+  await expect(kept.getByRole('button', { name: T.lesson })).toBeVisible();
   // Stakeholders opens on whom the communication plan misses, what each party hears and when, and how to deal with each person.
   await page.goto('/plan/stakeholders');
   await expect(heading(page, UNREACHED)).toBeVisible();

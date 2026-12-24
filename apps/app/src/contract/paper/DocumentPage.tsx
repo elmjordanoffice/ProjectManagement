@@ -9,7 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 import { contractPageWords, contractPaperWords, interpolate, isolate, pluralise } from '@almodeer/i18n';
 import { FilePage } from '../../documents/file/FilePage';
 import { OnlyItsName } from '../../documents/file/OnlyItsName';
-import { Act, Acts, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
+import { Act, Acts, BackTo, Brief, Done, Go, Loading, NotLoaded, NotShared, Panel, Paper, Part, Quote, Tool, useInFrame, useLanding, useLook, useTell, Words, type Way } from '../../kit';
 import { Clause, FindField, OnFoot, Outline, OutlineChip, PageStart, PaperMore, placesOf, SheetHeading, SheetTitle, useSpots, type ClauseNote, type Hit } from '../../kit/sheet';
 import { usePlace } from '../../kit/parts/landing';
 import { openFileLink } from '../../lib/files';
@@ -65,7 +65,7 @@ function NotHere({ name, document }: { name: string; document: ReturnType<typeof
       </Paper>
     );
   }
-  return <Brief name={name} top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
+  return <Brief name={name} back={<BackTo {...back} />} top={errorCode(document.error) === 'notFound' ? <NotShared back={back} /> : <NotLoaded error={document.error} onRetry={() => void document.refetch()} />} />;
 }
 
 function Unshared({ document }: { document: PaperDocument }) {
@@ -305,7 +305,7 @@ function Read({ document, passage, quote }: { document: PaperDocument; passage: 
     const all = passages.map((p) => beside.get(p.id) ?? NOTHING_READ);
     const settle = all.reduce((n, b) => n + b.points.length, 0);
     const check = new Set(all.flatMap((b) => b.facts.filter((f) => isOpen(f.fact)).map((f) => f.fact.id))).size;
-    return hidden ? null : settle ? pluralise(locale, w.state.toSettle, settle) : check ? pluralise(locale, w.state.toCheck, check) : null;
+    return hidden ? [] : [...(check ? [pluralise(locale, w.state.toCheck, check)] : []), ...(settle ? [pluralise(locale, w.state.toSettle, settle)] : [])];
   };
   const list = outlined.map((p) => ({ id: p.id, words: p.heading!, waits: waitsIn(p.passages) }));
   const chip = list.length > 1 ? <OutlineChip label={about.label} words={pluralise(locale, about.count, list.length)} parts={list} onGo={(id) => goTo(`part:${id}`)} /> : null;

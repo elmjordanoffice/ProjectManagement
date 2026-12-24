@@ -9,12 +9,12 @@ import { benefitHref, IMPORT_HREF } from './say';
 const CARDS = 3;
 
 /** The days that come: values that wait for somebody else, the ones that can be recorded soon, and the targets that fall due. */
-export function NextDays({ at, next, waits, tableHref, onRecord }: { at: SlipReader; next: readonly NextUp[]; /** Measuring starts at go-live, which hasn't come. */ waits: boolean; tableHref: string; onRecord: (id: string, on: string) => void }) {
+export function NextDays({ at, next, waits, size, tableHref, onRecord }: { at: SlipReader; next: readonly NextUp[]; /** Measuring starts at go-live, which hasn't come. */ waits: boolean; size: TileSize; tableHref: string; onRecord: (id: string, on: string) => void }) {
   const { locale } = useLook();
   const w = benefitPageWords(locale);
   const over = next.length - CARDS;
   return (
-    <Tile size="lead" name={w.tiles.dates} under={waits ? w.first : undefined} {...(over > 0 ? { open: { href: tableHref, words: pluralise(locale, w.next.more, over) } } : {})}>
+    <Tile size={size} name={w.tiles.dates} under={waits ? w.first : undefined} {...(over > 0 ? { open: { href: tableHref, words: pluralise(locale, w.next.more, over) } } : {})}>
       <DayCards none={waits ? '' : w.next.none} cards={next.slice(0, CARDS).map((one) => cardOf(at, one, onRecord))} />
     </Tile>
   );
@@ -47,16 +47,15 @@ function cardOf(at: SlipReader, one: NextUp, onRecord: (id: string, on: string) 
   };
 }
 
-/** How the values come in: the last file, and the way to bring another. */
-export function ValuesIn({ seen: { today, manages, archivedOn, lastImport } }: { seen: BenefitsSeen }) {
+/** How the values come in: the last file, and the way to bring another. While no day is known it says when the first comes, and has the whole row. */
+export function ValuesIn({ seen: { today, manages, archivedOn, lastImport }, first }: { seen: BenefitsSeen; first?: string | undefined }) {
   const { locale, m } = useLook();
   const w = benefitPageWords(locale).values;
   const came = lastImport ? pluralise(locale, w.last, lastImport.kept, { date: slipDay({ locale, today }, lastImport.on), file: isolateName(locale, lastImport.fileName) }) : manages ? w.none : w.readers;
-  const size: TileSize = 'beside';
   return (
-    <Tile size={size} name={w.title}>
+    <Tile size={first ? 'full' : 'beside'} name={w.title}>
       <Words tone="mute" style={{ marginTop: 6 }}>
-        {came}
+        {first ? `${first} ${came}` : came}
       </Words>
       {archivedOn ? (
         <Words tone="mute" style={{ marginTop: 8 }}>

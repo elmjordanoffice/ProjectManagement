@@ -56,6 +56,18 @@ const heard = (page: Page) => page.evaluate(() => (window as unknown as { heard:
 /** Words as they were written, without the marks that keep a name in one piece. */
 const asWritten = (words: string) => words.replaceAll('\u00a0', ' ').replaceAll('\u2060', '');
 
+/** What a cell of a table shows, and what it is heard as: words for the ear alone stand beside the ones that are drawn. */
+const holds = async (cell: Locator): Promise<{ drawn: string; heard: string }> => {
+  const [drawn, heard] = await cell.evaluate((el) => {
+    const ear = el.cloneNode(true) as HTMLElement;
+    const hidden = [...ear.querySelectorAll('[aria-hidden=true]')];
+    const eye = hidden.map((part) => part.textContent ?? '').join('');
+    for (const part of hidden) part.remove();
+    return [eye, ear.textContent ?? ''] as const;
+  });
+  return { drawn: asWritten(drawn).trim(), heard: asWritten(heard).trim() };
+};
+
 /** The stories that are a whole page of tiles, each with its lead tile. A page made of tiles adds its own. */
 const TILE_PAGES = [
   ...['look-today/page', 'look-today/long'],
@@ -354,6 +366,31 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'workload: a week that a narrower window no longer shows is closed, the page stays, and each person’s weeks still have one stop',
+    story: 'p2-tasks/weeksFit',
+    width: 1440,
+    run: async (page) => {
+      const people = page.locator('[role=group]:has(> [aria-expanded])');
+      const [weeks, rows] = [people.first().locator('[aria-expanded]'), await people.count()];
+      const open = people.locator('> [aria-expanded=true]');
+      const wide = await weeks.count();
+      await weeks.first().focus();
+      await page.keyboard.press('End');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      if (!(await open.count())) return 'the last week didn’t open';
+      const broke: string[] = [];
+      page.on('pageerror', (error) => broke.push(error.message));
+      await page.setViewportSize({ width: 1130, height: HEIGHT });
+      for (let tries = 0; tries < 50 && (await weeks.count()) >= wide; tries += 1) await page.waitForTimeout(100);
+      if (broke.length || (await people.count()) !== rows) return `the page broke: ${broke[0] ?? 'its rows are gone'}`;
+      if ((await weeks.count()) >= wide) return `it still shows ${wide} weeks, so nothing was tried`;
+      if (await open.count()) return 'a week is still open';
+      const stops = await people.evaluateAll((all) => all.map((one) => one.querySelectorAll('[tabindex="0"]').length));
+      return stops.every((n) => n === 1) ? null : `the weeks have ${stops.join(', ')} stops`;
+    },
+  },
+  {
     name: 'many projects: the field to find one stands beside the menu, not in it, and Down goes on into it',
     story: 'frame/projects-many',
     width: 1440,
@@ -416,12 +453,14 @@ const checks: Check[] = [
       await page.keyboard.type(typed);
       const kept = await walks(page, lang, [['Enter', 'response', 'R2']]);
       if (kept) return kept;
-      if (asWritten((await cell.textContent()) ?? '') !== typed) return `the cell says "${await cell.textContent()}"`;
+      const shown = await holds(cell);
+      if (shown.drawn !== typed) return `the cell shows "${shown.drawn}"`;
+      if (shown.heard.split(typed).length !== 2) return `the cell is heard as "${shown.heard}"`;
       await page.keyboard.press('Enter');
       await page.keyboard.type('Something else');
       const back = await walks(page, lang, [['Escape', 'response', 'R2']]);
       if (back) return back;
-      if (asWritten((await cell.textContent()) ?? '') !== typed) return `Escape kept "${await cell.textContent()}"`;
+      if ((await holds(cell)).drawn !== typed) return `Escape kept "${(await holds(cell)).drawn}"`;
       const day = await walks(page, lang, [['ArrowLeft', 'date', 'R2']]);
       if (day) return day;
       await page.keyboard.press('Enter');
@@ -430,8 +469,8 @@ const checks: Check[] = [
       await page.keyboard.type('12/4/2027');
       const on = await walks(page, lang, [['Tab', 'textarea', 'R2']]);
       if (on) return on;
-      const said = asWritten((await page.locator('[data-cell=date]').nth(1).textContent()) ?? '');
-      return said.includes('12') ? null : `the date says "${said}"`;
+      const { drawn } = await holds(page.locator('[data-cell=date]').nth(1));
+      return drawn.includes('12') ? null : `the date says "${drawn}"`;
     },
   },
   {
@@ -474,10 +513,19 @@ const checks: Check[] = [
       await page.locator('[data-line] [data-row]').first().focus();
       await page.keyboard.press(lang === 'ar' ? 'ArrowLeft' : 'ArrowRight');
       const cell = page.locator('[data-line]').first().locator('[data-cell]').first();
-      for (const [key, holds] of [['Delete', ''], ['r', 'R'], ['c', 'C'], ['Delete', '']] as const) {
+      const none = pick(lang, 'nothing yet', 'لا شيء بعد');
+      const parts = [
+        ['Delete', '', none],
+        ['r', 'R', pick(lang, 'R, Does the work', 'R، المنفّذ')],
+        ['c', 'C', pick(lang, 'C, Is asked', 'C، يُستشار')],
+        ['Delete', '', none],
+      ] as const;
+      for (const [key, drawn, heard] of parts) {
         await page.keyboard.press(key);
         await page.waitForTimeout(80);
-        if (((await cell.textContent()) ?? '').trim() !== holds) return `after ${key} the cell holds "${await cell.textContent()}"`;
+        const now = await holds(cell);
+        if (now.drawn !== drawn) return `after ${key} the cell shows "${now.drawn}"`;
+        if (!now.heard.endsWith(heard)) return `after ${key} the cell is heard as "${now.heard}"`;
       }
       return null;
     },
@@ -524,8 +572,10 @@ const checks: Check[] = [
         if (i < 9 && !(await panel.evaluate((el) => el.contains(document.activeElement)))) return `after the date ${i + 1} the keyboard is outside, on ${on.tag} "${on.name}"`;
       }
       await panel.waitFor({ state: 'detached', timeout: 3000 });
-      const told = await heard(page);
-      return told.includes(pick(lang, '1 date kept', 'حُفظ موعد واحد')) ? null : `what was kept isn’t told: ${told || 'silence'}`;
+      // It is told once the page has settled, a moment after the panel has gone.
+      const kept = pick(lang, '1 date kept', 'حُفظ موعد واحد');
+      const told = await page.waitForFunction((words) => (window as unknown as { heard: string[] }).heard.at(-1)?.includes(words), kept, { timeout: 2000 }).then(() => true, () => false);
+      return told ? null : `what was kept isn’t told: ${(await heard(page)) || 'silence'}`;
     },
   },
   {

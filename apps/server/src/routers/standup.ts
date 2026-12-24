@@ -157,15 +157,18 @@ export const standupRouter = router({
               order by t.backlog_rank`,
         )
       ).rows;
-      // What was made an issue already, for those who can make one of a stuck item. The issue itself is read as the register lets
-      // the caller: a draft is the managers' alone, so the team lead knows that there is one and doesn't open it.
+      // What was made an issue already, for those who can make one of a stuck item: one for the item and the day, whichever of its
+      // owners' answers it was made from. The issue itself is read as the register lets the caller: a draft is the managers' alone,
+      // so the team lead knows that there is one and doesn't open it.
       const issues = (
         await tx.execute<{ answer_id: string; task_id: string; id: string | null; title: string | null }>(
-          sql`select i.answer_id, i.task_id, e.id, e.title from standup_issue i left join register_entry e on e.id = i.entry_id where i.answer_id = any(${sql.param(answers.map((a) => a.id))}::uuid[])`,
+          sql`select i.answer_id, i.task_id, e.id, e.title from standup_issue i left join register_entry e on e.id = i.entry_id
+              where i.answer_id = any(${sql.param(answers.map((a) => a.id))}::uuid[]) order by i.created_at, i.answer_id`,
         )
       ).rows;
+      // Two made of one item on one day before that was refused: each stands beside its own answer.
       const entryOf = (answer: string, task: string) => {
-        const made = issues.find((i) => i.answer_id === answer && i.task_id === task);
+        const made = issues.find((i) => i.answer_id === answer && i.task_id === task) ?? issues.find((i) => i.task_id === task);
         return made ? { id: made.id, title: made.title } : null;
       };
       return {

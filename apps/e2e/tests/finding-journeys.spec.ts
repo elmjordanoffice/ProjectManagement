@@ -257,7 +257,9 @@ test('while who was invited is on its way or didn’t load, nobody is said to ha
     await expect(failed).toHaveCount(1, { timeout: 20_000 });
     await expect(page.getByRole('heading', { name: 'Invited, not here yet' })).toBeVisible();
     await expect(row).toBeVisible();
-    await expect(page.getByText('Can’t sign in yet')).toHaveCount(0);
+    await expect(page.getByText('Can’t sign in yet', { exact: true })).toHaveCount(0);
+    // How many have no account is known from the people themselves, whoever was invited.
+    await expect(page.getByText(/^\d+\scan’t\ssign\sin\syet$/)).toBeVisible();
     await expect(page.getByRole('main').getByRole('button', { name: /^Invite (?!someone)/ })).toHaveCount(0);
     invitations.serve();
     await again();

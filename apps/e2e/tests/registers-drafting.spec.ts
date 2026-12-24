@@ -18,6 +18,8 @@ const SPONSOR = 'The client names its sponsor and single point of contact on tim
 const ENVIRONMENTS = 'Test environments of the hospital information system are available when integration starts.';
 const ANNEX = 'Annex A, once found, matches the scope in the agreement.';
 const ANNEX_REASON = 'Annex A is being chased through the open question to Qamar.';
+/** The same, as a page draws it: "Annex A" stays on one line. */
+const ANNEX_REASON_DRAWN = ANNEX_REASON.replace('.', '\\.').replaceAll(' ', '\\s');
 const APPROVAL = 'The client’s written approval of the hosting company.';
 /** The comment journey R3 adds: new evidence, which Deputy's hand-written answer turns into two changes to the dependency. */
 const CHASING = 'Layla Haddad is chasing the client’s written approval of the hosting company; Bayan Hosting is ready to build the environment once it arrives.';
@@ -142,7 +144,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s own page, 
   await openDismissed(things);
   const dismissed = things.getByRole('list', { name: 'Dismissed' });
   const annex = dismissed.getByRole('listitem').filter({ hasText: `No date is set to verify the assumption “${ANNEX}”` });
-  await expect(annex).toContainText(new RegExp(`Dismissed by Layla Haddad on .+: ${ANNEX_REASON.replace('.', '\\.')}`));
+  await expect(annex).toContainText(new RegExp(`Dismissed by Layla\\sHaddad on .+: ${ANNEX_REASON_DRAWN}`));
 
   // When the facts change (the assumption gets a verify-by date, and it has passed), the check comes back showing that reason.
   const annexEntry = (await entries(page.request, 'assumptions')).find((e) => e.title === ANNEX)!;
@@ -150,7 +152,7 @@ test('R2: gap checks run on confirmed entries only, group on Plan’s own page, 
   things = await gapChecks(page);
   await expect(things.getByText(drawn('2 assumptions are past their verify-by date.'))).toBeVisible();
   await things.getByRole('button', { name: 'Show the 2 assumptions' }).click();
-  await expect(things.getByText(new RegExp(`^Dismissed before, by Layla Haddad on .+: ${ANNEX_REASON.replace('.', '\\.')}$`))).toBeVisible();
+  await expect(things.getByText(new RegExp(`^Dismissed before, by Layla\\sHaddad on .+: ${ANNEX_REASON_DRAWN}$`))).toBeVisible();
   // It has left Dismissed, which now holds nothing.
   await expect(things.getByRole('button', { name: /^Dismissed · / })).toHaveCount(0);
 
