@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FSI, PDI } from './format';
 import { ar } from './messages/ar';
 import { en } from './messages/en';
-import { commentReaders, forecastChartWords, milestonesTitle, noteMeta, partyReportsSentence, reportEyebrow, reportStatusSentence, reportsLine, riskLines, sponsorFinishLine, sponsorStatusSentence, trendTitle } from './sponsorWords';
+import { commentReaders, milestonesTitle, noteMeta, riskLines, sponsorFinishLine, sponsorStatusSentence, trendTitle } from './sponsorWords';
 import { updatedLine, type ForecastForWords } from './reportingWords';
 
 describe('the sponsor’s list of projects', () => {
@@ -60,33 +60,7 @@ const DEMO_MILESTONES = [
 const RELEASE = { name: 'Release for user acceptance testing', done: false, due: '2027-06-15', other: { date: '2027-06-22' }, restToPlan: '2027-07-11', atPace: null, late: false, after: true };
 const GO_LIVE = { name: 'Go-live', done: false, due: '2027-08-31', other: null, restToPlan: '2027-09-26', atPace: '2027-12-08', late: false, after: true };
 
-describe('the sponsor’s home and Report’s words', () => {
-  it('Report’s sentence names what the sponsor sees, or the project’s status, with the observer’s forecast', () => {
-    expect(reportStatusSentence('en', { status: 'at_risk', since: '2027-03-08', sponsor: 'Omar Saleh' })).toBe('Omar Saleh sees At risk, since 8 March 2027.');
-    expect(plain(reportStatusSentence('ar', { status: 'at_risk', since: '2027-03-08', sponsor: 'عمر صالح' }))).toBe('حالة المشروع كما تظهر لـعمر صالح: «معرّض للخطر»، منذ 8 مارس 2027.');
-    expect(reportStatusSentence('en', { status: 'at_risk', since: '2027-03-08', sponsor: null, forecast: DEMO_FORECAST })).toBe(
-      'The project is At risk, since 8 March 2027. Likely to finish on 8 December 2027 at the pace so far, after the contract date.',
-    );
-    expect(plain(reportStatusSentence('ar', { status: 'at_risk', since: '2027-03-08', sponsor: null, forecast: DEMO_FORECAST }))).toBe(
-      'حالة المشروع «معرّض للخطر» منذ 8 مارس 2027. يُتوقَّع الانتهاء في 8 ديسمبر 2027 بالوتيرة الحالية، بعد موعد العقد.',
-    );
-    expect(reportsLine('en', { waiting: 0, nextDue: null })).toBe('No report is scheduled yet.');
-    expect(reportsLine('en', { waiting: 2, nextDue: '2027-03-11' })).toBe('2 reports wait for your approval.');
-    expect(reportsLine('ar', { waiting: 12, nextDue: null })).toBe('بانتظار اعتمادك: 12 تقريرًا.');
-    expect(reportsLine('ar', { waiting: 0, nextDue: '2027-03-11' })).toBe('موعد استحقاق التقرير التالي 11 مارس 2027.');
-    // The party's name is one unit, never broken across lines.
-    expect(plain(partyReportsSentence('ar', { party: 'Qamar Health Cluster', sent: 0 }))).toBe('لم يُرسَل أي تقرير إلى Qamar\u00a0Health\u00a0Cluster بعد.');
-    expect(partyReportsSentence('en', { party: 'Qamar Health Cluster', sent: 1 })).toBe('1 report has been sent to Qamar\u00a0Health\u00a0Cluster.');
-    expect(reportEyebrow('en', 1, 'Starting up')).toBe('Report · Management stage 1 of 4 · Starting up');
-    expect(reportEyebrow('ar', 1, 'الانطلاق')).toBe('التقارير · مرحلة الإدارة 1 من 4 · الانطلاق');
-  });
-
-  it('labels each date the forecast’s drawing marks with what it rests on, and never calls a forecast the plan’s own date', () => {
-    const marks = { earliest: '2027-09-26', likely: '2027-12-08', contract: { date: '2027-08-31', source: 'Clause 4.4' } };
-    expect(forecastChartWords('en', marks)).toMatchObject({ earliest: 'If the rest goes to plan · 26\u00A0Sep\u00A02027', likely: 'At the pace so far · 8\u00A0Dec\u00A02027' });
-    expect(forecastChartWords('ar', marks)).toMatchObject({ earliest: 'إذا سار باقي العمل وفق الخطة · 26\u00A0سبتمبر\u00A02027', likely: 'بالوتيرة الحالية · 8\u00A0ديسمبر\u00A02027' });
-  });
-
+describe('the sponsor’s home', () => {
   it('block 1 reads the status and the forecast as the sponsor reads them', () => {
     expect(sponsorStatusSentence('en', 'at_risk', DEMO_FORECAST)).toBe(
       'At risk. Likely to finish on 8 December 2027 at the pace so far; 26 September 2027 if the rest goes to plan. The contract date is 31 August 2027 (Clause 4.4).',
@@ -96,7 +70,6 @@ describe('the sponsor’s home and Report’s words', () => {
     const finished = { ...DEMO_FORECAST, case: 'finished' as const, key: { name: 'Go-live' }, contract: { date: '2026-09-30', source: 'Clause 4.3' }, done: { on: '2026-10-28', days: 28 } };
     expect(sponsorStatusSentence('en', 'finished', finished)).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
     expect(sponsorStatusSentence('en', 'at_risk', finished)).toBe('At risk. Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
-    expect(reportStatusSentence('en', { status: 'finished', since: '2026-11-10', sponsor: 'Omar Saleh', forecast: finished })).toBe('Finished on 28 October 2026, 28 days after its contract date, 30 September 2026.');
   });
 
   it('block 2 is titled by the milestone that matters most, and says what the date it is expected on rests on', () => {
@@ -120,12 +93,9 @@ describe('the sponsor’s home and Report’s words', () => {
     expect(milestonesTitle('en', [DEMO_MILESTONES[0]!, waits, DEMO_MILESTONES[2]!])).toBe('Integration complete is expected on 30 May 2027 if the rest goes to plan, after its due date, 30 April 2027.');
     expect(milestonesTitle('en', [DEMO_MILESTONES[0]!, waits])).toBe('Solution design accepted. Delivered on 5 March 2027, waiting for the client.');
     expect(plain(milestonesTitle('ar', [waits]))).toBe('«Solution design accepted»: سُلِّم في 5 مارس 2027، وهو بانتظار العميل.');
-    // The key date's own milestone: the status, the observer's sentence and the sponsor's list all say it.
+    // The key date's own milestone: the status and the sponsor's list both say it.
     const forecast = { ...DEMO_FORECAST, delivered: { on: '2027-09-05', daysAfter: 5, to: 'client' as const } };
     expect(sponsorStatusSentence('en', 'on_track', forecast)).toBe('On track. Delivered on 5 September 2027, 5 days after its date, waiting for the client.');
-    expect(reportStatusSentence('en', { status: 'on_track', since: '2027-09-05', sponsor: null, forecast })).toBe(
-      'The project is On track, since 5 September 2027. Delivered on 5 September 2027, 5 days after its date, waiting for the client.',
-    );
     const finish = { key: { name: 'Go-live' }, contract: { date: '2027-08-31', source: null }, finished: null, restToPlan: { on: '2027-09-26', days: 26 }, atPace: null, oneDate: false, noDate: null };
     expect(sponsorFinishLine('en', { ...finish, delivered: forecast.delivered })).toBe('Delivered on 5 September 2027, 5 days after its date, waiting for the client · contract 31 August 2027');
   });

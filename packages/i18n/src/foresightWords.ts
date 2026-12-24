@@ -47,7 +47,7 @@ export interface ChancesForWords {
 }
 
 /** A stretch's date: the date, or "Beyond {date}" past five times the plan. */
-export function stretchDate(locale: Locale, s: Pick<StretchForWords, 'finish' | 'beyond'>): string {
+function stretchDate(locale: Locale, s: Pick<StretchForWords, 'finish' | 'beyond'>): string {
   const date = longDate(locale, s.finish);
   return s.beyond ? interpolate(words(locale).list.beyond, { date }) : date;
 }

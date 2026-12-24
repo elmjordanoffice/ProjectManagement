@@ -75,11 +75,6 @@ export function projectStatusWord(locale: Locale, status: ProjectStatusWord): st
   return words(locale).status.words[status];
 }
 
-/** "Since 8 March 2027". */
-export function sinceLine(locale: Locale, date: string): string {
-  return interpolate(words(locale).status.since, { date: longDate(locale, date) });
-}
-
 /**
  * "Last changed 10 March 2027, 09:00": the latest snapshot's time, in the project's time zone. `day` is
  * the project's day the rule ran for, when known: the demo pins the project's day but not the clock,
@@ -502,33 +497,6 @@ export type RingDomainWord = 'governance' | 'scope' | 'schedule' | 'finance' | '
 
 export function ringTitle(locale: Locale, domain: RingDomainWord): string {
   return words(locale).rings.domains[domain];
-}
-
-/** The words under a ring: "All fine" when every check has data and none needs attention, "Nothing needs attention · 2 without data", "4 need attention · 2 without data", or "Too little data". */
-export function ringState(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string {
-  return ringStateParts(locale, ring).join(' · ');
-}
-
-function ringStateParts(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string[] {
-  const w = words(locale).rings;
-  if (ring.tooLittleData) return [w.tooLittleData];
-  const first = ring.attention > 0 ? pluralise(locale, w.needAttention, ring.attention) : ring.noData === 0 ? w.allFine : w.nothingNeedsAttention;
-  return ring.noData === 0 ? [first] : [first, pluralise(locale, w.withoutData, ring.noData)];
-}
-
-/**
- * The same words as lines for under the ring: what needs attention, then what has no data on a line
- * of its own, each count kept on one line with the word after it, so "2 without data" never breaks
- * between the two: ["4 need attention", "2 without data"].
- */
-export function ringStateLines(locale: Locale, ring: { attention: number; noData: number; tooLittleData: boolean }): string[] {
-  return ringStateParts(locale, ring).map((part) => part.replace(/(\d)\s+/g, '$1\u00a0'));
-}
-
-/** Report's "Show more" line for Health: "2 of 7 rings need attention." */
-export function ringsShowMore(locale: Locale, needingAttention: number): string {
-  const w = words(locale).rings;
-  return needingAttention === 0 ? w.noneNeedAttention : pluralise(locale, w.showMore, needingAttention);
 }
 
 // ---------------------------------------------------------------------------------------------
