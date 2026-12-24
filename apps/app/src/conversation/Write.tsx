@@ -149,7 +149,7 @@ export function useAttaching(place: string, { files }: Written, change: (to: (no
 /** Where a message is written: its words, its files, and whom it answers. */
 export function Write({ to }: { to: Answering }) {
   const { c, locale, scale } = useLook();
-  const { w, projectId, acts, answer } = useTalk();
+  const { w, acts, answer } = useTalk();
   const client = useTRPCClient();
   const field = useRef<{ focus: () => void }>(null);
   const place = to ? `${to.how} ${to.said.id}` : 'message';

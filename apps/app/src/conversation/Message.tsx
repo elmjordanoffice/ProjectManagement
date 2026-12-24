@@ -161,7 +161,7 @@ export function Message({ said, answers, fresh, day, place }: { said: Said; answ
 /** What was written here and isn't among the messages yet: on its way, or not sent, with the ways on from there. */
 export function UnsentMessage({ one, name }: { one: Unsent; name: string }) {
   const { c } = useLook();
-  const { w, acts, projectId, held } = useTalk();
+  const { w, acts, held } = useTalk();
   const failed = one.failed;
   const over = one.replyTo ? held.messages.find((m) => m.id === one.replyTo) : undefined;
   return (

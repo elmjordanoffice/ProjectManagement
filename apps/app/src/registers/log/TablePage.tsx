@@ -12,7 +12,6 @@ import { kept as device } from '../../lib/kept';
 import { useKeptKey } from '../../lib/useKept';
 import { httpStatus, useTRPCClient } from '../../lib/trpc';
 import { useHere } from '../../shell/usePlaces';
-import { useSession } from '../../state/session';
 import { Icon } from '../../ui';
 import { DotsThreeIcon, FunnelIcon, MagnifyingGlassIcon, PlusIcon, SlidersHorizontalIcon, XIcon } from '../../ui/icons';
 import { useGaps, usePageViews, useRefreshRegisters, type Entry } from '../data';

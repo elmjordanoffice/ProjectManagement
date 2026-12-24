@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
-import { partsWords } from '@almodeer/i18n';
 import { Brief, NotShared, useInFrame, useLook } from '../kit';
 import { useOnline } from '../lib/query';
 import { useTRPC } from '../lib/trpc';
