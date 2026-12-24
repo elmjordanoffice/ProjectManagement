@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { en, interpolate, isolate } from '@almodeer/i18n';
+import { en, interpolate, isolate, scheduleWords } from '@almodeer/i18n';
 import { DEMO, USERS, drawn, expectAccessible, heading, openFromSidebar, projectButton, setLanguage, signInAs, trpc } from './helpers';
 
 /** How the app feels in the hand (docs/architecture.md section 7), on the demo as seeded. */
@@ -266,8 +266,10 @@ async function held(page: Page, path: string, answer?: (route: Route) => Promise
  * sooner takes the last of them with it, and leaves the plan otherwise than it was found.
  */
 const landed = (page: Page) => page.waitForFunction(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
-test.afterEach(async ({ page }, { status, expectedStatus }) => {
+test.afterEach(async ({ page, context }, { status, expectedStatus }) => {
   if (status === expectedStatus && !page.isClosed()) await landed(page);
+  // What a page still reads as its test ends has nowhere to go once the browser is closed.
+  for (const open of [context, ...context.pages()]) await open.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 const refusal = (code: string, status: number) => (route: Route) =>
@@ -418,10 +420,14 @@ const DAY = 13;
 
 /** The Schedule with its weeks in sight, and the last phase's bars in it. */
 async function openWeeks(page: Page, locale: 'en' | 'ar' = 'en') {
+  const words = { en: scheduleWords('en', '2027-03-10'), ar: scheduleWords('ar', '2027-03-10') };
+  const shows = (at: 'en' | 'ar') => page.getByRole('button', { name: `${words[at].zoomSaid}: ` });
   await signInAs(page, USERS.layla.email, '/plan/schedule');
-  await page.evaluate(() => localStorage.setItem(`almodeer.kept.${localStorage.getItem('almodeer.cacheOwner')}.none.scheduleZoom`, 'weeks'));
+  await shows('en').click();
+  await page.getByRole('menuitemradio', { name: words.en.zoom.weeks, exact: true }).click();
   await setLanguage(page.request, locale);
   await page.reload();
+  await expect(shows(locale)).toHaveText(words[locale].zoom.weeks);
   const grip = row(page, HYPERCARE).locator('[data-grip^="bar:"]');
   await grip.scrollIntoViewIfNeeded();
   await expect.poll(async () => near(await barAt(page, HYPERCARE), await barAt(page, HYPERCARE))).toBe(true);
