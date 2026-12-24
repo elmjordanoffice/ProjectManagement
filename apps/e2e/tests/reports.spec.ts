@@ -96,9 +96,10 @@ test('C1: each figure on the sheet says where it comes from: a milestone its tas
 
 test('C1: Hana changes a figure by hand, and the note beside it keeps the value that the records give', async ({ page }) => {
   await signInAs(page, USERS.hana.email, `/report/reports/${ids.monthly}`);
-  await page.getByRole('button', { name: 'More about: Milestones' }).click();
+  // When a milestone is expected stands once, under the heading of its own.
+  await page.getByRole('button', { name: 'More about: Expected dates of milestones' }).click();
   await page.getByRole('menuitem', { name: 'Change a figure' }).click();
-  await page.getByRole('dialog', { name: 'The figures of: Milestones' }).getByRole('button', { name: 'Integration complete: expected if the rest goes to plan' }).click();
+  await page.getByRole('dialog', { name: 'The figures of: Expected dates of milestones' }).getByRole('button', { name: 'Integration complete: expected if the rest goes to plan' }).click();
   const panel = page.getByRole('dialog', { name: 'Integration complete: expected if the rest goes to plan' });
   await panel.getByRole('textbox', { name: 'Say something else' }).fill('2027-05-20');
   await panel.getByRole('button', { name: 'Keep this' }).click();

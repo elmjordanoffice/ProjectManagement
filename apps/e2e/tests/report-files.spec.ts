@@ -361,11 +361,11 @@ test.describe('C5: the live link', () => {
       await signInAs(co, USERS.hana.email, `/report/reports/${ids.client}`);
       await co.getByRole('link', { name: 'See it with today’s figures', exact: true }).click();
       await expect(co.getByRole('heading', { name: 'Today’s figures' })).toBeVisible();
-      await expect(co.getByText(/^What the records say now\. The copy that was sent on 10\sMarch stands as it was/)).toBeVisible();
+      await expect(co.getByText(/^What the records say now\. The copy that was given on 10\sMarch stands as it was/)).toBeVisible();
       // Done on the day Layla marked it, not on the day the plan had for it, and no line calls it due or late any more.
       await expect(co.getByText(/^Done on 10\sMarch\s2027\.$/).first()).toBeVisible();
       await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)/)).toHaveCount(0);
-      // Going back leads to the copy that was sent.
+      // Going back leads to the copy that was given.
       await co.getByRole('link', { name: 'Back to the copy' }).click();
       await expect(co.getByText(/^Due 7\sMarch\s2027 \(Annex\sB,\sM2\)\.$/).first()).toBeVisible();
     } finally {
