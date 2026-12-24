@@ -8,7 +8,7 @@ import { StandupPanel } from '@/sprints/StandupView';
 import inFlow from '../answers/flow.json';
 import captured from '../answers/sprint.json';
 import { bare, Pressed, type Name } from '../pressed';
-import { Refused, served, type Answers } from '../served';
+import { keeping, Refused, served, type Answers } from '../served';
 import type { Stories, Story } from '../story';
 
 type Out = AppRouterOutputs;
@@ -152,6 +152,9 @@ const stuckToday: Mine = {
 };
 const idle = { ...current, sprint: null, burndown: null, items: [], next: { ...current.next!, startsOn: '2027-03-14' } } as Current;
 
+/** The columns as the server keeps them. A colleague lets the second hold four while the person names it. */
+const columns = board.columns.map((column, i) => keeping({ ...column }, i === 1 ? { limit: 4 } : undefined));
+
 const stories: Stories = {
   board: page(),
   left: page({}, { view: 'sprint' }),
@@ -178,6 +181,13 @@ const stories: Stories = {
   answers: page({}, { press: [its((w) => w.first(w.waiting.record, 'Reem Khatib'))] }),
   means: page({}, { press: [its((w) => w.board.means)] }),
   columns: page({}, { press: [MORE, its((w) => w.menu.columns)] }),
+  columnsElsewhere: page(
+    {
+      'sprints.board': () => ({ ...board, columns: columns.map((column) => column.now()) }),
+      'sprints.setColumn': ({ columnId, version, name, limit }: { columnId: string; version: number; name: string | null; limit: number | null }) => columns.find((column) => column.now().id === columnId)!.change(version, { name, limit }),
+    },
+    { press: [MORE, its((w) => w.menu.columns)] },
+  ),
   add: page({}, { press: [MORE, its((w) => w.menu.add)] }),
   pastList: page({}, { press: [MORE, its((w) => w.menu.past)] }),
   cancel: page({}, { press: [MORE, its((w) => w.menu.cancel)] }),

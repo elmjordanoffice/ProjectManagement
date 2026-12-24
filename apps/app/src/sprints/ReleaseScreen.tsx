@@ -174,7 +174,16 @@ function Opened({ page, w, name }: { page: ReleasePage; w: SprintPageWords; name
       </View>
 
       <ItemPanel itemId={itemOpen} onClose={() => openItem(null)} />
-      {open === 'change' && backlog.data ? <ReleasePanel w={w} milestones={backlog.data.milestones} release={release} nextNumber={release.number} onClose={() => setOpen(null)} /> : null}
+      {open === 'change' ? (
+        <ReleasePanel
+          w={w}
+          milestones={backlog.data?.milestones}
+          failed={backlog.isError && !backlog.data ? { error: backlog.error, onRetry: () => void backlog.refetch() } : undefined}
+          release={release}
+          nextNumber={release.number}
+          onClose={() => setOpen(null)}
+        />
+      ) : null}
       {open === 'deliver' ? <DeliverPanel page={page} w={w} onClose={() => setOpen(null)} /> : null}
       {open === 'how' && how ? (
         <Panel open onClose={() => setOpen(null)} title={how.title}>

@@ -1,5 +1,5 @@
 /** Items typed one after another: Enter keeps one and the next can be typed at once. Several lines pasted become as many items, once that is confirmed. */
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import type { ItemKind } from '@almodeer/domain';
 import type { SprintPageWords } from '@almodeer/i18n';
@@ -11,6 +11,7 @@ import { useSaid } from '../plan/said';
 import { isWeb } from '../ui/web';
 import { sprintsErrorText, useRefreshSprints, type BacklogPage } from './data';
 import { homeOf } from './Panels';
+import type { TypedLines } from './useTypedLines';
 import { linesOf } from './words';
 
 type Kind = Exclude<ItemKind, 'epic'>;
@@ -20,7 +21,7 @@ const MOST = 50;
 /** How many of them are shown before they are. */
 const SHOWN = 6;
 
-export function TypedItems({ page, w, projectId, onClose, onWhole }: { page: Pick<BacklogPage, 'can' | 'approach' | 'phases'>; w: SprintPageWords; projectId: string; onClose: () => void; onWhole: (name: string) => void }) {
+export function TypedItems({ typed, page, w, projectId, onClose, onWhole }: { /** What was typed and is on its way or was refused: it outlives the field. */ typed: TypedLines; page: Pick<BacklogPage, 'can' | 'approach' | 'phases'>; w: SprintPageWords; projectId: string; onClose: () => void; onWhole: (name: string) => void }) {
   const { m, layout } = useLook();
   const client = useTRPCClient();
   const refresh = useRefreshSprints();
@@ -32,23 +33,15 @@ export function TypedItems({ page, w, projectId, onClose, onWhole }: { page: Pic
   const [lines, setLines] = useState<string[] | null>(null);
   const [why, setWhy] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // The next name can be typed while the last one is on its way; one that is refused comes back to the field.
-  const turn = useRef(Promise.resolve());
   const add = (each: string, as: Kind) => client.backlog.add.mutate({ projectId, kind: as, name: each, parentId: homeOf(page), criteria: [] });
   const put = () => {
     const next = name.trim();
     if (!next) return;
     setName('');
-    setWhy(null);
-    turn.current = turn.current.then(async () => {
-      try {
-        await add(next, kind);
-        say.success(w.named(added, next));
-        await refresh();
-      } catch (error) {
-        setWhy(sprintsErrorText({ m }, error));
-        setName((now) => now || next);
-      }
+    typed.put(next, async () => {
+      await add(next, kind);
+      say.success(w.named(added, next));
+      await refresh();
     });
   };
   const putAll = async (of: readonly string[]) => {

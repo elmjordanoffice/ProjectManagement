@@ -20,12 +20,14 @@ import { CardStyle } from '../tasks/CardStyle';
 import { useCardDrag } from '../tasks/useCardDrag';
 import { initialsOf } from '../ui';
 import { DotsThreeIcon } from '../ui/icons';
-import type { BacklogItem, BacklogPage } from './data';
+import { sprintsErrorText, type BacklogItem, type BacklogPage } from './data';
 import { GroupHead, ItemLine, Some } from './ItemRows';
 import { EmptySeat } from './pieces';
+import { RefusedLines } from './RefusedLines';
 import { ReleaseBars, UnderBar } from './ReleaseBars';
 import { TypedItems } from './TypedItems';
 import { useLineKeys } from './useLineKeys';
+import { useTypedLines } from './useTypedLines';
 import { useVoices } from './useWork';
 import { answerText, movesAt, releaseLabel } from './words';
 
@@ -62,6 +64,7 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
   const { can, groups, sentence, releases } = page;
   const b = w.backlog;
   const [turned, setTurned] = useState<Record<string, boolean>>({});
+  const lines = useTypedLines((error) => sprintsErrorText({ m }, error));
   const list = useRef<ComponentRef<typeof View>>(null);
   const wide = layout === 'desktop' && scale < 1.4;
   const adds = can.add.length > 0;
@@ -188,7 +191,12 @@ export function BacklogList({ page, w, onOpen, onGive, typing, onTyping, onWhole
     );
   };
 
-  const typed = typing ? <TypedItems page={page} w={w} projectId={projectId} onClose={() => onTyping(false)} onWhole={onWhole} /> : null;
+  const typed = (
+    <>
+      <RefusedLines lines={lines} w={w} />
+      {typing ? <TypedItems typed={lines} page={page} w={w} projectId={projectId} onClose={() => onTyping(false)} onWhole={onWhole} /> : null}
+    </>
+  );
   return (
     <View style={{ gap: 26 }}>
       <RowStyle hover={c.hover} />
