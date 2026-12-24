@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, ensureReading, expectPage, heading, listedEntry, openFromSidebar, said, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead } from './helpers';
+import { DEMO, PLAN_KINDS, USERS, confirmFacts, confirmRegisters, drawn, ensureReading, expectPage, heading, listedEntry, openFromSidebar, searchField, setLanguage, settleDocuments, signInAs, spareOnToday, trpc, twoLateLead } from './helpers';
 
 /**
  * Phase 1b journeys: the demo contract becomes an approved plan set. The project manager drafts the
@@ -119,7 +119,7 @@ test('the project manager drafts the plan set, answers each second opinion and a
   await expect(page.getByText('The registers are started. Deputy is drafting the rest.')).toBeVisible();
   await expect(things.getByText('Deputy is drafting the registers')).toHaveCount(0, { timeout: 60_000 });
   await expect(things.getByTestId('kept-dropped-assumption')).toContainText('Kept 4, dropped 1');
-  await expect(things.getByTestId('kept-dropped-assumption')).toContainText('Hand-written test answer');
+  await expect(things.getByTestId('kept-dropped-assumption')).toContainText(drawn('Hand-written test answer'));
   const waiting = things.getByRole('list', { name: /drafts to confirm$/ });
   await expect(waiting.getByRole('link', { name: /^Assumptions .*4 drafts to confirm$/ })).toBeVisible();
   await expect(waiting.getByRole('link', { name: /^Risks .*5 drafts to confirm$/ })).toBeVisible();
@@ -354,7 +354,7 @@ test('after the kick-off its page is a record: the drafts are still written, edi
   await expect(heading(page, 'Kick-off')).toBeVisible();
 
   await expect(page.getByRole('heading', { name: /^Held on 21\sJanuary$/ })).toBeVisible();
-  await expect(page.getByText('No slides were written here for the kick-off.')).toBeVisible();
+  await expect(page.getByText(drawn('No slides were written here for the kick-off.'))).toBeVisible();
   for (const name of ORANGE) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   await fromMore(page, 'Have both written');
   const slides = page.getByRole('article', { name: 'Outline for the slides' });

@@ -23,20 +23,30 @@ const REFERENCE = /(Clause|Annex|البند|الملحق|SAR|USD|AED) (?=[\dA-Z]
 const PART_OF_ANNEX = /((?:Annex|الملحق)\u00A0[A-Z][,،]) (?=[\dA-Z]|البند)/g;
 const EITHER = /(\d) (or|أو) (?=\d)/g;
 
+/** A word with a hyphen in it, and what it is written among up to the next space. */
+const HYPHENED = /[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)+/gu;
+/** An address or a file's name is copied as it stands, so nothing is put into it. */
+const ADDRESS = /:\/\/|@|^\/|[\p{L}\p{N}]\.\p{L}{2,}/u;
+/** A word with more letters than this may part at its hyphen: on a phone it has no line it could stand on whole. */
+const WHOLE_UP_TO = 16;
+
+/** "Go-live", "kick-off" and "CR-1" stay whole: a browser breaks a line after any hyphen. */
+export const holdHyphens = (text: string): string =>
+  text.replace(/\S*-\S*/g, (written) => (ADDRESS.test(written) ? written : written.replace(HYPHENED, (word) => (word.length > WHOLE_UP_TO ? word : word.replaceAll('-', `-${WORD_JOINER}`)))));
+
 /**
  * A line with what belongs together held together: a number and its unit, a day, its month and its year, a currency and
- * its amount, a clause and its number, two numbers that are one doubt, and the hyphen of "go-live". Every line a person
- * reads goes through it, so a date never ends one line and starts the next.
+ * its amount, a clause and its number, two numbers that are one doubt, and a word with a hyphen in it. Every line a
+ * person reads goes through it, so a date never ends one line and starts the next.
  */
 export function keepTogether(text: string): string {
-  return text
+  return holdHyphens(text)
     .replace(DATE, (_, day: string, month: string, year?: string) => `${day}${NBSP}${month}${year ? NBSP + year : ''}`)
     .replace(MONTH_AND_YEAR, `$1${NBSP}$2`)
     .replace(EITHER, `$1${NBSP}$2${NBSP}`)
     .replace(AMOUNT, (_, figure: string, unit: string) => `${figure}${NBSP}${unit.replaceAll(' ', NBSP)}`)
     .replace(REFERENCE, `$1${NBSP}`)
-    .replace(PART_OF_ANNEX, `$1${NBSP}`)
-    .replace(/(go)-(live)/gi, `$1-${WORD_JOINER}$2`);
+    .replace(PART_OF_ANNEX, `$1${NBSP}`);
 }
 
 const LATIN = 'A-Za-z\\u00C0-\\u024F';
