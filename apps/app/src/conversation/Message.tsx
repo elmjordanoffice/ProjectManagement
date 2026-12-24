@@ -5,6 +5,7 @@ import { removedMessageLine, saidElsewhereName } from '@almodeer/i18n';
 import { corner, corners } from '@almodeer/tokens';
 import { Act, Acts, Menu, NotSaved, Target, Tool, useCopy, useLook, Words, type MenuWay } from '../kit';
 import { useSaid } from '../plan/said';
+import { linkTo } from '../state/address';
 import { FaceOf } from '../task/parts';
 import { Icon } from '../ui/Icon';
 import { ArrowBendUpLeftIcon, DotsThreeIcon, LinkSimpleIcon, ListChecksIcon, MegaphoneIcon, PencilSimpleIcon, PushPinIcon, PushPinSlashIcon, QuotesIcon, TrashIcon, WarningCircleIcon } from '../ui/icons';
@@ -53,7 +54,7 @@ function useAfter(said: Said, day: string): string {
 /** One message: who, when, what was said, and what came of it. `day` is the day whose line it stands under. */
 export function Message({ said, answers, fresh, day, place }: { said: Said; answers: Said | null; /** New by itself, under a message that isn't. */ fresh: boolean; day: string; place: (id: string) => (node: ComponentRef<typeof View> | null) => void }) {
   const { c, locale, touch } = useLook();
-  const { w, held, waiting, beside, acts, lit, to, open, answer } = useTalk();
+  const { w, projectId, held, waiting, beside, acts, lit, to, open, answer } = useTalk();
   const [pointed, setPointed] = useState(false);
   // Its menu opens elsewhere in the document, and what has the keyboard there still counts as within it.
   const [within, setWithin] = useState(false);
@@ -62,7 +63,7 @@ export function Message({ said, answers, fresh, day, place }: { said: Said; answ
   const ways = useWays(
     said,
     () =>
-      void copy(`${window.location.origin}/run/conversation?message=${said.id}`).then((ok) => {
+      void copy(linkTo(window.location.origin, projectId, '/run/conversation', { message: said.id })).then((ok) => {
         if (ok) say.success(w.copied);
       }),
   );
