@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MEETING_WITH, type MeetingWith } from '@almodeer/domain';
-import { earlierNotListedText, formatDate } from '@almodeer/i18n';
+import { earlierNotListedText, formatDate, madeWords } from '@almodeer/i18n';
 import { RecordSheet } from '../benefits/Sheets';
 import { briefTitle } from '../commitments/briefWords';
 import { usePeoplePrompts } from '../commitments/peoplePrompts';
@@ -14,6 +14,7 @@ import { useTRPC, useTRPCClient } from '../lib/trpc';
 import { lineWords, shownLines } from '../since/lines';
 import { AcceptPanel } from '../sprints/Panels';
 import { StandupPanel } from '../sprints/StandupView';
+import { useGoOn } from '../state/goOn';
 import { faceOf, sideOf } from './faces';
 import { useDayPage, type Over } from './day';
 import type { Letter } from './letter';
@@ -225,6 +226,7 @@ function MeetingPanel() {
   const client = useTRPCClient();
   const qc = useQueryClient();
   const router = useRouter();
+  const atPress = useGoOn();
   const w = say.meeting;
   const [who, setWho] = useState<MeetingWith>('client');
   const [company, setCompany] = useState<string | null>(null);
@@ -240,10 +242,13 @@ function MeetingPanel() {
   const create = useMutation({
     mutationFn: (meetsOn: string) => client.briefs.create.mutate({ projectId, with: who, partyId: party?.id ?? null, meetsOn, title: title.trim() || null, language: locale }),
     meta: { saysWhy: true },
-    onSuccess: async ({ id }) => {
+    onMutate: atPress,
+    onSuccess: async ({ id }, _day, goOn) => {
       await qc.invalidateQueries(trpc.briefs.pathFilter());
-      shut();
-      router.push(`/today/brief/${id}`);
+      goOn(() => {
+        shut();
+        router.push(`/today/brief/${id}`);
+      }, madeWords(locale).brief);
     },
   });
   const ready = on !== null && (!asked || party !== null);

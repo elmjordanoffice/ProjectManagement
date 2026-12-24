@@ -11,6 +11,7 @@ import { changedDay, dayOrNone } from '../../lib/dates';
 import { pickDocument, type PickedFile } from '../../lib/files';
 import { useWrittenOver, type WrittenOver } from '../../registers/Stands';
 import { useProject } from '../../screens/hooks';
+import { useGoOn } from '../../state/goOn';
 import { dropped } from '../AddPanel';
 import { ROLES, StateChoice, TagsField, Ticks, useKeptFields, WordsField, type Role } from '../FileFields';
 import { alike, detailsOf, type FileChange, type FileDetails } from './change';
@@ -225,6 +226,7 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
   const { locale, m, layout } = useLook();
   const page = documentsPageWords(locale);
   const w = filePageWords(locale).next;
+  const atPress = useGoOn();
   const tell = useTell();
   const land = useLanding();
   const refresh = useArchiveRefresh();
@@ -250,11 +252,14 @@ export function VersionPanel({ f, onAdded, onClose }: { f: ArchiveFile; onAdded:
       if (r.error === 'already_replaced') await refresh();
       return null;
     },
-    onSuccess: async (id) => {
+    onMutate: atPress,
+    onSuccess: async (id, _given, goOn) => {
       if (!id) return;
       await refresh();
-      tell(w.added);
-      onAdded(id);
+      goOn(() => {
+        tell(w.added);
+        onAdded(id);
+      }, w.added);
     },
   });
   return (
