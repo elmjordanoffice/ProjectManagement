@@ -19,6 +19,7 @@ export const plansPageAr: typeof plansPageEn = {
     askAgain: 'تغيّر شيء في {plan} بعد الرأي الثاني.',
     askAlone: 'قبل اعتماد {plan}، يمكن إجراء فحص آلي يبيّن ما ينقص. النائب غير مُعدّ هنا.',
     approve: 'حُسمت كل الملاحظات على {plan}، ولم يبقَ إلا الاعتماد.',
+    empty: 'لم يُؤكَّد شيء في {plan} بعد، فلا شيء يُعتمد.',
     approveOther: 'حُسمت كل الملاحظات على {plan}، والاعتماد لدى {name}.',
     approveAnyone: 'حُسمت كل الملاحظات على {plan}، والاعتماد لدى مدير المشروع.',
     write: plural({
@@ -76,6 +77,7 @@ export const plansPageAr: typeof plansPageEn = {
     ask: 'بلا رأي ثانٍ بعد',
     askAgain: 'تغيّرت بعد الرأي الثاني',
     approve: 'جاهزة للاعتماد',
+    empty: 'لم يُؤكَّد فيها شيء بعد',
     approveOther: 'بانتظار {name}',
     approveAnyone: 'بانتظار الاعتماد',
     reviewing: 'يقارنها النائب بالعقد',

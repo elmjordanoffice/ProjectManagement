@@ -168,10 +168,10 @@ test('C4: Maha Qasim, who holds no project role, uploads the logo and both templ
   await expect(templates.getByRole('listitem').filter({ hasText: drawn('sarab-report') })).toContainText('English');
   // Each opens on the fields it fills.
   for (const [name, fields] of [
-    [drawn('sarab-report'), ['{{org.logo}}', '{{report.title}}', '{{status.sentence}}', '{{risks.top}}', '{{chart.forecast}}']],
-    [drawn('sarab-steering'), ['{{chart.milestones}}', '{{decisions}}', '{{budget.forecast}}']],
+    ['sarab-report', ['{{org.logo}}', '{{report.title}}', '{{status.sentence}}', '{{risks.top}}', '{{chart.forecast}}']],
+    ['sarab-steering', ['{{chart.milestones}}', '{{decisions}}', '{{budget.forecast}}']],
   ] as const) {
-    await templates.getByRole('button', { name }).click();
+    await templates.getByRole('button', { name: drawn(name) }).click();
     const one = page.getByRole('dialog', { name });
     for (const field of fields) await expect(one.getByRole('list', { name: 'Fields it fills' }).getByText(field, { exact: true })).toBeVisible();
     await one.getByRole('button', { name: 'Close', exact: true }).click();

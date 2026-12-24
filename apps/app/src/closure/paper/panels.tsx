@@ -16,6 +16,7 @@ import { useDay } from '../../living/outgoing/DayPanels';
 import { useTaskSheet } from '../../plan/TaskSheet';
 import { Asked, SurePanel } from '../../reports/paper/panels';
 import { useSession } from '../../state/session';
+import { lostOf } from '../../ui/untilHere';
 import { useClosureRefresh, usePackPackages, type ManagerPack, type PackOffer, type PackOffers } from '../data';
 import { ItemChanged, usePackRefusal } from '../refusals';
 import { useInOrOut } from './DraftNotes';
@@ -258,7 +259,8 @@ export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pac
   const [language, setLanguage] = useState<PackLanguage>(languages.includes(first) ? first : languages[0]!);
   /** The one being put together for this press. */
   const [waits, setWaits] = useState<string | null>(null);
-  const packages = usePackPackages(pack.id, what === 'all').data ?? [];
+  const made = usePackPackages(pack.id, what === 'all');
+  const packages = made.data ?? [];
   const wanted = packages.find((x) => x.id === waits);
   const take = useMutation({ meta: asksForFile, mutationFn: openFileLink, onSuccess: onTaken });
   const go = useMutation({
@@ -335,6 +337,7 @@ export function DownloadPanel({ pack, language: first, onClose, onTaken }: { pac
             </Rows>
           </Asked>
         ) : null}
+        {what === 'all' ? lostOf(made) : null}
       </View>
     </Panel>
   );

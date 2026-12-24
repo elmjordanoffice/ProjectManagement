@@ -47,6 +47,8 @@ export interface DraftNotesProps {
   steps: PackSteps;
   settling: ToSettle;
   offers: readonly PackOffer[] | null;
+  /** They didn't come. */
+  offersLost: ReactNode;
   onWords: () => void;
   onAdd: () => void;
   onBy: () => void;
@@ -78,7 +80,7 @@ function Plain({ title, body, go, to }: { title: string; body?: string; go?: str
 }
 
 export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<PartKey | typeof OPENING, PartNote>>; file: (item: SheetItem) => LineNote | null; line: (line: OpenLine) => LineNote | null; gone: (part: 'payments' | 'open') => LineNote | null } {
-  const { pack, settling, offers, steps, onAdd, onBy } = props;
+  const { pack, settling, offers, offersLost, steps, onAdd, onBy } = props;
   const { layout, locale, scale } = useLook();
   const words = closurePaperWords(locale);
   const w = words.note;
@@ -116,7 +118,9 @@ export function useDraftNotes(props: DraftNotesProps): { parts: Partial<Record<P
             ),
           },
         }
-      : {}),
+      : offersLost
+        ? { handed: { words: offersLost } }
+        : {}),
     ...(unpaid || out('payments').length
       ? {
           payments: {

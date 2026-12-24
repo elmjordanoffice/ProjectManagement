@@ -9,6 +9,7 @@ export type PlanAction =
   | { key: 'ask' }
   | { key: 'askAgain' }
   | { key: 'approve' }
+  | { key: 'empty' }
   | { key: 'draft' }
   | { key: 'approveOther' }
   | { key: 'reviewing' }
@@ -17,7 +18,11 @@ export type PlanAction =
   | { key: 'none' };
 
 /** What its reader can do now, the most urgent first. */
-const TURNS: readonly PlanAction['key'][] = ['failed', 'answer', 'ask', 'askAgain', 'approve'];
+const TURNS: readonly PlanAction['key'][] = ['failed', 'answer', 'ask', 'askAgain', 'approve', 'empty'];
+
+/** Written from its register while nothing was confirmed there: there is nothing in it to check or to approve. */
+export const nothingIn = (p: { fromRegister: boolean; current: { status: string; summary: { filled: number } } | null; approved: unknown }): boolean =>
+  p.fromRegister && p.current?.status === 'draft' && !p.approved && !p.current.summary.filled;
 
 /**
  * What a plan needs next. A draft with open points needs answers first; a draft never reviewed, or
@@ -29,6 +34,7 @@ export function planAction(p: PlanItem, roles: { canManage: boolean; canApprove:
   if (isRunning(p.draftRun?.status)) return { key: 'drafting' };
   if (!p.current) return { key: 'draft' };
   if (p.current.status !== 'draft') return { key: p.approved ? 'approved' : 'none' };
+  if (nothingIn(p)) return { key: 'empty' };
   if (p.draftRun?.status === 'failed') return { key: 'failed', code: p.draftRun.errorCode };
   const review = p.review;
   if (isRunning(review?.status)) return { key: 'reviewing' };
