@@ -9,11 +9,12 @@ import { View } from 'react-native';
 import type { BenefitVerdictKey } from '@almodeer/domain';
 import { benefitAmount, benefitHeadline, benefitName, benefitPageWords, benefitWhen, interpolate, isolate, isolateName, notStartedLine, personName, pluralise, slipDay, type SlipReader } from '@almodeer/i18n';
 import { Values } from '../drawings/benefit';
-import { Act, Acts, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Second, Tile, TileActs, TilePage, useLanding, useLook, useTilesInFrame, Words } from '../kit';
+import { Act, Acts, FootLinks, Go, GroupHeading, LeadFoot, LeadLine, PageHead, Panel, Second, Tile, TileActs, TilePage, useLanding, useLook, useTilesInFrame, Words } from '../kit';
 import { BackTo } from '../kit/parts/BackTo';
 import { useSaving } from '../lib/useSaving';
 import { ClauseSources } from '../registers/clauses';
 import { useSaid } from '../registers/useSaid';
+import { lostOf } from '../ui/untilHere';
 import { Came } from './Came';
 import { closed, standingOf } from './compose';
 import type { BenefitActs, BenefitSeen } from './contract';
@@ -42,7 +43,7 @@ export interface BenefitViewProps {
 
 export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewProps) {
   const { locale, m } = useLook();
-  const { today, manages, archivedOn, benefit, entry, gap, excused, verdictBy } = seen;
+  const { today, manages, archivedOn, benefit, entry, entryLost, gap, excused, verdictBy } = seen;
   const w = benefitPageWords(locale);
   const at: SlipReader = { locale, today };
   const name = interpolate(w.page.name, { label: benefit.label ?? '' }).trim();
@@ -54,6 +55,8 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
   const undoing = useSaving();
   // Its words and how it is measured are kept as they were on an archived project; its values and its verdict are not.
   const changes = manages && archivedOn === null;
+  /** What is written in its record is changed there, so only once that is here. */
+  const rewords = changes && !!entry;
   const close = () => setOpen(null);
   const done = (words: string, back?: () => Promise<unknown>) => (close(), tell(words, back));
   const values = valuesOf(at, benefit);
@@ -71,11 +74,13 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
       at={at}
       size={lead ? 'beside' : 'half'}
       ways={
-        changes ? (
+        rewords || (changes && gap?.variant === 'owner') ? (
           <Acts>
-            <Act small onPress={() => setOpen({ is: 'change' })}>
-              {w.owner.choose}
-            </Act>
+            {rewords ? (
+              <Act small onPress={() => setOpen({ is: 'change' })}>
+                {w.owner.choose}
+              </Act>
+            ) : null}
             {gap?.variant === 'owner' ? fine : null}
           </Acts>
         ) : null
@@ -142,16 +147,18 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
             <View style={{ gap: 6 }}>
               <Words weight="600">{w.gaps.measure}</Words>
               <Acts>
-                <Act small onPress={() => setOpen({ is: 'change' })}>
-                  {w.gaps.complete}
-                </Act>
+                {rewords ? (
+                  <Act small onPress={() => setOpen({ is: 'change' })}>
+                    {w.gaps.complete}
+                  </Act>
+                ) : null}
                 {fine}
               </Acts>
             </View>
           ) : null}
           {changes && excused?.variant === 'measure' ? <Excused excused={excused} onAsk={() => acts.ask(excused)} /> : null}
         </Written>
-        {changes ? (
+        {rewords ? (
           <FootLinks
             ways={[
               { words: w.page.change, onPress: () => setOpen({ is: 'change' }) },
@@ -181,6 +188,11 @@ export function BenefitView({ seen, acts, opens = null, onLeave }: BenefitViewPr
           }}
           onClose={close}
         />
+      ) : null}
+      {open?.is === 'change' && !entry && entryLost ? (
+        <Panel open onClose={close} title={w.form.change}>
+          {lostOf(entryLost)}
+        </Panel>
       ) : null}
       {open?.is === 'aside' && entry ? (
         <WhyPanel

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ENTRY_LIMITS } from '@almodeer/domain';
 import { useTheme } from '../theme/ThemeProvider';
 import { pickDocument } from '../lib/files';
-import { useTRPC, useTRPCClient } from '../lib/trpc';
+import { errorCode, useTRPC, useTRPCClient } from '../lib/trpc';
 import { waiting } from '../lib/waiting';
 import { citedAt } from '../registers/clauseAt';
 import { linksOf } from '../registers/compute';
@@ -152,26 +152,31 @@ export function useBenefitsActs(): BenefitsActs {
   };
 }
 
+/** What the server says of a benefit that isn't there, or isn't this person's to read. */
+export const notTheirs = (error: unknown): boolean => ['NOT_FOUND', 'notFound'].includes(errorCode(error) ?? '');
+
 export function useBenefitSeen(id: string | null, manages: boolean): { seen: BenefitSeen | null; failed: unknown; retry: () => void } {
   const [page, record, gaps] = [useBenefit(id), useEntry(id), useGaps()];
   const { rowOf, links } = useRows();
   const { people, everyone, answerers } = useAnswerers();
   const data = page.data;
+  const { data: kept, isFetched, isError, error, refetch } = record;
   const seen = useMemo(() => {
-    if (!data || !links.data || (!record.data && !record.isFetched) || (manages && !gaps.data) || !everyone) return null;
+    if (!data || !links.data || (!kept && !isFetched) || (manages && !gaps.data) || !everyone) return null;
     const benefit = rowOf(data.benefit);
     const { owner } = benefit;
     return {
       ...data,
       benefit,
-      entry: record.data?.entry ?? null,
-      written: record.data?.quotes.map(citedAt) ?? [],
+      entry: kept?.entry ?? null,
+      entryLost: isError && !kept && !notTheirs(error) ? { data: kept, isError, error, refetch } : null,
+      written: kept?.quotes.map(citedAt) ?? [],
       owner: owner ? (everyone.find((one) => one.id === owner.id) ?? { id: owner.id, name: owner.name, role: null, party: '', me: false }) : null,
       answerers,
       gap: gaps.data?.open.find(isAbout(benefit.id)) ?? null,
       excused: gaps.data?.dismissed.find(isAbout(benefit.id)) ?? null,
     };
-  }, [data, links.data, record.data, record.isFetched, gaps.data, everyone, answerers, manages, rowOf]);
+  }, [data, links.data, kept, isFetched, isError, error, refetch, gaps.data, everyone, answerers, manages, rowOf]);
   return { seen, ...waiting([page, links, people, ...(manages ? [gaps] : [])], !!seen) };
 }
 
