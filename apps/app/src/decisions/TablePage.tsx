@@ -26,13 +26,13 @@ const LOG = '/plan/decisions';
 export default function TablePage() {
   const { m } = useLook();
   const { view } = useLocalSearchParams<{ view?: string }>();
-  const { offered, loading } = useDecisionsViews();
+  const { offered, waits, failed } = useDecisionsViews();
   const w = useDecisionWords('');
   const shown = (['log', 'lessons'] as const).filter((id) => offered.includes(id));
   const at = shown.find((id) => id === view) ?? shown[0];
-  if (loading || !at) {
-    const back = loading ? { words: w.title, href: LOG } : { words: m.nav.spaces.plan, href: '/plan' };
-    return <Framed back={back}>{loading ? <Loading blocks={[{ kind: 'rows', count: 8 }]} /> : <NotShared back={back} />}</Framed>;
+  if (!at) {
+    const back = waits || failed ? { words: w.title, href: LOG } : { words: m.nav.spaces.plan, href: '/plan' };
+    return <Framed back={back}>{failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : waits ? <Loading blocks={[{ kind: 'rows', count: 8 }]} /> : <NotShared back={back} />}</Framed>;
   }
   return at === 'log' ? <Decisions offered={shown} /> : <Lessons offered={shown} />;
 }

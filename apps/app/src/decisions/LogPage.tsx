@@ -20,9 +20,15 @@ type LogView = 'log' | 'lessons' | 'from-others';
 
 export function PlanDecisions() {
   const { view: asked } = useLocalSearchParams<{ view?: string }>();
-  const { offered, loading } = useDecisionsViews();
+  const { offered, waits, failed } = useDecisionsViews();
   const view = viewFrom('decisions', asked, offered) as LogView | null;
-  if (loading) return <Coming space="plan" />;
+  if (failed)
+    return (
+      <Framed space="plan" view="log" views={[]}>
+        <NotLoaded error={failed.error} onRetry={failed.retry} />
+      </Framed>
+    );
+  if (waits) return <Coming space="plan" />;
   if (!view) return <Redirect href={'/plan' as Href} />;
   const views = offered as readonly LogView[];
   if (view === 'lessons') return <Lessons views={views} />;

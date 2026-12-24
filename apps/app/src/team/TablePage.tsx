@@ -23,8 +23,8 @@ const AS_READ: readonly RaciLetter[] = ['A', 'R', 'C', 'I'];
 /** Who does what, a piece of work a row and a person a column: for reading across, and for taking it out as a file. */
 export default function TablePage() {
   const { read, error, retry } = useTeam();
-  const { offered, waits } = useTeamViews();
-  if (!read || waits) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
+  const { offered, waits, failed } = useTeamViews();
+  if (!read || waits || failed) return <Framed>{error ? <NotLoaded error={error} onRetry={retry} /> : failed ? <NotLoaded error={failed.error} onRetry={failed.retry} /> : <Loading blocks={[{ kind: 'rows', count: 8 }]} />}</Framed>;
   if (offered.length < 2) return <NotTheirs />;
   return <Lettered read={read} />;
 }
