@@ -2,9 +2,9 @@ import type { ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import type { TeamPageWords } from '@almodeer/i18n';
 import { Face } from '../drawings';
-import { Act, AtEnd, Band, Col, Cols, Facts, Lines, Row, Rows, useLook, usePage, Words } from '../kit';
+import { Act, AtEnd, Band, Col, Cols, Facts, Lines, NotLoaded, Row, Rows, useLook, usePage, Words } from '../kit';
 import { rolesOf } from '../people/roleLine';
-import { faceOf, mailTo, peopleOn, sideWords, type TeamRead } from './useTeam';
+import { faceOf, mailTo, peopleOn, sideWords, type TeamMissed, type TeamRead } from './useTeam';
 import { inOrder, invitationOf, strangers, type Invitation, type Member, type Party } from './view';
 import { NothingPlanned, Weeks, WeeksHead } from './Weeks';
 
@@ -18,6 +18,7 @@ export interface CrewActs {
 
 interface CrewProps {
   read: TeamRead;
+  missing: TeamMissed;
   w: TeamPageWords;
   acts: CrewActs;
 }
@@ -25,13 +26,13 @@ interface CrewProps {
 /** The three columns of our side, in the parts of twelve: who, their weeks, what can be done. */
 const PARTS = [5, 5, 2].map((of) => `${(of / 12) * 100}%` as const);
 
-/** What somebody's part is, and whether they can sign in: ours to know, never a guest's. */
+/** What somebody's part is, and whether they can sign in: ours to know, never a guest's, and nothing where it isn't known whether they were invited. */
 export function useAbout(read: TeamRead, w: TeamPageWords) {
   const { m } = useLook();
   return (person: Member, part: string | null = null): ReactNode => {
     const roles = rolesOf(m, person);
     const sent = invitationOf(person, read.invitations);
-    const shut = person.hasAccount || read.guest ? null : sent ? stateOf(sent, w) : w.noAccount;
+    const shut = person.hasAccount || read.guest || sent === undefined ? null : sent ? stateOf(sent, w) : w.noAccount;
     return <Lines of={[roles.length ? <Facts key="roles" of={roles} /> : null, part, shut]} />;
   };
 }
@@ -50,7 +51,7 @@ export function Way({ of, read, w, acts }: Pick<CrewProps, 'read' | 'w'> & { act
       </Words>
     );
   const sent = invitationOf(of, read.invitations);
-  if (read.invites && !of.hasAccount)
+  if (read.invites && !of.hasAccount && sent !== undefined)
     return (
       <Act small landing={`person:${of.id}`} said={sent ? w.openOfOf(of.name) : w.inviteOf(of.name)} onPress={() => (sent ? acts.invitation(sent) : acts.invite(of))}>
         {sent ? w.link.open : w.invite}
@@ -66,10 +67,10 @@ export function Way({ of, read, w, acts }: Pick<CrewProps, 'read' | 'w'> & { act
 
 /** The people of the project, our own side first with the weeks ahead of them, then whoever we work with. */
 export function Crew(props: CrewProps) {
-  const { read } = props;
+  const { read, missing } = props;
   const others = read.parties.filter((p) => p.kind !== 'internal');
   const ours = read.parties.filter((p) => p.kind === 'internal');
-  const unnamed = strangers(read.invitations, read.parties);
+  const unnamed = strangers(read.invitations ?? [], read.parties);
   return (
     <>
       {ours.map((party) => (
@@ -77,9 +78,9 @@ export function Crew(props: CrewProps) {
           <Ours party={party} {...props} />
         </Band>
       ))}
-      {unnamed.length ? (
+      {unnamed.length || missing.invitations ? (
         <Band>
-          <Unnamed of={unnamed} w={props.w} acts={props.acts} />
+          <Unnamed of={unnamed} missing={missing.invitations} w={props.w} acts={props.acts} />
         </Band>
       ) : null}
       {others.length ? (
@@ -110,7 +111,7 @@ function PartyName({ party, side, beside }: { party: Party; side: string; beside
   );
 }
 
-function Ours({ party, read, w, acts }: CrewProps & { party: Party }) {
+function Ours({ party, read, missing, w, acts }: CrewProps & { party: Party }) {
   const { c, layout, locale, scale } = useLook();
   const { width } = usePage();
   const about = useAbout(read, w);
@@ -133,6 +134,7 @@ function Ours({ party, read, w, acts }: CrewProps & { party: Party }) {
           </View>
         </View>
       ) : null}
+      {missing.weeks ? <WeeksGone of={missing.weeks} w={w} /> : null}
       {people.length ? (
         <View role="list" aria-label={party.name} style={{ marginTop: 6 }}>
           {people.map((person, i) => {
@@ -218,14 +220,25 @@ function Theirs({ party, read, w, acts }: CrewProps & { party: Party }) {
   );
 }
 
+/** In the place of the weeks ahead, where they couldn't be read. */
+const WeeksGone = ({ of, w }: { of: NonNullable<TeamMissed['weeks']>; w: TeamPageWords }) => (
+  <View style={{ marginTop: 14 }}>
+    <Words as="note" tone="mute">
+      {w.person.weeks}
+    </Words>
+    <NotLoaded error={of.error} onRetry={of.retry} />
+  </View>
+);
+
 /** Invitations to people the project doesn't name yet. They stand here until somebody opens one. */
-function Unnamed({ of, w, acts }: Pick<CrewProps, 'w' | 'acts'> & { of: readonly Invitation[] }) {
+function Unnamed({ of, missing, w, acts }: Pick<CrewProps, 'w' | 'acts'> & { of: readonly Invitation[]; missing: TeamMissed['invitations'] }) {
   const { m } = useLook();
   return (
     <View style={{ maxWidth: 820 }}>
       <Words as="title" heading={2} landing>
         {w.waiting}
       </Words>
+      {missing ? <NotLoaded error={missing.error} onRetry={missing.retry} /> : null}
       <View style={{ marginTop: 8 }}>
         <Rows label={w.waiting}>
           {of.map((one) => (
