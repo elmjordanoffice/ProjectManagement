@@ -40,7 +40,8 @@ export function useSayWhen(w: CommitmentPageWords, pieces: Pieces, plan: PlanSna
       meta: { saysWhy: true },
       onSuccess: async (_kept, sent) => {
         await refresh();
-        setSaying(null);
+        // Another may be asked about by now.
+        setSaying((id) => (id === sent.taskId ? null : id));
         tell(interpolate(w.land.expected, { date: w.longDay(sent.expectedOn) }));
       },
     }),

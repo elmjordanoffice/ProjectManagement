@@ -216,14 +216,16 @@ function PartyLoaded({ data }: { data: PartyData }) {
   const done = async (id: string, words: string) => {
     await refresh();
     setSaid((all) => new Map(all).set(id, words));
-    setAsked(null);
+    // Another may be asked about by now.
+    setAsked((at) => (at?.taskId === id ? null : at));
     tell(words);
   };
   const how = useMutation(
     trpc.commitments.checkIn.mutationOptions({
       meta: { saysWhy: true },
-      onSuccess: (_kept, sent) => {
-        const low = lowersConfidence(mine?.confidence ?? null, sent.confidence);
+      onMutate: () => mine?.confidence ?? null,
+      onSuccess: (_kept, sent, was) => {
+        const low = lowersConfidence(was, sent.confidence);
         return done(sent.taskId, low ? (data.managerName ? interpolate(m.commitments.thanks, { name: data.managerName }) : m.commitments.thanksManager) : interpolate(m.commitments.saved, { level: m.confidence[sent.confidence] }));
       },
     }),
