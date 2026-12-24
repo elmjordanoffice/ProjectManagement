@@ -45,13 +45,17 @@ test.beforeAll(async ({ browser }) => {
 
 test('H8: Hana archives QLR: every space says so, offers no main action, and Salma loses it', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages/archive');
-  await page.getByRole('button', { name: 'Archive the project' }).first().click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByText(/Qamar Health Cluster’s representatives lose access: Salma Rahman\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Archive the project' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Archive the project' });
+  const guest = sheet.getByRole('list', { name: 'Lose access' }).getByRole('listitem');
+  await expect(guest).toHaveCount(1);
+  await expect(guest).toContainText('Salma Rahman');
+  await expect(guest).toContainText('Qamar Health Cluster');
   await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Archive', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Archive it' }).click();
   const banner = 'Read-only. Archived on 10 March 2027 · Hana Aziz.';
   await expect(page.getByText(banner)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Archived on 10 March' })).toBeVisible();
   for (const at of ['/today', '/plan/documents', '/run/tasks', '/report']) {
     await page.goto(at);
     await expect(page.getByText(banner)).toBeVisible();
@@ -103,11 +107,11 @@ test('H9: Yousef and Omar read QLR read-only; a direct write is refused; QLR sit
 test('H10: Hana restores QLR with a reason, Salma unticked, adds a tag, and archives it again', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages/archive');
   await page.getByRole('button', { name: 'Restore the project' }).click();
-  const sheet = page.getByRole('dialog');
+  const sheet = page.getByRole('dialog', { name: 'Restore the project' });
   await sheet.getByRole('textbox', { name: 'Why restore it?' }).fill('Warranty fix for the results screen.');
-  await expect(sheet.getByRole('switch', { name: /Salma Rahman/ })).not.toBeChecked();
+  await expect(sheet.getByRole('checkbox', { name: /Salma Rahman/ })).not.toBeChecked();
   await expectAccessible(page);
-  await sheet.getByRole('button', { name: 'Restore', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Restore it' }).click();
   await expect(page.getByText('Read-only. Archived on 10 March 2027 · Hana Aziz.')).toHaveCount(0);
   const letter = (await trpc<{ items: { id: string; title: string }[] }>(page.request, 'archive.items', { projectId: QLR }, 'query')).items.find((i) => i.title === 'Hosting approval letter')!;
   const file = await trpc<{ version: number; tags: string[] }>(page.request, 'archive.file', { id: letter.id }, 'query');

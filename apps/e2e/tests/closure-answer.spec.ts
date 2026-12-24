@@ -111,10 +111,9 @@ test('C4: Hana marks Pack 1 sent with the team refused and the sponsor ticked; S
 
 test('C6: the archive check lists Pack 1 awaiting an answer; archived, the link still serves and Salma reads nothing; restored with her access', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages/archive');
-  await expect(page.getByTestId('archive-pack-line')).toHaveText(
-    'Closure pack 1 to Qamar Health Cluster was sent on 10 March 2027 and has no answer yet. Once the project is archived, recording one needs it restored.',
-  );
-  await expect(page.getByText(/^Closure pack 1 to Qamar Health Cluster, until/)).toBeVisible();
+  const pack = page.getByRole('list', { name: 'Before it is archived' }).getByRole('listitem').filter({ hasText: 'Closure pack 1 to Qamar Health Cluster' });
+  await expect(pack).toContainText('Sent 10 March and not answered yet. After archiving, an answer can be recorded only once the project is restored.');
+  await expect(page.getByRole('list', { name: 'Links that still open' }).getByRole('listitem').filter({ hasText: 'Closure pack 1 to Qamar Health Cluster' })).toContainText(/Opens until \d+ \w+/);
   await expectAccessible(page);
   await trpc(page.request, 'archive.archive', { projectId: QLR, note: 'Closing with the handover pack sent.' }, 'mutation');
   const anon = await browser.newContext({ viewport: SIZES.desktop, reducedMotion: 'reduce' });

@@ -155,7 +155,8 @@ test('H3: Hana finds files by their words and descriptions, adds version 2 of th
 
 test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy is attached from CR-2’s page', async ({ browser }) => {
   const page = await open(browser, 'hana', '/report/stages/archive');
-  await expect(page.getByRole('status').filter({ hasText: '9 of 10 checks in place; 1 gap to close.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '1 thing still open before archiving' })).toBeVisible();
+  await expect(page.getByText('9 of 10 checks are in place')).toBeVisible();
   await expect(page.getByText('CR-2 is signed, but its signed copy is not in the archive.')).toBeVisible();
   await expectAccessible(page);
   const changes = await trpc<{ log: { id: string; number: number }[] }>(page.request, 'changes.list', { projectId: QLR }, 'query');
@@ -170,7 +171,9 @@ test('H4: the archive check reads 9 of 10, and all 10 once CR-2’s signed copy 
   await sheet.getByRole('button', { name: 'Attach it' }).click();
   await expect(page.getByRole('button', { name: 'Open the signed copy' })).toBeVisible();
   await page.goto('/report/stages/archive');
-  await expect(page.getByRole('status').filter({ hasText: 'All 10 checks are in place.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Everything is kept and ready to archive' })).toBeVisible();
+  await expect(page.getByText('10 of 10 checks are in place')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'In place' }).getByText('Every signed document has its signed copy.')).toBeVisible();
 });
 
 test('H5: each file previews as section 7 sets it, on a phone, a tablet and a computer', async ({ browser }) => {

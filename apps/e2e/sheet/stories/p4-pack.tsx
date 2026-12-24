@@ -105,6 +105,6 @@ export default {
   link: link({ 'closurePack.openLink': pack.link, 'closurePack.linkFile': { url: '#' } }),
   linkGone: link({ 'closurePack.openLink': { available: false, organisation: 'Sarab Systems' } }),
   loading: page({}),
-  notShared: page({ ...client, 'closurePack.get': new Refused('NOT_FOUND', 404) }),
+  notShared: page({ ...client, 'closurePack.get': new Refused('notFound', 404) }),
   failed: page({ 'closurePack.get': new Refused('INTERNAL_SERVER_ERROR') }),
 };

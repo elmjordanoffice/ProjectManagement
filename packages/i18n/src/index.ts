@@ -21,6 +21,7 @@ export * from './reportingWords';
 export * from './reportPaperWords';
 export * from './closurePaperWords';
 export * from './filePageWords';
+export * from './archivePageWords';
 export * from './reportsPageWords';
 export * from './sinceWords';
 export * from './sponsorWords';

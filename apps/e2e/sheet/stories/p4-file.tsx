@@ -51,7 +51,7 @@ export default {
   archived: page({ ...scan, archived: true }),
   /** Its name is all this person may know. */
   named: page({ ...sponsor, access: 'metadata', links: null }, as({ myRole: 'team' })),
-  notShared: page(new Refused('NOT_FOUND', 404)),
+  notShared: page(new Refused('notFound', 404)),
   failed: page(new Refused('INTERNAL_SERVER_ERROR')),
   loading: answers({}),
 };

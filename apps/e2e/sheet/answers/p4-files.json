@@ -885,5 +885,100 @@
    "productOwner": false,
    "sharedWithParty": false
   }
+ },
+ "check": {
+  "lines": [
+   {
+    "check": "contract_missing",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   },
+   {
+    "check": "plan_not_approved",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   },
+   {
+    "check": "acceptance_missing",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   },
+   {
+    "check": "final_payment_unclaimed",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   },
+   {
+    "check": "signed_copy_missing",
+    "state": "gap",
+    "items": [
+     {
+      "kind": "outgoing",
+      "id": "01a2a6d1-d5d1-73be-81f5-abb778728494",
+      "label": "CR-2"
+     }
+    ],
+    "answer": null
+   },
+   {
+    "check": "outgoing_unsent",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   },
+   {
+    "check": "closure_report_missing",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   },
+   {
+    "check": "lessons_unconfirmed",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   },
+   {
+    "check": "drafts_left",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   },
+   {
+    "check": "items_open",
+    "state": "in_place",
+    "items": [],
+    "answer": null
+   }
+  ],
+  "summary": {
+   "met": 9,
+   "total": 10,
+   "gaps": 1
+  },
+  "stage": "closing",
+  "canArchive": true,
+  "archived": false,
+  "links": [],
+  "thingsSaid": 0,
+  "packs": [],
+  "packLinks": [
+   {
+    "id": "01a2a6f8-d2f8-7d5c-81b7-bd4bb95bd429",
+    "number": 1,
+    "party": "Qamar Health Cluster",
+    "expiresOn": "2027-04-09"
+   }
+  ],
+  "guests": [
+   {
+    "name": "Salma Rahman",
+    "party": "Qamar Health Cluster"
+   }
+  ]
  }
 }

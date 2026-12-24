@@ -204,6 +204,13 @@ export const archiveEn = {
       drafts_left: plural({ one: '1 draft was never confirmed. It stays a draft, read-only.', other: '{count} drafts were never confirmed. They stay as drafts, read-only.' }),
       items_open: plural({ one: '1 item is still open: hand it on before archiving.', other: '{count} items are still open: hand them on before archiving.' }),
     },
+    /** More than one of a kind that a line names when there is one. */
+    several: {
+      plan_not_approved: plural({ one: '1 plan was drafted and never approved.', other: '{count} plans were drafted and never approved.' }),
+      acceptance_missing: plural({ one: '1 milestone has no acceptance recorded.', other: '{count} milestones have no acceptance recorded.' }),
+      final_payment_unclaimed: plural({ one: '1 instalment was never requested.', other: '{count} instalments were never requested.' }),
+      signed_copy_missing: plural({ one: '1 document is signed, but its signed copy is not in the archive.', other: '{count} documents are signed, but their signed copies are not in the archive.' }),
+    },
     inPlace: {
       contract_missing: 'The contract is in the archive.',
       plan_not_approved: 'Every plan drafted was approved.',

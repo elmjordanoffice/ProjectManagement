@@ -1,0 +1,311 @@
+/**
+ * What the archive will hold (docs/knowledge-and-archive.md sections 9 and 10), for the project's managers. The first thing
+ * that is still open is the page's first words, with the way to settle it; under it the rest of them, what else to see to
+ * before the project is archived, and what is in place. Once everything is kept, archiving is the page's action. An archived
+ * project says since when, and is restored from here.
+ */
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { archiveCheckLine, archivePageWords, documentsPageWords, formatNumber, interpolate, isolate, packTitle, pluralise, slipDay, thingsSaidOnToday } from '@almodeer/i18n';
+import { ExportAll } from '../../documents/ExportAll';
+import { heldOf } from '../../documents/held';
+import { SignedPanel } from '../../documents/SignedPanel';
+import { Stone, Stones } from '../../drawings';
+import { Act, Acts, Band, Brief, Col, Cols, Go, Heading, LargeThing, Lines, Loading, NotLoaded, NotSaved, NotShared, Pile, Row, Rows, Second, useInFrame, useLook, useTell, Words } from '../../kit';
+import { useTRPC } from '../../lib/trpc';
+import { useManages } from '../../living/data';
+import { useTaskSheet } from '../../plan/TaskSheet';
+import { useProject } from '../../screens/hooks';
+import { PAGE_HREF } from '../../shell/nav';
+import { useSession } from '../../state/session';
+import { useArchiveCheck, useArchiveItems, useArchiveRefresh, type ArchiveCheck } from '../data';
+import { AnswerPanel, ArchivePanel, RestorePanel } from './panels';
+import { namedLine, sorted, waysOf, type CheckLine, type WayTo } from './ways';
+
+const STAGES = PAGE_HREF.stages;
+/** How many papers a check names before the rest fold. */
+const NAMED = 3;
+
+type Open = { is: 'answer'; line: CheckLine } | { is: 'signed'; id: string; name: string } | { is: 'archive' } | { is: 'restore' } | { is: 'export' };
+
+export function ArchivePage() {
+  const { locale, m } = useLook();
+  const { name } = archivePageWords(locale);
+  const back = { words: m.nav.stages, href: STAGES };
+  useInFrame({ name, back });
+  const manages = useManages();
+  const check = useArchiveCheck(manages);
+  const today = useProject().data?.today;
+  if (!manages) return <Brief name={name} top={<NotShared back={back} />} />;
+  if (!check.data || !today) return <Brief name={name} top={check.error ? <NotLoaded error={check.error} onRetry={() => void check.refetch()} /> : <Loading blocks={[{ kind: 'large' }, { kind: 'rows', count: 4 }]} />} />;
+  return <Checked of={check.data} today={today} />;
+}
+
+/** The way that settles a check, whichever kind it is. */
+const pressOf = (to: WayTo, open: (o: Open) => void, task: (id: string) => void) => (to.is === 'page' ? { href: to.href } : { onPress: () => (to.is === 'task' ? task(to.id) : open({ is: 'signed', id: to.id, name: to.name })) });
+
+function Checked({ of, today }: { of: ArchiveCheck; today: string }) {
+  const { locale, m } = useLook();
+  const w = archivePageWords(locale);
+  const { project } = useSession();
+  const task = useTaskSheet().open;
+  const index = useArchiveItems().data;
+  const [panel, setPanel] = useState<Open | null>(null);
+  const shut = () => setPanel(null);
+  const date = (on: string) => slipDay({ locale, today }, on);
+  const num = (n: number) => formatNumber(locale, n);
+  const manager = index?.isProjectManager === true;
+  const { open, settled } = sorted(of.lines.map((l) => namedLine(m, l)));
+  const hrefOf = (id: string) => {
+    const item = index?.items.find((i) => i.id === id);
+    return (item && heldOf(locale, m, item).href) ?? `/plan/documents/outgoing/${id}`;
+  };
+  const ways = (l: CheckLine) => waysOf({ locale, m, hrefOf }, of.lines.find((x) => x.check === l.check)!);
+  const [first, ...others] = of.archived ? [] : open;
+  const [way] = first ? ways(first) : [];
+  const answer = (line: CheckLine) => setPanel({ is: 'answer', line });
+  const archive = () => setPanel({ is: 'archive' });
+
+  const says = of.archived ? [interpolate(w.archived, { date: date(project?.archivedOn ?? today) })] : first ? [pluralise(locale, w.open[0], open.length), w.open[1]] : of.stage === 'closing' ? [...w.kept] : [...w.soFar];
+  const about = of.archived ? w.onlyRead : first ? archiveCheckLine(locale, first) : of.canArchive ? null : of.stage === 'closing' ? m.archive.archiving.onlyPm : w.notYet;
+  const acts = of.archived ? (
+    manager ? (
+      <Second landing="restore" onPress={() => setPanel({ is: 'restore' })}>
+        {w.restore.go}
+      </Second>
+    ) : null
+  ) : first ? (
+    <>
+      {way ? <Go {...pressOf(way, setPanel, task)}>{way.words}</Go> : <Go onPress={() => answer(first)}>{w.answer}</Go>}
+      {way ? <Act onPress={() => answer(first)}>{w.answer}</Act> : null}
+    </>
+  ) : of.canArchive ? (
+    <Go landing="archive" onPress={archive}>
+      {w.archive}
+    </Go>
+  ) : of.stage === 'closing' ? null : (
+    <Act href={STAGES}>{w.stages}</Act>
+  );
+  const top = (
+    <View style={{ gap: 16 }}>
+      <LargeThing says={{ lines: says }} />
+      {about ? <Words style={{ maxWidth: 640 }}>{about}</Words> : null}
+      {first?.answer ? <Came of={first} /> : null}
+      {acts ? <Acts>{acts}</Acts> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 6, marginTop: 4 }}>
+        <Stones of={[...Array.from({ length: of.summary.met }, () => 'done' as const), ...Array.from({ length: of.summary.total - of.summary.met }, () => 'open' as const)]} size={1.2} fixed />
+        <Words as="note" tone="mute">
+          {interpolate(w.counted, { met: num(of.summary.met), total: num(of.summary.total) })}
+        </Words>
+      </View>
+    </View>
+  );
+
+  const asks: ReactNode[] = [
+    others.length ? (
+      <View key="others">
+        <Heading>{w.others}</Heading>
+        <Rows label={w.others}>
+          {others.map((l) => (
+            <OpenCheck key={l.check} of={l} ways={ways(l)} press={(to) => pressOf(to, setPanel, task)} onAnswer={() => answer(l)} />
+          ))}
+        </Rows>
+      </View>
+    ) : null,
+    !of.archived && (of.packs.length || of.thingsSaid) ? <Before key="before" of={of} date={date} /> : null,
+    of.links.length + of.packLinks.length ? <Links key="links" of={of} date={date} /> : null,
+  ].filter(Boolean);
+  // Once it is archived nothing can be settled any more, and what was left open is still said.
+  const left =
+    of.archived && open.length ? (
+      <View key="left">
+        <Heading>{w.left}</Heading>
+        <Rows label={w.left}>
+          {open.map((l) => (
+            <Row key={l.check} plain mark={<Stone state="open" />} name={<>{archiveCheckLine(locale, l)}</>} />
+          ))}
+        </Rows>
+      </View>
+    ) : null;
+  const all = (
+    <View key="all">
+      <Heading>{w.takeAll}</Heading>
+      <Words tone="mute" style={{ marginTop: 4, maxWidth: 520 }}>
+        {w.takeAllNote}
+      </Words>
+      <Acts>
+        <Act landing="export" onPress={() => setPanel({ is: 'export' })}>
+          {documentsPageWords(locale).go.export}
+        </Act>
+      </Acts>
+    </View>
+  );
+  const inPlace = (
+    <View key="inPlace">
+      <Heading>{w.inPlace}</Heading>
+      <Rows label={w.inPlace}>
+        {settled.map((l) => (
+          <Row
+            key={l.check}
+            plain
+            mark={<Stone state={l.state === 'nothing' ? 'none' : 'done'} />}
+            name={<>{archiveCheckLine(locale, l)}</>}
+            note={l.state === 'answered' && l.answer ? interpolate(w.answered, { name: isolate(l.answer.by), reason: isolate(l.answer.reason) }) : undefined}
+          />
+        ))}
+      </Rows>
+    </View>
+  );
+  // It is a choice and not the next step, so it stands after everything that would close what is open.
+  const anyway =
+    first && of.canArchive ? (
+      <View key="anyway" style={{ alignItems: 'flex-start' }}>
+        <Second landing="archive" onPress={archive}>
+          {pluralise(locale, w.archiveOpen, open.length)}
+        </Second>
+      </View>
+    ) : null;
+  const past = <Past key="past" date={date} />;
+  // What is asked leads. With nothing to ask, what is in place takes the room.
+  const [lead, beside] = asks.length ? [[...asks, all, anyway], [left, inPlace, past]] : [[left, inPlace], [all, anyway, past]];
+
+  return (
+    <Brief name={w.name} top={top}>
+      <Band ground="quiet">
+        <Cols>
+          <Col of={7}>
+            <Pile>{lead}</Pile>
+          </Col>
+          <Col of={5}>
+            <Pile>{beside}</Pile>
+          </Col>
+        </Cols>
+      </Band>
+      {panel?.is === 'answer' ? <AnswerPanel line={panel.line} onClose={shut} /> : null}
+      {panel?.is === 'signed' ? <SignedPanel id={panel.id} name={panel.name} parties={index?.parties ?? []} onDone={shut} onClose={shut} /> : null}
+      {panel?.is === 'archive' ? <ArchivePanel of={of} onClose={shut} /> : null}
+      {panel?.is === 'restore' ? <RestorePanel onClose={shut} /> : null}
+      {panel?.is === 'export' ? <ExportAll onClose={shut} /> : null}
+    </Brief>
+  );
+}
+
+/** The reason a check was once answered with, where it has come back since. */
+function Came({ of }: { of: CheckLine }) {
+  const { locale } = useLook();
+  if (!of.answer) return null;
+  return (
+    <Words as="note" tone="mute" style={{ maxWidth: 640 }}>
+      {interpolate(archivePageWords(locale).back, { reason: isolate(of.answer.reason) })}
+    </Words>
+  );
+}
+
+/** A check that is still open: what it found, the way to each paper it names, and the way to leave it as it is. */
+function OpenCheck({ of, ways, press, onAnswer }: { of: CheckLine; ways: readonly WayTo[]; press: (to: WayTo) => { href: string } | { onPress: () => void }; onAnswer: () => void }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale);
+  const [all, setAll] = useState(false);
+  const words = archiveCheckLine(locale, of);
+  const shown = all ? ways : ways.slice(0, NAMED);
+  return (
+    <View style={{ paddingVertical: 12, gap: 4 }}>
+      <Words weight="600">{words}</Words>
+      <Came of={of} />
+      <Acts>
+        {shown.map((to) => (
+          <Act key={to.key} small {...press(to)}>
+            {to.words}
+          </Act>
+        ))}
+        {ways.length > shown.length ? (
+          <Act small onPress={() => setAll(true)}>
+            {pluralise(locale, w.ways.more, ways.length - shown.length)}
+          </Act>
+        ) : null}
+        <Act small said={interpolate(w.answerSaid, { check: words })} onPress={onAnswer}>
+          {w.answer}
+        </Act>
+      </Acts>
+    </View>
+  );
+}
+
+/** What no check asks for and archiving would leave behind: a pack that nobody has answered, and what was said and not recorded. */
+function Before({ of, date }: { of: ArchiveCheck; date: (on: string) => string }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale);
+  const said = thingsSaidOnToday(locale, of.thingsSaid);
+  return (
+    <View>
+      <Heading>{w.before}</Heading>
+      <Rows label={w.before}>
+        {of.packs.map((p) => (
+          <Row key={p.id} name={<>{packTitle(locale, { number: p.number, party: p.party })}</>} note={interpolate(w.pack, { date: date(p.sentOn) })} open={{ href: `/report/stages/closure/${p.id}` }} caret />
+        ))}
+        {said ? <Row key="said" name={<>{said}</>} /> : null}
+      </Rows>
+    </View>
+  );
+}
+
+function Links({ of, date }: { of: ArchiveCheck; date: (on: string) => string }) {
+  const { locale } = useLook();
+  const w = archivePageWords(locale);
+  const trpc = useTRPC();
+  const { project } = useSession();
+  const tell = useTell();
+  const refresh = useArchiveRefresh();
+  const stop = useMutation(
+    trpc.archive.stopLinks.mutationOptions({
+      onSuccess: async () => {
+        await refresh();
+        tell(w.stopped);
+      },
+    }),
+  );
+  const count = of.links.length + of.packLinks.length;
+  const until = (on: string) => interpolate(w.until, { date: date(on) });
+  return (
+    <View>
+      <Heading>{w.links}</Heading>
+      <Rows label={w.links}>
+        {of.packLinks.map((l) => (
+          <Row key={l.id} name={<>{packTitle(locale, { number: l.number, party: l.party })}</>} note={until(l.expiresOn)} />
+        ))}
+        {of.links.map((l) => (
+          <Row key={l.id} name={l.title} note={until(l.expiresOn)} />
+        ))}
+      </Rows>
+      <Words as="note" tone="mute" style={{ marginTop: 8 }}>
+        {w.linksStay}
+      </Words>
+      <Acts>
+        <Act waiting={stop.isPending} onPress={() => stop.mutate({ projectId: project!.id })}>
+          {pluralise(locale, w.stop, count, { count: formatNumber(locale, count) })}
+        </Act>
+      </Acts>
+      {stop.error ? <NotSaved error={stop.error} /> : null}
+    </View>
+  );
+}
+
+/** Every time the project was archived and restored, and why. */
+function Past({ date }: { date: (on: string) => string }) {
+  const { locale } = useLook();
+  const { project } = useSession();
+  const w = archivePageWords(locale);
+  const past = useQuery(useTRPC().archive.history.queryOptions({ projectId: project!.id })).data;
+  if (!past?.length) return null;
+  return (
+    <View>
+      <Heading>{w.history}</Heading>
+      <Rows label={w.history}>
+        {past.map((e, i) => (
+          <Row key={i} plain name={<>{interpolate(w.past[e.event], { name: isolate(e.by) })}</>} note={<Lines of={[e.gaps ? pluralise(locale, w.pastOpen, e.gaps, { date: date(e.on), count: formatNumber(locale, e.gaps) }) : date(e.on), e.note ? isolate(e.note) : null]} />} />
+        ))}
+      </Rows>
+    </View>
+  );
+}
