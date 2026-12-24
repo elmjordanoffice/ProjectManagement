@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { tryHref, type TryChange, type TryExactly } from '@almodeer/domain';
 import type { RehearsalPageWords } from '@almodeer/i18n';
 import { Act, Acts, Answers, Done, Facts, NotSaved, Reason, useLook, useTell, Words } from '../../kit';
 import { land } from '../../kit/parts/landing';
+import { useDid } from '../../state/history';
 import type { Answer } from '../data';
 import type { Item } from './items';
 import type { RoomActs, RoomPage } from './usePage';
@@ -13,34 +14,42 @@ type Kind = Answer['answer'];
 const FOUR: readonly Kind[] = ['risk', 'tried', 'covered', 'not_likely'];
 const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
 
-/** The answer to one way to fail: one of four, two of which ask for words of the person's own before they are kept. An answer can be changed as long as the rehearsal is the latest. */
+/** The answer to one way to fail: one of four, two of which ask for words of the person's own before they are kept. An answer can be changed as long as the rehearsal is the latest, and taken back on the day it was given. */
 export function Answering({ item, name, tries, page, acts, w }: { item: Item; name: string; /** What "Open in What if…" opens with. */ tries: TryChange | TryExactly | null; page: RoomPage; acts: RoomActs; w: RehearsalPageWords }) {
-  const { locale, layout } = useLook();
+  const { locale, layout, m } = useLook();
   const router = useRouter();
   const tell = useTell();
+  const did = useDid();
+  /** The Undo of the answer just given is the history's own step. */
+  const step = useRef<(() => void) | null>(null);
   const [asking, setAsking] = useState<'covered' | 'not_likely' | null>(null);
   const [changing, setChanging] = useState(false);
-  const live = !page.room.rehearsal?.readOnly;
+  const { live } = page;
   const { answer: given } = item;
-  const { answer } = acts;
+  const { answer, takeBack } = acts;
   const mine = answer.variables?.itemId === item.id;
+  const stays = takeBack.variables?.itemId === item.id && takeBack.error ? <NotSaved error={takeBack.error} /> : null;
   const saving = mine && answer.isPending;
   const place = `answer:${item.id}`;
   const scenario = () => router.push(tryHref(plain(name), tries, item.id) as Href);
   const send = (kind: Kind, reason: string | null) => {
-    if (answer.isPending) return;
-    answer.mutate(
-      { itemId: item.id, answer: kind, reason, language: locale },
-      {
-        onSuccess: () => {
-          setAsking(null);
-          setChanging(false);
-          tell(w.said[kind]);
-          if (kind === 'tried') scenario();
-          else land(place);
-        },
+    if (answer.isPending || takeBack.isPending) return;
+    const input = { itemId: item.id, answer: kind, reason, language: locale } as const;
+    answer.mutate(input, {
+      onSuccess: () => {
+        setAsking(null);
+        setChanging(false);
+        tell(w.said[kind]);
+        step.current = did(w.said[kind], () => takeBack.mutateAsync({ itemId: item.id }), () => answer.mutateAsync(input));
+        if (kind === 'tried') scenario();
+        else land(place);
       },
-    );
+    });
+  };
+  const undo = () => {
+    if (answer.isPending || takeBack.isPending) return;
+    if (step.current) step.current();
+    else takeBack.mutate({ itemId: item.id }, { onSuccess: () => tell(m.plan.undone) });
   };
   const press = (kind: Kind) => {
     if (kind === 'risk' || kind === 'tried') {
@@ -54,7 +63,8 @@ export function Answering({ item, name, tries, page, acts, w }: { item: Item; na
   if (given && !changing)
     return (
       <View>
-        <Done words={w.said[given.answer]} landing={place} />
+        <Done words={w.said[given.answer]} landing={place} {...(given.mayTakeBack && live ? { undo } : null)} />
+        {stays}
         {given.reason ? <Words record="whole">{given.reason}</Words> : null}
         <Facts of={w.answeredBy(given.by, given.on)} />
         <Acts>

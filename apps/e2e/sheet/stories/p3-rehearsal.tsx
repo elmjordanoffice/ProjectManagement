@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { RehearsalPage } from '@/rehearsal/page/RehearsalPage';
-import { answered, as, base, heldInArabic, nothing, opening, project, rehearsal, room, roomWith, signsOnly } from '../answers/p3Rehearsal';
+import { answered, as, base, finished, heldInArabic, nothing, opening, project, rehearsal, room, roomWith, signsOnly } from '../answers/p3Rehearsal';
 import { Refused, served, type Answers } from '../served';
 
 const page = (over: Answers = {}, Page = () => <RehearsalPage rehearsalId={null} />) => served({ at: '/plan/rehearsal', answers: { ...base, ...over } }, Page);
@@ -54,7 +54,10 @@ export default {
   long: page(roomWith({ ways: rehearsal.ways.map((way, i) => (i ? way : { ...way, title: long, changes: way.changes.map((c) => ({ ...c, text: long })) })) })),
   first: page({ 'rehearsal.get': { ...first, reads: { contract: true, schedule: false } }, ...nothing }),
   noPlan: page({ 'rehearsal.get': { ...first, reads: { contract: false, schedule: false } }, ...nothing }),
-  earlier: page(roomWith({ ways: answered(3), readOnly: true, heldOn: '2027-03-03', id: '01a2a2dc-0000-7000-8000-000000000001' }), () => <RehearsalPage rehearsalId="01a2a2dc-0000-7000-8000-000000000001" />),
+  earlier: page(roomWith({ ways: answered(3, false), readOnly: true, heldOn: '2027-03-03', id: '01a2a2dc-0000-7000-8000-000000000001' }), () => <RehearsalPage rehearsalId="01a2a2dc-0000-7000-8000-000000000001" />),
+  /** The project is archived: a rehearsal that was never finished, and none at all. */
+  finished: page(finished),
+  finishedFirst: page({ ...finished, 'rehearsal.get': { ...first, reads: { contract: true, schedule: true } } }),
   loading: page({ 'rehearsal.get': undefined }),
   failed: page({ 'rehearsal.get': new Refused('INTERNAL_SERVER_ERROR') }),
   /** The room is the managers' alone. */

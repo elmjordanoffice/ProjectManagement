@@ -77,7 +77,7 @@ function Room({ page, rehearsalId, back, w }: { page: RoomPage; rehearsalId: str
   if (!rehearsal)
     return (
       <>
-        <FirstDay page={page} w={w} starting={start.isPending} error={start.error} onStart={rehearse} onChosen={() => setBeside('chosen')} />
+        <FirstDay page={page} w={w} starting={start.isPending} error={start.error} onStart={project?.archivedOn ? null : rehearse} onChosen={() => setBeside('chosen')} />
         {panels}
       </>
     );
@@ -135,11 +135,11 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
           <View style={{ marginTop: phone ? 4 : 8, gap: 10 }}>
             {phone && left < items.length ? state : null}
             {rehearsal.readOnly ? quiet(w.keptAs(rehearsal.heldBy)) : phone || !items.length ? null : quiet([byHand, held].filter(Boolean).join(' '))}
-            {rehearsal.readOnly ? null : <Deputy of={rehearsal} w={w} />}
+            {page.live ? <Deputy of={rehearsal} w={w} /> : null}
             {items.length ? null : quiet(`${held} ${w.checks}`)}
           </View>
           {/* Once Deputy has written its ways, they are asked about in the signs' place. */}
-          <Asked key={byWays ? 'ways' : 'signs'} items={items} page={page} acts={acts} w={w} first={!rehearsal.readOnly} />
+          <Asked key={byWays ? 'ways' : 'signs'} items={items} page={page} acts={acts} w={w} first={page.live} />
           {phone && items.length && !rehearsal.readOnly ? <View style={{ marginTop: 20 }}>{quiet([byHand, held].filter(Boolean).join(' '))}</View> : null}
           <View style={{ marginTop: phone ? 4 : 20 }}>
             <Acts>
@@ -149,11 +149,11 @@ function Held({ rehearsal, page, acts, w, onRehearse, onBeside }: { rehearsal: R
                   {w.ways.more}
                 </Act>
               ) : null}
-              {rehearsal.readOnly ? null : (
+              {page.live ? (
                 <Act small waiting={acts.start.isPending} onPress={onRehearse}>
                   {w.ways.again}
                 </Act>
-              )}
+              ) : null}
               {page.room.earlier.length ? (
                 <Act small onPress={() => onBeside('earlier')}>
                   {w.ways.earlier}

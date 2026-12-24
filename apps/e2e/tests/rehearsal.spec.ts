@@ -136,6 +136,13 @@ test('F6: Layla rehearses QPP: the signs Almodeer finds, four ways the closest f
   await expect(holidays.getByText('Not likely here', { exact: true })).toBeVisible();
   await expect(holidays).toContainText(drawn('No public holiday falls before go-live this year.'));
   await expect(page.getByText('1 to answer', { exact: true })).toBeVisible();
+  // Taken back on the day it was given, the way has no answer again; the keys give it back as it was.
+  await holidays.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(holidays.getByRole('button', { name: /^Not likely here/ })).toBeVisible();
+  await expect(page.getByText('2 to answer', { exact: true })).toBeVisible();
+  await page.keyboard.press('Control+Shift+Z');
+  await expect(page.getByText('1 to answer', { exact: true })).toBeVisible();
+  await expect(holidays).toContainText(drawn('No public holiday falls before go-live this year.'));
   // Open in What if…: the answer is kept, and What if opens a new scenario with the way's name and the
   // hosting approval arriving as late as the earlier project's lesson says it did, seven weeks after it is needed, worked out and not yet kept.
   const hosting = await openWay(page, 'Hosting approval takes weeks');

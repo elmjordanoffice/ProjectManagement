@@ -6,7 +6,7 @@ import { useEntries } from '../../registers/data';
 import type { RoomPage } from './usePage';
 
 /** Nothing rehearsed yet. What a rehearsal reads is shown as it stands, so it is plain why one held now would find less; it can be held all the same. */
-export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page: RoomPage; w: RehearsalPageWords; starting: boolean; error: unknown; onStart: () => void; onChosen: () => void }) {
+export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page: RoomPage; w: RehearsalPageWords; starting: boolean; error: unknown; /** Null on an archived project, where none can be held. */ onStart: (() => void) | null; onChosen: () => void }) {
   const { locale, layout } = useLook();
   const phone = layout === 'phone';
   const { contract, schedule } = page.room.reads;
@@ -25,7 +25,7 @@ export function FirstDay({ page, w, starting, error, onStart, onChosen }: { page
           </Words>
           <View style={{ marginTop: phone ? 24 : 28 }}>
             <Acts>
-              {none ? (
+              {!onStart ? null : none ? (
                 <>
                   <Go wide={phone} href="/plan/contract">
                     {w.addContract}

@@ -17,6 +17,8 @@ export interface RoomPage {
   room: Room;
   /** The day its words are read on: today, or the day an earlier rehearsal was held. */
   today: string;
+  /** The latest rehearsal of a project that isn't archived, where alone anything is answered. */
+  live: boolean;
   /** Null for an earlier rehearsal, whose plan has moved on, and where there is no Schedule. */
   asIs: AsIs | null;
   plan: PlanSnapshot | null;
@@ -30,7 +32,7 @@ export function useRoomPage(rehearsalId: string | null): { page: RoomPage | null
   const { project } = useSession();
   const manages = useManages();
   const room = useRoom(rehearsalId);
-  const live = !!project && manages && !!room.data?.rehearsal && !room.data.rehearsal.readOnly;
+  const live = !!project && !project.archivedOn && manages && !!room.data?.rehearsal && !room.data.rehearsal.readOnly;
   const at = { projectId: project?.id ?? '' };
   const whatIf = useQuery(trpc.whatIf.get.queryOptions({ ...at, id: null }, { enabled: live }));
   const plan = usePlan();
@@ -53,6 +55,7 @@ export function useRoomPage(rehearsalId: string | null): { page: RoomPage | null
         ? {
             room: room.data,
             today: (live ? (asIs?.plan.today ?? plan.data?.today) : null) ?? room.data.rehearsal?.heldOn ?? plan.data?.today ?? '',
+            live,
             asIs,
             plan: plan.data ?? null,
             quotes,
@@ -65,11 +68,15 @@ export function useRoomPage(rehearsalId: string | null): { page: RoomPage | null
   return { page, failed: room.isError && !room.data ? { error: room.error, retry: () => void room.refetch() } : null };
 }
 
-/** Rehearsing, and keeping an answer. Each says its own failure where it was pressed. */
+/** Rehearsing, keeping an answer and taking one back. Each says its own failure where it was pressed. */
 export function useRoomActs() {
   const trpc = useTRPC();
   const refresh = useRefreshRoom();
   const own = { meta: { saysWhy: true }, onSuccess: () => refresh() };
-  return { start: useMutation(trpc.rehearsal.start.mutationOptions(own)), answer: useMutation(trpc.rehearsal.answer.mutationOptions(own)) };
+  return {
+    start: useMutation(trpc.rehearsal.start.mutationOptions(own)),
+    answer: useMutation(trpc.rehearsal.answer.mutationOptions(own)),
+    takeBack: useMutation(trpc.rehearsal.takeBackAnswer.mutationOptions(own)),
+  };
 }
 export type RoomActs = ReturnType<typeof useRoomActs>;
