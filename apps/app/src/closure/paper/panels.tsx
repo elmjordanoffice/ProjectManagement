@@ -113,10 +113,12 @@ export function AddPanel({ pack, steps, offers, onAdded, onClose }: PanelOf & { 
   const inOrOut = useInOrOut(steps);
   const [keeps, setKeeps] = useState<string | null>(null);
   const party = isolateName(locale, pack.party);
-  const name = (o: PackOffer) => (o.description && o.contentType?.startsWith('image/') ? o.description : itemName(locale, { type: o.packType, title: o.title ?? '', kind: o.subKind ?? '', label: o.label }, covers[o.id]));
+  const name = (o: PackOffer) => itemName(locale, { type: o.packType, title: o.title ?? '', kind: o.subKind ?? '', label: o.label }, covers[o.id]);
   const rest = (offers.data?.offers ?? []).filter((o) => !o.picked);
   const states = { ...m.archive.lifecycle, ...words.sheet.lifecycle } as Record<string, string>;
-  const note = (o: PackOffer) => interpolate(words.sheet.day, { state: o.subKind === 'signed_copy' ? words.sheet.lifecycle.signedCopy : (states[o.lifecycle] ?? ''), date: formatDate(locale, o.datedOn, 'long') });
+  const dated = (o: PackOffer) => interpolate(words.sheet.day, { state: o.subKind === 'signed_copy' ? words.sheet.lifecycle.signedCopy : (states[o.lifecycle] ?? ''), date: formatDate(locale, o.datedOn, 'long') });
+  // A picture's name says little of what is on it, so it is told apart by what its words say.
+  const note = (o: PackOffer) => (o.description && o.contentType?.startsWith('image/') ? `${o.description} ${dated(o)}` : dated(o));
   const add = (o: PackOffer) => inOrOut.files([{ type: o.packType, id: o.id }], name(o), true, () => onAdded(o.id));
   const list = (title: string, of: readonly PackOffer[], end: string, press: (o: PackOffer) => void, said: (o: PackOffer) => string, under?: string) =>
     of.length ? (

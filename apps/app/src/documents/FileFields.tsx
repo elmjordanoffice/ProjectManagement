@@ -106,7 +106,7 @@ export function Ticks({ label, of, onFlip }: { label: string; of: readonly { id:
     <View role="group" aria-label={label}>
       {of.map(({ id, words, record = false, face, on, off = false, note }, i) => (
         <View key={id} style={i ? { borderTopWidth: 1, borderTopColor: c.hair } : null}>
-          <Target to={{ onPress: () => (off ? undefined : onFlip(id)) }} role="checkbox" aria-checked={on} aria-disabled={off || undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 }}>
+          <Target to={{ onPress: () => onFlip(id) }} off={off} role="checkbox" aria-checked={on} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingVertical: 8 }}>
             <View style={[{ width: size, height: size, borderRadius: 6, alignItems: 'center', justifyContent: 'center' }, on ? { backgroundColor: c.ink } : edge(c.control)]}>{on ? <Icon icon={CheckIcon} weight="bold" size={14} color={c.paper} /> : null}</View>
             {face}
             <View style={{ flex: 1, minWidth: 0 }}>

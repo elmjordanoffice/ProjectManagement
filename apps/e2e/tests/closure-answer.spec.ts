@@ -22,7 +22,7 @@ import { moveDay } from './wadi-ghaim';
 test.describe.configure({ mode: 'serial' });
 
 const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } } as const;
-const PHOTO = 'The results screen at the first clinic on go-live day.';
+const PHOTO = 'Go-live day';
 let QLR = '';
 let PACK = '';
 let TOKEN = '';
