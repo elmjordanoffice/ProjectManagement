@@ -1,0 +1,589 @@
+{
+ "result": {
+  "data": {
+   "json": {
+    "project": {
+     "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+     "name": "Qamar patient portal",
+     "code": "QPP",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "co_manager",
+    "today": "2027-03-10",
+    "matters": [
+     {
+      "kind": "chain",
+      "key": "chain:01a2309e-b95b-73d3-8445-cad65c448e8b",
+      "state": "late",
+      "on": "2027-02-10",
+      "parts": [
+       "chain:01a2309e-04cd-7700-b18b-850f8d9db9d9",
+       "chain:01a2309e-b95b-73d3-8445-cad65c448e8b"
+      ],
+      "tasks": [
+       {
+        "taskId": "01a2309e-04cd-7700-b18b-850f8d9db9d9",
+        "name": "Write the solution design document",
+        "due": "2027-02-14",
+        "otherDue": null,
+        "daysLate": 24,
+        "percent": 60,
+        "owners": [
+         {
+          "name": "Yousef Karim",
+          "side": "internal"
+         }
+        ],
+        "askedOn": null,
+        "expectedOn": null,
+        "needsDay": true
+       },
+       {
+        "taskId": "01a2309e-b95b-73d3-8445-cad65c448e8b",
+        "name": "UX design and clickable prototype",
+        "due": "2027-02-10",
+        "otherDue": null,
+        "daysLate": 28,
+        "percent": 50,
+        "owners": [
+         {
+          "name": "Dana Yassin",
+          "side": "internal"
+         }
+        ],
+        "askedOn": null,
+        "expectedOn": null,
+        "needsDay": true
+       }
+      ],
+      "holds": 19,
+      "next": [
+       {
+        "taskId": "01a2309e-3702-76e2-ad0c-39ed373ac0e7",
+        "name": "Client review of the design"
+       },
+       {
+        "taskId": "01a2309e-f419-72ec-8e25-5f036e8f3879",
+        "name": "Solution design accepted"
+       },
+       {
+        "taskId": "01a2309e-929d-77c0-809e-2674096c5e95",
+        "name": "Build appointment booking"
+       },
+       {
+        "taskId": "01a2309e-0596-787e-848c-c4530adce997",
+        "name": "Build test results and prescription renewals"
+       },
+       {
+        "taskId": "01a2309e-7e9e-77cb-9bd1-8302e43b1b1d",
+        "name": "System testing"
+       }
+      ]
+     },
+     {
+      "kind": "questions",
+      "key": "questions:01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+      "state": "open",
+      "on": "2027-03-15",
+      "parts": [
+       "question:01a2a5f1-f278-7e6c-b5ff-412672c0a253",
+       "question:01a2a5f1-f266-7200-8040-d44afc8130f7",
+       "question:01a2a5f1-f274-7b07-b2f2-08a6b5d32b09",
+       "finding:01a2a5f1-f1f2-73e6-9c8f-f19b298ee4f8"
+      ],
+      "for": {
+       "partyId": "01a2309e-2fb8-726a-9fa9-80a6771b47b7",
+       "partyName": "Qamar Health Cluster",
+       "side": "client",
+       "person": {
+        "name": "Salma Rahman",
+        "hasAccount": true
+       }
+      },
+      "questions": [
+       {
+        "key": "question:01a2a5f1-f278-7e6c-b5ff-412672c0a253",
+        "question": {
+         "id": "01a2a5f1-f278-7e6c-b5ff-412672c0a253",
+         "version": 1,
+         "text": "Has the Client already approved Bayan Hosting in writing?",
+         "why": "The production environment must be ready by 15 May 2027, and the hosting company needs written approval first."
+        },
+        "findings": [
+         {
+          "id": "01a2a5f1-f1eb-78ab-a886-0e90470ace34",
+          "version": 1,
+          "title": "No date for approving the hosting company",
+          "explanation": "Annex B needs the production environment ready by 15 May 2027, but nothing says when the Client must approve the hosting subcontractor in writing."
+         }
+        ],
+        "entries": [
+         {
+          "id": "01a2a5f2-0a1d-7eeb-b247-4e06be533d2b",
+          "kind": "risk",
+          "label": "R3",
+          "title": "The production environment is late because hosting is not approved.",
+          "version": 2,
+          "dueOn": null,
+          "owner": "Yousef Karim",
+          "hasOwner": true
+         },
+         {
+          "id": "01a2a5f2-0a5f-70eb-87f2-7e74eff13064",
+          "kind": "dependency",
+          "label": "D1",
+          "title": "The client’s written approval of the hosting company.",
+          "version": 2,
+          "dueOn": "2027-03-15",
+          "owner": null,
+          "hasOwner": false
+         }
+        ],
+        "ways": [],
+        "taskIds": [
+         "01a2309e-58d8-77b2-8327-665b7ec403b2"
+        ],
+        "neededBy": "2027-03-15",
+        "quotes": [
+         {
+          "passageId": "01a2309e-79f0-7d22-ad59-ab98008cf7bd",
+          "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+          "documentTitle": "Annex B: delivery schedule",
+          "language": "en",
+          "clause": "B.4",
+          "quote": "hosted by Bayan Hosting in its Riyadh data centre"
+         },
+         {
+          "passageId": "01a2309e-7608-7042-acca-965d6525410c",
+          "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+          "documentTitle": "Services agreement: Qamar patient portal",
+          "language": "en",
+          "clause": "11.2",
+          "quote": "approved in writing by the Client"
+         },
+         {
+          "passageId": "01a2309e-79f0-748c-b48c-94af4f4ab954",
+          "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+          "documentTitle": "Annex B: delivery schedule",
+          "language": "en",
+          "clause": "B.5",
+          "quote": "ready by 15 May 2027"
+         }
+        ],
+        "options": null,
+        "dated": null,
+        "decisionId": null
+       },
+       {
+        "key": "question:01a2a5f1-f266-7200-8040-d44afc8130f7",
+        "question": {
+         "id": "01a2a5f1-f266-7200-8040-d44afc8130f7",
+         "version": 1,
+         "text": "Which date for the testing release has the Client agreed to: 15 June or 22 June 2027?",
+         "why": "The 30% instalment and the testing plan depend on it."
+        },
+        "findings": [
+         {
+          "id": "01a2a5f1-f1cf-7ade-9140-5a3aa18b9c97",
+          "version": 1,
+          "title": "Two dates for the testing release",
+          "explanation": "Clause 4.3 says the release for user acceptance testing is due on 15 June 2027; Annex B puts it on 22 June 2027. The 30% instalment in clause 8.2 depends on accepting this release."
+         }
+        ],
+        "entries": [
+         {
+          "id": "01a2a5f2-0a10-7b35-8479-1528b4c38c8e",
+          "kind": "risk",
+          "label": "R1",
+          "title": "The testing release is planned for the wrong one of its two dates.",
+          "version": 2,
+          "dueOn": null,
+          "owner": "Layla Haddad",
+          "hasOwner": true
+         }
+        ],
+        "ways": [],
+        "taskIds": [],
+        "neededBy": null,
+        "quotes": [
+         {
+          "passageId": "01a2309e-7608-7970-92cb-af803a636027",
+          "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+          "documentTitle": "Services agreement: Qamar patient portal",
+          "language": "en",
+          "clause": "4.3",
+          "quote": "is due on 15 June 2027"
+         },
+         {
+          "passageId": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+          "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+          "documentTitle": "Annex B: delivery schedule",
+          "language": "en",
+          "clause": "B.2",
+          "quote": "M4 Release for user acceptance testing: 22 June 2027"
+         }
+        ],
+        "options": [
+         {
+          "id": "first_date",
+          "label": "first_date",
+          "origin": "code",
+          "consequence": null,
+          "cites": [
+           {
+            "kind": "clause",
+            "id": "01a2309e-7608-7970-92cb-af803a636027",
+            "label": "4.3"
+           },
+           {
+            "kind": "clause",
+            "id": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+            "label": "B.2"
+           }
+          ],
+          "words": {
+           "date": "2027-06-15",
+           "clause": "4.3",
+           "otherDate": "2027-06-22",
+           "other": "B.2",
+           "client": "Qamar Health Cluster"
+          }
+         },
+         {
+          "id": "second_date",
+          "label": "second_date",
+          "origin": "code",
+          "consequence": null,
+          "cites": [
+           {
+            "kind": "clause",
+            "id": "01a2309e-7608-7970-92cb-af803a636027",
+            "label": "4.3"
+           },
+           {
+            "kind": "clause",
+            "id": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+            "label": "B.2"
+           }
+          ],
+          "words": {
+           "date": "2027-06-22",
+           "clause": "B.2",
+           "otherDate": "2027-06-15",
+           "other": "4.3",
+           "client": "Qamar Health Cluster"
+          }
+         },
+         {
+          "id": "confirm_date",
+          "label": "confirm_date",
+          "origin": "code",
+          "consequence": null,
+          "cites": [
+           {
+            "kind": "clause",
+            "id": "01a2309e-7608-7970-92cb-af803a636027",
+            "label": "4.3"
+           },
+           {
+            "kind": "clause",
+            "id": "01a2309e-79f0-7bb3-a6cf-c1a1d19a2be6",
+            "label": "B.2"
+           }
+          ],
+          "words": {
+           "client": "Qamar Health Cluster"
+          }
+         }
+        ],
+        "dated": {
+         "taskId": "01a2309e-7b80-733d-a3b0-9af4bb8807a0",
+         "version": 1,
+         "dates": [
+          {
+           "on": "2027-06-15",
+           "source": "Clause 4.3"
+          },
+          {
+           "on": "2027-06-22",
+           "source": "Annex B, M4"
+          }
+         ]
+        },
+        "decisionId": null
+       },
+       {
+        "key": "question:01a2a5f1-f274-7b07-b2f2-08a6b5d32b09",
+        "question": {
+         "id": "01a2a5f1-f274-7b07-b2f2-08a6b5d32b09",
+         "version": 1,
+         "text": "Do you have Annex A, which describes the portal and its interfaces?",
+         "why": "Scope, integration and the warranty all refer to it."
+        },
+        "findings": [
+         {
+          "id": "01a2a5f1-f1e0-7799-ab1b-516f32fb1070",
+          "version": 1,
+          "title": "Annex A is missing",
+          "explanation": "The portal, its interfaces and the warranty are all defined by Annex A, which is not among the documents. Scope and acceptance cannot be checked without it."
+         }
+        ],
+        "entries": [
+         {
+          "id": "01a2a5f2-0a19-747a-b4ea-a869ce95904f",
+          "kind": "risk",
+          "label": "R2",
+          "title": "Scope disputes because Annex A is missing.",
+          "version": 2,
+          "dueOn": null,
+          "owner": "Layla Haddad",
+          "hasOwner": true
+         }
+        ],
+        "ways": [],
+        "taskIds": [],
+        "neededBy": null,
+        "quotes": [
+         {
+          "passageId": "01a2309e-7608-7566-8d47-bb252bdec77f",
+          "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+          "documentTitle": "Services agreement: Qamar patient portal",
+          "language": "en",
+          "clause": "1.1",
+          "quote": "described in Annex A"
+         },
+         {
+          "passageId": "01a2309e-7608-775a-8a57-7fc82768e0a8",
+          "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+          "documentTitle": "Services agreement: Qamar patient portal",
+          "language": "en",
+          "clause": "2.2",
+          "quote": "through the interfaces listed in Annex A"
+         }
+        ],
+        "options": null,
+        "dated": null,
+        "decisionId": null
+       },
+       {
+        "key": "finding:01a2a5f1-f1f2-73e6-9c8f-f19b298ee4f8",
+        "question": null,
+        "findings": [
+         {
+          "id": "01a2a5f1-f1f2-73e6-9c8f-f19b298ee4f8",
+          "version": 1,
+          "title": "Two reporting rhythms",
+          "explanation": "Clause 6.2 asks for a written report every two weeks; Annex B says progress is reported to the steering committee monthly. It is not clear whether these are two reports or one."
+         }
+        ],
+        "entries": [],
+        "ways": [],
+        "taskIds": [],
+        "neededBy": null,
+        "quotes": [
+         {
+          "passageId": "01a2309e-7608-7edf-b70f-25dbbc7ee875",
+          "documentId": "01a2309e-7608-7f97-b5f3-182256018489",
+          "documentTitle": "Services agreement: Qamar patient portal",
+          "language": "en",
+          "clause": "6.2",
+          "quote": "written progress report every two weeks"
+         },
+         {
+          "passageId": "01a2309e-79f0-779c-b5fe-cc98a2bd9c2b",
+          "documentId": "01a2309e-79f0-77bd-82cb-f7066afb86ad",
+          "documentTitle": "Annex B: delivery schedule",
+          "language": "en",
+          "clause": "B.3",
+          "quote": "reports progress to the steering committee monthly"
+         }
+        ],
+        "options": [
+         {
+          "id": "keep_both",
+          "label": "keep_both",
+          "origin": "code",
+          "consequence": null,
+          "cites": [
+           {
+            "kind": "clause",
+            "id": "01a2309e-7608-7edf-b70f-25dbbc7ee875",
+            "label": "6.2"
+           },
+           {
+            "kind": "clause",
+            "id": "01a2309e-79f0-779c-b5fe-cc98a2bd9c2b",
+            "label": "B.3"
+           }
+          ],
+          "words": {
+           "twoWeekly": "6.2",
+           "monthly": "B.3",
+           "client": "Qamar Health Cluster"
+          }
+         },
+         {
+          "id": "two_weekly",
+          "label": "two_weekly",
+          "origin": "code",
+          "consequence": null,
+          "cites": [
+           {
+            "kind": "clause",
+            "id": "01a2309e-7608-7edf-b70f-25dbbc7ee875",
+            "label": "6.2"
+           },
+           {
+            "kind": "clause",
+            "id": "01a2309e-79f0-779c-b5fe-cc98a2bd9c2b",
+            "label": "B.3"
+           }
+          ],
+          "words": {
+           "twoWeekly": "6.2",
+           "monthly": "B.3",
+           "client": "Qamar Health Cluster"
+          }
+         },
+         {
+          "id": "monthly",
+          "label": "monthly",
+          "origin": "code",
+          "consequence": null,
+          "cites": [
+           {
+            "kind": "clause",
+            "id": "01a2309e-7608-7edf-b70f-25dbbc7ee875",
+            "label": "6.2"
+           },
+           {
+            "kind": "clause",
+            "id": "01a2309e-79f0-779c-b5fe-cc98a2bd9c2b",
+            "label": "B.3"
+           }
+          ],
+          "words": {
+           "twoWeekly": "6.2",
+           "monthly": "B.3",
+           "client": "Qamar Health Cluster"
+          }
+         }
+        ],
+        "dated": null,
+        "decisionId": null
+       }
+      ]
+     },
+     {
+      "kind": "replan",
+      "key": "replan:2027-03-07",
+      "state": "open",
+      "parts": [
+       "replan:2027-03-07"
+      ],
+      "on": null,
+      "replan": {
+       "week": "2027-03-07",
+       "plannedBeforeToday": 8,
+       "keyDate": {
+        "name": "Go-live",
+        "deadline": "2027-08-31",
+        "before": "2027-08-22",
+        "after": "2027-09-26"
+       },
+       "closeFirst": []
+      }
+     },
+     {
+      "kind": "look_back",
+      "key": "look_back:01a2309e-41c8-798f-8972-e2dd7b93de7c",
+      "state": "open",
+      "parts": [
+       "look_back:01a2309e-41c8-798f-8972-e2dd7b93de7c"
+      ],
+      "on": "2027-03-10",
+      "decision": {
+       "decisionId": "01a2309e-41c8-798f-8972-e2dd7b93de7c",
+       "question": "How do we run the client’s design review?",
+       "lookBackOn": "2027-03-10",
+       "decidedOn": "2027-02-24"
+      }
+     }
+    ],
+    "later": [
+     {
+      "key": "dates",
+      "kind": "dates",
+      "count": 13
+     },
+     {
+      "key": "drafts",
+      "kind": "drafts",
+      "count": 47
+     },
+     {
+      "key": "gaps",
+      "kind": "gaps",
+      "count": 13
+     },
+     {
+      "key": "lessons",
+      "kind": "lessons",
+      "count": 3
+     }
+    ],
+    "comingUp": [
+     {
+      "kind": "decision",
+      "on": "2027-03-15",
+      "decisionId": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+      "withSponsor": true
+     },
+     {
+      "kind": "commitment",
+      "on": "2027-03-21",
+      "other": null,
+      "taskId": "01a2309e-07f0-7e76-b473-51c66c012c63",
+      "name": "Build secure messaging",
+      "milestone": false,
+      "confidence": null,
+      "waits": true,
+      "owners": [
+       {
+        "name": "Sami Odeh",
+        "side": "internal"
+       }
+      ]
+     },
+     {
+      "kind": "decision",
+      "on": "2027-03-24",
+      "decisionId": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "question": "Ask Qamar for the interface specification of the hospital information system.",
+      "withSponsor": true
+     }
+    ],
+    "people": 0
+   },
+   "meta": {
+    "referentialEqualities": {
+     "matters.1.questions.1.options.0.cites": [
+      "matters.1.questions.1.options.1.cites",
+      "matters.1.questions.1.options.2.cites"
+     ],
+     "matters.1.questions.3.options.0.cites": [
+      "matters.1.questions.3.options.1.cites",
+      "matters.1.questions.3.options.2.cites"
+     ],
+     "matters.1.questions.3.options.0.words": [
+      "matters.1.questions.3.options.1.words",
+      "matters.1.questions.3.options.2.words"
+     ]
+    },
+    "v": 1
+   }
+  }
+ }
+}

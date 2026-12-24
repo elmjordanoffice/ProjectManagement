@@ -1,0 +1,21 @@
+{
+ "result": {
+  "data": {
+   "json": {
+    "project": {
+     "id": "d0c03384-f096-4ec0-9d9a-814742d9057a",
+     "name": "BLA",
+     "code": "BLA",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "vendor_rep",
+    "today": "2027-03-10",
+    "matters": [],
+    "later": [],
+    "comingUp": [],
+    "people": 0
+   }
+  }
+ }
+}

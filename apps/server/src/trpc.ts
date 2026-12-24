@@ -7,7 +7,7 @@ import type { Env } from './env';
 import type { FileStore } from './files';
 import { log } from './logger';
 import { afterChange, projectsTouched } from './status/afterChange';
-import { sharedLoad } from './today/shared';
+import { runAs, sharedLoad } from './today/shared';
 
 export interface Context {
   db: Db;
@@ -224,14 +224,7 @@ export const authedProcedure = publicProcedure.use(({ ctx, next }) => {
 export const orgProcedure = authedProcedure.use(async ({ ctx, next }) => {
   if (!ctx.orgId) throw new TRPCError({ code: 'BAD_REQUEST', message: 'organisationRequired' });
   const orgId = ctx.orgId;
-  // Where the day is pinned (ALMODEER_TODAY, in development and tests), each transaction carries it, so the
-  // items' history the database writes takes the project's day from it (docs/architecture.md section 3.14).
-  const run = <T>(fn: (tx: Tx) => Promise<T>) =>
-    withContext(ctx.db, { userId: ctx.userId, orgId }, async (tx) => {
-      const pinned = ctx.config.ALMODEER_TODAY;
-      if (pinned) await tx.execute(sql`select set_config('app.today', ${pinned}, true)`);
-      return fn(tx);
-    });
+  const run = <T>(fn: (tx: Tx) => Promise<T>) => runAs({ db: ctx.db, userId: ctx.userId, orgId, pinned: ctx.config.ALMODEER_TODAY }, fn);
   // Within one digest of All my projects, whose routes are called in process as the same person, the
   // organisation's check is made once, by the digest's own request, and shared (apps/server/src/today/shared.ts).
   const orgRole = await sharedLoad({ userId: ctx.userId, orgId }, 'orgRole', () =>

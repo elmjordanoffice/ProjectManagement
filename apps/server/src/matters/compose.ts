@@ -14,7 +14,6 @@ import {
   laterRows,
   managerMatters,
   matterLeft,
-  mattersOf,
   todayCounts,
   weekOf,
   weekStartOf,
@@ -30,8 +29,9 @@ import {
 } from '@almodeer/domain';
 import { TRPCError } from '@trpc/server';
 import { todayIn } from '../plan/snapshot';
-import { asPerson, callerFor, composeDigest, heldProject, notOnProject, type DigestContext } from '../today/digest';
-import { withSharedLoads } from '../today/shared';
+import { refreshStatus } from '../status/pipeline';
+import { asPerson, callerFor, heldProject, mattersOfTheirs, notOnProject, readerOf, type DigestContext } from '../today/digest';
+import { inOneReading, withSharedLoads } from '../today/shared';
 import { clientOf, openQuestions } from './questions';
 
 export interface ProjectMatters {
@@ -52,32 +52,34 @@ export interface ProjectMatters {
 const sideOf = (kind: string): MatterPerson['side'] => (kind === 'client' || kind === 'vendor' ? kind : kind === 'internal' || kind === 'sponsor' ? 'internal' : 'other');
 
 export function composeMatters(ctx: DigestContext, projectId: string): Promise<ProjectMatters> {
-  return withSharedLoads(ctx, () => compose(ctx, projectId));
+  return withSharedLoads(ctx, async () => {
+    const project = await asPerson(ctx, (tx) => heldProject(tx, projectId));
+    if (!project?.role) throw notOnProject();
+    if (project.archivedOn) throw new TRPCError({ code: 'BAD_REQUEST', message: 'projectArchived' });
+    const role = project.role;
+    const manages = role === 'manager' || role === 'co_manager';
+    // The status is worked out and recorded first, for the change ahead that the managers read; the rest is one reading.
+    if (manages) await refreshStatus(ctx.db, ctx.orgId, ctx.userId, projectId, ctx.config.ALMODEER_TODAY);
+    return inOneReading(readerOf(ctx), async () => {
+      const head = { project: { id: project.id, name: project.name, code: project.code, identity: project.identity, finishesOn: project.finishesOn }, role, today: todayIn(project.timeZone, ctx.config.ALMODEER_TODAY) };
+      // What the person put off is left here for every role alike, so no list can forget it.
+      const putOff = await putOffUntilLater(ctx, projectId, head.today);
+      const kept = (matters: Matter[]) => matters.filter((m) => !matterLeft(m, putOff));
+      if (!manages) return { ...head, matters: kept(await mattersOfTheirs(ctx, { projectId, role, today: head.today })), later: [], comingUp: [], people: 0 };
+      const { matters: all, rows, later, people } = await forManagers(ctx, projectId, head.today, role === 'manager');
+      const matters = kept(all);
+      return { ...head, matters, later, comingUp: comingUpDays(rows, matters, head.today), people };
+    });
+  });
 }
 
 /** The questions the contract leaves open on a project, joined, and who at the client to ask. */
-export async function questionsOn(ctx: DigestContext, projectId: string): Promise<{ questions: OpenQuestion[]; for: QuestionFor | null }> {
-  return withSharedLoads(ctx, async () => {
+export function questionsOn(ctx: DigestContext, projectId: string): Promise<{ questions: OpenQuestion[]; for: QuestionFor | null }> {
+  return inOneReading(readerOf(ctx), async () => {
     const call = await callerFor(ctx);
     const raid = (await call.registers.entries({ projectId, view: 'raid' })).entries;
     return { questions: await openQuestions(ctx, call, projectId, raid), for: await clientOf(ctx, projectId) };
   });
-}
-
-async function compose(ctx: DigestContext, projectId: string): Promise<ProjectMatters> {
-  const project = await asPerson(ctx, (tx) => heldProject(tx, projectId));
-  if (!project?.role) throw notOnProject();
-  if (project.archivedOn) throw new TRPCError({ code: 'BAD_REQUEST', message: 'projectArchived' });
-  const head = { project: { id: project.id, name: project.name, code: project.code, identity: project.identity, finishesOn: project.finishesOn }, role: project.role, today: todayIn(project.timeZone, ctx.config.ALMODEER_TODAY) };
-  // What the person put off is left here for every role alike, so no list can forget it.
-  const putOff = await putOffUntilLater(ctx, projectId, head.today);
-  const kept = (matters: Matter[]) => matters.filter((m) => !matterLeft(m, putOff));
-  if (project.role !== 'manager' && project.role !== 'co_manager') {
-    return { ...head, matters: kept(mattersOf(await composeDigest(ctx, projectId))), later: [], comingUp: [], people: 0 };
-  }
-  const { matters: all, rows, later, people } = await forManagers(ctx, projectId, head.today, project.role === 'manager');
-  const matters = kept(all);
-  return { ...head, matters, later, comingUp: comingUpDays(rows, matters, head.today), people };
 }
 
 /** The parts of matters the person has put off to a day that has not come. */
@@ -90,30 +92,43 @@ async function putOffUntilLater(ctx: DigestContext, projectId: string, today: st
 async function forManagers(ctx: DigestContext, projectId: string, today: string, pm: boolean): Promise<{ matters: Matter[]; rows: ComingUp[]; later: LaterRow[]; people: number }> {
   const call = await callerFor(ctx);
   const input = { projectId };
-  const list = await call.commitments.list(input);
-  const raid = (await call.registers.entries({ projectId, view: 'raid' })).entries;
-  const reading = await call.reading.state(input);
-  const decisions = await call.decisions.list(input);
-  const changes = await call.changes.list(input);
-  const deliveries = await call.acceptance.forProject(input);
-  const dates = await call.dates.view(input);
-  const move = await call.plan.moveUnfinishedPreview(input);
-  const moments = await call.sprintMoments.today(input);
-  const { lines: due } = await call.benefits.due(input);
-  const prompts = pm ? (await call.people.prompts(input)).prompts.length : 0;
-  const counts = todayCounts({
-    manages: true, pm, reading, plans: await call.plans.list(input), commitments: list, dates, outgoing: pm ? await call.outgoing.list({ projectId, view: 'outgoing' }) : null,
-    deliveries, decisions, changes, drafting: await call.drafting.state(input), prompts,
-  })!;
-  const asked = await call.notHeard.askedForDate(input);
-  const week = await asPerson(ctx, async (tx) => {
-    const { rows } = await tx.execute<{ working_weekdays: number[] }>(sql`select working_weekdays from project where id = ${projectId}`);
-    return weekOf(today, weekStartOf(rows[0]!.working_weekdays));
-  });
+  // Asked for together, so what they ask of the database goes in a few trips rather than one for each (`withReading`).
+  const raidLog = call.registers.entries({ projectId, view: 'raid' }).then((r) => r.entries);
+  const [
+    list, raid, questions, reading, decisions, changes, deliveries, dates, move, moments, { lines: due }, prompts, plans, outgoing, drafting, asked, week,
+    lessons, approach, gaps, rehearsal, warning, briefs,
+  ] = await Promise.all([
+    call.commitments.list(input),
+    raidLog,
+    raidLog.then((entries) => openQuestions(ctx, call, projectId, entries)),
+    call.reading.state(input),
+    call.decisions.list(input),
+    call.changes.list(input),
+    call.acceptance.forProject(input),
+    call.dates.view(input),
+    call.plan.moveUnfinishedPreview(input),
+    call.sprintMoments.today(input),
+    call.benefits.due(input),
+    pm ? call.people.prompts(input).then((p) => p.prompts.length) : 0,
+    call.plans.list(input),
+    pm ? call.outgoing.list({ projectId, view: 'outgoing' }) : null,
+    call.drafting.state(input),
+    call.notHeard.askedForDate(input),
+    asPerson(ctx, async (tx) => {
+      const { rows } = await tx.execute<{ working_weekdays: number[] }>(sql`select working_weekdays from project where id = ${projectId}`);
+      return weekOf(today, weekStartOf(rows[0]!.working_weekdays));
+    }),
+    call.lessons.offers(input),
+    call.approach.get(input),
+    call.gaps.list(input),
+    call.rehearsal.offer(input),
+    call.status.warning(input),
+    call.briefs.list(input),
+  ]);
+  const counts = todayCounts({ manages: true, pm, reading, plans, commitments: list, dates, outgoing, deliveries, decisions, changes, drafting, prompts })!;
 
   const open = decisions.decisions.filter((d) => d.status === 'open');
   const toMake = (d: (typeof open)[number]) => ({ decisionId: d.id, question: d.question, decideBy: d.decideBy });
-  const questions = await openQuestions(ctx, call, projectId, raid);
   const sources: ManagerSources = {
     pm,
     today,
@@ -139,17 +154,13 @@ async function forManagers(ctx: DigestContext, projectId: string, today: string,
   };
   const matters = managerMatters(sources);
 
-  const lessons = await call.lessons.offers(input);
-  const approach = await call.approach.get(input);
   const later = laterRows(counts, {
-    gaps: (await call.gaps.list(input)).open.length,
+    gaps: gaps.open.length,
     lessons: lessons.canManage ? lessons.offers.filter((o) => o.answer === null).length : 0,
-    rehearse: (await call.rehearsal.offer(input)).offered,
+    rehearse: rehearsal.offered,
     approach: !!approach.asks && !!approach.suggestion,
   });
 
-  const warning = await call.status.warning(input);
-  const briefs = await call.briefs.list(input);
   const planned = new Set(list.commitments.map((c) => c.taskId));
   const rows: ComingUp[] = [
     ...list.commitments

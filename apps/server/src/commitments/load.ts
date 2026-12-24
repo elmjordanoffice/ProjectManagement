@@ -7,6 +7,7 @@ import { sql, type Tx } from '@almodeer/db';
 import { buildCommitments, flowItemIsCommitment, waitingOnOf, type CheckinInput, type Commitment, type CommitmentTaskInput, type Confidence } from '@almodeer/domain';
 import type { Calendar } from '@almodeer/schedule';
 import { computePlan, readPlan, todayIn, type PlanData, type PlanSnapshot } from '../plan/snapshot';
+import { sharedLoad } from '../today/shared';
 
 export interface CommitmentsData {
   snapshot: PlanSnapshot;
@@ -134,8 +135,15 @@ export async function flowCommitmentTasks(tx: Tx, data: PlanData, today: string)
   });
 }
 
-/** The project's commitments as the caller sees them, or null when they do not see the plan. */
-export async function loadCommitments(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<CommitmentsData | null> {
+/**
+ * The project's commitments as the caller sees them, or null when they do not see the plan. Within one
+ * digest, or one list of matters, read once and handed to each route that reads them (apps/server/src/today/shared.ts).
+ */
+export function loadCommitments(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<CommitmentsData | null> {
+  return sharedLoad({ userId }, `commitments:${projectId}:${pinnedToday ?? ''}`, () => loadCommitmentsNow(tx, projectId, userId, pinnedToday));
+}
+
+async function loadCommitmentsNow(tx: Tx, projectId: string, userId: string, pinnedToday: string | undefined): Promise<CommitmentsData | null> {
   const data = await readPlan(tx, projectId, userId);
   if (!data) return null;
   const { snapshot, calendar } = computePlan(data, todayIn(data.project.time_zone, pinnedToday));

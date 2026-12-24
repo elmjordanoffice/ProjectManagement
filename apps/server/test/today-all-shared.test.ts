@@ -1,18 +1,20 @@
 /**
- * The loads one digest shares (apps/server/src/today/shared.ts; docs/architecture.md section 3.18), on
- * the demo on Wednesday 10 March 2027. Every seeded person's All my projects is read twice: once with
- * every load made afresh by each route, as before the bench called for sharing, and once with the
- * loads shared and each shared value frozen, so a route that changed what it was handed would fail.
- * The two reads are the same, line for line. A digest that shares the status's run reads the status
- * that run recorded.
+ * What one digest, and one list of matters, reads once (apps/server/src/today/shared.ts; docs/architecture.md
+ * section 3.18), on the demo on Wednesday 10 March 2027. Every seeded person's All my projects, and what
+ * needs them on each project they hold, is read twice: once with every load made afresh by each route, in a
+ * transaction of its own, as before the bench called for sharing, and once with the loads shared, in one
+ * reading that asks each question once, and everything handed on frozen, so a route that changed what it was
+ * handed would fail. The two reads are the same, line for line. A digest that shares the status's run reads
+ * the status that run recorded.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type * as Db from '@almodeer/db';
 import type { TodayDigest } from '@almodeer/domain';
 import type * as Shared from '../src/today/shared';
 import { heldBy, PEOPLE, playedToday, type Person, type PlayedToday } from './today-all-setup';
 
-/** Whether loads are shared, and how many times each kind of load was made. */
-const loads = { sharing: true, made: new Map<string, number>() };
+/** Whether loads are shared, how many times each kind of load was made, and how many readings were opened. */
+const loads = { sharing: true, made: new Map<string, number>(), readings: 0 };
 
 /** Freezes a value and everything it holds, so any change to it throws. */
 function deepFreeze<T>(value: T, seen = new Set<unknown>()): T {
@@ -29,6 +31,24 @@ function deepFreeze<T>(value: T, seen = new Set<unknown>()): T {
   return Object.freeze(value);
 }
 
+vi.mock('@almodeer/db', async (original) => {
+  const real = await original<typeof Db>();
+  return {
+    ...real,
+    withReading: <T,>(db: Db.Db, ctx: Db.RequestContext, fn: (tx: Db.Tx) => Promise<T>): Promise<T> => {
+      loads.readings += 1;
+      return real.withReading(db, ctx, (tx) => {
+        const execute = async (query: Parameters<Db.Tx['execute']>[0]) => {
+          const answer = await tx.execute(query);
+          deepFreeze(answer.rows);
+          return answer;
+        };
+        return fn(Object.create(tx, { execute: { value: execute } }) as Db.Tx);
+      });
+    },
+  };
+});
+
 vi.mock('../src/today/shared', async (original) => {
   const real = await original<typeof Shared>();
   return {
@@ -42,6 +62,7 @@ vi.mock('../src/today/shared', async (original) => {
       if (!loads.sharing) return counted();
       return real.sharedLoad(as, key, async () => deepFreeze(await counted()));
     },
+    inOneReading: <T,>(who: Shared.Reader, fn: () => Promise<T>): Promise<T> => (loads.sharing ? real.inOneReading(who, fn) : real.withSharedLoads(who, fn)),
   };
 });
 
@@ -57,26 +78,58 @@ afterAll(async () => {
 
 const json = (x: unknown) => JSON.stringify(x, (_, v) => (typeof v === 'bigint' ? String(v) : v));
 
-/** Every person's prepare and digests, read as the app reads them. */
-async function readAll(): Promise<Map<Person, TodayDigest[]>> {
-  const out = new Map<Person, TodayDigest[]>();
+type Matters = Awaited<ReturnType<ReturnType<PlayedToday['api']>['matters']['list']['query']>>;
+interface Read {
+  digests: TodayDigest[];
+  matters: { code: string; myRole: string; list: Matters }[];
+}
+
+/** Every person's prepare and digests, and what needs them on each project, read as the app reads them. */
+async function readAll(): Promise<Map<Person, Read>> {
+  const out = new Map<Person, Read>();
   for (const who of PEOPLE) {
     const held = await heldBy(p, who);
     await p.api(who).today.prepare.mutate({ projectIds: held.map((h) => h.id), language: 'en' });
-    out.set(who, await Promise.all(held.map((h) => p.api(who).today.project.query({ projectId: h.id }))));
+    const digests = await Promise.all(held.map((h) => p.api(who).today.project.query({ projectId: h.id })));
+    const matters: Read['matters'] = [];
+    for (const h of held) matters.push({ code: h.code, myRole: h.myRole, list: await p.api(who).matters.list.query({ projectId: h.id }) });
+    out.set(who, { digests, matters });
   }
   return out;
 }
 
-describe('loads shared within a digest', () => {
-  it('give every seeded person the same digests as loads made afresh, though each shared value is frozen', async () => {
+describe('loads shared within a digest, and within a list of matters', () => {
+  it('give every seeded person the same answers as loads made afresh, though everything handed on is frozen', async () => {
     loads.sharing = false;
     await readAll();
     // A second read, with every opening step already run, is the one to compare: nothing in it moves.
+    loads.readings = 0;
     const afresh = await readAll();
+    expect(loads.readings).toBe(0);
     loads.sharing = true;
     const shared = await readAll();
-    for (const who of PEOPLE) expect([who, json(shared.get(who))]).toEqual([who, json(afresh.get(who))]);
+    expect(loads.readings).toBeGreaterThan(0);
+    for (const who of PEOPLE) {
+      expect([who, json(shared.get(who)!.digests)]).toEqual([who, json(afresh.get(who)!.digests)]);
+      expect([who, shared.get(who)!.matters]).toEqual([who, afresh.get(who)!.matters]);
+    }
+    // Every role the demo's projects have is among them, and the lists compared are not empty ones.
+    const lists = [...shared.values()].flatMap((r) => r.matters);
+    expect([...new Set(lists.map((l) => l.myRole))].sort()).toEqual(['client_rep', 'manager', 'co_manager', 'sponsor', 'team', 'vendor_rep'].sort());
+    for (const role of ['manager', 'co_manager', 'team', 'sponsor']) expect([role, lists.some((l) => l.myRole === role && l.list.matters.length > 0)]).toEqual([role, true]);
+  });
+
+  it('a project manager’s list of matters reads the plan, its commitments, the contract calendar and the status once each', async () => {
+    loads.sharing = true;
+    loads.made.clear();
+    loads.readings = 0;
+    await p.api('layla').matters.list.query({ projectId: p.ids.qpp });
+    // The status is worked out before the reading opens, as the manager of record, and reads the plan's dates for itself when a duty needs them.
+    expect(loads.made.get('commitments')).toBe(1);
+    expect(loads.made.get('due')).toBe(1);
+    expect(loads.made.get('status')).toBe(1);
+    expect(loads.made.get('plan')).toBe(1);
+    expect(loads.readings).toBe(1);
   });
 
   it('read the plan, the contract calendar and the status once for a project manager’s digest, where each route alone reads them several times', async () => {
@@ -88,10 +141,11 @@ describe('loads shared within a digest', () => {
     };
     const afresh = await count(false);
     const shared = await count(true);
-    expect(shared).toEqual({ orgRole: 1, plan: 1, due: 1, status: 1 });
+    expect(shared).toEqual({ orgRole: 1, plan: 1, commitments: 1, due: 1, status: 1 });
     expect(afresh.plan).toBeGreaterThan(3);
     expect(afresh.due).toBeGreaterThan(1);
-    expect(afresh.status).toBe(2);
+    // The run the digest starts with, the status's own route and the warning's.
+    expect(afresh.status).toBe(3);
   });
 
   it('a digest that shares the status’s run reads the status that run recorded', async () => {

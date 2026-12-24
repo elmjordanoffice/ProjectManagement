@@ -1,0 +1,88 @@
+{
+ "result": {
+  "data": {
+   "json": {
+    "project": {
+     "id": "01a2309e-27e8-727b-948b-9670cde03c71",
+     "name": "Qamar patient portal",
+     "code": "QPP",
+     "identity": 0,
+     "finishesOn": "2027-08-31"
+    },
+    "role": "sponsor",
+    "today": "2027-03-10",
+    "matters": [
+     {
+      "kind": "decide",
+      "key": "decide:01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+      "state": "open",
+      "parts": [
+       "decide:01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7"
+      ],
+      "on": "2027-03-15",
+      "ask": {
+       "id": "01a2309e-5d0a-71dd-aab4-9f8e8d85a3a7",
+       "version": 1,
+       "asks": "approve",
+       "question": "Add a second developer to the integration with the hospital information system for eight weeks.",
+       "why": "The integration now needs 40 working days, against 35 in the baseline.",
+       "decideBy": "2027-03-15",
+       "late": false,
+       "remindedOn": null,
+       "options": [
+        {
+         "id": "approve",
+         "label": "approve",
+         "origin": "code",
+         "consequence": null
+        },
+        {
+         "id": "decline",
+         "label": "decline",
+         "origin": "code",
+         "consequence": null
+        }
+       ]
+      }
+     },
+     {
+      "kind": "decide",
+      "key": "decide:01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+      "state": "open",
+      "parts": [
+       "decide:01a2309e-1087-7c71-bd5a-3b97d29cd5ed"
+      ],
+      "on": "2027-03-24",
+      "ask": {
+       "id": "01a2309e-1087-7c71-bd5a-3b97d29cd5ed",
+       "version": 1,
+       "asks": "escalate",
+       "question": "Ask Qamar for the interface specification of the hospital information system.",
+       "why": "Section 5 of the solution design, the integration design, waits for it.",
+       "decideBy": "2027-03-24",
+       "late": false,
+       "remindedOn": null,
+       "options": [
+        {
+         "id": "take_on",
+         "label": "take_on",
+         "origin": "code",
+         "consequence": null
+        },
+        {
+         "id": "back_to_project",
+         "label": "back_to_project",
+         "origin": "code",
+         "consequence": null
+        }
+       ]
+      }
+     }
+    ],
+    "later": [],
+    "comingUp": [],
+    "people": 0
+   }
+  }
+ }
+}
