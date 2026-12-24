@@ -34,7 +34,7 @@ function readingWidth(pathname: string): number {
 }
 
 /** The window's title: the page's own name, or what the navigation calls the place, and the project it belongs to. */
-function useTitle(name: string | null): void {
+function useTitle(name: string | null, back: string | undefined): void {
   const { locale, m } = useLook();
   const { project } = useSession();
   const pathname = usePathname();
@@ -57,8 +57,9 @@ function useTitle(name: string | null): void {
             : pathname === NEW_PROJECT
               ? newProjectPageWords(locale).title
               : undefined;
-  // A section's own page is titled as the navigation names it; a page inside one by its heading, once it has one.
-  const inside = section !== null && pathname !== PAGES[section].href;
+  // A section's own page is titled as the navigation names it; a page inside one by its heading, once it has one. A page behind
+  // a section's own is at the same address with more after it, and its way back says so: Planning, behind Stages.
+  const inside = section !== null && (pathname !== PAGES[section].href || back?.split('?')[0] === pathname);
   useDocumentTitle(all ? m.todayAll.allProjects : inside ? (name ?? place) : (place ?? name), outside ? undefined : project?.name, m.common.appName);
 }
 
@@ -89,7 +90,7 @@ export function PageHost({ scroller, beside, children }: {
       }),
     [],
   );
-  useTitle(told?.name ?? name);
+  useTitle(told?.name ?? name, told?.back?.href);
   usePagePlace(scroller, project?.id);
   // A page of the new look scrolls itself; the rest are scrolled here.
   useEffect(() => {
