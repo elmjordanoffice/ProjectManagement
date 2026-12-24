@@ -1,7 +1,7 @@
 import { sprintPageWords } from '@almodeer/i18n';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
+import { drawn, expectAccessible, presetLook, signInAs, trpc, USERS } from './helpers';
 import { DEMO_DAY, FLOW_ITEMS, FLOW_MOVES, JABAL_SAHR, makeJabalSahr, moveItem } from './jabal-sahr';
 import { spaced } from './agile-pages';
 import { onProject } from './new-projects';
@@ -137,7 +137,7 @@ test('Run → Flow on a phone, in Arabic and dark, and what the sponsor is offer
   const omar = await open(browser, 'omar', '/run/flow');
   const views = omar.getByRole('group', { name: 'How to see it' });
   await expect(views.getByRole('button', { name: 'Over time', exact: true })).toBeVisible();
-  await expect(views.getByRole('button', { name: 'Stand-up' })).toHaveCount(0);
+  await expect(views.getByRole('button', { name: drawn('Stand-up') })).toHaveCount(0);
   const more = omar.getByRole('main').getByRole('button', { name: 'More', exact: true });
   if (await more.count()) await more.click();
   await expect(omar.getByText('Retrospectives', { exact: true })).toHaveCount(0);

@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Browser, type Locator, type 
 import { formatDate } from '@almodeer/i18n';
 import { resetDatabase } from '../global-setup';
 import { REVIEW_LONGER, WHAT_IF_NAMES } from '../fixtures/what-if';
-import { confirmRegisters, DEMO, expectAccessible, presetLook, setUpContract, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
+import { confirmRegisters, DEMO, drawn, expectAccessible, presetLook, setUpContract, signInAs, startRegisters, trpc, trpcRefusal, USERS } from './helpers';
 
 /**
  * Journey F4, What if (docs/ui/pages/workbench.md section 7; docs/foresight.md sections 1.1 items 8 to 12, 6 and 14.3),
@@ -32,7 +32,7 @@ const ids: Partial<Record<keyof typeof WHAT_IF_NAMES, string>> = {};
 /** "Go-live" as the page writes it, kept whole on its line, and set apart from the words round it. */
 const GO_LIVE = 'Go-\u2060?live';
 /** Words with their spaces as the page holds them, some of which never break. */
-const words = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/([Gg]o-)live/g, '\u2068?$1\u2060?live\u2069?').replace(/ /g, '\\s'));
+const words = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/([Gg]o)-\u2060?live/g, '\u2068?$1-live\u2069?').replace(/-\u2060?/g, '-\u2060?').replace(/ /g, '\\s'));
 
 async function open(browser: Browser, who: keyof typeof USERS, at: string | null, viewport = { width: 1440, height: 900 }): Promise<Page> {
   const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce', hasTouch: viewport.width < 600 });
@@ -332,7 +332,7 @@ test('F4f: on a 390-wide phone the answer follows the handle before it is let go
   expect(at).toBe(REVIEW_LONGER.from);
   await expect(slider).toHaveAttribute('aria-valuenow', String(REVIEW_LONGER.to));
   // Still held: the answer has changed already, worked out on the phone.
-  await expect(answer(page)).not.toHaveText(words('Go-live stays on 26 September, 26 days late'));
+  await expect(answer(page)).not.toHaveText(words(drawn('Go-live stays on 26 September, 26 days late')));
   const live = await answerNow(page);
   await page.mouse.up();
   expect(await rested(page)).toBe(live);

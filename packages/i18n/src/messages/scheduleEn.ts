@@ -118,6 +118,8 @@ export const scheduleEn = {
     kept: p('{count} task is held by a date of its own and stays.', '{count} tasks are held by dates of their own and stay.'),
     closeFirst: 'Close {name} first: its days have passed.',
     move: p('Move {count} task', 'Move {count} tasks'),
+    /** Opens every task that moves, the dates missed by it and what is held, by name. */
+    see: 'See the tasks',
     whatIf: 'Try something else',
     moved: p('{count} task moved to start from today', '{count} tasks moved to start from today'),
     stays: 'The baseline and the contract’s dates stay.',

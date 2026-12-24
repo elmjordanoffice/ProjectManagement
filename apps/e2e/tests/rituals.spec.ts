@@ -310,7 +310,8 @@ for (const locale of ['en', 'ar'] as const) {
         const page = await open(browser, shown.who, shown.at, { locale, appearance });
         await shown.ready(page);
         await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
-        await expect(page.getByText(m.rituals.charts.loading)).toHaveCount(0);
+        // Nothing on the page is still on its way.
+        await expect(page.getByTestId('loading').or(page.getByRole('main').locator('[aria-busy="true"]'))).toHaveCount(0);
         await expectAccessible(page);
         await page.context().close();
       }

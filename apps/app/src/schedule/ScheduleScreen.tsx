@@ -23,6 +23,7 @@ import { isWeb } from '../ui/web';
 import { HeldBar, MoveBar, MovedBar, PhoneAnswer, PickBar, PlanningBar, SaidBar } from './Bars';
 import { EmptySchedule } from './EmptySchedule';
 import { filtersOf, LayersMenu, MoreMenu, ZoomMenu } from './Menus';
+import { MovesPanel } from './MovesPanel';
 import { AssignPanel, KeysPanel, RemovePanel, ShiftPanel } from './Panels';
 import { useSession } from '../state/session';
 import { ByDate, ByPhase } from './Phone';
@@ -368,6 +369,7 @@ function Panels({ page }: { page: SchedulePage }) {
           }}
         />
       ) : null}
+      {open === 'moves' && page.preview ? <MovesPanel preview={page.preview} snapshot={snapshot} onOpen={page.openTask} onClose={close} /> : null}
       {open === 'keys' ? <KeysPanel canEdit={canEdit} w={w} onClose={close} /> : null}
       {open === 'export' ? <PlanExportSheet open snapshot={snapshot} zoom={zoom === 'fit' ? 'months' : zoom} critical={layers.path} baseline={layers.baseline} onClose={close} /> : null}
       {canEdit ? (

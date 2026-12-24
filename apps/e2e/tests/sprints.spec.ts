@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 import { resetDatabase } from '../global-setup';
-import { DEMO, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS } from './helpers';
+import { DEMO, drawn, expectAccessible, heading, mainNav, openFromSidebar, openSpace, presetLook, searchField, signInAs, trpc, USERS } from './helpers';
 import { onProject } from './new-projects';
 import { doTo, listed, more, moveTo, opens, pull, rowsIn, said, spaced } from './agile-pages';
 import { moveDay, playWadiGhaim, wadiGhaimId } from './wadi-ghaim';
@@ -178,7 +178,7 @@ test('F13: on Wadi Ghaim, the sidebar, each space’s home and search offer each
   expect(agileIn(await namesIn(phone.getByRole('list', { name: 'Pages in Plan' }), 'link'))).toEqual(['Backlog']);
   await mainNav(phone).getByRole('link', { name: 'Run', exact: true }).click();
   await phone.getByRole('main').getByRole('link', { name: 'Open Sprint', exact: true }).click();
-  await expect(phone.getByRole('button', { name: 'Stand-up' })).toHaveCount(0);
+  await expect(phone.getByRole('button', { name: drawn('Stand-up') })).toHaveCount(0);
   await expect(phone.getByRole('button', { name: 'Board' })).toBeVisible();
   await phone.context().close();
 });
