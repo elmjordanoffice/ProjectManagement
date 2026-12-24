@@ -31,6 +31,8 @@ export const DRAFTS = {
   draftWords: inProject,
   request: inProject,
   requestReason: inProject,
+  /** The words of a change request's own paper. */
+  changePaper: inProject,
   excuse: inProject,
   agreedChange: inProject,
   /** What a benefit is, and how it is measured: by the benefit and which of the two. */
