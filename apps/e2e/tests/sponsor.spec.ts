@@ -170,7 +170,9 @@ test.describe('accessibility of the new screens', () => {
         await expect(sheet).toHaveCount(0);
         await expect(main.getByText(d.ready.note.you)).toBeVisible();
         await expect(main.getByRole('button', { name: d.askOf(USERS.omar.name), exact: true })).toBeVisible();
-        await expect(page.getByTestId('comment-thread')).toBeVisible();
+        // What is said about it stands at its foot, with the box to say more.
+        await expect(main.getByRole('heading', { name: d.comments, exact: true })).toBeVisible();
+        await expect(main.getByRole('textbox', { name: m.sponsor.comments.label })).toBeVisible();
         await expectAccessible(page);
         const prepared = await trpc<{ decision: { version: number } }>(page.request, 'decisions.get', { projectId: DEMO.project, id: decision.id }, 'query');
         await trpc(page.request, 'decisions.remove', { id: decision.id, version: prepared.decision.version }, 'mutation');
@@ -342,7 +344,11 @@ test('C9: on Jabal Sahr clinics booking, Layla’s Today says the day the sponso
   // Omar, the same day, sees On track, and nothing of what may come.
   const omar = await open(browser, 'omar', `/sponsor?project=${JABAL_SAHR.project}`, { phone: true });
   await expect(heading(omar, /^On track since /)).toBeVisible();
-  await expect(omar.getByRole('main')).not.toContainText('At risk');
+  // The page lists their other projects too, and only there does it say At risk: of the Qamar patient portal, which is.
+  await expect(tile(omar, 'Your other two projects')).toContainText(/Qamar patient portal\s*At risk/);
+  await expect(omar.getByRole('main').getByText('At risk')).toHaveCount(1);
+  await expect(omar.getByRole('main')).not.toContainText('The status the sponsor will see');
+  await expect(omar.getByRole('main')).not.toContainText('unless the dates come back');
   await Promise.all([layla, omar].map((p) => p.context().close()));
 });
 

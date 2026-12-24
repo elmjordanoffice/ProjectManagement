@@ -147,11 +147,19 @@ describe('what is kept by name', () => {
     small.set('almodeer.kept.layla.qpp.letter.questions', 'Dear Dana');
     small.set('almodeer.kept.layla.sarab.waiting.sdd.yousef', 'At risk');
     await one.clearLocalData();
-    expect(Object.fromEntries(small)).toEqual({ 'almodeer.kept.layla.sarab.waiting.sdd.yousef': 'At risk' });
+    expect(Object.fromEntries(small)).toEqual({ 'almodeer.sessionEnded': '1', 'almodeer.kept.layla.sarab.waiting.sdd.yousef': 'At risk' });
     await signedIn('layla');
     expect(small.get('almodeer.kept.layla.sarab.waiting.sdd.yousef')).toBe('At risk');
     await signedIn('yousef');
     expect(Object.fromEntries(small)).toEqual({ 'almodeer.cacheOwner': 'yousef' });
+  });
+
+  it('goes from this tab’s memory as well, where it stands under a project alone: what was tried in What if…', async () => {
+    const one = await signedIn('layla');
+    const { keepTries, triesOf } = await import('../whatIf/store');
+    keepTries('qpp', (was) => ({ ...was, base: 'plan' }));
+    await one.clearLocalData({ signedOut: true });
+    expect(triesOf('qpp')).toMatchObject({ drafts: [], base: null });
   });
 
   it('is never there for the next person, nor what an earlier version of the app kept without a name', async () => {
@@ -190,4 +198,40 @@ it('the private review is never kept', async () => {
   write(tab);
   await aSecond();
   expect(large.get(COPY)).not.toContain('Ask for the date first');
+});
+
+describe('a session that ran out by itself', () => {
+  it('is told apart from signing out, until somebody has signed in', async () => {
+    const one = await signedIn('layla');
+    const { sessionEnded } = await import('./owner');
+    await one.clearLocalData();
+    expect(sessionEnded()).toBe(true);
+    // Sign-in forgets again before it begins.
+    await one.clearLocalData();
+    expect(sessionEnded()).toBe(true);
+    await one.keepFor('layla');
+    expect(sessionEnded()).toBe(false);
+    await one.clearLocalData({ signedOut: true });
+    expect(sessionEnded()).toBe(false);
+  });
+
+  it('leaves the page to the same person, and to nobody else', async () => {
+    const one = await signedIn('layla');
+    await one.clearLocalData();
+    await one.clearLocalData();
+    expect(await one.keepFor('layla')).toEqual({ after: false });
+    await one.clearLocalData();
+    expect(await one.keepFor('yousef')).toEqual({ after: true });
+    expect(await one.keepFor('yousef')).toEqual({ after: false });
+  });
+
+  it('keeps nothing of whose page it was once the person signs out, here or in another tab', async () => {
+    const one = await signedIn('layla');
+    const two = await signedIn('layla');
+    await two.clearLocalData({ signedOut: true });
+    expect(await one.keepFor('yousef')).toEqual({ after: false });
+    await one.clearLocalData();
+    await one.clearLocalData({ signedOut: true });
+    expect(await one.keepFor('layla')).toEqual({ after: false });
+  });
 });

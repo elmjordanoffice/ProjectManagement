@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { ScheduleWords } from '@almodeer/i18n';
+import { KeyRows } from '../kit/frame/KeyRows';
 import { Answers, Choices, Field, Go, Panel, Second } from '../kit/parts';
 import { useLook } from '../kit/look';
 import { Words } from '../kit/Words';
 import { usePlanActions } from '../plan/actions';
 import type { PlanSnapshot } from '../plan/data';
 import { tasksIn, topMost } from '../plan/selection';
+import { useSession } from '../state/session';
 import { isMac, shortcutText } from '../ui/keys';
-import { domProps } from '../ui/web';
 import { Asked } from './Asked';
 import { outlineKeys } from './keys';
 
@@ -147,50 +148,37 @@ export function RemovePanel({ snapshot, chosen, w, onClose, onDone }: Chosen & {
 
 /** Every key of the Schedule, as this keyboard prints it. */
 export function KeysPanel({ canEdit, w, onClose }: { canEdit: boolean; w: ScheduleWords; onClose: () => void }) {
-  const { c, rtl, m } = useLook();
+  const { rtl, m } = useLook();
+  const { oneKeyShortcuts } = useSession().me.user;
   const { indent, outdent } = outlineKeys(rtl);
   const k = w.keys;
-  const all: [string, string[]][] = [
-    [k.rows, ['ArrowUp', 'ArrowDown']],
-    [k.open, ['Enter']],
-    ...((canEdit
+  // Off, they work where the keyboard stands on a row alone.
+  const note = oneKeyShortcuts ? undefined : m.keys.onRow;
+  const all: { words: string; keys: string[]; note?: string }[] = [
+    { words: k.rows, keys: ['ArrowUp', 'ArrowDown'] },
+    { words: k.open, keys: ['Enter'] },
+    ...(canEdit
       ? [
-          [k.tick, ['Space']],
-          [k.range, ['Shift+ArrowUp', 'Shift+ArrowDown']],
-          [k.all, ['Control+A Meta+A']],
-          [k.in, [`Alt+Shift+${indent}`, `Alt+Shift+${outdent}`]],
-          [k.move, ['Alt+Shift+ArrowUp', 'Alt+Shift+ArrowDown']],
-          [m.feel.keysStart, ['[', ']']],
-          [m.feel.keysEnd, ['Shift+[', 'Shift+]']],
-          [k.edit, ['F2']],
-          [k.add, ['Insert']],
-          [k.paste, ['Control+V Meta+V']],
-          [k.remove, ['Delete']],
-          [k.undo, ['Control+Z Meta+Z']],
-          [k.redo, isMac ? ['Meta+Shift+Z'] : ['Control+Shift+Z', 'Control+Y']],
+          { words: k.tick, keys: ['Space'] },
+          { words: k.range, keys: ['Shift+ArrowUp', 'Shift+ArrowDown'] },
+          { words: k.all, keys: ['Control+A Meta+A'] },
+          { words: k.in, keys: [`Alt+Shift+${indent}`, `Alt+Shift+${outdent}`] },
+          { words: k.move, keys: ['Alt+Shift+ArrowUp', 'Alt+Shift+ArrowDown'] },
+          { words: m.feel.keysStart, keys: ['[', ']'], note },
+          { words: m.feel.keysEnd, keys: ['Shift+[', 'Shift+]'], note },
+          { words: k.edit, keys: ['F2'] },
+          { words: k.add, keys: ['Insert'] },
+          { words: k.paste, keys: ['Control+V Meta+V'] },
+          { words: k.remove, keys: ['Delete'] },
+          { words: k.undo, keys: ['Control+Z Meta+Z'] },
+          { words: k.redo, keys: isMac ? ['Meta+Shift+Z'] : ['Control+Shift+Z', 'Control+Y'] },
         ]
-      : []) as [string, string[]][]),
-    [k.out, ['Escape']],
+      : []),
+    { words: k.out, keys: ['Escape'] },
   ];
   return (
     <Panel open onClose={onClose} title={k.title}>
-      <View role="list" aria-label={k.title}>
-        {all.map(([words, keys], i) => {
-          const said = keys.map((key) => shortcutText(key));
-          return (
-            <View key={words} role="listitem" aria-label={`${words}: ${said.join(` ${m.find.shortcuts.or} `)}`} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderColor: c.hair }}>
-              <Words style={{ flex: 1 }}>{words}</Words>
-              <View {...domProps({ dir: 'ltr' })} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: 14, maxWidth: '60%', direction: 'ltr' }}>
-                {said.map((key) => (
-                  <Words key={key} as="note" tone="mute" piece>
-                    {key.replaceAll('+', ' ')}
-                  </Words>
-                ))}
-              </View>
-            </View>
-          );
-        })}
-      </View>
+      <KeyRows label={k.title} rows={all.map((row) => ({ ...row, keys: row.keys.map((key) => shortcutText(key)) }))} />
     </Panel>
   );
 }

@@ -97,7 +97,7 @@ export const contractPageEn = {
     noHoliday: 'No holiday is entered.',
     holidays: plural({ one: '1 holiday is entered.', other: '{count} holidays are entered.' }),
     from: 'Reminder from {date}',
-    began: 'reminders began',
+    began: 'Reminders began',
     fee: 'The fee, share by share',
     events: 'When something happens',
     always: 'Holds always',

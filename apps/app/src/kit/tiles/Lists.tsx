@@ -63,7 +63,7 @@ export function FootLinks({ ways, note }: FootLinksProps) {
   return (
     <View style={{ width: '100%', flexDirection: phone ? 'column' : 'row', flexWrap: 'wrap', columnGap: 26, paddingTop: 6, paddingHorizontal: 6 }}>
       {ways.map(({ words, said, icon: _, ...to }) => (
-        <Target key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
+        <Target key={words} to={to as Press} aria-label={said} style={{ minHeight: 44, maxWidth: '100%', justifyContent: 'center', alignSelf: 'flex-start', borderRadius: corners.full }}>
           {({ hovered }) => (
             <Words weight="500" tone={hovered ? 'ink' : 'mute'}>
               {words}

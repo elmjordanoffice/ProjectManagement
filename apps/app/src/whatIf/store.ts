@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { WhatIfBase, WhatIfChange } from '@almodeer/domain';
+import { onLeft } from '../lib/query';
 
 export interface Draft {
   /** What its address says of it. */
@@ -29,6 +30,8 @@ export interface Tries {
 
 const NONE: Tries = { drafts: [], edits: {}, base: null, moved: {}, last: null };
 const byProject = new Map<string, Tries>();
+// The iPhone and Android apps aren't loaded anew as somebody signs out, and the next person may manage the same project.
+onLeft(() => byProject.clear());
 const watching = new Set<() => void>();
 const watch = (changed: () => void) => {
   watching.add(changed);

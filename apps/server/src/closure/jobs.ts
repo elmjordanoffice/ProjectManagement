@@ -16,7 +16,7 @@ import { writeXlsx } from '@almodeer/documents';
 import { formatDate, formatNumber, interpolate, messages, packItemKind, packItemName, packItemState, packLetterLines, type Locale } from '@almodeer/i18n';
 import type { ClosurePackContent, PackItem } from '@almodeer/domain';
 import { REMOVAL_GRACE_MS, type FileStore } from '../files';
-import { recordAction, type Sent } from '../living/actions';
+import { deputyAtWork, recordAction, type Sent } from '../living/actions';
 import { log } from '../logger';
 import { backoff, MAX_ATTEMPTS, type ClaimedJob, type JobOutcome } from '../pipeline';
 import type { ArchiveTools } from '../worker';
@@ -39,24 +39,24 @@ export function letterKey(letter: ClosurePackContent['letter'][Locale]): string 
 }
 
 /**
- * Queues Deputy's letter for a draft pack as the manager asking, unless one is queued or running already. The job
- * keeps each language's letter as it stood when asked for, so a letter a manager edits meanwhile is never replaced.
+ * Queues Deputy's letter for a draft pack as the manager asking, unless one is queued or running already, whichever
+ * manager asked. The job keeps each language's letter as it stood when asked for, so a letter a manager edits meanwhile
+ * is never replaced.
  */
 export async function queueHandoverLetter(tx: Tx, packId: string): Promise<boolean> {
   if (await draftingLetter(tx, packId)) return false;
   const pack = await readPack(tx, packId);
   if (!pack) return false;
   const letters = Object.fromEntries(languagesOf(pack.language).map((l) => [l, letterKey(pack.content.letter[l])]));
-  await tx.execute(
-    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_handover_letter', ${packId}, app.user_id(), ${JSON.stringify({ letters })}::jsonb)`,
+  const queued = await tx.execute(
+    sql`insert into job (id, org_id, kind, subject_id, requested_by, payload) values (app.uuidv7(), app.org_id(), 'draft_handover_letter', ${packId}, app.user_id(), ${JSON.stringify({ letters })}::jsonb)
+        on conflict (subject_id) where kind = 'draft_handover_letter' and status in ('queued', 'running') do nothing returning id`,
   );
-  return true;
+  return queued.rows.length > 0;
 }
 
-/** Whether Deputy is drafting a pack's letter now. */
-export async function draftingLetter(tx: Tx, packId: string): Promise<boolean> {
-  return (await tx.execute(sql`select 1 from job where kind = 'draft_handover_letter' and subject_id = ${packId} and status in ('queued', 'running')`)).rows.length > 0;
-}
+/** Whether Deputy is drafting a pack's letter now, whichever manager asked. */
+export const draftingLetter = (tx: Tx, packId: string): Promise<boolean> => deputyAtWork(tx, 'draft_handover_letter', packId);
 
 /** Whether Deputy's last try at a pack's letter failed, after its last success. */
 export async function letterFailed(tx: Tx, packId: string): Promise<boolean> {

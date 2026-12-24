@@ -43,13 +43,16 @@ export function useAnswer(owner: Owner | null) {
   const plain = ({ percent = null, note = null, draftId = null }: With) => ({ percent, note, draftId });
   /** Without a connection: keeps it, in the place of the one before. */
   const waits = (answer: Answer) => {
+    // What was recorded from here a moment ago may not have been read back yet.
+    const read = activity.data?.items.findLast((i) => i.kind === 'checkin' && i.personName === owner?.name) as Said | undefined;
+    const seen = [read?.id, sure.data?.checkinId, land.data?.checkinId].filter((id) => id !== undefined);
     again();
     if (onlineManager.isOnline()) {
       // What is said now is newer than what still waits to go. One that was refused stays until this has gone.
       if (waiting) drop();
       return false;
     }
-    keepWaiting(key, { ...base, ...answer, org: org.id, task: task.name, done: task.percentComplete, at: Date.now(), refused: null });
+    keepWaiting(key, { ...base, ...answer, org: org.id, task: task.name, seen, done: task.percentComplete, at: Date.now(), refused: null });
     return true;
   };
   return {
