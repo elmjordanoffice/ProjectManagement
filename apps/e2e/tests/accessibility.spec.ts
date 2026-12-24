@@ -376,7 +376,8 @@ for (const locale of ['en', 'ar'] as const) {
         await expect(about).toBeVisible();
         await settled(about);
         await check(page);
-        await page.keyboard.press('Escape');
+        // It took the place of Deputy's panel, and leads back to it.
+        await about.getByRole('button', { name: m.deputy.title, exact: true }).click();
         await expect(about).toHaveCount(0);
         await page.getByRole('button', { name: en ? 'Close Deputy' : 'إغلاق النائب' }).click();
         // The journeys before these filled every gap Almodeer's checks find, so the point to answer is Deputy's: beside its
